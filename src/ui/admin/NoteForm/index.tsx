@@ -39,7 +39,7 @@ export function NoteForm({ number, action }: { number: string; action: ConfirmAc
       try {
         result = await action(null, data)
       } catch {
-        result = { ok: false, message: 'That did not go through. Please check your connection and try again.' }
+        result = { ok: false, message: 'Your changes could not be saved. Please check your connection and try again.' }
       }
       startTransition(() => {
         if (result.ok) {
@@ -57,11 +57,11 @@ export function NoteForm({ number, action }: { number: string; action: ConfirmAc
   return (
     <form onSubmit={submit} className={styles.form} noValidate aria-busy={pending || undefined}>
       <input type="hidden" name="number" value={number} />
-      <Field id={`${id}-body`} label="Add a note" hint="Seen by staff only, never by the customer." error={error}>
+      <Field id={`${id}-body`} label="Add a note" hint="Visible to staff only." error={error}>
         {(p) => <Textarea key={generation} ref={fieldRef} {...p} name="body" rows={3} maxLength={1000} disabled={pending} />}
       </Field>
       <div>
-        <Button type="submit" variant="secondary" disabled={!ready} loading={pending} loadingLabel="Adding the note">
+        <Button type="submit" variant="secondary" disabled={!ready} loading={pending} loadingLabel="Adding note">
           Add note
         </Button>
       </div>

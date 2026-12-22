@@ -16,9 +16,9 @@ export async function setOrderWhatsappUpdates(
   enabled: boolean,
 ): Promise<{ ok: true; whatsappUpdates: boolean } | { ok: false; message: string }> {
   const order = await getOrderForViewer(orderNumber)
-  if (!order) return { ok: false, message: 'We could not find that order.' }
+  if (!order) return { ok: false, message: 'We could not find this order.' }
   if (order.status === 'cancelled' || order.status === 'delivered') {
-    return { ok: false, message: 'There are no more updates to send for this order.' }
+    return { ok: false, message: 'There are no further updates for this order.' }
   }
   await db.update(orders).set({ whatsappUpdates: enabled }).where(eq(orders.id, order.id))
   return { ok: true, whatsappUpdates: enabled }

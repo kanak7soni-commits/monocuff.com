@@ -7,8 +7,8 @@ test.describe('page not found', () => {
     const response = await page.goto('/the-old-autumn-lookbook')
     expect(response?.status()).toBe(404)
     await expect(page).toHaveTitle('Page not found | Stitchford')
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('We can’t find that page')
-    await expect(page.getByText('The link may be out of date, or the page may have moved. Every shirt is still here.')).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Page not found')
+    await expect(page.getByText('The page you are looking for may have moved or is no longer available.')).toBeVisible()
 
     const links = page.getByRole('navigation', { name: 'Helpful links' }).getByRole('link')
     // New in, the first category with shirts in it, tracking and customer care.
@@ -76,7 +76,7 @@ test.describe('platform', () => {
       expect(response.status(), icon.src).toBe(200)
       expect(response.headers()['content-type'], icon.src).toBe('image/png')
     }
-    // A page without a photograph of its own shares the wordmark and "We only make shirts.", as the home page does.
+    // A page without a photograph of its own shares the wordmark and "Shirts for every occasion", as the home page does.
     await expect(page.locator('meta[property="og:image"]')).toHaveAttribute('content', /\/images\/brand\/share\.png$/)
     await expect(page.locator('meta[property="og:image:width"]')).toHaveAttribute('content', '1200')
     await page.goto('/')
@@ -93,7 +93,7 @@ test.describe('platform', () => {
       expect(sitemap).toContain(`${path}</loc>`)
     }
     expect(sitemap).not.toContain('/checkout</loc>')
-    // The shop sells men's shirts only: no women's address, and the home page at / rather than /men.
+    // The shop sells men's clothing only: no women's address, and the home page at / rather than /men.
     expect(sitemap).not.toContain('/women')
     expect(sitemap).not.toContain('/men</loc>')
   })

@@ -7,8 +7,8 @@ import styles from './StatusChip.module.css'
  * in words; the tone only helps the eye.
  *
  * Tones: `attention` (sky: waiting on the office, such as an order to pack), `positive`
- * (madras green: done well), `negative` (bengal red: failed, sold out, money owed back), `progress` (ink: on
- * its way), `neutral` (muted: nothing to do).
+ * (madras green: complete), `negative` (bengal red: failed, out of stock, refund due), `progress` (ink: in
+ * transit), `neutral` (muted: no action needed).
  */
 
 export type ChipTone = 'attention' | 'positive' | 'negative' | 'progress' | 'neutral'
@@ -29,23 +29,23 @@ const STATUSES = {
     paid: ['Paid', 'positive'],
     failed: ['Payment failed', 'negative'],
     refunded: ['Refunded', 'neutral'],
-    partially_refunded: ['Partly refunded', 'neutral'],
+    partially_refunded: ['Partially refunded', 'neutral'],
     cash_on_delivery: ['Cash on delivery', 'neutral'],
     refund_due: ['Refund due', 'negative'],
   },
   /** One payment attempt (an order can have several: a declined card, then UPI). */
   attempt: {
     created: ['Started', 'neutral'],
-    pending: ['Waiting', 'neutral'],
+    pending: ['Pending', 'neutral'],
     captured: ['Paid', 'positive'],
     failed: ['Declined', 'negative'],
-    cancelled: ['Withdrawn', 'neutral'],
-    expired: ['Timed out', 'neutral'],
+    cancelled: ['Cancelled', 'neutral'],
+    expired: ['Expired', 'neutral'],
     refund_due: ['Refund due', 'negative'],
   },
   return: {
     requested: ['Requested', 'attention'],
-    pickup_scheduled: ['Pickup booked', 'attention'],
+    pickup_scheduled: ['Pickup scheduled', 'attention'],
     picked_up: ['Picked up', 'progress'],
     received: ['Received', 'attention'],
     refunded: ['Refunded', 'positive'],
@@ -55,16 +55,16 @@ const STATUSES = {
   stock: {
     in_stock: ['In stock', 'positive'],
     low: ['Low stock', 'attention'],
-    sold_out: ['Sold out', 'negative'],
+    sold_out: ['Out of stock', 'negative'],
   },
   product: {
     draft: ['Draft', 'neutral'],
-    active: ['Active', 'positive'],
+    active: ['Published', 'positive'],
     archived: ['Archived', 'neutral'],
   },
   refund: {
-    pending: ['To pay', 'attention'],
-    processed: ['Paid back', 'positive'],
+    pending: ['Due', 'attention'],
+    processed: ['Paid', 'positive'],
   },
   staff: {
     active: ['Active', 'positive'],
@@ -72,7 +72,7 @@ const STATUSES = {
   },
   /** A message in the outbox: written, and sent once a provider is connected. */
   message: {
-    waiting: ['Not sent yet', 'neutral'],
+    waiting: ['Not sent', 'neutral'],
     sent: ['Sent', 'positive'],
   },
 } as const satisfies Record<string, Record<string, readonly [string, ChipTone]>>
@@ -93,7 +93,7 @@ export function statusOptions<K extends StatusKind>(kind: K): { value: StatusOf<
   return Object.entries(STATUSES[kind]).map(([value, [label]]) => ({ value: value as StatusOf<K>, label }))
 }
 
-/** Stock in words for a size: sold out at 0 or below, low at 3 or fewer (ADMIN.md, Overview). */
+/** Stock in words for a size: out of stock at 0 or below, low at 3 or fewer (ADMIN.md, Overview). */
 export function stockStatus(stock: number, lowAt = 3): StatusOf<'stock'> {
   if (stock <= 0) return 'sold_out'
   return stock <= lowAt ? 'low' : 'in_stock'

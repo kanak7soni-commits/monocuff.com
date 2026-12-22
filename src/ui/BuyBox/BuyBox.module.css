@@ -10,7 +10,7 @@
   min-width: 0;
 }
 
-/* "Photographed in Ink." when the colour chosen has no photographs of its own. */
+/* "Shown in Ink." when the colour chosen has no photographs of its own. */
 .shownIn {
   font-size: var(--fs-small);
   line-height: 1.5;
@@ -93,7 +93,7 @@
   }
 }
 
-/* "See all sizes in the size guide": an underlined text link, a link or a button. */
+/* "View the size guide": an underlined text link, a link or a button. */
 .guideLink {
   align-self: flex-start;
   display: inline-flex;

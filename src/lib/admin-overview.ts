@@ -1,6 +1,6 @@
 /**
  * The office overview's arithmetic and addresses (ADMIN.md, screen 2): the India Standard Time
- * days the figures cover, how a day's orders add up, and the filtered lists each "needs doing"
+ * days the figures cover, how a day's orders add up, and the filtered lists each "Needs attention"
  * list opens. Pure: no request, no database; safe anywhere and unit-tested.
  */
 
@@ -12,7 +12,7 @@ import type { Paise } from './money'
 /** The overview's longer period: today and the six days before it. */
 export const OVERVIEW_DAYS = 7
 
-/** How many items each "needs doing" list shows before "See all". */
+/** How many items each "Needs attention" list shows before "View all". */
 export const OVERVIEW_LIST_SIZE = 5
 
 export interface DayWindow {
@@ -122,11 +122,11 @@ export const OVERVIEW_LINKS = {
   toShip: '/admin/orders?status=packed&sort=placed&dir=asc',
   /** Checkouts waiting for their payment, oldest first. */
   unpaid: '/admin/orders?status=pending_payment&sort=placed&dir=asc',
-  /** Orders with money owed back: a refund to pay, or a payment marked refund due. */
+  /** Orders with a refund due: one recorded and not yet paid, or a payment marked refund due. */
   refundDue: '/admin/orders?payment=refund_due&sort=placed&dir=asc',
-  /** Returns with a pickup booked, earliest pickup first. */
+  /** Returns with a pickup scheduled, earliest pickup first. */
   toPickUp: '/admin/returns?status=pickup_scheduled&sort=pickup&dir=asc',
-  /** Returns asked for without a pickup booked yet. */
+  /** Returns requested without a pickup scheduled yet. */
   requested: '/admin/returns?status=requested&sort=requested&dir=asc',
   /** Returns collected and on their way back, earliest pickup first. */
   toReceive: '/admin/returns?status=picked_up&sort=pickup&dir=asc',

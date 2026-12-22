@@ -23,9 +23,9 @@ export interface PinCheckResult {
 
 /** PIN code lookup for the address form and the product page delivery check. */
 export async function checkPinAction(pin: string): Promise<PinCheckResult> {
-  if (typeof pin !== 'string' || pin.length > 12) return { ok: false, pin: '', message: 'We could not find that PIN code. Please check it.' }
+  if (typeof pin !== 'string' || pin.length > 12) return { ok: false, pin: '', message: 'We could not find this PIN code. Please check it and try again.' }
   const info = lookupPinCode(pin)
-  if (!info) return { ok: false, pin, message: 'We could not find that PIN code. Please check it.' }
+  if (!info) return { ok: false, pin, message: 'We could not find this PIN code. Please check it and try again.' }
   const rules = await getShopRules()
   const [standard, express] = deliveryOptions(info.pin, info.state.code, new Date(), rules)
   return {
@@ -49,6 +49,6 @@ export async function placeOrderAction(input: unknown): Promise<PlaceOrderResult
 }
 
 export async function retryPaymentAction(orderNumber: string, payment: unknown): Promise<PlaceOrderResult> {
-  if (!isOrderNumber(orderNumber)) return { ok: false, message: 'This order can no longer be paid for. Please check your bag.' }
+  if (!isOrderNumber(orderNumber)) return { ok: false, message: 'This order can no longer be paid for. Please review your bag and place a new order.' }
   return retryPayment(orderNumber, payment)
 }

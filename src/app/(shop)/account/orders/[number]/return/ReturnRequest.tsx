@@ -19,7 +19,7 @@ import styles from './return.module.css'
 export interface ReturnLineOption {
   orderLineId: number
   name: string
-  /** "Oxford Shirt", for "Pack the Oxford Shirt…" */
+  /** "Oxford Shirt", for "The courier will collect the Oxford Shirt…" */
   shortName: string
   fabricLine: string
   colourName: string
@@ -35,16 +35,16 @@ export interface ReturnLineOption {
   exchangeSizes: { size: string; label: string }[]
   /** Why there is no exchange, when there is none. */
   exchangeNote: string | null
-  /** Why the line cannot be chosen (already in a return), with a link to follow it. */
+  /** Why the line cannot be chosen (already in a return), with a link to track it. */
   note: { text: string; link: { label: string; href: string } | null } | null
 }
 
 export interface RefundRoute {
-  /** "your card ending 4417", for "₹18,500 to your card ending 4417" */
+  /** "your card ending 4417", for "₹899 to your card ending 4417" */
   destination: string
-  /** "Card ending 4417. Arrives within 5 to 7 working days of the item reaching us." */
+  /** "Your refund will arrive within 5 to 7 working days after we receive the item." */
   detail: string
-  /** "within 5 to 7 working days of the item reaching us" */
+  /** "within 5 to 7 working days after we receive the item" */
   timing: string
 }
 
@@ -163,7 +163,7 @@ export function ReturnRequest(props: ReturnRequestProps) {
   if (open.length === 0 && !done) {
     return (
       <div className={styles.nothing}>
-        <p className={styles.lead}>Every item in this order has been returned or is already on its way back to us.</p>
+        <p className={styles.lead}>All items in this order have been returned or have a return in progress.</p>
         <ul className={styles.items}>
           {lines.map((line) => (
             <li key={line.orderLineId} className={`${styles.item} ${styles.itemDisabled}`}>
@@ -259,7 +259,7 @@ export function ReturnRequest(props: ReturnRequestProps) {
         first ??= `${uid}-reason-${line.orderLineId}`
       }
       if (choice.resolution === 'exchange' && !choice.exchangeSize) {
-        errors[`${line.orderLineId}-size`] = 'Choose the size you would like instead.'
+        errors[`${line.orderLineId}-size`] = 'Choose the new size you would like.'
         first ??= `${uid}-size-${line.orderLineId}`
       }
     }
@@ -290,7 +290,7 @@ export function ReturnRequest(props: ReturnRequestProps) {
         setFormError(result.message)
       }
     } catch {
-      setFormError('We could not book the pickup just now. Please try again.')
+      setFormError('We could not book your pickup. Please try again.')
     } finally {
       setPending(false)
     }
@@ -353,7 +353,7 @@ export function ReturnRequest(props: ReturnRequestProps) {
                       {disabled ? null : (
                         <span className={styles.itemMeta}>
                           Qty <span className="num">{line.available}</span>
-                          {line.available < line.ordered ? ` of ${line.ordered} still to return` : null}
+                          {line.available < line.ordered ? ` of ${line.ordered} available to return` : null}
                         </span>
                       )}
                       {line.note ? (
@@ -370,7 +370,7 @@ export function ReturnRequest(props: ReturnRequestProps) {
                       {line.available > 1 ? (
                         <div className={styles.quantity}>
                           <span className={styles.label} id={`${uid}-qty-${line.orderLineId}`}>
-                            How many to return
+                            Quantity to return
                           </span>
                           <QuantityStepper
                             value={choice.quantity}
@@ -399,7 +399,7 @@ export function ReturnRequest(props: ReturnRequestProps) {
                         id={`${uid}-comment-${line.orderLineId}`}
                         label="Comments"
                         optional
-                        hint="Your notes on fit help us improve the size guide."
+                        hint="Your comments on fit help us to improve our size guide."
                       >
                         {(p) => (
                           <Textarea
@@ -437,14 +437,14 @@ export function ReturnRequest(props: ReturnRequestProps) {
                           title="Exchange for another size"
                           description={
                             line.exchangeSizes.length === 1
-                              ? `Size ${sizeName(line, line.exchangeSizes[0]!.size)} is in stock. We deliver it when we collect the ${line.shortName}.`
-                              : `Sizes ${sizeList(line)} are in stock. We deliver the new size when we collect the ${line.shortName}.`
+                              ? `Size ${sizeName(line, line.exchangeSizes[0]!.size)} is available. The courier will deliver it when collecting the ${line.shortName}.`
+                              : `Sizes ${sizeList(line)} are available. The courier will deliver the new size when collecting the ${line.shortName}.`
                           }
                           disabled={line.exchangeSizes.length === 0}
                           disabledReason={line.exchangeNote ?? undefined}
                         >
                           {choice.resolution === 'exchange' && line.exchangeSizes.length > 1 ? (
-                            <Field id={`${uid}-size-${line.orderLineId}`} label="Size you would like" error={lineErrors[`${line.orderLineId}-size`]}>
+                            <Field id={`${uid}-size-${line.orderLineId}`} label="New size" error={lineErrors[`${line.orderLineId}-size`]}>
                               {(p) => (
                                 <Select
                                   {...p}
@@ -494,7 +494,7 @@ export function ReturnRequest(props: ReturnRequestProps) {
               {props.address.landmark ? `Landmark: ${props.address.landmark}. ` : ''}Mobile <span className="num">{props.address.mobile}</span>.
             </p>
             <p className={styles.muted}>
-              To be collected from another address, <a href={props.helpHref}>chat with us</a>.
+              To change the pickup address, please <a href={props.helpHref}>chat with us on WhatsApp</a>.
             </p>
           </div>
 
@@ -520,10 +520,7 @@ export function ReturnRequest(props: ReturnRequestProps) {
 
           <p className={styles.packing}>
             <Icon name="parcel" className={styles.packingIcon} />
-            <span>
-              Pack {rows.length ? pieces : 'each item'} in {rows.length > 1 || count > 1 ? 'their' : 'its'} original bag with the tags attached. The
-              courier brings the return label.
-            </span>
+            <span>Please pack each item in its original bag, with all tags attached. The courier will bring the return label.</span>
           </p>
         </section>
 
@@ -532,22 +529,22 @@ export function ReturnRequest(props: ReturnRequestProps) {
             <span className={`${styles.step} num`} aria-hidden="true">
               3
             </span>
-            {allExchange ? 'Your exchange' : 'Refund to'}
+            {allExchange ? 'Your exchange' : 'Your refund'}
           </h2>
           {allExchange ? (
             <p className={styles.panel}>
-              The courier hands over{' '}
+              The courier will deliver{' '}
               {exchanges.map((r, i) => (
                 <span key={r.line.orderLineId}>
                   {i > 0 ? ' and ' : ''}size {sizeName(r.line, r.choice.exchangeSize)}
                   {exchanges.length > 1 ? ` of the ${r.line.shortName}` : ''}
                 </span>
               ))}{' '}
-              when they collect {pieces}, at no charge. If the new size does not fit either, call or message customer care within {props.returnDays} days of the first delivery, and we will arrange its return.
+              when collecting {exchanges.length > 1 ? 'the original items' : pieces}, free of charge. If the new size does not fit, please call or message customer care within {props.returnDays} days of the first delivery, and we will arrange its return.
             </p>
           ) : (
             <div className={styles.panel}>
-              <p className={styles.panelTitle}>Your original payment method</p>
+              <p className={styles.panelTitle}>Refund to {refund.destination}</p>
               <p className={styles.muted}>{refund.detail}</p>
             </div>
           )}
@@ -594,7 +591,7 @@ export function ReturnRequest(props: ReturnRequestProps) {
               ))}
             </ul>
           ) : (
-            <p className={styles.summaryEmpty}>Choose the items you want to return.</p>
+            <p className={styles.summaryEmpty}>Choose the items you would like to return.</p>
           )}
           <div className={styles.perforation} aria-hidden="true" />
           <dl className={styles.totals}>
@@ -621,8 +618,8 @@ export function ReturnRequest(props: ReturnRequestProps) {
           {rows.length ? (
             <p className={styles.totalNote}>
               {allExchange
-                ? `${exchanges.map((r) => `Size ${sizeName(r.line, r.choice.exchangeSize)}`).join(' and ')}, delivered when we collect ${pieces}`
-                : `To ${refund.destination}, ${refund.timing}${exchanges.length ? '. The exchange is free' : ''}`}
+                ? `${exchanges.map((r) => `Size ${sizeName(r.line, r.choice.exchangeSize)}`).join(' and ')}, delivered when the courier collects ${pieces}.`
+                : `To ${refund.destination}, ${refund.timing}.${exchanges.length ? ' Exchanges are free.' : ''}`}
             </p>
           ) : null}
           {rows.length && !allExchange && feesNote ? <p className={styles.totalNote}>{feesNote}</p> : null}
@@ -630,10 +627,10 @@ export function ReturnRequest(props: ReturnRequestProps) {
 
         {done ? (
           <div ref={doneRef} tabIndex={-1} role="status" className={styles.done}>
-            <span className={styles.doneTitle}>Pickup requested</span>
+            <span className={styles.doneTitle}>Your pickup is booked</span>
             <span>
-              Return {done.returnNumber}. A {props.carrier} courier collects {pieces} on {done.pickup}, {props.pickupHours}. We have sent the details
-              by SMS to <span className="num">{props.contact.mobile}</span>
+              Your return number is {done.returnNumber}. A {props.carrier} courier will collect {pieces} on {done.pickup}, {props.pickupHours}. We
+              have sent the details by SMS to <span className="num">{props.contact.mobile}</span>
               {props.contact.email ? ` and by email to ${props.contact.email}` : ''}.
             </span>
             <Link href={`/account/orders/${props.orderNumber}`} className={styles.doneLink}>
@@ -648,7 +645,7 @@ export function ReturnRequest(props: ReturnRequestProps) {
             {noneChosen ? (
               <p id={`${uid}-none`} role="alert" className={styles.error}>
                 <Icon name="alert" size={16} />
-                {open.length === 1 ? 'Choose the item you want to return.' : 'Choose the items you want to return.'}
+                {open.length === 1 ? 'Choose the item you would like to return.' : 'Choose at least one item to return.'}
               </p>
             ) : null}
             {formError ? (
@@ -669,14 +666,14 @@ export function ReturnRequest(props: ReturnRequestProps) {
               <span className="num" aria-hidden="true">
                 1
               </span>
-              <span>We confirm the pickup by SMS and by email.</span>
+              <span>We will confirm your pickup by SMS and email.</span>
             </li>
             <li>
               <span className="num" aria-hidden="true">
                 2
               </span>
               <span>
-                A {props.carrier} courier collects the parcel on {pickupLabel}, {props.pickupHours}, and checks the tags at your door.
+                A {props.carrier} courier will collect your parcel on {pickupLabel}, {props.pickupHours}, and check that the tags are attached.
               </span>
             </li>
             <li>
@@ -685,8 +682,8 @@ export function ReturnRequest(props: ReturnRequestProps) {
               </span>
               <span>
                 {allExchange
-                  ? `The courier hands over the new ${exchanges.length > 1 ? 'sizes' : 'size'} at the same visit.`
-                  : `Once the ${count > 1 ? 'items reach' : 'item reaches'} us, we check ${count > 1 ? 'them' : 'it'} within ${props.checkDays} working days and issue your refund.`}
+                  ? `The courier will deliver the new ${exchanges.length > 1 ? 'sizes' : 'size'} at the same time.`
+                  : `We will check the ${count > 1 ? 'items' : 'item'} within ${props.checkDays} working ${props.checkDays === 1 ? 'day' : 'days'} of receiving ${count > 1 ? 'them' : 'it'}, and then issue your refund.`}
               </span>
             </li>
           </ol>

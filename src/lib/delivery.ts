@@ -1,6 +1,6 @@
 /**
- * Delivery promises by PIN code. Standard orders leave on the next working day; express orders
- * (offered only while express is switched on, STITCHFORD.md §5) leave the same day when placed before
+ * Delivery promises by PIN code. Standard orders are dispatched on the next working day; express orders
+ * (offered only while express is switched on, STITCHFORD.md §5) are dispatched the same day when placed before
  * the express cut-off (1 pm IST to start with) and arrive the next working day. Sunday is not a
  * dispatch or delivery day. The rules are the store's live settings (Settings, Delivery and Policies
  * in the office), passed in as `ShopRules` (src/lib/shop-rules.ts), so a courier's serviceability
@@ -55,7 +55,7 @@ function addWorkingDays(start: Date, days: number): Date {
 }
 
 /**
- * The day the parcel leaves us. Standard: the next working day after the order. Express: the same
+ * The day the order is dispatched. Standard: the next working day after the order. Express: the same
  * day when it is placed before the express cut-off on a working day, otherwise the next working day.
  */
 export function dispatchDate(now: Date, rules: Pick<ShopRules, 'expressCutoffHour'>, method: DeliveryMethod = 'standard'): Date {

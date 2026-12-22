@@ -41,8 +41,8 @@ export interface PaymentViewProps {
 /**
  * The live payment page. Polls paymentStatusAction every 3 seconds while the payment is open and
  * the page is visible, counts down to the provider's expiry (measured against the server's clock),
- * moves on to the confirmation once the money is in, and offers "Try again" and other ways to pay
- * when an attempt fails or runs out of time.
+ * moves on to the confirmation once the money is in, and offers "Try again" and other payment
+ * methods when an attempt fails or runs out of time.
  */
 export function PaymentView({ view, testMode, netbankingBanks }: PaymentViewProps) {
   const router = useRouter()
@@ -145,7 +145,7 @@ export function PaymentView({ view, testMode, netbankingBanks }: PaymentViewProp
     startRetry(async () => {
       const result = await retryPaymentAction(view.order.number, payment).catch(() => null)
       if (!result) {
-        setRetryError({ message: 'We could not start the payment just now. Please try again.' })
+        setRetryError({ message: 'We could not start the payment. Please try again.' })
         return
       }
       if (!result.ok) {
@@ -187,7 +187,7 @@ export function PaymentView({ view, testMode, netbankingBanks }: PaymentViewProp
   const amount = <Price amount={view.amount} className={styles.amount} />
   const help = (
     <p className={styles.help}>
-      Need help? <a href={view.whatsappHref}>Chat on WhatsApp</a>
+      Need help? <a href={view.whatsappHref}>Chat with us on WhatsApp</a>
     </p>
   )
   const errorNotice = retryError ? (
@@ -198,7 +198,7 @@ export function PaymentView({ view, testMode, netbankingBanks }: PaymentViewProp
   if (status === 'captured') {
     panel = (
       <Panel headingRef={headingRef} title="Payment received">
-        <p className={styles.p}>Thank you. Taking you to your order confirmation.</p>
+        <p className={styles.p}>Thank you for your payment. You will now be taken to your order confirmation.</p>
         <Link href={`/order/${view.order.number}`} className={styles.textLink}>
           View your order
         </Link>
@@ -206,10 +206,10 @@ export function PaymentView({ view, testMode, netbankingBanks }: PaymentViewProp
     )
   } else if (!orderPayable && failureReason === REPLACED_BY_NEW_ORDER) {
     panel = (
-      <Panel headingRef={headingRef} title="You placed this order again">
+      <Panel headingRef={headingRef} title="This order has been replaced">
         <p className={styles.p}>
-          This payment request has been withdrawn and no money has been taken for order {view.order.number}. Please pay for your newer
-          order instead.
+          You have placed a new order, so this payment request has been cancelled. You have not been charged for order{' '}
+          {view.order.number}. Please continue with your new order.
         </p>
         <div className={styles.actions}>
           <Button href="/checkout" fullWidth>
@@ -221,10 +221,10 @@ export function PaymentView({ view, testMode, netbankingBanks }: PaymentViewProp
     )
   } else if (!orderPayable) {
     panel = (
-      <Panel headingRef={headingRef} title="The time to pay for this order has run out" tone="error">
+      <Panel headingRef={headingRef} title="Your payment session has expired" tone="error">
         <p className={styles.p}>
-          No money has been taken. We have released the items we were holding for you; they are still in your bag, so you can check
-          out again.
+          You have not been charged. Your items are no longer reserved, but they are still in your bag. Please return to checkout to
+          place your order again.
         </p>
         <div className={styles.actions}>
           <Button href="/checkout" fullWidth>
@@ -256,9 +256,9 @@ export function PaymentView({ view, testMode, netbankingBanks }: PaymentViewProp
     )
   } else if (status === 'failed' || status === 'cancelled') {
     panel = (
-      <Panel headingRef={headingRef} title="Your payment did not go through" tone="error">
+      <Panel headingRef={headingRef} title="Your payment was unsuccessful" tone="error">
         <p className={styles.p}>
-          No money has been taken from your account. If your bank shows a deduction, it will be reversed within {view.refundWindow}.
+          You have not been charged. If your bank shows a deduction, it will be reversed within {view.refundWindow}.
         </p>
         <dl className={styles.kv}>
           <div>
@@ -282,7 +282,7 @@ export function PaymentView({ view, testMode, netbankingBanks }: PaymentViewProp
             Try again
           </Button>
           <Button variant="secondary" fullWidth onClick={chooseAnother} disabled={retrying}>
-            Choose another way to pay
+            Choose another payment method
           </Button>
         </div>
         {help}
@@ -290,8 +290,8 @@ export function PaymentView({ view, testMode, netbankingBanks }: PaymentViewProp
     )
   } else if (status === 'expired') {
     panel = (
-      <Panel headingRef={headingRef} title={view.method === 'upi' ? 'The time to approve this payment has run out' : 'This payment has timed out'} tone="error">
-        <p className={styles.p}>No money has been taken. You can try again, or choose another way to pay.</p>
+      <Panel headingRef={headingRef} title={view.method === 'upi' ? 'This payment request has expired' : 'This payment has timed out'} tone="error">
+        <p className={styles.p}>You have not been charged. Please try again or choose another payment method.</p>
         <dl className={styles.kv}>
           <div>
             <dt>Amount</dt>
@@ -308,7 +308,7 @@ export function PaymentView({ view, testMode, netbankingBanks }: PaymentViewProp
             Try again
           </Button>
           <Button variant="secondary" fullWidth onClick={chooseAnother} disabled={retrying}>
-            Choose another way to pay
+            Choose another payment method
           </Button>
         </div>
         {help}
@@ -324,7 +324,7 @@ export function PaymentView({ view, testMode, netbankingBanks }: PaymentViewProp
             <dd>{view.upiId}</dd>
           </div>
           <div>
-            <dt>Amount</dt>
+            <dt>Amount payable</dt>
             <dd className={styles.strong}>{amount}</dd>
           </div>
           <div>
@@ -332,11 +332,11 @@ export function PaymentView({ view, testMode, netbankingBanks }: PaymentViewProp
             <dd>{view.payee}</dd>
           </div>
         </dl>
-        <Countdown secondsLeft={secondsLeft} label="left to approve" />
+        <Countdown secondsLeft={secondsLeft} label="remaining" />
         <p className={styles.p}>Open your UPI app, check the request and enter your UPI PIN.</p>
         <div className={styles.actions}>
           <Button variant="secondary" fullWidth onClick={chooseAnother}>
-            Cancel and choose another way to pay
+            Choose another payment method
           </Button>
         </div>
       </Panel>
@@ -348,7 +348,7 @@ export function PaymentView({ view, testMode, netbankingBanks }: PaymentViewProp
         title={<>Scan to pay {amount}</>}
         centred
       >
-        <p className={`${styles.p} ${styles.muted} ${styles.left}`}>Paying {view.payee}</p>
+        <p className={`${styles.p} ${styles.muted} ${styles.left}`}>Payee: {view.payee}</p>
         <svg
           viewBox={`0 0 ${view.qr.viewBox} ${view.qr.viewBox}`}
           width="198"
@@ -367,7 +367,7 @@ export function PaymentView({ view, testMode, netbankingBanks }: PaymentViewProp
         </div>
         <div className={styles.actions}>
           <Button variant="secondary" fullWidth onClick={chooseAnother}>
-            Choose another way to pay
+            Choose another payment method
           </Button>
         </div>
       </Panel>
@@ -383,7 +383,7 @@ export function PaymentView({ view, testMode, netbankingBanks }: PaymentViewProp
         </div>
         <dl className={styles.kv}>
           <div>
-            <dt>Amount</dt>
+            <dt>Amount payable</dt>
             <dd className={styles.strong}>{amount}</dd>
           </div>
           <div>
@@ -393,17 +393,17 @@ export function PaymentView({ view, testMode, netbankingBanks }: PaymentViewProp
         </dl>
         <div className={styles.stack}>
           <p className={styles.p}>This usually takes less than 2 minutes. Please do not close or refresh this page.</p>
-          <p className={`${styles.p} ${styles.muted} ${styles.small}`}>Your items are held for you until the payment is confirmed.</p>
+          <p className={`${styles.p} ${styles.muted} ${styles.small}`}>Your items are reserved while your payment is being confirmed.</p>
         </div>
         {view.hostedPageUrl ? (
           <p className={styles.small}>
-            Left the payment page before finishing?{' '}
+            If you did not complete the payment,{' '}
             <a href={view.hostedPageUrl} className={styles.textLink}>
-              Return to the secure payment page
-            </a>
-            , or{' '}
+              return to the secure payment page
+            </a>{' '}
+            or{' '}
             <button type="button" className={styles.inlineButton} onClick={chooseAnother}>
-              choose another way to pay
+              choose another payment method
             </button>
             .
           </p>
@@ -419,7 +419,7 @@ export function PaymentView({ view, testMode, netbankingBanks }: PaymentViewProp
         <div className={styles.intro}>
           <h1 className={styles.title}>Payment</h1>
           <p className={styles.lead}>
-            {itemCountLabel(view.order.itemCount)}, delivering to {view.order.city} <span className="num">{view.order.pin}</span> on{' '}
+            {itemCountLabel(view.order.itemCount)} for delivery to {view.order.city} <span className="num">{view.order.pin}</span> on{' '}
             {view.order.arrives}
           </p>
         </div>
@@ -437,8 +437,8 @@ export function PaymentView({ view, testMode, netbankingBanks }: PaymentViewProp
                 Test payment
               </h2>
               <p className={styles.small}>
-                This shop is in test mode and no money moves. Approve or decline here, as you would in your{' '}
-                {view.method === 'upi' ? 'UPI app' : 'bank’s page'}.
+                Test mode is on, so you will not be charged. Approve or decline the payment here, as you would{' '}
+                {view.method === 'upi' ? 'in your UPI app' : 'on your bank’s page'}.
               </p>
               <div className={styles.testActions}>
                 <Button variant="secondary" onClick={() => test('approve')} loading={testing} loadingLabel="Approving">
@@ -491,7 +491,7 @@ function Panel({
   )
 }
 
-/** "4:52 left to approve" with the remaining time as a bar; says so once when a minute is left. */
+/** "4:52 remaining", with the time left as a bar; says so once when a minute is left. */
 function Countdown({ secondsLeft, label, prefix, quiet = false }: { secondsLeft: number | null; label: string; prefix?: string; quiet?: boolean }) {
   if (secondsLeft === null) return null
   const [minutes, seconds] = formatCountdown(secondsLeft).split(':')
@@ -520,13 +520,13 @@ function Countdown({ secondsLeft, label, prefix, quiet = false }: { secondsLeft:
         <div className={styles.barFill} style={{ width: `${share * 100}%` }} />
       </div>
       <span className="visually-hidden" aria-live="polite">
-        {secondsLeft <= 60 && secondsLeft > 50 ? 'Less than a minute left to approve the payment.' : ''}
+        {secondsLeft <= 60 && secondsLeft > 50 ? 'Less than one minute remaining to approve the payment.' : ''}
       </span>
     </div>
   )
 }
 
-/** Another way to pay for the same order: UPI, card or net banking (cash on delivery is for new orders only). */
+/** Another payment method for the same order: UPI, card or net banking (cash on delivery is for new orders only). */
 function ChooseAnother({
   view,
   netbankingBanks,
@@ -568,7 +568,7 @@ function ChooseAnother({
   else if (error?.field) errors[error.field] = error.message
 
   return (
-    <Panel headingRef={headingRef} title="Choose another way to pay">
+    <Panel headingRef={headingRef} title="Choose another payment method">
       <PaymentOptions
         value={{ ...state, method }}
         onChange={(next) => {
@@ -580,7 +580,7 @@ function ChooseAnother({
         netbankingBanks={netbankingBanks}
         errors={errors}
         idPrefix="retry"
-        legend={<span className="visually-hidden">How you would like to pay</span>}
+        legend={<span className="visually-hidden">Payment method</span>}
         rules={view.rules}
       />
       {error && !error.field ? <Notice tone="error">{error.message}</Notice> : null}

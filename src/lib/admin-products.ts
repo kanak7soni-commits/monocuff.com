@@ -51,7 +51,7 @@ const priceField = (missing: string) =>
     .transform((value, ctx) => {
       const paise = parseRupees(value)
       if (paise == null) {
-        ctx.addIssue({ code: 'custom', message: 'Enter whole rupees in figures, for example 1,199.' })
+        ctx.addIssue({ code: 'custom', message: 'Enter a whole number of rupees, for example 1,199.' })
         return z.NEVER
       }
       if (paise < 100) {
@@ -77,11 +77,11 @@ export const priceSchema = z
         if (!value) return null
         const paise = parseRupees(value)
         if (paise == null) {
-          ctx.addIssue({ code: 'custom', message: 'Enter whole rupees in figures, for example 899, or leave it empty.' })
+          ctx.addIssue({ code: 'custom', message: 'Enter a whole number of rupees, for example 899, or leave this field blank.' })
           return z.NEVER
         }
         if (paise < 100) {
-          ctx.addIssue({ code: 'custom', message: 'Enter an amount of at least ₹1, or leave it empty.' })
+          ctx.addIssue({ code: 'custom', message: 'Enter an amount of at least ₹1, or leave this field blank.' })
           return z.NEVER
         }
         return paise
@@ -135,7 +135,7 @@ export function lines(text: string): string[] {
 /* ───────────────────────── Sides ───────────────────────── */
 
 /**
- * The side a product is stored with. The shop sells men's shirts only (design/STITCHFORD.md §3): the
+ * The side a product is stored with. The shop sells men's clothing (design/STITCHFORD.md §3): the
  * office writes 'men' and offers no other; the other values stay readable so older rows still load.
  */
 export type ProductSide = 'women' | 'men' | 'unisex'
@@ -172,8 +172,8 @@ export const sizeSchema = z
   .string()
   .trim()
   .min(1, 'Enter the size, for example M or 3XL.')
-  .max(12, 'Keep a size to 12 characters, for example XL or 3XL.')
-  .regex(SIZE_PATTERN, 'Use letters and figures only, for example M, 3XL or 40.')
+  .max(12, 'Keep the size to 12 characters, for example XL or 3XL.')
+  .regex(SIZE_PATTERN, 'Use letters and numbers only, for example M, 3XL or 40.')
 
 /** "S, M, L, XL" → ["S", "M", "L", "XL"]. */
 export function sizeList(text: string): string[] {
@@ -186,15 +186,15 @@ export function sizeList(text: string): string[] {
 /** The swatch colour a new colour starts with: indigo, the house's ink. */
 export const DEFAULT_SWATCH = '#22273A'
 
-/** "#22273A" (upper case, six figures). */
+/** "#22273A" (upper case, six digits). */
 export const HEX_PATTERN = /^#[0-9A-Fa-f]{6}$/
 
 export const colourSchema = z.object({
-  name: z.string().trim().min(1, 'Enter the colour’s name, for example Sky.').max(30, 'Keep a colour’s name to 30 characters.'),
+  name: z.string().trim().min(1, 'Enter the colour name, for example Sky.').max(30, 'Keep the colour name to 30 characters.'),
   hex: z
     .string()
     .trim()
-    .regex(HEX_PATTERN, 'Choose the colour, or type it as # and six figures, for example #BFD3E6.')
+    .regex(HEX_PATTERN, 'Choose a colour or enter its code, for example #BFD3E6.')
     .transform((v) => v.toUpperCase()),
 })
 
@@ -205,7 +205,7 @@ export const skuSchema = z
   .toUpperCase()
   .min(3, 'Enter the SKU, for example OX-101-02-M.')
   .max(40, 'Keep the SKU to 40 characters.')
-  .regex(/^[A-Z0-9][A-Z0-9._/-]*$/, 'Use capital letters, figures and hyphens only, for example OX-101-02-M.')
+  .regex(/^[A-Z0-9][A-Z0-9._/-]*$/, 'Use capital letters, numbers and hyphens only, for example OX-101-02-M.')
 
 /** The SKU the shop gives a new size: style code, the colour's place (01, 02…) and the size. */
 export function skuFor(styleCode: string, colourIndex: number, size: string): string {
@@ -217,8 +217,8 @@ export type CareSymbolKey = CareInstruction['symbol']
 
 /**
  * The ISO care symbols the care label can show, with the words they usually take, in the order a
- * care label reads (wash, bleach, dry, iron, professional care). The shirt set comes first; hand
- * washing, a cool iron, dry cleaning and "do not wash" stay for the odd piece that needs them.
+ * care label reads (wash, bleach, dry, iron, professional care). Hand washing, a cool iron, dry
+ * cleaning and "do not wash" are there for the products that need them.
  */
 export const CARE_SYMBOLS: readonly { symbol: CareSymbolKey; label: string }[] = [
   { symbol: 'machine-wash-30', label: 'Machine wash at 30 °C' },
@@ -234,7 +234,7 @@ export const CARE_SYMBOLS: readonly { symbol: CareSymbolKey; label: string }[] =
   { symbol: 'dry-clean', label: 'Dry clean only' },
 ]
 
-/** The woven label a product may carry on its card (Low stock and Sale are added by the shop). */
+/** The badge a product may show on its card (Low stock and Sale are added by the shop). */
 export const PRODUCT_LABELS = ['New season', 'Bestseller'] as const
 
 const MONTHS = 'January|February|March|April|May|June|July|August|September|October|November|December'
@@ -245,7 +245,7 @@ const monthAndYear = z
   .trim()
   .optional()
   .transform((v) => v || undefined)
-  .refine((v) => v === undefined || new RegExp(`^(${MONTHS}) \\d{4}$`).test(v), 'Write the month and year, for example September 2026.')
+  .refine((v) => v === undefined || new RegExp(`^(${MONTHS}) \\d{4}$`).test(v), 'Enter the month and year, for example September 2026.')
 
 /* ───────────────────────── The product's details ───────────────────────── */
 
@@ -303,23 +303,23 @@ const requiredText = (min: number, max: number, missing: string, what: string) =
 
 export const productDetailsSchema = z
   .object({
-    name: requiredText(2, 80, 'Enter the product’s name, for example The Oxford Shirt.', 'the name'),
+    name: requiredText(2, 80, 'Enter the product name, for example The Oxford Shirt.', 'the name'),
     fabricLine: requiredText(2, 80, 'Enter the fabric line, for example in Oxford cotton.', 'the fabric line'),
-    // Every product is a men's shirt: the form sends no side, and nothing else is accepted.
-    side: z.literal('men', { error: 'Every product is for men.' }).default('men'),
+    // Every product is men's clothing: the form sends no side, and nothing else is accepted.
+    side: z.literal('men', { error: 'Products can only be added to the men’s range.' }).default('men'),
     categoryId: z.coerce.number({ error: 'Choose a category.' }).int().positive('Choose a category.'),
     fabricId: optionalId('Choose a fabric from the list, or None.'),
-    summary: requiredText(20, 300, 'Write a sentence of at least 20 characters that sums up the shirt.', 'the summary'),
+    summary: requiredText(20, 300, 'Enter a summary of at least 20 characters.', 'the summary'),
     description: z
       .array(z.string().max(1200, 'Keep each paragraph to 1,200 characters.'))
-      .min(1, 'Write at least one paragraph for the Description.')
-      .max(6, 'Keep the Description to 6 paragraphs.'),
-    features: z.array(z.string().max(160, 'Keep each point to 160 characters.')).max(10, 'List 10 points at most.'),
+      .min(1, 'Enter a description.')
+      .max(6, 'Keep the description to 6 paragraphs.'),
+    features: z.array(z.string().max(160, 'Keep each feature to 160 characters.')).max(10, 'Enter up to 10 features.'),
     composition: requiredText(3, 200, 'Enter the composition, for example 100% cotton.', 'the composition'),
-    outer: optionalText(200, 'the outer fabric'),
+    outer: optionalText(200, 'the fabric details'),
     lining: optionalText(120, 'the lining'),
     care: z
-      .array(z.object({ symbol: z.enum(CARE_SYMBOLS.map((c) => c.symbol) as [CareSymbolKey, ...CareSymbolKey[]]), label: z.string().trim().min(2, 'Write the instruction in words.').max(80, 'Keep each instruction to 80 characters.') }))
+      .array(z.object({ symbol: z.enum(CARE_SYMBOLS.map((c) => c.symbol) as [CareSymbolKey, ...CareSymbolKey[]]), label: z.string().trim().min(2, 'Enter the care instruction.').max(80, 'Keep each instruction to 80 characters.') }))
       .max(CARE_SYMBOLS.length),
     careNote: optionalText(400, 'the care note'),
     countryOfOrigin: requiredText(2, 60, 'Enter the country of origin, for example India.', 'the country'),
@@ -331,8 +331,8 @@ export const productDetailsSchema = z
       .toUpperCase()
       .min(2, 'Enter the style code, for example OX-101.')
       .max(20, 'Keep the style code to 20 characters.')
-      .regex(/^[A-Z0-9][A-Z0-9-]*$/, 'Use figures, capital letters and hyphens only, for example OX-101.'),
-    sizeSystem: z.enum(SIZE_SYSTEM_VALUES, { error: 'Choose how the sizes are measured.' }),
+      .regex(/^[A-Z0-9][A-Z0-9-]*$/, 'Use capital letters, numbers and hyphens only, for example OX-101.'),
+    sizeSystem: z.enum(SIZE_SYSTEM_VALUES, { error: 'Choose a size system.' }),
     fit: optionalText(300, 'the fit note'),
     guideNote: optionalText(300, 'the size guide note'),
     modelHeight: optionalNumber('Enter the height in whole centimetres, for example 177.').refine(
@@ -344,62 +344,62 @@ export const productDetailsSchema = z
       .trim()
       .optional()
       .transform((v) => v || undefined),
-    modelNote: optionalText(200, 'the note on the model'),
+    modelNote: optionalText(200, 'the note'),
     measurements: z
       .array(
         z.object({
-          label: z.string().trim().min(2, 'Name the measurement, for example Chest, laid flat.').max(60, 'Keep the name to 60 characters.'),
+          label: z.string().trim().min(2, 'Enter the name of the measurement, for example Chest, laid flat.').max(60, 'Keep the name to 60 characters.'),
           point: z
             .string()
             .trim()
             .toUpperCase()
-            .regex(/^[A-Z]$/, 'Use the letter on the drawing, A to Z.'),
+            .regex(/^[A-Z]$/, 'Enter the letter shown on the technical drawing, A to Z.'),
           bySize: z.record(
             z.string(),
             z
-              .number({ error: 'Enter centimetres in figures, for example 56 or 56.5.' })
-              .positive('Enter centimetres above 0.')
-              .max(300, 'Enter 300 cm or less.'),
+              .number({ error: 'Enter the measurement in centimetres, for example 56 or 56.5.' })
+              .positive('Enter a measurement of more than 0 cm.')
+              .max(300, 'Enter a measurement of 300 cm or less.'),
           ),
         })
-        // A named row with no figures would show an empty line in the size guide.
-        .refine((m) => Object.keys(m.bySize).length > 0, { path: ['label'], message: 'Enter the measurement in at least one size, or empty the row.' }),
+        // A named row with no measurements would show an empty line in the size guide.
+        .refine((m) => Object.keys(m.bySize).length > 0, { path: ['label'], message: 'Enter the measurement for at least one size, or clear the row.' }),
       )
-      .max(6, 'Six measurements at most.'),
+      .max(6, 'Enter up to 6 measurements.'),
     hsn: z
       .string({ error: 'Enter the HSN code, for example 62052000.' })
       .trim()
-      .regex(/^\d{4}(?:\d{2}){0,2}$/, 'Enter the 4, 6 or 8-figure HSN code, for example 62052000.'),
-    gstKind: z.enum(['apparel', 'fixed'], { error: 'Choose how GST is charged.' }),
-    gstRate: optionalNumber('Enter the GST rate in whole per cent, for example 18.'),
+      .regex(/^\d{4}(?:\d{2}){0,2}$/, 'Enter a 4, 6 or 8-digit HSN code, for example 62052000.'),
+    gstKind: z.enum(['apparel', 'fixed'], { error: 'Choose a GST rate.' }),
+    gstRate: optionalNumber('Enter the GST rate as a whole number, for example 18.'),
     label: z
       .enum(['', ...PRODUCT_LABELS])
       .optional()
       .transform((v) => v || null),
     isNew: z.boolean(),
-    completeTheLook: z.array(z.string().regex(SLUG_PATTERN, 'Choose a shirt from the list.')).max(4, 'Choose 4 shirts at most.'),
+    completeTheLook: z.array(z.string().regex(SLUG_PATTERN, 'Choose a product from the list.')).max(4, 'Choose up to 4 products.'),
   })
   .superRefine((value, ctx) => {
     if (value.gstKind === 'fixed' && (value.gstRate === undefined || !Number.isInteger(value.gstRate) || value.gstRate < 0 || value.gstRate > 40)) {
-      ctx.addIssue({ code: 'custom', path: ['gstRate'], message: 'Enter the GST rate in whole per cent, for example 18.' })
+      ctx.addIssue({ code: 'custom', path: ['gstRate'], message: 'Enter the GST rate as a whole number, for example 18.' })
     }
     if (value.modelSize && value.modelHeight === undefined) {
-      ctx.addIssue({ code: 'custom', path: ['modelHeight'], message: 'Enter the model’s height, or leave the size empty too.' })
+      ctx.addIssue({ code: 'custom', path: ['modelHeight'], message: 'Enter the model’s height, or clear the size.' })
     }
     if (value.modelHeight !== undefined && !value.modelSize) {
       ctx.addIssue({ code: 'custom', path: ['modelSize'], message: 'Choose the size the model wears.' })
     }
     const points = value.measurements.map((m) => m.point)
     points.forEach((point, index) => {
-      if (points.indexOf(point) !== index) ctx.addIssue({ code: 'custom', path: ['measurements', index, 'point'], message: `Point ${point} is used twice.` })
+      if (points.indexOf(point) !== index) ctx.addIssue({ code: 'custom', path: ['measurements', index, 'point'], message: `Letter ${point} is used twice. Use each letter only once.` })
     })
     if (new Set(value.completeTheLook).size !== value.completeTheLook.length) {
-      ctx.addIssue({ code: 'custom', path: ['completeTheLook'], message: 'Choose each shirt once.' })
+      ctx.addIssue({ code: 'custom', path: ['completeTheLook'], message: 'Choose each product only once.' })
     }
     // Legal Metrology: goods made in India declare the month of manufacture, imported goods the
     // month of import; one product is one or the other.
     if (value.manufactureMonth && value.importMonth) {
-      ctx.addIssue({ code: 'custom', path: ['importMonth'], message: 'Fill in the month of manufacture or the month of import, not both.' })
+      ctx.addIssue({ code: 'custom', path: ['importMonth'], message: 'Enter either the month of manufacture or the month of import, not both.' })
     }
   })
 export type ProductDetailsInput = z.output<typeof productDetailsSchema>
@@ -501,8 +501,8 @@ export const newProductSchema = z.object({
     .toLowerCase()
     .min(2, 'Enter the web address, for example the-oxford-shirt.')
     .max(80, 'Keep the web address to 80 characters.')
-    .regex(SLUG_PATTERN, 'Use lower-case letters, figures and single hyphens, for example the-oxford-shirt.')
-    .refine((slug) => !RESERVED_SLUGS.includes(slug), 'This address is used by the office. Choose another, for example the product’s name.'),
+    .regex(SLUG_PATTERN, 'Use lower-case letters, numbers and single hyphens, for example the-oxford-shirt.')
+    .refine((slug) => !RESERVED_SLUGS.includes(slug), 'This web address is reserved. Please choose another, for example the product’s name.'),
   colourName: colourSchema.shape.name,
   colourHex: colourSchema.shape.hex,
   sizes: z
@@ -514,16 +514,16 @@ export const newProductSchema = z.object({
       for (const size of list) {
         const checked = sizeSchema.safeParse(size)
         if (!checked.success) {
-          ctx.addIssue({ code: 'custom', message: `${size}: ${checked.error.issues[0]?.message ?? 'not a size'}` })
+          ctx.addIssue({ code: 'custom', message: `${size}: ${checked.error.issues[0]?.message ?? 'Enter a valid size.'}` })
           return z.NEVER
         }
       }
       if (new Set(list.map((s) => s.toUpperCase())).size !== list.length) {
-        ctx.addIssue({ code: 'custom', message: 'Enter each size once.' })
+        ctx.addIssue({ code: 'custom', message: 'Enter each size only once.' })
         return z.NEVER
       }
       if (list.length > 12) {
-        ctx.addIssue({ code: 'custom', message: 'Twelve sizes at most.' })
+        ctx.addIssue({ code: 'custom', message: 'Enter up to 12 sizes.' })
         return z.NEVER
       }
       return list
@@ -537,10 +537,10 @@ export type ImageRole = (typeof IMAGE_ROLES)[number]
 
 /** What each photograph is for, in the words staff choose from. */
 export const IMAGE_ROLE_LABELS: Record<ImageRole, string> = {
-  main: 'Main: on cards and first in the gallery',
-  alternate: 'Second view: on cards when a pointer rests on them',
+  main: 'Main photograph (product cards and first in the gallery)',
+  alternate: 'Second view (shown when hovering over a product card)',
   gallery: 'Gallery',
-  detail: 'Close-up: the collar, a cuff or the cloth',
+  detail: 'Close-up (collar, cuff or fabric)',
   flat: 'Technical drawing',
 }
 
@@ -590,12 +590,12 @@ export function altTextProblem(alt: string): string | null {
   const text = alt.trim()
   if (!text) return 'Describe what the photograph shows, for example: The Oxford Shirt in sky, laid flat, seen from the front.'
   if (/\.(jpe?g|png|webp|gif|heic)$/i.test(text) || /^(img|dsc|pxl|photo|image)[\s_-]*\d+/i.test(text)) {
-    return 'Describe what the photograph shows rather than its file name.'
+    return 'Enter a description of the photograph, not its file name.'
   }
   if (/^(an? )?(image|photo|photograph|picture|product( image| photo)?)( of)?\.?$/i.test(text)) {
-    return 'Say what is in the photograph: the shirt, its colour and the view.'
+    return 'Describe the product, its colour and the view.'
   }
-  if (text.length < 15) return 'Describe the photograph in a little more detail: the shirt, its colour and the view.'
+  if (text.length < 15) return 'Add more detail, such as the product, its colour and the view.'
   if (text.length > 300) return 'Keep the description to 300 characters.'
   return null
 }
@@ -614,7 +614,7 @@ export const imageDetailsSchema = z.object({
     .max(200, 'Keep the caption to 200 characters.')
     .optional()
     .transform((v) => v || null),
-  role: z.enum(IMAGE_ROLES, { error: 'Choose what the photograph is for.' }),
+  role: z.enum(IMAGE_ROLES, { error: 'Choose how the photograph is used.' }),
   colourId: optionalId('Choose one of the product’s colours, or All colours.'),
 })
 export type ImageDetailsInput = z.output<typeof imageDetailsSchema>
@@ -623,12 +623,12 @@ export type ImageDetailsInput = z.output<typeof imageDetailsSchema>
 
 export type ProductStatus = 'draft' | 'active' | 'archived'
 
-/** What stands in the way of putting a product in the shop, in words; empty when it can go in. */
+/** What a product needs before it can be published, in words; empty when it can be. */
 export function publishProblems(product: { hasMainImage: boolean; stockTotal: number; sizes: number; colours: number }): string[] {
   const problems: string[] = []
   if (!product.hasMainImage) problems.push('Add a main photograph.')
   if (!product.colours || !product.sizes) problems.push('Add a colour and its sizes.')
-  else if (product.stockTotal <= 0) problems.push('Put at least one size in stock.')
+  else if (product.stockTotal <= 0) problems.push('Add stock for at least one size.')
   return problems
 }
 
@@ -639,18 +639,18 @@ export const STOCK_REASON_LABELS: Record<string, string> = {
   received: 'Received',
   correction: 'Stock count',
   damaged: 'Damaged or lost',
-  returned: 'Returned by a customer',
-  exchange: 'Sent as an exchange',
+  returned: 'Customer return',
+  exchange: 'Exchange',
   order: 'Sold',
   order_cancelled: 'Order cancelled',
-  order_expired: 'Order not paid in time',
+  order_expired: 'Unpaid order expired',
 }
 
 /** The changes staff make by hand. Each says which way the stock goes, so a sign can never be typed wrong. */
 export const ADJUST_REASONS = [
-  { value: 'received', label: 'Received', quantityLabel: 'Pieces received', hint: 'Adds to the stock.' },
-  { value: 'damaged', label: 'Damaged or lost', quantityLabel: 'Pieces damaged or lost', hint: 'Takes them out of the stock.' },
-  { value: 'count', label: 'Stock count', quantityLabel: 'Pieces counted on the shelf', hint: 'Sets the stock to the number counted.' },
+  { value: 'received', label: 'Received', quantityLabel: 'Quantity received', hint: 'Added to the current stock.' },
+  { value: 'damaged', label: 'Damaged or lost', quantityLabel: 'Quantity damaged or lost', hint: 'Removed from the current stock.' },
+  { value: 'count', label: 'Stock count', quantityLabel: 'Quantity counted', hint: 'Replaces the current stock.' },
 ] as const
 export type AdjustReason = (typeof ADJUST_REASONS)[number]['value']
 
@@ -659,12 +659,12 @@ export const MAX_STOCK = 9999
 export const stockAdjustSchema = z
   .object({
     variantId: z.coerce.number({ error: 'Please reload the page.' }).int('Please reload the page.').positive('Please reload the page.'),
-    reason: z.enum(['received', 'damaged', 'count'], { error: 'Choose why the stock is changing.' }),
+    reason: z.enum(['received', 'damaged', 'count'], { error: 'Choose a reason.' }),
     quantity: z
-      .string({ error: 'Enter the number of pieces.' })
+      .string({ error: 'Enter the quantity.' })
       .trim()
-      .min(1, 'Enter the number of pieces.')
-      .regex(/^\d{1,4}$/, 'Enter a whole number of pieces, for example 3.')
+      .min(1, 'Enter the quantity.')
+      .regex(/^\d{1,4}$/, 'Enter a whole number, for example 3.')
       .transform(Number),
     /** The stock the form showed, for a count: refused if it has changed since (an order came in). */
     expected: z
@@ -679,8 +679,8 @@ export const stockAdjustSchema = z
       .transform((v) => v || null),
   })
   .superRefine((value, ctx) => {
-    if (value.reason !== 'count' && value.quantity < 1) ctx.addIssue({ code: 'custom', path: ['quantity'], message: 'Enter at least 1 piece.' })
-    if (value.quantity > MAX_STOCK) ctx.addIssue({ code: 'custom', path: ['quantity'], message: 'Enter 9,999 pieces or fewer.' })
+    if (value.reason !== 'count' && value.quantity < 1) ctx.addIssue({ code: 'custom', path: ['quantity'], message: 'Enter a quantity of 1 or more.' })
+    if (value.quantity > MAX_STOCK) ctx.addIssue({ code: 'custom', path: ['quantity'], message: 'Enter a quantity of 9,999 or less.' })
   })
 export type StockAdjustInput = z.output<typeof stockAdjustSchema>
 

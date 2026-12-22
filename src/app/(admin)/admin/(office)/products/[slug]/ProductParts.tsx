@@ -46,7 +46,7 @@ export function PriceForm({
   salePrice: Paise | null
   /** The "was" price shown beside the sale price now, or once it is published. */
   priorPrice: Paise | null
-  /** The lowest price it was offered at in the last 30 days; null when it was not in the shop. */
+  /** The lowest price it was offered at in the last 30 days; null when it was not published. */
   lowest: Paise | null
   inShop: boolean
 }) {
@@ -75,7 +75,7 @@ export function PriceForm({
     <form onSubmit={form.onSubmit} noValidate className={styles.stack} aria-label="Price">
       <input type="hidden" name="product" value={slug} />
       <div className={styles.pair}>
-        <Field id={`${id}-price`} label="Price" hint="The MRP, in rupees with GST." error={form.errors.price}>
+        <Field id={`${id}-price`} label="Price" hint="The MRP in rupees, including GST." error={form.errors.price}>
           {(field) => (
             <TextInput
               {...field}
@@ -90,7 +90,7 @@ export function PriceForm({
             />
           )}
         </Field>
-        <Field id={`${id}-sale`} label="Sale price" optional hint="Leave empty when it is not reduced." error={form.errors.salePrice}>
+        <Field id={`${id}-sale`} label="Sale price" optional hint="Leave blank if the product is not on sale." error={form.errors.salePrice}>
           {(field) => (
             <TextInput
               {...field}
@@ -152,7 +152,7 @@ export function MoveButtons({
       try {
         result = await action(null, data)
       } catch {
-        result = { ok: false, message: 'That did not go through. Please check your connection and try again.' }
+        result = { ok: false, message: 'Your changes could not be saved. Please check your connection and try again.' }
       }
       if (result.message) toast({ message: result.message, tone: result.ok ? 'success' : 'info' })
     })
@@ -177,7 +177,7 @@ export interface ColourItem {
   hex: string
 }
 
-/** The product's colours in order: rename (name and swatch colour) and move each. */
+/** The product's colours in order: edit (name and swatch colour) and move each. */
 export function ColourList({ slug, colours, editable }: { slug: string; colours: ColourItem[]; editable: boolean }) {
   return (
     <ul className={styles.list} aria-label="Colours">
@@ -203,7 +203,7 @@ function ColourRow({ slug, colour, editable, first, last }: { slug: string; colo
           {editable ? (
             <span className={styles.rowActions}>
               <Button variant="text" onClick={() => setEditing(true)}>
-                Rename<span className="visually-hidden"> {colour.name}</span>
+                Edit<span className="visually-hidden"> {colour.name}</span>
               </Button>
               <MoveButtons action={moveColourAction} fields={{ product: slug, colourId: String(colour.id) }} label={colour.name} first={first} last={last} />
             </span>
@@ -227,10 +227,10 @@ export function ColourForm({ slug, colour, onDone }: { slug: string; colour?: Co
     },
   })
   return (
-    <form onSubmit={form.onSubmit} noValidate className={styles.inlineForm} aria-label={colour ? `Rename ${colour.name}` : 'Add a colour'}>
+    <form onSubmit={form.onSubmit} noValidate className={styles.inlineForm} aria-label={colour ? `Edit ${colour.name}` : 'Add colour'}>
       <input type="hidden" name="product" value={slug} />
       {colour ? <input type="hidden" name="colourId" value={colour.id} /> : null}
-      <Field id={`${id}-name`} label={colour ? 'Name' : 'New colour'} hint={colour ? undefined : 'Every size is added in it, at no stock.'} error={form.errors.name}>
+      <Field id={`${id}-name`} label={colour ? 'Name' : 'New colour'} hint={colour ? undefined : 'Added in every size, with 0 in stock.'} error={form.errors.name}>
         {(field) => <TextInput {...field} name="name" defaultValue={colour?.name} maxLength={30} autoComplete="off" disabled={form.pending} autoFocus={Boolean(colour)} />}
       </Field>
       <Field id={`${id}-hex`} label="Swatch colour" error={form.errors.hex}>
@@ -311,13 +311,13 @@ export function SizeForm({ slug, from, onDone }: { slug: string; from?: string; 
     },
   })
   return (
-    <form onSubmit={form.onSubmit} noValidate className={styles.inlineForm} aria-label={from ? `Rename size ${from}` : 'Add a size'}>
+    <form onSubmit={form.onSubmit} noValidate className={styles.inlineForm} aria-label={from ? `Rename size ${from}` : 'Add size'}>
       <input type="hidden" name="product" value={slug} />
       {from ? <input type="hidden" name="from" value={from} /> : null}
       <Field
         id={`${id}-size`}
         label={from ? `New name for size ${from}` : 'New size'}
-        hint={from ? 'Its stock and Notify me requests stay with it. Orders keep the size they were placed in.' : 'Added in every colour, at no stock. For example XXL or 48.'}
+        hint={from ? 'Stock and Notify me requests are kept. Past orders keep the old name.' : 'Added in every colour, with 0 in stock. For example XXL or 48.'}
         error={form.errors.size}
       >
         {(field) => <TextInput {...field} name="size" defaultValue={from} maxLength={12} autoComplete="off" autoCapitalize="characters" disabled={form.pending} autoFocus={Boolean(from)} />}

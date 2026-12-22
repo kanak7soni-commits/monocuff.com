@@ -1,6 +1,7 @@
 'use client'
 
 import { useId, useState } from 'react'
+import { nameInSentence } from '@/lib/listing'
 import {
   bodyMeasureNotes,
   defaultHeightBand,
@@ -53,7 +54,7 @@ export interface SizeGuideDrawerProps {
   fitNote?: string | null
   /** The model's height and size (`product.details.model`). */
   model?: { heightCm: number; size: string } | null
-  /** What the garment is called in "Shirt, laid flat". Default "Garment". */
+  /** What the garment is called in "Shirt measurements, laid flat". Default "Garment". */
   garment?: string
   /**
    * Live stock by size for the colour shown. The size finder then never recommends a sold-out
@@ -131,7 +132,7 @@ export function SizeGuideDrawer({
   const model_ = modelNote(model)
   // The tape lies across the chest when the product gives A (src/lib/drawings/shirt-flat.ts).
   const tape = points.some((p) => p.point === 'A') ? ' with a tape measure across the chest' : ''
-  const flatLabel = `Drawing of the ${garment.toLowerCase()} laid flat${tape}, marked ${points
+  const flatLabel = `Drawing of the ${nameInSentence(garment)} laid flat${tape}, marked ${points
     .map((p) => `${p.point} for ${p.label.split(/[,\s]/)[0]?.toLowerCase()}`)
     .join(', ')
     .replace(/, ([^,]*)$/, ' and $1')}`
@@ -225,7 +226,7 @@ export function SizeGuideDrawer({
               </table>
             </div>
           ) : (
-            <p className={styles.note}>This shirt comes in one size.</p>
+            <p className={styles.note}>This item is available in one size.</p>
           )}
 
           {fitNote || model_ ? (
@@ -264,7 +265,7 @@ export function SizeGuideDrawer({
               <div className={styles.howText}>
                 {points.length ? (
                   <div className={styles.block}>
-                    <span className={styles.subhead}>{garment}, laid flat</span>
+                    <span className={styles.subhead}>{garment} measurements, laid flat</span>
                     <dl className={styles.points}>
                       {points.map((p) => {
                         const note = measurePointNote(p.label)
@@ -305,7 +306,7 @@ export function SizeGuideDrawer({
         ) : null}
 
         <p className={`${styles.unsure} ${styles.ruled}`}>
-          Still unsure? <a href={help.whatsappHref}>Chat with us on WhatsApp</a>.
+          Unsure of your size? Our customer care team will help you choose. <a href={help.whatsappHref}>Chat with us on WhatsApp</a>.
         </p>
       </div>
     </Drawer>

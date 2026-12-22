@@ -60,9 +60,9 @@ describe('order summary helpers', () => {
       { ...STARTING_RULES, upiMaxPerTransaction: 778_00, codMaxOrder: 778_00 },
     )
     expect(t).toMatchObject({ deliveryFee: 79_00, codFee: 49_00, codFeeTax: 2_33, total: 827_00, upiAvailable: true, codAvailable: true })
-    expect(feesPhrase(t)).toBe('with ₹79 for delivery and ₹49 for cash on delivery')
+    expect(feesPhrase(t)).toBe('including ₹79 for delivery and ₹49 for cash on delivery')
     expect(feesPhrase({ deliveryFee: 0, codFee: 0 })).toBe('with free delivery')
-    expect(feesPhrase({ deliveryFee: 0, codFee: 49_00 })).toBe('with free delivery and ₹49 for cash on delivery')
+    expect(feesPhrase({ deliveryFee: 0, codFee: 49_00 })).toBe('including ₹49 for cash on delivery, with free delivery')
   })
 
   it('writes dates and delivery rows in words', () => {

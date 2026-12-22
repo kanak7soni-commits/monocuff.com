@@ -16,7 +16,7 @@
   outline: none;
 }
 
-/* Phones: Change password and View the shop, which the header has no room for. */
+/* Phones: Change password and View shop, which the header has no room for. */
 .phoneLinks {
   display: flex;
   flex-wrap: wrap;

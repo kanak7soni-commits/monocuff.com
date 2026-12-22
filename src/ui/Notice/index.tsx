@@ -5,7 +5,7 @@ import styles from './Notice.module.css'
 export interface NoticeProps {
   /** `success` in madras green (announced politely), `error` in bengal red (announced at once), `info` in ink. */
   tone: 'info' | 'success' | 'error'
-  /** A short first sentence in a heavier weight ("Your payment did not go through."). */
+  /** A short first sentence in a heavier weight ("Your payment was unsuccessful."). */
   title?: string
   children: ReactNode
   className?: string

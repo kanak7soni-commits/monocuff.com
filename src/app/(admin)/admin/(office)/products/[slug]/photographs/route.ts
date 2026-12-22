@@ -20,7 +20,7 @@ import { fromThisSite, readBody } from '@/server/admin/uploads'
 
 /** The photograph and the form's other fields, with room for the multipart framing. */
 const BODY_LIMIT = IMAGE_MAX_BYTES + 256 * 1024
-const TOO_LARGE = 'That file is larger than 15 MB. Export the photograph at a smaller size and try again.'
+const TOO_LARGE = 'The file is larger than 15 MB. Please upload a smaller photograph.'
 
 function answer(result: AdminResult<object>, status = 200) {
   return NextResponse.json(result, { status, headers: { 'Cache-Control': 'no-store' } })
@@ -42,7 +42,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const access = await authorizeStaff('products.edit')
   if (!access.ok) return answer(access, 403)
   const slug = productSlug((await params).slug)
-  if (!slug) return answer({ ok: false, message: 'We could not find that product. Please go back to Products.' }, 404)
+  if (!slug) return answer({ ok: false, message: 'This product could not be found. Please go back to Products.' }, 404)
 
   const body = await readBody(request, BODY_LIMIT)
   if (!body) return answer({ ok: false, message: TOO_LARGE, fieldErrors: { file: TOO_LARGE } }, 413)
@@ -50,7 +50,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   try {
     form = await new Response(body, { headers: { 'Content-Type': request.headers.get('content-type') ?? '' } }).formData()
   } catch {
-    return answer({ ok: false, message: 'The upload did not arrive whole. Please try again.' }, 400)
+    return answer({ ok: false, message: 'The upload was not completed. Please try again.' }, 400)
   }
 
   const file = form.get('file')

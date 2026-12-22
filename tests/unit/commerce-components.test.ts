@@ -131,7 +131,7 @@ describe('SizePicker', () => {
     expect(count(html, /aria-pressed="false"/g)).toBe(5)
     expect(html).toContain('Only 2 left')
     expect(html).toContain('Sold out')
-    expect(html).toContain('Sizes S (38) to XXL (46) fit a 36½ to 46 in chest.')
+    expect(html).toContain('Sizes S (38) to XXL (46) fit a chest of 36½ to 46 in.')
     expect(html).toMatch(/aria-haspopup="dialog"[^>]*>.*Size guide/)
     expect(html).toContain('Size XL is sold out.')
   })
@@ -140,19 +140,19 @@ describe('SizePicker', () => {
     const html = renderToStaticMarkup(h(SizePicker, { sizes, system: 'shirt', value: 'M', onChange: () => {} }))
     expect(html).toContain('Size<span')
     expect(html).toContain(': M</span>')
-    expect(html).toContain('M (40) fits a 38½ to 40 in (98 to 102 cm) chest.')
+    expect(html).toContain('M (40) fits a chest of 38½ to 40 in (98 to 102 cm).')
     expect(count(html, /aria-pressed="true"/g)).toBe(1)
   })
 
   it('announces the error by the label', () => {
-    const html = renderToStaticMarkup(h(SizePicker, { sizes, system: 'shirt', value: null, onChange: () => {}, error: 'Choose a size first.' }))
-    expect(html).toMatch(/role="alert"[^>]*>.*Choose a size first\./)
+    const html = renderToStaticMarkup(h(SizePicker, { sizes, system: 'shirt', value: null, onChange: () => {}, error: 'Please choose a size.' }))
+    expect(html).toMatch(/role="alert"[^>]*>.*Please choose a size\./)
   })
 
   it('opens Notify me for a chosen sold-out size', () => {
     const html = renderToStaticMarkup(h(SizePicker, { sizes, system: 'shirt', value: 'XL', onChange: () => {} }))
     expect(html).toContain('Email address or mobile number')
-    expect(html).toContain('Size XL is sold out. Leave your email address or mobile number')
+    expect(html).toContain('Size XL is sold out. Enter your email address or mobile number and we will notify you when it is back in stock.')
   })
 })
 
@@ -162,7 +162,7 @@ describe('NotifyMe', () => {
     expect(html).toMatch(/<label for="([^"]+)"[^>]*>Email address or mobile number<\/label>/)
     const id = html.match(/<label for="([^"]+)"/)?.[1]
     expect(html).toMatch(new RegExp(`<input[^>]*id="${id}"[^>]*autocomplete="email"`, 'i'))
-    expect(html).toContain('No account needed.')
+    expect(html).toContain('No account is required.')
   })
 })
 
@@ -227,17 +227,17 @@ describe('ProductGallery', () => {
       h(ProductGallery, {
         productName: 'The Pinstripe Shirt',
         modelNote: note,
-        images: [photo('front', 'From the front.', 'main'), photo('length', 'Full length. On the model, it falls to the lower calf.')],
+        images: [photo('front', 'Front view.', 'main'), photo('length', 'Full length. On the model, it falls to the lower calf.')],
       }),
     )
     const [main, second] = captions(html)
-    expect(main).toMatch(new RegExp(`^<span class="[^"]*">From the front\\.</span> ${note.replace(/[.()]/g, '\\$&')}$`))
+    expect(main).toMatch(new RegExp(`^<span class="[^"]*">Front view\\.</span> ${note.replace(/[.()]/g, '\\$&')}$`))
     expect(second).toMatch(/^<span class="[^"]*">Full length\.<\/span> On the model, it falls to the lower calf\.$/)
   })
 
   it('keeps the model note muted on a photograph with no caption of its own', () => {
     const html = renderToStaticMarkup(
-      h(ProductGallery, { productName: 'The Linen Shirt', modelNote: note, images: [photo('main', null, 'main'), photo('front', 'From the front.')] }),
+      h(ProductGallery, { productName: 'The Linen Shirt', modelNote: note, images: [photo('main', null, 'main'), photo('front', 'Front view.')] }),
     )
     expect(captions(html)[0]).toBe(note)
   })
@@ -246,7 +246,7 @@ describe('ProductGallery', () => {
     const single = renderToStaticMarkup(
       h(ProductGallery, { productName: 'The Denim Shirt', images: [{ ...photo('main', 'Full length.', 'main'), width: 1600, height: 2000 }] }),
     )
-    expect(single).toMatch(/<section aria-label="Photographs of the Denim Shirt" class="[^"]*single/)
+    expect(single).toMatch(/<section aria-label="Images of the Denim Shirt" class="[^"]*single/)
     expect(single).not.toContain('role="group"')
     expect(single).toContain('--frame-ratio:1600 / 2000')
     // Requested at the width it is shown: the whole phone screen, both columns from 1080 px.
@@ -254,7 +254,7 @@ describe('ProductGallery', () => {
 
     const two = renderToStaticMarkup(h(ProductGallery, { productName: 'The Pinstripe Shirt', images: [photo('front', null, 'main'), photo('back', null)] }))
     expect(two).not.toMatch(/class="[^"]*single/)
-    expect(two).toContain('role="group" aria-label="Photographs"')
+    expect(two).toContain('role="group" aria-label="Images"')
     expect(two).not.toContain('--frame-ratio')
   })
 })
@@ -296,7 +296,12 @@ describe('SizeGuideDrawer', () => {
   it('charts the sizes with the shirt laid flat, in inches, and marks the size chosen', () => {
     const html = renderToStaticMarkup(h(SizeGuideDrawer, { ...base, selected: 'M' }))
     expect(html).toContain('All measurements in inches')
-    expect(html).toContain('Shirt, laid flat')
+    expect(html).toContain('Shirt measurements, laid flat')
+    expect(html).toContain('Drawing of the shirt laid flat with a tape measure across the chest, marked A for chest and B for length')
+    // A T-shirt keeps its capital inside a sentence.
+    const tee = renderToStaticMarkup(h(SizeGuideDrawer, { ...base, garment: 'T-shirt' }))
+    expect(tee).toContain('T-shirt measurements, laid flat')
+    expect(tee).toContain('Drawing of the T-shirt laid flat with a tape measure')
     expect(html).toMatch(/M<span class="visually-hidden"> \(your size\)<\/span>/)
     expect(html).toContain('<b class="')
     expect(html).toContain('across the front, from armpit to armpit.')
@@ -309,7 +314,7 @@ describe('SizeGuideDrawer', () => {
   it('finds a size from the size usually worn and the fit, and offers to choose it', () => {
     const html = renderToStaticMarkup(h(SizeGuideDrawer, { ...base, stock: { S: 4, M: 6, L: 2, XL: 0, XXL: 3, '3XL': 1 }, onChoose: () => {} }))
     expect(html).toContain('Find your size')
-    expect(html).toMatch(/role="group" aria-labelledby="[^"]+"[^>]*><span[^>]*>Size you usually wear/)
+    expect(html).toMatch(/role="group" aria-labelledby="[^"]+"[^>]*><span[^>]*>Your usual size/)
     // The model's size is the starting point, with its Indian size beneath; Regular is pressed.
     expect(html).toMatch(/aria-pressed="true"[^>]*><span>M<\/span><span[^>]*>40<\/span>/)
     expect(html).toMatch(/aria-pressed="true"[^>]*>Regular/)

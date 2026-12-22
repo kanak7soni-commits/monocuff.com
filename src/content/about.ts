@@ -1,12 +1,13 @@
 /**
- * The About pages: /about and /credits. About says what Stitchford makes and how it works, in the
- * voice (STITCHFORD.md §2.5, §8): shirts only, for men, in five cloths and two fits, the price range,
- * how cloth is chosen, the sizes and the help with them, delivery and returns (facts from the
- * settings), and made in India. It names no city of making, no workshop and no founders, as none is
- * known yet (DESIGN.md §16). The price range is written as words, not a fact: change it here, or in
- * the office, if the prices move outside it. Stitchford has no atelier to visit and offers no
- * fittings, alterations or repairs, and has no careers page (STITCHFORD.md §8): their pages are gone,
- * and an old address of one answers 404.
+ * The About pages: /about and /credits. About is the company page, in the professional voice
+ * (design/brand/voice.md, STITCHFORD.md §2.5): who Stitchford is, its range and prices, how it
+ * chooses fabrics, fit and sizing, delivery and returns (facts from the settings), made in India and
+ * the company's details. It says what the shop offers, never what it leaves out, and stays true when
+ * another product joins the range: what holds for shirts alone says "our shirts". It names no city of
+ * making, no workshop and no founders, as none is known yet (DESIGN.md §16). The price range is
+ * written as words, not a fact: change it here, or in the office, if the prices move outside it.
+ * Stitchford has no atelier to visit and offers no fittings, alterations or repairs, and has no
+ * careers page (STITCHFORD.md §8): their pages are gone, and an old address of one answers 404.
  */
 
 import images from '@/data/images.json'
@@ -58,59 +59,66 @@ export function housePagesWith(f: FactValues): ContentPage[] {
     href: '/about',
     section: 'house',
     title: `About ${f.name}`,
-    description: `We make men’s shirts and nothing else: five cloths, two fits and six sizes, made in India, with free returns within ${f.returnDays} days.`,
-    intro: `${f.name} makes shirts for men, and nothing else. We sell them here, online, to anywhere in India we can deliver.`,
+    description: `${f.name} is an Indian menswear company offering comfortable shirts in breathable fabrics, with delivery across India and free returns within ${f.returnDays} days.`,
+    intro: `${f.name} is an Indian menswear company. We offer comfortable, versatile clothing for work, weekends and special occasions, and deliver across India.`,
     blocks: [
-      { type: 'h2', text: 'What we make', id: 'range' },
+      { type: 'h2', text: 'Our range', id: 'range' },
       {
         type: 'image',
         layout: 'aside',
         src: '/images/editorial/folded-shirts-on-shelves.jpg',
         alt: 'Folded shirts stacked on wooden shelves, collars to the front, in plain blues, stripes, checks, pink and white',
-        title: 'Shirts, folded.',
-        caption: 'Plain colours, stripes and checks.',
+        caption: 'Folded shirts in plain colours, stripes and checks.',
       },
       {
         type: 'p',
-        text: 'Oxford shirts for every day, linen shirts for the heat, Cuban collar shirts for the weekend, poplin shirts for the office, and denim and chambray for everything in between. Every shirt costs between ₹699 and ₹1,199, GST included.',
+        text: 'Our range includes button-down Oxford shirts for everyday wear, breathable linen shirts for warm weather, relaxed Cuban collar shirts for the weekend, formal shirts in crisp poplin for the office, and casual shirts in denim and chambray.',
       },
       {
         type: 'p',
-        text: 'There are two fits. Most of our shirts are a regular fit, with a curved hem that works tucked in or left out. The Cuban collar shirts are relaxed and boxy, with a straight hem, made to be worn untucked.',
-      },
-
-      { type: 'h2', text: 'How we choose our fabrics', id: 'cloth' },
-      {
-        type: 'p',
-        text: 'We choose a cloth for how it wears in Indian weather: how it breathes in the heat, how it washes at 30 °C, how much it creases and how it looks after many washes. There are five: Oxford cotton, cotton poplin, cotton-linen, denim and chambray. Every shirt is cotton, or cotton and linen, with no synthetic fibres.',
-      },
-      {
-        type: 'p',
-        text: '[Fabrics](/fabrics) gives each cloth’s weight, where it is woven and the shirts we make from it, and [Oxford, poplin or linen](/journal/oxford-poplin-or-linen) explains how they differ.',
+        text: 'Choose from plain colours, stripes and pinstripes, in sizes S to 3XL. Our shirts are priced from ₹699 to ₹1,199, including GST.',
       },
 
-      { type: 'h2', text: 'Sizes, and help with them', id: 'sizes' },
+      { type: 'h2', text: 'Our fabrics', id: 'cloth' },
       {
         type: 'p',
-        text: `Six sizes, S to 3XL, each named for the chest it fits in inches, from S (38) to 3XL (48). Every product page gives the shirt’s own measurements, and the [size guide](/help/size-guide) shows how to measure yourself and a shirt you own. If you are between two sizes, [ask us on WhatsApp](${f.whatsappHref}) before you order.`,
+        text: 'We choose our fabrics for comfort in the Indian climate. We consider how well each one breathes in warm weather, how easy it is to wash and iron, and how well it keeps its look over time. Our shirts are made from 100% cotton or a breathable blend of linen and cotton.',
+      },
+      {
+        type: 'p',
+        text: 'Visit [Fabrics](/fabrics) for the weight, origin and care of each one, or compare them in our [guide to Oxford, poplin and linen](/journal/oxford-poplin-or-linen).',
+      },
+
+      { type: 'h2', text: 'Fit and sizing', id: 'sizes' },
+      {
+        type: 'p',
+        text: 'Most of our shirts have a regular fit with a curved hem, and can be worn tucked in or untucked. Our Cuban collar shirts have a relaxed, boxy fit with a straight hem, and are designed to be worn untucked.',
+      },
+      {
+        type: 'p',
+        text: `Our sizes run from S (38) to 3XL (48), where the number is the chest measurement in inches. Garment measurements are listed on every product page, and our [size guide](/help/size-guide) explains how to measure yourself. If you are unsure of your size, [chat with us on WhatsApp](${f.whatsappHref}) and our customer care team will help you choose.`,
       },
 
       { type: 'h2', text: 'Delivery and returns', id: 'service' },
       {
         type: 'p',
-        text: `${f.freeDeliveryPromise}. Orders leave us on the next working day, and you can pay by UPI, card, net banking or cash on delivery. Returns are free within ${f.returnDays} days of delivery, collected from your door, and exchanging a shirt for another size is free too. [Delivery](/help/delivery) and [Returns & exchanges](/help/returns) have the details.`,
+        text: `Standard delivery is ${f.deliveryCharges}. Orders are dispatched on the next working day. You can pay by UPI, credit or debit card, net banking or cash on delivery.`,
+      },
+      {
+        type: 'p',
+        text: `Returns and size exchanges are free within ${f.returnDays} days of delivery, with doorstep pickup. See [Delivery](/help/delivery) and [Returns & exchanges](/help/returns) for details.`,
       },
 
       { type: 'h2', text: 'Made in India', id: 'made' },
       {
         type: 'p',
-        text: 'Every shirt is made in India. Its product page gives the country of origin and the month and year it was made, with its composition and care instructions.',
+        text: 'Our shirts are made in India. Every product page lists the fabric composition, care instructions, country of origin, and month and year of manufacture.',
       },
 
-      { type: 'h2', text: 'Who we are', id: 'who' },
+      { type: 'h2', text: 'Company information', id: 'who' },
       {
         type: 'p',
-        text: `${f.name} is run by ${f.legalName}, ${f.registeredOffice}. You can [contact us](/help/contact) by phone, WhatsApp or email, ${f.hours}.`,
+        text: `${f.name} is operated by ${f.legalName}, with its registered office at ${f.registeredOffice}. You can [contact customer care](/help/contact) by phone, on WhatsApp or by email, ${f.hours}.`,
       },
     ],
   }
@@ -122,14 +130,14 @@ export function housePagesWith(f: FactValues): ContentPage[] {
     href: '/credits',
     section: 'house',
     title: 'Credits',
-    description: 'The photographers, data and typefaces behind this website, with their licences.',
-    intro: 'The photographs, data and typefaces used on this website, and the people who made them.',
+    description: `Credits and licences for the photographs, postal code data and typefaces used on the ${f.name} website.`,
+    intro: 'Credits and licences for the photographs, data and typefaces used on this website.',
     blocks: [
       { type: 'h2', text: 'Photography', id: 'photography' },
       {
         type: 'p',
         // The drawings are the shop's own for good; only the generated pictures wait for photography.
-        text: `The drawings on this website are our own. The pictures of our shirts and fabrics are illustrations, also made by ${f.name}, until photography is ready. The other photographs are by the photographers below, each used under the licence beside it and colour-graded for this site.`,
+        text: `The product and fabric images and the technical drawings on this website are illustrations created by ${f.name}. The photographs listed below are used under the licences shown and have been colour-graded for this website.`,
       },
       {
         type: 'table',
@@ -145,13 +153,13 @@ export function housePagesWith(f: FactValues): ContentPage[] {
       { type: 'h2', text: 'PIN code data', id: 'pin-codes' },
       {
         type: 'p',
-        text: 'The city and state we fill in from your PIN code, and our delivery estimates, use postal code data from [GeoNames](https://www.geonames.org/), adapted for this site and used under the [Creative Commons Attribution 4.0 International licence](https://creativecommons.org/licenses/by/4.0/).',
+        text: 'Our delivery estimates, and the city and state shown for a PIN code, are based on postal code data from [GeoNames](https://www.geonames.org/). The data has been adapted for this website and is used under the [Creative Commons Attribution 4.0 International licence](https://creativecommons.org/licenses/by/4.0/).',
       },
 
       { type: 'h2', text: 'Typefaces', id: 'typefaces' },
       {
         type: 'p',
-        text: 'Headings, product names and stories are set in [Albert Sans](https://github.com/usted/Albert-Sans), by the Albert Sans Project Authors; our wordmark is cut from it. Text, prices and navigation are set in [Schibsted Grotesk](https://github.com/schibsted/schibsted-grotesk), by Schibsted. Both are published under the [SIL Open Font License](https://openfontlicense.org/).',
+        text: 'Headings, product names and journal articles are set in [Albert Sans](https://github.com/usted/Albert-Sans) by the Albert Sans Project Authors, and our logo is based on the same typeface. Other text, prices and navigation are set in [Schibsted Grotesk](https://github.com/schibsted/schibsted-grotesk) by Schibsted. Both typefaces are used under the [SIL Open Font License](https://openfontlicense.org/).',
       },
     ],
   }

@@ -119,7 +119,7 @@ export function DataTable<Row>({ caption, showCaption = false, columns, rows, ro
           {rows.length === 0 ? (
             <tr role="row" className={styles.emptyRow}>
               <td role="cell" colSpan={columns.length} className={styles.empty}>
-                {empty ?? 'Nothing to show.'}
+                {empty ?? 'No results.'}
               </td>
             </tr>
           ) : (

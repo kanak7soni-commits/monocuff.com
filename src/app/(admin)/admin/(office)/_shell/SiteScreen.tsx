@@ -11,7 +11,7 @@ import styles from './SiteScreen.module.css'
 /*
  * The top of every Site and Settings screen (and Categories, Fabrics, Size guide, Newsletter), so
  * each says the same three things in the same place (CONTENT.md, Office navigation): what it
- * changes on the shop, in one line; where to see it there ("View on the shop", a new tab); and
+ * changes on the shop, in one line; where to see it there ("View in shop", a new tab); and
  * when and by whom it was last changed. The words come from ADMIN_SECTIONS
  * (src/server/admin/permissions.ts), the last change from the audit log
  * (src/server/admin/site/overview.ts).
@@ -32,7 +32,7 @@ export interface SiteScreenHeaderProps {
   shopHref?: string | null
   /** Status chips beside the title. */
   status?: ReactNode
-  /** More actions after "View on the shop" (at most one primary button per view). */
+  /** More actions after "View in shop" (at most one primary button per view). */
   actions?: ReactNode
   /** Leave out the "Last changed" line (a list whose rows say it). */
   noLastChange?: boolean
@@ -70,8 +70,8 @@ export function SiteScreenHeader({ section: key, title, trail, shopHref, status,
   )
 }
 
-/** "View on the shop": the shop page in a new tab, so the editor stays open. */
-export function ViewOnShop({ href, label = 'View on the shop' }: { href: string; label?: string }) {
+/** "View in shop": the shop page in a new tab, so the editor stays open. */
+export function ViewOnShop({ href, label = 'View in shop' }: { href: string; label?: string }) {
   return (
     <a href={href} target="_blank" rel="noopener" className={styles.shopLink}>
       {label}

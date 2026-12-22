@@ -344,7 +344,7 @@ describe('Site, Collections: the collection words through the actions', () => {
     const overview = await loadCollectionsOverview()
     expect(overview.waiting.sort()).toEqual(['men/cuban-collar-shirts', 'men/linen-shirts'])
     // The shop keeps the published introduction until the draft is published.
-    expect((await getDocument('collections')).introductions['men/linen-shirts']).toMatch(/^Shirts in cotton-linen, 55 parts linen/)
+    expect((await getDocument('collections')).introductions['men/linen-shirts']).toMatch(/^Lightweight shirts in a breathable cotton-linen blend/)
 
     const editor = await loadCollectionEditor('men', 'cuban-collar-shirts')
     expect(editor?.waiting.map((w) => w.label)).toEqual(['Linen shirts'])
@@ -390,6 +390,6 @@ describe('Site, Collections: the collection words through the actions', () => {
     const restored = await as('owner', () => restoreDocumentAction(null, form({ key: 'collections', version: v + 1, revision: first!.id })))
     expect(restored).toMatchObject({ ok: true })
     expect(await as('owner', () => publishDocumentAction(null, form({ key: 'collections', version: v + 2 })))).toMatchObject({ ok: true })
-    expect(emptyCollection(linen, await getDocument('collections'), MEN_ONLY).text).toBe('We have no linen shirts in the shop yet.')
+    expect(emptyCollection(linen, await getDocument('collections'), MEN_ONLY).text).toBe('There are currently no linen shirts available. Please check back soon, or explore our other collections.')
   })
 })

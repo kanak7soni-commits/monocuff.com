@@ -22,14 +22,14 @@ export const metadata: Metadata = { title: 'Orders' }
 const PATH = '/admin/orders'
 
 /**
- * /admin/orders: every order, newest first, with the queues of work waiting (to pack, to hand to
- * the courier, on the way, refunds owed), filters by status, payment and day placed, and a search
- * by order number, name, mobile or email. The address holds the view, so it can be bookmarked.
+ * /admin/orders: every order, newest first, with a link and a count for each stage that needs work
+ * (to pack, packed, shipped, out for delivery, refund due), filters by status, payment and day
+ * placed, and a search by order number, name, mobile or email. The address holds the view, so it can be bookmarked.
  */
 export default function OrdersPage({ searchParams }: { searchParams: Promise<SearchParamsRecord> }) {
   return (
     <>
-      <PageHeader title="Orders" description="Every order placed in the shop, newest first." />
+      <PageHeader title="Orders" description="All orders, newest first." />
       <Suspense fallback={<Skeleton lines={10} />}>
         <OrdersList searchParams={searchParams} />
       </Suspense>
@@ -55,7 +55,7 @@ async function OrdersList({ searchParams }: { searchParams: Promise<SearchParams
   return (
     <>
       <QueueLinks
-        label="Orders waiting"
+        label="Orders by status"
         links={[
           { label: 'To pack', href: only({ status: 'confirmed' }), count: queues.confirmed, current: status === 'confirmed' && !payment && active === 1 },
           { label: 'Packed', href: only({ status: 'packed' }), count: queues.packed, current: status === 'packed' && !payment && active === 1 },

@@ -56,7 +56,7 @@ export function BagLine({ line, onChange, variant = 'drawer' }: BagLineProps) {
 
   const stockNote =
     line.stock === 0
-      ? `Size ${line.size} is now sold out. Please remove it to continue.`
+      ? `Size ${line.size} is sold out. Please remove this item to continue.`
       : line.stock < line.quantity
         ? `Only ${line.stock} left in ${line.size}. Please reduce the quantity.`
         : null

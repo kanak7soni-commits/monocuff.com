@@ -170,16 +170,16 @@ describe('content pages', () => {
     // Checkout has a GSTIN field: the business's name goes in the billing address.
     for (const href of ['/legal/terms', '/legal/privacy', '/help/faqs']) expect(text(href), href).not.toMatch(/business name at checkout|GSTIN and business name/)
     // A cash on delivery refund's details are asked for by phone before the pickup, and a second
-    // return of an exchanged shirt is arranged by customer care.
-    expect(text('/help/returns')).toContain('which you give us when we call you before the pickup')
+    // return of an exchanged item is arranged by customer care.
+    expect(text('/help/returns')).toContain('We will call you for the details before the pickup')
     expect(text('/help/returns')).not.toMatch(/return or exchange it within/)
     // The grievance page (E-Commerce Rules 2020, rule 7(1)(f), and their amendment of 2026): a
     // reference number to follow a complaint by, and a copy of the complaint as recorded.
     expect(text('/legal/grievance')).toContain('send you a copy of your complaint as we recorded it')
-    expect(text('/legal/grievance')).toContain('To find out where your complaint stands, quote its reference number')
+    expect(text('/legal/grievance')).toContain('You can check the status of your complaint by contacting the Grievance Officer by email or phone and quoting its reference number')
     // The privacy policy (DPDP Rules 2025, rule 3): any language of the Eighth Schedule, and how to complain to the Board.
     expect(text('/legal/privacy')).toContain('any other language of the Eighth Schedule')
-    expect(text('/legal/privacy')).toContain('The Board takes complaints online')
+    expect(text('/legal/privacy')).toContain('The Board accepts complaints online')
   })
 
   it('calls the material Fabric in every title and heading, never cloth (DESIGN.md §13)', () => {
@@ -188,14 +188,14 @@ describe('content pages', () => {
       ...page.blocks.flatMap((block) => (block.type === 'h2' || block.type === 'h3' ? [block.text] : [])),
     ])
     expect(headings).toContain('Fabric and care')
-    expect(headings).toContain('How we choose our fabrics')
+    expect(headings).toContain('Our fabrics')
     for (const heading of headings) expect(heading, heading).not.toMatch(/\bcloths?\b/i)
   })
 
-  it('calls the cookie page Cookies, as it has nothing to switch on or off, in its title and in the footer', () => {
+  it('calls the cookie page Cookies, as there are no preferences to manage, in its title and in the footer', () => {
     const cookies = getContentPage('/legal/cookies')!
     expect(cookies.title).toBe('Cookies')
-    expect(cookies.intro).toContain('nothing to switch on or off')
+    expect(cookies.intro).toContain('there are no cookie preferences to manage')
     const links = store.footer.columns.flatMap((c) => c.links.map((l): { label: string; href: string } => ({ label: l.label, href: l.href })))
     expect(links.filter((l) => l.href === '/legal/cookies').map((l) => l.label)).toEqual(['Cookies'])
     expect(JSON.stringify(contentPages)).not.toMatch(/cookie settings/i)
@@ -271,7 +271,7 @@ describe('journal stories', () => {
       ['oxford-poplin-or-linen', 'caring-for-cotton-and-linen'],
     ])
     for (const s of journalStories) {
-      // A photograph of shirts or shirt cloth (STITCHFORD.md §4.5), credited under it, so the byline
+      // A photograph of shirts or shirt fabric (STITCHFORD.md §4.5), credited under it, so the byline
       // names no photographer.
       expect(s.hero.src, s.slug).toMatch(/^\/images\/editorial\//)
       expect(s.photographer, s.slug).toBeUndefined()
@@ -426,7 +426,7 @@ describe('copy rules', () => {
       'UPI is available on orders up to ₹1,00,000.',
       'Sign in to see your orders.',
       'Free returns within 30 days, with doorstep pickup.',
-      'Size M (40) fits a 38 to 40 in (97 to 102 cm) chest.',
+      'M (40) fits a chest of 38½ to 40 in (98 to 102 cm).',
       'Read our [returns policy](/help/returns).',
       'Items that have been altered cannot be returned.',
       'Both are far easier to prevent than to repair.',
@@ -516,7 +516,7 @@ describe('size charts', () => {
   it('agree with the Indian sizes shown in the bag and the size filter', () => {
     for (const r of sizeCharts.shirts) {
       if (SHIRT_INDIAN_SIZES[r.size] !== undefined) expect(SHIRT_INDIAN_SIZES[r.size], r.size).toBe(r.chestIn)
-      expect(conversionLine('shirt', r.size)).toBe(`${r.size} (${r.chestIn}) fits a ${formatInches(cmToHalfInch(r.fitsChestCm[0]))} to ${formatInches(cmToHalfInch(r.fitsChestCm[1]))} in (${r.fitsChestCm[0]} to ${r.fitsChestCm[1]} cm) chest.`)
+      expect(conversionLine('shirt', r.size)).toBe(`${r.size} (${r.chestIn}) fits a chest of ${formatInches(cmToHalfInch(r.fitsChestCm[0]))} to ${formatInches(cmToHalfInch(r.fitsChestCm[1]))} in (${r.fitsChestCm[0]} to ${r.fitsChestCm[1]} cm).`)
     }
     expect(sizeCharts.shirts.map((r) => `${r.size} (${r.chestIn})`)).toEqual(['S (38)', 'M (40)', 'L (42)', 'XL (44)', 'XXL (46)', '3XL (48)'])
   })

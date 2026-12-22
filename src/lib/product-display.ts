@@ -150,7 +150,7 @@ export interface PinCheckDelivery {
   express: {
     /** "Mumbai, Delhi NCR and Bengaluru" */
     cities: string
-    /** Express orders placed before this hour (IST) go out the same day: 13 for 1 pm. */
+    /** Express orders placed before this hour (IST) are dispatched the same day: 13 for 1 pm. */
     cutoffHour: number
   } | null
 }
@@ -196,11 +196,11 @@ export function deliveryChargesPhrase(rules: DeliveryRule): string {
  * Cash on delivery as the help pages and the terms state it, reading right whatever its settings
  * (the {{cashOnDelivery}} fact, to start a sentence): "Cash on delivery is available on orders up to
  * ₹3,000, for a fee of ₹49"; "Cash on delivery is free on orders up to ₹3,000" while its fee is ₹0,
- * never "a fee of ₹0"; and "Cash on delivery is not available at present" while its limit is ₹0, as
+ * never "a fee of ₹0"; and "Cash on delivery is currently unavailable" while its limit is ₹0, as
  * no order can then be paid in cash (totals() allows it for orders up to the limit).
  */
 export function cashOnDeliveryPhrase(policies: { codMaxOrder: number; codFee: number }): string {
-  if (policies.codMaxOrder <= 0) return 'Cash on delivery is not available at present'
+  if (policies.codMaxOrder <= 0) return 'Cash on delivery is currently unavailable'
   const limit = formatINR(policies.codMaxOrder)
   return policies.codFee > 0 ? `Cash on delivery is available on orders up to ${limit}, for a fee of ${formatINR(policies.codFee)}` : `Cash on delivery is free on orders up to ${limit}`
 }
@@ -217,25 +217,25 @@ export function freeDeliveryLine(rules: DeliveryRule): string {
 
 /**
  * The express line under the delivery promise, from the PIN check's express option:
- * "Express next day for ₹149 if you order by 1 pm." (the Product board) when it would arrive
- * tomorrow; "Express for ₹149 by Monday if you order by 1 pm." when the next working day is further
- * off (a Saturday order: the day alone, two days away); "Express for ₹149 by Wednesday 28 October."
- * once the cut-off has passed; and a plain sentence where express is not offered. `fee` is the
- * formatted amount; `cutoff` the time ("1 pm"); `arrives` "Monday 2 November".
+ * "Next-day delivery for ₹149 if you order by 1 pm." when it would arrive tomorrow; "Monday
+ * delivery for ₹149 if you order by 1 pm." when the next working day is further off (a Saturday
+ * order: the day alone, two days away); "Delivery by Wednesday 28 October for ₹149." once the
+ * cut-off has passed; and a plain sentence where express is not offered. `fee` is the formatted
+ * amount; `cutoff` the time ("1 pm"); `arrives` "Monday 2 November".
  *
- * Each sentence fits one line of the buy box on a 390 px phone whatever the day and hour (the
- * longest: "Express for ₹149 by Wednesday 30 September."), so the promise is as tall as its
- * placeholder in the static shell, which cannot know the time (src/ui/PinCheck, `.loading`).
- * Check a new wording against EXPRESS_LINE_SAMPLES at 390 px (tests/e2e/product.spec.ts).
+ * Each sentence fits one line of the buy box on a 390 px phone whatever the day and hour (321 px;
+ * the longest, "Express delivery is unavailable for this PIN code.", sets at 315 px), so the promise
+ * is as tall as its placeholder in the static shell, which cannot know the time (src/ui/PinCheck,
+ * `.loading`). Check a new wording against EXPRESS_LINE_SAMPLES at 390 px (tests/e2e/product.spec.ts).
  */
 export function expressDeliveryLine(
   express: { arrives: string; fee: string } | null | undefined,
   options: { tomorrow: string; beforeCutoff: boolean; cutoff: string },
 ): string {
-  if (!express) return 'Express delivery is not available to this PIN code.'
-  if (!options.beforeCutoff) return `Express for ${express.fee} by ${express.arrives}.`
-  if (express.arrives === options.tomorrow) return `Express next day for ${express.fee} if you order by ${options.cutoff}.`
-  return `Express for ${express.fee} by ${express.arrives.split(' ')[0]} if you order by ${options.cutoff}.`
+  if (!express) return 'Express delivery is unavailable for this PIN code.'
+  if (!options.beforeCutoff) return `Delivery by ${express.arrives} for ${express.fee}.`
+  const day = express.arrives === options.tomorrow ? 'Next-day' : express.arrives.split(' ')[0]
+  return `${day} delivery for ${express.fee} if you order by ${options.cutoff}.`
 }
 
 /**

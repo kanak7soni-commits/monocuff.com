@@ -38,6 +38,10 @@ describe('garmentWord', () => {
     expect(garmentWord('oxford-shirts', 'shirt')).toBe('Shirt')
     expect(garmentWord('new-in', 'shirt')).toBe('Shirt')
     expect(garmentWord('formal-shirts', 'one-size')).toBe('Shirt')
+    // A T-shirt is not called a shirt (STITCHFORD.md §4.6); a shirt whose name ends in t still is one.
+    expect(garmentWord('t-shirts', 'shirt')).toBe('T-shirt')
+    expect(garmentWord('striped-t-shirts', 'shirt')).toBe('T-shirt')
+    expect(garmentWord('print-shirts', 'shirt')).toBe('Shirt')
     expect(garmentWord('accessories', 'one-size')).toBe('Garment')
   })
 })
@@ -149,13 +153,13 @@ describe('withModelNote', () => {
   it('adds the model to the first photograph’s caption, skipping close-ups and the drawing', () => {
     const images = [
       { src: 'fabric', role: 'detail', caption: 'The fabric, up close.' },
-      { src: 'front', role: 'gallery', caption: 'From the front.' },
+      { src: 'front', role: 'gallery', caption: 'Front view.' },
       { src: 'flat', role: 'flat', caption: null },
     ]
     const out = withModelNote(images, 'The model is 5 ft 10 in (177 cm) and wears size S.')
     expect(out.map((i) => i.caption)).toEqual([
       'The fabric, up close.',
-      'From the front. The model is 5 ft 10 in (177 cm) and wears size S.',
+      'Front view. The model is 5 ft 10 in (177 cm) and wears size S.',
       null,
     ])
     expect(withModelNote(images, null)).toEqual(images)
@@ -167,18 +171,18 @@ describe('the starting photographs', () => {
     const oxford = PRODUCTS.find((p) => p.slug === 'the-oxford-shirt')!
     const white = oxford.images.filter((i) => i.colour === 'White')
     expect(white.map((i) => [i.role, i.caption])).toEqual([
-      ['main', 'From the front.'],
-      ['alternate', 'From the back.'],
+      ['main', 'Front view.'],
+      ['alternate', 'Back view.'],
       ['detail', 'The button-down collar, close up.'],
-      ['detail', 'The cuff and its single button, close up.'],
+      ['detail', 'The single-button cuff, close up.'],
     ])
     const cuban = PRODUCTS.find((p) => p.slug === 'the-cuban-collar-shirt')!
-    expect(cuban.images.find((i) => i.src.endsWith('/black-cuff.jpg'))?.caption).toBe('The turned-up hem of a half sleeve, close up.')
+    expect(cuban.images.find((i) => i.src.endsWith('/black-cuff.jpg'))?.caption).toBe('The turned-up sleeve hem, close up.')
   })
 })
 
 describe('withIllustrationNotes', () => {
-  const NOTE = 'An illustration until photography is ready.'
+  const NOTE = 'Image for illustration purposes only.'
   const generated = (src: string) => src.endsWith('.jpg')
 
   it('says so under each colour’s main frame that is generated, and nowhere else', () => {
@@ -186,7 +190,7 @@ describe('withIllustrationNotes', () => {
       { src: 'white-front.jpg', role: 'main', caption: null },
       { src: 'white-back.jpg', role: 'alternate', caption: null },
       { src: 'white-collar.jpg', role: 'detail', caption: null },
-      { src: 'sky-front.jpg', role: 'main', caption: 'From the front.' },
+      { src: 'sky-front.jpg', role: 'main', caption: 'Front view.' },
       { src: 'flat.svg', role: 'flat', caption: 'A for chest.' },
       { src: 'photo-front.png', role: 'main', caption: null },
     ]
@@ -194,7 +198,7 @@ describe('withIllustrationNotes', () => {
       NOTE,
       null,
       null,
-      `From the front. ${NOTE}`,
+      `Front view. ${NOTE}`,
       'A for chest.',
       null,
     ])
@@ -204,13 +208,17 @@ describe('withIllustrationNotes', () => {
 describe('deliveryParagraphs', () => {
   it('states what delivery costs, returns and cash on delivery for the price, and no express while it is off', () => {
     const [delivery, returns, cod] = deliveryParagraphs(699_00, 'Shirt', startingSettings)
-    expect(delivery).toBe('Free delivery on orders of ₹999 or more, and ₹79 on smaller orders. We deliver in 3 to 5 working days from dispatch to most PIN codes.')
+    expect(delivery).toBe('Standard delivery is free on orders of ₹999 or more, and ₹79 below that. Orders are dispatched on the next working day. Delivery to most PIN codes takes 3 to 5 working days from dispatch.')
     expect(delivery).not.toMatch(/express|next-day/i)
-    expect(returns).toBe('Free returns within 15 days, with doorstep pickup. We refund to your original payment method within 5 to 7 working days of receiving the shirt.')
+    expect(returns).toBe('Free returns within 15 days, with doorstep pickup. Refunds are made to your original payment method within 5 to 7 working days after we receive the shirt.')
     expect(cod).toBe('Cash on delivery is available on orders up to ₹3,000, for a fee of ₹49.')
     // One piece whose price and delivery come to more than the limit cannot be paid in cash.
     expect(deliveryParagraphs(3_001_00, 'Shirt', startingSettings)[2]).toBe('Cash on delivery is not available on orders above ₹3,000.')
-    expect(deliveryParagraphs(999_00, 'Garment', startingSettings)[1]).toContain('of receiving it.')
+    expect(deliveryParagraphs(999_00, 'Garment', startingSettings)[1]).toContain('after we receive the item.')
+    expect(deliveryParagraphs(599_00, 'T-shirt', startingSettings)[1]).toContain('after we receive the T-shirt.')
+    // Cash on delivery switched off (a limit of ₹0): the words never name "orders above ₹0".
+    const noCash = { ...startingSettings, policies: { ...startingSettings.policies, codMaxOrder: 0 } }
+    expect(deliveryParagraphs(699_00, 'Shirt', noCash)[2]).toBe('Cash on delivery is currently unavailable.')
   })
 
   it('states express while it is switched on', () => {
@@ -232,14 +240,15 @@ describe('netQuantity', () => {
 describe('the Legal Metrology declarations beside the net quantity', () => {
   it('names what the goods are, as a name such as "The Striped Oxford" does not', () => {
     expect(genericName('men', 'Shirt')).toBe('Men’s shirt')
+    expect(genericName('men', 'T-shirt')).toBe('Men’s T-shirt')
     expect(genericName('unisex', 'Shirt')).toBe('Shirt')
   })
 
-  it('declares the sizes sold, each with the chest in inches it is named for', () => {
-    expect(sizesDeclaration('shirt', ['S', 'M', 'L', 'XL', 'XXL', '3XL'])).toBe('S (38), M (40), L (42), XL (44), XXL (46) and 3XL (48), named for the chest in inches')
-    expect(sizesDeclaration('shirt', ['M'])).toBe('M (40), named for the chest in inches')
+  it('declares the sizes sold, each with its chest size in inches', () => {
+    expect(sizesDeclaration('shirt', ['S', 'M', 'L', 'XL', 'XXL', '3XL'])).toBe('S (38), M (40), L (42), XL (44), XXL (46) and 3XL (48). The number in brackets is the chest size in inches.')
+    expect(sizesDeclaration('shirt', ['M'])).toBe('M (40). The number in brackets is the chest size in inches.')
     // A size staff add later reads by its name alone.
-    expect(sizesDeclaration('shirt', ['M', '4XL'])).toBe('M (40) and 4XL, named for the chest in inches')
+    expect(sizesDeclaration('shirt', ['M', '4XL'])).toBe('M (40) and 4XL. The number in brackets is the chest size in inches.')
     expect(sizesDeclaration('shirt', ['4XL'])).toBe('4XL')
     expect(sizesDeclaration('one-size', [])).toBe('One size')
   })
@@ -249,7 +258,7 @@ describe('the gallery names its frames', () => {
   const frames = [{ role: 'gallery' }, { role: 'main' }, { role: 'detail' }, { role: 'flat' }]
 
   it('counts photographs among photographs and names the drawing as a drawing', () => {
-    expect(frameNames(frames)).toEqual(['Photograph 1 of 3', 'Photograph 2 of 3', 'Photograph 3 of 3', 'Technical drawing'])
+    expect(frameNames(frames)).toEqual(['Image 1 of 3', 'Image 2 of 3', 'Image 3 of 3', 'Technical drawing'])
     expect(photoPosition(frames, 1)).toEqual({ number: 2, of: 3 })
     expect(photoPosition(frames, 3)).toBeNull()
   })

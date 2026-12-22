@@ -25,7 +25,7 @@ export default async function StaffSignInPage({ searchParams }: { searchParams: 
     <AdminBare>
       <div className={styles.intro}>
         <h1 className={styles.title}>Sign in</h1>
-        <p className={styles.lede}>The {store.officeName} is for staff. Sign in with your work email address and password.</p>
+        <p className={styles.lede}>Sign in to the {store.officeName} with your work email address and password.</p>
       </div>
       <ResetWhenHidden>
         <StaffSignInForm />
@@ -33,7 +33,7 @@ export default async function StaffSignInPage({ searchParams }: { searchParams: 
       <Suspense fallback={null}>
         <NextField next={next} />
       </Suspense>
-      <p className={styles.help}>Forgotten your password, or locked out? An owner can reset it from Staff.</p>
+      <p className={styles.help}>Forgotten your password or locked out? Ask an owner to reset it.</p>
     </AdminBare>
   )
 }

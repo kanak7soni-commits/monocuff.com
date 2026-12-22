@@ -16,14 +16,14 @@ export interface GalleryImage {
   height: number
   /** What is in the frame. */
   alt: string
-  /** "From the back, with the box pleat below the yoke." */
+  /** "The single-button cuff, close up." */
   caption?: string | null
   /** main, gallery, detail, alternate or flat (the technical drawing). */
   role?: string
 }
 
 export interface ProductGalleryProps {
-  /** "The Oxford Shirt": names the gallery and the enlarged view ("Photographs of the Oxford Shirt"). */
+  /** "The Oxford Shirt": names the gallery and the enlarged view ("Images of the Oxford Shirt"). */
   productName: string
   /** A different name for the gallery and the enlarged view, where a page shows two for one product. */
   label?: string
@@ -85,7 +85,7 @@ export function ProductGallery({
   sizes = DEFAULT_SIZES,
   className,
 }: ProductGalleryProps) {
-  const name = label ?? `Photographs of ${inSentence(productName)}`
+  const name = label ?? `Images of ${inSentence(productName)}`
   const trackRef = useRef<HTMLDivElement>(null)
   const thumbsRef = useRef<HTMLDivElement>(null)
   const frameRefs = useRef<(HTMLButtonElement | null)[]>([])
@@ -239,7 +239,7 @@ export function ProductGallery({
                 'Drawing'
               )}
             </p>
-            <div ref={thumbsRef} role="group" aria-label="Photographs" className={styles.thumbs} data-fill={total >= 5 || undefined}>
+            <div ref={thumbsRef} role="group" aria-label="Images" className={styles.thumbs} data-fill={total >= 5 || undefined}>
               {images.map((image, index) => (
                 <button
                   key={image.src}

@@ -6,7 +6,7 @@ const SHORT = 220
 
 /**
  * What a customer was sent, as they read it: a short message in full; a long one as its first
- * lines, with "Read the whole message" to open the rest.
+ * lines, with "View full message" to open the rest.
  */
 export function MessageBody({ body }: { body: string }) {
   if (body.length <= SHORT) return <p className={styles.body}>{body}</p>
@@ -18,7 +18,7 @@ export function MessageBody({ body }: { body: string }) {
       <details className={styles.details}>
         <summary className={styles.summary}>
           <Icon name="chevron-down" size={16} className={styles.chevron} />
-          Read the whole message
+          View full message
         </summary>
         <p className={styles.body}>{body}</p>
       </details>

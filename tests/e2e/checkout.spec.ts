@@ -97,7 +97,7 @@ async function fillContactAndAddress(page: Page, who = GUEST) {
  * cannot become 404, and Next.js renders the 404 page with a noindex tag instead.
  */
 async function expectNotFound(page: Page) {
-  await expect(page.getByRole('heading', { level: 1, name: /find that page/ })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: 'Page not found' })).toBeVisible()
   await expect(page.locator('meta[name="robots"][content*="noindex"]').first()).toBeAttached()
 }
 
@@ -132,7 +132,7 @@ test.describe('checkout', () => {
     await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible()
     // Marketing consent is never ticked for the shopper.
     await expect(page.getByRole('checkbox', { name: 'Send me order updates on WhatsApp' })).not.toBeChecked()
-    await expect(page.getByRole('checkbox', { name: 'New shirts, once a month' })).not.toBeChecked()
+    await expect(page.getByRole('checkbox', { name: 'Join our newsletter' })).not.toBeChecked()
     await expect(page.getByRole('radio', { name: 'UPI' })).toBeChecked()
     await expect(placeButton(page)).toHaveText('Pay ₹999')
     if ((page.viewportSize()?.width ?? 1440) < 1080) {
@@ -158,15 +158,15 @@ test.describe('checkout', () => {
     await page.waitForURL(/\/checkout\/pay\/[0-9a-f-]{36}$/)
     await expect(page.getByRole('heading', { name: 'Approve the payment in your UPI app' })).toBeVisible()
     await expect(main(page).getByText('meera@okhdfcbank')).toBeVisible()
-    await expect(page.getByRole('timer')).toContainText(/[45]:\d\d left to approve/)
+    await expect(page.getByRole('timer')).toContainText(/[45]:\d\d remaining/)
     await expect(main(page).getByText('Stitchford Clothing Private Limited').first()).toBeVisible()
     await expect(testPanel(page)).toBeVisible()
     await check(page)
-    // At 320 px the long "Cancel and choose another way to pay" wraps inside its button instead of running off the screen.
+    // At 320 px the long "Choose another payment method" stays inside its button instead of running off the screen.
     const size = page.viewportSize()!
     await page.setViewportSize({ width: 320, height: 700 })
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
-    const cancel = await page.getByRole('button', { name: 'Cancel and choose another way to pay' }).boundingBox()
+    const cancel = await page.getByRole('button', { name: 'Choose another payment method' }).boundingBox()
     expect(cancel!.x + cancel!.width).toBeLessThanOrEqual(320 - 16)
     await page.setViewportSize(size)
 
@@ -215,8 +215,8 @@ test.describe('checkout', () => {
     await fillContactAndAddress(page)
     const m = main(page)
     await page.getByRole('radio', { name: 'Credit or debit card' }).check()
-    await expect(m.getByText(/You will enter your card details on our payment partner’s secure page next\./)).toBeVisible()
-    // EMI is not one of the ways to pay (STITCHFORD.md §5); cash on delivery is offered.
+    await expect(m.getByText(/You will be taken to our payment partner’s secure page to enter your card details\./)).toBeVisible()
+    // EMI is not one of the payment methods (STITCHFORD.md §5); cash on delivery is offered.
     await expect(page.getByRole('radio', { name: 'EMI' })).toHaveCount(0)
     await expect(m.getByText(/EMI/)).toHaveCount(0)
     await expect(page.getByRole('radio', { name: 'Cash on delivery' })).toBeEnabled()
@@ -227,7 +227,7 @@ test.describe('checkout', () => {
     await page.waitForURL(/\/pay\/test\/[0-9a-f-]{36}$/)
     await expect(page).toHaveTitle('Test payment gateway')
     await expect(page.getByRole('heading', { level: 1, name: 'Test payment gateway' })).toBeVisible()
-    await expect(main(page).getByText('Test mode. No money will be taken.')).toBeVisible()
+    await expect(main(page).getByText('Test mode. You will not be charged.')).toBeVisible()
     await expect(main(page).getByText('₹778').first()).toBeVisible()
     await expect(page.locator('meta[name="robots"][content*="noindex"]').first()).toBeAttached()
     await check(page)
@@ -238,7 +238,7 @@ test.describe('checkout', () => {
     await g.getByLabel('Expiry date (MM/YY)').fill('0829')
     await g.getByLabel('CVV').fill('123')
     await page.getByRole('button', { name: 'Pay ₹778' }).click()
-    await expect(g.getByText('Check the card number.')).toBeVisible()
+    await expect(g.getByText('Enter a valid card number.')).toBeVisible()
     await expect(g.getByLabel('Card number')).toBeFocused()
 
     await g.getByLabel('Card number').fill('4111 1111 1111 1111')
@@ -247,7 +247,7 @@ test.describe('checkout', () => {
     await expect(otp).toBeFocused()
     await otp.fill('000000')
     await page.getByRole('button', { name: 'Submit' }).click()
-    await expect(page.getByRole('alert').filter({ hasText: 'That one-time password is not right.' })).toBeVisible()
+    await expect(page.getByRole('alert').filter({ hasText: 'Incorrect one-time password.' })).toBeVisible()
     await otp.fill('123456')
     await page.getByRole('button', { name: 'Submit' }).click()
 
@@ -273,16 +273,16 @@ test.describe('checkout', () => {
 
     await page.waitForURL(/\/checkout\/pay\//)
     const m = main(page)
-    await expect(page.getByRole('heading', { name: 'Your payment did not go through' })).toBeVisible()
-    await expect(m.getByText(/^No money has been taken from your account\./)).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Your payment was unsuccessful' })).toBeVisible()
+    await expect(m.getByText(/^You have not been charged\./)).toBeVisible()
     await expect(m.getByText('Declined by the card issuer')).toBeVisible()
     await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible()
     // No test controls once the attempt is over.
     await expect(testPanel(page)).toHaveCount(0)
     await check(page)
 
-    await page.getByRole('button', { name: 'Choose another way to pay' }).click()
-    await expect(page.getByRole('heading', { name: 'Choose another way to pay' })).toBeFocused()
+    await page.getByRole('button', { name: 'Choose another payment method' }).click()
+    await expect(page.getByRole('heading', { name: 'Choose another payment method' })).toBeFocused()
     // Cash on delivery is for new orders only.
     await expect(page.getByRole('radio', { name: 'Cash on delivery' })).toHaveCount(0)
     await page.getByRole('radio', { name: 'UPI' }).check()
@@ -309,13 +309,13 @@ test.describe('checkout', () => {
     await expectConfirmation(page, 'Meera')
     const c = main(page)
     await expect(c.getByText('Pay ₹1,048 on delivery')).toBeVisible()
-    await expect(c.getByText('Cash on delivery, including the ₹49 fee. Please keep the amount ready when your parcel arrives.')).toBeVisible()
-    await expect(c.getByText('To pay in cash on delivery')).toBeVisible()
+    await expect(c.getByText('Cash on delivery, including the ₹49 fee. Please keep the amount ready for the courier.')).toBeVisible()
+    await expect(c.getByText('Payable in cash on delivery')).toBeVisible()
     expect(await stockOf('the-oxford-shirt', 'M', 'Sage')).toBe(before - 1)
     // WhatsApp updates were not chosen, so the page offers them.
     const whatsapp = page.getByRole('region', { name: 'Delivery updates on WhatsApp' })
     await whatsapp.getByRole('button', { name: 'Send updates on WhatsApp' }).click()
-    await expect(whatsapp.getByRole('status')).toHaveText('We will send the tracking number and the delivery code on WhatsApp to +91 99000 12345.')
+    await expect(whatsapp.getByRole('status')).toHaveText('We will send your tracking number and delivery code to +91 99000 12345 on WhatsApp.')
     await check(page)
   })
 
@@ -355,7 +355,7 @@ test.describe('checkout', () => {
       await page.setViewportSize({ width: 320, height: 700 })
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
       await page.setViewportSize(size)
-      await expect(m.getByText(/sign in to your bank on our payment partner’s secure page next/).filter({ visible: true })).toBeVisible()
+      await expect(m.getByText(/our payment partner’s secure page to sign in to your bank and approve the payment/).filter({ visible: true })).toBeVisible()
       await check(page)
 
       // Two shirts are above the UPI limit: UPI is shown unavailable with the reason.
@@ -387,7 +387,7 @@ test.describe('checkout', () => {
       await fillContactAndAddress(page)
       const m = main(page)
 
-      // Rings are ink as on the Checkout board (dashed only when unavailable), and the chosen way to pay is named in 600.
+      // Rings are ink as on the Checkout board (dashed only when unavailable), and the chosen payment method is named in 600.
       const ink = 'rgb(18, 24, 22)'
       await expect(page.getByRole('radio', { name: 'Credit or debit card' })).toHaveCSS('border-top-color', ink)
       await expect(page.getByRole('radio', { name: /^Standard delivery/ })).toHaveCSS('border-top-color', ink)
@@ -406,7 +406,7 @@ test.describe('checkout', () => {
 
       // Back on the payment page: nothing taken, and the same total and GST as the bag.
       await page.waitForURL(/\/checkout\/pay\//)
-      await expect(page.getByRole('heading', { name: 'Your payment did not go through' })).toBeVisible()
+      await expect(page.getByRole('heading', { name: 'Your payment was unsuccessful' })).toBeVisible()
       await expect(main(page).getByText('Net banking', { exact: true })).toBeVisible()
       const summary = page.getByRole('complementary', { name: 'Your order' })
       await expect(summary.getByText(gst, { exact: true })).toBeVisible()
@@ -439,7 +439,7 @@ test.describe('checkout', () => {
     await expect(state).toBeFocused()
     await expect(state).toHaveAttribute('aria-invalid', 'true')
     await expect(m.getByText('PIN code 400050 is in Maharashtra.')).toBeVisible()
-    const summary = page.getByRole('alert').filter({ hasText: 'Some details are missing or need correcting.' })
+    const summary = page.getByRole('alert').filter({ hasText: 'Some details are missing or incorrect.' })
     await expect(summary).toBeVisible()
     await expect(summary.getByRole('link', { name: 'State' })).toBeVisible()
     await expect(page).toHaveURL(/\/checkout$/)
@@ -497,10 +497,10 @@ test.describe('checkout', () => {
     // The bank's time to approve passes; the page finds out on its next check.
     const paymentId = page.url().split('/').pop()!
     await db`update payments set expires_at = now() - interval '1 minute' where id = ${paymentId}`
-    const heading = page.getByRole('heading', { name: 'The time to approve this payment has run out' })
+    const heading = page.getByRole('heading', { name: 'This payment request has expired' })
     await expect(heading).toBeVisible({ timeout: 15_000 })
     await expect(heading).toBeFocused()
-    await expect(main(page).getByText('No money has been taken. You can try again, or choose another way to pay.')).toBeVisible()
+    await expect(main(page).getByText('You have not been charged. Please try again or choose another payment method.')).toBeVisible()
     await expect(testPanel(page)).toHaveCount(0)
     await check(page)
 
@@ -536,7 +536,7 @@ test.describe('checkout', () => {
 
     // The UPI request left open is withdrawn, so approving it later cannot charge twice.
     await page.goto(upiPage)
-    await expect(page.getByRole('heading', { name: 'You placed this order again' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'This order has been replaced' })).toBeVisible()
     await expect(testPanel(page)).toHaveCount(0)
     await check(page)
   })
@@ -552,7 +552,7 @@ test.describe('checkout', () => {
     await page.getByRole('radio', { name: 'Cash on delivery' }).check()
     await placeButton(page).click()
     const number = await expectConfirmation(page, 'Meera')
-    await expect(main(page).getByText(/Create an account with \+91 91234 56789 to keep this order in your account/)).toBeVisible()
+    await expect(main(page).getByText(/Create an account with \+91 91234 56789 to view this order at any time/)).toBeVisible()
 
     await page.getByRole('link', { name: 'Create an account' }).click()
     await page.waitForURL(/\/sign-in/)
@@ -612,8 +612,8 @@ test.describe('delivery and cash on delivery fees', () => {
     await expect(after).toContainText('DeliveryFree')
     await expect(after).toContainText('Total₹1,398')
     const freeNow = after.locator('p[aria-live="polite"][aria-atomic="true"]')
-    await expect(freeNow).toHaveText('Delivery is free.')
-    await expect(freeNow.locator('.visually-hidden')).toHaveText('Delivery is free.')
+    await expect(freeNow).toHaveText('Your order qualifies for free delivery.')
+    await expect(freeNow.locator('.visually-hidden')).toHaveText('Your order qualifies for free delivery.')
 
     // The bag page says the same.
     await page.goto('/bag')
@@ -633,7 +633,7 @@ test.describe('delivery and cash on delivery fees', () => {
     await expect(page.getByRole('radio', { name: /^Standard delivery/ })).toBeChecked()
     await expect(placeButton(page)).toHaveText('Pay ₹778')
     // The choice says what cash on delivery costs before it is chosen.
-    await expect(m.getByText('Pay in cash when your order arrives, for a fee of ₹49')).toBeVisible()
+    await expect(m.getByText('Pay in cash when your order arrives. A fee of ₹49 applies.')).toBeVisible()
     let summary = await checkoutSummary(page)
     await expect(summary).toContainText('Delivery, arrives')
     await expect(summary).toContainText('₹79')
@@ -658,7 +658,7 @@ test.describe('delivery and cash on delivery fees', () => {
     const number = await expectConfirmation(page, 'Meera')
     const c = main(page)
     await expect(c.getByText('Pay ₹827 on delivery')).toBeVisible()
-    await expect(c.getByText('Cash on delivery, including the ₹49 fee. Please keep the amount ready when your parcel arrives.')).toBeVisible()
+    await expect(c.getByText('Cash on delivery, including the ₹49 fee. Please keep the amount ready for the courier.')).toBeVisible()
     const confirmed = c.getByRole('region', { name: 'Order summary' })
     await expect(confirmed).toContainText('Cash on delivery fee₹49')
     await expect(confirmed).toContainText('Total₹827')
@@ -668,7 +668,7 @@ test.describe('delivery and cash on delivery fees', () => {
     // The text message asks for the amount with its fees.
     const [message] = await db<{ body: string }[]>`
       select body from outbox where template = 'order-confirmed' and body like ${`%${number}%`} order by created_at desc limit 1`
-    expect(message!.body).toContain('please keep ₹827 ready in cash for the courier (with ₹79 for delivery and ₹49 for cash on delivery)')
+    expect(message!.body).toContain('please keep ₹827 ready in cash for the courier (including ₹79 for delivery and ₹49 for cash on delivery)')
   })
 
   test.describe('with the fees changed in the office', () => {

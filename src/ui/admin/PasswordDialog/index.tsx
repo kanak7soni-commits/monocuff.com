@@ -21,11 +21,11 @@ export interface PasswordDialogFieldsProps {
 }
 
 export interface PasswordDialogProps {
-  /** The dialog's heading: "Add a staff member", "Reset Neha Kulkarni’s password?" */
+  /** The dialog's heading: "Add staff member", "Reset Neha Kulkarni’s password?" */
   title: string
   /** The confirming button names what it does: "Add staff member", "Reset password". */
   confirmLabel: string
-  /** Shown and announced while the action runs: "Adding the staff member". */
+  /** Shown and announced while the action runs: "Adding staff member". */
   pendingLabel?: string
   cancelLabel?: string
   /**
@@ -58,7 +58,7 @@ export function PasswordDialog({
   doneTitle = 'Temporary password',
   confirmLabel,
   pendingLabel = 'Please wait',
-  cancelLabel = 'Go back',
+  cancelLabel = 'Cancel',
   trigger,
   hidden = {},
   action,
@@ -158,7 +158,7 @@ function DialogBody({ confirmLabel, pendingLabel, cancelLabel, hidden, action, i
       try {
         next = await action(result, data)
       } catch {
-        next = { ok: false, message: 'That did not go through. Please check your connection and try again.' }
+        next = { ok: false, message: 'Your changes could not be saved. Please check your connection and try again.' }
       }
       startTransition(() => {
         setResult(next)
@@ -238,11 +238,11 @@ function Reveal({ password, name, message, onDone }: { password: string; name: s
         </p>
       </div>
       <ul className={styles.notes}>
-        <li>Give it to {first} in person or by phone, not by email or chat.</li>
-        <li>It is shown only now. {first} signs in with it once and then chooses their own password.</li>
+        <li>Share it with {first} in person or by phone, not by email or chat.</li>
+        <li>This password will not be shown again. {first} must set a new one when they sign in.</li>
       </ul>
       <p className={styles.copied} role="status">
-        {copied === 'yes' ? 'Copied.' : copied === 'no' ? 'This browser could not copy it. Select the password and copy it yourself.' : ''}
+        {copied === 'yes' ? 'Password copied.' : copied === 'no' ? 'The password could not be copied. Please copy it manually.' : ''}
       </p>
       <div className={styles.buttons}>
         <Button variant="secondary" fullWidth onClick={copy}>

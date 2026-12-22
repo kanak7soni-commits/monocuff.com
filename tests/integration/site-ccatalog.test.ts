@@ -175,7 +175,7 @@ describe('categories', () => {
   it('are added with an address checked for its form, New in and Sale reserved, with a link in the menu, and open at once', async () => {
     const before = pathsChangedAt('collections')
     const reserved = await as('manager', () => addCategoryAction(null, form({ side: 'men', name: 'New in', slug: 'new-in', description: '', shown: 'on' })))
-    expect(reserved).toMatchObject({ ok: false, fieldErrors: { slug: '/men/new-in is the address of New in, which the shop always has. Choose another address.' } })
+    expect(reserved).toMatchObject({ ok: false, fieldErrors: { slug: '/men/new-in is reserved for New in. Choose another address.' } })
     const taken = await as('manager', () => addCategoryAction(null, form({ side: 'men', name: 'Linen', slug: 'linen-shirts', description: '', shown: 'on' })))
     expect(errorsOf(taken).slug).toBe('There is already a category at /men/linen-shirts.')
     const badForm = await as('manager', () => addCategoryAction(null, form({ side: 'men', name: 'Resort shirts', slug: 'resort shirts!', description: '', shown: 'on' })))
@@ -356,7 +356,7 @@ describe('fabrics', () => {
     expect(entries.map((e) => e.action).sort()).toEqual(['fabric.created', 'fabric.moved', 'fabric.moved', 'fabric.updated'])
   })
 
-  it('carry the side of their products for the proxy: men’s for every cloth on sale, none for one with nothing on sale', async () => {
+  it('carry the side of their products for the proxy: men’s for every fabric on sale, none for one with nothing on sale', async () => {
     const sides = new Map((await readEditorialPathsWithSides()).map((entry) => [entry.path, entry.side]))
     for (const slug of ['oxford-cotton', 'cotton-poplin', 'cotton-linen', 'denim', 'chambray']) expect(sides.get(`/fabrics/${slug}`), slug).toBe('men')
     expect(sides.get('/fabrics/seersucker')).toBeNull()
@@ -398,7 +398,7 @@ describe('fabrics', () => {
     expect((await audit('fabric', 'seersucker')).at(-1)).toBe('fabric.removed')
   })
 
-  it('start with the five shirt cloths, each with its swatch and the shirts made in it, and no wording kept for one side', async () => {
+  it('start with the five shirt fabrics, each with its swatch and the shirts made in it, and no wording kept for one side', async () => {
     const office = await listOfficeFabrics()
     expect(office.map((f) => [f.slug, f.onSale])).toEqual([
       ['oxford-cotton', 2],

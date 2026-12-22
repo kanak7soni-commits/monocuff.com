@@ -81,14 +81,14 @@ export function AddressBook({
       if (result.ok) {
         setAddresses(result.addresses)
         setConfirming(null)
-        setStatus(kind === 'delete' ? 'The address has been deleted.' : 'Your default address has been changed.')
+        setStatus(kind === 'delete' ? 'The address has been deleted.' : 'Your default address has been updated.')
         if (kind === 'delete') focusLater('[data-address-heading]')
         else focusLater(`[data-address="${id}"] [data-address-name]`)
       } else {
         setError(result.message)
       }
     } catch {
-      setError('We could not make that change just now. Please try again.')
+      setError('We could not update your addresses. Please try again.')
     } finally {
       setBusy(null)
     }
@@ -100,7 +100,9 @@ export function AddressBook({
         <h2 id="h-addresses" className={styles.h2} tabIndex={-1} data-address-heading>
           Saved addresses
         </h2>
-        <p className={styles.intro}>Checkout starts with your default address, and returns are collected from the address an order was sent to.</p>
+        <p className={styles.intro}>
+          Your default address is filled in automatically at checkout. Returns are collected from the address your order was delivered to.
+        </p>
 
         {addresses.length ? (
           <ul className={styles.addressList}>
@@ -180,7 +182,7 @@ export function AddressBook({
                             focusLater(`[data-address="${a.id}"] [data-delete]`)
                           }}
                         >
-                          Keep it
+                          Cancel
                         </button>
                       </div>
                     </div>
@@ -229,7 +231,7 @@ export function AddressBook({
             )}
           </ul>
         ) : editing !== 'new' ? (
-          <p className={styles.empty}>You have no saved addresses. Addresses you add here are offered at checkout.</p>
+          <p className={styles.empty}>You have no saved addresses. Add an address for faster checkout.</p>
         ) : null}
 
         <p className="visually-hidden" role="status">
@@ -281,7 +283,7 @@ export function AddressBook({
             Add an address
           </Button>
         ) : (
-          <p className={styles.muted}>You can keep up to {max} addresses. Delete one you no longer use to add another.</p>
+          <p className={styles.muted}>You can save up to {max} addresses. To add another, please delete one you no longer use.</p>
         )}
       </section>
     </div>
@@ -344,7 +346,7 @@ function AddressForm({
         })
       } else {
         setPlace(null)
-        setErrors((e) => ({ ...e, pin: result.message ?? 'We could not find that PIN code. Please check it.' }))
+        setErrors((e) => ({ ...e, pin: result.message ?? 'We could not find this PIN code. Please check it and try again.' }))
       }
     } catch {
       if (request === latest.current) setPlace(null)
@@ -370,7 +372,7 @@ function AddressForm({
       if (first) document.getElementById(`${prefix}-${first === 'fullName' ? 'name' : first === 'stateCode' ? 'state' : first}`)?.focus()
       else setFormError(result.message)
     } catch {
-      setFormError('We could not save the address just now. Please try again.')
+      setFormError('We could not save your address. Please try again.')
     } finally {
       setPending(false)
     }
@@ -384,7 +386,7 @@ function AddressForm({
       <Field id={`${prefix}-name`} label="Full name" error={errors.fullName}>
         {(p) => <TextInput {...p} value={value.fullName} onChange={(e) => patch({ fullName: e.currentTarget.value })} autoComplete="shipping name" maxLength={80} />}
       </Field>
-      <Field id={`${prefix}-mobile`} label="Mobile number" error={errors.mobile} hint="For the courier, and the delivery code at handover">
+      <Field id={`${prefix}-mobile`} label="Mobile number" error={errors.mobile} hint="For delivery updates and your one-time delivery code">
         {(p) => (
           <TextInput
             {...p}

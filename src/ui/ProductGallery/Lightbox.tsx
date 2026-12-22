@@ -8,7 +8,7 @@ import { frameNames } from './layout'
 import styles from './ProductGallery.module.css'
 
 interface LightboxProps {
-  /** "Photographs of the Oxford Shirt" */
+  /** "Images of the Oxford Shirt" */
   label: string
   /** Captions already joined with the model note. */
   images: GalleryImage[]
@@ -168,7 +168,7 @@ export function Lightbox({ label, images, index, onIndexChange, onClose }: Light
   )
 }
 
-/** "Photograph 2 of 5" with its digits in tabular figures. */
+/** "Image 2 of 5" with its digits in tabular figures. */
 function Figures({ text }: { text: string }) {
   return (
     <>

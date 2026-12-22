@@ -8,7 +8,7 @@ import { discountPercent } from '@/ui/Price'
  */
 
 export interface PriceOutcome {
-  /** The product's name, as in "The Chambray Shirt is in Sale". */
+  /** The product's name, as in "The Chambray Shirt appears in Sale". */
   name: string
   /** The regular price (the MRP). */
   price: Paise
@@ -16,9 +16,9 @@ export interface PriceOutcome {
   salePrice: Paise | null
   /** The "was" price customers would see; null when none may be shown. */
   priorPrice: Paise | null
-  /** The lowest price it was offered at in the last 30 days; null when it was not in the shop. */
+  /** The lowest price it was offered at in the last 30 days; null when it was not published. */
   lowest: Paise | null
-  /** `shop`: in the shop now. `draft`: out of it, so the price shows once it is published. `new`: not added yet. */
+  /** `shop`: published now. `draft`: not published, so the price shows once it is. `new`: not added yet. */
   state: 'shop' | 'draft' | 'new'
   /** The price is the one saved already, so nothing is judged again. */
   saved?: boolean
@@ -26,19 +26,20 @@ export interface PriceOutcome {
 
 /** What customers see once the price is saved: the price they pay, and the "was" price or why there is none. */
 export function priceOutcome({ name, price, salePrice, priorPrice, lowest, state, saved = false }: PriceOutcome): string {
-  const pay = `${state === 'shop' ? 'Customers pay' : 'Once it is published, customers pay'} ${formatINR(salePrice ?? price)}`
+  const published = state === 'shop'
+  const pay = `${published ? 'Customers pay' : 'Once it is published, customers pay'} ${formatINR(salePrice ?? price)}`
   if (salePrice == null) return `${pay}.`
-  if (priorPrice != null) return `${pay}, was ${formatINR(priorPrice)} (${discountPercent(salePrice, priorPrice)}% less), and ${name} is in Sale.`
-  const none = `${pay}, with no “was” price and no place in Sale`
-  if (state === 'new') return `${none}: a new shirt has no earlier price to show.`
+  if (priorPrice != null) return `${pay}, was ${formatINR(priorPrice)} (${discountPercent(salePrice, priorPrice)}% off). ${name} ${published ? 'appears' : 'will appear'} in Sale.`
+  const none = `${pay}. ${published ? 'No “was” price is shown and the product does not appear in Sale' : 'No “was” price will be shown and the product will not appear in Sale'}`
+  if (state === 'new') return `${none}, because a new product has no earlier price.`
   if (saved) return `${none}.`
-  return lowest == null ? `${none}: it was not in the shop in the last 30 days.` : `${none}: it was offered at ${formatINR(lowest)} in the last 30 days.`
+  return lowest == null ? `${none}, because it was not published in the last 30 days.` : `${none}, because its lowest price in the last 30 days was ${formatINR(lowest)}.`
 }
 
-/** How a price reads where it takes a few words: "₹899, was ₹1,049, in Sale" in the publish dialog, or the price alone. */
+/** How a price reads in the publish dialog: "₹899, was ₹1,049", or the price alone. */
 export function priceInShop({ price, salePrice, priorPrice }: Pick<PriceOutcome, 'price' | 'salePrice' | 'priorPrice'>): string {
   const now = formatINR(salePrice ?? price)
-  return priorPrice != null ? `${now}, was ${formatINR(priorPrice)}, in Sale` : now
+  return priorPrice != null ? `${now}, was ${formatINR(priorPrice)}` : now
 }
 
 /** One side of a price change in the audit log. Entries from before the shop kept a record of its prices have no `priorPrice`. */

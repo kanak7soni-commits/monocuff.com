@@ -72,15 +72,15 @@ function ownPayment(detail: OrderDetail): Payment | null {
   return detail.payments.find((p) => paymentTook(p) && !paymentRefundDue(p)) ?? null
 }
 
-/** "₹68,500 was paid; ₹12,800 has been refunded." (and what is recorded but not yet paid back) */
+/** "₹68,500 paid; ₹12,800 refunded." (and what is recorded but not yet paid) */
 function paidNote(detail: OrderDetail): string {
   const { paid, processed, pending } = detail.money
   // The fees were paid with the goods (STITCHFORD.md §5): a return refunds the goods only, so say what they were.
   const { deliveryFee, codFee } = detail.order
   const fees = [deliveryFee ? `${formatINR(deliveryFee)} for delivery` : null, codFee ? `${formatINR(codFee)} for cash on delivery` : null].filter(Boolean)
-  const parts = [`${formatINR(paid)} was paid${paid > 0 && fees.length ? `, including ${fees.join(' and ')}` : ''}`]
-  if (processed > 0) parts.push(`${formatINR(processed)} has been refunded`)
-  if (pending > 0) parts.push(`${formatINR(pending)} is waiting to be paid back`)
+  const parts = [`${formatINR(paid)} paid${paid > 0 && fees.length ? `, including ${fees.join(' and ')}` : ''}`]
+  if (processed > 0) parts.push(`${formatINR(processed)} refunded`)
+  if (pending > 0) parts.push(`${formatINR(pending)} refund due`)
   return `${parts.join('; ')}.`
 }
 
@@ -103,13 +103,13 @@ export async function OrderActions({ detail, role, now }: { detail: OrderDetail;
 
   return (
     <>
-      {step === 'pack' ? <ActionButton label="Mark packed" pendingLabel="Marking packed" action={markPackedAction} hidden={{ number: n }} /> : null}
+      {step === 'pack' ? <ActionButton label="Mark as packed" pendingLabel="Marking as packed" action={markPackedAction} hidden={{ number: n }} /> : null}
 
       {step === 'ship' ? (
         <ConfirmDialog
-          trigger={{ label: 'Mark shipped', variant: 'primary' }}
-          title="Mark shipped"
-          confirmLabel={`Mark order ${n} shipped`}
+          trigger={{ label: 'Mark as shipped', variant: 'primary' }}
+          title="Mark as shipped"
+          confirmLabel={`Mark order ${n} as shipped`}
           pendingLabel="Saving"
           hidden={{ number: n }}
           action={shipOrderAction}
@@ -121,11 +121,11 @@ export async function OrderActions({ detail, role, now }: { detail: OrderDetail;
               label: 'Delivery date',
               kind: 'date',
               defaultValue: arrives,
-              hint: `Given at checkout: ${arrivalLabel(order.estimatedDelivery)}. Change it if the courier gives another; the customer is told.`,
+              hint: `Estimated at checkout: ${arrivalLabel(order.estimatedDelivery)}. The customer is notified of any change.`,
             },
           ]}
         >
-          <p>The customer is sent the tracking number and the GST invoice by email, and the delivery code to their mobile.</p>
+          <p>The customer receives the tracking number and GST invoice by email, and the delivery code on their mobile.</p>
         </ConfirmDialog>
       ) : null}
 
@@ -133,35 +133,35 @@ export async function OrderActions({ detail, role, now }: { detail: OrderDetail;
         <>
           <ConfirmDialog
             trigger={{ label: 'Add tracking update', variant: step === 'track' ? 'primary' : 'secondary' }}
-            title="Add a tracking update"
+            title="Add tracking update"
             confirmLabel="Add tracking update"
             pendingLabel="Saving"
             hidden={{ number: n }}
             action={addTrackingAction}
             fields={[
-              { name: 'kind', label: 'Update', kind: 'select', options: TRACKING_KINDS, defaultValue: 'in_transit' },
-              { name: 'place', label: 'Where', optional: true, hint: `Where the parcel is, as the courier’s tracking shows it. Out for delivery: ${order.shippingAddress.city} if left empty.`, maxLength: 80 },
-              { name: 'at', label: 'When', kind: 'datetime-local', optional: true, hint: 'Leave empty if it happened just now.' },
-              { name: 'arrives', label: 'New delivery date', kind: 'date', optional: true, hint: 'Only if the courier gives a new date. The customer is told.' },
+              { name: 'kind', label: 'Status', kind: 'select', options: TRACKING_KINDS, defaultValue: 'in_transit' },
+              { name: 'place', label: 'Location', optional: true, hint: `As shown in the courier’s tracking. Defaults to ${order.shippingAddress.city} when out for delivery.`, maxLength: 80 },
+              { name: 'at', label: 'Date and time', kind: 'datetime-local', optional: true, hint: 'Leave blank to use the current time.' },
+              { name: 'arrives', label: 'New delivery date', kind: 'date', optional: true, hint: 'Enter only if the date has changed. The customer is notified.' },
             ]}
           >
-            <p>The customer sees it on Track an order and in their account. Out for delivery also sends them the delivery code again.</p>
+            <p>The update appears in the customer’s order tracking. Out for delivery also resends the delivery code.</p>
           </ConfirmDialog>
           <ConfirmDialog
-            trigger={{ label: 'Mark delivered', variant: step === 'deliver' ? 'primary' : 'secondary' }}
-            title="Mark delivered"
-            confirmLabel={`Mark order ${n} delivered`}
+            trigger={{ label: 'Mark as delivered', variant: step === 'deliver' ? 'primary' : 'secondary' }}
+            title="Mark as delivered"
+            confirmLabel={`Mark order ${n} as delivered`}
             pendingLabel="Saving"
             hidden={{ number: n }}
             action={markDeliveredAction}
-            fields={[{ name: 'at', label: 'Delivered at', kind: 'datetime-local', optional: true, hint: 'As the courier gives it. Leave empty if it was delivered just now.' }]}
+            fields={[{ name: 'at', label: 'Delivered at', kind: 'datetime-local', optional: true, hint: 'As confirmed by the courier. Leave blank to use the current time.' }]}
           >
             {order.paymentMethod === 'cod' ? (
               <p>
-                <Amount value={order.total} /> is recorded as collected in cash.
+                <Amount value={order.total} /> will be recorded as collected in cash.
               </p>
             ) : null}
-            <p>The customer is told, with the last day they can return it.</p>
+            <p>The customer is notified, with the last date for returns.</p>
           </ConfirmDialog>
         </>
       ) : null}
@@ -171,33 +171,33 @@ export async function OrderActions({ detail, role, now }: { detail: OrderDetail;
           trigger={{ label: 'Cancel order', variant: 'secondary' }}
           title={`Cancel order ${n}?`}
           confirmLabel={`Cancel order ${n}`}
-          pendingLabel="Cancelling the order"
-          cancelLabel="Keep the order"
+          pendingLabel="Cancelling order"
+          cancelLabel="Keep order"
           hidden={{ number: n }}
           action={cancelOrderAction}
           fields={[
             { name: 'reason', label: 'Reason', kind: 'select', options: CANCEL_REASONS },
-            { name: 'note', label: 'Note', kind: 'textarea', optional: true, hint: 'Seen by staff only.', maxLength: 500 },
+            { name: 'note', label: 'Note', kind: 'textarea', optional: true, hint: 'Visible to staff only.', maxLength: 500 },
           ]}
         >
           <p>
-            {countLabel(lines, 'item')} {lines === 1 ? 'goes' : 'go'} back into stock.{' '}
+            {countLabel(lines, 'item')} will be returned to stock.{' '}
             {money.refundable > 0 ? (
               <>
-                <Amount value={money.refundable} /> is recorded as a refund to pay back to {refundBackTo(ownPayment(detail))}
-                {order.deliveryFee || order.codFee ? ': everything paid, the fees included' : ''}.
+                A refund of <Amount value={money.refundable} />
+                {order.deliveryFee || order.codFee ? ', including all fees,' : ''} will be due to {refundBackTo(ownPayment(detail))}.
               </>
             ) : (
-              'Nothing was paid, so there is nothing to refund.'
+              'No payment was taken, so no refund is due.'
             )}
           </p>
-          <p>The customer is told why, by email and on their mobile. This cannot be undone.</p>
+          <p>The customer is notified of the reason by email and on their mobile. This cannot be undone.</p>
         </ConfirmDialog>
       ) : null}
 
       {can(role, 'refunds.issue') && money.refundable > 0 && order.status !== 'pending_payment' ? (
         <RefundDialog
-          title="Issue a refund"
+          title="Issue refund"
           confirmLabel={`Refund order ${n}`}
           trigger={{ label: 'Issue refund', variant: 'secondary' }}
           hidden={{ number: n }}
@@ -208,7 +208,7 @@ export async function OrderActions({ detail, role, now }: { detail: OrderDetail;
           paidBy={pay.method}
           original={`${pay.words}, through the payment provider`}
           reasons={refundReasonsFor(order)}
-          intro="The money is sent at once and the customer is told how much, where it goes and when to expect it."
+          intro="The refund is processed immediately, and the customer is notified of the amount and when to expect it."
         />
       ) : null}
 
@@ -343,7 +343,7 @@ export async function DeliverySection({ detail, now }: { detail: OrderDetail; no
     packedAt: order.updatedAt,
   })
   return (
-    <AdminSection title="Delivery" description={order.status === 'cancelled' ? 'Cancelled before it was dispatched.' : headline}>
+    <AdminSection title="Delivery" description={order.status === 'cancelled' ? 'Cancelled before dispatch.' : headline}>
       <div className={styles.split}>
         <KeyValue
           items={[
@@ -354,10 +354,10 @@ export async function DeliverySection({ detail, now }: { detail: OrderDetail; no
             {
               label: 'Delivery code',
               value: shipment?.deliveryCode ? <span className="num">{shipment.deliveryCode}</span> : null,
-              hint: shipment?.deliveryCode ? 'Sent to the customer’s mobile. The courier asks for it at the door.' : undefined,
+              hint: shipment?.deliveryCode ? 'Sent to the customer’s mobile for the courier to verify on delivery.' : undefined,
             },
           ]}
-          empty="Not yet"
+          empty="Not yet available"
         />
         <div>
           <p className={styles.address}>
@@ -368,7 +368,7 @@ export async function DeliverySection({ detail, now }: { detail: OrderDetail; no
       </div>
       {timeline ? (
         <div className={styles.tracking}>
-          <TrackingTimeline events={timeline.events} upcoming={timeline.upcoming} heading="Tracking, as the customer sees it" headingLevel={3} now={now} />
+          <TrackingTimeline events={timeline.events} upcoming={timeline.upcoming} heading="Tracking shown to the customer" headingLevel={3} now={now} />
         </div>
       ) : null}
     </AdminSection>
@@ -397,18 +397,18 @@ function AddressLines({ address, gstin }: { address: AddressSnapshot; gstin?: st
 
 const EVENT_TITLES: Record<string, string> = {
   created: 'Started',
-  started: 'Waiting for the customer',
+  started: 'Awaiting customer',
   captured: 'Paid',
   failed: 'Declined',
-  cancelled: 'Withdrawn',
-  expired: 'Timed out',
+  cancelled: 'Cancelled',
+  expired: 'Expired',
   refund_due: 'Refund due',
 }
 
 const STARTED: Record<string, string> = {
-  collect: 'A request was sent to the customer’s UPI app.',
-  qr: 'A QR code was shown.',
-  redirect: 'The customer was sent to the payment page.',
+  collect: 'Payment request sent to the customer’s UPI app.',
+  qr: 'QR code displayed.',
+  redirect: 'Customer redirected to the payment page.',
   complete: 'Cash on delivery.',
 }
 
@@ -424,30 +424,30 @@ export function PaymentSection({ detail, role, now }: { detail: OrderDetail; rol
   // One primary button per view: paying a refund leads only when the order has no next step.
   const payVariant = nextOrderStep(order.status) ? 'secondary' : 'primary'
   return (
-    <AdminSection title="Payment and refunds" description={order.paymentMethod ? `Chosen at checkout: ${paymentChoice(order.paymentMethod)}` : undefined}>
+    <AdminSection title="Payment and refunds" description={order.paymentMethod ? `Payment method: ${paymentChoice(order.paymentMethod)}` : undefined}>
       <KeyValue
         columns={2}
         items={[
-          { label: 'Paid', value: <Amount value={money.paid} />, hint: order.paymentMethod === 'cod' && order.status !== 'delivered' ? 'Cash is collected on delivery.' : undefined },
-          { label: 'Refunded', value: <Amount value={money.processed} />, hint: money.pending ? `And ${formatINR(money.pending)} recorded, still to pay back` : undefined },
-          { label: 'Can still be refunded', value: <Amount value={money.refundable} /> },
-          { label: 'Total of the order', value: <Amount value={order.total} /> },
+          { label: 'Paid', value: <Amount value={money.paid} />, hint: order.paymentMethod === 'cod' && order.status !== 'delivered' ? 'Cash to be collected on delivery.' : undefined },
+          { label: 'Refunded', value: <Amount value={money.processed} />, hint: money.pending ? `${formatINR(money.pending)} refund due` : undefined },
+          { label: 'Available to refund', value: <Amount value={money.refundable} /> },
+          { label: 'Order total', value: <Amount value={order.total} /> },
         ]}
       />
 
       {pending.length ? (
         <div className={styles.owed}>
           {pending.map((refund, index) => (
-            <Notice key={refund.id} tone="error" title="Refund to pay.">
-              <Amount value={refund.amount} /> recorded {inSentence(formatStamp(refund.createdAt, now))} by {refund.staffName} ({refund.reasonLabel.toLowerCase()}) has not been paid back yet.{' '}
-              {manager ? null : 'A manager or owner pays it.'}
+            <Notice key={refund.id} tone="error" title="Refund due.">
+              <Amount value={refund.amount} /> recorded {inSentence(formatStamp(refund.createdAt, now))} by {refund.staffName} ({refund.reasonLabel.toLowerCase()}). Not yet paid.{' '}
+              {manager ? null : 'A manager or owner can pay this refund.'}
               {manager ? (
                 <span className={styles.noticeAction}>
                   <ConfirmDialog
-                    trigger={{ label: `Pay ${formatINR(refund.amount)} back`, variant: index === 0 ? payVariant : 'secondary' }}
-                    title={`Pay ${formatINR(refund.amount)} back?`}
-                    confirmLabel={`Pay ${formatINR(refund.amount)} back`}
-                    pendingLabel="Paying the refund"
+                    trigger={{ label: `Pay refund of ${formatINR(refund.amount)}`, variant: index === 0 ? payVariant : 'secondary' }}
+                    title="Pay this refund?"
+                    confirmLabel={`Pay refund of ${formatINR(refund.amount)}`}
+                    pendingLabel="Paying refund"
                     hidden={{ refundId: refund.id }}
                     action={payRefundAction}
                     fields={[
@@ -455,15 +455,15 @@ export function PaymentSection({ detail, role, now }: { detail: OrderDetail; rol
                         name: 'reference',
                         label: 'Refund reference',
                         optional: true,
-                        hint: 'Only if you have already made this refund in the payment provider’s dashboard. It is then recorded as paid, and the provider is not asked again.',
+                        hint: 'Enter only if you have already made this refund in the payment provider’s dashboard. It will be recorded as paid.',
                         autoComplete: 'off',
                         maxLength: 64,
                       },
                     ]}
                   >
                     <p>
-                      The money goes back to {refundBackTo(detail.payments.find((p) => p.id === refund.paymentId) ?? ownPayment(detail))} through the payment provider. The customer is told
-                      how much and when to expect it.
+                      <Amount value={refund.amount} /> will be paid to {refundBackTo(detail.payments.find((p) => p.id === refund.paymentId) ?? ownPayment(detail))} through the payment
+                      provider, and the customer will be notified.
                     </p>
                   </ConfirmDialog>
                 </span>
@@ -474,7 +474,7 @@ export function PaymentSection({ detail, role, now }: { detail: OrderDetail; rol
       ) : null}
 
       <h3 className={styles.subheading}>Payment attempts</h3>
-      {payments.length === 0 ? <p className={styles.muted}>No payment yet.</p> : null}
+      {payments.length === 0 ? <p className={styles.muted}>No payments yet.</p> : null}
       <ol className={styles.attempts}>
         {payments.map((payment) => {
           const due = paymentRefundDue(payment)
@@ -491,24 +491,24 @@ export function PaymentSection({ detail, role, now }: { detail: OrderDetail; rol
               {due && owed > 0 ? (
                 <div className={styles.dueNote}>
                   <p>
-                    This payment was taken after the order had closed: <Amount value={owed} /> is owed back to the customer.
+                    This payment was received after the order was closed. <Amount value={owed} /> is due to the customer.
                   </p>
                   {manager ? (
                     <RefundDialog
-                      title="Refund a late payment"
+                      title="Refund late payment"
                       confirmLabel={`Refund ${formatINR(owed)}`}
                       trigger={{ label: `Refund ${formatINR(owed)}`, variant: 'secondary' }}
                       hidden={{ number: order.number, paymentId: payment.id }}
                       action={issueRefundAction}
                       amount={owed}
                       max={owed}
-                      maxNote="Taken after the order had closed."
+                      maxNote="Received after the order was closed."
                       paidBy={payment.method}
                       original={`${paymentMethodDetail(payment)}, through the payment provider`}
                       reasons={REFUND_REASONS.filter((r) => r.value === 'duplicate_payment' || r.value === 'cancelled' || r.value === 'other')}
                     />
                   ) : (
-                    <p className={styles.muted}>A manager or owner refunds it.</p>
+                    <p className={styles.muted}>A manager or owner can refund it.</p>
                   )}
                 </div>
               ) : null}
@@ -532,19 +532,19 @@ export function PaymentSection({ detail, role, now }: { detail: OrderDetail; rol
         <p className={styles.muted}>No refunds.</p>
       ) : (
         <DataTable
-          caption={`Refunds on order ${order.number}`}
+          caption={`Refunds for order ${order.number}`}
           rows={refunds}
           rowKey={(r) => r.id}
           columns={[
             { key: 'amount', header: 'Amount', phone: 'title', cell: (r) => <Amount value={r.amount} /> },
             { key: 'status', header: 'Status', phone: 'title', cell: (r) => <StatusChip kind="refund" status={r.status} /> },
-            { key: 'to', header: 'To', cell: (r) => refundRouteForStaff(r.method, r.payee) },
+            { key: 'to', header: 'Refund to', cell: (r) => refundRouteForStaff(r.method, r.payee) },
             { key: 'why', header: 'Reason', cell: (r) => (r.returnNumber ? <Link href={`/admin/returns/${r.returnNumber}`}>Return {r.returnNumber}</Link> : r.reasonLabel) },
             { key: 'recorded', header: 'Recorded', cell: (r) => `${formatStamp(r.createdAt, now)} by ${r.staffName}` },
             {
               key: 'paid',
-              header: 'Paid back',
-              cell: (r) => (r.processedAt ? `${formatStamp(r.processedAt, now)}${r.providerRef ? `, reference ${r.providerRef}` : ''}` : 'Not yet'),
+              header: 'Paid',
+              cell: (r) => (r.processedAt ? `${formatStamp(r.processedAt, now)}${r.providerRef ? `, reference ${r.providerRef}` : ''}` : 'Not yet paid'),
             },
           ]}
         />
@@ -559,7 +559,7 @@ export function ReturnsSection({ detail, now }: { detail: OrderDetail; now: Date
   return (
     <AdminSection title="Returns">
       <DataTable
-        caption={`Returns of order ${detail.order.number}`}
+        caption={`Returns for order ${detail.order.number}`}
         rows={detail.returns}
         rowKey={(r) => r.id}
         columns={[
@@ -574,9 +574,9 @@ export function ReturnsSection({ detail, now }: { detail: OrderDetail; now: Date
             ),
           },
           { key: 'status', header: 'Status', phone: 'title', cell: (r) => <StatusChip kind="return" status={r.status} /> },
-          { key: 'type', header: 'For', cell: (r) => (r.resolution === 'exchange' ? 'Exchange' : 'Refund') },
+          { key: 'type', header: 'Type', cell: (r) => (r.resolution === 'exchange' ? 'Exchange' : 'Refund') },
           { key: 'items', header: 'Items', align: 'end', cell: (r) => <span className="num">{r.items}</span> },
-          { key: 'value', header: 'To refund', align: 'end', cell: (r) => <Amount value={r.refundAmount} /> },
+          { key: 'value', header: 'Refund amount', align: 'end', cell: (r) => <Amount value={r.refundAmount} /> },
           { key: 'requested', header: 'Requested', cell: (r) => formatStamp(r.createdAt, now) },
         ]}
       />
@@ -598,20 +598,20 @@ export function CustomerSection({ detail }: { detail: OrderDetail }) {
           { label: 'Name', value: order.shippingAddress.fullName },
           { label: 'Email', value: <a href={`mailto:${order.email}`}>{order.email}</a> },
           { label: 'Mobile', value: <a href={`tel:${order.mobile}`} className="num">{formatMobile(order.mobile)}</a> },
-          { label: 'Updates', value: order.whatsappUpdates ? 'Email and WhatsApp' : 'Email and SMS' },
+          { label: 'Order updates', value: order.whatsappUpdates ? 'Email and WhatsApp' : 'Email and SMS' },
           {
             label: 'Account',
-            value: account ? <Link href={`/admin/customers/${account.id}`}>{account.name ?? account.email ?? 'View the customer'}</Link> : 'Checked out as a guest',
+            value: account ? <Link href={`/admin/customers/${account.id}`}>{account.name ?? account.email ?? 'View customer'}</Link> : 'Guest checkout',
             hint: account ? countLabel(account.orders, 'order') : undefined,
           },
           {
-            label: 'Billing',
+            label: 'Billing address',
             value: billing ? (
               <span className={styles.addressLines}>
                 <AddressLines address={billing} gstin={order.gstin} />
               </span>
             ) : (
-              `Same as the delivery address${order.gstin ? `, GSTIN ${order.gstin}` : ''}`
+              `Same as delivery address${order.gstin ? `, GSTIN ${order.gstin}` : ''}`
             ),
           },
           { label: 'Place of supply', value: `${supply?.name ?? order.shippingAddress.stateName}, code ${order.placeOfSupply}` },
@@ -647,7 +647,7 @@ export function NotesSection({ detail, role, now }: { detail: OrderDetail; role:
 
 export function MessagesSection({ messages, now }: { messages: readonly MessageRow[]; now: Date }) {
   return (
-    <AdminSection title="Messages to the customer" description="What the customer was sent about this order, newest first.">
+    <AdminSection title="Messages to the customer" description="All messages about this order, newest first.">
       {messages.length ? (
         <ul className={styles.messages}>
           {messages.map((m) => (
@@ -673,7 +673,7 @@ export function MessagesSection({ messages, now }: { messages: readonly MessageR
 
 export function HistorySection({ detail, now }: { detail: OrderDetail; now: Date }) {
   return (
-    <AdminSection title="History" description="Every change made in the office, newest first.">
+    <AdminSection title="History" description="Changes made by staff, newest first.">
       <Timeline
         entries={detail.history.map((entry) => ({
           id: entry.id,

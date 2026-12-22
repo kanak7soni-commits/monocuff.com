@@ -27,12 +27,12 @@ describe('the state of the shop (src/lib/sides.ts)', () => {
   })
 
   it('says what a condition means in the office’s words, and stores all three ticked as always', () => {
-    expect(shownWhenLine(['both', 'women'])).toBe('Shown while the shop sells women')
-    expect(shownWhenLine(['both', 'men'])).toBe('Shown while the shop sells men')
-    expect(shownWhenLine(['both'])).toBe('Shown only while the shop sells women and men')
-    expect(shownWhenLine(['women'])).toBe('Shown only while the shop sells women only')
-    expect(shownWhenLine(['men'])).toBe('Shown only while the shop sells men only')
-    expect(shownWhenLine(['women', 'men'])).toBe('Shown while the shop sells one side')
+    expect(shownWhenLine(['both', 'women'])).toBe('Shown while the shop sells women’s clothing')
+    expect(shownWhenLine(['both', 'men'])).toBe('Shown while the shop sells men’s clothing')
+    expect(shownWhenLine(['both'])).toBe('Shown while the shop sells both women’s and men’s clothing')
+    expect(shownWhenLine(['women'])).toBe('Shown while the shop sells women’s clothing only')
+    expect(shownWhenLine(['men'])).toBe('Shown while the shop sells men’s clothing only')
+    expect(shownWhenLine(['women', 'men'])).toBe('Shown while the shop sells women’s or men’s clothing, not both')
     expect(shownWhenLine(['both', 'women', 'men'])).toBeNull()
     expect(normaliseShownWhen(['men', 'both', 'women'])).toBeUndefined()
     expect(normaliseShownWhen(['men', 'both'])).toEqual(['both', 'men'])
@@ -62,7 +62,7 @@ describe('the starting content in each state (spec/SIDES.md §12.4)', () => {
   it('shows the size guide’s parts for the side the shop sells', () => {
     const guide = contentPages.find((p) => p.href === '/help/size-guide')!
     const headings = (state: 'women' | 'men') => blocksFor(guide.blocks, state).flatMap((b) => (b.type === 'h2' ? [b.text] : []))
-    expect(headings('men')).toEqual(['Shirt sizes', 'How to measure', 'Still unsure?'])
+    expect(headings('men')).toEqual(['Shirt sizes', 'How to measure', 'Size assistance'])
     // The shirt guide has no part for one side only.
     expect(headings('women')).toEqual(headings('men'))
   })

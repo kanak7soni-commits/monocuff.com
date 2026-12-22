@@ -1,6 +1,6 @@
 /**
  * The starting catalogue (design/STITCHFORD.md §4): five shirt types, ten shirts in twenty-eight
- * colours, and the five cloths they are made of. Prices are in rupees here for readability and
+ * colours, and the five fabrics they are made of. Prices are in rupees here for readability and
  * converted to paise by the seed script. The products, stock and photographs are stand-ins
  * (DESIGN.md §16) until the owner's range is photographed; the owner changes them in the office.
  */
@@ -80,12 +80,12 @@ const COTTON_CARE = shirtCare()
 const LINEN_CARE = shirtCare('Machine wash at 30 °C', 'Iron at medium heat while damp')
 const DENIM_CARE = shirtCare('Machine wash at 30 °C, inside out')
 
-const COTTON_NOTE = 'Wash it with similar colours and hang it on a hanger to dry, out of direct sun; it then needs only a light iron.'
+const COTTON_NOTE = 'Wash with similar colours. Dry the shirt on a hanger, away from direct sunlight, so that it needs only light ironing.'
 
-const REGULAR = 'Regular fit. Take your usual size.'
-const RELAXED = 'Relaxed, boxy fit. Take your usual size, or one down for a closer fit.'
-const REGULAR_EASE = 'The shirt is 5 to 9 cm bigger than the chest it fits, all the way round, so it sits easily without billowing.'
-const RELAXED_EASE = 'The shirt is 9 to 13 cm bigger than the chest it fits, all the way round, for an easy, boxy shape.'
+const REGULAR = 'Regular fit. We recommend your usual size.'
+const RELAXED = 'Relaxed, boxy fit. We recommend your usual size, or one size down for a closer fit.'
+const REGULAR_EASE = 'In your size, the shirt is 5 to 9 cm bigger around the chest than your body measurement, for a comfortable regular fit.'
+const RELAXED_EASE = 'In your size, the shirt is 9 to 13 cm bigger around the chest than your body measurement, for a relaxed, boxy fit.'
 
 /**
  * A shirt's measurements in centimetres, laid flat, against the four points on its technical
@@ -125,12 +125,12 @@ function photographs(slug: string, name: string, style: { collar: string; sleeve
     const file = (view: string) => `/images/products/${slug}/${slugify(colour)}-${view}.jpg`
     const tone = colour.toLowerCase()
     return [
-      { src: file('front'), role: 'main', colour, alt: `${name} in ${tone}, laid flat, seen from the front`, caption: 'From the front.' },
-      { src: file('back'), role: 'alternate', colour, alt: `${name} in ${tone}, laid flat, seen from the back`, caption: 'From the back.' },
+      { src: file('front'), role: 'main', colour, alt: `${name} in ${tone}, laid flat, seen from the front`, caption: 'Front view.' },
+      { src: file('back'), role: 'alternate', colour, alt: `${name} in ${tone}, laid flat, seen from the back`, caption: 'Back view.' },
       { src: file('collar'), role: 'detail', colour, alt: `The ${style.collar} of ${shirt} in ${tone}, close up`, caption: `The ${style.collar}, close up.` },
       style.sleeve === 'full'
-        ? { src: file('cuff'), role: 'detail', colour, alt: `The cuff of ${shirt} in ${tone}, close up, with its single button`, caption: 'The cuff and its single button, close up.' }
-        : { src: file('cuff'), role: 'detail', colour, alt: `The turned-up hem of a half sleeve of ${shirt} in ${tone}, close up`, caption: 'The turned-up hem of a half sleeve, close up.' },
+        ? { src: file('cuff'), role: 'detail', colour, alt: `The cuff of ${shirt} in ${tone}, close up, with its single button`, caption: 'The single-button cuff, close up.' }
+        : { src: file('cuff'), role: 'detail', colour, alt: `The half sleeve of ${shirt} in ${tone}, close up, with its turned-up hem`, caption: 'The turned-up sleeve hem, close up.' },
     ]
   })
   images.push({
@@ -150,7 +150,7 @@ export const FABRICS = [
     weight: '140 g per square metre',
     usedFor: 'Oxford shirts',
     description:
-      'Pairs of fine yarns woven across a heavier one, which gives the cloth its soft, slightly textured face. It is thick enough to wear without a vest, softens with every wash and looks better for a few years of wear. Wash at 30 °C and dry in shade.',
+      'A soft, breathable cotton with a lightly textured surface, made by weaving pairs of fine yarns across a heavier one. It is slightly heavier than poplin and becomes softer with every wash. Machine wash at 30 °C and dry in shade.',
     swatchImage: '/images/fabrics/oxford-cotton.jpg',
   },
   {
@@ -160,7 +160,7 @@ export const FABRICS = [
     weight: '110 g per square metre',
     usedFor: 'Cuban collar and formal shirts',
     description:
-      'A close plain weave of fine two-ply cotton, smooth and cool against the skin, with a quiet sheen. It irons crisp for the office and stays light in the heat. Wash at 30 °C and iron while slightly damp.',
+      'A smooth, lightweight cotton, closely woven from fine two-ply yarn. It feels cool against the skin, has a subtle sheen and irons to a crisp finish. Machine wash at 30 °C and iron while slightly damp.',
     swatchImage: '/images/fabrics/cotton-poplin.jpg',
   },
   {
@@ -170,7 +170,7 @@ export const FABRICS = [
     weight: '150 g per square metre',
     usedFor: 'Linen shirts',
     description:
-      'Linen woven with cotton, 55 to 45, so it breathes like linen and creases a little less. It starts slightly crisp and softens with every wash; the creases it keeps are part of its look. Wash at 30 °C and dry in shade to keep the colour.',
+      'A breathable blend of 55% linen and 45% cotton that creases less than pure linen. It feels slightly crisp at first and softens with washing, and light creasing is a natural characteristic of the fabric. Machine wash at 30 °C and dry in shade to protect the colour.',
     swatchImage: '/images/fabrics/cotton-linen.jpg',
   },
   {
@@ -180,7 +180,7 @@ export const FABRICS = [
     weight: '170 g per square metre',
     usedFor: 'Denim shirts',
     description:
-      'A light shirting denim: an indigo warp across a white weft in a twill, so the inside is paler than the face. It fades where it is worn, at the collar, the cuffs and the seams, and each shirt fades its own way. Wash inside out at 30 °C, on its own at first.',
+      'A lightweight shirting denim in a twill weave, with indigo yarns on the outside and a paler reverse. The colour softens naturally with wear and washing, most noticeably at the collar, cuffs and seams. Machine wash inside out at 30 °C, separately for the first few washes.',
     swatchImage: '/images/fabrics/denim.jpg',
   },
   {
@@ -190,18 +190,18 @@ export const FABRICS = [
     weight: '120 g per square metre',
     usedFor: 'Chambray shirts',
     description:
-      'Plain-woven with a coloured warp and a white weft, chambray looks like denim and wears like a light cotton shirt. It is softer and cooler than denim, and fades gently with washing. Wash at 30 °C with similar colours.',
+      'A plain-woven cotton that combines coloured and white yarns for the look of denim in a lighter fabric. It is softer and cooler than denim, and the colour fades gently with washing. Machine wash at 30 °C with similar colours.',
     swatchImage: '/images/fabrics/chambray.jpg',
   },
 ] as const
 
 /** The shirt types (Catalogue, Categories), each a collection at /men/<slug>. */
 export const CATEGORIES = [
-  { side: 'men', slug: 'oxford-shirts', name: 'Oxford shirts', description: 'Button-down shirts in soft Oxford cotton, for every day.' },
-  { side: 'men', slug: 'linen-shirts', name: 'Linen shirts', description: 'Cotton-linen shirts that stay cool in the heat.' },
-  { side: 'men', slug: 'cuban-collar-shirts', name: 'Cuban collar shirts', description: 'Half-sleeved shirts with an open collar, cut to wear untucked.' },
-  { side: 'men', slug: 'formal-shirts', name: 'Formal shirts', description: 'Poplin shirts with a spread collar, for work and for occasions.' },
-  { side: 'men', slug: 'denim-shirts', name: 'Denim shirts', description: 'Denim and chambray shirts that fade with wear.' },
+  { side: 'men', slug: 'oxford-shirts', name: 'Oxford shirts', description: 'Button-down shirts in soft Oxford cotton for work and weekends.' },
+  { side: 'men', slug: 'linen-shirts', name: 'Linen shirts', description: 'Lightweight cotton-linen shirts for warm, humid days.' },
+  { side: 'men', slug: 'cuban-collar-shirts', name: 'Cuban collar shirts', description: 'Relaxed half-sleeve shirts in cotton poplin, with an open collar and a straight hem.' },
+  { side: 'men', slug: 'formal-shirts', name: 'Formal shirts', description: 'Crisp poplin shirts with a spread collar, for the office and special occasions.' },
+  { side: 'men', slug: 'denim-shirts', name: 'Denim shirts', description: 'Casual shirts in lightweight denim and soft chambray.' },
 ] as const
 
 const OXFORD_COLOURS = [
@@ -273,12 +273,12 @@ export const PRODUCTS: SeedProduct[] = [
     sizeSystem: 'shirt',
     sizes: SHIRT_SIZES,
     colours: OXFORD_COLOURS,
-    summary: 'An everyday button-down in soft Oxford cotton, with a chest pocket and a curved hem that sits well tucked in or left out.',
+    summary: 'A classic button-down shirt in soft Oxford cotton, with a chest pocket and a curved hem.',
     details: {
       description: [
-        'Our everyday shirt: a button-down collar that keeps its roll without a tie, a pocket on the chest and a curved hem that works tucked in or left out. The Oxford cotton is thick enough to wear without a vest and softens with every wash.',
+        'An everyday classic in breathable Oxford cotton that becomes softer with every wash. The button-down collar keeps its shape with or without a tie, and the curved hem can be worn tucked in or untucked. Pair it with chinos for work or jeans for the weekend.',
       ],
-      features: ['Button-down collar', 'Patch pocket on the left chest', 'Single-button cuffs and a box pleat at the back', 'Curved hem'],
+      features: ['Button-down collar', 'Patch pocket on the left chest', 'Single-button cuffs', 'Box pleat at the back', 'Curved hem'],
       composition: '100% cotton, 140 g per square metre',
       outer: '100% cotton Oxford, woven in Ahmedabad, Gujarat, 140 g per square metre',
       care: COTTON_CARE,
@@ -306,12 +306,12 @@ export const PRODUCTS: SeedProduct[] = [
     sizeSystem: 'shirt',
     sizes: SHIRT_SIZES,
     colours: STRIPED_OXFORD_COLOURS,
-    summary: 'The Oxford shirt in a fine stripe, with a button-down collar and a clean front without a pocket.',
+    summary: 'A button-down shirt in finely striped Oxford cotton, with a clean, pocket-free front.',
     details: {
       description: [
-        'A fine stripe woven into the Oxford cloth rather than printed on it, so it keeps its colour wash after wash. The front is plain, without a pocket, for a neat line under a jacket.',
+        'Fine stripes are woven into soft Oxford cotton rather than printed, so they keep their colour wash after wash. The button-down collar and clean front sit neatly under a jacket. Team the shirt with tailored trousers at the office, or roll up the sleeves for a casual look.',
       ],
-      features: ['Button-down collar', 'Stripes woven into the cloth', 'Plain front without a pocket', 'Curved hem'],
+      features: ['Fine woven stripe', 'Button-down collar', 'Clean, pocket-free front', 'Curved hem'],
       composition: '100% cotton, 140 g per square metre',
       outer: '100% cotton Oxford, woven in Ahmedabad, Gujarat, 140 g per square metre',
       care: COTTON_CARE,
@@ -338,16 +338,16 @@ export const PRODUCTS: SeedProduct[] = [
     sizeSystem: 'shirt',
     sizes: SHIRT_SIZES,
     colours: LINEN_COLOURS,
-    summary: 'A cool cotton-linen shirt with a spread collar and a chest pocket, for hot days and humid evenings.',
+    summary: 'A breathable cotton-linen shirt with a spread collar and a chest pocket, for warm, humid days.',
     details: {
       description: [
-        'Linen woven with cotton, so it breathes like linen and creases a little less. A spread collar, a pocket on the chest and a curved hem: wear it buttoned up, or open over a T-shirt. It softens with every wash.',
+        'A breathable blend of linen and cotton stays cool in the heat and creases less than pure linen. The shirt has a classic spread collar, a chest pocket and cuffs that roll up neatly. Wear it buttoned up with cotton trousers, or open over a T-shirt.',
       ],
-      features: ['Spread collar', 'Patch pocket on the left chest', 'Single-button cuffs that roll up neatly', 'Curved hem'],
+      features: ['Cotton-linen that softens with washing', 'Spread collar', 'Patch pocket on the left chest', 'Single-button cuffs that roll up neatly', 'Curved hem'],
       composition: '55% linen, 45% cotton, 150 g per square metre',
       outer: '55% linen and 45% cotton, woven in Bhilwara, Rajasthan, 150 g per square metre',
       care: LINEN_CARE,
-      careNote: 'Linen creases: hang it up as soon as it is washed and most creases fall out as it dries. Iron it while damp for a crisper look.',
+      careNote: 'Hang the shirt to dry straight after washing, and most creases will fall out. For a crisper finish, iron it while damp.',
       countryOfOrigin: 'India',
       manufactureMonth: MADE_NEW,
       styleCode: 'LN-201',
@@ -372,16 +372,16 @@ export const PRODUCTS: SeedProduct[] = [
     sizeSystem: 'shirt',
     sizes: SHIRT_SIZES,
     colours: BAND_COLLAR_COLOURS,
-    summary: 'A cotton-linen shirt with a neat band in place of a collar, cool enough for the warmest days.',
+    summary: 'A lightweight cotton-linen shirt with a neat band collar, for a relaxed look in hot weather.',
     details: {
       description: [
-        'A short band where the collar would be, so the neck stays open and cool. In cotton-linen that breathes like linen and softens with every wash; wear it untucked with chinos or linen trousers.',
+        'A neat band collar gives this cotton-linen shirt an open neckline and a relaxed, understated style. The fabric is light and breathable in hot weather, and a plain front keeps the design simple. Wear it untucked, with chinos or linen trousers.',
       ],
-      features: ['Band collar', 'Plain front without a pocket', 'Single-button cuffs', 'Curved hem'],
+      features: ['Neat band collar', 'Plain front without a pocket', 'Single-button cuffs', 'Curved hem'],
       composition: '55% linen, 45% cotton, 150 g per square metre',
       outer: '55% linen and 45% cotton, woven in Bhilwara, Rajasthan, 150 g per square metre',
       care: LINEN_CARE,
-      careNote: 'Linen creases: hang it up as soon as it is washed and most creases fall out as it dries. Iron it while damp for a crisper look.',
+      careNote: 'Hang the shirt to dry straight after washing, and most creases will fall out. For a crisper finish, iron it while damp.',
       countryOfOrigin: 'India',
       manufactureMonth: MADE_NEW,
       styleCode: 'LN-202',
@@ -406,12 +406,12 @@ export const PRODUCTS: SeedProduct[] = [
     sizeSystem: 'shirt',
     sizes: SHIRT_SIZES,
     colours: CUBAN_COLOURS,
-    summary: 'A relaxed half-sleeved shirt with an open Cuban collar and a straight hem, made to be worn untucked.',
+    summary: 'A relaxed half-sleeve shirt in smooth cotton poplin, with an open Cuban collar and a straight hem.',
     details: {
       description: [
-        'A collar that lies open without a top button, half sleeves with a turned-up hem, and a straight hem cut to be worn untucked. The cotton poplin is light and smooth, for long, warm days.',
+        'Light, smooth cotton poplin makes this relaxed shirt comfortable on warm days. The Cuban collar lies open, without a top button, and the half sleeves finish in a neat turned-up hem. The straight hem is designed to be worn untucked, with shorts or jeans.',
       ],
-      features: ['Cuban collar that lies open', 'Half sleeves, turned up at the hem', 'Straight hem to wear untucked', 'Relaxed, boxy cut'],
+      features: ['Open Cuban collar', 'Half sleeves with turned-up hems', 'Straight hem for untucked wear', 'Relaxed, boxy cut'],
       composition: '100% cotton, 110 g per square metre',
       outer: '100% cotton poplin, woven in Coimbatore, Tamil Nadu, 110 g per square metre',
       care: COTTON_CARE,
@@ -439,12 +439,12 @@ export const PRODUCTS: SeedProduct[] = [
     sizeSystem: 'shirt',
     sizes: SHIRT_SIZES,
     colours: STRIPED_CUBAN_COLOURS,
-    summary: 'The Cuban collar shirt in a wide stripe, with a chest pocket, half sleeves and a straight hem.',
+    summary: 'A half-sleeve Cuban collar shirt in cotton poplin, with a wide two-tone stripe and a chest pocket.',
     details: {
       description: [
-        'A wide stripe in two tones, an open Cuban collar and a pocket on the chest. Half sleeves and a straight hem make it a shirt for weekends and holidays, worn untucked.',
+        'A wide, two-tone stripe gives this lightweight poplin shirt a relaxed holiday look. It has an open collar, a chest pocket and turned-up half sleeves, in a roomy, boxy cut. Leave it untucked and pair it with plain shorts or trousers.',
       ],
-      features: ['Cuban collar that lies open', 'Patch pocket on the left chest', 'Half sleeves, turned up at the hem', 'Straight hem to wear untucked'],
+      features: ['Wide two-tone stripe', 'Cuban collar with an open neck', 'Patch pocket on the left chest', 'Turned-up half sleeves', 'Straight hem'],
       composition: '100% cotton, 110 g per square metre',
       outer: '100% cotton poplin, woven in Coimbatore, Tamil Nadu, 110 g per square metre',
       care: COTTON_CARE,
@@ -473,12 +473,12 @@ export const PRODUCTS: SeedProduct[] = [
     sizeSystem: 'shirt',
     sizes: SHIRT_SIZES,
     colours: POPLIN_COLOURS,
-    summary: 'A crisp poplin shirt with a spread collar and single-button cuffs, for the office and for occasions.',
+    summary: 'A crisp formal shirt in smooth cotton poplin, with a spread collar and single-button cuffs.',
     details: {
       description: [
-        'Smooth two-ply poplin with a quiet sheen, a spread collar that sits well with or without a tie, and a plain front. It irons crisp and stays cool through a long working day.',
+        'Smooth cotton poplin with a subtle sheen irons to a crisp finish and stays cool through the working day. The spread collar can be worn with a tie or open at the neck, and the curved hem stays tucked in. The shirt works equally well with a suit for formal occasions and with smart trousers for the office.',
       ],
-      features: ['Spread collar', 'Plain front without a pocket', 'Single-button cuffs', 'Curved hem that stays tucked in'],
+      features: ['Spread collar', 'Clean front without a pocket', 'Single-button cuffs', 'Curved hem that stays tucked in'],
       composition: '100% cotton, 110 g per square metre',
       outer: '100% cotton poplin, woven in Coimbatore, Tamil Nadu, 110 g per square metre',
       care: COTTON_CARE,
@@ -505,12 +505,12 @@ export const PRODUCTS: SeedProduct[] = [
     sizeSystem: 'shirt',
     sizes: SHIRT_SIZES,
     colours: PINSTRIPE_COLOURS,
-    summary: 'A fine pinstripe on smooth poplin, with a spread collar, for the office and the evening after.',
+    summary: 'A formal office shirt in cotton poplin, with a fine woven pinstripe and a spread collar.',
     details: {
       description: [
-        'A fine pinstripe woven into smooth two-ply poplin, with a spread collar and single-button cuffs. Wear it with a tie to the office, and open at the neck afterwards.',
+        'A fine pinstripe, woven into smooth cotton poplin, gives this shirt a smart, professional look. The spread collar, single-button cuffs and pocket-free front keep the design clean and formal. Add a tie for business meetings, or leave the collar open in the evening.',
       ],
-      features: ['Spread collar', 'Fine woven pinstripe', 'Plain front without a pocket', 'Curved hem that stays tucked in'],
+      features: ['Fine woven pinstripe', 'Spread collar', 'Pocket-free front', 'Curved hem that stays tucked in'],
       composition: '100% cotton, 110 g per square metre',
       outer: '100% cotton poplin, woven in Coimbatore, Tamil Nadu, 110 g per square metre',
       care: COTTON_CARE,
@@ -537,16 +537,16 @@ export const PRODUCTS: SeedProduct[] = [
     sizeSystem: 'shirt',
     sizes: SHIRT_SIZES,
     colours: DENIM_COLOURS,
-    summary: 'A light denim shirt with a button-down collar and two flap pockets, that fades its own way with wear.',
+    summary: 'A casual shirt in lightweight denim, with a button-down collar and two buttoned flap pockets.',
     details: {
       description: [
-        'Light shirting denim, an indigo warp across a white weft, with two flap pockets and a button-down collar. It fades where you wear it, at the collar, the cuffs and the seams, so no two look alike after a year.',
+        'This casual shirt is made from lightweight cotton denim, and its colour softens naturally with wear and washing. The button-down collar and two chest pockets with buttoned flaps give it classic denim styling. Button it up with chinos, or layer it over a plain T-shirt at the weekend.',
       ],
-      features: ['Button-down collar', 'Two chest pockets with buttoned flaps', 'Single-button cuffs', 'Curved hem'],
+      features: ['Two chest pockets with buttoned flaps', 'Button-down collar', 'Single-button cuffs', 'Curved hem'],
       composition: '100% cotton, 170 g per square metre',
       outer: '100% cotton denim, woven in Ahmedabad, Gujarat, 170 g per square metre',
       care: DENIM_CARE,
-      careNote: 'Indigo runs at first: wash it on its own for the first few washes, and inside out to keep the colour even.',
+      careNote: 'Indigo dye may run at first, so wash the shirt separately for the first few washes. Washing it inside out helps to keep the colour even.',
       countryOfOrigin: 'India',
       manufactureMonth: MADE,
       styleCode: 'DN-501',
@@ -570,12 +570,12 @@ export const PRODUCTS: SeedProduct[] = [
     sizeSystem: 'shirt',
     sizes: SHIRT_SIZES,
     colours: CHAMBRAY_COLOURS,
-    summary: 'A soft chambray shirt with a spread collar and a chest pocket: the look of denim at the weight of a summer shirt.',
+    summary: 'A soft, lightweight chambray shirt with the look of denim, a spread collar and a chest pocket.',
     details: {
       description: [
-        'Chambray is plain-woven with a coloured warp and a white weft, so it looks like denim and wears like a light cotton shirt. A spread collar, a pocket on the chest and a curved hem, for every day from March to October.',
+        'Chambray offers the look of denim in a lighter, cooler fabric for the warmer months. A spread collar, a chest pocket and a curved hem make this a versatile shirt that is easy to dress up or down. Try it with dark jeans, chinos or tailored shorts.',
       ],
-      features: ['Spread collar', 'Patch pocket on the left chest', 'Single-button cuffs', 'Curved hem'],
+      features: ['Soft, lightweight chambray', 'Spread collar', 'Patch pocket on the left chest', 'Single-button cuffs', 'Curved hem'],
       composition: '100% cotton, 120 g per square metre',
       outer: '100% cotton chambray, woven in Erode, Tamil Nadu, 120 g per square metre',
       care: COTTON_CARE,

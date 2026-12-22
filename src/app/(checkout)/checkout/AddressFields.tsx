@@ -58,7 +58,7 @@ export function usePinLookup(initial: PinCheckResult | null) {
       return result
     } catch {
       if (request === latest.current) {
-        setState({ pin, info: null, checking: false, error: 'We could not check that PIN code just now. Please try again.' })
+        setState({ pin, info: null, checking: false, error: 'We could not check this PIN code. Please try again.' })
       }
       return null
     }

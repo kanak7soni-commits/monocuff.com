@@ -159,7 +159,7 @@ describe('the size charts', () => {
     expect((sizeChartTable(stored, 'shirts', 'in').rows[1] as string[]).at(-1)).toBe('15.5')
     // The drawer adds it to the body measurements, in the unit chosen.
     const drawer = sizeGuideTable({ system: 'shirt', sizes: ['M'], unit: 'in', charts: stored })!
-    expect(drawer.columns.map((c) => c.label)).toEqual(['Size', 'Indian size', 'Your chest', 'Collar'])
+    expect(drawer.columns.map((c) => c.label)).toEqual(['Size', 'Indian size', 'Fits chest', 'Collar'])
     expect(drawer.rows[0]!.cells).toEqual(['M', '40', '38½–40', '15½'])
     // Back into the editor as they were.
     expect(chartsToCells(stored).rows.shirts[1]!['more.0']).toBe('39')
@@ -195,9 +195,9 @@ describe('the size charts', () => {
   it('feed the size guide on product pages: the lines under the size buttons, the table and the size finder follow an edited chart', () => {
     const edited = charts()
     edited.shirts[1] = { ...edited.shirts[1]!, chestIn: 39, fitsChestCm: [98, 100] }
-    expect(conversionLine('shirt', 'M', edited)).toBe('M (39) fits a 38½ to 39½ in (98 to 100 cm) chest.')
-    expect(conversionLine('shirt', 'M')).toBe('M (40) fits a 38½ to 40 in (98 to 102 cm) chest.')
-    expect(sizeRangeLine('shirt', ['S', 'M'], edited)).toBe('Sizes S (38) to M (39) fit a 36½ to 39½ in chest.')
+    expect(conversionLine('shirt', 'M', edited)).toBe('M (39) fits a chest of 38½ to 39½ in (98 to 100 cm).')
+    expect(conversionLine('shirt', 'M')).toBe('M (40) fits a chest of 38½ to 40 in (98 to 102 cm).')
+    expect(sizeRangeLine('shirt', ['S', 'M'], edited)).toBe('Sizes S (38) to M (39) fit a chest of 36½ to 39½ in.')
     expect(usualSizeOptions('shirt', ['M'], edited)).toEqual([{ size: 'M', note: '39' }])
     const table = sizeGuideTable({ system: 'shirt', sizes: ['M'], unit: 'cm', charts: edited })
     expect(table?.rows[0]?.cells).toContain('98–100')
@@ -221,8 +221,8 @@ describe('a category’s address', () => {
     expect(categoryAddressProblem('Evening_Wear', 'men', [])).toBe('Write the address in lower-case letters, numbers and hyphens, for example resort-shirts.')
     expect(categoryAddressProblem('-evening', 'men', [])).toMatch(/^Write the address/)
     expect(categoryAddressProblem('x'.repeat(41), 'men', [])).toBe('Keep the address to 40 characters.')
-    expect(categoryAddressProblem('new-in', 'men', [])).toBe('/men/new-in is the address of New in, which the shop always has. Choose another address.')
-    expect(categoryAddressProblem('sale', 'men', [])).toBe('/men/sale is the address of Sale, which the shop always has. Choose another address.')
+    expect(categoryAddressProblem('new-in', 'men', [])).toBe('/men/new-in is reserved for New in. Choose another address.')
+    expect(categoryAddressProblem('sale', 'men', [])).toBe('/men/sale is reserved for Sale. Choose another address.')
     expect(categoryAddressProblem('linen-shirts', 'men', ['linen-shirts'])).toBe('There is already a category at /men/linen-shirts.')
     expect(categoryPath('men', 'linen-shirts')).toBe('/men/linen-shirts')
     // A category stored as 'unisex' (none is made now) has no page of its own.
@@ -231,9 +231,9 @@ describe('a category’s address', () => {
 
   it('and its words are checked: a name of 32 characters at most, a description on one line', () => {
     expect(newCategorySchema.safeParse({ side: 'men', name: 'Evening wear', slug: ' Evening-Wear ', description: '', addToMenu: true, hidden: false }).data).toMatchObject({ slug: 'evening-wear', description: null })
-    // The shop sells men's shirts only: a category for any other side is refused, whatever is sent.
+    // The shop sells men's clothing: a category for any other side is refused, whatever is sent.
     for (const side of ['women', 'unisex', 'kids']) {
-      expect(newCategorySchema.safeParse({ side, name: 'Kids', slug: 'kids', description: '', addToMenu: false, hidden: false }).error?.issues[0]?.message).toBe('The shop sells men’s shirts only, so a new category is for men.')
+      expect(newCategorySchema.safeParse({ side, name: 'Kids', slug: 'kids', description: '', addToMenu: false, hidden: false }).error?.issues[0]?.message).toBe('The shop sells men’s clothing, so every category is for men.')
     }
     expect(categoryDetailsSchema.safeParse({ name: '', description: '' }).success).toBe(false)
     expect(categoryDetailsSchema.safeParse({ name: 'Evening wear', description: 'One line.\nTwo lines.' }).error?.issues[0]?.message).toBe('Keep the description on one line.')

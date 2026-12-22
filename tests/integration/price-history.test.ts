@@ -94,7 +94,7 @@ describe('a price changed in the office', () => {
 
   it('shows the price it was cut from, puts the shirt in Sale and records both prices', async () => {
     const before = Date.now()
-    expect(await change(849_00, 749_00)).toEqual({ ok: true, message: 'The Poplin Shirt now costs ₹749, was ₹849, and is in Sale.' })
+    expect(await change(849_00, 749_00)).toEqual({ ok: true, message: 'Price saved. The Poplin Shirt is now ₹749, was ₹849, and appears in Sale.' })
     const row = await shirt()
     expect(row).toMatchObject({ price: 749_00, compareAtPrice: 849_00, priorPrice: 849_00 })
     expect(row.reducedSince!.getTime()).toBeGreaterThanOrEqual(before)
@@ -122,7 +122,7 @@ describe('a price changed in the office', () => {
   })
 
   it('shows no "was" price after the regular price is raised to make a cut look bigger', async () => {
-    expect(await change(1_199_00, 849_00)).toEqual({ ok: true, message: 'The Poplin Shirt now costs ₹849, with no “was” price.' })
+    expect(await change(1_199_00, 849_00)).toEqual({ ok: true, message: 'Price saved. The Poplin Shirt is now ₹849, with no “was” price.' })
     expect(await shirt()).toMatchObject({ price: 849_00, compareAtPrice: 1_199_00, priorPrice: null, reducedSince: null })
     expect(await inSale()).not.toContain(SLUG)
     // The MRP is still declared on the page; it is not a "was" price.
@@ -133,14 +133,14 @@ describe('a price changed in the office', () => {
 
     // Raised for real and then cut: the lowest of the 30 days is what it was before the raise.
     await change(1_199_00, null)
-    expect(await change(1_199_00, 799_00)).toMatchObject({ message: 'The Poplin Shirt now costs ₹799, was ₹849, and is in Sale.' })
+    expect(await change(1_199_00, 799_00)).toMatchObject({ message: 'Price saved. The Poplin Shirt is now ₹799, was ₹849, and appears in Sale.' })
     await expectRecorded()
   })
 
   it('takes a second cut from the first sale price, and a raised sale price shows none', async () => {
     await change(849_00, 799_00)
-    expect(await change(849_00, 749_00)).toMatchObject({ message: 'The Poplin Shirt now costs ₹749, was ₹799, and is in Sale.' })
-    expect(await change(849_00, 779_00)).toMatchObject({ message: 'The Poplin Shirt now costs ₹779, with no “was” price.' })
+    expect(await change(849_00, 749_00)).toMatchObject({ message: 'Price saved. The Poplin Shirt is now ₹749, was ₹799, and appears in Sale.' })
+    expect(await change(849_00, 779_00)).toMatchObject({ message: 'Price saved. The Poplin Shirt is now ₹779, with no “was” price.' })
     expect((await record()).map((p) => [p.price, p.was])).toEqual([
       [849_00, null],
       [799_00, 849_00],
@@ -153,10 +153,10 @@ describe('a price changed in the office', () => {
   it('keeps the "was" price while only the regular price changes, and drops it when the sale ends', async () => {
     await change(849_00, 749_00)
     const { reducedSince } = await shirt()
-    expect(await change(899_00, 749_00)).toMatchObject({ message: 'The Poplin Shirt now costs ₹749, was ₹849, and is in Sale.' })
+    expect(await change(899_00, 749_00)).toMatchObject({ message: 'Price saved. The Poplin Shirt is now ₹749, was ₹849, and appears in Sale.' })
     expect(await shirt()).toMatchObject({ compareAtPrice: 899_00, priorPrice: 849_00, reducedSince })
     expect(await record()).toHaveLength(2)
-    expect(await change(849_00, null)).toEqual({ ok: true, message: 'The Poplin Shirt now costs ₹849.' })
+    expect(await change(849_00, null)).toEqual({ ok: true, message: 'Price saved. The Poplin Shirt is now ₹849.' })
     expect(await shirt()).toMatchObject({ price: 849_00, compareAtPrice: null, priorPrice: null, reducedSince: null })
     expect(await inSale()).not.toContain(SLUG)
     expect((await record()).map((p) => [p.price, p.was]).at(-1)).toEqual([849_00, null])
@@ -170,15 +170,15 @@ describe('a price changed in the office', () => {
       [849_00, 10, null],
     ])
     expect((await getOfficeProduct(SLUG))!.lowestRecentPrice).toBe(699_00)
-    expect(await change(849_00, 749_00)).toMatchObject({ message: 'The Poplin Shirt now costs ₹749, with no “was” price.' })
-    expect(await change(849_00, 649_00)).toMatchObject({ message: 'The Poplin Shirt now costs ₹649, was ₹699, and is in Sale.' })
+    expect(await change(849_00, 749_00)).toMatchObject({ message: 'Price saved. The Poplin Shirt is now ₹749, with no “was” price.' })
+    expect(await change(849_00, 649_00)).toMatchObject({ message: 'Price saved. The Poplin Shirt is now ₹649, was ₹699, and appears in Sale.' })
 
     await offeredAt(849_00, [
       [849_00, 90, 45],
       [699_00, 45, 31],
       [849_00, 31, null],
     ])
-    expect(await change(849_00, 749_00)).toMatchObject({ message: 'The Poplin Shirt now costs ₹749, was ₹849, and is in Sale.' })
+    expect(await change(849_00, 749_00)).toMatchObject({ message: 'Price saved. The Poplin Shirt is now ₹749, was ₹849, and appears in Sale.' })
   })
 
   it('records two changes made at the same moment one after the other', async () => {
@@ -200,7 +200,7 @@ describe('a price changed in the office', () => {
 
   it('writes nothing when the price is unchanged or refused', async () => {
     const before = await record()
-    expect(await change(849_00, null)).toEqual({ ok: true, message: 'The price is unchanged.' })
+    expect(await change(849_00, null)).toEqual({ ok: true, message: 'No changes to save.' })
     expect(await change(849_00, 899_00)).toMatchObject({ ok: false })
     expect(await record()).toEqual(before)
   })
@@ -228,7 +228,7 @@ describe('a shirt taken out of the shop and put back', () => {
 
   it('records nothing for a price changed while it is out, and judges it when it goes back in', async () => {
     await setProductStatus(manager, SLUG, 'draft')
-    expect(await change(849_00, 699_00)).toEqual({ ok: true, message: 'The Poplin Shirt now costs ₹699. Its “was” price is worked out when it is published.' })
+    expect(await change(849_00, 699_00)).toEqual({ ok: true, message: 'Price saved. The Poplin Shirt is now ₹699. Its “was” price is calculated when it is published.' })
     expect(await record()).toHaveLength(1)
     expect(await shirt()).toMatchObject({ price: 699_00, compareAtPrice: 849_00, priorPrice: null })
     // The office says what publishing it will show.

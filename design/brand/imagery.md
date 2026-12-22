@@ -7,7 +7,7 @@ Until the shirts are photographed, every product and the home hero use generated
 - **The shirt is the colour.** Backdrops are quiet and neutral so a sky Oxford, an olive linen or a pink stripe reads true on a phone. The brand green never fills a background.
 - **One product, one image set.** An image shows exactly the shirt sold: same collar, pocket count, button count, cuff and colour. Check each against the garment, not the file name.
 - **Colour accuracy beats mood.** Customers compare the picture with the swatch, with marketplace listings and, later, with the parcel. Match each colourway to its swatch hex; white must read white, not cream.
-- **Say it is an illustration.** Captions read "An illustration until photography is ready" until the photograph replaces it.
+- **Say it is an illustration.** Captions read "Image for illustration purposes only." until the photograph replaces it.
 
 ## Format
 

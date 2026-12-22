@@ -45,7 +45,7 @@ export async function notifyBackInStock(tx: Tx, variantIds: readonly number[], s
     .set({ notifiedAt: sql`now()` })
     .where(and(inArray(notifyRequests.variantId, sizes.map((s) => s.variantId)), isNull(notifyRequests.notifiedAt)))
     .returning({ variantId: notifyRequests.variantId, contact: notifyRequests.contact })
-  // A customer who asked twice for the same size (two taps at once) hears once: "the only message".
+  // A customer who asked twice for the same size (two taps at once) is notified once.
   const sent = new Set<string>()
   for (const request of requests) {
     const key = `${request.variantId}:${request.contact.toLowerCase()}`

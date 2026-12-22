@@ -291,7 +291,7 @@ test('a journal story: written with an uploaded photograph and a product, previe
     await shop.getByRole('link', { name: new RegExp(title) }).first().click()
     await expect(shop).toHaveURL(new RegExp(`/journal/${slug}$`))
     await expect(shop.getByRole('heading', { level: 1, name: title })).toBeVisible()
-    await expect(shop.getByText('Words by Meera Iyer.')).toBeVisible()
+    await expect(shop.getByText('Written by Meera Iyer.')).toBeVisible()
     await expect(shop.getByRole('img', { name: alt })).toBeVisible()
     const shopTheStory = shop.getByRole('list', { name: 'Shop the story' })
     await expect(shopTheStory.getByRole('link', { name: /The Oxford Shirt/ }).first()).toBeVisible()

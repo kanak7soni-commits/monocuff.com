@@ -4,8 +4,8 @@
 
 import { rasterMask, regionFor } from './raster.mjs';
 import { createFabric } from './fabric.mjs';
-import { blur, blurFast, clamp, smoothstep, hexToLin, encode8, fbm, gnoise, lum, ihash, hashStr } from './util.mjs';
-import { bboxOf, polyToD } from './geom.mjs';
+import { blur, blurFast, clamp, smoothstep, hexToLin, linToHex, encode8, fbm, gnoise, lum, ihash, hashStr } from './util.mjs';
+import { bboxOf, polyToD, polyLength, resample } from './geom.mjs';
 
 // key light: soft daylight from the upper left (10 o'clock, 45 degrees); fill from the right
 const norm3 = (v) => {
@@ -22,15 +22,23 @@ const FLAT = KA + KK * lam(LIGHT[2]) + KF * lam(FILL[2]);
 const DEFS = `
 <linearGradient id="gCav" gradientUnits="userSpaceOnUse" x1="0" y1="-0.6" x2="0" y2="5.2"><stop offset="0" stop-color="#fff"/><stop offset="0.5" stop-color="#fff" stop-opacity="0.7"/><stop offset="1" stop-color="#fff" stop-opacity="0.25"/></linearGradient>
 <linearGradient id="gCavV" gradientUnits="userSpaceOnUse" x1="0" y1="-0.6" x2="0" y2="18"><stop offset="0" stop-color="#fff"/><stop offset="0.45" stop-color="#fff" stop-opacity="0.55"/><stop offset="1" stop-color="#fff" stop-opacity="0.1"/></linearGradient>
+<linearGradient id="gNeck" gradientUnits="userSpaceOnUse" x1="0" y1="-1" x2="0" y2="8"><stop offset="0" stop-color="#fff" stop-opacity="0.75"/><stop offset="0.4" stop-color="#fff" stop-opacity="0.5"/><stop offset="1" stop-color="#fff" stop-opacity="0.2"/></linearGradient>
 `;
 
 export function defaultStitch(colLin, fabric) {
   if (fabric === 'denim') return hexToLin('#B8803E');
   const L = lum(colLin);
+  // on jersey the stitches sink into the cloth, so the thread needs less contrast of its own
+  if (fabric === 'jersey') return colLin.map((c) => (L > 0.1 ? c * 0.86 : c * 1.7 + 0.012));
   if (L > 0.55) return colLin.map((c) => c * 0.84);
   if (L > 0.1) return colLin.map((c) => c * 0.8);
   return colLin.map((c) => Math.min(1, c * 1.45 + 0.01));
 }
+// the neck tape: a tone darker than a light cloth, a tone lighter than a dark one
+const tapeTone = (hex) => {
+  const c = hexToLin(hex), L = lum(c);
+  return linToHex(L > 0.1 ? c.map((x) => x * 0.86) : c.map((x) => x * 1.6 + 0.006));
+};
 export function defaultButton(colLin, fabric) {
   const L = lum(colLin);
   if (fabric === 'denim') return L > 0.12 ? hexToLin('#E9E4DA') : hexToLin('#DDD6C8');
@@ -88,6 +96,89 @@ async function lowLayer(view, body, sigmaCm, defs = DEFS) {
   return { low: b, wl: r.w, hl: r.h, f };
 }
 
+// For cloth sewn along a curve (a neck rib, a tape): each pixel's place on the strip, as the arc
+// length where its wale leaves the curve (cm) and its distance to the left of the curve (cm),
+// with the directions in which the two grow. The wales stand square to the curve, or lean by
+// lean(arc length), the tangent of the angle.
+function alongCurve({ along: pts, lean }, view, R, m) {
+  const cs = resample(pts, 0.1), n = cs.length;
+  const step = polyLength(cs) / (n - 1);
+  // the direction at every point, so that the wales fan out evenly instead of jumping at each
+  const dir = cs.map((_, k) => {
+    const a = cs[Math.max(0, k - 1)], b = cs[Math.min(n - 1, k + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    return [(b[0] - a[0]) / l, (b[1] - a[1]) / l];
+  });
+  const past = (k, x, y) => (x - cs[k][0]) * dir[k][0] + (y - cs[k][1]) * dir[k][1];
+  const [s, d, sx, sy, tx, ty] = Array.from({ length: 6 }, () => new Float32Array(m.length));
+  const px = 1 / view.s;
+  for (let y = 0, i = 0; y < R.h; y++) {
+    const wy = view.oy + (R.y + y + 0.5) * px;
+    for (let x = 0; x < R.w; x++, i++) {
+      if (m[i] <= 0) continue;
+      const wx = view.ox + (R.x + x + 0.5) * px;
+      // the nearest of every eighth point, then step to the two points the pixel lies between
+      let k = 0, best = Infinity;
+      for (let j = 0; j < n; j += 8) {
+        const q = (cs[j][0] - wx) ** 2 + (cs[j][1] - wy) ** 2;
+        if (q < best) { best = q; k = j; }
+      }
+      k = Math.min(k, n - 2);
+      while (k > 0 && past(k, wx, wy) < 0) k--;
+      while (k < n - 2 && past(k + 1, wx, wy) > 0) k++;
+      const da = past(k, wx, wy), db = -past(k + 1, wx, wy), t = da / (da + db || 1e-9);
+      const [ax, ay] = dir[k], [bx, by] = dir[k + 1];
+      const ux = ax + (bx - ax) * t, uy = ay + (by - ay) * t, l = Math.hypot(ux, uy);
+      s[i] = (k + t) * step;
+      tx[i] = sx[i] = ux / l;
+      ty[i] = sy[i] = uy / l;
+      d[i] = (wx - cs[k][0] - (cs[k + 1][0] - cs[k][0]) * t) * ty[i] - (wy - cs[k][1] - (cs[k + 1][1] - cs[k][1]) * t) * tx[i];
+      if (lean) {
+        const q = lean(s[i] - d[i] * lean(s[i]));
+        s[i] -= d[i] * q;
+        sx[i] = tx[i] - q * ty[i];
+        sy[i] = ty[i] + q * tx[i];
+      }
+    }
+  }
+  return { s, d, sx, sy, tx, ty };
+}
+
+// How far each covered sample lies from the garment's edge, in samples (two passes of parabolas,
+// after Felzenszwalb and Huttenlocher). The pillow of a knitted garment is built on it: unlike a
+// blurred silhouette, it keeps its shape in the corners of a hem.
+function edgeDistance(cover, w, h) {
+  const n = Math.max(w, h), FAR = 1e9;
+  const f = new Float64Array(n), z = new Float64Array(n + 1), v = new Int32Array(n);
+  const sq = new Float64Array(w * h);
+  for (let i = 0; i < sq.length; i++) sq[i] = cover[i] > 0.5 ? FAR : 0;
+  const pass = (from, step, len) => {
+    for (let q = 0; q < len; q++) f[q] = sq[from + q * step];
+    let k = 0;
+    v[0] = 0;
+    z[0] = -Infinity;
+    z[1] = Infinity;
+    for (let q = 1; q < len; q++) {
+      const cross = () => (f[q] + q * q - f[v[k]] - v[k] * v[k]) / (2 * (q - v[k]));
+      let c = cross();
+      while (c <= z[k]) {
+        k--;
+        c = cross();
+      }
+      v[++k] = q;
+      z[k] = c;
+      z[k + 1] = Infinity;
+    }
+    k = 0;
+    for (let q = 0; q < len; q++) {
+      while (z[k + 1] < q) k++;
+      sq[from + q * step] = (q - v[k]) ** 2 + f[v[k]];
+    }
+  };
+  for (let x = 0; x < w; x++) pass(x, w, h);
+  for (let y = 0; y < h; y++) pass(y * w, 1, w);
+  return Float32Array.from(sq, Math.sqrt);
+}
+
 export async function renderView(scene, view, o) {
   const { W, H, s } = view;
   const N = W * H;
@@ -97,7 +188,19 @@ export async function renderView(scene, view, o) {
   const st = scene.style;
   const seed = (o.seed >>> 0) || 1;
   const mainLin = hexToLin(o.colour);
-  const fab = createFabric({ kind: st.fabric, colour: o.colour, stripe: st.stripe && o.stripeColour ? { colour: o.stripeColour, width: st.stripe.width, spacing: st.stripe.spacing } : null, seed });
+  const stripe = st.stripe && o.stripeColour ? { colour: o.stripeColour, width: st.stripe.width, spacing: st.stripe.spacing } : null;
+  const fab = createFabric({ kind: st.fabric, colour: o.colour, stripe, seed, weight: st.weight });
+  // a T-shirt's other cloths: its own jersey from the wrong side, the rib in the ground colour, a
+  // tape a tone away from it, and the one place it wears the brand's green, the woven label
+  const labelHex = o.labelColour || '#1A6047';
+  const other = new Map();
+  const clothOf = (kind) => {
+    if (!other.has(kind)) {
+      const colour = kind === 'label' ? labelHex : kind === 'tape' ? tapeTone(o.colour) : o.colour;
+      other.set(kind, createFabric({ kind, colour, stripe: kind === 'jersey-back' ? stripe : null, seed, weight: st.weight }));
+    }
+    return other.get(kind);
+  };
   const threadLin = o.stitchColour ? hexToLin(o.stitchColour) : defaultStitch(mainLin, st.fabric);
   const btnLin = o.buttonColour ? hexToLin(o.buttonColour) : defaultButton(mainLin, st.fabric);
   const btnThread = o.buttonThread ? hexToLin(o.buttonThread) : (st.fabric === 'denim' ? threadLin : threadLin.map((c, i) => c * 0.7 + btnLin[i] * 0.3));
@@ -159,15 +262,23 @@ export async function renderView(scene, view, o) {
   const DG = 8, dgw = Math.ceil(W / DG) + 2, dgh = Math.ceil(H / DG) + 2;
   const drift = new Float32Array(dgw * dgh);
   for (let j = 0; j < dgh; j++) for (let i = 0; i < dgw; i++) drift[j * dgw + i] = 0.42 * fbm((view.ox + i * DG * px) / 13, (view.oy + j * DG * px) / 13, driftSeed, 2);
+  // a model may say how its cloth has moved where it lies (scene.lay, cm): the pattern moves with it
+  const layX = scene.lay ? new Float32Array(dgw * dgh) : null, layY = scene.lay ? new Float32Array(dgw * dgh) : null;
+  if (scene.lay) for (let j = 0; j < dgh; j++) for (let i = 0; i < dgw; i++) [layX[j * dgw + i], layY[j * dgw + i]] = scene.lay(view.ox + i * DG * px, view.oy + j * DG * px);
   for (let pi = panels.length - 1; pi >= 0; pi--) {
     const p = panels[pi];
     const e = masks.get(p.id);
     if (!e) continue;
     const { region: R, m } = e;
+    const cloth = p.cloth ? clothOf(p.cloth) : fab;
     const fr = p.frame;
+    const along = fr.along ? alongCurve(fr, view, R, m) : null;
     const ca = Math.cos(fr.ang || 0), sa = Math.sin(fr.ang || 0);
     const pseed = hashStr(p.id) % 997;
-    const offU = (pseed % 37) * 3.1 + (p.shift ? p.shift[0] : 0), offV = (pseed % 53) * 7.7 + (p.shift ? p.shift[1] : 0);
+    // every piece starts at its own place in the cloth, unless the model matches its pattern
+    const offU = (p.match ? 0 : (pseed % 37) * 3.1) + (p.shift ? p.shift[0] : 0), offV = (p.match ? 0 : (pseed % 53) * 7.7) + (p.shift ? p.shift[1] : 0);
+    // a piece may stand proud only where it is seen, not through what covers it
+    const seen = p.h?.seen ? (e.seen = new Float32Array(m.length)) : null;
     const lx = LIGHT[0], ly = LIGHT[1];
     for (let y = 0; y < R.h; y++) {
       const gy = R.y + y;
@@ -181,9 +292,17 @@ export async function renderView(scene, view, o) {
         const tm = Tm[gi];
         if (tm < 0.002) continue;
         const wgt = tm * mv;
+        if (seen) seen[li] = wgt;
         const wx = view.ox + (R.x + x + 0.5) * px;
         let u, v, dux, dvx, duy, dvy, lu, lv;
-        if (fr.polar) {
+        if (along) {
+          const tx = along.tx[li], ty = along.ty[li], sx = along.sx[li], sy = along.sy[li];
+          u = along.s[li] * 10;
+          v = along.d[li] * 10;
+          dux = sx * fmm; duy = sy * fmm; dvx = ty * fmm; dvy = -tx * fmm;
+          lu = (lx * sx + ly * sy) / Math.hypot(sx, sy);
+          lv = lx * ty - ly * tx;
+        } else if (fr.polar) {
           const dx = wx - fr.cx, dy = wy - fr.cy;
           const rr = Math.hypot(dx, dy) + 1e-6;
           const phi = Math.atan2(dx, -dy);
@@ -196,7 +315,14 @@ export async function renderView(scene, view, o) {
           lu = lx * cphi + ly * sphi;
           lv = lx * sphi - ly * cphi;
         } else {
-          const ddx = wx - fr.ox, ddy = wy - fr.oy;
+          let ddx = wx - fr.ox, ddy = wy - fr.oy;
+          if (layX) {
+            const gx = (R.x + x) / DG, ix = gx | 0, iy = gy0 | 0, tx = gx - ix, ty = gy0 - iy;
+            const q = iy * dgw + ix;
+            const at = (g) => (g[q] + (g[q + 1] - g[q]) * tx) * (1 - ty) + (g[q + dgw] + (g[q + dgw + 1] - g[q + dgw]) * tx) * ty;
+            ddx -= at(layX);
+            ddy -= at(layY);
+          }
           u = (ddx * ca + ddy * sa) * 10;
           v = (-ddx * sa + ddy * ca) * 10;
           dux = ca * fmm; duy = sa * fmm; dvx = -sa * fmm; dvy = ca * fmm;
@@ -210,7 +336,7 @@ export async function renderView(scene, view, o) {
           const d0 = drift[q] + (drift[q + 1] - drift[q]) * tx, d1 = drift[q + dgw] + (drift[q + dgw + 1] - drift[q + dgw]) * tx;
           u += d0 + (d1 - d0) * ty;
         }
-        fab.sample(u + offU, v + offV, fmm, dux, dvx, duy, dvy, lu, lv, out3);
+        cloth.sample(u + offU, v + offV, fmm, dux, dvx, duy, dvy, lu, lv, out3);
         let cr = out3[0], cg = out3[1], cb = out3[2];
         if (p.reverse && reverseMix > 0) {
           cr += (fab.weft[0] - cr) * reverseMix;
@@ -230,12 +356,13 @@ export async function renderView(scene, view, o) {
 
   // ---------------- height field (cm)
   const Hf = new Float32Array(N);
-  const thick = { denim: 0.62, linen: 0.5, oxford: 0.55, chambray: 0.5, poplin: 0.46 }[st.fabric] ?? 0.5;
-  const edgeR = { denim: 1.0, linen: 0.75, oxford: 0.85, chambray: 0.75, poplin: 0.7 }[st.fabric] ?? 0.8;
+  const heavy = st.weight >= 220; // a heavier jersey lies a little higher and rounder
+  const thick = { denim: 0.62, linen: 0.5, oxford: 0.55, chambray: 0.5, poplin: 0.46, jersey: heavy ? 0.56 : 0.48 }[st.fabric] ?? 0.5;
+  const edgeR = { denim: 1.0, linen: 0.75, oxford: 0.85, chambray: 0.75, poplin: 0.7, jersey: heavy ? 0.95 : 0.8 }[st.fabric] ?? 0.8;
   {
     // the laid garment is a soft pillow: rounded at the silhouette, flat inside
     const sp = edgeR * s;
-    const f = Math.max(1, Math.min(4, Math.floor(sp / 3)));
+    const f = Math.max(1, Math.min(4, Math.floor(sp / (fab.knit ? 6 : 3))));
     const wl = Math.ceil(W / f), hl = Math.ceil(H / f);
     const low = new Float32Array(wl * hl);
     for (let y = 0; y < H; y++) {
@@ -244,10 +371,17 @@ export async function renderView(scene, view, o) {
     }
     const k = 1 / (f * f);
     for (let i = 0; i < low.length; i++) low[i] *= k;
-    const b = blur(low, wl, hl, sp / f);
-    for (let i = 0; i < b.length; i++) {
-      const c = clamp((b[i] - 0.5) * 2);
-      b[i] = 1 - (1 - c) * (1 - c);
+    let b;
+    if (fab.knit) {
+      const soft = (0.22 * s) / f, full = (1.6 * sp) / f;
+      b = blur(edgeDistance(low, wl, hl), wl, hl, soft);
+      for (let i = 0; i < b.length; i++) b[i] = 1 - Math.pow(1 - clamp((b[i] - 0.4 * soft) / full), 2.2);
+    } else {
+      b = blur(low, wl, hl, sp / f);
+      for (let i = 0; i < b.length; i++) {
+        const c = clamp((b[i] - 0.5) * 2);
+        b[i] = 1 - (1 - c) * (1 - c);
+      }
     }
     upsampleAdd(Hf, W, H, b, wl, hl, f, thick, baseA, null);
   }
@@ -256,7 +390,7 @@ export async function renderView(scene, view, o) {
     if (!p.h) continue;
     const e = masks.get(p.id);
     if (!e) continue;
-    const { region: R, m } = e;
+    const { region: R, m, seen } = e;
     const b = blurFast(m, R.w, R.h, Math.abs(p.h.soft) * s);
     const t = p.h.t;
     for (let y = 0; y < R.h; y++) {
@@ -265,7 +399,7 @@ export async function renderView(scene, view, o) {
         const v = b[li];
         if (v <= 0.5) continue;
         const c = (v - 0.5) * 2;
-        Hf[gi] += t * (1 - (1 - c) * (1 - c));
+        Hf[gi] += t * (1 - (1 - c) * (1 - c)) * (seen ? seen[li] : 1);
       }
     }
   }
@@ -310,7 +444,9 @@ export async function renderView(scene, view, o) {
       const wy = view.oy + (y + 0.5) * f * px;
       for (let x = 0; x < wl; x++) {
         const wx = view.ox + (x + 0.5) * f * px;
-        low[y * wl + x] = ampU * fbm(wx / 17, wy / 17, sd, 3) + 0.03 * gnoise(wx / 4.5, wy / 4.5, sd + 9);
+        low[y * wl + x] = fab.knit
+          ? 0.17 * fbm(wx / 12, wy / 19, sd, 3) + 0.045 * gnoise(wx / 4.2, wy / 7.5, sd + 9)
+          : ampU * fbm(wx / 17, wy / 17, sd, 3) + 0.03 * gnoise(wx / 4.5, wy / 4.5, sd + 9);
       }
     }
     upsampleAdd(Hf, W, H, low, wl, hl, f, 1, baseA, null);
@@ -326,12 +462,19 @@ export async function renderView(scene, view, o) {
     upsampleAdd(Hf, W, H, r2.low, r2.wl, r2.hl, r2.f, -gMax, baseA, null);
   }
   // top-stitching: thread on top, a slight groove under it
-  let stitchM = null;
+  let stitchM = null, labelM = null, pierceM = null;
+  const dashes = (list) => list.map((q) => `<path d="${polyToD(q.pts, q.closed)}" fill="none" stroke="#fff" stroke-width="${q.w}" stroke-dasharray="${q.len} ${q.gap}" stroke-linecap="round" stroke-linejoin="round"/>`).join('');
   if (scene.stitches.length) {
-    const body = scene.stitches.map((q) => `<path d="${polyToD(q.pts, q.closed)}" fill="none" stroke="#fff" stroke-width="${q.w}" stroke-dasharray="${q.len} ${q.gap}" stroke-linecap="round" stroke-linejoin="round"/>`).join('');
+    // a woven label is sewn on in its own colour, so its stitches are kept apart
+    const own = scene.stitches.filter((q) => q.thread === 'label');
+    if (own.length) labelM = (await rasterMask(view, dashes(own))).data;
+    const body = dashes(scene.stitches.filter((q) => !own.includes(q)));
     const lineBody = scene.stitches.map((q) => `<path d="${polyToD(q.pts, q.closed)}" fill="none" stroke="#fff" stroke-width="0.12" stroke-linecap="round"/>`).join('');
     const [sm, sl] = await Promise.all([rasterMask(view, body), lowLayer(view, lineBody, 0.05)]);
     stitchM = sm.data;
+    // the needle draws a soft cloth in at the end of every stitch: a small dark dimple
+    const holes = scene.stitches.filter((q) => q.pierce);
+    if (holes.length) pierceM = (await rasterMask(view, holes.map((q) => `<path d="${polyToD(q.pts, q.closed)}" fill="none" stroke="#fff" stroke-width="${(q.w * 1.7).toFixed(3)}" stroke-dasharray="0.001 ${q.len + q.gap - 0.001}" stroke-dashoffset="${-(q.len + q.gap / 2)}" stroke-linecap="round"/>`).join(''))).data;
     const bs = blur(stitchM, W, H, Math.max(0.6, 0.012 * s));
     for (let i = 0; i < N; i++) Hf[i] += 0.014 * bs[i] * baseA[i];
     upsampleAdd(Hf, W, H, sl.low, sl.wl, sl.hl, sl.f, -0.022, baseA, null);
@@ -363,6 +506,7 @@ export async function renderView(scene, view, o) {
   const falloff = o.falloff ?? 0.07;
   const wearK = st.fabric === 'denim' ? (o.wear ?? 1) * (lum(mainLin) > 0.12 ? 0.75 : 0.5) : 0;
   const dither = (x, y) => (ihash(x, y, 4242) - 0.5) * 0.0016;
+  const { depth = 1, fuzz = 0, bloom = 0 } = fab;
   for (let y = 0; y < H; y++) {
     const ny = y / H;
     for (let x = 0; x < W; x++) {
@@ -391,6 +535,9 @@ export async function renderView(scene, view, o) {
         const c1 = Hb1[i] - Hf[i], c2 = Hb2[i] - Hf[i];
         const ao = 1 - clamp(c1 * 0.85, -0.06, 0.3) - clamp(c2 * 0.3, -0.04, 0.25);
         li *= ao;
+        const l0 = li;
+        // on dark jersey the light is graded harder, so its folds and seams stay readable
+        if (depth > 1) li = Math.pow(li, depth);
         const ia = 1 / Math.max(a, 1e-4);
         let ar = Ar[i] * ia, ag = Ag[i] * ia, ab = Ab[i] * ia;
         if (wearK > 0) {
@@ -401,7 +548,10 @@ export async function renderView(scene, view, o) {
           ab += (fab.weft[2] * 0.8 - ab) * w;
         }
         const ndh = Math.max(0, Nx * HALF[0] + Ny * HALF[1] + Nz * HALF[2]);
-        const spec = fab.sheen * (sheenW[i] * ia) * (Math.pow(ndh, fab.rough) - hzF) * sh;
+        let spec = fab.sheen * (sheenW[i] * ia) * (Math.pow(ndh, fab.rough) - hzF) * sh;
+        // cotton jersey does not shine: its surface fibres catch the light where the cloth turns
+        // away, and on a dark cloth they bloom a little on every slope towards the light
+        if (fuzz > 0) spec = Math.max(0, spec) + fuzz * (1 - Nz) * (0.35 + 0.65 * key) + Math.max(bloom * (l0 - 1), -0.5 * Math.min(ar, ag, ab));
         const cr = (ar * li + spec) * gl, cg = (ag * li + spec) * gl, cb = (ab * li + spec) * gl;
         r += (cr - r) * a;
         g += (cg - g) * a;
@@ -437,11 +587,18 @@ export async function renderView(scene, view, o) {
       img[i * 3 + 2] *= f;
     }
   }
-  // stitches: thread colour, lit by the height field already applied
-  if (stitchM) {
-    const tl = threadLin;
+  if (pierceM) {
     for (let i = 0; i < N; i++) {
-      const a = stitchM[i] * alpha[i];
+      const f = 1 - 0.34 * pierceM[i] * alpha[i];
+      img[i * 3] *= f;
+      img[i * 3 + 1] *= f;
+      img[i * 3 + 2] *= f;
+    }
+  }
+  // stitches: thread colour, lit by the height field already applied
+  const sew = (mask, tl) => {
+    for (let i = 0; i < N; i++) {
+      const a = mask[i] * alpha[i];
       if (a <= 0.003) continue;
       const vary = 0.92 + 0.16 * ihash((i % W) >> 1, (i / W) >> 1, 7);
       // light on the thread: the lighting of the cloth under it (lit / albedo)
@@ -453,7 +610,9 @@ export async function renderView(scene, view, o) {
       img[i * 3 + 1] += (tl[1] * lit - img[i * 3 + 1]) * k;
       img[i * 3 + 2] += (tl[2] * lit - img[i * 3 + 2]) * k;
     }
-  }
+  };
+  if (stitchM) sew(stitchM, threadLin);
+  if (labelM) sew(labelM, defaultStitch(hexToLin(labelHex), st.fabric));
   lap('shades');
   for (const h of scene.holes) drawHole(img, W, H, view, h, threadLin, mainLin);
   for (const b of scene.buttons) drawButton(img, W, H, view, b, btnLin, b.thread === 'cuff' ? cuffThread : btnThread, shadowK);

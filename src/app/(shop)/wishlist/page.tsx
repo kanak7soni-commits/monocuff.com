@@ -25,7 +25,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const settings = await getSettings()
   return pageMetadata({
     title: 'Wishlist',
-    description: 'Your wishlist, with the sizes still in stock.',
+    description: 'View the items in your wishlist and the sizes available.',
     path: '/wishlist',
     noIndex: true,
     siteName: settings.store.name,
@@ -53,8 +53,8 @@ export default function WishlistPage() {
 }
 
 /**
- * The side "Continue shopping" and the rail follow: with one side open (the shop sells men only,
- * STITCHFORD.md §3), that side, and the cookie is not read; with both, the side last browsed.
+ * The side "Continue shopping" and the rail follow: with one side open (the shop sells men's
+ * clothing only, STITCHFORD.md §3), that side, and the cookie is not read; with both, the side last browsed.
  */
 async function rememberedSide(): Promise<Side> {
   const scope = await getShopScope()
@@ -110,8 +110,8 @@ async function AlsoLike() {
     else if (related.category?.href.startsWith('/men/')) railSide = 'men'
     else if (related.category) railSide = 'women'
   } else {
-    // "Shop new in" while the shop sells one side: the side's name only told the sides apart (§3).
-    link = { label: scope.only ? 'Shop new in' : side === 'men' ? 'Shop men’s new in' : 'Shop women’s new in', href: `/${side}/new-in` }
+    // "Shop new arrivals" while the shop sells one side: the side's name only told the sides apart (§3).
+    link = { label: scope.only ? 'Shop new arrivals' : side === 'men' ? 'Shop men’s new arrivals' : 'Shop women’s new arrivals', href: `/${side}/new-in` }
   }
   // A short row is topped up with the newest pieces on the same side.
   if (cards.length < RAIL_LENGTH) {

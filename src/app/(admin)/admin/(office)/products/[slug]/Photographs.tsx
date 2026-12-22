@@ -4,7 +4,7 @@ import Image from 'next/image'
 import { useRouter } from 'next/navigation'
 import { useEffect, useId, useState } from 'react'
 import { moveImageAction, removeImageAction, updateImageAction } from '@/app/actions/admin/products'
-import { IMAGE_MAX_BYTES, IMAGE_MIN_WIDTH, IMAGE_ROLE_LABELS, IMAGE_ROLE_NAMES, IMAGE_ROLES, IMAGE_TYPES, IMAGE_WIDTH, type ImageRole } from '@/lib/admin-products'
+import { IMAGE_MAX_BYTES, IMAGE_MIN_WIDTH, IMAGE_ROLE_LABELS, IMAGE_ROLE_NAMES, IMAGE_ROLES, IMAGE_TYPES, type ImageRole } from '@/lib/admin-products'
 import type { AdminResult } from '@/lib/admin-result'
 import { FormAlert, useAdminForm } from '@/ui/admin/AdminForm'
 import { ConfirmDialog } from '@/ui/admin/ConfirmDialog'
@@ -34,12 +34,12 @@ export interface PhotographsProps {
   images: PhotographItem[]
   colours: { id: number; name: string }[]
   editable: boolean
-  /** In the shop: its last main photograph cannot be removed or changed without choosing another. */
+  /** Published: its last main photograph cannot be removed or changed without choosing another. */
   inShop: boolean
 }
 
-const ALT_HINT = 'What the photograph shows, for customers who cannot see it: the shirt, the colour and the view. For example: The Oxford Shirt in sky, laid flat, seen from the front.'
-const CAPTION_HINT = 'Shown under the photograph on the product page: what the frame shows.'
+const ALT_HINT = 'Describes the photograph for customers using a screen reader, for example: The Oxford Shirt in sky, laid flat, seen from the front.'
+const CAPTION_HINT = 'Shown under the photograph on the product page.'
 
 /**
  * A product's photographs in the order the shop shows them: what each is for, its colour, the
@@ -129,7 +129,7 @@ function PhotographCard({
                   hidden={{ product: slug, imageId: String(image.id) }}
                   action={removeImageAction}
                 >
-                  <p>It is taken off the product page{image.role === 'main' ? ' and the product’s cards' : ''}. Orders placed while it was shown keep it.</p>
+                  <p>It will no longer appear on the product page{image.role === 'main' ? ' or product cards' : ''}. Past orders keep it.</p>
                 </ConfirmDialog>
               )}
             </div>
@@ -195,8 +195,8 @@ function ImageForm({ slug, image, colours, onDone }: { slug: string; image: Phot
       </Field>
       <FormAlert form={form} />
       <span className={styles.formButtons}>
-        <Button type="submit" variant="secondary" loading={form.pending} loadingLabel="Saving the photograph">
-          Save photograph
+        <Button type="submit" variant="secondary" loading={form.pending} loadingLabel="Saving the changes">
+          Save changes
         </Button>
         <Button variant="text" onClick={onDone}>
           Cancel
@@ -214,7 +214,7 @@ function uploadTo(slug: string) {
       return (await response.json()) as AdminResult
     } catch {
       return response.status === 413
-        ? { ok: false, message: 'That file is larger than 15 MB.', fieldErrors: { file: 'That file is larger than 15 MB. Export the photograph at a smaller size and try again.' } }
+        ? { ok: false, message: 'Please check the photograph.', fieldErrors: { file: 'The file is larger than 15 MB. Please upload a smaller photograph.' } }
         : { ok: false, message: 'The photograph could not be uploaded. Please try again.' }
     }
   }
@@ -256,18 +256,18 @@ function UploadForm({ slug, colours, hasMain }: { slug: string; colours: { id: n
       return
     }
     if (!(IMAGE_TYPES as readonly string[]).includes(file.type)) setFileProblem('Choose a JPEG, PNG or WebP photograph.')
-    else if (file.size > IMAGE_MAX_BYTES) setFileProblem(`That file is ${megabytes(file.size)}. Export the photograph at 15 MB or less and try again.`)
+    else if (file.size > IMAGE_MAX_BYTES) setFileProblem(`The file is ${megabytes(file.size)}. Please choose a photograph of 15 MB or less.`)
     const url = URL.createObjectURL(file)
     setPreview({ url, name: file.name, size: file.size })
     const probe = new window.Image()
     probe.onload = () => {
       setPreview((current) => (current?.url === url ? { ...current, width: probe.naturalWidth, height: probe.naturalHeight, shown: true } : current))
       if (probe.naturalWidth < IMAGE_MIN_WIDTH) {
-        setFileProblem(`That photograph is ${probe.naturalWidth.toLocaleString('en-IN')} pixels wide. Upload one at least ${IMAGE_MIN_WIDTH.toLocaleString('en-IN')} pixels wide.`)
+        setFileProblem(`The photograph is ${probe.naturalWidth.toLocaleString('en-IN')} pixels wide. Please choose one at least ${IMAGE_MIN_WIDTH.toLocaleString('en-IN')} pixels wide.`)
       }
     }
     // A file the browser cannot show is not a photograph the shop can use either.
-    probe.onerror = () => setFileProblem((current) => current ?? 'We could not read that file as a photograph. Choose a JPEG, PNG or WebP photograph.')
+    probe.onerror = () => setFileProblem((current) => current ?? 'The file could not be read. Choose a JPEG, PNG or WebP photograph.')
     probe.src = url
   }
 
@@ -290,11 +290,11 @@ function UploadForm({ slug, colours, hasMain }: { slug: string; colours: { id: n
       <h3 id={`${id}-heading`} className={styles.subheading}>
         Upload a photograph
       </h3>
-      {!hasMain ? <p className={styles.preview}>The product needs a main photograph before it can go in the shop: it is shown on cards and first on the product page.</p> : null}
+      {!hasMain ? <p className={styles.preview}>Add a main photograph to publish this product. It appears on product cards and first on the product page.</p> : null}
       <Field
         id={`${id}-file`}
         label="Photograph"
-        hint={`JPEG, PNG or WebP, up to 15 MB and at least ${IMAGE_MIN_WIDTH.toLocaleString('en-IN')} pixels wide. It is saved ${IMAGE_WIDTH.toLocaleString('en-IN')} pixels wide.`}
+        hint={`JPEG, PNG or WebP, up to 15 MB and at least ${IMAGE_MIN_WIDTH.toLocaleString('en-IN')} pixels wide.`}
         error={fileError}
       >
         {(field) => (

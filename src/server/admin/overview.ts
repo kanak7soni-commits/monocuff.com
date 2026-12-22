@@ -122,7 +122,7 @@ export interface OverviewWork {
   /** Refunds to pay and payments marked refund due, oldest first, with what is owed in all. */
   refundsOwed: WorkList<RefundOwed> & { amount: Paise }
   toPickUp: WorkList<ReturnListRow>
-  /** Returns asked for without a pickup booked (rare: the shop books one as the return is made). */
+  /** Returns requested without a pickup scheduled (rare: the shop schedules one as the return is made). */
   requested: number
   toReceive: WorkList<ReturnListRow>
   lowStock: WorkList<StockWorkRow>

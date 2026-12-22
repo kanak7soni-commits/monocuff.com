@@ -130,7 +130,7 @@ describe('how each point on the drawing is measured', () => {
     expect(measurePointNote('Chest, laid flat')).toEqual({ name: 'Chest', text: 'across the front, from armpit to armpit.' })
     expect(measurePointNote('Length, centre back')?.text).toBe('from the centre back of the collar to the hem.')
     expect(measurePointNote('Length from the shoulder')?.text).toBe('from the top of the shoulder, beside the collar, to the hem.')
-    expect(measurePointNote('Sleeve, from the shoulder seam')?.text).toBe('from the shoulder seam to the end of the cuff.')
+    expect(measurePointNote('Sleeve, from the shoulder seam')?.text).toBe('from the shoulder seam to the end of the sleeve.')
     expect(measurePointNote('Sleeve, shoulder seam to hem')?.text).toBe('from the shoulder seam to the hem of the sleeve.')
     expect(measurePointNote('Shoulder, seam to seam')?.name).toBe('Shoulder')
     expect(measurePointNote('Rise')).toBeNull()

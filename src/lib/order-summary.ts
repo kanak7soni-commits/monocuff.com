@@ -94,12 +94,13 @@ export function orderTotals(
 }
 
 /**
- * The fees inside an order's total, for its messages: "with ₹79 for delivery", "with free delivery",
- * "with free delivery and ₹49 for cash on delivery".
+ * The fees inside an order's total, for its messages: "including ₹79 for delivery", "with free
+ * delivery", "including ₹49 for cash on delivery, with free delivery".
  */
 export function feesPhrase(order: { deliveryFee: Paise; codFee: Paise }): string {
-  const delivery = order.deliveryFee > 0 ? `${formatINR(order.deliveryFee)} for delivery` : 'free delivery'
-  return order.codFee > 0 ? `with ${delivery} and ${formatINR(order.codFee)} for cash on delivery` : `with ${delivery}`
+  const cod = order.codFee > 0 ? `${formatINR(order.codFee)} for cash on delivery` : ''
+  if (order.deliveryFee > 0) return `including ${formatINR(order.deliveryFee)} for delivery${cod ? ` and ${cod}` : ''}`
+  return cod ? `including ${cod}, with free delivery` : 'with free delivery'
 }
 
 /** The stored delivery estimate ("2026-10-29") as a date at noon in India. */

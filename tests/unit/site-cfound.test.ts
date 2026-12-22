@@ -214,7 +214,7 @@ describe('the starting content, stored with facts', () => {
     expect(JSON.stringify(returns.document)).not.toMatch(/within 30 days/)
     const changed: SiteSettings = { ...copy(startingSettings), policies: { ...copy(startingSettings.policies), returnDays: 14 } }
     const page = resolveFacts(returns.document, factValues(changed))
-    expect(page.intro).toMatch(/^You can return a shirt within 14 days of delivery/)
+    expect(page.intro).toMatch(/^You can return an item, or exchange it for another size, within 14 days of delivery/)
     // The menus follow the store's name and telephone.
     expect(JSON.stringify(startingSiteSettings().menus)).toContain('{{whatsappHref}}')
     expect(JSON.stringify(startingSiteSettings().menus)).toContain('About {{name}}')
@@ -372,8 +372,8 @@ describe('the copy checks', () => {
     )
     const errors = problemsByField(refused)
     expect(Object.keys(errors).sort()).toEqual(['a', 'b', 'c', 'd', 'e', 'g'])
-    expect(errors.a).toBe('“Season” cannot be part of an address: a change to it would move the link without a check. Write the address in full, or use the telephone or WhatsApp address.')
-    expect(errors.c).toBe('“Email address” can be part of an address only straight after mailto:, as in mailto:{{email}}.')
+    expect(errors.a).toBe('“Season” cannot be part of an address, because a later change to it would change where the link goes. Enter the address in full, or use the Telephone address or WhatsApp address fact.')
+    expect(errors.c).toBe('“Email address” can only be used in an address directly after mailto:, for example mailto:{{email}}.')
     expect(errors.e).toMatch(/^The link “about us”: “season” cannot be part of an address/i)
 
     const accepted = checkCopy(
@@ -413,7 +413,7 @@ describe('the copy checks', () => {
   })
 
   it('check the starting pages and stories without a problem', () => {
-    // The office's index of site addresses lists every fabric's page too (readEditorialPaths), which the cloth guide links to.
+    // The office's index of site addresses lists every fabric's page too (readEditorialPaths), which the fabric guide links to.
     const sitePaths = { paths: [...contentPages.map((p) => p.href), ...journalStories.map((s) => s.href), ...PRODUCTS.map((p) => `/products/${p.slug}`), ...CATEGORIES.map((c) => `/${c.side}/${c.slug}`), '/fabrics', ...FABRICS.map((f) => `/fabrics/${f.slug}`)] }
     for (const page of startingPages()) {
       expect(problemsByField(checkCopy(pageFields(page.document), { ...ctx, sitePaths })), page.href).toEqual({})

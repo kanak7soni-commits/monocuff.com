@@ -31,7 +31,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const settings = await getSettings()
   return pageMetadata({
     title: 'Orders & returns',
-    description: 'Track your orders, follow returns and refunds, and download GST invoices.',
+    description: 'Track your orders, returns and refunds, and download GST invoices.',
     path: '/account',
     noIndex: true,
     siteName: settings.store.name,
@@ -40,7 +40,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /**
  * Orders & returns (Account board): the order on its way with its tracking and delivery code,
- * other orders in progress, returns and refunds, and earlier orders with their invoices. The
+ * other orders in progress, returns and refunds, and previous orders with their invoices. The
  * board's Fittings and repairs section is left out: Stitchford offers no fittings, alterations or
  * repairs (STITCHFORD.md §8). Signed-out visitors are sent to sign in and brought back here.
  */
@@ -117,13 +117,13 @@ async function FeaturedOrder({ order, mobile }: { order: AccountOrder; mobile: s
                 <span className="num">{order.awb}</span>
               </>
             ) : (
-              `${statusName(order.status)}. We send the tracking number as soon as ${settings.delivery.carrier} collects your parcel.`
+              `${statusName(order.status)}. We will send your tracking number as soon as ${settings.delivery.carrier} collects your parcel.`
             )}
           </p>
-          {order.headline === 'Running late' ? (
+          {order.headline === 'Delivery delayed' ? (
             <p className={shared.muted}>
-              We expected to deliver it on {arrivalLabel(order.estimatedDelivery)}. For the latest news,{' '}
-              <a href={helpHref(whatsappHref, order.number)}>chat with us</a>.
+              We are sorry for the delay. Your order was expected on {arrivalLabel(order.estimatedDelivery)}. For an update, please{' '}
+              <a href={helpHref(whatsappHref, order.number)}>chat with us on WhatsApp</a>.
             </p>
           ) : null}
         </div>
@@ -147,19 +147,19 @@ async function FeaturedOrder({ order, mobile }: { order: AccountOrder; mobile: s
               <span>
                 {order.deliveryCode ? (
                   <>
-                    Your delivery code is <strong className="num">{order.deliveryCode}</strong>. Share it with the courier to receive your parcel
+                    Your delivery code is <strong className="num">{order.deliveryCode}</strong>. Please share it with the courier only when your
+                    parcel arrives.
                     {mobile ? (
                       <>
-                        ; we also send it to <span className="num">{mobile}</span> on the day of delivery.
+                        {' '}
+                        We will also send it to <span className="num">{mobile}</span> on the day of delivery.
                       </>
-                    ) : (
-                      '.'
-                    )}
+                    ) : null}
                   </>
                 ) : (
                   <>
-                    On the day of delivery we send a one-time code{mobile ? <> to <span className="num">{mobile}</span></> : null}. Share it with the
-                    courier to receive your parcel.
+                    On the day of delivery, we will send a one-time code{mobile ? <> to <span className="num">{mobile}</span></> : null}. Please
+                    share it with the courier to receive your parcel.
                   </>
                 )}
               </span>
@@ -234,12 +234,12 @@ function returnNotes(order: AccountOrder): string[] {
   return notes
 }
 
-/** Earlier orders (Account board): a table from 768 px; on phones each order reads as a short block. */
+/** Previous orders (Account board): a table from 768 px; on phones each order reads as a short block. */
 function EarlierOrders({ orders, now }: { orders: AccountOrder[]; now: Date }) {
   return (
     <section aria-labelledby="h-past" className={styles.past}>
       <h2 id="h-past" className={shared.h2}>
-        Earlier orders
+        Previous orders
       </h2>
       <table role="table" aria-labelledby="h-past" className={styles.table}>
         <thead role="rowgroup" className={styles.thead}>
@@ -311,7 +311,7 @@ function EarlierOrders({ orders, now }: { orders: AccountOrder[]; now: Date }) {
                           {one ? `Return the ${shortName(one.name)}` : 'Return items'}
                           {one ? null : <span className="visually-hidden"> from order {order.number}</span>}
                         </Link>
-                        <span className={styles.statusNote}>Returns open until {formatDayMonth(order.returnsCloseOn!)}</span>
+                        <span className={styles.statusNote}>Returns accepted until {formatDayMonth(order.returnsCloseOn!)}</span>
                       </>
                     ) : null}
                     {isDispatched(order.status) ? (
@@ -335,10 +335,10 @@ async function NoOrders() {
   return (
     <section aria-labelledby="h-none" className={styles.empty}>
       <h2 id="h-none" className={shared.h2}>
-        You have not placed an order yet
+        You have no orders yet
       </h2>
       <p className={styles.body}>
-        Your orders, deliveries, returns and GST invoices will appear here. Delivery is free{' '}
+        Once you place an order, you can track it here, request a return and download your GST invoice. Delivery is free{' '}
         {policies.freeDeliveryFrom > 0 && policies.standardFee > 0 ? (
           <>
             on orders of <span className="price">{formatINR(policies.freeDeliveryFrom)}</span> or more
@@ -352,15 +352,15 @@ async function NoOrders() {
         {/* One link while the shop sells one side: the side's name only told the sides apart (SIDES.md §3, §15). */}
         {scope.only ? (
           <Link href={`/${scope.only}/new-in`} className={shared.textLink}>
-            Shop new in
+            Shop new arrivals
           </Link>
         ) : (
           <>
             <Link href="/women/new-in" className={shared.textLink}>
-              Shop women&rsquo;s new in
+              Shop women&rsquo;s new arrivals
             </Link>
             <Link href="/men/new-in" className={shared.textLink}>
-              Shop men&rsquo;s new in
+              Shop men&rsquo;s new arrivals
             </Link>
           </>
         )}

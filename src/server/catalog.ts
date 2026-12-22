@@ -67,7 +67,7 @@ export interface ProductCardData {
   price: Paise
   /** The "was" price of an announced reduction (src/lib/prior-price.ts); null when the shirt shows its price alone. */
   priorPrice: Paise | null
-  /** At most one woven label: "Low stock", "Sale", "New season" or "Hand-finished". */
+  /** At most one woven label: "Low stock", "Sale", "New season" or "Bestseller". */
   label: string | null
   image: ImageData
   hoverImage: ImageData | null

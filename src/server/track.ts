@@ -32,7 +32,7 @@ export const TRACK_ADDRESS_LIMIT = 60
 const WINDOW_SECONDS = 60 * 60
 
 export const NOT_FOUND_MESSAGE =
-  'We could not find an order with that order number and mobile number. Please check both and try again.'
+  'We could not find an order with this order number and mobile number. Please check both and try again.'
 
 /** As typed: the store's prefix (SF, fixed in code: src/server/site/README.md), then the number, with or without the hyphen. */
 const TYPED_ORDER_NUMBER = new RegExp(`^(?:${ORDER_PREFIX})?-?(\\d{1,6})$`)
@@ -95,10 +95,10 @@ export async function trackOrder(rawNumber: unknown, rawMobile: unknown, now = n
   if (!number || !mobile) {
     return {
       ok: false,
-      message: 'Some details are missing or need correcting.',
+      message: 'Some details are missing or incorrect.',
       fieldErrors: {
         ...(number ? {} : { number: `Enter the order number from your confirmation email, for example ${EXAMPLE_ORDER_NUMBER}.` }),
-        ...(mobile ? {} : { mobile: 'Enter the 10-digit mobile number you gave at checkout, for example 98200 41873.' }),
+        ...(mobile ? {} : { mobile: 'Enter the 10-digit mobile number used at checkout, for example 98200 41873.' }),
       },
     }
   }
@@ -119,8 +119,8 @@ export async function trackOrder(rawNumber: unknown, rawMobile: unknown, now = n
       limited: true,
       message:
         allowed.bucket === 'track:session'
-          ? `You have looked up ${TRACK_LIMIT} orders in the last hour. ${wait}`
-          : `Many orders have been looked up from your network in the last hour. ${wait}`,
+          ? `You have reached the limit of ${TRACK_LIMIT} order searches in an hour. ${wait}`
+          : `Too many order searches have been made from your network in the last hour. ${wait}`,
     }
   }
 

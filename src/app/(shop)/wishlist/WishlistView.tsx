@@ -148,7 +148,7 @@ export function WishlistView({ pieces, unavailable = [], signedIn, shopHref }: W
             <span>{notice.text}</span>
             {notice.kind === 'removed' ? (
               <button type="button" className={styles.textButton} onClick={() => void undo(notice.piece, notice.size)}>
-                Undo<span className="visually-hidden">, add {shortName(notice.piece.name)} back</span>
+                Undo<span className="visually-hidden">: add {shortName(notice.piece.name)} back to your wishlist</span>
               </button>
             ) : null}
           </>
@@ -157,16 +157,16 @@ export function WishlistView({ pieces, unavailable = [], signedIn, shopHref }: W
 
       {!signedIn ? (
         <p className={styles.signIn}>
-          {anythingSaved ? 'Your wishlist is saved in this browser. ' : 'Have a wishlist on another device? '}
+          {anythingSaved ? 'Your wishlist is saved in this browser. ' : 'Already have a wishlist? '}
           <SignInLink next="/wishlist" />
-          {anythingSaved ? ' to keep it on every device.' : ' to see it here.'}
+          {anythingSaved ? ' to access it on any device.' : ' to view it.'}
         </p>
       ) : null}
 
       {shown.length === 0 ? (
         <div className={styles.empty}>
-          <p className={styles.emptyText}>Your wishlist is empty.</p>
-          <p className={styles.emptyHint}>Anything you add to your wishlist will appear here, with the sizes still in stock.</p>
+          <p className={styles.emptyText}>Your wishlist is empty</p>
+          <p className={styles.emptyHint}>Items you add to your wishlist will appear here, with the sizes available.</p>
           <Link href={shopHref} className={styles.textLink}>
             Continue shopping
           </Link>
@@ -226,7 +226,7 @@ function WishlistCard({
 
   async function act() {
     if (!chosen) {
-      setError('Choose a size first.')
+      setError('Please choose a size.')
       const first = piece.sizes.find((s) => s.stock > 0) ?? piece.sizes[0]
       if (first) buttons.current.get(first.size)?.focus()
       return
@@ -242,7 +242,7 @@ function WishlistCard({
       if (result.ok) openBag(result.cart, { added: true })
       else setError(result.message)
     } catch {
-      setError('We could not add this to your bag. Please try again.')
+      setError('We could not add this item to your bag. Please try again.')
     } finally {
       setAdding(false)
     }
@@ -293,7 +293,7 @@ function WishlistCard({
 
       <p aria-live="polite" className={lowNote ? `${styles.stock} ${styles.low}` : styles.stock}>
         {allGone
-          ? 'Sold out in every size'
+          ? 'Sold out in all sizes'
           : soldOut && chosen
             ? `Size ${chosen.size} is sold out`
             : lowNote && chosen

@@ -83,13 +83,13 @@ export function NotifyMe({ variantId, size, autoFocus = false, className }: Noti
       <p id={introId} className={styles.intro}>
         {done
           ? `Size ${size} is sold out.`
-          : `Size ${size} is sold out. Leave your email address or mobile number and we will let you know when it is back.`}
+          : `Size ${size} is sold out. Enter your email address or mobile number and we will notify you when it is back in stock.`}
       </p>
       {done ? null : (
         <Field
           id={`${id}-contact`}
           label="Email address or mobile number"
-          hint="We will tell you once, when it is back in stock. No account needed."
+          hint="We will notify you once. No account is required."
           error={error}
         >
           {(control) => (

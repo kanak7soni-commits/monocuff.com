@@ -11,9 +11,9 @@ import { toast } from '@/ui/Toast'
 import styles from './ActionButton.module.css'
 
 export interface ActionButtonProps {
-  /** Names exactly what it does: "Mark packed", "Mark picked up". */
+  /** Names exactly what it does: "Mark as packed", "Mark as exchanged". */
   label: string
-  /** Shown and announced while it runs: "Marking packed". */
+  /** Shown and announced while it runs: "Marking as packed". */
   pendingLabel: string
   action: ConfirmAction
   /** Sent with it, unseen: { number: 'SF-0421' }. */
@@ -32,7 +32,7 @@ function Submit({ label, pendingLabel, variant, fullWidth }: Pick<ActionButtonPr
 }
 
 /**
- * A step that needs no questions and can be put right afterwards (Mark packed, Mark picked up):
+ * A step that needs no questions and messages no customer (Mark as packed, Mark as exchanged):
  * one button in a form, so it works as soon as the page arrives. Success is confirmed with a toast
  * (the page refreshes to the next step); a refusal is announced beside the button.
  */
@@ -46,7 +46,7 @@ export function ActionButton({ label, pendingLabel, action, hidden, variant = 'p
     try {
       result = await action(null, form)
     } catch {
-      result = { ok: false, message: 'That did not go through. Please check your connection and try again.' }
+      result = { ok: false, message: 'Your changes could not be saved. Please check your connection and try again.' }
     }
     if (result.ok) {
       if (result.message) toast({ message: result.message })

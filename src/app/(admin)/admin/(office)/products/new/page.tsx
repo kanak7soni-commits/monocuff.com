@@ -7,7 +7,7 @@ import { Skeleton } from '@/ui/Skeleton'
 import { blankValues } from '../form-values'
 import { ProductDetailsForm } from '../ProductDetailsForm'
 
-export const metadata: Metadata = { title: 'Add a product' }
+export const metadata: Metadata = { title: 'Add product' }
 
 /**
  * /admin/products/new (owners and managers): a new product's words, price, first colour and
@@ -17,9 +17,9 @@ export default function NewProductPage() {
   return (
     <>
       <PageHeader
-        breadcrumbs={[{ label: 'Products', href: '/admin/products' }, { label: 'Add a product' }]}
-        title="Add a product"
-        description="It is saved as a draft. Then add its photographs and stock, and publish it."
+        breadcrumbs={[{ label: 'Products', href: '/admin/products' }, { label: 'Add product' }]}
+        title="Add product"
+        description="The product is saved as a draft. Add photographs and stock before you publish it."
       />
       <Suspense fallback={<Skeleton lines={14} />}>
         <NewProductForm />

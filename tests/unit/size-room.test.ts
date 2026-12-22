@@ -71,8 +71,8 @@ describe('the chest each size fits, in inches', () => {
       expect(toHalfInch(row.fitsChestCm[1]), `${row.size} and ${next.size}`).toBeLessThan(toHalfInch(next.fitsChestCm[0]))
       expect(cmToHalfInch(row.fitsChestCm[1])).toBeLessThan(cmToHalfInch(next.fitsChestCm[0]))
     }
-    expect(conversionLine('shirt', 'S')).toBe('S (38) fits a 36½ to 38 in (93 to 97 cm) chest.')
-    expect(conversionLine('shirt', 'M')).toBe('M (40) fits a 38½ to 40 in (98 to 102 cm) chest.')
+    expect(conversionLine('shirt', 'S')).toBe('S (38) fits a chest of 36½ to 38 in (93 to 97 cm).')
+    expect(conversionLine('shirt', 'M')).toBe('M (40) fits a chest of 38½ to 40 in (98 to 102 cm).')
   })
 
   it('holds the chest each size is named for', () => {

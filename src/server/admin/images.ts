@@ -48,7 +48,7 @@ export interface ProcessedPhotograph {
 /** The photograph as it is stored, or why it cannot be. */
 export async function processPhotograph(bytes: Uint8Array): Promise<{ ok: true; photo: ProcessedPhotograph } | { ok: false; message: string }> {
   if (!bytes.byteLength) return { ok: false, message: 'Choose a photograph to upload.' }
-  if (bytes.byteLength > IMAGE_MAX_BYTES) return { ok: false, message: 'That file is larger than 15 MB. Export the photograph at a smaller size and try again.' }
+  if (bytes.byteLength > IMAGE_MAX_BYTES) return { ok: false, message: 'The file is larger than 15 MB. Please upload a smaller photograph.' }
   if (!sniffImageType(bytes)) return { ok: false, message: 'Choose a JPEG, PNG or WebP photograph.' }
   try {
     const { data, info } = await sharp(bytes, { limitInputPixels: 120_000_000, failOn: 'error' })
@@ -58,16 +58,16 @@ export async function processPhotograph(bytes: Uint8Array): Promise<{ ok: true; 
       .jpeg({ quality: IMAGE_QUALITY, mozjpeg: true })
       .toBuffer({ resolveWithObject: true })
     if (info.width < IMAGE_MIN_WIDTH) {
-      return { ok: false, message: `That photograph is ${info.width} pixels wide. Upload one at least ${IMAGE_MIN_WIDTH.toLocaleString('en-IN')} pixels wide, so it stays sharp on large screens.` }
+      return { ok: false, message: `The photograph is ${info.width} pixels wide. Please upload one at least ${IMAGE_MIN_WIDTH.toLocaleString('en-IN')} pixels wide.` }
     }
     return { ok: true, photo: { data, width: info.width, height: info.height } }
   } catch {
-    return { ok: false, message: 'We could not read that file as a photograph. Export it again as a JPEG and try once more.' }
+    return { ok: false, message: 'The file could not be read. Please save it as a JPEG and try again.' }
   }
 }
 
-const NOT_FOUND = 'We could not find that product. Please go back to Products.'
-const NO_PHOTO = 'We could not find that photograph. Please reload the page.'
+const NOT_FOUND = 'This product could not be found. Please go back to Products.'
+const NO_PHOTO = 'This photograph could not be found. Please reload the page.'
 
 async function lockProduct(tx: Tx, slug: string) {
   const [row] = await tx.select({ id: products.id, name: products.name, status: products.status }).from(products).where(eq(products.slug, slug)).for('update')
@@ -166,10 +166,9 @@ export async function addImage(staff: Staff, slug: string, bytes: Uint8Array, de
 }
 
 function addedMessage(role: ImageDetailsInput['role']): string {
-  if (role === 'main') return 'The photograph is added as the main photograph, first in the gallery.'
-  if (role === 'alternate') return 'The photograph is added as the second view.'
-  if (role === 'gallery') return 'The photograph is added to the end of the gallery.'
-  return `The photograph is added as the ${IMAGE_ROLE_NAMES[role].toLowerCase()}.`
+  if (role === 'main') return 'Main photograph added.'
+  if (role === 'gallery') return 'Photograph added to the gallery.'
+  return `${IMAGE_ROLE_NAMES[role]} added.`
 }
 
 /** The main photograph leads the gallery (the shop shows photographs in this order). */
@@ -196,8 +195,8 @@ export async function updateImage(staff: Staff, slug: string, imageId: number, d
     if (image.role === 'main' && details.role !== 'main' && product.status === 'active' && !(await hasOtherMain(tx, product.id, image.id))) {
       return {
         ok: false as const,
-        message: `${product.name} is in the shop, so it needs a main photograph. Make another photograph the main one first.`,
-        fieldErrors: { role: 'Make another photograph the main one first.' },
+        message: `${product.name} is published and needs a main photograph.`,
+        fieldErrors: { role: 'Set another photograph as the main one first.' },
       }
     }
     await freeRole(tx, product.id, details.role, details.colourId, image.id)
@@ -215,7 +214,7 @@ export async function updateImage(staff: Staff, slug: string, imageId: number, d
       ...(image.caption !== details.caption ? { caption: true } : {}),
       ...(image.colourId !== details.colourId ? { colourId: { from: image.colourId, to: details.colourId } } : {}),
     })
-    return { ok: true as const, message: 'The photograph is saved.' }
+    return { ok: true as const, message: 'Photograph saved.' }
   })
 }
 
@@ -233,13 +232,13 @@ export async function moveImage(staff: Staff, slug: string, imageId: number, dir
     const index = images.findIndex((i) => i.id === imageId)
     if (index < 0) return refused(NO_PHOTO)
     const target = direction === 'up' ? index - 1 : index + 1
-    if (target < 0 || target >= images.length) return { ok: true as const, message: `The photograph is already ${direction === 'up' ? 'first' : 'last'}.` }
+    if (target < 0 || target >= images.length) return { ok: true as const, message: `This photograph is already ${direction === 'up' ? 'first' : 'last'}.` }
     const order = [...images]
     ;[order[index], order[target]] = [order[target]!, order[index]!]
     for (const [sort, image] of order.entries()) await tx.update(productImages).set({ sort }).where(eq(productImages.id, image.id))
     await touch(tx, product.id)
     await recordAction(tx, staff, 'product.images_reordered', 'product', slug, { productId: product.id, order: order.map((i) => i.id) })
-    return { ok: true as const, message: `The photograph is now ${target + 1} of ${images.length}.` }
+    return { ok: true as const, message: `Photograph moved to position ${target + 1} of ${images.length}.` }
   })
 }
 
@@ -255,12 +254,12 @@ export async function removeImage(staff: Staff, slug: string, imageId: number): 
     const [image] = await tx.select().from(productImages).where(and(eq(productImages.id, imageId), eq(productImages.productId, product.id)))
     if (!image) return refused(NO_PHOTO)
     if (image.role === 'main' && product.status === 'active' && !(await hasOtherMain(tx, product.id, image.id))) {
-      return refused(`${product.name} is in the shop, so it needs its main photograph. Make another photograph the main one first, or move the product to draft.`)
+      return refused(`${product.name} is published and needs a main photograph. Set another photograph as the main one first, or unpublish the product.`)
     }
     await tx.delete(productImages).where(eq(productImages.id, image.id))
     await touch(tx, product.id)
     await recordAction(tx, staff, 'product.image_removed', 'product', slug, { productId: product.id, imageId: image.id, role: image.role, src: image.src, alt: image.alt })
-    return { ok: true as const, message: 'The photograph is removed from the product.' }
+    return { ok: true as const, message: 'Photograph removed.' }
   })
 }
 

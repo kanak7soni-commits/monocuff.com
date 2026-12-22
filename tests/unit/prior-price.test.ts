@@ -195,16 +195,16 @@ describe('what the office says before a price is saved', () => {
   it('says what customers see, and why there is no "was" price', () => {
     const shirt = { name: 'The Chambray Shirt', price: 1_049_00, state: 'shop' as const, lowest: 1_049_00 }
     expect(priceOutcome({ ...shirt, salePrice: null, priorPrice: null })).toBe('Customers pay ₹1,049.')
-    expect(priceOutcome({ ...shirt, salePrice: 899_00, priorPrice: 1_049_00 })).toBe('Customers pay ₹899, was ₹1,049 (14% less), and The Chambray Shirt is in Sale.')
-    expect(priceOutcome({ ...shirt, salePrice: 899_00, priorPrice: null, lowest: 849_00 })).toBe('Customers pay ₹899, with no “was” price and no place in Sale: it was offered at ₹849 in the last 30 days.')
-    expect(priceOutcome({ ...shirt, salePrice: 899_00, priorPrice: null, lowest: null })).toBe('Customers pay ₹899, with no “was” price and no place in Sale: it was not in the shop in the last 30 days.')
-    expect(priceOutcome({ ...shirt, salePrice: 899_00, priorPrice: null, lowest: 899_00, saved: true })).toBe('Customers pay ₹899, with no “was” price and no place in Sale.')
-    expect(priceOutcome({ ...shirt, state: 'draft', salePrice: 899_00, priorPrice: 1_049_00 })).toBe('Once it is published, customers pay ₹899, was ₹1,049 (14% less), and The Chambray Shirt is in Sale.')
-    expect(priceOutcome({ ...shirt, state: 'new', salePrice: 899_00, priorPrice: null, lowest: null })).toBe('Once it is published, customers pay ₹899, with no “was” price and no place in Sale: a new shirt has no earlier price to show.')
+    expect(priceOutcome({ ...shirt, salePrice: 899_00, priorPrice: 1_049_00 })).toBe('Customers pay ₹899, was ₹1,049 (14% off). The Chambray Shirt appears in Sale.')
+    expect(priceOutcome({ ...shirt, salePrice: 899_00, priorPrice: null, lowest: 849_00 })).toBe('Customers pay ₹899. No “was” price is shown and the product does not appear in Sale, because its lowest price in the last 30 days was ₹849.')
+    expect(priceOutcome({ ...shirt, salePrice: 899_00, priorPrice: null, lowest: null })).toBe('Customers pay ₹899. No “was” price is shown and the product does not appear in Sale, because it was not published in the last 30 days.')
+    expect(priceOutcome({ ...shirt, salePrice: 899_00, priorPrice: null, lowest: 899_00, saved: true })).toBe('Customers pay ₹899. No “was” price is shown and the product does not appear in Sale.')
+    expect(priceOutcome({ ...shirt, state: 'draft', salePrice: 899_00, priorPrice: 1_049_00 })).toBe('Once it is published, customers pay ₹899, was ₹1,049 (14% off). The Chambray Shirt will appear in Sale.')
+    expect(priceOutcome({ ...shirt, state: 'new', salePrice: 899_00, priorPrice: null, lowest: null })).toBe('Once it is published, customers pay ₹899. No “was” price will be shown and the product will not appear in Sale, because a new product has no earlier price.')
   })
 
   it('words a price in the publish dialog and in the history, older entries included', () => {
-    expect(priceInShop({ price: 1_049_00, salePrice: 899_00, priorPrice: 1_049_00 })).toBe('₹899, was ₹1,049, in Sale')
+    expect(priceInShop({ price: 1_049_00, salePrice: 899_00, priorPrice: 1_049_00 })).toBe('₹899, was ₹1,049')
     expect(priceInShop({ price: 1_049_00, salePrice: 899_00, priorPrice: null })).toBe('₹899')
     expect(priceInShop({ price: 1_049_00, salePrice: null, priorPrice: null })).toBe('₹1,049')
     expect(priceInHistory({ price: 1_049_00, salePrice: 899_00, priorPrice: 1_049_00 })).toBe('₹899, was ₹1,049')

@@ -1,6 +1,6 @@
 /**
- * The checkout's payment choices rendered to HTML (Checkout and PaymentStates boards): every way to
- * pay keeps its plain accessible name, and EMI is not one of them (STITCHFORD.md §5).
+ * The checkout's payment choices rendered to HTML (Checkout and PaymentStates boards): every payment
+ * method keeps its plain accessible name, and EMI is not one of them (STITCHFORD.md §5).
  */
 import { createElement as h } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -35,7 +35,7 @@ const render = (value: PaymentState, total = 88_300_00) =>
       allowCod: true,
       netbankingBanks: ['HDFC Bank', 'ICICI Bank'],
       idPrefix: 'co',
-      legend: 'How you would like to pay',
+      legend: 'Payment method',
       rules: STARTING_RULES,
     }),
   )
@@ -51,7 +51,7 @@ describe('PaymentOptions', () => {
     expect(paymentInput(state({ method: 'netbanking' }), 'netbanking')).toEqual({ method: 'netbanking', bank: 'HDFC Bank' })
   })
 
-  it('keeps each way to pay named by its title alone', () => {
+  it('keeps each payment method named by its title alone', () => {
     const markup = render(state({ method: 'upi' }))
     for (const [key, name] of [
       ['upi', 'UPI'],
@@ -68,7 +68,7 @@ describe('PaymentOptions', () => {
 describe('cash on delivery', () => {
   it('states its fee, and the amount to keep ready with the fee in it', () => {
     const markup = text(render(state({ method: 'cod' }), 699_00))
-    expect(markup).toContain('Pay in cash when your order arrives, for a fee of ₹49')
+    expect(markup).toContain('Pay in cash when your order arrives. A fee of ₹49 applies.')
     // ₹699, ₹79 for delivery and the ₹49 fee.
     expect(markup).toContain('Please keep ₹827 ready for the courier.')
   })

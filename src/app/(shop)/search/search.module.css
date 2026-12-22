@@ -314,7 +314,7 @@
   }
 }
 
-/* "New in" with fewer than three shirts: compact rows at every width, at most 520 px wide. */
+/* "New in" with fewer than three items: compact rows at every width, at most 520 px wide. */
 .newRows {
   list-style: none;
   max-width: 520px;

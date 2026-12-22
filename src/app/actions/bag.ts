@@ -9,7 +9,7 @@ import { addToBag, getCart, moveLineToWishlist, removeLine, setLineQuantity, typ
  * arguments come from the browser, so each is checked before it reaches the database.
  */
 
-const GONE: BagResult = { ok: false, message: 'That item is no longer in your bag.' }
+const GONE: BagResult = { ok: false, message: 'This item is no longer in your bag.' }
 
 /** The current bag, for opening the drawer from the header. */
 export async function getCartAction(): Promise<CartView> {

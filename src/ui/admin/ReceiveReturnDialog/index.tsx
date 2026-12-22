@@ -27,22 +27,22 @@ export interface ReceiveReturnDialogProps {
 }
 
 /**
- * Mark received: for each item, whether it goes back into stock (ticked unless it is damaged) and
+ * Mark as received: for each item, whether it is returned to stock (ticked unless it is damaged) and
  * a note of its condition. The form sends `lines` ("12,13"), `restock-12` and `note-12`.
  */
-export function ReceiveReturnDialog({ number, lines, action, trigger = { label: 'Mark received', variant: 'primary' } }: ReceiveReturnDialogProps) {
+export function ReceiveReturnDialog({ number, lines, action, trigger = { label: 'Mark as received', variant: 'primary' } }: ReceiveReturnDialogProps) {
   const id = useId()
   const names = lines.flatMap((l) => [`restock-${l.id}`, `note-${l.id}`])
   return (
     <FormDialog
-      title="Receive the return"
-      confirmLabel={`Mark return ${number} received`}
+      title="Receive return"
+      confirmLabel={`Mark return ${number} as received`}
       pendingLabel="Saving"
       trigger={trigger}
       hidden={{ number, lines: lines.map((l) => l.id).join(',') }}
       action={action}
       fieldNames={names}
-      intro={<p>Check each item. Untick anything that cannot be sold again; it stays out of stock. The customer is told the return has reached us.</p>}
+      intro={<p>Check the condition of each item and untick any that cannot be resold. The customer is notified that the return has been received.</p>}
     >
       {({ errors, pending }) => (
         <ul className={styles.lines}>
@@ -62,7 +62,7 @@ export function ReceiveReturnDialog({ number, lines, action, trigger = { label: 
               </p>
               <Checkbox
                 name={`restock-${line.id}`}
-                label="Put back into stock"
+                label="Return to stock"
                 defaultChecked
                 disabled={pending}
                 {...(index === 0 ? { 'data-autofocus': true } : {})}
@@ -71,7 +71,7 @@ export function ReceiveReturnDialog({ number, lines, action, trigger = { label: 
                 id={`${id}-note-${line.id}`}
                 label="Condition"
                 optional
-                hint="For example: As new, tags attached. Or: Pulled thread at the cuff."
+                hint="For example, “As new, tags attached”."
                 error={errors[`note-${line.id}`] ?? errors[`lines.${index}.note`]}
               >
                 {(p) => <TextInput {...p} name={`note-${line.id}`} maxLength={200} autoComplete="off" disabled={pending} />}

@@ -191,7 +191,7 @@ describe('the journal index by count (journalGrid, §11.1)', () => {
 
 describe('the fabric grids by count (§9, decision 30)', () => {
   it('lays /fabrics out from 1080 px: auto-fill for six or more, that many columns for three to five, beside for one or two', () => {
-    // Five, the shop's shirt cloths: one row from 768 px (16vw at 834 px, 245 px at 1440 px).
+    // Five, the shop's shirt fabrics: one row from 768 px (16vw at 834 px, 245 px at 1440 px).
     expect(fabricIndexForm(5)).toEqual({ kind: 'columns', columns: 5 })
     expect(fabricIndexSizes(fabricIndexForm(5))).toBe('(min-width: 1440px) 245px, (min-width: 1080px) 17vw, (min-width: 768px) 16vw, 46vw')
     expect(fabricIndexForm(6)).toEqual({ kind: 'auto' })
@@ -222,10 +222,10 @@ describe('search with one side open (§4.6, §8)', () => {
     expect([0, 1, 2, 3, 4].map(newThisWeekForm)).toEqual(['rows', 'rows', 'rows', 'cards', 'cards'])
   })
 
-  // The shop sells men's shirts only (STITCHFORD.md §3): one lede and one description, naming no pair of sides.
-  it('names no pair of sides in the lede, and men’s shirts in the description', () => {
+  // The shop sells men's clothing only (STITCHFORD.md §3): one lede and one description, naming no pair of sides.
+  it('names no pair of sides in the lede, and men’s clothing in the description', () => {
     expect(searchLede()).toBe('Search by name, fabric or colour.')
-    expect(searchDescription('Stitchford')).toBe('Search Stitchford for men’s shirts in Oxford cotton, linen, poplin and denim.')
+    expect(searchDescription('Stitchford')).toBe('Search men’s clothing at Stitchford by name, fabric or colour.')
     expect(`${searchLede()} ${searchDescription('Stitchford')}`).not.toMatch(/women|across/i)
   })
 })

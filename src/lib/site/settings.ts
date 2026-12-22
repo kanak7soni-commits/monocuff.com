@@ -311,7 +311,7 @@ export const menusSettingsSchema = z.object({
     /** The payment marks, in order: UPI, RuPay, Visa, Mastercard, Amex, Net banking. */
     acceptedPayments: z.array(line('the payment method', 20)).max(10, 'Show 10 payment marks at most.'),
     acceptedPaymentsSentence: line('the sentence about payment', 160),
-    /** "Delivering across India. Prices in ₹, including GST." */
+    /** "We deliver across India. Prices are in ₹ and include GST." */
     regionLine: line('the region line', 100),
   }),
 })

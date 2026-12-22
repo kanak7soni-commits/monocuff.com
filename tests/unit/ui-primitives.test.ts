@@ -154,7 +154,7 @@ describe('Button', () => {
 
 describe('Choices', () => {
   it('Checkbox links its hint and is never ticked unless asked', () => {
-    const markup = html(h(Checkbox, { id: 'letters', label: 'New shirts, once a month', hint: 'You can unsubscribe at any time.' }))
+    const markup = html(h(Checkbox, { id: 'letters', label: 'Join our newsletter', hint: 'You can unsubscribe at any time.' }))
     expect(markup).toContain('type="checkbox"')
     expect(markup).toContain('aria-describedby="letters-hint"')
     expect(markup).toContain('<label for="letters"')
@@ -271,7 +271,7 @@ describe('Signals and finishing', () => {
 
   it('Notice speaks politely for success and at once for an error, always with an icon', () => {
     expect(html(h(Notice, { tone: 'success', children: 'Thank you.' }))).toMatch(/^<div role="status"/)
-    expect(html(h(Notice, { tone: 'error', title: 'Your payment did not go through.', children: 'No money has been taken.' }))).toMatch(
+    expect(html(h(Notice, { tone: 'error', title: 'Your payment was unsuccessful.', children: 'You have not been charged.' }))).toMatch(
       /^<div role="alert"/,
     )
     const info = html(h(Notice, { tone: 'info', children: 'Express delivery is not available.' }))

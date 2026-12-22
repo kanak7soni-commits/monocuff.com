@@ -23,7 +23,7 @@ export async function generateMetadata(): Promise<Metadata> {
  *
  * - `(office)/`: every section, with the header (selvedge, wordmark, office name, who is signed
  *   in, Sign out) and the navigation for the staff member's role. Section pages go here.
- * - `(bare)/`: pages that stand alone, signing in and choosing a password: the header only.
+ * - `(bare)/`: pages that stand alone, signing in and setting a password: the header only.
  *
  * They are separate layouts rather than one that hides its navigation, because the router keeps
  * recently visited pages in the document (hidden) to return to them quickly.

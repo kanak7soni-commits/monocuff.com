@@ -83,7 +83,7 @@ export async function CollectionResults({ collection, searchParams, renderLook, 
       >
         <FilterControls facets={facets} total={total} />
         {total === 0 ? (
-          <NoMatches query={query} collectionTotal={collectionTotal} name={collection.name} />
+          <NoMatches query={query} collectionTotal={collectionTotal} />
         ) : (
           <>
             <div id={GRID_ID}>
@@ -148,7 +148,7 @@ function withLook(cards: ReactNode[], look: RenderLook | null): ReactNode[] {
   return out
 }
 
-function NoMatches({ query, collectionTotal, name }: { query: ListingQuery; collectionTotal: number; name: string }) {
+function NoMatches({ query, collectionTotal }: { query: ListingQuery; collectionTotal: number }) {
   return (
     <section className={styles.empty} aria-labelledby="no-matches">
       <div className={styles.emptyText}>
@@ -156,7 +156,7 @@ function NoMatches({ query, collectionTotal, name }: { query: ListingQuery; coll
           No items match these filters
         </h2>
         <p className={styles.emptyLede}>
-          Remove a filter, or clear them all to see the {itemCount(collectionTotal)} in {name.toLowerCase()}.
+          Remove a filter, or clear all filters to see the {itemCount(collectionTotal)} in this collection.
         </p>
         <FilterLink query={withoutFilters(query)} className={styles.emptyAction}>
           Clear all filters
@@ -225,7 +225,7 @@ function EmptyFigure() {
 /* ───────────────────────── The look row ───────────────────────── */
 
 /**
- * "Layered for evening": the campaign photograph, the pieces in it and their prices, from the
+ * The Shop the look row: the campaign photograph, the pieces in it and their prices, from the
  * catalogue. A piece no longer shown leaves the row (spec/SIDES.md §6), and the model's line follows
  * the pieces left; with none left the row is not shown and the grid runs on.
  */

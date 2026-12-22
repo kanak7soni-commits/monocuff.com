@@ -383,9 +383,9 @@ The Components board on the canvas is the reference; build from it.
   - Applied chips with "Clear all". Filters always agree with the grid shown.
   - On phones: a sticky "Filter and sort (1)" button that opens a sheet with sort, size, colour, fabric, price bands, a "Sale only" switch, and "Show 6 items".
 - **Size selector:**
-  - Buttons, not a dropdown, with the size guide link beside them, and a conversion line beneath ("M (40) fits a 38½ to 40 in (98 to 102 cm) chest."; before a size is chosen, "Sizes S (38) to 3XL (48) fit a 36½ to 48 in chest.").
+  - Buttons, not a dropdown, with the size guide link beside them, and a conversion line beneath ("M (40) fits a chest of 38½ to 40 in (98 to 102 cm)."; before a size is chosen, "Sizes S (38) to 3XL (48) fit a chest of 36½ to 48 in.").
   - Low stock: "Only 2 left". Sold out: dashed and struck, with "Notify me" (no account needed).
-  - "Add to bag" is always a filled button. Pressed without a size, it shows "Choose a size first." by the size legend and moves focus there; with a sold-out size chosen, "That size is sold out. Choose another."
+  - "Add to bag" is always a filled button. Pressed without a size, it shows "Please choose a size." by the size legend and moves focus there; with a sold-out size chosen, "Sold out. Please choose another size."
 - **Delivery check** (product page): PIN code, the dated promise ("Arrives Thursday 29 October."), then express eligibility while express is switched on, or the free-delivery rule ("Free delivery on orders of ₹999 or more.") while it is off, returns and "Chat with us on WhatsApp" (no alterations line: Stitchford offers none, STITCHFORD.md §8).
 - **Buttons:**
   - Primary: ink fill, 52–56 px tall, one per view.
@@ -445,7 +445,7 @@ The Components board on the canvas is the reference; build from it.
   3. Payment: UPI, card, net banking, cash on delivery with its fee stated (₹49; shown disabled, with its limit, above ₹3,000 of shirts and delivery). Choosing cash on delivery adds a "Cash on delivery fee" row to the order summary. The board's EMI option is not offered in Stitchford.
 
   The button reads "Pay ₹2,198". The order summary sits alongside.
-- **Payment screens:** approve in your UPI app (with countdown), scan a QR code, choose an EMI plan (Tenter only: Stitchford offers no EMI), confirming your payment, and payment failed (with "No money has been taken").
+- **Payment screens:** approve in your UPI app (with countdown), scan a QR code, choose an EMI plan (Tenter only: Stitchford offers no EMI), confirming your payment, and payment failed (with "You have not been charged").
 - **Order confirmation:** "Thank you, Ananya", the order number, delivery date, address, payment, order summary, what happens next, "Track your order", and the GST invoice.
 - **Sign in:** mobile number and a 6-digit one-time code; email and password as the alternative; "Continue as a guest".
 - **Wishlist:** cards with size and "Add to bag", "Notify me" for sold-out sizes, "Share your wishlist" (not built yet; when it is, it shares the shirts on sale only), then "You may also like". Shirts that can no longer be ordered sit below the cards in a quiet "No longer available" group (SIDES.md §14).
@@ -454,7 +454,7 @@ The Components board on the canvas is the reference; build from it.
   - The refund status.
   - Earlier orders with "Download GST invoice". "Return" appears only inside the return window (15 days in Stitchford). The boards' "Book a repair" outside it, and their Fittings and repairs section, are not in Stitchford, which offers neither (STITCHFORD.md §8).
 - **Return request:** choose items and reason, refund or exchange, a doorstep pickup date, and where the refund goes.
-- **404:** "We can't find that page", search, and four routes back.
+- **404:** "Page not found", search, and four routes back.
 - **Closed-side page** (Tenter only; in Stitchford every /women address is the ordinary 404) (an old link to the side that is off, SIDES.md §10.4): the 404 layout, with status 404, "This page is not available", "We are not selling men's clothing at present. Orders already placed are delivered, returned and repaired as usual.", search, and four routes: Shop women's clothing, Gift cards, Track an order, Contact client services (Stitchford's 404 offers New in, the first category with items, Track an order and Contact customer care).
 - **Journal:** in the rust theme. Full-bleed hero, title and byline, editorial text at 20 px with a drop cap, a pull quote with a running stitch down its side, captioned images, "Shop the story" (with "Add all three to bag") and "Read next".
   - On the index the tiles' photographs stay shorter than the lead's: square for three tiles, 3 : 2 for two (SIDES.md §11.1).
@@ -545,18 +545,20 @@ Everything else:
 ## 13. Voice and copy
 
 **Rules for every word a customer reads:**
-- **Stitchford's voice** (design/brand/voice.md): the best assistant in a good shirt shop, who knows the cloth, gives straight answers and never pushes. Plain, warm, factual Indian English; "we" and "you"; short sentences. Lead with facts a buyer can check (cloth and weight, collar, fit, price, the delivery date, how returns work), and help with size before anything else: fit advice is a sentence ("If you are between sizes, take the larger one."), not an adjective.
+- **Stitchford's voice is professional menswear retail** (design/brand/voice.md: the standard, preferred terms, lengths, approved lines and examples). Clear, confident, courteous and brief, like the website of an established clothing company. The product or the benefit first, then facts a buyer can check (fabric, fit, price, delivery date, returns).
+- **Say what the shop offers, never what it leaves out.** No "we only make", "nothing else", "nothing in between". A limit appears only where a customer needs it to decide.
+- **Words for the whole range say "item", "product", "style" or "order".** "Shirt" is for shirts: their collections, product pages, size chart and guides. A new product type must never make a page untrue.
 - **Labels name things; they never describe the interface.** No "S selected", "choose one", "Size · 1", "letter sizes", "click here".
 - **No internal names in customer copy:** docket, chapter, slot, token, variant, component.
 - **No template variables:** stand-ins are realistic and listed in §16.
-- **No mannered or invented phrasing,** and no manifesto lines.
+- **No mannered or invented phrasing:** no slogans, jokes, wordplay, understatement, asides, poetic remarks, chatty fillers ("at the moment", "just now") or odd yardsticks ("thick enough to wear without a vest"). No contractions.
 - **No "A · B · C" strings.** Write a phrase ("Order SF-0396, placed 21 October"). Breadcrumbs use "/".
-- **Facts over adjectives:** "Two-ply Oxford cotton, washed before cutting", not "luxuriously soft".
+- **Benefits backed by facts:** "Lightweight cotton-linen for warm, humid days", not "luxuriously soft" and not a yarn count. Weights, weaves and yarns belong under Fabric & care and on the fabric pages.
 - **Full-scope links:** "Shop Oxford shirts", not "Shop now".
-- **Policies in plain words, near the decision:** "Free returns within 15 days, collected from your door."
+- **Policies in standard terms, near the decision:** "Free returns within 15 days, with doorstep pickup."
 - **Offers are stated once, with their condition,** never as a countdown or a nudge; low stock is a fact ("Only 2 left in M"), never "selling fast" or a timer.
 - **Spelling and formats:** British-Indian spelling, dates in words ("Thursday 29 October"), times as "10 am".
-- **Literary voice** is allowed only in the home hero paragraph, the making band and journal text, and even there it stays factual.
+- **The journal gives advice** in the same professional voice: practical, well organised, no anecdotes or literary asides.
 - **Copy to avoid:** "Elevate", "timeless", "curated", "premium", "must-have", "steal", "hurry", exclamation marks, emoji, capitals for emphasis, slang, discount-led newsletter pitches.
 - **Side words:** labels that only told the sides apart drop the side's name when one side is open; words that describe the clothes keep it; the closed side is never named except on the closed-side page (SIDES.md §3). Stitchford names no women anywhere and never pairs "women and men" (STITCHFORD.md §3.7).
 
@@ -567,7 +569,10 @@ Everything else:
 | Shopping bag | Bag; "Bag (2)" | basket, cart, "Bag 2" |
 | Saved products | Wishlist; "Add to wishlist"; "Move to wishlist" | Saved, Save for later |
 | Count | items ("24 items", "Showing 6 of 18 items") | pieces (editorial prose only) |
-| Material, in the interface | Fabric; "Fabrics", "Shop by fabric", "Fabric & care" | cloth, Cloth library |
+| Material, everywhere a customer reads | Fabric; "Fabrics", "Shop by fabric", "Fabric & care" | cloth, Cloth library |
+| Sending an order | dispatched | leaves us |
+| Collecting a return | doorstep pickup | collected from your door |
+| Money back | refunded to your original payment method | the way you paid |
 | Discounted goods | Sale | Archive sale, Reduced |
 | No charge | Free, in price cells and in prose ("Free delivery on orders of ₹999 or more.") | Complimentary (STITCHFORD.md §8) |
 | Out of stock | Sold out, with "Notify me" | Tell me when |
@@ -595,7 +600,7 @@ Stitchford's brief is design/brand/imagery.md. In short:
 - **The home hero, when drawn:** one detail large, the cuff, closed with its white button sewn on in madras green; the headline beside it on desktops and below it on phones, never on the image.
 - **House grade** (for the photographs to come): neutral white balance, desaturate about 5%, lift blacks to about 3%, a gentle highlight roll-off and a fine luminance grain (σ ≈ 1%).
 - **Alt text and captions:** alt text says what is in the frame ("The Oxford Shirt in sky, laid flat, seen from the front"); captions give what the frame shows, then the model's height, chest and size once there are models, then the credit; an illustration says it is one.
-- **Stand-in images:** the product images and fabric swatches are generated (credit "Stitchford" in `src/data/images.json`, never credited as photographs); their captions say they are illustrations. The editorial photographs are free-licence Pexels photographs of shirts and shirt cloth, without faces, logos or text (`public/images/editorial`: folded shirts on shelves beside About's "What we make", and the journal guides' opening photographs: a turned-back double cuff being fastened, linen shirts on shaped hangers, shirting close up with a button and buttonhole). `scripts/images/grade.mjs` downloads each at a pinned width, crops it to its slot (4 : 5 at 1600 × 2000 upright, 3 : 2 wide) and gives it the house grade above, with a gentle lean towards ink in the shadows and sky in the light parts; `src/data/images.json` keeps each one's alt text, photographer, source page and licence. Their captions end "Photograph by …" and /credits lists them. The drawings (the home hero's cuff, the shirt with the tape) are the store's own and carry no note.
+- **Stand-in images:** the product images and fabric swatches are generated (credit "Stitchford" in `src/data/images.json`, never credited as photographs); their captions say they are illustrations. The editorial photographs are free-licence Pexels photographs of shirts and shirt fabric, without faces, logos or text (`public/images/editorial`: folded shirts on shelves beside About's "Our range", and the journal guides' opening photographs: a turned-back double cuff being fastened, linen shirts on shaped hangers, shirting close up with a button and buttonhole). `scripts/images/grade.mjs` downloads each at a pinned width, crops it to its slot (4 : 5 at 1600 × 2000 upright, 3 : 2 wide) and gives it the house grade above, with a gentle lean towards ink in the shadows and sky in the light parts; `src/data/images.json` keeps each one's alt text, photographer, source page and licence. Their captions end "Photograph by …" and /credits lists them. The drawings (the home hero's cuff, the shirt with the tape) are the store's own and carry no note.
 
 ## 15. Re-skinning for another store
 
@@ -649,15 +654,15 @@ Example prices on the canvas, in rupees:
 
 **Company details:**
 - Seller name: Stitchford Clothing Private Limited.
-- Who makes the shirts: every product page declares the seller as "Manufactured and marketed by", at its registered office, and the terms say "the shirts we make". If a contract maker makes them, the page names that maker and its address as the manufacturer and the seller as the marketer (Legal Metrology (Packaged Commodities) Rules, 2011, rule 6), and the terms follow.
+- Who makes the shirts: every product page declares the seller as "Manufactured and marketed by", at its registered office, and the terms say "We manufacture the clothing offered on this website". If a contract maker makes them, the page names that maker and its address as the manufacturer and the seller as the marketer (Legal Metrology (Packaged Commodities) Rules, 2011, rule 6), and the terms follow.
 - Address: 14 Rampart Row, Kala Ghoda, Mumbai, Maharashtra 400001.
 - GSTIN: 27ABCDE1234F1Z5.
 - Grievance Officer: Rohan Desai, grievance@stitchford.com, +91 22 6900 0419.
 - Customer care: care@stitchford.com, +91 22 6900 0418, and WhatsApp on the same number.
 - UPI ID: stitchford@icici.
 - The office's name, "Stitchford office", and the names of the cookies and browser storage the shop keeps (`stitchford_session`, `stitchford_pin`, `stitchford_staff`; the cookie policy lists them).
-- About names no city of making, no workshop and no founders (none is known); it states the price range, ₹699 to ₹1,199, as words. The making band's three facts are true of the starting catalogue; the brand package's (two-ply yarn, single-needle side seams, the green-thread cuff button) wait for the owner. The journal's cloth guide repeats the catalogue's cloth weights and blend. The atelier, its address and its pages are gone.
-- The editorial photographs: four free-licence Pexels photographs of shirts and shirt cloth by Magda Ehlers, Pew Nguyen, Caleb Oquendo and Marek Ruczaj (`scripts/images/manifest.json`), credited on /credits and under each photograph, until the shop's own photographs replace them (STITCHFORD.md §4.5). None shows Stitchford's own shirts: the fit guide's shows a double cuff, which Stitchford does not make, and its alt text says so.
+- About names no city of making, no workshop and no founders (none is known); it states the price range, ₹699 to ₹1,199, as words. The making band's three facts are true of the starting catalogue; the brand package's (two-ply yarn, single-needle side seams, the green-thread cuff button) wait for the owner. The journal's fabric guide repeats the catalogue's fabric weights and blend. The atelier, its address and its pages are gone.
+- The editorial photographs: four free-licence Pexels photographs of shirts and shirt fabric by Magda Ehlers, Pew Nguyen, Caleb Oquendo and Marek Ruczaj (`scripts/images/manifest.json`), credited on /credits and under each photograph, until the shop's own photographs replace them (STITCHFORD.md §4.5). None shows Stitchford's own shirts: the fit guide's shows a double cuff, which Stitchford does not make, and its alt text says so.
 
 **Sample people:**
 - Customers: Ananya Rao (Bandra West, Mumbai) and Kabir Mehta (Panchsheel Park, New Delhi).
@@ -675,7 +680,7 @@ Example prices on the canvas, in rupees:
 - Photography: the generated product images and four free-licence editorial photographs of shirts and cloth stand in (§14). The brand name, logo and palette are decided (design/brand).
 - **Assortment for India.** The mockups lead with coats for North-Indian winter and travel, with a Diwali gifting band, which Stitchford does not have (STITCHFORD.md §8). If the client later sells festive or occasion shirts, the home campaign can lead with them during October and November through the season and the home page's words, without a gifting band.
 - Cash on delivery: offered to ₹3,000 with a ₹49 fee to start with (STITCHFORD.md §5); raise, lower or remove the fee in the office.
-- Whether international orders are accepted. The footer currently says "Delivering across India".
+- Whether international orders are accepted. The footer currently says "We deliver across India."
 - The atelier, fittings, alterations and repairs: decided, not offered (STITCHFORD.md §5 and §8), and taken out: their pages, links, bands, settings and facts are gone, and an old address answers 404.
 - The payment gateway, which decides the exact UPI and card screens.
 - **To confirm with the owner's accountant before launch** (STITCHFORD.md §5; src/lib/pricing.ts and src/lib/tax-invoice.ts point here):

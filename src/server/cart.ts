@@ -174,7 +174,7 @@ export async function addToBag(variantId: number, quantity = 1): Promise<BagResu
     message:
       allowed === MAX_PER_LINE
         ? 'You can add up to 5 of each item. For larger orders, please contact customer care.'
-        : `Only ${variant.stock} left in ${variant.size}, and your bag already holds ${held}.`,
+        : `Only ${variant.stock} left in ${variant.size}.${held > 0 ? ` You already have ${held} in your bag.` : ''}`,
   })
   if ((existing?.quantity ?? 0) + quantity > allowed) return refusal(existing?.quantity ?? 0)
   // One statement adds the line or adds to it, within the limit, so two additions at once (a
@@ -218,7 +218,7 @@ async function ownedLine(lineId: number) {
 
 export async function setLineQuantity(lineId: number, quantity: number): Promise<BagResult> {
   const owned = await ownedLine(lineId)
-  if (!owned) return { ok: false, message: 'That item is no longer in your bag.' }
+  if (!owned) return { ok: false, message: 'This item is no longer in your bag.' }
   if (!Number.isInteger(quantity) || quantity < 0) return { ok: false, message: 'Please choose a valid quantity.' }
   if (quantity === 0) {
     await db.delete(cartLines).where(eq(cartLines.id, lineId))
@@ -241,7 +241,7 @@ export async function removeLine(lineId: number): Promise<BagResult> {
 
 export async function moveLineToWishlist(lineId: number): Promise<BagResult> {
   const owned = await ownedLine(lineId)
-  if (!owned) return { ok: false, message: 'That item is no longer in your bag.' }
+  if (!owned) return { ok: false, message: 'This item is no longer in your bag.' }
   if (!owned.sellable) return { ok: false, message: NO_LONGER_AVAILABLE }
   const [variant] = await db.select().from(variants).where(eq(variants.id, owned.line.variantId)).limit(1)
   // A piece that cannot be saved (no longer on sale) stays in the bag rather than being lost.

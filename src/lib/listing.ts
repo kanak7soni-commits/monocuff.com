@@ -213,13 +213,13 @@ export function isOnSale(item: Pick<ListingItem, 'price' | 'priorPrice'>): boole
   return item.priorPrice != null && item.priorPrice > item.price
 }
 
-/** Words that keep their capital inside a sentence: places and the cloths named after them. */
-const PROPER_WORDS = /^(Oxford|Cuban|Madras|Irish|Shetland|Harris|Scottish|Italian|Portuguese|Tyrolean|Indian)\b/
+/** Words that keep their capital inside a sentence: places, the fabrics and collars named after them, and T-shirts. */
+const PROPER_WORDS = /^(Oxford|Cuban|Madras|Irish|Shetland|Harris|Scottish|Italian|Portuguese|Tyrolean|Indian|T-shirts?)\b/
 
 /**
  * A name as it reads inside a sentence: "Linen shirts" → "linen shirts", while "Oxford shirts"
- * and "Cuban collar shirts" keep their capital (they are named after a place). Only the first
- * letter changes, so a capital the owner typed later in a name stays.
+ * and "Cuban collar shirts" keep their capital (they are named after a place), as do "T-shirts".
+ * Only the first letter changes, so a capital the owner typed later in a name stays.
  */
 export function nameInSentence(name: string): string {
   return PROPER_WORDS.test(name) ? name : name.charAt(0).toLowerCase() + name.slice(1)

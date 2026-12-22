@@ -105,30 +105,30 @@ const requestSchema = z.object({
     )
     .min(1, 'Choose at least one item to return.'),
   pickupDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  // Refunds go back to the original payment (STITCHFORD.md §5): there is no store credit to spend, so
+  // Refunds are made to the original payment method (STITCHFORD.md §5): there is no store credit to spend, so
   // a request for it is refused. The column keeps 'credit' for returns stored before.
-  refundTo: z.literal('original', { error: 'Refunds go back to the original payment.' }),
+  refundTo: z.literal('original', { error: 'Refunds are made to your original payment method.' }),
 })
 
 export type ReturnResult = { ok: true; returnNumber: string; pickup: string } | { ok: false; message: string }
 
 export async function requestReturn(raw: unknown, now = new Date()): Promise<ReturnResult> {
   const parsed = requestSchema.safeParse(raw)
-  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? 'Please check the details.' }
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? 'Please check your return details and try again.' }
   const input = parsed.data
   const info = await getReturnable(input.orderNumber, now)
-  if (!info) return { ok: false, message: 'We could not find that order.' }
+  if (!info) return { ok: false, message: 'We could not find this order.' }
   if (!info.open) return { ok: false, message: `The ${info.returnDays}-day return window for this order has closed.` }
-  if (!info.pickupDates.includes(input.pickupDate)) return { ok: false, message: 'Choose one of the pickup dates shown.' }
+  if (!info.pickupDates.includes(input.pickupDate)) return { ok: false, message: 'This pickup date is no longer available. Please reload the page and choose another date.' }
   // One entry per item: the same item twice could otherwise return more than was bought.
   if (new Set(input.lines.map((l) => l.orderLineId)).size !== input.lines.length) {
-    return { ok: false, message: 'One of the items can no longer be returned.' }
+    return { ok: false, message: 'One of the items can no longer be returned. Please reload the page and try again.' }
   }
   for (const line of input.lines) {
     const available = info.lines.find((l) => l.orderLineId === line.orderLineId)
-    if (!available || line.quantity > available.quantity) return { ok: false, message: 'One of the items can no longer be returned.' }
+    if (!available || line.quantity > available.quantity) return { ok: false, message: 'One of the items can no longer be returned. Please reload the page and try again.' }
     if (line.resolution === 'exchange') {
-      if (!line.exchangeSize) return { ok: false, message: 'Choose the size you would like instead.' }
+      if (!line.exchangeSize) return { ok: false, message: 'Choose the new size you would like.' }
       if (!(await exchangeInStock(info.order, line.orderLineId, line.exchangeSize))) {
         return { ok: false, message: `Size ${line.exchangeSize} is no longer in stock. Please choose another size or a refund.` }
       }
@@ -186,7 +186,7 @@ export async function requestReturn(raw: unknown, now = new Date()): Promise<Ret
     )
     return returnNumber
   })
-  if (!number) return { ok: false, message: 'One of the items can no longer be returned.' }
+  if (!number) return { ok: false, message: 'One of the items can no longer be returned. Please reload the page and try again.' }
   const pickup = formatWeekdayDate(new Date(`${input.pickupDate}T12:00:00+05:30`))
   const exchanges = input.lines.filter((l) => l.resolution === 'exchange')
   await sendReturnScheduled({

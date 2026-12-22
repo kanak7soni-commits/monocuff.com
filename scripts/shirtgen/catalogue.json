@@ -13,7 +13,8 @@
       "poplin": "#CFE0EF",
       "cotton-linen": "#D9CBB0",
       "denim": "#2D3E5E",
-      "chambray": "#A9BCD3"
+      "chambray": "#A9BCD3",
+      "jersey": "#C9CFC4"
     }
   },
   "products": [
@@ -113,6 +114,36 @@
       "colours": [
         { "name": "Light blue", "hex": "#A9BCD3" },
         { "name": "Grey", "hex": "#A7A9AC" }
+      ]
+    },
+    {
+      "slug": "the-crew-neck-t-shirt",
+      "name": "The Crew Neck T-Shirt",
+      "style": { "garment": "t-shirt", "neck": "crew", "rib": 2, "sleeve": "short", "hem": "straight", "fit": "regular", "fabric": "jersey", "weight": 180, "pattern": "plain" },
+      "colours": [
+        { "name": "White", "hex": "#F7F7F4" },
+        { "name": "Black", "hex": "#1E1E1F" },
+        { "name": "Navy", "hex": "#27324A" },
+        { "name": "Sage", "hex": "#B7C4AE" }
+      ]
+    },
+    {
+      "slug": "the-heavyweight-t-shirt",
+      "name": "The Heavyweight T-Shirt",
+      "style": { "garment": "t-shirt", "neck": "crew", "rib": 2.5, "sleeve": "short", "hem": "straight", "fit": "relaxed", "fabric": "jersey", "weight": 240, "pattern": "plain" },
+      "colours": [
+        { "name": "Ecru", "hex": "#E9E1CF" },
+        { "name": "Charcoal", "hex": "#3F4245" },
+        { "name": "Bottle green", "hex": "#2F4A3A" }
+      ]
+    },
+    {
+      "slug": "the-striped-t-shirt",
+      "name": "The Striped T-Shirt",
+      "style": { "garment": "t-shirt", "neck": "crew", "rib": 2, "sleeve": "short", "hem": "straight", "fit": "regular", "fabric": "jersey", "weight": 180, "pattern": "stripe", "stripe": { "width": 8, "spacing": 24 } },
+      "colours": [
+        { "name": "Navy stripe", "hex": "#F6F4EE", "stripe": "#27324A" },
+        { "name": "Green stripe", "hex": "#F6F4EE", "stripe": "#4F7A5C" }
       ]
     }
   ]

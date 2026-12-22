@@ -40,8 +40,8 @@ export function ChangePasswordForm({ email, temporary, next }: ChangePasswordFor
   if (state?.ok) {
     return (
       <div ref={doneRef} tabIndex={-1} className={styles.done}>
-        <Notice tone="success" title="Your new password is saved.">
-          You are still signed in here. Anywhere else you were signed in, you will need to sign in again.
+        <Notice tone="success" title="Password changed.">
+          You have been signed out on all other devices.
         </Notice>
         <Button href={next} size="lg" fullWidth>
           Continue to the office
@@ -62,7 +62,7 @@ export function ChangePasswordForm({ email, temporary, next }: ChangePasswordFor
       <Field
         id={`${id}-new`}
         label="New password"
-        hint={`At least ${STAFF_PASSWORD_MIN} characters. A short sentence you will remember works well.`}
+        hint={`At least ${STAFF_PASSWORD_MIN} characters.`}
         error={newError}
       >
         {(field) => (
@@ -75,7 +75,7 @@ export function ChangePasswordForm({ email, temporary, next }: ChangePasswordFor
           <span>{generalError}</span>
         </p>
       ) : null}
-      <Button type="submit" size="lg" fullWidth loading={pending} loadingLabel="Saving your new password">
+      <Button type="submit" size="lg" fullWidth loading={pending} loadingLabel="Saving new password">
         Save new password
       </Button>
     </form>

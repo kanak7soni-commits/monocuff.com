@@ -26,13 +26,13 @@ const table = dims as Record<string, BuiltInImage>
 
 /**
  * What a caption says after what the frame shows, under a generated stand-in for a photograph
- * (STITCHFORD.md §2.7, design/brand/imagery.md): an illustration says it is one.
+ * (STITCHFORD.md §2.7, design/brand/imagery.md): the approved line of design/brand/voice.md.
  */
-export const ILLUSTRATION_NOTE = 'An illustration until photography is ready.'
+export const ILLUSTRATION_NOTE = 'Image for illustration purposes only.'
 
 /**
  * Whether `src` is a generated stand-in for a photograph (STITCHFORD.md §4.5): a built-in picture
- * credited to the store itself in src/data/images.json, such as a shirt's flat-lay or a cloth's
+ * credited to the store itself in src/data/images.json, such as a shirt's flat-lay or a fabric's
  * swatch, until photographs replace them. A technical drawing (SVG) is a drawing by design, and
  * a photograph uploaded in the office is a photograph: neither is one.
  */
@@ -44,7 +44,7 @@ export function isIllustration(src: string): boolean {
 /**
  * The end of a built-in picture's caption: "Photograph by Caleb Oquendo." for a photograph, so a
  * photographer is credited under their work as well as on /credits (DESIGN.md §14: captions end with
- * the credit); "An illustration until photography is ready." for a generated stand-in (the store's
+ * the credit); "Image for illustration purposes only." for a generated stand-in (the store's
  * own flat-lays, STITCHFORD.md §2.7); nothing for a drawing, the store's own photographs or generic
  * stock.
  */

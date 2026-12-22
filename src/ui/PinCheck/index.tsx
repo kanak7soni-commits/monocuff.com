@@ -147,7 +147,7 @@ export function PinCheck({ initialPin, delivery, className }: PinCheckProps) {
           .join(' '),
       )
     } catch {
-      setError('We could not check that PIN code just now. Please try again.')
+      setError('We could not check this PIN code. Please try again.')
     } finally {
       setBusy(false)
     }
@@ -240,7 +240,7 @@ export function PinCheck({ initialPin, delivery, className }: PinCheckProps) {
         {!result && phase === 'editing' ? (
           <span className={styles.muted}>
             {freeDeliveryLine(delivery)}
-            {delivery.express ? ` Express next day in ${delivery.express.cities}.` : null}
+            {delivery.express ? ` Next-day express delivery is available in ${delivery.express.cities}.` : null}
           </span>
         ) : null}
       </div>

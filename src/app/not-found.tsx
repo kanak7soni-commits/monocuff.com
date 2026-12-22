@@ -5,7 +5,7 @@ import { ShopFrame } from '@/ui/ShopFrame'
 export const generateMetadata = notFoundMetadata
 
 /**
- * The 404 page, for unknown addresses (/women among them: the shop sells men only) and for
+ * The 404 page, for unknown addresses (/women among them: the shop sells men's clothing only) and for
  * notFound() in any route. It renders inside the root layout only, so it brings the shop's header
  * and footer with it. One page serves every unknown address, so the header follows the address once
  * it has hydrated (deferPath).

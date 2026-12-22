@@ -108,12 +108,12 @@ const DEFAULT_SHARE_SRC = '/images/brand/share.png'
 
 /**
  * The share image used when a page has no photograph of its own (STITCHFORD.md §2.2): 1200 × 630,
- * the wordmark above "We only make shirts." on the page ground, rendered by
+ * the wordmark above "Shirts for every occasion" (the home headline) on the page ground, rendered by
  * scripts/brand/icons.mjs. Products and journal stories share their own photographs.
  */
 export function defaultShareImage(): ShareImage {
   const { src, width, height } = staticImage(DEFAULT_SHARE_SRC)
-  return { src, width, height, alt: 'The wordmark above the words “We only make shirts.” on a pale grey-green ground' }
+  return { src, width, height, alt: 'The wordmark above the words “Shirts for every occasion” on a pale grey-green background' }
 }
 
 /* ───────────────────────── Icons and the web app manifest ───────────────────────── */
@@ -161,7 +161,7 @@ export function openGraphImage(image: ShareImage = defaultShareImage()) {
  * Site-wide defaults for the root layout's `metadata`: the title template, description,
  * `metadataBase`, and Open Graph and Twitter defaults including the share image. `name` and
  * `description` are the store's live settings; `title` is the browser tab's title on a page with
- * none of its own ("Stitchford: men’s shirts").
+ * none of its own ("Stitchford: men’s clothing").
  */
 export function siteMetadata({ name, description, title = name }: { name: string; description: string; title?: string }): Metadata {
   const image = openGraphImage(defaultShareImage())

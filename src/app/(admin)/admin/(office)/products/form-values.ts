@@ -2,7 +2,7 @@ import { asSizeSystem } from '@/lib/sizes'
 import type { OfficeProduct } from '@/server/admin/products'
 import type { ProductFormValues } from './ProductDetailsForm'
 
-/** A new product's form: a shirt in shirt sizes, apparel GST, made in India as the range is (HSN 6205 20 00, cotton shirts). */
+/** A new product's form: shirt sizes, the clothing GST rate, made in India as the range is (HSN 6205 20 00, cotton shirts). */
 export function blankValues(): ProductFormValues {
   return {
     name: '',

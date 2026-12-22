@@ -9,11 +9,11 @@ export interface TimelineEntry {
   id: string | number
   /** When it happened (a Date or an ISO string). */
   at: Date | string
-  /** What happened: "Shipped", "Refund recorded". */
+  /** What happened: "Marked as shipped", "Refund recorded". */
   title: ReactNode
   /** Who did it ("Priya Nair"); left out for the shop's own events (a payment, the customer). */
   by?: string | null
-  /** A line of detail: "Delhivery, AWB 7731 2045 1180", "₹68,500 to the original payment". */
+  /** A line of detail: "Delhivery, AWB 7731 2045 1180", "₹68,500 to the original payment method". */
   detail?: ReactNode
 }
 
@@ -22,7 +22,7 @@ export interface TimelineProps {
   /** The heading above the list; null leaves it out (an AdminSection usually gives it). */
   heading?: string | null
   headingLevel?: 2 | 3
-  /** Shown when there are no entries. Default "Nothing yet." */
+  /** Shown when there are no entries. Default "No activity yet." */
   empty?: ReactNode
   /** For "Today" and "Yesterday"; defaults to now. */
   now?: Date
@@ -34,7 +34,7 @@ export interface TimelineProps {
  * payment's events, a size's stock movements. Each entry has its time ("Today, 10:12 am"), what
  * happened, who did it and a line of detail, on a hairline with a small square mark.
  */
-export function Timeline({ entries, heading = null, headingLevel = 2, empty = 'Nothing yet.', now = new Date(), className }: TimelineProps) {
+export function Timeline({ entries, heading = null, headingLevel = 2, empty = 'No activity yet.', now = new Date(), className }: TimelineProps) {
   const Heading = `h${headingLevel}` as const
   const sorted = [...entries].sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime())
   return (

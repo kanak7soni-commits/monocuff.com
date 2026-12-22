@@ -9,15 +9,15 @@ import styles from './SiteFooter.module.css'
 const subscribeNothing = () => () => {}
 
 /**
- * The newsletter ("New shirts, once a month"): a labelled email field and Subscribe. The consent line sits under
- * the field (opt-in, nothing pre-ticked). The result is announced: the thank-you politely, an
+ * The newsletter ("Join our newsletter"): a labelled email field and Subscribe. The consent line sits
+ * under the field (opt-in, nothing pre-ticked). The result is announced: the thank-you politely, an
  * error at once with the field marked invalid.
  *
  * Subscribe stays disabled until the page is interactive. Sent natively, the form would put the
  * address in the URL (a GET to the page), and a POST to a prerendered page is not answered with
  * the page under Cache Components, so there is no useful way to send it before then.
  */
-export function NewsletterForm({ title, text }: { /** "New shirts, once a month" (Site, Menus and footer). */ title: string; text: string }) {
+export function NewsletterForm({ title, text }: { /** "Join our newsletter" (Site, Menus and footer). */ title: string; text: string }) {
   const id = useId()
   const inputRef = useRef<HTMLInputElement>(null)
   const interactive = useSyncExternalStore(
@@ -44,7 +44,7 @@ export function NewsletterForm({ title, text }: { /** "New shirts, once a month"
         if (outcome.ok && inputRef.current) inputRef.current.value = ''
         else inputRef.current?.focus()
       } catch {
-        setResult({ ok: false, message: 'We could not sign you up just now. Please try again.' })
+        setResult({ ok: false, message: 'We could not complete your subscription. Please try again.' })
       }
     })
   }

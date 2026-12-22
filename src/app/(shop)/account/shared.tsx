@@ -73,7 +73,7 @@ export function refundDestination(paidWith: PaidWith | null, refundTo: 'original
     case 'netbanking':
       return 'the bank account you paid from'
     case 'cod':
-      return 'the UPI ID or bank account you give us'
+      return 'a UPI ID or bank account in your name'
     default:
       return 'your original payment method'
   }

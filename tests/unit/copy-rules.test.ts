@@ -133,7 +133,7 @@ describe('copy rules in the code', () => {
     expect(texts).toContain('Added to your bag')
     expect(texts).toContain('Inclusive of all taxes')
     expect(texts.some((t) => t.startsWith('Your X order X is confirmed'))).toBe(true)
-    expect(texts).toContain('An everyday button-down in soft Oxford cotton, with a chest pocket and a curved hem that sits well tucked in or left out.')
+    expect(texts).toContain('A classic button-down shirt in soft Oxford cotton, with a chest pocket and a curved hem.')
     expect(strings.length).toBeGreaterThan(1500)
   })
 
@@ -176,7 +176,7 @@ describe('copy rules in the code', () => {
       'Shipped with Delhivery, AWB X',
       'Only X left in X',
       'October 2026',
-      'Free returns, collected from your door. Prices include GST.',
+      'Free returns, with doorstep pickup. Prices include GST.',
     ]
     for (const t of good) expect(RULES.some(([pattern]) => pattern.test(t)), t).toBe(false)
   })

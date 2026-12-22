@@ -6,7 +6,7 @@ import { Button } from '@/ui/Button'
 import styles from './boundary.module.css'
 
 /**
- * An office page that could not be shown (the database out of reach for a moment, say). The
+ * An office page that could not be loaded (the database unreachable for a moment, say). The
  * header and navigation stay; nothing was changed by the failed page.
  */
 export default function AdminError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
@@ -15,9 +15,9 @@ export default function AdminError({ error, reset }: { error: Error & { digest?:
   }, [error])
   return (
     <div role="alert">
-      <PageHeader title="This page could not be shown" />
+      <PageHeader title="Something went wrong" />
       <div className={styles.body}>
-        <p>Nothing has been changed. Please try again in a moment; if it keeps happening, tell an owner.</p>
+        <p>This page could not be loaded. Please try again. If the problem continues, contact an owner.</p>
         {error.digest ? <p className={styles.reference}>Reference {error.digest}</p> : null}
         <div>
           <Button variant="secondary" onClick={reset}>

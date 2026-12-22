@@ -76,10 +76,10 @@ export const standIn = {
   returnCheckDays: 2,
   /** Board (ReturnRequest, PaymentStates): refunds and failed-payment reversals. */
   refundWindow: '5 to 7 working days',
-  /** Refunds to UPI, counted from the day a return reaches us. */
+  /** Refunds to UPI, counted from the day we receive the return. */
   fastRefundWindow: '3 working days',
   /** Board (footer): WhatsApp reply time. */
-  whatsappReply: 'within the hour during opening times',
+  whatsappReply: 'within one hour during opening hours',
 
   /** Board (ReturnRequest): pickup hours, as a phrase. */
   pickupHours: 'between 10 am and 6 pm',
@@ -87,9 +87,9 @@ export const standIn = {
   emailReply: 'within one working day',
   /** Courier charge reimbursed when doorstep pickup is not available. Paise. */
   selfShipCap: formatINR(STAND_IN_AMOUNTS.selfShipCap),
-  /** Report damage, faults or a wrong item within this many hours of delivery. */
+  /** A damaged, faulty or incorrect item is reported within this many hours of delivery. */
   damageReportHours: 48,
-  /** Manufacturing faults replaced or refunded within this many months of delivery. */
+  /** An item with a manufacturing defect is replaced or refunded within this many months of delivery. */
   faultMonths: 12,
   deliveryAttempts: 3,
   accessibilityReplyDays: 2,

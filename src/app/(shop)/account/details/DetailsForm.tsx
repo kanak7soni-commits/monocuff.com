@@ -26,7 +26,7 @@ export interface DetailsValue {
 export interface DetailsWords {
   phone: string
   phoneHref: string
-  /** "New shirts, once a month" and its line (Site, Menus and footer). */
+  /** "Join our newsletter" and its line (Site, Menus and footer). */
   newsletter: { title: string; text: string }
 }
 
@@ -64,7 +64,7 @@ export function DetailsForm({ initial, mobile, words }: { initial: DetailsValue;
         setName(result.details.name)
         setEmail(result.details.email)
         setErrors({})
-        setStatus('Your details are saved.')
+        setStatus('Your details have been saved.')
       } else {
         setErrors(result.fieldErrors ?? {})
         if (result.fieldErrors?.name) nameRef.current?.focus()
@@ -73,7 +73,7 @@ export function DetailsForm({ initial, mobile, words }: { initial: DetailsValue;
         if (!result.fieldErrors) setErrors({ form: result.message })
       }
     } catch {
-      setErrors({ form: 'We could not save your details just now. Please try again.' })
+      setErrors({ form: 'We could not save your details. Please try again.' })
     } finally {
       setPending(false)
     }
@@ -93,11 +93,11 @@ export function DetailsForm({ initial, mobile, words }: { initial: DetailsValue;
         setConsentStatus(
           key === 'whatsappUpdates'
             ? on
-              ? 'Order updates will come on WhatsApp.'
-              : 'Order updates will come by SMS.'
+              ? 'You will now receive order updates on WhatsApp.'
+              : 'You will now receive order updates by SMS.'
             : on
-              ? 'You will get our newsletter by email.'
-              : 'You will no longer get our newsletter.',
+              ? 'You are now subscribed to our newsletter.'
+              : 'You have unsubscribed from our newsletter.',
         )
       } else {
         setSaved((current) => ({ ...current, [key]: before }))
@@ -105,7 +105,7 @@ export function DetailsForm({ initial, mobile, words }: { initial: DetailsValue;
       }
     } catch {
       setSaved((current) => ({ ...current, [key]: before }))
-      setConsentError('We could not save that change just now. Please try again.')
+      setConsentError('We could not update your preference. Please try again.')
     } finally {
       setBusy((current) => ({ ...current, [key]: false }))
     }
@@ -133,7 +133,7 @@ export function DetailsForm({ initial, mobile, words }: { initial: DetailsValue;
               />
             )}
           </Field>
-          <Field id="ad-email" label="Email address" error={errors.email} hint="For order confirmations, GST invoices and signing in with a password.">
+          <Field id="ad-email" label="Email address" error={errors.email} hint="Used for order confirmations, GST invoices and signing in with a password.">
             {(p) => (
               <TextInput
                 {...p}
@@ -186,20 +186,20 @@ export function DetailsForm({ initial, mobile, words }: { initial: DetailsValue;
           Communication preferences
         </h2>
         <p className={styles.intro}>
-          We always send order confirmations and delivery updates. These choices are yours to change at any time.
+          We will always send your order confirmations and delivery updates. You can change your other preferences at any time.
         </p>
         <div className={styles.switches}>
           <Switch
             checked={saved.whatsappUpdates}
             onChange={(on) => setConsent('whatsappUpdates', on)}
             label="Order updates on WhatsApp"
-            description="Delivery updates and your delivery code on WhatsApp instead of by SMS."
+            description="Receive delivery updates and your delivery code on WhatsApp instead of by SMS."
           />
           <Switch
             checked={saved.newsletter}
             onChange={(on) => setConsent('newsletter', on)}
             label={words.newsletter.title}
-            description={`${words.newsletter.text} By email to ${saved.email || 'your email address'}.`}
+            description={`${words.newsletter.text} Sent to ${saved.email || 'your email address'}.`}
           />
         </div>
         <p className="visually-hidden" role="status">
@@ -212,7 +212,7 @@ export function DetailsForm({ initial, mobile, words }: { initial: DetailsValue;
           </p>
         ) : null}
         <p className={styles.small}>
-          Read how we look after your details in our <Link href="/legal/privacy">privacy policy</Link>.
+          Our <Link href="/legal/privacy">privacy policy</Link> explains how we use and protect your personal data.
         </p>
       </section>
     </div>

@@ -43,8 +43,8 @@ export function latestOrderNote(order: LatestOrderInput, now: Date = new Date())
   const placedLabel = istParts(placed).year === istParts(now).year ? formatDayMonth(placed) : formatFullDate(placed)
   const state = { status: order.status, estimatedDelivery: order.estimatedDelivery, deliveredAt: order.deliveredAt }
   const headline = deliveryHeadline(state, now)
-  // "Running late" alone says too little: say when we expected it, as the account does.
-  const progress = headline === 'Running late' ? statusSentence(state, now) : `${headline}.`
+  // "Delivery delayed" alone says too little: give the date it was expected, as the account does.
+  const progress = headline === 'Delivery delayed' ? statusSentence(state, now) : `${headline}.`
 
   return {
     number: order.number,

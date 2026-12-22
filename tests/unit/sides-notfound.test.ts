@@ -32,7 +32,7 @@ import { generateMetadata } from '@/app/not-found'
 import { NotFoundBody } from '@/ui/NotFoundBody'
 import { NotFoundForRequest } from '@/ui/NotFoundBody/request'
 
-const ORDINARY = { title: 'Page not found', description: 'The link may be out of date, or the page may have moved. Every shirt is still here.' }
+const ORDINARY = { title: 'Page not found', description: 'The page you are looking for may have moved or is no longer available.' }
 
 beforeEach(() => {
   state.scope = scopeForState('men')

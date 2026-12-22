@@ -47,7 +47,7 @@ export function FormDialog({
   title,
   confirmLabel,
   pendingLabel = 'Please wait',
-  cancelLabel = 'Go back',
+  cancelLabel = 'Cancel',
   trigger,
   hidden = {},
   action,
@@ -135,7 +135,7 @@ function DialogForm({ confirmLabel, pendingLabel, cancelLabel, hidden, action, i
       try {
         next = await action(result, data)
       } catch {
-        next = { ok: false, message: 'That did not go through. Please check your connection and try again.' }
+        next = { ok: false, message: 'Your changes could not be saved. Please check your connection and try again.' }
       }
       startTransition(() => {
         setResult(next)

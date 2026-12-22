@@ -16,7 +16,7 @@ import type { MenusSettings } from './settings'
 /* ───────────────────────── Categories ───────────────────────── */
 
 /**
- * The side a category is stored under. The shop sells men's shirts only, so the office adds
+ * The side a category is stored under. The shop sells men's clothing, so the office adds
  * categories for men alone (`newCategorySchema`) and lists only those; 'women' and 'unisex' stay in
  * the type because the column and the shop's side machinery still name them.
  */
@@ -35,7 +35,7 @@ export function suggestedCategoryAddress(name: string): string {
 
 /**
  * Why an address cannot be a new category's, in words, or null when it can: the form it must take,
- * New in and Sale (the shop always has them), and an address a category already has. `taken` lists
+ * New in and Sale (reserved, as the shop always has them), and an address a category already has. `taken` lists
  * the addresses in use, hidden categories included.
  */
 export function categoryAddressProblem(address: string, side: CategorySide, taken: readonly string[]): string | null {
@@ -46,7 +46,7 @@ export function categoryAddressProblem(address: string, side: CategorySide, take
   if (!ADDRESS_PART.test(value)) return 'Write the address in lower-case letters, numbers and hyphens, for example resort-shirts.'
   const prefix = side === 'unisex' ? '' : `/${side}/`
   if (RESERVED_CATEGORY_ADDRESSES.includes(value)) {
-    return `${prefix}${value} is the address of ${value === 'sale' ? 'Sale' : 'New in'}, which the shop always has. Choose another address.`
+    return `${prefix}${value} is reserved for ${value === 'sale' ? 'Sale' : 'New in'}. Choose another address.`
   }
   if (taken.includes(value)) return `There is already a category at ${prefix}${value}.`
   return null
@@ -72,8 +72,8 @@ export const categoryDetailsSchema = z.object({
 export type CategoryDetails = z.output<typeof categoryDetailsSchema>
 
 export const newCategorySchema = categoryDetailsSchema.extend({
-  /** Always 'men': the shop sells men's shirts only, so nothing can add a category to another side. */
-  side: z.literal('men', { error: 'The shop sells men’s shirts only, so a new category is for men.' }),
+  /** Always 'men': the shop sells men's clothing, so nothing can add a category to another side. */
+  side: z.literal('men', { error: 'The shop sells men’s clothing, so every category is for men.' }),
   slug: z.string({ error: 'Enter the address.' }).trim().toLowerCase(),
   /** Add a link to the menu (Site, Menus and footer) as it is added. */
   addToMenu: z.boolean(),
@@ -153,8 +153,8 @@ export const fabricSchema = z.object({
     .trim()
     .min(20, 'Describe the fabric in a sentence or two.')
     .max(400, 'Keep the description to 400 characters.'),
-  /** What we make from it: "Oxford shirts", "Cuban collar and formal shirts". Shown once a piece in it is on sale. */
-  usedFor: line('what we make from it', 60),
+  /** What it is used for: "Oxford shirts", "Cuban collar and formal shirts". Shown once a piece in it is on sale. */
+  usedFor: line('what the fabric is used for', 60),
   swatch: z.object({
     src: photoSrcSchema,
     width: z.number().int().positive().nullable().optional(),
@@ -163,7 +163,7 @@ export const fabricSchema = z.object({
   }),
   oneSide: z
     .object({
-      usedFor: oneSideVersion('what we make from it', 60),
+      usedFor: oneSideVersion('the “Used for” text', 60),
       description: oneSideVersion('the description', 400),
     })
     .optional()
@@ -201,8 +201,8 @@ export function swatchAlt(fabric: { name: string; swatchAlt?: string | null }): 
 /**
  * The caption under a fabric's large swatch (the home page's fabric story and the fabric's own page),
  * below the picture and never on it: what it shows, then its credit (DESIGN.md §14). A generated
- * swatch says it is an illustration ("Oxford cotton, close up. An illustration until photography is
- * ready.", STITCHFORD.md §2.7) and a credited photograph names its photographer. With no credit to
+ * swatch says it is an illustration ("Oxford cotton, close up. Image for illustration purposes
+ * only.", STITCHFORD.md §2.7) and a credited photograph names its photographer. With no credit to
  * give there is no caption: the fabric's name heads the words beside it.
  */
 export function swatchCaption(fabric: { name: string }, credit: string | null): string | null {
@@ -244,8 +244,8 @@ export function fabricWording<F extends { usedFor: string | null; description: s
 /**
  * How /fabrics lays out its swatches from 1080 px: six or more in today's auto-fill grid
  * (`auto`), three or four in that many equal columns (`columns`), one or two in the first columns
- * of a three-column grid with the closing line beside them (`beside`). Five (Stitchford's shirt
- * cloths) share one row from 768 px, where three columns would leave two of them a row with an
+ * of a three-column grid with the closing line beside them (`beside`). Five (Stitchford's starting
+ * fabrics) share one row from 768 px, where three columns would leave two of them a row with an
  * empty column (and four columns at 1080 px one alone). Phones keep two columns whatever the
  * count, and tablets three for every other count.
  */

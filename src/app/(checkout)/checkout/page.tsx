@@ -17,7 +17,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const settings = await getSettings()
   return pageMetadata({
     title: 'Checkout',
-    description: 'Contact details, delivery address and payment for your order, with the total including GST.',
+    description: 'Enter your contact and delivery details, choose a payment method and place your order.',
     path: '/checkout',
     noIndex: true,
     siteName: settings.store.name,

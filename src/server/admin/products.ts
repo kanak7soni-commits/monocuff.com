@@ -57,7 +57,7 @@ function denied(staff: Staff, permission: Permission) {
 /** Checked here as well as by priceSchema, so no caller can store a price customers could not be charged. */
 function priceRefusal(prices: PriceInput): AdminFailure | null {
   const whole = (paise: Paise) => Number.isSafeInteger(paise) && paise >= 100 && paise <= MAX_PRICE && paise % 100 === 0
-  if (!whole(prices.price)) return { ok: false as const, message: 'Please check the price.', fieldErrors: { price: 'Enter whole rupees in figures, for example 1,199.' } }
+  if (!whole(prices.price)) return { ok: false as const, message: 'Please check the price.', fieldErrors: { price: 'Enter a whole number of rupees, for example 1,199.' } }
   if (prices.salePrice != null && (!whole(prices.salePrice) || prices.salePrice >= prices.price)) {
     return { ok: false as const, message: 'Please check the price.', fieldErrors: { salePrice: 'The sale price must be lower than the price.' } }
   }
@@ -376,9 +376,9 @@ export async function productHistory(productId: number, limit = 40): Promise<Aud
 }
 
 /**
- * The choices the product form offers: the shirt types (with whether each is hidden from the shop,
- * Catalogue, Categories), fabrics, the pieces for Complete the look, and the live shirt chart's
- * sizes, which a new shirt starts with.
+ * The choices the product form offers: the categories (with whether each is hidden from the shop,
+ * Catalogue, Categories), fabrics, the products for Complete the look, and the live shirt chart's
+ * sizes, which a new product starts with.
  */
 export async function productFormOptions() {
   const [categoryRows, fabricRows, productRows, charts] = await Promise.all([
@@ -405,7 +405,7 @@ async function lockProduct(tx: Tx, slug: string) {
   return row ?? null
 }
 
-const NOT_FOUND = 'We could not find that product. It may have been renamed: please go back to Products.'
+const NOT_FOUND = 'This product could not be found. Please go back to Products.'
 
 /** The details as the products table and its `details` column keep them. */
 function detailsColumns(input: ProductDetailsInput, previous?: ProductDetails) {
@@ -448,20 +448,20 @@ function detailsColumns(input: ProductDetailsInput, previous?: ProductDetails) {
   }
 }
 
-/** Problems with the choices that need the database: the category (one of the shop's shirt types), the fabric, the pieces for Complete the look. */
+/** Problems with the choices that need the database: the category (one of the shop's), the fabric, the products for Complete the look. */
 async function checkChoices(tx: Tx, input: ProductDetailsInput, ownSlug: string | null): Promise<Record<string, string>> {
   const errors: Record<string, string> = {}
   const [category] = await tx.select({ side: categories.side }).from(categories).where(eq(categories.id, input.categoryId))
   if (!category || category.side !== input.side) errors.categoryId = 'Choose a category.'
   if (input.fabricId) {
     const [fabric] = await tx.select({ id: fabrics.id }).from(fabrics).where(eq(fabrics.id, input.fabricId))
-    if (!fabric) errors.fabricId = 'Choose a fabric from the list, or none.'
+    if (!fabric) errors.fabricId = 'Choose a fabric from the list, or None.'
   }
   if (input.completeTheLook.length) {
-    if (ownSlug && input.completeTheLook.includes(ownSlug)) errors['look.0'] = 'Choose shirts other than this one.'
+    if (ownSlug && input.completeTheLook.includes(ownSlug)) errors['look.0'] = 'Choose a product other than this one.'
     const found = await tx.select({ slug: products.slug }).from(products).where(inArray(products.slug, input.completeTheLook))
     const missing = input.completeTheLook.findIndex((slug) => !found.some((f) => f.slug === slug))
-    if (missing >= 0) errors[`look.${missing}`] = 'Choose a shirt from the list.'
+    if (missing >= 0) errors[`look.${missing}`] = 'Choose a product from the list.'
   }
   return errors
 }
@@ -483,7 +483,7 @@ export async function createProduct(staff: Staff, input: NewProductInput): Promi
   if (refusal) return refusal
   return db.transaction(async (tx) => {
     const [taken] = await tx.select({ id: products.id }).from(products).where(eq(products.slug, input.slug))
-    if (taken) return { ok: false as const, message: 'Please check the details.', fieldErrors: { slug: 'Another product has this web address. Change it a little, for example add the colour.' } }
+    if (taken) return { ok: false as const, message: 'Please check the details.', fieldErrors: { slug: 'This web address is already in use. Please choose another.' } }
     const errors = await checkChoices(tx, input.details, input.slug)
     if (input.details.modelSize && !input.sizes.includes(input.details.modelSize)) errors.modelSize = 'Choose one of the product’s sizes.'
     if (Object.keys(errors).length) return { ok: false as const, message: 'Please check the details.', fieldErrors: errors }
@@ -512,7 +512,7 @@ export async function createProduct(staff: Staff, input: NewProductInput): Promi
       sizes: input.sizes,
       colour: input.colour.name,
     })
-    return { ok: true as const, slug: input.slug, message: `${input.details.name} is saved as a draft. Add photographs and stock, then publish it.` }
+    return { ok: true as const, slug: input.slug, message: `${input.details.name} saved as a draft. Add photographs and stock to publish it.` }
   })
 }
 
@@ -556,10 +556,10 @@ export async function updateProductDetails(staff: Staff, slug: string, input: Pr
     if (input.newSlug && input.newSlug !== slug) {
       const sold = await tx.select({ id: orderLines.id }).from(orderLines).where(eq(orderLines.productId, product.id)).limit(1)
       if (product.status !== 'draft' || sold.length || (await wasPublished(product.id))) {
-        errors.slug = 'The web address cannot change once the product has been in the shop: links to it would stop working.'
+        errors.slug = 'The web address cannot be changed once the product has been published.'
       } else {
         const [taken] = await tx.select({ id: products.id }).from(products).where(eq(products.slug, input.newSlug))
-        if (taken) errors.slug = 'Another product has this web address.'
+        if (taken) errors.slug = 'This web address is already in use. Please choose another.'
         else nextSlug = input.newSlug
       }
     }
@@ -583,7 +583,7 @@ export async function updateProductDetails(staff: Staff, slug: string, input: Pr
       changed,
       ...(nextSlug !== slug ? { slug: { from: slug, to: nextSlug } } : {}),
     })
-    return { ok: true as const, slug: nextSlug, message: changed.length || nextSlug !== slug ? `${input.name} is saved.` : 'Nothing had changed.' }
+    return { ok: true as const, slug: nextSlug, message: changed.length || nextSlug !== slug ? `${input.name} saved.` : 'No changes to save.' }
   })
 }
 
@@ -598,7 +598,7 @@ export async function updateProductPrice(staff: Staff, slug: string, input: Pric
     const product = await lockProduct(tx, slug)
     if (!product) return refused(NOT_FOUND)
     const before = officePrices(product)
-    if (before.price === input.price && before.salePrice === input.salePrice) return { ok: true as const, message: 'The price is unchanged.' }
+    if (before.price === input.price && before.salePrice === input.salePrice) return { ok: true as const, message: 'No changes to save.' }
     const reduction = await recordPrice(tx, product, storedPrices(input.price, input.salePrice))
     // The "was" price each side showed, while the product was in the shop to show it.
     const was = product.status === 'active' ? { from: { priorPrice: product.priorPrice }, to: { priorPrice: reduction?.priorPrice ?? null } } : { from: {}, to: {} }
@@ -608,11 +608,11 @@ export async function updateProductPrice(staff: Staff, slug: string, input: Pric
       to: { price: input.price, salePrice: input.salePrice, ...was.to },
     })
     const now = formatINR(input.salePrice ?? input.price)
-    if (input.salePrice == null) return { ok: true as const, message: `${product.name} now costs ${now}.` }
-    if (product.status !== 'active') return { ok: true as const, message: `${product.name} now costs ${now}. Its “was” price is worked out when it is published.` }
+    if (input.salePrice == null) return { ok: true as const, message: `Price saved. ${product.name} is now ${now}.` }
+    if (product.status !== 'active') return { ok: true as const, message: `Price saved. ${product.name} is now ${now}. Its “was” price is calculated when it is published.` }
     return {
       ok: true as const,
-      message: reduction ? `${product.name} now costs ${now}, was ${formatINR(reduction.priorPrice)}, and is in Sale.` : `${product.name} now costs ${now}, with no “was” price.`,
+      message: reduction ? `Price saved. ${product.name} is now ${now}, was ${formatINR(reduction.priorPrice)}, and appears in Sale.` : `Price saved. ${product.name} is now ${now}, with no “was” price.`,
     }
   })
 }
@@ -642,7 +642,7 @@ export async function setProductStatus(staff: Staff, slug: string, status: Produ
         sizes: variantRows.length,
         colours: colours.length,
       })
-      if (problems.length) return refused(`${product.name} cannot go in the shop yet. ${problems.join(' ')}`)
+      if (problems.length) return refused(`${product.name} cannot be published yet. ${problems.join(' ')}`)
       await recordPublished(tx, product)
       notified = await notifyBackInStock(
         tx,
@@ -655,16 +655,18 @@ export async function setProductStatus(staff: Staff, slug: string, status: Produ
     await recordAction(tx, staff, action, 'product', slug, { productId: product.id, from: product.status, to: status, ...(notified ? { notified } : {}) })
     const message =
       status === 'active'
-        ? `${product.name} is in the shop.${notified ? ` ${notified === 1 ? 'One customer who asked was' : `${notified} customers who asked were`} told it is in stock.` : ''}`
+        ? `${product.name} published.${notified ? ` ${notified === 1 ? '1 customer was' : `${notified} customers were`} notified that it is in stock.` : ''}`
         : status === 'archived'
-          ? `${product.name} is archived and no longer in the shop.`
-          : `${product.name} is a draft and no longer in the shop.`
+          ? `${product.name} archived. It is no longer visible to customers.`
+          : product.status === 'active'
+            ? `${product.name} unpublished. It is no longer visible to customers.`
+            : `${product.name} moved to draft.`
     return { ok: true as const, notified, message }
   })
 }
 
 function statusWords(status: ProductStatus): string {
-  return status === 'active' ? 'in the shop' : status === 'archived' ? 'archived' : 'a draft'
+  return status === 'active' ? 'published' : status === 'archived' ? 'archived' : 'a draft'
 }
 
 /* ───────────────────────── Colours and sizes ───────────────────────── */
@@ -678,9 +680,9 @@ export async function addColour(staff: Staff, slug: string, colour: { name: stri
     if (!product) return refused(NOT_FOUND)
     const colours = await tx.select().from(productColours).where(eq(productColours.productId, product.id)).orderBy(asc(productColours.sort))
     if (colours.some((c) => c.name.toLowerCase() === colour.name.toLowerCase())) {
-      return { ok: false as const, message: 'Please check the colour.', fieldErrors: { name: `${product.name} already comes in ${colour.name}.` } }
+      return { ok: false as const, message: 'Please check the colour.', fieldErrors: { name: `This product already has the colour ${colour.name}.` } }
     }
-    if (colours.length >= 12) return refused('A product can have 12 colours at most.')
+    if (colours.length >= 12) return refused('A product can have up to 12 colours.')
     const sizes = await sizesOf(tx, product.id)
     const [row] = await tx
       .insert(productColours)
@@ -695,7 +697,7 @@ export async function addColour(staff: Staff, slug: string, colour: { name: stri
     }
     await touch(tx, product.id)
     await recordAction(tx, staff, 'product.colour_added', 'product', slug, { productId: product.id, colour: colour.name, hex: colour.hex })
-    return { ok: true as const, message: `${colour.name} is added, with ${sizes.length === 1 ? 'its size' : `all ${sizes.length} sizes`} at no stock.` }
+    return { ok: true as const, message: `${colour.name} added in ${sizes.length === 1 ? '1 size' : `all ${sizes.length} sizes`}, with 0 in stock.` }
   })
 }
 
@@ -708,11 +710,11 @@ export async function updateColour(staff: Staff, slug: string, colourId: number,
     if (!product) return refused(NOT_FOUND)
     const colours = await tx.select().from(productColours).where(eq(productColours.productId, product.id))
     const current = colours.find((c) => c.id === colourId)
-    if (!current) return refused('We could not find that colour. Please reload the page.')
+    if (!current) return refused('This colour could not be found. Please reload the page.')
     if (colours.some((c) => c.id !== colourId && c.name.toLowerCase() === colour.name.toLowerCase())) {
-      return { ok: false as const, message: 'Please check the colour.', fieldErrors: { name: `${product.name} already comes in ${colour.name}.` } }
+      return { ok: false as const, message: 'Please check the colour.', fieldErrors: { name: `This product already has the colour ${colour.name}.` } }
     }
-    if (current.name === colour.name && current.hex === colour.hex) return { ok: true as const, message: 'Nothing had changed.' }
+    if (current.name === colour.name && current.hex === colour.hex) return { ok: true as const, message: 'No changes to save.' }
     await tx.update(productColours).set({ name: colour.name, hex: colour.hex }).where(eq(productColours.id, colourId))
     await touch(tx, product.id)
     await recordAction(tx, staff, 'product.colour_changed', 'product', slug, {
@@ -720,7 +722,7 @@ export async function updateColour(staff: Staff, slug: string, colourId: number,
       from: { name: current.name, hex: current.hex },
       to: colour,
     })
-    return { ok: true as const, message: current.name === colour.name ? `${colour.name} is saved.` : `${current.name} is now called ${colour.name}.` }
+    return { ok: true as const, message: current.name === colour.name ? `${colour.name} saved.` : `${current.name} renamed to ${colour.name}.` }
   })
 }
 
@@ -733,7 +735,7 @@ export async function moveColour(staff: Staff, slug: string, colourId: number, d
     if (!product) return refused(NOT_FOUND)
     const colours = await tx.select().from(productColours).where(eq(productColours.productId, product.id)).orderBy(asc(productColours.sort), asc(productColours.id))
     const index = colours.findIndex((c) => c.id === colourId)
-    if (index < 0) return refused('We could not find that colour. Please reload the page.')
+    if (index < 0) return refused('This colour could not be found. Please reload the page.')
     const target = direction === 'up' ? index - 1 : index + 1
     if (target < 0 || target >= colours.length) return { ok: true as const, message: `${colours[index]!.name} is already ${direction === 'up' ? 'first' : 'last'}.` }
     const order = [...colours]
@@ -741,7 +743,7 @@ export async function moveColour(staff: Staff, slug: string, colourId: number, d
     for (const [sort, colour] of order.entries()) await tx.update(productColours).set({ sort }).where(eq(productColours.id, colour.id))
     await touch(tx, product.id)
     await recordAction(tx, staff, 'product.colours_reordered', 'product', slug, { productId: product.id, order: order.map((c) => c.name) })
-    return { ok: true as const, message: `${colours[index]!.name} is now ${ordinal(target + 1)} of ${colours.length}.` }
+    return { ok: true as const, message: `${colours[index]!.name} moved to position ${target + 1} of ${colours.length}.` }
   })
 }
 
@@ -758,10 +760,10 @@ export async function addSize(staff: Staff, slug: string, size: string): Promise
     const product = await lockProduct(tx, slug)
     if (!product) return refused(NOT_FOUND)
     const sizes = await sizesOf(tx, product.id)
-    if (sizes.some((s) => s.size.toLowerCase() === size.toLowerCase())) return { ok: false as const, message: 'Please check the size.', fieldErrors: { size: `${product.name} already has size ${size}.` } }
-    if (sizes.length >= 12) return refused('A product can have 12 sizes at most.')
+    if (sizes.some((s) => s.size.toLowerCase() === size.toLowerCase())) return { ok: false as const, message: 'Please check the size.', fieldErrors: { size: `This product already has size ${size}.` } }
+    if (sizes.length >= 12) return refused('A product can have up to 12 sizes.')
     const colours = await tx.select().from(productColours).where(eq(productColours.productId, product.id)).orderBy(asc(productColours.sort), asc(productColours.id))
-    if (!colours.length) return refused('Add a colour first.')
+    if (!colours.length) return refused('Add a colour before adding sizes.')
     const sort = (sizes.at(-1)?.sort ?? -1) + 1
     const skus = await uniqueSkus(
       tx,
@@ -770,7 +772,7 @@ export async function addSize(staff: Staff, slug: string, size: string): Promise
     await tx.insert(variants).values(colours.map((c, index) => ({ productId: product.id, colourId: c.id, size, sku: skus[index]!, stock: 0, sort })))
     await touch(tx, product.id)
     await recordAction(tx, staff, 'variant.created', 'product', slug, { productId: product.id, size, colours: colours.length })
-    return { ok: true as const, message: `Size ${size} is added${colours.length > 1 ? ` in all ${colours.length} colours` : ''}, at no stock.` }
+    return { ok: true as const, message: `Size ${size} added${colours.length > 1 ? ` in all ${colours.length} colours` : ''}, with 0 in stock.` }
   })
 }
 
@@ -785,12 +787,12 @@ export async function renameSize(staff: Staff, slug: string, from: string, to: s
   return db.transaction(async (tx) => {
     const product = await lockProduct(tx, slug)
     if (!product) return refused(NOT_FOUND)
-    if (from === to) return { ok: true as const, message: 'Nothing had changed.' }
+    if (from === to) return { ok: true as const, message: 'No changes to save.' }
     const sizes = await sizesOf(tx, product.id)
-    if (!sizes.some((s) => s.size === from)) return refused('We could not find that size. Please reload the page.')
-    if (sizes.some((s) => s.size !== from && s.size.toLowerCase() === to.toLowerCase())) return { ok: false as const, message: 'Please check the size.', fieldErrors: { size: `${product.name} already has size ${to}.` } }
+    if (!sizes.some((s) => s.size === from)) return refused('This size could not be found. Please reload the page.')
+    if (sizes.some((s) => s.size !== from && s.size.toLowerCase() === to.toLowerCase())) return { ok: false as const, message: 'Please check the size.', fieldErrors: { size: `This product already has size ${to}.` } }
     await tx.update(variants).set({ size: to }).where(and(eq(variants.productId, product.id), eq(variants.size, from)))
-    // A wishlist keeps the size a customer chose; it would otherwise name a size the shirt no longer has.
+    // A wishlist keeps the size a customer chose; it would otherwise name a size the product no longer has.
     await tx.update(wishlistItems).set({ size: to }).where(and(eq(wishlistItems.productId, product.id), eq(wishlistItems.size, from)))
     const details: ProductDetails = { ...product.details }
     if (details.measurements) {
@@ -803,7 +805,7 @@ export async function renameSize(staff: Staff, slug: string, from: string, to: s
     if (details.model?.size === from) details.model = { ...details.model, size: to }
     await tx.update(products).set({ details }).where(eq(products.id, product.id))
     await recordAction(tx, staff, 'variant.updated', 'product', slug, { productId: product.id, size: { from, to } })
-    return { ok: true as const, message: `Size ${from} is now size ${to}.` }
+    return { ok: true as const, message: `Size ${from} renamed to ${to}.` }
   })
 }
 
@@ -816,7 +818,7 @@ export async function moveSize(staff: Staff, slug: string, size: string, directi
     if (!product) return refused(NOT_FOUND)
     const sizes = await sizesOf(tx, product.id)
     const index = sizes.findIndex((s) => s.size === size)
-    if (index < 0) return refused('We could not find that size. Please reload the page.')
+    if (index < 0) return refused('This size could not be found. Please reload the page.')
     const target = direction === 'up' ? index - 1 : index + 1
     if (target < 0 || target >= sizes.length) return { ok: true as const, message: `Size ${size} is already ${direction === 'up' ? 'first' : 'last'}.` }
     const order = sizes.map((s) => s.size)
@@ -826,7 +828,7 @@ export async function moveSize(staff: Staff, slug: string, size: string, directi
     }
     await touch(tx, product.id)
     await recordAction(tx, staff, 'product.sizes_reordered', 'product', slug, { productId: product.id, order })
-    return { ok: true as const, message: `Size ${size} is now ${ordinal(target + 1)} of ${sizes.length}.` }
+    return { ok: true as const, message: `Size ${size} moved to position ${target + 1} of ${sizes.length}.` }
   })
 }
 
@@ -838,24 +840,19 @@ export async function updateSku(staff: Staff, slug: string, variantId: number, s
     const product = await lockProduct(tx, slug)
     if (!product) return refused(NOT_FOUND)
     const [variant] = await tx.select().from(variants).where(and(eq(variants.id, variantId), eq(variants.productId, product.id)))
-    if (!variant) return refused('We could not find that size. Please reload the page.')
-    if (variant.sku === sku) return { ok: true as const, message: 'Nothing had changed.' }
+    if (!variant) return refused('This size could not be found. Please reload the page.')
+    if (variant.sku === sku) return { ok: true as const, message: 'No changes to save.' }
     const [taken] = await tx.select({ id: variants.id }).from(variants).where(and(eq(variants.sku, sku), ne(variants.id, variantId)))
-    if (taken) return { ok: false as const, message: 'Please check the SKU.', fieldErrors: { sku: `${sku} is already used by another size.` } }
+    if (taken) return { ok: false as const, message: 'Please check the SKU.', fieldErrors: { sku: `SKU ${sku} is already in use. Please enter another.` } }
     await tx.update(variants).set({ sku }).where(eq(variants.id, variantId))
     await recordAction(tx, staff, 'variant.updated', 'variant', variantId, { productId: product.id, sku: { from: variant.sku, to: sku } })
-    return { ok: true as const, message: `The SKU of size ${variant.size} is now ${sku}.` }
+    return { ok: true as const, message: `SKU for size ${variant.size} changed to ${sku}.` }
   })
 }
 
-/** Marks the product as changed (its updated time), for the list's "Last changed". */
+/** Marks the product as changed (its updated time), for the list's "Last updated". */
 async function touch(tx: Tx, productId: number) {
   await tx.update(products).set({ updatedAt: new Date() }).where(eq(products.id, productId))
-}
-
-const ORDINALS = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth', 'eleventh', 'twelfth']
-function ordinal(n: number): string {
-  return ORDINALS[n - 1] ?? `number ${n}`
 }
 
 /** For tests and checks: the product's id by its address. */

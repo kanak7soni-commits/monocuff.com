@@ -34,7 +34,7 @@ function Check() {
 }
 
 /**
- * Named swatches of the cloth with a pinked lower edge, in a fieldset whose legend names the
+ * Named swatches of the fabric with a pinked lower edge, in a fieldset whose legend names the
  * colour shown ("Colour: Ink"). Each swatch is a button with a pressed state; the chosen one has
  * an ink border and a check, so the state never rests on colour alone. A product made in one
  * colour shows its swatch without a control.

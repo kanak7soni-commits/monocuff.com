@@ -10,7 +10,7 @@ import styles from '../../../gateway.module.css'
 
 export const metadata: Metadata = {
   title: { absolute: 'Test payment gateway' },
-  description: 'The built-in test payment gateway. No money is taken.',
+  description: 'The built-in test payment gateway. You will not be charged.',
   robots: { index: false, follow: false },
 }
 

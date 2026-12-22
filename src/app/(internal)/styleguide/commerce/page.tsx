@@ -421,13 +421,13 @@ async function SizeStates({ oxford, linen, cuban, denim }: { oxford: ProductData
   return (
     <div className={styles.grid2}>
       <Demo caption="Before a size is chosen">
-        <SizePickerState sizes={oxfordSizes} system={oxford.sizeSystem} fitNote="Relaxed fit. Take your usual size, or size down for a closer fit." />
+        <SizePickerState sizes={oxfordSizes} system={oxford.sizeSystem} fitNote="Relaxed, boxy fit. We recommend your usual size, or one size down for a closer fit." />
       </Demo>
       <Demo caption="Add to bag was pressed before a size was chosen">
         <SizePickerState sizes={oxfordSizes} system={oxford.sizeSystem} error="Choose a size first." />
       </Demo>
       <Demo caption="A size is chosen">
-        <SizePickerState sizes={oxfordSizes} system={oxford.sizeSystem} initial="S" fitNote="Relaxed fit. Take your usual size, or size down for a closer fit." />
+        <SizePickerState sizes={oxfordSizes} system={oxford.sizeSystem} initial="S" fitNote="Relaxed, boxy fit. We recommend your usual size, or one size down for a closer fit." />
       </Demo>
       <Demo caption="A sold-out size is chosen: Notify me opens beneath">
         <SizePickerState sizes={oxfordSizes} system={oxford.sizeSystem} initial={oxfordSizes.find((s) => s.stock <= 0)?.size ?? null} />
@@ -489,7 +489,7 @@ function firstColourGallery(product: ProductData, colours: Record<string, number
 
 /**
  * A landscape editorial photograph, for the gallery's full-width cell (the shirts are photographed
- * upright): the close-up of shirting that opens the journal's cloth guide, credited on /credits
+ * upright): the close-up of shirt fabric that opens the journal's fabric guide, credited on /credits
  * (STITCHFORD.md §4.5).
  */
 const LANDSCAPE = '/images/editorial/shirting-button-and-buttonhole.jpg'

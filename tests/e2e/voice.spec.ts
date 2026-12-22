@@ -75,7 +75,7 @@ test('the shop’s main pages read in the voice', async ({ page }) => {
 test('the 404 reads in the voice', async ({ page }) => {
   const response = await page.goto('/no-such-page')
   expect(response?.status()).toBe(404)
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('We can’t find that page')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Page not found')
   await expectVoice(page, '404')
 })
 

@@ -25,7 +25,7 @@ export interface ShopRules {
   standardFee: Paise
   /**
    * Next-day express delivery, offered only while `expressOn`: its price (GST inclusive), the hour
-   * express orders must be placed by to go out the same day (IST) and its PIN code prefixes.
+   * express orders must be placed by to be dispatched the same day (IST) and its PIN code prefixes.
    */
   expressOn: boolean
   expressFee: Paise

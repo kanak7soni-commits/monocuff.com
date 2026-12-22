@@ -151,7 +151,7 @@ describe('checkout', () => {
     expect(refused.ok).toBe(false)
     if (refused.ok) return
     expect(refused.unavailable).toEqual({ names: ['The Wrap Dress'], total: 999_00 })
-    expect(refused.message).toBe('The Wrap Dress is no longer available, so it is not part of this order. Your total is now ₹999. No money has been taken.')
+    expect(refused.message).toBe('The Wrap Dress is no longer available, so it is not included in this order. Your total is now ₹999. You have not been charged. Please review your order and place it again.')
     expect(await stockOf(oxford.id)).toBe(stockBefore)
     expect((await db.select({ id: orders.id }).from(orders)).length).toBe(ordersBefore)
 
@@ -166,12 +166,12 @@ describe('checkout', () => {
     expect(after.unavailable.map((l) => l.name)).toEqual(['The Wrap Dress'])
   })
 
-  it('says there is nothing to order when every piece shown is unavailable', async () => {
+  it('refuses the order when every piece shown is unavailable', async () => {
     await olderBagLine(dress.variantId('L'))
     const expected = { lines: [{ variantId: dress.variantId('L'), quantity: 1 }], total: dress.price }
     const refused = await placeOrder(checkout({ method: 'cod' }, { expected }))
     expect(refused).toMatchObject({ ok: false, unavailable: { names: [], total: null } })
-    expect(refused.ok ? '' : refused.message).toBe('The items in your bag are no longer available, so there is nothing to order. No money has been taken.')
+    expect(refused.ok ? '' : refused.message).toBe('The items in your bag are no longer available, so your order could not be placed. You have not been charged. Please add other items to your bag to continue.')
   })
 
   it('pays an order placed before the change after it', async () => {

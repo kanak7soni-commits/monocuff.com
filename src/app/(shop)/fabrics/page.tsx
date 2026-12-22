@@ -7,8 +7,8 @@ import { getSettings } from '@/server/site'
 import { FabricCard } from '@/ui/FabricCard'
 import styles from './fabrics.module.css'
 
-/** The description for search engines: the shop sells men's shirts only (design/STITCHFORD.md §3). */
-const DESCRIPTION = 'Where each of our shirt cloths is woven, what it weighs, how it feels and how it ages, and the shirts we make from it.'
+/** The description for search engines: true of every fabric, whatever the shop makes in it (design/brand/voice.md). */
+const DESCRIPTION = 'A guide to our fabrics: how each one feels, what it weighs, where it is woven, how to care for it and what it is used for.'
 
 export async function generateMetadata(): Promise<Metadata> {
   const settings = await getSettings()
@@ -28,7 +28,7 @@ export async function generateMetadata(): Promise<Metadata> {
  * three-column grid with the closing line beside them in the last.
  */
 
-/** Shop by fabric: every fabric we use, as photographed swatches, each leading to its story. */
+/** Shop by fabric: every fabric we use, as photographed swatches, each leading to its page. */
 export default async function FabricsPage() {
   const fabrics = await getFabrics()
   const form = fabricIndexForm(fabrics.length)
@@ -39,7 +39,7 @@ export default async function FabricsPage() {
       <header className={styles.header}>
         <h1 className={styles.title}>Fabrics</h1>
         <p className={styles.intro}>
-          Where each fabric is woven, what it weighs, and what we make from it.
+          Learn how each of our fabrics feels, where it is woven and what it is used for.
         </p>
       </header>
       <div className={form.kind === 'beside' ? styles.besideFrame : undefined}>
@@ -51,8 +51,8 @@ export default async function FabricsPage() {
           ))}
         </ul>
         <p className={styles.footnote}>
-          Not sure which to choose? <Link href="/journal/oxford-poplin-or-linen">Oxford, poplin or linen</Link> explains how the cloths
-          differ in weave, weight and feel, and when to wear each.
+          Need help choosing? Our guide to <Link href="/journal/oxford-poplin-or-linen">Oxford, poplin and linen</Link> compares their
+          weight and feel, and explains when to wear each.
         </p>
       </div>
     </div>

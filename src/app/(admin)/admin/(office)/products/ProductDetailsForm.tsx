@@ -68,11 +68,11 @@ export interface ProductFormValues {
 }
 
 export interface ProductFormOptions {
-  /** The shop's shirt types. `hidden`: hidden from the shop in Catalogue, Categories (its collection answers “not found”; the product stays on sale). */
+  /** The shop's categories. `hidden`: hidden from the shop in Catalogue, Categories (its collection answers “not found”; the product stays on sale). */
   categories: { id: number; name: string; hidden?: boolean }[]
   fabrics: { id: number; name: string }[]
   products: { slug: string; name: string; fabricLine: string; status: 'draft' | 'active' | 'archived' }[]
-  /** The sizes of the live shirt chart (Catalogue, Size guide), which a new shirt starts with. */
+  /** The sizes of the live shirt chart (Catalogue, Size guide), which a new product starts with. */
   chartSizes: string[]
 }
 
@@ -90,7 +90,7 @@ export type ProductDetailsFormProps =
       slug: string
       /** The product's sizes, for the measurements and the model's size. */
       sizes: string[]
-      /** Only while the product has never been in the shop. */
+      /** Only while the product has never been published. */
       slugEditable: boolean
     }
 
@@ -139,9 +139,9 @@ export function ProductDetailsForm(props: ProductDetailsFormProps) {
       <form id={formId} onSubmit={form.onSubmit} noValidate className={styles.form} aria-label={isNew ? 'New product' : 'Product details'}>
         {currentSlug ? <input type="hidden" name="product" value={currentSlug} /> : null}
 
-        <Section title="Name and place in the shop">
+        <Section title="Name and category">
           <div className={styles.grid}>
-            <Field id={`${id}-name`} label="Name" hint="As customers read it, for example The Oxford Shirt." error={e.name}>
+            <Field id={`${id}-name`} label="Name" hint="For example The Oxford Shirt." error={e.name}>
               {(f) => (
                 <TextInput
                   {...f}
@@ -156,14 +156,14 @@ export function ProductDetailsForm(props: ProductDetailsFormProps) {
                 />
               )}
             </Field>
-            <Field id={`${id}-fabricLine`} label="Fabric line" hint="In italic under the name, for example in Oxford cotton." error={e.fabricLine}>
+            <Field id={`${id}-fabricLine`} label="Fabric line" hint="Shown under the name, for example in Oxford cotton." error={e.fabricLine}>
               {(f) => <TextInput {...f} name="fabricLine" defaultValue={initial.fabricLine} maxLength={80} autoComplete="off" />}
             </Field>
             {isNew || (mode === 'edit' && props.slugEditable) ? (
               <Field
                 id={`${id}-slug`}
                 label="Web address"
-                hint={`The product page’s address: /products/${slug || 'the-oxford-shirt'}. It cannot change once the product has been in the shop.`}
+                hint={`The product page: /products/${slug || 'the-oxford-shirt'}. It cannot be changed once the product has been published.`}
                 error={e.slug}
               >
                 {(f) => (
@@ -186,24 +186,24 @@ export function ProductDetailsForm(props: ProductDetailsFormProps) {
               <div className={styles.fixed}>
                 <p className={styles.fixedLabel}>Web address</p>
                 <p>/products/{currentSlug}</p>
-                <p className={styles.hint}>Fixed: the product has been in the shop, and links to it must keep working.</p>
+                <p className={styles.hint}>The web address cannot be changed once a product has been published.</p>
               </div>
             )}
           </div>
           <div className={styles.grid}>
-            <Field id={`${id}-category`} label="Category" hint="The shirt type it is listed under." error={e.categoryId}>
+            <Field id={`${id}-category`} label="Category" hint="The collection the product is listed in." error={e.categoryId}>
               {(f) => (
                 <Select {...f} name="categoryId" defaultValue={initial.categoryId}>
                   <option value="">Choose a category</option>
                   {options.categories.map((c) => (
                     <option key={c.id} value={c.id}>
-                      {c.hidden ? `${c.name} (hidden from the shop)` : c.name}
+                      {c.hidden ? `${c.name} (hidden)` : c.name}
                     </option>
                   ))}
                 </Select>
               )}
             </Field>
-            <Field id={`${id}-fabric`} label="Fabric" optional hint="Links the product to its page in Fabrics." error={e.fabricId}>
+            <Field id={`${id}-fabric`} label="Fabric" optional hint="Links the product to its fabric page." error={e.fabricId}>
               {(f) => (
                 <Select {...f} name="fabricId" defaultValue={initial.fabricId}>
                   <option value="">None</option>
@@ -215,7 +215,7 @@ export function ProductDetailsForm(props: ProductDetailsFormProps) {
                 </Select>
               )}
             </Field>
-            <Field id={`${id}-label`} label="Woven label" optional hint="One label at most on its cards. Sale and Low stock are added by the shop." error={e.label}>
+            <Field id={`${id}-label`} label="Badge" optional hint="Shown on product cards. Sale and Low stock badges are added automatically." error={e.label}>
               {(f) => (
                 <Select {...f} name="label" defaultValue={initial.label}>
                   <option value="">None</option>
@@ -228,11 +228,11 @@ export function ProductDetailsForm(props: ProductDetailsFormProps) {
               )}
             </Field>
           </div>
-          <Checkbox name="isNew" label="Show in New in" hint="In the home page’s New in, search’s New in and the New in collection." defaultChecked={initial.isNew} />
+          <Checkbox name="isNew" label="Show in New in" hint="Shown in the New in collection, on the home page and in search." defaultChecked={initial.isNew} />
         </Section>
 
         {isNew ? (
-          <Section title="Price" description="In rupees, including GST, as customers see it. The price is the MRP the product page declares; the sale price is optional and must be lower.">
+          <Section title="Price" description="Enter prices in rupees, including GST. The price is shown as the MRP on the product page.">
             <div className={styles.grid}>
               <Field id={`${id}-price`} label="Price" error={e.price}>
                 {(f) => <TextInput {...f} name="price" prefix="₹" inputMode="numeric" autoComplete="off" value={price} onChange={(event) => setPrice(event.currentTarget.value)} className="price" />}
@@ -243,12 +243,12 @@ export function ProductDetailsForm(props: ProductDetailsFormProps) {
                 )}
               </Field>
             </div>
-            <PricePreview name={name.trim() || 'The shirt'} price={price} salePrice={salePrice} />
+            <PricePreview name={name.trim() || 'The product'} price={price} salePrice={salePrice} />
           </Section>
         ) : null}
 
         {isNew ? (
-          <Section title="First colour and sizes" description="More colours and sizes can be added once it is saved. Every size starts at no stock.">
+          <Section title="First colour and sizes" description="More colours and sizes can be added after saving. Stock starts at 0 for every size.">
             <div className={styles.grid}>
               <Field id={`${id}-colourName`} label="Colour" hint="For example Sky." error={e.colourName}>
                 {(f) => <TextInput {...f} name="colourName" maxLength={30} autoComplete="off" />}
@@ -262,7 +262,7 @@ export function ProductDetailsForm(props: ProductDetailsFormProps) {
                 setSizeSystem(next)
                 if (!sizesTouched) setSizesText(sizesFor(next, options.chartSizes).join(', '))
               }} />
-              <Field id={`${id}-sizes`} label="Sizes" hint="In order, separated by commas." error={e.sizes}>
+              <Field id={`${id}-sizes`} label="Sizes" hint="In display order, separated by commas." error={e.sizes}>
                 {(f) => (
                   <TextInput
                     {...f}
@@ -281,13 +281,13 @@ export function ProductDetailsForm(props: ProductDetailsFormProps) {
         ) : null}
 
         <Section title="Description">
-          <Field id={`${id}-summary`} label="Summary" hint="One or two sentences, under the price and in search results." error={e.summary}>
+          <Field id={`${id}-summary`} label="Summary" hint="One or two sentences, for search engines and shared links." error={e.summary}>
             {(f) => <Textarea {...f} name="summary" defaultValue={initial.summary} maxLength={300} rows={3} />}
           </Field>
-          <Field id={`${id}-description`} label="Description" hint="Separate paragraphs with an empty line. Facts over adjectives." error={e.description}>
+          <Field id={`${id}-description`} label="Description" hint="Separate paragraphs with a blank line." error={e.description}>
             {(f) => <Textarea {...f} name="description" defaultValue={initial.description} rows={7} />}
           </Field>
-          <Field id={`${id}-features`} label="Points" optional hint="One a line, listed under the description, for example Button-down collar." error={e.features}>
+          <Field id={`${id}-features`} label="Features" optional hint="One per line, listed below the description, for example Button-down collar." error={e.features}>
             {(f) => <Textarea {...f} name="features" defaultValue={initial.features} rows={4} />}
           </Field>
         </Section>
@@ -301,12 +301,12 @@ export function ProductDetailsForm(props: ProductDetailsFormProps) {
               {(f) => <TextInput {...f} name="lining" defaultValue={initial.lining} maxLength={120} autoComplete="off" />}
             </Field>
           </div>
-          <Field id={`${id}-outer`} label="Cloth in full" optional hint="For Fabric & care: where it is woven and its weight." error={e.outer}>
+          <Field id={`${id}-outer`} label="Fabric details" optional hint="Shown in Fabric & care, with the origin and weight." error={e.outer}>
             {(f) => <TextInput {...f} name="outer" defaultValue={initial.outer} maxLength={200} autoComplete="off" />}
           </Field>
           <fieldset className={styles.fieldset}>
-            <legend className={styles.legend}>Care label</legend>
-            <p className={styles.hint}>The symbols on the care label, each with its instruction in words.</p>
+            <legend className={styles.legend}>Care instructions</legend>
+            <p className={styles.hint}>Choose the care symbols that apply and edit the wording if needed.</p>
             <ul className={styles.careList}>
               {CARE_SYMBOLS.map((symbol) => {
                 const saved = initial.care.find((c) => c.symbol === symbol.symbol)
@@ -320,7 +320,7 @@ export function ProductDetailsForm(props: ProductDetailsFormProps) {
                       onChange={(event) => setCare((now) => ({ ...now, [symbol.symbol]: event.currentTarget.checked }))}
                     />
                     {care[symbol.symbol] ? (
-                      <Field id={`${id}-care-${symbol.symbol}`} label={<span className="visually-hidden">Words for {symbol.label}</span>} error={error}>
+                      <Field id={`${id}-care-${symbol.symbol}`} label={<span className="visually-hidden">Instruction for {symbol.label}</span>} error={error}>
                         {(f) => <TextInput {...f} name={`careLabel.${symbol.symbol}`} defaultValue={saved?.label ?? symbol.label} maxLength={80} autoComplete="off" />}
                       </Field>
                     ) : null}
@@ -329,20 +329,20 @@ export function ProductDetailsForm(props: ProductDetailsFormProps) {
               })}
             </ul>
           </fieldset>
-          <Field id={`${id}-careNote`} label="Care note" optional hint="How to look after it between washes." error={e.careNote}>
+          <Field id={`${id}-careNote`} label="Care note" optional hint="Additional care advice, shown in Fabric & care." error={e.careNote}>
             {(f) => <Textarea {...f} name="careNote" defaultValue={initial.careNote} maxLength={400} rows={2} />}
           </Field>
         </Section>
 
         <Section title="Size and fit">
           {isNew ? null : (
-            <SizeSystemField id={id} value={sizeSystem} error={e.sizeSystem} onChange={setSizeSystem} hint="For the size guide and the conversion line. The sizes themselves are changed on the product’s page." />
+            <SizeSystemField id={id} value={sizeSystem} error={e.sizeSystem} onChange={setSizeSystem} hint="Sets the size guide customers see. Edit the sizes on the product’s page." />
           )}
           <div className={styles.grid}>
-            <Field id={`${id}-fit`} label="Fit" optional hint="Under the sizes, for example Regular fit. Take your usual size." error={e.fit}>
+            <Field id={`${id}-fit`} label="Fit" optional hint="Shown below the sizes, for example Regular fit. We recommend your usual size." error={e.fit}>
               {(f) => <Textarea {...f} name="fit" defaultValue={initial.fit} maxLength={300} rows={2} />}
             </Field>
-            <Field id={`${id}-guideNote`} label="Size guide note" optional hint="The ease, for example about 10 cm of room at the chest." error={e.guideNote}>
+            <Field id={`${id}-guideNote`} label="Size guide note" optional hint="Shown in the size guide, for example About 10 cm of room at the chest." error={e.guideNote}>
               {(f) => <Textarea {...f} name="guideNote" defaultValue={initial.guideNote} maxLength={300} rows={2} />}
             </Field>
           </div>
@@ -350,7 +350,7 @@ export function ProductDetailsForm(props: ProductDetailsFormProps) {
             <Field id={`${id}-modelHeight`} label="Model’s height" optional hint="In centimetres, for example 177." error={e.modelHeight}>
               {(f) => <TextInput {...f} name="modelHeight" defaultValue={initial.modelHeight} inputMode="numeric" maxLength={3} autoComplete="off" className={styles.short} />}
             </Field>
-            <Field id={`${id}-modelSize`} label="Size the model wears" optional error={e.modelSize}>
+            <Field id={`${id}-modelSize`} label="Model’s size" optional error={e.modelSize}>
               {(f) => (
                 <Select {...f} name="modelSize" defaultValue={initial.modelSize}>
                   <option value="">None</option>
@@ -363,11 +363,11 @@ export function ProductDetailsForm(props: ProductDetailsFormProps) {
               )}
             </Field>
           </div>
-          <Field id={`${id}-modelNote`} label="Where it falls on the model" optional hint="For example The shirt ends at the top of his hips." error={e.modelNote}>
+          <Field id={`${id}-modelNote`} label="Fit on the model" optional hint="For example The shirt ends at the hips." error={e.modelNote}>
             {(f) => <TextInput {...f} name="modelNote" defaultValue={initial.modelNote} maxLength={200} autoComplete="off" />}
           </Field>
           {isNew ? (
-            <p className={styles.hint}>Garment measurements for the size guide can be added once the product is saved.</p>
+            <p className={styles.hint}>Garment measurements can be added after saving.</p>
           ) : (
             <Measurements id={id} sizes={sizes} rows={initial.measurements} errors={e} />
           )}
@@ -381,13 +381,13 @@ export function ProductDetailsForm(props: ProductDetailsFormProps) {
             <Field id={`${id}-manufactureMonth`} label="Month of manufacture" optional hint="For goods made in India, for example September 2026." error={e.manufactureMonth}>
               {(f) => <TextInput {...f} name="manufactureMonth" defaultValue={initial.manufactureMonth} maxLength={20} autoComplete="off" />}
             </Field>
-            <Field id={`${id}-importMonth`} label="Month of import" optional hint="For imported goods instead, for example September 2026." error={e.importMonth}>
+            <Field id={`${id}-importMonth`} label="Month of import" optional hint="For imported goods only, for example September 2026." error={e.importMonth}>
               {(f) => <TextInput {...f} name="importMonth" defaultValue={initial.importMonth} maxLength={20} autoComplete="off" />}
             </Field>
-            <Field id={`${id}-styleCode`} label="Style code" hint="For example OX-101. New sizes take their SKU from it." error={e.styleCode}>
+            <Field id={`${id}-styleCode`} label="Style code" hint="For example OX-101. Used to create SKUs for new sizes." error={e.styleCode}>
               {(f) => <TextInput {...f} name="styleCode" defaultValue={initial.styleCode} maxLength={20} autoComplete="off" autoCapitalize="characters" spellCheck={false} />}
             </Field>
-            <Field id={`${id}-hsn`} label="HSN code" hint="4, 6 or 8 figures, for example 62052000 for cotton shirts." error={e.hsn}>
+            <Field id={`${id}-hsn`} label="HSN code" hint="4, 6 or 8 digits, for example 62052000 for cotton shirts." error={e.hsn}>
               {(f) => <TextInput {...f} name="hsn" defaultValue={initial.hsn} inputMode="numeric" maxLength={8} autoComplete="off" className={styles.short} />}
             </Field>
           </div>
@@ -395,28 +395,28 @@ export function ProductDetailsForm(props: ProductDetailsFormProps) {
             <Field
               id={`${id}-gstKind`}
               label="GST"
-              hint={gstKind === 'apparel' ? `The clothing rate is 5% on a piece up to ${formatINR(APPAREL_THRESHOLD)} before tax, and 18% above it.` : undefined}
+              hint={gstKind === 'apparel' ? `5% on items priced up to ${formatINR(APPAREL_THRESHOLD)} before tax, and 18% above that.` : undefined}
               error={e.gstKind}
             >
               {(f) => (
                 <Select {...f} name="gstKind" value={gstKind} onChange={(event) => setGstKind(event.currentTarget.value as 'apparel' | 'fixed')}>
                   <option value="apparel">Clothing rate (5% or 18%)</option>
-                  <option value="fixed">A fixed rate</option>
+                  <option value="fixed">Fixed rate</option>
                 </Select>
               )}
             </Field>
             {gstKind === 'fixed' ? (
-              <Field id={`${id}-gstRate`} label="GST rate in per cent" hint="For example 18." error={e.gstRate}>
+              <Field id={`${id}-gstRate`} label="GST rate (%)" hint="For example 18." error={e.gstRate}>
                 {(f) => <TextInput {...f} name="gstRate" defaultValue={initial.gstRate} inputMode="numeric" maxLength={2} autoComplete="off" className={styles.short} />}
               </Field>
             ) : null}
           </div>
         </Section>
 
-        <Section title="Complete the look" description="Up to four shirts shown under the product, in this order.">
+        <Section title="Complete the look" description="Choose two to four products to show on the product page, in this order.">
           <div className={styles.grid}>
             {Array.from({ length: LOOK_SLOTS }, (_, index) => (
-              <Field key={index} id={`${id}-look-${index}`} label={`Piece ${index + 1}`} optional error={e[`look.${index}`]}>
+              <Field key={index} id={`${id}-look-${index}`} label={`Product ${index + 1}`} optional error={e[`look.${index}`]}>
                 {(f) => (
                   <Select {...f} name={`look.${index}`} defaultValue={initial.look[index] ?? ''}>
                     <option value="">None</option>
@@ -435,10 +435,10 @@ export function ProductDetailsForm(props: ProductDetailsFormProps) {
 
         <div className={styles.submit}>
           <FormAlert form={form} summary />
-          <Button type="submit" size="lg" loading={form.pending} loadingLabel={isNew ? 'Saving the product' : 'Saving the details'}>
-            {isNew ? 'Save as draft' : 'Save details'}
+          <Button type="submit" size="lg" loading={form.pending} loadingLabel={isNew ? 'Saving the draft' : 'Saving the changes'}>
+            {isNew ? 'Save draft' : 'Save changes'}
           </Button>
-          {isNew ? <p className={styles.hint}>It is not in the shop until it has a main photograph and stock, and is published.</p> : null}
+          {isNew ? <p className={styles.hint}>To publish the product, add a main photograph and stock.</p> : null}
         </div>
       </form>
       <LeaveGuard active={dirty} />
@@ -481,13 +481,13 @@ function Measurements({ id, sizes, rows, errors }: { id: string; sizes: string[]
   return (
     <fieldset className={styles.fieldset}>
       <legend className={styles.legend}>Garment measurements</legend>
-      <p className={styles.hint}>In centimetres, laid flat, with the letter of each point on the technical drawing. Leave a row empty to remove it.</p>
+      <p className={styles.hint}>In centimetres, laid flat, with the letter shown on the technical drawing. Clear a row to remove it.</p>
       <div className={styles.measureWrap}>
         <table className={styles.measureTable}>
           <thead>
             <tr>
               <th scope="col">Measurement</th>
-              <th scope="col">Point</th>
+              <th scope="col">Letter</th>
               {sizes.map((size) => (
                 <th key={size} scope="col">
                   {size}
@@ -528,7 +528,7 @@ function Measurements({ id, sizes, rows, errors }: { id: string; sizes: string[]
                   </td>
                   <td>
                     <label htmlFor={`${id}-m-${index}-point`} className="visually-hidden">
-                      Point on the drawing for measurement {index + 1}
+                      Letter on the technical drawing for measurement {index + 1}
                     </label>
                     <input
                       id={`${id}-m-${index}-point`}
@@ -568,14 +568,14 @@ function Measurements({ id, sizes, rows, errors }: { id: string; sizes: string[]
       </div>
       {count < MEASUREMENT_ROWS ? (
         <Button variant="text" onClick={() => setCount((n) => Math.min(MEASUREMENT_ROWS, n + 1))}>
-          Add a measurement
+          Add measurement
         </Button>
       ) : null}
     </fieldset>
   )
 }
 
-/** What customers will pay, as typed: the sale price when it is lower than the price (a new shirt has no "was" price yet). */
+/** What customers will pay, as typed: the sale price when it is lower than the price (a new product has no "was" price yet). */
 function PricePreview({ name, price, salePrice }: { name: string; price: string; salePrice: string }) {
   const full = parseRupees(price)
   const sale = salePrice.trim() ? parseRupees(salePrice) : null

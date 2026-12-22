@@ -114,8 +114,8 @@ const newSlug = z
   .toLowerCase()
   .optional()
   .transform((v) => v || undefined)
-  .refine((v) => v === undefined || (SLUG_PATTERN.test(v) && v.length <= 80), 'Use lower-case letters, figures and single hyphens, for example the-oxford-shirt.')
-  .refine((v) => v === undefined || !RESERVED_SLUGS.includes(v), 'This address is used by the office. Choose another, for example the product’s name.')
+  .refine((v) => v === undefined || (SLUG_PATTERN.test(v) && v.length <= 80), 'Use lower-case letters, numbers and single hyphens, for example the-oxford-shirt.')
+  .refine((v) => v === undefined || !RESERVED_SLUGS.includes(v), 'This web address is reserved. Please choose another, for example the product’s name.')
 
 /** Saves a product's words and settings. Owners and managers (products.edit). Answers with its address, which can change while it is a draft. */
 export async function updateDetailsAction(_previous: AdminResult | null, form: FormData): Promise<AdminResult<{ slug?: string }>> {
@@ -131,7 +131,7 @@ export async function updateDetailsAction(_previous: AdminResult | null, form: F
       message: 'Please check the details.',
       fieldErrors: {
         ...(details.success ? {} : detailsInvalid(details.error, raw).fieldErrors),
-        ...(slug.success ? {} : { slug: slug.error.issues[0]?.message ?? 'Check the web address.' }),
+        ...(slug.success ? {} : { slug: slug.error.issues[0]?.message ?? 'Please check the web address.' }),
       },
     }
   }

@@ -11,7 +11,7 @@ export interface FiltersBarProps {
   label: string
   /** Parameters to keep that are not fields here, such as the sort ({ sort: 'total', dir: 'desc' }). */
   keep?: Record<string, string | undefined>
-  /** How many filters are in use; "Clear filters" appears when there are any. */
+  /** How many filters are applied; "Clear filters" appears when there are any. */
   active?: number
   /** FilterSearch, FilterSelect, FilterDate. */
   children: ReactNode
@@ -47,7 +47,7 @@ export function FiltersBar({ action, label, keep, active = 0, children, classNam
         </button>
         {active > 0 ? (
           <Link href={clearHref} className={styles.clear}>
-            Clear filters<span className="visually-hidden"> ({active} in use)</span>
+            Clear filters<span className="visually-hidden"> ({active} applied)</span>
           </Link>
         ) : null}
       </div>

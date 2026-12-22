@@ -97,7 +97,7 @@ test.describe('header', () => {
     await expect(panel.getByRole('heading', { name: 'Shop by fabric' })).toBeVisible()
     await expect(panel.getByRole('link', { name: /Linen shirts/ })).toBeVisible()
     await expect(panel.getByRole('link', { name: 'Oxford cotton' })).toHaveAttribute('href', '/fabrics/oxford-cotton')
-    await expect(panel.getByRole('link', { name: 'See the Oxford Shirt' })).toBeVisible()
+    await expect(panel.getByRole('link', { name: 'Shop the Oxford Shirt' })).toBeVisible()
     // The feature's words start 24 px from its photograph, as on the MegaMenu board.
     const photo = (await panel.locator('img').boundingBox())!
     const featureName = (await panel.getByText('The Oxford Shirt', { exact: true }).boundingBox())!
@@ -170,7 +170,7 @@ test.describe('search', () => {
     await dialog.getByRole('searchbox', { name: 'Search' }).fill('parka')
     const noResults = dialog.getByRole('heading', { name: 'No results for “parka”' })
     await expect(noResults).toBeVisible()
-    const hint = dialog.getByText('Check the spelling, or try a broader word such as shirt or linen.')
+    const hint = dialog.getByText('Please check the spelling or try a more general term, such as “shirt” or “linen”.')
     await expect(hint).toBeVisible()
     // Spaced as on the Search board: 20 px to the hint, then 32 px to the popular searches.
     const [headingBox, hintBox, popularBox] = await Promise.all(
@@ -221,8 +221,8 @@ test.describe('bag', () => {
   test('an empty bag page offers new arrivals and the wishlist', async ({ page }) => {
     await page.goto('/bag')
     await expect(page.getByRole('heading', { level: 1, name: 'Your bag' })).toBeVisible()
-    await expect(page.getByRole('main').getByText('Your bag is empty.')).toBeVisible()
-    await expect(page.getByRole('main').getByRole('link', { name: 'Shop new in' })).toHaveAttribute('href', '/men/new-in')
+    await expect(page.getByRole('main').getByText('Your bag is empty')).toBeVisible()
+    await expect(page.getByRole('main').getByRole('link', { name: 'Shop new arrivals' })).toHaveAttribute('href', '/men/new-in')
     await expect(page.getByRole('main').getByRole('link', { name: 'View your wishlist' })).toBeVisible()
     await expectProfessionalCopy(page)
     await axe(page)
@@ -248,7 +248,7 @@ test.describe('bag', () => {
     await drawer.getByRole('button', { name: 'Remove the Oxford Shirt' }).click()
     await expect(drawer.getByText('The Oxford Shirt has been removed from your bag.')).toBeVisible()
     await drawer.getByRole('button', { name: /^Undo/ }).click()
-    await expect(drawer.getByText('The Oxford Shirt is back in your bag.')).toBeVisible()
+    await expect(drawer.getByText('The Oxford Shirt has been added back to your bag.')).toBeVisible()
     await expect(drawer.getByRole('link', { name: /The Oxford Shirt/ })).toBeVisible()
     await expectProfessionalCopy(page)
     await axe(page)
@@ -275,7 +275,7 @@ test.describe('bag', () => {
     await expect(page.getByText('₹2,198').first()).toBeVisible()
 
     await items.getByRole('button', { name: 'Move to wishlist: the Oxford Shirt' }).click()
-    await expect(page.getByText('The Oxford Shirt is now in your wishlist.')).toBeVisible()
+    await expect(page.getByText('The Oxford Shirt has been moved to your wishlist.')).toBeVisible()
     await expect(items.getByRole('listitem')).toHaveCount(1)
     await expect(page.getByRole('heading', { level: 1, name: 'Your bag (1)' })).toBeVisible()
     await expectProfessionalCopy(page)
@@ -322,7 +322,7 @@ test.describe('footer', () => {
 
     await field.fill(`shell-${Date.now()}@example.in`)
     await footer.getByRole('button', { name: 'Subscribe' }).click()
-    await expect(footer.getByRole('status')).toHaveText('Thank you. We will email you when new shirts and colours arrive.')
+    await expect(footer.getByRole('status')).toHaveText('Thank you for subscribing. We will email you about new arrivals, collections and offers.')
     await expect(field).toHaveValue('')
     await expect(footer.getByText('GSTIN 27ABCDE1234F1Z5', { exact: false })).toBeVisible()
     await expect(footer.getByRole('link', { name: 'grievance@stitchford.com' })).toHaveAttribute('href', 'mailto:grievance@stitchford.com')
@@ -334,7 +334,7 @@ test.describe('page not found', () => {
     // An address that matches no route at all: a real 404 status.
     const deep = await page.goto('/men/oxford-shirts/old/lookbook')
     expect(deep?.status()).toBe(404)
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('We can’t find that page')
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Page not found')
     await expect(page.getByRole('banner')).toHaveCount(1)
     await expect(page.getByRole('contentinfo')).toHaveCount(1)
     await expect(page.getByRole('main')).toHaveCount(1)
@@ -344,7 +344,7 @@ test.describe('page not found', () => {
     // One page serves every unknown address, with the shop's own navigation.
     if (!isPhone(page)) {
       await page.goto('/men/old-lookbook')
-      await expect(page.getByRole('heading', { level: 1 })).toHaveText('We can’t find that page')
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText('Page not found')
       await expect(page.getByRole('navigation', { name: 'Shop', exact: true })).toBeVisible()
       await expect(page.getByRole('group', { name: 'Shop for' })).toHaveCount(0)
     }
@@ -353,7 +353,7 @@ test.describe('page not found', () => {
     // prefetching the very first visit to an unlisted address streams from the shell, so its status
     // can be 200; Next.js marks that response noindex, and later visits get the stored 404.
     await page.goto('/the-old-autumn-lookbook')
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('We can’t find that page')
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Page not found')
     await expect(page.locator('meta[name="robots"][content*="noindex"]').first()).toBeAttached()
     await expect(page.getByRole('banner')).toHaveCount(1)
     await expect(page.getByRole('main')).toHaveCount(1)

@@ -216,7 +216,7 @@ test('express: switched on in Policies with its fee changed, followed by the pro
   await check.getByRole('button', { name: 'Check' }).click()
   await expect(check.getByText('Delivering to 400050, Mumbai', { exact: true })).toBeVisible()
   // Whatever the hour (src/lib/product-display.ts, expressDeliveryLine): next day by the cut-off, a dated day after it, the day alone on a Saturday morning.
-  await expect(check.getByText(/^Express (next day for ₹900 if you order by 1 pm|for ₹900 by [A-Z][a-z]+day \d{1,2} [A-Z][a-z]+|for ₹900 by Monday if you order by 1 pm)\.$/)).toBeVisible()
+  await expect(check.getByText(/^(Next-day delivery for ₹900 if you order by 1 pm|Delivery by [A-Z][a-z]+day \d{1,2} [A-Z][a-z]+ for ₹900|Monday delivery for ₹900 if you order by 1 pm)\.$/)).toBeVisible()
   await expect(shopper.getByText(/for ₹900 when you order by 1 pm\./)).toBeAttached()
 
   await addToBag(shopper, 'the-linen-shirt', 'M')
@@ -246,7 +246,7 @@ test('express: switched on in Policies with its fee changed, followed by the pro
   await save(page, 'Policies')
   const pay = shopper.getByRole('button', { name: /^Pay ₹/ })
   await pay.click()
-  await expect(shopper.getByRole('alert').filter({ hasText: 'Your total is now ₹1,348. No money has been taken. Please check your order and place it again.' })).toBeVisible()
+  await expect(shopper.getByRole('alert').filter({ hasText: 'Your total is now ₹1,348. You have not been charged. Please review your order and place it again.' })).toBeVisible()
   await expect(pay).toHaveText('Pay ₹1,348')
   expect(Number((await db<{ n: number }[]>`select count(*)::int as n from orders`)[0]!.n)).toBe(ordersBefore)
   await shopper.goto('/products/the-linen-shirt')
@@ -256,8 +256,8 @@ test('express: switched on in Policies with its fee changed, followed by the pro
   await restoreStarting(page)
   await expect(offered).toHaveValue('off')
   await shopper.goto('/products/the-linen-shirt')
-  await expect(shopper.getByText('Free delivery on orders of ₹999 or more, and ₹79 on smaller orders.', { exact: false })).toBeAttached()
-  await expect(shopper.getByText(/Express next[- ]day/)).toHaveCount(0)
+  await expect(shopper.getByText('Standard delivery is free on orders of ₹999 or more, and ₹79 below that.', { exact: false })).toBeAttached()
+  await expect(shopper.getByText(/next[- ]day/i)).toHaveCount(0)
   await shopper.close()
 })
 

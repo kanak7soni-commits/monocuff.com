@@ -20,7 +20,7 @@ export function WhatsappUpdates({ orderNumber, mobile }: { orderNumber: string; 
     start(async () => {
       const result = await setOrderWhatsappAction(orderNumber, true).catch(() => null)
       if (result?.ok) setDone(true)
-      else setError(result && !result.ok ? result.message : 'We could not change that just now. Please try again.')
+      else setError(result && !result.ok ? result.message : 'We could not update your preference. Please try again.')
     })
   }
 
@@ -33,8 +33,8 @@ export function WhatsappUpdates({ orderNumber, mobile }: { orderNumber: string; 
         </h2>
         <p role="status" className={styles.muted}>
           {done
-            ? `We will send the tracking number and the delivery code on WhatsApp to ${mobile}.`
-            : `We will send the tracking number and the delivery code by SMS to ${mobile}. Prefer WhatsApp?`}
+            ? `We will send your tracking number and delivery code to ${mobile} on WhatsApp.`
+            : `We will send your tracking number and delivery code to ${mobile} by SMS. You can choose to receive them on WhatsApp instead.`}
         </p>
         {error ? (
           <p role="alert" className={styles.error}>

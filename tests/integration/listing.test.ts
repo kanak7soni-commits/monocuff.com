@@ -67,7 +67,7 @@ describe('collections', () => {
     expect(collectionTitle((await getCollection('men', 'oxford-shirts'))!)).toBe('Men’s Oxford shirts')
     expect(collectionTitle((await getCollection('men', 'linen-shirts'))!)).toBe('Men’s linen shirts')
     expect(collectionTitle((await getCollection('men', 'cuban-collar-shirts'))!)).toBe('Men’s Cuban collar shirts')
-    expect(collectionTitle((await getCollection('men', 'new-in'))!)).toBe('New in for men')
+    expect(collectionTitle((await getCollection('men', 'new-in'))!)).toBe('Men’s new arrivals')
     expect(collectionTitle((await getCollection('men', 'sale'))!)).toBe('Men’s sale')
   })
 

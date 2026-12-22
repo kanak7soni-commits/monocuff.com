@@ -71,11 +71,11 @@ describe('pageTitle', () => {
 })
 
 describe('share images', () => {
-  it('defaults to the brand’s share image, the wordmark and “We only make shirts.”, at the size link previews ask for', () => {
+  it('defaults to the brand’s share image, the wordmark and “Shirts for every occasion”, at the size link previews ask for', () => {
     const image = defaultShareImage()
     expect(image.src).toBe('/images/brand/share.png')
     expect([image.width, image.height]).toEqual([1200, 630])
-    expect(image.alt).toMatch(/^The wordmark above the words “We only make shirts\.”/)
+    expect(image.alt).toMatch(/^The wordmark above the words “Shirts for every occasion”/)
     expect(openGraphImage()).toMatchObject({ url: 'https://www.stitchford.com/images/brand/share.png', width: 1200, height: 630 })
   })
 })
@@ -117,7 +117,7 @@ describe('pageMetadata', () => {
   it('uses the page photograph when given', () => {
     const m = pageMetadata({
       title: 'The Oxford Shirt in Oxford cotton',
-      description: 'An everyday button-down in soft Oxford cotton.',
+      description: 'A classic button-down shirt in soft Oxford cotton.',
       path: '/products/the-oxford-shirt',
       image: { src: '/images/products/oxford-shirt/1-full-length.jpg', width: 1200, height: 1800, alt: 'The Oxford Shirt, full length' },
       siteName: 'Stitchford',
@@ -145,9 +145,9 @@ describe('pageMetadata', () => {
 
 describe('siteMetadata', () => {
   it('gives the layout a title template, base URL and share image', () => {
-    const m = siteMetadata({ name: 'Stitchford', description: 'Men’s shirts in oxford, linen, poplin and denim.', title: 'Stitchford: men’s shirts' })
+    const m = siteMetadata({ name: 'Stitchford', description: 'Men’s shirts in oxford, linen, poplin and denim.', title: 'Stitchford: men’s clothing' })
     expect(m.metadataBase?.toString()).toBe('https://www.stitchford.com/')
-    expect(m.title).toEqual({ default: 'Stitchford: men’s shirts', template: '%s | Stitchford' })
+    expect(m.title).toEqual({ default: 'Stitchford: men’s clothing', template: '%s | Stitchford' })
     expect(m.openGraph).toMatchObject({ siteName: 'Stitchford', locale: 'en_IN', images: [{ width: expect.any(Number) }] })
     expect(m.description).toBe('Men’s shirts in oxford, linen, poplin and denim.')
   })

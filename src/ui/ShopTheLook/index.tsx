@@ -16,7 +16,7 @@ import { Price } from '@/ui/Price'
 import { SizePicker, type SizePickerHandle } from '@/ui/SizePicker'
 import { Skeleton } from '@/ui/Skeleton'
 import type { LookPiece } from './types'
-import { addAllLabel, pieceList } from './words'
+import { addAllLabel, inSentence, pieceList } from './words'
 import styles from './ShopTheLook.module.css'
 
 export type { LookPiece } from './types'
@@ -97,7 +97,7 @@ export function ShopTheLook({ pieces, title, label, appearance = 'text', fallbac
         return next
       })
     } else {
-      setStock({ status: 'error', message: result?.message ?? 'We could not check the sizes just now. Please try again.' })
+      setStock({ status: 'error', message: result?.message ?? 'We could not load the available sizes. Please try again.' })
     }
   }
 
@@ -123,7 +123,7 @@ export function ShopTheLook({ pieces, title, label, appearance = 'text', fallbac
     if (missing.length) {
       setState((current) => {
         const next = { ...current }
-        for (const p of missing) next[p.id] = { ...next[p.id]!, error: 'Choose a size first.' }
+        for (const p of missing) next[p.id] = { ...next[p.id]!, error: 'Please choose a size.' }
         return next
       })
       pickers.current.get(missing[0]!.id)?.focus()
@@ -143,7 +143,7 @@ export function ShopTheLook({ pieces, title, label, appearance = 'text', fallbac
         update(piece.id, { added: true, error: null })
       } else {
         failed.push(piece.name)
-        update(piece.id, { error: result?.message ?? 'We could not add this to your bag. Please try again.' })
+        update(piece.id, { error: result?.message ?? 'We could not add this item to your bag. Please try again.' })
       }
     }
     setBusy(false)
@@ -153,7 +153,7 @@ export function ShopTheLook({ pieces, title, label, appearance = 'text', fallbac
       openBag(cart, { added: true })
       return
     }
-    if (cart) setNotice(`Some of the look is in your bag. ${pieceList(failed)} could not be added, for the reason shown beside ${failed.length > 1 ? 'each' : 'it'}.`)
+    if (cart) setNotice(`Your bag has been updated, but ${inSentence(pieceList(failed))} could not be added. Please see the message beside ${failed.length > 1 ? 'each item' : 'the item'}.`)
     void loadStock()
   }
 
@@ -181,7 +181,7 @@ export function ShopTheLook({ pieces, title, label, appearance = 'text', fallbac
               <Button fullWidth loading={busy} loadingLabel="Adding to your bag" onClick={addAll} disabled={stock.status !== 'ready'}>
                 {addAllLabel(pending, pieces.length)}
               </Button>
-              <p className={styles.promise}>Free returns, collected from your door. Prices include GST.</p>
+              <p className={styles.promise}>Free returns, with doorstep pickup. Prices include GST.</p>
             </div>
           ) : null
         }
@@ -234,7 +234,7 @@ export function ShopTheLook({ pieces, title, label, appearance = 'text', fallbac
                   <p className={styles.soldOut}>
                     Sold out.{' '}
                     <Link href={piece.href}>
-                      Notify me<span className="visually-hidden"> when {piece.name} is back in stock</span>
+                      Notify me<span className="visually-hidden"> when {inSentence(piece.name)} is back in stock</span>
                     </Link>
                   </p>
                 ) : (

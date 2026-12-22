@@ -30,13 +30,13 @@ export interface BuyBoxProduct {
   variants: { id: number; colourId: number; size: string }[]
   /** The fabric's photographed swatch, tinted for each colour. */
   swatchImage: string | null
-  /** Under the sizes: "Relaxed fit. Take your usual size, or size down for a closer fit." */
+  /** Under the sizes: "Regular fit. We recommend your usual size." */
   fitNote: string | null
   /** The size guide's note on ease, else the fit note. */
   guideNote: string | null
   model: { heightCm: number; size: string } | null
   measurements: GarmentMeasurement[] | null
-  /** "Shirt", for "Shirt, laid flat" in the size guide. */
+  /** "Shirt", for "Shirt measurements, laid flat" in the size guide. */
   garment: string
   /** Colours with photographs of their own. A colour without any is shown in the first of these. */
   photographedColourIds: number[]
@@ -61,8 +61,8 @@ export interface BuyBoxProps {
 /** Stands in for stock while it is unknown: plenty, so no size reads as low or sold out. */
 const UNKNOWN_STOCK = 99
 
-const SELECT_SIZE = 'Choose a size first.'
-const AVAILABLE_SIZE = 'That size is sold out. Choose another.'
+const SELECT_SIZE = 'Please choose a size.'
+const AVAILABLE_SIZE = 'Sold out. Please choose another size.'
 
 /**
  * The buy box of the Product and MProduct boards: named colour swatches, size buttons with the
@@ -151,7 +151,7 @@ function BuyBoxBody({ product, stock, inWishlist = false, help, className, choic
       if (result.ok) openBag(result.cart, { added: true })
       else setRefusal(result.message)
     } catch {
-      setRefusal('We could not add this to your bag. Please try again.')
+      setRefusal('We could not add this item to your bag. Please try again.')
     } finally {
       setAdding(false)
     }
@@ -173,7 +173,7 @@ function BuyBoxBody({ product, stock, inWishlist = false, help, className, choic
           swatchImage={product.swatchImage}
         />
         <p className={styles.shownIn} aria-live="polite">
-          {shownIn ? `Photographed in ${shownIn}.` : ''}
+          {shownIn ? `Shown in ${shownIn}.` : ''}
         </p>
       </div>
 
@@ -306,10 +306,10 @@ function StickyAddBar({
 const subscribeNothing = () => () => {}
 
 /**
- * "See all sizes in the size guide": a link to the size guide page until the page is interactive
+ * "View the size guide": a link to the size guide page until the page is interactive
  * (and without JavaScript), then a button that opens the size guide drawer over the page.
  */
-export function SizeGuideLink({ children = 'See all sizes in the size guide', className }: { children?: string; className?: string }) {
+export function SizeGuideLink({ children = 'View the size guide', className }: { children?: string; className?: string }) {
   const choice = useProductChoice()
   const interactive = useSyncExternalStore(
     subscribeNothing,

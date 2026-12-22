@@ -51,13 +51,13 @@ export default function GlobalError({ error, retry }: { error: unknown; retry: (
           </a>
         </header>
         <main id="main" className={styles.main}>
-          <h1 className={styles.title}>Something went wrong on our side</h1>
+          <h1 className={styles.title}>Something went wrong</h1>
           <p className={styles.text}>
-            Please try again, or contact customer care on <a href={phoneHref}>{phone}</a>.
+            Please try again. If the problem continues, contact customer care on <a href={phoneHref}>{phone}</a>.
           </p>
           {digest ? (
             <p className={styles.reference}>
-              If you call us, please quote reference <span className="num">{digest}</span>.
+              Please quote reference <span className="num">{digest}</span> when you contact us.
             </p>
           ) : null}
           <div className={styles.actions}>

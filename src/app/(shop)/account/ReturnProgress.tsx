@@ -17,7 +17,7 @@ interface Promised {
   storeName: string
 }
 
-/** The step that is the latest update, by status: the pickup (booked or made), the check, the refund. */
+/** The step that is the latest update, by status: the pickup (booked or made), the return received, the refund. */
 const LATEST = { requested: 0, pickup_scheduled: 0, picked_up: 0, received: 1, refunded: 2, exchanged: 2, cancelled: 0 } as const
 
 function pickupDay(date: string | null): Date | null {
@@ -34,27 +34,27 @@ function steps(ret: AccountReturn, p: Promised): Step[] {
   const pickup = pickupDay(ret.pickupDate)
   if (ret.resolution === 'exchange') {
     const sizes = ret.lines.map((l) => l.exchangeSize).filter(Boolean)
-    const handedOver = sizes.length === 1 ? `Size ${sizes[0]} handed over` : 'New sizes handed over'
-    // Once the courier has called, the new size is with the customer: both happened at that visit.
+    const delivered = sizes.length === 1 ? `Size ${sizes[0]} delivered` : 'New sizes delivered'
+    // Once the item has been picked up, the new size is with the customer: the courier delivers it at the pickup.
     if (collected) {
       return [
-        { label: 'Picked up from your door', when: pickup ? formatDayMonth(pickup) : null, state: 'done' },
-        { label: handedOver, when: 'At the same visit', state: 'current' },
+        { label: 'Picked up', when: pickup ? formatDayMonth(pickup) : null, state: 'done' },
+        { label: delivered, when: 'At the time of pickup', state: 'current' },
       ]
     }
     return [
       { label: 'Pickup booked', when: pickup ? `${formatWeekdayDate(pickup)}, ${p.pickupHours}` : null, state: 'current' },
-      { label: handedOver, when: 'At the same visit', state: 'upcoming' },
+      { label: delivered, when: 'At the time of pickup', state: 'upcoming' },
     ]
   }
   const list: Omit<Step, 'state'>[] = [
     collected
-      ? { label: 'Picked up from your door', when: pickup ? formatDayMonth(pickup) : null }
+      ? { label: 'Picked up', when: pickup ? formatDayMonth(pickup) : null }
       : { label: 'Pickup booked', when: pickup ? `${formatWeekdayDate(pickup)}, ${p.pickupHours}` : null },
-    { label: 'Checked and accepted', when: null },
+    { label: 'Return received', when: null },
     { label: 'Refund issued', when: ret.refundedAt ? formatDayMonth(ret.refundedAt) : null },
     {
-      label: 'Credited',
+      label: 'Refund credited',
       when: ret.refundExpectedBy ? `By ${formatDayMonth(pickupDay(ret.refundExpectedBy)!)}` : `Within ${p.refundWindow}`,
     },
   ]
@@ -70,7 +70,7 @@ function heading(ret: AccountReturn): string {
     case 'received':
       return 'We have received your return'
     case 'refunded':
-      return 'Your refund is on its way'
+      return 'Your refund has been issued'
     default:
       return 'Your pickup is booked'
   }
@@ -80,19 +80,21 @@ function Summary({ ret, p }: { ret: AccountReturn; p: Promised }) {
   const to = refundDestination(ret.paidWith, ret.refundTo, p.storeName)
   const pickup = pickupDay(ret.pickupDate)
   const what = items(ret)
+  const checkTime = `${p.returnCheckDays} working ${p.returnCheckDays === 1 ? 'day' : 'days'}`
   if (ret.resolution === 'exchange' && (ret.status === 'picked_up' || ret.status === 'received')) {
     return (
       <>
-        A courier collected {what}
-        {pickup ? ` on ${formatDayMonth(pickup)}` : ''} and handed over the new size at the same visit.
+        The courier collected {what}
+        {pickup ? ` on ${formatDayMonth(pickup)}` : ''} and delivered the new {ret.lines.length > 1 ? 'sizes' : 'size'}.
       </>
     )
   }
   if (ret.resolution === 'exchange') {
     return (
       <>
-        A courier collects {what}
-        {pickup ? ` on ${formatWeekdayDate(pickup)}, ${p.pickupHours},` : ''} and hands over the new size at the same visit, at no charge.
+        The courier will collect {what}
+        {pickup ? ` on ${formatWeekdayDate(pickup)}, ${p.pickupHours},` : ''} and deliver the new {ret.lines.length > 1 ? 'sizes' : 'size'} at the same
+        time. Exchanges are free.
       </>
     )
   }
@@ -107,23 +109,24 @@ function Summary({ ret, p }: { ret: AccountReturn; p: Promised }) {
     case 'received':
       return (
         <>
-          We are checking {what} and will refund <Amount value={ret.refundAmount} /> to {to} within {p.returnCheckDays} working days.
+          We are checking {what} and will issue your refund of <Amount value={ret.refundAmount} /> to {to} within {checkTime} of receiving{' '}
+          {ret.lines.length > 1 ? 'them' : 'it'}.
         </>
       )
     case 'picked_up':
       return (
         <>
-          We collected {what}
-          {pickup ? ` on ${formatDayMonth(pickup)}` : ''}. Once it reaches us, we check it within {p.returnCheckDays} working days and refund{' '}
+          The courier collected {what}
+          {pickup ? ` on ${formatDayMonth(pickup)}` : ''}. We check returns within {checkTime} of receiving them, and will then refund{' '}
           <Amount value={ret.refundAmount} /> to {to}.
         </>
       )
     default:
       return (
         <>
-          A courier collects {what}
-          {pickup ? ` on ${formatWeekdayDate(pickup)}, ${p.pickupHours}` : ''}. Once it reaches us, we check it within{' '}
-          {p.returnCheckDays} working days and refund <Amount value={ret.refundAmount} /> to {to}.
+          The courier will collect {what}
+          {pickup ? ` on ${formatWeekdayDate(pickup)}, ${p.pickupHours}` : ''}. We check returns within {checkTime} of receiving them, and
+          will then refund <Amount value={ret.refundAmount} /> to {to}.
         </>
       )
   }
@@ -132,7 +135,7 @@ function Summary({ ret, p }: { ret: AccountReturn; p: Promised }) {
 const spoken = { done: 'completed', current: 'latest update', upcoming: 'to come' } as const
 
 /**
- * A return in progress (Account board, "Your refund is on its way"): what happens and when, and
+ * A return in progress (Account board, "Your refund has been issued"): what happens and when, and
  * the steps with a selvedge bar under each one completed.
  */
 export async function ReturnProgress({ ret, headingLevel = 2 }: { ret: AccountReturn; headingLevel?: 2 | 3 }) {

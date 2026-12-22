@@ -42,9 +42,9 @@ function themeStyle(theme: JournalStory['theme']): CSSProperties | undefined {
   } as CSSProperties
 }
 
-/** "Words by Meera Iyer." and, when one photographer took every photograph, "Photographs by Pew Nguyen." */
+/** "Written by Meera Iyer." and, when one photographer took every photograph, "Photographs by Pew Nguyen." */
 function byline(story: JournalStory): string {
-  return story.photographer ? `Words by ${story.author}. Photographs by ${story.photographer}.` : `Words by ${story.author}.`
+  return story.photographer ? `Written by ${story.author}. Photographs by ${story.photographer}.` : `Written by ${story.author}.`
 }
 
 export interface StoryArticleProps {
@@ -78,7 +78,7 @@ export async function StoryArticle({ story, next }: StoryArticleProps) {
   const cardSizes = (index: number) => (form.className ? (index === 0 ? plan.firstSizes : plan.sizes) : builtSizes)
   const shopWords = pieces.length ? (
     <>
-      <p className={styles.shopNote}>Free returns, collected from your door. Prices include GST.</p>
+      <p className={styles.shopNote}>Free returns within {settings.policies.returnDays} days, with doorstep pickup. Prices include GST.</p>
       {pieces.length > 1 ? (
         <ShopTheLook
           pieces={pieces}

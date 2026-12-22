@@ -147,37 +147,37 @@ describe('delivery promise', () => {
   it('words cash on delivery from its limit and fee, never "a fee of ₹0" or "orders up to ₹0"', () => {
     expect(cashOnDeliveryPhrase({ codMaxOrder: 3_000_00, codFee: 49_00 })).toBe('Cash on delivery is available on orders up to ₹3,000, for a fee of ₹49')
     expect(cashOnDeliveryPhrase({ codMaxOrder: 3_000_00, codFee: 0 })).toBe('Cash on delivery is free on orders up to ₹3,000')
-    expect(cashOnDeliveryPhrase({ codMaxOrder: 0, codFee: 49_00 })).toBe('Cash on delivery is not available at present')
+    expect(cashOnDeliveryPhrase({ codMaxOrder: 0, codFee: 49_00 })).toBe('Cash on delivery is currently unavailable')
   })
   it('gives the delivery check its rules: express only while it is switched on', () => {
     expect(pinCheckDelivery(startingSettings)).toEqual({ freeDeliveryFrom: 999_00, standardFee: 79_00, express: null })
     const on = { ...startingSettings, policies: { ...startingSettings.policies, expressOn: true } }
     expect(pinCheckDelivery(on).express).toEqual({ cities: 'Mumbai, Delhi NCR and Bengaluru', cutoffHour: 13 })
   })
-  it('offers express next day by the cut-off, and dates it when the next working day is further off', () => {
+  it('offers next-day delivery by the cut-off, and names the day when the next working day is further off', () => {
     const express = { arrives: 'Tuesday 27 October', fee: '₹750' }
     expect(expressDeliveryLine(express, { ...options, beforeCutoff: true })).toBe(
-      'Express next day for ₹750 if you order by 1 pm.',
+      'Next-day delivery for ₹750 if you order by 1 pm.',
     )
     // A Saturday order: Monday, two days off, named by its day so the line stays one line on phones.
     expect(expressDeliveryLine({ ...express, arrives: 'Monday 2 November' }, { ...options, beforeCutoff: true })).toBe(
-      'Express for ₹750 by Monday if you order by 1 pm.',
+      'Monday delivery for ₹750 if you order by 1 pm.',
     )
   })
   it('gives the later date after the cut-off, and says when express is not offered', () => {
     expect(expressDeliveryLine({ arrives: 'Wednesday 28 October', fee: '₹750' }, { ...options, beforeCutoff: false })).toBe(
-      'Express for ₹750 by Wednesday 28 October.',
+      'Delivery by Wednesday 28 October for ₹750.',
     )
     expect(expressDeliveryLine(undefined, { ...options, beforeCutoff: true })).toBe(
-      'Express delivery is not available to this PIN code.',
+      'Express delivery is unavailable for this PIN code.',
     )
   })
   it('gives the samples the phone layout test sets in the promise, each form at its longest', () => {
     expect(EXPRESS_LINE_SAMPLES).toEqual([
-      'Express next day for ₹149 if you order by 1 pm.',
-      'Express for ₹149 by Wednesday 30 September.',
-      'Express for ₹149 by Monday if you order by 1 pm.',
-      'Express delivery is not available to this PIN code.',
+      'Next-day delivery for ₹149 if you order by 1 pm.',
+      'Delivery by Wednesday 30 September for ₹149.',
+      'Monday delivery for ₹149 if you order by 1 pm.',
+      'Express delivery is unavailable for this PIN code.',
       'Free delivery on orders of ₹999 or more.',
     ])
   })
@@ -185,17 +185,17 @@ describe('delivery promise', () => {
 
 describe('size conversions', () => {
   it('writes the line under the size buttons for each size system', () => {
-    expect(conversionLine('shirt', 'S')).toBe('S (38) fits a 36½ to 38 in (93 to 97 cm) chest.')
-    expect(conversionLine('shirt', 'M')).toBe('M (40) fits a 38½ to 40 in (98 to 102 cm) chest.')
-    expect(conversionLine('shirt', '3XL')).toBe('3XL (48) fits a 46½ to 48 in (118 to 122 cm) chest.')
+    expect(conversionLine('shirt', 'S')).toBe('S (38) fits a chest of 36½ to 38 in (93 to 97 cm).')
+    expect(conversionLine('shirt', 'M')).toBe('M (40) fits a chest of 38½ to 40 in (98 to 102 cm).')
+    expect(conversionLine('shirt', '3XL')).toBe('3XL (48) fits a chest of 46½ to 48 in (118 to 122 cm).')
     expect(conversionLine('one-size', 'One size')).toBeNull()
     expect(conversionLine('shirt', '4XL')).toBeNull()
   })
 
   it('summarises the range before a size is chosen', () => {
-    expect(sizeRangeLine('shirt', ['S', 'M', 'L', 'XL', 'XXL', '3XL'])).toBe('Sizes S (38) to 3XL (48) fit a 36½ to 48 in chest.')
-    expect(sizeRangeLine('shirt', ['M', 'L'])).toBe('Sizes M (40) to L (42) fit a 38½ to 42 in chest.')
-    expect(sizeRangeLine('shirt', ['S'])).toBe('S (38) fits a 36½ to 38 in (93 to 97 cm) chest.')
+    expect(sizeRangeLine('shirt', ['S', 'M', 'L', 'XL', 'XXL', '3XL'])).toBe('Sizes S (38) to 3XL (48) fit a chest of 36½ to 48 in.')
+    expect(sizeRangeLine('shirt', ['M', 'L'])).toBe('Sizes M (40) to L (42) fit a chest of 38½ to 42 in.')
+    expect(sizeRangeLine('shirt', ['S'])).toBe('S (38) fits a chest of 36½ to 38 in (93 to 97 cm).')
     expect(sizeRangeLine('shirt', [])).toBeNull()
     expect(sizeRangeLine('one-size', ['One size'])).toBeNull()
   })
@@ -240,12 +240,12 @@ describe('size guide table', () => {
     expect(table.groups).toEqual([
       { label: '', span: 2 },
       { label: 'Body measurements', span: 1 },
-      { label: 'Shirt, laid flat', span: 4 },
+      { label: 'Shirt measurements, laid flat', span: 4 },
     ])
     expect(table.columns.map((c) => (c.point ? `${c.point} ${c.label}` : c.label))).toEqual([
       'Size',
       'Indian size',
-      'Your chest',
+      'Fits chest',
       'A Chest',
       'B Length',
       'C Sleeve',
@@ -263,7 +263,7 @@ describe('size guide table', () => {
   it('charts shirts by the chest they fit, with the Indian size, without a garment', () => {
     const table = sizeGuideTable({ system: 'shirt', sizes: ['S', 'M'], unit: 'in' })!
     expect(table.groups).toBeNull()
-    expect(table.columns.map((c) => c.label)).toEqual(['Size', 'Indian size', 'Your chest'])
+    expect(table.columns.map((c) => c.label)).toEqual(['Size', 'Indian size', 'Fits chest'])
     expect(table.rows).toEqual([
       { size: 'S', cells: ['S', '38', '36½–38'] },
       { size: 'M', cells: ['M', '40', '38½–40'] },

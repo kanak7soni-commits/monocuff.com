@@ -15,7 +15,7 @@ export interface FabricCardData {
   swatchHeight?: number | null
   /** What the swatch shows; "<name>, close up" when none is written. */
   swatchAlt?: string | null
-  /** What we make from it: "Oxford shirts", "Cuban collar and formal shirts". */
+  /** What it is used for: "Oxford shirts", "Cuban collar and formal shirts". */
   usedFor: string | null
   /** Products made in it. */
   count: number
@@ -78,7 +78,7 @@ export function FabricCard({
         </Heading>
         <p className={styles.facts}>{fabricFacts(fabric)}</p>
       </div>
-      {/* What we make from it is shown only while something made in it is for sale. */}
+      {/* What it is used for is shown only while something made in it is for sale. */}
       {fabric.count > 0 ? (
         <p className={styles.meta}>
           <span>{itemCount(fabric.count)}</span>

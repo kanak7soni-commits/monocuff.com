@@ -9,7 +9,7 @@ import { Button } from '@/ui/Button'
 import { Skeleton } from '@/ui/Skeleton'
 import styles from './no-access.module.css'
 
-export const metadata: Metadata = { title: 'Not available to your role' }
+export const metadata: Metadata = { title: 'Access restricted' }
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>
 
@@ -17,7 +17,7 @@ type SearchParams = Promise<Record<string, string | string[] | undefined>>
 export default function NoAccessPage({ searchParams }: { searchParams: SearchParams }) {
   return (
     <>
-      <PageHeader title="Not available to your role" />
+      <PageHeader title="Access restricted" />
       <Suspense fallback={<Skeleton lines={2} width="50%" />}>
         <Explanation searchParams={searchParams} />
       </Suspense>
@@ -34,12 +34,12 @@ async function Explanation({ searchParams }: { searchParams: SearchParams }) {
   return (
     <div className={styles.body}>
       <p>
-        {asked ? `${asked.label} is not part of the ${role} role.` : `That page is not part of the ${role} role.`} If you need it for
-        your work, ask an owner.
+        {asked ? `${asked.label} is not included in the ${role} role.` : `This page is not included in the ${role} role.`} Contact an owner to
+        request access.
       </p>
       <div>
         <Button href={ADMIN_HOME} variant="secondary">
-          Go to the overview
+          Go to overview
         </Button>
       </div>
     </div>

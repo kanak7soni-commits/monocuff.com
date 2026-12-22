@@ -20,7 +20,7 @@ export interface ProductGridRowProps {
   className?: string
 }
 
-/** A full-width row inside the grid, such as the "Layered for evening" shop-the-look row. */
+/** A full-width row inside the grid, such as a collection's Shop the look row. */
 export function ProductGridRow({ children }: ProductGridRowProps) {
   return <>{children}</>
 }

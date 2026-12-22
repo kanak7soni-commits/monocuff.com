@@ -15,7 +15,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const settings = await getSettings()
   return pageMetadata({
     title: 'Payment',
-    description: 'Approve or complete the payment for your order.',
+    description: 'Complete the payment for your order.',
     path: '/checkout/pay',
     noIndex: true,
     siteName: settings.store.name,

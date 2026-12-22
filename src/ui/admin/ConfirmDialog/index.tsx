@@ -36,11 +36,11 @@ export interface ConfirmDialogProps {
   title: string
   /** The confirming button names exactly what it does: "Cancel order SF-0421". */
   confirmLabel: string
-  /** Shown on the button and announced while the action runs: "Cancelling the order". */
+  /** Shown on the button and announced while the action runs: "Cancelling order". */
   pendingLabel?: string
-  /** The button that closes without doing anything. Default "Go back". */
+  /** The button that closes without doing anything. Default "Cancel"; name what stays when the step itself cancels ("Keep order"). */
   cancelLabel?: string
-  /** What will happen, in a sentence or two ("The 2 items go back into stock and ₹68,500 is refunded to the card."). */
+  /** What will happen, in a sentence or two ("2 items will be returned to stock. ₹68,500 will be refunded to the card ending 4417."). */
   children?: ReactNode
   /** Fields to fill in before confirming (a reason, an amount, a note). */
   fields?: readonly ConfirmField[]
@@ -68,7 +68,7 @@ export interface ConfirmDialogProps {
 /**
  * Asks before anything that cannot be undone (cancelling an order, issuing a refund, deactivating
  * a staff member), in the shop's Drawer: a bottom sheet on phones, a panel on the right from
- * 768 px; focus kept inside, Esc and Go back close it, focus returns to the button that opened it.
+ * 768 px; focus kept inside, Esc and Cancel close it, focus returns to the button that opened it.
  * The confirming button names the action ("Cancel order SF-0421"), shows that it is working,
  * and cannot be pressed twice. A refusal is announced inside the dialog, each field's problem
  * beside the field, and the dialog stays open with what was typed; success closes it.
@@ -77,19 +77,20 @@ export interface ConfirmDialogProps {
  *     trigger={{ label: 'Cancel order', variant: 'secondary' }}
  *     title="Cancel order SF-0421?"
  *     confirmLabel="Cancel order SF-0421"
- *     pendingLabel="Cancelling the order"
+ *     pendingLabel="Cancelling order"
+ *     cancelLabel="Keep order"
  *     hidden={{ number: 'SF-0421' }}
  *     fields={[{ name: 'reason', label: 'Reason', kind: 'select', options: REASONS }]}
  *     action={cancelOrderAction}
  *   >
- *     <p>The 2 items go back into stock. The customer is refunded ₹68,500 and told by email and SMS.</p>
+ *     <p>2 items will be returned to stock. The customer is notified by email and SMS.</p>
  *   </ConfirmDialog>
  */
 export function ConfirmDialog({
   title,
   confirmLabel,
   pendingLabel = 'Please wait',
-  cancelLabel = 'Go back',
+  cancelLabel = 'Cancel',
   children,
   fields = [],
   hidden = {},
@@ -199,7 +200,7 @@ function ConfirmForm({ confirmLabel, pendingLabel, cancelLabel, fields, hidden, 
       try {
         next = await action(result, data)
       } catch {
-        next = { ok: false, message: 'That did not go through. Please check your connection and try again.' }
+        next = { ok: false, message: 'Your changes could not be saved. Please check your connection and try again.' }
       }
       // Updates after an await need their own transition, so they land with the end of `pending`
       // (the fields are enabled again by the time focus moves to the first one with a problem).

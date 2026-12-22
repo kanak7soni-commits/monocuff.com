@@ -185,14 +185,14 @@ describe('refunds and the product page follow the promises', () => {
     })
     const [delivery, returns, cod] = deliveryParagraphs(68_500_00, 'Shirt', settings)
     expect(delivery).toBe(
-      'Free delivery on orders of ₹1,499 or more, and ₹99 on smaller orders. We deliver in 2 to 6 working days from dispatch to most PIN codes. Express next-day delivery is available in Mumbai and Pune for ₹900 when you order by 11 am.',
+      'Standard delivery is free on orders of ₹1,499 or more, and ₹99 below that. Orders are dispatched on the next working day. Delivery to most PIN codes takes 2 to 6 working days from dispatch. Express next-day delivery is available in Mumbai and Pune for ₹900 when you order by 11 am.',
     )
-    expect(returns).toBe('Free returns within 21 days, with doorstep pickup. We refund to your original payment method within 2 to 4 working days of receiving the shirt.')
+    expect(returns).toBe('Free returns within 21 days, with doorstep pickup. Refunds are made to your original payment method within 2 to 4 working days after we receive the shirt.')
     expect(cod).toBe('Cash on delivery is available on orders up to ₹70,000, for a fee of ₹59.')
     // Standard delivery free whatever the order, express off and no fee for cash: nothing said of them.
     const plain = settingsWith({ policies: { freeDeliveryFrom: 0, expressOn: false, codFee: 0 } })
-    expect(deliveryParagraphs(699_00, 'Shirt', plain)[0]).toBe('Free delivery across India. We deliver in 3 to 5 working days from dispatch to most PIN codes.')
-    expect(deliveryParagraphs(699_00, 'Shirt', plain)[2]).toBe('Cash on delivery is available on orders up to ₹3,000.')
+    expect(deliveryParagraphs(699_00, 'Shirt', plain)[0]).toBe('Standard delivery is free on every order. Orders are dispatched on the next working day. Delivery to most PIN codes takes 3 to 5 working days from dispatch.')
+    expect(deliveryParagraphs(699_00, 'Shirt', plain)[2]).toBe('Cash on delivery is free on orders up to ₹3,000.')
   })
 })
 
@@ -208,9 +208,9 @@ describe('the store’s details everywhere', () => {
   })
 
   it('words the description and the default title for the sides open now (SIDES.md §12.4)', () => {
-    const main = { description: startingSettings.store.description, title: 'Stitchford: men’s shirts' }
+    const main = { description: startingSettings.store.description, title: 'Stitchford: men’s clothing' }
     expect(storeWording(startingSettings)).toEqual(main)
-    // Stitchford starts with no words for one side: its own words stand while it sells men's shirts alone.
+    // Stitchford starts with no words for one side: its own words stand while it sells men's clothing alone.
     expect(storeWording({ ...startingSettings, sides: { women: false, men: true } })).toEqual(main)
     // Words written for one side (Settings, Store details) replace the main ones while only that side is open.
     const written = settingsWith({ store: { oneSide: { description: { men: 'Oxford, linen, poplin and denim shirts for men, cut and sewn in India, from ₹699.' }, titleLine: { men: 'shirts for men' } } } })
@@ -232,11 +232,11 @@ describe('the store’s details everywhere', () => {
     expect(officeNameUnderWordmark(brand, 'Stitchfords office')).toBe('Stitchfords office')
   })
 
-  // The shop sells men's shirts only (STITCHFORD.md §3): the facts say so whatever the stored sides.
-  it('says the shop sells men’s shirts in the side facts, whatever the stored sides', () => {
+  // The shop sells men's clothing only (STITCHFORD.md §3): the facts say so whatever the stored sides.
+  it('says the shop sells men’s clothing in the side facts, whatever the stored sides', () => {
     const facts = (sides: SiteSettings['sides']) => factValues({ ...startingSettings, sides })
     for (const sides of [{ women: true, men: true }, { women: true, men: false }, { women: false, men: true }]) {
-      expect(facts(sides)).toMatchObject({ sidesPhrase: 'men', clothingPhrase: 'men’s shirts' })
+      expect(facts(sides)).toMatchObject({ sidesPhrase: 'men', clothingPhrase: 'men’s clothing' })
     }
   })
 })

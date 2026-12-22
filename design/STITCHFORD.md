@@ -23,7 +23,14 @@ are listed in DESIGN.md §16 and must be replaced before launch.
 
 ## 1. The owner's decisions
 
-- Men's shirts only. Three to six shirt types to start, ₹600 to ₹1,200 a shirt.
+- Men's clothing. The shop opens with shirts: three to six shirt types, ₹600 to ₹1,200 a shirt.
+- **T-shirts later** (the owner, 21 December 2026): a T-shirts section is ready and hidden, and the
+  owner shows or hides it in the office (§4.6). No customer copy may say or imply that Stitchford
+  sells only shirts.
+- **Professional copy** (the owner, 21 December 2026): lines such as "We only make shirts" read as
+  unprofessional. Every customer and office word follows the standard in `design/brand/voice.md` (§2.5).
+- **The office controls everything a customer sees** (the owner, 21 December 2026): what stays fixed
+  in code is listed, with the reason, in `src/server/site/README.md`.
 - Shirt types (categories), colours and sizes are managed by the owner in the office. A shirt size
   chart exists and is editable there.
 - No logo, colours or photographs yet: Stitchford gets the best brand we can design, and generated
@@ -119,14 +126,22 @@ nothing in the shop uses one yet, so it is not a token.
 
 ### 2.5 Voice
 
-The best assistant in a good shirt shop: knows the cloth, gives straight answers, never pushes.
-Plain, warm, factual Indian English with British spelling; "we" and "you"; short sentences in
-sentence case; facts a buyer can check first (cloth and weight, collar, fit, price, delivery
-date, returns); help with size before anything else. An offer is stated once, with its
-condition, never as a countdown. No exclamation marks, emoji, capitals for emphasis, slang or
-hype words (elevate, curated, timeless, premium, must-have, steal, hurry). **Free** is the word
-for anything without a charge, in price cells and prose ("Free delivery on orders of ₹999 or
-more."); "complimentary" is not used. The glossary stays (§8). Samples: `voice.md`.
+**Professional menswear retail** (`design/brand/voice.md`, which holds the standard, the preferred
+terms, the lengths, the approved lines and before-and-after examples). Stitchford writes like an
+established clothing company: clear, confident, courteous and brief, in British-Indian English and
+complete sentences. The product or the benefit comes first, then facts a buyer can check. Say what
+the shop offers, never what it leaves out: no "we only make", "nothing else" or "nothing in between".
+No jokes, slogans, asides, poetic remarks, odd yardsticks or mill talk in selling copy, no
+contractions, no exclamation marks, emoji, slang or hype words (elevate, curated, timeless, premium,
+must-have, steal, hurry).
+
+Words that apply to every order say "item", "product", "style" or "order"; "shirt" is for shirts, so
+a new product type never makes a page untrue. The material is always **fabric**, never cloth.
+**Free** is the word for anything without a charge, in price cells and prose; "complimentary" is not
+used. An offer is stated once, with its condition, never as a countdown.
+
+The first voice (the assistant in a good shirt shop) was replaced on 21 December 2026, when the owner
+found it unprofessional.
 
 ### 2.6 Motifs
 
@@ -178,7 +193,7 @@ The women/men "sides" machinery stays, pinned to **men only**; nothing can reope
    and every Women or Unisex choice (categories, products, menus, journal, collections, conditions).
    Schemas keep parsing stored content. New products and categories are `men` only.
 5. Search, metadata, the sitemap, menus and every customer word follow the men-only path, in
-   Stitchford's words. `{{clothingPhrase}}` reads "men's shirts".
+   Stitchford's words. `{{clothingPhrase}}` reads "men's clothing".
 6. `home.women` stays as a dormant, neutral document (no women photograph or words).
 7. Tests: the toggle tests go; a men-only guard remains ("no women anywhere": no
    women/woman/her/womenswear and no "women and men" in starting content or on any page).
@@ -219,14 +234,14 @@ Plus the standing collections New in and Sale.
 - GST: 5% (apparel at ₹2,500 a piece or less; the existing `src/lib/gst.ts` rule). HSN 6205 20 00
   (cotton woven men's shirts); 6205 90 90 for cotton-linen.
 - Details per product: composition (for example "100% cotton, 140 g per square metre"), care,
-  fit line ("Regular fit. Take your usual size." / "Relaxed, boxy fit. Take your usual size, or one
-  down for a closer fit."), garment measurements per size, style code, country of origin India,
+  fit line ("Regular fit. We recommend your usual size." / "Relaxed, boxy fit. We recommend your usual
+  size, or one size down for a closer fit."), garment measurements per size, style code, country of origin India,
   **month and year of manufacture** (Indian-made goods show manufacture, not import; Legal
   Metrology rules: manufacturer or packer name and address, country of origin, net quantity 1 N,
   MRP inclusive of all taxes, consumer care contact). No model details. Complete the look is empty
   for shirts (the section hides); You may also like carries recommendations.
 
-### 4.3 Fabrics (kept, for shirt cloths)
+### 4.3 Fabrics (kept, for shirt fabrics)
 
 Oxford cotton, Cotton poplin, Cotton-linen, Denim, Chambray: each with a page at
 `/fabrics/<slug>`, a swatch image and plain words (weight, feel, where it is woven, how it ages,
@@ -279,9 +294,9 @@ care). Women's and luxury fabrics go.
   shirts and fabric, without faces where possible, graded to the palette, credited in
   `src/data/images.json`. All are stand-ins. Four to start (`scripts/images/manifest.json`; the
   grade is `scripts/images/grade.mjs`, with sharp): `editorial/folded-shirts-on-shelves.jpg`
-  (About, "What we make"; Magda Ehlers), `editorial/fastening-a-shirt-cuff.jpg` (the fit guide;
+  (About, "Our range"; Magda Ehlers), `editorial/fastening-a-shirt-cuff.jpg` (the fit guide;
   Caleb Oquendo), `editorial/linen-shirts-on-wooden-hangers.jpg` (the care guide; Pew Nguyen) and
-  `editorial/shirting-button-and-buttonhole.jpg` (the cloth guide; Marek Ruczaj). Each carries its
+  `editorial/shirting-button-and-buttonhole.jpg` (the fabric guide; Marek Ruczaj). Each carries its
   alt text, photographer, source page and licence; its caption ends "Photograph by …", and
   /credits lists them all.
 - Drawings (the store's own, never captioned as illustrations): the home hero's cuff
@@ -289,6 +304,63 @@ care). Women's and luxury fabrics go.
   How to measure (`public/images/drawings/measuring-a-shirt.svg`), both drawn by `src/lib/drawings`
   in tokens.css's colours and written by `scripts/drawings/write.ts`; the making band's lay plan
   (`src/ui/LayPlan`) and the 404's collar pieces (`src/ui/NotFoundBody`) are drawn on the page.
+
+### 4.6 Sections shown or hidden, and T-shirts
+
+**One switch per category.** Catalogue, Categories lists every category with **Show** or **Hide**
+beside it (managers and owners), and the same switch is on the category's own page. Before
+anything changes, a dialog says what will: the page, the menu links and the products by name.
+
+**Hidden means hidden.** A product is on sale while it is published, its side is open **and its
+category is shown**. Hiding a category takes off the shop, at once:
+
+- its page (404) and its links in the menu, the phone menu, the footer, Shop by category, search
+  and the sitemap;
+- its products: their pages (404), cards, New in, Sale, search, a look or a story that picks them,
+  and Notify me; a fabric used by nothing else goes with them;
+- page parts marked "Show only while this category is on the shop" (the size guide's chart).
+
+Nothing is deleted: showing it again brings everything back as it was, and customers waiting for a
+size that is in stock are notified then. A bag or wishlist keeps the item, marked no longer
+available. Orders, returns, exchanges and invoices carry on. Prices are recorded as offered only
+while a product is on sale (§5, Sale prices), so a price set while its category was hidden can
+never become a "was" price. To take a category's page off and keep its products on sale, move them to
+another category.
+
+**T-shirts** is the first section prepared this way: complete, and hidden until the owner sells them.
+
+- Category T-shirts (`/men/t-shirts`), after the shirt categories, `hidden` from the start; its
+  menu and footer links and its collection introduction are ready.
+- Size system **`t-shirt`**: S to 3XL with the chest in inches as the Indian size, as shirts have; its
+  own chart, `tShirts` (Catalogue, Size guide), its own drawing (A chest, B length, C sleeve,
+  D shoulder) and the size finder. Rows (centimetres):
+
+| Size | Fits chest (body) | T-shirt chest | Length | Shoulder | Sleeve |
+|---|---|---|---|---|---|
+| S (38) | 93–97 | 102 | 69 | 44.5 | 20 |
+| M (40) | 98–102 | 107 | 71 | 46 | 21 |
+| L (42) | 103–107 | 112 | 73 | 47.5 | 22 |
+| XL (44) | 108–112 | 117 | 75 | 49 | 23 |
+| XXL (46) | 113–117 | 122 | 77 | 50.5 | 23.5 |
+| 3XL (48) | 118–122 | 127 | 78 | 52 | 24 |
+
+- Starting products (stand-ins, published inside the hidden category, so that one press shows a
+  finished section):
+
+| Product (slug) | Price | Colours (name hex) | Fabric | Fit |
+|---|---|---|---|---|
+| The Crew Neck T-Shirt (the-crew-neck-t-shirt) | ₹599 | White #F7F7F4, Black #1E1E1F, Navy #27324A, Sage #B7C4AE | Cotton jersey, 180 g per square metre | Regular |
+| The Heavyweight T-Shirt (the-heavyweight-t-shirt) | ₹799 | Ecru #E9E1CF, Charcoal #3F4245, Bottle green #2F4A3A | Cotton jersey, 240 g per square metre | Relaxed |
+| The Striped T-Shirt (the-striped-t-shirt) | ₹699 | Navy stripe #27324A, Green stripe #4F7A5C | Cotton jersey, 180 g per square metre | Regular |
+
+- Fabric Cotton jersey (`/fabrics/cotton-jersey`), hidden with them. HSN 6109 10 00 (T-shirts,
+  knitted, of cotton); GST as for shirts. Generic name "Men’s T-shirt".
+- "T-shirt" keeps its capital T everywhere, inside sentences too.
+- Search finds them by "t shirt", "tshirt" and "tee" as well as "T-shirt", and only them.
+- Offers and codes name their categories (§6): "Any 2 shirts for ₹1,799" covers the five shirt
+  categories and not T-shirts.
+- The rest of the site already says "item", "product" or "order" where the words cover the whole
+  range (§2.5), so nothing on it becomes untrue on the day they are shown.
 
 ## 5. Money rules (defaults; all editable in the office)
 
@@ -400,10 +472,10 @@ WELCOME10 (10% off a first order, up to ₹200).
 
 ## 8. Content and copy
 
-- Every customer word is rewritten in Stitchford's voice (section 2 and DESIGN.md §13 as updated):
-  plain, warm, factual Indian English, British spelling, no exclamation marks. The glossary stays
-  (Bag, Wishlist, Sold out, Notify me, Order summary, Sign in, "Only 2 left in M"), except
-  **"Free" replaces "Complimentary"** in prose: "Free delivery on orders of ₹999 or more."
+- Every customer and office word follows the professional standard of section 2.5
+  (`design/brand/voice.md`; glossary in DESIGN.md §13). Bag, Wishlist, Sold out, Notify me, Order
+  summary, Sign in and "Only 2 left in M" stay, and **"Free" replaces "Complimentary"** in prose:
+  "Free delivery on orders of ₹999 or more."
 - Pages kept and rewritten: home, collections, product, fabrics, journal (three shirt guides: how
   a shirt should fit; oxford, poplin or linen; caring for cotton and linen), about (one page),
   help (contact, delivery, returns and exchanges, size guide, FAQs), track an order, legal (terms,
@@ -466,11 +538,12 @@ editorial photographs, sample reviews, sample offer and code, carrier.
     joining the National Consumer Helpline's convergence. The legal pages cite the Rules of 2020 only.
   - The DPDP Rules' notice duties, from May 2027: the privacy policy offers itself in Hindi or any
     other language of the Eighth Schedule on request (the translations are to be made), and says
-    the Data Protection Board takes complaints online through its portal and app (the lawyer
+    the Data Protection Board accepts complaints online through its portal and app (the lawyer
     confirms the address to give).
   - Who makes the shirts: every product page declares the seller as "Manufactured and marketed
     by" at its registered office. If a contract maker makes them, the page names that maker and its
-    address as the manufacturer (Legal Metrology rule 6), and the terms' "the shirts we make" follows.
+    address as the manufacturer (Legal Metrology rule 6), and the terms' "We manufacture the
+    clothing offered on this website" follows.
 - **The editorial photographs are stand-ins.** The four free-licence Pexels photographs (§4.5) show
   other makers' shirts and cloth (the fit guide's, a double cuff Stitchford does not make); they are
   credited, name no product, and are replaced by photographs of Stitchford's own shirts before launch.
@@ -478,9 +551,10 @@ editorial photographs, sample reviews, sample offer and code, carrier.
   placed as a guest; the return of a shirt received in an exchange, within the window from the first
   delivery (the help page asks the customer to call or message customer care); refunding the fees
   of a late standard order.
-- **Words written as plain words, not facts:** the price range on About (₹699 to ₹1,199) and in the
-  store's description, and the catalogue's facts the journal's cloth guide repeats (the weights and
-  the 55 to 45 blend). Change them with the range. The room a shirt gives (5 to 9 cm, a Cuban collar
+- **Words written as plain words, not facts:** the price range on About (₹699 to ₹1,199), the
+  free-delivery amount and the return days in the store's description (₹999, 15 days), and the
+  catalogue's facts the journal's fabric guide repeats (the weights and the 55 to 45 blend). Change
+  them with the range and the policies. The room a shirt gives (5 to 9 cm, a Cuban collar
   shirt 9 to 13 cm, in every size) in the help page's size guide, the fit guide and each product's
   size note follows the starting chart and the catalogue's measurements: change them with the chart.
 
@@ -490,9 +564,9 @@ editorial photographs, sample reviews, sample offer and code, carrier.
 |---|---|
 | Copy of Tenter, Next.js 16.5.1, test fixes | Done |
 | Brand (section 2) | Done: design B (design/brand); the palette in tokens.css under its own names, Albert Sans as the house face, the drawn wordmark (src/theme/logo.ts, src/ui/Wordmark), the icons, manifest and share image (scripts/brand/icons.mjs), the running stitch and marker paper, 4:5 product images; DESIGN.md describes it. The home page follows the mocks and the making band carries its words (section 8). Drawn: the home hero's cuff (a sky Oxford cuff, its white button cross-stitched in madras green, whole beside the headline and cropped around the cuff on phones; its caption names and links no shirt until production sews the thread, 2.6 and 2.7), the making band's lay plan, the 404's collar pieces and loose button, and the tape across the chest at A in the size guide drawer and on the help page (2.6; src/lib/drawings, src/ui/LayPlan). The fit and fabric card's extra rows wait (DESIGN.md §7) |
-| Generated shirt images (4.5) | Done (scripts/shirtgen); their captions say they are illustrations. Editorial photographs done too: four free-licence Pexels photographs of shirts and cloth, graded with sharp by scripts/images/grade.mjs, beside About's "What we make" and opening each journal guide, credited under each one and on /credits (photographer, source page, licence); the Tenter round's are gone. tests/unit/starting-images.test.ts checks every picture the starting content shows |
+| Generated shirt images (4.5) | Done (scripts/shirtgen); their captions say they are illustrations. Editorial photographs done too: four free-licence Pexels photographs of shirts and shirt fabric, graded with sharp by scripts/images/grade.mjs, beside About's "Our range" and opening each journal guide, credited under each one and on /credits (photographer, source page, licence); the Tenter round's are gone. tests/unit/starting-images.test.ts checks every picture the starting content shows |
 | Men only (3), catalogue and sizes (4) | Done: 10 shirts in 28 colourways, five fabrics, the shirt chart, shirt orders for the sample customers; a men-only guard replaces the toggle tests. Page words beyond the catalogue wait for section 8 |
-| Copy and content (8) | Done for the pages §8 keeps: the home page follows the brand's mocks (the picture beside "We only make shirts." with the neck label, New in beside the words, Shop by category, a fabric story told from the catalogue, the making band with three plain facts and the lay plan on its marker paper, Our services with delivery and returns through the facts and help with size, and the journal's guides); every collection has an introduction about its shirts; About is one short page in the voice; the journal holds three shirt guides (how a shirt should fit; Oxford, poplin or linen; caring for cotton and linen) of the kinds Fit, Fabric and Care; the help pages (contact, delivery, returns and exchanges, size guide, twelve FAQs) and the legal pages (terms, privacy, cookies, accessibility, grievance redressal) are rewritten, the legal pages against the E-Commerce Rules 2020, the DPDP Act 2023 and Rules 2025 and the Legal Metrology rules (§11: the owner's lawyer before launch); the product page also declares the generic name, the sizes and customer care's email; the 404 says every shirt is still here. Every money and time fact is a fact, `{{cashOnDelivery}}` included, reading right at ₹0. Taken out before, with migration 0012 for a database loaded earlier: fittings, alterations, repairs, the atelier, careers, the gifting band and the client advisor ("Customer care" everywhere). Every other word is in the voice too: the interface (labels, empty states, refusals and toasts: "Choose a size first.", "That size is sold out. Choose another."), every email and SMS (each email ends with customer care's sign-off; the confirmation and the delivery messages add help with size and the return window from the settings), the invoice, the metadata and structured data, and the office's hints and examples (the headline's mark is named the running stitch). The old shop's names are gone from code comments, the tests' data, the styleguide, DESIGN.md's examples and the brand package's voice samples, except where a note explains the shop's history on purpose. The copy rules refuse "complimentary" and those offers; tests/unit/starting-words.test.ts reads every customer word reachable without a database (src/content, src/theme/store.ts, every starting setting, the catalogue and the message templates) and tests/e2e/voice.spec.ts the rendered main pages, both with the rules of tests/voice.ts: no exclamation marks, "complimentary", services not offered, hype words or the old shop's names (the /credits labels of its stand-in photographs excepted until they go). The pictures are done too: the drawn hero, the making band's and the 404's drawings, the tape in the size guide and the editorial photographs (4.5, 2.6, 2.7). Reviewed after building (23 findings), and every finding fixed except what waits for the owner and the lawyer (§11: the payment partner, the 2026 amendment's self-audit and helpline, the privacy policy's translations, who makes the shirts): the size chart regraded so a shirt gives the same room in every size and each size's inch range reads apart from the next (4.4, tests/unit/size-room.test.ts); the exchange, guest pickup, cash on delivery refund and business invoice words made true of the shop; the terms limited to orders on this website, with no saved cards; the grievance page's copy of a complaint and how to follow it; the privacy policy's languages and the Board's online complaints; "Fabric and care", "How we choose our fabrics", "No synthetic fibres in the cloth" and "Cookies"; the hero's caption naming no shirt (2.7); captions under the large fabric swatches; the lay plan nested with no two pieces meeting (tests/unit/lay-plan.test.ts); a margin round the measuring drawing; the gallery's position inside the photograph on phones; the guides' shirt shown from the front and their opening photographs fetched for the phone's crop; the fit guide's photograph described as it is; "All Oxford shirts" in You may also like; and the office's look rows and making band in shirt words. Checked after the fixes by every test (the whole browser suite included) and a walk of the shop and the office at 1440 and 390 px |
+| Copy and content (8) | Done for the pages §8 keeps: the home page follows the brand's mocks (the picture beside "We only make shirts." with the neck label, New in beside the words, Shop by category, a fabric story told from the catalogue, the making band with three plain facts and the lay plan on its marker paper, Our services with delivery and returns through the facts and help with size, and the journal's guides); every collection has an introduction about its shirts; About is one short page in the voice; the journal holds three shirt guides (how a shirt should fit; Oxford, poplin or linen; caring for cotton and linen) of the kinds Fit, Fabric and Care; the help pages (contact, delivery, returns and exchanges, size guide, twelve FAQs) and the legal pages (terms, privacy, cookies, accessibility, grievance redressal) are rewritten, the legal pages against the E-Commerce Rules 2020, the DPDP Act 2023 and Rules 2025 and the Legal Metrology rules (§11: the owner's lawyer before launch); the product page also declares the generic name, the sizes and customer care's email; the 404 says the page may have moved or is no longer available. Every money and time fact is a fact, `{{cashOnDelivery}}` included, reading right at ₹0. Taken out before, with migration 0012 for a database loaded earlier: fittings, alterations, repairs, the atelier, careers, the gifting band and the client advisor ("Customer care" everywhere). Every other word is in the voice too: the interface (labels, empty states, refusals and toasts: "Please choose a size.", "Sold out. Please choose another size."), every email and SMS (each email ends with customer care's sign-off; the confirmation and the delivery messages add help with size and the return window from the settings), the invoice, the metadata and structured data, and the office's hints and examples (the headline's mark is named the running stitch). The old shop's names are gone from code comments, the tests' data, the styleguide, DESIGN.md's examples and the brand package's voice samples, except where a note explains the shop's history on purpose. The copy rules refuse "complimentary" and those offers; tests/unit/starting-words.test.ts reads every customer word reachable without a database (src/content, src/theme/store.ts, every starting setting, the catalogue and the message templates) and tests/e2e/voice.spec.ts the rendered main pages, both with the rules of tests/voice.ts: no exclamation marks, "complimentary", services not offered, hype words or the old shop's names (the /credits labels of its stand-in photographs excepted until they go). The pictures are done too: the drawn hero, the making band's and the 404's drawings, the tape in the size guide and the editorial photographs (4.5, 2.6, 2.7). Reviewed after building (23 findings), and every finding fixed except what waits for the owner and the lawyer (§11: the payment partner, the 2026 amendment's self-audit and helpline, the privacy policy's translations, who makes the shirts): the size chart regraded so a shirt gives the same room in every size and each size's inch range reads apart from the next (4.4, tests/unit/size-room.test.ts); the exchange, guest pickup, cash on delivery refund and business invoice words made true of the shop; the terms limited to orders on this website, with no saved cards; the grievance page's copy of a complaint and how to follow it; the privacy policy's languages and the Board's online complaints; "Fabric and care", "How we choose our fabrics", "No synthetic fibres in the cloth" and "Cookies"; the hero's caption naming no shirt (2.7); captions under the large fabric swatches; the lay plan nested with no two pieces meeting (tests/unit/lay-plan.test.ts); a margin round the measuring drawing; the gallery's position inside the photograph on phones; the guides' shirt shown from the front and their opening photographs fetched for the phone's crop; the fit guide's photograph described as it is; "All Oxford shirts" in You may also like; and the office's look rows and making band in shirt words. Checked after the fixes by every test (the whole browser suite included) and a walk of the shop and the office at 1440 and 390 px |
 | Money rules (5) | Done, the table's last row included: alterations, fittings and repairs are taken out in the content step (the alteration window, the alteration and fitting promises and the careers address are no longer settings, and a stored Policies document with them still parses). EMI, gift wrap and gift notes, gift cards and store credit are gone (migrations 0008 to 0010); the delivery and COD fees, the free-delivery threshold, the express switch (off), the COD and UPI limits and 15-day returns are Policies settings with defaults, which managers change too (an empty field is refused, never saved as the default); totals() works out every fee and the GST inside it at the goods' rate; orders keep their fees (migration 0011); every surface, the invoice, the messages and the office show them; the help, FAQ, terms, announcement, home band and product page state them, the free-delivery rule through facts that word themselves ({{freeDeliveryPromise}}, {{deliveryCharges}}: "Free delivery across India" at ₹0); while express is off no words may state its facts. A return refunds the items; for a faulty, misdescribed or wrong item the return page promises the fees back and the office's return page asks staff to refund them. Reviewed after building (18 findings, all fixed). Left for the content step's rewrite: the voice of the money words |
 | Sale prices (5) | Done: every price a shirt is offered at is recorded with the change that made it (migration 0013; publishing, archiving and the seed included), the "was" price on every card, page, search result, the bag's wishlist and the structured data is worked out from the record, Sale holds only reductions the rule allows, the office says what a price will show before it is saved and lists the prices in the shop, and the terms and the Sale page say what "was" means (migration 0015 for a database loaded earlier, whose record starts at each shirt's current price) |
 | Discounts (6) | To do |

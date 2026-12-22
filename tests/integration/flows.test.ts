@@ -142,9 +142,9 @@ describe('checkout and payment', () => {
       const linen = await variantId('the-linen-shirt', 'S')
       await addToBag(linen.id, 2) // ₹2,398
       const upi = await placeOrder(checkout({ method: 'upi', flow: 'qr' }))
-      expect(upi).toMatchObject({ ok: false, message: 'UPI is available on orders up to ₹2,000. Please choose another way to pay.' })
+      expect(upi).toMatchObject({ ok: false, message: 'UPI is available on orders up to ₹2,000. Please choose another payment method.' })
       const cod = await placeOrder(checkout({ method: 'cod' }))
-      expect(cod).toMatchObject({ ok: false, message: 'Cash on delivery is not available on orders above ₹2,000.' })
+      expect(cod).toMatchObject({ ok: false, message: 'Cash on delivery is not available on orders above ₹2,000. Please choose another payment method.' })
     } finally {
       await db.update(siteDocuments).set({ published: policies!.published }).where(eq(siteDocuments.key, 'settings.policies'))
     }

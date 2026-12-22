@@ -32,8 +32,8 @@ import styles from './search.module.css'
  * While the shop sells one side (spec/SIDES.md §8): the lede and the description name no pair of
  * sides, the categories are one list without the side's name (two columns where today's two lists
  * stood side by side, from four rows; one ruled column for three or fewer), popular searches that
- * find nothing are not offered, and "New in" with fewer than three shirts is a list of
- * compact rows. With both sides open the page is exactly as built. "New in" lists the shirts marked
+ * find nothing are not offered, and "New in" with fewer than three items is a list of
+ * compact rows. With both sides open the page is exactly as built. "New in" lists the items marked
  * new, as the collection does, not the week's arrivals.
  */
 
@@ -80,7 +80,7 @@ async function SearchView({ searchParams }: { searchParams: SearchParams }) {
         <header className={styles.header}>
           <h1 className={styles.title}>Search</h1>
           <p className={styles.count}>
-            {q ? 'Type at least two letters to search.' : searchLede()}
+            {q ? 'Please enter at least two letters to search.' : searchLede()}
           </p>
         </header>
         <Suggestions query={null} scope={scope} />
@@ -97,7 +97,7 @@ async function SearchView({ searchParams }: { searchParams: SearchParams }) {
         <SearchForm query={q} />
         <header className={styles.header}>
           <h1 className={styles.title}>No results for “{q}”</h1>
-          <p className={styles.count}>Check the spelling, or try a broader word such as shirt or linen.</p>
+          <p className={styles.count}>Please check the spelling or try a more general term, such as “shirt” or “linen”.</p>
         </header>
         <Suggestions query={q} scope={scope} />
       </>
@@ -142,7 +142,7 @@ async function SearchView({ searchParams }: { searchParams: SearchParams }) {
       </ProductGrid>
       {found > results.length ? (
         <p className={styles.more}>
-          Showing the first {results.length} of {itemCount(found)}. Add a word to narrow the search.
+          Showing the first {results.length} of {itemCount(found)}. Add another word to refine your search.
         </p>
       ) : null}
     </>
@@ -198,7 +198,7 @@ async function matchingCategories(q: string, scope: ShopScope) {
   )
 }
 
-/** Popular searches, the line about asking us, the categories and what is new: for an empty or unmatched search. */
+/** Popular searches, the customer care line, the categories and what is new: for an empty or unmatched search. */
 async function Suggestions({ query, scope }: { query: string | null; scope: ShopScope }) {
   const [lists, newIn, settings] = await Promise.all([
     Promise.all(scope.open.map((side) => getCategories(side, scope))),
@@ -273,7 +273,7 @@ async function Suggestions({ query, scope }: { query: string | null; scope: Shop
         </section>
 
         <div className={styles.ask}>
-          <p className={styles.askText}>Looking for something specific? We can help, {hours}.</p>
+          <p className={styles.askText}>Need help finding an item? Our customer care team is available {hours}.</p>
           <a href={whatsappHref} className={styles.askLink}>
             Chat with us on WhatsApp
           </a>

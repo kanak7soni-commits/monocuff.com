@@ -29,7 +29,7 @@ export async function CheckoutFooter() {
           <Link href="/legal/terms">Terms of sale</Link>
           <Link href="/legal/privacy">Privacy policy</Link>
           <Link href="/help/returns">Returns &amp; exchanges</Link>
-          <a href={whatsappHref}>Chat on WhatsApp</a>
+          <a href={whatsappHref}>Chat with us on WhatsApp</a>
           <span>
             {clientServices.phone}, {clientServices.hours}
           </span>

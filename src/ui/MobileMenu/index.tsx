@@ -32,7 +32,7 @@ export interface MobileMenuProps {
   account: ReactNode
   /** The store's name and wordmark (Settings, Store details). */
   brand: Brand
-  /** "Delivering across India. Prices in ₹, including GST." (Site, Menus and footer). */
+  /** "We deliver across India. Prices are in ₹ and include GST." (Site, Menus and footer). */
   regionLine: string
   className?: string
 }

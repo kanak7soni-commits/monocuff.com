@@ -33,7 +33,7 @@ const oxfordShirt: ProductLdInput = {
   slug: 'the-oxford-shirt',
   name: 'The Oxford Shirt',
   fabricLine: 'in Oxford cotton',
-  summary: 'An everyday button-down in soft Oxford cotton, with a chest pocket and a curved hem.',
+  summary: 'A classic button-down shirt in soft Oxford cotton, with a chest pocket and a curved hem.',
   side: 'women',
   price: rupees(68_500),
   priorPrice: null,

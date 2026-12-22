@@ -80,7 +80,7 @@ export function useBagEditor(cart: CartView | null, setCart: (cart: CartView) =>
       setNotice({ text: `${change.line.name} has been removed from your bag.`, undo: change.line })
       focusNotice()
     } else if (change?.kind === 'moved') {
-      setNotice({ text: `${change.line.name} is now in your wishlist.`, wishlist: true })
+      setNotice({ text: `${change.line.name} has been moved to your wishlist.`, wishlist: true })
       focusNotice()
     } else {
       setNotice(null)
@@ -95,7 +95,7 @@ export function useBagEditor(cart: CartView | null, setCart: (cart: CartView) =>
         const result = await addToBagAction(line.variantId, line.quantity)
         if (result.ok) {
           setCart(result.cart)
-          setNotice({ text: `${line.name} is back in your bag.` })
+          setNotice({ text: `${line.name} has been added back to your bag.` })
         } else {
           setError(result.message)
         }
@@ -195,7 +195,7 @@ export function BagNotice({ editor }: { editor: BagEditor }) {
             <button
               type="button"
               className={styles.noticeAction}
-              aria-label={`Undo: put ${inSentence(notice.undo.name)} back in your bag`}
+              aria-label={`Undo: add ${inSentence(notice.undo.name)} back to your bag`}
               aria-disabled={editor.undoPending || undefined}
               onClick={editor.undo}
             >
@@ -226,7 +226,7 @@ export function CheckoutActions({ totals }: { totals: Totals }) {
         </Button>
       ) : (
         <p className={styles.upiNote}>
-          UPI is available on orders up to {formatINR(upiMaxPerTransaction)}. Pay by card or net banking.
+          UPI is available on orders up to {formatINR(upiMaxPerTransaction)}. Please pay by card or net banking.
         </p>
       )}
       <p className={styles.policy}>
@@ -238,26 +238,26 @@ export function CheckoutActions({ totals }: { totals: Totals }) {
 }
 
 export function EmptyBag({ side, compact = false }: { side: Side; compact?: boolean }) {
-  const { returnDays, freeDeliveryFrom, standardFee } = useBagPromises()
-  // "Shop new in" while the shop sells one side: the side's name only told the sides apart (SIDES.md §3, §13.1).
+  const { freeDeliveryFrom, standardFee } = useBagPromises()
+  // "Shop new arrivals" while the shop sells one side: the side's name only told the sides apart (SIDES.md §3, §13.1).
   const only = useOnlySide()
   return (
     <div className={compact ? `${styles.empty} ${styles.emptyCompact}` : styles.empty}>
       <div className={styles.emptyPanel}>
-        <p className={styles.emptyTitle}>Your bag is empty.</p>
+        <p className={styles.emptyTitle}>Your bag is empty</p>
         <p className={styles.emptyText}>
           {freeDeliveryFrom > 0 && standardFee > 0 ? (
             <>
-              Free delivery on orders of <span className="price">{formatINR(freeDeliveryFrom)}</span> or more
+              Explore our new arrivals, with free delivery on orders of <span className="price">{formatINR(freeDeliveryFrom)}</span> or
+              more.
             </>
           ) : (
-            'Free delivery across India'
+            'Explore our new arrivals, with free delivery across India.'
           )}
-          , and free returns within {returnDays} days, with doorstep pickup.
         </p>
       </div>
       <Button href={`/${side}/new-in`} size="lg" fullWidth>
-        {only ? 'Shop new in' : side === 'men' ? 'Shop men’s new in' : 'Shop women’s new in'}
+        {only ? 'Shop new arrivals' : side === 'men' ? 'Shop men’s new arrivals' : 'Shop women’s new arrivals'}
       </Button>
       <Button href="/wishlist" variant="secondary" size="lg" fullWidth className={styles.inkOutline}>
         View your wishlist

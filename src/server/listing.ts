@@ -222,10 +222,10 @@ async function countSearchResultsIn(query: string, state: ShopState): Promise<nu
   return row?.count ?? 0
 }
 
-/** "Men’s Oxford shirts", "New in for men", "Men’s sale": the document title of a collection. */
+/** "Men’s Oxford shirts", "Men’s new arrivals", "Men’s sale": the document title of a collection. */
 export function collectionTitle(collection: Pick<Collection, 'side' | 'kind' | 'name'>): string {
   const owner = collection.side === 'men' ? 'Men’s' : 'Women’s'
-  if (collection.kind === 'new-in') return `New in for ${collection.side}`
+  if (collection.kind === 'new-in') return `${owner} new arrivals`
   if (collection.kind === 'sale') return `${owner} sale`
   return `${owner} ${nameInSentence(collection.name)}`
 }

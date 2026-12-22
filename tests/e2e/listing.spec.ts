@@ -106,7 +106,7 @@ test.describe('a collection', () => {
     await expectCount(page, '2 items')
     await expect(page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name: 'Home' })).toHaveAttribute('href', '/')
     await expect(page.locator('#collection-grid article')).toHaveCount(2)
-    await expect(page.getByRole('heading', { name: 'Denim, dark and light' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Denim and chambray' })).toBeVisible()
     // A short last row is left short: there is no fittings tile to fill it (STITCHFORD.md §8).
     await expect(page.locator('#collection-grid aside')).toHaveCount(0)
     await expect(page.getByRole('heading', { name: /alterations|fitting/i })).toHaveCount(0)
@@ -243,9 +243,9 @@ test.describe('a collection', () => {
     test.skip(isPhone(page), 'A tablet-width check, run once from the desktop project.')
     await page.setViewportSize({ width: 820, height: 1180 })
     await page.goto('/men/denim-shirts', { waitUntil: 'networkidle' })
-    const look = page.locator('section', { has: page.getByRole('heading', { name: 'Denim, dark and light' }) }).first()
+    const look = page.locator('section', { has: page.getByRole('heading', { name: 'Denim and chambray' }) }).first()
     const photo = await look.getByRole('img').first().boundingBox()
-    const heading = await look.getByRole('heading', { name: 'Denim, dark and light' }).boundingBox()
+    const heading = await look.getByRole('heading', { name: 'Denim and chambray' }).boundingBox()
     expect(heading!.y).toBeGreaterThan(photo!.y + photo!.height)
   })
 
@@ -374,14 +374,14 @@ test.describe('unknown and empty collections', () => {
 
     const response = await page.goto(`/men/old-lookbook-${Date.now().toString(36)}`)
     expect(response?.status()).toBe(404)
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('We can’t find that page')
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Page not found')
   })
 
   test('an empty category says so and offers a way out', async ({ page }) => {
     await page.goto('/men/overshirts', { waitUntil: 'networkidle' })
     await expectCount(page, '0 items')
-    await expect(page.getByRole('heading', { name: 'Nothing here at the moment' })).toBeVisible()
-    await expect(page.getByText('We have no overshirts in the shop yet.')).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'No products available' })).toBeVisible()
+    await expect(page.getByText('There are currently no overshirts available. Please check back soon, or explore our other collections.')).toBeVisible()
     await expect(page.getByRole('link', { name: /Oxford shirts/ }).last()).toHaveAttribute('href', '/men/oxford-shirts')
     await expect(page.locator('meta[name="robots"][content*="noindex"]').first()).toBeAttached()
     await expectProfessionalCopy(page)
@@ -414,7 +414,7 @@ test.describe('search', () => {
     await form.getByRole('button', { name: 'Search' }).click()
     await expect(page).toHaveURL(/\/search\?q=qwzx$/)
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('No results for “qwzx”')
-    await expect(page.getByText('Check the spelling, or try a broader word such as shirt or linen.')).toBeVisible()
+    await expect(page.getByText('Please check the spelling or try a more general term, such as “shirt” or “linen”.')).toBeVisible()
     await expect(page.getByRole('link', { name: 'Linen shirt', exact: true })).toHaveAttribute('href', '/search?q=linen')
     await expect(page.getByRole('heading', { name: 'Shop by category' })).toBeVisible()
     await expectProfessionalCopy(page)

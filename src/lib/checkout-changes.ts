@@ -20,11 +20,11 @@ export function sameLineSet(a: readonly Line[], b: readonly Line[]): boolean {
 
 /**
  * The refusal on Pay when the total has changed since checkout was shown (an express fee or a price
- * changed in the office meanwhile): nothing was reserved or charged. "Your total is now ₹20,000. No
- * money has been taken. Please check your order and place it again."
+ * changed in the office meanwhile): nothing was reserved or charged. "Your total is now ₹20,000. You
+ * have not been charged. Please review your order and place it again."
  */
 export function totalChangedRefusal(total: Paise): { lead: string; total: Paise; tail: string; text: string } {
   const lead = 'Your total is now '
-  const tail = '. No money has been taken. Please check your order and place it again.'
+  const tail = '. You have not been charged. Please review your order and place it again.'
   return { lead, total, tail, text: `${lead}${formatINR(total)}${tail}` }
 }

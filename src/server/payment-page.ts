@@ -45,9 +45,9 @@ export interface PaymentPageView {
   /** The provider's secure page, for card and net banking. */
   hostedPageUrl: string | null
   payee: string
-  /** The store's payment limits now (Settings, Policies), for choosing another way to pay. */
+  /** The store's payment limits now (Settings, Policies), for choosing another payment method. */
   rules: Pick<ShopRules, 'upiMaxPerTransaction' | 'codMaxOrder' | 'codFee'>
-  /** Customer care on WhatsApp ("Need help? Chat on WhatsApp"). */
+  /** Customer care on WhatsApp ("Need help? Chat with us on WhatsApp"). */
   whatsappHref: string
   /** "5 to 7 working days": how long a bank takes to reverse a deduction for a failed payment. */
   refundWindow: string

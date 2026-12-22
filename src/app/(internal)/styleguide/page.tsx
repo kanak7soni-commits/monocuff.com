@@ -128,7 +128,7 @@ export default function StyleguidePage() {
           </div>
           <div className={`${styles.inversePanel} inverse`}>
             <div className={styles.inverseRow}>
-              <p className={styles.inverseText}>New shirts, once a month. One email when new shirts and colours arrive, and nothing in between.</p>
+              <p className={styles.inverseText}>Join our newsletter. Be the first to know about new arrivals, collections and offers.</p>
               <Button variant="inverse" className={styles.forceFocusInverse}>
                 Subscribe
               </Button>
@@ -302,11 +302,11 @@ export default function StyleguidePage() {
               <div className={`${styles.stack} ${styles.ruled}`}>
                 <Checkbox
                   name="sg-letters"
-                  label="New shirts, once a month"
+                  label="Join our newsletter"
                   hint="You can unsubscribe at any time."
                 />
                 <Checkbox name="sg-whatsapp" label="Send me order updates on WhatsApp" />
-                <Checkbox name="sg-billing" label="Billing address is the same" defaultChecked />
+                <Checkbox name="sg-billing" label="Billing address is the same as the delivery address" defaultChecked />
                 <Checkbox
                   name="sg-store-card"
                   label="Store this card securely for future orders."
@@ -382,8 +382,9 @@ export default function StyleguidePage() {
                   defaultOpen: true,
                   content: (
                     <p>
-                      Our everyday shirt: a button-down collar that keeps its roll without a tie, a pocket on the chest and a curved
-                      hem that works tucked in or left out. The Oxford cotton softens with every wash.
+                      An everyday classic in breathable Oxford cotton that becomes softer with every wash. The button-down collar
+                      keeps its shape with or without a tie, and the curved hem can be worn tucked in or untucked. Pair it with
+                      chinos for work or jeans for the weekend.
                     </p>
                   ),
                 },
@@ -412,7 +413,7 @@ export default function StyleguidePage() {
                   title: 'Size & fit',
                   content: (
                     <p>
-                      Regular fit. Take your usual size. If you are between sizes, take the larger one.
+                      Regular fit. We recommend your usual size. If you are between sizes, choose the larger size.
                     </p>
                   ),
                 },
@@ -450,8 +451,8 @@ export default function StyleguidePage() {
               <Notice tone="info">
                 Express delivery is not available to PIN code 403001. Standard delivery arrives Thursday 29 October.
               </Notice>
-              <Notice tone="error" title="Your payment did not go through.">
-                No money has been taken. Please try again, or choose another payment method.
+              <Notice tone="error" title="Your payment was unsuccessful.">
+                You have not been charged. Please try again or choose another payment method.
               </Notice>
             </div>
           </Section>
@@ -584,9 +585,9 @@ export default function StyleguidePage() {
             </PatternPaper>
             <div className={styles.emptyText}>
               <h3 className={styles.emptyTitle}>Your wishlist is empty</h3>
-              <p className={styles.secP}>Items you add to your wishlist are kept here. Sign in to see them on any device.</p>
+              <p className={styles.secP}>Items you add to your wishlist will appear here. Sign in to access them on any device.</p>
               <div className={styles.emptyActions}>
-                <Button href="#empty-state">Shop new in</Button>
+                <Button href="#empty-state">Shop new arrivals</Button>
                 <Button variant="text" size="lg" href="#empty-state">
                   Sign in
                 </Button>

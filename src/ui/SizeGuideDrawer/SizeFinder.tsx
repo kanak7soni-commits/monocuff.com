@@ -68,7 +68,7 @@ export function SizeFinder({ system, sizes, state, onState, recommendation, leng
       <div className={styles.finderRow}>
         <div role="group" aria-labelledby={`${id}-usual`} className={styles.choice}>
           <span id={`${id}-usual`} className={styles.choiceLabel}>
-            Size you usually wear
+            Your usual size
           </span>
           <div className={styles.segments} data-count={usual.length}>
             {usual.map((option) => (
@@ -114,7 +114,7 @@ export function SizeFinder({ system, sizes, state, onState, recommendation, leng
               {length ? <span>{length}</span> : null}
             </>
           ) : (
-            <b className={styles.adviceTitle}>This shirt is sold out in every size.</b>
+            <b className={styles.adviceTitle}>This colour is sold out in all sizes.</b>
           )}
         </div>
         {recommendation && onChoose ? (

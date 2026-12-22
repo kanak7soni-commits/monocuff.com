@@ -17,7 +17,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const settings = await getSettings()
   return pageMetadata({
     title: 'Account details',
-    description: 'Your name and email address, and how we keep in touch about orders and new arrivals.',
+    description: 'Update your name, email address and communication preferences.',
     path: '/account/details',
     noIndex: true,
     siteName: settings.store.name,

@@ -47,7 +47,7 @@ export interface StaffMenuProps {
 }
 
 /**
- * Who is signed in, a link to the shop (in a new tab, so the office page stays where it was),
+ * Who is signed in, View shop (in a new tab, so the office page stays where it was),
  * Change password and Sign out. Sign out is a plain form post to /admin/sign-out: it works before
  * the page is interactive, and the full page load that follows leaves nothing of the office in
  * the browser's memory for the next person at a shared computer.
@@ -56,7 +56,7 @@ export function StaffMenu({ name, roleLabel }: StaffMenuProps) {
   return (
     <div className={styles.staff}>
       <a href="/" target="_blank" rel="noopener" className={styles.shopLink}>
-        View the shop<span className="visually-hidden"> (opens in a new tab)</span>
+        View shop<span className="visually-hidden"> (opens in a new tab)</span>
       </a>
       <p className={styles.who}>
         <span className="visually-hidden">Signed in as </span>

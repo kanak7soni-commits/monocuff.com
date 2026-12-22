@@ -125,7 +125,7 @@ test('the home page shows the real catalogue, and every link in it resolves', as
   const fabric = main.getByRole('region', { name: storyFabric!.name, exact: true })
   await expect(fabric.getByRole('img')).toHaveAttribute('alt', /\S/)
   // Under the swatch, never on it: the generated swatch says it is an illustration.
-  await expect(fabric.locator('figcaption')).toHaveText(`${storyFabric!.name}, close up. An illustration until photography is ready.`)
+  await expect(fabric.locator('figcaption')).toHaveText(`${storyFabric!.name}, close up. Image for illustration purposes only.`)
   await expect(fabric.getByText(storyFabric!.origin, { exact: true })).toBeVisible()
   await expect(fabric.getByRole('link', { name: `Shop shirts in ${storyFabric!.name} (${storyFabric!.count})` })).toHaveAttribute('href', `/fabrics/${storyFabric!.slug}`)
   await expect(fabric.getByRole('link', { name: `All fabrics (${fabricCount!.count})` })).toHaveAttribute('href', '/fabrics')
@@ -175,7 +175,7 @@ test('Shop the look asks for a size for each piece, then puts the whole look in 
   await expect(sizes).toHaveCount(2)
 
   await panel.getByRole('button', { name: 'Add both to bag' }).click()
-  await expect(panel.getByRole('alert').filter({ hasText: 'Choose a size first.' })).toHaveCount(2)
+  await expect(panel.getByRole('alert').filter({ hasText: 'Please choose a size.' })).toHaveCount(2)
   await expect(sizes.nth(0).getByRole('button').first()).toBeFocused()
   await axe(page)
 
@@ -197,15 +197,15 @@ test('a journal story reads as on the Journal board and offers its pieces', asyn
   await expect(main.getByRole('link', { name: 'Fit', exact: true })).toHaveAttribute('href', '/journal')
   // It opens with an editorial photograph (STITCHFORD.md §4.5), its photographer credited at the end
   // of its caption, so the byline names none; a photograph is no illustration.
-  await expect(main.getByText('Words by Meera Iyer.', { exact: true })).toBeVisible()
+  await expect(main.getByText('Written by Meera Iyer.', { exact: true })).toBeVisible()
   await expect(main.getByText(/Photographs by/)).toHaveCount(0)
   const hero = main.locator('figure').first()
   await expect(hero.getByRole('img', { name: 'A man in a white shirt fastening a turned-back double cuff, seen from the collar down' })).toBeVisible()
   // The 3 : 2 photograph fills a 4 : 3 frame on phones, so it is fetched an eighth wider there.
   await expect(hero.getByRole('img')).toHaveAttribute('sizes', '(min-width: 1440px) 1312px, (min-width: 768px) 92vw, 104vw')
-  await expect(hero.locator('figcaption')).toHaveText('The cuff. A full sleeve ends where the wrist meets the hand. Photograph by Caleb Oquendo.')
+  await expect(hero.locator('figcaption')).toHaveText('A man fastening the cuff of a white shirt. Photograph by Caleb Oquendo.')
   await expect(main.getByText('5-minute read').first()).toBeVisible()
-  await expect(main.locator('blockquote')).toContainText('If it sits on the edge of your shoulder, the rest usually follows.')
+  await expect(main.locator('blockquote')).toContainText('If it sits at the edge of your shoulder, the rest of the shirt is likely to fit well.')
   await expect(main.getByRole('link', { name: 'Shop the Oxford Shirt' })).toHaveAttribute('href', '/products/the-oxford-shirt')
   // Beside the words, the shirt from the front, never its back.
   await expect(main.getByRole('complementary', { name: 'The Oxford Shirt' }).locator('img')).toHaveAttribute('src', /white-front\.jpg/)
@@ -215,7 +215,7 @@ test('a journal story reads as on the Journal board and offers its pieces', asyn
   // It loads as it nears the screen.
   await drawing.scrollIntoViewIfNeeded()
   await expect.poll(() => drawing.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true)
-  await expect(drawing.locator('xpath=ancestor::figure[1]')).not.toContainText('An illustration until photography is ready.')
+  await expect(drawing.locator('xpath=ancestor::figure[1]')).not.toContainText('Image for illustration purposes only.')
 
   const shop = main.getByRole('region', { name: 'Shop the story' })
   const productSlugs = ['the-oxford-shirt', 'the-poplin-shirt', 'the-cuban-collar-shirt']
@@ -266,10 +266,10 @@ test('the fabrics show where each is woven and the pieces made in it', async ({ 
   await expect(page.getByRole('heading', { level: 1, name: 'Cotton-linen' })).toBeVisible()
   await expect(page.getByText('Bhilwara, Rajasthan', { exact: true })).toBeVisible()
   // The generated swatch says it is an illustration, under the picture.
-  await expect(page.getByRole('main').locator('figure').first().locator('figcaption')).toHaveText('Cotton-linen, close up. An illustration until photography is ready.')
+  await expect(page.getByRole('main').locator('figure').first().locator('figcaption')).toHaveText('Cotton-linen, close up. Image for illustration purposes only.')
   const made = await db<{ name: string }[]>`
     select p.name from products p join fabrics f on f.id = p.fabric_id where f.slug = 'cotton-linen' and p.status = 'active' order by p.sort`
-  const list = page.getByRole('list', { name: 'Made in cotton-linen' })
+  const list = page.getByRole('list', { name: 'Styles in cotton-linen' })
   await expect(list.getByRole('listitem')).toHaveCount(made.length)
   for (const p of made) await expect(list.getByRole('link', { name: new RegExp(`${escape(p.name)} in`) })).toBeVisible()
   await expectProfessionalCopy(page)
@@ -331,7 +331,7 @@ test('help pages list the other help pages, and an unknown page is a 404', async
   ]) {
     const response = await page.goto(href)
     expect(response?.status(), href).toBe(404)
-    await expect(page.getByRole('heading', { level: 1, name: 'We can’t find that page' }), href).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: 'Page not found' }), href).toBeVisible()
     await expect(page.locator('meta[name="robots"][content*="noindex"]').first(), href).toBeAttached()
   }
 })
@@ -414,7 +414,7 @@ test('the editorial pages keep the boards’ finishing', async ({ page }) => {
   await page.goto('/journal/how-a-shirt-should-fit', { waitUntil: 'networkidle' })
   const quote = page.locator('main blockquote p')
   await expect(quote.locator('br')).toHaveCount(1)
-  expect(await quote.evaluate((p) => (p as HTMLElement).innerText.split('\n').at(-1))).toBe('If it sits on the edge of your shoulder, the rest usually follows.')
+  expect(await quote.evaluate((p) => (p as HTMLElement).innerText.split('\n').at(-1))).toBe('If it sits at the edge of your shoulder, the rest of the shirt is likely to fit well.')
   // The house face keeps its old-style figures ("5 to 9 cm"); amounts keep lining figures.
   expect(await page.locator('main p').filter({ hasText: '5 to 9 cm' }).evaluate((p) => getComputedStyle(p).fontVariantNumeric)).not.toContain('lining')
   expect(await page.locator('main .price').first().evaluate((p) => getComputedStyle(p).fontVariantNumeric)).toContain('lining-nums')
@@ -442,8 +442,8 @@ test('the editorial pages keep the boards’ finishing', async ({ page }) => {
 
   // A photograph set aside on a house page sits beside the text that follows it from 1080 px.
   await page.goto('/about', { waitUntil: 'networkidle' })
-  const aside = page.locator('main figure').filter({ hasText: 'Shirts, folded.' })
-  const next = page.locator('main p').filter({ hasText: /^Oxford shirts for every day/ })
+  const aside = page.locator('main figure').filter({ hasText: 'Folded shirts in plain colours, stripes and checks.' })
+  const next = page.locator('main p').filter({ hasText: /^Our range includes button-down Oxford shirts/ })
   const [figureBox, textBox] = [(await aside.boundingBox())!, (await next.boundingBox())!]
   if (isPhone(page)) {
     expect(figureBox.y + figureBox.height).toBeLessThanOrEqual(textBox.y)
@@ -452,7 +452,7 @@ test('the editorial pages keep the boards’ finishing', async ({ page }) => {
     expect(figureBox.x).toBeGreaterThan(textBox.x + 300)
     expect(figureBox.y).toBeLessThan(textBox.y + 40)
     // The next heading clears the photograph.
-    const heading = (await page.getByRole('heading', { level: 2, name: 'How we choose our fabrics' }).boundingBox())!
+    const heading = (await page.getByRole('heading', { level: 2, name: 'Our fabrics' }).boundingBox())!
     expect(heading.y).toBeGreaterThan(figureBox.y + figureBox.height)
   }
 

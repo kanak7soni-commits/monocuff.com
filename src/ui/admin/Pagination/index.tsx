@@ -19,7 +19,7 @@ export interface PaginationProps {
 }
 
 /**
- * Under an office list: how many rows match ("Showing 51–100 of 312 orders", or "12 orders" on one
+ * Under an office list: how many rows match ("Showing 51 to 100 of 312 orders", or "12 orders" on one
  * page) and Previous and Next as links that keep the filters and the sort.
  */
 export function Pagination({ page, pageSize, total, path, params, noun, className }: PaginationProps) {
@@ -40,7 +40,7 @@ export function Pagination({ page, pageSize, total, path, params, noun, classNam
   return (
     <nav aria-label="Pages" className={classes}>
       <p className={styles.count}>
-        Showing {first.toLocaleString('en-IN')}–{end.toLocaleString('en-IN')} of {counted}
+        Showing {first.toLocaleString('en-IN')} to {end.toLocaleString('en-IN')} of {counted}
       </p>
       <div className={styles.links}>
         {current > 1 ? (

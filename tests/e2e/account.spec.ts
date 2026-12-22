@@ -357,7 +357,7 @@ test.describe('details and addresses', () => {
     await expect(form).toContainText('+91 98200 41873')
     // Consent is never on until the customer turns it on.
     const whatsapp = form.getByRole('switch', { name: 'Order updates on WhatsApp' })
-    const letters = form.getByRole('switch', { name: 'New shirts, once a month' })
+    const letters = form.getByRole('switch', { name: 'Join our newsletter' })
     await expect(whatsapp).toHaveAttribute('aria-checked', 'false')
     await expect(letters).toHaveAttribute('aria-checked', 'false')
     await check(page)
@@ -382,7 +382,7 @@ test.describe('details and addresses', () => {
     await page.reload()
     await expect(form.getByRole('textbox', { name: 'Full name' })).toHaveValue('Ananya S. Rao')
     await expect(form.getByRole('switch', { name: 'Order updates on WhatsApp' })).toHaveAttribute('aria-checked', 'true')
-    await expect(form.getByRole('switch', { name: 'New shirts, once a month' })).toHaveAttribute('aria-checked', 'true')
+    await expect(form.getByRole('switch', { name: 'Join our newsletter' })).toHaveAttribute('aria-checked', 'true')
     await page.goto('/account')
     await expect(page.getByRole('heading', { level: 1, name: 'Hello, Ananya' })).toBeVisible()
     await resetAnanya()
@@ -491,14 +491,14 @@ test.describe('privacy', () => {
     // Answered with a real 404 before anything renders: the same as an order that does not exist.
     const order = await page.goto('/account/orders/SF-0396')
     expect(order?.status()).toBe(404)
-    await expect(page.getByRole('heading', { level: 1, name: 'We can’t find that page' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: 'Page not found' })).toBeVisible()
     await expect(main(page)).not.toContainText('Denim Shirt')
     await expect(main(page)).not.toContainText('4821')
     expect(await page.content()).not.toContain('77312045881')
 
     const ret = await page.goto('/account/orders/SF-0371/return')
     expect(ret?.status()).toBe(404)
-    await expect(page.getByRole('heading', { level: 1, name: 'We can’t find that page' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: 'Page not found' })).toBeVisible()
     await expect(main(page)).not.toContainText('Seersucker')
     expect((await page.goto('/account/orders/SF-9999'))?.status()).toBe(404)
 

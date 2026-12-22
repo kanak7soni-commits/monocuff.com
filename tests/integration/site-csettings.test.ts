@@ -427,7 +427,7 @@ describe('what checkout showed is what is charged', () => {
     const [stock, count] = [await stockOf(id), await orderCount()]
     const refused = await placeOrder(checkout({ method: 'cod' }, { deliveryMethod: 'express', expected: before }))
     const now = before.total - 149_00 + 1_500_00
-    expect(refused).toEqual({ ok: false, message: `Your total is now ${formatINR(now)}. No money has been taken. Please check your order and place it again.`, changed: { total: now } })
+    expect(refused).toEqual({ ok: false, message: `Your total is now ${formatINR(now)}. You have not been charged. Please review your order and place it again.`, changed: { total: now } })
     expect(await stockOf(id)).toBe(stock)
     expect(await orderCount()).toBe(count)
 
@@ -462,7 +462,7 @@ describe('what checkout showed is what is charged', () => {
     const line = (await getCart()).lines[0]!
     expect((await setLineQuantity(line.id, 2)).ok).toBe(true)
     const refused = await placeOrder(checkout({ method: 'card' }, { expected: before }))
-    expect(refused).toMatchObject({ ok: false, message: 'Your bag has changed. Please check it and place your order again.', changed: { lines: true } })
+    expect(refused).toMatchObject({ ok: false, message: 'Your bag has changed. Please review it and place your order again.', changed: { lines: true } })
     // The same total with another size: still the bag the page did not show.
     await bagWith('the-oxford-shirt', 'L')
     const eight = await shown()
@@ -476,7 +476,7 @@ describe('what checkout showed is what is charged', () => {
     const before = await shown('standard', 'cod')
     expect((await saveSettings('owner', 'policies', { codMaxOrder: '1,000' })).ok).toBe(true)
     const count = await orderCount()
-    expect(await placeOrder(checkout({ method: 'cod' }, { expected: before }))).toMatchObject({ ok: false, fieldErrors: { payment: 'Not available on orders above ₹1,000.' } })
+    expect(await placeOrder(checkout({ method: 'cod' }, { expected: before }))).toMatchObject({ ok: false, fieldErrors: { payment: 'Cash on delivery is not available on orders above ₹1,000. Please choose another payment method.' } })
     expect(await orderCount()).toBe(count)
   })
 })
@@ -488,7 +488,7 @@ describe('the shop follows the settings at once', () => {
     await bagWith('the-linen-shirt', 'S')
     expect((await getCart()).totals.codAvailable).toBe(false)
     const refused = await placeOrder(checkout({ method: 'cod' }))
-    expect(refused).toMatchObject({ ok: false, message: 'Cash on delivery is not available on orders above ₹1,000.' })
+    expect(refused).toMatchObject({ ok: false, message: 'Cash on delivery is not available on orders above ₹1,000. Please choose another payment method.' })
 
     expect((await saveSettings('owner', 'policies', { codMaxOrder: '1,500' })).ok).toBe(true)
     expect((await getShopRules()).codMaxOrder).toBe(1_500_00)
@@ -499,7 +499,7 @@ describe('the shop follows the settings at once', () => {
     // Back to ₹1,000: refused again.
     expect((await saveSettings('owner', 'policies', { codMaxOrder: '1,000' })).ok).toBe(true)
     await bagWith('the-linen-shirt', 'M')
-    expect(await placeOrder(checkout({ method: 'cod' }))).toMatchObject({ ok: false, fieldErrors: { payment: 'Not available on orders above ₹1,000.' } })
+    expect(await placeOrder(checkout({ method: 'cod' }))).toMatchObject({ ok: false, fieldErrors: { payment: 'Cash on delivery is not available on orders above ₹1,000. Please choose another payment method.' } })
   })
 
   it('follows the UPI limit, and takes no EMI whatever the settings say', async () => {
@@ -509,12 +509,12 @@ describe('the shop follows the settings at once', () => {
     const cart = await getCart()
     expect(cart.totals.upiAvailable).toBe(false)
     expect(cart.totals).not.toHaveProperty('emiFrom')
-    expect(await placeOrder(checkout({ method: 'upi', flow: 'qr' }))).toMatchObject({ ok: false, fieldErrors: { payment: 'UPI is available on orders up to ₹1,000.' } })
+    expect(await placeOrder(checkout({ method: 'upi', flow: 'qr' }))).toMatchObject({ ok: false, fieldErrors: { payment: 'UPI is available on orders up to ₹1,000. Please choose another payment method.' } })
     // EMI terms in the form (an older screen's fields) are not settings: nothing offers EMI.
     expect((await saveSettings('owner', 'policies', { emiMinOrder: '1,000', emiNoCostMonths: '3' })).ok).toBe(true)
     expect(await getSettings().then((s) => Object.keys(s.policies).filter((key) => /emi/i.test(key)))).toEqual([])
     const before = await db.select({ id: orders.id }).from(orders)
-    expect(await placeOrder(checkout({ method: 'emi', bank: 'HDFC Bank', months: 3 }))).toMatchObject({ ok: false, fieldErrors: { 'payment.method': 'Choose how you would like to pay.' } })
+    expect(await placeOrder(checkout({ method: 'emi', bank: 'HDFC Bank', months: 3 }))).toMatchObject({ ok: false, fieldErrors: { 'payment.method': 'Choose a payment method.' } })
     expect(await db.select({ id: orders.id }).from(orders)).toHaveLength(before.length)
     expect((await placeOrder(checkout({ method: 'card' }))).ok).toBe(true)
   })
@@ -524,8 +524,8 @@ describe('the shop follows the settings at once', () => {
     const count = (await db.select({ id: orders.id }).from(orders)).length
     expect(await placeOrder(checkout({ method: 'upi', flow: 'qr' }, { deliveryMethod: 'express' }))).toEqual({
       ok: false,
-      message: 'Express delivery is not offered at the moment.',
-      fieldErrors: { deliveryMethod: 'Choose standard delivery.' },
+      message: 'Express delivery is currently unavailable.',
+      fieldErrors: { deliveryMethod: 'Express delivery is currently unavailable. Please choose standard delivery.' },
     })
     expect(await db.select({ id: orders.id }).from(orders)).toHaveLength(count)
     // Neither the PIN check nor checkout offers it.
@@ -614,7 +614,7 @@ describe('the shop follows the settings at once', () => {
     const ahmedabad = { fullName: 'Meera Iyer', pin: '380015', line1: '4 Law Garden', line2: 'Ellisbridge', landmark: '', city: 'Ahmedabad', stateCode: '24' }
     expect(await placeOrder(checkout({ method: 'cod' }, { address: ahmedabad, deliveryMethod: 'express' }))).toMatchObject({
       ok: false,
-      fieldErrors: { deliveryMethod: 'Express delivery is available in Mumbai, Delhi NCR and Bengaluru.' },
+      fieldErrors: { deliveryMethod: 'Express delivery is available in Mumbai, Delhi NCR and Bengaluru. Please choose standard delivery for this PIN code.' },
     })
 
     const { fields } = await fieldsOf('delivery')

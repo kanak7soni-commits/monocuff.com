@@ -21,11 +21,11 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
 }
 
 /**
- * /admin/orders/SF-0421: one order. The next step is the page's one primary action (Mark packed,
- * Mark shipped, Add tracking update, Mark delivered); cancelling and refunding are offered to
- * managers and owners. Below: the items with HSN and GST, the delivery and its tracking as the
- * customer sees it, payments with their events and refunds, returns, the customer and addresses,
- * the messages the customer was sent, internal notes and the audit trail.
+ * /admin/orders/SF-0421: one order. The next step is the page's one primary action (Mark as packed,
+ * Mark as shipped, Add tracking update, Mark as delivered); cancelling and refunding are offered to
+ * managers and owners. Below: the items with HSN and GST, the delivery and the tracking shown to the
+ * customer, payments with their events and refunds, returns, the customer and addresses, the
+ * messages to the customer, internal notes and the audit trail.
  */
 export default function OrderPage({ params }: { params: Params }) {
   return (

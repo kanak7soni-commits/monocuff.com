@@ -7,8 +7,10 @@
 
 import { hourLabel } from '@/content/facts'
 import type { CareInstruction } from '@/server/db/schema'
+import { nameInSentence } from './listing'
 import { formatINR } from './money'
 import { totals } from './pricing'
+import { cashOnDeliveryPhrase, deliveryChargesPhrase } from './product-display'
 import { shopRules } from './shop-rules'
 import type { SiteSettings } from './site/settings'
 import { SHIRT_INDIAN_SIZES, type SizeSystem } from './sizes'
@@ -23,11 +25,13 @@ export function madeInLabel(country: string): string {
 }
 
 /**
- * What the garment is called in the size guide ("Shirt, laid flat") and in policy sentences: every
- * product sized as a shirt, or in a shirt category ("linen-shirts", or a new "kurta-shirts"), is a
- * shirt; anything else the owner adds is a garment.
+ * What the garment is called in the size guide ("Shirt measurements, laid flat") and in policy
+ * sentences: a product in a T-shirt category ("t-shirts") is a T-shirt; every other product sized
+ * as a shirt, or in a shirt category ("linen-shirts", or a new "kurta-shirts"), is a shirt;
+ * anything else the owner adds is a garment.
  */
 export function garmentWord(categorySlug: string, sizeSystem: SizeSystem): string {
+  if (/(^|-)t-shirts?\b/.test(categorySlug)) return 'T-shirt'
   return sizeSystem === 'shirt' || /shirt/.test(categorySlug) ? 'Shirt' : 'Garment'
 }
 
@@ -89,7 +93,7 @@ export interface ColourGallery<T> {
 /**
  * The photographs for a colour: its own (with any not tied to a colour, such as the drawing), or,
  * when it has none, those of the first colour that has. `shownColourId` then names the colour
- * photographed, so the page can say "Photographed in Ink."
+ * photographed, so the page can say "Shown in Ink."
  */
 export function galleryForColour<T extends ColouredImage>(
   images: readonly T[],
@@ -130,7 +134,7 @@ export function leadPhotographs<T extends ColouredImage>(
 
 /**
  * Adds the model's height and size to the first photograph's caption, as the Product board does
- * ("From the front. The model is 5 ft 10 in (177 cm) and wears size S.").
+ * ("Front view. The model is 5 ft 10 in (177 cm) and wears size S.").
  */
 export function withModelNote<T extends { role?: string | null; caption?: string | null }>(
   images: readonly T[],
@@ -145,7 +149,7 @@ export function withModelNote<T extends { role?: string | null; caption?: string
 
 /**
  * Ends the caption of each colour's main photograph that is a generated stand-in with `note`
- * ("An illustration until photography is ready.", STITCHFORD.md §2.7), so the gallery says so under
+ * ("Image for illustration purposes only.", STITCHFORD.md §2.7), so the gallery says so under
  * the first frame of whichever colour is chosen; the other views of a colour are the same kind of
  * picture and are not captioned again. `isIllustration` tells a stand-in from a photograph.
  */
@@ -167,49 +171,46 @@ export function netQuantity(): string {
 /**
  * The common or generic name of the goods, which "Product details" declares under the Legal
  * Metrology rules beside the product's own name (a name such as "The Striped Oxford" does not say
- * what it is): "Men’s shirt" for a men's piece, the garment word otherwise.
+ * what it is): "Men’s shirt" or "Men’s T-shirt" for a men's piece, the garment word otherwise.
  */
 export function genericName(side: 'women' | 'men' | 'unisex', garment: string): string {
-  return side === 'men' ? `Men’s ${garment.toLowerCase()}` : garment
+  return side === 'men' ? `Men’s ${nameInSentence(garment)}` : garment
 }
 
 /**
  * The sizes a product is sold in, for "Product details" (the Legal Metrology rules count a garment's
- * size among its declarations): "S (38), M (40), L (42), XL (44), XXL (46) and 3XL (48), named for the
- * chest in inches", each with the Indian size where the chart has one; "One size" when there is
- * nothing to choose.
+ * size among its declarations): "S (38), M (40), L (42), XL (44), XXL (46) and 3XL (48). The number in
+ * brackets is the chest size in inches.", each with the Indian size where the chart has one; "One
+ * size" when there is nothing to choose.
  */
 export function sizesDeclaration(system: SizeSystem, sizes: readonly string[]): string {
   if (system === 'one-size' || sizes.length === 0) return 'One size'
   const named = sizes.map((size) => (SHIRT_INDIAN_SIZES[size] ? `${size} (${SHIRT_INDIAN_SIZES[size]})` : size))
   const list = named.length === 1 ? named[0]! : `${named.slice(0, -1).join(', ')} and ${named.at(-1)}`
-  return sizes.some((size) => SHIRT_INDIAN_SIZES[size]) ? `${list}, named for the chest in inches` : list
+  return sizes.some((size) => SHIRT_INDIAN_SIZES[size]) ? `${list}. The number in brackets is the chest size in inches.` : list
 }
 
 /**
  * "Delivery & returns", as on the Product board: what delivery costs (free from the threshold, the
  * standard fee below it) and how long it takes, express while it is offered, free returns with the
- * refund window, and whether cash on delivery is offered at this price, with its fee. Every figure is
- * the store's live settings (Settings, Policies and Delivery); whether one piece can be paid in cash
- * is worked out by totals(), as checkout does.
+ * refund window, and whether cash on delivery is offered at this price, with its fee. The delivery
+ * charge and cash on delivery are worded as the help pages word them (src/lib/product-display.ts).
+ * Every figure is the store's live settings (Settings, Policies and Delivery); whether one piece can
+ * be paid in cash is worked out by totals(), as checkout does.
  */
 export function deliveryParagraphs(price: number, garment: string, settings: Pick<SiteSettings, 'policies' | 'delivery' | 'contact'>): string[] {
   const { policies, delivery } = settings
   const days = delivery.standardDays
-  const piece = garment === 'Garment' ? 'it' : `the ${garment.toLowerCase()}`
-  const codMax = formatINR(policies.codMaxOrder)
+  const piece = garment === 'Garment' ? 'the item' : `the ${nameInSentence(garment)}`
   const one = totals([{ unitPrice: price, quantity: 1, gstRule: { kind: 'apparel' } }], shopRules(settings))
-  const cost =
-    policies.standardFee > 0 && policies.freeDeliveryFrom > 0
-      ? `Free delivery on orders of ${formatINR(policies.freeDeliveryFrom)} or more, and ${formatINR(policies.standardFee)} on smaller orders.`
-      : 'Free delivery across India.'
   const express = policies.expressOn
     ? ` Express next-day delivery is available in ${delivery.expressCities} for ${formatINR(policies.expressFee)} when you order by ${hourLabel(policies.expressCutoffHour)}.`
     : ''
-  const fee = policies.codFee > 0 ? `, for a fee of ${formatINR(policies.codFee)}` : ''
+  // A limit of ₹0 is cash on delivery switched off, which the phrase says; "above ₹0" would read oddly.
+  const cash = one.codAvailable || policies.codMaxOrder <= 0
   return [
-    `${cost} We deliver in ${days.metro} to ${days.rest} working days from dispatch to most PIN codes.${express}`,
-    `Free returns within ${policies.returnDays} days, with doorstep pickup. We refund to your original payment method within ${policies.promises.refundWindow} of receiving ${piece}.`,
-    one.codAvailable ? `Cash on delivery is available on orders up to ${codMax}${fee}.` : `Cash on delivery is not available on orders above ${codMax}.`,
+    `Standard delivery is ${deliveryChargesPhrase(policies)}. Orders are dispatched on the next working day. Delivery to most PIN codes takes ${days.metro} to ${days.rest} working days from dispatch.${express}`,
+    `Free returns within ${policies.returnDays} days, with doorstep pickup. Refunds are made to your original payment method within ${policies.promises.refundWindow} after we receive ${piece}.`,
+    cash ? `${cashOnDeliveryPhrase(policies)}.` : `Cash on delivery is not available on orders above ${formatINR(policies.codMaxOrder)}.`,
   ]
 }

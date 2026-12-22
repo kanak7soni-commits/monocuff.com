@@ -155,7 +155,7 @@ export function OrderSummary<L extends SummaryLine>({
               Add <Price amount={totals.freeDeliveryShortfall} size="sm" className={styles.inline} /> more for free delivery.
             </>
           ) : totals.itemCount > 0 && totals.deliveryFee === 0 ? (
-            <span className="visually-hidden">Delivery is free.</span>
+            <span className="visually-hidden">Your order qualifies for free delivery.</span>
           ) : null}
         </p>
       ) : null}

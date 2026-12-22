@@ -15,7 +15,7 @@ import { otherHouseFaceClasses } from '@/theme/house-faces'
 
 /**
  * The site's defaults from the store's live settings (Settings, Store details): the description,
- * the title of a page without its own ("Stitchford: men’s shirts", in the wording for
+ * the title of a page without its own ("Stitchford: men’s clothing", in the wording for
  * the sides open now) and the title template ("Delivery | Stitchford").
  */
 export async function generateMetadata(): Promise<Metadata> {

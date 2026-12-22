@@ -63,55 +63,56 @@ function standardTimes(s: SiteSettings): string {
 const mailLink = (email: string) => `[${email}](mailto:${email})`
 
 /*
- * Who the shop sells to and what it sells. The shop sells men's shirts only (STITCHFORD.md §3) and
- * nothing in the office can open women, so these no longer follow the stored sides; they stay
- * facts so that pages an owner has written with them keep reading well.
+ * Who the shop sells to and what it sells. The shop sells men's clothing only (STITCHFORD.md §3) and
+ * nothing in the office can open women's, so these no longer follow the stored sides; they stay
+ * facts so that pages an owner has written with them keep reading well. "Clothing", not "shirts":
+ * the words stay true when the shop adds another product type (STITCHFORD.md §1).
  */
 const sidesPhrase = () => 'men'
-const clothingPhrase = () => 'men’s shirts'
+const clothingPhrase = () => 'men’s clothing'
 
 export const FACTS = [
   // Store
-  { name: 'name', label: 'Store name', description: 'The store’s name as customers read it.', group: 'Store', compute: (s) => s.store.name },
-  { name: 'season', label: 'Season', description: 'The season on sale now, for example Winter 2026.', group: 'Store', compute: (s) => s.store.season },
+  { name: 'name', label: 'Store name', description: 'The store’s name, as customers see it.', group: 'Store', compute: (s) => s.store.name },
+  { name: 'season', label: 'Season', description: 'The current season, for example Winter 2026.', group: 'Store', compute: (s) => s.store.season },
 
-  // The shop: men's shirts (STITCHFORD.md §3)
-  { name: 'sidesPhrase', label: 'Who we dress', description: 'Who the shop sells to: men. For example: Shirts for men, made in India.', group: 'Shop', compute: sidesPhrase },
-  { name: 'clothingPhrase', label: 'What we sell', description: 'What the shop sells: men’s shirts. For example: We make men’s shirts for the office and the weekend.', group: 'Shop', compute: clothingPhrase },
+  // The shop: men's clothing (STITCHFORD.md §1, §3)
+  { name: 'sidesPhrase', label: 'Who we sell to', description: 'Who the shop sells to, for example “Clothing for men, made in India”.', group: 'Shop', compute: sidesPhrase },
+  { name: 'clothingPhrase', label: 'What we sell', description: 'What the shop sells, for example “Shop men’s clothing for work and the weekend”.', group: 'Shop', compute: clothingPhrase },
 
   // Contact and legal
   { name: 'legalName', label: 'Legal name', description: 'The company’s registered name, for terms and invoices.', group: 'Contact', compute: (s) => s.contact.legalName },
   { name: 'registeredOffice', label: 'Registered office', description: 'The company’s registered address.', group: 'Contact', compute: (s) => s.contact.registeredOffice },
   { name: 'gstin', label: 'GSTIN', description: 'The company’s GST number.', group: 'Contact', compute: (s) => s.contact.gstin },
-  { name: 'homeState', label: 'Home state', description: 'The state the store is registered in, from the GSTIN.', group: 'Contact', compute: homeState },
-  { name: 'phone', label: 'Telephone number', description: 'Customer care’s number, as written.', group: 'Contact', compute: (s) => s.contact.clientServices.phone },
-  { name: 'phoneHref', label: 'Telephone address', description: 'The address a call link opens, for [Call us](…).', group: 'Contact', address: 'href', compute: (s) => telHref(s.contact.clientServices.phone) },
-  { name: 'phoneLink', label: 'Telephone link', description: 'The number as a link that starts a call.', group: 'Contact', link: true, compute: (s) => `[${s.contact.clientServices.phone}](${telHref(s.contact.clientServices.phone)})` },
-  { name: 'whatsappHref', label: 'WhatsApp address', description: 'The address a WhatsApp link opens, for [WhatsApp](…).', group: 'Contact', address: 'href', compute: (s) => whatsappHref(s.contact.clientServices.phone) },
-  { name: 'email', label: 'Email address', description: 'Customer care’s email address, as written.', group: 'Contact', address: 'mailto', compute: (s) => s.contact.clientServices.email },
-  { name: 'emailLink', label: 'Email link', description: 'The email address as a link that opens an email.', group: 'Contact', link: true, compute: (s) => mailLink(s.contact.clientServices.email) },
-  { name: 'hours', label: 'Opening hours', description: 'When customer care answers, for example Monday to Saturday, 10 am to 7 pm IST.', group: 'Contact', compute: (s) => s.contact.clientServices.hours },
+  { name: 'homeState', label: 'Home state', description: 'The state in which the company is registered, taken from the GSTIN.', group: 'Contact', compute: homeState },
+  { name: 'phone', label: 'Telephone number', description: 'The customer care telephone number, as text.', group: 'Contact', compute: (s) => s.contact.clientServices.phone },
+  { name: 'phoneHref', label: 'Telephone address', description: 'The address to use in a link that starts a call, for example [Call us](…).', group: 'Contact', address: 'href', compute: (s) => telHref(s.contact.clientServices.phone) },
+  { name: 'phoneLink', label: 'Telephone link', description: 'The customer care telephone number, as a link that starts a call.', group: 'Contact', link: true, compute: (s) => `[${s.contact.clientServices.phone}](${telHref(s.contact.clientServices.phone)})` },
+  { name: 'whatsappHref', label: 'WhatsApp address', description: 'The address to use in a link that opens a WhatsApp chat, for example [Chat with us](…).', group: 'Contact', address: 'href', compute: (s) => whatsappHref(s.contact.clientServices.phone) },
+  { name: 'email', label: 'Email address', description: 'The customer care email address, as text.', group: 'Contact', address: 'mailto', compute: (s) => s.contact.clientServices.email },
+  { name: 'emailLink', label: 'Email link', description: 'The customer care email address, as a link that opens a new email.', group: 'Contact', link: true, compute: (s) => mailLink(s.contact.clientServices.email) },
+  { name: 'hours', label: 'Opening hours', description: 'When customer care is available, for example Monday to Saturday, 10 am to 7 pm IST.', group: 'Contact', compute: (s) => s.contact.clientServices.hours },
   { name: 'grievanceName', label: 'Grievance Officer', description: 'The Grievance Officer’s name.', group: 'Contact', compute: (s) => s.contact.grievanceOfficer.name },
-  { name: 'grievanceEmailLink', label: 'Grievance Officer’s email link', description: 'The Grievance Officer’s email address as a link.', group: 'Contact', link: true, compute: (s) => mailLink(s.contact.grievanceOfficer.email) },
-  { name: 'grievancePhoneLink', label: 'Grievance Officer’s telephone link', description: 'The Grievance Officer’s number as a link that starts a call.', group: 'Contact', link: true, compute: (s) => `[${s.contact.grievanceOfficer.phone}](${telHref(s.contact.grievanceOfficer.phone)})` },
-  { name: 'sessionCookie', label: 'Bag and sign-in cookie', description: 'The name of the cookie that keeps the bag and sign-in (fixed by the site).', group: 'Contact', compute: () => store.storageKeys.session },
-  { name: 'sideCookie', label: 'Side cookie', description: 'The name of the cookie that remembers the side last browsed (fixed by the site). The shop sells men only, so it is not set.', group: 'Contact', compute: () => store.storageKeys.side },
+  { name: 'grievanceEmailLink', label: 'Grievance Officer’s email link', description: 'The Grievance Officer’s email address, as a link that opens a new email.', group: 'Contact', link: true, compute: (s) => mailLink(s.contact.grievanceOfficer.email) },
+  { name: 'grievancePhoneLink', label: 'Grievance Officer’s telephone link', description: 'The Grievance Officer’s telephone number, as a link that starts a call.', group: 'Contact', link: true, compute: (s) => `[${s.contact.grievanceOfficer.phone}](${telHref(s.contact.grievanceOfficer.phone)})` },
+  { name: 'sessionCookie', label: 'Bag and sign-in cookie', description: 'The name of the cookie that remembers a customer’s bag and sign-in. It cannot be changed.', group: 'Contact', compute: () => store.storageKeys.session },
+  { name: 'sideCookie', label: 'Department cookie', description: 'The name of the cookie that remembers the department last viewed. The shop has one department, so this cookie is not in use.', group: 'Contact', compute: () => store.storageKeys.side },
 
   // Policies: the money rules (STITCHFORD.md §5) and the return window
-  { name: 'returnDays', label: 'Days to return', description: 'How many days after delivery an item can be returned or exchanged.', group: 'Policies', compute: (s) => String(s.policies.returnDays) },
-  { name: 'freeDeliveryFrom', label: 'Free delivery from', description: 'Standard delivery is free on orders of this much or more (the shirts after any discount), for example ₹999.', group: 'Policies', amount: true, compute: (s) => formatINR(s.policies.freeDeliveryFrom) },
-  { name: 'deliveryFee', label: 'Standard delivery fee', description: 'What standard delivery costs on a smaller order, for example ₹79.', group: 'Policies', amount: true, compute: (s) => formatINR(s.policies.standardFee) },
-  { name: 'freeDeliveryPromise', label: 'Free delivery, in words', description: 'Free delivery on orders of ₹999 or more, or Free delivery across India while standard delivery costs nothing: to start a sentence.', group: 'Policies', amount: true, compute: (s) => freeDeliveryPhrase(s.policies) },
-  { name: 'deliveryCharges', label: 'What standard delivery costs, in words', description: 'free on orders of ₹999 or more, and ₹79 below that, or free on every order while standard delivery costs nothing: for “Standard delivery is …”.', group: 'Policies', amount: true, compute: (s) => deliveryChargesPhrase(s.policies) },
-  { name: 'expressFee', label: 'Express delivery fee', description: 'The price of next-day express delivery, while it is offered.', group: 'Policies', amount: true, express: true, compute: (s) => formatINR(s.policies.expressFee) },
-  { name: 'expressCutoff', label: 'Express cut-off time', description: 'Express orders placed before this time go out the same day, for example 1 pm.', group: 'Policies', express: true, compute: (s) => hourLabel(s.policies.expressCutoffHour) },
-  { name: 'upiMax', label: 'UPI limit', description: 'The largest payment by UPI.', group: 'Policies', amount: true, compute: (s) => formatINR(s.policies.upiMaxPerTransaction) },
-  { name: 'codMax', label: 'Cash on delivery limit', description: 'The largest order paid in cash on delivery: the shirts and the delivery, without the fee for paying in cash.', group: 'Policies', amount: true, compute: (s) => formatINR(s.policies.codMaxOrder) },
-  { name: 'codFee', label: 'Cash on delivery fee', description: 'What paying in cash on delivery adds to an order, for example ₹49.', group: 'Policies', amount: true, compute: (s) => formatINR(s.policies.codFee) },
+  { name: 'returnDays', label: 'Days to return', description: 'The number of days after delivery within which an item can be returned or exchanged.', group: 'Policies', compute: (s) => String(s.policies.returnDays) },
+  { name: 'freeDeliveryFrom', label: 'Free delivery from', description: 'The order value from which standard delivery is free, after any discount, for example ₹999.', group: 'Policies', amount: true, compute: (s) => formatINR(s.policies.freeDeliveryFrom) },
+  { name: 'deliveryFee', label: 'Standard delivery fee', description: 'The fee for standard delivery on orders below the free delivery amount, for example ₹79.', group: 'Policies', amount: true, compute: (s) => formatINR(s.policies.standardFee) },
+  { name: 'freeDeliveryPromise', label: 'Free delivery wording', description: 'A phrase to start a sentence, for example “Free delivery on orders of ₹999 or more”, or “Free delivery across India” when standard delivery is free on every order.', group: 'Policies', amount: true, compute: (s) => freeDeliveryPhrase(s.policies) },
+  { name: 'deliveryCharges', label: 'Delivery charges wording', description: 'A phrase to complete “Standard delivery is …”, for example “free on orders of ₹999 or more, and ₹79 below that”, or “free on every order” when there is no delivery fee.', group: 'Policies', amount: true, compute: (s) => deliveryChargesPhrase(s.policies) },
+  { name: 'expressFee', label: 'Express delivery fee', description: 'The fee for next-day express delivery, when it is offered.', group: 'Policies', amount: true, express: true, compute: (s) => formatINR(s.policies.expressFee) },
+  { name: 'expressCutoff', label: 'Express cut-off time', description: 'Express orders placed before this time are dispatched the same day, for example 1 pm.', group: 'Policies', express: true, compute: (s) => hourLabel(s.policies.expressCutoffHour) },
+  { name: 'upiMax', label: 'UPI limit', description: 'The maximum payment accepted by UPI, for example ₹1,00,000.', group: 'Policies', amount: true, compute: (s) => formatINR(s.policies.upiMaxPerTransaction) },
+  { name: 'codMax', label: 'Cash on delivery limit', description: 'The maximum order value for cash on delivery, for example ₹3,000. It includes delivery, but not the cash on delivery fee.', group: 'Policies', amount: true, compute: (s) => formatINR(s.policies.codMaxOrder) },
+  { name: 'codFee', label: 'Cash on delivery fee', description: 'The fee added to cash on delivery orders, for example ₹49.', group: 'Policies', amount: true, compute: (s) => formatINR(s.policies.codFee) },
   {
     name: 'cashOnDelivery',
-    label: 'Cash on delivery, in words',
-    description: 'Cash on delivery is available on orders up to ₹3,000, for a fee of ₹49; or Cash on delivery is free on orders up to ₹3,000 while its fee is ₹0: to start a sentence.',
+    label: 'Cash on delivery wording',
+    description: 'A phrase to start a sentence, for example “Cash on delivery is available on orders up to ₹3,000, for a fee of ₹49”, or “Cash on delivery is free on orders up to ₹3,000” when there is no fee.',
     group: 'Policies',
     amount: true,
     compute: (s) => cashOnDeliveryPhrase(s.policies),
@@ -119,32 +120,32 @@ export const FACTS = [
 
 
   // Service promises
-  { name: 'returnCheckDays', label: 'Days to check a return', description: 'Working days to check a returned item once it reaches us.', group: 'Service promises', compute: (s) => String(s.policies.promises.returnCheckDays) },
-  { name: 'refundWindow', label: 'Refund time', description: 'How long a refund to a card or bank takes, for example 5 to 7 working days.', group: 'Service promises', compute: (s) => s.policies.promises.refundWindow },
-  { name: 'fastRefundWindow', label: 'Refund time to UPI', description: 'How long a refund to UPI takes, for example 3 working days.', group: 'Service promises', compute: (s) => s.policies.promises.fastRefundWindow },
-  { name: 'whatsappReply', label: 'WhatsApp reply time', description: 'How soon we reply on WhatsApp, for example within the hour during opening times.', group: 'Service promises', compute: (s) => s.policies.promises.whatsappReply },
-  { name: 'emailReply', label: 'Email reply time', description: 'How soon we reply to an email, for example within one working day.', group: 'Service promises', compute: (s) => s.policies.promises.emailReply },
+  { name: 'returnCheckDays', label: 'Days to check a return', description: 'The number of working days to check a returned item after we receive it.', group: 'Service promises', compute: (s) => String(s.policies.promises.returnCheckDays) },
+  { name: 'refundWindow', label: 'Refund time to cards and banks', description: 'How long a refund to a card or bank account takes, for example 5 to 7 working days.', group: 'Service promises', compute: (s) => s.policies.promises.refundWindow },
+  { name: 'fastRefundWindow', label: 'Refund time to UPI', description: 'How long a refund by UPI takes, for example 3 working days.', group: 'Service promises', compute: (s) => s.policies.promises.fastRefundWindow },
+  { name: 'whatsappReply', label: 'WhatsApp reply time', description: 'How soon we reply on WhatsApp, for example within one hour during opening hours.', group: 'Service promises', compute: (s) => s.policies.promises.whatsappReply },
+  { name: 'emailReply', label: 'Email reply time', description: 'How soon we reply to emails, for example within one working day.', group: 'Service promises', compute: (s) => s.policies.promises.emailReply },
 
-  { name: 'pickupHours', label: 'Pickup hours', description: 'When couriers collect returns, for example between 10 am and 6 pm.', group: 'Service promises', compute: (s) => s.policies.promises.pickupHours },
-  { name: 'selfShipCap', label: 'Courier charge we repay', description: 'The most we repay for sending a return yourself.', group: 'Service promises', amount: true, compute: (s) => formatINR(s.policies.promises.selfShipCap) },
-  { name: 'damageReportHours', label: 'Hours to report damage', description: 'How many hours after delivery damage or a wrong item can be reported.', group: 'Service promises', compute: (s) => String(s.policies.promises.damageReportHours) },
-  { name: 'faultMonths', label: 'Months faults are covered', description: 'How many months after delivery an item with a fault in the making is replaced or refunded.', group: 'Service promises', compute: (s) => String(s.policies.promises.faultMonths) },
+  { name: 'pickupHours', label: 'Pickup hours', description: 'When the courier collects returns, for example between 10 am and 6 pm.', group: 'Service promises', compute: (s) => s.policies.promises.pickupHours },
+  { name: 'selfShipCap', label: 'Courier charge reimbursed', description: 'The maximum amount we reimburse when a customer sends a return by courier, for example ₹500.', group: 'Service promises', amount: true, compute: (s) => formatINR(s.policies.promises.selfShipCap) },
+  { name: 'damageReportHours', label: 'Hours to report damage', description: 'The number of hours after delivery within which a damaged, faulty or incorrect item can be reported.', group: 'Service promises', compute: (s) => String(s.policies.promises.damageReportHours) },
+  { name: 'faultMonths', label: 'Months defects are covered', description: 'The number of months after delivery during which an item with a manufacturing defect is replaced or refunded.', group: 'Service promises', compute: (s) => String(s.policies.promises.faultMonths) },
 
-  { name: 'deliveryAttempts', label: 'Delivery attempts', description: 'How many times the courier tries to deliver.', group: 'Service promises', compute: (s) => String(s.policies.promises.deliveryAttempts) },
-  { name: 'accessibilityReplyDays', label: 'Days to reply about accessibility', description: 'Working days to answer an accessibility report.', group: 'Service promises', compute: (s) => String(s.policies.promises.accessibilityReplyDays) },
-  { name: 'inactiveAccountYears', label: 'Years before an unused account is deleted', description: 'Years without a sign-in or order before an account is deleted.', group: 'Service promises', compute: (s) => String(s.policies.promises.inactiveAccountYears) },
+  { name: 'deliveryAttempts', label: 'Delivery attempts', description: 'The number of times the courier attempts delivery before the parcel is returned to us.', group: 'Service promises', compute: (s) => String(s.policies.promises.deliveryAttempts) },
+  { name: 'accessibilityReplyDays', label: 'Days to reply about accessibility', description: 'The number of working days to reply to an accessibility report.', group: 'Service promises', compute: (s) => String(s.policies.promises.accessibilityReplyDays) },
+  { name: 'inactiveAccountYears', label: 'Years before an inactive account is deleted', description: 'The number of years without a sign-in or an order after which an account is deleted.', group: 'Service promises', compute: (s) => String(s.policies.promises.inactiveAccountYears) },
 
   // Delivery
-  { name: 'carrier', label: 'Courier', description: 'The courier that delivers and collects returns.', group: 'Delivery', compute: (s) => s.delivery.carrier },
-  { name: 'expressCities', label: 'Express cities', description: 'The cities the express PIN codes cover, for example Mumbai, Delhi NCR and Bengaluru: standard delivery reaches them soonest, and express goes there while it is offered.', group: 'Delivery', compute: (s) => s.delivery.expressCities },
-  { name: 'standardDaysMetro', label: 'Days to the express cities', description: 'Working days for standard delivery to the express cities.', group: 'Delivery', compute: (s) => String(s.delivery.standardDays.metro) },
-  { name: 'standardDaysSameState', label: 'Days within the home state', description: 'Working days for standard delivery within the home state.', group: 'Delivery', compute: (s) => String(s.delivery.standardDays.sameState) },
-  { name: 'standardDaysRest', label: 'Days to the rest of India', description: 'Working days for standard delivery to the rest of India.', group: 'Delivery', compute: (s) => String(s.delivery.standardDays.rest) },
-  { name: 'standardDaysRemote', label: 'Days to remote areas', description: 'Working days at most for standard delivery to remote areas.', group: 'Delivery', compute: (s) => String(s.delivery.standardDays.remote) },
+  { name: 'carrier', label: 'Courier', description: 'The courier that delivers orders and collects returns.', group: 'Delivery', compute: (s) => s.delivery.carrier },
+  { name: 'expressCities', label: 'Express cities', description: 'The cities covered by the express PIN codes, for example Mumbai, Delhi NCR and Bengaluru. They have their own standard delivery time, and express delivery when it is offered.', group: 'Delivery', compute: (s) => s.delivery.expressCities },
+  { name: 'standardDaysMetro', label: 'Days to the express cities', description: 'The number of working days for standard delivery to the express cities.', group: 'Delivery', compute: (s) => String(s.delivery.standardDays.metro) },
+  { name: 'standardDaysSameState', label: 'Days within the home state', description: 'The number of working days for standard delivery within the home state.', group: 'Delivery', compute: (s) => String(s.delivery.standardDays.sameState) },
+  { name: 'standardDaysRest', label: 'Days to the rest of India', description: 'The number of working days for standard delivery to the rest of India.', group: 'Delivery', compute: (s) => String(s.delivery.standardDays.rest) },
+  { name: 'standardDaysRemote', label: 'Days to remote areas', description: 'The maximum number of working days for standard delivery to remote areas.', group: 'Delivery', compute: (s) => String(s.delivery.standardDays.remote) },
   {
     name: 'standardTimes',
     label: 'Standard delivery times',
-    description: 'The delivery times in one phrase, for example 3 working days to Mumbai, Delhi NCR, Bengaluru and the rest of Maharashtra, 5 to the rest of India.',
+    description: 'The standard delivery times in one phrase, for example “3 working days to Mumbai, Delhi NCR, Bengaluru and the rest of Maharashtra, 5 to the rest of India”.',
     group: 'Delivery',
     compute: standardTimes,
   },
@@ -225,9 +226,9 @@ export function addressFactsProblem(href: string): string | null {
     if (!definition || definition.address === 'href') continue
     if (definition.address === 'mailto') {
       if (href.slice(0, match.index).trimStart().toLowerCase() === 'mailto:') continue
-      return `“${definition.label}” can be part of an address only straight after mailto:, as in mailto:{{${definition.name}}}.`
+      return `“${definition.label}” can only be used in an address directly after mailto:, for example mailto:{{${definition.name}}}.`
     }
-    return `“${definition.label}” cannot be part of an address: a change to it would move the link without a check. Write the address in full, or use the telephone or WhatsApp address.`
+    return `“${definition.label}” cannot be part of an address, because a later change to it would change where the link goes. Enter the address in full, or use the Telephone address or WhatsApp address fact.`
   }
   return null
 }

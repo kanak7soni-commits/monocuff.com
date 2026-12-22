@@ -113,7 +113,7 @@ describe('the bag belongs to its browser', () => {
     const stranger = newBrowser()
     await asBrowser(stranger, async () => {
       await addToBag(await variantId('the-poplin-shirt', 'L'))
-      const gone = { ok: false, message: 'That item is no longer in your bag.' }
+      const gone = { ok: false, message: 'This item is no longer in your bag.' }
       expect(await setLineQuantity(line.id, 3)).toEqual(gone)
       expect(await removeLine(line.id)).toEqual(gone)
       expect(await moveLineToWishlist(line.id)).toEqual(gone)

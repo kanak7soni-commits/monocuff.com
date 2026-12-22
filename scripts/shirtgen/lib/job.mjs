@@ -51,6 +51,7 @@ export async function runJob(job) {
       stitchColour: job.colour.stitchColour,
       buttonColour: job.colour.buttonColour,
       cuffThread: job.colour.cuffThread,
+      labelColour: job.colour.labelColour,
       background: job.background,
       shadow: job.shadow,
       seed: hashStr(`${job.slug}:${job.colour.name}`),

@@ -45,14 +45,14 @@ export function justUnavailable(name: string): string {
  */
 export function unavailableRefusal(names: readonly string[], total: Paise | null): { lead: string; total: Paise | null; tail: string; text: string } {
   if (total === null || names.length === 0) {
-    const text = 'The items in your bag are no longer available, so there is nothing to order. No money has been taken.'
+    const text = 'The items in your bag are no longer available, so your order could not be placed. You have not been charged. Please add other items to your bag to continue.'
     return { lead: text, total: null, tail: '', text }
   }
   const list = pieceList(names)
   const lead =
     names.length === 1
-      ? `${list} is no longer available, so it is not part of this order. Your total is now `
-      : `${list} are no longer available, so they are not part of this order. Your total is now `
-  const tail = '. No money has been taken.'
+      ? `${list} is no longer available, so it is not included in this order. Your total is now `
+      : `${list} are no longer available, so they are not included in this order. Your total is now `
+  const tail = '. You have not been charged. Please review your order and place it again.'
   return { lead, total, tail, text: `${lead}${formatINR(total)}${tail}` }
 }

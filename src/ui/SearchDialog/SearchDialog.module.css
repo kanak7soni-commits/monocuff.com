@@ -745,7 +745,7 @@
   border-bottom: 1px solid var(--hairline);
 }
 
-/* "New in" with fewer than three shirts: the compact rows at every width, at most 520 px wide. */
+/* "New in" with fewer than three items: the compact rows at every width, at most 520 px wide. */
 .compactList.compactAlways {
   display: block;
   max-width: 520px;

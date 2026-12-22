@@ -7,7 +7,7 @@ import styles from './office.module.css'
 /**
  * The office's sections: the header, the navigation for the staff member's role (a column on the
  * left from 1080 px, a compact grid under the header below that) and the page; on phones, Change
- * password and View the shop under the page. The frame is static; who is signed in and their
+ * password and View shop under the page. The frame is static; who is signed in and their
  * sections stream in.
  */
 export default function OfficeLayout({ children }: { children: ReactNode }) {
@@ -31,7 +31,7 @@ export default function OfficeLayout({ children }: { children: ReactNode }) {
           Change password
         </Link>
         <a href="/" target="_blank" rel="noopener" className={styles.phoneLink}>
-          View the shop<span className="visually-hidden"> (opens in a new tab)</span>
+          View shop<span className="visually-hidden"> (opens in a new tab)</span>
         </a>
       </footer>
     </>

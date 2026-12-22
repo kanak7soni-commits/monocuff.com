@@ -11,7 +11,7 @@ import { expect, test, type APIRequestContext } from '@playwright/test'
 
 test.beforeEach(() => test.skip(test.info().project.name !== 'desktop', 'Fetched without JavaScript: once is enough'))
 
-const NOT_FOUND = 'We can’t find that page'
+const NOT_FOUND = 'Page not found'
 
 interface Answer {
   status: number

@@ -178,7 +178,7 @@ describe('the stored home pages and collection words', () => {
     expect(withFacts(store.announcement.text, fromNothing)).toBe('Free delivery across India, and free returns within 15 days.')
     expect(withFacts(store.announcement.shortText, fromNothing)).toBe('Free delivery across India')
     expect(defaultHomeTitle()).toBe(campaigns.men.title)
-    expect(startingDocument('collections').empty?.categoryOneSide.men).toEqual({ before: 'We have no', after: 'in the shop yet.' })
+    expect(startingDocument('collections').empty?.categoryOneSide.men).toEqual({ before: 'There are currently no', after: 'available. Please check back soon, or explore our other collections.' })
   })
 
   it('keep the neck label and the fabric story optional, so a home page stored before them still parses', () => {
@@ -337,21 +337,23 @@ describe('the collection words', () => {
   it('say what an empty collection says, with the one-side words while the shop sells only its side (§6)', () => {
     const linen = { side: 'men' as const, kind: 'category' as const, name: 'Linen shirts' }
     // The shop sells men only, so the men's sentence and its one-side version start the same.
-    expect(emptyCollection(linen, words, both)).toEqual({ title: 'Nothing here at the moment', text: 'We have no linen shirts in the shop yet.' })
-    expect(emptyCollection(linen, words, menOnly)).toEqual({ title: 'Nothing here at the moment', text: 'We have no linen shirts in the shop yet.' })
+    expect(emptyCollection(linen, words, both)).toEqual({ title: 'No products available', text: 'There are currently no linen shirts available. Please check back soon, or explore our other collections.' })
+    expect(emptyCollection(linen, words, menOnly)).toEqual({ title: 'No products available', text: 'There are currently no linen shirts available. Please check back soon, or explore our other collections.' })
     // While one side is open the shop reads that side's one-side sentence, not the main one.
     const edited = { ...words, empty: { ...words.empty!, categoryOneSide: { ...words.empty!.categoryOneSide, men: { before: 'No', after: 'yet.' } } } }
     expect(emptyCollection(linen, edited, menOnly).text).toBe('No linen shirts yet.')
-    expect(emptyCollection({ side: 'women', kind: 'category', name: 'Shirts & blouses' }, words, womenOnly).text).toBe('We have no shirts or blouses in the shop yet.')
-    expect(emptyCollection({ side: 'women', kind: 'new-in', name: 'New in' }, words, both)).toEqual({ title: 'Nothing here at the moment', text: 'New shirts appear here as they arrive.' })
-    expect(emptyCollection({ side: 'men', kind: 'sale', name: 'Sale' }, words, menOnly)).toEqual({ title: 'The sale is not on at the moment', text: 'Sale shirts appear here when a sale begins.' })
-    expect(emptySentence({ before: ' We have no ', after: '' }, 'Overshirts')).toBe('We have no overshirts')
+    expect(emptyCollection({ side: 'women', kind: 'category', name: 'Shirts & blouses' }, words, womenOnly).text).toBe('There are currently no shirts or blouses available. Please check back soon, or explore our other collections.')
+    expect(emptyCollection({ side: 'women', kind: 'new-in', name: 'New in' }, words, both)).toEqual({ title: 'No products available', text: 'There are currently no new arrivals. Please check back soon, or explore our other collections.' })
+    expect(emptyCollection({ side: 'men', kind: 'sale', name: 'Sale' }, words, menOnly)).toEqual({ title: 'No sale items available', text: 'There are currently no items on sale. Please check back soon, or explore our other collections.' })
+    // A name reads as it does inside any sentence: a place’s capital stays (Oxford, Cuban).
+    expect(emptySentence(words.empty!.category.men, 'Oxford shirts')).toBe('There are currently no Oxford shirts available. Please check back soon, or explore our other collections.')
+    expect(emptySentence({ before: ' There are no ', after: '' }, 'Overshirts')).toBe('There are no overshirts')
     // Words after the name that start with a full stop follow it without a space.
     expect(emptySentence({ before: 'We are still making', after: '.' }, 'Tailoring')).toBe('We are still making tailoring.')
   })
 
   it('find a look row for New in and Sale as well as a category', () => {
-    expect(lookRowFor('men', 'category', 'denim-shirts', words)?.title).toBe('Denim, dark and light')
+    expect(lookRowFor('men', 'category', 'denim-shirts', words)?.title).toBe('Denim and chambray')
     const withNewIn = { ...words, lookRows: [...words.lookRows, { ...words.lookRows[0]!, slug: 'new-in' }] }
     expect(lookRowFor('men', 'new-in', 'new-in', withNewIn)?.slug).toBe('new-in')
     expect(lookRowFor('men', 'sale', 'sale', withNewIn)).toBeNull()

@@ -6,7 +6,7 @@ import { cache, Suspense } from 'react'
 import { formatDayMonth, formatWeekdayDate } from '@/lib/dates'
 import { pageMetadata } from '@/lib/metadata'
 import { invoiceNumber } from '@/lib/invoice'
-import { isDispatched, isInTransit } from '@/lib/order-status'
+import { isDispatched, isInTransit, statusName } from '@/lib/order-status'
 import { arrivalLabel, deliveryRowLabel, orderTotals, paymentMethodDetail, paymentMethodName, piecesInSentence } from '@/lib/order-summary'
 import { isOrderNumber } from '@/lib/ids'
 import { listAccountReturns } from '@/server/account'
@@ -38,7 +38,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   const settings = await getSettings()
   return pageMetadata({
     title: valid ? `Order ${number}` : 'Your order',
-    description: 'Delivery and tracking, the items, the GST invoice and returns for one of your orders.',
+    description: 'Track your order, view its details, download the GST invoice or request a return.',
     path: valid ? `/account/orders/${number}` : '/account',
     noIndex: true,
     siteName: settings.store.name,
@@ -132,7 +132,7 @@ async function OrderContent({ params }: { params: Params }) {
               <li key={ret.id}>
                 Return {ret.number}:{' '}
                 {ret.resolution === 'exchange' ? (
-                  <>exchanged {piecesInSentence(ret.lines.map((l) => l.name))}.</>
+                  <>exchange completed for {piecesInSentence(ret.lines.map((l) => l.name))}.</>
                 ) : (
                   <>
                     <Amount value={ret.refundAmount} /> refunded for {piecesInSentence(ret.lines.map((l) => l.name))}
@@ -150,7 +150,7 @@ async function OrderContent({ params }: { params: Params }) {
           lines={view.lines.map((l) => ({ ...l, href: l.href ?? undefined }))}
           totals={orderTotals(order, shopRules(settings))}
           deliveryLabel={
-            order.status === 'delivered' || order.status === 'cancelled' || view.headline === 'Running late'
+            order.status === 'delivered' || order.status === 'cancelled' || view.headline === 'Delivery delayed'
               ? order.deliveryMethod === 'express'
                 ? 'Express delivery'
                 : 'Delivery'
@@ -201,10 +201,10 @@ async function OrderContent({ params }: { params: Params }) {
               <dd className={styles.factValue}>
                 {order.paymentMethod === 'cod' ? (
                   order.status === 'cancelled' ? (
-                    'Cash on delivery. Nothing was paid.'
+                    'Cash on delivery. You have not been charged.'
                   ) : (
                     <>
-                      {order.status === 'delivered' ? 'Paid' : 'To pay'} <Price amount={order.total} className={styles.inline} /> in cash on
+                      {order.status === 'delivered' ? 'Paid' : 'Pay'} <Price amount={order.total} className={styles.inline} /> in cash on
                       delivery
                       {order.codFee ? (
                         <span className={styles.factNote}>
@@ -219,7 +219,7 @@ async function OrderContent({ params }: { params: Params }) {
                   </>
                 ) : (
                   // An order cancelled because the time to pay ran out: nothing was taken.
-                  'Not paid. No money was taken.'
+                  'Not paid. You have not been charged.'
                 )}
                 {paid && paid.method !== 'cod' ? <span className={styles.factNote}>{paymentMethodDetail(paid)}</span> : null}
               </dd>
@@ -237,9 +237,9 @@ async function OrderContent({ params }: { params: Params }) {
                     </span>
                   </>
                 ) : order.status === 'cancelled' ? (
-                  'There is no invoice for a cancelled order.'
+                  'Invoices are not issued for cancelled orders.'
                 ) : (
-                  'Ready to download once your order is dispatched.'
+                  'Available to download once your order is dispatched.'
                 )}
                 {order.gstin ? <span className={styles.factNote}>Business invoice for GSTIN {order.gstin}</span> : null}
                 {billing ? (
@@ -273,7 +273,7 @@ async function StatusPanel({ view, mobile }: { view: AccountOrder; mobile: strin
             {view.headline}
           </h2>
           {view.status === 'cancelled' ? (
-            <p>This order was cancelled. If you have a question about it, please chat with us.</p>
+            <p>This order has been cancelled. If you have any questions, please contact customer care.</p>
           ) : view.carrier && view.awb ? (
             <p>
               {view.status === 'delivered' ? 'Delivered by' : view.status === 'out_for_delivery' ? 'Out for delivery with' : 'Shipped with'}{' '}
@@ -281,11 +281,11 @@ async function StatusPanel({ view, mobile }: { view: AccountOrder; mobile: strin
             </p>
           ) : view.status === 'delivered' ? null : (
             <p>
-              {view.sentence} We send the tracking number as soon as {settings.delivery.carrier} collects your parcel.
+              {statusName(view.status)}. We will send your tracking number as soon as {settings.delivery.carrier} collects your parcel.
             </p>
           )}
-          {view.headline === 'Running late' ? (
-            <p className={shared.muted}>We expected to deliver it on {arrivalLabel(view.estimatedDelivery)}.</p>
+          {view.headline === 'Delivery delayed' ? (
+            <p className={shared.muted}>We are sorry for the delay. Your order was expected on {arrivalLabel(view.estimatedDelivery)}.</p>
           ) : null}
         </div>
 
@@ -295,13 +295,13 @@ async function StatusPanel({ view, mobile }: { view: AccountOrder; mobile: strin
             <span>
               {view.deliveryCode ? (
                 <>
-                  Your delivery code is <strong className="num">{view.deliveryCode}</strong>. Share it with the courier to receive your parcel; we
-                  also send it to <span className="num">{mobile}</span> on the day of delivery.
+                  Your delivery code is <strong className="num">{view.deliveryCode}</strong>. Please share it with the courier only when your parcel
+                  arrives. We will also send it to <span className="num">{mobile}</span> on the day of delivery.
                 </>
               ) : (
                 <>
-                  On the day of delivery we send a one-time code to <span className="num">{mobile}</span>. Share it with the courier to receive
-                  your parcel.
+                  On the day of delivery, we will send a one-time code to <span className="num">{mobile}</span>. Please share it with the courier to
+                  receive your parcel.
                 </>
               )}
             </span>
@@ -349,7 +349,7 @@ function ReturnsBlock({ view }: { view: AccountOrder }) {
     )
   }
   if (view.returnsOpen) {
-    return <p className={styles.body}>Every item in this order has been returned or is on its way back to us.</p>
+    return <p className={styles.body}>All items in this order have been returned or have a return in progress.</p>
   }
   return <p className={styles.body}>The return window closed on {formatWeekdayDate(view.returnsCloseOn!)}.</p>
 }

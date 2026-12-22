@@ -12,7 +12,7 @@ export function poseFor(viewName, style = {}) {
   if (viewName === 'back') return 'back';
   // a long sleeve's cuff is shown on its own (the home-hero composition); a short sleeve's
   // hem is shown on the shirt, with the armhole and the body beside it
-  if (viewName === 'cuff') return style.sleeve === 'half' ? 'front' : 'cuff';
+  if (viewName === 'cuff') return style.sleeve === 'half' || style.garment === 't-shirt' ? 'front' : 'cuff';
   return 'front';
 }
 
@@ -21,7 +21,8 @@ export function frameFor(scene, viewName, W, H, o = {}) {
   if (viewName === 'front' || viewName === 'back') {
     const s = (o.scale ?? DEFAULT_SCALE) * k;
     const top = o.collarTop ?? 0.165; // collar top at 16.5% of the frame height
-    return { W, H, s, ox: -W / 2 / s, oy: -2.0 - (top * H) / s };
+    // the shirts' collars reach 2 cm above the shoulder; a T-shirt says where its rib ends
+    return { W, H, s, ox: -W / 2 / s, oy: (scene.anchors.top ?? -2.0) - (top * H) / s };
   }
   if (viewName === 'collar') {
     const b = scene.anchors.collar;
@@ -39,7 +40,8 @@ export function frameFor(scene, viewName, W, H, o = {}) {
       return { W, H, s, ox: bx - (0.42 * W) / s, oy: by - (0.667 * H) / s };
     }
     const g = scene.sleeves.R;
-    const s = 46 * k * (o.zoom ?? 1);
+    // a T-shirt's crop is a little closer, to show the two rows of its twin-needle hem
+    const s = (scene.style.garment === 't-shirt' ? 56 : 46) * k * (o.zoom ?? 1);
     const mid = [(g.T[0] + g.B[0]) / 2, (g.T[1] + g.B[1]) / 2];
     const c = [(mid[0] + scene.m.A[0]) / 2 + 0.5, (mid[1] + scene.m.A[1]) / 2 + 1.5];
     return { W, H, s, ox: c[0] - (0.5 * W) / s, oy: c[1] - (0.5 * H) / s };

@@ -233,7 +233,7 @@ export default async function ProductPage({ params }: { params: Params }) {
               <h2 id="complete-the-look" className={styles.h2}>
                 Complete the look
               </h2>
-              <p className={styles.railNote}>Chosen to wear with {product.name.replace(/^The /, 'the ')}.</p>
+              <p className={styles.railNote}>Recommended to wear with {product.name.replace(/^The /, 'the ')}.</p>
             </div>
             <ProductGrid
               columns={{ phone: 2, tablet: 3, desktop: 3 }}
@@ -384,7 +384,7 @@ function accordionItems(product: ProductData, garment: string, settings: SiteSet
           </div>
           <div className={styles.fabricText}>
             <dl className={styles.facts}>
-              {/* "Outer" only beside a lining; a shirt's cloth is its fabric. */}
+              {/* "Outer" only beside a lining; without one the row is simply the fabric. */}
               <dt>{d.lining ? 'Outer' : 'Fabric'}</dt>
               <dd>{d.outer ?? d.composition}</dd>
               {d.lining ? (
@@ -446,7 +446,7 @@ function accordionItems(product: ProductData, garment: string, settings: SiteSet
             <p key={paragraph}>{paragraph}</p>
           ))}
           <p>
-            More about <Link href="/help/delivery">delivery</Link> and <Link href="/help/returns">returns</Link>.
+            Read more about <Link href="/help/delivery">delivery</Link> and <Link href="/help/returns">returns</Link>.
           </p>
         </>
       ),

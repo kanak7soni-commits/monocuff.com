@@ -108,7 +108,7 @@ describe('customer messages', () => {
     // The total and the fees in it (STITCHFORD.md §5); then help with size, with the return window from
     // the settings (15 days), and the sign-off.
     const confirmed =
-      'Thank you, Ananya. Your Stitchford order SF-0418 is confirmed (₹778, with ₹79 for delivery). It arrives Thursday 29 October. We will send the tracking number as soon as Delhivery collects your parcel.'
+      'Thank you, Ananya. Your Stitchford order SF-0418 is confirmed (₹778, including ₹79 for delivery). It arrives Thursday 29 October. We will send the tracking number as soon as Delhivery collects your parcel.'
     expect(email.body).toBe(
       [confirmed, 'If a shirt does not fit, you can exchange it for another size or return it within 15 days of delivery. Both are free, with doorstep pickup.', SIGN_OFF].join('\n\n'),
     )
@@ -169,7 +169,7 @@ describe('customer messages', () => {
     const sms = await latest('+919900012345', 'order-confirmed')
     expect(sms.channel).toBe('sms')
     expect(sms.body).toBe(
-      'Thank you, Meera. Your Stitchford order SF-0419 is confirmed. It arrives Friday 30 October; please keep ₹1,198 ready in cash for the courier (with free delivery and ₹49 for cash on delivery). We will send the tracking number as soon as Delhivery collects your parcel.',
+      'Thank you, Meera. Your Stitchford order SF-0419 is confirmed. It arrives Friday 30 October; please keep ₹1,198 ready in cash for the courier (including ₹49 for cash on delivery, with free delivery). We will send the tracking number as soon as Delhivery collects your parcel.',
     )
     expectHouseStyle(sms.body)
   })
@@ -254,7 +254,7 @@ describe('checkout messages', () => {
     expect((await addToBag(shirt)).ok).toBe(true)
     // EMI is not a way to pay here (STITCHFORD.md §5): asked for anyway, the refusal reads plainly.
     const emi = await placeOrder(order({ method: 'emi', bank: 'HDFC Bank', months: 3 }))
-    expect(emi).toMatchObject({ ok: false, fieldErrors: { 'payment.method': 'Choose how you would like to pay.' } })
+    expect(emi).toMatchObject({ ok: false, fieldErrors: { 'payment.method': 'Choose a payment method.' } })
     expectHouseStyle(emi.ok ? '' : emi.message)
     expectHouseStyle(emi.ok ? '' : emi.fieldErrors!['payment.method']!)
 
@@ -262,9 +262,9 @@ describe('checkout messages', () => {
     expect((await addToBag(shirt, 2)).ok).toBe(true)
     await withLimits({ upiMaxPerTransaction: 2_500_00, codMaxOrder: 2_000_00 }, async () => {
       const cod = await placeOrder(order({ method: 'cod' }))
-      expect(cod).toMatchObject({ ok: false, message: 'Cash on delivery is not available on orders above ₹2,000.' })
+      expect(cod).toMatchObject({ ok: false, message: 'Cash on delivery is not available on orders above ₹2,000. Please choose another payment method.' })
       const upi = await placeOrder(order({ method: 'upi', flow: 'qr' }))
-      expect(upi).toMatchObject({ ok: false, message: 'UPI is available on orders up to ₹2,500. Please choose another way to pay.' })
+      expect(upi).toMatchObject({ ok: false, message: 'UPI is available on orders up to ₹2,500. Please choose another payment method.' })
     })
   })
 
@@ -273,6 +273,6 @@ describe('checkout messages', () => {
     expect((await addToBag(shirt, 2)).ok).toBe(true)
     await db.update(variants).set({ stock: 1 }).where(eq(variants.id, shirt))
     const result = await placeOrder(order({ method: 'card' }))
-    expect(result).toEqual({ ok: false, message: 'Only 1 left of the Poplin Shirt in size L (42). Please change the quantity in your bag.' })
+    expect(result).toEqual({ ok: false, message: 'Only 1 left of the Poplin Shirt in size L (42). Please reduce the quantity in your bag.' })
   })
 })

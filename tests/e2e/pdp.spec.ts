@@ -54,11 +54,11 @@ test.describe('product page', () => {
     await expect(main.getByText(/EMI|a month on select credit cards/)).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'White', exact: true })).toHaveAttribute('aria-pressed', 'true')
     await expect(sizes(page).getByRole('button', { name: '3XL Sold out' })).toBeVisible()
-    await expect(main.getByText('Sizes S (38) to 3XL (48) fit a 36½ to 48 in chest.')).toBeVisible()
+    await expect(main.getByText('Sizes S (38) to 3XL (48) fit a chest of 36½ to 48 in.')).toBeVisible()
 
     // The drawing is announced as a drawing, and the measurements beside it use its letters.
     await expect(page.getByRole('button', { name: /^Enlarge the technical drawing/ })).toBeAttached()
-    await expect(page.getByRole('button', { name: /^Enlarge photograph 1 of 4: The Oxford Shirt in white, laid flat, seen from the front$/ })).toBeAttached()
+    await expect(page.getByRole('button', { name: /^Enlarge image 1 of 4: The Oxford Shirt in white, laid flat, seen from the front$/ })).toBeAttached()
 
     // The accordions: description open; the care label and the legal details. No model: the shirts are laid flat.
     await expect(main.getByText('Patch pocket on the left chest')).toBeVisible()
@@ -71,7 +71,7 @@ test.describe('product page', () => {
     await expect(main.getByText('₹999 inclusive of all taxes')).toBeVisible()
     // What the goods are, the sizes sold and how to reach customer care (Legal Metrology).
     await expect(main.getByText('Men’s shirt', { exact: true })).toBeVisible()
-    await expect(main.getByText('S (38), M (40), L (42), XL (44), XXL (46) and 3XL (48), named for the chest in inches')).toBeVisible()
+    await expect(main.getByText('S (38), M (40), L (42), XL (44), XXL (46) and 3XL (48). The number in brackets is the chest size in inches.')).toBeVisible()
     await expect(main.getByRole('link', { name: 'care@stitchford.com' })).toHaveAttribute('href', 'mailto:care@stitchford.com')
 
     // Rails: no Complete the look for a starting shirt; the rest of the category with its real count.
@@ -99,7 +99,7 @@ test.describe('product page', () => {
     expect(first.status()).toBe(404)
     const response = await page.goto('/products/the-velvet-shirt-in-silk')
     expect(response?.status()).toBe(404)
-    await expect(page.getByRole('heading', { level: 1, name: /find that page/ })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: 'Page not found' })).toBeVisible()
   })
 
   test('Add to bag asks for a size, then adds the Oxford Shirt and opens the bag', async ({ page }) => {
@@ -107,13 +107,13 @@ test.describe('product page', () => {
     await expect(page.getByRole('link', { name: 'Bag, empty' }).first()).toBeAttached()
 
     await mainAdd(page).click()
-    await expect(page.getByRole('main').getByRole('alert')).toHaveText('Choose a size first.')
+    await expect(page.getByRole('main').getByRole('alert')).toHaveText('Please choose a size.')
     await expect(sizes(page).getByRole('button', { name: 'S', exact: true })).toBeFocused()
 
     await page.getByRole('button', { name: 'Sky', exact: true }).click()
     await sizes(page).getByRole('button', { name: 'M', exact: true }).click()
     await expect(page.getByRole('group', { name: 'Size: M' })).toBeVisible()
-    await expect(page.getByText('M (40) fits a 38½ to 40 in (98 to 102 cm) chest.')).toBeVisible()
+    await expect(page.getByText('M (40) fits a chest of 38½ to 40 in (98 to 102 cm).')).toBeVisible()
     await expect(page.getByRole('main').getByRole('alert')).toHaveCount(0)
     await mainAdd(page).click()
 
@@ -134,7 +134,7 @@ test.describe('product page', () => {
     await axe(page)
 
     await bag.getByRole('button', { name: 'Move to wishlist: the Oxford Shirt' }).click()
-    await expect(bag.getByText('The Oxford Shirt is now in your wishlist.')).toBeVisible()
+    await expect(bag.getByText('The Oxford Shirt has been moved to your wishlist.')).toBeVisible()
     await page.keyboard.press('Escape')
     await expect(bag).toBeHidden()
     await expect(page.getByRole('main').getByRole('button', { name: 'In your wishlist' })).toHaveAttribute('aria-pressed', 'true')
@@ -143,22 +143,22 @@ test.describe('product page', () => {
 
   test('each colour shows its own photographs and sizes', async ({ page }) => {
     await openOxford(page)
-    const gallery = page.getByRole('region', { name: 'Photographs of the Oxford Shirt' })
+    const gallery = page.getByRole('region', { name: 'Images of the Oxford Shirt' })
     const first = gallery.getByRole('img').first()
     await expect(page.getByText('Colour: White')).toBeVisible()
     await expect(first).toHaveAttribute('alt', 'The Oxford Shirt in white, laid flat, seen from the front')
     // The flat-lays are generated, and the first frame's caption says so after what it shows (STITCHFORD.md §2.7).
-    await expect(gallery.locator('figcaption').first()).toHaveText('From the front. An illustration until photography is ready.')
+    await expect(gallery.locator('figcaption').first()).toHaveText('Front view. Image for illustration purposes only.')
 
     await page.getByRole('button', { name: 'Sky', exact: true }).click()
     await expect(page.getByText('Colour: Sky')).toBeVisible()
     await expect(page.getByRole('button', { name: 'Sky', exact: true })).toHaveAttribute('aria-pressed', 'true')
     await expect(first).toHaveAttribute('alt', 'The Oxford Shirt in sky, laid flat, seen from the front')
-    await expect(gallery.locator('figcaption').first()).toHaveText('From the front. An illustration until photography is ready.')
+    await expect(gallery.locator('figcaption').first()).toHaveText('Front view. Image for illustration purposes only.')
     await expect(sizes(page).getByRole('button', { name: 'L Only 2 left' })).toBeVisible()
     await expect(sizes(page).getByRole('button', { name: '3XL', exact: true })).toBeVisible()
     // Every colour of a starting shirt is photographed in itself.
-    await expect(page.getByText(/^Photographed in/)).toHaveCount(0)
+    await expect(page.getByText(/^Shown in/)).toHaveCount(0)
 
     await page.getByRole('button', { name: 'White', exact: true }).click()
     await expect(sizes(page).getByRole('button', { name: '3XL Sold out' })).toBeVisible()
@@ -167,14 +167,14 @@ test.describe('product page', () => {
 
   test('a colour without photographs of its own says which colour is photographed', async ({ page }) => {
     await page.goto('/products/the-everyday-oxford-04', { waitUntil: 'networkidle' })
-    await expect(page.getByText('Photographed in White.')).toHaveCount(0)
+    await expect(page.getByText('Shown in White.')).toHaveCount(0)
     await page.getByRole('button', { name: 'Grey', exact: true }).click()
     await expect(page.getByText('Colour: Grey')).toBeVisible()
     // The gallery keeps the white shirt's photograph, and says so.
-    await expect(page.getByText('Photographed in White.')).toBeVisible()
+    await expect(page.getByText('Shown in White.')).toBeVisible()
     await expect(sizes(page).getByRole('button', { name: 'M Only 2 left' })).toBeVisible()
     await page.getByRole('button', { name: 'White', exact: true }).click()
-    await expect(page.getByText('Photographed in White.')).toHaveCount(0)
+    await expect(page.getByText('Shown in White.')).toHaveCount(0)
   })
 
   test('a sold-out size offers Notify me instead of adding to the bag', async ({ page }) => {
@@ -185,7 +185,7 @@ test.describe('product page', () => {
     const field = page.getByRole('textbox', { name: 'Email address or mobile number' })
     await expect(field).toBeVisible()
     await mainAdd(page).click()
-    await expect(page.getByRole('main').getByRole('alert')).toHaveText('That size is sold out. Choose another.')
+    await expect(page.getByRole('main').getByRole('alert')).toHaveText('Sold out. Please choose another size.')
 
     await field.fill('ananya.rao@gmail.com')
     await page.getByRole('main').getByRole('button', { name: 'Notify me', exact: true }).click()
@@ -203,7 +203,7 @@ test.describe('product page', () => {
     // Inches first, as shirts are sized in India; centimetres a press away.
     await expect(guide.getByRole('button', { name: 'in', exact: true })).toHaveAttribute('aria-pressed', 'true')
     const inches = guide.getByRole('table', { name: 'All measurements in inches' })
-    for (const header of ['Indian size', 'Your chest', 'A Chest', 'B Length', 'C Sleeve', 'D Shoulder']) await expect(inches.getByRole('columnheader', { name: header })).toBeVisible()
+    for (const header of ['Indian size', 'Fits chest', 'A Chest', 'B Length', 'C Sleeve', 'D Shoulder']) await expect(inches.getByRole('columnheader', { name: header })).toBeVisible()
     await expect(inches.getByRole('row', { name: /^M / })).toContainText(/40\s*38½–40\s*21\s*29\s*25\s*17½/)
     await guide.getByRole('button', { name: 'cm', exact: true }).click()
     const centimetres = guide.getByRole('table', { name: 'All measurements in centimetres' })
@@ -214,7 +214,7 @@ test.describe('product page', () => {
     if (!isPhone(page)) {
       // A button for each of the six sizes usually worn, sharing the row evenly and wide enough
       // to press (the board's 60 px for five sizes), with the fit beside them.
-      const usual = guide.getByRole('group', { name: 'Size you usually wear' }).getByRole('button')
+      const usual = guide.getByRole('group', { name: 'Your usual size' }).getByRole('button')
       await expect(usual).toHaveCount(6)
       const widths = await Promise.all((await usual.all()).map(async (button) => Math.round((await button.boundingBox())!.width)))
       expect(new Set(widths).size).toBe(1)
@@ -223,7 +223,7 @@ test.describe('product page', () => {
       expect(fit!.y).toBeLessThan((await usual.first().boundingBox())!.y)
     }
 
-    await guide.getByRole('group', { name: 'Size you usually wear' }).getByRole('button', { name: 'M 40' }).click()
+    await guide.getByRole('group', { name: 'Your usual size' }).getByRole('button', { name: 'M 40' }).click()
     await expect(guide.getByRole('status')).toContainText('We recommend size M.')
     await guide.getByRole('button', { name: 'Choose size M' }).click()
     await expect(guide).toBeHidden()
@@ -260,7 +260,7 @@ test.describe('product page', () => {
     await page.setViewportSize({ width: 768, height: 1024 })
     await openOxford(page)
     await expect(page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name: 'Oxford shirts' })).toBeVisible()
-    const gallery = await page.getByRole('region', { name: 'Photographs of the Oxford Shirt' }).boundingBox()
+    const gallery = await page.getByRole('region', { name: 'Images of the Oxford Shirt' }).boundingBox()
     const name = await page.getByRole('heading', { level: 1, name: /^The Oxford Shirt/ }).boundingBox()
     expect(gallery && name).toBeTruthy()
     // Side by side, and the name and price are on the first screen.
@@ -268,16 +268,16 @@ test.describe('product page', () => {
     expect(name!.y).toBeLessThan(400)
     await expect(mainAdd(page)).toBeInViewport()
     // One photograph at a time, with thumbnails; the drawing is named as a drawing.
-    await expect(page.getByRole('group', { name: 'Photographs' }).getByRole('button', { name: 'Technical drawing' })).toBeVisible()
+    await expect(page.getByRole('group', { name: 'Images' }).getByRole('button', { name: 'Technical drawing' })).toBeVisible()
     await axe(page)
   })
 
   test('a piece with one photograph shows it across the whole gallery, with no empty column beside it', async ({ page }) => {
     await page.goto('/products/the-everyday-oxford-03', { waitUntil: 'networkidle' })
-    const gallery = page.getByRole('region', { name: 'Photographs of the Everyday Oxford 03' })
-    const frame = gallery.getByRole('button', { name: /^Enlarge photograph 1 of 1/ })
+    const gallery = page.getByRole('region', { name: 'Images of the Everyday Oxford 03' })
+    const frame = gallery.getByRole('button', { name: /^Enlarge image 1 of 1/ })
     await expect(frame).toBeVisible()
-    await expect(gallery.getByRole('group', { name: 'Photographs' })).toHaveCount(0)
+    await expect(gallery.getByRole('group', { name: 'Images' })).toHaveCount(0)
     const [area, photo] = [await gallery.boundingBox(), await frame.boundingBox()]
     expect(Math.abs(area!.width - photo!.width)).toBeLessThan(2)
     if (isPhone(page)) {
@@ -300,7 +300,7 @@ test.describe('product page', () => {
     if (isPhone(page)) {
       // MProduct: the photograph starts right under the header, and the rail is a grid, not a sideways scroller.
       const header = (await page.getByRole('banner').boundingBox())!
-      const photo = (await page.getByRole('button', { name: /^Enlarge photograph 1 of 1/ }).boundingBox())!
+      const photo = (await page.getByRole('button', { name: /^Enlarge image 1 of 1/ }).boundingBox())!
       expect(Math.abs(photo.y - (header.y + header.height))).toBeLessThan(1)
       expect(await look.evaluate((list) => list.scrollWidth <= list.clientWidth)).toBe(true)
       // Three in two columns (DESIGN.md §9): the first across both in a 3 : 2 frame, then a pair, so no column is left empty.
@@ -354,7 +354,7 @@ test.describe('product page', () => {
     await page.evaluate(() => window.scrollTo(0, 0))
     await expect(adds).toHaveCount(2)
     await adds.last().click()
-    await expect(page.getByRole('main').getByRole('alert')).toHaveText('Choose a size first.')
+    await expect(page.getByRole('main').getByRole('alert')).toHaveText('Please choose a size.')
     await expect(sizes(page).getByRole('button', { name: 'S', exact: true })).toBeFocused()
     // With the sizes in view the buy box's own button is too, and the bar steps aside.
     await expect(adds).toHaveCount(1)
@@ -366,7 +366,7 @@ test.describe('wishlist', () => {
     await page.goto('/wishlist', { waitUntil: 'networkidle' })
     await expect(page.getByRole('heading', { level: 1, name: 'Wishlist' })).toBeVisible()
     await expect(page.getByRole('main').getByText('0 items', { exact: true })).toBeVisible()
-    await expect(page.getByText('Your wishlist is empty.')).toBeVisible()
+    await expect(page.getByText('Your wishlist is empty', { exact: true })).toBeVisible()
     await expect(page.getByRole('main').getByRole('link', { name: 'Continue shopping' })).toHaveAttribute('href', '/')
     await expect(page.getByRole('main').getByRole('button', { name: 'Sign in' })).toBeVisible()
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/)
@@ -415,7 +415,7 @@ test.describe('wishlist', () => {
     await expect(page.getByRole('link', { name: 'All Oxford shirts (16)', exact: true })).toBeVisible()
 
     await card.getByRole('button', { name: 'Add to bag' }).click()
-    await expect(card.getByRole('alert')).toHaveText('Choose a size first.')
+    await expect(card.getByRole('alert')).toHaveText('Please choose a size.')
     await expect(card.getByRole('button', { name: 'S, Indian size 38' })).toBeFocused()
 
     const group = card.getByRole('group', { name: 'Size, the Oxford Shirt' })
@@ -447,7 +447,7 @@ test.describe('wishlist', () => {
     // Once its contents change, the drawer is simply the bag.
     const drawer = page.getByRole('dialog', { name: /^(Added to your bag|Your bag)/ })
     await drawer.getByRole('button', { name: 'Move to wishlist: the Oxford Shirt' }).click()
-    await expect(drawer.getByText('The Oxford Shirt is now in your wishlist.')).toBeVisible()
+    await expect(drawer.getByText('The Oxford Shirt has been moved to your wishlist.')).toBeVisible()
     await page.goto('/wishlist', { waitUntil: 'networkidle' })
     const card = page.getByRole('article', { name: 'The Oxford Shirt' })
     await expect(card.getByText('Sky', { exact: true })).toBeVisible()

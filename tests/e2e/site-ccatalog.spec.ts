@@ -171,7 +171,7 @@ test('a category: added with its menu link, given a product, open on the shop, h
   // New in's address is refused as it is typed.
   const address = page.getByRole('textbox', { name: 'Address' })
   await address.fill('new-in')
-  await expect(page.getByText('/men/new-in is the address of New in, which the shop always has. Choose another address.')).toBeVisible()
+  await expect(page.getByText('/men/new-in is reserved for New in. Choose another address.')).toBeVisible()
   await address.fill(slug)
   await page.getByRole('textbox', { name: 'Description' }).fill('Shirts with a short standing collar, for the heat and for weddings.')
   await expect(page.getByRole('checkbox', { name: /Add to the menu/ })).toBeChecked()

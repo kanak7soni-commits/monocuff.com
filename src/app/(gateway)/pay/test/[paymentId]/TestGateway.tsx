@@ -78,7 +78,7 @@ export function TestGateway({ paymentId, method, amount, merchant, returnUrl }: 
     startBusy(async () => {
       const result = await testPaymentOutcomeAction(paymentId, outcome, detail).catch(() => null)
       if (!result?.ok) {
-        setErrors({ form: 'The payment could not be updated. It may already be complete. Return to the shop to check.' })
+        setErrors({ form: 'This payment could not be updated. It may already have been completed.' })
         return
       }
       setStep('returning')
@@ -90,11 +90,11 @@ export function TestGateway({ paymentId, method, amount, merchant, returnUrl }: 
     event.preventDefault()
     const digits = card.replace(/\D/g, '')
     const next: typeof errors = {}
-    if (!luhn(digits)) next.card = 'Check the card number.'
+    if (!luhn(digits)) next.card = 'Enter a valid card number.'
     else if (digits !== CARD_APPROVED && digits !== CARD_DECLINED) next.card = 'In test mode, use one of the test cards listed below.'
     const exp = expiryError(expiry, new Date())
     if (exp) next.expiry = exp
-    if (!/^\d{3,4}$/.test(cvv)) next.cvv = 'Enter the 3-digit CVV from the back of the card, or 4 digits on the front of an American Express card.'
+    if (!/^\d{3,4}$/.test(cvv)) next.cvv = 'Enter the 3-digit CVV on the back of the card, or the 4-digit code on the front of an American Express card.'
     setErrors(next)
     const first = (['card', 'expiry', 'cvv'] as const).find((k) => next[k])
     if (first) {
@@ -112,7 +112,7 @@ export function TestGateway({ paymentId, method, amount, merchant, returnUrl }: 
   function submitOtp(event: FormEvent) {
     event.preventDefault()
     if (otp !== TEST_OTP) {
-      setErrors({ otp: 'That one-time password is not right. In test mode it is 123456.' })
+      setErrors({ otp: 'Incorrect one-time password. In test mode, use 123456.' })
       otpRef.current?.focus()
       return
     }
@@ -132,17 +132,17 @@ export function TestGateway({ paymentId, method, amount, merchant, returnUrl }: 
           Test payment gateway
         </h1>
         <p className={styles.banner} role="note">
-          Test mode. No money will be taken.
+          Test mode. You will not be charged.
         </p>
       </header>
 
       <dl className={styles.summary}>
         <div>
-          <dt>Paying</dt>
+          <dt>Payee</dt>
           <dd>{merchant}</dd>
         </div>
         <div>
-          <dt>Amount</dt>
+          <dt>Amount payable</dt>
           <dd className={styles.amount}>{formatINR(amount)}</dd>
         </div>
       </dl>
@@ -156,14 +156,14 @@ export function TestGateway({ paymentId, method, amount, merchant, returnUrl }: 
 
       {step === 'returning' ? (
         <p className={styles.status} role="status">
-          Returning you to {merchant}.
+          You will now be returned to {merchant}.
         </p>
       ) : method === 'netbanking' ? (
         <section className={styles.section} aria-labelledby="gw-nb">
           <h2 id="gw-nb" className={styles.h2}>
             Net banking
           </h2>
-          <p className={styles.text}>In test mode, choose what the bank does with this payment.</p>
+          <p className={styles.text}>In test mode, approve or cancel the payment here.</p>
           <div className={styles.actions}>
             <button type="button" className={styles.primary} onClick={() => finish('approve')} disabled={busy}>
               Approve payment
@@ -247,7 +247,7 @@ export function TestGateway({ paymentId, method, amount, merchant, returnUrl }: 
             <h3 className={styles.h3}>Test cards</h3>
             <ul>
               <li>
-                <span className={styles.mono}>4111 1111 1111 1111</span> is approved after the one-time password
+                <span className={styles.mono}>4111 1111 1111 1111</span> is approved once the one-time password is entered
               </li>
               <li>
                 <span className={styles.mono}>4000 0000 0000 0002</span> is declined
@@ -259,9 +259,9 @@ export function TestGateway({ paymentId, method, amount, merchant, returnUrl }: 
       ) : (
         <section className={styles.section} aria-labelledby="gw-otp-h">
           <h2 id="gw-otp-h" className={styles.h2}>
-            Confirm with your bank
+            Confirm your payment
           </h2>
-          <p className={styles.text}>Your bank has sent a one-time password to your registered mobile number.</p>
+          <p className={styles.text}>Enter the one-time password sent to your registered mobile number.</p>
           <form className={styles.form} onSubmit={submitOtp} noValidate>
             <div className={styles.field}>
               <label htmlFor="gw-otp">One-time password</label>
@@ -278,7 +278,7 @@ export function TestGateway({ paymentId, method, amount, merchant, returnUrl }: 
                 className={styles.mono}
               />
               <p id="gw-otp-hint" className={styles.hint}>
-                In test mode the one-time password is 123456.
+                In test mode, the one-time password is 123456.
               </p>
               {errors.otp ? (
                 <p id="gw-otp-error" className={styles.fieldError} role="alert">

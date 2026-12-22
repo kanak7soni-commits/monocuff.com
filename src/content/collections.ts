@@ -8,7 +8,7 @@
  * published document, or a draft in the staff preview).
  */
 
-import type { CollectionKind } from '@/lib/listing'
+import { nameInSentence, type CollectionKind } from '@/lib/listing'
 import { startingFacts, type FactValues } from '@/lib/site/facts'
 import { oneSide, type ShopScope } from '@/lib/sides'
 import type { Side } from '@/theme/store'
@@ -32,7 +32,7 @@ export interface LookRow {
   image: { src: string; alt: string; width?: number; height?: number }
 }
 
-/** The words of an empty category, around its name in lower case: "We have no" linen shirts "in the shop yet." */
+/** The words of an empty category, around its name as a sentence has it: "There are currently no" linen shirts "available." */
 export interface EmptySentence {
   before: string
   after: string
@@ -44,7 +44,7 @@ export interface EmptyWords {
   title: string
   /** An empty category's sentence, by side, while the shop sells both. */
   category: Record<Side, EmptySentence>
-  /** The same while the shop sells only that side (spec/SIDES.md §6): "We have no tailoring in the shop yet." */
+  /** The same while the shop sells only that side (spec/SIDES.md §6): "There are currently no linen shirts available." */
   categoryOneSide: Record<Side, EmptySentence>
   newIn: string
   saleTitle: string
@@ -57,35 +57,36 @@ export function collectionKey(side: Side, kind: CollectionKind, slug: string): s
 }
 
 /**
- * The collection pages' words, with each fact's value from `f`. Each introduction says what the
- * shirts in the collection are made of, how they are cut and which size to take, from the catalogue
- * (src/server/data/catalogue.ts: the cloths, collars, hems and fit lines), and names only cloths a
- * shirt in it is made of.
+ * The collection pages' words, with each fact's value from `f`. Each shirt type's introduction says
+ * what its shirts are made of, what they are for and how they fit, in one or two sentences
+ * (design/brand/voice.md), from the catalogue (src/server/data/catalogue.ts: the fabrics, collars,
+ * hems and fit lines), and names only fabrics a shirt in it is made of. New in and Sale can hold
+ * any product, so their words name none.
  */
 export function collectionWordsWith(f: FactValues) {
   return {
     /** The paragraph beside each collection's heading (a collection without one shows its category's description). */
     introductions: {
       'men/oxford-shirts':
-        'Button-down shirts in Oxford cotton, plain or with a fine stripe woven into the cloth. Thick enough to wear without a vest, and softer with every wash. A regular fit: take your usual size.',
+        'Button-down shirts in soft, breathable Oxford cotton, in classic solids and fine woven stripes. A versatile choice for work and weekends, in a regular fit.',
       'men/linen-shirts':
-        'Shirts in cotton-linen, 55 parts linen to 45 of cotton, so they breathe like linen and crease a little less. A spread collar or a band collar, for the hottest and most humid days. A regular fit: take your usual size.',
+        'Lightweight shirts in a breathable cotton-linen blend, made for warm and humid days. Available with a classic spread collar or a neat band collar, in a regular fit.',
       'men/cuban-collar-shirts':
-        'Half-sleeved shirts in light cotton poplin, with an open Cuban collar and a straight hem cut to be worn untucked. A relaxed, boxy fit: take your usual size, or one down for a closer fit.',
+        'Half-sleeve shirts in smooth, lightweight cotton poplin, with an open Cuban collar and a straight hem. The relaxed, boxy fit is designed to be worn untucked, at the weekend or on holiday.',
       'men/formal-shirts':
-        'Shirts in smooth two-ply cotton poplin with a spread collar, plain or with a fine pinstripe, for the office and for occasions. They iron crisp and stay cool through a working day. A regular fit: take your usual size.',
+        'Formal shirts in smooth, crisp cotton poplin with a spread collar, for the office and special occasions. Choose solid colours or a fine pinstripe, in a regular fit.',
       'men/denim-shirts':
-        'Indigo denim and lighter chambray, both cotton. Denim fades where you wear it, at the collar, the cuffs and the seams; chambray is softer and cooler, and fades more gently. A regular fit: take your usual size.',
-      'men/new-in': `The newest shirts for ${f.season}, added as they arrive.`,
-      'men/sale': `Shirts from this and earlier seasons at sale prices. The “was” price beside each is the lowest we offered it at in the 30 days before the reduction. A sale shirt can be returned within ${f.returnDays} days, collected from your door, like every shirt we sell.`,
+        'Casual shirts in lightweight cotton denim and soft, breathable chambray. Wear them on their own or over a T-shirt, in a regular fit that is easy to layer.',
+      'men/new-in': `Explore our new arrivals for ${f.season}, the latest additions to our menswear range.`,
+      'men/sale': `Shop items from this and earlier seasons at sale prices, with free returns within ${f.returnDays} days and doorstep pickup. The “was” price is the item’s lowest price in the 30 days before the reduction.`,
     } as Record<string, string>,
     lookRows: [
       {
         side: 'men',
         slug: 'denim-shirts',
         eyebrow: f.season,
-        title: 'Denim, dark and light',
-        caption: 'The Denim Shirt in indigo, with the lighter Chambray Shirt.',
+        title: 'Denim and chambray',
+        caption: 'The Denim Shirt in indigo.',
         productSlugs: ['the-denim-shirt', 'the-chambray-shirt'],
         // The collar close up rather than the front: the front is the first card just above, and the
         // row's wide frame would crop its collar off.
@@ -97,21 +98,21 @@ export function collectionWordsWith(f: FactValues) {
     ] as LookRow[],
     /** What an empty collection says. */
     empty: {
-      title: 'Nothing here at the moment',
+      title: 'No products available',
       // The shop sells men only (STITCHFORD.md §3) and, with one side open, reads categoryOneSide;
       // the office writes the men's sentence to both, so they start the same. The women's words
       // are dormant and neutral.
       category: {
-        women: { before: 'We have no', after: 'in the shop yet.' },
-        men: { before: 'We have no', after: 'in the shop yet.' },
+        women: { before: 'There are currently no', after: 'available. Please check back soon, or explore our other collections.' },
+        men: { before: 'There are currently no', after: 'available. Please check back soon, or explore our other collections.' },
       },
       categoryOneSide: {
-        women: { before: 'We have no', after: 'in the shop yet.' },
-        men: { before: 'We have no', after: 'in the shop yet.' },
+        women: { before: 'There are currently no', after: 'available. Please check back soon, or explore our other collections.' },
+        men: { before: 'There are currently no', after: 'available. Please check back soon, or explore our other collections.' },
       },
-      newIn: 'New shirts appear here as they arrive.',
-      saleTitle: 'The sale is not on at the moment',
-      sale: 'Sale shirts appear here when a sale begins.',
+      newIn: 'There are currently no new arrivals. Please check back soon, or explore our other collections.',
+      saleTitle: 'No sale items available',
+      sale: 'There are currently no items on sale. Please check back soon, or explore our other collections.',
     } as EmptyWords,
   }
 }
@@ -156,9 +157,9 @@ export function withEmptyWords<T extends CollectionWords>(from: T): T & { empty:
   return { ...from, empty: emptyWordsOf(from) }
 }
 
-/** An empty category's sentence for its name: "We have no linen shirts in the shop yet."; "&" reads "or". */
+/** An empty category's sentence for its name: "There are currently no linen shirts available."; names of places keep their capital ("Oxford shirts"), and "&" reads "or". */
 export function emptySentence(sentence: EmptySentence, name: string): string {
-  const noun = name.toLowerCase().replace(' & ', ' or ')
+  const noun = nameInSentence(name).replace(' & ', ' or ')
   // Words after the name that start with a full stop or comma follow it without a space ("tailoring.").
   return [sentence.before, noun, sentence.after]
     .map((part) => part.trim())

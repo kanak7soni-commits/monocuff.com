@@ -14,7 +14,7 @@ import { TextInput } from '@/ui/TextInput'
 import styles from './RefundDialog.module.css'
 
 export interface RefundDialogProps {
-  /** The dialog's heading: "Issue a refund". */
+  /** The dialog's heading: "Issue refund". */
   title: string
   /** The confirming button names what it does: "Refund order SF-0421". */
   confirmLabel: string
@@ -26,11 +26,11 @@ export interface RefundDialogProps {
   amount: Paise
   /** The most that can be refunded here, for the hint. */
   max: Paise
-  /** "₹68,500 was paid; ₹12,800 has been refunded." */
+  /** "₹68,500 paid; ₹12,800 refunded." */
   maxNote: string
-  /** How the customer paid: cash on delivery cannot go back the way it came. */
+  /** How the customer paid: cash on delivery cannot be refunded to the original payment method. */
   paidBy: PaymentMethod | null
-  /** Where "the original payment" goes, in words: "Card ending 1111". */
+  /** Where "Original payment method" goes, in words: "The card ending 1111". */
   original: string
   /** Why the refund is given (an order's refund); left out for a return. */
   reasons?: readonly { value: string; label: string }[]
@@ -41,8 +41,8 @@ export interface RefundDialogProps {
 const FIELD_NAMES = ['amount', 'method', 'upiId', 'accountName', 'accountNumber', 'ifsc', 'reference', 'reason', 'note'] as const
 
 /**
- * Issue refund: the amount (never more than is left), where it goes (back the way the customer
- * paid, or for cash on delivery a UPI ID or a bank account with the transfer's reference), why,
+ * Issue refund: the amount (never more than is left), where it goes (the original payment method,
+ * or for cash on delivery a UPI ID or a bank account with the transfer's reference), why,
  * and a note. The server checks everything again; its problems appear beside each field.
  */
 export function RefundDialog({ title, confirmLabel, trigger, hidden, action, amount, max, maxNote, paidBy, original, reasons, intro }: RefundDialogProps) {
@@ -53,7 +53,7 @@ export function RefundDialog({ title, confirmLabel, trigger, hidden, action, amo
     <FormDialog
       title={title}
       confirmLabel={confirmLabel}
-      pendingLabel="Refunding"
+      pendingLabel="Issuing refund"
       trigger={trigger}
       hidden={hidden}
       action={action}
@@ -62,7 +62,7 @@ export function RefundDialog({ title, confirmLabel, trigger, hidden, action, amo
     >
       {({ errors, pending }) => (
         <>
-          <Field id={`${id}-amount`} label="Amount" hint={`Up to ${formatINR(max)}. ${maxNote}`} error={errors.amount}>
+          <Field id={`${id}-amount`} label="Amount" hint={`Maximum ${formatINR(max)}. ${maxNote}`} error={errors.amount}>
             {(p) => (
               <TextInput
                 {...p}
@@ -85,8 +85,8 @@ export function RefundDialog({ title, confirmLabel, trigger, hidden, action, amo
               checked={method === 'original'}
               onChange={() => setMethod('original')}
               disabled={cash || pending}
-              disabledReason={cash ? 'Cash cannot go back the way it was paid.' : undefined}
-              title="The original payment"
+              disabledReason={cash ? 'Not available for cash on delivery orders.' : undefined}
+              title="Original payment method"
               description={original}
             />
             <RadioCard
@@ -95,8 +95,8 @@ export function RefundDialog({ title, confirmLabel, trigger, hidden, action, amo
               checked={method === 'upi'}
               onChange={() => setMethod('upi')}
               disabled={pending}
-              title="A UPI ID"
-              description="In the customer’s name. Make the transfer first."
+              title="UPI ID"
+              description="Make the transfer first. The UPI ID must be in the customer’s name."
             >
               {method === 'upi' ? (
                 <Field id={`${id}-upi`} label="Customer’s UPI ID" error={errors.upiId}>
@@ -110,12 +110,12 @@ export function RefundDialog({ title, confirmLabel, trigger, hidden, action, amo
               checked={method === 'bank'}
               onChange={() => setMethod('bank')}
               disabled={pending}
-              title="A bank account"
-              description="In the customer’s name, by NEFT or IMPS. Make the transfer first."
+              title="Bank account"
+              description="Make the transfer first, by NEFT or IMPS. The account must be in the customer’s name."
             >
               {method === 'bank' ? (
                 <div className={styles.bank}>
-                  <Field id={`${id}-account-name`} label="Name on the account" error={errors.accountName}>
+                  <Field id={`${id}-account-name`} label="Account holder’s name" error={errors.accountName}>
                     {(p) => <TextInput {...p} name="accountName" autoComplete="off" disabled={pending} />}
                   </Field>
                   <Field id={`${id}-account-number`} label="Account number" error={errors.accountNumber}>
@@ -133,7 +133,7 @@ export function RefundDialog({ title, confirmLabel, trigger, hidden, action, amo
             <Field
               id={`${id}-reference`}
               label={method === 'original' ? 'Refund reference' : 'Transfer reference (UTR)'}
-              hint={method === 'original' ? 'As the payment provider’s dashboard gives it.' : 'From the bank or UPI app, once the money has been sent.'}
+              hint={method === 'original' ? 'From the payment provider’s dashboard.' : 'From your bank or UPI app, after the transfer.'}
               error={errors.reference}
             >
               {(p) => <TextInput {...p} name="reference" autoComplete="off" spellCheck={false} disabled={pending} />}
@@ -154,7 +154,7 @@ export function RefundDialog({ title, confirmLabel, trigger, hidden, action, amo
             </Field>
           ) : null}
 
-          <Field id={`${id}-note`} label="Note" optional hint="Seen by staff only." error={errors.note}>
+          <Field id={`${id}-note`} label="Note" optional hint="Visible to staff only." error={errors.note}>
             {(p) => <Textarea {...p} name="note" maxLength={500} rows={2} disabled={pending} />}
           </Field>
         </>

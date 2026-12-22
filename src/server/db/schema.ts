@@ -110,7 +110,7 @@ export interface CareInstruction {
 
 export interface ProductDetails {
   composition: string
-  /** The cloth in full, for "Fabric & care": "Oxford cotton, woven in Tiruppur, 140 g per square metre". */
+  /** The fabric in full, for "Fabric & care": "100% cotton Oxford, woven in Ahmedabad, Gujarat, 140 g per square metre". */
   outer?: string
   lining?: string
   care: CareInstruction[]
@@ -122,9 +122,9 @@ export interface ProductDetails {
   /** For imported goods (Legal Metrology): "September 2026". */
   importMonth?: string
   styleCode: string
-  /** Under the size buttons and in "Size & fit": "Regular fit. Take your usual size." */
+  /** Under the size buttons and in "Size & fit": "Regular fit. We recommend your usual size." */
   fit?: string
-  /** The size guide's note on ease: "The shirt has about 10 cm of room at the chest over the body it fits." */
+  /** The size guide's note on ease: "In your size, the shirt is 5 to 9 cm bigger around the chest than your body measurement, for a comfortable regular fit." */
   guideNote?: string
   /** Paragraphs for the Description accordion. */
   description: string[]

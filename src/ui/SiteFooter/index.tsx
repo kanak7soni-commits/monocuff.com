@@ -118,14 +118,14 @@ export async function SiteFooter() {
             <span className={styles.contactNote}>{clientServices.hours}</span>
           </div>
           <div className={styles.contactBlock}>
-            <span className={styles.contactLabel}>On WhatsApp</span>
+            <span className={styles.contactLabel}>WhatsApp</span>
             <a href={whatsappHref} className={styles.contactLink}>
               Chat with us
             </a>
             <span className={styles.contactNote}>We reply {settings.policies.promises.whatsappReply}</span>
           </div>
           <div className={styles.contactBlock}>
-            <span className={styles.contactLabel}>By email</span>
+            <span className={styles.contactLabel}>Email</span>
             <a href={`mailto:${clientServices.email}`} className={styles.contactLink}>
               {clientServices.email}
             </a>

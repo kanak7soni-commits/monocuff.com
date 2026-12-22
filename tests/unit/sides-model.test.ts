@@ -293,23 +293,23 @@ describe('pieces no longer available (§13, §14)', () => {
 
   it('refuses Pay with the new total, the amount kept apart for its price span', () => {
     const one = unavailableRefusal(['The Linen Shirt'], 6_850_000)
-    expect(one.text).toBe('The Linen Shirt is no longer available, so it is not part of this order. Your total is now ₹68,500. No money has been taken.')
+    expect(one.text).toBe('The Linen Shirt is no longer available, so it is not included in this order. Your total is now ₹68,500. You have not been charged. Please review your order and place it again.')
     expect(one.total).toBe(6_850_000)
     expect(`${one.lead}${one.tail}`).not.toMatch(/₹/)
     expect(unavailableRefusal(['The Linen Shirt', 'The Striped Cuban Shirt'], 6_850_000).text).toBe(
-      'The Linen Shirt and the Striped Cuban Shirt are no longer available, so they are not part of this order. Your total is now ₹68,500. No money has been taken.',
+      'The Linen Shirt and the Striped Cuban Shirt are no longer available, so they are not included in this order. Your total is now ₹68,500. You have not been charged. Please review your order and place it again.',
     )
-    expect(unavailableRefusal([], null).text).toBe('The items in your bag are no longer available, so there is nothing to order. No money has been taken.')
+    expect(unavailableRefusal([], null).text).toBe('The items in your bag are no longer available, so your order could not be placed. You have not been charged. Please add other items to your bag to continue.')
     expect(unavailableRefusal([], null).total).toBeNull()
   })
 })
 
 describe('the default share image (§5.3, §17.5)', () => {
-  // One share image: the shop sells men's shirts only (STITCHFORD.md §3), so it never follows the sides.
-  it('is the brand’s share image (the wordmark and “We only make shirts.”), not a photograph of a person', () => {
+  // One share image: the shop sells men's clothing only (STITCHFORD.md §3), so it never follows the sides.
+  it('is the brand’s share image (the wordmark and “Shirts for every occasion”), not a photograph of a person', () => {
     const share = defaultShareImage()
     expect(share.src).toBe('/images/brand/share.png')
-    expect(share.alt).toBe('The wordmark above the words “We only make shirts.” on a pale grey-green ground')
+    expect(share.alt).toBe('The wordmark above the words “Shirts for every occasion” on a pale grey-green background')
     expect(share.width).toBeGreaterThan(0)
     expect(share.height).toBeGreaterThan(0)
   })

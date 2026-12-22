@@ -46,8 +46,8 @@ src/ui/README.md ("Site editors") first.
 - `media` (key, url, width, height, bytes, name, alt, credit, uploaded_by, timestamps): uploaded
   photographs. Built-in photographs are `src/data/images.json` (read only). A built-in picture
   credited to the store itself (the generated flat-lays and swatches, not the SVG drawings) is an
-  illustration (`isIllustration`, src/lib/images.ts): the shop ends its caption "An illustration
-  until photography is ready." (STITCHFORD.md §2.7) under the home's hero and category photograph, a
+  illustration (`isIllustration`, src/lib/images.ts): the shop ends its caption "Image for
+  illustration purposes only." (STITCHFORD.md §2.7) under the home's hero and category photograph, a
   collection's look row and each colour's first frame on a product page. A built-in photograph
   (scripts/images/grade.mjs records its photographer, source page, licence and alt text) ends its
   caption "Photograph by …" instead (`photoCredit`), and the library offers its alt text to start
@@ -91,7 +91,7 @@ times sentence, the express cities, and the free-delivery rule: `{{freeDeliveryP
 delivery on orders of ₹999 or more", and `{{deliveryCharges}}`, "free on orders of ₹999 or more, and
 ₹79 below that", each "across India" or "on every order" once the fee or the threshold is ₹0; and
 the cash on delivery terms, `{{cashOnDelivery}}`, "Cash on delivery is available on orders up to ₹3,000,
-for a fee of ₹49", "free" at a fee of ₹0 and "not available at present" at a limit of ₹0), so
+for a fee of ₹49", "free" at a fee of ₹0 and "currently unavailable" at a limit of ₹0), so
 words never need arithmetic on a fact, and never read "₹0 or more" or "a fee of ₹0". `unknownFacts(text)` lists names that are not facts (refused when saving); `strayBraces(text)`
 finds braces that make no fact. **Inside a link's address** only the facts marked `address` in
 `FACTS` may stand: `{{phoneHref}}` and `{{whatsappHref}}` (addresses of their own, worked out from the
@@ -105,11 +105,11 @@ shop opens without a link. The settings that facts are worked out from (store, c
 policies, delivery, appearance, sides) hold no facts; the announcement and menus may.
 
 **Facts that follow the open sides** (spec/SIDES.md §12.3): `{{sidesPhrase}}` ("men") and
-`{{clothingPhrase}}` ("men’s shirts") are worked out from `settings.sides`, which is pinned to men
+`{{clothingPhrase}}` ("men’s clothing") are worked out from `settings.sides`, which is pinned to men
 only (group Shop in the facts menu). The store-wide
 wording follows the sides too: `storeWording(settings)` (src/lib/site/settings.ts) gives the
 description (search engines, link previews, structured data) and the default title ("Stitchford: men’s
-shirts"), each with the one-side version written in Settings, Store details
+clothing"), each with the one-side version written in Settings, Store details
 (`store.oneSide.description.women`, `.titleLine.men`…; empty keeps the main words); the root
 layout's metadata uses it. The region line under the footer and the phone menu is a menus value
 (`menus.footer.regionLine`) that staff write; it may use these facts.
@@ -385,9 +385,9 @@ later applies to new orders only and the invoice gives each fee a row (`orderFee
 src/lib/tax-invoice.ts).
 It charges only what the shopper saw: the form posts the lines
 and the total its page showed (`expected`), and when the bag's lines differ ("Your bag has changed.
-Please check it and place your order again.") or the total worked out now differs (a fee or a price
-changed in the office while checkout was open: "Your total is now ₹20,000. No money has been taken.
-Please check your order and place it again.", `totalChangedRefusal` in src/lib/checkout-changes.ts),
+Please review it and place your order again.") or the total worked out now differs (a fee or a price
+changed in the office while checkout was open: "Your total is now ₹20,000. You have not been charged.
+Please review your order and place it again.", `totalChangedRefusal` in src/lib/checkout-changes.ts),
 nothing is reserved or charged; the result carries `changed: { total, lines? }`, `placeOrderAction`
 refreshes the page, and checkout shows the new total on Pay. Each new order records the seller (`orders.seller`:
 legal name, address, GSTIN and its state, from Contact and legal; migration
@@ -474,9 +474,9 @@ Besides store.ts, these are fixed in code on purpose:
   confirmation and delivery emails help with size first (an exchange or a return, both free, within
   the return window).
 - **The size systems** (`SIZE_SYSTEMS`, src/lib/admin-products.ts): which chart a product's size
-  guide, size finder and conversion line ("M (40) fits a 38 to 40 in (97 to 102 cm) chest.") use. The charts' measurements are
-  edited in Catalogue, Size guide, and a product may be sold in any size typed, but a new kind of
-  sizing needs its own chart, finder rules and conversion in code.
+  guide, size finder and conversion line ("M (40) fits a chest of 38½ to 40 in (98 to 102 cm).") use.
+  The charts' measurements are edited in Catalogue, Size guide, and a product may be sold in any size
+  typed, but a new kind of sizing needs its own chart, finder rules and conversion in code.
 - **The woven labels** (`PRODUCT_LABELS`: New season, Bestseller): a DESIGN.md component (the neck
   label) with its own capitals and sky colouring, each word checked to fit the label.
 - **The kinds of journal story** (`JOURNAL_CATEGORIES`: Fit, Fabric, Care, in
@@ -574,7 +574,7 @@ side is closed, a story for a closed side only, are not shown) and every pick be
 | Shop by fabric | 4 or more: as built; 2 or 3: the heading and a note in the columns the swatches leave from 768 px; 1: the same, the note beside the swatch on phones | `fabricsForm`, `FABRICS_NOTE` |
 | The journal band | chosen stories shown, in order (one not shown is skipped, so the next leads), topped up with the newest to four; none chosen: this side's newest leads, then the next three; one story alone takes the band's width beside its words from 1080 px. While one side sells, every kicker is the story's category | `journalBand` |
 | A collection's look row | pieces not shown leave it; none left: no row, the grid runs on; the model line from the pieces left | `LookRow` with `shownPicks`, `lookModelLine` |
-| An empty category | the one-side sentence while the shop sells only its side ("We have no tailoring in the shop yet.") | `emptyCollection` |
+| An empty category | the one-side sentence while the shop sells only its side ("There are currently no linen shirts available. Please check back soon, or explore our other collections.") | `emptyCollection` |
 
 The paragraph and second link take their "Wording for one side" through `oneSide(…, scopeOf(settings.sides).state)`;
 with both sides open everything reads as stored.
@@ -837,7 +837,7 @@ women's words are kept, so "women's shirts" finds nothing and the page offers th
 instead. A shirt is also found by its category's name (`searchVector`).
 
 **Written words.** The store's description and title, `{{sidesPhrase}}` ("men") and
-`{{clothingPhrase}}` ("men's shirts"), a fabric's "Used for" and the home page's words are the
+`{{clothingPhrase}}` ("men's clothing"), a fabric's "Used for" and the home page's words are the
 men's. The starting content names no women and pairs no sides (tests/unit/sides-content.test.ts,
 the corpus guard: no "women", "woman", "her", "womenswear" or "women and men" in the starting
 settings, documents, pages and stories, and no stored condition or one-side wording).
@@ -853,7 +853,7 @@ is left with an empty column:
 | Navigation row, mega menu, phone menu | the one menu, labelled "Shop"; the fabric column lists the fabrics /fabrics shows; the phone menu's sections start 12 px under the search field | src/ui/MegaMenu, src/ui/MobileMenu |
 | Search dialog and /search | one category list: two columns from four rows, one ruled column for three or fewer (`searchCategoryForm`); "New in" below three shirts as compact rows (`newThisWeekForm`); popular searches that find nothing left out (`searchesThatFind`) | src/ui/SearchDialog, src/app/(shop)/search, src/lib/rails.ts |
 | Home | category kickers; New in and journal bands by count (three new arrivals beside the headline; on phones an odd number keeps to full rows of two, the last left to the band's link); the fabric story's stand-in fabric (`fabricStoryFor`); stand-ins for hidden picks | src/app/(shop)/[side]/HomeView.tsx, src/lib/site/home.ts |
-| Collections | "Home" as the first crumb; the empty sentence names the category alone ("We have no overshirts in the shop yet.") | src/app/(shop)/[side]/[category], `breadcrumbRoot`, `emptyCollection` |
+| Collections | "Home" as the first crumb; the empty sentence names the category alone ("There are currently no overshirts available.") | src/app/(shop)/[side]/[category], `breadcrumbRoot`, `emptyCollection` |
 | Product rails, wishlist and confirmation rails, Shop the story | the short-row rule: `railPlan(kind, count)` gives each width's form, the heading's span and the cards' `sizes`; `railSection(plan)` (src/ui/RailForms) gives the section its classes | src/lib/rails.ts, src/ui/RailForms |
 | Journal | the category as every kicker (`journalLabel`, `storyKicker`); the index's tiles by count (`journalGrid`, with each width's frame for the photograph's `sizes`) | src/ui/StoryCard, src/lib/journal-grid.ts, src/app/(shop)/journal |
 | Fabrics | /fabrics by count (`fabricIndexForm`: five in one row from 768 px); "Other fabrics" in the short form for one to three and four columns from 768 px for four (`otherFabricsForm(n, { designed })`) | src/lib/site/catalogue.ts, src/app/(shop)/fabrics |

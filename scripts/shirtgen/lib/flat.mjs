@@ -5,19 +5,11 @@
 // markers.
 
 import { buildScene, resolveStyle } from './garment.mjs';
-import { resample, polyLength, bboxOf } from './geom.mjs';
+import { resample, polyLength, bboxOf, inside } from './geom.mjs';
 
 const VB_W = 340, VB_H = 440;
 const FONT = "'Schibsted Grotesk', 'Helvetica Neue', Arial, sans-serif";
 
-function inside(p, poly) {
-  let c = false;
-  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
-    const a = poly[i], b = poly[j];
-    if (a[1] > p[1] !== b[1] > p[1] && p[0] < ((b[0] - a[0]) * (p[1] - a[1])) / (b[1] - a[1]) + a[0]) c = !c;
-  }
-  return c;
-}
 function distToPoly(p, poly) {
   let best = Infinity;
   for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
@@ -149,11 +141,13 @@ export function flatSVG(styleIn, o = {}) {
   const chestL = Math.min(...xs), chestR = Math.max(...xs);
   const g = sc.sleeves.R;
   const hemBackY = m.cf + m.backDrop;
+  // a shirt is measured from the collar seam at the centre back, a T-shirt from beside the neck
+  const lengthY = m.lengthFrom ?? m.cbNeck;
   const sleeveEnd = g.kind === 'full' ? g.O3 : g.T;
   const sleeveLen = g.kind === 'full' ? m.sleeveLen : m.halfLen;
   const measures = {
     chest: Math.round((chestR - chestL) * 10) / 10,
-    length: Math.round((hemBackY - m.cbNeck) * 10) / 10,
+    length: Math.round((hemBackY - lengthY) * 10) / 10,
     sleeve: Math.round(sleeveLen * 10) / 10,
     shoulder: Math.round(2 * m.S[0] * 10) / 10,
   };
@@ -168,10 +162,10 @@ export function flatSVG(styleIn, o = {}) {
     lines.push(`<path d="M${fmt(x0)} ${fmt(y)} L${fmt(x1)} ${fmt(y)}"/>`);
     mark('A', (x0 + x1) / 2 - (st.pocket === 'none' ? 0 : 0), y);
   }
-  // B length: centre back, collar seam to hem, beside the drawing
+  // B length: collar seam (or the shoulder beside the neck) to hem, beside the drawing
   {
     const xb = cx + bb.x1 * k + 20;
-    const [, y0] = X([0, m.cbNeck]), [, y1] = X([0, hemBackY]);
+    const [, y0] = X([0, lengthY]), [, y1] = X([0, hemBackY]);
     lines.push(`<path d="M${fmt(xb)} ${fmt(y0)} L${fmt(xb)} ${fmt(y1)}"/>`);
     mark('B', xb, (y0 + y1) / 2);
   }

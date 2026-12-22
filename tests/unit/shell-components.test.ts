@@ -128,7 +128,7 @@ describe('MobileMenu', () => {
   // With no side in the path the menu lists Men, the side the shop sells (STITCHFORD.md §3).
   it('lists the side in the path, else Men, with counts, and marks the current section as the desktop row does', () => {
     pathname = '/fabrics/oxford-cotton'
-    const html = renderToStaticMarkup(h(MobileMenu, { sections, links: [], bag: null, account: null, brand: { name: 'Stitchford', wordmark: 'Stitchford' }, regionLine: 'Delivering across India. Prices in ₹, including GST.' }))
+    const html = renderToStaticMarkup(h(MobileMenu, { sections, links: [], bag: null, account: null, brand: { name: 'Stitchford', wordmark: 'Stitchford' }, regionLine: 'We deliver across India. Prices are in ₹ and include GST.' }))
     expect(html).toContain('aria-haspopup="dialog"')
     expect(html).toContain('aria-label="Men’s shop"')
     expect(html).toMatch(/aria-current="page" href="\/fabrics"/)
@@ -177,10 +177,10 @@ describe('OrderSummary', () => {
     // Once free, a screen reader hears it (the row shows Free): the region was once simply emptied.
     const two = totals([{ unitPrice: 699_00, quantity: 2, gstRule: { kind: 'apparel' } }], STARTING_RULES)
     const free = renderToStaticMarkup(h(OrderSummary, { lines: [line], totals: two, deliveryLabel: 'Delivery', freeDeliveryProgress: true }))
-    expect(free).toMatch(/aria-live="polite" aria-atomic="true"><span class="visually-hidden">Delivery is free\.<\/span><\/p>/)
+    expect(free).toMatch(/aria-live="polite" aria-atomic="true"><span class="visually-hidden">Your order qualifies for free delivery\.<\/span><\/p>/)
     // Express costs its fee: nothing claims delivery is free.
     const express = totals([{ unitPrice: 699_00, quantity: 2, gstRule: { kind: 'apparel' } }], STARTING_RULES, { delivery: 'express' })
-    expect(renderToStaticMarkup(h(OrderSummary, { lines: [line], totals: express, deliveryLabel: 'Express delivery', freeDeliveryProgress: true }))).not.toContain('Delivery is free.')
+    expect(renderToStaticMarkup(h(OrderSummary, { lines: [line], totals: express, deliveryLabel: 'Express delivery', freeDeliveryProgress: true }))).not.toContain('Your order qualifies for free delivery.')
   })
 })
 
@@ -196,7 +196,7 @@ describe('BagLine', () => {
 
   it('warns when the size has sold out since it was added', () => {
     const html = renderToStaticMarkup(h(BagLine, { line: { ...inkCoatLine, stock: 0 }, onChange: () => {} }))
-    expect(html).toContain('Size S is now sold out. Please remove it to continue.')
+    expect(html).toContain('Size S is sold out. Please remove this item to continue.')
   })
 })
 

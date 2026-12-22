@@ -61,8 +61,8 @@ export interface DeliveryState {
 
 /**
  * The headline for an order's delivery: "Arrives Tuesday 27 October", "Arrives today",
- * "Delivered on Tuesday 6 October", "Cancelled". An order still on its way after the day we gave
- * says so plainly ("Running late") rather than showing a date that has passed.
+ * "Delivered on Tuesday 6 October", "Cancelled". An order still on its way after its delivery date
+ * reads "Delivery delayed" rather than showing a date that has passed.
  */
 export function deliveryHeadline(order: DeliveryState, now: Date = new Date()): string {
   if (order.status === 'cancelled') return 'Cancelled'
@@ -73,19 +73,20 @@ export function deliveryHeadline(order: DeliveryState, now: Date = new Date()): 
   if (order.status === 'pending_payment') return 'Awaiting payment'
   const arrives = arrivalDate(order.estimatedDelivery)
   if (sameIstDay(arrives, now)) return 'Arrives today'
-  if (arrives.getTime() < now.getTime()) return 'Running late'
+  if (arrives.getTime() < now.getTime()) return 'Delivery delayed'
   return `Arrives ${formatWeekdayDate(arrives)}`
 }
 
 /**
  * One sentence for a row in the account: "Confirmed. Arrives Thursday 29 October.",
- * "On its way. Arrives today.", "Delivered on Tuesday 6 October."
+ * "On its way. Arrives today.", "Delivered on Tuesday 6 October.", "On its way. Delivery was
+ * expected on Friday 23 October and has been delayed."
  */
 export function statusSentence(order: DeliveryState, now: Date = new Date()): string {
   const headline = deliveryHeadline(order, now)
   if (order.status === 'delivered' || order.status === 'cancelled' || order.status === 'pending_payment') return `${headline}.`
-  if (headline === 'Running late') {
-    return `${statusName(order.status)}. We expected to deliver it on ${formatWeekdayDate(arrivalDate(order.estimatedDelivery))}.`
+  if (headline === 'Delivery delayed') {
+    return `${statusName(order.status)}. Delivery was expected on ${formatWeekdayDate(arrivalDate(order.estimatedDelivery))} and has been delayed.`
   }
   return `${statusName(order.status)}. ${headline}.`
 }

@@ -45,7 +45,7 @@ export interface SearchDialogProps {
   words: SearchWords
 }
 
-/** What the dialog says that the office changes: the wordmark, the popular searches and the line about asking us. */
+/** What the dialog says that the office changes: the wordmark, the popular searches and customer care's hours and WhatsApp. */
 export interface SearchWords {
   brand: Brand
   /** Product searches offered before typing and when nothing matches (Site, Menus and footer). */
@@ -222,7 +222,7 @@ export function SearchDialog({ categories, fabrics, newIn, words }: SearchDialog
   const status = loading
     ? ''
     : error
-      ? 'Search is not available just now. Please try again.'
+      ? 'Search is currently unavailable. Please try again.'
       : showing
         ? showing.products.length === 0
           ? `No results for ${showing.query}`
@@ -299,7 +299,7 @@ export function SearchDialog({ categories, fabrics, newIn, words }: SearchDialog
           {error ? (
             <p className={styles.error}>
               <Icon name="alert" size={16} strokeWidth={1.4} />
-              Search is not available just now. Please try again.
+              Search is currently unavailable. Please try again.
             </p>
           ) : q.length < MIN_QUERY ? (
             <Idle categories={categories} onPick={pick} oneList={only !== null} />
@@ -339,7 +339,7 @@ export function SearchButton({ className }: { className?: string }) {
 /* ───────────────────────── States ───────────────────────── */
 
 /**
- * Before anything is typed: popular searches and the line about asking us, and Shop by category. With both
+ * Before anything is typed: popular searches and the customer care line, and Shop by category. With both
  * sides open, the two sides' lists side by side from 768 px. With one (`oneList`, spec/SIDES.md
  * §4.6), one list without the side's name: from 768 px it flows into two columns when it has four
  * rows or more; with three or fewer it stays one column, each row ruled, so it never reads 2 + 1.
@@ -473,7 +473,7 @@ function NoResults({ query, newIn, onPick }: { query: string; newIn: ProductCard
     <div className={`${styles.split} ${styles.noResults}`}>
       <div className={styles.aside}>
         <h2 className={styles.noResultsTitle}>No results for “{query}”</h2>
-        <p className={styles.lede}>Check the spelling, or try a broader word such as shirt or linen.</p>
+        <p className={styles.lede}>Please check the spelling or try a more general term, such as “shirt” or “linen”.</p>
         <PopularSearches onPick={onPick} />
         <AskUs ruled />
       </div>
@@ -546,13 +546,13 @@ function PopularSearches({ onPick }: { onPick: (q: string) => void }) {
   )
 }
 
-/** "Looking for something specific?": customer care's hours and a chat on WhatsApp. */
+/** "Need help finding an item?": customer care's hours and a chat on WhatsApp. */
 function AskUs({ ruled = false }: { ruled?: boolean }) {
   const { hours, whatsappHref } = useWords()
   return (
     <div className={ruled ? `${styles.ask} ${styles.ruled}` : styles.ask}>
       <p className={styles.askText}>
-        Looking for something specific? We can help, {hours}.
+        Need help finding an item? Our customer care team is available {hours}.
       </p>
       <a href={whatsappHref} className={styles.askLink}>
         Chat with us on WhatsApp

@@ -42,7 +42,7 @@ export interface AccountDetails {
   mobile: string | null
   /** Order and delivery updates on WhatsApp instead of SMS. */
   whatsappUpdates: boolean
-  /** The newsletter by email ("New shirts, once a month"). */
+  /** The newsletter by email ("Join our newsletter"). */
   newsletter: boolean
   /** Signs in with an email address and password as well as by code. */
   hasPassword: boolean
@@ -96,17 +96,17 @@ export async function updateDetails(raw: unknown, now = new Date()): Promise<Det
   const user = await getSignedInUser()
   if (!user) return NOT_SIGNED_IN
   const parsed = detailsSchema.safeParse(raw)
-  if (!parsed.success) return { ok: false, message: 'Some details are missing or need correcting.', fieldErrors: fieldErrorsOf(parsed.error.issues) }
+  if (!parsed.success) return { ok: false, message: 'Some details are missing or incorrect.', fieldErrors: fieldErrorsOf(parsed.error.issues) }
   const input = parsed.data
 
   const email = input.email === undefined ? user.email : input.email || null
   const wasSubscribed = await subscribed(user.email)
   const newsletter = input.newsletter ?? wasSubscribed
   if (!email && user.passwordHash) {
-    return { ok: false, message: 'Some details are missing or need correcting.', fieldErrors: { email: 'You sign in with this email address and your password, so it cannot be removed.' } }
+    return { ok: false, message: 'Some details are missing or incorrect.', fieldErrors: { email: 'You use this email address to sign in, so it cannot be removed.' } }
   }
   if (newsletter && !email) {
-    return { ok: false, message: 'Add your email address to receive the newsletter.', fieldErrors: { email: 'Enter the email address the newsletter should go to.' } }
+    return { ok: false, message: 'Please add your email address to receive our newsletter.', fieldErrors: { email: 'Enter an email address to receive our newsletter.' } }
   }
 
   try {
@@ -137,8 +137,8 @@ export async function updateDetails(raw: unknown, now = new Date()): Promise<Det
     if (isUniqueViolation(error)) {
       return {
         ok: false,
-        message: 'Some details are missing or need correcting.',
-        fieldErrors: { email: 'This email address belongs to another account. Sign in to that account, or use a different address.' },
+        message: 'Some details are missing or incorrect.',
+        fieldErrors: { email: 'This email address is already registered to another account. Sign in to that account, or enter a different email address.' },
       }
     }
     throw error
@@ -210,10 +210,10 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 const addressSchema = z.object({
   id: z.string().regex(UUID).optional().nullable(),
-  fullName: z.string().trim().min(2, 'Enter the full name for delivery.').max(80),
+  fullName: z.string().trim().min(2, 'Enter the full name.').max(80),
   mobile: z.string().refine((m) => !!normaliseMobile(m), 'Enter a 10-digit mobile number, for example 98200 41873.'),
   pin: z.string().trim().regex(/^[1-9]\d{5}$/, 'Enter a 6-digit PIN code, for example 400050.'),
-  line1: z.string().trim().min(3, 'Enter the flat, house number and building.').max(120),
+  line1: z.string().trim().min(3, 'Enter the flat or house number and building.').max(120),
   line2: z.string().trim().min(3, 'Enter the street, area or locality.').max(120),
   landmark: z.string().trim().max(120).optional().nullable(),
   city: z.string().trim().min(2, 'Enter the city.').max(60),
@@ -229,19 +229,19 @@ export async function saveAddress(raw: unknown): Promise<AddressesResult> {
   const user = await getSignedInUser()
   if (!user) return NOT_SIGNED_IN
   const parsed = addressSchema.safeParse(raw)
-  if (!parsed.success) return { ok: false, message: 'Some details are missing or need correcting.', fieldErrors: fieldErrorsOf(parsed.error.issues) }
+  if (!parsed.success) return { ok: false, message: 'Some details are missing or incorrect.', fieldErrors: fieldErrorsOf(parsed.error.issues) }
   const input = parsed.data
 
   const pinInfo = lookupPinCode(input.pin)
-  if (!pinInfo) return { ok: false, message: 'Some details are missing or need correcting.', fieldErrors: { pin: 'We could not find that PIN code. Please check it.' } }
+  if (!pinInfo) return { ok: false, message: 'Some details are missing or incorrect.', fieldErrors: { pin: 'We could not find this PIN code. Please check it and try again.' } }
   if (pinInfo.state.code !== input.stateCode) {
-    return { ok: false, message: 'Some details are missing or need correcting.', fieldErrors: { stateCode: `PIN code ${pinInfo.pin} is in ${pinInfo.state.name}.` } }
+    return { ok: false, message: 'Some details are missing or incorrect.', fieldErrors: { stateCode: `PIN code ${pinInfo.pin} is in ${pinInfo.state.name}.` } }
   }
 
   const existing = await ownAddresses(user.id)
-  if (input.id && !existing.some((a) => a.id === input.id)) return { ok: false, message: 'We could not find that address. Please reload the page.' }
+  if (input.id && !existing.some((a) => a.id === input.id)) return { ok: false, message: 'We could not find this address. Please reload the page and try again.' }
   if (!input.id && existing.length >= MAX_ADDRESSES) {
-    return { ok: false, message: `You can keep up to ${MAX_ADDRESSES} addresses. Please delete one you no longer use first.` }
+    return { ok: false, message: `You can save up to ${MAX_ADDRESSES} addresses. To add another, please delete one you no longer use.` }
   }
 
   const values = {
@@ -279,7 +279,7 @@ export async function saveAddress(raw: unknown): Promise<AddressesResult> {
 export async function deleteAddress(id: unknown): Promise<AddressesResult> {
   const user = await getSignedInUser()
   if (!user) return NOT_SIGNED_IN
-  if (typeof id !== 'string' || !UUID.test(id)) return { ok: false, message: 'We could not find that address. Please reload the page.' }
+  if (typeof id !== 'string' || !UUID.test(id)) return { ok: false, message: 'We could not find this address. Please reload the page and try again.' }
   const done = await db.transaction(async (tx) => {
     const [removed] = await tx
       .delete(addresses)
@@ -292,7 +292,7 @@ export async function deleteAddress(id: unknown): Promise<AddressesResult> {
     }
     return true
   })
-  if (!done) return { ok: false, message: 'We could not find that address. Please reload the page.' }
+  if (!done) return { ok: false, message: 'We could not find this address. Please reload the page and try again.' }
   return { ok: true, addresses: (await ownAddresses(user.id)).map(toSaved) }
 }
 
@@ -300,7 +300,7 @@ export async function deleteAddress(id: unknown): Promise<AddressesResult> {
 export async function setDefaultAddress(id: unknown): Promise<AddressesResult> {
   const user = await getSignedInUser()
   if (!user) return NOT_SIGNED_IN
-  if (typeof id !== 'string' || !UUID.test(id)) return { ok: false, message: 'We could not find that address. Please reload the page.' }
+  if (typeof id !== 'string' || !UUID.test(id)) return { ok: false, message: 'We could not find this address. Please reload the page and try again.' }
   const done = await db.transaction(async (tx) => {
     const [own] = await tx.select({ id: addresses.id }).from(addresses).where(and(eq(addresses.id, id), eq(addresses.userId, user.id)))
     if (!own) return false
@@ -308,7 +308,7 @@ export async function setDefaultAddress(id: unknown): Promise<AddressesResult> {
     await tx.update(addresses).set({ isDefault: true }).where(eq(addresses.id, id))
     return true
   })
-  if (!done) return { ok: false, message: 'We could not find that address. Please reload the page.' }
+  if (!done) return { ok: false, message: 'We could not find this address. Please reload the page and try again.' }
   return { ok: true, addresses: (await ownAddresses(user.id)).map(toSaved) }
 }
 

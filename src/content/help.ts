@@ -1,15 +1,18 @@
 /**
  * The help pages: /help/delivery, /help/returns, /help/size-guide, /help/contact and /help/faqs, in
- * Stitchford's voice (STITCHFORD.md §2.5, §8). Every money or time fact is a fact (src/lib/site/facts.ts):
+ * Stitchford's voice (design/brand/voice.md; STITCHFORD.md §2.5, §8): the answer first, one idea to a
+ * sentence, and the usual retail terms (dispatched, tracking number, doorstep pickup, original
+ * payment method, manufacturing defect). Outside the size guide they say "item", never "shirt", so
+ * they stay true for everything the shop sells. Every money or time fact is a fact (src/lib/site/facts.ts):
  * `helpPagesWith(f)` builds the pages from a value for each, so the same words serve as today's
  * pages (`helpPages`, the starting facts) and as the starting content stored for the office (each
  * fact written {{name}}). The delivery rule, the cash on delivery terms and the return window word
  * themselves through their facts, so the pages read right when a setting changes, ₹0 included.
  * Express delivery is off to start with (STITCHFORD.md §5), so no page states it: words for it are
  * written once it is switched on. Delivery times follow the delivery rules (src/lib/delivery.ts):
- * orders leave on the next working day, Monday to Saturday, and arrive a number of working days
- * later by where they are going. Refunds and fees follow the money rules: a return refunds the
- * shirts; a faulty, misdescribed or wrong item has the fees refunded too; no store credit.
+ * orders are dispatched on the next working day, Monday to Saturday, and arrive a number of working
+ * days later by where they are going. Refunds and fees follow the money rules: a return refunds the
+ * items; a faulty, misdescribed or incorrect item has the fees refunded too; no store credit.
  */
 
 import { startingFacts, type FactValues } from '@/lib/site/facts'
@@ -31,23 +34,23 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
     { type: 'h2', text: 'Shirt sizes', id: 'shirts' },
     {
       type: 'p',
-      text: 'Our shirts come in six sizes, S to 3XL, and the number beside each letter is the chest it fits, in inches: M (40) fits a 40 inch chest. Find your chest measurement in the Fits chest column. The other columns measure the shirt itself: its chest all the way round, its length from the collar seam at the back to the hem, the shoulder from seam to seam, and the full sleeve from the shoulder seam to the end of the cuff.',
+      text: 'The Indian size is the chest measurement in inches, so M (40) fits a 40 inch chest. To find your size, look for your chest measurement in the Fits chest column. The other columns give the measurements of the shirt: the chest all the way round, the length from the collar seam at the back to the hem, the shoulder from seam to seam, and the full sleeve from the shoulder seam to the end of the cuff.',
     },
     { type: 'sizeChart', chart: 'shirts', unit: 'cm' },
     { type: 'sizeChart', chart: 'shirts', unit: 'in' },
     {
       type: 'p',
-      text: 'Two fits share this chart. A regular fit is 5 to 9 cm bigger than the chest it fits, all the way round, in every size: take your usual size, and if you are between two sizes, take the larger one. The Cuban collar shirts are relaxed and boxy, 9 to 13 cm bigger: take your usual size, or one down for a closer fit. Their half sleeves measure about 23 cm from the shoulder seam. Each product page says which fit a shirt is and gives its own measurements.',
+      text: 'The shirt measurements in the chart are for our regular fit. In your size, the shirt is 5 to 9 cm bigger around the chest than your body measurement. We recommend your usual size. If you are between sizes, choose the larger size. Cuban collar shirts have a relaxed, boxy fit and are 9 to 13 cm bigger around the chest, with half sleeves of about 23 to 25 cm from the shoulder seam. Choose your usual size, or one size down for a closer fit. Every product page gives the fit and the garment measurements for each size.',
     },
 
     { type: 'h2', text: 'How to measure', id: 'measure' },
     {
       type: 'p',
-      text: 'Measure over a vest or a thin T-shirt, with the tape snug but not tight. It is easier, and more accurate, with someone to help.',
+      text: 'Measure over a vest or a thin T-shirt, with the tape close to your body but not tight. For the most accurate measurement, ask someone to help you.',
     },
     {
       type: 'p',
-      text: 'Chest: around the fullest part of your chest, under the arms and across the shoulder blades, keeping the tape level. That is the figure to find in the Fits chest column.',
+      text: 'Chest: measure around the fullest part of your chest, under your arms and across your shoulder blades, keeping the tape level. Then find this measurement in the Fits chest column of the chart.',
     },
     { type: 'h3', text: 'Measuring a shirt you own', id: 'garment' },
     {
@@ -56,31 +59,31 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
       // The tape across A, as in the size guide on every product page (src/lib/drawings/shirt-flat.ts).
       src: '/images/drawings/measuring-a-shirt.svg',
       alt: 'Drawing of a shirt laid flat with a tape measure across the chest, marked A for chest, B for length, C for sleeve and D for shoulder',
-      title: 'Four points.',
-      caption: 'The tape lies across A, the chest, from armpit to armpit.',
+      title: 'Where to measure.',
+      caption: 'The chest (A), from armpit to armpit.',
     },
     {
       type: 'p',
-      text: 'The surest guide is a shirt that already fits you well. Button it, lay it flat and measure it at the four points marked on the technical drawing every product page gives:',
+      text: 'To compare sizes, measure a shirt that already fits you well. Button it, lay it flat and take the four measurements marked on the technical drawing on every product page:',
     },
     {
       type: 'list',
       items: [
-        'A, chest: across the front, from armpit to armpit.',
-        'B, length: from the collar seam at the centre of the back to the hem.',
-        'C, sleeve: from the shoulder seam to the end of the cuff, or to the hem of a half sleeve.',
-        'D, shoulder: across the back, from one shoulder seam to the other.',
+        'Chest (A): across the front, from armpit to armpit.',
+        'Length (B): from the collar seam at the centre of the back to the hem.',
+        'Sleeve (C): from the shoulder seam to the end of the cuff, or to the hem of a half sleeve.',
+        'Shoulder (D): across the back, from one shoulder seam to the other.',
       ],
     },
     {
       type: 'p',
-      text: 'Compare your figures with the product page: within a centimetre or two is a match. [How a shirt should fit](/journal/how-a-shirt-should-fit) explains what to look for in the mirror.',
+      text: 'Compare your measurements with those on the product page. A difference of up to 2 cm is a good match. Our guide, [How a shirt should fit](/journal/how-a-shirt-should-fit), explains what to check when you try a shirt on.',
     },
 
-    { type: 'h2', text: 'Still unsure?', id: 'advice' },
+    { type: 'h2', text: 'Size assistance', id: 'advice' },
     {
       type: 'p',
-      text: `Ask us before you order: customer care helps with sizes on ${whatsapp('WhatsApp')} and on ${f.phoneLink}, ${f.hours}. If a shirt does not fit, you can exchange it for another size, free, within ${f.returnDays} days of delivery: see [returns and exchanges](/help/returns).`,
+      text: `Unsure of your size? Our customer care team will help you choose. ${whatsapp('Chat with us on WhatsApp')} or call ${f.phoneLink}, ${f.hours}. If your shirt does not fit, you can exchange it for another size free of charge within ${f.returnDays} days of delivery. See [Returns & exchanges](/help/returns) for details.`,
     },
   ]
 
@@ -91,31 +94,31 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
     href: '/help/delivery',
     section: 'help',
     title: 'Delivery',
-    description: `Standard delivery across India is ${f.deliveryCharges}. When orders leave us, how long they take, and the delivery code.`,
-    intro: `Standard delivery is ${f.deliveryCharges}. Enter your PIN code on a product page or at checkout and we show the day your order will arrive.`,
+    description: `Standard delivery across India is ${f.deliveryCharges}. See dispatch and delivery times, and how to track your order.`,
+    intro: 'Orders are dispatched on the next working day and delivered across India. Enter your PIN code on any product page or at checkout to see your delivery date.',
     blocks: [
-      { type: 'h2', text: 'What delivery costs', id: 'charges' },
+      { type: 'h2', text: 'Delivery charges', id: 'charges' },
       {
         type: 'p',
-        text: `Standard delivery is ${f.deliveryCharges}, wherever we deliver. Your bag shows what delivery costs before you pay, and any delivery charge includes GST.`,
+        text: `Standard delivery is ${f.deliveryCharges}. This applies to every address we deliver to. Any delivery charge is shown in your bag before you pay and includes GST.`,
       },
       { type: 'p', text: `${f.cashOnDelivery}.` },
 
-      { type: 'h2', text: 'When your order leaves us', id: 'dispatch' },
+      { type: 'h2', text: 'Dispatch times', id: 'dispatch' },
       {
         type: 'p',
-        text: 'Orders sent by standard delivery leave us on the next working day. Our working days are Monday to Saturday, so an order placed on a Saturday or a Sunday leaves on Monday.',
+        text: 'Standard delivery orders are dispatched on the next working day. Our working days are Monday to Saturday, so an order placed on a Saturday or Sunday is dispatched on Monday.',
       },
 
-      { type: 'h2', text: 'How long it takes', id: 'times' },
+      { type: 'h2', text: 'Delivery times', id: 'times' },
       {
         type: 'p',
-        text: 'Delivery times are counted in working days from the day your order leaves us. The date we show for your PIN code already allows for Sundays, when couriers do not deliver.',
+        text: 'Delivery times are in working days, counted from the day your order is dispatched. Couriers do not deliver on Sundays, and the delivery date shown for your PIN code allows for this.',
       },
       {
         type: 'table',
-        caption: 'Delivery times',
-        head: ['Delivering to', 'Standard delivery'],
+        caption: 'Standard delivery times by location',
+        head: ['Location', 'Delivery time'],
         rows: [
           [f.expressCities, `${f.standardDaysMetro} working days`],
           [`Rest of ${f.homeState}`, `${f.standardDaysSameState} working days`],
@@ -125,37 +128,37 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
       },
       {
         type: 'note',
-        text: `Around national holidays ${f.carrier} may take a day longer. If your date changes, we tell you by SMS or on WhatsApp.`,
+        text: 'Delivery may take an extra day around national holidays. If your delivery date changes, we will notify you by SMS or on WhatsApp.',
       },
 
-      { type: 'h2', text: 'Following your order', id: 'tracking' },
+      { type: 'h2', text: 'Order tracking', id: 'tracking' },
       {
         type: 'p',
-        text: `We send every order with ${f.carrier}. When the courier collects it, we email you the tracking number (AWB) and send it to your mobile. You can follow your order in [Orders & returns](/account), or with its number on [Track an order](/track).`,
+        text: `Orders are delivered by ${f.carrier}. When your order is dispatched, we will send the tracking number (AWB) to your email address and mobile number. To track your order, sign in and open [Orders & returns](/account), or enter your order number and mobile number on the [Track an order](/track) page.`,
       },
 
       { type: 'h2', text: 'On the day of delivery', id: 'handover' },
       {
         type: 'p',
-        text: 'When your order leaves us, we send a delivery code to the mobile number on the order. Share it with the courier only when they are at your door, and they hand over your parcel. The code makes sure your order reaches you and no one else.',
+        text: 'When your order is dispatched, we will send a delivery code to the mobile number on the order. Please share it with the courier only at the time of delivery. This ensures that your parcel is delivered to the right person.',
       },
       {
         type: 'p',
-        text: 'If you chose cash on delivery, please have the amount ready in cash when the courier arrives.',
+        text: 'For cash on delivery orders, please have the amount ready in cash when the courier arrives.',
       },
       {
         type: 'p',
-        text: `If the parcel looks damaged or opened, please do not accept it. Call us on ${f.phoneLink} and we send a replacement or refund you in full.`,
+        text: `If the parcel appears damaged or opened, please do not accept it. Call us on ${f.phoneLink}, and we will send a replacement or refund you in full.`,
       },
       {
         type: 'p',
-        text: `If no one is at home, the courier calls you and tries again on the next working day. After ${f.deliveryAttempts} attempts the parcel comes back to us, and we contact you to send it again or refund you in full.`,
+        text: `If no one is available to receive the parcel, the courier will call you and attempt delivery again on the next working day. After ${f.deliveryAttempts} unsuccessful attempts, the parcel will be returned to us, and we will contact you to arrange another delivery or a full refund.`,
       },
 
       { type: 'h2', text: 'Where we deliver', id: 'where' },
       {
         type: 'p',
-        text: `We deliver to addresses in India only. Parcels to the North East, Jammu and Kashmir, Ladakh, the Andaman and Nicobar Islands and Lakshadweep can take up to ${f.standardDaysRemote} working days. If ${f.carrier} cannot deliver to your address, we tell you and refund your order in full.`,
+        text: `We currently deliver within India only. Delivery to the North East, Jammu and Kashmir, Ladakh, the Andaman and Nicobar Islands and Lakshadweep may take up to ${f.standardDaysRemote} working days. If ${f.carrier} cannot deliver to your address, we will notify you and refund your order in full.`,
       },
     ],
   }
@@ -167,90 +170,90 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
     href: '/help/returns',
     section: 'help',
     title: 'Returns & exchanges',
-    description: `Free returns within ${f.returnDays} days of delivery, collected from your door, and free exchanges for another size. Refunds go back the way you paid.`,
-    intro: `You can return a shirt within ${f.returnDays} days of delivery, free, and we collect it from your door. Exchanging it for another size is free too: the courier brings the new size when they collect the first.`,
+    description: `Free returns and size exchanges within ${f.returnDays} days of delivery, with doorstep pickup. Refunds are made to your original payment method.`,
+    intro: `You can return an item, or exchange it for another size, within ${f.returnDays} days of delivery. Both are free, with doorstep pickup.`,
     blocks: [
-      { type: 'h2', text: 'How to return or exchange a shirt', id: 'how' },
+      { type: 'h2', text: 'How to return or exchange', id: 'how' },
       {
         type: 'list',
         ordered: true,
         items: [
-          'Sign in and open [Orders & returns](/account). Choose the order and the shirt you would like to return.',
-          'Tell us why, and whether you would like your money back or another size.',
-          `Choose a pickup date: we offer the next three working days, ${f.pickupHours}.`,
-          'Pack the shirt in its original bag with its tags on. The courier checks the tags when they collect it.',
+          'Sign in and open [Orders & returns](/account). Choose the order and the item you would like to return.',
+          'Give a reason for the return, and choose a refund or an exchange for another size.',
+          `Choose a pickup date from the next three working days. Pickups take place ${f.pickupHours}.`,
+          'Pack the item in its original bag with all tags attached. The courier will check the tags at pickup.',
         ],
       },
       {
         type: 'p',
-        text: 'We confirm the pickup by email and on your mobile. If you checked out as a guest, call or message us with your order number and we book the pickup for you.',
+        text: 'We will confirm the pickup by email and on your mobile. If you checked out as a guest, please call or message customer care with your order number, and we will arrange the pickup for you.',
       },
 
-      { type: 'h2', text: 'What can be returned', id: 'conditions' },
+      { type: 'h2', text: 'Return conditions', id: 'conditions' },
       {
         type: 'p',
-        text: `Any shirt can be returned within ${f.returnDays} days of delivery if it is unworn, unwashed and unaltered, with its tags on and in its original bag. Sale shirts are returned on the same terms.`,
+        text: `Items can be returned within ${f.returnDays} days of delivery if they are unworn, unwashed and unaltered, with all tags attached and in their original bag. The same conditions apply to sale items.`,
       },
       {
         type: 'p',
-        text: 'We cannot take back a shirt that has been worn, washed or altered, marked with make-up or perfume, or sent back without its tags. None of this affects your rights if a shirt is faulty.',
+        text: 'We cannot accept items that have been worn, washed or altered, that have make-up or perfume marks, or that are returned without their tags. These conditions do not affect your rights if an item is faulty.',
       },
 
       { type: 'h2', text: 'Exchanges', id: 'exchanges' },
       {
         type: 'p',
-        text: `Choose an exchange when you request the return, and the size you would like. The courier brings it when they collect the first shirt, and the exchange is free. If the new size does not fit either, call or message customer care within ${f.returnDays} days of the first delivery, and we will arrange its return.`,
+        text: `Exchanges for another size are free. When you request the return, choose an exchange and the size you would like. The courier will deliver the new size when collecting the original item. If the new size does not fit, please call or message customer care within ${f.returnDays} days of the first delivery, and we will arrange its return.`,
       },
       {
         type: 'p',
-        text: 'If the size you need is sold out, we refund you instead. To change to a different shirt or colour, return the first for a refund and place a new order.',
+        text: 'If the size you need is sold out, we will refund you instead. To change to a different style or colour, please return the item for a refund and place a new order.',
       },
 
       { type: 'h2', text: 'Refunds', id: 'refunds' },
       {
         type: 'p',
-        text: `Once your shirt reaches us, we check it within ${f.returnCheckDays} working days and refund you the way you paid, never as credit to spend with us. We email you when the refund is on its way. How soon it reaches you depends on how you paid, counted from the day the shirt arrives with us:`,
+        text: `Refunds are made to your original payment method. We check returned items within ${f.returnCheckDays} working days of receiving them, and will email you when your refund has been issued. Refund times depend on your payment method and are counted from the day we receive the item:`,
       },
       {
         type: 'table',
-        caption: 'Where your refund goes, and when',
-        head: ['You paid by', 'We refund to', 'It reaches you'],
+        caption: 'Refund times by payment method',
+        head: ['Payment method', 'Refunded to', 'Refund time'],
         rows: [
           ['UPI', 'The UPI account you paid from', `Within ${f.fastRefundWindow}`],
-          ['Credit or debit card', 'The same card', `Within ${f.refundWindow}, depending on your bank`],
-          ['Net banking', 'The same bank account', `Within ${f.refundWindow}, depending on your bank`],
+          ['Credit or debit card', 'The card you paid with', `Within ${f.refundWindow}, depending on your bank`],
+          ['Net banking', 'The bank account you paid from', `Within ${f.refundWindow}, depending on your bank`],
           [
             'Cash on delivery',
-            'A UPI ID or bank account in your name, which you give us when we call you before the pickup',
+            'A UPI ID or bank account in your name. We will call you for the details before the pickup.',
             `Within ${f.fastRefundWindow} to a UPI ID, or ${f.refundWindow} to a bank account`,
           ],
         ],
       },
       {
         type: 'p',
-        text: 'We refund what you paid for the shirts you return. Any delivery charge and the cash on delivery fee are not refunded on a return, unless the item is faulty or not what you ordered: then we refund them too. If an order is cancelled before it leaves us, we refund everything you paid, delivery included.',
+        text: 'We refund the amount you paid for the items you return. Delivery charges and cash on delivery fees are not refunded on a return, unless the item is faulty or not what you ordered. If an order is cancelled before it is dispatched, we refund the full amount you paid, including any delivery charge.',
       },
 
-      { type: 'h2', text: 'If doorstep pickup is not available', id: 'self-ship' },
+      { type: 'h2', text: 'If pickup is not available', id: 'self-ship' },
       {
         type: 'p',
-        text: `Doorstep pickup is available at most PIN codes. Where it is not, we tell you after you request the return, and you can send the shirt by a tracked courier to ${f.legalName}, ${f.registeredOffice}, with your order number inside. We pay the courier charge back, up to ${f.selfShipCap}, separately from your refund, to a UPI ID or bank account in your name: email us a photograph of the receipt.`,
+        text: `Doorstep pickup is available for most PIN codes. If it is not available for yours, we will notify you after you request the return. You can then send the item by tracked courier to ${f.legalName}, ${f.registeredOffice}, with your order number inside the parcel. Email us a photograph of the courier receipt, and we will reimburse the courier charge, up to ${f.selfShipCap}, separately from your refund, to a UPI ID or bank account in your name.`,
       },
 
-      { type: 'h2', text: 'Faulty, damaged or wrong items', id: 'faulty' },
+      { type: 'h2', text: 'Faulty, damaged or incorrect items', id: 'faulty' },
       {
         type: 'p',
-        text: `If a shirt arrives damaged or faulty, is not as described, or is not what you ordered, please tell us within ${f.damageReportHours} hours of delivery, with a photograph if you can. We collect it free and send a replacement, or refund you in full, including any delivery charge and cash on delivery fee.`,
+        text: `If an item arrives damaged or faulty, is not as described or is not what you ordered, please contact us within ${f.damageReportHours} hours of delivery, with a photograph if possible. We will collect it free of charge and send a replacement, or refund you in full, including any delivery charge and cash on delivery fee.`,
       },
       {
         type: 'p',
-        text: `If a fault in the making shows within ${f.faultMonths} months of delivery, we replace the shirt or refund you. This does not cover normal wear, accidental damage or care that does not follow the label.`,
+        text: `If a manufacturing defect appears within ${f.faultMonths} months of delivery, we will replace the item or refund you. This does not cover normal wear and tear, accidental damage, or damage caused by not following the care label.`,
       },
 
       { type: 'h2', text: 'Returning a gift', id: 'gifts' },
       {
         type: 'p',
-        text: 'If someone bought you a shirt, we can exchange it for another size. A refund goes back the way it was paid for, to the person who paid.',
+        text: 'If you received an item as a gift, we can exchange it for another size. Refunds are made to the original payment method of the person who placed the order.',
       },
     ],
   }
@@ -262,8 +265,8 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
     href: '/help/size-guide',
     section: 'help',
     title: 'Size guide',
-    description: 'Shirt sizes S to 3XL, each named for the chest it fits in inches, the measurements of every size, and how to measure yourself and a shirt you own.',
-    intro: 'Six sizes, S to 3XL, each named for the chest it fits. Measure your chest, find it in the chart, and check the shirt’s own measurements on its product page.',
+    description: 'Men’s shirt sizes S to 3XL by chest measurement, with garment measurements in centimetres and inches, and advice on how to measure yourself.',
+    intro: 'Our shirts are available in sizes S to 3XL. Measure your chest, find your size in the chart below, and check the garment measurements on the product page.',
     blocks: sizeGuideBlocks,
   }
 
@@ -274,8 +277,8 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
     href: '/help/contact',
     section: 'help',
     title: 'Contact us',
-    description: `Customer care by phone, WhatsApp or email, ${f.hours}: help with sizes, orders, delivery and returns.`,
-    intro: `Customer care answers questions about sizes, orders, delivery and returns, ${f.hours}.`,
+    description: `Contact customer care by phone, WhatsApp or email for help with sizes, orders, delivery and returns. Available ${f.hours}.`,
+    intro: `Our customer care team is available ${f.hours}, to help with sizes, orders, delivery and returns.`,
     actions: [
       { label: 'Chat with us on WhatsApp', href: f.whatsappHref },
       { label: `Call ${f.phone}`, href: f.phoneHref },
@@ -292,22 +295,22 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
         ],
       },
 
-      { type: 'h2', text: 'Help with size', id: 'sizes' },
+      { type: 'h2', text: 'Size assistance', id: 'sizes' },
       {
         type: 'p',
-        text: 'Not sure which size to take? Tell us your chest measurement, a shirt you wear now and how you like it to fit, and we will help you choose. The [size guide](/help/size-guide) shows how to measure.',
+        text: 'Unsure of your size? Our customer care team will help you choose. Please share your chest measurement, the size you usually wear and the fit you prefer. Our [size guide](/help/size-guide) explains how to measure.',
       },
 
-      { type: 'h2', text: 'About an order', id: 'orders' },
+      { type: 'h2', text: 'Order enquiries', id: 'orders' },
       {
         type: 'p',
-        text: 'To follow an order or return a shirt, sign in and open [Orders & returns](/account), or [track an order](/track) with its number. When you contact us, please have your order number to hand: it begins with SF and is in your confirmation email.',
+        text: 'To track an order or request a return, sign in and open [Orders & returns](/account). You can also [track an order](/track) without signing in, using your order number and mobile number. When you contact us, please have your order number ready. It begins with SF and is shown in your confirmation email.',
       },
 
       { type: 'h2', text: 'Complaints', id: 'complaints' },
       {
         type: 'p',
-        text: `If we have not put a problem right, please write to our Grievance Officer, ${f.grievanceName}, at ${f.grievanceEmailLink} or call ${f.grievancePhoneLink}. [Grievance redressal](/legal/grievance) explains how we handle complaints and how long each step takes.`,
+        text: `If your concern has not been resolved, please contact our Grievance Officer, ${f.grievanceName}, at ${f.grievanceEmailLink} or on ${f.grievancePhoneLink}. Our [Grievance redressal](/legal/grievance) page explains how we handle complaints and how long each step takes.`,
       },
 
       { type: 'h2', text: 'Company details', id: 'company' },
@@ -329,7 +332,7 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
     href: '/help/faqs',
     section: 'help',
     title: 'Frequently asked questions',
-    description: 'Answers about sizes, fabric and care, delivery, cash on delivery, returns and exchanges, payment, changing an order and reaching us.',
+    description: 'Answers to common questions about sizes, fabric and care, payment, delivery, returns and exchanges, and changing or cancelling an order.',
     blocks: [
       { type: 'h2', text: 'Sizes, returns and exchanges', id: 'sizes' },
       {
@@ -338,15 +341,15 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
           {
             question: 'How do I find my size?',
             answer:
-              'Each size is named for the chest it fits, in inches: M (40) fits a 40 inch chest. Measure around the fullest part of your chest and find the figure in our [size guide](/help/size-guide). Each product page gives the shirt’s own measurements. In a regular fit, if you are between two sizes, take the larger one; the relaxed Cuban collar shirts can be taken one size down for a closer fit.',
+              'Measure around the fullest part of your chest and compare the measurement with our [size guide](/help/size-guide). The number given with each size is the chest measurement in inches, so M (40) fits a 40 inch chest. If you are between sizes, choose the larger size. For a closer fit in our relaxed Cuban collar shirts, choose one size down. The garment measurements are listed on every product page.',
           },
           {
-            question: 'What if my shirt does not fit?',
-            answer: `Exchange it for another size, free, within ${f.returnDays} days of delivery. Request the exchange from [Orders & returns](/account): the courier brings the new size when they collect the first shirt. If your size is sold out, we refund you instead.`,
+            question: 'What if an item does not fit?',
+            answer: `You can exchange it for another size free of charge within ${f.returnDays} days of delivery. Request the exchange in [Orders & returns](/account), and the courier will deliver the new size when collecting the original item. If your size is sold out, we will refund you instead.`,
           },
           {
-            question: 'How do I return a shirt?',
-            answer: `Request a return from [Orders & returns](/account) within ${f.returnDays} days of delivery and choose a pickup date; a courier collects it from your door, free. We refund the way you paid: within ${f.fastRefundWindow} of the shirt reaching us for UPI, and within ${f.refundWindow} for cards and net banking. [Returns & exchanges](/help/returns) has the details.`,
+            question: 'How do I return an item?',
+            answer: `Request a return in [Orders & returns](/account) within ${f.returnDays} days of delivery, and choose a date for free doorstep pickup. Refunds are made to your original payment method once we receive the item, within ${f.fastRefundWindow} for UPI and ${f.refundWindow} for cards and net banking. See [Returns & exchanges](/help/returns) for details.`,
           },
         ],
       },
@@ -356,14 +359,14 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
         type: 'faq',
         items: [
           {
-            question: 'What are your shirts made of?',
+            question: 'What fabrics do you use?',
             answer:
-              'Cotton, or linen and cotton together. We use five cloths: Oxford cotton, cotton poplin, cotton-linen, denim and chambray, with no synthetic fibres. Each product page gives the composition and weight, and [Fabrics](/fabrics) says where each cloth is woven.',
+              'We use cotton and cotton-linen fabrics, including Oxford cotton, cotton poplin, denim and chambray. The composition and weight are listed on every product page, and our [Fabrics](/fabrics) page gives the origin of each fabric.',
           },
           {
-            question: 'How should I wash my shirt?',
+            question: 'How should I care for my clothes?',
             answer:
-              'Machine wash it at 30 °C with similar colours, do not bleach it, and dry it on a hanger in the shade rather than in a tumble dryer. Iron it at medium heat while it is still slightly damp. Each shirt’s care symbols are on its page under Fabric & care, and [Caring for cotton and linen](/journal/caring-for-cotton-and-linen) explains each step.',
+              'Machine wash at 30 °C with similar colours, and do not bleach or tumble dry. Line dry in the shade, and iron at medium heat while slightly damp. The care instructions for each item are listed under Fabric & care on its product page, and our guide, [Caring for cotton and linen](/journal/caring-for-cotton-and-linen), explains each step.',
           },
         ],
       },
@@ -374,7 +377,7 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
         items: [
           {
             question: 'Can I pay with UPI?',
-            answer: `Yes, with Google Pay, PhonePe, Paytm or any UPI app, on orders up to ${f.upiMax}. You can also pay by credit or debit card (RuPay, Visa, Mastercard and American Express) or by net banking.`,
+            answer: `Yes. You can pay with Google Pay, PhonePe, Paytm or any other UPI app on orders up to ${f.upiMax}. We also accept credit and debit cards (RuPay, Visa, Mastercard and American Express) and net banking.`,
           },
           {
             question: 'Do you offer cash on delivery?',
@@ -382,16 +385,16 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
           },
           {
             question: 'Can I change or cancel my order?',
-            answer: `You can cancel it free until it leaves us, usually on the next working day, and we refund everything you paid. Call or message us as soon as you can. To change a size or colour, cancel and order again, or exchange the shirt for another size once it arrives, free, within ${f.returnDays} days of delivery.`,
+            answer: `You can cancel your order free of charge until it is dispatched, usually on the next working day, and we will refund the full amount you paid. Please call or message us as soon as possible. To change a size or colour, cancel the order and place a new one. After delivery, you can exchange an item for another size free of charge within ${f.returnDays} days.`,
           },
           {
             question: 'Will I receive a GST invoice?',
             answer:
-              'Yes. Every order has a GST invoice, which you can download from [Orders & returns](/account) once the order leaves us. For a business invoice, add your GSTIN at checkout before you pay, and give the business’s name and address as the billing address; we cannot add a GSTIN to an invoice once it has been issued.',
+              'Yes. A GST invoice is issued for every order, and you can download it from [Orders & returns](/account) once the order has been dispatched. For a business invoice, enter your GSTIN at checkout before you pay, and use the business name and address as the billing address. A GSTIN cannot be added to an invoice after it has been issued.',
           },
           {
-            question: 'How do I reach you about an order?',
-            answer: `Call ${f.phoneLink}, ${whatsapp('message us on WhatsApp')} or write to ${f.emailLink}, ${f.hours}. Please have your order number to hand.`,
+            question: 'How do I contact you about an order?',
+            answer: `Call ${f.phoneLink}, ${whatsapp('chat with us on WhatsApp')} or email ${f.emailLink}. Our customer care team is available ${f.hours}. Please have your order number ready.`,
           },
         ],
       },
@@ -402,11 +405,11 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
         items: [
           {
             question: 'When will my order arrive?',
-            answer: `Enter your PIN code on a product page or at checkout to see the day. Standard delivery takes ${f.standardTimes}, and up to ${f.standardDaysRemote} to the North East, Jammu and Kashmir, Ladakh and the islands. It is ${f.deliveryCharges}. [Delivery](/help/delivery) has the details.`,
+            answer: `Enter your PIN code on any product page or at checkout to see your delivery date. After dispatch, standard delivery takes ${f.standardTimes}, and up to ${f.standardDaysRemote} to the North East, Jammu and Kashmir, Ladakh, the Andaman and Nicobar Islands and Lakshadweep. Standard delivery is ${f.deliveryCharges}. See [Delivery](/help/delivery) for details.`,
           },
           {
             question: 'Do you deliver outside India?',
-            answer: 'Not at present. We deliver to addresses in India only.',
+            answer: 'We currently deliver within India only.',
           },
         ],
       },

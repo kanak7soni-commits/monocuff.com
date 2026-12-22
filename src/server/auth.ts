@@ -70,7 +70,7 @@ async function numberLimit(tx: Tx | typeof db, mobile: string): Promise<SendCode
   const last = recent[0]
   if (last) {
     const wait = RESEND_SECONDS - Math.floor((Date.now() - last.createdAt.getTime()) / 1000)
-    if (wait > 0) return { ok: false, message: `Please wait ${wait} ${wait === 1 ? 'second' : 'seconds'} before asking for another code.`, retryInSeconds: wait }
+    if (wait > 0) return { ok: false, message: `Please wait ${wait} ${wait === 1 ? 'second' : 'seconds'} before requesting another code.`, retryInSeconds: wait }
   }
   if (recent.length >= MAX_SENDS_PER_HOUR) {
     return { ok: false, message: 'Too many codes have been requested for this number. Please try again in an hour.' }
@@ -114,7 +114,7 @@ export type VerifyResult = { ok: true; isNewCustomer: boolean } | { ok: false; m
 export async function verifyCode(rawMobile: unknown, rawCode: unknown): Promise<VerifyResult> {
   const mobile = typeof rawMobile === 'string' ? normaliseMobile(rawMobile) : null
   const code = typeof rawCode === 'string' ? rawCode.replace(/\D/g, '') : ''
-  if (!mobile || code.length !== 6) return { ok: false, message: 'Enter the 6-digit code we sent to your mobile.' }
+  if (!mobile || code.length !== 6) return { ok: false, message: 'Enter the 6-digit code sent to your mobile number.' }
 
   const [challenge] = await db
     .select()
@@ -122,8 +122,8 @@ export async function verifyCode(rawMobile: unknown, rawCode: unknown): Promise<
     .where(and(eq(otpChallenges.mobile, mobile), isNull(otpChallenges.consumedAt), gt(otpChallenges.expiresAt, sql`now()`)))
     .orderBy(desc(otpChallenges.createdAt))
     .limit(1)
-  if (!challenge) return { ok: false, message: 'This code has expired. Please ask for a new one.' }
-  if (challenge.attempts >= MAX_ATTEMPTS) return { ok: false, message: 'Too many attempts. Please ask for a new code.' }
+  if (!challenge) return { ok: false, message: 'This code has expired. Please request a new code.' }
+  if (challenge.attempts >= MAX_ATTEMPTS) return { ok: false, message: 'Too many attempts. Please request a new code.' }
 
   // Each attempt is counted in the database before the code is compared, in one statement, so
   // guesses sent all at once cannot each find the count below the limit.
@@ -132,13 +132,13 @@ export async function verifyCode(rawMobile: unknown, rawCode: unknown): Promise<
     .set({ attempts: sql`${otpChallenges.attempts} + 1` })
     .where(and(eq(otpChallenges.id, challenge.id), lt(otpChallenges.attempts, MAX_ATTEMPTS), isNull(otpChallenges.consumedAt)))
     .returning({ attempts: otpChallenges.attempts })
-  if (!claimed) return { ok: false, message: 'Too many attempts. Please ask for a new code.' }
+  if (!claimed) return { ok: false, message: 'Too many attempts. Please request a new code.' }
 
   const expected = Buffer.from(challenge.codeHash, 'hex')
   const given = Buffer.from(hashCode(mobile, code), 'hex')
   if (expected.length !== given.length || !timingSafeEqual(expected, given)) {
     const left = MAX_ATTEMPTS - claimed.attempts
-    return { ok: false, message: left > 0 ? `That code is not right. ${left} ${left === 1 ? 'try' : 'tries'} left.` : 'Too many attempts. Please ask for a new code.' }
+    return { ok: false, message: left > 0 ? `Incorrect code. ${left} ${left === 1 ? 'attempt' : 'attempts'} remaining.` : 'Too many attempts. Please request a new code.' }
   }
 
   // A code signs in once.
@@ -147,7 +147,7 @@ export async function verifyCode(rawMobile: unknown, rawCode: unknown): Promise<
     .set({ consumedAt: new Date() })
     .where(and(eq(otpChallenges.id, challenge.id), isNull(otpChallenges.consumedAt)))
     .returning({ id: otpChallenges.id })
-  if (!consumed) return { ok: false, message: 'This code has expired. Please ask for a new one.' }
+  if (!consumed) return { ok: false, message: 'This code has expired. Please request a new code.' }
   let [user] = await db.select().from(users).where(eq(users.mobile, mobile)).limit(1)
   const isNewCustomer = !user
   if (!user) [user] = await db.insert(users).values({ mobile }).returning()
@@ -161,7 +161,7 @@ export { hashPassword, verifyPassword }
 
 export async function signInWithPassword(rawEmail: unknown, rawPassword: unknown): Promise<VerifyResult> {
   // Same message whether the email is unknown or the password is wrong.
-  const failure = { ok: false as const, message: 'The email address or password is not right.' }
+  const failure = { ok: false as const, message: 'Incorrect email address or password.' }
   if (typeof rawEmail !== 'string' || typeof rawPassword !== 'string') return failure
   const email = rawEmail.trim().toLowerCase()
   if (!email || email.length > 254 || !rawPassword || rawPassword.length > MAX_PASSWORD_LENGTH) return failure
@@ -172,7 +172,7 @@ export async function signInWithPassword(rawEmail: unknown, rawPassword: unknown
   if (!allowed.ok) {
     return {
       ok: false,
-      message: `Too many attempts to sign in with a password. Please try again in ${waitPhrase(allowed.retryInSeconds)}, or use your mobile number instead.`,
+      message: `Too many sign-in attempts. Please try again in ${waitPhrase(allowed.retryInSeconds)}, or sign in with your mobile number instead.`,
     }
   }
 

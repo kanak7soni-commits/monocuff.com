@@ -27,13 +27,13 @@ export interface SizePickerProps {
   /** The chosen size, or null. */
   value: string | null
   onChange: (size: string) => void
-  /** "Choose a size first.": shown by the legend in red and announced. */
+  /** "Please choose a size.": shown by the legend in red and announced. */
   error?: string | null
   /** Opens the size guide drawer; the button is shown when this is given. */
   onGuide?: () => void
   /** A link to the size guide page instead, when there is no drawer (`onGuide` wins). */
   guideHref?: string
-  /** The product's fit, in muted text under the conversion line ("Relaxed fit. Take your usual size."). */
+  /** The product's fit, in muted text under the conversion line ("Regular fit. We recommend your usual size."). */
   fitNote?: string | null
   /** Offer "Notify me" for a sold-out size (default true). */
   notify?: boolean
@@ -45,9 +45,9 @@ export interface SizePickerProps {
 
 /**
  * Size buttons in a fieldset ("Size: S"), as on the Product and Components boards: "Only 2 left"
- * under a low size with a corner in the thread's colour, a sold-out size dashed and struck through with "Sold
- * out", the conversion line under the row ("M (40) fits a 38 to 40 in (97 to 102 cm) chest.") and the size guide beside it.
- * Choosing a sold-out size opens Notify me in place.
+ * under a low size with a corner in the thread's colour, a sold-out size dashed and struck through with
+ * "Sold out", the conversion line under the row ("M (40) fits a chest of 38½ to 40 in (98 to 102 cm).")
+ * and the size guide beside it. Choosing a sold-out size opens Notify me in place.
  */
 export function SizePicker({
   sizes,
@@ -173,7 +173,7 @@ export function SizePicker({
         <p className={styles.soldOutLine}>
           <span>Size {soldOut[0].size} is sold out.</span>
           <button type="button" className={styles.textButton} onClick={() => choose(soldOut[0]!.size, true)}>
-            Notify me<span className="visually-hidden"> when size {soldOut[0].size} is back</span>
+            Notify me<span className="visually-hidden"> when size {soldOut[0].size} is back in stock</span>
           </button>
         </p>
       ) : null}

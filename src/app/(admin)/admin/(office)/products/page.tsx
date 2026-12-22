@@ -23,8 +23,8 @@ export const metadata: Metadata = { title: 'Products' }
 
 const PATH = '/admin/products'
 const STOCK = [
-  { value: 'sold_out', label: 'A size sold out' },
-  { value: 'low', label: 'Low stock (3 or fewer in all)' },
+  { value: 'sold_out', label: 'Has sizes out of stock' },
+  { value: 'low', label: 'Low stock (3 or fewer in total)' },
 ] as const
 
 /**
@@ -37,7 +37,7 @@ export default function ProductsPage({ searchParams }: { searchParams: Promise<S
     <>
       <PageHeader
         title="Products"
-        description="Everything in the catalogue, in the shop or not. Open a product to change its price, photographs, colours and sizes."
+        description="Manage your products, prices, photographs, colours and sizes."
         actions={
           <Suspense fallback={null}>
             <AddProduct />
@@ -54,7 +54,7 @@ export default function ProductsPage({ searchParams }: { searchParams: Promise<S
 async function AddProduct() {
   const staff = await getStaff()
   if (!staff || !can(staff.role, 'products.create')) return null
-  return <Button href="/admin/products/new">Add a product</Button>
+  return <Button href="/admin/products/new">Add product</Button>
 }
 
 async function ProductsList({ searchParams }: { searchParams: Promise<SearchParamsRecord> }) {
@@ -79,7 +79,7 @@ async function ProductsList({ searchParams }: { searchParams: Promise<SearchPara
         <FilterSelect
           name="category"
           label="Category"
-          options={options.categories.map((c) => ({ value: String(c.id), label: c.hidden ? `${c.name} (hidden from the shop)` : c.name }))}
+          options={options.categories.map((c) => ({ value: String(c.id), label: c.hidden ? `${c.name} (hidden)` : c.name }))}
           defaultValue={categoryId ? String(categoryId) : undefined}
         />
         <FilterSelect name="status" label="Status" options={statusOptions('product')} defaultValue={status} />
@@ -137,13 +137,13 @@ async function ProductsList({ searchParams }: { searchParams: Promise<SearchPara
                 </Link>
                 {p.soldOutSizes ? (
                   <span className={styles.soldOut}>
-                    {p.soldOutSizes === p.sizes ? 'Every size sold out' : `${countLabel(p.soldOutSizes, 'size')} sold out`}
+                    {p.soldOutSizes === p.sizes ? 'Out of stock' : `${countLabel(p.soldOutSizes, 'size')} out of stock`}
                   </span>
                 ) : null}
               </span>
             ),
           },
-          { key: 'updated', header: 'Last changed', sort: 'updated', firstDir: 'desc', phone: 'hide', cell: (p) => formatStamp(p.updatedAt, now) },
+          { key: 'updated', header: 'Last updated', sort: 'updated', firstDir: 'desc', phone: 'hide', cell: (p) => formatStamp(p.updatedAt, now) },
         ]}
         empty={
           <>

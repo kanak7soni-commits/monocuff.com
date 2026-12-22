@@ -28,7 +28,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   return pageMetadata({
     siteName: store.name,
     title: valid ? `Return items from order ${number}` : 'Return items',
-    description: `Free returns within ${policies.returnDays} days, with doorstep pickup: choose the items, a refund or another size, and a pickup date.`,
+    description: `Choose the items you would like to return, a refund or an exchange, and a pickup date. Returns are free within ${policies.returnDays} days, with doorstep pickup.`,
     path: valid ? `/account/orders/${number}/return` : '/account',
     noIndex: true,
   })
@@ -82,12 +82,12 @@ async function ReturnContent({ params }: { params: Params }) {
           <h1 className={styles.title}>Return items</h1>
           <p className={styles.lead}>
             {order.status === 'cancelled'
-              ? `Order ${order.number} was cancelled, so there is nothing to return.`
-              : `Order ${order.number} is on its way. Once it has been delivered, you have ${info.returnDays} days to return or exchange anything, with free doorstep pickup.`}
+              ? `Order ${order.number} was cancelled, so no return is required.`
+              : `Order ${order.number} has not been delivered yet. You can return or exchange items within ${info.returnDays} days of delivery, with free doorstep pickup.`}
           </p>
         </div>
         <div className={styles.closedActions}>
-          <Button href={`/account/orders/${order.number}`}>{order.status === 'cancelled' ? 'View the order' : 'Track your order'}</Button>
+          <Button href={`/account/orders/${order.number}`}>{order.status === 'cancelled' ? 'View order' : 'Track your order'}</Button>
           <a href={help} className={styles.textLink}>
             Chat with us on WhatsApp
           </a>
@@ -107,7 +107,8 @@ async function ReturnContent({ params }: { params: Params }) {
             {formatWeekdayDate(info.closesOn)}, so these items can no longer be returned.
           </p>
           <p className={styles.body}>
-            If an item has a fault in the making, it is covered for {promises.faultMonths} months from delivery: please chat with us.
+            If a manufacturing defect appears within {promises.faultMonths} {promises.faultMonths === 1 ? 'month' : 'months'} of delivery, we will
+            replace the item or refund you. Please contact customer care.
           </p>
         </div>
         <div className={styles.closedActions}>
@@ -130,7 +131,7 @@ async function ReturnContent({ params }: { params: Params }) {
       <div className={styles.intro}>
         <h1 className={styles.title}>Return items</h1>
         <p className={styles.lead}>
-          From order {order.number}, delivered {formatDayMonth(delivered)}. Returns are open until {formatDayMonth(info.closesOn)}.
+          Order {order.number}, delivered on {formatDayMonth(delivered)}. Returns are accepted until {formatDayMonth(info.closesOn)}.
         </p>
       </div>
       <ReturnRequest
@@ -167,7 +168,7 @@ async function lineOptions(lines: ReturnableLine[], orderLines: OrderLine[]): Pr
     lines.map(async (line) => {
       const ordered = orderLines.find((l) => l.id === line.orderLineId)
       let exchangeSizes: ReturnLineOption['exchangeSizes'] = []
-      let exchangeNote: string | null = 'This shirt is no longer made, so it can be refunded but not exchanged.'
+      let exchangeNote: string | null = 'This item is no longer available, so it cannot be exchanged. You can return it for a refund.'
       if (ordered?.productId && ordered.variantId) {
         // The after-sales read: a shirt bought keeps its exchange sizes whatever the sides open (spec/SIDES.md §15).
         const [product, stock] = await Promise.all([getProductForOrder(ordered.productSlug), getStock(ordered.productId)])
@@ -178,10 +179,10 @@ async function lineOptions(lines: ReturnableLine[], orderLines: OrderLine[]): Pr
             .map((v) => ({ size: v.size, label: sizeLabel(product.sizeSystem, v.size) }))
           exchangeNote =
             product.sizeSystem === 'one-size'
-              ? 'This shirt comes in one size, so it can be refunded but not exchanged.'
+              ? 'This item is available in one size only, so it cannot be exchanged. You can return it for a refund.'
               : exchangeSizes.length
                 ? null
-                : `No other size in ${line.colourName} is in stock just now, so it can be refunded.`
+                : `Other sizes in ${line.colourName} are currently sold out. You can return this item for a refund.`
           if (product.sizeSystem === 'one-size') exchangeSizes = []
         }
       }
@@ -217,9 +218,9 @@ function noteFor(line: Omit<ReturnLineOption, 'note'>, returns: AccountReturn[],
     case 'exchanged':
       return { text: `Exchanged${exchanged ? ` for size ${exchanged}` : ''}.`, link: null }
     case 'received':
-      return { text: 'Returned. We are checking it before your refund.', link: { label: 'Track your return', href: `/account/orders/${orderNumber}` } }
+      return { text: 'Return received. We are checking the item and will then issue your refund.', link: { label: 'Track your return', href: `/account/orders/${orderNumber}` } }
     case 'picked_up':
-      return { text: 'Collected from your door and on its way to us.', link: { label: 'Track your return', href: `/account/orders/${orderNumber}` } }
+      return { text: 'Picked up by the courier and on its way to us.', link: { label: 'Track your return', href: `/account/orders/${orderNumber}` } }
     default:
       return {
         text: `Return ${ret.number} booked${pickup ? `, with pickup on ${pickup}` : ''}.`,
@@ -230,28 +231,28 @@ function noteFor(line: Omit<ReturnLineOption, 'note'>, returns: AccountReturn[],
 
 /** Where a refund goes and how soon, from how the order was paid (Returns & exchanges page). */
 function refundRoute(paid: PaidWith | null | undefined, mobile: string, promises: Pick<Promises, 'refundWindow' | 'fastRefundWindow'>): RefundRoute {
-  const after = 'of the item reaching us'
+  const after = 'after we receive the item'
   const slow = `within ${promises.refundWindow} ${after}`
   const fast = `within ${promises.fastRefundWindow} ${after}`
   switch (paid?.method) {
     case 'upi':
-      return { destination: 'the UPI account you paid from', detail: `${paid.upiId ? `UPI ID ${paid.upiId}. ` : ''}Arrives ${fast}.`, timing: fast }
+      return { destination: 'the UPI account you paid from', detail: `${paid.upiId ? `UPI ID ${paid.upiId}. ` : ''}Your refund will arrive ${fast}.`, timing: fast }
     case 'card':
       return {
         destination: paid.cardLast4 ? `your card ending ${paid.cardLast4}` : 'the card you paid with',
-        detail: `${paid.cardLast4 ? `Card ending ${paid.cardLast4}. ` : ''}Arrives ${slow}.`,
+        detail: `Your refund will arrive ${slow}.`,
         timing: slow,
       }
     case 'netbanking':
-      return { destination: 'the bank account you paid from', detail: `Arrives ${slow}.`, timing: slow }
+      return { destination: 'the bank account you paid from', detail: `Your refund will arrive ${slow}.`, timing: slow }
     case 'cod':
       return {
         destination: 'a UPI ID or bank account in your name',
-        detail: `We will call you on ${mobile} for the details before the pickup. Arrives ${fast} to a UPI ID.`,
-        timing: fast,
+        detail: `We will call you on ${mobile} for the details before the pickup. Once we receive the item, refunds reach a UPI ID within ${promises.fastRefundWindow}, or a bank account within ${promises.refundWindow}.`,
+        timing: slow,
       }
     default:
-      return { destination: 'your original payment method', detail: `Arrives ${slow}.`, timing: slow }
+      return { destination: 'your original payment method', detail: `Your refund will arrive ${slow}.`, timing: slow }
   }
 }
 

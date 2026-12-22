@@ -7,12 +7,12 @@ import styles from './boundary.module.css'
 export default function AdminNotFound() {
   return (
     <>
-      <PageHeader title="We can’t find that" />
+      <PageHeader title="Page not found" />
       <div className={styles.body}>
-        <p>It may have been mistyped, or it no longer exists. Search from its section, or go back to the overview.</p>
+        <p>The page you are looking for may have moved or is no longer available.</p>
         <div>
           <Button href={ADMIN_HOME} variant="secondary">
-            Go to the overview
+            Go to overview
           </Button>
         </div>
       </div>

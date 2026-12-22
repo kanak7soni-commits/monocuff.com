@@ -45,7 +45,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const settings = await getSettings()
   return pageMetadata({
     title: 'Order confirmation',
-    description: 'Your order number, delivery date, address, payment and what happens next.',
+    description: 'Your order number, delivery details and payment summary.',
     path: '/order',
     noIndex: true,
     siteName: settings.store.name,
@@ -120,7 +120,6 @@ async function Confirmation({ order }: { order: OrderView }) {
   const lines = rows.map((row, index) => (hidden.has(order.lines[index]!.productSlug) ? { ...row, href: undefined } : row))
   const itemCount = order.lines.reduce((n, l) => n + l.quantity, 0)
   const names = order.lines.length <= 3 ? itemNames(order.lines.map((l) => l.name)) : `Your ${itemCount} items`
-  const plural = itemCount > 1 || order.lines.length > 1
   const updatesBy = order.whatsappUpdates ? 'on WhatsApp' : 'by SMS'
 
   const [recommendations, scope] = await Promise.all([
@@ -153,7 +152,7 @@ async function Confirmation({ order }: { order: OrderView }) {
         </p>
         <h1 className={styles.title}>{firstName ? `Thank you, ${firstName}` : 'Thank you'}</h1>
         <p className={styles.lead}>
-          Your order number is {order.number}. We have emailed your confirmation to {order.email} and will send delivery updates{' '}
+          Your order number is {order.number}. We have emailed your order confirmation to {order.email} and will send delivery updates{' '}
           {updatesBy} to <span className="num">{mobile}</span>.
         </p>
       </div>
@@ -213,7 +212,7 @@ async function Confirmation({ order }: { order: OrderView }) {
                       , including the <Price amount={order.codFee} size="sm" className={styles.inherit} /> fee
                     </>
                   ) : null}
-                  . Please keep the amount ready when your parcel arrives.
+                  . Please keep the amount ready for the courier.
                 </>
               ) : null}
               {paymentLines.map((line) => (
@@ -238,9 +237,9 @@ async function Confirmation({ order }: { order: OrderView }) {
                   1
                 </span>
                 <span className={styles.stepText}>
-                  <span className={styles.stepTitle}>We pack your order</span>
+                  <span className={styles.stepTitle}>We prepare your order</span>
                   <span className={styles.stepBody}>
-                    We pack {names} and dispatch {plural ? 'them' : 'it'} on {dispatch}.
+                    {names} will be dispatched on {dispatch}.
                   </span>
                 </span>
               </li>
@@ -249,8 +248,11 @@ async function Confirmation({ order }: { order: OrderView }) {
                   2
                 </span>
                 <span className={styles.stepText}>
-                  <span className={styles.stepTitle}>Your tracking number arrives {order.whatsappUpdates ? 'on WhatsApp' : 'by SMS'} and by email</span>
-                  <span className={styles.stepBody}>We send it as soon as {settings.delivery.carrier} collects your parcel.</span>
+                  <span className={styles.stepTitle}>Track your delivery</span>
+                  <span className={styles.stepBody}>
+                    We will send your tracking number {order.whatsappUpdates ? 'on WhatsApp and by email' : 'by SMS and email'} as soon as{' '}
+                    {settings.delivery.carrier} collects your parcel.
+                  </span>
                 </span>
               </li>
               <li className={styles.step}>
@@ -260,8 +262,8 @@ async function Confirmation({ order }: { order: OrderView }) {
                 <span className={styles.stepText}>
                   <span className={styles.stepTitle}>Share the delivery code with the courier</span>
                   <span className={styles.stepBody}>
-                    On the day of delivery we send a one-time code to <span className="num">{mobile}</span>. The courier hands over the parcel once you
-                    share it{isCod ? ` and pay ${formatINR(order.total)} in cash` : ''}.
+                    On the day of delivery, we will send a one-time code to <span className="num">{mobile}</span>. Please share it with the
+                    courier{isCod ? ` and pay ${formatINR(order.total)} in cash` : ''} to receive your parcel.
                   </span>
                 </span>
               </li>
@@ -270,11 +272,11 @@ async function Confirmation({ order }: { order: OrderView }) {
                   4
                 </span>
                 <span className={styles.stepText}>
-                  <span className={styles.stepTitle}>Free exchanges and returns within {orderReturnDays(order)} days, with doorstep pickup</span>
+                  <span className={styles.stepTitle}>Free returns and exchanges within {orderReturnDays(order)} days</span>
                   <span className={styles.stepBody}>
                     {signedIn
-                      ? 'If a shirt does not fit, ask for another size or a refund from your account, and choose a pickup date that suits you.'
-                      : 'If a shirt does not fit, call or message customer care and we will collect it on a day that suits you, for another size or a refund.'}
+                      ? 'If an item does not fit, request an exchange or a refund from your account and choose a date for doorstep pickup.'
+                      : 'If an item does not fit, contact customer care to arrange an exchange or a refund, with doorstep pickup.'}
                   </span>
                 </span>
               </li>
@@ -290,12 +292,12 @@ async function Confirmation({ order }: { order: OrderView }) {
             </div>
             {signedIn ? (
               <p className={styles.small}>
-                Your GST invoice will be ready to download from <Link href="/account">Orders &amp; returns</Link> once your order is
+                Your GST invoice will be available to download from <Link href="/account">Orders &amp; returns</Link> once your order is
                 dispatched.
               </p>
             ) : (
               <p className={styles.small}>
-                To follow your parcel at any time, use Track an order with your order number and mobile number.
+                You can track your order at any time with your order number and mobile number.
               </p>
             )}
           </div>
@@ -310,8 +312,8 @@ async function Confirmation({ order }: { order: OrderView }) {
                 Save your details for next time
               </h2>
               <p className={styles.muted}>
-                Create an account with <span className="num">{mobile}</span> to keep this order in your account, check out faster next
-                time and keep your wishlist on every device. We send a 6-digit code; there is no password to remember.
+                Create an account with <span className="num">{mobile}</span> to view this order at any time, check out faster and access
+                your wishlist on any device. We will send you a 6-digit code to sign in, so no password is required.
               </p>
               <Link href={signInHref()} className={styles.textLink}>
                 Create an account
@@ -330,7 +332,7 @@ async function Confirmation({ order }: { order: OrderView }) {
             lines={lines}
             totals={orderTotals(order, rules)}
             deliveryLabel={deliveryRowLabel(order.deliveryMethod, arrives)}
-            note={isCod ? 'To pay in cash on delivery' : `Paid in full by ${paymentMethodName(order.paymentMethod)}`}
+            note={isCod ? 'Payable in cash on delivery' : `Paid in full by ${paymentMethodName(order.paymentMethod)}`}
           />
         </aside>
       </div>
@@ -414,17 +416,15 @@ async function NotCompleted({ number, reason }: { number: string; reason: 'expir
         <p className={styles.lead}>
           {reason === 'cancelled' ? (
             <>
-              Order {number} has been cancelled. Anything you paid is refunded to your original payment method within {refundWindow}.
-              Questions? Call customer care on <a href={phoneHref}>{cs.phone}</a>,{' '}
-              {cs.hours}.
+              Order {number} has been cancelled. Any payment made will be refunded to your original payment method within {refundWindow}.
+              If you have any questions, please call customer care on <a href={phoneHref}>{cs.phone}</a>, {cs.hours}.
             </>
           ) : (
             <>
               {reason === 'replaced'
-                ? 'You placed this order again, so we cancelled this one and no money was taken for it.'
-                : 'The time to pay ran out, so no money was taken and we released the items we were holding.'}{' '}
-              Anything still in your bag is ready to check out. If your bank shows a deduction, it will be reversed within{' '}
-              {refundWindow}.
+                ? 'You have placed a new order, so this one has been cancelled. You have not been charged for it.'
+                : 'Your payment session has expired. You have not been charged, and the items are no longer reserved. You can place your order again from your bag.'}{' '}
+              If your bank shows a deduction, it will be reversed within {refundWindow}.
             </>
           )}
         </p>

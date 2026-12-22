@@ -223,7 +223,7 @@ test('a journal story published in the office leads the home page’s journal ba
 })
 
 test('a collection’s introduction and shop-the-look row: changed, previewed and followed by the shop', async ({ page, browser }, testInfo) => {
-  const intro = 'Indigo denim and a lighter chambray, both woven in India and washed soft before they are cut. Each shirt fades in its own way with wear.'
+  const intro = 'Indigo denim and lighter chambray shirts, both woven in India. The colour of each softens naturally with wear and washing.'
   // Phones show a collection's heading without its introduction (the editor says so): there it is checked in the page.
   const introShows = (where: Page) =>
     testInfo.project.name === 'phone' ? expect(where.getByText(intro)).toHaveCount(1) : expect(where.getByText(intro)).toBeVisible()
@@ -245,7 +245,7 @@ test('a collection’s introduction and shop-the-look row: changed, previewed an
     const shop = await browser.newPage({ viewport: page.viewportSize() ?? undefined })
     await shop.goto('/men/denim-shirts')
     await expect(shop.getByText(intro)).toHaveCount(0)
-    await expect(shop.getByRole('heading', { name: 'Denim, dark and light', exact: true }).first()).toBeVisible()
+    await expect(shop.getByRole('heading', { name: 'Denim and chambray', exact: true }).first()).toBeVisible()
 
     const preview = await page.context().newPage()
     await preview.setViewportSize(page.viewportSize() ?? { width: 1440, height: 900 })
@@ -268,7 +268,7 @@ test('a collection’s introduction and shop-the-look row: changed, previewed an
   }
   const check = await browser.newPage()
   await check.goto('/men/denim-shirts')
-  await expect(check.getByRole('heading', { name: 'Denim, dark and light', exact: true }).first()).toBeVisible()
+  await expect(check.getByRole('heading', { name: 'Denim and chambray', exact: true }).first()).toBeVisible()
   await check.close()
 })
 
@@ -329,18 +329,18 @@ test('the words of an empty collection: changed with the collections’ shared w
 
     const shop = await browser.newPage({ viewport: page.viewportSize() ?? undefined })
     await shop.goto(`/men/${slug}`)
-    await expect(shop.getByText('Nothing here at the moment')).toBeVisible()
-    await expect(shop.getByText('We have no kurta shirts in the shop yet.')).toBeVisible()
+    await expect(shop.getByText('No products available')).toBeVisible()
+    await expect(shop.getByText('There are currently no kurta shirts available. Please check back soon, or explore our other collections.')).toBeVisible()
 
     await page.goto('/admin/site/collections/shared')
     await page.getByRole('textbox', { name: 'Heading', exact: true }).fill(heading)
-    await page.getByRole('group', { name: 'An empty category' }).getByRole('textbox', { name: 'Words after the name' }).fill('yet. They arrive later this month.')
+    await page.getByRole('group', { name: 'An empty category' }).getByRole('textbox', { name: 'Words after the name' }).fill('available. They arrive later this month.')
     await page.getByRole('button', { name: 'Publish', exact: true }).click()
     await expect(toast(page, /saved and on the shop now\./)).toBeVisible()
 
     await shop.goto(`/men/${slug}`)
     await expect(shop.getByText(heading)).toBeVisible()
-    await expect(shop.getByText('We have no kurta shirts yet. They arrive later this month.')).toBeVisible()
+    await expect(shop.getByText('There are currently no kurta shirts available. They arrive later this month.')).toBeVisible()
     await shop.close()
   } finally {
     await restoreStarting(browser, '/admin/site/collections/shared')

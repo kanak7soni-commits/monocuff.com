@@ -37,11 +37,11 @@ async function PasswordContent({ searchParams }: { searchParams: SearchParams })
   return (
     <>
       <div className={styles.intro}>
-        <h1 className={styles.title}>{temporary ? 'Choose your password' : 'Change your password'}</h1>
+        <h1 className={styles.title}>{temporary ? 'Set a new password' : 'Change password'}</h1>
         <p className={styles.lede}>
           {temporary
-            ? 'You signed in with a temporary password. Choose your own to continue.'
-            : 'Choose a new password for the office. You will stay signed in here.'}
+            ? 'You signed in with a temporary password. Set a new one to continue.'
+            : 'You will be signed out on all other devices.'}
         </p>
       </div>
       <ResetWhenHidden>

@@ -46,7 +46,7 @@ describe('words', () => {
     expect(slugify('The Band-Collar Linen Shirt')).toBe('the-band-collar-linen-shirt')
   })
 
-  it('splits paragraphs at empty lines and points at line ends', () => {
+  it('splits paragraphs at blank lines and features at line ends', () => {
     expect(paragraphs('One\nline wraps.\r\n\r\nTwo.\n\n\n')).toEqual(['One line wraps.', 'Two.'])
     expect(lines('- Relaxed fit\n• Shell buttons\n\n  Made in India ')).toEqual(['Relaxed fit', 'Shell buttons', 'Made in India'])
     expect(sizeList('S, M,L\nXL')).toEqual(['S', 'M', 'L', 'XL'])
@@ -71,7 +71,7 @@ describe('sizes and SKUs', () => {
     const base = { colourName: 'Sky', colourHex: '#a9c1d9', sizes: 'S, M' }
     expect(newProductSchema.safeParse({ ...base, slug: 'new' }).success).toBe(false)
     expect(newProductSchema.safeParse({ ...base, slug: 'The Oxford Shirt' }).success).toBe(false)
-    expect(newProductSchema.safeParse({ ...base, slug: 'the-oxford-shirt', sizes: 'S, s' }).error!.issues[0]!.message).toBe('Enter each size once.')
+    expect(newProductSchema.safeParse({ ...base, slug: 'the-oxford-shirt', sizes: 'S, s' }).error!.issues[0]!.message).toBe('Enter each size only once.')
     expect(newProductSchema.parse({ ...base, slug: 'the-oxford-shirt' })).toEqual({ slug: 'the-oxford-shirt', colourName: 'Sky', colourHex: '#A9C1D9', sizes: ['S', 'M'] })
   })
 })
@@ -87,17 +87,17 @@ describe('photographs', () => {
 
   it('asks for alt text that describes the photograph', () => {
     expect(altTextProblem('')).toMatch(/^Describe what the photograph shows/)
-    expect(altTextProblem('DSC_0042')).toBe('Describe what the photograph shows rather than its file name.')
-    expect(altTextProblem('front.webp')).toBe('Describe what the photograph shows rather than its file name.')
-    expect(altTextProblem('Image')).toBe('Say what is in the photograph: the shirt, its colour and the view.')
-    expect(altTextProblem('A shirt')).toMatch(/a little more detail/)
+    expect(altTextProblem('DSC_0042')).toBe('Enter a description of the photograph, not its file name.')
+    expect(altTextProblem('front.webp')).toBe('Enter a description of the photograph, not its file name.')
+    expect(altTextProblem('Image')).toBe('Describe the product, its colour and the view.')
+    expect(altTextProblem('A shirt')).toMatch(/^Add more detail/)
     expect(altTextProblem('The Oxford Shirt in sky, laid flat, seen from the front')).toBeNull()
   })
 })
 
 describe('publishing', () => {
-  it('says what stands in the way of the shop', () => {
-    expect(publishProblems({ hasMainImage: false, stockTotal: 0, sizes: 3, colours: 1 })).toEqual(['Add a main photograph.', 'Put at least one size in stock.'])
+  it('says what is missing before a product can be published', () => {
+    expect(publishProblems({ hasMainImage: false, stockTotal: 0, sizes: 3, colours: 1 })).toEqual(['Add a main photograph.', 'Add stock for at least one size.'])
     expect(publishProblems({ hasMainImage: true, stockTotal: 0, sizes: 0, colours: 0 })).toEqual(['Add a colour and its sizes.'])
     expect(publishProblems({ hasMainImage: true, stockTotal: 2, sizes: 3, colours: 1 })).toEqual([])
   })
@@ -209,17 +209,17 @@ describe('the details form', () => {
     const messages = Object.fromEntries(refused.error!.issues.map((i) => [detailsFieldName(i.path, raw), i.message]))
     expect(messages).toEqual({
       modelHeight: 'Enter the height in whole centimetres, for example 177.',
-      gstRate: 'Enter the GST rate in whole per cent, for example 18.',
+      gstRate: 'Enter the GST rate as a whole number, for example 18.',
       fabricId: 'Choose a fabric from the list, or None.',
-      'measurements.0.size.S': 'Enter centimetres in figures, for example 56 or 56.5.',
-      'measurements.1.label': 'Enter the measurement in at least one size, or empty the row.',
+      'measurements.0.size.S': 'Enter the measurement in centimetres, for example 56 or 56.5.',
+      'measurements.1.label': 'Enter the measurement for at least one size, or clear the row.',
     })
     // Never the schema's own words ("Invalid input", "expected number, received NaN").
     for (const message of Object.values(messages)) expect(message).not.toMatch(/invalid|expected|NaN/i)
   })
 })
 
-describe('a shirt shop', () => {
+describe('men’s clothing', () => {
   function form(fields: Record<string, string>) {
     const data = new FormData()
     for (const [name, value] of Object.entries(fields)) data.append(name, value)
@@ -249,7 +249,7 @@ describe('a shirt shop', () => {
   it('lists every product for men, and refuses any other side', () => {
     expect(productDetailsSchema.parse(detailsFromForm(form(fields))).side).toBe('men')
     const women = productDetailsSchema.safeParse(detailsFromForm(form({ ...fields, side: 'women' })))
-    expect(women.error!.issues[0]).toMatchObject({ path: ['side'], message: 'Every product is for men.' })
+    expect(women.error!.issues[0]).toMatchObject({ path: ['side'], message: 'Products can only be added to the men’s range.' })
   })
 
   it('takes the month of manufacture, or of import, never both', () => {
@@ -257,7 +257,7 @@ describe('a shirt shop', () => {
     expect(made.manufactureMonth).toBe('October 2026')
     expect(made.importMonth).toBeUndefined()
     const both = productDetailsSchema.safeParse(detailsFromForm(form({ ...fields, manufactureMonth: 'October 2026', importMonth: 'September 2026' })))
-    expect(both.error!.issues[0]).toMatchObject({ path: ['importMonth'], message: 'Fill in the month of manufacture or the month of import, not both.' })
+    expect(both.error!.issues[0]).toMatchObject({ path: ['importMonth'], message: 'Enter either the month of manufacture or the month of import, not both.' })
   })
 })
 

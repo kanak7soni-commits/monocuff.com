@@ -62,7 +62,7 @@ class BecameUnavailable extends Error {
 }
 
 /** Another request changed the bag (or placed the order) while this one waited for it. */
-const BAG_CHANGED = 'Your bag has changed. Please check it and place your order again.'
+const BAG_CHANGED = 'Your bag has changed. Please review it and place your order again.'
 
 /** True when the bag holds exactly these lines (variant and quantity), those no longer available included. */
 function sameLines(cart: CartView, rows: readonly { variantId: number; quantity: number }[]): boolean {
@@ -93,9 +93,9 @@ export function paymentProvider(): PaymentProvider {
 /* ───────────────────────── Checkout input ───────────────────────── */
 
 const addressSchema = z.object({
-  fullName: z.string().trim().min(2, 'Enter the full name for delivery.').max(80),
+  fullName: z.string().trim().min(2, 'Enter the full name.').max(80),
   pin: z.string().trim().regex(/^[1-9]\d{5}$/, 'Enter a 6-digit PIN code, for example 400050.'),
-  line1: z.string().trim().min(3, 'Enter the flat, house number and building.').max(120),
+  line1: z.string().trim().min(3, 'Enter the flat or house number and building.').max(120),
   line2: z.string().trim().min(3, 'Enter the street, area or locality.').max(120),
   landmark: z.string().trim().max(120).optional().nullable(),
   city: z.string().trim().min(2, 'Enter the city.').max(60),
@@ -103,8 +103,8 @@ const addressSchema = z.object({
 })
 
 /**
- * The ways to pay the shop takes. EMI is not one (STITCHFORD.md §5): a payment asked for by EMI, or
- * any other way, is refused here, before anything is reserved or sent to the payment provider.
+ * The payment methods the shop accepts. EMI is not one (STITCHFORD.md §5): a payment asked for by EMI,
+ * or by any other method, is refused here, before anything is reserved or sent to the payment provider.
  */
 const paymentSchema = z.discriminatedUnion(
   'method',
@@ -118,7 +118,7 @@ const paymentSchema = z.discriminatedUnion(
     z.object({ method: z.literal('netbanking'), bank: z.enum(NETBANKING_BANKS) }),
     z.object({ method: z.literal('cod') }),
   ],
-  { error: 'Choose how you would like to pay.' },
+  { error: 'Choose a payment method.' },
 )
 
 /**
@@ -209,7 +209,7 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
   if (!parsed.success) {
     const fieldErrors: Record<string, string> = {}
     for (const issue of parsed.error.issues) fieldErrors[issue.path.join('.')] ??= issue.message
-    return { ok: false, message: 'Some details are missing or need correcting.', fieldErrors }
+    return { ok: false, message: 'Some details are missing or incorrect.', fieldErrors }
   }
   const input = parsed.data
   const mobile = normaliseMobile(input.mobile)!
@@ -220,7 +220,7 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
 
   const pinInfo = lookupPinCode(input.address.pin)
   if (!pinInfo) {
-    return { ok: false, message: 'We could not find that PIN code.', fieldErrors: { 'address.pin': 'We could not find that PIN code. Please check it.' } }
+    return { ok: false, message: 'We could not find this PIN code.', fieldErrors: { 'address.pin': 'We could not find this PIN code. Please check it and try again.' } }
   }
   if (pinInfo.state.code !== input.address.stateCode) {
     return {
@@ -231,10 +231,10 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
   }
   // Express is offered only while it is switched on (Settings, Policies), and only to its cities.
   if (input.deliveryMethod === 'express' && !rules.expressOn) {
-    return { ok: false, message: 'Express delivery is not offered at the moment.', fieldErrors: { deliveryMethod: 'Choose standard delivery.' } }
+    return { ok: false, message: 'Express delivery is currently unavailable.', fieldErrors: { deliveryMethod: 'Express delivery is currently unavailable. Please choose standard delivery.' } }
   }
   if (input.deliveryMethod === 'express' && !expressOffered(pinInfo.pin, rules)) {
-    return { ok: false, message: 'Express delivery is not available at this PIN code.', fieldErrors: { deliveryMethod: `Express delivery is available in ${settings.delivery.expressCities}.` } }
+    return { ok: false, message: 'Express delivery is not available for this PIN code.', fieldErrors: { deliveryMethod: `Express delivery is available in ${settings.delivery.expressCities}. Please choose standard delivery for this PIN code.` } }
   }
 
   const viewer = await requireViewer()
@@ -278,14 +278,15 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
 
   const choice = input.payment
   if (choice.method === 'upi' && !t.upiAvailable) {
-    return { ok: false, message: `${upiLimit(rules)} Please choose another way to pay.`, fieldErrors: { payment: upiLimit(rules) } }
+    const refusal = `${upiLimit(rules)} Please choose another payment method.`
+    return { ok: false, message: refusal, fieldErrors: { payment: refusal } }
   }
   if (choice.method === 'upi' && choice.flow === 'collect' && !isUpiId(choice.upiId ?? '')) {
     return { ok: false, message: 'Enter your UPI ID.', fieldErrors: { 'payment.upiId': 'Enter a UPI ID, for example name@okicici.' } }
   }
   if (choice.method === 'cod' && !t.codAvailable) {
-    const codMax = formatINR(rules.codMaxOrder)
-    return { ok: false, message: `Cash on delivery is not available on orders above ${codMax}.`, fieldErrors: { payment: `Not available on orders above ${codMax}.` } }
+    const refusal = `Cash on delivery is not available on orders above ${formatINR(rules.codMaxOrder)}. Please choose another payment method.`
+    return { ok: false, message: refusal, fieldErrors: { payment: refusal } }
   }
 
   const shipping = snapshot(input.address, mobile)
@@ -311,7 +312,7 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
     if (!sameLines(cart, held)) throw new StockShortage(BAG_CHANGED)
 
     // Checking out again replaces an earlier order still waiting for payment (a UPI request left
-    // open when the shopper went back to choose another way to pay, say), so the same items are
+    // open when the shopper went back to choose another payment method, say), so the same items are
     // never held, or paid for, twice.
     await releaseUnpaidOrdersOf(viewer, tx)
 
@@ -346,8 +347,8 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
         const size = line.sizeLabel.replace(/^Size /, 'size ').replace(/^One size$/, 'one size')
         throw new StockShortage(
           stock === 0
-            ? `${line.name} in ${size} has just sold out. Please remove it from your bag.`
-            : `Only ${stock} left of ${inSentence(line.name)} in ${size}. Please change the quantity in your bag.`,
+            ? `${line.name} in ${size} is now sold out. Please remove it from your bag.`
+            : `Only ${stock} left of ${inSentence(line.name)} in ${size}. Please reduce the quantity in your bag.`,
         )
       }
     }
@@ -623,18 +624,18 @@ export async function applyPaymentOutcome(paymentId: string, outcome: PaymentOut
 /** Starts a fresh payment attempt for an order whose last attempt failed. */
 export async function retryPayment(orderNumber: string, raw: unknown): Promise<PlaceOrderResult> {
   const parsed = paymentSchema.safeParse(raw)
-  if (!parsed.success) return { ok: false, message: 'Choose how you would like to pay.' }
+  if (!parsed.success) return { ok: false, message: 'Choose a payment method.' }
   const order = await getOrderForViewer(orderNumber)
-  if (!order || order.status !== 'pending_payment') return { ok: false, message: 'This order can no longer be paid for. Please check your bag.' }
+  if (!order || order.status !== 'pending_payment') return { ok: false, message: 'This order can no longer be paid for. Please review your bag and place a new order.' }
   if (order.paymentDueBy && order.paymentDueBy < new Date()) {
     await expireStaleOrders()
-    return { ok: false, message: 'The time to pay for this order has run out, so we have released the items. Please check out again.' }
+    return { ok: false, message: 'Your payment session has expired, so your items are no longer reserved. Please check out again.' }
   }
   const choice = parsed.data
-  if (choice.method === 'cod') return { ok: false, message: 'Cash on delivery cannot be chosen after the order is placed.' }
+  if (choice.method === 'cod') return { ok: false, message: 'Cash on delivery is not available once an order has been placed. Please choose another payment method.' }
   const settings = await getSettings()
   const rules = shopRules(settings)
-  if (choice.method === 'upi' && order.total > rules.upiMaxPerTransaction) return { ok: false, message: upiLimit(rules) }
+  if (choice.method === 'upi' && order.total > rules.upiMaxPerTransaction) return { ok: false, message: `${upiLimit(rules)} Please choose another payment method.` }
   if (choice.method === 'upi' && choice.flow === 'collect' && !isUpiId(choice.upiId ?? '')) return { ok: false, message: 'Enter a UPI ID, for example name@okicici.', fieldErrors: { 'payment.upiId': 'Enter a UPI ID, for example name@okicici.' } }
   const paymentChoice: PaymentChoice =
     choice.method === 'upi' ? (choice.flow === 'collect' ? { method: 'upi', flow: 'collect', upiId: choice.upiId!.trim() } : { method: 'upi', flow: 'qr' }) : choice
@@ -661,7 +662,7 @@ export async function retryPayment(orderNumber: string, raw: unknown): Promise<P
     await tx.update(orders).set({ paymentStatus: 'pending', paymentMethod: choice.method }).where(eq(orders.id, order.id))
     return created ?? null
   })
-  if (!payment) return { ok: false, message: 'This order can no longer be paid for. Please check your bag.' }
+  if (!payment) return { ok: false, message: 'This order can no longer be paid for. Please review your bag and place a new order.' }
   const started = await paymentProvider().start({
     paymentId: payment.id,
     orderNumber: order.number,
@@ -678,8 +679,8 @@ export async function retryPayment(orderNumber: string, raw: unknown): Promise<P
   return { ok: true, orderNumber: order.number, paymentId: payment.id, next: started.next }
 }
 
-/** The reason stored on a payment attempt withdrawn because the shopper chose another way to pay. */
-export const ANOTHER_WAY_TO_PAY = 'You chose another way to pay'
+/** The reason stored on a payment attempt withdrawn because the shopper chose another payment method. */
+export const ANOTHER_WAY_TO_PAY = 'You chose another payment method'
 
 /**
  * Cancels one order still waiting for payment, puts its stock back and closes its open payment

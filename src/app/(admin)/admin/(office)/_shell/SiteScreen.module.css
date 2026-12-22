@@ -11,7 +11,7 @@
   color: var(--ink-muted);
 }
 
-/* "View on the shop": a plain link that opens the shop page in a new tab. */
+/* "View in shop": a plain link that opens the shop page in a new tab. */
 .shopLink {
   display: inline-flex;
   align-items: center;

@@ -13,7 +13,7 @@ import { Select } from '@/ui/Select'
 import { TextInput } from '@/ui/TextInput'
 import styles from './payment-options.module.css'
 
-/** The ways to pay the shop offers. EMI is not one of them (STITCHFORD.md §5). */
+/** The payment methods the shop accepts. EMI is not one of them (STITCHFORD.md §5). */
 export type PaymentMethodKey = 'upi' | 'card' | 'netbanking' | 'cod'
 
 /** Everything the shopper has chosen about paying, kept together so switching methods loses nothing. */
@@ -152,8 +152,8 @@ export function PaymentOptions({
             </Field>
           ) : (
             <p className={styles.note}>
-              Once you place your order, we will show a QR code for <Price amount={totals.total} size="sm" className={styles.inlinePrice} /> to
-              scan with any UPI app.
+              Once you place your order, scan the QR code with any UPI app to pay{' '}
+              <Price amount={totals.total} size="sm" className={styles.inlinePrice} />.
             </p>
           )}
           <div className={styles.qrSwitch}>
@@ -180,8 +180,8 @@ export function PaymentOptions({
         <p className={styles.secure}>
           <Icon name="lock" size={16} className={styles.lock} />
           <span>
-            You will enter your card details on our payment partner’s secure page next. Your bank confirms each payment with a
-            one-time password.
+            You will be taken to our payment partner’s secure page to enter your card details. Your bank will confirm the payment
+            with a one-time password.
           </span>
         </p>
       </RadioCard>
@@ -196,7 +196,7 @@ export function PaymentOptions({
             id={`${idPrefix}-bank`}
             label="Bank"
             error={errors['payment.bank']}
-            hint="You will sign in to your bank on our payment partner’s secure page next to approve the payment."
+            hint="You will be taken to our payment partner’s secure page to sign in to your bank and approve the payment."
             className={styles.bankField}
           >
             {(control) => (
@@ -219,7 +219,7 @@ export function PaymentOptions({
           description={
             rules.codFee > 0 ? (
               <>
-                Pay in cash when your order arrives, for a fee of <span className="price">{formatINR(rules.codFee)}</span>
+                Pay in cash when your order arrives. A fee of <span className="price">{formatINR(rules.codFee)}</span> applies.
               </>
             ) : (
               'Pay in cash when your order arrives'
@@ -228,8 +228,8 @@ export function PaymentOptions({
           disabledReason={`Not available on orders above ${formatINR(rules.codMaxOrder)}`}
         >
           <p className={styles.note}>
-            Please keep <Price amount={(codTotals ?? totals).total} size="sm" className={styles.inlinePrice} /> ready for the courier. We
-            confirm your order at once.
+            Please keep <Price amount={(codTotals ?? totals).total} size="sm" className={styles.inlinePrice} /> ready for the courier.
+            Your order will be confirmed as soon as you place it.
           </p>
         </RadioCard>
       ) : null}

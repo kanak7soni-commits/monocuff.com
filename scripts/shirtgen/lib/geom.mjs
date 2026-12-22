@@ -157,6 +157,15 @@ export function bboxOf(polys) {
   }
   return { x0, y0, x1, y1 };
 }
+// is a point inside a closed polygon?
+export function inside(p, poly) {
+  let c = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const a = poly[i], b = poly[j];
+    if (a[1] > p[1] !== b[1] > p[1] && p[0] < ((b[0] - a[0]) * (p[1] - a[1])) / (b[1] - a[1]) + a[0]) c = !c;
+  }
+  return c;
+}
 // sub-polyline between arc lengths a..b
 export function subPoly(pts, a, b) {
   const out = [];

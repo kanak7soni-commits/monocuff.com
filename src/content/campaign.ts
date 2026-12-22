@@ -1,21 +1,22 @@
 /**
  * The starting content of the home page (the office's Site, Home pages edits the live one, stored as
  * the documents home.men, home.women and home.bands), in the order of the brand's mocks
- * (design/brand/mock-desktop.png, mock-phone.png) and DESIGN.md §7: the picture beside the headline,
- * with its neck label, a short factual paragraph and links; New in beside them; the picture beside
- * Shop by category; the fabric the fabric story tells; the making band's three facts; Our services
- * (delivery, returns and help with size, worded by the facts so they read right at ₹0); and the words
- * search engines show. Prices, counts and sizes come from the catalogue when the page is built.
- * Stitchford has no gifting season, no atelier and no fittings, alterations or repairs (STITCHFORD.md §8):
- * no band offers them.
+ * (design/brand/mock-desktop.png, mock-phone.png) and DESIGN.md §7: the photograph beside the headline,
+ * with the label above it, a short paragraph and two links; New in beside them; the photograph beside
+ * Shop by category; the featured fabric; the quality band's three reasons to choose the store; the
+ * services band (delivery, returns and size assistance, worded by the facts so they read right at ₹0);
+ * and the words search engines show. The words follow design/brand/voice.md, which holds the approved
+ * lines. Prices, counts and sizes come from the catalogue when the page is built. Stitchford has no
+ * gifting season, no atelier and no fittings, alterations or repairs (STITCHFORD.md §8): no band offers
+ * them.
  *
- * The picture beside the headline is the brand's drawn hero (STITCHFORD.md §2.7, src/lib/drawings/cuff.ts):
- * the cuff of the Oxford Shirt in sky, closed with its white button, one drawing cropped two ways (the
- * whole 4 : 5 drawing from 768 px, a wide crop around the cuff on phones). It is a drawing, so its
- * caption says what it shows and no more; staff can change it for a photograph in the office.
+ * The photograph beside the headline is a stand-in until the shop has photographs of its own
+ * (STITCHFORD.md §2.7; scripts/images/manifest.json), one photograph cropped two ways: whole at 4 : 5
+ * from 768 px, and from its top edge on phones. The shop does not sell the shirt in it, so its caption
+ * says what the photograph shows and names no product; the page ends the caption with the photographer's
+ * credit (`photoCredit`). Staff can change the photograph in the office.
  */
 
-import { CUFF_ALT } from '@/lib/drawings/cuff'
 import { startingFacts, type FactValues } from '@/lib/site/facts'
 import type { Side } from '@/theme/store'
 
@@ -35,34 +36,34 @@ export interface CampaignLink {
 }
 
 export interface Campaign {
-  /** The browser tab's and search results' title, before " | Stitchford": "Women’s clothing". */
+  /** The browser tab's and search results' title, before " | Stitchford": "Men’s shirts". */
   title: string
   /** The side's home page in search results and link previews (at most 160 characters). */
   description: string
-  /** The full-bleed photograph from 768 px. */
+  /** The photograph beside the headline from 768 px (4 : 5). */
   hero: CampaignImage
   /** The phone's photograph (about 1 : 1.08), when a different frame suits a narrow screen. */
   phoneHero: CampaignImage
-  /** The italic line under the photograph: "The Oxford Shirt in sky." The model's height and size come from the first piece of the look. */
+  /** The caption under the photograph, what it shows: "A dark green shirt, worn untucked with jeans." The page adds the model's height and size, from the first piece of the look, and the photographer's credit. */
   heroTitle: string
-  /** Catalogue slugs of the pieces worn in the photograph, in order. */
+  /** Catalogue slugs of the pieces worn in the photograph, in order; empty when it shows none of ours. */
   look: string[]
-  /** The neck label above the headline: one short fact. */
+  /** The label above the headline (the neck label, DESIGN.md §7): one short fact. */
   label: string
-  /** The display headline, with the one word that carries the running stitch. */
+  /** The headline, and the one word in it that is underlined (with the running stitch). */
   headline: { text: string; chalk: string }
   intro: string
   /** The paragraph while the shop sells this side only (spec/SIDES.md §5): left out, the paragraph stands. */
   introOneSide?: { women?: string; men?: string }
   /** The one filled button, a full-scope link. */
   primary: CampaignLink
-  /** The story behind the season. */
+  /** The link beside the button. */
   secondary: CampaignLink
   /** The second link while the shop sells this side only (spec/SIDES.md §5). */
   secondaryOneSide?: { women?: CampaignLink; men?: CampaignLink }
   /** The product photographed beside "Shop by category". */
   categoryFeature: { slug: string; position?: string }
-  /** The fabric the fabric story tells (a fabric's address). */
+  /** The featured fabric (a fabric's address). */
   fabric: string
 }
 
@@ -71,29 +72,29 @@ export { photoCredit } from '@/lib/images'
 
 /**
  * Each side's campaign, with each fact's value from `f` (src/lib/site/facts.ts). The shop sells
- * men only (STITCHFORD.md §3): the women's campaign is a dormant copy of the men's, kept so a stored
- * document still parses, with no women's photograph or words. The photographs are the generated
- * flat-lays until the editorial photographs arrive.
+ * men's clothing only (STITCHFORD.md §3): the women's campaign is a dormant copy of the men's, kept so a
+ * stored document still parses, with no women's photograph or words.
  */
 export function campaignsWith(f: FactValues): Record<Side, Campaign> {
-  // The drawn cuff of the brand's hero (design/brand/imagery.md): on phones, the band around the cuff
-  // and the placket's button, which keeps the cuff's button whole. Its button is sewn in madras green,
-  // which production does not sew yet (STITCHFORD.md §2.6), so the drawing is the brand's and not a
-  // picture of a shirt on sale: its caption names no shirt and links to none (`look` is empty).
-  const cuff = '/images/drawings/shirt-cuff.svg'
+  // On phones the frame is a little taller than it is wide (home.module.css), so the crop starts at the
+  // photograph's top edge and shows the shirt from its collar to its hem.
+  const photograph = {
+    src: '/images/editorial/man-in-a-dark-green-shirt.jpg',
+    alt: 'A bearded man in a dark green shirt with white buttons and pale blue jeans, sitting on a black chair with one arm resting on its back, against a pale grey wall',
+  }
   const shirts: Campaign = {
     title: 'Men’s shirts',
-    description: `Men’s shirts and nothing else: Oxford, linen, poplin, denim and chambray, in sizes S to 3XL, made in India. Free returns within ${f.returnDays} days.`,
-    hero: { src: cuff, alt: CUFF_ALT, position: '50% 50%' },
-    phoneHero: { src: cuff, alt: CUFF_ALT, position: '50% 86%' },
-    heroTitle: 'A shirt cuff, closed with one button.',
+    description: `Shop men’s shirts in Oxford cotton, linen, poplin, denim and chambray, made in India in sizes S to 3XL. Free returns within ${f.returnDays} days, with doorstep pickup.`,
+    hero: { ...photograph, position: '50% 50%' },
+    phoneHero: { ...photograph, position: '50% 0%' },
+    heroTitle: 'A dark green shirt, worn untucked with jeans.',
     look: [],
     label: 'Made in India',
-    headline: { text: 'We only make shirts.', chalk: 'only' },
+    headline: { text: 'Shirts for every occasion', chalk: 'every' },
     intro:
-      'Oxford, linen, poplin, denim and chambray, and a Cuban collar for hot days. Six sizes, S to 3XL, each named for the chest it fits, from 38 to 48 inches. Every shirt is made in India.',
-    primary: { label: 'Shop Oxford shirts', href: '/men/oxford-shirts' },
-    secondary: { label: 'Find your size', href: '/help/size-guide' },
+      'Crisp poplin for the office, breathable linen for warm days and relaxed Cuban collars for the weekend. Made in India, in sizes S to 3XL.',
+    primary: { label: 'Shop new arrivals', href: '/men/new-in' },
+    secondary: { label: 'Size guide', href: '/help/size-guide' },
     categoryFeature: { slug: 'the-linen-shirt', position: '50% 30%' },
     fabric: 'oxford-cotton',
   }
@@ -103,34 +104,35 @@ export function campaignsWith(f: FactValues): Record<Side, Campaign> {
 export const campaigns: Record<Side, Campaign> = campaignsWith(startingFacts)
 
 /**
- * The making band (DESIGN.md §7): three plain facts about how the shirts are made, each true of the
- * whole catalogue (its compositions, its one size chart, its country of origin). The brand package's
- * facts (two-ply yarn, single-needle side seams, the green-thread cuff button) wait for the owner to
- * confirm them (DESIGN.md §16, STITCHFORD.md §2.6), so none is stated. Its words hold no facts.
+ * The quality band (DESIGN.md §7's making band, `making` in the stored document): three reasons to
+ * choose the store, each true of the whole catalogue whatever the product (its fabrics, its size
+ * charts, the details every product page lists). The brand package's facts (two-ply yarn, single-needle
+ * side seams, the green-thread cuff button) wait for the owner to confirm them (DESIGN.md §16,
+ * STITCHFORD.md §2.6), so none is stated. Its words hold no facts.
  */
 export const MAKING_BAND = {
-  title: 'How our shirts are made',
+  title: 'Why choose Stitchford',
   facts: [
-    { title: 'Cotton and linen only', text: 'Every shirt is woven cotton, or linen and cotton together. No synthetic fibres in the cloth.' },
-    { title: 'One size chart', text: 'Six sizes, S to 3XL, each named for the chest it fits in inches, and every shirt measured at four points.' },
-    { title: 'Made in India', text: 'Every shirt is made in India, and its page gives the month and year it was made.' },
+    { title: 'Comfortable fabrics', text: 'Breathable cotton and cotton-linen, chosen for the Indian climate.' },
+    { title: 'Consistent sizing', text: 'Sizes S to 3XL, with garment measurements on every product page.' },
+    { title: 'Made in India', text: 'Fabric, care and origin details are listed for every product.' },
   ],
 }
 
 /**
- * Our services, near the foot of both home pages, with each fact's value from `f`: delivery and
- * returns as the settings have them, and help with size. {{deliveryCharges}} words the delivery rule
- * itself ("free on every order" once the fee or the threshold is ₹0, STITCHFORD.md §5), so the row never
- * reads "orders of ₹0 or more". The days stay with their number on a no-break space, as the band has
- * always set them.
+ * The services band, near the foot of the home page, with each fact's value from `f`: delivery and
+ * returns as the settings have them, and size assistance (`sentence`, with the WhatsApp link).
+ * {{deliveryCharges}} words the delivery rule itself ("free on every order" once the fee or the
+ * threshold is ₹0, STITCHFORD.md §5), so the row never reads "orders of ₹0 or more". The days stay with
+ * their number on a no-break space, as the band has always set them.
  */
 export function servicesWith(f: FactValues) {
   return {
-    title: 'Delivery and returns',
-    sentence: 'If you are between two sizes, ask us before you order and we will help you choose.',
+    title: 'Shop with confidence',
+    sentence: 'Unsure of your size? Our customer care team will help you choose.',
     whatsappLink: 'Chat with us on WhatsApp',
-    delivery: { name: 'Delivery', text: `Standard delivery is ${f.deliveryCharges}. Orders leave us on the next working day.` },
-    returns: { name: 'Returns and exchanges', text: `Free returns within ${f.returnDays}\u00a0days of delivery, collected from your door. Exchanging for another size is free too.` },
+    delivery: { name: 'Delivery', text: `Standard delivery is ${f.deliveryCharges}. Orders are dispatched on the next working day.` },
+    returns: { name: 'Returns and exchanges', text: `Free returns and size exchanges within ${f.returnDays}\u00a0days of delivery, with doorstep pickup.` },
   }
 }
 

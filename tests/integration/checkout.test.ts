@@ -181,7 +181,7 @@ describe('EMI, which the shop does not offer (STITCHFORD.md §5)', () => {
     const ordersBefore = await db.select({ id: orders.id }).from(orders)
     const paymentsBefore = await db.select({ id: payments.id }).from(payments)
     const refused = await placeOrderAction(checkout(emi))
-    expect(refused).toMatchObject({ ok: false, fieldErrors: { 'payment.method': 'Choose how you would like to pay.' } })
+    expect(refused).toMatchObject({ ok: false, fieldErrors: { 'payment.method': 'Choose a payment method.' } })
     expect(await db.select({ id: orders.id }).from(orders)).toHaveLength(ordersBefore.length)
     expect(await db.select({ id: payments.id }).from(payments)).toHaveLength(paymentsBefore.length)
     // The stock is untouched and the bag still holds the shirt.
@@ -196,7 +196,7 @@ describe('EMI, which the shop does not offer (STITCHFORD.md §5)', () => {
     if (!placed.ok) throw new Error(placed.message)
     await applyPaymentOutcome(placed.paymentId!, { kind: 'failed', reason: 'Declined by the bank' })
     const attempts = await db.select({ id: payments.id }).from(payments).where(eq(payments.orderId, (await getOrderForViewer(placed.orderNumber))!.id))
-    expect(await retryPaymentAction(placed.orderNumber, emi)).toEqual({ ok: false, message: 'Choose how you would like to pay.' })
+    expect(await retryPaymentAction(placed.orderNumber, emi)).toEqual({ ok: false, message: 'Choose a payment method.' })
     expect(await db.select({ id: payments.id }).from(payments).where(eq(payments.orderId, (await getOrderForViewer(placed.orderNumber))!.id))).toHaveLength(attempts.length)
     // Another way the shop takes still works.
     expect((await retryPaymentAction(placed.orderNumber, { method: 'netbanking', bank: 'HDFC Bank' })).ok).toBe(true)
@@ -316,7 +316,7 @@ describe('setOrderWhatsappUpdates', () => {
       .limit(1)
     expect(sms!.body).toContain(`Your Stitchford order ${placed.orderNumber} is confirmed.`)
     // The Oxford Shirt at ₹999 travels free; paying in cash adds the ₹49 fee (STITCHFORD.md §5).
-    expect(sms!.body).toContain('please keep ₹1,048 ready in cash for the courier (with free delivery and ₹49 for cash on delivery).')
+    expect(sms!.body).toContain('please keep ₹1,048 ready in cash for the courier (including ₹49 for cash on delivery, with free delivery).')
 
     expect(await asStranger(() => setOrderWhatsappUpdates(placed.orderNumber, true))).toEqual({
       ok: false,
@@ -429,7 +429,7 @@ describe('the fees on a placed order (STITCHFORD.md §5)', () => {
     expect((await getOrderForViewer(placed.orderNumber))).toMatchObject({ status: 'confirmed', paymentStatus: 'paid', total: 778_00 })
     // The confirmation says what the total holds.
     const [email] = await db.select({ body: outbox.body }).from(outbox).where(and(eq(outbox.template, 'order-confirmed'), eq(outbox.channel, 'email'))).orderBy(desc(outbox.createdAt)).limit(1)
-    expect(email!.body).toContain(`order ${placed.orderNumber} is confirmed (₹778, with ₹79 for delivery).`)
+    expect(email!.body).toContain(`order ${placed.orderNumber} is confirmed (₹778, including ₹79 for delivery).`)
   })
 
   it('adds the cash on delivery fee when the shopper goes back and pays in cash, replacing the unpaid order', async () => {
@@ -489,7 +489,7 @@ describe('the fees on a placed order (STITCHFORD.md §5)', () => {
     await addToBag(cuban.id)
     const placed = await placeOrder(checkout({ method: 'upi', flow: 'qr' }))
     if (!placed.ok) throw new Error(placed.message)
-    expect(await retryPaymentAction(placed.orderNumber, { method: 'cod' })).toEqual({ ok: false, message: 'Cash on delivery cannot be chosen after the order is placed.' })
+    expect(await retryPaymentAction(placed.orderNumber, { method: 'cod' })).toEqual({ ok: false, message: 'Cash on delivery is not available once an order has been placed. Please choose another payment method.' })
     const retried = await retryPaymentAction(placed.orderNumber, { method: 'card' })
     if (!retried.ok) throw new Error(retried.message)
     const [payment] = await db.select().from(payments).where(eq(payments.id, retried.paymentId!))

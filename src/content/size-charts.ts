@@ -35,12 +35,12 @@ const shirt = (size: string, fitsChestCm: [number, number], chestCm: number, len
 
 export const sizeCharts = {
   /**
-   * Regular-fit shirts, full sleeve. A half sleeve is about 23 cm from the shoulder seam, and a
-   * boxy Cuban shirt is wider and shorter: each product gives its own measurements, laid flat.
-   * The chest each size fits steps 5 cm, as the shirt's own chest does and as the Indian sizes do (2
-   * inches), so the room a shirt gives is the same in every size, 5 to 9 cm (help and the fit guide
-   * say so), each size's inch range reads apart from the next (36½–38, 38½–40), and the chest a
-   * size is named for falls at the top of its range.
+   * Regular-fit shirts, full sleeve. A half sleeve is about 23 to 25 cm from the shoulder seam, by
+   * size, and a boxy Cuban shirt is wider and shorter: each product gives its own measurements, laid
+   * flat. The chest each size fits steps 5 cm, as the shirt's own chest does and as the Indian sizes
+   * do (2 inches), so a shirt is 5 to 9 cm bigger than the chest it fits in every size (help and the
+   * fit guide say so), each size's inch range reads apart from the next (36½–38, 38½–40), and the
+   * chest a size is named for falls at the top of its range.
    */
   shirts: [
     shirt('S', [93, 97], 102, 72, 43, 62),

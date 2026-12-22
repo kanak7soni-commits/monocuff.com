@@ -88,8 +88,8 @@ describe('the starting content of a men-only shop (STITCHFORD.md §3)', () => {
     expect(everything.filter(({ text }) => /\bshirts?\b/i.test(text)).length).toBeGreaterThan(50)
   })
 
-  it('fills the shop facts with men’s shirts, never the women’s or both sides’ words', () => {
-    expect(facts.clothingPhrase).toBe('men’s shirts')
+  it('fills the shop facts with men’s clothing, never the women’s or both sides’ words', () => {
+    expect(facts.clothingPhrase).toBe('men’s clothing')
     expect(facts.sidesPhrase).toBe('men')
   })
 

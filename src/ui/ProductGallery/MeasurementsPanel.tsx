@@ -7,7 +7,7 @@ export interface MeasurementsPanelProps {
   size: string
   /** The garment's measurements in cm (`product.details.measurements`). */
   measurements: readonly GarmentMeasurement[]
-  /** Under the list: a link or button to the size guide ("See all sizes in the size guide"). */
+  /** Under the list: a link or button to the size guide ("View the size guide"). */
   action?: ReactNode
 }
 

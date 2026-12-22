@@ -253,7 +253,7 @@ function productImageUrls(images: ProductLdInput['images']): string[] {
   return ordered.map((i) => absoluteUrl(i.src))
 }
 
-/** Free returns within the return window, collected from the door. */
+/** Free returns within the return window, with doorstep pickup. */
 export function returnPolicyNode(settings: Pick<SiteSettings, 'policies'>): JsonLdNode {
   return {
     '@type': 'MerchantReturnPolicy',

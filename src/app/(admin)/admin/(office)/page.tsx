@@ -26,16 +26,16 @@ const rupees = (amount: number) => formatINR(nearestRupee(amount))
 export const metadata: Metadata = { title: 'Overview' }
 
 /**
- * /admin: the overview. Today and the last seven days (orders, sales including GST, net of GST,
- * the average order), from the orders' stored totals by the day in India, and the work waiting:
- * orders to pack, money owed back, returns to pick up and to receive, sizes running low and sold-out
- * sizes customers are waiting for, unpaid checkouts. Each list shows the first few and leads to its
+ * /admin: the overview. Today and the last seven days (orders, sales including and excluding GST,
+ * the average order value), from the orders' stored totals by the day in India, and what needs
+ * attention: orders to pack, refunds due, returns to pick up and to receive, low stock and
+ * out-of-stock sizes with Notify me requests, unpaid orders. Each list shows the first few and leads to its
  * filtered list (OVERVIEW_LINKS).
  */
 export default function OverviewPage() {
   return (
     <>
-      <PageHeader title="Overview" description="Today’s figures and the work waiting, as of when this page was opened." />
+      <PageHeader title="Overview" description="Sales today, and the orders, returns and stock that need attention." />
       <Suspense fallback={<OverviewSkeleton />}>
         <Overview />
       </Suspense>
@@ -66,31 +66,30 @@ async function Overview() {
           description={dayLabel(figures.today.day)}
           actions={
             <Link href={ordersPlacedHref(figures.today.day)} prefetch={false}>
-              See today’s orders
+              View today’s orders
             </Link>
           }
         >
-          <FigureList figures={figures.today} label="today" />
+          <FigureList figures={figures.today} />
         </AdminSection>
         <AdminSection
           title="Last 7 days"
           description={rangeLabel(figures.week.from, figures.week.to)}
           actions={
             <Link href={ordersPlacedHref(figures.week.from, figures.week.to)} prefetch={false}>
-              See these orders
+              View these orders
             </Link>
           }
         >
-          <FigureList figures={figures.week} label="in these 7 days" />
+          <FigureList figures={figures.week} />
         </AdminSection>
       </div>
       <DayByDay days={figures.days} today={figures.today.day} />
       <p className={styles.footnote}>
-        Orders count on the day they were placed, in India, at the totals stored with them. Cancelled orders are left out; returns and refunds are not
-        taken off.
+        Figures are based on the date an order was placed (IST). Cancelled orders are excluded; returns and refunds are not deducted.
       </p>
 
-      <h2 className={styles.workTitle}>Needs doing</h2>
+      <h2 className={styles.workTitle}>Needs attention</h2>
       <WorkLists work={work} now={now} closed={scope.closed} />
     </>
   )
@@ -98,7 +97,7 @@ async function Overview() {
 
 /* ───────────────────────── Figures ───────────────────────── */
 
-function FigureList({ figures, label }: { figures: Figures; label: string }) {
+function FigureList({ figures }: { figures: Figures }) {
   return (
     <>
       <dl className={styles.figures}>
@@ -111,19 +110,16 @@ function FigureList({ figures, label }: { figures: Figures; label: string }) {
           <dd className={`${styles.value} price`}>{rupees(figures.sales)}</dd>
         </div>
         <div className={styles.figure}>
-          <dt>Net of GST</dt>
+          <dt>Sales, excluding GST</dt>
           <dd className={`${styles.value} price`}>{rupees(figures.net)}</dd>
         </div>
         <div className={styles.figure}>
-          <dt>Average order</dt>
+          <dt>Average order value</dt>
           <dd className={`${styles.value} price`}>{figures.average === null ? <span className={styles.none}>None yet</span> : rupees(figures.average)}</dd>
         </div>
       </dl>
       {figures.cancelled ? (
-        <p className={styles.cancelled}>
-          {figures.cancelled === 1 ? 'One order' : `${countLabel(figures.cancelled, 'order')}`} placed {label} {figures.cancelled === 1 ? 'was' : 'were'} cancelled
-          and {figures.cancelled === 1 ? 'is' : 'are'} not counted.
-        </p>
+        <p className={styles.cancelled}>Excludes {countLabel(figures.cancelled, 'cancelled order')}.</p>
       ) : null}
     </>
   )
@@ -135,16 +131,16 @@ function DayByDay({ days, today }: { days: DayFigures[]; today: string }) {
     <details className={styles.days}>
       <summary className={styles.daysSummary}>
         <Icon name="chevron-down" size={16} className={styles.daysMark} />
-        Day by day
+        Daily breakdown
       </summary>
       <DataTable<DayFigures>
-        caption="Orders placed each day of the last 7 days"
+        caption="Orders and sales by day, last 7 days"
         rows={rows}
         rowKey={(d) => d.day}
         columns={[
           {
             key: 'day',
-            header: 'Day',
+            header: 'Date',
             phone: 'title',
             cell: (d) => (
               <Link href={ordersPlacedHref(d.day)} prefetch={false}>
@@ -154,10 +150,10 @@ function DayByDay({ days, today }: { days: DayFigures[]; today: string }) {
           },
           { key: 'orders', header: 'Orders', align: 'end', phone: 'title', cell: (d) => <span className="num">{d.orders.toLocaleString('en-IN')}</span> },
           { key: 'sales', header: 'Sales, including GST', align: 'end', cell: (d) => <span className="price">{rupees(d.sales)}</span> },
-          { key: 'net', header: 'Net of GST', align: 'end', cell: (d) => <span className="price">{rupees(d.net)}</span> },
+          { key: 'net', header: 'Sales, excluding GST', align: 'end', cell: (d) => <span className="price">{rupees(d.net)}</span> },
           {
             key: 'average',
-            header: 'Average order',
+            header: 'Average order value',
             align: 'end',
             phone: 'hide',
             cell: (d) => (d.average === null ? <span className={styles.none}>None</span> : <span className="price">{rupees(d.average)}</span>),
@@ -205,7 +201,7 @@ function WorkSection({ title, total, shown, description, href, noun, empty, chil
       {total ? (
         <p className={styles.seeAll}>
           <Link href={href} prefetch={false}>
-            {total > shown ? `See all ${countLabel(total, noun[0], noun[1])}` : `See the list of ${noun[1]}`}
+            {total > shown ? `View all ${countLabel(total, noun[0], noun[1])}` : `View ${noun[1]}`}
           </Link>
         </p>
       ) : null}
@@ -244,15 +240,15 @@ function WorkLists({ work, now, closed }: { work: OverviewWork; now: Date; close
         title="Orders to pack"
         total={work.toPack.total}
         shown={work.toPack.rows.length}
-        description="Paid or cash on delivery, oldest first."
+        description="Paid and cash on delivery orders, oldest first."
         href={OVERVIEW_LINKS.toPack}
         noun={['order to pack', 'orders to pack']}
-        empty="Nothing to pack."
+        empty="No orders to pack."
         footer={
           work.toShip ? (
             <p className={styles.note}>
               <Link href={OVERVIEW_LINKS.toShip} prefetch={false}>
-                {countLabel(work.toShip, 'packed order')} waiting for the courier
+                {countLabel(work.toShip, 'packed order')} awaiting dispatch
               </Link>
             </p>
           ) : null
@@ -271,13 +267,13 @@ function WorkLists({ work, now, closed }: { work: OverviewWork; now: Date; close
       </WorkSection>
 
       <WorkSection
-        title="Refunds owed"
+        title="Refunds due"
         total={work.refundsOwed.total}
         shown={work.refundsOwed.rows.length}
-        description={work.refundsOwed.total ? `${rupees(work.refundsOwed.amount)} owed back in all, oldest first.` : 'Refunds to pay, and payments marked refund due.'}
+        description={work.refundsOwed.total ? `${rupees(work.refundsOwed.amount)} due in total, oldest first.` : 'Refunds that have not been paid yet.'}
         href={OVERVIEW_LINKS.refundDue}
-        noun={['refund owed', 'refunds owed']}
-        empty="No money is owed back."
+        noun={['refund due', 'refunds due']}
+        empty="No refunds due."
       >
         {work.refundsOwed.rows.map((r) => (
           <WorkRow
@@ -290,8 +286,8 @@ function WorkLists({ work, now, closed }: { work: OverviewWork; now: Date; close
             }
             meta={
               r.kind === 'pending'
-                ? `Refund recorded ${stamp(r.since)}, not paid yet.`
-                : `Paid after the order had closed; marked refund due ${stamp(r.since)}.`
+                ? `Refund recorded ${stamp(r.since)}, not yet paid.`
+                : `Payment received after the order was closed. Refund due since ${stamp(r.since)}.`
             }
             end={<span className="price">{formatINR(r.amount)}</span>}
           />
@@ -302,15 +298,15 @@ function WorkLists({ work, now, closed }: { work: OverviewWork; now: Date; close
         title="Returns to pick up"
         total={work.toPickUp.total}
         shown={work.toPickUp.rows.length}
-        description="Pickup booked, earliest first."
+        description="Pickup scheduled, earliest first."
         href={OVERVIEW_LINKS.toPickUp}
         noun={['return to pick up', 'returns to pick up']}
-        empty="No pickups waiting."
+        empty="No returns to pick up."
         footer={
           work.requested ? (
             <p className={styles.note}>
               <Link href={OVERVIEW_LINKS.requested} prefetch={false}>
-                {countLabel(work.requested, 'return')} asked for without a pickup booked
+                {countLabel(work.requested, 'return')} without a scheduled pickup
               </Link>
             </p>
           ) : null
@@ -327,7 +323,7 @@ function WorkLists({ work, now, closed }: { work: OverviewWork; now: Date; close
                   Return <span className="num">{r.number}</span>
                 </>
               }
-              chips={late ? <Chip tone="negative">Pickup late</Chip> : null}
+              chips={late ? <Chip tone="negative">Pickup overdue</Chip> : null}
               meta={`${r.customer}, ${r.city}. ${countLabel(r.items, 'item')} from order ${r.orderNumber}.`}
               end={r.pickupDate ? <span className={late ? styles.late : undefined}>{r.pickupDate === today ? 'Today' : dayLabel(r.pickupDate)}</span> : null}
             />
@@ -339,10 +335,10 @@ function WorkLists({ work, now, closed }: { work: OverviewWork; now: Date; close
         title="Returns to receive"
         total={work.toReceive.total}
         shown={work.toReceive.rows.length}
-        description="Picked up and on their way back."
+        description="Picked up and in transit."
         href={OVERVIEW_LINKS.toReceive}
         noun={['return to receive', 'returns to receive']}
-        empty="Nothing on its way back."
+        empty="No returns to receive."
       >
         {work.toReceive.rows.map((r) => (
           <WorkRow
@@ -364,17 +360,17 @@ function WorkLists({ work, now, closed }: { work: OverviewWork; now: Date; close
         title="Low stock"
         total={work.lowStock.total}
         shown={work.lowStock.rows.length}
-        description="Sizes in the shop with 3 or fewer left, fewest first."
+        description="Sizes with 3 or fewer in stock, lowest first."
         href={OVERVIEW_LINKS.lowStock}
-        noun={['size low in stock', 'sizes low in stock']}
-        empty="No sizes are running low."
+        noun={['low-stock size', 'low-stock sizes']}
+        empty="No low-stock sizes."
       >
         {work.lowStock.rows.map((s) => (
           <WorkRow
             key={s.variantId}
             href={`/admin/stock/${s.variantId}`}
             title={stockTitle(s)}
-            meta={s.waiting ? `${countLabel(s.waiting, 'Notify me request')} waiting.` : undefined}
+            meta={s.waiting ? `${countLabel(s.waiting, 'Notify me request')}.` : undefined}
             end={
               <>
                 <span className="num">{s.stock}</span> left
@@ -385,13 +381,13 @@ function WorkLists({ work, now, closed }: { work: OverviewWork; now: Date; close
       </WorkSection>
 
       <WorkSection
-        title="Sold out, with Notify me requests"
+        title="Out of stock, with Notify me requests"
         total={work.soldOutWaiting.total}
         shown={work.soldOutWaiting.rows.length}
-        description="Customers waiting for these sizes, most requests first. They are told as soon as stock is added."
+        description="Most requested first. Customers are notified automatically when stock is added."
         href={OVERVIEW_LINKS.waiting}
-        noun={['sold-out size waited for', 'sold-out sizes waited for']}
-        empty="No one is waiting for a sold-out size."
+        noun={['requested size', 'requested sizes']}
+        empty="No requests for out-of-stock sizes."
       >
         {work.soldOutWaiting.rows.map((s) => (
           <WorkRow
@@ -409,10 +405,10 @@ function WorkLists({ work, now, closed }: { work: OverviewWork; now: Date; close
         title="Unpaid orders"
         total={work.unpaid.total}
         shown={work.unpaid.rows.length}
-        description="Checkouts waiting for their payment; the items are held until the time to pay runs out."
+        description="Orders awaiting payment. Items are reserved until the payment deadline."
         href={OVERVIEW_LINKS.unpaid}
         noun={['unpaid order', 'unpaid orders']}
-        empty="No checkouts are waiting for payment."
+        empty="No unpaid orders."
       >
         {work.unpaid.rows.map((o) => {
           const open = o.dueBy ? o.dueBy.getTime() > now.getTime() : false
@@ -423,8 +419,8 @@ function WorkLists({ work, now, closed }: { work: OverviewWork; now: Date; close
               key={o.number}
               href={`/admin/orders/${o.number}`}
               title={<span className="num">{o.number}</span>}
-              meta={`${o.customer}, ${o.city}. Started ${stamp(o.startedAt)}. ${
-                due ? (open ? `Items held until ${due.replace(/^at /, '')}.` : `The time to pay ran out ${due}.`) : 'No time to pay was set.'
+              meta={`${o.customer}, ${o.city}. Checkout started ${stamp(o.startedAt)}. ${
+                due ? (open ? `Items reserved until ${due.replace(/^at /, '')}.` : `Payment deadline passed ${due}.`) : 'No payment deadline.'
               }`}
               end={<span className="price">{formatINR(o.total)}</span>}
             />

@@ -26,16 +26,16 @@ export const store = {
   wordmark: 'Stitchford',
   /** For search engines and link previews when a page has no description of its own (at most 160 characters). */
   description:
-    'Men’s shirts in Oxford cotton, linen, poplin and denim, from ₹699. Free delivery on orders of ₹999 or more, free returns within 15 days and cash on delivery.',
+    'Shop men’s shirts in Oxford cotton, linen, poplin and denim. Free delivery on orders of ₹999 or more, free returns within 15 days and cash on delivery.',
   /**
    * The browser tab's title on pages without one of their own is the name, then these words:
-   * "Stitchford: men’s shirts".
+   * "Stitchford: men’s clothing".
    */
-  titleLine: 'men’s shirts',
+  titleLine: 'men’s clothing',
   /**
    * The description and the title's words while the shop sells only women's or only men's clothing
-   * (spec SIDES.md §12.4); a side left out keeps the words above. Stitchford sells men's shirts only,
-   * so the words above already are the one side's: both stay empty.
+   * (spec SIDES.md §12.4); a side left out keeps the words above. Stitchford sells men's clothing
+   * only, so the words above already are the one side's: both stay empty.
    */
   oneSide: {
     description: {} as Partial<Record<Side, string>>,
@@ -97,7 +97,7 @@ export const store = {
    * Policies). Amounts are in paise and include GST.
    */
   policies: {
-    /** Days from delivery to return or exchange a piece. */
+    /** Days from delivery to return or exchange an item. */
     returnDays: 15,
     /** Standard delivery: free when the goods (after any discount) come to this or more; the fee below it. */
     freeDeliveryFrom: 999_00,
@@ -121,7 +121,7 @@ export const store = {
     carrier: 'Delhivery',
   },
   nav: {
-    /** The shop sells men only (STITCHFORD.md §3): the women's menu is kept, empty, so stored menus still parse. */
+    /** The shop sells men's clothing only (STITCHFORD.md §3): the women's menu is kept, empty, so stored menus still parse. */
     women: [] as NavItem[],
     /** The shirt types (STITCHFORD.md §4.1) between New in and Sale. */
     men: [
@@ -153,8 +153,8 @@ export const store = {
   ],
   footer: {
     newsletter: {
-      title: 'New shirts, once a month',
-      text: 'One email when new shirts and colours arrive, and nothing in between.',
+      title: 'Join our newsletter',
+      text: 'Be the first to know about new arrivals, collections and offers.',
     },
     columns: [
       {
@@ -190,7 +190,7 @@ export const store = {
     acceptedPayments: ['UPI', 'RuPay', 'Visa', 'Mastercard', 'Amex', 'Net banking'],
     acceptedPaymentsSentence:
       'We accept UPI, RuPay, Visa, Mastercard, American Express and net banking.',
-    regionLine: 'Delivering across India. Prices in ₹, including GST.',
+    regionLine: 'We deliver across India. Prices are in ₹ and include GST.',
   },
 } as const
 

@@ -13,7 +13,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const settings = await getSettings()
   return pageMetadata({
     title: 'Addresses',
-    description: 'The delivery addresses saved to your account, and the one checkout starts with.',
+    description: 'Add and edit your delivery addresses, and choose your default address for checkout.',
     path: '/account/addresses',
     noIndex: true,
     siteName: settings.store.name,

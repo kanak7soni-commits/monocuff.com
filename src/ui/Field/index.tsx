@@ -13,7 +13,7 @@ export interface FieldProps {
   /** The control's id; the label points at it and the hint and error ids derive from it. */
   id: string
   label: ReactNode
-  /** Helper text under the control ("For delivery updates and the one-time delivery code"). */
+  /** Helper text under the control ("For delivery updates and your one-time delivery code"). */
   hint?: ReactNode
   /** A specific sentence that says what to do ("Enter a 6-digit PIN code, for example 400050"). */
   error?: string

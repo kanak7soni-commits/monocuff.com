@@ -1,4 +1,4 @@
-/* Swatch cards, as on the Product and Details boards: 80 px wide, a 54 px pinked cut of cloth, the name beneath. */
+/* Swatch cards, as on the Product and Details boards: 80 px wide, a 54 px pinked cut of fabric, the name beneath. */
 .picker {
   min-width: 0;
 }
@@ -63,7 +63,7 @@ button.chosen:hover {
 }
 
 /*
- * The cloth: the fabric photograph tinted with the dye, with a pinked (zigzag) lower edge.
+ * The swatch: the fabric photograph tinted with the dye, with a pinked (zigzag) lower edge.
  * Without a photograph it is the dye alone.
  */
 .cloth {

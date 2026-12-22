@@ -29,7 +29,7 @@ export async function subscribeAction(email: unknown): Promise<{ ok: boolean; me
     { bucket: 'newsletter:session', key: session, max: 5, windowSeconds: HOUR },
     { bucket: 'newsletter:address', key: address, max: 20, windowSeconds: HOUR },
   ])
-  if (!allowed.ok) return { ok: false, message: `We could not sign you up just now. Please try again in ${waitPhrase(allowed.retryInSeconds)}.` }
+  if (!allowed.ok) return { ok: false, message: `We could not complete your subscription. Please try again in ${waitPhrase(allowed.retryInSeconds)}.` }
   // Signing up again after unsubscribing renews the consent.
   await db
     .insert(newsletterSubscribers)
@@ -39,7 +39,7 @@ export async function subscribeAction(email: unknown): Promise<{ ok: boolean; me
       set: { unsubscribedAt: null, consentAt: sql`now()` },
       setWhere: sql`${newsletterSubscribers.unsubscribedAt} is not null`,
     })
-  return { ok: true, message: 'Thank you. We will email you when new shirts and colours arrive.' }
+  return { ok: true, message: 'Thank you for subscribing. We will email you about new arrivals, collections and offers.' }
 }
 
 /**
@@ -63,7 +63,7 @@ export async function notifyMeAction(variantId: unknown, contact: unknown): Prom
     { bucket: 'notify:address', key: address, max: 40, windowSeconds: HOUR },
   ])
   if (!allowed.ok) {
-    return { ok: false, message: `We could not save your request just now. Please try again in ${waitPhrase(allowed.retryInSeconds)}.` }
+    return { ok: false, message: `We could not save your request. Please try again in ${waitPhrase(allowed.retryInSeconds)}.` }
   }
   const [row] = await db
     .select({
@@ -90,11 +90,11 @@ export async function notifyMeAction(variantId: unknown, contact: unknown): Prom
     .from(notifyRequests)
     .where(and(eq(notifyRequests.variantId, variantId), eq(notifyRequests.contact, value), isNull(notifyRequests.notifiedAt)))
     .limit(1)
-  if (asked) return { ok: true, message: `We will let you know when size ${row.size} is back.` }
+  if (asked) return { ok: true, message: `We will notify you when size ${row.size} is back in stock.` }
   await db.insert(notifyRequests).values({ variantId, contact: value })
   // Name the colour when the piece comes in more than one, so the message says which.
   await sendBackInStockRequestConfirmed(value, row.name, row.size, row.colours > 1 ? row.colour : null)
-  return { ok: true, message: `We will let you know when size ${row.size} is back.` }
+  return { ok: true, message: `We will notify you when size ${row.size} is back in stock.` }
 }
 
 /** Remembers whether the shopper browses Women or Men; nothing while one side is off (the cookie then means nothing, SIDES.md §17.3). */

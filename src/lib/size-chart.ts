@@ -116,19 +116,19 @@ const halfInches = (cm: number) => formatInches(cmToHalfInch(cm))
 
 /**
  * The line under the size buttons once a size is chosen, from the shirt chart:
- * "M (40) fits a 38½ to 40 in (98 to 102 cm) chest." Null for a size the chart does not have.
+ * "M (40) fits a chest of 38½ to 40 in (98 to 102 cm)." Null for a size the chart does not have.
  */
 export function conversionLine(system: SizeSystem, size: string, charts: BodyCharts = STARTING_BODY_CHARTS): string | null {
   if (system !== 'shirt') return null
   const row = shirtRow(size, charts)
   if (!row) return null
   const [a, b] = row.fitsChestCm
-  return `${size} (${row.chestIn}) fits a ${halfInches(a)} to ${halfInches(b)} in (${a} to ${b} cm) chest.`
+  return `${size} (${row.chestIn}) fits a chest of ${halfInches(a)} to ${halfInches(b)} in (${a} to ${b} cm).`
 }
 
 /**
- * The line under the size buttons before a size is chosen: "Sizes S (38) to 3XL (48) fit a 36½ to
- * 48 in chest." Null when the first or last size is not in the chart.
+ * The line under the size buttons before a size is chosen: "Sizes S (38) to 3XL (48) fit a chest of
+ * 36½ to 48 in." Null when the first or last size is not in the chart.
  */
 export function sizeRangeLine(system: SizeSystem, sizes: readonly string[], charts: BodyCharts = STARTING_BODY_CHARTS): string | null {
   const first = sizes[0]
@@ -138,7 +138,7 @@ export function sizeRangeLine(system: SizeSystem, sizes: readonly string[], char
   const b = shirtRow(last, charts)
   if (!a || !b) return null
   if (a === b) return conversionLine(system, first, charts)
-  return `Sizes ${first} (${a.chestIn}) to ${last} (${b.chestIn}) fit a ${halfInches(a.fitsChestCm[0])} to ${halfInches(b.fitsChestCm[1])} in chest.`
+  return `Sizes ${first} (${a.chestIn}) to ${last} (${b.chestIn}) fit a chest of ${halfInches(a.fitsChestCm[0])} to ${halfInches(b.fitsChestCm[1])} in.`
 }
 
 /** "The model is 5 ft 10 in (177 cm) and wears size S." */
@@ -160,7 +160,7 @@ export interface SizeGuideColumn {
 export interface SizeGuideTable {
   /** "All measurements in centimetres" */
   caption: string
-  /** Column groups over the header ("Body measurements", "Shirt, laid flat"); null when there is one group. */
+  /** Column groups over the header ("Body measurements", "Shirt measurements, laid flat"); null when there is one group. */
   groups: { label: string; span: number }[] | null
   columns: SizeGuideColumn[]
   rows: { size: string; cells: string[] }[]
@@ -172,7 +172,7 @@ export interface SizeGuideInput {
   sizes?: readonly string[]
   measurements?: readonly GarmentMeasurement[] | null
   unit: Unit
-  /** "Shirt": heads the garment group as "Shirt, laid flat". */
+  /** "Shirt": heads the garment group as "Shirt measurements, laid flat". */
   garment?: string
   /** The live size charts (Catalogue, Size guide); the starting ones when left out. */
   charts?: BodyCharts
@@ -198,7 +198,7 @@ function bodyPart(system: SizeSystem, size: string, unit: Unit, charts: BodyChar
 }
 
 function headings(system: SizeSystem): { lead: string[]; body: string[] } {
-  return system === 'shirt' ? { lead: ['Size', 'Indian size'], body: ['Your chest'] } : { lead: ['Size'], body: [] }
+  return system === 'shirt' ? { lead: ['Size', 'Indian size'], body: ['Fits chest'] } : { lead: ['Size'], body: [] }
 }
 
 /**
@@ -236,7 +236,7 @@ export function sizeGuideTable({ system, sizes, measurements, unit, garment = 'G
     ? [
         { label: '', span: head.lead.length },
         { label: 'Body measurements', span: head.body.length },
-        { label: `${garment}, laid flat`, span: garmentRows.length },
+        { label: `${garment} measurements, laid flat`, span: garmentRows.length },
       ]
     : null
 
@@ -258,7 +258,8 @@ export interface MeasureNote {
 /** How each lettered point on the drawing is measured on the garment laid flat (SizeGuide board). */
 const POINT_NOTES: Record<string, string> = {
   chest: 'across the front, from armpit to armpit.',
-  sleeve: 'from the shoulder seam to the end of the cuff.',
+  // True of a full sleeve and a half one, which has no cuff.
+  sleeve: 'from the shoulder seam to the end of the sleeve.',
   shoulder: 'straight across the back, from one shoulder seam to the other.',
   waist: 'straight across the waistband.',
   hip: 'straight across, at the widest point.',
@@ -302,7 +303,7 @@ export function bodyMeasureNotes(system: SizeSystem): MeasureNote[] {
 export type FitPreference = 'closer' | 'regular' | 'relaxed'
 
 export const FIT_PREFERENCES: { value: FitPreference; label: string }[] = [
-  { value: 'closer', label: 'Closer' },
+  { value: 'closer', label: 'Slim' },
   { value: 'regular', label: 'Regular' },
   { value: 'relaxed', label: 'Relaxed' },
 ]

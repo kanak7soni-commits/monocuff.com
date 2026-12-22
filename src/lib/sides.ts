@@ -118,12 +118,12 @@ export function shownWhenLine(when: readonly ShopState[] | undefined): string | 
   const has = new Set(when)
   if (has.size === 3) return null
   if (has.size === 0) return 'Never shown: tick at least one.'
-  if (has.has('both') && has.has('women')) return 'Shown while the shop sells women'
-  if (has.has('both') && has.has('men')) return 'Shown while the shop sells men'
-  if (has.has('women') && has.has('men')) return 'Shown while the shop sells one side'
-  if (has.has('both')) return 'Shown only while the shop sells women and men'
-  if (has.has('women')) return 'Shown only while the shop sells women only'
-  return 'Shown only while the shop sells men only'
+  if (has.has('both') && has.has('women')) return 'Shown while the shop sells women’s clothing'
+  if (has.has('both') && has.has('men')) return 'Shown while the shop sells men’s clothing'
+  if (has.has('women') && has.has('men')) return 'Shown while the shop sells women’s or men’s clothing, not both'
+  if (has.has('both')) return 'Shown while the shop sells both women’s and men’s clothing'
+  if (has.has('women')) return 'Shown while the shop sells women’s clothing only'
+  return 'Shown while the shop sells men’s clothing only'
 }
 
 /** A condition as stored: absent when every state is ticked, else the states in a fixed order. */
@@ -212,7 +212,7 @@ export function sideName(side: Side): 'Women' | 'Men' {
   return side === 'men' ? 'Men' : 'Women'
 }
 
-/** "women’s", "men’s": the words that describe the clothes ("We are not selling men’s clothing at present."). */
+/** "women’s", "men’s": the words that describe the clothes ("men’s clothing"). */
 export function sidePossessive(side: Side): string {
   return side === 'men' ? 'men’s' : 'women’s'
 }
@@ -241,9 +241,9 @@ export function searchLede(): string {
   return 'Search by name, fabric or colour.'
 }
 
-/** The search page's meta description: the shop sells men's shirts only (STITCHFORD.md §3). */
+/** The search page's meta description: the shop sells men's clothing only (STITCHFORD.md §3). */
 export function searchDescription(name: string): string {
-  return `Search ${name} for men’s shirts in Oxford cotton, linen, poplin and denim.`
+  return `Search men’s clothing at ${name} by name, fabric or colour.`
 }
 
 /** The first crumb of a collection or product page: "Home", the home page at the bare address. */

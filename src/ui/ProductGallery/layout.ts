@@ -71,9 +71,9 @@ export function arrangeGallery<T extends GalleryFrame>(images: readonly T[], has
 }
 
 /**
- * How each frame is announced: photographs are counted among the photographs ("Photograph 2 of
- * 5"); the technical drawing is named as a drawing ("Technical drawing"), never counted as a
- * photograph.
+ * How each frame is announced: images are counted among the images ("Image 2 of 5"), a word that
+ * is true of a photograph and of a generated picture; the technical drawing is named as a drawing
+ * ("Technical drawing"), never counted among them.
  */
 export function frameNames(images: readonly Pick<GalleryFrame, 'role'>[]): string[] {
   const photos = images.filter((image) => image.role !== 'flat').length
@@ -81,7 +81,7 @@ export function frameNames(images: readonly Pick<GalleryFrame, 'role'>[]): strin
   return images.map((image) => {
     if (image.role === 'flat') return 'Technical drawing'
     seen += 1
-    return `Photograph ${seen} of ${photos}`
+    return `Image ${seen} of ${photos}`
   })
 }
 

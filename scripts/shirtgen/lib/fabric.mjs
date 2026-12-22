@@ -5,6 +5,7 @@
 // always equals the configured hex.
 
 import { ihash1, vnoise1, fbm, gnoise, hexToLin, smoothstep, clamp, lum } from './util.mjs';
+import { KNITS, createKnit } from './knit.mjs';
 
 export const FABRICS = {
   oxford: {
@@ -260,8 +261,10 @@ function solveYarns(target, weftBase, A2, B2, minWarp = 0.4) {
  * createFabric({ kind, colour, stripe: {colour, width, spacing} | null, seed })
  * returns { sample(u, v, f, dux, dvx, duy, dvy, lu, lv, out), sheen, rough, kind, mean }
  * out: [r, g, b, shade] linear albedo and micro shading (already folded into rgb).
+ * A knitted kind (jersey and a T-shirt's trims) comes from knit.mjs; weight is its g per m2.
  */
-export function createFabric({ kind, colour, stripe = null, seed = 1 }) {
+export function createFabric({ kind, colour, stripe = null, seed = 1, weight }) {
+  if (KNITS[kind]) return createKnit({ kind, colour, stripe, seed, weight });
   const F0 = FABRICS[kind];
   if (!F0) throw new Error(`Unknown fabric "${kind}"`);
   const F = { ...F0 };

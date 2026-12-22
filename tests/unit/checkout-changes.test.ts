@@ -16,7 +16,7 @@ describe('what checkout showed against the order', () => {
 
   it('says the new total with the amount apart, for a .price span', () => {
     const words = totalChangedRefusal(20_000_00)
-    expect(words.text).toBe('Your total is now ₹20,000. No money has been taken. Please check your order and place it again.')
+    expect(words.text).toBe('Your total is now ₹20,000. You have not been charged. Please review your order and place it again.')
     expect(`${words.lead}₹20,000${words.tail}`).toBe(words.text)
     expect(words.total).toBe(20_000_00)
   })

@@ -76,7 +76,7 @@ describe('collection introductions', () => {
     const wrong: string[] = []
     for (const c of CATEGORIES) {
       const pieces = PRODUCTS.filter((p) => p.category === c.slug && (p.side === c.side || p.side === 'unisex'))
-      // An empty collection says so ("Nothing here at the moment"); its line describes what is to come.
+      // An empty collection says so ("No products available"); its line describes what is to come.
       if (!pieces.length) continue
       const made = pieces.map((p) => `${p.name} ${p.fabricLine} ${p.summary}`.toLowerCase()).join(' ')
       for (const word of MATERIALS) {
@@ -86,7 +86,7 @@ describe('collection introductions', () => {
     expect(wrong).toEqual([])
   })
 
-  it('in the collection words, give every shirt type its own introduction, naming only cloths its shirts are made of', () => {
+  it('in the collection words, give every shirt type its own introduction, naming only fabrics its shirts are made of, and how they fit', () => {
     const words = collectionWordsWith(startingFacts)
     const wrong: string[] = []
     for (const c of CATEGORIES) {
@@ -96,8 +96,12 @@ describe('collection introductions', () => {
       for (const word of MATERIALS) {
         if (new RegExp(`\\b${word}\\b`, 'i').test(intro!) && !made.includes(word)) wrong.push(`${c.slug}: ${word}`)
       }
-      // Which size to take, from the fit line of its shirts.
-      expect(intro, c.slug).toMatch(/take your usual size/)
+      // The fit, as the shirts' own fit lines give it ("Regular fit. We recommend your usual size.").
+      for (const p of PRODUCTS.filter((p) => p.category === c.slug)) {
+        const fit = p.details.fit?.split('.')[0]?.toLowerCase()
+        expect(fit, p.slug).toMatch(/ fit$/)
+        expect(intro!.toLowerCase(), `${c.slug}: ${p.name}`).toContain(fit)
+      }
     }
     expect(wrong).toEqual([])
   })
@@ -138,7 +142,7 @@ describe('what the returns pages promise to pay back', () => {
     // The office refunds no more than an order took (src/server/admin/refunds.ts), so a courier
     // charge promised "with your refund" could not be paid once the items had been refunded.
     expect(words).not.toMatch(/courier charge[^.]*with your refund/i)
-    expect(words).toMatch(/courier charge back, up to ₹[\d,]+, separately from your refund/)
+    expect(words).toMatch(/reimburse the courier charge, up to ₹[\d,]+, separately from your refund/)
   })
 
   it('refunds to the original payment, never to a store credit nothing could be spent on (STITCHFORD.md §5)', () => {

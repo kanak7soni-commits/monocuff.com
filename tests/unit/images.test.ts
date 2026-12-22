@@ -99,7 +99,7 @@ describe('generated stand-ins say they are illustrations (STITCHFORD.md §2.7)',
   })
 
   it('ends a built-in picture’s caption with the note, or with its photographer', () => {
-    expect(ILLUSTRATION_NOTE).toBe('An illustration until photography is ready.')
+    expect(ILLUSTRATION_NOTE).toBe('Image for illustration purposes only.')
     expect(photoCredit('/images/products/the-oxford-shirt/sky-front.jpg')).toBe(ILLUSTRATION_NOTE)
     expect(photoCredit('/images/editorial/fastening-a-shirt-cuff.jpg')).toBe('Photograph by Caleb Oquendo.')
     expect(photoCredit('/images/editorial/shirting-button-and-buttonhole.jpg')).toBe('Photograph by Marek Ruczaj.')

@@ -223,7 +223,7 @@ describe('Site, Pages: a page added, published, linked, taken off and removed th
 describe('the shop reads the stored pages as the shop sells', () => {
   it('shows the starting pages as the men-only shop sells, and never a part an older database keeps for women', async () => {
     const guide = (await getPage('/help/size-guide'))!
-    expect(guide.blocks.filter((b) => b.type === 'h2').map((b) => (b as { text: string }).text)).toEqual(['Shirt sizes', 'How to measure', 'Still unsure?'])
+    expect(guide.blocks.filter((b) => b.type === 'h2').map((b) => (b as { text: string }).text)).toEqual(['Shirt sizes', 'How to measure', 'Size assistance'])
     expect(textOf(guide)).not.toMatch(/\b(women|bust)\b/i)
     expect(textOf((await getPage('/legal/cookies'))!)).not.toMatch(/Women or Men/)
 
@@ -345,7 +345,7 @@ describe('Site, Journal: a story added, published and removed through the action
     const value = { ...(row!.published as Record<string, string>), intro: 'How our shirts are made, worn and washed.' }
     const saved = await as('manager', () => saveDocumentAction(null, form({ key: 'journal.index', version: row!.version, value: JSON.stringify(value), intent: 'draft' })))
     expect(saved.ok).toBe(true)
-    expect((await getDocument('journal.index')).intro).toBe('Plain guides to how a shirt should fit, which cloth to choose and how to look after it.')
+    expect((await getDocument('journal.index')).intro).toBe('Practical advice on choosing the right fit and fabric, and caring for your clothes.')
     const published = await as('manager', () => saveDocumentAction(null, form({ key: 'journal.index', version: row!.version + 1, value: JSON.stringify(value), intent: 'publish' })))
     expect(published.ok).toBe(true)
     expect((await getDocument('journal.index')).intro).toBe('How our shirts are made, worn and washed.')

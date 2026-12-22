@@ -44,6 +44,28 @@
       "credit": "Marek Ruczaj",
       "source": "https://www.pexels.com/photo/close-up-of-elegant-shirt-fabric-detail-35150387/",
       "licence": "Pexels licence"
+    },
+    {
+      "out": "editorial/man-in-a-dark-green-shirt.jpg",
+      "pexelsId": 8063389,
+      "downloadWidth": 3200,
+      "crop": [0, 0.16, 1, 0.8333],
+      "size": [1600, 2000],
+      "alt": "A bearded man in a dark green shirt with white buttons and pale blue jeans, sitting on a black chair with one arm resting on its back, against a pale grey wall",
+      "credit": "Thirdman",
+      "source": "https://www.pexels.com/photo/a-ma-in-green-long-sleeves-sitting-on-a-chair-8063389/",
+      "licence": "Pexels licence"
+    },
+    {
+      "out": "editorial/man-in-a-teal-shirt.jpg",
+      "pexelsId": 8053499,
+      "downloadWidth": 3200,
+      "crop": [0, 0.4, 0.72, 0.6],
+      "size": [1600, 2000],
+      "alt": "A man in a loose teal shirt with a chest pocket, worn untucked over matching trousers, standing against a pale wall with his arms folded",
+      "credit": "Thirdman",
+      "source": "https://www.pexels.com/photo/man-in-blue-dress-shirt-standing-8053499/",
+      "licence": "Pexels licence"
     }
   ]
 }

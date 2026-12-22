@@ -1,6 +1,6 @@
 /**
- * Stitchford's voice as rules a test can check (design/STITCHFORD.md §2.5, §8; design/DESIGN.md §13),
- * shared by the guard on the starting words (tests/unit/starting-words.test.ts) and the guard on the
+ * Stitchford's professional standard as rules a test can check (design/brand/voice.md;
+ * design/STITCHFORD.md §2.5, §8; design/DESIGN.md §13), shared by the guard on the starting words (tests/unit/starting-words.test.ts) and the guard on the
  * rendered pages (tests/e2e/voice.spec.ts), so both refuse the same words.
  */
 
@@ -30,6 +30,19 @@ export const FORMER_NAME = /mono[ -]?cuff/i
 /** "Free" is the word for anything without a charge, in price cells and prose (STITCHFORD.md §2.5, §8). */
 export const COMPLIMENTARY = /\bcomplimentary\b/i
 
+/**
+ * Remarks a professional shop does not make (design/brand/voice.md): boasting of what it leaves out,
+ * chatty fillers, odd yardsticks and clothes with a life of their own.
+ */
+export const REMARKS =
+  /\b(nothing (else|more|in between)|only (make|makes|sell|sells)|no two (look )?alike|its own way|without a vest|wears like|at the moment|just now|leaves? us|whenever you like|it happens)\b/i
+
+/** The material is fabric wherever a customer reads (DESIGN.md §13). */
+export const CLOTH = /\bcloths?\b/i
+
+/** Written in full: "cannot", "we will" (design/brand/voice.md). A possessive ("Stitchford’s") is not a contraction. */
+export const CONTRACTION = /\b\w+(n[’']t|[’'](re|ve|ll|d))\b/i
+
 /** An exclamation mark ending a word, as text shows it (not "!=" or a "!" inside an address). */
 export const EXCLAMATION = /\w!(\s|$)/
 
@@ -41,6 +54,9 @@ export const VOICE_RULES: [RegExp, string][] = [
   [HYPE, 'a hype word the voice avoids'],
   [OLD_SHOP, 'the old shop’s products or places'],
   [FORMER_NAME, 'the shop’s former name'],
+  [REMARKS, 'a remark a professional shop does not make'],
+  [CLOTH, 'Fabric, not cloth'],
+  [CONTRACTION, 'a contraction'],
 ]
 
 /** The names of the rules a piece of text breaks; empty when it reads in the voice. */

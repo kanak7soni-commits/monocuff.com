@@ -7,7 +7,7 @@ import { toast } from '@/ui/Toast'
 import styles from './AdminForm.module.css'
 
 /** Said when a refusal's fields have all been changed since the form was sent. */
-export const NOT_SAVED = 'Nothing has been saved yet. Please try again.'
+export const NOT_SAVED = 'Your changes have not been saved. Please try again.'
 
 /** A Server Action from src/app/actions/admin/* (or a function with the same shape). */
 export type AdminFormAction<Result extends AdminResult<object>> = (previous: Result | null, form: FormData) => Promise<Result>
@@ -42,7 +42,7 @@ export interface AdminForm<Result extends AdminResult<object>> {
  *   <form onSubmit={form.onSubmit} noValidate>
  *     <Field id="price" label="Price" error={form.errors.price}>…</Field>
  *     <FormAlert form={form} />
- *     <Button type="submit" loading={form.pending} loadingLabel="Saving the price">Save price</Button>
+ *     <Button type="submit" loading={form.pending} loadingLabel="Saving price">Save price</Button>
  *   </form>
  */
 export function useAdminForm<Result extends AdminResult<object>>(action: AdminFormAction<Result>, options: UseAdminFormOptions<Result> = {}): AdminForm<Result> {
@@ -133,7 +133,7 @@ export function useAdminForm<Result extends AdminResult<object>>(action: AdminFo
       try {
         next = await action(result, data)
       } catch {
-        next = { ok: false, message: 'That did not go through. Please check your connection and try again.' } as Result
+        next = { ok: false, message: 'Your changes could not be saved. Please check your connection and try again.' } as Result
       }
       // The fields changed while it was on its way (by name).
       const changed = new Set(sending.current.number === number ? sending.current.changed : [])
@@ -184,7 +184,7 @@ export function FormAlert<Result extends AdminResult<object>>({ form, summary = 
     if (!summary) return null
     return (
       <p className={[styles.summary, className].filter(Boolean).join(' ')} tabIndex={-1} data-form-alert>
-        {failed.message} The problems are shown beside the fields.
+        {failed.message} Errors are shown beside each field.
       </p>
     )
   }

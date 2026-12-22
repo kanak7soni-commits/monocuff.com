@@ -150,7 +150,7 @@ describe('the drawings and the generated stand-ins', () => {
     for (const src of generated) {
       expect(isIllustration(src), src).toBe(true)
       expect(photoCredit(src), src).toBe(ILLUSTRATION_NOTE)
-      expect(figureCaption({ src, caption: 'From the front.' })).toBe(`From the front. ${ILLUSTRATION_NOTE}`)
+      expect(figureCaption({ src, caption: 'Front view.' })).toBe(`Front view. ${ILLUSTRATION_NOTE}`)
     }
   })
 })

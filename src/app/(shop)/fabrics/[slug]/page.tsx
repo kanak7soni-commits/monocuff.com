@@ -52,8 +52,8 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const swatch = swatchOf(fabric)
   return pageMetadata({
     siteName: settings.store.name,
-    title: `${fabric.name}, from ${fabric.origin}`,
-    description: clip(`${fabric.name} from ${fabric.origin}. ${fabric.description}`),
+    title: `${fabric.name} fabric guide`,
+    description: clip(`${fabric.name}, woven in ${fabric.origin}. ${fabric.description}`),
     path: `/fabrics/${fabric.slug}`,
     image: { ...swatch, alt: swatchAlt(fabric) },
   })
@@ -129,7 +129,7 @@ export default async function FabricPage({ params }: { params: Promise<{ slug: s
             ) : null}
             {fabric.usedFor && products.length ? (
               <div>
-                <dt>We make</dt>
+                <dt>Used for</dt>
                 <dd>{fabric.usedFor}</dd>
               </div>
             ) : null}
@@ -140,12 +140,12 @@ export default async function FabricPage({ params }: { params: Promise<{ slug: s
       <section aria-labelledby="fabric-pieces" className={styles.section}>
         <div className={styles.sectionHead}>
           <h2 id="fabric-pieces" className={styles.h2}>
-            Made in {nameInSentence(fabric.name)}
+            Styles in {nameInSentence(fabric.name)}
           </h2>
           {products.length ? <p className={styles.count}>{itemCount(products.length)}</p> : null}
         </div>
         {products.length ? (
-          <ProductGrid columns={COLUMNS} label={`Made in ${nameInSentence(fabric.name)}`}>
+          <ProductGrid columns={COLUMNS} label={`Styles in ${nameInSentence(fabric.name)}`}>
             {products.map((product) => (
               <ProductCard
                 key={product.id}
@@ -157,8 +157,8 @@ export default async function FabricPage({ params }: { params: Promise<{ slug: s
           </ProductGrid>
         ) : (
           <p className={styles.empty}>
-            We have nothing in {nameInSentence(fabric.name)} in the collection at the moment.{' '}
-            <Link href="/fabrics">See the other fabrics</Link>, or <Link href="/help/contact">ask us</Link>.
+            There are currently no products available in {nameInSentence(fabric.name)}.{' '}
+            <Link href="/fabrics">Explore our other fabrics</Link>, or <Link href="/help/contact">contact customer care</Link> for assistance.
           </p>
         )}
       </section>
@@ -170,7 +170,7 @@ export default async function FabricPage({ params }: { params: Promise<{ slug: s
             <h2 id="fabric-others" className={styles.h2}>
               Other fabrics
             </h2>
-            <p className={styles.shortNote}>Where each fabric is woven, what it weighs, and what we make from it.</p>
+            <p className={styles.shortNote}>Compare the feel, weight and origin of our other fabrics.</p>
             <Link href="/fabrics" className={styles.textLink}>
               All fabrics ({fabrics.length})
             </Link>

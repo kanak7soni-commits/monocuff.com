@@ -3,11 +3,10 @@ import 'server-only'
 import { and, asc, count, desc, eq, gt, ilike, lte, or, sql, type SQL } from 'drizzle-orm'
 import { pageWindow, type SortState } from '@/lib/admin-query'
 import { refused, type AdminResult } from '@/lib/admin-result'
-import { ADJUST_REASONS, ledgerReason, stockDelta, variantTitle, type StockAdjustInput } from '@/lib/admin-products'
+import { ledgerReason, stockDelta, variantTitle, type StockAdjustInput } from '@/lib/admin-products'
 import type { SizeSystem } from '@/lib/sizes'
 import { db } from '../db/client'
 import { notifyRequests, orders, productColours, products, returns, staff, stockMovements, variants, type StockReason } from '../db/schema'
-import { inSentence } from '@/ui/ShopTheLook/words'
 import { notifyBackInStock } from '../back-in-stock'
 import { moveStock } from '../stock-movements'
 import { recordAction } from './audit'
@@ -248,18 +247,18 @@ export async function adjustStock(staffMember: Staff, input: StockAdjustInput): 
       .innerJoin(productColours, eq(productColours.id, variants.colourId))
       .where(eq(variants.id, input.variantId))
       .for('update', { of: variants })
-    if (!variant) return refused('We could not find that size. It may have been removed: please reload the page.')
+    if (!variant) return refused('This size could not be found. Please reload the page.')
     const title = variantTitle(variant.productName, variant.size, variant.colours > 1 ? variant.colourName : null)
     if (input.reason === 'count' && input.expected != null && input.expected !== variant.stock) {
       return {
         ok: false as const,
-        message: `The stock changed to ${variant.stock} while you were counting (an order or another adjustment). Please check the shelf and enter the count again.`,
-        fieldErrors: { quantity: `The stock is now ${variant.stock}. Count again and enter the number on the shelf.` },
+        message: 'The stock changed while you were counting. Please count again.',
+        fieldErrors: { quantity: `The stock is now ${variant.stock}. Enter the new quantity counted.` },
       }
     }
     const delta = stockDelta(input.reason, input.quantity, variant.stock)
     if (delta === 0) {
-      return { ok: false as const, message: `The stock is already ${variant.stock}.`, fieldErrors: { quantity: `The stock is already ${variant.stock}: nothing to change.` } }
+      return { ok: false as const, message: 'Please check the quantity.', fieldErrors: { quantity: `The stock is already ${variant.stock}.` } }
     }
     const moved = await moveStock(tx, {
       variantId: variant.id,
@@ -270,12 +269,12 @@ export async function adjustStock(staffMember: Staff, input: StockAdjustInput): 
     })
     if (!moved.ok) {
       if (moved.stock <= 0) {
-        return { ok: false as const, message: `There are none of ${inSentence(title)} in stock.`, fieldErrors: { quantity: 'There are none in stock to take away.' } }
+        return { ok: false as const, message: 'Please check the quantity.', fieldErrors: { quantity: 'There is no stock to remove.' } }
       }
       return {
         ok: false as const,
-        message: `There ${moved.stock === 1 ? 'is only 1 piece' : `are only ${moved.stock} pieces`} of ${inSentence(title)} in stock.`,
-        fieldErrors: { quantity: `Enter ${moved.stock} or fewer: that is all there is in stock.` },
+        message: 'Please check the quantity.',
+        fieldErrors: { quantity: `Only ${moved.stock} in stock. Enter ${moved.stock === 1 ? '1' : `${moved.stock} or fewer`}.` },
       }
     }
     // A size back in stock tells the customers waiting for it. So does any adjustment that leaves a
@@ -290,13 +289,12 @@ export async function adjustStock(staffMember: Staff, input: StockAdjustInput): 
       ...(input.note ? { note: input.note } : {}),
       ...(notified ? { notified } : {}),
     })
-    const reasonLabel = ADJUST_REASONS.find((r) => r.value === input.reason)?.label ?? 'Adjusted'
-    const told = notified ? ` ${notified === 1 ? 'One customer who asked has' : `${notified} customers who asked have`} been told it is back.` : ''
+    const customers = notified ? ` ${notified === 1 ? '1 customer was' : `${notified} customers were`} notified.` : ''
     return {
       ok: true as const,
       stock: moved.after,
       notified,
-      message: `${reasonLabel}: ${title} now has ${moved.after} in stock.${told}`,
+      message: `Stock updated. ${title}, now has ${moved.after} in stock.${customers}`,
     }
   })
 }

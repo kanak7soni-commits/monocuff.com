@@ -46,7 +46,7 @@ export interface CheckoutFormProps {
   cart: CartView
   /**
    * The bag priced for each delivery method offered (express only while it is switched on) and each
-   * way to pay (cash on delivery adds its fee), by totals() as the order will be.
+   * payment method (cash on delivery adds its fee), by totals() as the order will be.
    */
   totalsByMethod: CheckoutTotals
   defaults: CheckoutDefaults
@@ -91,8 +91,8 @@ const FIELDS: readonly { key: string; id: string; label: string }[] = [
   { key: 'billingAddress.stateCode', id: 'bill-state', label: 'Billing state' },
   { key: 'gstin', id: 'co-gstin', label: 'GSTIN' },
   { key: 'deliveryMethod', id: 'co-dm-standard', label: 'Delivery method' },
-  { key: 'payment', id: 'co-pm-', label: 'Payment' },
-  { key: 'payment.method', id: 'co-pm-', label: 'Payment' },
+  { key: 'payment', id: 'co-pm-', label: 'Payment method' },
+  { key: 'payment.method', id: 'co-pm-', label: 'Payment method' },
   { key: 'payment.upiId', id: 'co-upi', label: 'UPI ID' },
   { key: 'payment.bank', id: 'co-bank', label: 'Bank' },
 ]
@@ -200,7 +200,7 @@ export function CheckoutForm({
   const priced = deliveryMethod === 'express' && expressTotals ? expressTotals : totalsByMethod.standard
   const available = methodAvailability(priced.online, true)
   const method = effectiveMethod(payment, available)
-  // Cash on delivery adds its fee; every other way to pay is the order without it.
+  // Cash on delivery adds its fee; every other payment method is the order without it.
   const totals = method === 'cod' ? priced.cod : priced.online
   const arrives = deliveryMethod === 'express' ? pinInfo?.express?.arrives : pinInfo?.standardArrives
   const deliveryLabel = arrives ? deliveryRowLabel(deliveryMethod, arrives) : deliveryMethod === 'express' ? 'Express delivery' : 'Delivery'
@@ -307,7 +307,7 @@ export function CheckoutForm({
       try {
         result = await placeOrderAction(input)
       } catch {
-        result = { ok: false, message: 'We could not place your order just now. Please check your connection and try again.' }
+        result = { ok: false, message: 'We could not place your order. Please check your internet connection and try again.' }
       }
       if (!result.ok) {
         markOrderPlaced(false)
@@ -412,7 +412,7 @@ export function CheckoutForm({
                   id="co-mobile"
                   label="Mobile number"
                   error={errors.mobile}
-                  hint={<span className={styles.balance}>For delivery updates and the code you will share at handover</span>}
+                  hint={<span className={styles.balance}>For delivery updates and your one-time delivery code</span>}
                 >
                   {(control) => (
                     <TextInput
@@ -495,7 +495,7 @@ export function CheckoutForm({
               <div className={styles.extras}>
                 <Checkbox
                   id="co-billing-same"
-                  label="Billing address is the same"
+                  label="Billing address is the same as the delivery address"
                   checked={billingSame}
                   onChange={(event) => setBillingSame(event.currentTarget.checked)}
                 />
@@ -529,7 +529,7 @@ export function CheckoutForm({
                   <span className={styles.muted}>(optional)</span>
                 </button>
                 <div id="co-gst" hidden={!gstOpen} className={styles.gst}>
-                  <Field id="co-gstin" label="GSTIN" error={errors.gstin} hint="15 characters, as on your GST certificate">
+                  <Field id="co-gstin" label="GSTIN" error={errors.gstin} hint="15 characters, as shown on your GST certificate">
                     {(control) => (
                       <TextInput
                         {...control}
@@ -594,7 +594,7 @@ export function CheckoutForm({
                 netbankingBanks={netbankingBanks}
                 errors={errors}
                 idPrefix="co"
-                legend={<span className="visually-hidden">How you would like to pay</span>}
+                legend={<span className="visually-hidden">Payment method</span>}
                 rules={rules}
               />
 
@@ -616,7 +616,7 @@ export function CheckoutForm({
 
               {formError ? (
                 <div id="co-form-error" ref={errorRef} tabIndex={-1} className={styles.formError}>
-                  <Notice tone="error" title={formError.fields.length ? 'Some details are missing or need correcting.' : undefined}>
+                  <Notice tone="error" title={formError.fields.length ? 'Some details are missing or incorrect.' : undefined}>
                     {formError.fields.length ? (
                       <ul className={styles.errorList}>
                         {formError.fields.map((f) => (
@@ -673,7 +673,7 @@ export function CheckoutForm({
                 </Button>
               )}
               <p id="co-terms" className={styles.terms}>
-                By placing your order you agree to our <Link href="/legal/terms">Terms of sale</Link> and{' '}
+                By placing your order, you agree to our <Link href="/legal/terms">Terms of sale</Link> and{' '}
                 <Link href="/legal/privacy">Privacy policy</Link>.
               </p>
             </div>
@@ -694,7 +694,7 @@ export function CheckoutForm({
 }
 
 
-/** "The Linen Shirt is no longer available, so it is not part of this order. Your total is now ₹999. No money has been taken." */
+/** "The Linen Shirt is no longer available, so it is not included in this order. Your total is now ₹999. You have not been charged. Please review your order and place it again." */
 function UnavailableRefusal({ names, total }: { names: string[]; total: number | null }) {
   const words = unavailableRefusal(names, total)
   return (
@@ -706,7 +706,7 @@ function UnavailableRefusal({ names, total }: { names: string[]; total: number |
   )
 }
 
-/** "Your total is now ₹20,000. No money has been taken. Please check your order and place it again." */
+/** "Your total is now ₹20,000. You have not been charged. Please review your order and place it again." */
 function TotalChangedRefusal({ total }: { total: number }) {
   const words = totalChangedRefusal(total)
   return (

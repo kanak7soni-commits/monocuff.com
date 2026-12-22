@@ -325,6 +325,7 @@ describe('a name inside a sentence', () => {
     expect(nameInSentence('Oxford shirts')).toBe('Oxford shirts')
     expect(nameInSentence('Oxford cotton')).toBe('Oxford cotton')
     expect(nameInSentence('Cuban collar shirts')).toBe('Cuban collar shirts')
+    expect(nameInSentence('T-shirts')).toBe('T-shirts')
     // Only the first letter changes.
     expect(nameInSentence('Shirts for Goa')).toBe('shirts for Goa')
   })

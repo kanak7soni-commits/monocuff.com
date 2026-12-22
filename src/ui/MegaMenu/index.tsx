@@ -235,7 +235,7 @@ function Feature({ feature }: { feature: MegaMenuFeature }) {
         <span className={styles.featureFabric}>{feature.fabricLine}</span>
         <Price amount={feature.price} was={feature.was} className={styles.featurePrice} />
         <Link href={feature.href} className={styles.featureLink}>
-          See {short}
+          Shop {short}
         </Link>
       </div>
     </div>
