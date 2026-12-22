@@ -39,6 +39,7 @@
 }
 
 .again {
+  text-wrap: balance;
   font-weight: 600;
 }
 

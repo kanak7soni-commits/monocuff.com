@@ -76,6 +76,17 @@
   text-align: right;
 }
 
+/* The narrowest phones have no room for the name beside the search: it is still read out. */
+@media (max-width: 359.98px) {
+  .who {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+}
+
 .name {
   max-width: 14ch;
   overflow: hidden;
@@ -142,6 +153,10 @@
     gap: var(--s-5);
   }
 
+  .end {
+    gap: var(--s-2);
+  }
+
   .shopLink,
   .password {
     display: inline-flex;
@@ -159,5 +174,9 @@
 @media (min-width: 1080px) {
   .bar {
     padding-inline: var(--s-6) var(--s-7);
+  }
+
+  .end {
+    gap: var(--s-6);
   }
 }

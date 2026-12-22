@@ -8,7 +8,7 @@ import { saveSettingsAction } from '@/app/actions/admin/site/settings'
 import { policiesToForm, statusToForm } from '@/lib/site/settings-forms'
 import { PAY_METHODS, type PayMethod } from '@/lib/pay-methods'
 import type { PoliciesSettings } from '@/lib/site/settings'
-import type { ShopStatus } from '@/lib/site/shop-status'
+import { STANDARD_HEADING, type ShopStatus } from '@/lib/site/shop-status'
 import { store } from '@/theme/store'
 import { proxy } from '@/proxy'
 import { signInStaff } from '@/server/admin/auth'
@@ -20,6 +20,7 @@ import { getStock } from '@/server/catalog'
 import { db } from '@/server/db/client'
 import { orders, products, rateLimitHits, siteDocuments, staff, staffActions, variants } from '@/server/db/schema'
 import { applyPaymentOutcome, getOrderForViewer, placeOrder, retryPayment } from '@/server/orders'
+import { readShopStatus } from '@/server/shop-status'
 import { getPaymentPage } from '@/server/payment-page'
 import { getPage, getSettings } from '@/server/site'
 import { loadStartingContent } from '@/server/site/load'
@@ -61,12 +62,16 @@ async function variantOf(slug: string, size: string) {
 }
 
 /** Sets the status as the office stores it, without the office's own checks. */
+const visit = (path: string, init: { method?: string; cookie?: string } = {}) =>
+  proxy(new NextRequest(`https://shop.example${path}`, { method: init.method, headers: init.cookie ? { cookie: init.cookie } : {} }))
+
 async function setStatus(status: Partial<ShopStatus>) {
   const { value } = await readDocument('settings.status')
   await db.update(siteDocuments).set({ published: { ...value, ...status } }).where(eq(siteDocuments.key, 'settings.status'))
 }
 
-async function saveStatus(role: StaffRole, status: ShopStatus) {
+async function saveStatus(role: StaffRole, change: Pick<ShopStatus, 'mode' | 'message' | 'opensAt'> & Partial<ShopStatus>) {
+  const status: ShopStatus = { heading: STANDARD_HEADING, startsAt: null, ...change }
   const { info } = await readDocument('settings.status')
   const form = new FormData()
   for (const [name, value] of Object.entries({ ...statusToForm(status), group: 'status', version: String(info.version) })) form.set(name, value)
@@ -120,6 +125,25 @@ describe('a shop that is not taking orders', () => {
     expect((await placeOrder(checkout({ method: 'card' }), opensAt)).ok).toBe(true)
   })
 
+  it('takes orders until a planned time, and refuses them from then on', async () => {
+    await addToBag(await variantOf('the-oxford-shirt', 'M'))
+    const startsAt = new Date(Date.now() + 2 * HOUR)
+    const closing = { mode: 'closed' as const, message, startsAt: startsAt.toISOString(), opensAt: new Date(startsAt.getTime() + 30 * 24 * HOUR).toISOString() }
+    const usual = await checkPinAction('560001')
+    expect(await saveStatus('manager', closing)).toMatchObject({ ok: true })
+    expect(await readShopStatus()).toMatchObject({ mode: 'open', planned: 'closed' })
+    expect((await visit('/')).status).toBe(200)
+    expect((await checkPinAction('560001')).standardArrives).toBe(usual.standardArrives)
+    expect((await placeOrder(checkout({ method: 'card' }), startsAt)).ok).toBe(false)
+    expect((await placeOrder(checkout({ method: 'card' }))).ok).toBe(true)
+    // Once begun, nothing has to be saved for the shop to be closed.
+    await setStatus({ ...closing, startsAt: new Date(Date.now() - HOUR).toISOString() })
+    expect((await readShopStatus()).mode).toBe('closed')
+    // Neither time may be in the past when it is saved.
+    const past = { ...closing, startsAt: new Date(Date.now() - HOUR).toISOString() }
+    expect(await saveStatus('manager', past)).toMatchObject({ ok: false, fieldErrors: { startsAt: 'Choose a date and time in the future, or leave the field blank.' } })
+  })
+
   it('is set by managers and owners, never to open at a time already past', async () => {
     const past = await saveStatus('manager', { mode: 'paused', message, opensAt: new Date(Date.now() - HOUR).toISOString() })
     expect(past).toMatchObject({ ok: false, fieldErrors: { opensAt: 'Choose a date and time in the future, or leave the field blank.' } })
@@ -127,14 +151,11 @@ describe('a shop that is not taking orders', () => {
     expect(await saveStatus('manager', { mode: 'paused', message, opensAt: null })).toMatchObject({ ok: true })
     // An open shop keeps its message for next time, and no time.
     expect(await saveStatus('owner', { mode: 'open', message, opensAt: new Date(Date.now() - HOUR).toISOString() })).toMatchObject({ ok: true })
-    expect((await readDocument('settings.status')).value).toEqual({ mode: 'open', message, opensAt: null })
+    expect((await readDocument('settings.status')).value).toEqual({ mode: 'open', heading: STANDARD_HEADING, message, startsAt: null, opensAt: null })
   })
 })
 
 describe('a closed shop', () => {
-  const visit = (path: string, init: { method?: string; cookie?: string } = {}) =>
-    proxy(new NextRequest(`https://shop.example${path}`, { method: init.method, headers: init.cookie ? { cookie: init.cookie } : {} }))
-
   it('answers 503 at every page but those an order already placed needs, at once, for everyone but staff', async () => {
     expect((await visit('/men/oxford-shirts')).status).toBe(200)
     expect(await saveStatus('owner', { mode: 'closed', message: 'Our online shop is closed today.', opensAt: null })).toMatchObject({ ok: true })

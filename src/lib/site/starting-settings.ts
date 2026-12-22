@@ -17,7 +17,7 @@ import { ALL_PAY_METHODS } from '@/lib/pay-methods'
 import { STARTING_RETURN_REASONS } from '@/lib/return-terms'
 import { MONDAY_TO_SATURDAY } from '@/lib/working-days'
 import { startingCouriers, type SiteSettings } from './settings'
-import { STANDARD_MESSAGES } from './shop-status'
+import { STANDARD_HEADING, STANDARD_MESSAGES } from './shop-status'
 
 const p = store.policies
 const cs = store.clientServices
@@ -119,7 +119,7 @@ export const startingSettings: SiteSettings = {
     couriers: startingCouriers(store.delivery.carrier),
     deliveryCode: 'shop',
   },
-  status: { mode: 'open', message: STANDARD_MESSAGES.paused, opensAt: null },
+  status: { mode: 'open', heading: STANDARD_HEADING, message: STANDARD_MESSAGES.paused, startsAt: null, opensAt: null },
   announcement: {
     on: true,
     text: store.announcement.text,

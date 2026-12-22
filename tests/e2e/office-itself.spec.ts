@@ -1,12 +1,13 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test, type Page } from '@playwright/test'
+import { placesFor } from '@/lib/office-finder'
 import { look } from './customers'
 import { db, main, openOffice } from './office'
 
 /*
  * The office itself, at 1440 px and 390 px: Shop, Sales figures (from Overview, by dates and by
  * product, with its downloads); Before you open (confirming a line, a link to the very field, hiding
- * the list and showing it again).
+ * the list and showing it again); Find a setting, from every screen.
  */
 
 test.beforeEach(async () => {
@@ -134,4 +135,91 @@ test.describe('Before you open', () => {
     await expect(page).toHaveURL('/admin/settings/delivery#setting-holidays')
     await expect(main(page).getByRole('group', { name: 'Holidays', exact: true })).toBeFocused()
   })
+})
+
+test.describe('Find a setting', () => {
+  const finder = (page: Page) => page.getByRole('dialog', { name: 'Find a setting' })
+  const open = (page: Page) => page.getByRole('banner').getByRole('button', { name: 'Find a setting' }).click()
+
+  test('leads from the owner’s words to the very field, by keyboard too', async ({ page }) => {
+    await openOffice(page, '/admin/orders')
+    await open(page)
+    const search = finder(page).getByRole('searchbox', { name: 'Find a setting' })
+    await expect(search).toBeFocused()
+    await search.fill('free delivery')
+    await expect(finder(page).getByRole('list', { name: 'Results' }).getByRole('link').first()).toHaveText('Free standard delivery from, Settings, Policies, Delivery fees')
+    await look(page, '/admin/orders, with Find a setting open')
+    await page.keyboard.press('Enter')
+    await expect(page).toHaveURL('/admin/settings/policies#setting-freeDeliveryFrom')
+    await expect(finder(page)).toBeHidden()
+    await expect(main(page).getByLabel('Free standard delivery from')).toBeFocused()
+
+    // Another field of the same screen, with the arrow keys.
+    await open(page)
+    await search.fill('cod')
+    await expect(finder(page).getByRole('link').first()).toContainText('Cash on delivery')
+    await page.keyboard.press('ArrowDown')
+    await expect(finder(page).getByRole('link').first()).toBeFocused()
+    await page.keyboard.press('Enter')
+    await expect(page).toHaveURL('/admin/settings/policies#policies-cod')
+    await expect(main(page).getByRole('heading', { level: 2, name: 'Cash on delivery' })).toBeInViewport()
+
+    // Nothing found says what to do; Esc closes it and gives the focus back.
+    await open(page)
+    await search.fill('xylophone')
+    await expect(finder(page).getByText(/^No results for “xylophone”\. Try another word/)).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(finder(page)).toBeHidden()
+    await expect(page.getByRole('banner').getByRole('button', { name: 'Find a setting' })).toBeFocused()
+  })
+
+  test('every place it knows is on its screen, and an assistant finds only what the role opens', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name === 'phone', 'The screens are the same at every width.')
+    test.setTimeout(240_000)
+    await openOffice(page, '/admin')
+    const places = placesFor('owner').filter((place) => place.href.includes('#'))
+    for (const path of new Set(places.map((place) => place.href.split('#')[0]!))) {
+      await page.goto(path)
+      for (const place of places.filter((one) => one.href.startsWith(`${path}#`))) await expect(page.locator(`[id="${place.href.split('#')[1]}"]`), place.href).toBeVisible()
+    }
+
+    await page.context().clearCookies()
+    await openOffice(page, '/admin', 'assistant')
+    await open(page)
+    await finder(page).getByRole('searchbox').fill('staff')
+    await expect(finder(page).getByRole('link', { name: /^Staff,/ })).toHaveCount(0)
+    await finder(page).getByRole('searchbox').fill('GSTIN')
+    await expect(finder(page).getByRole('link', { name: /^GSTIN,/ })).toHaveCount(1)
+  })
+})
+
+test('a form waits until the page is ready: nothing typed early is lost, and nothing typed is sent without it', async ({ page }) => {
+  await openOffice(page, '/admin')
+  // The page’s scripts are held back, as on a slow connection.
+  let release = () => {}
+  const held = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await page.route('**/_next/static/**/*.js*', async (route) => {
+    await held
+    await route.continue()
+  })
+  await page.goto('/admin/settings/contact', { waitUntil: 'commit' })
+  const field = main(page).getByLabel('GSTIN')
+  await expect(field).toBeVisible()
+  const saved = await field.inputValue()
+  await expect(main(page).locator('form[inert]')).toHaveCount(1)
+  // A person’s own tap and keys: the field takes neither, so there is nothing to lose.
+  const box = (await field.boundingBox())!
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+  await page.keyboard.type('27')
+  await expect(field).not.toBeFocused()
+  await expect(field).toHaveValue(saved)
+
+  release()
+  await expect(main(page).locator('form[inert]')).toHaveCount(0)
+  await field.fill(`${saved}1`)
+  await expect(field).toHaveValue(`${saved}1`)
+  await expect(main(page).getByText(/^Unsaved changes\./)).toBeVisible()
+  await field.fill(saved)
 })

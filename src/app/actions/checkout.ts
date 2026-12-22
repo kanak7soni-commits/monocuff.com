@@ -42,15 +42,16 @@ export async function checkPinAction(pin: string): Promise<PinCheckResult> {
   const info = await lookupPinCode(pin)
   if (!info) return { ok: false, pin, message: 'We could not find this PIN code. Please check it and try again.' }
   const place = { ok: true, pin: info.pin, city: info.city, stateCode: info.state.code, stateName: info.state.name }
-  const [settings, status] = await Promise.all([getSettings(), getShopStatus()])
+  const [settings, drawn] = await Promise.all([getSettings(), getShopStatus()])
   const rules = shopRules(settings)
   if (pinListed(info.pin, rules.notServed)) return { ...place, notServed: settings.delivery.notServedMessage }
   const remote = isRemote(info.pin, rules)
   // While the shop is not taking orders until a set time, the dates count from that time; with no
   // time set there is no date to promise.
   const now = new Date()
+  const status = statusAt(drawn, now)
   const wait = opensIn(status, now)
-  if (statusAt(status, now).mode !== 'open' && wait === null) return { ...place, remote }
+  if (status.mode !== 'open' && wait === null) return { ...place, remote }
   const [standard, express] = deliveryOptions(info.pin, info.state.code, new Date(now.getTime() + (wait ?? 0)), rules)
   return {
     ...place,

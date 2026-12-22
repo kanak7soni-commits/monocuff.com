@@ -241,22 +241,21 @@ test('photographs: uploaded to the library, chosen in the photograph picker, and
   }
 })
 
-test('the navigation is grouped, and each role sees what it may open', async ({ page }, testInfo) => {
-  const isPhone = testInfo.project.name === 'phone'
+test('the navigation is grouped, and each role sees what it may open', async ({ page }) => {
   await signIn(page, 'assistant', '/admin/site')
   await expect(page.getByRole('heading', { level: 1, name: 'Site' })).toBeVisible()
   const nav = page.getByRole('navigation', { name: 'Stitchford office' })
-  if (isPhone) {
-    for (const group of ['Shop', 'Catalogue', 'Site', 'Settings']) await expect(nav.getByRole('link', { name: group, exact: true })).toBeVisible()
-    await expect(nav.getByRole('link', { name: 'Site', exact: true })).toHaveAttribute('aria-current', 'page')
-    await expect(nav.getByRole('link', { name: 'Announcement' })).toBeVisible()
-  } else {
-    for (const label of ['Overview', 'Orders', 'Products', 'Categories', 'Size guide', 'Home page', 'Announcement', 'Photographs', 'Store details', 'Appearance']) {
-      await expect(nav.getByRole('link', { name: label, exact: true })).toBeVisible()
-    }
-  }
-  await expect(nav.getByRole('link', { name: 'Newsletter' })).toHaveCount(0)
+  // The names of the four groups, and the sections of the one in use.
+  for (const label of ['Shop', 'Catalogue', 'Site', 'Settings', 'Home page', 'Announcement', 'Photographs']) await expect(nav.getByRole('link', { name: label, exact: true })).toBeVisible()
+  await expect(nav.getByRole('link', { name: 'Site', exact: true })).toHaveAttribute('aria-current', 'page')
+  await expect(nav.getByRole('link', { name: 'Orders' })).toHaveCount(0)
+  await nav.getByRole('link', { name: 'Settings', exact: true }).click()
+  await expect(nav.getByRole('link', { name: 'Store details', exact: true })).toBeVisible()
+  await expect(nav.getByRole('link', { name: 'Announcement' })).toHaveCount(0)
   await expect(nav.getByRole('link', { name: 'Staff' })).toHaveCount(0)
+  await nav.getByRole('link', { name: 'Shop', exact: true }).click()
+  await expect(nav.getByRole('link', { name: 'Overview', exact: true })).toHaveAttribute('aria-current', 'page')
+  await expect(nav.getByRole('link', { name: 'Newsletter' })).toHaveCount(0)
 
   // An assistant reads the announcement but cannot change it.
   await page.goto('/admin/site/announcement')
@@ -278,14 +277,14 @@ test('the navigation is grouped, and each role sees what it may open', async ({ 
   }
 })
 
-test('a manager sees the newsletter but not staff; an owner sees both', async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name === 'phone', 'The desktop column lists every section at once.')
-  await signIn(page, 'manager', '/admin/site')
+test('a manager sees the newsletter but not staff; an owner sees both', async ({ page }) => {
+  await signIn(page, 'manager', '/admin')
   const nav = page.getByRole('navigation', { name: 'Stitchford office' })
   await expect(nav.getByRole('link', { name: 'Newsletter' })).toBeVisible()
-  await expect(nav.getByRole('link', { name: 'Staff' })).toHaveCount(0)
   await page.goto('/admin/settings/store')
   await expect(page.getByRole('heading', { level: 1, name: 'Store details' })).toBeVisible()
+  await expect(nav.getByRole('link', { name: 'Appearance' })).toBeVisible()
+  await expect(nav.getByRole('link', { name: 'Staff' })).toHaveCount(0)
 
   await page.context().clearCookies()
   await signIn(page, 'owner', '/admin/settings')

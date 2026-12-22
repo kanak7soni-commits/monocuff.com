@@ -80,6 +80,12 @@ test.describe('Shop status', () => {
     await openOffice(page, SCREENS['settings.status'])
     await main(page).getByRole('radio', { name: 'Closed' }).check({ force: true })
     await page.getByLabel('Message', { exact: true }).fill('We are closed for the festival and will be back shortly.')
+    await page.getByLabel('Heading', { exact: true }).fill('Closed for Diwali')
+    // The page as a customer would see it, before anything is saved.
+    const [preview] = await Promise.all([page.context().waitForEvent('page'), main(page).getByRole('link', { name: /^Preview/ }).click()])
+    await expect(preview.getByRole('heading', { level: 1, name: 'Closed for Diwali' })).toBeVisible()
+    await expect(preview.getByText('We are closed for the festival and will be back shortly.')).toBeVisible()
+    await preview.close()
     await save(page, 'Shop status')
 
     const shopper = await shopperOf(page)
@@ -87,7 +93,8 @@ test.describe('Shop status', () => {
       const answer = await shopper.goto(path)
       expect(answer?.status(), path).toBe(503)
       expect(answer?.headers()['retry-after'], path).toBeTruthy()
-      await expect(shopper.getByRole('heading', { level: 1, name: 'We are currently closed' })).toBeVisible()
+      await expect(shopper.getByRole('heading', { level: 1, name: 'Closed for Diwali' })).toBeVisible()
+      await expect(shopper).toHaveTitle(/^Closed for Diwali/)
       await expect(shopper.getByText('We are closed for the festival and will be back shortly.')).toBeVisible()
     }
     await shopper.getByRole('link', { name: 'Track your order' }).click()
@@ -100,6 +107,28 @@ test.describe('Shop status', () => {
     expect((await page.goto('/products/the-oxford-shirt'))?.status()).toBe(200)
     await expect(page.getByText('The shop is closed. Only signed-in staff can see it.')).toBeVisible()
     await expect(main(page).getByRole('button', { name: 'Add to bag', exact: true }).first()).toBeVisible()
+  })
+
+  test('a planned closing: the shop stays open until then, and Overview says when it closes and opens', async ({ page }) => {
+    await openOffice(page, SCREENS['settings.status'])
+    await main(page).getByRole('radio', { name: 'Closed' }).check({ force: true })
+    // Days from now, in Indian time.
+    const day = (days: number) => new Date(Date.now() + days * 86_400_000 + 330 * 60_000).toISOString().slice(0, 10)
+    await main(page).getByLabel('From').fill(`${day(4)}T21:00`)
+    await main(page).getByLabel('Opens again on').fill(`${day(3)}T10:00`)
+    await page.getByRole('button', { name: 'Save changes', exact: true }).click()
+    await expect(main(page).getByText('The shop opens again after the date and time in From.').first()).toBeVisible()
+    await main(page).getByLabel('From').fill(`${day(3)}T21:00`)
+    await main(page).getByLabel('Opens again on').fill(`${day(4)}T10:00`)
+    await save(page, 'Shop status')
+    await page.reload()
+    await expect(main(page).getByLabel('From')).toHaveValue(`${day(3)}T21:00`)
+
+    await page.goto('/admin')
+    await expect(main(page).getByText(/^The shop closes on \w+ \d+ \w+ at 9 pm\.$/)).toBeVisible()
+    await expect(main(page).getByText(/It opens again automatically on \w+ \d+ \w+ at 10 am\./)).toBeVisible()
+    const shopper = await shopperOf(page)
+    expect((await shopper.goto('/'))?.status()).toBe(200)
   })
 })
 

@@ -155,6 +155,12 @@
   appearance: none;
 }
 
+.input::-webkit-search-cancel-button,
+.input::-webkit-search-decoration {
+  appearance: none;
+  -webkit-appearance: none;
+}
+
 .close {
   display: flex;
   align-items: center;

@@ -150,7 +150,7 @@ content stored with token facts, resolved with the starting settings, is exactly
 
 | Key | Screen | Drafts | Edit permission | Facts |
 |---|---|---|---|---|
-| `settings.status` | Settings, Shop status (open, not taking orders or closed, its message and when it opens again) | no | settings.policies | no |
+| `settings.status` | Settings, Shop status (open, not taking orders or closed, from when and until when, the heading of the closed page and the message) | no | settings.policies | no |
 | `settings.store` | Settings, Store details | no | settings.edit | no |
 | `settings.contact` | Settings, Contact and legal | no | settings.edit | no |
 | `settings.policies` | Settings, Policies (the money rules and every service promise) | no | settings.policies | no |
@@ -516,7 +516,7 @@ the courier as they are now; their wording is the owner's ("The words of the mes
 
 | Screen | Document | Who changes it | What it holds |
 |---|---|---|---|
-| `/admin/settings/status` | `settings.status` | managers and owners | Open, Not taking orders or Closed (radio cards); the message customers read; "Opens again on", a date and time in India after which the shop is open by itself (a time already past is refused). See "Shop status" |
+| `/admin/settings/status` | `settings.status` | managers and owners | Open, Not taking orders or Closed (radio cards); "From", an optional date and time in India at which the shop stops taking orders or closes by itself, and "Opens again on", after which it is open by itself (a time already past is refused, and the second must follow the first); the heading of the closed page, the message customers read, and Preview, the closed page with what is typed (`/admin/preview/closed`). See "Shop status" |
 | `/admin/settings/store` | `settings.store` | owners | Name, wordmark, the office's name; the logo for light and dark backgrounds and the icon (`BrandFileField`: uploaded as they are chosen to `settings/store/upload`, shown in the shop once saved); the home page's title words and description for search engines, facts allowed, with a search-result preview; the verification codes from Google and Meta (`verification`, the code or the whole tag; `siteMetadata` writes the tags on every page); how a text wordmark fits the header (`WordmarkPreview`); the picture for shared links (`SharePictureField`); the season; the wording while one side is closed |
 | `/admin/settings/contact` | `settings.contact` | owners | Customer care (telephone: a landline, a mobile or a toll-free 1800 or 1860 number, src/lib/site/telephone.ts; email; hours), WhatsApp (offered or not, and its own number), the company (CIN, optional; legal name, registered office (returns sent by courier go there), GSTIN with the GST state it implies, and that a new one applies to new orders only; the UPI ID for payments), the manufacturer when it is another company (named on product pages and by the terms of sale), the GST invoice (the prefix of its number, PAN, signatory, a note; the next number is changed below the form, `InvoiceNumbers`, and never to one already used), GST on clothing with its next change, the Grievance Officer |
 | `/admin/settings/policies` | `settings.policies` | managers and owners | Returns and refunds: the days, the return fee (₹0 is free; never charged when a reason is marked Our fault), exchanges offered or not and how the new size is delivered (at the pickup, or sent afterwards), the terms of Sale items, and the reasons a customer chooses from (words, order, offered, Our fault; one field, `returnReasons`). The fee, the days and each item's terms are kept with the order when it is placed (`orderReturnTerms`, src/lib/return-terms.ts); delivery fees: free standard delivery from (rupees), the standard fee, a fee for remote areas (optional), express offered or not (a choice), its fee, the amount it is free from (optional) and its cut-off hour; payment: each way to pay on or off and in the owner's order (one field, `payMethodsText`), the UPI limit and the minutes an unpaid order keeps its items (10 to 60); cash on delivery: its smallest and largest order, its fee and the PIN codes (or their first digits) without it; orders and stock: the most of one item and of all items in an order, the smallest order, low stock shown to customers or not and from how many, the office's own low stock number, Notify me; checkout: ordering without an account, delivery instructions, the GSTIN field, the newsletter tick; customers cancelling an order online until it is packed (`customerCancelOn`, off to start with; the `howToCancel` fact follows it); and every service promise (refund times, reply times, pickup hours…). No alteration window, alteration time, fitting length or careers address: Stitchford offers none of them (STITCHFORD.md §8) |
@@ -530,7 +530,10 @@ the message in place of their buttons (`ShopStatusNotice`), and `placeOrder` and
 *Closed*: src/proxy.ts answers every page with `/closed` (src/app/(closed)), status 503 with Retry-After and
 no-store, except the office, `/account`, `/track`, `/order`, the payment pages, the help and legal pages, `/api`, `robots.txt` and files
 (`answersWhileClosed`), and except to signed-in staff, whose pages carry `StaffBar`. The proxy keeps the
-status for two seconds and forgets it when it is saved in this process. While "Opens again on" is set,
+status for two seconds and forgets it when it is saved in this process. With "From" set the shop
+is open until then: `statusAt(status, now)` answers for every reader, `changesIn` tells a page that is open when to
+ask again, and `plannedLine` is the sentence on the office's Overview ("The shop closes on…"). The heading is the
+title of `/closed` too. While "Opens again on" is set,
 delivery dates count from it, Retry-After gives it, and past it `statusAt` says open with nothing saved;
 with no time set, no delivery date is given.
 

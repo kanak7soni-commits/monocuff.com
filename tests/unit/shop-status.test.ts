@@ -3,12 +3,15 @@ import { statusSettingsSchema } from '@/lib/site/settings'
 import { statusFromForm, statusToForm } from '@/lib/site/settings-forms'
 import {
   answersWhileClosed,
+  changesIn,
   istDateTimeFrom,
   istDateTimeValue,
   opensAgainLine,
   opensIn,
+  plannedLine,
   retryAfterSeconds,
   statusAt,
+  STANDARD_HEADING,
   STANDARD_MESSAGES,
   type ShopStatus,
 } from '@/lib/site/shop-status'
@@ -16,7 +19,7 @@ import { startingSettings } from '@/lib/site/starting-settings'
 
 /** Monday 28 December 2026, 10 am in India. */
 const TEN = '2026-12-28T04:30:00.000Z'
-const closed: ShopStatus = { mode: 'closed', message: 'Our online shop is closed for a short while.', opensAt: TEN }
+const closed: ShopStatus = { mode: 'closed', heading: 'Closed for the festival', message: 'Our online shop is closed for a short while.', startsAt: null, opensAt: TEN }
 const paused: ShopStatus = { ...closed, mode: 'paused' }
 const before = new Date('2026-12-28T04:29:59Z')
 const after = new Date(TEN)
@@ -35,8 +38,32 @@ describe('whether the shop is open', () => {
     expect(opensIn({ ...closed, mode: 'open' }, before)).toBeNull()
   })
 
+  it('stays open until a planned closing begins, then closes and opens by itself', () => {
+    // Saturday 26 December 2026, 9 pm in India.
+    const planned: ShopStatus = { ...closed, startsAt: '2026-12-26T15:30:00.000Z' }
+    const friday = new Date('2026-12-25T15:30:00Z')
+    const sunday = new Date('2026-12-27T15:30:00Z')
+    const now = statusAt(planned, friday)
+    expect(now).toMatchObject({ mode: 'open', planned: 'closed' })
+    expect(plannedLine(now)).toBe('The shop closes on Saturday 26 December at 9 pm.')
+    expect(plannedLine(statusAt({ ...planned, mode: 'paused' }, friday))).toBe('The shop stops taking orders on Saturday 26 December at 9 pm.')
+    expect(changesIn(planned, friday)).toBe(86_400_000)
+    // What was read before is asked again later: by the proxy, a cached page, the checkout.
+    for (const status of [planned, now]) {
+      expect(statusAt(status, sunday)).toEqual(planned)
+      expect(statusAt(status, after).mode).toBe('open')
+      expect(statusAt(status, after).planned).toBeUndefined()
+    }
+    expect(plannedLine(statusAt(planned, sunday))).toBeNull()
+    expect(changesIn(planned, sunday)).toBe(Date.parse(TEN) - sunday.getTime())
+    expect(changesIn(planned, after)).toBeNull()
+    // Without a time to open, it stays closed once it has begun.
+    expect(statusAt({ ...planned, opensAt: null }, after).mode).toBe('closed')
+    expect(changesIn({ ...planned, opensAt: null }, sunday)).toBeNull()
+  })
+
   it('says when it opens again, in Indian time', () => {
-    expect(opensAgainLine(closed)).toBe('We will open again on Monday 28 December at 10 am.')
+    expect(opensAgainLine(closed)).toBe('We will be open from Monday 28 December at 10 am.')
     expect(opensAgainLine(paused)).toBe('We will accept orders again from Monday 28 December at 10 am.')
     expect(opensAgainLine({ ...paused, opensAt: null })).toBeNull()
     expect(opensAgainLine({ ...paused, mode: 'open' })).toBeNull()
@@ -68,11 +95,21 @@ describe('the office’s form', () => {
   })
 
   it('drops the time of an open shop, and refuses a date it cannot read', () => {
-    expect(statusFromForm({ mode: 'open', message: closed.message, opensAt: '2026-12-28T10:00' })).toEqual({ ...closed, mode: 'open', opensAt: null })
-    const bad = statusSettingsSchema.safeParse(statusFromForm({ mode: 'closed', message: closed.message, opensAt: 'Monday' }))
+    expect(statusFromForm({ ...statusToForm({ ...closed, startsAt: '2026-12-26T15:30:00.000Z' }), mode: 'open' })).toEqual({ ...closed, mode: 'open', opensAt: null })
+    const bad = statusSettingsSchema.safeParse(statusFromForm({ ...statusToForm(closed), opensAt: 'Monday' }))
     expect(bad.error?.issues[0]).toMatchObject({ path: ['opensAt'], message: 'Enter the date and time, or leave the field blank.' })
-    expect(statusSettingsSchema.safeParse({ mode: 'shut', message: closed.message, opensAt: null }).success).toBe(false)
+    expect(statusSettingsSchema.safeParse({ ...closed, mode: 'shut' }).success).toBe(false)
     expect(statusSettingsSchema.safeParse({ ...closed, message: ' ' }).success).toBe(false)
+  })
+
+  it('reads a status stored before the heading and the time to begin as it was', () => {
+    expect(statusSettingsSchema.parse({ mode: 'closed', message: closed.message, opensAt: TEN })).toEqual({ ...closed, heading: STANDARD_HEADING })
+  })
+
+  it('refuses to open before it closes', () => {
+    const wrong = statusSettingsSchema.safeParse({ ...closed, startsAt: '2026-12-29T04:30:00.000Z' })
+    expect(wrong.error?.issues).toMatchObject([{ path: ['opensAt'], message: 'The shop opens again after the date and time in From.' }])
+    expect(statusSettingsSchema.parse(statusFromForm(statusToForm({ ...closed, startsAt: '2026-12-26T15:30:00.000Z' })))).toMatchObject({ startsAt: '2026-12-26T15:30:00.000Z' })
   })
 
   it('offers messages that can be saved as they are', () => {

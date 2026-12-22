@@ -32,7 +32,7 @@ import { waitingForLine } from '@/lib/admin-sides'
 import type { Side } from '@/lib/sides'
 import { BeforeYouOpen } from './_shell/BeforeYouOpen'
 import { TestModeNotice } from './_shell/TestModeNotice'
-import { opensAtWords } from '@/lib/site/shop-status'
+import { opensAtWords, plannedLine } from '@/lib/site/shop-status'
 import { readShopStatus } from '@/server/shop-status'
 import { getSettings } from '@/server/site'
 import { getShopScope } from '@/server/site/sides'
@@ -91,6 +91,12 @@ async function Overview() {
       <RefreshEachMinute />
       <div className={styles.notices}>
         <TestModeNotice />
+        {status.planned ? (
+          <Notice tone="info" title={plannedLine(status)!}>
+            {status.opensAt ? `It ${status.planned === 'closed' ? 'opens again' : 'takes orders again'} automatically on ${opensAtWords(status.opensAt)}. ` : status.planned === 'closed' ? 'It then stays closed until you open it. ' : 'After that, no orders are taken until you open it. '}
+            <Link href="/admin/settings/status">Change the shop status</Link>
+          </Notice>
+        ) : null}
         {status.mode === 'open' ? null : (
           <Notice tone="info" title={status.mode === 'closed' ? 'The shop is closed.' : 'The shop is not taking orders.'}>
             {status.opensAt ? `It opens automatically on ${opensAtWords(status.opensAt)}. ` : 'This applies until you open it. '}

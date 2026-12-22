@@ -1,8 +1,9 @@
 /**
  * Whether the shop is open (Settings, Shop status): open; not taking orders (customers browse and
  * keep their bag and wishlist, and checkout gives way to a message); or closed (one page with the
- * message for everyone but signed-in staff). A day and time to open again opens the shop by itself:
- * every reader asks `statusAt(status, now)`, so nothing has to run at that moment.
+ * message for everyone but signed-in staff). It can be planned: with a day and time to begin, the shop
+ * stays open until then, and a day and time to open again opens it by itself. Every reader asks
+ * `statusAt(status, now)`, so nothing has to run at those moments.
  *
  * Pure: the proxy, the pages, the office's form and the unit tests share it.
  */
@@ -14,11 +15,23 @@ export type ShopMode = (typeof SHOP_MODES)[number]
 
 export interface ShopStatus {
   mode: ShopMode
+  /** The heading of the closed page, and its title in the browser's tab. */
+  heading: string
   /** What customers read while it is not open. */
   message: string
+  /** When it closes or stops taking orders by itself (ISO), or null: at once. */
+  startsAt: string | null
   /** When it opens by itself (ISO), or null: until someone opens it. */
   opensAt: string | null
 }
+
+/** A status at a moment (`statusAt`): while the shop is still open before a planned closing, `planned` is what it will be from `startsAt`. */
+export interface StatusNow extends ShopStatus {
+  planned?: Exclude<ShopMode, 'open'>
+}
+
+/** The closed page's heading, until the owner writes another ("Opening soon"). */
+export const STANDARD_HEADING = 'We are currently closed'
 
 /** The message offered for each choice, until the owner writes another. */
 export const STANDARD_MESSAGES: Readonly<Record<Exclude<ShopMode, 'open'>, string>> = {
@@ -26,10 +39,26 @@ export const STANDARD_MESSAGES: Readonly<Record<Exclude<ShopMode, 'open'>, strin
   closed: 'Our online shop is temporarily closed. Orders already placed will be delivered as planned, and our customer care team is available to help.',
 }
 
-/** The status at a moment: open once the time to open again has come. */
-export function statusAt(status: ShopStatus, now: Date): ShopStatus {
-  if (status.mode === 'open' || !status.opensAt) return status
-  return now.getTime() >= Date.parse(status.opensAt) ? { ...status, mode: 'open' } : status
+const hasCome = (at: string | null, now: Date) => at !== null && now.getTime() >= Date.parse(at)
+
+/**
+ * The status at a moment: open until the time to begin, and again once the time to open has come. A
+ * status read a while ago (from a cache, or drawn on a page left open) can be asked again.
+ */
+export function statusAt({ planned, ...status }: StatusNow, now: Date): StatusNow {
+  const mode = planned ?? status.mode
+  if (mode === 'open') return status
+  if (hasCome(status.opensAt, now)) return { ...status, mode: 'open' }
+  if (status.startsAt && !hasCome(status.startsAt, now)) return { ...status, mode: 'open', planned: mode }
+  return { ...status, mode }
+}
+
+/** Milliseconds until it next changes by itself: a planned closing begins, or the shop opens again. Null when it stays as it is. */
+export function changesIn(status: StatusNow, now: Date): number | null {
+  const next = statusAt(status, now)
+  if (next.mode === 'open' && !next.planned) return null
+  const left = [next.startsAt, next.opensAt].flatMap((at) => (at && !hasCome(at, now) ? [Date.parse(at) - now.getTime()] : []))
+  return left.length ? Math.min(...left) : null
 }
 
 /** Milliseconds until it opens by itself: 0 once it has, null when nothing is set (or it is open). */
@@ -44,11 +73,20 @@ export function opensAtWords(opensAt: string): string {
   return `${formatWeekdayDate(at)} at ${formatTime(at)}`
 }
 
-/** The line after the message: "We will accept orders again from Monday 28 December at 10 am." Null when no time is set. */
+/**
+ * The line after the message: "We will accept orders again from Monday 28 December at 10 am.", or for a closed shop,
+ * which may never have been open, "We will be open from …". Null when no time is set.
+ */
 export function opensAgainLine(status: ShopStatus): string | null {
   if (status.mode === 'open' || !status.opensAt) return null
   const when = opensAtWords(status.opensAt)
-  return status.mode === 'paused' ? `We will accept orders again from ${when}.` : `We will open again on ${when}.`
+  return status.mode === 'paused' ? `We will accept orders again from ${when}.` : `We will be open from ${when}.`
+}
+
+/** For the office while the shop is still open: "The shop closes on Saturday 26 December at 9 pm." Null when nothing is planned. */
+export function plannedLine(status: StatusNow): string | null {
+  if (!status.planned || !status.startsAt) return null
+  return `The shop ${status.planned === 'closed' ? 'closes' : 'stops taking orders'} on ${opensAtWords(status.startsAt)}.`
 }
 
 /** The seconds to say in Retry-After while the shop is closed: until it opens, within an hour and a week; an hour when no time is set. */

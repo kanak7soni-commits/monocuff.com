@@ -19,7 +19,12 @@ src/ui/README.md first.
 `src/app/(admin)/admin/layout.tsx` gives every office page `ToastRegion`, `robots: noindex` and
 the title template "Orders | Stitchford office" (set `export const metadata = { title: 'Orders' }`).
 `(office)/layout.tsx` adds the header (selvedge, wordmark, office name, who is signed in, Change
-password, Sign out), the navigation for the staff member's role and `<main id="main">`.
+password, Sign out; Find a setting), the navigation for the staff member's role and `<main id="main">`.
+**Find a setting** reads the list in src/lib/office-finder.ts: every screen of `ADMIN_SECTIONS` with the owner's
+other words for it, and the sections and fields of the Site and Settings screens with their ids. A new screen,
+section or field goes there; tests/unit/office-finder.test.ts fails for a screen without words, an id its
+screen does not have and a screen's section left out.
+A form of the office is an `OfficeForm` (`@/ui/admin/OfficeForm`), whose fields wait until the page is ready.
 `(office)/error.tsx` and `(office)/not-found.tsx` render inside that frame: call `notFound()` for an
 unknown order number. `(office)/[...missing]/page.tsx` sends any address no page answers
 (/admin/ordrs) there too, with a 404; a section's own pages are more specific, so they always win
