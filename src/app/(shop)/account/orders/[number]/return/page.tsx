@@ -238,6 +238,9 @@ function noteFor(line: Omit<ReturnLineOption, 'note'>, returns: AccountReturn[],
   const returned = ret.lines.find((l) => l.orderLineId === line.orderLineId)
   const exchanged = returned?.exchangeSize
   if (returned?.accepted === false) return { text: 'Not accepted for return.', link: { label: 'View your return', href: `/account/orders/${orderNumber}` } }
+  // An item exchanged, or refunded before another of the same return: what became of this one.
+  if (exchanged && ret.status === 'refunded') return { text: ret.exchangeAt === 'after' && !ret.newSize ? 'Return received.' : `Exchanged for size ${exchanged}.`, link: { label: 'Track your return', href: `/account/orders/${orderNumber}` } }
+  if (ret.refundedBefore && ret.status === 'received' && !exchanged && !returned?.inRefund) return { text: 'Returned. Refund issued.', link: { label: 'Track your refund', href: `/account/orders/${orderNumber}` } }
   switch (ret.status) {
     case 'refunded':
       return { text: `Returned. Refund issued${ret.refundedAt ? ` on ${formatDayMonth(ret.refundedAt)}` : ''}.`, link: { label: 'Track your refund', href: `/account/orders/${orderNumber}` } }

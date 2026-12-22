@@ -48,8 +48,8 @@ export interface RefundDialogProps {
 export interface RefundOfReturn {
   /** The order's fees not yet refunded, in words, and whether they start ticked (the fault is ours); null for none. */
   fees: { words: string; amount: Paise; due: boolean } | null
-  /** The most paid back for the customer's own courier (Settings, Policies). */
-  courierCap: Paise
+  /** The most paid back for the customer's own courier (Settings, Policies); null once it has been paid back. */
+  courierCap: Paise | null
   /** The customer sent the parcel themselves. */
   sentByCustomer: boolean
   /** The account kept with the return, masked: "UPI ID an••••@okaxis". */
@@ -150,7 +150,7 @@ export function RefundDialog({ title, confirmLabel, trigger, hidden, action, amo
             </Field>
           ) : null}
 
-          {forReturn ? (
+          {forReturn?.courierCap ? (
             <Checkbox
               name="courierPaid"
               label="Reimburse a courier charge"

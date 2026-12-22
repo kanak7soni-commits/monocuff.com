@@ -31,7 +31,7 @@ import { db, type Tx } from '../db/client'
 import { orderLines, orderNotes, orders, payments, refunds, returnLines, returns, shipments, staff as staffTable, variants } from '../db/schema'
 import { sendReturnCancelled, sendReturnPickedUp, sendReturnReceived } from '../messages'
 import { noticeRefundDue } from '../office-notices'
-import { deliveredOn, paidForReturned, returnWindowOf } from '../returns'
+import { deliveredOn, paidForReturned, parcelToSend, returnWindowOf } from '../returns'
 import { getSettings } from '../site'
 import { moveStock, restockReturned } from '../stock-movements'
 import { listActions, recordAction, type AuditEntry } from './audit'
@@ -49,11 +49,13 @@ import { Refusal, transact } from './tx'
  *   pickup_scheduled → picked_up (exchange sizes handed over at the same visit leave stock)
  *     → received (each item counted, accepted or refused, and restocked or not, with its condition)
  *     → refunded (the refund is paid; src/server/admin/refunds.ts) or exchanged (nothing to refund)
- *       or closed (nothing is due, or what was refused has gone back)
+ *       or closed (nothing is due, or what was not accepted has gone back)
  *   requested | pickup_scheduled → cancelled
  *
  * A return the customer sends themselves is received without a pickup. An exchange whose new size is
- * sent on its own has it sent once the old item is back. What changes a return on its way (its items,
+ * sent on its own has it sent once the old item is back. A return refunded before that parcel, or
+ * the items not accepted, have been sent is still to be completed; its unsent item can be refunded
+ * instead, and it is then received again with that amount due. What changes a return on its way (its items,
  * its pickup, its parcels, its closing) is in ./return-changes.ts.
  *
  * Each step checks the permission, validates with zod, locks the order and then the return in one
@@ -69,12 +71,13 @@ type ReturnStatus = ReturnRow['status']
 export const RETURN_PAGE_SIZE = 50
 export const RETURN_SORTS = ['requested', 'pickup', 'amount', 'received'] as const
 export type ReturnSort = (typeof RETURN_SORTS)[number]
-export const RETURN_STATUSES = returns.status.enumValues
+/** What the list can be narrowed to: a status, or `to_complete` for every return that has reached us and has a refund or a parcel to the customer left to do. */
+export const RETURN_STATUSES = [...returns.status.enumValues, 'to_complete'] as const
 
 export interface ReturnFilter {
   /** Return or order number, customer name, mobile or email. */
   q?: string
-  status?: ReturnStatus
+  status?: (typeof RETURN_STATUSES)[number]
   /** Requested on or after / on or before (YYYY-MM-DD, IST). */
   from?: string
   to?: string
@@ -108,8 +111,13 @@ export interface ReturnListRow {
   pickupDate: string | null
   /** When it was marked as received, once it has been. */
   receivedAt: Date | null
+  /** A new size, or items not accepted, are still to be sent to the customer. */
+  toSend: boolean
   createdAt: Date
 }
+
+/** Returns that have reached us and are not completed: received, or refunded with a parcel to the customer still to be sent. */
+const toComplete = or(eq(returns.status, 'received'), and(eq(returns.status, 'refunded'), parcelToSend))!
 
 /** The conditions of a filter, for a query on `returns` joined to its order: the list and its download share them. */
 export function listConditions(filter: ReturnFilter): SQL | undefined {
@@ -130,7 +138,7 @@ export function listConditions(filter: ReturnFilter): SQL | undefined {
     if (digits.length >= 4 && /^[\d\s+()-]+$/.test(q)) match.push(ilike(orders.mobile, likePattern(digits.length > 10 ? digits.slice(-10) : digits)))
     where.push(or(...match)!)
   }
-  if (filter.status) where.push(eq(returns.status, filter.status))
+  if (filter.status) where.push(filter.status === 'to_complete' ? toComplete : eq(returns.status, filter.status))
   const from = istDayStart(filter.from)
   const to = istDayStart(filter.to)
   if (from) where.push(gte(returns.createdAt, from))
@@ -160,6 +168,7 @@ export async function listReturns(filter: ReturnFilter = {}): Promise<{ rows: Re
         refundAmount: returns.refundAmount,
         pickupDate: returns.pickupDate,
         receivedAt,
+        toSend: sql<boolean>`${parcelToSend}`,
         createdAt: returns.createdAt,
         items: sql<number>`(select coalesce(sum(rl.quantity), 0) from return_lines rl where rl.return_id = "returns"."id")::int`,
       })
@@ -185,6 +194,7 @@ export async function listReturns(filter: ReturnFilter = {}): Promise<{ rows: Re
       refundAmount: r.refundAmount,
       pickupDate: r.pickupDate,
       receivedAt: r.receivedAt ? new Date(r.receivedAt) : null,
+      toSend: r.toSend,
       createdAt: r.createdAt,
     })),
     total: counted?.total ?? 0,
@@ -192,14 +202,13 @@ export async function listReturns(filter: ReturnFilter = {}): Promise<{ rows: Re
 }
 
 /** How many returns wait at each step, for the shortcuts above the list. */
-export async function returnQueueCounts(): Promise<Record<'toPickUp' | 'pickedUp' | 'received', number>> {
-  const rows = await db
-    .select({ status: returns.status, n: count() })
-    .from(returns)
-    .where(inArray(returns.status, ['requested', 'pickup_scheduled', 'picked_up', 'received']))
-    .groupBy(returns.status)
+export async function returnQueueCounts(): Promise<Record<'toPickUp' | 'pickedUp' | 'toClose', number>> {
+  const [rows, [complete]] = await Promise.all([
+    db.select({ status: returns.status, n: count() }).from(returns).where(inArray(returns.status, ['requested', 'pickup_scheduled', 'picked_up'])).groupBy(returns.status),
+    db.select({ n: count() }).from(returns).where(toComplete),
+  ])
   const of = (status: ReturnStatus) => rows.find((r) => r.status === status)?.n ?? 0
-  return { toPickUp: of('requested') + of('pickup_scheduled'), pickedUp: of('picked_up'), received: of('received') }
+  return { toPickUp: of('requested') + of('pickup_scheduled'), pickedUp: of('picked_up'), toClose: complete?.n ?? 0 }
 }
 
 /* ───────────────────────── One return ───────────────────────── */
@@ -454,21 +463,28 @@ export async function refundsTo(tx: Tx, order: typeof orders.$inferSelect, ret: 
 export const allExchanged = (lines: Awaited<ReturnType<typeof linesOf>>) => lines.every(({ line }) => line.exchangeSize)
 
 /**
- * What the return is worth now, from its lines: what was paid for every unit to be refunded (accepted, or
- * not yet received), less the fee the order was sold with, which is not charged when the fault is
- * ours. Stored with the return, after its lines were changed.
+ * What is due for the return now, from its lines: what was paid for every unit to be refunded (accepted,
+ * or not yet received) and not refunded before, less the fee the order was sold with. The fee is taken
+ * once, from the first refund, and not charged when the fault is ours. Stored with the return, after
+ * its lines were changed.
  */
 export async function recount(tx: Tx, ret: ReturnRow, order: typeof orders.$inferSelect): Promise<ReturnRow> {
   const lines = await linesOf(tx, ret.id)
   const kept = lines.filter(({ line }) => line.accepted !== false && (line.receivedQuantity ?? line.quantity) > 0)
-  const refunded = kept.filter(({ line }) => !line.exchangeSize).reduce((t, { line }) => t + line.paid, 0)
+  const due = kept.filter(({ line }) => !line.exchangeSize && !line.refundId).reduce((t, { line }) => t + line.paid, 0)
   const fee = returnFeeFor(order.returnFee, kept.map(({ line }) => ({ refund: !line.exchangeSize, fault: isOurFault(line) })))
+  const feeTaken = kept.some(({ line }) => line.refundId)
   const [updated] = await tx
     .update(returns)
-    .set({ refundAmount: Math.max(0, refunded - fee), fee, resolution: allExchanged(lines) ? 'exchange' : 'refund' })
+    .set({ refundAmount: Math.max(0, feeTaken ? due : due - fee), fee, resolution: allExchanged(lines) ? 'exchange' : 'refund' })
     .where(eq(returns.id, ret.id))
     .returning()
   return updated!
+}
+
+/** The refunds paid for the return so far, oldest first. */
+export async function refundsPaid(tx: Tx, returnId: string): Promise<(typeof refunds.$inferSelect)[]> {
+  return tx.select().from(refunds).where(and(eq(refunds.returnId, returnId), eq(refunds.status, 'processed'))).orderBy(asc(refunds.processedAt))
 }
 
 /**
@@ -702,7 +718,7 @@ export async function markReceived(actor: Actor, raw: unknown, now = new Date())
 /** What to do next, said once a return is received. */
 const NEXT: Partial<Record<ReturnStep, (refund: Paise) => string>> = {
   refund: (amount) => ` Next, refund ${formatINR(amount)}.`,
-  send_new_size: () => ' Next, send the new size.',
+  send_new_size: (amount) => ` Next, send the new size${amount ? `, then refund ${formatINR(amount)}` : ''}.`,
   send_back: () => ' Next, send back the items not accepted.',
   exchange: () => ' Next, mark it as exchanged.',
   close: () => ' No refund is due. Next, close the return.',
@@ -809,14 +825,15 @@ export async function refundReturn(actor: Actor, raw: unknown, now = new Date())
           .where(and(eq(refunds.returnId, ret.id), eq(refunds.status, 'pending')))
           .limit(1)
         if (waiting) return `A refund of ${formatINR(waiting.amount)} is already due for return ${ret.number}. Pay that refund on this page instead.`
-        // The return fee may be left out, as a gesture; the items' value never exceeded.
-        const max = ret.refundAmount > 0 ? ret.refundAmount + ret.fee : 0
+        // The return fee may be left out, as a gesture; the items' value never exceeded. A refund paid before took the fee already.
+        const max = ret.refundAmount > 0 ? ret.refundAmount + ((await refundsPaid(tx, ret.id)).length ? 0 : ret.fee) : 0
         if (input.amount > max) {
           return { field: 'amount', message: `The maximum refund for this return is ${formatINR(max)}, the value of the items returned for a refund.` }
         }
         if (input.amount < ret.refundAmount && !input.lowerBecause) {
           return { field: 'lowerBecause', message: 'Enter why the amount is lower. The customer reads this.' }
         }
+        if (courier && ret.courierPaidAt) return { field: 'courierAmount', message: 'The courier charge has already been reimbursed for this return.' }
         // Another return of the order may have given the fees back since this one was opened.
         if (fees.delivery + fees.cod > 0) {
           const [given] = await tx

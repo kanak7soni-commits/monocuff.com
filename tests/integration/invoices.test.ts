@@ -3,19 +3,23 @@ import { asc, eq, sql } from 'drizzle-orm'
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { jar } from './setup'
 import { migrationNamed, statementsOf } from './migrations'
-import { actor, deliver, nextAwb, orderOf, packAndShip, place, sent, variant } from './office-orders'
+import { actor, deliver, nextAwb, orderOf, packAndShip, place, sent, variant, type Placed } from './office-orders'
 import { istDateValue } from '@/lib/admin-orders'
 import { documentNumber, financialYear } from '@/lib/invoice'
 import { rupees } from '@/lib/money'
 import { contactFromForm, contactToForm } from '@/lib/site/settings-forms'
 import { gstForMonth } from '@/server/admin/gst'
 import { changeNextInvoiceNumber } from '@/server/admin/invoices'
+import { cancelItem } from '@/server/admin/order-changes'
 import { cancelOrder, markPacked } from '@/server/admin/orders'
 import { issueRefund, payRefund } from '@/server/admin/refunds'
+import { bookReturn } from '@/server/admin/return-changes'
+import { markReceived, refundReturn } from '@/server/admin/returns'
 import { readDocument, saveDocument } from '@/server/admin/site/documents'
 import { db } from '@/server/db/client'
-import { creditNotes, documentCounters, orders, rateLimitHits, refunds } from '@/server/db/schema'
+import { creditNotes, documentCounters, orderLines, orders, payments, rateLimitHits, refunds, returnLines, returns } from '@/server/db/schema'
 import { creditNotesOf, invoiceCounter, issueInvoice } from '@/server/invoices'
+import { applyPaymentOutcome } from '@/server/orders'
 import { getSettings } from '@/server/site'
 
 /* The numbers of GST invoices and credit notes, and GST on clothing as the owner sets it (STITCHFORD.md §12). */
@@ -30,6 +34,27 @@ beforeEach(async () => {
 
 const year = financialYear(new Date())
 const oxford = () => variant('the-oxford-shirt', 'White', 'M')
+const linen = () => variant('the-linen-shirt', 'White', 'M')
+const inRupees = (paise: number) => String(paise / 100)
+const linesOf = (order: Placed) => db.select().from(orderLines).where(eq(orderLines.orderId, order.id)).orderBy(orderLines.id)
+
+/** The order paid for again: an earlier attempt the bank confirms late, which the order engine marks for a refund. */
+async function paidAgain(order: Placed): Promise<string> {
+  const [attempt] = await db.insert(payments).values({ orderId: order.id, provider: 'test', method: 'card', amount: order.total, status: 'cancelled' }).returning()
+  await applyPaymentOutcome(attempt!.id, { kind: 'captured', cardLast4: '4242' })
+  return attempt!.id
+}
+
+/** A return of one item of a delivered order, received and accepted. */
+async function sentBack(order: Placed, orderLineId: number): Promise<{ number: string; id: string }> {
+  const owner = await actor('owner')
+  const booked = await bookReturn(owner, { number: order.number, lines: [{ orderLineId, quantity: 1, reason: 'Too big', outcome: 'refund' }], sentBy: 'customer' })
+  if (!booked.ok) throw new Error(booked.message)
+  const [ret] = await db.select().from(returns).where(eq(returns.number, booked.returnNumber!))
+  const [line] = await db.select().from(returnLines).where(eq(returnLines.returnId, ret!.id))
+  expect(await markReceived(owner, { number: ret!.number, lines: [{ id: line!.id, restock: true }] })).toMatchObject({ ok: true })
+  return ret!
+}
 
 /** Saves Contact and legal as the owner's form does, with some fields changed. */
 async function saveContact(changes: Record<string, string>) {
@@ -151,6 +176,65 @@ describe('credit notes', () => {
     const early = await place([{ id: (await oxford()).id }])
     await cancelOrder(owner, { number: early.number, reason: 'customer' })
     expect(await creditNotesOf(early.id)).toEqual([])
+  })
+
+  it.each(['before', 'after'])('are for the return on an order paid twice, with none for the second payment, given back %s it', async (when) => {
+    const owner = await actor('owner')
+    const order = await place([{ id: (await linen()).id }])
+    await packAndShip(order.number, nextAwb())
+    await deliver(order.number)
+    const second = await paidAgain(order)
+    const ret = await sentBack(order, (await linesOf(order))[0]!.id)
+    // Issue refund, with no payment named: it goes against the second one, so the order itself stays paid.
+    const giveBack = async () => {
+      expect(await issueRefund(owner, { number: order.number, amount: inRupees(order.total), method: 'original', reason: 'duplicate_payment' })).toMatchObject({ ok: true })
+      expect(await db.select().from(refunds).where(eq(refunds.reason, 'duplicate_payment')).then((rows) => rows.filter((r) => r.orderId === order.id))).toMatchObject([{ paymentId: second }])
+    }
+    if (when === 'before') {
+      await giveBack()
+      expect(await creditNotesOf(order.id)).toEqual([])
+      expect((await orderOf(order.number)).paymentStatus).toBe('paid')
+    }
+    expect(await refundReturn(owner, { number: ret.number, amount: inRupees(order.total), method: 'original' })).toMatchObject({ ok: true })
+    const note = { amount: order.total, reason: 'returned', returnId: ret.id }
+    expect(await creditNotesOf(order.id)).toMatchObject([{ ...note, rows: [{ quantity: 1, total: order.total }] }])
+    if (when === 'after') await giveBack()
+    expect(await creditNotesOf(order.id)).toMatchObject([note])
+    expect((await orderOf(order.number)).paymentStatus).toBe('refunded')
+  })
+
+  it('are for what a refund takes off the price at once, though the order was paid twice', async () => {
+    const owner = await actor('owner')
+    const order = await place([{ id: (await linen()).id }])
+    const second = await paidAgain(order)
+    await markPacked(owner, { number: order.number })
+    expect(await issueRefund(owner, { number: order.number, amount: '200', method: 'original', reason: 'goodwill' })).toMatchObject({ ok: true })
+    expect(await creditNotesOf(order.id)).toMatchObject([{ amount: rupees(200), reason: 'goodwill' }])
+    expect(await issueRefund(owner, { number: order.number, paymentId: second, amount: inRupees(order.total), method: 'original', reason: 'other' })).toMatchObject({ ok: true })
+    expect(await creditNotesOf(order.id)).toMatchObject([{ amount: rupees(200), reason: 'goodwill' }])
+  })
+
+  it('are for a return while a cancelled item is still to be refunded, which has none of its own', async () => {
+    const owner = await actor('owner')
+    const order = await place([{ id: (await linen()).id }, { id: (await oxford()).id }])
+    await markPacked(owner, { number: order.number })
+    // Cancelled after the invoice was made: the invoice loses the item with the order, so its refund takes nothing off.
+    const [kept, gone] = await linesOf(order)
+    expect(await cancelItem(owner, { number: order.number, line: gone!.id, quantity: '1', reason: 'customer', restock: 'on' })).toMatchObject({ ok: true })
+    await packAndShip(order.number, nextAwb())
+    await deliver(order.number)
+    const { total } = await orderOf(order.number)
+    expect(total).toBeLessThan(order.total)
+    const [cancelled] = await db.select().from(refunds).where(eq(refunds.orderId, order.id))
+    expect(cancelled).toMatchObject({ reason: 'items_cancelled', status: 'pending', amount: order.total - total })
+
+    expect(await issueRefund(owner, { number: order.number, amount: '100', method: 'original', reason: 'late_express' })).toMatchObject({ ok: true })
+    const ret = await sentBack(order, kept!.id)
+    expect(await refundReturn(owner, { number: ret.number, amount: inRupees(total - rupees(100)), method: 'original', lowerBecause: 'We refunded ₹100 when your order arrived late' })).toMatchObject({ ok: true })
+    const notes = [{ amount: rupees(100), reason: 'late_express', returnId: null }, { amount: total - rupees(100), reason: 'returned', returnId: ret.id }]
+    expect(await creditNotesOf(order.id)).toMatchObject(notes)
+    expect(await payRefund(owner, { refundId: cancelled!.id })).toMatchObject({ ok: true })
+    expect(await creditNotesOf(order.id)).toMatchObject(notes)
   })
 
   it('are downloaded by the month, without those of orders paid in test mode', async () => {

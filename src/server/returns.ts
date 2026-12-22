@@ -1,6 +1,6 @@
 import 'server-only'
 
-import { and, eq, gte, ne, sql } from 'drizzle-orm'
+import { and, eq, gte, inArray, isNull, ne, notInArray, or, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { addDays, formatWeekdayDate } from '@/lib/dates'
 import { paidForUnits, type DiscountedLine } from '@/lib/discounts'
@@ -37,6 +37,22 @@ export function returnsCloseOn(order: DeliveryFacts & { returnDays?: number | nu
   const d = deliveredOn(order)
   return d ? addDays(d, orderReturnDays(order)) : null
 }
+
+/* ───────────────────────── What is still to be done ───────────────────────── */
+
+const someItem = (is: string) => sql`exists (select 1 from return_lines l where l.return_id = ${returns.id} and coalesce(l.received_quantity, l.quantity) > 0 and ${sql.raw(is)})`
+
+/**
+ * A return whose parcel to the customer is still to be sent: the new size of an exchange, or the items
+ * not accepted. The same as `newSizesToSend` and `itemsToSendBack` (src/lib/admin-orders.ts), for a query.
+ */
+export const parcelToSend = or(
+  and(inArray(returns.status, ['picked_up', 'received', 'refunded']), eq(returns.exchangeAt, 'after'), isNull(returns.exchangeSentOn), someItem('l.exchange_size is not null and l.accepted is not false')),
+  and(inArray(returns.status, ['received', 'refunded']), isNull(returns.sentBackAt), isNull(returns.notWantedAt), someItem('l.accepted is false')),
+)!
+
+/** A return with something still to be done for the customer: not completed, or completed but for a parcel to send. */
+export const returnOpen = or(notInArray(returns.status, ['refunded', 'exchanged', 'closed', 'cancelled']), parcelToSend)!
 
 export interface ReturnableLine {
   orderLineId: number

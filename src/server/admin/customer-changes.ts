@@ -5,9 +5,10 @@ import { z } from 'zod'
 import { customerRef, guestRef, maskedMobile } from '@/lib/admin-customers'
 import { maskedEmail } from '@/lib/admin-newsletter'
 import { invalid, refused, type AdminResult } from '@/lib/admin-result'
+import { formerContactsAfter } from '@/lib/former-contacts'
 import { normaliseMobile } from '../auth'
 import { codBlocked, setCodBlocked } from '../cod-blocks'
-import { customerPerson, eraseCustomer, stillNeeded, type CustomerPerson } from '../customer-data'
+import { customerPerson, eraseCustomer, stillNeeded, whoseNumber, type CustomerPerson } from '../customer-data'
 import type { Tx } from '../db/client'
 import { customerNotes, newsletterSubscribers, otpChallenges, sessions, users } from '../db/schema'
 import { sendEmailChanged, sendMobileChanged } from '../messages'
@@ -39,12 +40,9 @@ function denied(actor: Actor, permission: Permission): AdminResult | null {
 
 /** The customer, with the account's row locked, or a refusal. */
 async function find(tx: Tx, raw: z.output<typeof customer>): Promise<CustomerPerson> {
-  const [account] = await tx
-    .select({ id: users.id })
-    .from(users)
-    .where(raw.kind === 'account' ? eq(users.id, raw.id) : eq(users.mobile, raw.mobile))
-    .for('update')
-  const person = account ? await customerPerson(tx, { userId: account.id }) : raw.kind === 'guest' ? await customerPerson(tx, { mobile: raw.mobile }) : null
+  const who = raw.kind === 'account' ? { userId: raw.id } : await whoseNumber(tx, raw.mobile)
+  if ('userId' in who) await tx.select({ id: users.id }).from(users).where(eq(users.id, who.userId)).for('update')
+  const person = await customerPerson(tx, who)
   if (!person) throw new Refusal(refused(NOT_FOUND))
   return person
 }
@@ -84,7 +82,7 @@ const beside = (field: string, message: string) => new Refusal({ ok: false, mess
  * History. What the customer signs in with (the mobile number; the email address once a code sent to it
  * was confirmed) can be changed but not removed, and belongs to one account; an address that only
  * receives messages may be given on several. Changing either signs the customer out everywhere, and
- * they are told at the old and the new one.
+ * they are told at the old and the new one. What they had before is kept with the account, and erased with it.
  */
 export async function editCustomer(actor: Actor, raw: unknown): Promise<AdminResult> {
   const no = denied(actor, 'customers.edit')
@@ -109,11 +107,14 @@ export async function editCustomer(actor: Actor, raw: unknown): Promise<AdminRes
     if (changed.mobile && mobile) await taken('mobile', mobile)
     if (changed.email && email && emailSignsIn) await taken('email', email)
     const noCash = await codBlocked([user!.mobile, user!.email], tx)
+    const now = new Date()
 
     await tx
       .update(users)
-      .set({ name: name || null, mobile, email, ...(changed.email && emailSignsIn ? { emailVerifiedAt: new Date() } : {}) })
+      .set({ name: name || null, mobile, email, formerContacts: formerContactsAfter(user!, { mobile, email }, now), ...(changed.email && emailSignsIn ? { emailVerifiedAt: now } : {}) })
       .where(eq(users.id, user!.id))
+    // Notes made on the number, when they ordered as a guest, are kept on the account.
+    if (changed.mobile && user!.mobile) await tx.update(customerNotes).set({ userId: user!.id, mobile: null }).where(eq(customerNotes.mobile, user!.mobile))
     // The choice about cash on delivery stays with the customer.
     if (noCash) {
       await setCodBlocked(tx, [user!.mobile, user!.email], false)
@@ -131,7 +132,7 @@ export async function editCustomer(actor: Actor, raw: unknown): Promise<AdminRes
       if (user!.email) {
         const [subscriber] = await tx.select().from(newsletterSubscribers).where(eq(newsletterSubscribers.email, user!.email.toLowerCase()))
         if (subscriber && !subscriber.unsubscribedAt) {
-          await tx.update(newsletterSubscribers).set({ unsubscribedAt: new Date() }).where(eq(newsletterSubscribers.email, subscriber.email))
+          await tx.update(newsletterSubscribers).set({ unsubscribedAt: now }).where(eq(newsletterSubscribers.email, subscriber.email))
           if (email) await tx.insert(newsletterSubscribers).values({ email, source: subscriber.source, consentAt: subscriber.consentAt }).onConflictDoNothing()
         }
       }

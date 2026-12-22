@@ -89,13 +89,16 @@ export async function refundState(tx: Tx | typeof db, orderId: string): Promise<
   return { payments: paymentRows, refunds: refundRows, summary }
 }
 
-/** The payment a refund goes against: the one asked for, else the order's own payment with the most left to refund. */
-function paymentToRefund(state: RefundState, paymentId?: string | null): PaymentRow | null {
+/**
+ * The payment a refund goes against: the one asked for; for a duplicate payment, one marked refund
+ * due, so that the order's own stays paid; else the order's own payment with the most left to refund.
+ */
+function paymentToRefund(state: RefundState, { paymentId, reason }: Pick<NewRefund, 'paymentId' | 'reason'>): PaymentRow | null {
   if (paymentId) return state.payments.find((p) => p.id === paymentId && paymentTook(p)) ?? null
   const left = (p: PaymentRow) => state.summary.payments.find((s) => s.id === p.id)?.refundable ?? 0
   const candidates = state.payments.filter((p) => paymentTook(p) && left(p) > 0)
-  const own = candidates.filter((p) => !paymentRefundDue(p))
-  return [...(own.length ? own : candidates)].sort((a, b) => left(b) - left(a))[0] ?? null
+  const meant = candidates.filter((p) => paymentRefundDue(p) === (reason === 'duplicate_payment'))
+  return [...(meant.length ? meant : candidates)].sort((a, b) => left(b) - left(a))[0] ?? null
 }
 
 /** "₹68,500 was paid and ₹12,800 has already been refunded", for refusals. */
@@ -298,13 +301,17 @@ async function settle(
   let courierPaid = 0
   const fees = refund.deliveryFee + refund.codFee
   if (refund.returnId) {
+    // An item refunded after the others: the return is worth both refunds.
+    const before = state.refunds.filter((r) => r.returnId === refund.returnId && r.status === 'processed' && r.id !== refund.id)
+    const itemsBefore = before.reduce((t, r) => t + r.amount - r.deliveryFee - r.codFee, 0)
     const [ret] = await tx
       .update(returns)
-      .set({ status: 'refunded', refundedAt: now, refundExpectedBy: expectedBy.toISOString().slice(0, 10), refundAmount: refund.amount - fees })
+      .set({ status: 'refunded', refundedAt: now, refundExpectedBy: expectedBy.toISOString().slice(0, 10), refundAmount: itemsBefore + refund.amount - fees })
       .where(and(eq(returns.id, refund.returnId), eq(returns.status, 'received')))
-      .returning({ number: returns.number, courierPaid: returns.courierPaid })
+      .returning({ number: returns.number, courierPaid: returns.courierPaid, courierPaidAt: returns.courierPaidAt })
     returnNumber = ret?.number ?? null
-    courierPaid = ret?.courierPaid ?? 0
+    // The message names the customer's courier charge once: with the refund it was paid back with.
+    courierPaid = ret?.courierPaidAt && before.every((r) => r.processedAt! < ret.courierPaidAt!) ? ret.courierPaid : 0
     if (ret) await recordAction(tx, actor, 'return.refunded', 'return', ret.number, { amount: refund.amount, refund: refund.id })
   }
   await recordAction(tx, actor, 'refund.processed', 'order', order.number, {
@@ -377,7 +384,7 @@ export async function recordRefund(tx: Tx, actor: Actor | null, order: typeof or
       fieldErrors: { amount: `The maximum refund is ${formatINR(summary.refundable)}: ${paidAndRefunded(summary)}.` },
     }
   }
-  const payment = paymentToRefund(state, input.paymentId)
+  const payment = paymentToRefund(state, input)
   if (!payment) return refused('No money was received with this payment, so it cannot be refunded.')
   const left = summary.payments.find((p) => p.id === payment.id)?.refundable ?? 0
   if (input.amount > left) {

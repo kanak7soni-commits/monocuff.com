@@ -26,6 +26,36 @@ export interface CreditedPart {
 
 const total = (values: readonly number[]) => values.reduce((t, v) => t + v, 0)
 
+/** A refund of an invoiced order, as far as its credit note depends on it. */
+export interface CreditableRefund {
+  amount: Paise
+  reason: string
+  returnId: string | null
+  status: 'pending' | 'processed'
+  /** It gives back a payment that never paid for the order: a second one, or one that came too late. */
+  duplicate: boolean
+}
+
+/**
+ * What a refund just paid takes off its order's invoice, whichever of the order's refunds are paid
+ * first and whatever else the customer paid by mistake. For a return: what was refunded for it. For a
+ * second payment given back: nothing, as it never paid for the invoice. For any other: what the invoice
+ * claims above the money kept for the order, so an item cancelled before dispatch, which left the
+ * invoice then, takes nothing off again. Never more than is left of the invoice.
+ */
+export function creditForRefund(
+  refund: CreditableRefund,
+  /** `paid`: what the order's own payments took. `refunds`: every refund recorded, this one among them. */
+  order: { total: Paise; credited: Paise; paid: Paise; refunds: readonly CreditableRefund[] },
+): Paise {
+  if (refund.duplicate) return 0
+  const left = order.total - order.credited
+  if (refund.returnId) return Math.max(0, Math.min(refund.amount, left))
+  const given = order.refunds.filter((r) => !r.duplicate && (r.status === 'processed' || r.reason === 'items_cancelled'))
+  const kept = order.paid - total(given.map((r) => r.amount))
+  return Math.max(0, Math.min(refund.amount, left - kept))
+}
+
 /**
  * The rows of a credit note for `amount`. It goes first to the parts named (the items returned, the
  * fees paid back), less than their worth when the amount is lower; what is left over, or all of it

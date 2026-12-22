@@ -13,7 +13,7 @@ import { FilterDate, FilterSearch, FilterSelect, FiltersBar } from '@/ui/admin/F
 import { PageHeader } from '@/ui/admin/PageHeader'
 import { Pagination } from '@/ui/admin/Pagination'
 import { QueueLinks } from '@/ui/admin/QueueLinks'
-import { ReturnChip, statusOptions } from '@/ui/admin/StatusChip'
+import { Chip, ReturnChip, statusOptions } from '@/ui/admin/StatusChip'
 import { Skeleton } from '@/ui/Skeleton'
 import styles from '../orders/orders.module.css'
 
@@ -21,7 +21,7 @@ export const metadata: Metadata = { title: 'Returns' }
 
 const PATH = '/admin/returns'
 
-/** /admin/returns: every return, newest first, with the queues (to pick up, picked up, to refund or close) and filters. */
+/** /admin/returns: every return, newest first, with the queues (to pick up, picked up, to complete) and filters. */
 export default function ReturnsPage({ searchParams }: { searchParams: Promise<SearchParamsRecord> }) {
   return (
     <>
@@ -51,12 +51,12 @@ async function ReturnsList({ searchParams }: { searchParams: Promise<SearchParam
         links={[
           { label: 'Pickup scheduled', href: only('pickup_scheduled'), count: queues.toPickUp, current: status === 'pickup_scheduled' && active === 1 },
           { label: 'Picked up', href: only('picked_up'), count: queues.pickedUp, current: status === 'picked_up' && active === 1 },
-          { label: 'To refund or close', href: OVERVIEW_LINKS.toClose, count: queues.received, current: status === 'received' && active === 1 },
+          { label: 'To complete', href: OVERVIEW_LINKS.toClose, count: queues.toClose, current: status === 'to_complete' && active === 1 },
         ]}
       />
       <FiltersBar action={PATH} label="Filter returns" keep={{ sort: params.sort ? sort.key : undefined, dir: params.sort ? sort.dir : undefined }} active={active}>
         <FilterSearch name="q" label="Search" hint="Return or order number, name, mobile or email" defaultValue={q} />
-        <FilterSelect name="status" label="Status" options={statusOptions('return')} defaultValue={status} />
+        <FilterSelect name="status" label="Status" options={[{ value: 'to_complete', label: 'To complete' }, ...statusOptions('return')]} defaultValue={status} />
         <FilterDate name="from" label="Requested from" defaultValue={from} />
         <FilterDate name="to" label="Requested to" defaultValue={to} />
       </FiltersBar>
@@ -78,7 +78,17 @@ async function ReturnsList({ searchParams }: { searchParams: Promise<SearchParam
               </Link>
             ),
           },
-          { key: 'status', header: 'Status', phone: 'title', cell: (r) => <ReturnChip ret={r} /> },
+          {
+            key: 'status',
+            header: 'Status',
+            phone: 'title',
+            cell: (r) => (
+              <span className={styles.chips}>
+                <ReturnChip ret={r} />
+                {r.status === 'refunded' && r.toSend ? <Chip tone="attention">Parcel to send</Chip> : null}
+              </span>
+            ),
+          },
           {
             key: 'order',
             header: 'Order',

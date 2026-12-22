@@ -1,10 +1,12 @@
 import 'server-only'
 
 import { and, asc, eq, lt, sql } from 'drizzle-orm'
-import { creditNoteRows, type CreditedPart, type CreditNoteRow } from '@/lib/credit-note'
+import { itemsOfRefund } from '@/lib/admin-orders'
+import { creditForRefund, creditNoteRows, type CreditedPart, type CreditNoteRow } from '@/lib/credit-note'
 import { documentNumber, financialYear } from '@/lib/invoice'
 import type { Paise } from '@/lib/money'
 import { isReplacement } from '@/lib/office-orders'
+import { REFUND_DUE } from '@/lib/refunds'
 import { orderInvoice } from '@/lib/tax-invoice'
 import { CREDIT_NOTE_PREFIX, type ContactSettings } from '@/lib/site/settings'
 import { db, type Tx } from './db/client'
@@ -118,26 +120,26 @@ async function issueCreditNote(
 /**
  * The credit note for a refund just paid on an invoiced order, linked to it: for the items a return
  * brought back and the fees given back with them, or over the whole invoice for any other refund.
- * It takes off only what the invoice still claims above the money the shop has kept, so a payment
- * taken twice and given back, or a cancelled order credited in full already, needs none (null).
+ * How much is `creditForRefund`'s to say (src/lib/credit-note.ts): a second payment given back, a
+ * cancelled item, or an order credited in full when it was cancelled, needs none (null).
  */
 export async function creditRefund(tx: Tx, orderId: string, refund: typeof refunds.$inferSelect, now = new Date()): Promise<string | null> {
   const [order] = await tx.select().from(orders).where(eq(orders.id, orderId))
   if (!order?.invoiceNumber) return null
-  const [{ taken }] = (await tx
-    .select({ taken: sql<number>`coalesce(sum(${payments.amount}), 0)::int` })
+  const taken = await tx
+    .select({ id: payments.id, amount: payments.amount, events: payments.events })
     .from(payments)
-    .where(and(eq(payments.orderId, orderId), sql`(${payments.status} = 'captured' or ${payments.events} @> '[{"type":"captured"}]'::jsonb)`))) as [{ taken: number }]
-  const [{ back }] = (await tx
-    .select({ back: sql<number>`coalesce(sum(${refunds.amount}), 0)::int` })
-    .from(refunds)
-    .where(and(eq(refunds.orderId, orderId), eq(refunds.status, 'processed')))) as [{ back: number }]
-  const credited = (await creditNotesOf(orderId, tx)).reduce((t, note) => t + note.amount, 0)
-  const amount = Math.min(refund.amount, order.total - credited - (taken - back))
-  if (amount <= 0) return null
-  const returned = refund.returnId
-    ? await tx.select().from(returnLines).where(and(eq(returnLines.returnId, refund.returnId), sql`${returnLines.exchangeSize} is null`, sql`${returnLines.accepted} is distinct from false`))
-    : []
+    .where(and(eq(payments.orderId, orderId), sql`(${payments.status} = 'captured' or ${payments.events} @> '[{"type":"captured"}]'::jsonb)`))
+  const seconds = taken.filter((p) => p.events.some((e) => e.type === REFUND_DUE)).map((p) => p.id)
+  const creditable = (r: typeof refund) => ({ ...r, duplicate: !r.returnId && (r.reason === 'duplicate_payment' || seconds.includes(r.paymentId ?? '')) })
+  const amount = creditForRefund(creditable(refund), {
+    total: order.total,
+    credited: (await creditNotesOf(orderId, tx)).reduce((t, note) => t + note.amount, 0),
+    paid: taken.filter((p) => !seconds.includes(p.id)).reduce((t, p) => t + p.amount, 0),
+    refunds: (await tx.select().from(refunds).where(eq(refunds.orderId, orderId))).map(creditable),
+  })
+  if (!amount) return null
+  const returned = refund.returnId ? itemsOfRefund(await tx.select().from(returnLines).where(eq(returnLines.returnId, refund.returnId)).orderBy(asc(returnLines.id)), refund.id) : []
   return issueCreditNote(
     tx,
     order,

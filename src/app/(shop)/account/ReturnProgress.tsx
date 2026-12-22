@@ -67,7 +67,7 @@ function steps(ret: AccountReturn, p: Promised): Step[] {
     // What is sent to the customer, the parcels already on their way first.
     const parcels = [
       ...(ret.lines.some((l) => l.exchangeSize && l.accepted !== false) && ret.exchangeAt === 'after' ? [{ label: `${newSizeLabel(ret)} dispatched`, at: ret.newSize ? pickupDay(ret.newSize.sentOn) : null }] : []),
-      ...(refused ? [{ label: 'Sent back to you', at: ret.sentBack?.at ?? null }] : []),
+      ...(refused && !ret.notWanted ? [{ label: 'Sent back to you', at: ret.sentBack?.at ?? null }] : []),
     ].sort((a, b) => Number(!a.at) - Number(!b.at))
     return inOrder([first, { label: 'Return received', when: null }, ...parcels.map((x) => ({ label: x.label, when: x.at ? formatDayMonth(x.at) : null }))], 1 + parcels.filter((x) => x.at).length)
   }
@@ -187,7 +187,8 @@ function Summary({ ret, p }: { ret: AccountReturn; p: Promised }) {
   const to = ret.refundAccount ? accountDestination({ method: ret.refundAccount.kind, payee: ret.refundAccount, paidBy: null }) : refundDestination(ret.paidWith, ret.refundTo, p.storeName)
   const pickup = pickupDay(ret.pickupDate)
   const accepted = ret.lines.filter((l) => l.accepted !== false)
-  const refunded = accepted.filter((l) => !l.exchangeSize)
+  const refunded = ret.lines.filter((l) => l.inRefund)
+  const refundNow = ret.refundAmount - ret.refundedBefore
   const what = items(ret.status === 'received' || ret.status === 'refunded' ? (refunded.length ? refunded : ret.lines) : ret.status === 'exchanged' ? accepted : ret.lines)
   const checkTime = `${p.returnCheckDays} working ${p.returnCheckDays === 1 ? 'day' : 'days'}`
   const many = ret.lines.length > 1
@@ -227,19 +228,31 @@ function Summary({ ret, p }: { ret: AccountReturn; p: Promised }) {
       We check returns within {checkTime} of receiving them, and will then refund <Amount value={ret.refundAmount} /> to {to}.
     </>
   ) : null
+  // One item refunded after the others: each amount beside its own items.
+  const before = ret.refundedBefore ? (
+    <>
+      {' '}
+      We have already refunded <Amount value={ret.refundedBefore} /> for {items(accepted.filter((l) => !l.exchangeSize && !l.inRefund))}.
+    </>
+  ) : null
   switch (ret.status) {
     case 'refunded':
       return (
         <>
-          We have refunded <Amount value={ret.refundAmount} /> for {what}. It will reach {to}{' '}
-          {ret.refundExpectedBy ? `by ${formatDayMonth(pickupDay(ret.refundExpectedBy)!)}` : `within ${p.refundWindow}`}.<Refused ret={ret} />
+          We have refunded <Amount value={refundNow} /> for {what}. It will reach {to}{' '}
+          {ret.refundExpectedBy ? `by ${formatDayMonth(pickupDay(ret.refundExpectedBy)!)}` : `within ${p.refundWindow}`}.{before}
+          <Refused ret={ret} />
           <NewSize ret={ret} />
         </>
       )
     case 'received':
       return (
         <>
-          {refund ? (
+          {before ? (
+            <>
+              We will refund <Amount value={refundNow} /> for {what} to {to}.{before}
+            </>
+          ) : refund ? (
             <>
               We are checking {what} and will issue your refund of <Amount value={ret.refundAmount} /> to {to} within {checkTime} of receiving{' '}
               {refunded.length > 1 ? 'them' : 'it'}.

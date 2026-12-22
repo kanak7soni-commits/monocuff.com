@@ -89,6 +89,7 @@ const LABELS: Record<string, string> = {
   'return.sent_by_customer': 'Sent by the customer',
   'return.new_size_sent': 'New size dispatched',
   'return.sent_back': 'Items sent back to the customer',
+  'return.not_sent_back': 'Items not sent back',
   'return.closed': 'Closed without a refund',
   'return.account_saved': 'Refund account saved',
   'return.courier_paid': 'Courier charge reimbursed',
