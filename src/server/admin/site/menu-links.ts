@@ -62,6 +62,19 @@ export async function menuLinksTo(path: string): Promise<MenuLinks> {
   return { lists: listsLinking(published, path), shown: listsLinking(menusLeading(menusOnShop(published), open.add(path)), path) }
 }
 
+const listed = (where: string[]) => where.join(', ').replace(/, ([^,]*)$/, ' and $1')
+
+/**
+ * What a collection's own screen says of the links to it, `waiting` while the collection is hidden: from
+ * where customers find it, or what keeps them from finding it and what Menus and footer is opened for
+ * then ("To add a link").
+ */
+export function linksSentence({ lists, shown }: MenuLinks, waiting: boolean): { says: string; to?: string } {
+  if (shown.length) return { says: `Linked from ${listed(shown)}${waiting ? ' once it is shown' : ''}.` }
+  if (lists.length > 1) return { says: `Its links in ${listed(lists)} are hidden.`, to: 'To show the links' }
+  return lists.length ? { says: `Its link in ${listed(lists)} is hidden.`, to: 'To show the link' } : { says: 'It is not linked from the menus.', to: 'To add a link' }
+}
+
 /** What a message says of the links customers find to a page once it is shown: `links` ("its menu links", or "" for none), and a `note` while no menu links to it, or its link there is hidden. */
 export async function linksFound(path: string): Promise<{ links: string; note: string }> {
   const { lists, shown } = await menuLinksTo(path)
