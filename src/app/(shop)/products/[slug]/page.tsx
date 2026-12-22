@@ -20,7 +20,7 @@ import {
   sizesDeclaration,
   withIllustrationNotes,
 } from '@/lib/product-page'
-import { modelNote } from '@/lib/size-chart'
+import { modelNote, type BodyCharts } from '@/lib/size-chart'
 import { derivedSettings, type SiteSettings } from '@/lib/site/settings'
 import { slugParams } from '@/lib/static-params'
 import { breadcrumbJsonLd, productJsonLd } from '@/lib/structured-data'
@@ -220,7 +220,7 @@ export default async function ProductPage({ params }: { params: Params }) {
               </div>
             </section>
 
-            <Accordion items={accordionItems(product, garment, settings)} className={styles.accordion} />
+            <Accordion items={accordionItems(product, garment, settings, charts)} className={styles.accordion} />
             <OpenOnDesktop ids={['fabric-care', 'size-fit']} />
           </div>
         </div>
@@ -338,7 +338,7 @@ async function SavedPinCheck({ delivery }: { delivery: PinCheckDelivery }) {
 }
 
 /** Description, Fabric & care, Size & fit, Delivery & returns and Product details (Product board). */
-function accordionItems(product: ProductData, garment: string, settings: SiteSettings): AccordionItem[] {
+function accordionItems(product: ProductData, garment: string, settings: SiteSettings, charts: BodyCharts): AccordionItem[] {
   const { contact } = settings
   const go = contact.grievanceOfficer
   const d = product.details
@@ -497,7 +497,7 @@ function accordionItems(product: ProductData, garment: string, settings: SiteSet
           </div>
           <div>
             <dt>Sizes</dt>
-            <dd>{sizesDeclaration(product.sizeSystem, product.sizes)}</dd>
+            <dd>{sizesDeclaration(product.sizeSystem, product.sizes, charts)}</dd>
           </div>
           {d.manufactureMonth ? (
             <div>

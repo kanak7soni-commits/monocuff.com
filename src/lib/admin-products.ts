@@ -146,22 +146,31 @@ export type ProductSide = 'women' | 'men' | 'unisex'
  * The size systems: which chart a product's size guide, size finder and conversion line use. Fixed
  * in code (src/server/site/README.md, "Fixed in code"); `sizes` are only what a new product starts
  * with. The labels name the system without a range, since the charts' sizes are edited in Catalogue,
- * Size guide and a product's own sizes on its page.
+ * Size guide and a product's own sizes on its page. One size is for a product with a single size.
  */
 export const SIZE_SYSTEMS: readonly { value: SizeSystem; label: string; sizes: readonly string[] }[] = [
   { value: 'shirt', label: 'Shirt sizes', sizes: ['S', 'M', 'L', 'XL', 'XXL', '3XL'] },
+  { value: 't-shirt', label: 'T-shirt sizes', sizes: ['S', 'M', 'L', 'XL', 'XXL', '3XL'] },
   { value: 'one-size', label: 'One size', sizes: ['One size'] },
 ]
 
 export { SIZE_SYSTEM_VALUES }
 
+/** Why One size does not suit a product with several sizes, or null: the size a customer chooses would not be named. */
+export function oneSizeProblem(system: SizeSystem, sizeCount: number): string | null {
+  return system === 'one-size' && sizeCount > 1 ? `This product has ${sizeCount} sizes. Choose Shirt sizes or T-shirt sizes.` : null
+}
+
+/** The sizes of each live size chart (Catalogue, Size guide), smallest first. */
+export type ChartSizeNames = Partial<Record<SizeSystem, readonly string[]>>
+
 /**
- * The sizes a new product starts with: the live shirt chart's (Catalogue, Size guide) when the
- * office has read it, so a size added to the chart is offered to the next product, else the
- * starting list above.
+ * The sizes a new product starts with: the live chart's when the office has read it, so a size
+ * added to the chart is offered to the next product, else the starting list above.
  */
-export function sizesFor(system: SizeSystem, chartSizes?: readonly string[]): readonly string[] {
-  if (system === 'shirt' && chartSizes?.length) return chartSizes
+export function sizesFor(system: SizeSystem, charts?: ChartSizeNames): readonly string[] {
+  const live = charts?.[system]
+  if (live?.length) return live
   return SIZE_SYSTEMS.find((s) => s.value === system)?.sizes ?? []
 }
 

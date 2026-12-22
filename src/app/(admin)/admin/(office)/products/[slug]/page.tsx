@@ -379,7 +379,7 @@ function DetailsSummary({ product, looks, fabrics }: { product: OfficeProduct; l
           hint: d.manufactureMonth ? `Made in ${d.manufactureMonth}` : d.importMonth ? `Imported in ${d.importMonth}` : undefined,
         },
         { label: 'Care', value: d.care.length ? d.care.map((c) => c.label).join('. ') + '.' : null },
-        { label: 'Sizes', value: SIZE_SYSTEMS.find((s) => s.value === asSizeSystem(product.sizeSystem))?.label ?? product.sizeSystem },
+        { label: 'Sizes', value: SIZE_SYSTEMS.find((s) => s.value === asSizeSystem(product.sizeSystem, product.sizes.length))?.label ?? product.sizeSystem },
         { label: 'Fit', value: d.fit ?? null },
         { label: 'HSN', value: <span className="num">{product.hsn}</span> },
         { label: 'GST', value: gst },

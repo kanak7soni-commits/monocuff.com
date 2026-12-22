@@ -15,6 +15,7 @@ import {
   sizesFor,
   slugify,
   type CareSymbolKey,
+  type ChartSizeNames,
 } from '@/lib/admin-products'
 import { APPAREL_THRESHOLD } from '@/lib/gst'
 import { formatINR } from '@/lib/money'
@@ -72,8 +73,8 @@ export interface ProductFormOptions {
   categories: { id: number; name: string; hidden?: boolean }[]
   fabrics: { id: number; name: string }[]
   products: { slug: string; name: string; fabricLine: string; status: 'draft' | 'active' | 'archived' }[]
-  /** The sizes of the live shirt chart (Catalogue, Size guide), which a new product starts with. */
-  chartSizes: string[]
+  /** The sizes of each live size chart (Catalogue, Size guide), which a new product starts with. */
+  chartSizes: ChartSizeNames
 }
 
 export type ProductDetailsFormProps =

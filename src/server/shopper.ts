@@ -4,11 +4,12 @@ import { asc, desc, eq, inArray } from 'drizzle-orm'
 import { cache } from 'react'
 import type { Paise } from '@/lib/money'
 import { leadPhotographs } from '@/lib/product-page'
-import type { SizeSystem } from '@/lib/sizes'
+import { indianSize } from '@/lib/size-chart'
 import { getProduct, type ImageData } from './catalog'
 import { db } from './db/client'
 import { addresses, productColours, productImages, products, variants } from './db/schema'
 import { getSignedInUser } from './session'
+import { getSizeCharts } from './site'
 import { getWishlistEntries } from './wishlist'
 
 /**
@@ -32,6 +33,8 @@ export async function getSavedPin(): Promise<string | null> {
 
 export interface WishlistSize {
   size: string
+  /** Its Indian size in the live size chart, the chest in inches; null when the chart does not have it. */
+  indian: number | null
   variantId: number
   /** Live stock in the colour saved. */
   stock: number
@@ -45,7 +48,6 @@ export interface WishlistPiece {
   fabricLine: string
   price: Paise
   priorPrice: Paise | null
-  sizeSystem: SizeSystem
   /** The full-length photograph, as on the cards. */
   image: ImageData
   /** The colour saved with the piece, else the colour photographed. */
@@ -87,7 +89,7 @@ export const getWishlistView = cache(async (): Promise<WishlistView> => {
   if (entries.length === 0) return { signedIn, pieces: [], unavailable }
 
   const ids = entries.map((e) => e.productId)
-  const [slugRows, stockRows, imageRows] = await Promise.all([
+  const [slugRows, stockRows, imageRows, charts] = await Promise.all([
     db.select({ id: products.id, slug: products.slug }).from(products).where(inArray(products.id, ids)),
     db
       .select({ id: variants.id, stock: variants.stock })
@@ -95,6 +97,7 @@ export const getWishlistView = cache(async (): Promise<WishlistView> => {
       .where(inArray(variants.productId, ids))
       .orderBy(asc(variants.id)),
     db.select().from(productImages).where(inArray(productImages.productId, ids)).orderBy(asc(productImages.sort)),
+    getSizeCharts(),
   ])
   const stock = new Map(stockRows.map((r) => [r.id, Math.max(0, r.stock)]))
   const slugs = new Map(slugRows.map((r) => [r.id, r.slug]))
@@ -115,7 +118,7 @@ export const getWishlistView = cache(async (): Promise<WishlistView> => {
       if (!colour || !image) return null
       const sizes = product.sizes.flatMap((size): WishlistSize[] => {
         const variant = product.variants.find((v) => v.colourId === colour.id && v.size === size)
-        return variant ? [{ size, variantId: variant.id, stock: stock.get(variant.id) ?? 0 }] : []
+        return variant ? [{ size, indian: indianSize(product.sizeSystem, size, charts), variantId: variant.id, stock: stock.get(variant.id) ?? 0 }] : []
       })
       return {
         productId: product.id,
@@ -125,7 +128,6 @@ export const getWishlistView = cache(async (): Promise<WishlistView> => {
         fabricLine: product.fabricLine,
         price: product.price,
         priorPrice: product.priorPrice,
-        sizeSystem: product.sizeSystem,
         image: { src: image.src, width: image.width, height: image.height, alt: image.alt },
         colour,
         sizes,

@@ -13,7 +13,8 @@ import { totals } from './pricing'
 import { cashOnDeliveryPhrase, deliveryChargesPhrase } from './product-display'
 import { shopRules } from './shop-rules'
 import type { SiteSettings } from './site/settings'
-import { SHIRT_INDIAN_SIZES, type SizeSystem } from './sizes'
+import { indianSize, type BodyCharts } from './size-chart'
+import type { SizeSystem } from './sizes'
 import { breadcrumbRoot, listedSide, MEN_ONLY, type ShopScope } from './sides'
 
 /** The woven label on the buy box: "Made in India" (and "Made in the UK", "Made in the USA" with their article). */
@@ -180,14 +181,15 @@ export function genericName(side: 'women' | 'men' | 'unisex', garment: string): 
 /**
  * The sizes a product is sold in, for "Product details" (the Legal Metrology rules count a garment's
  * size among its declarations): "S (38), M (40), L (42), XL (44), XXL (46) and 3XL (48). The number in
- * brackets is the chest size in inches.", each with the Indian size where the chart has one; "One
+ * brackets is the chest size in inches.", each with the Indian size where the live chart has one; "One
  * size" when there is nothing to choose.
  */
-export function sizesDeclaration(system: SizeSystem, sizes: readonly string[]): string {
+export function sizesDeclaration(system: SizeSystem, sizes: readonly string[], charts: BodyCharts): string {
   if (system === 'one-size' || sizes.length === 0) return 'One size'
-  const named = sizes.map((size) => (SHIRT_INDIAN_SIZES[size] ? `${size} (${SHIRT_INDIAN_SIZES[size]})` : size))
+  const numbers = sizes.map((size) => indianSize(system, size, charts))
+  const named = sizes.map((size, index) => (numbers[index] ? `${size} (${numbers[index]})` : size))
   const list = named.length === 1 ? named[0]! : `${named.slice(0, -1).join(', ')} and ${named.at(-1)}`
-  return sizes.some((size) => SHIRT_INDIAN_SIZES[size]) ? `${list}. The number in brackets is the chest size in inches.` : list
+  return numbers.some(Boolean) ? `${list}. The number in brackets is the chest size in inches.` : list
 }
 
 /**

@@ -246,9 +246,10 @@ describe('men’s clothing', () => {
 
   it('starts a new product with the live chart’s sizes, or the starting ones', () => {
     expect(sizesFor('shirt')).toEqual(['S', 'M', 'L', 'XL', 'XXL', '3XL'])
-    expect(sizesFor('shirt', ['S', 'M', 'L', 'XL', 'XXL', '3XL', '4XL'])).toEqual(['S', 'M', 'L', 'XL', 'XXL', '3XL', '4XL'])
-    expect(sizesFor('shirt', [])).toEqual(['S', 'M', 'L', 'XL', 'XXL', '3XL'])
-    expect(sizesFor('one-size', ['S'])).toEqual(['One size'])
+    expect(sizesFor('shirt', { shirt: ['S', 'M', 'L', 'XL', 'XXL', '3XL', '4XL'] })).toEqual(['S', 'M', 'L', 'XL', 'XXL', '3XL', '4XL'])
+    expect(sizesFor('shirt', { shirt: [] })).toEqual(['S', 'M', 'L', 'XL', 'XXL', '3XL'])
+    expect(sizesFor('t-shirt', { shirt: ['S'], 't-shirt': ['M', 'L'] })).toEqual(['M', 'L'])
+    expect(sizesFor('one-size', { shirt: ['S'] })).toEqual(['One size'])
   })
 
   it('lists every product for men, and refuses any other side', () => {

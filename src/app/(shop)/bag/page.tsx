@@ -1,10 +1,10 @@
 import type { Metadata } from 'next'
 import { pageMetadata } from '@/lib/metadata'
-import { sizeLabel } from '@/lib/sizes'
+import { sizeLabel } from '@/lib/size-chart'
 import { getCart } from '@/server/cart'
 import { getProduct, getStock, listProducts } from '@/server/catalog'
 import { getWishlist } from '@/server/wishlist'
-import { getSettings } from '@/server/site'
+import { getSettings, getSizeCharts } from '@/server/site'
 import { BagView, type BagWishlistItem } from './BagView'
 import styles from './bag.module.css'
 
@@ -46,7 +46,7 @@ export default async function BagPage() {
 async function wishlistForBag(): Promise<BagWishlistItem[]> {
   const entries = await getWishlist()
   if (!entries.length) return []
-  const cards = await listProducts({ limit: 200 })
+  const [cards, charts] = await Promise.all([listProducts({ limit: 200 }), getSizeCharts()])
   const items = await Promise.all(
     entries.map(async (entry): Promise<BagWishlistItem | null> => {
       const card = cards.find((c) => c.id === entry.productId)
@@ -56,7 +56,7 @@ async function wishlistForBag(): Promise<BagWishlistItem[]> {
       const colour = product.colours.find((c) => c.id === entry.colourId) ?? product.colours[0]
       const variant =
         entry.size && colour ? product.variants.find((v) => v.colourId === colour.id && v.size === entry.size) : undefined
-      const size = entry.size ? sizeLabel(product.sizeSystem, entry.size) : null
+      const size = entry.size ? sizeLabel(product.sizeSystem, entry.size, charts) : null
       return {
         productId: product.id,
         href: card.href,

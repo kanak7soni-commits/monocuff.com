@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { deliveryOptions, dispatchDate, expressOffered, isExpressEligible } from '@/lib/delivery'
 import { formatWeekdayDate, formatTime } from '@/lib/dates'
-import { asSizeSystem, heightLabel, sizeLabel } from '@/lib/sizes'
+import { sizeLabel, STARTING_BODY_CHARTS } from '@/lib/size-chart'
+import { asSizeSystem, heightLabel } from '@/lib/sizes'
 import { STARTING_RULES as R } from '@/lib/shop-rules'
 
 describe('delivery', () => {
@@ -48,11 +49,22 @@ describe('delivery', () => {
 
 describe('sizes', () => {
   it('names a shirt size with its Indian size in the bag and on orders', () => {
-    expect(sizeLabel('shirt', 'S')).toBe('Size S (38)')
-    expect(sizeLabel('shirt', '3XL')).toBe('Size 3XL (48)')
-    // A size staff added later reads by its name alone.
-    expect(sizeLabel('shirt', '4XL')).toBe('Size 4XL')
-    expect(sizeLabel('one-size', 'One size')).toBe('One size')
+    const charts = STARTING_BODY_CHARTS
+    expect(sizeLabel('shirt', 'S', charts)).toBe('Size S (38)')
+    expect(sizeLabel('t-shirt', '3XL', charts)).toBe('Size 3XL (48)')
+    // A size the chart does not have reads by its name alone.
+    expect(sizeLabel('shirt', '4XL', charts)).toBe('Size 4XL')
+    expect(sizeLabel('one-size', 'One size', charts)).toBe('One size')
+    expect(sizeLabel('shirt', 'One size', charts)).toBe('One size')
+  })
+  it('takes the Indian size from the live chart, not from the starting one', () => {
+    const charts = { ...STARTING_BODY_CHARTS, shirts: STARTING_BODY_CHARTS.shirts.map((row) => (row.size === 'M' ? { ...row, chestIn: 39 } : row)) }
+    expect(sizeLabel('shirt', 'M', charts)).toBe('Size M (39)')
+    expect(sizeLabel('t-shirt', 'M', charts)).toBe('Size M (40)')
+  })
+  it('never reads a product with several sizes as one size, however it is stored', () => {
+    expect(asSizeSystem('one-size', 6)).toBe('shirt')
+    expect(asSizeSystem('one-size', 1)).toBe('one-size')
   })
   it('reads a size system stored by the shop this one was built from as shirts, and one size as one size', () => {
     expect(asSizeSystem('shirt')).toBe('shirt')

@@ -6,6 +6,7 @@ import { refused, type AdminFailure, type AdminResult } from '@/lib/admin-result
 import {
   MAX_PRICE,
   officePrices,
+  oneSizeProblem,
   publishProblems,
   skuFor,
   storedPrices,
@@ -17,6 +18,7 @@ import {
 import { formatINR, type Paise } from '@/lib/money'
 import type { GstRule } from '@/lib/gst'
 import { lowestPriceBefore, reductionOnPublish } from '@/lib/prior-price'
+import { chartSizes } from '@/lib/size-chart'
 import type { SizeSystem } from '@/lib/sizes'
 import { db, type Tx } from '../db/client'
 import {
@@ -388,8 +390,8 @@ export async function productHistory(productId: number, limit = 40): Promise<Aud
 
 /**
  * The choices the product form offers: the categories (with whether each is hidden from the shop,
- * Catalogue, Categories), fabrics, the products for Complete the look, and the live shirt chart's
- * sizes, which a new product starts with.
+ * Catalogue, Categories), fabrics, the products for Complete the look, and the live size
+ * charts' sizes, which a new product starts with.
  */
 export async function productFormOptions() {
   const [categoryRows, fabricRows, productRows, charts] = await Promise.all([
@@ -406,7 +408,7 @@ export async function productFormOptions() {
       .orderBy(asc(products.name)),
     getSizeCharts(),
   ])
-  return { categories: categoryRows, fabrics: fabricRows, products: productRows, chartSizes: charts.shirts.map((row) => row.size) }
+  return { categories: categoryRows, fabrics: fabricRows, products: productRows, chartSizes: { shirt: chartSizes('shirt', charts), 't-shirt': chartSizes('t-shirt', charts) } }
 }
 
 /* ───────────────────────── Writing ───────────────────────── */
@@ -459,9 +461,12 @@ function detailsColumns(input: ProductDetailsInput, previous?: ProductDetails) {
   }
 }
 
-/** Problems with the choices that need the database: the category (one of the shop's), the fabric, the products for Complete the look. */
-async function checkChoices(tx: Tx, input: ProductDetailsInput, ownSlug: string | null): Promise<Record<string, string>> {
+/** Problems with the choices that need the database: the category (one of the shop's), the fabric, the products for Complete the look; and with its sizes: the size system and the model's size. */
+async function checkChoices(tx: Tx, input: ProductDetailsInput, sizes: readonly string[], ownSlug: string): Promise<Record<string, string>> {
   const errors: Record<string, string> = {}
+  const oneSize = oneSizeProblem(input.sizeSystem, sizes.length)
+  if (oneSize) errors.sizeSystem = oneSize
+  if (input.modelSize && !sizes.includes(input.modelSize)) errors.modelSize = 'Choose one of the product’s sizes.'
   const [category] = await tx.select({ side: categories.side }).from(categories).where(eq(categories.id, input.categoryId))
   if (!category || category.side !== input.side) errors.categoryId = 'Choose a category.'
   if (input.fabricId) {
@@ -469,7 +474,7 @@ async function checkChoices(tx: Tx, input: ProductDetailsInput, ownSlug: string 
     if (!fabric) errors.fabricId = 'Choose a fabric from the list, or None.'
   }
   if (input.completeTheLook.length) {
-    if (ownSlug && input.completeTheLook.includes(ownSlug)) errors['look.0'] = 'Choose a product other than this one.'
+    if (input.completeTheLook.includes(ownSlug)) errors['look.0'] = 'Choose a product other than this one.'
     const found = await tx.select({ slug: products.slug }).from(products).where(inArray(products.slug, input.completeTheLook))
     const missing = input.completeTheLook.findIndex((slug) => !found.some((f) => f.slug === slug))
     if (missing >= 0) errors[`look.${missing}`] = 'Choose a product from the list.'
@@ -495,8 +500,7 @@ export async function createProduct(staff: Staff, input: NewProductInput): Promi
   return db.transaction(async (tx) => {
     const [taken] = await tx.select({ id: products.id }).from(products).where(eq(products.slug, input.slug))
     if (taken) return { ok: false as const, message: 'Please check the details.', fieldErrors: { slug: 'This web address is already in use. Please choose another.' } }
-    const errors = await checkChoices(tx, input.details, input.slug)
-    if (input.details.modelSize && !input.sizes.includes(input.details.modelSize)) errors.modelSize = 'Choose one of the product’s sizes.'
+    const errors = await checkChoices(tx, input.details, input.sizes, input.slug)
     if (Object.keys(errors).length) return { ok: false as const, message: 'Please check the details.', fieldErrors: errors }
     const [{ next } = { next: 0 }] = await tx.select({ next: sql<number>`coalesce(max(${products.sort}), 0) + 1` }).from(products)
     const [product] = await tx
@@ -560,9 +564,13 @@ export async function updateProductDetails(staff: Staff, slug: string, input: Pr
   return db.transaction(async (tx) => {
     const product = await lockProduct(tx, slug)
     if (!product) return refused(NOT_FOUND)
-    const errors = await checkChoices(tx, input, slug)
-    const sizeRows = await tx.selectDistinct({ size: variants.size }).from(variants).where(eq(variants.productId, product.id))
-    if (input.modelSize && !sizeRows.some((r) => r.size === input.modelSize)) errors.modelSize = 'Choose one of the product’s sizes.'
+    const sizes = await sizesOf(tx, product.id)
+    const errors = await checkChoices(
+      tx,
+      input,
+      sizes.map((s) => s.size),
+      slug,
+    )
     let nextSlug = slug
     if (input.newSlug && input.newSlug !== slug) {
       const sold = await tx.select({ id: orderLines.id }).from(orderLines).where(eq(orderLines.productId, product.id)).limit(1)
@@ -791,6 +799,7 @@ export async function addSize(staff: Staff, slug: string, size: string): Promise
     const sizes = await sizesOf(tx, product.id)
     if (sizes.some((s) => s.size.toLowerCase() === size.toLowerCase())) return { ok: false as const, message: 'Please check the size.', fieldErrors: { size: `This product already has size ${size}.` } }
     if (sizes.length >= 12) return refused('A product can have up to 12 sizes.')
+    if (sizes.length && product.sizeSystem === 'one-size') return refused('This product is sold in one size. To add more, first choose Shirt sizes or T-shirt sizes under Edit details, Size and fit.')
     const colours = await tx.select().from(productColours).where(eq(productColours.productId, product.id)).orderBy(asc(productColours.sort), asc(productColours.id))
     if (!colours.length) return refused('Add a colour before adding sizes.')
     const sort = (sizes.at(-1)?.sort ?? -1) + 1

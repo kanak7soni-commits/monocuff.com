@@ -1,4 +1,4 @@
-/** Size systems, and how a size reads in the bag and on orders. */
+/** Size systems, the starting Indian sizes and heights. How a size reads in the bag and on orders is `sizeLabel` in ./size-chart.ts, which reads the live chart. */
 
 /**
  * How a product is sized: 'shirt' and 't-shirt', letter sizes charted in Catalogue, Size guide (the
@@ -13,25 +13,21 @@ export const SIZE_SYSTEM_VALUES = ['shirt', 't-shirt', 'one-size'] as const sati
 /**
  * A size system as stored: the systems of the shop this one was built from (women's letter sizes,
  * men's chest sizes and letter sizes, gloves) read as shirts, so a row written before the change
- * still shows its sizes; T-shirts and only one size are kept as they are.
+ * still shows its sizes; T-shirts and one size are kept as they are. One size is only for a product
+ * with a single size: with several (`sizeCount`), which the office refuses but an older row may
+ * hold, the size a customer chooses must be named wherever it is written, so it reads as shirts too.
  */
-export function asSizeSystem(value: string): SizeSystem {
-  return value === 'one-size' || value === 't-shirt' ? value : 'shirt'
+export function asSizeSystem(value: string, sizeCount = 1): SizeSystem {
+  if (value === 't-shirt') return value
+  return value === 'one-size' && sizeCount <= 1 ? value : 'shirt'
 }
 
 /**
  * The Indian size of each starting size, shirts and T-shirts alike, the chest in inches it is named
- * for: S is a 38, 3XL a 48 (the starting size charts, src/content/size-charts.ts, use the same
- * figures). A size staff add later has none here and reads by its name alone.
+ * for: S is a 38, 3XL a 48. Only what the starting size charts are made from
+ * (src/content/size-charts.ts) and a filter without a chart reads: the shop reads the live chart (`indianSize` in ./size-chart.ts).
  */
 export const SHIRT_INDIAN_SIZES: Readonly<Record<string, number>> = { S: 38, M: 40, L: 42, XL: 44, XXL: 46, '3XL': 48 }
-
-/** How a chosen size reads in the bag and on orders: "Size M (40)", "Size 4XL", "One size". */
-export function sizeLabel(system: SizeSystem, size: string): string {
-  if (system === 'one-size') return 'One size'
-  const indian = SHIRT_INDIAN_SIZES[size]
-  return indian ? `Size ${size} (${indian})` : `Size ${size}`
-}
 
 /** Feet and inches first, centimetres in brackets: 177 → "5 ft 10 in (177 cm)", 183 → "6 ft (183 cm)". */
 export function heightLabel(cm: number): string {

@@ -8,7 +8,6 @@ import { restoreWishlistAction, setWishlistSizeAction, toggleWishlistAction } fr
 import type { Paise } from '@/lib/money'
 import { wishlistGroupSentence } from '@/lib/no-longer-available'
 import { cardImageSizes, sizeStockNote } from '@/lib/product-display'
-import { SHIRT_INDIAN_SIZES, type SizeSystem } from '@/lib/sizes'
 import { useBag } from '@/ui/BagDrawer'
 import { Button } from '@/ui/Button'
 import { Icon } from '@/ui/Icon'
@@ -28,10 +27,10 @@ export interface WishlistCardData {
   fabricLine: string
   price: Paise
   priorPrice: Paise | null
-  sizeSystem: SizeSystem
   image: { src: string; width: number; height: number; alt: string }
   colour: { id: number; name: string; hex: string }
-  sizes: { size: string; variantId: number; stock: number }[]
+  /** `indian`: the size's number in the live size chart, the chest in inches it is named for. */
+  sizes: { size: string; indian: number | null; variantId: number; stock: number }[]
   size: string | null
 }
 
@@ -311,8 +310,6 @@ function WishlistCard({
         {piece.sizes.map((option) => {
           const note = sizeStockNote(option.stock)
           const pressed = option.size === size
-          // A shirt size is read with its Indian size, the chest in inches it is named for.
-          const indian = piece.sizeSystem === 'shirt' ? SHIRT_INDIAN_SIZES[option.size] : undefined
           return (
             <button
               key={option.variantId}
@@ -322,7 +319,7 @@ function WishlistCard({
               }}
               type="button"
               aria-pressed={pressed}
-              aria-label={[option.size, indian ? `Indian size ${indian}` : null, note?.toLowerCase()]
+              aria-label={[option.size, option.indian ? `Indian size ${option.indian}` : null, note?.toLowerCase()]
                 .filter(Boolean)
                 .join(', ')}
               onClick={() => choose(option.size)}

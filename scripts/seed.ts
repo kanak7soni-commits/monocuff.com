@@ -21,7 +21,8 @@ import { priceLine, totals } from '../src/lib/pricing'
 import { STARTING_RULES } from '../src/lib/shop-rules'
 import { startingSettings } from '../src/lib/site/starting-settings'
 import { rupees } from '../src/lib/money'
-import { sizeLabel, type SizeSystem } from '../src/lib/sizes'
+import { sizeLabel, STARTING_BODY_CHARTS } from '../src/lib/size-chart'
+import type { SizeSystem } from '../src/lib/sizes'
 import { directDatabaseUrl, MISSING_DATABASE_URL } from '../src/lib/hosting'
 import { stateByCode } from '../src/lib/states'
 import * as s from '../src/server/db/schema'
@@ -350,7 +351,7 @@ async function seedCustomers(variantIndex: Map<string, { id: number; productId: 
             fabricLine: l.fabricLine,
             colourName: l.colour,
             size: l.size,
-            sizeLabel: sizeLabel(l.sizeSystem, l.size),
+            sizeLabel: sizeLabel(l.sizeSystem, l.size, STARTING_BODY_CHARTS),
             imageSrc: l.imageSrc,
             imageAlt: l.imageAlt,
             unitPrice: price,

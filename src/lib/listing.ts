@@ -336,10 +336,10 @@ export function sizeOrder(chart: ChartSizes | undefined): (a: string, b: string)
   }
 }
 
-/** The line beside a size in the Size filter: "40 in chest", the Indian size of a shirt size from the chart. */
+/** The line beside a size in the Size filter: "40 in chest", the Indian size of a shirt size from the chart (the starting one where none is given). */
 export function sizeNote(system: SizeSystem, size: string, chart?: ChartSizes): string | undefined {
   if (system !== 'shirt') return undefined
-  const chestIn = chart?.find((row) => row.size === size)?.chestIn ?? SHIRT_INDIAN_SIZES[size]
+  const chestIn = chart ? chart.find((row) => row.size === size)?.chestIn : SHIRT_INDIAN_SIZES[size]
   return chestIn ? `${chestIn} in chest` : undefined
 }
 

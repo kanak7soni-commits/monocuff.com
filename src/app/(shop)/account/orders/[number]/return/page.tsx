@@ -4,14 +4,14 @@ import { connection } from 'next/server'
 import { Suspense } from 'react'
 import { formatDayMonth, formatWeekdayDate } from '@/lib/dates'
 import { pageMetadata } from '@/lib/metadata'
-import { sizeLabel } from '@/lib/sizes'
+import { sizeLabel } from '@/lib/size-chart'
 import { isOrderNumber } from '@/lib/ids'
 import { derivedSettings, type Promises } from '@/lib/site/settings'
 import { listAccountReturns, type AccountReturn, type PaidWith } from '@/server/account'
 import { formatMobile } from '@/server/auth'
 import { getProductForOrder, getStock } from '@/server/catalog'
 import { deliveredOn, getReturnable, RETURN_REASONS, type ReturnableLine } from '@/server/returns'
-import { getSettings } from '@/server/site'
+import { getSettings, getSizeCharts } from '@/server/site'
 import { Breadcrumbs } from '@/ui/Breadcrumbs'
 import { Button } from '@/ui/Button'
 import { Skeleton } from '@/ui/Skeleton'
@@ -164,6 +164,7 @@ type OrderLine = NonNullable<Awaited<ReturnType<typeof getReturnable>>>['order']
 
 /** Each line with the sizes it could be exchanged for: the same colour, in stock now, other than the size bought. */
 async function lineOptions(lines: ReturnableLine[], orderLines: OrderLine[]): Promise<Omit<ReturnLineOption, 'note'>[]> {
+  const charts = await getSizeCharts()
   return Promise.all(
     lines.map(async (line) => {
       const ordered = orderLines.find((l) => l.id === line.orderLineId)
@@ -176,7 +177,7 @@ async function lineOptions(lines: ReturnableLine[], orderLines: OrderLine[]): Pr
         if (product && variant) {
           exchangeSizes = product.variants
             .filter((v) => v.colourId === variant.colourId && v.size !== ordered.size && (stock[v.id] ?? 0) > 0)
-            .map((v) => ({ size: v.size, label: sizeLabel(product.sizeSystem, v.size) }))
+            .map((v) => ({ size: v.size, label: sizeLabel(product.sizeSystem, v.size, charts) }))
           exchangeNote =
             product.sizeSystem === 'one-size'
               ? 'This item is available in one size only, so it cannot be exchanged. You can return it for a refund.'

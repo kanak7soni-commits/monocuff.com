@@ -6,12 +6,13 @@ import type { ShopRules } from '@/lib/shop-rules'
 import type { Paise } from '@/lib/money'
 import { leadPhotographs } from '@/lib/product-page'
 import { isOnSale, type ShopScope } from '@/lib/sides'
-import { sizeLabel } from '@/lib/sizes'
+import { sizeLabel } from '@/lib/size-chart'
+import { asSizeSystem } from '@/lib/sizes'
 import { sellableWhere } from './catalog'
 import { db, type Tx } from './db/client'
 import { cartLines, carts, categories, productColours, productImages, products, variants } from './db/schema'
 import { getViewer, requireViewer, type Viewer } from './session'
-import { getShopRules } from './site'
+import { getShopRules, getSizeCharts } from './site'
 import { getShopScope } from './site/sides'
 import { addToWishlist } from './wishlist'
 import { NO_LONGER_AVAILABLE } from '@/lib/no-longer-available'
@@ -94,15 +95,22 @@ export async function getBagCount(): Promise<number> {
 }
 
 async function loadCart(cart: typeof carts.$inferSelect, rules?: ShopRules, scope?: ShopScope): Promise<CartView> {
-  const [rows, live] = await Promise.all([db
-    .select({ line: cartLines, variant: variants, product: products, colour: productColours, categoryHidden: categories.hidden })
+  const [rows, live, charts] = await Promise.all([db
+    .select({
+      line: cartLines,
+      variant: variants,
+      product: products,
+      colour: productColours,
+      categoryHidden: categories.hidden,
+      sizeCount: sql<number>`(select count(distinct s.size) from ${variants} s where s.product_id = ${products}.${sql.identifier('id')})::int`,
+    })
     .from(cartLines)
     .innerJoin(variants, eq(variants.id, cartLines.variantId))
     .innerJoin(products, eq(products.id, variants.productId))
     .innerJoin(categories, eq(categories.id, products.categoryId))
     .innerJoin(productColours, eq(productColours.id, variants.colourId))
     .where(eq(cartLines.cartId, cart.id))
-    .orderBy(asc(cartLines.addedAt)), scope ?? getShopScope()])
+    .orderBy(asc(cartLines.addedAt)), scope ?? getShopScope(), getSizeCharts()])
   const productIds = [...new Set(rows.map((r) => r.product.id))]
   const images = productIds.length
     ? await db
@@ -110,7 +118,7 @@ async function loadCart(cart: typeof carts.$inferSelect, rules?: ShopRules, scop
         .from(productImages)
         .where(and(inArray(productImages.productId, productIds), eq(productImages.role, 'main')))
     : []
-  const views = rows.map(({ line, variant, product, colour }): CartLineView => {
+  const views = rows.map(({ line, variant, product, colour, sizeCount }): CartLineView => {
     // The colour in the bag, photographed in that colour when it has its own photographs.
     const img = leadPhotographs(
       images.filter((i) => i.productId === product.id),
@@ -127,7 +135,7 @@ async function loadCart(cart: typeof carts.$inferSelect, rules?: ShopRules, scop
       fabricLine: product.fabricLine,
       colourName: colour.name,
       size: variant.size,
-      sizeLabel: sizeLabel(product.sizeSystem, variant.size),
+      sizeLabel: sizeLabel(asSizeSystem(product.sizeSystem, sizeCount), variant.size, charts),
       quantity: line.quantity,
       maxQuantity: Math.min(MAX_PER_LINE, Math.max(variant.stock, line.quantity)),
       stock: variant.stock,

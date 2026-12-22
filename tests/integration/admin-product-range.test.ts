@@ -1,0 +1,188 @@
+import { execFileSync } from 'node:child_process'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { and, eq } from 'drizzle-orm'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { asBrowser, newBrowser, type Browser } from './setup'
+import { createProductAction, updateDetailsAction } from '@/app/actions/admin/products'
+import { saveDocumentAction } from '@/app/actions/admin/site/documents'
+import type { SizeCharts } from '@/lib/site/size-charts'
+import { signInStaff } from '@/server/admin/auth'
+import type { StaffRole } from '@/server/admin/permissions'
+import { addSize } from '@/server/admin/products'
+import { readDocument } from '@/server/admin/site/documents'
+import { addToBag, getCart } from '@/server/cart'
+import { getProduct } from '@/server/catalog'
+import { db } from '@/server/db/client'
+import { categories, orderLines, orders, productColours, products, rateLimitHits, staff, variants } from '@/server/db/schema'
+import { placeOrder } from '@/server/orders'
+import { getWishlistView } from '@/server/shopper'
+import { addToWishlist } from '@/server/wishlist'
+
+/*
+ * The range as the owner runs it (P4), against a real database: sizes named the same everywhere a
+ * customer meets them, photographs that belong to a colour, search by colour and fabric, a product
+ * leaving the shop without locking other words, exchanges of a product no longer sold, drafts and
+ * what they still need, what a category gives a new product, and duplicating and deleting one.
+ */
+
+vi.mock('next/cache', () => ({ cacheLife: () => {}, cacheTag: () => {}, updateTag: () => {}, revalidateTag: () => {}, refresh: () => {} }))
+
+const PASSWORD = 'stitchford-office-2026'
+const EMAIL: Record<StaffRole, string> = { owner: 'priya@stitchford.com', manager: 'arjun@stitchford.com', assistant: 'neha@stitchford.com' }
+const uploads = mkdtempSync(join(tmpdir(), 'stitchford-uploads-'))
+const office: Partial<Record<StaffRole, Browser>> = {}
+
+beforeAll(async () => {
+  execFileSync('sh', ['-c', 'npx tsx scripts/migrate.ts && npx tsx scripts/seed.ts'], { env: process.env, stdio: 'pipe' })
+  process.env.UPLOAD_DIR = uploads
+  for (const role of ['owner', 'manager', 'assistant'] as const) {
+    const browser = newBrowser()
+    const signed = await asBrowser(browser, () => signInStaff(EMAIL[role], PASSWORD))
+    if (!signed.ok) throw new Error(`could not sign in ${role}`)
+    office[role] = browser
+  }
+}, 240_000)
+
+afterAll(() => rmSync(uploads, { recursive: true, force: true }))
+
+beforeEach(async () => {
+  await db.delete(rateLimitHits)
+})
+
+async function actor(role: StaffRole) {
+  const [row] = await db.select({ id: staff.id, role: staff.role }).from(staff).where(eq(staff.email, EMAIL[role]))
+  return row!
+}
+
+/** Runs a Server Action as a signed-in staff member. */
+function as<T>(role: StaffRole, run: () => Promise<T>): Promise<T> {
+  return asBrowser(office[role]!, run)
+}
+
+function form(fields: Record<string, string>): FormData {
+  const data = new FormData()
+  for (const [name, value] of Object.entries(fields)) data.append(name, value)
+  return data
+}
+
+async function categoryId(slug: string) {
+  const [row] = await db.select({ id: categories.id }).from(categories).where(and(eq(categories.side, 'men'), eq(categories.slug, slug)))
+  return row!.id
+}
+
+async function productRow(slug: string) {
+  const [row] = await db.select().from(products).where(eq(products.slug, slug))
+  return row!
+}
+
+async function variantOf(slug: string, colour: string, size: string) {
+  const [row] = await db
+    .select({ id: variants.id, productId: variants.productId, colourId: variants.colourId })
+    .from(variants)
+    .innerJoin(products, eq(products.id, variants.productId))
+    .innerJoin(productColours, eq(productColours.id, variants.colourId))
+    .where(and(eq(products.slug, slug), eq(productColours.name, colour), eq(variants.size, size)))
+  return row!
+}
+
+/** The details form's fields for a shirt, with any changes. */
+async function detailsFields(changes: Record<string, string> = {}): Promise<Record<string, string>> {
+  return {
+    name: 'The Resort Shirt',
+    fabricLine: 'in cotton voile',
+    categoryId: String(await categoryId('cuban-collar-shirts')),
+    summary: 'A light half-sleeved shirt in cotton voile, with an open collar that lies flat.',
+    description: 'A light half-sleeved shirt in cotton voile.',
+    composition: '100% cotton',
+    countryOfOrigin: 'India',
+    styleCode: 'RS-601',
+    sizeSystem: 'shirt',
+    hsn: '62052000',
+    gstKind: 'apparel',
+    ...changes,
+  }
+}
+
+const checkoutDetails = {
+  mobile: '9876543210',
+  email: 'shopper@example.in',
+  whatsappUpdates: false,
+  newsletter: false,
+  address: { fullName: 'Asha Pillai', pin: '560001', line1: '22 Lavelle Road', line2: 'Ashok Nagar', city: 'Bengaluru', stateCode: '29' },
+  billingSame: true,
+  deliveryMethod: 'standard',
+  payment: { method: 'cod' },
+}
+
+/* ───────────────────────── Sizes ───────────────────────── */
+
+describe('a size is named wherever a customer meets it', () => {
+  it('refuses One size for a product with several sizes, adding it or editing it', async () => {
+    const added = await as('manager', async () =>
+      createProductAction(null, form({ ...(await detailsFields({ sizeSystem: 'one-size' })), slug: 'the-several-shirt', price: '1,149', colourName: 'Sky', colourHex: '#bfd3e6', sizes: 'S, M, L' })),
+    )
+    expect(added).toMatchObject({ ok: false, fieldErrors: { sizeSystem: 'This product has 3 sizes. Choose Shirt sizes or T-shirt sizes.' } })
+
+    const fields = await detailsFields({ name: 'The Oxford Shirt', categoryId: String(await categoryId('oxford-shirts')), styleCode: 'OX-101', sizeSystem: 'one-size' })
+    const edited = await as('manager', () => updateDetailsAction(null, form({ ...fields, product: 'the-oxford-shirt' })))
+    expect(edited).toMatchObject({ ok: false, fieldErrors: { sizeSystem: 'This product has 6 sizes. Choose Shirt sizes or T-shirt sizes.' } })
+    expect((await productRow('the-oxford-shirt')).sizeSystem).toBe('shirt')
+
+    // One size is still for a product with a single size, and a second one is not added to it.
+    const single = await as('manager', async () =>
+      createProductAction(null, form({ ...(await detailsFields({ name: 'The Scarf', sizeSystem: 'one-size', styleCode: 'SC-1' })), slug: 'the-scarf', price: '499', colourName: 'Sky', colourHex: '#bfd3e6', sizes: 'One size' })),
+    )
+    expect(single).toMatchObject({ ok: true })
+    expect(await addSize(await actor('manager'), 'the-scarf', 'L')).toMatchObject({ ok: false, message: expect.stringContaining('This product is sold in one size.') })
+  })
+
+  it('writes the size chosen on the bag and the order for a product stored as one size with several', async () => {
+    await db.update(products).set({ sizeSystem: 'one-size' }).where(eq(products.slug, 'the-oxford-shirt'))
+    try {
+      expect((await getProduct('the-oxford-shirt'))!.sizeSystem).toBe('shirt')
+      const shopper = newBrowser()
+      const m = await variantOf('the-oxford-shirt', 'White', 'M')
+      const number = await asBrowser(shopper, async () => {
+        await addToBag(m.id)
+        expect((await getCart())!.lines[0]!.sizeLabel).toBe('Size M (40)')
+        const placed = await placeOrder(checkoutDetails)
+        if (!placed.ok) throw new Error(placed.message)
+        return placed.orderNumber
+      })
+      const [line] = await db.select({ sizeLabel: orderLines.sizeLabel }).from(orderLines).innerJoin(orders, eq(orders.id, orderLines.orderId)).where(eq(orders.number, number))
+      expect(line!.sizeLabel).toBe('Size M (40)')
+    } finally {
+      await db.update(products).set({ sizeSystem: 'shirt' }).where(eq(products.slug, 'the-oxford-shirt'))
+    }
+  })
+
+  it('takes an Indian size changed in the size charts to the bag and the wishlist, and leaves orders as they were placed', async () => {
+    const shopper = newBrowser()
+    const m = await variantOf('the-oxford-shirt', 'White', 'M')
+    const number = await asBrowser(shopper, async () => {
+      await addToBag(m.id)
+      const placed = await placeOrder(checkoutDetails)
+      if (!placed.ok) throw new Error(placed.message)
+      await addToBag(m.id)
+      await addToWishlist(m.productId, { colourId: m.colourId, size: 'M' })
+      return placed.orderNumber
+    })
+    const before = await readDocument('size-charts')
+    const charts = structuredClone(before.value) as SizeCharts
+    charts.shirts[1]!.chestIn = 39
+    const save = (value: SizeCharts, version: number) => as('manager', () => saveDocumentAction(null, form({ key: 'size-charts', version: String(version), value: JSON.stringify(value) })))
+    expect(await save(charts, before.info.version)).toMatchObject({ ok: true })
+    try {
+      await asBrowser(shopper, async () => {
+        expect((await getCart())!.lines[0]!.sizeLabel).toBe('Size M (39)')
+        expect((await getWishlistView()).pieces[0]!.sizes.find((s) => s.size === 'M')).toMatchObject({ indian: 39 })
+      })
+      const [line] = await db.select({ sizeLabel: orderLines.sizeLabel }).from(orderLines).innerJoin(orders, eq(orders.id, orderLines.orderId)).where(eq(orders.number, number))
+      expect(line!.sizeLabel).toBe('Size M (40)')
+    } finally {
+      expect(await save(before.value as SizeCharts, before.info.version + 1)).toMatchObject({ ok: true })
+    }
+  })
+})

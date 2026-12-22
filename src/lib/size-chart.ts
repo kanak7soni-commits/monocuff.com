@@ -58,6 +58,22 @@ export function chartSizes(system: SizeSystem, charts: BodyCharts = STARTING_BOD
 
 const chartRow = (system: SizeSystem, size: string, charts: BodyCharts) => chartRows(system, charts).find((row) => row.size === size)
 
+/** The Indian size of a size, the chest in inches it is named for, from the live chart; null when the chart does not have the size. */
+export function indianSize(system: SizeSystem, size: string, charts: BodyCharts): number | null {
+  return chartRow(system, size, charts)?.chestIn ?? null
+}
+
+/**
+ * How a chosen size reads in the bag, on orders and in returns: "Size M (40)", "Size 4XL" for a size
+ * the chart does not have, "One size". The number is the live chart's (Catalogue, Size guide); an
+ * order keeps the words it was placed with (`order_lines.size_label`).
+ */
+export function sizeLabel(system: SizeSystem, size: string, charts: BodyCharts): string {
+  if (system === 'one-size' || /^one size$/i.test(size)) return 'One size'
+  const indian = indianSize(system, size, charts)
+  return indian ? `Size ${size} (${indian})` : `Size ${size}`
+}
+
 /** The measurements staff added to a system's chart, with each size's value in centimetres. */
 function addedMeasurements(system: SizeSystem, charts: BodyCharts): { label: string; cmBySize: Record<string, number> }[] {
   const key = CHART_OF[system]

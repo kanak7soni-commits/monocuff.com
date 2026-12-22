@@ -13,7 +13,6 @@ import { formatINR } from '@/lib/money'
 import { REPLACED_BY_NEW_ORDER } from '@/lib/order-summary'
 import { totals } from '@/lib/pricing'
 import { shopRules, type ShopRules } from '@/lib/shop-rules'
-import { sizeLabel } from '@/lib/sizes'
 import { stateByCode } from '@/lib/states'
 import { unavailableRefusal } from '@/lib/no-longer-available'
 import { sellableSides } from '@/lib/sides'
@@ -254,7 +253,7 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
   const options = deliveryOptions(pinInfo.pin, pinInfo.state.code, now, rules)
   const chosen = options.find((o) => o.method === input.deliveryMethod) ?? options[0]!
   const productRows = await db
-    .select({ id: products.id, gstRule: products.gstRule, hsn: products.hsn, sizeSystem: products.sizeSystem })
+    .select({ id: products.id, gstRule: products.gstRule, hsn: products.hsn })
     .from(products)
     .where(inArray(products.id, cart.lines.map((l) => l.productId)))
   const productById = new Map(productRows.map((p) => [p.id, p]))
@@ -404,7 +403,7 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
           fabricLine: l.fabricLine,
           colourName: l.colourName,
           size: l.size,
-          sizeLabel: sizeLabel(p.sizeSystem, l.size),
+          sizeLabel: l.sizeLabel,
           imageSrc: l.image.src,
           imageAlt: l.image.alt,
           unitPrice: l.unitPrice,

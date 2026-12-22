@@ -59,7 +59,7 @@ export function valuesFor(product: OfficeProduct): ProductFormValues {
     manufactureMonth: d.manufactureMonth ?? '',
     importMonth: d.importMonth ?? '',
     styleCode: d.styleCode,
-    sizeSystem: asSizeSystem(product.sizeSystem),
+    sizeSystem: asSizeSystem(product.sizeSystem, product.sizes.length),
     fit: d.fit ?? '',
     guideNote: d.guideNote ?? '',
     modelHeight: d.model ? String(d.model.heightCm) : '',

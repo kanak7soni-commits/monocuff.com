@@ -288,7 +288,7 @@ async function productIn(slug: string, ...key: ScopeKey): Promise<ProductData | 
     mrp: p.compareAtPrice ?? p.price,
     gstRule: p.gstRule,
     hsn: p.hsn,
-    sizeSystem: asSizeSystem(p.sizeSystem),
+    sizeSystem: asSizeSystem(p.sizeSystem, new Set(variantRows.map((v) => v.size)).size),
     summary: p.summary,
     details: p.details,
     label: p.label,

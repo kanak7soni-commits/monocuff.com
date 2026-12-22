@@ -145,7 +145,7 @@ async function listingItemsIn(side: Side, kind: CollectionKind, slug: string, st
     isNew: r.isNew,
     sort: r.sort,
     createdAt: r.createdAt.getTime(),
-    sizeSystem: asSizeSystem(r.sizeSystem),
+    sizeSystem: asSizeSystem(r.sizeSystem, new Set(variantRows.filter((v) => v.productId === r.id).map((v) => v.size)).size),
     fabric: fabricOf(r.fabricSlug && r.fabricName ? { slug: r.fabricSlug, name: r.fabricName } : null, r.fabricLine),
     colours: colourRows
       .filter((c) => c.productId === r.id)

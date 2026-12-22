@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import { PRODUCTS } from '@/server/data/catalogue'
-import { recommendSize, lengthNote, measurePointNote } from '@/lib/size-chart'
+import { recommendSize, lengthNote, measurePointNote, STARTING_BODY_CHARTS } from '@/lib/size-chart'
 import {
   careLabelLines,
   careSummary,
@@ -245,12 +245,16 @@ describe('the Legal Metrology declarations beside the net quantity', () => {
   })
 
   it('declares the sizes sold, each with its chest size in inches', () => {
-    expect(sizesDeclaration('shirt', ['S', 'M', 'L', 'XL', 'XXL', '3XL'])).toBe('S (38), M (40), L (42), XL (44), XXL (46) and 3XL (48). The number in brackets is the chest size in inches.')
-    expect(sizesDeclaration('shirt', ['M'])).toBe('M (40). The number in brackets is the chest size in inches.')
+    expect(sizesDeclaration('shirt', ['S', 'M', 'L', 'XL', 'XXL', '3XL'], STARTING_BODY_CHARTS)).toBe('S (38), M (40), L (42), XL (44), XXL (46) and 3XL (48). The number in brackets is the chest size in inches.')
+    expect(sizesDeclaration('shirt', ['M'], STARTING_BODY_CHARTS)).toBe('M (40). The number in brackets is the chest size in inches.')
     // A size staff add later reads by its name alone.
-    expect(sizesDeclaration('shirt', ['M', '4XL'])).toBe('M (40) and 4XL. The number in brackets is the chest size in inches.')
-    expect(sizesDeclaration('shirt', ['4XL'])).toBe('4XL')
-    expect(sizesDeclaration('one-size', [])).toBe('One size')
+    expect(sizesDeclaration('shirt', ['M', '4XL'], STARTING_BODY_CHARTS)).toBe('M (40) and 4XL. The number in brackets is the chest size in inches.')
+    expect(sizesDeclaration('shirt', ['4XL'], STARTING_BODY_CHARTS)).toBe('4XL')
+    // The numbers are the live chart's: an Indian size staff change is declared at once.
+    const charts = { ...STARTING_BODY_CHARTS, shirts: STARTING_BODY_CHARTS.shirts.map((row) => (row.size === 'M' ? { ...row, chestIn: 39 } : row)) }
+    expect(sizesDeclaration('shirt', ['S', 'M'], charts)).toBe('S (38) and M (39). The number in brackets is the chest size in inches.')
+    expect(sizesDeclaration('t-shirt', ['S', 'M'], charts)).toBe('S (38) and M (40). The number in brackets is the chest size in inches.')
+    expect(sizesDeclaration('one-size', [], STARTING_BODY_CHARTS)).toBe('One size')
   })
 })
 
