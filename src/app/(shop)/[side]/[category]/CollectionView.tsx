@@ -8,6 +8,7 @@ import { getListingItems, type Collection } from '@/server/listing'
 import { Breadcrumbs } from '@/ui/Breadcrumbs'
 import { InlineText } from '@/ui/ContentPage/Blocks'
 import { JsonLd } from '@/ui/JsonLd'
+import { Typeset } from '@/ui/Typeset'
 import { CollectionResults, EmptyCollection, LookRow, ResultsSkeleton, ViewCount, type RenderLook } from './CollectionParts'
 import styles from './collection.module.css'
 
@@ -46,7 +47,9 @@ export async function CollectionView({ collection, words, settings, searchParams
 
       <header className={styles.header}>
         <div className={styles.heading}>
-          <h1 className={styles.title}>{collection.name}</h1>
+          <h1 className={styles.title}>
+            <Typeset text={collection.name} />
+          </h1>
           <p className={styles.count}>
             {items.length === 0 ? (
               itemCount(0)

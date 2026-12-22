@@ -4,6 +4,7 @@ import { coverSizes } from '@/lib/images'
 import { cardImageSizes, cardLabel, colourSummary } from '@/lib/product-display'
 import type { ProductCardData } from '@/server/catalog'
 import { Price } from '@/ui/Price'
+import { Typeset } from '@/ui/Typeset'
 import { WishlistButton } from '@/ui/WishlistButton'
 import { WovenLabel } from '@/ui/WovenLabel'
 import styles from './ProductCard.module.css'
@@ -107,7 +108,10 @@ export function ProductCard({
         ) : null}
         <span className={styles.title}>
           {kicker ? <span className={styles.kicker}>{kicker} </span> : null}
-          <span className={styles.name}>{product.name}</span> <span className={styles.fabric}>{product.fabricLine}</span>
+          <span className={styles.name}>
+            <Typeset text={product.name} />
+          </span>{' '}
+          <span className={styles.fabric}>{product.fabricLine}</span>
         </span>
         <span className={styles.meta}>
           <span className={styles.price}>

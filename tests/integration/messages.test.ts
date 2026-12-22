@@ -72,7 +72,7 @@ async function withLimits(limits: { upiMaxPerTransaction: number; codMaxOrder: n
 }
 
 /** How every email ends (src/server/messages.ts signOff): customer care's telephone, hours and address, then who wrote it. */
-const SIGN_OFF = 'If you have a question, call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST), or write to care@stitchford.com.\n\nStitchford customer care'
+const SIGN_OFF = 'If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.\n\nStitchford customer care'
 
 /** Rules every message follows (design/DESIGN.md §12–13). */
 function expectHouseStyle(text: string) {
@@ -108,9 +108,9 @@ describe('customer messages', () => {
     // The total and the fees in it (STITCHFORD.md §5); then help with size, with the return window from
     // the settings (15 days), and the sign-off.
     const confirmed =
-      'Thank you, Ananya. Your Stitchford order SF-0418 is confirmed (₹778, including ₹79 for delivery). It arrives Thursday 29 October. We will send the tracking number as soon as Delhivery collects your parcel.'
+      'Thank you, Ananya. Your Stitchford order SF-0418 is confirmed and will arrive on Thursday 29 October. The total is ₹778, including ₹79 for delivery. We will send your tracking number as soon as Delhivery collects your parcel.'
     expect(email.body).toBe(
-      [confirmed, 'If a shirt does not fit, you can exchange it for another size or return it within 15 days of delivery. Both are free, with doorstep pickup.', SIGN_OFF].join('\n\n'),
+      [confirmed, 'If an item does not fit, you can exchange it for another size or return it within 15 days of delivery. Both are free, with doorstep pickup.', SIGN_OFF].join('\n\n'),
     )
     // WhatsApp and SMS keep to the order itself.
     expect(whatsapp.channel).toBe('whatsapp')
@@ -148,7 +148,7 @@ describe('customer messages', () => {
     await sendReturnScheduled({ mobile: '+919820041873', email: 'ananya.rao@gmail.com', returnNumber: 'RT-0120', pickup: 'Friday 30 October' })
     const sms = await latest('+919820041873', 'return-scheduled')
     expect(sms.body).toBe(
-      'Your Stitchford return RT-0120 is booked. A courier will collect it on Friday 30 October, between 10 am and 6 pm. Please pack each item in its original bag with the tags attached.',
+      'Your Stitchford return RT-0120 is booked. The courier will collect your parcel on Friday 30 October, between 10 am and 6 pm. Please pack each item in its original bag with all tags attached.',
     )
     expectHouseStyle(sms.body)
   })
@@ -169,7 +169,7 @@ describe('customer messages', () => {
     const sms = await latest('+919900012345', 'order-confirmed')
     expect(sms.channel).toBe('sms')
     expect(sms.body).toBe(
-      'Thank you, Meera. Your Stitchford order SF-0419 is confirmed. It arrives Friday 30 October; please keep ₹1,198 ready in cash for the courier (including ₹49 for cash on delivery, with free delivery). We will send the tracking number as soon as Delhivery collects your parcel.',
+      'Thank you, Meera. Your Stitchford order SF-0419 is confirmed and will arrive on Friday 30 October. Please keep ₹1,198 ready in cash for the courier (including ₹49 for cash on delivery, with free delivery). We will send your tracking number as soon as Delhivery collects your parcel.',
     )
     expectHouseStyle(sms.body)
   })
@@ -186,7 +186,7 @@ describe('customer messages', () => {
     const email = await latest('ananya.rao@gmail.com', 'return-scheduled')
     expect(email.subject).toBe('Your exchange RT-0121 is booked')
     expect(email.body).toBe(
-      `Your Stitchford exchange RT-0121 is booked. A courier will collect it on Friday 30 October, between 10 am and 6 pm, and hand over size M at the same visit. Please pack each item in its original bag with the tags attached.\n\n${SIGN_OFF}`,
+      `Your Stitchford exchange RT-0121 is booked. The courier will collect your parcel on Friday 30 October, between 10 am and 6 pm, and deliver size M at the same time. Please pack each item in its original bag with all tags attached.\n\n${SIGN_OFF}`,
     )
     expectHouseStyle(email.body)
 
@@ -201,7 +201,7 @@ describe('customer messages', () => {
     })
     const sms = await latest('+919820041873', 'return-scheduled')
     expect(sms.body).toBe(
-      'Your Stitchford return RT-0122 is booked. A courier will collect it on Saturday 31 October, between 10 am and 6 pm, and hand over the new sizes at the same visit. Please pack each item in its original bag with the tags attached.',
+      'Your Stitchford return RT-0122 is booked. The courier will collect your parcel on Saturday 31 October, between 10 am and 6 pm, and deliver your new sizes at the same time. Please pack each item in its original bag with all tags attached.',
     )
   })
 
@@ -210,8 +210,8 @@ describe('customer messages', () => {
     expect(await notifyMeAction(sky, 'ananya.rao@gmail.com')).toMatchObject({ ok: true })
     const email = await latest('ananya.rao@gmail.com', 'notify-me')
     expect(email.channel).toBe('email')
-    expect(email.subject).toBe('The Oxford Shirt in Sky, size L')
-    expect(email.body).toBe(`Thank you for asking about the Oxford Shirt in Sky, size L. Stitchford will let you know once, as soon as it is back in stock.\n\n${SIGN_OFF}`)
+    expect(email.subject).toBe('Your back-in-stock request for the Oxford Shirt in Sky, size L')
+    expect(email.body).toBe(`Thank you for your request. We will notify you when the Oxford Shirt in Sky, size L, is back in stock at Stitchford.\n\n${SIGN_OFF}`)
     expectHouseStyle(email.body)
 
     // One colour only: the colour would add nothing. A mobile number gets an SMS.
@@ -220,7 +220,7 @@ describe('customer messages', () => {
     const sms = await latest('+919820041873', 'notify-me')
     expect(sms.channel).toBe('sms')
     expect(sms.subject).toBeNull()
-    expect(sms.body).toBe('Thank you for asking about the White Poplin Shirt, size M. Stitchford will let you know once, as soon as it is back in stock.')
+    expect(sms.body).toBe('Thank you for your request. We will notify you when the White Poplin Shirt, size M, is back in stock at Stitchford.')
   })
 
   it('asks for a contact it can use', async () => {

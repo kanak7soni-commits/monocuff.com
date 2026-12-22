@@ -203,7 +203,7 @@ export function PageEditor(props: PageEditorProps) {
             </div>
 
             <div className={styles.group}>
-              <WordsField id={`${uid}title`} name="title" label="Title" hint="Shown as the page heading and in the browser tab." value={value.title} onChange={(title) => set({ title })} error={errors.title} max={80} serif />
+              <WordsField id={`${uid}title`} name="title" label="Title" hint="Shown as the page heading and in the browser tab." value={value.title} onChange={(title) => set({ title })} error={errors.title} max={80} />
             </div>
 
             <div className={styles.group}>

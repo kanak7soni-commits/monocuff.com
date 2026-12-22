@@ -198,12 +198,11 @@ export function HomeEditor(props: HomeEditorProps) {
                 id={`${uid}hero-title`}
                 name="heroTitle"
                 label="Photograph caption"
-                hint="What the photograph shows, for example The Oxford Shirt in sky. Prices cannot be used in this field."
+                hint="What the photograph shows, for example The Oxford Shirt in sky."
                 value={value.heroTitle}
                 onChange={(heroTitle) => set({ heroTitle })}
                 error={errors.heroTitle}
                 max={100}
-                serif
               />
               <ProductPicker
                 legend="Shop the look"
@@ -232,10 +231,10 @@ export function HomeEditor(props: HomeEditorProps) {
                 max={30}
                 optional
               />
-              <WordsField id={`${uid}headline-text`} name="headline.text" label="Headline" hint="Prices cannot be used in this field." value={value.headline.text} onChange={(text) => set({ headline: { ...value.headline, text } })} error={errors['headline.text']} max={60} serif />
+              <WordsField id={`${uid}headline-text`} name="headline.text" label="Headline" value={value.headline.text} onChange={(text) => set({ headline: { ...value.headline, text } })} error={errors['headline.text']} max={60} />
               <ChalkChoice text={value.headline.text} value={value.headline.chalk} onChange={(chalk) => set({ headline: { ...value.headline, chalk } })} error={errors['headline.chalk']} disabled={Boolean(readOnly)} />
               <HeadlinePreview text={value.headline.text} chalk={value.headline.chalk} />
-              <WordsField id={`${uid}intro`} name="intro" label="Paragraph" hint="Prices cannot be used in this field." value={value.intro} onChange={(intro) => set({ intro })} error={errors.intro} multiline rows={4} max={600} serif />
+              <WordsField id={`${uid}intro`} name="intro" label="Paragraph" value={value.intro} onChange={(intro) => set({ intro })} error={errors.intro} multiline rows={4} max={600} />
               <OneSideDisclosure side={side} what="paragraph" written={Boolean(value.introOneSide?.[side])} problem={Boolean(errors[`introOneSide.${side}`])}>
                 <WordsField
                   id={`${uid}intro-one`}
@@ -248,7 +247,6 @@ export function HomeEditor(props: HomeEditorProps) {
                   multiline
                   rows={4}
                   max={600}
-                  serif
                   optional
                 />
               </OneSideDisclosure>

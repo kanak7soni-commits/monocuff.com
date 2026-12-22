@@ -79,7 +79,7 @@ describe('journal labels', () => {
 
 describe('fabric facts', () => {
   it('reads as on the Home board', () => {
-    expect(fabricFacts({ origin: 'Ahmedabad, Gujarat', weight: '140 g per square metre' })).toBe('Ahmedabad, Gujarat. 140 g per square metre')
+    expect(fabricFacts({ origin: 'Ahmedabad, Gujarat', weight: '140 g per square metre' })).toBe('Ahmedabad, Gujarat. 140\u00a0g per square metre')
     expect(fabricFacts({ origin: 'Erode, Tamil Nadu', weight: null })).toBe('Erode, Tamil Nadu')
     expect(itemCount(1)).toBe('1 item')
     expect(itemCount(6)).toBe('6 items')
@@ -102,7 +102,7 @@ describe('fabric facts', () => {
     const none = render(h(FabricCard, { fabric: { ...linen, count: 0 } }))
     expect(none).not.toContain('Linen shirts')
     expect(none).not.toContain('items')
-    expect(none).toContain('Bhilwara, Rajasthan. 150 g per square metre')
+    expect(none).toContain('Bhilwara, Rajasthan. 150\u00a0g per square metre')
   })
 })
 

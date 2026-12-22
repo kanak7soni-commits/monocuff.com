@@ -159,7 +159,7 @@ export function CollectionEditor(props: CollectionEditorProps) {
                 <>
                   <div className={styles.pair}>
                     <WordsField id={`${uid}eyebrow`} name={`${at}.eyebrow`} label="Label above the title" hint="For example the season, inserted as a fact." value={row.eyebrow} onChange={(eyebrow) => setRow({ eyebrow })} error={errors[`${at}.eyebrow`]} max={40} />
-                    <WordsField id={`${uid}look-title`} name={`${at}.title`} label="Title" hint="Prices cannot be used in this field." value={row.title} onChange={(title) => setRow({ title })} error={errors[`${at}.title`]} max={60} serif />
+                    <WordsField id={`${uid}look-title`} name={`${at}.title`} label="Title" value={row.title} onChange={(title) => setRow({ title })} error={errors[`${at}.title`]} max={60} />
                   </div>
                   <WordsField id={`${uid}caption`} name={`${at}.caption`} label="Caption" hint="What the photograph shows. The model’s height and size are added when all the products were worn in one size." value={row.caption} onChange={(caption) => setRow({ caption })} error={errors[`${at}.caption`]} max={160} />
                   <ProductPicker

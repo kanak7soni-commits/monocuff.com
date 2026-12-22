@@ -57,7 +57,8 @@ describe('a database loaded while the shop was called monocuff', () => {
         for (const statement of statements) await tx.execute(sql.raw(statement))
       })
       const store = await document('settings.store')
-      expect(store.published, `run ${run}`).toEqual(now.store.published)
+      // The wordmark was the name as written; the drawn one, in small letters, came later (migration 0016).
+      expect(store.published, `run ${run}`).toEqual({ ...(now.store.published as object), wordmark: 'Stitchford' })
       expect(store.draft).toMatchObject({ name: 'Stitchford', titleLine: 'shirts from Stitchford' })
       expect((await document('settings.contact')).published).toEqual(now.contact.published)
       // The shop's own address changes; a page on another site keeps the address it has.

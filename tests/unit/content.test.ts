@@ -444,20 +444,6 @@ describe('copy rules', () => {
     }
   })
 
-  it('never puts an amount in the house face', () => {
-    // Titles, headings, quotes and all journal text are set in the house face; every ₹ is set in the shop face.
-    const serif = [
-      ...contentPages.flatMap((p) => [
-        p.title,
-        ...p.blocks.flatMap((b) => (b.type === 'h2' || b.type === 'h3' || b.type === 'quote' ? blockStrings(b) : [])),
-      ]),
-      ...journalStories.flatMap(storyStrings),
-      journalIndex.title,
-      journalIndex.intro,
-    ]
-    for (const t of serif) expect(t, t).not.toContain('₹')
-  })
-
   it('writes amounts with Indian digit grouping', () => {
     for (const s of sources) {
       for (const t of s.strings) {

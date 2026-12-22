@@ -5,6 +5,7 @@ import { formatFullDate } from '@/lib/dates'
 import type { SizeCharts } from '@/lib/site/size-charts'
 import type { ProductCardData } from '@/server/catalog'
 import { Button } from '@/ui/Button'
+import { Typeset } from '@/ui/Typeset'
 import { ContentBlocks, InlineText } from './Blocks'
 import styles from './ContentPage.module.css'
 
@@ -84,7 +85,9 @@ export function ContentPage({ page, section = null, products, sizeCharts, childr
     <ol className={styles.tocList}>
       {toc.map((item) => (
         <li key={item.id}>
-          <a href={`#${item.id}`}>{item.text}</a>
+          <a href={`#${item.id}`}>
+            <Typeset text={item.text} />
+          </a>
         </li>
       ))}
     </ol>
@@ -94,7 +97,9 @@ export function ContentPage({ page, section = null, products, sizeCharts, childr
     <div className={`page-width ${styles.page}`}>
       <header className={styles.header}>
         {section ? <p className={styles.kicker}>{section.title}</p> : null}
-        <h1 className={styles.title}>{page.title}</h1>
+        <h1 className={styles.title}>
+          <Typeset text={page.title} />
+        </h1>
         {page.intro ? (
           <p className={styles.intro}>
             <InlineText text={page.intro} />

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import type { GarmentMeasurement } from '@/lib/size-chart'
+import { Measure } from '@/ui/Typeset/Measure'
 import styles from './ProductGallery.module.css'
 
 export interface MeasurementsPanelProps {
@@ -27,7 +28,7 @@ export function MeasurementsPanel({ size, measurements, action }: MeasurementsPa
             <dt className={styles.measurePoint}>{m.point}</dt>
             <dd>{m.label}</dd>
             <dd className={styles.measureValue}>
-              <span className="num">{m.bySize[size]}</span> cm
+              <Measure value={m.bySize[size]} /> cm
             </dd>
           </div>
         ))}

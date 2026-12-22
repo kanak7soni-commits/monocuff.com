@@ -247,7 +247,7 @@ describe('a double click on Request return', () => {
       return Promise.all([requestReturn(request, now), requestReturn(request, now)])
     })
     expect(results.filter((r) => r.ok)).toHaveLength(1)
-    expect(results.find((r) => !r.ok)).toEqual({ ok: false, message: 'One of the items can no longer be returned.' })
+    expect(results.find((r) => !r.ok)).toEqual({ ok: false, message: 'One of the items can no longer be returned. Please reload the page and try again.' })
     const booked = results.flatMap((r) => (r.ok ? [r.returnNumber] : []))
     const [made] = await db.select({ n: count() }).from(returns).where(inArray(returns.number, booked))
     expect(made!.n).toBe(1)

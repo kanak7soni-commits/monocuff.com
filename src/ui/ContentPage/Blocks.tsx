@@ -11,6 +11,7 @@ import { Accordion } from '@/ui/Accordion'
 import { Button } from '@/ui/Button'
 import { Notice } from '@/ui/Notice'
 import { Price } from '@/ui/Price'
+import { Typeset } from '@/ui/Typeset'
 import styles from './Blocks.module.css'
 
 /* ───────────────────────── Inline text ───────────────────────── */
@@ -30,14 +31,14 @@ export function InlineText({ text }: InlineTextProps) {
     <>
       {parseInline(text).map((run, index) =>
         run.kind === 'text' || !linkKind(run.href) ? (
-          <Fragment key={index}>{run.text}</Fragment>
+          <Typeset key={index} text={run.text} />
         ) : isSitePath(run.href) ? (
           <Link key={index} href={run.href}>
-            {run.text}
+            <Typeset text={run.text} />
           </Link>
         ) : (
           <a key={index} href={run.href}>
-            {run.text}
+            <Typeset text={run.text} />
           </a>
         ),
       )}
@@ -191,13 +192,13 @@ function BlockView({ block, variant, products, lede = false, uneven = false, eag
     case 'h2':
       return (
         <h2 id={block.id} className={styles.h2}>
-          {block.text}
+          <Typeset text={block.text} />
         </h2>
       )
     case 'h3':
       return (
         <h3 id={block.id} className={styles.h3}>
-          {block.text}
+          <Typeset text={block.text} />
         </h3>
       )
     case 'list': {
@@ -290,12 +291,12 @@ function BlockView({ block, variant, products, lede = false, uneven = false, eag
               {quoteLines(block.text).map((line, i) => (
                 <Fragment key={i}>
                   {i > 0 ? <br /> : null}
-                  {line}
+                  <Typeset text={line} />
                 </Fragment>
               ))}
             </p>
           </blockquote>
-          {block.cite ? <figcaption className={styles.cite}>{block.cite}</figcaption> : null}
+          {block.cite ? <figcaption className={styles.cite}><Typeset text={block.cite} /></figcaption> : null}
         </figure>
       )
     case 'product': {
@@ -426,9 +427,13 @@ export function FigureView({ figure, sizes, className, preload = false, eager = 
       </div>
       {figure.title || caption ? (
         <figcaption className={styles.figcaption}>
-          {figure.title ? <i className={styles.figureTitle}>{figure.title}</i> : null}
+          {figure.title ? (
+            <i className={styles.figureTitle}>
+              <Typeset text={figure.title} />
+            </i>
+          ) : null}
           {figure.title && caption ? ' ' : null}
-          {caption}
+          {caption ? <Typeset text={caption} /> : null}
         </figcaption>
       ) : null}
     </figure>

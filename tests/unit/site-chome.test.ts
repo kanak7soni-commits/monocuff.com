@@ -110,13 +110,11 @@ describe('the stored home pages and collection words', () => {
       const free = factValues({ ...startingSettings, policies: { ...startingSettings.policies, ...change } })
       expect(resolveFacts(stored, free).delivery.text).toBe('Standard delivery is free on every order. Orders are dispatched on the next working day.')
     }
-    // Every word of it is checked before saving: the title and the rows' names are in the house face;
-    // the rows' lines, size assistance and the link in the shop face, so the lines can state amounts.
+    // Every word of it is checked before saving, and any of them may state an amount.
     const fields = homeBandsFields(startingDocument('home.bands')).filter((f) => f.path.startsWith('services.'))
     expect(fields.map((f) => f.path)).toEqual(['services.title', 'services.sentence', 'services.whatsappLink', 'services.delivery.name', 'services.delivery.text', 'services.returns.name', 'services.returns.text'])
-    expect(fields.filter((f) => f.face === 'serif').map((f) => f.path)).toEqual(['services.title', 'services.delivery.name', 'services.returns.name'])
     const amount = { ...stored, title: 'Delivery from {{deliveryFee}}' }
-    expect(problemsByField(checkCopy(homeBandsFields({ ...startingDocument('home.bands'), services: amount }), { facts: startingFacts }))['services.title']).toMatch(/Prices cannot be used in this field/)
+    expect(problemsByField(checkCopy(homeBandsFields({ ...startingDocument('home.bands'), services: amount }), { facts: startingFacts }))).toEqual({})
     // A value stored before the returns row was editable still parses, and the office fills the row in.
     const older = homeBandsSchema.parse({ services: { title: 'Our services', sentence: stored.sentence, whatsappLink: stored.whatsappLink, delivery: stored.delivery } })
     expect(older.services?.returns).toBeUndefined()
@@ -131,10 +129,9 @@ describe('the stored home pages and collection words', () => {
     expect(MAKING_BAND.facts[0]!.text).toBe('Breathable cotton and cotton-linen, chosen for the Indian climate.')
     expect(MAKING_BAND.facts[1]!.text).toContain('S to 3XL')
     for (const product of PRODUCTS) expect(product.details.composition, product.slug).toMatch(/^(100% cotton|\d+% linen, \d+% cotton), /)
-    // Every word is in the house face: no amounts.
+    // Every word is checked before saving.
     const fields = homeBandsFields(startingDocument('home.bands')).filter((f) => f.path.startsWith('making.'))
     expect(fields.length).toBe(7)
-    expect(fields.every((f) => f.face === 'serif')).toBe(true)
     // One to three facts.
     expect(homeBandsSchema.safeParse({ making: { ...MAKING_BAND, facts: [] } }).error?.issues[0]?.message).toBe('Add at least one point.')
     expect(homeBandsSchema.safeParse({ making: { ...MAKING_BAND, facts: [...MAKING_BAND.facts, MAKING_BAND.facts[0]] } }).error?.issues[0]?.message).toBe('Add up to three points.')
@@ -187,8 +184,8 @@ describe('the stored home pages and collection words', () => {
     expect(parsed.label).toBeUndefined()
     expect(parsed.fabric).toBeUndefined()
     expect(homeDocumentSchema.safeParse({ ...older, label: 'A neck label far longer than thirty letters' }).success).toBe(false)
-    // The label is in the shop face, checked like every word.
-    expect(homeFields(homeDocumentSchema.parse(startingDocument('home.men'))).find((f) => f.path === 'label')).toMatchObject({ face: 'shop', text: 'Made in India' })
+    // The label is checked like every word.
+    expect(homeFields(homeDocumentSchema.parse(startingDocument('home.men'))).find((f) => f.path === 'label')).toMatchObject({ kind: 'text', text: 'Made in India' })
   })
 
   it('refuse a piece or a story twice, a fifth story, and a second shop-the-look row for one collection', () => {
@@ -381,7 +378,7 @@ describe('the collection words', () => {
 
 describe('a collection’s editor', () => {
   it('names each field in its notes as staff read it, never by its place in the stored words', () => {
-    const notes = checkCopy([{ path: 'introductions.women/oxford-shirts', text: 'Click here for shirts!', kind: 'text', face: 'shop' }, { path: 'lookRows.0.caption', text: 'Worn together!', kind: 'text', face: 'shop' }], { facts: startingFacts }).notes
+    const notes = checkCopy([{ path: 'introductions.women/oxford-shirts', text: 'Click here for shirts!', kind: 'text' }, { path: 'lookRows.0.caption', text: 'Worn together!', kind: 'text' }], { facts: startingFacts }).notes
     expect(notes.length).toBeGreaterThan(0)
     for (const note of notes) expect(collectionFieldLabel(note.path)).not.toMatch(/introductions\.|lookRows\./)
     expect(collectionFieldLabel('introductions.women/oxford-shirts')).toBe('Introduction')

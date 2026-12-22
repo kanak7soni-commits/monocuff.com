@@ -91,7 +91,6 @@ export function SectionForm({ block, index, blocks, update, errors, id, anchorFo
             onChange={(text) => update({ ...block, text, ...(anchorFollows ? { id: text.trim() ? anchorFor(text, taken) : '' } : {}) } as Block)}
             error={err('text')}
             max={80}
-            serif
           />
           <Field
             id={`${id}-anchor`}
@@ -139,7 +138,6 @@ export function SectionForm({ block, index, blocks, update, errors, id, anchorFo
             multiline
             rows={3}
             max={300}
-            serif
           />
           <WordsField
             id={`${id}-cite`}
@@ -512,10 +510,10 @@ function wordingsFor(block: Block, path: string, errors: Readonly<Record<string,
       ]
     case 'h2':
     case 'h3':
-      return [{ label: 'the heading', value: block.oneSide, onChange: (oneSide) => update({ ...block, oneSide } as Block), path: `${path}.oneSide`, errors: e('oneSide'), max: 80, serif: true }]
+      return [{ label: 'the heading', value: block.oneSide, onChange: (oneSide) => update({ ...block, oneSide } as Block), path: `${path}.oneSide`, errors: e('oneSide'), max: 80 }]
     case 'quote':
       return [
-        { label: 'the quotation', value: block.oneSide, onChange: (oneSide) => update({ ...block, oneSide }), path: `${path}.oneSide`, errors: e('oneSide'), multiline: true, max: 300, serif: true },
+        { label: 'the quotation', value: block.oneSide, onChange: (oneSide) => update({ ...block, oneSide }), path: `${path}.oneSide`, errors: e('oneSide'), multiline: true, max: 300 },
       ]
     case 'image':
       return [
@@ -526,7 +524,6 @@ function wordingsFor(block: Block, path: string, errors: Readonly<Record<string,
           path: `${path}.titleOneSide`,
           errors: e('titleOneSide'),
           max: 80,
-          serif: true,
         },
         {
           label: 'the caption',
@@ -650,7 +647,6 @@ function FigureFields({
         onChange={(title) => onChange({ title: title || undefined })}
         error={errors.title}
         max={80}
-        serif
         optional
       />
       <WordsField

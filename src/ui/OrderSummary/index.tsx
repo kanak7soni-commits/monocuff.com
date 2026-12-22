@@ -4,6 +4,7 @@ import type { ReactNode } from 'react'
 import type { Paise } from '@/lib/money'
 import type { Totals } from '@/lib/pricing'
 import { Price } from '@/ui/Price'
+import { Typeset } from '@/ui/Typeset'
 import styles from './OrderSummary.module.css'
 
 /** One item in an order summary. A bag line (CartLineView) and an order line both fit it. */
@@ -174,7 +175,11 @@ export function OrderSummary<L extends SummaryLine>({
 /** A read-only item row: image, name, fabric, colour and size, quantity, line price. */
 function SummaryRow({ line }: { line: SummaryLine }) {
   const total = line.lineTotal ?? line.unitPrice * line.quantity
-  const name = <span className={styles.name}>{line.name}</span>
+  const name = (
+    <span className={styles.name}>
+      <Typeset text={line.name} />
+    </span>
+  )
   return (
     <div className={styles.line}>
       <Image src={line.image.src} alt={line.image.alt} width={64} height={80} sizes="64px" className={styles.image} />

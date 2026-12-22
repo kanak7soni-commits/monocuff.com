@@ -14,6 +14,7 @@ import { newThisWeekForm, searchCategoryForm } from '@/lib/rails'
 import { searchTerms, scopeForState } from '@/lib/sides'
 import { useOnlySide, useSide } from '@/ui/SideSwitch/side'
 import { Skeleton } from '@/ui/Skeleton'
+import { Typeset } from '@/ui/Typeset'
 import { WishlistButton } from '@/ui/WishlistButton'
 import { Wordmark } from '@/ui/Wordmark'
 import { closeSearch, openSearch, takeOpener, useSearchOpen } from './store'
@@ -605,7 +606,7 @@ function ResultCard({ product, words }: { product: ProductCardData; words: strin
       </div>
       <div className={styles.cardName}>
         <Link href={product.href} className={styles.cardLink}>
-          {product.name}
+          <Typeset text={product.name} />
         </Link>
         <span className={styles.cardFabric}>{highlight(product.fabricLine, words)}</span>
       </div>
@@ -622,7 +623,9 @@ function ResultRow({ product, words }: { product: ProductCardData; words: string
     <Link href={product.href} className={styles.resultRow}>
       <Image src={product.image.src} alt="" width={64} height={80} sizes="64px" className={styles.rowImage} />
       <span className={styles.rowText}>
-        <span className={styles.rowName}>{product.name}</span>
+        <span className={styles.rowName}>
+          <Typeset text={product.name} />
+        </span>
         <span className={styles.cardFabric}>{highlight(product.fabricLine, words)}</span>
       </span>
       <Price amount={product.price} was={product.priorPrice} size="sm" />

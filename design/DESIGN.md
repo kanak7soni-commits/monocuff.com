@@ -265,7 +265,7 @@ rule that sets a house size sets its weight and tracking beside it.
 
 - Sentence case everywhere. Capitals belong to neck (woven) labels only; the wordmark is lower case.
 - A product name is always two lines: **the name in roman, the fabric in italic** beneath it. For example, *The Oxford Shirt* / *in Oxford cotton*.
-- **Amounts are always set in Schibsted Grotesk.** Albert Sans has the rupee sign, but keeping every amount in one face keeps prices identical everywhere and the figure rules below true, and the serifs the office may choose instead have none. Never put an amount in a heading. Write "Your refund is on its way" and give the amount in body text.
+- **Amounts are always set in Schibsted Grotesk.** Albert Sans has the rupee sign, but keeping every amount in one face keeps prices identical everywhere and the figure rules below true, and the serifs the office may choose instead have none. An amount in the owner's own words (a title, a heading, a story) is set in it by itself (`Typeset`, src/ui/Typeset), so "Shirts from ₹699" may be a heading. The shop's own headings need none: write "Your refund has been issued" and give the amount in body text.
 - **Figures:**
   - Prices and totals use proportional lining figures, right-aligned in columns.
   - Tabular figures are used only on digit-only spans: sizes, quantities, measurements, order numbers, times.

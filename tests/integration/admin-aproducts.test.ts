@@ -701,7 +701,7 @@ describe('stock adjustments', () => {
       ['email', 'meera.iyer@example.in', 'The Striped Oxford in Green stripe, size L, is back in stock'],
     ])
     expect(messages[0]!.body).toBe(
-      'The Striped Oxford in Green stripe, size L, is back in stock at Stitchford. You can order it at http://localhost:3000/products/the-striped-oxford. As promised, this is the only message we will send about it.',
+      'The Striped Oxford in Green stripe, size L, is back in stock at Stitchford. You can now order it at http://localhost:3000/products/the-striped-oxford',
     )
     expect(await db.select().from(notifyRequests).where(and(eq(notifyRequests.variantId, l.id), isNull(notifyRequests.notifiedAt)))).toHaveLength(0)
     expect((await listStock({ state: 'waiting' })).rows.map((r) => r.variantId)).not.toContain(l.id)

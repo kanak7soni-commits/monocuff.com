@@ -155,7 +155,7 @@ describe('Site, Home page: a home page through the actions', () => {
     const result = await save('manager', 'home.men', { ...start, look: ['the-chambray-shirt', 'the-missing-shirt'], journal: ['caring-for-cotton-and-linen', 'no-such-story'], headline: { text: 'Shirts for every day', chalk: 'travel' } }, v, 'publish')
     expect(result.ok).toBe(false)
     if (result.ok) return
-    expect(result.fieldErrors?.['headline.chalk']).toMatch(/headline’s words/)
+    expect(result.fieldErrors?.['headline.chalk']).toMatch(/^The underlined word must match a word/)
     const again = await save('manager', 'home.men', { ...start, look: ['the-chambray-shirt', 'the-missing-shirt'], journal: ['caring-for-cotton-and-linen', 'no-such-story'] }, v, 'publish')
     expect(again.ok).toBe(false)
     if (again.ok) return
@@ -193,31 +193,23 @@ describe('Site, Home page: the bands both pages share', () => {
     expect(row!.published).toStrictEqual(bands)
   })
 
-  it('saves every word of the bands, the amounts and days following the policies, and refuses an amount in the house face', async () => {
+  it('saves every word of the bands, amounts in any of them, the amounts and days following the policies', async () => {
     const v = await versionOf('home.bands')
     const bands = startingDocument('home.bands')
     const services = {
       ...bands.services!,
+      title: 'Delivery from {{deliveryFee}}',
       sentence: 'Not sure of your size? Ask us and we will help you choose.',
       whatsappLink: 'Write to us on WhatsApp',
       delivery: { name: 'Delivery for all', text: '{{freeDeliveryPromise}}.' },
       returns: { name: 'Returns', text: 'You can return a shirt within {{returnDays}} days.' },
     }
-    const making = { title: 'How we make them', facts: [{ title: 'Cotton only', text: 'Every shirt is woven cotton.' }] }
-    // The title and the rows' names, and every word of the making band, are set in the house face, where amounts never go.
-    const amount = await save('manager', 'home.bands', { ...bands, making: { ...making, facts: [{ title: 'From ₹699', text: 'Shirts from {{deliveryFee}}.' }] }, services: { ...services, title: 'Delivery from ₹79' } }, v, 'publish')
-    expect(amount).toMatchObject({ ok: false })
-    if (!amount.ok) {
-      expect(amount.fieldErrors?.['services.title']).toMatch(/Prices cannot be used in this field/)
-      expect(amount.fieldErrors?.['making.facts.0.title']).toMatch(/Prices cannot be used in this field/)
-      expect(amount.fieldErrors?.['making.facts.0.text']).toMatch(/Prices cannot be used in this field/)
-    }
-
+    const making = { title: 'Shirts from ₹699', facts: [{ title: 'Cotton only', text: 'Every shirt is woven cotton.' }] }
     expect(await save('manager', 'home.bands', { ...bands, making, services }, v, 'publish')).toMatchObject({ ok: true })
     expect(tagsExpired()).toContain('site:doc:home.bands')
     const shop = await getDocument('home.bands')
     expect(shop.services).toStrictEqual({
-      title: 'Delivery and returns',
+      title: 'Delivery from ₹79',
       sentence: 'Not sure of your size? Ask us and we will help you choose.',
       whatsappLink: 'Write to us on WhatsApp',
       delivery: { name: 'Delivery for all', text: 'Free delivery on orders of ₹999 or more.' },

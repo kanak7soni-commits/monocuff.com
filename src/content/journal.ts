@@ -2,10 +2,9 @@
  * Journal stories, served at /journal/[slug]: three shirt guides (STITCHFORD.md §8), on how a shirt
  * should fit, on choosing between Oxford, poplin and linen, and on caring for cotton and linen.
  * They give practical advice in the shop's professional voice (design/brand/voice.md), without
- * anecdotes or literary asides, and a caption is a label of what the picture shows. Text is set in
- * the house face, so it never carries an amount in rupees: prices appear only in the product cards
- * the renderer adds for `product` blocks and "Shop the story". Reading times are worked out from
- * the text.
+ * anecdotes or literary asides, and a caption is a label of what the picture shows. Prices appear only
+ * in the product cards the renderer adds for `product` blocks and "Shop the story", so the guides stay
+ * true when a price changes. Reading times are worked out from the text.
  *
  * What the guides say about the fabrics and the cut is the catalogue's (src/server/data/catalogue.ts:
  * the weaves, weights and blends, the fit lines and the ease of each fit), and what they say about

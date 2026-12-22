@@ -116,15 +116,15 @@ export function BandsEditor({ value: stored, version, state, hasDraft, facts, pa
               <Part
                 id={`${uid}making-band`}
                 title="Why choose us"
-                hint="A title and up to three points on the dark green section, shown beside a drawing of a shirt pattern. Each point must be true of every product. Prices cannot be used in these fields."
+                hint="A title and up to three points on the dark green section, shown beside a drawing of a shirt pattern. Each point must be true of every product."
               >
-                <WordsField id={`${uid}making-title`} name="making.title" label="Title" value={making.title} onChange={(title) => setMaking({ title })} error={errors['making.title']} max={60} serif />
+                <WordsField id={`${uid}making-title`} name="making.title" label="Title" value={making.title} onChange={(title) => setMaking({ title })} error={errors['making.title']} max={60} />
                 {making.facts.map((fact, index) => (
                   <fieldset key={index} className={styles.sentence}>
                     <legend className={styles.chalkLegend}>Point {index + 1}</legend>
                     <div className={styles.pair}>
-                      <WordsField id={`${uid}making-${index}-title`} name={`making.facts.${index}.title`} label="Heading" value={fact.title} onChange={(title) => setFact(index, { title })} error={errors[`making.facts.${index}.title`]} max={40} serif />
-                      <WordsField id={`${uid}making-${index}-text`} name={`making.facts.${index}.text`} label="Text" value={fact.text} onChange={(text) => setFact(index, { text })} error={errors[`making.facts.${index}.text`]} multiline rows={2} max={200} serif />
+                      <WordsField id={`${uid}making-${index}-title`} name={`making.facts.${index}.title`} label="Heading" value={fact.title} onChange={(title) => setFact(index, { title })} error={errors[`making.facts.${index}.title`]} max={40} />
+                      <WordsField id={`${uid}making-${index}-text`} name={`making.facts.${index}.text`} label="Text" value={fact.text} onChange={(text) => setFact(index, { text })} error={errors[`making.facts.${index}.text`]} multiline rows={2} max={200} />
                     </div>
                     {making.facts.length > 1 && !readOnly ? (
                       <div>
@@ -156,18 +156,18 @@ export function BandsEditor({ value: stored, version, state, hasDraft, facts, pa
                 title="Services"
                 hint="Delivery, returns and size assistance, near the foot of the home page. Insert amounts and days as facts so that they follow Settings, Policies; {{deliveryCharges}} states the full delivery charge."
               >
-                <WordsField id={`${uid}services-title`} name="services.title" label="Title" hint="Prices cannot be used in this field." value={band.title} onChange={(title) => services({ title })} error={errors['services.title']} max={40} serif />
+                <WordsField id={`${uid}services-title`} name="services.title" label="Title" value={band.title} onChange={(title) => services({ title })} error={errors['services.title']} max={40} />
                 <fieldset className={styles.sentence}>
                   <legend className={styles.chalkLegend}>Delivery</legend>
                   <div className={styles.pair}>
-                    <WordsField id={`${uid}services-delivery-name`} name="services.delivery.name" label="Heading" hint="Links to /help/delivery. Prices cannot be used in this field." value={band.delivery.name} onChange={(name) => services({ delivery: { ...band.delivery, name } })} error={errors['services.delivery.name']} max={40} serif />
+                    <WordsField id={`${uid}services-delivery-name`} name="services.delivery.name" label="Heading" hint="Links to /help/delivery." value={band.delivery.name} onChange={(name) => services({ delivery: { ...band.delivery, name } })} error={errors['services.delivery.name']} max={40} />
                     <WordsField id={`${uid}services-delivery-text`} name="services.delivery.text" label="Text" hint="Shown under the heading." value={band.delivery.text} onChange={(text) => services({ delivery: { ...band.delivery, text } })} error={errors['services.delivery.text']} multiline rows={2} max={160} />
                   </div>
                 </fieldset>
                 <fieldset className={styles.sentence}>
                   <legend className={styles.chalkLegend}>Returns</legend>
                   <div className={styles.pair}>
-                    <WordsField id={`${uid}services-returns-name`} name="services.returns.name" label="Heading" hint="Links to /help/returns. Prices cannot be used in this field." value={returnsRow.name} onChange={(name) => services({ returns: { ...returnsRow, name } })} error={errors['services.returns.name']} max={40} serif />
+                    <WordsField id={`${uid}services-returns-name`} name="services.returns.name" label="Heading" hint="Links to /help/returns." value={returnsRow.name} onChange={(name) => services({ returns: { ...returnsRow, name } })} error={errors['services.returns.name']} max={40} />
                     <WordsField id={`${uid}services-returns-text`} name="services.returns.text" label="Text" hint="Shown under the heading." value={returnsRow.text} onChange={(text) => services({ returns: { ...returnsRow, text } })} error={errors['services.returns.text']} multiline rows={2} max={160} />
                   </div>
                 </fieldset>

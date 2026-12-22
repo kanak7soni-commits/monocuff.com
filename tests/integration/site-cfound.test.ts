@@ -348,7 +348,7 @@ describe('written pages and the proxy’s lists', () => {
     expect(refused.ok).toBe(false)
     expect(refused.message).toMatch(/cannot be removed while .*Menus and footer/)
     const fixed = (await db.select().from(contentPages).where(eq(contentPages.href, '/about')))[0]!
-    expect((await removePage(manager, fixed.id, fixed.version)).message).toMatch(/standard page/)
+    expect((await removePage(manager, fixed.id, fixed.version)).message).toMatch(/^\/about is a fixed page\./)
     expect((await createPage(await actor('assistant'), { section: 'help', slug: 'nope', document })).ok).toBe(false)
   })
 })

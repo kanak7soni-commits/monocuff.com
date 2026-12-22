@@ -21,6 +21,7 @@ import {
 import type { SizeSystem } from '@/lib/sizes'
 import { Drawer } from '@/ui/Drawer'
 import { PatternPaper } from '@/ui/PatternPaper'
+import { Measure } from '@/ui/Typeset/Measure'
 import { ShirtFlat } from './ShirtFlat'
 import { SizeFinder, type SizeFinderState } from './SizeFinder'
 import styles from './SizeGuideDrawer.module.css'
@@ -209,14 +210,14 @@ export function SizeGuideDrawer({
                     return (
                       <tr key={row.size} className={current ? styles.current : undefined}>
                         <th scope="row" className={styles.sticky}>
-                          <Figures text={row.cells[0] ?? row.size} />
+                          <Measure value={row.cells[0] ?? row.size} />
                           {current ? (
                             <span className="visually-hidden">{selected ? ' (your size)' : ' (recommended)'}</span>
                           ) : null}
                         </th>
                         {row.cells.slice(1).map((cell, index) => (
                           <td key={index} className={startsGroup(table, index + 1) ? styles.groupStart : undefined}>
-                            <Figures text={cell} />
+                            <Measure value={cell} />
                           </td>
                         ))}
                       </tr>
@@ -310,27 +311,6 @@ export function SizeGuideDrawer({
         </p>
       </div>
     </Drawer>
-  )
-}
-
-/**
- * Tabular figures for the digits only (DESIGN.md §5.2): "7.5", "33½" and "36–38" keep a
- * proportional point, fraction and dash, so they do not print as "7 . 5".
- */
-function Figures({ text }: { text: string }) {
-  if (/^\d+$/.test(text)) return <span className="num">{text}</span>
-  return (
-    <>
-      {text.split(/(\d+)/).map((part, index) =>
-        /^\d+$/.test(part) ? (
-          <span key={index} className="num">
-            {part}
-          </span>
-        ) : (
-          part
-        ),
-      )}
-    </>
   )
 }
 

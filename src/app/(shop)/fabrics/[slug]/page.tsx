@@ -20,6 +20,7 @@ import { FabricCard, itemCount } from '@/ui/FabricCard'
 import { JsonLd } from '@/ui/JsonLd'
 import { ProductCard } from '@/ui/ProductCard'
 import { ProductGrid } from '@/ui/ProductGrid'
+import { Typeset } from '@/ui/Typeset'
 import styles from '../fabrics.module.css'
 
 /*
@@ -114,11 +115,15 @@ export default async function FabricPage({ params }: { params: Promise<{ slug: s
         </figure>
         <div className={styles.storyText}>
           <p className={styles.kicker}>Fabric</p>
-          <h1 className={styles.title}>{fabric.name}</h1>
-          <p className={styles.description}>{fabric.description}</p>
+          <h1 className={styles.title}>
+            <Typeset text={fabric.name} />
+          </h1>
+          <p className={styles.description}>
+            <Typeset text={fabric.description} />
+          </p>
           <dl className={styles.facts}>
             <div>
-              <dt>Woven in</dt>
+              <dt>Origin</dt>
               <dd>{fabric.origin}</dd>
             </div>
             {fabric.weight ? (

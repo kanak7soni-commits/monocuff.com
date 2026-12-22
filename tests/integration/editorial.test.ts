@@ -8,6 +8,7 @@ import { getProduct, getStock } from '@/server/catalog'
 import { PRODUCTS } from '@/server/data/catalogue'
 import { db } from '@/server/db/client'
 import { contentPages, contentRevisions, fabrics, journalStories, products, siteDocuments, variants } from '@/server/db/schema'
+import { SHOWN_PRODUCTS } from '../shown-products'
 import { countNewArrivals, getCardStock, getLookPieces, getVariantStock, MAX_PRODUCTS_PER_READ } from '@/server/editorial'
 import { readEditorialPaths } from '@/server/editorial-paths'
 
@@ -116,7 +117,7 @@ describe('getLookPieces', () => {
 
 describe('countNewArrivals', () => {
   it('counts every active new arrival, beyond the cards the home page shows, and none for women', async () => {
-    const expected = PRODUCTS.filter((p) => p.isNew).length
+    const expected = SHOWN_PRODUCTS.filter((p) => p.isNew).length
     expect(expected).toBeGreaterThan(0)
     expect(await countNewArrivals('men')).toBe(expected)
     // The shop sells men only (STITCHFORD.md §3).
@@ -124,7 +125,7 @@ describe('countNewArrivals', () => {
     const linen = await productId('the-linen-shirt')
     await db.update(products).set({ status: 'archived' }).where(eq(products.id, linen))
     try {
-      expect(await countNewArrivals('men')).toBe(PRODUCTS.filter((p) => p.isNew && p.slug !== 'the-linen-shirt').length)
+      expect(await countNewArrivals('men')).toBe(SHOWN_PRODUCTS.filter((p) => p.isNew && p.slug !== 'the-linen-shirt').length)
     } finally {
       await db.update(products).set({ status: 'active' }).where(eq(products.id, linen))
     }
@@ -132,7 +133,7 @@ describe('countNewArrivals', () => {
 })
 
 describe('readEditorialPaths', () => {
-  it('lists the journal, every fabric and every written page, for the proxy to answer the rest with a 404', async () => {
+  it('lists the journal, every fabric on the shop and every written page, for the proxy to answer the rest with a 404', async () => {
     const paths = await readEditorialPaths()
     for (const path of [
       '/journal',
@@ -149,7 +150,8 @@ describe('readEditorialPaths', () => {
     for (const path of ['/gift-cards', '/services/fittings', '/about/atelier', '/about/careers', '/journal/what-happens-at-a-fitting']) expect(paths).not.toContain(path)
     const rows = await db.select({ slug: fabrics.slug }).from(fabrics)
     expect(rows.length).toBeGreaterThan(0)
-    for (const row of rows) expect(paths).toContain(`/fabrics/${row.slug}`)
+    // Cotton jersey is off the shop with the T-shirts, its only products (STITCHFORD.md §4.6).
+    expect(paths.filter((path) => path.startsWith('/fabrics/')).sort()).toEqual(rows.flatMap((row) => (row.slug === 'cotton-jersey' ? [] : [`/fabrics/${row.slug}`])).sort())
     for (const missing of ['/help', '/legal', '/services', '/journal/', '/about/']) expect(paths).not.toContain(missing)
     expect(new Set(paths).size).toBe(paths.length)
   })
@@ -248,9 +250,11 @@ describe('a database loaded before fittings, the atelier and careers were taken 
       expect(await db.select().from(journalStories).where(eq(journalStories.slug, 'what-happens-at-a-fitting'))).toEqual([])
       for (const page of pages) expect(await db.select().from(contentRevisions).where(and(eq(contentRevisions.kind, 'page'), eq(contentRevisions.ref, String(page.id))))).toEqual([])
       expect(await db.select().from(contentRevisions).where(and(eq(contentRevisions.kind, 'story'), eq(contentRevisions.ref, String(story!.id))))).toEqual([])
-      // Every other link stays where it was; the column is Customer care and the newsletter is Stitchford's.
-      expect(await menus(), `run ${run}`).toEqual(before)
+      // Every other link stays where it was; the column is Customer care and the newsletter has the words of the time.
+      const newsletter = { title: 'New shirts, once a month', text: 'One email when new shirts and colours arrive, and nothing in between.' }
+      expect(await menus(), `run ${run}`).toEqual({ ...before, footer: { ...before.footer, newsletter } })
     }
+    await db.update(siteDocuments).set({ published: before }).where(eq(siteDocuments.key, 'settings.menus'))
     const paths = await readEditorialPaths()
     for (const path of ['/services/fittings', '/about/atelier', '/about/careers', '/journal/what-happens-at-a-fitting']) expect(paths).not.toContain(path)
     expect(await db.select().from(contentPages).where(eq(contentPages.href, '/credits'))).toHaveLength(1)

@@ -286,7 +286,7 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
     section: 'help',
     title: 'Size guide',
     description: 'Men’s shirt sizes S to 3XL by chest measurement, with garment measurements in centimetres and inches, and advice on how to measure yourself.',
-    intro: 'Our shirts are available in sizes S to 3XL. Measure your chest, find your size in the chart below, and check the garment measurements on the product page.',
+    intro: 'Our sizes run from S to 3XL. Measure your chest, find your size in the chart below, and check the garment measurements on the product page.',
     blocks: sizeGuideBlocks,
   }
 

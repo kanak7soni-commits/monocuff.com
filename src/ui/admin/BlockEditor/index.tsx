@@ -36,7 +36,7 @@ export interface BlockEditorProps {
   errors?: Readonly<Record<string, string>>
   /** The path of the sections in the document, and their fields' names' prefix ("blocks"). */
   name?: string
-  /** Written pages (shop face, size charts offered) or journal stories (house face, no amounts). */
+  /** Written pages (shop face, size charts offered) or journal stories (house face). */
   variant: 'page' | 'story'
   /** Every fact with its value now (editorContext().facts). */
   facts: readonly FactOption[]
@@ -129,7 +129,7 @@ export function BlockEditor({
   const rowKeys = rowKeysOf(keys, blocks)
 
   const values = useMemo(() => Object.fromEntries(facts.map((f) => [f.name, f.value])) as FactValues, [facts])
-  const report = useMemo(() => checkCopy(blockFields(blocks, name, variant === 'story' ? 'serif' : 'shop'), { facts: values, sitePaths: { paths } }), [blocks, name, variant, values, paths])
+  const report = useMemo(() => checkCopy(blockFields(blocks, name), { facts: values, sitePaths: { paths } }), [blocks, name, values, paths])
   const sides = useMemo(() => sideNotes(blocks, name), [blocks, name])
   const productName = (slug: string) => products[slug]?.name
   // What staff read in the list and in buttons: the words with their facts filled in ("within 30 days"), links as their words.

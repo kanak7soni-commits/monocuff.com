@@ -28,7 +28,7 @@ export interface EditorTools {
   paths: readonly string[]
   canUpload: boolean
   readOnly: boolean
-  /** Written pages set their words in the shop face; stories set everything in the house face (no amounts). */
+  /** Written pages set their words in the shop face; stories set everything in the house face. */
   variant: 'page' | 'story'
   /** The products product sections show, by address, for their cards in the editor. */
   products: Readonly<Record<string, PickedProduct>>
@@ -61,8 +61,6 @@ export interface WordsFieldProps {
   multiline?: boolean
   rows?: number
   max?: number
-  /** Set in the house face: amounts are not offered (they never go there). */
-  serif?: boolean
   /** Links can be written in it ([words](address)): Add link is offered. */
   links?: boolean
   optional?: boolean
@@ -73,7 +71,7 @@ export interface WordsFieldProps {
  * text at the cursor the way typing would, so the form's value follows. Words holding a fact or a
  * link say under them how the shop reads them ("On the shop: Free returns within 15 days.").
  */
-export function WordsField({ id, name, label, hint, value, onChange, error, multiline = false, rows = 4, max, serif = false, links = false, optional = false }: WordsFieldProps) {
+export function WordsField({ id, name, label, hint, value, onChange, error, multiline = false, rows = 4, max, links = false, optional = false }: WordsFieldProps) {
   const tools = useTools()
   return (
     <div className={styles.words}>
@@ -89,7 +87,7 @@ export function WordsField({ id, name, label, hint, value, onChange, error, mult
       {tools.readOnly ? null : (
         <div className={styles.tools}>
           {links ? <AddLink target={id} /> : null}
-          <FactsMenu facts={tools.facts} target={id} serif={serif || tools.variant === 'story'} links={links} />
+          <FactsMenu facts={tools.facts} target={id} links={links} />
         </div>
       )}
     </div>
@@ -202,7 +200,6 @@ export interface WordingOption {
   errors?: { women?: string; men?: string }
   multiline?: boolean
   max: number
-  serif?: boolean
   links?: boolean
 }
 
@@ -312,7 +309,6 @@ export function SideOptions({ id, when, onWhen, whenError, wordings = [], what }
                   multiline={option.multiline}
                   rows={3}
                   max={option.max}
-                  serif={option.serif}
                   links={option.links}
                   optional
                 />

@@ -16,6 +16,7 @@ import { NoLongerAvailable, type UnavailableRow } from '@/ui/NoLongerAvailable'
 import { NotifyMe } from '@/ui/NotifyMe'
 import { Price } from '@/ui/Price'
 import { SignInLink } from '@/ui/SignInDrawer/SignInLink'
+import { Typeset } from '@/ui/Typeset'
 import styles from './wishlist.module.css'
 
 /** A saved piece, as the wishlist shows it (the shape of `getWishlistView()`'s pieces). */
@@ -278,7 +279,7 @@ function WishlistCard({
 
       <div className={styles.words}>
         <Link id={`${id}-name`} href={piece.href} className={styles.name}>
-          {piece.name}
+          <Typeset text={piece.name} />
         </Link>
         <span className={styles.fabric}>{piece.fabricLine}</span>
       </div>

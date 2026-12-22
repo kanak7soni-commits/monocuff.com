@@ -12,7 +12,7 @@ import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { getOfficeProduct, setProductStatus, updateProductPrice } from '@/server/admin/products'
 import { getProduct, listProducts } from '@/server/catalog'
 import { db } from '@/server/db/client'
-import { contentPages, productPrices, products, siteDocuments, staff, staffActions } from '@/server/db/schema'
+import { categories, contentPages, productPrices, products, siteDocuments, staff, staffActions } from '@/server/db/schema'
 import { getListingItems } from '@/server/listing'
 import { getSettings } from '@/server/site'
 import { productJsonLd } from '@/lib/structured-data'
@@ -60,15 +60,16 @@ async function structuredPrices() {
 }
 const inSale = async () => (await listProducts({ side: 'men', onSale: true })).map((p) => p.slug)
 
-/** The shop and its record agree: a shirt in the shop has one open period, at its price and its "was"; one out of it has none. */
+/** The shop and its record agree: a shirt in the shop has one open period, at its price and its "was"; one out of it, or in a hidden category, has none. */
 async function expectRecorded() {
   const rows = await db
-    .select({ slug: products.slug, status: products.status, price: products.price, was: products.priorPrice, open: sql<number>`count(${productPrices.id})::int`, at: sql<number | null>`min(${productPrices.price})`, shown: sql<number | null>`min(${productPrices.priorPrice})` })
+    .select({ slug: products.slug, status: products.status, hidden: categories.hidden, price: products.price, was: products.priorPrice, open: sql<number>`count(${productPrices.id})::int`, at: sql<number | null>`min(${productPrices.price})`, shown: sql<number | null>`min(${productPrices.priorPrice})` })
     .from(products)
+    .innerJoin(categories, eq(categories.id, products.categoryId))
     .leftJoin(productPrices, and(eq(productPrices.productId, products.id), sql`${productPrices.endsAt} is null`))
-    .groupBy(products.id)
+    .groupBy(products.id, categories.id)
   for (const row of rows) {
-    const expected = row.status === 'active' ? { open: 1, at: row.price, shown: row.was } : { open: 0, at: null, shown: null }
+    const expected = row.status === 'active' && !row.hidden ? { open: 1, at: row.price, shown: row.was } : { open: 0, at: null, shown: null }
     expect({ slug: row.slug, open: row.open, at: row.at, shown: row.shown }).toEqual({ slug: row.slug, ...expected })
   }
   // No two periods of a shirt overlap.
@@ -293,24 +294,26 @@ describe('a database loaded before the record was kept', () => {
     const terms = async () => (await db.select().from(contentPages).where(eq(contentPages.href, '/legal/terms')))[0]!
     const collections = async () => (await db.select().from(siteDocuments).where(eq(siteDocuments.key, 'collections')))[0]!
     const now = { terms: (await terms()).published, collections: (await collections()).published }
-    const was = JSON.stringify(now.terms)
-      .replace(/it is the price you pay unless the shirt has a sale price\.[^;]*; the MRP stays under Product details\./, 'it is the price you pay; a sale price shows the MRP it is reduced from.')
-      .replace('"updated":"2026-12-22"', '"updated":"2026-12-18"')
-    expect(was).toContain('a sale price shows the MRP it is reduced from.')
-    const sale = JSON.stringify(now.collections).replace(/ The “was” price beside each is[^.]*\./, '')
-    expect(sale).not.toContain('“was”')
-    await db.update(contentPages).set({ published: JSON.parse(was), draft: { ...JSON.parse(was), title: 'Terms, being edited' } }).where(eq(contentPages.href, '/legal/terms'))
-    await db.update(siteDocuments).set({ published: JSON.parse(sale) }).where(eq(siteDocuments.key, 'collections'))
+    // The two sentences as an earlier database holds them, and as the migration leaves them.
+    const MRP = 'The maximum retail price is on the label, and it is the price you pay'
+    const page = (updated: string, sentence: string) => ({ ...(now.terms as object), updated, blocks: [{ type: 'p', text: sentence }] }) as never
+    const wasTerms = page('2026-12-18', `${MRP}; a sale price shows the MRP it is reduced from.`)
+    const isTerms = page('2026-12-22', `${MRP} unless the shirt has a sale price. The “was” price beside a sale price is the lowest price we offered the shirt at in the 30 days before the reduction; the MRP stays under Product details.`)
+    const sale = (was: string) => ({ ...(now.collections as object), note: `Shirts from this and earlier seasons at sale prices.${was} A sale shirt can be returned.` }) as never
+    await db.update(contentPages).set({ published: wasTerms, draft: { ...(wasTerms as object), title: 'Terms, being edited' } as never }).where(eq(contentPages.href, '/legal/terms'))
+    await db.update(siteDocuments).set({ published: sale('') }).where(eq(siteDocuments.key, 'collections'))
     for (const run of [1, 2]) {
       await db.transaction(async (tx) => {
         for (const statement of statements('0015_was_price_words.sql')) await tx.execute(sql.raw(statement))
       })
-      const page = await terms()
-      expect(page.published, `run ${run}`).toEqual(now.terms)
-      expect(page.draft).toEqual({ ...(now.terms as object), title: 'Terms, being edited' })
-      expect((await collections()).published).toEqual(now.collections)
+      const stored = await terms()
+      expect(stored.published, `run ${run}`).toEqual(isTerms)
+      expect(stored.draft).toEqual({ ...(isTerms as object), title: 'Terms, being edited' })
+      expect((await collections()).published).toEqual(sale(' The “was” price beside each is the lowest we offered it at in the 30 days before the reduction.'))
       expect((await collections()).draft).toBeNull()
     }
+    await db.update(siteDocuments).set({ published: now.collections }).where(eq(siteDocuments.key, 'collections'))
+    await db.update(contentPages).set({ published: now.terms }).where(eq(contentPages.href, '/legal/terms'))
     await db.update(contentPages).set({ draft: null }).where(eq(contentPages.href, '/legal/terms'))
   })
 })

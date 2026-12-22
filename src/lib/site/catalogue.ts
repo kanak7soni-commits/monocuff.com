@@ -82,11 +82,11 @@ export const newCategorySchema = categoryDetailsSchema.extend({
 })
 export type NewCategory = z.output<typeof newCategorySchema>
 
-/** A category's words for the copy checks: its name and description are set in the house face (the collection's heading and introduction). */
+/** A category's words for the copy checks. */
 export function categoryFields(value: { name: string; description: string | null }): CopyField[] {
   return [
-    { path: 'name', text: value.name, kind: 'text', face: 'serif' },
-    { path: 'description', text: value.description ?? '', kind: 'text', face: 'serif' },
+    { path: 'name', text: value.name, kind: 'text' },
+    { path: 'description', text: value.description ?? '', kind: 'text' },
   ]
 }
 
@@ -218,13 +218,13 @@ export function swatchCaption(fabric: { name: string }, credit: string | null): 
   return credit ? `${fabric.name}, close up. ${credit}` : null
 }
 
-/** A fabric's words for the copy checks (its name and description are in the house face). */
+/** A fabric's words for the copy checks. */
 export function fabricFields(value: { name: string; origin: string; weight: string | null; description: string; usedFor: string; swatch: { src: string; width?: number | null; height?: number | null; alt: string }; oneSide?: FabricValue['oneSide'] }): CopyField[] {
   const fields: CopyField[] = [
-    { path: 'name', text: value.name, kind: 'text', face: 'serif' },
+    { path: 'name', text: value.name, kind: 'text' },
     { path: 'origin', text: value.origin, kind: 'text' },
     { path: 'weight', text: value.weight ?? '', kind: 'text' },
-    { path: 'description', text: value.description, kind: 'text', face: 'serif' },
+    { path: 'description', text: value.description, kind: 'text' },
     { path: 'usedFor', text: value.usedFor, kind: 'text' },
     { path: 'swatch.src', text: value.swatch.src, kind: 'photo', photo: { width: value.swatch.width ?? undefined, height: value.swatch.height ?? undefined } },
     { path: 'swatch.alt', text: value.swatch.alt, kind: 'alt' },
@@ -233,7 +233,7 @@ export function fabricFields(value: { name: string; origin: string; weight: stri
     const usedFor = value.oneSide?.usedFor?.[side]
     const description = value.oneSide?.description?.[side]
     if (usedFor) fields.push({ path: `oneSide.usedFor.${side}`, text: usedFor, kind: 'text' })
-    if (description) fields.push({ path: `oneSide.description.${side}`, text: description, kind: 'text', face: 'serif' })
+    if (description) fields.push({ path: `oneSide.description.${side}`, text: description, kind: 'text' })
   }
   return fields
 }

@@ -189,8 +189,8 @@ export function StoryEditor(props: StoryEditorProps) {
             </div>
 
             <div className={styles.group}>
-              <WordsField id={`${uid}title`} name="title" label="Title" hint="Prices cannot be used in this field." value={value.title} onChange={(title) => set({ title })} error={errors.title} max={100} serif />
-              <WordsField id={`${uid}standfirst`} name="standfirst" label="Summary" hint="Shown under the title and on journal cards." value={value.standfirst} onChange={(standfirst) => set({ standfirst })} error={errors.standfirst} multiline rows={2} max={300} serif />
+              <WordsField id={`${uid}title`} name="title" label="Title" value={value.title} onChange={(title) => set({ title })} error={errors.title} max={100} />
+              <WordsField id={`${uid}standfirst`} name="standfirst" label="Summary" hint="Shown under the title and on journal cards." value={value.standfirst} onChange={(standfirst) => set({ standfirst })} error={errors.standfirst} multiline rows={2} max={300} />
             </div>
 
             <div className={styles.group}>
@@ -257,14 +257,14 @@ export function StoryEditor(props: StoryEditorProps) {
                 canUpload={canUpload && !readOnly}
                 name="hero"
               />
-              <WordsField id={`${uid}hero-title`} name="hero.title" label="Photograph title" hint="Shown in italics before the caption." value={value.hero.title ?? ''} onChange={(title) => setFigure('hero', { title: title || undefined })} error={errors['hero.title']} max={80} serif optional />
-              <WordsField id={`${uid}hero-caption`} name="hero.caption" label="Photograph caption" value={value.hero.caption ?? ''} onChange={(caption) => setFigure('hero', { caption: caption || undefined })} error={errors['hero.caption']} multiline rows={2} max={300} serif optional />
+              <WordsField id={`${uid}hero-title`} name="hero.title" label="Photograph title" hint="Shown in italics before the caption." value={value.hero.title ?? ''} onChange={(title) => setFigure('hero', { title: title || undefined })} error={errors['hero.title']} max={80} optional />
+              <WordsField id={`${uid}hero-caption`} name="hero.caption" label="Photograph caption" value={value.hero.caption ?? ''} onChange={(caption) => setFigure('hero', { caption: caption || undefined })} error={errors['hero.caption']} multiline rows={2} max={300} optional />
               <SideOptions
                 id={`${uid}hero-side`}
                 what="the photograph’s title and caption"
                 wordings={[
-                  { label: 'the photograph title', value: value.hero.titleOneSide, onChange: (titleOneSide) => setFigure('hero', { titleOneSide }), path: 'hero.titleOneSide', errors: { women: errors['hero.titleOneSide.women'], men: errors['hero.titleOneSide.men'] }, max: 80, serif: true },
-                  { label: 'the photograph caption', value: value.hero.captionOneSide, onChange: (captionOneSide) => setFigure('hero', { captionOneSide }), path: 'hero.captionOneSide', errors: { women: errors['hero.captionOneSide.women'], men: errors['hero.captionOneSide.men'] }, multiline: true, max: 300, serif: true },
+                  { label: 'the photograph title', value: value.hero.titleOneSide, onChange: (titleOneSide) => setFigure('hero', { titleOneSide }), path: 'hero.titleOneSide', errors: { women: errors['hero.titleOneSide.women'], men: errors['hero.titleOneSide.men'] }, max: 80 },
+                  { label: 'the photograph caption', value: value.hero.captionOneSide, onChange: (captionOneSide) => setFigure('hero', { captionOneSide }), path: 'hero.captionOneSide', errors: { women: errors['hero.captionOneSide.women'], men: errors['hero.captionOneSide.men'] }, multiline: true, max: 300 },
                 ]}
               />
             </div>
@@ -287,7 +287,7 @@ export function StoryEditor(props: StoryEditorProps) {
         <div>
           <BlockEditor
             legend="Sections"
-            hint="Text, headings, photographs, quotes and products, in order. Open a section to edit it. Prices cannot be used in stories."
+            hint="Text, headings, photographs, quotes and products, in order. Open a section to edit it."
             blocks={value.blocks as Block[]}
             onChange={(blocks, order) => {
               reorder('blocks', order)

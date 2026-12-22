@@ -27,6 +27,7 @@ import { ProductCard } from '@/ui/ProductCard'
 import { ProductGrid, ProductGridRow } from '@/ui/ProductGrid'
 import { ShopTheLook } from '@/ui/ShopTheLook'
 import { Skeleton } from '@/ui/Skeleton'
+import { Typeset } from '@/ui/Typeset'
 import { emptyCollection, type CollectionWords, type LookRow as LookRowContent } from '@/content/collections'
 import { FilterControls, FilterLink, ListingFrame, LoadMore } from './ListingControls'
 import styles from './collection.module.css'
@@ -175,9 +176,11 @@ export async function EmptyCollection({ collection, words, scope }: { collection
     <section className={styles.empty} aria-labelledby="empty-collection">
       <div className={styles.emptyText}>
         <h2 id="empty-collection" className={styles.emptyTitle}>
-          {title}
+          <Typeset text={title} />
         </h2>
-        <p className={styles.emptyLede}>{text}</p>
+        <p className={styles.emptyLede}>
+          <Typeset text={text} />
+        </p>
         {categories.length ? (
           <nav aria-labelledby="empty-categories" className={styles.emptyNav}>
             <h3 id="empty-categories" className={styles.emptyNavTitle}>
@@ -256,12 +259,14 @@ export async function LookRow({ look, side, copy = 'all', eager = false }: { loo
         className={styles.lookImage}
       />
       <div className={styles.lookText}>
-        <p className={styles.lookEyebrow}>{look.eyebrow}</p>
+        <p className={styles.lookEyebrow}>
+          <Typeset text={look.eyebrow} />
+        </p>
         <h2 id={headingId} className={styles.lookTitle}>
-          {look.title}
+          <Typeset text={look.title} />
         </h2>
         <p className={styles.lookCaption}>
-          {look.caption}
+          <Typeset text={look.caption} />
           {modelLine ? <> {modelLine}</> : null}
           {/* A generated flat-lay says it is an illustration (STITCHFORD.md §2.7). */}
           {isIllustration(image.src) ? <> {ILLUSTRATION_NOTE}</> : null}

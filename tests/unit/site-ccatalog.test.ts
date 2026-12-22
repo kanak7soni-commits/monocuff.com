@@ -237,8 +237,8 @@ describe('a category’s address', () => {
     }
     expect(categoryDetailsSchema.safeParse({ name: '', description: '' }).success).toBe(false)
     expect(categoryDetailsSchema.safeParse({ name: 'Evening wear', description: 'One line.\nTwo lines.' }).error?.issues[0]?.message).toBe('Keep the description on one line.')
-    // An amount in the house serif (the collection's heading) is refused.
-    expect(checkCopy(categoryFields({ name: 'Under ₹10,000', description: null }), { facts: NO_FACTS }).problems.map((p) => p.path)).toContain('name')
+    // A name may state an amount.
+    expect(checkCopy(categoryFields({ name: 'Under ₹999', description: null }), { facts: NO_FACTS }).problems).toEqual([])
   })
 })
 

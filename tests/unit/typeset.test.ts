@@ -1,0 +1,56 @@
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { describe, expect, it } from 'vitest'
+import { keepUnits } from '@/lib/typeset'
+import { Typeset } from '@/ui/Typeset'
+import { Measure } from '@/ui/Typeset/Measure'
+
+const markup = (text: string) => renderToStaticMarkup(createElement(Typeset, { text }))
+const plain = (html: string) => html.replace(/<[^>]+>/g, '')
+
+describe('a number and its unit', () => {
+  it.each([
+    ['Machine wash at 30 °C, inside out', 'Machine wash at 30\u00a0°C, inside out'],
+    ['Monday to Saturday, 10 am to 7 pm IST', 'Monday to Saturday, 10\u00a0am to 7\u00a0pm IST'],
+    ['Coimbatore, Tamil Nadu. 110 g per square metre', 'Coimbatore, Tamil Nadu. 110\u00a0g per square metre'],
+    ['5 to 9 cm bigger, or 33½ cm', '5 to 9\u00a0cm bigger, or 33½\u00a0cm'],
+  ])('stay on one line: %s', (text, kept) => {
+    expect(keepUnits(text)).toBe(kept)
+  })
+
+  it('leaves every other space alone', () => {
+    for (const text of ['We reply within 1 working day', 'Size 40 among 12 garments', '4 colours', 'Any 2 gifts', 'Order 5 amber buttons']) expect(keepUnits(text), text).toBe(text)
+  })
+})
+
+describe('T-shirt', () => {
+  it('is never broken at its hyphen, and the words read as written', () => {
+    expect(markup('The Heavyweight T-Shirt')).toBe('The Heavyweight <span class="unbroken">T-Shirt</span>')
+    expect(markup('T-shirts and a T-shirt')).toBe('<span class="unbroken">T-shirts</span> and a <span class="unbroken">T-shirt</span>')
+    for (const text of ['The Heavyweight T-Shirt', 'T-shirts and a T-shirt', 'The Oxford Shirt']) expect(plain(markup(text))).toBe(text)
+  })
+
+  it('adds nothing to words without one', () => {
+    expect(markup('The Oxford Shirt')).toBe('The Oxford Shirt')
+  })
+})
+
+describe('an amount', () => {
+  it('is set in the shop face on one line, whatever the words around it are set in', () => {
+    expect(markup('Get ₹100 off your first order')).toBe('Get <span class="price">₹100</span> off your first order')
+    expect(markup('T-shirts from ₹599. Free delivery from ₹1,48,000.')).toBe('<span class="unbroken">T-shirts</span> from <span class="price">₹599</span>. Free delivery from <span class="price">₹1,48,000</span>.')
+    // The full stop and the comma after an amount belong to the sentence.
+    expect(markup('₹999, or ₹749.50')).toBe('<span class="price">₹999</span>, or <span class="price">₹749.50</span>')
+    expect(plain(markup('Shirts from ₹699, delivered free.'))).toBe('Shirts from ₹699, delivered free.')
+  })
+})
+
+describe('a measurement', () => {
+  it('has tabular digits and a proportional point, fraction and dash', () => {
+    const measure = (value: number | string) => renderToStaticMarkup(createElement(Measure, { value }))
+    expect(measure(56)).toBe('<span class="num">56</span>')
+    expect(measure(47.5)).toBe('<span class="num">47</span>.<span class="num">5</span>')
+    expect(measure('36.5–38')).toBe('<span class="num">36</span>.<span class="num">5</span>–<span class="num">38</span>')
+    expect(plain(measure('3XL'))).toBe('3XL')
+  })
+})

@@ -27,6 +27,7 @@ import { ProductGrid } from '@/ui/ProductGrid'
 import { ShopTheLook } from '@/ui/ShopTheLook'
 import { inSentence, pieceList } from '@/ui/ShopTheLook/words'
 import { StoryCard } from '@/ui/StoryCard'
+import { Typeset } from '@/ui/Typeset'
 import { WovenLabel } from '@/ui/WovenLabel'
 import styles from './home.module.css'
 
@@ -117,7 +118,9 @@ export async function HomeView({ side, home, bands, settings }: HomeViewProps) {
           <HeroPicture home={home} />
           <figcaption className={styles.heroCaption}>
             <span>
-              <i className={styles.heroTitle}>{home.heroTitle}</i> {heroCaption}
+              <i className={styles.heroTitle}>
+                <Typeset text={home.heroTitle} />
+              </i> {heroCaption}
             </span>
             {lookPieces.length > 1 ? (
               <ShopTheLook
@@ -140,7 +143,9 @@ export async function HomeView({ side, home, bands, settings }: HomeViewProps) {
           <h1 id="home-title" className={styles.display}>
             <Headline text={home.headline.text} chalk={home.headline.chalk} />
           </h1>
-          <p className={styles.introParagraph}>{picks.intro}</p>
+          <p className={styles.introParagraph}>
+            <Typeset text={picks.intro} />
+          </p>
           <div className={styles.introActions}>
             <Button href={picks.primary.href} variant="secondary" className={styles.primary}>
               {picks.primary.label}
@@ -221,7 +226,9 @@ export async function HomeView({ side, home, bands, settings }: HomeViewProps) {
             {shownCategories.map((c) => (
               <li key={c.slug}>
                 <Link href={`/${side}/${c.slug}`} className={styles.categoryRow}>
-                  <span className={styles.categoryName}>{c.name}</span>
+                  <span className={styles.categoryName}>
+                    <Typeset text={c.name} />
+                  </span>
                   <span className={styles.categoryMeta}>
                     {items(c.count)}
                     <Icon name="chevron-right" size={16} className={styles.chevron} />
@@ -241,12 +248,14 @@ export async function HomeView({ side, home, bands, settings }: HomeViewProps) {
           <div className={styles.fabricWords}>
             <p className={styles.eyebrow}>Featured fabric</p>
             <h2 id="home-fabric" className={styles.h2}>
-              {fabric.name}
+              <Typeset text={fabric.name} />
             </h2>
-            <p className={styles.fabricText}>{fabric.description}</p>
+            <p className={styles.fabricText}>
+              <Typeset text={fabric.description} />
+            </p>
             <dl className={styles.fabricFacts}>
               <div>
-                <dt>Woven in</dt>
+                <dt>Origin</dt>
                 <dd>{fabric.origin}</dd>
               </div>
               {fabric.weight ? (
@@ -279,13 +288,17 @@ export async function HomeView({ side, home, bands, settings }: HomeViewProps) {
         <div className={`page-width ${styles.makingInner}`}>
           <div className={styles.makingWords}>
             <h2 id="home-making" className={styles.makingTitle}>
-              {making.title}
+              <Typeset text={making.title} />
             </h2>
             <ul className={styles.makingFacts}>
               {making.facts.map((fact) => (
                 <li key={fact.title}>
-                  <h3 className={styles.makingFact}>{fact.title}</h3>
-                  <p className={styles.makingText}>{fact.text}</p>
+                  <h3 className={styles.makingFact}>
+                    <Typeset text={fact.title} />
+                  </h3>
+                  <p className={styles.makingText}>
+                    <Typeset text={fact.text} />
+                  </p>
                 </li>
               ))}
             </ul>
@@ -300,15 +313,19 @@ export async function HomeView({ side, home, bands, settings }: HomeViewProps) {
       {/* ───────── The services band: delivery, returns and size assistance ───────── */}
       <section aria-labelledby="home-services" className={`page-width ${styles.section} ${styles.services}`}>
         <h2 id="home-services" className={styles.h2}>
-          {services.title}
+          <Typeset text={services.title} />
         </h2>
         <ul className={styles.servicesList}>
           {rows.map((row) => (
             <li key={row.key}>
               <Link href={row.href} className={styles.serviceRow}>
                 <span className={styles.serviceText}>
-                  <span className={styles.serviceName}>{row.name}</span>
-                  <span className={styles.serviceDetail}>{row.text}</span>
+                  <span className={styles.serviceName}>
+                    <Typeset text={row.name} />
+                  </span>
+                  <span className={styles.serviceDetail}>
+                    <Typeset text={row.text} />
+                  </span>
                 </span>
                 <Icon name="chevron-right" size={16} className={styles.serviceChevron} />
               </Link>
@@ -317,7 +334,9 @@ export async function HomeView({ side, home, bands, settings }: HomeViewProps) {
           <li className={styles.serviceHelp}>
             <span className={styles.serviceText}>
               <span className={styles.serviceName}>Size assistance</span>
-              <span className={styles.serviceDetail}>{services.sentence}</span>
+              <span className={styles.serviceDetail}>
+                <Typeset text={services.sentence} />
+              </span>
             </span>
             <a href={whatsappHref} className={styles.textLink}>
               {services.whatsappLink}
@@ -368,12 +387,14 @@ export async function HomeView({ side, home, bands, settings }: HomeViewProps) {
 /** The headline, with the running stitch under its underlined word (the first place it stands whole). */
 function Headline({ text, chalk }: { text: string; chalk: string }) {
   const parts = splitHeadline(text, chalk)
-  if (!parts) return <>{text}</>
+  if (!parts) return <Typeset text={text} />
   return (
     <>
-      {parts.before}
-      <ChalkUnderline>{parts.word}</ChalkUnderline>
-      {parts.after}
+      <Typeset text={parts.before} />
+      <ChalkUnderline>
+        <Typeset text={parts.word} />
+      </ChalkUnderline>
+      <Typeset text={parts.after} />
     </>
   )
 }

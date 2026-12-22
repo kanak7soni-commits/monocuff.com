@@ -9,7 +9,7 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import { EMPTY_QUERY, PAGE_SIZE, type ListingQuery } from '@/lib/listing'
 import { searchAction } from '@/app/actions/search'
 import { getCategories, searchProducts } from '@/server/catalog'
-import { PRODUCTS } from '@/server/data/catalogue'
+import { SHOWN_PRODUCTS } from '../shown-products'
 import { db } from '@/server/db/client'
 import { productColours, products, variants } from '@/server/db/schema'
 import {
@@ -27,7 +27,7 @@ beforeAll(() => {
 })
 
 const q = (over: Partial<ListingQuery> = {}): ListingQuery => ({ ...EMPTY_QUERY, ...over })
-const slugsOf = (pick: (p: (typeof PRODUCTS)[number]) => boolean) => PRODUCTS.filter(pick).map((p) => p.slug)
+const slugsOf = (pick: (p: (typeof SHOWN_PRODUCTS)[number]) => boolean) => SHOWN_PRODUCTS.filter(pick).map((p) => p.slug)
 
 describe('collections', () => {
   it('lists every shirt type, with New in and Sale, for the static pages, and nothing for women', async () => {

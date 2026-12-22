@@ -15,6 +15,7 @@ import { Notice } from '@/ui/Notice'
 import { Price } from '@/ui/Price'
 import { SizePicker, type SizePickerHandle } from '@/ui/SizePicker'
 import { Skeleton } from '@/ui/Skeleton'
+import { Typeset } from '@/ui/Typeset'
 import type { LookPiece } from './types'
 import { addAllLabel, inSentence, pieceList } from './words'
 import styles from './ShopTheLook.module.css'
@@ -218,7 +219,9 @@ export function ShopTheLook({ pieces, title, label, appearance = 'text', fallbac
                   </Link>
                   <div className={styles.words}>
                     <h3 id={headingId} className={styles.name}>
-                      <Link href={piece.href}>{piece.name}</Link>
+                      <Link href={piece.href}>
+                        <Typeset text={piece.name} />
+                      </Link>
                     </h3>
                     <span className={styles.fabric}>{piece.fabricLine}</span>
                     <Price amount={piece.price} was={piece.priorPrice} />

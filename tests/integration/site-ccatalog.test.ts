@@ -348,7 +348,7 @@ describe('fabrics', () => {
     const stale = await as('owner', () => updateFabricAction(null, form({ id: String(fabric.id), version: String(fabric.version), value: JSON.stringify(seersucker) })))
     expect(stale).toMatchObject({ ok: false, conflict: true })
 
-    const order = async () => (await getFabrics()).map((f) => f.slug)
+    const order = async () => (await listOfficeFabrics()).map((f) => f.slug)
     const start = await order()
     const moved = await as('manager', () => moveFabricAction(null, form({ id: String(fabric.id), direction: 'up' })))
     expect(moved.message).toBe(`Seersucker moved to position ${start.length - 1} of ${start.length}.`)
@@ -401,7 +401,7 @@ describe('fabrics', () => {
     expect((await audit('fabric', 'seersucker')).at(-1)).toBe('fabric.removed')
   })
 
-  it('start with the five shirt fabrics, each with its swatch and the shirts made in it, and no wording kept for one side', async () => {
+  it('start with the five shirt fabrics and the T-shirts’ jersey, each with its swatch and how many products made in it are on sale, and no wording kept for one side', async () => {
     const office = await listOfficeFabrics()
     expect(office.map((f) => [f.slug, f.onSale])).toEqual([
       ['oxford-cotton', 2],
@@ -409,6 +409,8 @@ describe('fabrics', () => {
       ['cotton-linen', 2],
       ['denim', 1],
       ['chambray', 1],
+      // Off the shop with the T-shirts (STITCHFORD.md §4.6).
+      ['cotton-jersey', 0],
     ])
     for (const fabric of office) expect(fabric.oneSide, fabric.slug).toEqual({})
     for (const fabric of await getFabrics()) expect(fabric.swatchImage).toBe(`/images/fabrics/${fabric.slug}.jpg`)
@@ -627,7 +629,7 @@ describe('the starting content', () => {
     await loadStartingContent(db, { reset: true })
     expect((await readDocument('size-charts')).value).toEqual(startingCharts)
     const rows = await db.select({ side: categories.side, slug: categories.slug, hidden: categories.hidden }).from(categories).where(inArray(categories.side, ['women', 'men']))
-    expect(rows.filter((r) => r.hidden)).toEqual([])
+    expect(rows.filter((r) => r.hidden)).toEqual([{ side: 'men', slug: 't-shirts', hidden: true }])
     expect(await db.select({ key: siteDocuments.key }).from(siteDocuments).where(eq(siteDocuments.key, 'settings.appearance'))).toHaveLength(1)
   })
 })

@@ -110,7 +110,7 @@ describe('account details', () => {
     // Another customer's address cannot be taken over.
     const taken = await updateDetails({ email: 'kabir.mehta@gmail.com' })
     expect(taken.ok).toBe(false)
-    if (!taken.ok) expect(taken.fieldErrors?.email).toMatch(/belongs to another account/)
+    if (!taken.ok) expect(taken.fieldErrors?.email).toMatch(/^This email address is already registered to another account\./)
 
     // The newsletter needs somewhere to go.
     const noEmail = await updateDetails({ email: '', newsletter: true })
@@ -159,14 +159,14 @@ describe('saved addresses', () => {
     if (!wrongState.ok) expect(wrongState.fieldErrors?.stateCode).toBe('PIN code 400001 is in Maharashtra.')
 
     const unknownPin = await saveAddress({ ...officeAddress, pin: '999999' })
-    expect(!unknownPin.ok && unknownPin.fieldErrors?.pin).toBe('We could not find that PIN code. Please check it.')
+    expect(!unknownPin.ok && unknownPin.fieldErrors?.pin).toMatch(/^We could not find this PIN code\./)
 
     const empty = await saveAddress({ ...officeAddress, fullName: '', mobile: '12345', line1: '' })
     expect(empty.ok).toBe(false)
     if (!empty.ok) {
-      expect(empty.fieldErrors?.fullName).toBe('Enter the full name for delivery.')
+      expect(empty.fieldErrors?.fullName).toBe('Enter the full name.')
       expect(empty.fieldErrors?.mobile).toMatch(/10-digit mobile number/)
-      expect(empty.fieldErrors?.line1).toBe('Enter the flat, house number and building.')
+      expect(empty.fieldErrors?.line1).toBe('Enter the flat or house number and building.')
     }
     expect(await listAddresses()).toHaveLength(1)
   })
@@ -406,14 +406,14 @@ describe('return requests', () => {
     const request = { orderNumber: 'SF-0371', lines: [line], pickupDate: info!.pickupDates[0], refundTo: 'original' }
 
     const twice = await requestReturn({ ...request, lines: [line, line] }, sf0371Open)
-    expect(twice).toEqual({ ok: false, message: 'One of the items can no longer be returned.' })
+    expect(twice).toEqual({ ok: false, message: 'One of the items can no longer be returned. Please reload the page and try again.' })
     // Refunds go back to the original payment (STITCHFORD.md §5): store credit, which nothing could be
     // spent on, is refused, and nothing is booked.
-    expect(await requestReturn({ ...request, refundTo: 'credit' }, sf0371Open)).toEqual({ ok: false, message: 'Refunds go back to the original payment.' })
+    expect(await requestReturn({ ...request, refundTo: 'credit' }, sf0371Open)).toEqual({ ok: false, message: 'Refunds are made to your original payment method.' })
     expect((await getReturnable('SF-0371', sf0371Open))!.lines.find((l) => l.name === 'The Seersucker Shirt')).toMatchObject({ quantity: 1, inReturn: null })
 
     await signIn(KABIR)
-    expect(await requestReturn(request, sf0371Open)).toEqual({ ok: false, message: 'We could not find that order.' })
+    expect(await requestReturn(request, sf0371Open)).toEqual({ ok: false, message: 'We could not find this order.' })
     expect(await getReturnable('SF-0371', sf0371Open)).toBeNull()
   })
 
@@ -468,7 +468,7 @@ describe('return requests', () => {
         .orderBy(desc(outbox.createdAt))
         .limit(1)
       expect(sms!.body).toContain(`Your Stitchford exchange ${exchanged.returnNumber} is booked.`)
-      expect(sms!.body).toContain('and hand over size M at the same visit.')
+      expect(sms!.body).toContain('and deliver size M at the same time.')
       await db.delete(returns).where(eq(returns.number, exchanged.returnNumber))
     }
   })

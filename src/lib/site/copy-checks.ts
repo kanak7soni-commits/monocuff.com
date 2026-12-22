@@ -1,17 +1,18 @@
 /**
  * The checks the office runs on words before they are saved (CONTENT.md, Safe editing):
  *
- * - **problems** block saving, each shown beside its field: an amount in a field set in the house
- *   face (amounts never go there), a link that is not a site address, https, tel or mailto, a fact
- *   inside an address that could later move it (`addressFactsProblem`), a site address with no
- *   page, a photograph without a description, a description for search engines over 160
- *   characters, a fact that does not exist, a product that does not exist, an express fact while
- *   express delivery is switched off;
+ * - **problems** block saving, each shown beside its field: a link that is not a site address,
+ *   https, tel or mailto, a fact inside an address that could later move it (`addressFactsProblem`),
+ *   a site address with no page, a photograph without a description, a description for search
+ *   engines over 160 characters, a fact that does not exist, a product that does not exist, an
+ *   express fact while express delivery is switched off;
  * - **notes** are house style (DESIGN.md §13) the editor may keep: exclamation marks, [BRACKETS],
- *   words joined with a dot, words that describe the screen, the glossary, American spelling.
+ *   words joined with a dot, words that describe the screen, the glossary, American spelling, an
+ *   amount written without the rupee sign.
  *
+ * Amounts may go in any words: the shop sets each in its own face (`Typeset` in src/ui/Typeset).
  * Documents say which of their words are which with `CopyField`s (./copy-fields.ts). Facts are
- * filled in before checking, so "{{expressFee}}" in a heading is caught as the amount it becomes.
+ * filled in before checking.
  * Pure: the editor runs the same checks as the server, as the editor types.
  */
 
@@ -20,8 +21,6 @@ import { isBuiltInImage } from '@/lib/images'
 import { altProblem, HREF_PROBLEM, linkKind } from './fields'
 import { addressFactsProblem, factDefinition, strayBraces, unknownFacts, withFacts, type FactValues } from './facts'
 import { isKnownSitePath, type SitePathIndex } from './links'
-
-export type CopyFace = 'serif' | 'shop'
 
 export interface CopyField {
   /** The form field's name, where its problem is shown ("blocks.3.text", "link.href"). */
@@ -39,8 +38,6 @@ export interface CopyField {
   kind: 'text' | 'href' | 'alt' | 'meta' | 'product' | 'photo' | 'story'
   /** A photograph's width and height in pixels (kind `photo`). */
   photo?: { width?: number; height?: number }
-  /** The house face (titles, headings, quotes, journal text) never sets an amount: every ₹ is in the shop face. */
-  face?: CopyFace
   links?: boolean
 }
 
@@ -69,8 +66,6 @@ export interface CopyContext {
 }
 
 export const META_MAX = 160
-
-const AMOUNT = /₹|\bRs\.?\s?\d|\bINR\s?\d/
 
 function hrefProblem(href: string, ctx: CopyContext): string | null {
   const value = href.trim()
@@ -148,6 +143,7 @@ function styleNotes(text: string): string[] {
   if (american) notes.push(`“${american[0]}” is American spelling. Use “${BRITISH[american[0].toLowerCase()] ?? american[0]}”.`)
   if (/[A-Za-z]'[a-z]/.test(text)) notes.push('Use a curly apostrophe (’) instead of a straight one.')
   if (/\b\d{1,2}(am|pm)\b/i.test(text)) notes.push('Write times with a space, for example 10 am.')
+  if (/\b(Rs\.?|INR) ?\d/i.test(text)) notes.push('Write amounts with the rupee sign, for example ₹999.')
   if (new RegExp(`\\b(${MONTHS}) \\d{1,2}\\b(?!,? \\d{4})`).test(text)) notes.push('Write dates with the day first, for example 29 October.')
   return notes
 }
@@ -217,10 +213,6 @@ export function checkCopy(fields: readonly CopyField[], ctx: CopyContext): CopyR
       case 'text': {
         if (field.kind === 'meta' && text.length > META_MAX) {
           problem(field.path, `Keep the description for search engines to ${META_MAX} characters, including the values of any facts (currently ${text.length}).`)
-        }
-        if (field.face === 'serif') {
-          const amountFact = raw.match(/\{\{\s*([a-zA-Z][a-zA-Z0-9]*)\s*\}\}/g)?.some((token) => factDefinition(token.replace(/[{}\s]/g, ''))?.amount)
-          if (amountFact || AMOUNT.test(text)) problem(field.path, 'Prices cannot be used in this field. Remove the amount, or include it in the text below.')
         }
         if (field.links) {
           const written = linksIn(raw).map((link) => ({ link, message: addressFactsProblem(link.href) }))

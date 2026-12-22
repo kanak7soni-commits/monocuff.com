@@ -31,8 +31,6 @@ export interface FactsMenuProps {
   facts: readonly FactOption[]
   /** The id of the input or textarea the fact goes into, at the cursor. */
   target: string
-  /** The field is set in the house typeface (titles, headings, quotes, journal text): amounts are not offered. */
-  serif?: boolean
   /** Links ([label](address)) can be used in the field: the facts written as links are offered. */
   links?: boolean
   /** Told the fact inserted ("{{returnDays}}"), after the field has it. */
@@ -60,16 +58,15 @@ export function insertAtCursor(element: HTMLInputElement | HTMLTextAreaElement, 
  * with what each is now, to put into the words where the cursor is, written {{returnDays}}. The
  * shop fills each in when the page is shown, so a policy changed in Settings changes every page
  * that states it. Opens a panel (a bottom sheet on phones) with a search; choosing a fact puts it
- * in the field and returns there. Amounts are left out of fields set in the house typeface, which
- * never sets an amount; facts written as links only where links can go.
+ * in the field and returns there. Facts written as links are offered only where links can go.
  */
-export function FactsMenu({ facts, target, serif = false, links = false, onInsert, label = 'Insert a fact' }: FactsMenuProps) {
+export function FactsMenu({ facts, target, links = false, onInsert, label = 'Insert a fact' }: FactsMenuProps) {
   const id = useId()
   const [open, setOpen] = useState(false)
   const [q, setQ] = useState('')
   const range = useRef<{ start: number; end: number } | null>(null)
 
-  const offered = useMemo(() => facts.filter((f) => f.offered && (!serif || !f.amount) && (links || !f.link)), [facts, serif, links])
+  const offered = useMemo(() => facts.filter((f) => f.offered && (links || !f.link)), [facts, links])
   const shown = useMemo(() => {
     const words = q.toLowerCase().split(/\s+/).filter(Boolean)
     return offered.filter((f) => words.every((w) => `${f.label} ${f.description} ${f.value}`.toLowerCase().includes(w)))
@@ -122,7 +119,6 @@ export function FactsMenu({ facts, target, serif = false, links = false, onInser
             placeholder="For example return, express or telephone"
             autoComplete="off"
           />
-          {serif ? <p className={styles.note}>Facts with prices are not listed because prices cannot be used in this field.</p> : null}
         </div>
         <div id={`${id}-list`} aria-live="polite" className={styles.count}>
           {shown.length === offered.length ? `${offered.length} facts` : `${shown.length} of ${offered.length} facts`}

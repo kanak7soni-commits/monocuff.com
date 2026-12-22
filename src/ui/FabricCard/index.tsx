@@ -2,6 +2,7 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { coverSizes, editorialImage } from '@/lib/images'
 import { swatchAlt } from '@/lib/site/catalogue'
+import { keepUnits } from '@/lib/typeset'
 import styles from './FabricCard.module.css'
 
 export interface FabricCardData {
@@ -32,9 +33,9 @@ export interface FabricCardProps {
   className?: string
 }
 
-/** "Ahmedabad, Gujarat. 140 g per square metre" */
+/** "Ahmedabad, Gujarat. 140 g per square metre", the figure and its unit on one line. */
 export function fabricFacts(fabric: Pick<FabricCardData, 'origin' | 'weight'>): string {
-  return fabric.weight ? `${fabric.origin}. ${fabric.weight}` : fabric.origin
+  return fabric.weight ? `${fabric.origin}. ${keepUnits(fabric.weight)}` : fabric.origin
 }
 
 /** "1 item", "6 items" */
@@ -44,7 +45,7 @@ export function itemCount(count: number): string {
 
 /**
  * "Shop by fabric": a photographed swatch with a pinked lower edge, named beneath, with where it
- * is woven, its weight, and, while anything made in it is for sale, how many items and what they
+ * is made, its weight, and, while anything made in it is for sale, how many items and what they
  * are. The name is the link; its hit area covers the card.
  */
 export function FabricCard({

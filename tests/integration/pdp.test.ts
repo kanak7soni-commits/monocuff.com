@@ -4,6 +4,7 @@ import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { jar } from './setup'
 import { getProduct, getStock, listProducts } from '@/server/catalog'
 import { PRODUCTS } from '@/server/data/catalogue'
+import { SHOWN_PRODUCTS } from '../shown-products'
 import { db } from '@/server/db/client'
 import { productColours, products, users, variants } from '@/server/db/schema'
 import { readProductSlugs } from '@/server/product-paths'
@@ -36,9 +37,11 @@ async function setStatus(slugs: string[], status: 'active' | 'archived') {
 }
 
 describe('the catalogue agrees with the size guide and the product page', () => {
-  it('measures every shirt at the four points on its drawing, with the size guide’s labels', () => {
-    const labels: Record<string, string> = { A: 'Chest, laid flat', B: 'Length, centre back', C: 'Sleeve, from the shoulder seam', D: 'Shoulder, seam to seam' }
+  it('measures every product at the four points on its drawing, with the size guide’s labels', () => {
     for (const product of PRODUCTS) {
+      // A shirt's length starts at the collar seam, a T-shirt's at the shoulder beside the neckline.
+      const length = product.sizeSystem === 't-shirt' ? 'Length, from the shoulder' : 'Length, centre back'
+      const labels: Record<string, string> = { A: 'Chest, laid flat', B: length, C: 'Sleeve, from the shoulder seam', D: 'Shoulder, seam to seam' }
       const measurements = product.details.measurements ?? []
       expect(measurements.map((m) => m.point), product.slug).toEqual(['A', 'B', 'C', 'D'])
       for (const m of measurements) {
@@ -147,7 +150,7 @@ describe('getYouMayAlsoLike', () => {
 describe('readProductSlugs', () => {
   it('lists every product on sale, for the proxy to answer any other address with a 404', async () => {
     const slugs = await readProductSlugs()
-    expect(new Set(slugs)).toEqual(new Set(PRODUCTS.map((p) => p.slug)))
+    expect(new Set(slugs)).toEqual(new Set(SHOWN_PRODUCTS.map((p) => p.slug)))
     await setStatus(['the-pinstripe-shirt'], 'archived')
     try {
       const after = await readProductSlugs()

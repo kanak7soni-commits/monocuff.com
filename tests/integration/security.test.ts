@@ -244,7 +244,7 @@ describe('limits on what can be tried again and again', () => {
     const results = await Promise.all(Array.from({ length: 6 }, () => asBrowser(newBrowser(), () => sendCode(mobile))))
     expect(results.filter((r) => r.ok)).toHaveLength(1)
     for (const refused of results.filter((r) => !r.ok)) {
-      expect(refused).toMatchObject({ ok: false, message: expect.stringMatching(/^Please wait \d+ seconds? before asking for another code\.$/) })
+      expect(refused).toMatchObject({ ok: false, message: expect.stringMatching(/^Please wait \d+ seconds? before requesting another code\.$/) })
     }
     const [codes] = await db.select({ n: count() }).from(otpChallenges).where(eq(otpChallenges.mobile, '+919845011223'))
     const [texts] = await db.select({ n: count() }).from(outbox).where(and(eq(outbox.recipient, '+919845011223'), eq(outbox.template, 'sign-in-code')))
@@ -259,8 +259,8 @@ describe('limits on what can be tried again and again', () => {
     const attempts = await Promise.all(
       Array.from({ length: 14 }, () => asBrowser(newBrowser(), () => signInWithPassword('kabir.mehta@gmail.com', 'wrong password'))),
     )
-    const wrong = attempts.filter((a) => !a.ok && a.message === 'The email address or password is not right.')
-    const limited = attempts.filter((a) => !a.ok && a.message.startsWith('Too many attempts to sign in with a password.'))
+    const wrong = attempts.filter((a) => !a.ok && a.message === 'Incorrect email address or password.')
+    const limited = attempts.filter((a) => !a.ok && a.message.startsWith('Too many sign-in attempts.'))
     expect(wrong).toHaveLength(10)
     expect(limited).toHaveLength(4)
     // Even the right password waits until the window has passed; the mobile number still works.

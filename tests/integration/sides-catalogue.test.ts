@@ -4,7 +4,7 @@ import { NextRequest } from 'next/server'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { addOlderWomenRows } from './older-rows'
 import { getAllProductSlugs, getCategories, getFabrics, getProduct, getProductForOrder, getProductSlugs, listFabrics, listProducts, searchProducts } from '@/server/catalog'
-import { PRODUCTS } from '@/server/data/catalogue'
+import { SHOWN_PRODUCTS } from '../shown-products'
 import { db } from '@/server/db/client'
 import { products } from '@/server/db/schema'
 import { readEditorialPathsWithSides } from '@/server/editorial-paths'
@@ -25,7 +25,7 @@ import { readShopSides } from '@/server/sides-paths'
  * searched, linked or offered.
  */
 
-const SHIRTS = PRODUCTS.map((p) => p.slug).sort()
+const SHIRTS = SHOWN_PRODUCTS.map((p) => p.slug).sort()
 const DRESS = 'the-wrap-dress'
 const STORY = 'packing-for-a-city-break'
 
@@ -77,9 +77,9 @@ describe('the catalogue reads', () => {
     expect(newIn.sort()).toEqual(['the-band-collar-linen', 'the-linen-shirt', 'the-striped-cuban'])
   })
 
-  it('hide a cloth only the women’s piece is made in', async () => {
+  it('hide a fabric only the women’s piece is made in, and one only a hidden category’s products are', async () => {
     expect((await getFabrics()).map((f) => f.name)).toEqual(['Oxford cotton', 'Cotton poplin', 'Cotton-linen', 'Denim', 'Chambray'])
-    expect((await listFabrics()).filter((f) => f.hidden).map((f) => f.slug)).toEqual(['washed-silk'])
+    expect((await listFabrics()).filter((f) => f.hidden).map((f) => f.slug)).toEqual(['cotton-jersey', 'washed-silk'])
   })
 
   it('leave a women’s story off the journal, and keep it for the static params', async () => {

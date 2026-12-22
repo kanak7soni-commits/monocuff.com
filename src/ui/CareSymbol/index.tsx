@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { keepUnits } from '@/lib/typeset'
 import type { CareInstruction } from '@/server/db/schema'
 import styles from './CareSymbol.module.css'
 
@@ -95,7 +96,7 @@ export function CareSymbol({ symbol, label, className }: CareSymbolProps) {
       >
         {drawings[symbol]}
       </svg>
-      <span className={styles.label}>{label}</span>
+      <span className={styles.label}>{keepUnits(label)}</span>
     </span>
   )
 }

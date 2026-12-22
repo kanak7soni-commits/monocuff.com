@@ -30,8 +30,7 @@ export interface JournalIndexEditorProps {
 }
 
 /**
- * The journal page's words (Site, Journal, The journal's page): title, introduction (both set in
- * the house face, so no amounts) and the description for search engines with its count. Kept as a
+ * The journal page's words (Site, Journal, The journal's page): title, introduction and the description for search engines with its count. Kept as a
  * draft until published; Preview shows the journal with the draft.
  */
 export function JournalIndexEditor({ value: stored, version, state, hasDraft, facts, history, readOnly }: JournalIndexEditorProps) {
@@ -71,10 +70,10 @@ export function JournalIndexEditor({ value: stored, version, state, hasDraft, fa
           <fieldset disabled={Boolean(readOnly)} className={styles.fields}>
             <legend className="visually-hidden">Journal page</legend>
             <div className={styles.group}>
-              <WordsField id={`${uid}title`} name="title" label="Title" hint="The heading at the top of the journal." value={value.title} onChange={(title) => set({ title })} error={form.errors.title} max={60} serif />
+              <WordsField id={`${uid}title`} name="title" label="Title" hint="The heading at the top of the journal." value={value.title} onChange={(title) => set({ title })} error={form.errors.title} max={60} />
             </div>
             <div className={styles.group}>
-              <WordsField id={`${uid}intro`} name="intro" label="Introduction" hint="One line under the title. Prices cannot be used in this field." value={value.intro} onChange={(intro) => set({ intro })} error={form.errors.intro} multiline rows={2} max={200} serif />
+              <WordsField id={`${uid}intro`} name="intro" label="Introduction" hint="One line under the title." value={value.intro} onChange={(intro) => set({ intro })} error={form.errors.intro} multiline rows={2} max={200} />
             </div>
             <div className={styles.group}>
               <WordsField

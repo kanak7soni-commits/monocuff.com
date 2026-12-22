@@ -313,13 +313,15 @@ describe('facts', () => {
 /* ───────────────────────── Copy checks ───────────────────────── */
 
 describe('the copy checks', () => {
-  const field = (text: string, extra: Partial<CopyField> = {}): CopyField => ({ path: 'f', text, kind: 'text', face: 'shop', links: true, ...extra })
+  const field = (text: string, extra: Partial<CopyField> = {}): CopyField => ({ path: 'f', text, kind: 'text', links: true, ...extra })
   const sitePaths = { paths: ['/help/returns', '/help/delivery'] }
 
-  it('block an amount in the house typeface, written or as a fact', () => {
-    expect(checkCopy([field('Gifts from ₹5,000', { face: 'serif' })], ctx).problems).toHaveLength(1)
-    expect(checkCopy([field('Express for {{expressFee}}', { face: 'serif' })], ctx).problems).toHaveLength(1)
-    expect(checkCopy([field('Express for {{expressFee}}')], ctx).problems).toHaveLength(0)
+  it('accept an amount in any words, written or as a fact, and ask for the rupee sign', () => {
+    // The shop sets each amount in its own face, whatever the words around it are set in (src/ui/Typeset).
+    for (const text of ['Shirts from ₹699', 'Express for {{expressFee}}']) expect(checkCopy([field(text)], ctx)).toEqual({ problems: [], notes: [] })
+    for (const text of ['Shirts from Rs. 699', 'Shirts from Rs 699', 'Shirts from INR 699']) {
+      expect(checkCopy([field(text)], ctx).notes.map((n) => n.message), text).toEqual(['Write amounts with the rupee sign, for example ₹999.'])
+    }
   })
 
   it('block words that promise express delivery while it is switched off (STITCHFORD.md §5)', () => {

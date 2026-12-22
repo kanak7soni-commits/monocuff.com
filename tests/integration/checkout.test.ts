@@ -314,13 +314,13 @@ describe('setOrderWhatsappUpdates', () => {
       .where(and(eq(outbox.template, 'order-confirmed'), eq(outbox.channel, 'sms')))
       .orderBy(desc(outbox.createdAt))
       .limit(1)
-    expect(sms!.body).toContain(`Your Stitchford order ${placed.orderNumber} is confirmed.`)
+    expect(sms!.body).toContain(`Your Stitchford order ${placed.orderNumber} is confirmed and will arrive on `)
     // The Oxford Shirt at ₹999 travels free; paying in cash adds the ₹49 fee (STITCHFORD.md §5).
-    expect(sms!.body).toContain('please keep ₹1,048 ready in cash for the courier (including ₹49 for cash on delivery, with free delivery).')
+    expect(sms!.body).toContain('Please keep ₹1,048 ready in cash for the courier (including ₹49 for cash on delivery, with free delivery).')
 
     expect(await asStranger(() => setOrderWhatsappUpdates(placed.orderNumber, true))).toEqual({
       ok: false,
-      message: 'We could not find that order.',
+      message: 'We could not find this order.',
     })
     expect(await setOrderWhatsappUpdates(placed.orderNumber, true)).toEqual({ ok: true, whatsappUpdates: true })
     const [row] = await db.select({ whatsapp: orders.whatsappUpdates }).from(orders).where(eq(orders.number, placed.orderNumber))
@@ -429,7 +429,7 @@ describe('the fees on a placed order (STITCHFORD.md §5)', () => {
     expect((await getOrderForViewer(placed.orderNumber))).toMatchObject({ status: 'confirmed', paymentStatus: 'paid', total: 778_00 })
     // The confirmation says what the total holds.
     const [email] = await db.select({ body: outbox.body }).from(outbox).where(and(eq(outbox.template, 'order-confirmed'), eq(outbox.channel, 'email'))).orderBy(desc(outbox.createdAt)).limit(1)
-    expect(email!.body).toContain(`order ${placed.orderNumber} is confirmed (₹778, including ₹79 for delivery).`)
+    expect(email!.body).toMatch(new RegExp(`order ${placed.orderNumber} is confirmed and will arrive on \\w+day \\d+ \\w+\\. The total is ₹778, including ₹79 for delivery\\.`))
   })
 
   it('adds the cash on delivery fee when the shopper goes back and pays in cash, replacing the unpaid order', async () => {

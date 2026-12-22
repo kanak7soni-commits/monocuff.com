@@ -652,7 +652,7 @@ describe('the shop follows the settings at once', () => {
       .from(outbox)
       .where(and(eq(outbox.template, 'order-confirmed'), like(outbox.body, `%${placed.orderNumber}%`)))
       .limit(1)
-    expect(message!.body).toMatch(/^Thank you, Meera\. Your Loom & Co order SF-\d+ is confirmed\./)
+    expect(message!.body).toMatch(/^Thank you, Meera\. Your Loom & Co order SF-\d+ is confirmed and will arrive on /)
     expect(message!.body).toContain('as soon as Blue Dart collects your parcel')
   })
 })

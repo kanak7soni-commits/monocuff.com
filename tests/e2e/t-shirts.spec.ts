@@ -1,0 +1,124 @@
+import { expect, test, type Page } from '@playwright/test'
+import postgres from 'postgres'
+
+/*
+ * The T-shirts section (design/STITCHFORD.md §4.6) at 1440 px (desktop) and 390 px (phone), on a
+ * production build: complete in the starting catalogue and hidden, so nothing on the shop leads to
+ * it or mentions it; shown by the owner with one button in Catalogue, Categories, and at once in
+ * the menu, on its own page, in search, in the size guide and in the bag; hidden again, and gone
+ * from the shop at once, with the bag saying what is no longer available. The test leaves the
+ * section hidden, as it was.
+ */
+
+const db = postgres(process.env.TEST_DATABASE_URL ?? 'postgres://tenter:tenter@127.0.0.1:5432/tenter_test', { max: 1 })
+const T_SHIRTS = ['The Crew Neck T-Shirt', 'The Heavyweight T-Shirt', 'The Striped T-Shirt'] as const
+/** Every address of the section. */
+const ADDRESSES = ['/men/t-shirts', '/products/the-crew-neck-t-shirt', '/products/the-heavyweight-t-shirt', '/products/the-striped-t-shirt', '/fabrics/cotton-jersey']
+
+const isHidden = async () => (await db<{ hidden: boolean }[]>`select hidden from categories where slug = 't-shirts'`)[0]?.hidden
+
+test.beforeEach(async () => {
+  await db`delete from rate_limit_hits where bucket like 'staff-%'`
+})
+
+test.afterAll(async ({ browser }) => {
+  // A test that stopped half way: the section is hidden through the office, so the shop's cache follows.
+  if ((await isHidden()) === false) {
+    const context = await browser.newContext()
+    const page = await context.newPage()
+    await signIn(page)
+    await setVisibility(page, 'Hide')
+    await context.close()
+  }
+  await db.end()
+})
+
+async function signIn(page: Page) {
+  await page.goto('/admin/categories')
+  await page.getByLabel('Email address').fill('priya@stitchford.com')
+  await page.getByLabel('Password', { exact: true }).fill('stitchford-office-2026')
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Categories' })).toBeVisible()
+}
+
+/** Shows or hides T-shirts from the list of categories, as the owner does. */
+async function setVisibility(page: Page, verb: 'Show' | 'Hide') {
+  await page.goto('/admin/categories')
+  await page.getByRole('button', { name: verb === 'Show' ? 'Show T-shirts in the shop' : 'Hide T-shirts from the shop' }).click()
+  const dialog = page.getByRole('dialog')
+  for (const name of T_SHIRTS) await expect(dialog).toContainText(name)
+  await dialog.getByRole('button', { name: `${verb} T-shirts` }).click()
+  const said = verb === 'Show' ? 'T-shirts shown in the shop at /men/t-shirts, with its 3 products and its menu links.' : 'T-shirts hidden from the shop. Its page, its 3 products and its links are no longer visible to customers.'
+  await expect(page.getByRole('region', { name: 'Notifications' }).getByText(said)).toBeVisible()
+}
+
+/** The menu's link: in the header from 1080 px, in the Menu drawer below. */
+async function menuLink(shop: Page, isPhone: boolean) {
+  if (isPhone) await shop.getByRole('button', { name: 'Menu' }).click()
+  const nav = (isPhone ? shop.getByRole('dialog', { name: 'Menu' }) : shop.getByRole('banner')).getByRole('navigation', { name: 'Shop', exact: true })
+  await expect(nav.getByRole('link', { name: /^Oxford shirts/ }).first()).toBeVisible()
+  return nav.getByRole('link', { name: /^T-shirts/ })
+}
+
+async function expectOffTheShop(shop: Page, isPhone: boolean) {
+  for (const path of ADDRESSES) expect((await shop.request.get(path)).status(), path).toBe(404)
+  await shop.goto('/men')
+  await expect(await menuLink(shop, isPhone)).toHaveCount(0)
+  await shop.goto('/help/size-guide')
+  await expect(shop.getByRole('heading', { name: 'Shirt sizes', exact: true })).toBeVisible()
+  await expect(shop.getByRole('heading', { name: 'T-shirt sizes' })).toHaveCount(0)
+  await shop.goto('/search?q=crew+neck')
+  await expect(shop.getByRole('main').getByRole('link', { name: /T-Shirt/ })).toHaveCount(0)
+  await shop.goto('/men/new-in')
+  await expect(shop.getByRole('main').getByRole('link', { name: /T-Shirt/ })).toHaveCount(0)
+  for (const path of ADDRESSES) expect(await (await shop.request.get('/sitemap.xml')).text(), path).not.toContain(path)
+}
+
+test('T-shirts: hidden to start with, shown and hidden again by the owner', async ({ page, browser }, testInfo) => {
+  test.setTimeout(150_000)
+  const isPhone = testInfo.project.name === 'phone'
+  const shop = await browser.newPage({ viewport: page.viewportSize() ?? undefined })
+  expect(await isHidden()).toBe(true)
+  await expectOffTheShop(shop, isPhone)
+
+  // Shown: one button in Catalogue, Categories puts the whole section on the shop at once.
+  await signIn(page)
+  await setVisibility(page, 'Show')
+  await shop.goto('/men')
+  await (await menuLink(shop, isPhone)).click()
+  await expect(shop).toHaveURL(/\/men\/t-shirts$/)
+  await expect(shop.getByRole('heading', { level: 1, name: 'T-shirts' })).toBeVisible()
+  for (const name of T_SHIRTS) await expect(shop.getByRole('main').getByRole('link', { name: new RegExp(name) }).first()).toBeVisible()
+  await shop.goto('/search?q=crew+neck')
+  await expect(shop.getByRole('main').getByRole('link', { name: /The Crew Neck T-Shirt/ }).first()).toBeVisible()
+
+  // Its own size guide, on the page and on a product.
+  await shop.goto('/help/size-guide')
+  await expect(shop.getByRole('heading', { name: 'T-shirt sizes' })).toBeVisible()
+  await expect(shop.getByRole('table', { name: 'T-shirt sizes, measurements in centimetres' })).toBeVisible()
+  await shop.goto('/products/the-crew-neck-t-shirt')
+  await expect(shop.getByRole('heading', { level: 1, name: /The Crew Neck T-Shirt/ })).toBeVisible()
+  await shop.getByRole('button', { name: 'Size guide', exact: true }).first().click()
+  const guide = shop.getByRole('dialog', { name: 'Size guide' })
+  await expect(guide.getByText('T-shirt measurements, laid flat')).toBeVisible()
+  await expect(guide.getByText(/the T-shirt is 5 to 9 cm bigger around the chest/)).toBeVisible()
+  await shop.keyboard.press('Escape')
+
+  // One goes into the bag.
+  const box = shop.getByRole('main')
+  await box.getByRole('radio', { name: /^Navy/ }).first().check({ force: true })
+  await box.getByRole('radio', { name: /^M\b/ }).first().check({ force: true })
+  await box.getByRole('button', { name: 'Add to bag' }).first().click()
+  const bag = shop.getByRole('dialog', { name: /bag/i })
+  await expect(bag.getByRole('link', { name: /The Crew Neck T-Shirt/ })).toBeVisible()
+
+  // Hidden: the whole section leaves the shop at once, and the bag says the T-shirt is no longer available.
+  await setVisibility(page, 'Hide')
+  await expectOffTheShop(shop, isPhone)
+  await shop.goto('/bag')
+  const main = shop.getByRole('main')
+  await expect(main.getByText(/The Crew Neck T-Shirt/).first()).toBeVisible()
+  await expect(main.getByText(/no longer available/i).first()).toBeVisible()
+  await expect(main.getByRole('link', { name: /The Crew Neck T-Shirt/ })).toHaveCount(0)
+  await shop.close()
+})

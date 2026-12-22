@@ -26,8 +26,6 @@ export interface FactDefinition {
   /** When to use it, in a sentence. */
   description: string
   group: FactGroup
-  /** An amount in rupees: never in a title, heading, quote or journal text (amounts never go in the house face). */
-  amount?: boolean
   /** Written as a link ([label](address)): use it where a link may go. */
   link?: boolean
   /**
@@ -100,21 +98,20 @@ export const FACTS = [
 
   // Policies: the money rules (STITCHFORD.md §5) and the return window
   { name: 'returnDays', label: 'Days to return', description: 'The number of days after delivery within which an item can be returned or exchanged.', group: 'Policies', compute: (s) => String(s.policies.returnDays) },
-  { name: 'freeDeliveryFrom', label: 'Free standard delivery from', description: 'The order value from which standard delivery is free, after any discount, for example ₹999.', group: 'Policies', amount: true, compute: (s) => formatINR(s.policies.freeDeliveryFrom) },
-  { name: 'deliveryFee', label: 'Standard delivery fee', description: 'The fee for standard delivery on orders below the free delivery amount, for example ₹79.', group: 'Policies', amount: true, compute: (s) => formatINR(s.policies.standardFee) },
-  { name: 'freeDeliveryPromise', label: 'Free delivery wording', description: 'A phrase to start a sentence, for example “Free delivery on orders of ₹999 or more”, or “Free delivery across India” when standard delivery is free on every order.', group: 'Policies', amount: true, compute: (s) => freeDeliveryPhrase(s.policies) },
-  { name: 'deliveryCharges', label: 'Delivery charges wording', description: 'A phrase to complete “Standard delivery is …”, for example “free on orders of ₹999 or more, and ₹79 below that”, or “free on every order” when there is no delivery fee.', group: 'Policies', amount: true, compute: (s) => deliveryChargesPhrase(s.policies) },
-  { name: 'expressFee', label: 'Express delivery fee', description: 'The fee for next-day express delivery, when it is offered.', group: 'Policies', amount: true, express: true, compute: (s) => formatINR(s.policies.expressFee) },
+  { name: 'freeDeliveryFrom', label: 'Free standard delivery from', description: 'The order value from which standard delivery is free, after any discount, for example ₹999.', group: 'Policies', compute: (s) => formatINR(s.policies.freeDeliveryFrom) },
+  { name: 'deliveryFee', label: 'Standard delivery fee', description: 'The fee for standard delivery on orders below the free delivery amount, for example ₹79.', group: 'Policies', compute: (s) => formatINR(s.policies.standardFee) },
+  { name: 'freeDeliveryPromise', label: 'Free delivery wording', description: 'A phrase to start a sentence, for example “Free delivery on orders of ₹999 or more”, or “Free delivery across India” when standard delivery is free on every order.', group: 'Policies', compute: (s) => freeDeliveryPhrase(s.policies) },
+  { name: 'deliveryCharges', label: 'Delivery charges wording', description: 'A phrase to complete “Standard delivery is …”, for example “free on orders of ₹999 or more, and ₹79 below that”, or “free on every order” when there is no delivery fee.', group: 'Policies', compute: (s) => deliveryChargesPhrase(s.policies) },
+  { name: 'expressFee', label: 'Express delivery fee', description: 'The fee for next-day express delivery, when it is offered.', group: 'Policies', express: true, compute: (s) => formatINR(s.policies.expressFee) },
   { name: 'expressCutoff', label: 'Express cut-off time', description: 'Express orders placed before this time are dispatched the same day, for example 1 pm.', group: 'Policies', express: true, compute: (s) => hourLabel(s.policies.expressCutoffHour) },
-  { name: 'upiMax', label: 'Maximum UPI payment', description: 'The maximum payment accepted by UPI, for example ₹1,00,000.', group: 'Policies', amount: true, compute: (s) => formatINR(s.policies.upiMaxPerTransaction) },
-  { name: 'codMax', label: 'Maximum cash on delivery order', description: 'The maximum order value for cash on delivery, for example ₹3,000. It includes delivery, but not the cash on delivery fee.', group: 'Policies', amount: true, compute: (s) => formatINR(s.policies.codMaxOrder) },
-  { name: 'codFee', label: 'Cash on delivery fee', description: 'The fee added to cash on delivery orders, for example ₹49.', group: 'Policies', amount: true, compute: (s) => formatINR(s.policies.codFee) },
+  { name: 'upiMax', label: 'Maximum UPI payment', description: 'The maximum payment accepted by UPI, for example ₹1,00,000.', group: 'Policies', compute: (s) => formatINR(s.policies.upiMaxPerTransaction) },
+  { name: 'codMax', label: 'Maximum cash on delivery order', description: 'The maximum order value for cash on delivery, for example ₹3,000. It includes delivery, but not the cash on delivery fee.', group: 'Policies', compute: (s) => formatINR(s.policies.codMaxOrder) },
+  { name: 'codFee', label: 'Cash on delivery fee', description: 'The fee added to cash on delivery orders, for example ₹49.', group: 'Policies', compute: (s) => formatINR(s.policies.codFee) },
   {
     name: 'cashOnDelivery',
     label: 'Cash on delivery wording',
     description: 'A phrase to start a sentence, for example “Cash on delivery is available on orders up to ₹3,000, for a fee of ₹49”, or “Cash on delivery is free on orders up to ₹3,000” when there is no fee.',
     group: 'Policies',
-    amount: true,
     compute: (s) => cashOnDeliveryPhrase(s.policies),
   },
 
@@ -127,7 +124,7 @@ export const FACTS = [
   { name: 'emailReply', label: 'Email reply time', description: 'How soon we reply to emails, for example within one working day.', group: 'Service promises', compute: (s) => s.policies.promises.emailReply },
 
   { name: 'pickupHours', label: 'Pickup hours', description: 'When the courier collects returns, for example between 10 am and 6 pm.', group: 'Service promises', compute: (s) => s.policies.promises.pickupHours },
-  { name: 'selfShipCap', label: 'Courier charge reimbursed', description: 'The maximum amount we reimburse when a customer sends a return by courier, for example ₹500.', group: 'Service promises', amount: true, compute: (s) => formatINR(s.policies.promises.selfShipCap) },
+  { name: 'selfShipCap', label: 'Courier charge reimbursed', description: 'The maximum amount we reimburse when a customer sends a return by courier, for example ₹500.', group: 'Service promises', compute: (s) => formatINR(s.policies.promises.selfShipCap) },
   { name: 'damageReportHours', label: 'Hours to report damage', description: 'The number of hours after delivery within which a damaged, faulty or incorrect item can be reported.', group: 'Service promises', compute: (s) => String(s.policies.promises.damageReportHours) },
   { name: 'faultMonths', label: 'Months defects are covered', description: 'The number of months after delivery during which an item with a manufacturing defect is replaced or refunded.', group: 'Service promises', compute: (s) => String(s.policies.promises.faultMonths) },
 
@@ -259,8 +256,6 @@ export interface FactOption {
   group: FactGroup
   /** The value with the settings on the shop now. */
   value: string
-  /** An amount in rupees (never in the house typeface). */
-  amount: boolean
   /** Written as a link. */
   link: boolean
   /**
@@ -278,7 +273,6 @@ export function factOptions(values: FactValues, { expressOn = true }: { expressO
     description: f.description,
     group: f.group,
     value: values[f.name as FactName],
-    amount: Boolean(f.amount),
     link: Boolean(f.link),
     offered: expressOn || !f.express,
   }))

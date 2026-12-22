@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useId, useRef, useState, useSyncExternalStore, useTransition, type FormEvent } from 'react'
 import { subscribeAction } from '@/app/actions/subscriptions'
 import { Icon } from '@/ui/Icon'
+import { Typeset } from '@/ui/Typeset'
 import styles from './SiteFooter.module.css'
 
 const subscribeNothing = () => () => {}
@@ -52,9 +53,11 @@ export function NewsletterForm({ title, text }: { /** "Join our newsletter" (Sit
   return (
     <form className={styles.newsletter} onSubmit={submit} noValidate aria-labelledby={`${id}-title`}>
       <h2 id={`${id}-title`} className={styles.newsletterTitle}>
-        {title}
+        <Typeset text={title} />
       </h2>
-      <p className={styles.newsletterText}>{text}</p>
+      <p className={styles.newsletterText}>
+        <Typeset text={text} />
+      </p>
       <label htmlFor={fieldId} className={styles.label}>
         Email address
       </label>

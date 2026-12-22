@@ -4,6 +4,7 @@ import type { ReactNode } from 'react'
 import { isSitePath } from '@/content/text'
 import { linkKind } from '@/lib/site/fields'
 import { derivedSettings } from '@/lib/site/settings'
+import { keepUnits } from '@/lib/typeset'
 import { getSettings } from '@/server/site'
 import { Selvedge } from '@/ui/Selvedge'
 import { Wordmark } from '@/ui/Wordmark'
@@ -115,7 +116,7 @@ export async function SiteFooter() {
             <a href={phoneHref} className={styles.contactLink}>
               {clientServices.phone}
             </a>
-            <span className={styles.contactNote}>{clientServices.hours}</span>
+            <span className={styles.contactNote}>{keepUnits(clientServices.hours)}</span>
           </div>
           <div className={styles.contactBlock}>
             <span className={styles.contactLabel}>WhatsApp</span>
@@ -135,7 +136,7 @@ export async function SiteFooter() {
 
         <div className={styles.phoneInfo}>
           <p>
-            Customer care: {clientServices.phone}, {clientServices.hours}.
+            Customer care: {clientServices.phone}, {keepUnits(clientServices.hours)}.
           </p>
           <p>{footer.regionLine}</p>
           <p>{footer.acceptedPaymentsSentence}</p>

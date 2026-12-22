@@ -19,6 +19,7 @@ import { ProductGrid } from '@/ui/ProductGrid'
 import { ShopTheLook } from '@/ui/ShopTheLook'
 import { inSentence, shopAllLabel } from '@/ui/ShopTheLook/words'
 import { journalLabel, StoryCard } from '@/ui/StoryCard'
+import { Typeset } from '@/ui/Typeset'
 import styles from './journal.module.css'
 
 /*
@@ -121,9 +122,13 @@ export async function StoryArticle({ story, next }: StoryArticleProps) {
             <Link href="/journal" className={styles.kicker}>
               {journalLabel(story, only)}
             </Link>
-            <h1 className={styles.storyTitle}>{story.title}</h1>
+            <h1 className={styles.storyTitle}>
+              <Typeset text={story.title} />
+            </h1>
             <div className={styles.standfirstRow}>
-              <p className={styles.standfirst}>{story.standfirst}</p>
+              <p className={styles.standfirst}>
+                <Typeset text={story.standfirst} />
+              </p>
               <div className={styles.byline}>
                 <span>{byline(story)}</span>
                 <span>

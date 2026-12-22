@@ -12,6 +12,7 @@ import type { PaidWith } from '@/server/account'
 import { formatMobile } from '@/server/auth'
 import { getSignedInUser } from '@/server/session'
 import { Price } from '@/ui/Price'
+import { Typeset } from '@/ui/Typeset'
 import styles from './account.module.css'
 
 /**
@@ -108,7 +109,11 @@ export interface LineItemData {
  */
 export function LineItem({ line, size = 'md', children }: { line: LineItemData; size?: 'md' | 'sm'; children?: ReactNode }) {
   const [w, h] = size === 'md' ? [72, 90] : [64, 80]
-  const name = <span className={styles.lineName}>{line.name}</span>
+  const name = (
+    <span className={styles.lineName}>
+      <Typeset text={line.name} />
+    </span>
+  )
   return (
     <div className={size === 'md' ? styles.line : `${styles.line} ${styles.lineSmall}`}>
       <Image

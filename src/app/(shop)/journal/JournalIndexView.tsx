@@ -4,6 +4,7 @@ import { journalGrid } from '@/lib/journal-grid'
 import type { JournalIndexDocument } from '@/lib/site/content'
 import type { Side } from '@/lib/sides'
 import { journalLabel, StoryCard } from '@/ui/StoryCard'
+import { Typeset } from '@/ui/Typeset'
 import styles from './journal.module.css'
 
 /**
@@ -30,8 +31,12 @@ export function JournalIndexView({
   return (
     <div className={`page-width ${styles.index}`}>
       <header className={styles.indexHeader}>
-        <h1 className={styles.indexTitle}>{index.title}</h1>
-        <p className={styles.indexIntro}>{index.intro}</p>
+        <h1 className={styles.indexTitle}>
+          <Typeset text={index.title} />
+        </h1>
+        <p className={styles.indexIntro}>
+          <Typeset text={index.intro} />
+        </p>
       </header>
       {lead ? <StoryCard story={lead} variant="lead" kicker={journalLabel(lead, only)} headingLevel={2} standfirst preload className={styles.indexLead} /> : null}
       {rest.length ? (

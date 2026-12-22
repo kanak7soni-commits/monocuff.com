@@ -4,6 +4,7 @@ import { readTimeLabel } from '@/content/text'
 import type { Figure, JournalStory } from '@/content/types'
 import { coverSizes, editorialImage } from '@/lib/images'
 import type { Side } from '@/theme/store'
+import { Typeset } from '@/ui/Typeset'
 import styles from './StoryCard.module.css'
 
 export interface StoryCardProps {
@@ -106,10 +107,14 @@ export function StoryCard({
         <p className={styles.kicker}>{kicker ?? storyKicker(story, side)}</p>
         <Heading className={styles.title}>
           <Link href={story.href} className={styles.link}>
-            {story.title}
+            <Typeset text={story.title} />
           </Link>
         </Heading>
-        {standfirst ? <p className={styles.standfirst}>{story.standfirst}</p> : null}
+        {standfirst ? (
+          <p className={styles.standfirst}>
+            <Typeset text={story.standfirst} />
+          </p>
+        ) : null}
         <p className={styles.meta}>{readTimeLabel(story.readMinutes)}</p>
       </div>
     </article>

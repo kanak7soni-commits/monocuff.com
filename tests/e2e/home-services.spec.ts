@@ -6,7 +6,7 @@ import postgres from 'postgres'
  * production build: every word of them is the bands document's (Site, Home pages, Our services), so a
  * manager changes Our services' rows, help with size, the WhatsApp link's words and a fact of the
  * making band, publishes, and the home page shows the new words at once, the amounts and days still
- * following Settings, Policies; an amount in the title, set in the house face, is refused beside it.
+ * following Settings, Policies; an amount in the title is set in the shop's own face for amounts.
  * The starting content is put back through the office. Stitchford offers no fittings, alterations or
  * repairs and has no atelier or gifting season (STITCHFORD.md §8): the bands and the page around them
  * offer none of them.
@@ -107,12 +107,7 @@ test('Our services and the making band: every word changed in the office and on 
     await expect(part.getByRole('textbox', { name: /fitting/i })).toHaveCount(0)
     await expect(part.getByRole('group', { name: /alteration|repair/i })).toHaveCount(0)
 
-    // The title is set in the house face, where amounts never go.
-    const title = part.getByRole('textbox', { name: 'Title', exact: true })
-    await title.fill('Delivery from ₹79')
-    await page.getByRole('button', { name: 'Publish', exact: true }).click()
-    await expect(part.getByText(/Prices cannot be used in this field/).first()).toBeVisible()
-    await title.fill('Shop with confidence')
+    await part.getByRole('textbox', { name: 'Title', exact: true }).fill('Delivery from ₹79')
 
     const delivery = part.getByRole('group', { name: 'Delivery' })
     await delivery.getByRole('textbox', { name: 'Heading' }).fill('Delivery to your door')
@@ -128,7 +123,10 @@ test('Our services and the making band: every word changed in the office and on 
 
     // The home page, at once, with the amounts and days filled in from the policies.
     await shop.goto('/')
-    const after = servicesBand(shop)
+    // An amount in the title is in the shop's own face for amounts, beside the house face around it.
+    const after = shop.getByRole('region', { name: 'Delivery from ₹79', exact: true })
+    const faces = await after.getByRole('heading', { level: 2 }).evaluate((title) => [title, title.querySelector('.price')!].map((words) => getComputedStyle(words).fontFamily))
+    expect(faces[1]).not.toBe(faces[0])
     await expect(after.getByRole('link', { name: /^Delivery to your door/ })).toContainText('Standard delivery is free on orders of ₹999 or more, and ₹79 below that.')
     await expect(after.getByRole('link', { name: /^Delivery to your door/ })).toHaveAttribute('href', '/help/delivery')
     await expect(after.getByRole('link', { name: /^Returns from your door/ })).toContainText('We collect a return from your door within 15 days.')

@@ -42,6 +42,8 @@ import { PinCheck } from '@/ui/PinCheck'
 import { Price } from '@/ui/Price'
 import { ProductCard } from '@/ui/ProductCard'
 import { ProductGrid } from '@/ui/ProductGrid'
+import { Typeset } from '@/ui/Typeset'
+import { Measure } from '@/ui/Typeset/Measure'
 import { railParts, railSection } from '@/ui/RailForms'
 import type { SizeHelp } from '@/ui/SizeGuideDrawer'
 import { Wordmark } from '@/ui/Wordmark'
@@ -185,7 +187,7 @@ export default async function ProductPage({ params }: { params: Params }) {
                 <WovenLabel className={styles.woven}>{madeInLabel(product.details.countryOfOrigin)}</WovenLabel>
               </div>
               <h1 className={styles.name}>
-                {product.name}{' '}
+                <Typeset text={product.name} />{' '}
                 <span className={styles.fabricLine}>{product.fabricLine}</span>
               </h1>
               <p className={styles.priceBlock}>
@@ -353,12 +355,16 @@ function accordionItems(product: ProductData, garment: string, settings: SiteSet
       content: (
         <>
           {d.description.map((paragraph) => (
-            <p key={paragraph}>{paragraph}</p>
+            <p key={paragraph}>
+              <Typeset text={paragraph} />
+            </p>
           ))}
           {d.features?.length ? (
             <ul className={styles.features}>
               {d.features.map((feature) => (
-                <li key={feature}>{feature}</li>
+                <li key={feature}>
+                  <Typeset text={feature} />
+                </li>
               ))}
             </ul>
           ) : null}
@@ -396,7 +402,9 @@ function accordionItems(product: ProductData, garment: string, settings: SiteSet
               {care ? (
                 <>
                   <dt>Care</dt>
-                  <dd>{care}</dd>
+                  <dd>
+                    <Typeset text={care} />
+                  </dd>
                 </>
               ) : null}
             </dl>
@@ -407,7 +415,11 @@ function accordionItems(product: ProductData, garment: string, settings: SiteSet
                 </li>
               ))}
             </ul>
-            {d.careNote ? <p className={styles.muted}>{d.careNote}</p> : null}
+            {d.careNote ? (
+              <p className={styles.muted}>
+                <Typeset text={d.careNote} />
+              </p>
+            ) : null}
           </div>
         </div>
       ),
@@ -427,7 +439,7 @@ function accordionItems(product: ProductData, garment: string, settings: SiteSet
                     {m.label}, size {measuredSize}
                   </dt>
                   <dd>
-                    <span className="num">{m.bySize[measuredSize]}</span> cm
+                    <Measure value={m.bySize[measuredSize]} /> cm
                   </dd>
                 </div>
               ))}
@@ -443,7 +455,9 @@ function accordionItems(product: ProductData, garment: string, settings: SiteSet
       content: (
         <>
           {deliveryParagraphs(product.price, garment, settings).map((paragraph) => (
-            <p key={paragraph}>{paragraph}</p>
+            <p key={paragraph}>
+              <Typeset text={paragraph} />
+            </p>
           ))}
           <p>
             Read more about <Link href="/help/delivery">delivery</Link> and <Link href="/help/returns">returns</Link>.

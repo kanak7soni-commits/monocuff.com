@@ -9,6 +9,7 @@ import { Icon } from '@/ui/Icon'
 import { lineDetail } from '@/ui/OrderSummary'
 import { Price } from '@/ui/Price'
 import { QuantityStepper } from '@/ui/QuantityStepper'
+import { Typeset } from '@/ui/Typeset'
 import styles from './BagLine.module.css'
 
 export interface BagLineChange {
@@ -72,7 +73,9 @@ export function BagLine({ line, onChange, variant = 'drawer' }: BagLineProps) {
 
       <div className={styles.text}>
         <Link href={line.href} className={styles.nameLink}>
-          <span className={styles.name}>{line.name}</span>
+          <span className={styles.name}>
+            <Typeset text={line.name} />
+          </span>
           <span className={styles.fabric}>{line.fabricLine}</span>
         </Link>
         <span className={styles.meta}>{lineDetail(line)}</span>
