@@ -20,6 +20,8 @@ const OWNERS: readonly StaffRole[] = ['owner']
  *
  * - `overview.view`, `orders.view`, `returns.view`, `customers.view`, `stock.view`,
  *   `products.view`, `messages.view`: open the section and read it.
+ * - `messages.send`: send a message to a customer again, send a test email to oneself, and try the
+ *   waiting messages now. Everyone: whoever answers the customer can send the message they are missing.
  * - `orders.fulfil`: Mark packed, Ship (shipment, delivery code, first tracking event), Add
  *   tracking event, Mark delivered.
  * - `orders.note`: add an internal note to an order.
@@ -76,6 +78,7 @@ export const PERMISSIONS = {
   'reviews.view': EVERYONE,
   'reviews.moderate': MANAGERS,
   'messages.view': EVERYONE,
+  'messages.send': EVERYONE,
   'staff.manage': OWNERS,
   'content.view': EVERYONE,
   'content.edit': MANAGERS,

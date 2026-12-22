@@ -53,7 +53,7 @@ You need **Node.js 22** (22.9 or later) and **PostgreSQL 16**.
   - **UPI:** the payment page has a "Test payment" panel with Approve and Decline.
   - **Card:** `4111 1111 1111 1111` succeeds, `4000 0000 0000 0002` is declined; any future expiry and any CVV; the one-time password is `123456`.
   - **Cash on delivery:** confirms at once, on orders up to ₹3,000, for a fee of ₹49 (Settings, Policies).
-- **Sign in** as the sample customer Ananya Rao with mobile **98200 41873**. No SMS is sent: messages are stored in the `outbox` table, so read the code with:
+- **Sign in** as the sample customer Ananya Rao with mobile **98200 41873**. No SMS is sent: messages are stored in the `outbox` table (the office lists them under Messages, with sign-in codes hidden), so read the code with:
 
   ```bash
   psql postgres://tenter:tenter@127.0.0.1:5432/tenter -c "select body from outbox order by created_at desc limit 1"
@@ -128,11 +128,27 @@ This was tried with the Reskin board's pottery, Fettle: its palette (slip `#E9E6
 4. **Deploy** (or Redeploy). On the first deployment the build creates the tables, loads the site's starting content and, because the database is brand new, the sample catalogue and the two sample customers (never the sample staff). Later deployments apply new migrations, add any starting content the database is missing, bring the parts nobody has changed in the office to the new version's words, and store the seller and return window with any order that has none; they never load sample data again, overwrite what staff have changed or delete anything, even while the catalogue is empty. Every deployment that uses a database prepares it in this way, previews included, so give previews a database of their own once the shop is live. The build reads the catalogue to prerender pages, so it needs the database: a build without `DATABASE_URL` stops with a message saying so.
 5. **Use your own domain.** In the project, open Settings, Domains, choose **Add Existing** and enter `stitchford.com`; accept the `www` address Vercel suggests with it. Vercel recommends `www.stitchford.com` as the main address, with `stitchford.com` redirecting to it (**Edit** beside `stitchford.com`, **Redirect to**). Then add the DNS records shown there (an A record for `stitchford.com` and a CNAME record for `www`) at the company the domain was bought from: the values are the project's own, so copy them from that page. The certificate for HTTPS is made automatically once the records are found. Last, set `SITE_URL` to `https://www.stitchford.com` and redeploy, so links in messages and search engines use it.
 
-On Vercel's Hobby plan a scheduled job can run once a day, so unpaid orders are released by the next checkout from the same shopper or by the daily job; on Pro, change the schedule in `vercel.json` to every five minutes (`*/5 * * * *`).
+On Vercel's Hobby plan a scheduled job can run once a day, so unpaid orders are released by the next checkout from the same shopper or by the daily job, and an email that could not be sent at first is tried again with the next one or by that job; on Pro, change the schedule in `vercel.json` to every five minutes (`*/5 * * * *`).
+
+### Send emails
+
+Order confirmations, dispatch, delivery and refund emails are written from the first day and listed in the office (Messages), but they are sent only once an email provider is connected. The shop works with [Resend](https://resend.com):
+
+1. **Create an account** with Resend. Under **Domains**, choose **Add Domain**, enter `stitchford.com`, and add the DNS records shown on its **Records** tab at the company the domain was bought from. Resend checks them, often within 15 minutes and at most 72 hours. (It suggests a subdomain such as `mail.stitchford.com`, which works too; the sending address below then has to be on that subdomain.) It also recommends a DMARC record once the domain is verified: a TXT record named `_dmarc` with the value `v=DMARC1; p=none;`.
+2. **Create an API key** under **API keys**, **Create API Key**, with the permission **Sending access**.
+3. **Add three settings** in Vercel (Settings, Environment Variables):
+   - `MESSAGE_PROVIDER`: `resend`
+   - `RESEND_API_KEY`: the key
+   - `EMAIL_FROM`: the address emails come from, such as `orders@stitchford.com`. It needs no mailbox: replies go to customer care's address (Settings, Contact and legal), which does. Left out, emails come from customer care's address.
+4. **Redeploy**, open Messages in the office and press **Send a test email**: it goes to the address you are signed in with. Messages then shows, for each email, whether it was sent, is waiting or failed and why, with a button to send it again. Emails written before the provider was connected are not sent on their own; send the ones you need from the same page.
+
+Give preview deployments no key (choose only the Production environment for these settings), so a test order never emails anyone. Resend's free plan limits the emails sent in a day and in a month; an email over the limit waits, and is given up after a day.
+
+**SMS and WhatsApp are not connected.** India's mobile operators carry an SMS only from a business registered with them (DLT), in words they have approved, and WhatsApp only templates it has approved, so both need registrations in the business's own name. Until an SMS provider is connected, sign-in codes do not reach customers, so nobody can sign in or open an account; everyone can order as a guest and follow the order at `/track`. `src/server/admin/README.md`, "Sending messages", explains how a provider is added.
 
 ### Before taking real orders
 
-Connect a real payment provider and an SMS and email sender in place of the test gateway and the outbox. Until then anyone can approve their own payment with the test controls, so the site must not take real orders on `PAYMENT_PROVIDER=test`; the sample customers' mobile numbers and email addresses are stand-ins and must not receive real messages. Replace the stand-in content listed in DESIGN.md §16.
+Connect a real payment provider in place of the test gateway, and email as above. Until then anyone can approve their own payment with the test controls, so the site must not take real orders on `PAYMENT_PROVIDER=test`; the sample customers' mobile numbers and email addresses are stand-ins and must not receive real messages. Replace the stand-in content listed in DESIGN.md §16.
 
 ### Other hosts
 

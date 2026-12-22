@@ -70,10 +70,12 @@ const STATUSES = {
     active: ['Active', 'positive'],
     inactive: ['Deactivated', 'neutral'],
   },
-  /** A message in the outbox: written, and sent once a provider is connected. */
+  /** A message to a customer (`messageState`, src/lib/admin-messages.ts). */
   message: {
-    waiting: ['Not sent', 'neutral'],
     sent: ['Sent', 'positive'],
+    waiting: ['Waiting', 'attention'],
+    failed: ['Failed', 'negative'],
+    unsent: ['Not sent', 'neutral'],
   },
 } as const satisfies Record<string, Record<string, readonly [string, ChipTone]>>
 

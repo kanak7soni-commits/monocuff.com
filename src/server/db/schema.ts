@@ -22,6 +22,7 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core'
+import type { MessageProblem } from '@/lib/admin-messages'
 import type { DiscountRule } from '@/lib/discounts'
 import type { GstRule } from '@/lib/gst'
 import type { PaymentMethod } from '@/lib/order-summary'
@@ -869,7 +870,12 @@ export const reviews = pgTable(
 
 export const messageChannelEnum = pgEnum('message_channel', ['sms', 'whatsapp', 'email'])
 
-/** Every customer message is written here first; a sender delivers it (or, in test mode, nothing does). */
+/**
+ * Every customer message is written here first, then sent (src/server/send-messages.ts). Where it stands
+ * follows from its dates (`messageState`, src/lib/admin-messages.ts): sent; failed, when the service
+ * refused it or a day went by; waiting, while `next_attempt_at` says when to try next; or not sent, when
+ * no service carried its channel as it was written, and then only staff send it.
+ */
 export const outbox = pgTable(
   'outbox',
   {
@@ -881,8 +887,27 @@ export const outbox = pgTable(
     body: text('body').notNull(),
     createdAt: createdAt(),
     sentAt: timestamp('sent_at', { withTimezone: true }),
+    failedAt: timestamp('failed_at', { withTimezone: true }),
+    /** When to try next. Without one, and neither sent nor failed: written while no service carried its channel. */
+    nextAttemptAt: timestamp('next_attempt_at', { withTimezone: true }),
+    /** Someone is sending it, and has until then: nobody else sends it meanwhile. */
+    claimedUntil: timestamp('claimed_until', { withTimezone: true }),
+    attempts: integer('attempts').notNull().default(0),
+    /** Why the last try did not succeed (`MESSAGE_PROBLEMS`), and what the service answered. */
+    problem: text('problem').$type<MessageProblem>(),
+    problemDetail: text('problem_detail'),
+    /** What the service knows the message by: kept while it may have taken it, renewed once it has refused it. */
+    sendKey: uuid('send_key').notNull().defaultRandom(),
+    /** The service's reference for the message it took. */
+    providerRef: text('provider_ref'),
   },
-  (t) => [index('outbox_recipient_idx').on(t.recipient, t.createdAt), index('outbox_created_idx').on(t.createdAt)],
+  (t) => [
+    index('outbox_recipient_idx').on(t.recipient, t.createdAt),
+    index('outbox_created_idx').on(t.createdAt),
+    index('outbox_due_idx').on(t.nextAttemptAt).where(sql`${t.nextAttemptAt} is not null`),
+    check('outbox_one_end', sql`${t.sentAt} is null or ${t.failedAt} is null`),
+    check('outbox_ended_not_due', sql`${t.nextAttemptAt} is null or (${t.sentAt} is null and ${t.failedAt} is null)`),
+  ],
 )
 
 export const newsletterSubscribers = pgTable(
@@ -973,6 +998,7 @@ export const staffSessions = pgTable(
 export type AuditEntity =
   | 'order'
   | 'return'
+  | 'message'
   | 'product'
   | 'variant'
   | 'staff'

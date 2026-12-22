@@ -106,7 +106,7 @@ export function ConfirmDialog({
   // A fresh form (no old answer, default values) each time the dialog opens; the old one stays
   // in place while the dialog slides away.
   const [wasOpen, setWasOpen] = useState(open)
-  const [generation, setGeneration] = useState(0)
+  const [generation, setGeneration] = useState(open ? 1 : 0)
   if (open !== wasOpen) {
     setWasOpen(open)
     if (open) setGeneration((n) => n + 1)

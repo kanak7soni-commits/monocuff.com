@@ -80,7 +80,7 @@ async function OrderOffice({ params }: { params: Params }) {
           <DeliverySection detail={detail} now={now} />
           <PaymentSection detail={detail} role={staff.role} now={now} />
           {detail.returns.length ? <ReturnsSection detail={detail} now={now} /> : null}
-          <MessagesSection messages={messages} now={now} />
+          <MessagesSection messages={messages} role={staff.role} now={now} />
           <HistorySection detail={detail} now={now} />
         </div>
         <aside className={styles.side} aria-label="Customer and notes">

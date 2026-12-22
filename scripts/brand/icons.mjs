@@ -13,6 +13,9 @@
  *   public/images/brand/icon-512.png
  *   public/images/brand/icon-maskable-512.png logo-mark-maskable.svg, for launchers that crop
  *   public/images/brand/share.png             1200 x 630, the share image (src/lib/metadata.ts)
+ *   public/images/brand/wordmark-email.png    logo-wordmark.svg for emails, three times its size there, in ink on the
+ *                                             panels' light colour: mail programs draw no SVG, and one that turns an
+ *                                             email dark would hide ink on nothing (src/server/email-look.ts)
  * and records the share image's size in src/data/images.json (credit "Stitchford", so it is never
  * credited as a photograph).
  *
@@ -36,6 +39,7 @@ const markSvg = readFileSync(at('design', 'brand', 'logo-mark.svg'), 'utf8')
 const largeSvg = readFileSync(at('design', 'brand', 'logo-mark-large.svg'), 'utf8')
 const maskableSvg = readFileSync(at('design', 'brand', 'logo-mark-maskable.svg'), 'utf8')
 const shareSvg = readFileSync(at('design', 'brand', 'share.svg'), 'utf8')
+const wordmarkSvg = readFileSync(at('design', 'brand', 'logo-wordmark.svg'), 'utf8')
 
 /** The mark as drawn on its 512-unit square, at `size` px. */
 async function markPng(svg, size) {
@@ -78,6 +82,14 @@ writeFileSync(at('public', 'images', 'brand', 'apple-icon.png'), await markPng(l
 writeFileSync(at('public', 'images', 'brand', 'icon-192.png'), await markPng(largeSvg, 192))
 writeFileSync(at('public', 'images', 'brand', 'icon-512.png'), await markPng(largeSvg, 512))
 writeFileSync(at('public', 'images', 'brand', 'icon-maskable-512.png'), await markPng(maskableSvg, 512))
+
+const palette = JSON.parse(readFileSync(at('design', 'brand', 'palette.json'), 'utf8'))
+const wordmark = await sharp(Buffer.from(wordmarkSvg.replaceAll('currentColor', palette.named.ink)), { density: 72 * 4 })
+  .resize({ height: 72 })
+  .flatten({ background: palette.named.poplin })
+  .png({ compressionLevel: 9, palette: true })
+  .toBuffer()
+writeFileSync(at('public', 'images', 'brand', 'wordmark-email.png'), wordmark)
 
 const share = await sharp(Buffer.from(shareSvg)).png({ compressionLevel: 9 }).toBuffer()
 const { width, height } = await sharp(share).metadata()

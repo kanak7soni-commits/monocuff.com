@@ -2,6 +2,7 @@ import 'server-only'
 
 import { and, asc, count, desc, eq, inArray, ne, or, sql } from 'drizzle-orm'
 import { z } from 'zod'
+import { templateLabel } from '@/lib/admin-messages'
 import { invalid, refused, type AdminResult } from '@/lib/admin-result'
 import { variantTitle } from '@/lib/admin-products'
 import { roleWithArticle, staffChangeProblem, type StaffChange } from '@/lib/admin-staff'
@@ -125,6 +126,7 @@ async function subjectsOf(entries: readonly AuditEntry[]): Promise<Map<string, s
   for (const e of entries) {
     if (e.entity === 'order') names.set(`order:${e.entityId}`, `Order ${e.entityId}`)
     if (e.entity === 'return') names.set(`return:${e.entityId}`, `Return ${e.entityId}`)
+    if (e.entity === 'message' && typeof e.detail.template === 'string') names.set(`message:${e.entityId}`, templateLabel(e.detail.template))
   }
   for (const p of productRows) names.set(`product:${p.slug}`, p.name)
   for (const v of variantRows) names.set(`variant:${v.id}`, variantTitle(v.productName, v.size, Number(v.colours) > 1 ? v.colourName : null))

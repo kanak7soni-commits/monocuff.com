@@ -22,6 +22,7 @@ whatever Stitchford sells next.
 | `voice.md` | The writing standard: how Stitchford addresses its customers and staff, the preferred terms, and approved lines. |
 | `motifs.md` | Each detail of the design system as Stitchford draws it: the stitched edge, the neck label, the underlined word, marker paper, the tape, the price ticket. |
 | `imagery.md` | The brief for product images and the home page's photograph. |
+| `public/images/brand/wordmark-email.png` | The wordmark at the head of the shop's emails: three times the size it is shown at (138 by 24 px), on no background, as mail programs do not draw SVG. |
 | `mock-desktop.png`, `mock-phone.png` | The home page as built, at 1440 and 390 px. |
 
 `scripts/brand/icons.mjs` renders the favicon, the app icons and the share image from these files. Run it

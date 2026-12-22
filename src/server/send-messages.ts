@@ -1,0 +1,233 @@
+import 'server-only'
+
+import { after } from 'next/server'
+import { and, asc, count, eq, inArray, isNotNull, isNull, lte, or, sql, type SQL } from 'drizzle-orm'
+import type { MessageProblem } from '@/lib/admin-messages'
+import { emailHtml } from '@/lib/email-html'
+import { getProductSlugs } from './catalog'
+import { db } from './db/client'
+import { outbox } from './db/schema'
+import { emailLook } from './email-look'
+import { env } from './env'
+import { connectedChannels, senderFor, type SendOutcome, type Senders } from './senders'
+import { getSettings } from './site'
+
+/*
+ * Sending what the shop writes to its customers (the outbox, src/server/messages.ts), through the
+ * services connected (src/server/senders):
+ *
+ *   - A message is tried once the response to the change it reports has gone (`sendAfterResponse`), so
+ *     nobody waits for a mail server, and never for a change that was undone: its row does not exist.
+ *   - If the service does not answer, or refuses for a reason that is not the message's, it is tried
+ *     again: once more a few seconds later, then when the next message is written and by the scheduled
+ *     job (/api/cron/expire-orders). Each wait is longer than the last (`WAITS`).
+ *   - Never twice: a message is claimed before it is sent (`claimed_until`, in one statement, with the
+ *     rows other senders hold skipped), and a service is given the same key until it has refused the
+ *     message, so a try whose answer was lost does not reach the customer again.
+ *   - The messages tried least go first, so one the service cannot take holds up no other.
+ *   - Never late: a message a day old is given up (a sign-in code when it has expired), and staff may
+ *     still send it from the office.
+ *   - A message written while no service carried its channel has no next try: connecting one later sends
+ *     nothing old. Staff may send it.
+ */
+
+type Row = typeof outbox.$inferSelect
+
+/** How long a claim holds: several times what one try can take, in case the server stops during it. */
+const CLAIM = sql`now() + interval '5 minutes'`
+const unclaimed = or(isNull(outbox.claimedUntil), lte(outbox.claimedUntil, sql`now()`))!
+/** Minutes before the next try, by how many there have been. The last repeats. */
+const WAITS = [2, 10, 30, 60, 120, 240, 360] as const
+/** A pause at the service is often over in a moment: how long the try that follows a response waits before its second. */
+const SECOND_TRY_MS = 5_000
+
+/** How long a message is worth sending: a sign-in code until it expires, any other a day. */
+const LIFE = sql`(case when ${outbox.template} = 'sign-in-code' then interval '10 minutes' else interval '1 day' end)`
+const lifeMs = (template: string) => (template === 'sign-in-code' ? 10 * 60_000 : 86_400_000)
+
+/** Trouble that is not the message's own: the next one would meet it too. */
+const OF_THE_SERVICE: ReadonlySet<MessageProblem> = new Set(['setup', 'quota', 'unavailable'])
+
+const waiting = and(isNull(outbox.sentAt), isNull(outbox.failedAt), isNotNull(outbox.nextAttemptAt))!
+
+export interface SendRun {
+  sent: number
+  failed: number
+  /** Messages still waiting after it, for a next try or because the run was full. */
+  waiting: number
+  /** What stopped the run: trouble at the service, which the next message would have met too. */
+  trouble: MessageProblem | null
+}
+
+export interface SendOptions {
+  /** The most messages to try in one run. */
+  limit?: number
+  /** Start no more tries after this long. */
+  budgetMs?: number
+  /** Send now what is waiting for a later try, whatever the trouble was (the scheduled job, and staff). */
+  now?: boolean
+  /** Other senders than the shop's, for tests. */
+  senders?: Senders
+}
+
+/** Writers whose messages are already going to be sent after the response: a change with two hundred messages asks once. */
+const asked = new WeakSet<object>()
+
+/**
+ * Sends what is due once the response has gone. `writer` is the transaction the message is written in.
+ * Outside a request (a script, a test) nothing is planned, and the scheduled job sends it.
+ */
+export function sendAfterResponse(writer: object | null = null): void {
+  if (writer) {
+    if (asked.has(writer)) return
+    asked.add(writer)
+  }
+  try {
+    after(async () => {
+      try {
+        const { trouble } = await sendDueMessages()
+        if (trouble !== 'unavailable') return
+        await new Promise((done) => setTimeout(done, SECOND_TRY_MS))
+        await sendDueMessages({ now: true })
+      } catch (error) {
+        console.error('[messages] sending after the response failed', error)
+      }
+    })
+  } catch {
+    // `after` works only within a request.
+  }
+}
+
+/** Sends the messages that are due, those tried least first, until none is left, the run is full or the service has trouble. */
+export async function sendDueMessages({ limit = 200, budgetMs = 45_000, now = false, senders }: SendOptions = {}): Promise<SendRun> {
+  const channels = connectedChannels(senders)
+  const run: SendRun = { sent: 0, failed: await giveUpOld(), waiting: 0, trouble: null }
+  if (channels.length) {
+    const carried = inArray(outbox.channel, channels)
+    if (now) await db.update(outbox).set({ nextAttemptAt: sql`now()` }).where(and(waiting, carried))
+    const until = Date.now() + budgetMs
+    for (let tried = 0; tried < limit && Date.now() < until; tried++) {
+      const row = await claimNext(carried)
+      if (!row) break
+      const { outcome, state } = await attempt(row, senders)
+      if (state === 'sent') run.sent++
+      if (state === 'failed') run.failed++
+      if (!outcome.ok && OF_THE_SERVICE.has(outcome.problem)) {
+        run.trouble = outcome.problem
+        break
+      }
+    }
+  }
+  const [left] = await db.select({ messages: count() }).from(outbox).where(waiting)
+  run.waiting = left?.messages ?? 0
+  return run
+}
+
+/** Takes the next message out of the others' reach, in one statement. */
+async function claimNext(carried: SQL): Promise<Row | null> {
+  const due = db
+    .select({ id: outbox.id })
+    .from(outbox)
+    .where(and(waiting, unclaimed, carried, lte(outbox.nextAttemptAt, sql`now()`)))
+    .orderBy(asc(outbox.attempts), asc(outbox.createdAt))
+    .limit(1)
+    .for('update', { skipLocked: true })
+  const [row] = await db
+    .update(outbox)
+    .set({ claimedUntil: CLAIM, attempts: sql`${outbox.attempts} + 1` })
+    .where(eq(outbox.id, sql`(${due})`))
+    .returning()
+  return row ?? null
+}
+
+/** Gives up the messages whose time has gone. Returns how many. */
+async function giveUpOld(): Promise<number> {
+  const given = await db
+    .update(outbox)
+    .set({ failedAt: sql`now()`, nextAttemptAt: null, problem: sql`coalesce(${outbox.problem}, 'late')` })
+    .where(and(waiting, unclaimed, sql`${outbox.createdAt} <= now() - ${LIFE}`))
+    .returning({ id: outbox.id })
+  return given.length
+}
+
+/**
+ * Sends one message now, whatever its age or its last try: staff asked for it in the office. Null when
+ * there is nothing to send: it has gone, someone is sending it, or no service carries its channel.
+ */
+export async function sendMessageNow(id: string, senders?: Senders): Promise<SendOutcome | null> {
+  const channels = connectedChannels(senders)
+  if (!channels.length) return null
+  const [row] = await db
+    .update(outbox)
+    .set({ failedAt: null, nextAttemptAt: sql`now()`, claimedUntil: CLAIM, attempts: sql`${outbox.attempts} + 1` })
+    .where(and(eq(outbox.id, id), isNull(outbox.sentAt), unclaimed, inArray(outbox.channel, channels)))
+    .returning()
+  return row ? (await attempt(row, senders)).outcome : null
+}
+
+/** Hands a claimed message to its service and keeps what came of it. */
+async function attempt(row: Row, senders?: Senders): Promise<{ outcome: SendOutcome; state: 'sent' | 'waiting' | 'failed' }> {
+  const outcome = await handOver(row, senders)
+  if (outcome.ok) {
+    await db
+      .update(outbox)
+      .set({ sentAt: sql`now()`, failedAt: null, nextAttemptAt: null, claimedUntil: null, problem: null, problemDetail: null, providerRef: outcome.reference })
+      .where(eq(outbox.id, row.id))
+    return { outcome, state: 'sent' }
+  }
+  const { problem, detail } = outcome
+  // What it says and where it goes are the message's own: another try would be refused as well.
+  const final = problem === 'address' || problem === 'refused'
+  const waitSeconds = Math.ceil(Math.max(outcome.waitSeconds ?? 0, 60 * (WAITS[row.attempts - 1] ?? WAITS.at(-1)!)))
+  const tooLate = Date.now() + waitSeconds * 1000 >= row.createdAt.getTime() + lifeMs(row.template)
+  const failed = final || tooLate
+  console.warn(`[messages] a message (${row.template}, ${row.channel}) was not sent: ${problem}${failed ? ', given up' : ''}`)
+  await db
+    .update(outbox)
+    .set({
+      failedAt: failed ? sql`now()` : null,
+      nextAttemptAt: failed ? null : sql`now() + make_interval(secs => ${waitSeconds})`,
+      claimedUntil: null,
+      problem,
+      problemDetail: detail,
+      // With no answer it may have been taken all the same: the next try says it is the same message.
+      ...(problem === 'unavailable' ? {} : { sendKey: sql`gen_random_uuid()` }),
+    })
+    // What has gone stays sent, should a claim have run out and someone else have sent it.
+    .where(and(eq(outbox.id, row.id), isNull(outbox.sentAt)))
+  return { outcome, state: failed ? 'failed' : 'waiting' }
+}
+
+async function handOver(row: Row, senders?: Senders): Promise<SendOutcome> {
+  const sender = senderFor(row.channel, senders)
+  if (!sender) return { ok: false, problem: 'unavailable', detail: null }
+  try {
+    if (!(await onSaleStill(row))) return { ok: false, problem: 'off-sale', detail: null }
+    const settings = await getSettings()
+    const care = settings.contact.clientServices.email
+    const email = row.channel === 'email'
+    return await sender.send({
+      key: row.sendKey,
+      to: row.recipient,
+      subject: row.subject,
+      text: row.body,
+      html: email ? emailHtml({ subject: row.subject ?? settings.store.name, text: row.body, look: emailLook(settings) }) : null,
+      from: { name: settings.store.name, address: env.EMAIL_FROM ?? care },
+      replyTo: care,
+    })
+  } catch (error) {
+    console.error(`[messages] a message (${row.template}, ${row.channel}) could not be handed over`, error)
+    return { ok: false, problem: 'unavailable', detail: null }
+  }
+}
+
+/**
+ * Whether what a back-in-stock message offers can still be bought: a product archived, or hidden with
+ * its category, after the message was written is not offered to anyone (spec/SIDES.md §16). It waits as
+ * any other that did not go, and leaves if the product is on sale again within the day.
+ */
+async function onSaleStill(row: Row): Promise<boolean> {
+  if (row.template !== 'back-in-stock') return true
+  const slug = /\/products\/([a-z0-9-]+)/.exec(row.body)?.[1]
+  return !slug || (await getProductSlugs()).includes(slug)
+}

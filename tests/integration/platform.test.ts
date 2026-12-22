@@ -94,11 +94,33 @@ describe('POST /api/cron/expire-orders', () => {
     const { POST } = await cronRoute(SECRET)
     const res = await POST(post(`Bearer ${SECRET}`))
     expect(res.status).toBe(200)
-    const body = (await res.json()) as { ok: boolean; expired: number }
-    expect(body.ok).toBe(true)
+    const body = (await res.json()) as { ok: boolean; expired: number; messagesSent: number }
+    expect(body).toMatchObject({ ok: true, messagesSent: 0 })
     expect(body.expired).toBeGreaterThanOrEqual(1)
     const [order] = await db.select({ status: orders.status }).from(orders).where(eq(orders.number, number))
     expect(order!.status).toBe('cancelled')
+  })
+
+  it('does the rest when one part of it fails, and says which failed', async () => {
+    vi.doMock('@/server/orders', () => ({ expireStaleOrders: () => Promise.reject(new Error('The database is busy.')) }))
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      const { POST } = await cronRoute(SECRET)
+      const res = await POST(post(`Bearer ${SECRET}`))
+      expect(res.status).toBe(500)
+      expect(await res.json()).toEqual({
+        ok: false,
+        message: 'The scheduled job did not finish: expiring orders. See the server log.',
+        expired: null,
+        messagesSent: 0,
+        messagesWaiting: 0,
+        pruned: expect.any(Number),
+        staffSessionsEnded: expect.any(Number),
+      })
+    } finally {
+      vi.doUnmock('@/server/orders')
+      log.mockRestore()
+    }
   })
 })
 

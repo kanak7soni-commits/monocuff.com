@@ -1,17 +1,22 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { Suspense } from 'react'
-import { formatStamp } from '@/lib/admin-format'
-import { CHANNEL_LABELS, MESSAGE_TEMPLATES, recipientLabel, templateLabel } from '@/lib/admin-messages'
+import { sendMessageAction, sendWaitingAction } from '@/app/actions/admin/messages'
+import { countLabel, formatStamp } from '@/lib/admin-format'
+import { CHANNEL_LABELS, MESSAGE_STATES, MESSAGE_STATE_LABELS, MESSAGE_TEMPLATES, recipientLabel, templateLabel } from '@/lib/admin-messages'
 import { oneOf, pageParam, param, type SearchParamsRecord } from '@/lib/admin-query'
-import { MESSAGE_CHANNELS, MESSAGE_PAGE_SIZE, MESSAGE_STATES, listMessages, sentTemplates, type MessageRow } from '@/server/admin/messages'
+import { MESSAGE_CHANNELS, MESSAGE_PAGE_SIZE, listMessages, sendingStatus, sentTemplates, type MessageRow } from '@/server/admin/messages'
+import { can } from '@/server/admin/permissions'
 import { requireStaff } from '@/server/admin/session'
+import { ActionButton } from '@/ui/admin/ActionButton'
 import { DataTable } from '@/ui/admin/DataTable'
 import { MessageBody } from '@/ui/admin/MessageBody'
+import { MessageStatus } from '@/ui/admin/MessageStatus'
 import { FilterSearch, FilterSelect, FiltersBar } from '@/ui/admin/FiltersBar'
 import { PageHeader } from '@/ui/admin/PageHeader'
 import { Pagination } from '@/ui/admin/Pagination'
-import { Chip, StatusChip } from '@/ui/admin/StatusChip'
+import { Chip } from '@/ui/admin/StatusChip'
+import { Button } from '@/ui/Button'
 import { Notice } from '@/ui/Notice'
 import { Skeleton } from '@/ui/Skeleton'
 import styles from './messages.module.css'
@@ -19,20 +24,56 @@ import styles from './messages.module.css'
 export const metadata: Metadata = { title: 'Messages' }
 
 const PATH = '/admin/messages'
+const PROVIDERS = '/admin/messages/providers'
 
 /**
- * /admin/messages: the outbox, newest first. Every SMS, WhatsApp message and email written to
- * customers, with its text, so staff can see what a customer was told while no provider is
- * connected. One-time sign-in codes are never shown.
+ * /admin/messages: every SMS, WhatsApp message and email written to customers, newest first, with its
+ * text, where it stands and a button to send it again. One-time sign-in codes are never shown.
  */
 export default function MessagesPage({ searchParams }: { searchParams: Promise<SearchParamsRecord> }) {
   return (
     <>
-      <PageHeader title="Messages" description="Messages to customers, newest first." />
+      <PageHeader
+        title="Messages"
+        description="Messages to customers, newest first."
+        actions={
+          <Button href={PROVIDERS} variant="secondary">
+            Providers
+          </Button>
+        }
+      />
+      <Suspense>
+        <SendingNotice />
+      </Suspense>
       <Suspense fallback={<Skeleton lines={10} />}>
         <MessagesList searchParams={searchParams} />
       </Suspense>
     </>
+  )
+}
+
+/** What staff should know before reading the list: nothing is being sent, or some messages are held up at the provider. */
+async function SendingNotice() {
+  const staff = await requireStaff('messages.view', PATH)
+  const { channels, held } = await sendingStatus()
+  if (channels.every((c) => !c.provider)) {
+    return (
+      <Notice tone="info" title="Messages are not being sent." className={styles.notice}>
+        No email, SMS or WhatsApp provider is connected. Messages are saved here. Once a provider is connected, new messages are sent, and you can send earlier ones from this page.{' '}
+        <Link href={PROVIDERS}>{can(staff.role, 'settings.edit') ? 'How to connect email' : 'View providers'}</Link>
+      </Notice>
+    )
+  }
+  if (!held) return null
+  return (
+    <Notice tone="info" title={`${countLabel(held.messages, 'message')} ${held.messages === 1 ? 'has' : 'have'} not been sent yet.`} className={styles.notice}>
+      {held.problem} The next attempt is automatic.
+      {can(staff.role, 'messages.send') ? (
+        <div className={styles.noticeAction}>
+          <ActionButton label="Send now" pendingLabel="Sending" action={sendWaitingAction} hidden={{}} variant="secondary" />
+        </div>
+      ) : null}
+    </Notice>
   )
 }
 
@@ -56,7 +97,7 @@ function Recipient({ value }: { value: string }) {
 }
 
 async function MessagesList({ searchParams }: { searchParams: Promise<SearchParamsRecord> }) {
-  await requireStaff('messages.view', PATH)
+  const staff = await requireStaff('messages.view', PATH)
   const params = await searchParams
   const q = param(params, 'q')
   const channel = oneOf(params, 'channel', MESSAGE_CHANNELS)
@@ -68,20 +109,15 @@ async function MessagesList({ searchParams }: { searchParams: Promise<SearchPara
   const { rows, total } = await listMessages({ q, channel, template, state, page })
   const now = new Date()
   const active = [q, channel, template, state].filter(Boolean).length
-  const waiting = rows.some((m) => !m.sentAt)
+  const send = can(staff.role, 'messages.send') ? sendMessageAction : undefined
 
   return (
     <>
-      {waiting ? (
-        <Notice tone="info" title="Messages are not being sent.">
-          No SMS, WhatsApp or email provider is connected. Messages are saved here and sent once a provider is set up.
-        </Notice>
-      ) : null}
       <FiltersBar action={PATH} label="Filter messages" active={active} className={styles.filters}>
         <FilterSearch name="q" label="Search" hint="Mobile number, email address, order or return number, or message text" defaultValue={q} />
         <FilterSelect name="channel" label="Channel" options={MESSAGE_CHANNELS.map((c) => ({ value: c, label: CHANNEL_LABELS[c] }))} defaultValue={channel} />
         <FilterSelect name="template" label="Message" options={known.map((t) => ({ value: t, label: templateLabel(t) }))} defaultValue={template} />
-        <FilterSelect name="state" label="Status" options={[{ value: 'waiting', label: 'Not sent' }, { value: 'sent', label: 'Sent' }]} defaultValue={state} />
+        <FilterSelect name="state" label="Status" options={MESSAGE_STATES.map((s) => ({ value: s, label: MESSAGE_STATE_LABELS[s] }))} defaultValue={state} />
       </FiltersBar>
       <DataTable<MessageRow>
         caption={active ? 'Messages matching the filters' : 'Messages'}
@@ -103,7 +139,7 @@ async function MessagesList({ searchParams }: { searchParams: Promise<SearchPara
           { key: 'channel', header: 'Channel', cell: (m) => <Chip tone="neutral">{CHANNEL_LABELS[m.channel]}</Chip> },
           { key: 'to', header: 'To', cell: (m) => <Recipient value={m.recipient} /> },
           { key: 'written', header: 'Created', cell: (m) => formatStamp(m.createdAt, now) },
-          { key: 'status', header: 'Status', cell: (m) => <StatusChip kind="message" status={m.sentAt ? 'sent' : 'waiting'} /> },
+          { key: 'status', header: 'Status', width: '15rem', cell: (m) => <MessageStatus message={m} now={now} send={send} /> },
         ]}
         empty={
           active ? (

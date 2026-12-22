@@ -37,6 +37,7 @@ const EXPECTED: Record<Permission, StaffRole[]> = {
   'stock.view': everyone,
   'products.view': everyone,
   'messages.view': everyone,
+  'messages.send': everyone,
   // Pack, ship, tracking events, mark delivered, receive returns
   'orders.fulfil': everyone,
   'orders.note': everyone,

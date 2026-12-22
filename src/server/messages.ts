@@ -1,8 +1,7 @@
 import 'server-only'
 
-import { asc, isNull } from 'drizzle-orm'
+import { sql } from 'drizzle-orm'
 import { courierInSentence, usualCourier, withCourier } from '@/lib/courier'
-import { getProductSlugs } from './catalog'
 import { db } from './db/client'
 import { outbox } from './db/schema'
 import type { CancelReason } from '@/lib/admin-orders'
@@ -16,11 +15,14 @@ import { mobileEnding } from '@/lib/order-status'
 import { formatInvoiceAmount, halfRate, type InvoiceRow, type InvoiceTotals } from '@/lib/tax-invoice'
 import { offersWhatsapp, whatsappNumber, type SiteSettings } from '@/lib/site/settings'
 import { inSentence } from '@/ui/ShopTheLook/words'
+import { sendAfterResponse } from './send-messages'
+import { reaches, senderFor } from './senders'
 import { getSettings } from './site'
 
 /**
- * Every message to a customer goes through the outbox. With MESSAGE_PROVIDER=outbox no message is
- * sent; a real SMS, WhatsApp or email sender reads unsent rows and delivers them.
+ * Every message to a customer goes through the outbox, written with the change it reports, and is sent
+ * once the response has gone (src/server/send-messages.ts). A channel no service carries
+ * (src/server/senders) keeps its messages in the office, unsent.
  * Wording follows Stitchford's standard (design/brand/voice.md, design/STITCHFORD.md §2.5,
  * design/DESIGN.md §13), as an established retailer writes to its customers: the news in the first
  * sentence, then the facts they need (number, amount, date, tracking number), what happens next and
@@ -40,8 +42,15 @@ type Channel = 'sms' | 'whatsapp' | 'email'
  */
 export type MessageWriter = Pick<typeof db, 'insert'>
 
-async function queue(channel: Channel, recipient: string, template: string, body: string, subject?: string, via: MessageWriter = db) {
-  await via.insert(outbox).values({ channel, recipient, template, body, subject })
+async function queue(channel: Channel, recipient: string, template: string, body: string, subject?: string, via: MessageWriter = db): Promise<string | null> {
+  if (!recipient) return null
+  const carried = senderFor(channel) !== null
+  const [row] = await via
+    .insert(outbox)
+    .values({ channel, recipient, template, body, subject, nextAttemptAt: carried ? sql`now()` : null })
+    .returning({ id: outbox.id })
+  if (carried) sendAfterResponse(via === db ? null : via)
+  return row!.id
 }
 
 /**
@@ -243,12 +252,22 @@ function codeSentence(code: string | null): string {
 }
 
 /**
+ * What an email says of the delivery code: that it is in the message to the mobile number, the only place
+ * it is written, so that whoever has it is the customer. While no service carries that message the email
+ * gives the code itself, as the courier does not hand over the parcel without it.
+ */
+function codeByEmail(s: SiteSettings, to: OrderRecipient, code: string | null, sent: string): string | null {
+  if (!code) return null
+  return reaches(mobileChannel(s, to)) ? `${sent} to your mobile number ending ${mobileEnding(to.mobile)}. ${SHARE_CODE}` : codeSentence(code).trim()
+}
+
+/**
  * The order has been dispatched (help: "When your order is dispatched, we will send the tracking
  * number (AWB) to your email address and mobile number"; the invoice page: "we will also send it to
  * you by email"). The email carries the GST tax invoice itself, so a guest without an account has it
  * too; a customer with an account also gets the link to view and print it. The link is the courier's
  * own tracking page when Settings, Delivery has one, in the mobile message in place of the shop's. The
- * delivery code, when one is used, goes only to the mobile number, never by email.
+ * delivery code, when one is used, goes only to the mobile number (`codeByEmail` has the exception).
  */
 export async function sendOrderDispatched(
   input: OrderRecipient & {
@@ -276,10 +295,11 @@ export async function sendOrderDispatched(
       ? ` It will now arrive on ${input.arrives} instead of ${input.arrivesWas}. We are sorry for the delay.`
       : ` It will arrive on ${input.arrives}.`
     : ''
+  const code = codeByEmail(s, input, input.deliveryCode, 'We have sent a delivery code')
   const email = [
     `Your ${s.store.name} order ${input.orderNumber} has been dispatched with ${courierInSentence(input.carrier)}.${arrives}${input.awb ? ` Your tracking number (AWB) is ${input.awb}.` : ''}`,
     `To track your order, visit ${track} and enter your order number and mobile number.${input.trackingUrl ? ` You can also track it with ${input.carrier} at ${input.trackingUrl}` : ''}`,
-    ...(input.deliveryCode ? [`We have sent a delivery code to your mobile number ending ${mobileEnding(input.mobile)}. ${SHARE_CODE}`] : []),
+    ...(code ? [code] : []),
     `Your GST tax invoice is included below.${input.hasAccount ? ` You can also view and print it from your account at ${absoluteUrl(`/invoice/${input.orderNumber}`)}` : ''}`,
     invoiceText(input.invoice),
   ].join('\n\n')
@@ -311,7 +331,8 @@ export async function sendDeliveryDateChanged(
 /** On the day of delivery, with the delivery code, when one is used, sent again to the mobile number on the order. */
 export async function sendOutForDelivery(input: OrderRecipient & { carrier: string; awb: string | null; trackingUrl: string | null; deliveryCode: string | null }, via: MessageWriter = db) {
   const s = await getSettings()
-  const email = `Your ${s.store.name} order ${input.orderNumber} is out for delivery today ${withCourier(input.carrier, input.awb)}.${input.deliveryCode ? ` We have sent your delivery code to your mobile number ending ${mobileEnding(input.mobile)}. ${SHARE_CODE}` : ''} Track your order at ${input.trackingUrl ?? absoluteUrl('/track')}`
+  const code = codeByEmail(s, input, input.deliveryCode, 'We have sent your delivery code')
+  const email = `Your ${s.store.name} order ${input.orderNumber} is out for delivery today ${withCourier(input.carrier, input.awb)}.${code ? ` ${code}` : ''} Track your order at ${input.trackingUrl ?? absoluteUrl('/track')}`
   const mobile = `Your ${s.store.name} order ${input.orderNumber} is out for delivery today with ${courierInSentence(input.carrier)}.${codeSentence(input.deliveryCode)}`
   await toCustomer(s, input, 'out-for-delivery', { subject: `Your order ${input.orderNumber} is out for delivery`, email, mobile }, via)
 }
@@ -494,37 +515,15 @@ export async function sendBackInStock(
   const separator = input.size === 'One size' ? '' : ','
   const text = `${name}${separator} is back in stock at ${s.store.name}. You can now order it at ${absoluteUrl(`/products/${input.slug}`)}`
   const reason = 'You are receiving this email because you asked to be notified when this item is back in stock.'
-  await tx.insert(outbox).values({
-    channel,
-    recipient: input.contact,
-    template: 'back-in-stock',
-    body: channel === 'email' ? emailOf(s, text, reason) : text,
-    subject: channel === 'email' ? `${name}${separator} is back in stock` : undefined,
-  })
+  const email = channel === 'email'
+  await queue(channel, input.contact, 'back-in-stock', email ? emailOf(s, text, reason) : text, email ? `${name}${separator} is back in stock` : undefined, tx)
 }
 
-/* ───────────────────────── For the sender ───────────────────────── */
+/* ───────────────────────── To staff ───────────────────────── */
 
-/**
- * The messages a sender may deliver now, oldest first: every unsent row, except a back-in-stock
- * message for a product that is no longer on sale (it was archived after the message was
- * written). That message stays queued, unsent, and goes once the product is on sale again
- * (spec/SIDES.md §16). A real SMS, WhatsApp or email sender reads its work here and
- * marks each row's `sent_at` once it has gone.
- */
-export async function messagesReadyToSend(limit = 100): Promise<(typeof outbox.$inferSelect)[]> {
-  const rows = await db.select().from(outbox).where(isNull(outbox.sentAt)).orderBy(asc(outbox.createdAt)).limit(Math.min(Math.max(limit, 1), 500))
-  const slugs = [...new Set(rows.filter((r) => r.template === 'back-in-stock').map((r) => productSlugIn(r.body)).filter((s): s is string => Boolean(s)))]
-  if (!slugs.length) return rows
-  const onSale = new Set(await getProductSlugs())
-  return rows.filter((row) => {
-    if (row.template !== 'back-in-stock') return true
-    const slug = productSlugIn(row.body)
-    return !slug || onSale.has(slug)
-  })
-}
-
-/** The product a message links to ("…order it at https://…/products/the-oxford-shirt"), or null. */
-function productSlugIn(body: string): string | null {
-  return /\/products\/([a-z0-9-]+)/.exec(body)?.[1] ?? null
+/** A test of the email service, to a member of staff (Messages). Returns the message's id in the outbox. */
+export async function writeTestEmail(to: string): Promise<string> {
+  const s = await getSettings()
+  const id = await queue('email', to, 'test-email', emailOf(s, `This is a test email from ${s.store.name}. If you have received it, emails to customers are being delivered.`), `Test email from ${s.store.name}`)
+  return id!
 }

@@ -11,6 +11,45 @@ export const CHANNEL_LABELS: Record<MessageChannel, string> = {
   email: 'Email',
 }
 
+/* ───────────────────────── Where a message stands ───────────────────────── */
+
+export const MESSAGE_STATES = ['sent', 'waiting', 'failed', 'unsent'] as const
+export type MessageState = (typeof MESSAGE_STATES)[number]
+
+/** The states as the list's filter names them. */
+export const MESSAGE_STATE_LABELS: Record<MessageState, string> = {
+  sent: 'Sent',
+  waiting: 'Waiting to be sent',
+  failed: 'Failed',
+  unsent: 'Not sent',
+}
+
+/**
+ * Where a message stands, from its dates: sent; failed, when the service refused it or a day went by;
+ * waiting for its first or next try; or not sent, when no service carried its channel as it was
+ * written, so it goes only if staff send it.
+ */
+export function messageState(message: { sentAt: Date | null; failedAt: Date | null; nextAttemptAt: Date | null }): MessageState {
+  if (message.sentAt) return 'sent'
+  if (message.failedAt) return 'failed'
+  return message.nextAttemptAt ? 'waiting' : 'unsent'
+}
+
+/** What the button beside a message says: one that has gone, or tried to, goes again. */
+export const sendLabel = (state: MessageState): string => (state === 'sent' || state === 'failed' ? 'Send again' : 'Send now')
+
+/** Why a message did not go, as the office says it. */
+export const MESSAGE_PROBLEMS = {
+  address: 'The address was not accepted. Please check it with the customer.',
+  refused: 'The provider did not accept this message.',
+  setup: 'The provider did not accept the shop’s account or sending address.',
+  quota: 'The provider’s sending limit has been reached.',
+  unavailable: 'The provider did not respond.',
+  late: 'The message could not be sent within a day.',
+  'off-sale': 'The item is no longer on sale.',
+} as const
+export type MessageProblem = keyof typeof MESSAGE_PROBLEMS
+
 /** Every message the shop and the office send, in the order a customer meets them. */
 export const MESSAGE_TEMPLATES = [
   { value: 'sign-in-code', label: 'Sign-in code' },
@@ -28,6 +67,7 @@ export const MESSAGE_TEMPLATES = [
   { value: 'return-cancelled', label: 'Return cancelled' },
   { value: 'notify-me', label: 'Notify me request' },
   { value: 'back-in-stock', label: 'Back in stock' },
+  { value: 'test-email', label: 'Test email' },
 ] as const
 
 /** "Order dispatched" for "order-dispatched"; an unknown template is written out from its name. */

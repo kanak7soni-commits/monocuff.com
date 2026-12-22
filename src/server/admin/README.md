@@ -181,7 +181,8 @@ export async function markPackedAction(_previous: AdminResult | null, form: Form
   (reason `returned`). The order engine writes `order`, `order_cancelled` and `order_expired` itself.
   A customer's return request moves no stock. After stock changes: `revalidateTag('stock', 'max')`.
 - **Messages to customers** go through src/server/messages.ts (outbox), in the house voice. Add a
-  narrowly scoped sender there per message and test it.
+  narrowly scoped sender there per message, its name in src/lib/admin-messages.ts, and test it. They
+  leave the shop by themselves ("Sending messages" below).
 - **Money**: paise, `formatINR`, `<Price>`; refunds against stored order amounts, never more than
   paid minus refunded.
 
@@ -305,8 +306,20 @@ Track an order read the order at request time and show the new state on their ne
   `expireStaleOrders()`, which refreshes the cached cards too.
 - **Test mode**: while `PAYMENT_PROVIDER` or `MESSAGE_PROVIDER` is not a live one (`isTestPayments`,
   `isTestMessages`, src/server/env.ts) `TestModeNotice` says so on the Overview, Orders and Policies,
-  and a payment taken by the test gateway is marked Test on its order. A message is said to be
-  queued, never sent: the outbox is written with the change and the provider delivers it later.
+  and a payment taken by the test gateway is marked Test on its order. An action says its message is
+  queued, never sent: the outbox is written with the change and sent once the response has gone.
+- **Sending messages** (src/server/send-messages.ts, its rules at the top of the file; the providers in
+  src/server/senders). A message written while its channel has a provider is due at once
+  (`next_attempt_at`), and `sendAfterResponse` sends it after the response; one written without a
+  provider is only kept, and stays unsent when a provider is connected later. The scheduled job
+  (`/api/cron/expire-orders`) tries whatever still waits. `messageState` (src/lib/admin-messages.ts)
+  gives a message's state from its times: sent, waiting, failed (given up, with `MESSAGE_PROBLEMS`) or
+  not sent; `MessageStatus` (src/ui/admin) shows it with Send again wherever messages are listed.
+  `sendMessageAgain`, `sendTestEmail` and `sendWaitingMessages` (src/server/admin/messages.ts,
+  `messages.send`) are the office's; a sign-in code is never sent again. To connect an SMS or WhatsApp
+  provider, write a `MessageSender` beside `resend.ts`, name it in src/server/env.ts and return it from
+  `senderFor`. Emails are laid out by src/lib/email-html.ts from the same words as their plain text, with
+  the colours, wordmark or logo and legal name of the settings (src/server/email-look.ts).
 - **Refunds** (`refunds.ts`, sums in src/lib/refunds.ts): recorded against one payment, never more
   than that payment took less its refunds, nor than the order's paid less refunded, nor (a return)
   than the items sent back for a refund. A return refunds the items only: the order's delivery and
@@ -333,7 +346,7 @@ Track an order read the order at request time and show the new state on their ne
   and events, shipment, returns, refunds and what is left, notes, audit, account, SKUs);
   `listReturns`, `returnQueueCounts`, `getReturnDetail`; `listMessages`, `sentTemplates`,
   `messagesAbout(reference, recipients)` (bodies through `bodyForStaff`, sign-in codes never
-  searchable).
+  searchable), `sendingStatus` (each channel's provider).
 - **The GST invoice**: `/admin/orders/<number>/invoice` (the `(print)` group) renders the shop's
   `TaxInvoice` for staff once the order has shipped.
 
@@ -469,7 +482,7 @@ staff would have chosen there. Changing a filter returns to page 1 (`hrefWith`).
 | `/admin/stock` | `q`, `state` `low` \| `sold_out` \| `waiting`, `side`, `product` (slug), `all=1` (drafts and archived too), `sort` `product` \| `stock` \| `waiting`, `dir`, `page` |
 | `/admin/stock/movements` | `q` (product, colour or SKU), `reason`, `by` (a staff id), `page` |
 | `/admin/customers` | `q` (name, mobile, email, order number), `sort` `joined` \| `name` \| `orders` \| `spent` \| `last`, `dir`, `page` |
-| `/admin/messages` | `q` (recipient or words), `channel`, `template`, `state` `waiting` \| `sent`, `page` |
+| `/admin/messages` | `q` (recipient or words), `channel`, `template`, `state` `sent` \| `waiting` \| `failed` \| `unsent`, `page` |
 
 The overview's links are `OVERVIEW_LINKS` and `ordersPlacedHref(from, to)` in
 src/lib/admin-overview.ts (for example orders to pack: `/admin/orders?status=confirmed&sort=placed&dir=asc`).

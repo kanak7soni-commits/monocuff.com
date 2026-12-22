@@ -523,8 +523,10 @@ WELCOME10 (10% off a first order, up to ₹200).
 
 - A real payment gateway (Razorpay or Cashfree): the provider interface exists
   (`src/server/payments`); only the test gateway is wired.
-- SMS and WhatsApp for one-time codes and order updates (MSG91 or similar): messages go to the
-  outbox (`src/server/messages`).
+- SMS and WhatsApp for one-time codes and order updates (MSG91 or similar): India's operators carry an
+  SMS only from a sender, and in words, registered with them (DLT), and WhatsApp only templates it has
+  approved, so both need registrations in the store's own name. Until then these messages are kept in
+  the office (Messages). Emails are sent once a Resend account is connected (README, "Send emails").
 - A courier connection (Delhivery or Shiprocket) for live serviceability and tracking.
 - Analytics and ad pixels (Meta, Google), with consent.
 

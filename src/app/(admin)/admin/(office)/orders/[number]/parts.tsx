@@ -1,6 +1,7 @@
 import Image from 'next/image'
 import Link from 'next/link'
 import { addNoteAction, addTrackingAction, cancelOrderAction, issueRefundAction, markDeliveredAction, markPackedAction, payRefundAction, shipOrderAction } from '@/app/actions/admin/orders'
+import { sendMessageAction } from '@/app/actions/admin/messages'
 import { countLabel, formatStamp } from '@/lib/admin-format'
 import { templateLabel, CHANNEL_LABELS, recipientLabel } from '@/lib/admin-messages'
 import {
@@ -40,6 +41,7 @@ import { ConfirmDialog } from '@/ui/admin/ConfirmDialog'
 import { DataTable } from '@/ui/admin/DataTable'
 import { KeyValue } from '@/ui/admin/KeyValue'
 import { MessageBody } from '@/ui/admin/MessageBody'
+import { MessageStatus } from '@/ui/admin/MessageStatus'
 import { NoteForm } from '@/ui/admin/NoteForm'
 import { RefundDialog } from '@/ui/admin/RefundDialog'
 import { Chip, StatusChip } from '@/ui/admin/StatusChip'
@@ -663,7 +665,8 @@ export function NotesSection({ detail, role, now }: { detail: OrderDetail; role:
 
 /* ───────────────────────── Messages and history ───────────────────────── */
 
-export function MessagesSection({ messages, now }: { messages: readonly MessageRow[]; now: Date }) {
+export function MessagesSection({ messages, role, now }: { messages: readonly MessageRow[]; role: StaffRole; now: Date }) {
+  const send = can(role, 'messages.send') ? sendMessageAction : undefined
   return (
     <AdminSection title="Messages to the customer" description="All messages about this order, newest first.">
       {messages.length ? (
@@ -679,6 +682,7 @@ export function MessagesSection({ messages, now }: { messages: readonly MessageR
               </p>
               {m.subject ? <p className={styles.messageSubject}>{m.subject}</p> : null}
               <MessageBody body={m.body} />
+              <MessageStatus message={m} now={now} send={send} />
             </li>
           ))}
         </ul>

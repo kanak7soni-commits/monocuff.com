@@ -943,7 +943,8 @@ in src/server/catalog.ts (`listProducts`, `searchProducts`, `getProduct`, `getPr
 from `unavailable`; totals and the payment limits from `lines` only), the wishlist
 (`getWishlistEntries` with `sellable`; `addToWishlist` saves only a piece on sale), the live stock
 of a look or a story (`getVariantStock`), Notify me, `notifyBackInStock`, `placeOrder` (the
-in-transaction guard reads the sides in the transaction) and `messagesReadyToSend`. Each cached read
+in-transaction guard reads the sides in the transaction) and `sendDueMessages` (a back-in-stock message
+waits while its product is off sale). Each cached read
 takes the scope's state as part of its key. Reads that are deliberately not filtered:
 `getProductForOrder` (after-sales: returns, exchanges, invoices; whatever the product's status), `getAllProductSlugs`,
 `getCollectionParams({ everySide: true })`, `listStories({ everySide: true })` and

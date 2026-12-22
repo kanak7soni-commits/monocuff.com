@@ -1,6 +1,6 @@
 import { STARTING_RULES } from '@/lib/shop-rules'
 import { execFileSync } from 'node:child_process'
-import { and, eq, isNull } from 'drizzle-orm'
+import { and, eq, isNull, sql } from 'drizzle-orm'
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { addOlderWomenRows } from './older-rows'
 import { jar } from './setup'
@@ -9,9 +9,9 @@ import { notifyBackInStock } from '@/server/back-in-stock'
 import { addToBag, getBagCount, getCart, removeLine, setLineQuantity } from '@/server/cart'
 import { db } from '@/server/db/client'
 import { cartLines, carts, notifyRequests, orders, outbox, productColours, products, rateLimitHits, siteDocuments, variants, wishlistItems } from '@/server/db/schema'
-import { messagesReadyToSend } from '@/server/messages'
 import { applyPaymentOutcome, placeOrder, retryPayment } from '@/server/orders'
 import { getReturnable, pickupDates, requestReturn } from '@/server/returns'
+import { sendDueMessages } from '@/server/send-messages'
 import { requireViewer } from '@/server/session'
 import { getWishlistView } from '@/server/shopper'
 import { addToWishlist, getWishlist, toggleWishlistChange } from '@/server/wishlist'
@@ -257,25 +257,33 @@ describe('Notify me and the back-in-stock messages', () => {
     expect(await db.select().from(notifyRequests).where(eq(notifyRequests.contact, 'meera.iyer@example.in'))).toHaveLength(0)
   })
 
-  it('keeps an older request for it waiting when stock arrives, and holds a message queued about it', async () => {
+  it('keeps an older request for it waiting when stock arrives, and does not send a message written about it', async () => {
     const size = dress.variantId('L')
     await db.insert(notifyRequests).values({ variantId: size, contact: 'rohan@example.in' })
     await db.update(variants).set({ stock: 2 }).where(eq(variants.id, size))
     expect(await db.transaction((tx) => notifyBackInStock(tx, [size]))).toBe(0)
     expect(await db.select().from(notifyRequests).where(and(eq(notifyRequests.variantId, size), isNull(notifyRequests.notifiedAt)))).toHaveLength(1)
 
-    const [queued] = await db
-      .insert(outbox)
-      .values({ channel: 'email', recipient: 'rohan@example.in', template: 'back-in-stock', subject: 'The Wrap Dress, size L, is back in stock', body: 'The Wrap Dress, size L, is back in stock. You can order it at http://localhost:3000/products/the-wrap-dress.' })
-      .returning()
-    const ready = (await messagesReadyToSend(500)).map((m) => m.id)
-    expect(ready).not.toContain(queued!.id)
-    // A shirt's message goes as ever.
-    const [shirt] = await db
-      .insert(outbox)
-      .values({ channel: 'email', recipient: 'rohan@example.in', template: 'back-in-stock', subject: 'The Oxford Shirt in White, size 3XL, is back in stock', body: 'The Oxford Shirt in White, size 3XL, is back in stock. You can order it at http://localhost:3000/products/the-oxford-shirt.' })
-      .returning()
-    expect((await messagesReadyToSend(500)).map((m) => m.id)).toContain(shirt!.id)
+    const message = { channel: 'email', recipient: 'rohan@example.in', template: 'back-in-stock', nextAttemptAt: sql`now()` } as const
+    await db.insert(outbox).values([
+      { ...message, subject: 'The Wrap Dress, size L, is back in stock', body: 'The Wrap Dress, size L, is back in stock. You can order it at http://localhost:3000/products/the-wrap-dress.' },
+      { ...message, subject: 'The Oxford Shirt in White, size 3XL, is back in stock', body: 'The Oxford Shirt in White, size 3XL, is back in stock. You can order it at http://localhost:3000/products/the-oxford-shirt.' },
+    ])
+    const sent: (string | null)[] = []
+    await sendDueMessages({
+      senders: {
+        email: {
+          service: 'Stand-in',
+          channel: 'email',
+          send: async (m) => {
+            sent.push(m.subject)
+            return { ok: true, reference: null }
+          },
+        },
+      },
+    })
+    // The shirt's message goes; the dress's stays.
+    expect(sent).toEqual(['The Oxford Shirt in White, size 3XL, is back in stock'])
   })
 })
 

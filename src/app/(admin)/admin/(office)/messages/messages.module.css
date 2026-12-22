@@ -2,6 +2,44 @@
   margin-top: var(--s-4);
 }
 
+.notice {
+  margin-bottom: var(--s-5);
+}
+
+.noticeAction {
+  margin-top: var(--s-3);
+}
+
+.test {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2) var(--s-4);
+  margin-top: var(--s-5);
+  color: var(--ink-muted);
+}
+
+.about {
+  max-width: 72ch;
+  line-height: 1.6;
+}
+
+.steps {
+  max-width: 72ch;
+  padding-left: 1.4em;
+  line-height: 1.6;
+}
+
+.steps li + li {
+  margin-top: var(--s-2);
+}
+
+.steps code {
+  font-family: ui-monospace, monospace;
+  font-size: 0.94em;
+  overflow-wrap: anywhere;
+}
+
 .message {
   display: flex;
   flex-direction: column;
