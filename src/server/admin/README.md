@@ -249,6 +249,7 @@ Track an order read the order at request time and show the new state on their ne
 | Add tracking update | `addTrackingEvent` (in transit at a place, or out for delivery; new date) | `orders.fulfil` | shipped ⇄ out_for_delivery | | `out-for-delivery` (code again), `delivery-date-changed` |
 | Mark as delivered | `markDelivered` (date and time) | `orders.fulfil` | → delivered; cash on delivery captured | | `order-delivered` with the last day to return |
 | Cancel order | `cancelOrder` (reason, note) | `orders.cancel` | confirmed or packed → cancelled | `order_cancelled`, Notify me | `order-cancelled`; a paid order leaves a pending refund |
+| Release the items | `releaseUnpaidOrder` (Overview, Unpaid orders) | `orders.cancel` | pending_payment → cancelled | `order_expired`, Notify me | |
 | Issue refund | `issueRefund` (amount in rupees, method, payee, reference) | `refunds.issue` | payment status follows | | `refund-issued` with amount, where, and the day by |
 | Pay a refund due | `payRefund` | `refunds.issue` | pending → processed | | `refund-issued` |
 | Add note | `addOrderNote` | `orders.note` | | | |
@@ -258,6 +259,14 @@ Track an order read the order at request time and show the new state on their ne
 | Mark as exchanged | `markExchanged` | `returns.process` | received → exchanged | | |
 | Cancel return | `cancelReturn` | `returns.cancel` | before pickup → cancelled | | `return-cancelled` |
 
+- **Unpaid orders** (src/server/unpaid-orders.ts) hold their items until `payment_due_by`, the time
+  set in Settings, Policies (`holdMinutes`, 10 to 60). `releaseOverdueOrders()` gives up those past it:
+  `getStock()` and the bag call it as they read the stock, the scheduled job and new checkouts through
+  `expireStaleOrders()`, which refreshes the cached cards too.
+- **Test mode**: while `PAYMENT_PROVIDER` or `MESSAGE_PROVIDER` is not a live one (`isTestPayments`,
+  `isTestMessages`, src/server/env.ts) `TestModeNotice` says so on the Overview, Orders and Policies,
+  and a payment taken by the test gateway is marked Test on its order. A message is said to be
+  queued, never sent: the outbox is written with the change and the provider delivers it later.
 - **Refunds** (`refunds.ts`, sums in src/lib/refunds.ts): recorded against one payment, never more
   than that payment took less its refunds, nor than the order's paid less refunded, nor (a return)
   than the items sent back for a refund. A return refunds the items only: the order's delivery and

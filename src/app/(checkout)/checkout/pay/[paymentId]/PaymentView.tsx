@@ -24,6 +24,7 @@ import {
   PaymentOptions,
   UPI_ID_ERROR,
   usableMethods,
+  type PaymentMethodKey,
   type PaymentState,
 } from '../../PaymentOptions'
 import styles from './payment.module.css'
@@ -53,6 +54,13 @@ export function PaymentView({ view, testMode, netbankingBanks }: PaymentViewProp
   const [orderPayable, setOrderPayable] = useState(view.order.payable)
   const [expiresAt, setExpiresAt] = useState(view.expiresAt)
   const [choosing, setChoosing] = useState(false)
+  const [choice, setChoice] = useState<PaymentState>({
+    method: view.method,
+    upiFlow: view.flow ?? 'collect',
+    upiId: view.upiId ?? '',
+    bank: netbankingBanks[0] ?? '',
+  })
+  const chosen = effectiveMethod(choice, usableMethods(view.rules, view.order.totals, view.codAtPin))
   const [retryError, setRetryError] = useState<{ message: string; field?: string } | null>(null)
   const [retrying, startRetry] = useTransition()
   const [testing, startTest] = useTransition()
@@ -270,6 +278,9 @@ export function PaymentView({ view, testMode, netbankingBanks }: PaymentViewProp
         netbankingBanks={netbankingBanks}
         busy={retrying}
         error={retryError}
+        state={choice}
+        onState={setChoice}
+        method={chosen}
         onPay={retry}
         onBack={
           open || status === 'failed' || status === 'cancelled' || status === 'expired'
@@ -422,6 +433,9 @@ export function PaymentView({ view, testMode, netbankingBanks }: PaymentViewProp
     )
   }
 
+  // The order as it would be with the method being chosen: cash on delivery adds its fee.
+  const totals = choosing && orderPayable && !view.notTaking && chosen === 'cod' ? view.codTotals : view.order.totals
+
   return (
     <div className={styles.page}>
       <div className={styles.head}>
@@ -433,7 +447,7 @@ export function PaymentView({ view, testMode, netbankingBanks }: PaymentViewProp
           </p>
         </div>
         <p className={styles.total}>
-          Order total <Price amount={view.order.total} className={styles.totalAmount} />
+          Order total <Price amount={totals.total} className={styles.totalAmount} />
         </p>
       </div>
 
@@ -464,7 +478,7 @@ export function PaymentView({ view, testMode, netbankingBanks }: PaymentViewProp
           <OrderSummary
             id="payment-summary"
             lines={view.order.lines}
-            totals={view.order.totals}
+            totals={totals}
             deliveryLabel={view.order.deliveryLabel}
           />
         </aside>
@@ -541,6 +555,9 @@ function ChooseAnother({
   netbankingBanks,
   busy,
   error,
+  state,
+  onState,
+  method,
   onPay,
   onBack,
   headingRef,
@@ -549,18 +566,15 @@ function ChooseAnother({
   netbankingBanks: string[]
   busy: boolean
   error: { message: string; field?: string } | null
+  state: PaymentState
+  onState: (next: PaymentState) => void
+  /** The method in force: the one chosen, or the first that can take the order; null when none can. */
+  method: PaymentMethodKey | null
   onPay: (payment: unknown, expectedTotal?: number) => void
   onBack?: () => void
   headingRef: RefObject<HTMLHeadingElement | null>
 }) {
-  const [state, setState] = useState<PaymentState>({
-    method: view.method,
-    upiFlow: view.flow ?? 'collect',
-    upiId: view.upiId ?? '',
-    bank: netbankingBanks[0] ?? '',
-  })
   const [upiError, setUpiError] = useState<string | null>(null)
-  const method = effectiveMethod(state, usableMethods(view.rules, view.order.totals, view.codAtPin))
 
   function pay() {
     if (!method) return
@@ -582,7 +596,7 @@ function ChooseAnother({
       <PaymentOptions
         value={state}
         onChange={(next) => {
-          setState(next)
+          onState(next)
           setUpiError(null)
         }}
         totals={view.order.totals}

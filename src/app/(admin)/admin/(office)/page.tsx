@@ -237,7 +237,7 @@ function WorkRow({ href, title, meta, end, chips, action }: { href: string; titl
           {chips}
         </p>
         {meta ? <p className={styles.rowMeta}>{meta}</p> : null}
-        {action}
+        {action ? <div>{action}</div> : null}
       </div>
       {end ? <div className={styles.rowEnd}>{end}</div> : null}
     </li>

@@ -201,10 +201,10 @@ export function ReturnRequest(props: ReturnRequestProps) {
       const before = current[id]
       if (!before) return current
       const next = { ...before, ...change }
-      // A new reason suggests the size to exchange for, unless one was picked already.
-      if (change.reason !== undefined && next.resolution === 'exchange' && !before.exchangeSize) {
+      // A new reason suggests the size to exchange for, unless the customer picked one of their own.
+      if (change.reason !== undefined && next.resolution === 'exchange') {
         const line = lines.find((l) => l.orderLineId === id)
-        if (line) next.exchangeSize = suggestedSize(line, next.reason)
+        if (line && (!before.exchangeSize || before.exchangeSize === suggestedSize(line, before.reason))) next.exchangeSize = suggestedSize(line, next.reason)
       }
       return { ...current, [id]: next }
     })
