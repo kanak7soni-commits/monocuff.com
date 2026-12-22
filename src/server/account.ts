@@ -132,12 +132,16 @@ export async function updateDetails(raw: unknown, now = new Date()): Promise<Det
   }
 
   const updated = await db.transaction(async (tx) => {
+    // Read again under a lock: staff may have changed them in this very moment, which stays, and signs the customer out when they sign in with it.
+    const [kept] = await tx.select().from(users).where(eq(users.id, user.id)).for('update')
+    if (!kept || kept.mobile !== user.mobile || (kept.emailVerifiedAt && kept.email !== user.email)) return undefined
+    const address = input.email === undefined ? kept.email : email
     const [row] = await tx
       .update(users)
       .set({
-        name: input.name ?? user.name,
-        email,
-        ...(email !== user.email ? { formerContacts: formerContactsAfter(user, { mobile: user.mobile, email }, now) } : {}),
+        name: input.name ?? kept.name,
+        email: address,
+        formerContacts: formerContactsAfter(kept, { mobile: kept.mobile, email: address }, now),
         marketingWhatsappConsentAt:
           input.whatsappUpdates === undefined ? user.marketingWhatsappConsentAt : input.whatsappUpdates ? (user.marketingWhatsappConsentAt ?? now) : null,
         marketingEmailConsentAt: newsletter ? (wasSubscribed && email === user.email ? (user.marketingEmailConsentAt ?? now) : now) : null,

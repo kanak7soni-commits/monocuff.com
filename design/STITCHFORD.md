@@ -848,11 +848,17 @@ rules below are the ones a builder must keep; the screens' own words say the res
   customer sends. Outside the policy it takes a manager and a reason. Replacements, and stall sales
   without an address, are returned through customer care: an address is asked for when a pickup or a new
   size needs one, and a replacement's refund is issued on its first order.
-- **Refused items** are always sent back, with the reason the customer reads. A return can be closed
-  without a refund, and no message is sent. A return the customer sends reads "Awaiting the parcel"
-  until it is received.
+- **Items not accepted** are sent back, with the reason the customer reads, before the return can be
+  closed. Only when the customer has said that they do not want them does a manager or an owner record
+  that instead, and nothing is sent. A return can be closed without a refund, and no message is sent. A
+  return the customer sends reads "Awaiting the parcel" until it is received.
+- **A return with a refund and an exchange:** the new size is sent before the other items are refunded. A
+  return refunded first stays in progress until its parcel has gone, and an item not yet sent can still be
+  changed to another size, or refunded for its own amount only.
 - **The customer's courier charge**, reimbursed up to the limit in Policies, is an expense of the shop:
   never part of the refund, nor of a credit note.
+- **A return's credit note** is for what was refunded for it, whatever else was paid by mistake. A second
+  payment given back has none.
 - **GST for a month** lists the invoices and credit notes issued in it, each by its own date, and leaves
   out test payments and replacements.
 
@@ -862,8 +868,13 @@ rules below are the ones a builder must keep; the screens' own words say the res
   customer's details, stop cash on delivery for one, withdraw a consent at the customer's request,
   write to them and download a copy of their data. A consent is given only by the customer.
 - **Erasing** a customer keeps orders, payments, invoices and answered complaints, as the law asks, and
-  waits for anything still open. History keeps their number and address masked.
+  waits for anything still open. History keeps their number and address masked. A number or address that
+  another customer has too stays with them, and only messages about the erased customer's own orders and
+  returns go. The contact details an account had before are kept with it and erased with it. When an erased
+  order is returned later, what is written about it goes 48 hours after nothing about it is open.
 - **An unused account** is closed 48 hours after its notice was sent. A notice never sent closes nothing.
+  An order placed without signing in, with the account's mobile number or confirmed email address, counts
+  as use.
 - **Complaints** have a GR number, and are acknowledged and answered in writing within the times the
   grievance policy gives.
 - **The newsletter's unsubscribe link** is signed, and works without signing in and while the shop is

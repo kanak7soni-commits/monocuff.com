@@ -214,6 +214,14 @@ export interface CustomerNote {
   staffName: string
 }
 
+/** A size a customer asked to be told about. */
+export interface NotifyRow {
+  id: number
+  item: string
+  createdAt: Date
+  notifiedAt: Date | null
+}
+
 export interface CustomerDetail {
   /** The account's id, or a guest's mobile number without the plus. */
   id: string
@@ -242,7 +250,7 @@ export interface CustomerDetail {
   guestOrders: CustomerOrderRow[]
   returns: CustomerReturnRow[]
   /** Sizes they asked to be told about, newest first; `notifiedAt` once they were. */
-  notify: { id: number; contact: string; item: string; createdAt: Date; notifiedAt: Date | null }[]
+  notify: NotifyRow[]
   notes: CustomerNote[]
   /** Not offered cash on delivery. */
   codBlocked: boolean
@@ -337,17 +345,7 @@ export async function getCustomer(id: string): Promise<CustomerDetail | null> {
 
   const [[subscriber], notify, notes, blocked] = await Promise.all([
     email ? db.select().from(newsletterSubscribers).where(eq(newsletterSubscribers.email, email)).limit(1) : [],
-    contacts.length
-      ? db
-          .select({ id: notifyRequests.id, contact: notifyRequests.contact, name: products.name, colour: productColours.name, size: variants.size, createdAt: notifyRequests.createdAt, notifiedAt: notifyRequests.notifiedAt })
-          .from(notifyRequests)
-          .innerJoin(variants, eq(variants.id, notifyRequests.variantId))
-          .innerJoin(products, eq(products.id, variants.productId))
-          .innerJoin(productColours, eq(productColours.id, variants.colourId))
-          .where(inArray(notifyRequests.contact, contacts))
-          .orderBy(desc(notifyRequests.createdAt))
-          .limit(50)
-      : [],
+    notifyRequestsOf(contacts, 50),
     customerNotesFor(user?.id ?? null, mobile),
     codBlocked(contacts),
   ])
@@ -417,7 +415,7 @@ export async function getCustomer(id: string): Promise<CustomerDetail | null> {
     orders: own,
     guestOrders: guest,
     returns: returnRows.map((r) => ({ ...r, items: Number(r.items) })),
-    notify: notify.map((n) => ({ id: n.id, contact: n.contact, item: variantTitle(n.name, n.size, n.colour), createdAt: n.createdAt, notifiedAt: n.notifiedAt })),
+    notify,
     notes,
     codBlocked: blocked,
     totals: {
@@ -426,6 +424,20 @@ export async function getCustomer(id: string): Promise<CustomerDetail | null> {
       refunded: Number(refunded?.amount ?? 0),
     },
   }
+}
+
+/** The Notify me requests left with these numbers and addresses, newest first. */
+export async function notifyRequestsOf(contacts: string[], limit?: number): Promise<NotifyRow[]> {
+  if (!contacts.length) return []
+  const found = db
+    .select({ id: notifyRequests.id, name: products.name, colour: productColours.name, size: variants.size, createdAt: notifyRequests.createdAt, notifiedAt: notifyRequests.notifiedAt })
+    .from(notifyRequests)
+    .innerJoin(variants, eq(variants.id, notifyRequests.variantId))
+    .innerJoin(products, eq(products.id, variants.productId))
+    .innerJoin(productColours, eq(productColours.id, variants.colourId))
+    .where(inArray(notifyRequests.contact, contacts))
+    .orderBy(desc(notifyRequests.createdAt))
+  return (await (limit ? found.limit(limit) : found)).map((n) => ({ id: n.id, item: variantTitle(n.name, n.size, n.colour), createdAt: n.createdAt, notifiedAt: n.notifiedAt }))
 }
 
 /** Whether another customer gave the same email address (src/server/customer-data.ts): what else it receives then stays when this customer's data is erased. */
