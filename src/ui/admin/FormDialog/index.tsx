@@ -120,8 +120,8 @@ function DialogForm({ confirmLabel, pendingLabel, cancelLabel, hidden, action, i
   const formRef = useRef<HTMLFormElement>(null)
   const messageRef = useRef<HTMLParagraphElement>(null)
   const conflictRef = useRef<HTMLDivElement>(null)
-  // Kept as the dialog was opened, like its fields: the page behind it may be read again, and what it then shows (`seen`) was never read here.
-  const [opened] = useState(hidden)
+  // What the page showed (`seen`) is kept as the dialog was opened, like the values its fields began with: the page behind may be read again meanwhile, and what it shows then was never read here.
+  const [seen] = useState(hidden.seen)
   const [result, setResult] = useState<AdminResult | null>(null)
   const [pending, startTransition] = useTransition()
   const errors = result && !result.ok ? (result.fieldErrors ?? {}) : {}
@@ -159,7 +159,7 @@ function DialogForm({ confirmLabel, pendingLabel, cancelLabel, hidden, action, i
 
   return (
     <form ref={formRef} className={styles.form} onSubmit={submit} noValidate aria-busy={pending || undefined}>
-      {Object.entries(opened).map(([name, value]) => (
+      {Object.entries(seen === undefined ? hidden : { ...hidden, seen }).map(([name, value]) => (
         <input key={name} type="hidden" name={name} value={value} />
       ))}
       {intro ? <div className={styles.intro}>{intro}</div> : null}

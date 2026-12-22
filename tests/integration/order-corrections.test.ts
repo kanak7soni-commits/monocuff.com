@@ -4,6 +4,8 @@ import { eq } from 'drizzle-orm'
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { jar } from './setup'
 import { actor, deliver, nextAwb, orderOf, packAndShip, place, sent, setStock, stockOf, variant, type Placed } from './office-orders'
+import { wordsOf } from './page-words'
+import { DeliverySteps } from '@/app/(admin)/admin/(office)/orders/[number]/steps'
 import { asSeen } from '@/lib/admin-products'
 import { istDateValue } from '@/lib/admin-orders'
 import { addDays } from '@/lib/dates'
@@ -12,7 +14,7 @@ import { listActions } from '@/server/admin/audit'
 import { createOrder } from '@/server/admin/new-order'
 import { cancelItem, changeItemSize, correctOrder, holdOrder, releaseHold } from '@/server/admin/order-changes'
 import { changeParcel, markReturnedToUs, recordAttempt, removeTrackingUpdate, reportLost, undoDelivered } from '@/server/admin/order-parcels'
-import { addTrackingEvent, cancelOrder, markPacked, shipOrder } from '@/server/admin/orders'
+import { addTrackingEvent, cancelOrder, getOrderDetail, markPacked, shipOrder } from '@/server/admin/orders'
 import { dispatchMany } from '@/server/admin/orders-together'
 import { issueRefund } from '@/server/admin/refunds'
 import { db } from '@/server/db/client'
@@ -257,9 +259,11 @@ describe('an update or a step recorded by mistake', () => {
     await markReturnedToUs(neha, { number: order.number })
     expect(await removeLatest(order)).toMatchObject({ ok: true })
     expect([(await orderOf(order.number)).status, (await parcelOf(order.id)).state]).toEqual(['shipped', 'coming_back'])
-    // Marked as delivered by mistake, and undone.
+    // Marked as delivered by mistake, and undone: the dialog and the answer say where the parcel is again.
     await deliver(order.number)
-    expect(await undoDelivered(arjun, { number: order.number, reason: 'Wrong order' })).toMatchObject({ ok: true })
+    const steps = await DeliverySteps({ detail: (await getOrderDetail(order.number))!, role: 'manager', now: new Date() })
+    expect(wordsOf(steps)).toContain('The order is marked as being returned to us again.')
+    expect(await undoDelivered(arjun, { number: order.number, reason: 'Wrong order' })).toEqual({ ok: true, message: `Order ${order.number} is being returned to us again.` })
     expect([(await orderOf(order.number)).status, (await parcelOf(order.id)).state]).toEqual(['shipped', 'coming_back'])
     // The courier tries again after all: from then on it is on its way to the customer.
     await recordAttempt(neha, { number: order.number, reason: 'no_one', next: 'again' })
