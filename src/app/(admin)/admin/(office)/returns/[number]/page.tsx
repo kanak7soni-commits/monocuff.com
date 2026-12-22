@@ -307,7 +307,7 @@ function ReturnActions({ detail, role }: { detail: ReturnDetail; role: StaffRole
             {handOver.length
               ? ` ${handOver.map((l) => `Size ${l.exchangeSize}`).join(' and ')}, delivered at pickup, ${handOver.length === 1 ? 'is' : 'are'} deducted from stock.`
               : ''}{' '}
-            The customer is notified by email and SMS.
+            An email and an SMS are queued for the customer.
           </p>
         </ConfirmDialog>
       ) : null}
@@ -347,7 +347,7 @@ function ReturnActions({ detail, role }: { detail: ReturnDetail; role: StaffRole
             >
               <p>
                 This refund was recorded {inSentence(formatStamp(waiting.createdAt, new Date()))}, but the payment provider did not respond. The refund will be paid to{' '}
-                {order.refundsTo} through the payment provider. The return is then marked as refunded, and the customer is notified of the amount and when to expect it.
+                {order.refundsTo} through the payment provider. The return is then marked as refunded, and a message is queued for the customer with the amount and when to expect it.
               </p>
             </ConfirmDialog>
           ) : (
@@ -362,7 +362,7 @@ function ReturnActions({ detail, role }: { detail: ReturnDetail; role: StaffRole
               maxNote="This is the value of the items returned for a refund, excluding delivery and cash on delivery fees. If an item was faulty or incorrect, also refund the fees with Issue refund on the order. If an item was returned damaged, refund less and give the reason in the note."
               paidBy={order.paymentMethod}
               original={`${capitalise(order.refundsTo)}, through the payment provider`}
-              intro="The refund is processed immediately. The return is marked as refunded, and the customer is notified of the amount, where it will be paid and when to expect it."
+              intro="The refund is processed immediately. The return is marked as refunded, and a message is queued for the customer with the amount, where it will be paid and when to expect it."
             />
           )
         ) : (
@@ -384,7 +384,7 @@ function ReturnActions({ detail, role }: { detail: ReturnDetail; role: StaffRole
             { name: 'note', label: 'Note', kind: 'textarea', optional: true, hint: 'Visible to staff only.', maxLength: 500 },
           ]}
         >
-          <p>The pickup is cancelled and the customer is notified. They can return the items again within the return window.</p>
+          <p>The pickup is cancelled and a message is queued for the customer. They can return the items again within the return window.</p>
         </ConfirmDialog>
       ) : null}
     </>

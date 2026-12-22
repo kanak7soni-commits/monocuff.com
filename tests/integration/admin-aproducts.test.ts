@@ -601,7 +601,7 @@ describe('publishing', () => {
     expect((await visit(`/products/${slug}`)).headers.get('x-middleware-rewrite')).toContain('/_not-found')
 
     const published = await as('manager', () => setStatusAction(null, form({ product: slug, status: 'active' })))
-    expect(published).toEqual({ ok: true, notified: 1, message: 'The Publish Test published. 1 customer was notified that it is in stock.' })
+    expect(published).toEqual({ ok: true, notified: 1, message: 'The Publish Test published. 1 message has been queued for a customer to say it is in stock.' })
     expect(cache.tags).toEqual([['catalog', { expire: 0 }]])
     expect(await db.select().from(outbox).where(and(eq(outbox.recipient, 'waiting.for.draft@example.in'), eq(outbox.template, 'back-in-stock')))).toHaveLength(1)
     expect(await readProductSlugs()).toContain(slug)
@@ -693,7 +693,7 @@ describe('stock adjustments', () => {
       ok: true,
       stock: 2,
       notified: 2,
-      message: 'Stock updated. The Striped Oxford in Green stripe, size L, now has 2 in stock. 2 customers were notified.',
+      message: 'Stock updated. The Striped Oxford in Green stripe, size L, now has 2 in stock. 2 messages have been queued for customers.',
     })
     const messages = await db.select().from(outbox).where(and(eq(outbox.template, 'back-in-stock'), inArray(outbox.recipient, ['meera.iyer@example.in', '+919820041873']))).orderBy(asc(outbox.channel))
     expect(messages.map((m) => [m.channel, m.recipient, m.subject])).toEqual([
@@ -724,7 +724,7 @@ describe('stock adjustments', () => {
       ok: true,
       stock: m.stock - 1,
       notified: 1,
-      message: `Stock updated. The Pinstripe Shirt in Navy pinstripe, size M, now has ${m.stock - 1} in stock. 1 customer was notified.`,
+      message: `Stock updated. The Pinstripe Shirt in Navy pinstripe, size M, now has ${m.stock - 1} in stock. 1 message has been queued for a customer.`,
     })
     const sent = await db.select().from(outbox).where(and(eq(outbox.template, 'back-in-stock'), eq(outbox.recipient, 'kabir.mehta@example.in')))
     expect(sent.map((x) => x.subject)).toEqual(['The Pinstripe Shirt in Navy pinstripe, size M, is back in stock'])

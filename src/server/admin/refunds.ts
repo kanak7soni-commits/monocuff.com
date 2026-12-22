@@ -21,6 +21,7 @@ import {
 } from '@/lib/refunds'
 import { db, type Tx } from '../db/client'
 import { orders, payments, refunds, returns, staff as staffTable, type PaymentEvent } from '../db/schema'
+import { isTestPayments } from '../env'
 import { sendRefundIssued } from '../messages'
 import { REFUND_DUE, paymentProvider } from '../orders'
 import { getSettings } from '../site'
@@ -406,7 +407,7 @@ async function payThroughProvider(actor: Actor, refundId: string, now: Date): Pr
     const settled = await settle(tx, actor, locked, order, providerRef, now)
     if (!settled.ok) throw new Refusal(settled)
     await sendRefundIssued(settled.notice, tx)
-    return { ok: true, message: `${formatINR(locked.amount)} refunded on order ${order.number}.`, refundId: locked.id }
+    return { ok: true, message: `${formatINR(locked.amount)} refunded on order ${order.number}.${isTestPayments ? ' Payments are in test mode, so no money was sent.' : ''}`, refundId: locked.id }
   })
 }
 

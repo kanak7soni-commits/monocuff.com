@@ -16,7 +16,7 @@ import { CATEGORIES_TAG } from '@/lib/site/documents'
 import { factValues } from '@/lib/site/facts'
 import { conflictMessage, GONE_MESSAGE } from '@/lib/site/versions'
 import type { MenusSettings } from '@/lib/site/settings'
-import { notifyBackInStock } from '../../back-in-stock'
+import { notifyBackInStock, queuedMessages } from '../../back-in-stock'
 import { db, type Tx } from '../../db/client'
 import { categories, products, variants } from '../../db/schema'
 import { recordOffering } from '../../price-history'
@@ -337,7 +337,7 @@ export async function setCategoryHidden(actor: Actor, id: number, hidden: boolea
       message: hidden
         ? `${row.name} hidden from the shop. ${capital(listed(['its page', ...parts, 'its links']))} are no longer visible to customers.`
         : `${row.name} shown in the shop${path ? ` at ${path}` : ''}, with ${listed([...parts, 'its menu links'])}.${
-            notified ? ` ${notified === 1 ? '1 customer was' : `${notified} customers were`} notified that a size is in stock.` : ''
+            notified ? ` ${queuedMessages(notified)} to say a size is in stock.` : ''
           }`,
     }
   })

@@ -22,6 +22,7 @@ import {
 } from './db/schema'
 import { categoryShown } from './off-shop'
 import { getShopScope } from './site/sides'
+import { releaseOverdueQuietly } from './unpaid-orders'
 
 /**
  * Catalogue reads. Product content is cached (tag "catalog") and becomes part of the static
@@ -312,8 +313,12 @@ async function productIn(slug: string, ...key: ScopeKey): Promise<ProductData | 
   }
 }
 
-/** Live stock by variant id. Request-time: call inside a Suspense boundary. */
+/**
+ * Live stock by variant id, once the items of orders whose time to pay has run out are back in it.
+ * Request-time: call inside a Suspense boundary.
+ */
 export async function getStock(productId: number): Promise<Record<number, number>> {
+  await releaseOverdueQuietly()
   const rows = await db
     .select({ id: variants.id, stock: variants.stock })
     .from(variants)

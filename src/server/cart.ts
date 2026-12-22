@@ -13,6 +13,7 @@ import { cartLines, carts, categories, productColours, productImages, products, 
 import { getViewer, requireViewer, type Viewer } from './session'
 import { getShopRules } from './site'
 import { getShopScope } from './site/sides'
+import { releaseOverdueQuietly } from './unpaid-orders'
 import { addToWishlist } from './wishlist'
 import { NO_LONGER_AVAILABLE } from '@/lib/no-longer-available'
 
@@ -94,6 +95,8 @@ export async function getBagCount(): Promise<number> {
 }
 
 async function loadCart(cart: typeof carts.$inferSelect, rules?: ShopRules, scope?: ShopScope): Promise<CartView> {
+  // Items held by an order whose time to pay has run out are on sale again.
+  await releaseOverdueQuietly()
   const [rows, live] = await Promise.all([db
     .select({ line: cartLines, variant: variants, product: products, colour: productColours, categoryHidden: categories.hidden })
     .from(cartLines)

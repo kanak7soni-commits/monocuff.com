@@ -4,6 +4,7 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { requestReturnAction } from '@/app/actions/returns'
+import { misfitOf, suggestedExchangeSize } from '@/lib/exchange-size'
 import { formatINR } from '@/lib/money'
 import { returnFeesNote, type OrderFees } from '@/lib/refunds'
 import { Button } from '@/ui/Button'
@@ -31,7 +32,9 @@ export interface ReturnLineOption {
   /** How many were ordered. */
   ordered: number
   image: { src: string; alt: string; swatch: boolean }
-  /** Sizes in stock in the same colour, in size order. */
+  /** Every size of the item in its colour, in the product's own order. */
+  sizeOrder: string[]
+  /** Sizes in stock in the same colour, in that order. */
   exchangeSizes: { size: string; label: string }[]
   /** Why there is no exchange, when there is none. */
   exchangeNote: string | null
@@ -81,24 +84,15 @@ interface Done {
   rows: { line: ReturnLineOption; choice: Choice }[]
 }
 
-const LETTER_ORDER = ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL']
-
-/** Sizes in order: letters by the usual run, numbers by value. */
-function sizeRank(size: string): number {
-  const letter = LETTER_ORDER.indexOf(size.toUpperCase())
-  if (letter >= 0) return letter
-  const n = Number.parseFloat(size)
-  return Number.isFinite(n) ? n : 0
+/** The size to offer first for an exchange. */
+function suggestedSize(line: ReturnLineOption, reason: string): string | null {
+  return suggestedExchangeSize(line.sizeOrder, line.size, line.exchangeSizes.map((s) => s.size), reason)
 }
 
-/** The size to offer first for an exchange: smaller for "Too big", larger for "Too small". */
-function suggestedSize(line: ReturnLineOption, reason: string): string | null {
-  const sizes = line.exchangeSizes
-  if (!sizes.length) return null
-  const own = sizeRank(line.size)
-  if (reason === 'Too big') return [...sizes].reverse().find((s) => sizeRank(s.size) < own)?.size ?? sizes[0]!.size
-  if (reason === 'Too small') return sizes.find((s) => sizeRank(s.size) > own)?.size ?? sizes.at(-1)!.size
-  return sizes.length === 1 ? sizes[0]!.size : null
+/** Said beside the sizes when none is smaller or larger, as the reason asks. */
+function noSuchSize(line: ReturnLineOption, reason: string): string | undefined {
+  const wanted = misfitOf(reason)
+  return wanted && !suggestedSize(line, reason) ? `No ${wanted} size is available. You can choose another size or a refund.` : undefined
 }
 
 function sizeName(line: ReturnLineOption, size: string | null): string {
@@ -443,8 +437,8 @@ export function ReturnRequest(props: ReturnRequestProps) {
                           disabled={line.exchangeSizes.length === 0}
                           disabledReason={line.exchangeNote ?? undefined}
                         >
-                          {choice.resolution === 'exchange' && line.exchangeSizes.length > 1 ? (
-                            <Field id={`${uid}-size-${line.orderLineId}`} label="New size" error={lineErrors[`${line.orderLineId}-size`]}>
+                          {choice.resolution === 'exchange' && (line.exchangeSizes.length > 1 || !suggestedSize(line, choice.reason)) ? (
+                            <Field id={`${uid}-size-${line.orderLineId}`} label="New size" hint={noSuchSize(line, choice.reason)} error={lineErrors[`${line.orderLineId}-size`]}>
                               {(p) => (
                                 <Select
                                   {...p}

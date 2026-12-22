@@ -89,7 +89,7 @@ export function StockAdjust({ variantId, stock, title, waiting, inShop = true, v
           : `Only ${pieces(stock)} in stock.`
         : `Stock will change from ${stock.toLocaleString('en-IN')} to ${after.toLocaleString('en-IN')}.${
             after > 0 && waiting > 0
-              ? ` ${waiting === 1 ? '1 customer' : `${waiting} customers`} will be notified${inShop ? '' : ' once the product is published'}.`
+              ? ` A message will be queued for ${waiting === 1 ? '1 customer' : `${waiting} customers`}${inShop ? '' : ' once the product is published'}.`
               : ''
           }`
 

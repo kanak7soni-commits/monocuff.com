@@ -121,7 +121,7 @@ export async function OrderActions({ detail, role, now }: { detail: OrderDetail;
               label: 'Delivery date',
               kind: 'date',
               defaultValue: arrives,
-              hint: `Estimated at checkout: ${arrivalLabel(order.estimatedDelivery)}. The customer is notified of any change.`,
+              hint: `Estimated at checkout: ${arrivalLabel(order.estimatedDelivery)}. A message is queued for the customer if it changes.`,
             },
           ]}
         >
@@ -142,7 +142,7 @@ export async function OrderActions({ detail, role, now }: { detail: OrderDetail;
               { name: 'kind', label: 'Status', kind: 'select', options: TRACKING_KINDS, defaultValue: 'in_transit' },
               { name: 'place', label: 'Location', optional: true, hint: `As shown in the courier’s tracking. Defaults to ${order.shippingAddress.city} when out for delivery.`, maxLength: 80 },
               { name: 'at', label: 'Date and time', kind: 'datetime-local', optional: true, hint: 'Leave blank to use the current time.' },
-              { name: 'arrives', label: 'New delivery date', kind: 'date', optional: true, hint: 'Enter only if the date has changed. The customer is notified.' },
+              { name: 'arrives', label: 'New delivery date', kind: 'date', optional: true, hint: 'Enter only if the date has changed. A message is queued for the customer.' },
             ]}
           >
             <p>The update appears in the customer’s order tracking. Out for delivery also resends the delivery code.</p>
@@ -161,7 +161,7 @@ export async function OrderActions({ detail, role, now }: { detail: OrderDetail;
                 <Amount value={order.total} /> will be recorded as collected in cash.
               </p>
             ) : null}
-            <p>The customer is notified, with the last date for returns.</p>
+            <p>A message is queued for the customer, with the last date for returns.</p>
           </ConfirmDialog>
         </>
       ) : null}
@@ -191,7 +191,7 @@ export async function OrderActions({ detail, role, now }: { detail: OrderDetail;
               'No payment was taken, so no refund is due.'
             )}
           </p>
-          <p>The customer is notified of the reason by email and on their mobile. This cannot be undone.</p>
+          <p>An email and a mobile message with the reason are queued for the customer. This cannot be undone.</p>
         </ConfirmDialog>
       ) : null}
 
@@ -208,7 +208,7 @@ export async function OrderActions({ detail, role, now }: { detail: OrderDetail;
           paidBy={pay.method}
           original={`${pay.words}, through the payment provider`}
           reasons={refundReasonsFor(order)}
-          intro="The refund is processed immediately, and the customer is notified of the amount and when to expect it."
+          intro="The refund is processed immediately. A message is queued for the customer, with the amount and when to expect it."
         />
       ) : null}
 
@@ -354,7 +354,7 @@ export async function DeliverySection({ detail, now }: { detail: OrderDetail; no
             {
               label: 'Delivery code',
               value: shipment?.deliveryCode ? <span className="num">{shipment.deliveryCode}</span> : null,
-              hint: shipment?.deliveryCode ? 'Sent to the customer’s mobile for the courier to verify on delivery.' : undefined,
+              hint: shipment?.deliveryCode ? 'In the customer’s dispatch message, for the courier to verify on delivery.' : undefined,
             },
           ]}
           empty="Not yet available"
@@ -463,7 +463,7 @@ export function PaymentSection({ detail, role, now }: { detail: OrderDetail; rol
                   >
                     <p>
                       <Amount value={refund.amount} /> will be paid to {refundBackTo(detail.payments.find((p) => p.id === refund.paymentId) ?? ownPayment(detail))} through the payment
-                      provider, and the customer will be notified.
+                      provider, and a message will be queued for the customer.
                     </p>
                   </ConfirmDialog>
                 </span>
@@ -484,6 +484,7 @@ export function PaymentSection({ detail, role, now }: { detail: OrderDetail; rol
               <p className={styles.attemptHead}>
                 <StatusChip kind="attempt" status={payment.status} />
                 {due ? <StatusChip kind="attempt" status={owed > 0 ? 'refund_due' : 'captured'} /> : null}
+                {payment.provider === 'test' && payment.method !== 'cod' ? <Chip>Test</Chip> : null}
                 <span>{paymentMethodDetail(payment)}</span>
                 <Amount value={payment.amount} />
                 {payment.providerRef ? <span className={styles.muted}>Reference {payment.providerRef}</span> : null}

@@ -67,6 +67,11 @@ export async function notifyBackInStock(tx: Tx, variantIds: readonly number[], s
   return sent.size
 }
 
+/** "2 messages have been queued for customers", in the office's answers: they are sent once a provider is connected (Messages). */
+export function queuedMessages(count: number): string {
+  return count === 1 ? '1 message has been queued for a customer' : `${count} messages have been queued for customers`
+}
+
 /** Which sides are open, read in the transaction (never cached): a change committed just before is seen. */
 export async function sidesIn(tx: Tx): Promise<ShopScope> {
   const [row] = await tx.select({ published: siteDocuments.published }).from(siteDocuments).where(eq(siteDocuments.key, 'settings.sides'))

@@ -3,7 +3,7 @@ import 'server-only'
 import { and, asc, eq, sql } from 'drizzle-orm'
 import { refused } from '@/lib/admin-result'
 import type { ContentSection } from '@/content/types'
-import { CONTENT_SECTIONS, pageDocumentSchema, SECTION_PATHS, type PageDocument } from '@/lib/site/content'
+import { CONTENT_SECTIONS, isFixedPage, pageDocumentSchema, SECTION_PATHS, type PageDocument } from '@/lib/site/content'
 import { pageFields } from '@/lib/site/copy-fields'
 import { PAGES_TAG, pageTag } from '@/lib/site/documents'
 import { addressPart } from '@/lib/site/fields'
@@ -23,7 +23,7 @@ import { placesSentence, whereLinked } from './usage'
  * audit entries and cache tags, with what pages add:
  *
  * - a page lives at `href` (/help/<slug>, /legal/<slug>, /about/<slug>), fixed once created; the
- *   fixed pages (/about, /credits) are editable but cannot be unpublished, removed or moved out
+ *   fixed pages (FIXED_PAGES: /about, the Terms, Delivery…) are editable but cannot be unpublished, removed or moved out
  *   of their section;
  * - a new page starts as a draft, not on the shop; publishing it opens its address at once (the
  *   proxy's list of addresses is read again), unpublishing or removing it closes it (404);
@@ -63,7 +63,7 @@ export async function listOfficePages(): Promise<OfficePageRow[]> {
     href: r.href,
     section: r.section,
     slug: r.slug,
-    fixed: r.fixed,
+    fixed: r.fixed || isFixedPage(r.href),
     sort: r.sort,
     title: titleOf(r.draft) ?? titleOf(r.published) ?? r.href,
     status: r.status,
@@ -97,7 +97,7 @@ export async function readPage(id: number): Promise<EditablePage | null> {
     href: row.href,
     section: row.section,
     slug: row.slug,
-    fixed: row.fixed,
+    fixed: row.fixed || isFixedPage(row.href),
     value,
     published: (row.published as PageDocument | null) ?? null,
     info: await versionInfo(row, row.status === 'published'),
@@ -258,7 +258,8 @@ export async function discardPageDraft(actor: Actor, id: number, version: number
 
 /** Why a page cannot be taken off the shop: a fixed page, or links to it (listed). Null when it can. */
 async function closingProblem(row: { id: number; href: string; fixed: boolean }, what: 'unpublished' | 'removed'): Promise<string | null> {
-  if (row.fixed) return `${row.href} is a fixed page. It can be edited but not ${what}.`
+  // By its address as well as its row: a database loaded before a page joined FIXED_PAGES keeps it too.
+  if (row.fixed || isFixedPage(row.href)) return `${row.href} is a fixed page. It can be edited but not ${what}.`
   const places = await whereLinked(row.href, { kind: 'page', ref: String(row.id) })
   if (places.length) return `${row.href} cannot be ${what} while ${placesSentence(places)} link${places.length === 1 ? 's' : ''} to it. Remove those links first.`
   return null

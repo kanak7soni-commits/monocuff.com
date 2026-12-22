@@ -247,7 +247,7 @@ function StatusPanel({ product, mayPublish, closed }: { product: OfficeProduct; 
         </p>
         {waitingInStock ? (
           <p>
-            {waitingInStock === 1 ? '1 customer' : `${waitingInStock} customers`} will be notified that their size is in stock.
+            A message will be queued for {waitingInStock === 1 ? '1 customer' : `${waitingInStock} customers`} whose size is in stock.
           </p>
         ) : null}
       </ConfirmDialog>
@@ -434,7 +434,7 @@ function historyDetail(entry: AuditEntry): string | undefined {
       return fields.length ? sentence(fields) : 'No changes'
     }
     case 'product.published':
-      return d.notified ? `${countLabel(Number(d.notified), 'customer')} notified` : undefined
+      return d.notified ? `${countLabel(Number(d.notified), 'message')} queued` : undefined
     case 'product.image_added':
       return `As ${String(d.role) === 'main' ? 'the main photograph' : String(d.role) === 'alternate' ? 'the second view' : 'a gallery photograph'}`
     case 'product.colour_added':

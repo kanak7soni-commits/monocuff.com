@@ -578,7 +578,7 @@ describe('refunds', () => {
       ok: false,
       fieldErrors: { amount: 'Enter the amount in rupees, for example 1149 or 1,149.' },
     })
-    expect(await issueRefund(arjun, { number: order.number, amount: '1,000', reason: 'goodwill', method: 'original' })).toMatchObject({ ok: true, message: `₹1,000 refunded on order ${order.number}.` })
+    expect(await issueRefund(arjun, { number: order.number, amount: '1,000', reason: 'goodwill', method: 'original' })).toMatchObject({ ok: true, message: `₹1,000 refunded on order ${order.number}. Payments are in test mode, so no money was sent.` })
     expect((await orderOf(order.number)).paymentStatus).toBe('partially_refunded')
     const second = await issueRefund(arjun, { number: order.number, amount: String(rupees), reason: 'faulty', method: 'original' })
     expect(second).toMatchObject({ ok: false, fieldErrors: { amount: expect.stringContaining('₹1,000 has already been refunded') } })

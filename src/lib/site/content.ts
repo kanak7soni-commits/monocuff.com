@@ -182,8 +182,25 @@ export const SECTION_PATHS: Record<ContentSection, { prefix: string; label: stri
   house: { prefix: '/about/', label: 'About' },
 }
 
-/** Pages whose address is their own (not /about/…): editable, never removed or moved. */
-export const FIXED_PAGES = ['/about', '/credits'] as const
+/**
+ * Pages the shop's own screens link to by address (checkout, sign in, the newsletter, product pages,
+ * the bag, the header): editable, never unpublished, removed or moved. A link added in code to
+ * another written page means adding that page here (tests/unit/fixed-pages.test.ts).
+ */
+export const FIXED_PAGES = [
+  '/about',
+  '/credits',
+  '/legal/terms',
+  '/legal/privacy',
+  '/help/delivery',
+  '/help/returns',
+  '/help/contact',
+  '/help/size-guide',
+] as const
+
+export function isFixedPage(href: string): boolean {
+  return (FIXED_PAGES as readonly string[]).includes(href)
+}
 
 /** A written page as stored: its words and sections. Its address, section and order are the row's. */
 export const pageDocumentSchema = z.object({

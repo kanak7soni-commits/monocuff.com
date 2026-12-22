@@ -42,7 +42,7 @@ export function ReceiveReturnDialog({ number, lines, action, trigger = { label: 
       hidden={{ number, lines: lines.map((l) => l.id).join(',') }}
       action={action}
       fieldNames={names}
-      intro={<p>Check the condition of each item and untick any that cannot be resold. The customer is notified that the return has been received.</p>}
+      intro={<p>Check the condition of each item and untick any that cannot be resold. A message is queued for the customer to confirm the return.</p>}
     >
       {({ errors, pending }) => (
         <ul className={styles.lines}>

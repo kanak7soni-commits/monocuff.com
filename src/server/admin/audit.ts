@@ -53,6 +53,7 @@ const LABELS: Record<string, string> = {
   'order.out_for_delivery': 'Out for delivery',
   'order.delivered': 'Marked as delivered',
   'order.cancelled': 'Cancelled',
+  'order.released': 'Items released',
   'order.note_added': 'Note added',
   'refund.issued': 'Refund recorded',
   'refund.processed': 'Refund paid',

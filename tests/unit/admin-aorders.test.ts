@@ -229,6 +229,7 @@ describe('a return and the order’s fees', () => {
       available: 1,
       ordered: 1,
       image: { src: '/images/products/placeholders/shirt.svg', alt: 'An ecru shirt with a Cuban collar', swatch: false },
+      sizeOrder: ['L'],
       exchangeSizes: [],
       exchangeNote: null,
       note: null,

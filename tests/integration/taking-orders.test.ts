@@ -13,10 +13,12 @@ import { store } from '@/theme/store'
 import { proxy } from '@/proxy'
 import { signInStaff } from '@/server/admin/auth'
 import type { StaffRole } from '@/server/admin/permissions'
+import { releaseUnpaidOrder } from '@/server/admin/orders'
 import { readDocument } from '@/server/admin/site/documents'
 import { addToBag, getCart } from '@/server/cart'
+import { getStock } from '@/server/catalog'
 import { db } from '@/server/db/client'
-import { orders, products, rateLimitHits, siteDocuments, variants } from '@/server/db/schema'
+import { orders, products, rateLimitHits, siteDocuments, staff, staffActions, variants } from '@/server/db/schema'
 import { applyPaymentOutcome, getOrderForViewer, placeOrder, retryPayment } from '@/server/orders'
 import { getPaymentPage } from '@/server/payment-page'
 import { getPage, getSettings } from '@/server/site'
@@ -216,5 +218,64 @@ describe('cash on delivery', () => {
     // The first payment, should the bank take it after all, is refunded rather than counted.
     await applyPaymentOutcome(placed.paymentId!, { kind: 'captured' })
     expect((await getOrderForViewer(placed.orderNumber))?.paymentStatus).toBe('cash_on_delivery')
+  })
+})
+
+describe('the items of an unpaid order', () => {
+  const stockOf = async (id: number) => (await db.select({ stock: variants.stock, productId: variants.productId }).from(variants).where(eq(variants.id, id)))[0]!
+  const statusOf = async (number: string) => (await db.select({ status: orders.status }).from(orders).where(eq(orders.number, number)))[0]!.status
+  const lapse = (number: string) => db.update(orders).set({ paymentDueBy: new Date(Date.now() - 1000) }).where(eq(orders.number, number))
+
+  /** The last piece of a size, held by an order that is not paid. */
+  async function heldLast(slug: string) {
+    const id = await variantOf(slug, 'M')
+    await db.update(variants).set({ stock: 1 }).where(eq(variants.id, id))
+    const number = await asBrowser(newBrowser(), async () => {
+      await addToBag(id)
+      const placed = await placeOrder(checkout({ method: 'card' }))
+      if (!placed.ok) throw new Error(placed.message)
+      return placed.orderNumber
+    })
+    expect((await stockOf(id)).stock).toBe(0)
+    return { id, number }
+  }
+
+  it('are held for the time the office sets', async () => {
+    expect(await savePolicies('manager', { holdMinutes: 40 })).toMatchObject({ ok: true })
+    const { number } = await heldLast('the-oxford-shirt')
+    const [order] = await db.select().from(orders).where(eq(orders.number, number))
+    const minutes = (order!.paymentDueBy!.getTime() - Date.now()) / 60_000
+    expect(minutes).toBeGreaterThan(38)
+    expect(minutes).toBeLessThanOrEqual(40)
+    expect(await savePolicies('manager', { holdMinutes: 5 })).toMatchObject({ ok: false })
+  })
+
+  it('are on sale again once the time is over, as soon as a product page or a bag reads the stock', async () => {
+    const page = await heldLast('the-linen-shirt')
+    const { productId } = await stockOf(page.id)
+    expect((await getStock(productId))[page.id]).toBe(0)
+    await lapse(page.number)
+    expect((await getStock(productId))[page.id]).toBe(1)
+    expect(await statusOf(page.number)).toBe('cancelled')
+
+    const bag = await heldLast('the-poplin-shirt')
+    await addToBag(await variantOf('the-oxford-shirt', 'L'))
+    await lapse(bag.number)
+    await getCart()
+    expect((await stockOf(bag.id)).stock).toBe(1)
+  })
+
+  it('can be released by managers and owners before then, once', async () => {
+    const { id, number } = await heldLast('the-denim-shirt')
+    const member = async (role: StaffRole) => (await db.select({ id: staff.id, role: staff.role }).from(staff).where(eq(staff.email, EMAIL[role])))[0]!
+    expect(await releaseUnpaidOrder(await member('assistant'), { number })).toMatchObject({ ok: false })
+    expect((await stockOf(id)).stock).toBe(0)
+    const manager = await member('manager')
+    expect(await releaseUnpaidOrder(manager, { number })).toEqual({ ok: true, message: `Order ${number} cancelled and its items returned to stock.` })
+    expect((await stockOf(id)).stock).toBe(1)
+    expect(await releaseUnpaidOrder(manager, { number })).toEqual({ ok: false, message: `Order ${number} is no longer awaiting payment. Please reload the page.` })
+    expect((await stockOf(id)).stock).toBe(1)
+    const audit = await db.select({ staffId: staffActions.staffId }).from(staffActions).where(and(eq(staffActions.action, 'order.released'), eq(staffActions.entityId, number)))
+    expect(audit).toEqual([{ staffId: manager.id }])
   })
 })

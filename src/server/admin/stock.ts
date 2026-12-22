@@ -7,7 +7,7 @@ import { ledgerReason, stockDelta, variantTitle, type StockAdjustInput } from '@
 import type { SizeSystem } from '@/lib/sizes'
 import { db } from '../db/client'
 import { categories, notifyRequests, orders, productColours, products, returns, staff, stockMovements, variants, type StockReason } from '../db/schema'
-import { notifyBackInStock } from '../back-in-stock'
+import { notifyBackInStock, queuedMessages } from '../back-in-stock'
 import { categoryShown } from '../off-shop'
 import { moveStock } from '../stock-movements'
 import { recordAction } from './audit'
@@ -295,7 +295,7 @@ export async function adjustStock(staffMember: Staff, input: StockAdjustInput): 
       ...(input.note ? { note: input.note } : {}),
       ...(notified ? { notified } : {}),
     })
-    const customers = notified ? ` ${notified === 1 ? '1 customer was' : `${notified} customers were`} notified.` : ''
+    const customers = notified ? ` ${queuedMessages(notified)}.` : ''
     return {
       ok: true as const,
       stock: moved.after,

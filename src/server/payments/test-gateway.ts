@@ -1,7 +1,7 @@
 import 'server-only'
 
 import { randomBytes } from 'node:crypto'
-import type { PaymentProvider, StartPaymentInput, UpiPayee } from './types'
+import type { PaymentProvider, StartPaymentInput } from './types'
 
 /**
  * The built-in test gateway. It behaves like an Indian payment provider (UPI collect and QR,
@@ -12,16 +12,9 @@ import type { PaymentProvider, StartPaymentInput, UpiPayee } from './types'
 
 const UPI_MINUTES = 5
 
-function upiQrPayload(input: { amount: number; orderNumber: string; providerRef: string; payee: UpiPayee }): string {
-  const params = new URLSearchParams({
-    pa: input.payee.upiId,
-    pn: input.payee.name,
-    am: (input.amount / 100).toFixed(2),
-    cu: 'INR',
-    tn: `Order ${input.orderNumber}`,
-    tr: input.providerRef,
-  })
-  return `upi://pay?${params.toString()}`
+/** Words rather than a UPI link, so that scanning the code with a real UPI app can never pay anyone. */
+function upiQrPayload(input: { orderNumber: string; providerRef: string }): string {
+  return `Test payment for order ${input.orderNumber} (${input.providerRef}). No money is taken.`
 }
 
 function hostedPageUrl(paymentId: string): string {
@@ -40,7 +33,7 @@ export const testGateway: PaymentProvider = {
       return { providerRef, next: { kind: 'approve_in_upi_app', upiId: choice.upiId, expiresAt } }
     }
     if (choice.method === 'upi' && choice.flow === 'qr') {
-      const qrPayload = upiQrPayload({ amount: input.amount, orderNumber: input.orderNumber, providerRef, payee: input.payee })
+      const qrPayload = upiQrPayload({ orderNumber: input.orderNumber, providerRef })
       return { providerRef, next: { kind: 'scan_qr', qrPayload, expiresAt } }
     }
     if (choice.method === 'cod') return { providerRef, next: { kind: 'complete' } }

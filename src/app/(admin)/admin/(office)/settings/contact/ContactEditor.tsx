@@ -14,6 +14,8 @@ export interface ContactEditorProps {
   stated: Record<string, StatedIn>
   /** The GSTIN orders are placed with now, to say when a change applies. */
   savedGstin: string
+  /** Payments go through the test gateway: nothing is paid to the UPI ID yet. */
+  testMode: boolean
 }
 
 /**
@@ -22,7 +24,7 @@ export interface ContactEditorProps {
  * and the Grievance Officer. Stitchford has no atelier to visit (STITCHFORD.md §8): its name and
  * addresses are no longer kept.
  */
-export function ContactEditor({ savedGstin, ...props }: ContactEditorProps) {
+export function ContactEditor({ savedGstin, testMode, ...props }: ContactEditorProps) {
   return (
     <SettingsForm group="contact" documentKey="settings.contact" toForm={contactToForm} {...props}>
       <Section id="contact-services" title="Customer care" description="Shown in the footer, help pages, checkout, product pages, messages and invoices.">
@@ -39,7 +41,7 @@ export function ContactEditor({ savedGstin, ...props }: ContactEditorProps) {
         <SettingField name="legalName" label="Legal name" maxLength={120} wide />
         <SettingField name="registeredOffice" label="Registered office" hint="Also the return address where doorstep pickup is not available." maxLength={200} wide />
         <SettingField name="gstin" label="GSTIN" hint="15 characters, as on the GST registration certificate." maxLength={15} autoComplete="off" after={<GstState savedGstin={savedGstin} />} />
-        <SettingField name="upiPayee" label="UPI ID for payments" hint="Used in the payment QR code, for example yourstore@icici." maxLength={110} after={<UpiNote />} />
+        <SettingField name="upiPayee" label="UPI ID for payments" hint="Used in the payment QR code, for example yourstore@icici." maxLength={110} after={<UpiNote testMode={testMode} />} />
       </Section>
 
       <Section id="contact-grievance" title="Grievance Officer" description="Shown on product pages, the grievance redressal page, invoices and the footer, as required by the Consumer Protection (E-Commerce) Rules.">
@@ -75,6 +77,12 @@ function GstState({ savedGstin }: { savedGstin: string }) {
   )
 }
 
-function UpiNote() {
-  return <LiveNote>QR code payments go to this ID as soon as you save. Please test it with a small payment.</LiveNote>
+function UpiNote({ testMode }: { testMode: boolean }) {
+  return (
+    <LiveNote>
+      {testMode
+        ? 'Payments are in test mode, so the QR code does not use this ID yet. No money is taken.'
+        : 'QR code payments go to this ID as soon as you save. Please test it with a small payment.'}
+    </LiveNote>
+  )
 }

@@ -58,6 +58,8 @@ import {
 } from '../messages'
 import { getSettings } from '../site'
 import { moveStock } from '../stock-movements'
+import { queuedMessages } from '../back-in-stock'
+import { releaseWithin } from '../unpaid-orders'
 import { listActions, recordAction, type AuditEntry } from './audit'
 import { can, type Permission } from './permissions'
 import { listRefunds, paymentRefundDue, paymentTook, recordRefund, refundOwedCondition, refundState, type Actor, type RefundView } from './refunds'
@@ -545,7 +547,7 @@ export async function shipOrder(actor: Actor, raw: unknown, now = new Date()): P
     const later = daysBetween(order.estimatedDelivery, input.arrives)
     return {
       ok: true,
-      message: `Order ${order.number} marked as shipped with ${input.carrier}, AWB ${input.awb}. The customer has been sent the tracking number, delivery code and GST invoice${later > 0 ? ', and notified of the later delivery date' : ''}.`,
+      message: `Order ${order.number} marked as shipped with ${input.carrier}, AWB ${input.awb}. A message to the customer has been queued, with the tracking number, delivery code and GST invoice${later > 0 ? ', and the later delivery date' : ''}.`,
     }
   })
 }
@@ -637,7 +639,7 @@ export async function addTrackingEvent(actor: Actor, raw: unknown, now = new Dat
     const told = [input.kind === 'out_for_delivery' ? 'the delivery code' : null, moved ? 'the new delivery date' : null].filter(Boolean)
     return {
       ok: true,
-      message: `Tracking update “${event.label}” added to order ${order.number}.${told.length ? ` The customer has been sent ${told.join(' and ')}.` : ''}`,
+      message: `Tracking update “${event.label}” added to order ${order.number}.${told.length ? ` A message to the customer has been queued, with ${told.join(' and ')}.` : ''}`,
     }
   })
 }
@@ -698,7 +700,7 @@ export async function markDelivered(actor: Actor, raw: unknown, now = new Date()
     )
     return {
       ok: true,
-      message: `Order ${order.number} marked as delivered${cash ? `, and ${formatINR(order.total)} collected in cash` : ''}. The customer has been notified.`,
+      message: `Order ${order.number} marked as delivered${cash ? `, and ${formatINR(order.total)} collected in cash` : ''}. A message to the customer has been queued.`,
     }
   })
 }
@@ -737,7 +739,7 @@ export async function cancelOrder(actor: Actor, raw: unknown): Promise<AdminResu
     const order = await lockOrder(tx, input.number)
     if (!order) return refused('This order could not be found. Please reload the page.')
     if (order.status === 'cancelled') return refused(`Order ${order.number} is already cancelled.`)
-    if (order.status === 'pending_payment') return refused(`Order ${order.number} is awaiting payment. It is cancelled automatically if payment is not received in time.`)
+    if (order.status === 'pending_payment') return refused(`Order ${order.number} is awaiting payment. It is cancelled automatically if payment is not received in time. You can release its items on the Overview.`)
     if (!canCancelOrder(order.status)) {
       return refused(`${orderIs(order)}, so it can no longer be cancelled. Once it is delivered, the customer can return it.`)
     }
@@ -803,8 +805,32 @@ export async function cancelOrder(actor: Actor, raw: unknown): Promise<AdminResu
       restocked,
       refund,
       notified,
-      message: `Order ${order.number} cancelled and ${items} returned to stock.${refund ? ` A refund of ${formatINR(refund)} is due. Pay it under Payment and refunds.` : ''} The customer has been notified.`,
+      message: `Order ${order.number} cancelled and ${items} returned to stock.${refund ? ` A refund of ${formatINR(refund)} is due. Pay it under Payment and refunds.` : ''} A message to the customer has been queued.`,
     }
+  })
+}
+
+const releaseSchema = z.object({ number: orderNumber })
+
+/**
+ * Release the items of an order still waiting for its payment, before its time runs out or when the
+ * scheduled job has not yet: the order is cancelled, its pieces go back on sale (Notify me answered)
+ * and its open payment closed; money that arrives later is marked as a refund due (applyPaymentOutcome).
+ * Needs orders.cancel (owners and managers).
+ */
+export async function releaseUnpaidOrder(actor: Actor, raw: unknown): Promise<AdminResult> {
+  const no = denied(actor, 'orders.cancel')
+  if (no) return no
+  const parsed = releaseSchema.safeParse(raw)
+  if (!parsed.success) return invalid(parsed.error)
+  return transact(async (tx): Promise<AdminResult> => {
+    const order = await lockOrder(tx, parsed.data.number)
+    if (!order) return refused('This order could not be found. Please reload the page.')
+    const restocked = await releaseWithin(tx, order.id, 'expired')
+    if (!restocked) return refused(`Order ${order.number} is no longer awaiting payment. Please reload the page.`)
+    const notified = await notifyBackInStock(tx, restocked)
+    await recordAction(tx, actor, 'order.released', 'order', order.number, notified ? { notified } : {})
+    return { ok: true, message: `Order ${order.number} cancelled and its items returned to stock.${notified ? ` ${queuedMessages(notified)}.` : ''}` }
   })
 }
 

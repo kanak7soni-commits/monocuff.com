@@ -168,14 +168,17 @@ async function lineOptions(lines: ReturnableLine[], orderLines: OrderLine[]): Pr
     lines.map(async (line) => {
       const ordered = orderLines.find((l) => l.id === line.orderLineId)
       let exchangeSizes: ReturnLineOption['exchangeSizes'] = []
+      let sizeOrder: string[] = []
       let exchangeNote: string | null = 'This item is no longer available, so it cannot be exchanged. You can return it for a refund.'
       if (ordered?.productId && ordered.variantId) {
         // The after-sales read: a shirt bought keeps its exchange sizes whatever the sides open (spec/SIDES.md §15).
         const [product, stock] = await Promise.all([getProductForOrder(ordered.productSlug), getStock(ordered.productId)])
         const variant = product?.variants.find((v) => v.id === ordered.variantId)
         if (product && variant) {
-          exchangeSizes = product.variants
-            .filter((v) => v.colourId === variant.colourId && v.size !== ordered.size && (stock[v.id] ?? 0) > 0)
+          const inColour = product.variants.filter((v) => v.colourId === variant.colourId)
+          sizeOrder = inColour.map((v) => v.size)
+          exchangeSizes = inColour
+            .filter((v) => v.size !== ordered.size && (stock[v.id] ?? 0) > 0)
             .map((v) => ({ size: v.size, label: sizeLabel(product.sizeSystem, v.size) }))
           exchangeNote =
             product.sizeSystem === 'one-size'
@@ -198,6 +201,7 @@ async function lineOptions(lines: ReturnableLine[], orderLines: OrderLine[]): Pr
         available: line.quantity,
         ordered: ordered?.quantity ?? line.quantity,
         image: { src: line.imageSrc, alt: line.imageAlt, swatch: isSwatchImage(line.imageSrc) },
+        sizeOrder,
         exchangeSizes,
         exchangeNote,
       }

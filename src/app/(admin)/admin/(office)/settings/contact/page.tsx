@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import { Suspense } from 'react'
 import { contactToForm } from '@/lib/site/settings-forms'
+import { isTestPayments } from '@/server/env'
 import { Skeleton } from '@/ui/Skeleton'
 import { SiteScreenHeader } from '../../_shell/SiteScreen'
 import { loadSettingsScreen } from '../_form/load'
@@ -47,6 +48,7 @@ async function Editor() {
       history={screen.history}
       readOnly={screen.readOnly}
       stated={screen.stated}
+      testMode={isTestPayments}
       savedGstin={screen.document.published.gstin}
     />
   )

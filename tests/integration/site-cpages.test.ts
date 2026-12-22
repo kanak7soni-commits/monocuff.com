@@ -197,6 +197,13 @@ describe('Site, Pages: a page added, published, linked, taken off and removed th
     const editor = await loadPageEditor(about.id)
     expect(editor?.page.fixed).toBe(true)
     expect(editor?.linkedFrom).toEqual([])
+    // Checkout links to the Terms: kept by address, on a database whose row is not marked fixed too.
+    await db.update(contentPages).set({ fixed: false }).where(eq(contentPages.href, '/legal/terms'))
+    const terms = await pageRow('/legal/terms')
+    expect((await as('owner', () => removePageAction(null, form({ id: terms.id, version: terms.version })))).message).toBe('/legal/terms is a fixed page. It can be edited but not removed.')
+    expect((await as('owner', () => unpublishPageAction(null, form({ id: terms.id, version: terms.version })))).message).toBe('/legal/terms is a fixed page. It can be edited but not unpublished.')
+    expect((await loadPageEditor(terms.id))?.page.fixed).toBe(true)
+    expect((await listOfficePages()).find((p) => p.href === '/legal/terms')?.fixed).toBe(true)
     const refused = await as('assistant', () => savePageAction(null, form({ id: about.id, version: about.version, value: JSON.stringify(about.published), intent: 'publish' })))
     expect(refused).toMatchObject({ ok: false, message: 'Only managers and owners can do this.' })
   })

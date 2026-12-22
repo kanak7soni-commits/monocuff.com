@@ -37,6 +37,7 @@ import { getSizeCharts } from '../site'
 import { auditLabel, recordAction, type AuditEntry } from './audit'
 import { can, type Permission } from './permissions'
 import { refusalFor, type StaffViewer } from './session'
+import { queuedMessages } from '../back-in-stock'
 import { notifyBackInStock } from './stock'
 
 /*
@@ -671,7 +672,7 @@ export async function setProductStatus(staff: Staff, slug: string, status: Produ
       status === 'active' && hiddenWith
         ? `${product.name} published. It goes on sale when ${hiddenWith} is shown in the shop.`
         : status === 'active'
-          ? `${product.name} published.${notified ? ` ${notified === 1 ? '1 customer was' : `${notified} customers were`} notified that it is in stock.` : ''}`
+          ? `${product.name} published.${notified ? ` ${queuedMessages(notified)} to say it is in stock.` : ''}`
         : status === 'archived'
           ? `${product.name} archived. It is no longer visible to customers.`
           : product.status === 'active'

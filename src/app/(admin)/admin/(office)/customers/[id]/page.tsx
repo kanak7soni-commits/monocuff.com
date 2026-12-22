@@ -113,12 +113,12 @@ async function CustomerOffice({ params }: { params: Params }) {
                       {formatMobile(customer.mobile)}
                     </a>
                   ) : null,
-                  hint: customer.mobile ? <MessagesLink to={customer.mobile} label="Messages sent to this number" /> : undefined,
+                  hint: customer.mobile ? <MessagesLink to={customer.mobile} label="Messages to this number" /> : undefined,
                 },
                 {
                   label: 'Email',
                   value: customer.email ? <a href={`mailto:${customer.email}`}>{customer.email}</a> : null,
-                  hint: customer.email ? <MessagesLink to={customer.email} label="Messages sent to this address" /> : undefined,
+                  hint: customer.email ? <MessagesLink to={customer.email} label="Messages to this address" /> : undefined,
                 },
                 { label: 'Signs in with', value: signInWays(customer) },
               ]}

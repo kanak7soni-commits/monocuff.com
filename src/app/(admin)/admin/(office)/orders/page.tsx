@@ -15,6 +15,7 @@ import { QueueLinks } from '@/ui/admin/QueueLinks'
 import { Price } from '@/ui/Price'
 import { Stamp } from '@/ui/admin/Stamp'
 import { Skeleton } from '@/ui/Skeleton'
+import { TestModeNotice } from '../_shell/TestModeNotice'
 import styles from './orders.module.css'
 
 export const metadata: Metadata = { title: 'Orders' }
@@ -30,6 +31,7 @@ export default function OrdersPage({ searchParams }: { searchParams: Promise<Sea
   return (
     <>
       <PageHeader title="Orders" description="All orders, newest first." />
+      <TestModeNotice spaced />
       <Suspense fallback={<Skeleton lines={10} />}>
         <OrdersList searchParams={searchParams} />
       </Suspense>

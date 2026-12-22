@@ -3,6 +3,7 @@ import { Suspense } from 'react'
 import { POLICY_AMOUNTS, POLICY_COUNTS, POLICY_SWITCHES, PROMISE_COUNTS, PROMISE_WORDS, policiesToForm } from '@/lib/site/settings-forms'
 
 import { Skeleton } from '@/ui/Skeleton'
+import { TestModeNotice } from '../../_shell/TestModeNotice'
 import { SiteScreenHeader } from '../../_shell/SiteScreen'
 import { loadSettingsScreen } from '../_form/load'
 import { PoliciesEditor } from './PoliciesEditor'
@@ -32,6 +33,7 @@ export default function PoliciesPage() {
   return (
     <>
       <SiteScreenHeader section="settings-policies" />
+      <TestModeNotice spaced />
       <Suspense fallback={<Skeleton lines={24} />}>
         <Editor />
       </Suspense>

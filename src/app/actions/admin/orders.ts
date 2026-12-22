@@ -2,7 +2,7 @@
 
 import { refresh, revalidateTag } from 'next/cache'
 import type { AdminResult } from '@/lib/admin-result'
-import { addOrderNote, addTrackingEvent, cancelOrder, markDelivered, markPacked, shipOrder } from '@/server/admin/orders'
+import { addOrderNote, addTrackingEvent, cancelOrder, markDelivered, markPacked, releaseUnpaidOrder, shipOrder } from '@/server/admin/orders'
 import { issueRefund, payRefund } from '@/server/admin/refunds'
 import { authorizeStaff } from '@/server/admin/session'
 import type { Permission } from '@/server/admin/permissions'
@@ -68,6 +68,11 @@ export async function markDeliveredAction(_previous: AdminResult | null, form: F
 /** Cancel order (orders.cancel: owners and managers). Puts its items back into stock. */
 export async function cancelOrderAction(_previous: AdminResult | null, form: FormData): Promise<AdminResult> {
   return run('orders.cancel', form, (staff, input) => cancelOrder(staff, input), { stock: true })
+}
+
+/** Release the items of an unpaid order (orders.cancel). */
+export async function releaseUnpaidOrderAction(_previous: AdminResult | null, form: FormData): Promise<AdminResult> {
+  return run('orders.cancel', form, (staff, input) => releaseUnpaidOrder(staff, input), { stock: true })
 }
 
 /** Add note (orders.note). */

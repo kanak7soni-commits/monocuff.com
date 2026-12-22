@@ -78,7 +78,7 @@ async function StockVariant({ params }: { params: Params }) {
               {
                 label: 'Notify me requests',
                 value: variant.waiting ? countLabel(variant.waiting, 'customer waiting', 'customers waiting') : null,
-                hint: variant.waitingSince ? `First request: ${formatDay(variant.waitingSince, now)}. Customers are notified when the size is back in stock.` : undefined,
+                hint: variant.waitingSince ? `First request: ${formatDay(variant.waitingSince, now)}. A message is queued for each customer when the size is back in stock.` : undefined,
               },
             ]}
           />

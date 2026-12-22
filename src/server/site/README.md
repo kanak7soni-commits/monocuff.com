@@ -33,8 +33,10 @@ src/ui/README.md ("Site editors") first.
 - `site_documents` (key, published, draft, version, updated_at/by, published_at/by): one row per
   `DOCUMENTS` key. Settings and lists keep `draft` null (they publish on save).
 - `content_pages` (href unique, section `help | legal | house`, slug, fixed, sort, published, draft,
-  status `draft | published`, version, created/updated/published at and by). The two fixed pages
-  (`FIXED_PAGES`: /about, /credits) can be edited, never removed or moved. The gift cards page went
+  status `draft | published`, version, created/updated/published at and by). The fixed pages
+  (`FIXED_PAGES`, those the shop's own code links to: /about, /credits, the Terms, the Privacy
+  policy, Delivery, Returns, Contact and the size guide) can be edited, never unpublished, removed
+  or moved; the list counts by address (`isFixedPage`), whatever an older row's `fixed` says. The gift cards page went
   with gift cards (STITCHFORD.md §5): migration 0010 removes a stored copy of it. The fittings page
   (/services/fittings, once a fixed page), /about/atelier, /about/careers and the story "What happens
   at a fitting" went with what they offered (§8): migration 0012 removes stored copies of them and
@@ -278,7 +280,7 @@ frame (`current` when nothing is waiting to be published, so the band does not c
 | Route | Reads | Notes |
 |---|---|---|
 | `/help/[slug]`, `/legal/[slug]`, `/about/[slug]` | `getPage(href)`; `generateStaticParams` from `listPages(section)` | A page published later renders on its first visit (dynamic params, no rebuild); `notFound()` when there is none. `instant = false`, as the side home. |
-| `/about`, `/credits` | `getPage(href)` | The two fixed pages (`FIXED_PAGES`): never removed or moved. |
+| `/about`, `/credits` | `getPage(href)` | Two of the fixed pages (`FIXED_PAGES`): never removed or moved. |
 | `/journal` | `getDocument('journal.index')`, `listStories()` | `JournalIndexView` (shared with the journal page's preview) |
 | `/journal/[slug]` | `getStory(slug)`, `listStories()` for Read next; `generateStaticParams` from `listStories()` | `StoryArticle` (shared with the story preview); Read next is `readNextFor(story, stories)` (read-next.ts): the story chosen, or the newest other story on the journal when it has gone |
 | home page journal band (`[side]/HomeView.tsx`) | `shownStories()` through `homePicks()`: the stories chosen in Site, Home page, or this side's newest leading, then the next three | see "Home page and collections" below |
@@ -517,9 +519,11 @@ Besides store.ts, these are fixed in code on purpose:
   (scripts/brand/icons.mjs): the drawing shows while the wordmark in Settings, Store details is the
   word it spells; a wordmark typed instead is set as text, so changing the name never leaves an old
   drawing in the header. A new drawing, mark or share image means editing those files.
-- **The two fixed pages** (`FIXED_PAGES`: /about, /credits): the
-  header, footer and other pages link to them by address, so they can be edited but never removed or
-  moved.
+- **The fixed pages** (`FIXED_PAGES`): /about and /credits, /legal/terms, /legal/privacy,
+  /help/delivery, /help/returns, /help/contact and /help/size-guide. Checkout, sign in, the bag,
+  product pages and other screens link to them by address, so they can be edited but never
+  unpublished, removed or moved. The Fabrics page's closing line links to one journal story
+  (`oxford-poplin-or-linen`) and goes while that story is not published.
 
 Two places keep the starting content as a fallback rather than a live read: the global error page
 (`src/app/global-error.tsx` replaces the root layout when it fails, perhaps reading the settings, so
