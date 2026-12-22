@@ -187,7 +187,15 @@ async function StockList({ searchParams }: { searchParams: Promise<SearchParamsR
         ]}
         empty={
           <>
-            {state === 'waiting' ? 'No Notify me requests.' : state === 'sold_out' ? 'No sizes are out of stock.' : state === 'low' ? 'No sizes are low in stock.' : 'No sizes match these filters.'}{' '}
+            {state === 'waiting'
+              ? 'No Notify me requests.'
+              : state === 'sold_out'
+                ? 'No sizes are out of stock.'
+                : state === 'low'
+                  ? 'No sizes are low in stock.'
+                  : active || product
+                    ? 'No sizes match these filters.'
+                    : 'No sizes yet. The sizes of each published product are listed here.'}{' '}
             {active || product ? <Link href={hrefWith(PATH, {}, { state })}>Clear filters</Link> : null}
           </>
         }

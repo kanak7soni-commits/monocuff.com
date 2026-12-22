@@ -32,6 +32,8 @@ interface Point {
   screen: { label: string; href: string }
   /** What adds it here at once. */
   add?: 'menu' | 'footer'
+  /** The category is ready without it. */
+  optional?: true
 }
 
 /** What a category needs before customers find it, each point done or missing with the screen it is changed on. */
@@ -78,7 +80,7 @@ export function ReadyForShop({ category, introduction, picture, first, menus, ca
       screen: published || picture ? { label: picture ? 'Change the picture' : 'Choose a picture', href: editor } : { label: 'Add product', href: `/admin/products/new?category=${category.id}` },
     },
     { name: 'Menu', ...linked('menu'), screen: { label: 'Open Menus and footer', href: '/admin/site/menus' } },
-    { name: 'Footer', ...linked('footer', ' A footer link is optional.'), screen: { label: 'Open Menus and footer', href: '/admin/site/menus' } },
+    { name: 'Footer', ...linked('footer', ' A footer link is optional.'), optional: true, screen: { label: 'Open Menus and footer', href: '/admin/site/menus' } },
   ]
   return (
     <AdminSection title="Ready for the shop" description="What customers need to find the category and shop from it.">
@@ -88,7 +90,7 @@ export function ReadyForShop({ category, introduction, picture, first, menus, ca
             <Icon name={point.done ? 'check-circle' : 'info'} size={20} className={point.done ? styles.readyDone : styles.readyMissing} />
             <h3 className={styles.readyName}>
               {point.name}
-              <span className="visually-hidden">: {point.done ? 'done' : 'missing'}</span>
+              <span className="visually-hidden">: {point.done ? 'done' : point.optional ? 'optional' : 'missing'}</span>
             </h3>
             <div className={styles.readySays}>{point.says}</div>
             <div className={styles.readyAction}>

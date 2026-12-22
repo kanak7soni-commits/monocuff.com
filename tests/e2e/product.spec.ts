@@ -111,7 +111,7 @@ test.describe('commerce components', () => {
     await expect(section.getByLabel('PIN code')).toBeFocused()
     await section.getByLabel('PIN code').fill('403001')
     await section.getByRole('button', { name: 'Check' }).click()
-    await expect(section.getByText('Delivering to 403001, North Goa', { exact: true })).toBeVisible()
+    await expect(section.getByText('Delivering to 403001, Panaji', { exact: true })).toBeVisible()
     await expect(section.getByText('Free delivery on orders of ₹999 or more.', { exact: true })).toBeVisible()
 
     // A PIN code from a saved address is checked as the page opens.
@@ -209,7 +209,7 @@ test.describe('commerce components', () => {
   test('the size finder recommends a size in stock and chooses it in the buy box', async ({ page }) => {
     await open(page)
     const box = page.locator('#product')
-    await box.getByRole('button', { name: 'Size guide' }).click()
+    await box.getByRole('button', { name: 'Size guide', exact: true }).click()
     const guide = page.getByRole('dialog', { name: 'Size guide' })
     await expect(guide.getByRole('heading', { name: 'Find your size' })).toBeVisible()
     // A shirt ends well above the knee, so the finder does not ask for a height.
@@ -232,10 +232,10 @@ test.describe('commerce components', () => {
     await expect(box.getByRole('group', { name: 'Size: XXL' })).toBeVisible()
 
     // For a slim fit, one size down; the guide opened again keeps the usual size, not the size chosen from it.
-    await box.getByRole('button', { name: 'Size guide' }).click()
+    await box.getByRole('button', { name: 'Size guide', exact: true }).click()
     await fit.getByRole('button', { name: 'Slim' }).click()
     await guide.getByRole('button', { name: 'Choose size XL', exact: true }).click()
-    await box.getByRole('button', { name: 'Size guide' }).click()
+    await box.getByRole('button', { name: 'Size guide', exact: true }).click()
     await expect(usual.getByRole('button', { name: 'XXL 46' })).toHaveAttribute('aria-pressed', 'true')
     await expect(guide.getByRole('status')).toContainText('We recommend size XL.')
 

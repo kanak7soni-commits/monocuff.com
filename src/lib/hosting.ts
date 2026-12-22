@@ -55,6 +55,35 @@ export function isPooledUrl(url: string): boolean {
   return /-pooler\.|[?&]pgbouncer=true|:6543(?:\/|$)/.test(url)
 }
 
+/** BLOB_<name>, else <PREFIX>_<name> with a value of Blob's own form (the prefix is chosen where the store is connected). */
+function blobValue(env: Env, name: string, form: RegExp): string | undefined {
+  const prefixed = Object.keys(env)
+    .filter((key) => key.endsWith(`_${name}`) && form.test(env[key]?.trim() ?? ''))
+    .sort()
+  return first(env[`BLOB_${name}`], ...prefixed.map((key) => env[key]))
+}
+
+/**
+ * What signs the shop in to its Vercel Blob store, as @vercel/blob takes it: the read-write token where
+ * the connection has one, else the store's id, which connecting a store sets (BLOB_STORE_ID) and which goes
+ * with the project's own identity on Vercel. Undefined while no store is connected.
+ */
+export function blobStore(env: Env = process.env): { token: string } | { storeId: string } | undefined {
+  const token = blobValue(env, 'READ_WRITE_TOKEN', /^vercel_blob_rw_/)
+  if (token) return { token }
+  const storeId = blobValue(env, 'STORE_ID', /^store_/)
+  return storeId ? { storeId } : undefined
+}
+
+/**
+ * Whether uploaded photographs have a place: true once a Blob store is connected, false on Vercel
+ * without one (it keeps no files of its own), null on a host with a disk, which needs none.
+ */
+export function photographStorage(env: Env = process.env): boolean | null {
+  if (blobStore(env)) return true
+  return first(env.VERCEL) ? false : null
+}
+
 /**
  * The public address of the site: SITE_URL, else the production address Vercel provides
  * (VERCEL_PROJECT_PRODUCTION_URL, without a scheme), else undefined.

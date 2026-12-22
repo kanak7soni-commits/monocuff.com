@@ -690,9 +690,9 @@ async function freeStyleCode(tx: Tx, name: string, from: number): Promise<string
   }
 }
 
-/** Where a new product goes: first in the shop's order, before every other; `next` numbers its style code. */
+/** Where a new product goes: first in the shop's order, before every other; `next` numbers its style code, from 1. */
 async function newPlace(tx: Tx): Promise<{ first: number; next: number }> {
-  const [row] = await tx.select({ first: sql<number>`coalesce(min(${products.sort}), 1)::int - 1`, next: sql<number>`count(*)::int` }).from(products)
+  const [row] = await tx.select({ first: sql<number>`coalesce(min(${products.sort}), 1)::int - 1`, next: sql<number>`count(*)::int + 1` }).from(products)
   return row!
 }
 

@@ -12,6 +12,9 @@ const env = {
   SITE_URL: `http://localhost:${PORT}`,
   PAYMENT_PROVIDER: 'test',
   MESSAGE_PROVIDER: 'outbox',
+  // Uploads stay on this computer, whatever its own settings are.
+  BLOB_STORE_ID: '',
+  BLOB_READ_WRITE_TOKEN: '',
   NEXT_DIST_DIR: process.env.E2E_DIST_DIR ?? '.next-e2e',
 }
 

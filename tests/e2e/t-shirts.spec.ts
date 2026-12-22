@@ -138,6 +138,7 @@ test('T-shirts: hidden to start with, shown and hidden again by the owner', asyn
   await expect(shop.getByRole('table', { name: 'T-shirt sizes, measurements in centimetres' })).toBeVisible()
   await shop.goto('/products/the-crew-neck-t-shirt')
   await expect(shop.getByRole('heading', { level: 1, name: /The Crew Neck T-Shirt/ })).toBeVisible()
+  await shop.waitForLoadState('networkidle')
   await shop.getByRole('button', { name: 'Size guide', exact: true }).first().click()
   const guide = shop.getByRole('dialog', { name: 'Size guide' })
   await expect(guide.getByRole('columnheader', { name: 'T-shirt measurements, laid flat' })).toBeVisible()

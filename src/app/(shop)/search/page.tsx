@@ -223,6 +223,8 @@ async function Suggestions({ query, scope }: { query: string | null; scope: Shop
   const offered = popular.filter((p) => p.query !== query?.toLowerCase())
   const { whatsappHref, phoneHref, hours } = derivedSettings(settings)
   const oneList = scope.only ? (lists[0] ?? []).filter((c) => c.count > 0) : null
+  // A shop whose first products are still to come has no category to list, so no heading either.
+  const anyCategory = lists.some((list) => list.some((c) => c.count > 0))
 
   return (
     <div className={styles.suggestions}>
@@ -244,43 +246,45 @@ async function Suggestions({ query, scope }: { query: string | null; scope: Shop
           </section>
         ) : null}
 
-        <section aria-labelledby="search-page-shop-by-category" className={styles.shopBy}>
-          <h2 id="search-page-shop-by-category" className={styles.label}>
-            Shop by category
-          </h2>
-          {oneList && scope.only ? (
-            // One side open: one list, named by the heading. Four rows or more flow into two columns
-            // where the two sides' lists stood; three or fewer stay one column, ruled, never 2 + 1.
-            <ul className={`${styles.rows} ${searchCategoryForm(oneList.length) === 'flow' ? styles.flowColumns : styles.ruledRows}`}>
-              {oneList.map((c) => (
-                <CategoryRow key={c.slug} side={scope.only!} slug={c.slug} label={c.name} count={c.count} />
-              ))}
-            </ul>
-          ) : (
-            <div className={styles.sideColumns}>
-              {scope.open.map((side, index) => (
-                <ul key={side} className={styles.rows} aria-label={side === 'men' ? 'Men' : 'Women'}>
-                  {lists[index]!
-                    .filter((c) => c.count > 0)
-                    .map((c) => (
-                      <CategoryRow
-                        key={c.slug}
-                        side={side}
-                        slug={c.slug}
-                        // The side's word and the name as separate text, exactly as the page has always set them.
-                        label={
-                          <>
-                            {side === 'men' ? 'Men’s' : 'Women’s'} {c.name.toLowerCase()}
-                          </>
-                        }
-                        count={c.count}
-                      />
-                    ))}
-                </ul>
-              ))}
-            </div>
-          )}
-        </section>
+        {anyCategory ? (
+          <section aria-labelledby="search-page-shop-by-category" className={styles.shopBy}>
+            <h2 id="search-page-shop-by-category" className={styles.label}>
+              Shop by category
+            </h2>
+            {oneList && scope.only ? (
+              // One side open: one list, named by the heading. Four rows or more flow into two columns
+              // where the two sides' lists stood; three or fewer stay one column, ruled, never 2 + 1.
+              <ul className={`${styles.rows} ${searchCategoryForm(oneList.length) === 'flow' ? styles.flowColumns : styles.ruledRows}`}>
+                {oneList.map((c) => (
+                  <CategoryRow key={c.slug} side={scope.only!} slug={c.slug} label={c.name} count={c.count} />
+                ))}
+              </ul>
+            ) : (
+              <div className={styles.sideColumns}>
+                {scope.open.map((side, index) => (
+                  <ul key={side} className={styles.rows} aria-label={side === 'men' ? 'Men' : 'Women'}>
+                    {lists[index]!
+                      .filter((c) => c.count > 0)
+                      .map((c) => (
+                        <CategoryRow
+                          key={c.slug}
+                          side={side}
+                          slug={c.slug}
+                          // The side's word and the name as separate text, exactly as the page has always set them.
+                          label={
+                            <>
+                              {side === 'men' ? 'Men’s' : 'Women’s'} {c.name.toLowerCase()}
+                            </>
+                          }
+                          count={c.count}
+                        />
+                      ))}
+                  </ul>
+                ))}
+              </div>
+            )}
+          </section>
+        ) : null}
 
         <div className={styles.ask}>
           <p className={styles.askText}>Need help finding an item? Our customer care team is available {hours}.</p>

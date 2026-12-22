@@ -365,12 +365,15 @@ function Idle({ categories, onPick, oneList = false }: { categories: SearchCateg
           <PopularSearches onPick={onPick} />
           <AskUs />
         </div>
-        <section aria-labelledby="search-categories" className={styles.section}>
-          <h2 id="search-categories" className={styles.sectionTitle}>
-            Shop by category
-          </h2>
-          <CategoryList items={categories} className={searchCategoryForm(categories.length) === 'flow' ? styles.flowColumns : styles.ruledRows} />
-        </section>
+        {/* Nothing to list while the first products are still to come. */}
+        {categories.length ? (
+          <section aria-labelledby="search-categories" className={styles.section}>
+            <h2 id="search-categories" className={styles.sectionTitle}>
+              Shop by category
+            </h2>
+            <CategoryList items={categories} className={searchCategoryForm(categories.length) === 'flow' ? styles.flowColumns : styles.ruledRows} />
+          </section>
+        ) : null}
       </div>
     )
   }

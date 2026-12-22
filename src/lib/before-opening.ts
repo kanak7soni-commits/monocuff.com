@@ -17,6 +17,7 @@ import { listed } from './pay-methods'
 
 export const OPENING_GROUPS = [
   { key: 'company', label: 'Company details' },
+  { key: 'catalogue', label: 'Catalogue' },
   { key: 'samples', label: 'Sample content' },
   { key: 'services', label: 'Services and access' },
   { key: 'checks', label: 'Details to check' },
@@ -65,6 +66,8 @@ export const OPENING_ITEMS = {
   whatsapp: detail('WhatsApp', 'whatsapp-on'),
   grievance: detail('Grievance Officer', 'grievanceOfficer-name'),
 
+  'first-product': { group: 'catalogue', title: 'First product', state: 'Not added', href: '/admin/products', permission: 'products.create' },
+
   discounts: { group: 'samples', title: 'Starting offer and code', state: 'In use', href: '/admin/discounts', permission: 'discounts.edit', confirm: 'Keep these discounts' },
   'sample-orders': { group: 'samples', title: 'Sample orders and customers', state: 'Sample', href: '/admin/settings/store#sample-data', permission: 'settings.edit' },
   'sample-staff': { group: 'samples', title: 'Sample staff accounts', state: 'Sample', href: '/admin/staff', permission: 'staff.manage' },
@@ -74,6 +77,7 @@ export const OPENING_ITEMS = {
   'site-photographs': { group: 'samples', title: 'Photographs on the site', state: 'Sample', href: '/admin/site/photographs?kind=built-in', permission: 'content.edit', confirm: 'Keep these pictures' },
   'journal-author': { group: 'samples', title: 'Journal author', state: 'Sample', href: '/admin/site/journal', permission: 'content.edit', confirm: 'This is correct' },
 
+  storage: { group: 'services', title: 'Photograph storage', state: 'Not connected', href: '/admin/site/photographs', permission: 'settings.edit' },
   emails: { group: 'services', title: 'Emails to customers', state: 'Not connected', href: '/admin/messages/providers', permission: 'settings.edit' },
   payments: { group: 'services', title: 'Payments', state: 'Test mode', href: `${POLICIES}#policies-paying`, permission: 'settings.edit' },
   address: { group: 'services', title: 'Web address', state: 'Not set', href: '/admin/settings/store#store-search', permission: 'settings.edit' },
@@ -136,6 +140,8 @@ export interface OpeningFacts {
   samples: string | null
   /** The email addresses of the sample staff accounts that can still sign in. */
   sampleStaff: readonly string[]
+  /** Products customers can buy or see, whoever added them. */
+  productsInShop: number
   /** Products of the starting catalogue that are in the shop as they came. */
   startingProducts: number
   /** Products in the shop shown by an illustration. */
@@ -147,6 +153,8 @@ export interface OpeningFacts {
   /** Journal stories signed by the starting author, and that name. */
   signedStories: number
   startingAuthor: string
+  /** Whether uploaded photographs have a place; null on a host that keeps files itself, where nothing is to be connected. */
+  photographStorage: boolean | null
   emailsConnected: boolean
   paymentsLive: boolean
   /** The address that links in messages and search results use, and whether it is a domain of the shop's own. */
@@ -181,6 +189,8 @@ const TO_DO: Record<OpeningKey, (facts: OpeningFacts) => string | null | undefin
       : null,
   grievance: whileSample('grievance', 'The law requires an online shop to name a person who answers complaints, with an email address and a telephone number.'),
 
+  'first-product': ({ productsInShop: n }) => (n ? undefined : 'Customers have nothing to buy yet. Add your first product, and publish it once its details are complete.'),
+
   discounts: ({ offer, code }) => {
     const inUse = [...(offer ? [`the offer “${offer}”`] : []), ...(code ? [`the code ${code}`] : [])]
     return inUse.length ? `Customers can use ${listed(inUse, 'and')}. Change or pause what you do not wish to offer.` : null
@@ -199,6 +209,8 @@ const TO_DO: Record<OpeningKey, (facts: OpeningFacts) => string | null | undefin
   'journal-author': ({ signedStories: n, startingAuthor }) =>
     n ? `${countLabel(n, 'journal story', 'journal stories')} ${are(n)} signed by ${startingAuthor}, a sample name. Enter the name of your own author.` : null,
 
+  storage: ({ photographStorage: connected }) =>
+    connected === null ? undefined : connected ? null : 'Photographs cannot be uploaded until the shop has storage for them. Ask a developer to connect a Blob store with public access in the hosting settings.',
   emails: ({ emailsConnected }) => (emailsConnected ? null : 'Order confirmations and sign-in codes are not sent until an email service is connected.'),
   payments: ({ paymentsLive }) => (paymentsLive ? null : 'Payments are in test mode, so no money is taken. Ask a developer to connect your payment provider.'),
   address: ({ ownDomain, address }) => (ownDomain ? null : `Links in emails and search results lead to ${address}. Ask a developer to connect your own domain and enter it as SITE_URL in the hosting settings.`),

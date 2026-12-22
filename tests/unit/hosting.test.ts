@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { databaseUrl, databaseVariableNames, directDatabaseUrl, hostSiteUrl, isPooledUrl } from '@/lib/hosting'
+import { blobStore, databaseUrl, databaseVariableNames, directDatabaseUrl, hostSiteUrl, isPooledUrl, photographStorage } from '@/lib/hosting'
 
 describe('database addresses from the host', () => {
   it('prefers DATABASE_URL and falls back to POSTGRES_URL', () => {
@@ -33,6 +33,31 @@ describe('database addresses from the host', () => {
     expect(isPooledUrl('postgres://u:p@db.example.in:5432/shop?pgbouncer=true')).toBe(true)
     expect(isPooledUrl('postgresql://u:p@ep-cool-name-123.ap-southeast-1.aws.neon.tech/neondb?sslmode=require')).toBe(false)
     expect(isPooledUrl('postgres://tenter:tenter@127.0.0.1:5432/tenter')).toBe(false)
+  })
+})
+
+describe('the storage for photographs from the host', () => {
+  const STORE = 'store_abc123'
+  const TOKEN = 'vercel_blob_rw_abc123_secret'
+
+  it('is the Blob store connected to the project: its token where the connection has one, else its id', () => {
+    expect(blobStore({ BLOB_STORE_ID: STORE })).toEqual({ storeId: STORE })
+    expect(blobStore({ BLOB_READ_WRITE_TOKEN: TOKEN })).toEqual({ token: TOKEN })
+    expect(blobStore({ BLOB_STORE_ID: STORE, BLOB_READ_WRITE_TOKEN: TOKEN })).toEqual({ token: TOKEN })
+    expect(blobStore({ BLOB_READ_WRITE_TOKEN: ' ', BLOB_STORE_ID: '' })).toBeUndefined()
+  })
+
+  it('is found under a prefix chosen for the connection, and never taken from another service', () => {
+    expect(blobStore({ PHOTOS_STORE_ID: STORE })).toEqual({ storeId: STORE })
+    expect(blobStore({ PHOTOS_READ_WRITE_TOKEN: TOKEN })).toEqual({ token: TOKEN })
+    expect(blobStore({ BLOB_STORE_ID: STORE, ARCHIVE_STORE_ID: 'store_other' })).toEqual({ storeId: STORE })
+    expect(blobStore({ SEARCH_STORE_ID: '42', KV_READ_WRITE_TOKEN: 'another-kind' })).toBeUndefined()
+  })
+
+  it('is missing on Vercel until a store is connected, and no concern of a host with a disk', () => {
+    expect(photographStorage({ VERCEL: '1' })).toBe(false)
+    expect(photographStorage({ VERCEL: '1', BLOB_STORE_ID: STORE })).toBe(true)
+    expect(photographStorage({})).toBeNull()
   })
 })
 

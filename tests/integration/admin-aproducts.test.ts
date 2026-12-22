@@ -18,7 +18,7 @@ import {
 import { adjustStockAction } from '@/app/actions/admin/stock'
 import { detailsFromForm, imageDetailsSchema, parseRupees, priceSchema, productDetailsSchema, stockAdjustSchema } from '@/lib/admin-products'
 import { signInStaff } from '@/server/admin/auth'
-import { addImage, processPhotograph, removeImage, updateImage } from '@/server/admin/images'
+import { addImage, processPhotograph, removeImage, replaceImage, updateImage } from '@/server/admin/images'
 import type { StaffRole } from '@/server/admin/permissions'
 import {
   addColour,
@@ -539,6 +539,24 @@ describe('photographs', () => {
       expect(odd.status).toBe(404)
       expect(await odd.json()).toEqual({ ok: false, message: 'This product could not be found. Please go back to Products.' })
     }
+  })
+
+  it('says what to do where the host has no storage for photographs, and changes nothing', async () => {
+    const manager = await actor('manager')
+    const slug = await newDraft('the-storage-test')
+    const first = await addImage(manager, slug, await photograph(1200), { alt: ALT, caption: null, role: 'main', colourId: null })
+    if (!first.ok) throw new Error(first.message)
+    const images = async () => (await getOfficeProduct(slug))!.images
+    const before = await images()
+    vi.stubEnv('VERCEL', '1')
+    try {
+      const refusal = { ok: false, message: expect.stringContaining('Photograph storage is not connected yet') }
+      expect(await addImage(manager, slug, await photograph(1200), { alt: ALT, caption: null, role: 'gallery', colourId: null })).toEqual(refusal)
+      expect(await replaceImage(manager, slug, first.id, await photograph(1200))).toEqual(refusal)
+    } finally {
+      vi.unstubAllEnvs()
+    }
+    expect(await images()).toEqual(before)
   })
 
   it('keeps the main photograph first, moves the old main to the gallery, and guards it while the product is in the shop', async () => {

@@ -18,7 +18,7 @@ import {
 import { db, type Tx } from '../db/client'
 import { productColours, productImages, products, staffActions } from '../db/schema'
 import { colourOffered, photographOffered } from '../off-shop'
-import { fileStorage } from '../storage'
+import { fileStorage, storeFile } from '../storage'
 import { recordAction } from './audit'
 import { can } from './permissions'
 import { changedSince, type ProductResult } from './product-changes'
@@ -152,7 +152,9 @@ export async function addImage(staff: Staff, slug: string, bytes: Uint8Array, de
   const processed = await processPhotograph(bytes)
   if (!processed.ok) return { ok: false, message: processed.message, fieldErrors: { file: processed.message } }
   const key = `products/${product.id}/${randomUUID()}.jpg`
-  const { url } = await fileStorage().put(key, processed.photo.data, 'image/jpeg')
+  const stored = await storeFile(key, processed.photo.data, 'image/jpeg')
+  if (!stored.ok) return stored
+  const { url } = stored
   // Nothing points at the file unless the photograph is recorded: take it away again.
   const discard = () =>
     fileStorage()
@@ -231,7 +233,9 @@ export async function replaceImage(staff: Staff, slug: string, imageId: number, 
   if (!processed.ok) return refused(processed.message)
   const { data, width, height } = processed.photo
   const key = `products/${found.productId}/${randomUUID()}.jpg`
-  const { url } = await fileStorage().put(key, data, 'image/jpeg')
+  const stored = await storeFile(key, data, 'image/jpeg')
+  if (!stored.ok) return stored
+  const { url } = stored
   const result = await db.transaction(async (tx) => {
     const product = await lockProduct(tx, slug)
     const [image] = product ? await tx.select().from(productImages).where(and(eq(productImages.id, imageId), eq(productImages.productId, product.id))) : []

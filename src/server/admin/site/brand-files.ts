@@ -19,7 +19,7 @@ import { contrastRatio } from '@/lib/site/contrast'
 import type { StoreIcon, StoreLogo } from '@/lib/site/settings'
 import { getDyeBook } from '../../site/dye-book'
 import { readStoredSettings } from '../../site/stored'
-import { fileStorage } from '../../storage'
+import { storeFile } from '../../storage'
 
 /*
  * The store's own logo and icon (Settings, Store details), checked by their bytes and stored
@@ -79,10 +79,7 @@ async function drawnArea(bytes: Uint8Array): Promise<{ left: number; top: number
   return right < 0 ? null : { left, top, width: right - left + 1, height: bottom - top + 1 }
 }
 
-async function store(name: string, bytes: Uint8Array, type: Checked['type']): Promise<string> {
-  const { url } = await fileStorage().put(`brand/${name}.${type === 'image/webp' ? 'webp' : 'png'}`, bytes, type)
-  return url
-}
+const store = (name: string, bytes: Uint8Array, type: Checked['type']) => storeFile(`brand/${name}.${type === 'image/webp' ? 'webp' : 'png'}`, bytes, type)
 
 /**
  * Whether the drawn part of a picture is hard to see on the shop's own background for it: the page's
@@ -118,11 +115,12 @@ async function logo(kind: 'logo' | 'logoDark', { bytes, type, width, height, has
   if (drawn.width > drawn.height * LOGO_MAX_RATIO) return refuse(`The logo is too wide for the header. Please upload one no more than ${LOGO_MAX_RATIO} times as wide as it is tall.`)
   const whole = drawn.width === width && drawn.height === height
   const cut = whole ? bytes : await sharp(bytes, LIMITS).extract(drawn).toFormat(type === 'image/webp' ? 'webp' : 'png', type === 'image/webp' ? { lossless: true } : { compressionLevel: 9 }).toBuffer()
-  const src = await store(`logo-${randomUUID()}`, cut, type)
+  const stored = await store(`logo-${randomUUID()}`, cut, type)
+  if (!stored.ok) return stored
   const clear = hasAlpha && !(await sharp(bytes, LIMITS).stats()).isOpaque
   return {
     ok: true,
-    value: { src, width: drawn.width, height: drawn.height },
+    value: { src: stored.url, width: drawn.width, height: drawn.height },
     note: !clear
       ? 'This picture does not have a transparent background, so a box will show around the logo.'
       : (await faint(kind, cut))
@@ -151,8 +149,13 @@ async function icon({ bytes, width, height }: Checked): Promise<BrandFile> {
   }
   const id = randomUUID()
   const names = { src: '512', tab: '48', apple: '180', medium: '192', maskable: 'maskable' } as const
-  const stored = await Promise.all(Object.entries(files).map(async ([key, data]) => [key, await store(`icon-${id}-${names[key as keyof typeof names]}`, data, 'image/png')] as const))
-  return { ok: true, value: Object.fromEntries(stored) as StoreIcon, note: null }
+  const stored = await Promise.all(Object.entries(files).map(async ([key, data]) => ({ key, ...(await store(`icon-${id}-${names[key as keyof typeof names]}`, data, 'image/png')) })))
+  const value: Record<string, string> = {}
+  for (const file of stored) {
+    if (!file.ok) return refuse(file.message)
+    value[file.key] = file.url
+  }
+  return { ok: true, value: value as unknown as StoreIcon, note: null }
 }
 
 /** Checks and stores a logo or an icon: its value for the settings, with a note when it will show with a box around it or be hard to see; or why not. */

@@ -6,6 +6,7 @@ import { STARTING_AUTHOR } from '@/content/journal'
 import { refused, type AdminFailure, type AdminResult } from '@/lib/admin-result'
 import { isOpeningKey, leftToDo, openingItem, openingLines, sampleValues, type Confirmation, type Confirmations, type OpeningFacts, type OpeningKey, type OpeningLine } from '@/lib/before-opening'
 import { discountLabel } from '@/lib/discounts'
+import { photographStorage } from '@/lib/hosting'
 import { isIllustration } from '@/lib/images'
 import { siteUrl } from '@/lib/metadata'
 import { contactToForm } from '@/lib/site/settings-forms'
@@ -73,7 +74,7 @@ async function openingFacts(confirmed: Confirmations): Promise<OpeningFacts> {
     startingDiscounts(new Date()),
     sampleData(),
     db.select({ email: staff.email }).from(staff).where(and(staff.active, inArray(staff.email, SAMPLE_STAFF.map((member) => member.email)))).orderBy(staff.createdAt, staff.email),
-    startingCatalogue(),
+    catalogueFacts(),
     builtInPicturesInUse(),
     readPublishedStories(),
     canRecover(),
@@ -89,6 +90,7 @@ async function openingFacts(confirmed: Confirmations): Promise<OpeningFacts> {
     sitePictures,
     signedStories: stories.filter((story) => story.document.author === STARTING_AUTHOR).length,
     startingAuthor: STARTING_AUTHOR,
+    photographStorage: photographStorage(),
     emailsConnected: !isTestMessages,
     paymentsLive: !isTestPayments,
     address: address.host,
@@ -110,8 +112,8 @@ async function startingDiscounts(now: Date): Promise<Pick<OpeningFacts, 'offer' 
   return { offer: offer ? discountLabel(offer) : null, code: code?.code ?? null }
 }
 
-/** What customers see of the starting catalogue. */
-async function startingCatalogue(): Promise<Pick<OpeningFacts, 'startingProducts' | 'illustrated' | 'startingSales'>> {
+/** What customers see of the catalogue, and how much of it is the starting one. */
+async function catalogueFacts(): Promise<Pick<OpeningFacts, 'productsInShop' | 'startingProducts' | 'illustrated' | 'startingSales'>> {
   const scope = await getShopScope()
   const [inShop, pictures, edited] = await Promise.all([
     db.select({ id: products.id, name: products.name, slug: products.slug, reducedSince: products.reducedSince, createdAt: products.createdAt }).from(products).where(sellableWhere(scope)).orderBy(products.sort, products.id),
@@ -121,6 +123,7 @@ async function startingCatalogue(): Promise<Pick<OpeningFacts, 'startingProducts
   const starting = new Set(PRODUCTS.map((product) => product.slug))
   const illustrated = new Set(pictures.filter((picture) => isIllustration(picture.src)).map((picture) => picture.productId))
   return {
+    productsInShop: inShop.length,
     startingProducts: inShop.filter((product) => starting.has(product.slug) && !edited.has(product.id)).length,
     illustrated: inShop.filter((product) => illustrated.has(product.id)).length,
     // A reduction that began before the product was in this shop is the one it was loaded with (scripts/seed.ts).

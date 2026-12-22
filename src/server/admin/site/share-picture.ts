@@ -7,7 +7,7 @@ import sharp from 'sharp'
 import { IMAGE_QUALITY } from '@/lib/admin-products'
 import { absoluteUrl, SHARE_SIZE } from '@/lib/metadata'
 import { sharePictureSchema, type SharePicture } from '@/lib/site/settings'
-import { fileStorage, UPLOADS_PATH } from '../../storage'
+import { fileStorage, storeFile, UPLOADS_PATH } from '../../storage'
 import { readStoredSettings } from '../../site/stored'
 
 /*
@@ -59,14 +59,16 @@ export async function withSharePicture(value: unknown): Promise<{ ok: true; valu
   if (!choice.success) return filled({ ...(sent as object), file: (sent as Partial<SharePicture>).src })
   const { sharePicture: stored } = (await readStoredSettings()).store
   if (stored && stored.src === choice.data.src && stored.crop === choice.data.crop) return filled({ ...choice.data, file: stored.file })
+  const problem = (message: string) => ({ ok: false as const, message, fieldErrors: { 'sharePicture.src': message } })
+  let picture: Buffer
   try {
     const bytes = await photographBytes(choice.data.src)
     if (!bytes) throw new Error('no such photograph')
-    const { url } = await fileStorage().put(`brand/share-${randomUUID()}.jpg`, await croppedForSharing(bytes, choice.data.crop), 'image/jpeg')
-    return filled({ ...choice.data, file: url })
+    picture = await croppedForSharing(bytes, choice.data.crop)
   } catch (error) {
     console.error('The picture for shared links could not be made.', error)
-    const message = 'This photograph could not be read. Please choose another one, or upload it again.'
-    return { ok: false, message, fieldErrors: { 'sharePicture.src': message } }
+    return problem('This photograph could not be read. Please choose another one, or upload it again.')
   }
+  const saved = await storeFile(`brand/share-${randomUUID()}.jpg`, picture, 'image/jpeg')
+  return saved.ok ? filled({ ...choice.data, file: saved.url }) : problem(saved.message)
 }

@@ -304,7 +304,7 @@ export async function markPackedAction(_previous: AdminResult | null, form: Form
   which src/proxy.ts leaves out so the body is not buffered twice. `processPhotograph` checks the
   bytes (JPEG, PNG or WebP), turns it upright, makes it 2,000 px wide (at least 1,000 px), a JPEG at
   quality 86 without camera metadata, and reads its size. Files go through `src/server/storage`
-  (`fileStorage()`: local disk under public/uploads, or `UPLOAD_DIR`; served by
+  (`storeFile()`, which answers in words when there is no place for a file; `fileStorage()`: local disk under public/uploads, or `UPLOAD_DIR`; served by
   `src/app/uploads/[...path]/route.ts` once a production server is running). Alt text is required
   and checked (`altTextProblem`). The main photograph leads the gallery; a product in the shop keeps
   one. Removing a photograph never deletes the file: orders show what they were sold with. While a

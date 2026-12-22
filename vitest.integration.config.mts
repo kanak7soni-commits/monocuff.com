@@ -20,6 +20,10 @@ export default defineConfig({
       SITE_URL: 'http://localhost:3000',
       PAYMENT_PROVIDER: 'test',
       MESSAGE_PROVIDER: 'outbox',
+      // Uploads stay on this computer, whatever its own settings are.
+      VERCEL: '',
+      BLOB_STORE_ID: '',
+      BLOB_READ_WRITE_TOKEN: '',
       NODE_ENV: 'test',
     },
     testTimeout: 30_000,

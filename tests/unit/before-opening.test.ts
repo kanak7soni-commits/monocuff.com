@@ -18,12 +18,14 @@ const NEW_SHOP: OpeningFacts = {
   code: 'WELCOME10',
   samples: '4 orders and 2 customers',
   sampleStaff: ['priya@stitchford.com'],
+  productsInShop: 21,
   startingProducts: 21,
   illustrated: 21,
   startingSales: [{ name: 'The Chambray Shirt', slug: 'the-chambray-shirt' }],
   sitePictures: 14,
   signedStories: 3,
   startingAuthor: 'Meera Iyer',
+  photographStorage: false,
   emailsConnected: false,
   paymentsLive: false,
   address: 'stitchford.vercel.app',
@@ -59,6 +61,7 @@ const READY: OpeningFacts = {
   startingSales: [],
   sitePictures: 0,
   signedStories: 0,
+  photographStorage: true,
   emailsConnected: true,
   paymentsLive: true,
   address: 'www.asha.example',
@@ -67,15 +70,18 @@ const READY: OpeningFacts = {
   secondWayIn: true,
 }
 
+/** A shop set up with an empty catalogue (SEED_SAMPLE_DATA=false). */
+const EMPTY_SHOP: OpeningFacts = { ...NEW_SHOP, offer: null, code: null, samples: null, sampleStaff: [], productsInShop: 0, startingProducts: 0, illustrated: 0, startingSales: [] }
+
 const line = (facts: OpeningFacts, key: OpeningKey) => openingLines(facts).find((l) => l.key === key)
 const keys = Object.keys(OPENING_ITEMS) as OpeningKey[]
 
 describe('Before you open', () => {
   it('lists everything to do in a new shop, each with what to do, why, and a place in the office', () => {
     const lines = openingLines(NEW_SHOP)
-    expect(lines.map((l) => l.key)).toEqual(keys)
+    expect(lines.map((l) => l.key)).toEqual(keys.filter((key) => key !== 'first-product'))
     expect(leftToDo(lines)).toBe(lines.length)
-    for (const { key, group, text, href, permission, state } of lines) {
+    for (const { key, group, text, href, permission, state } of [...lines, line(EMPTY_SHOP, 'first-product')!]) {
       expect(OPENING_GROUPS.map((g) => g.key), key).toContain(group)
       expect(text, key).toMatch(/^[A-Z\d].*\.$/)
       expect(state, key).toMatch(/^[A-Z]/)
@@ -125,6 +131,19 @@ describe('Before you open', () => {
     expect(lines).not.toContain('sample-staff')
     expect(lines).not.toContain('starting-sale')
     expect(line(NEW_SHOP, 'starting-sale')!.href).toBe('/admin/products/the-chambray-shirt')
+  })
+
+  it('asks for the first product while customers have nothing to buy, whatever is saved as a draft', () => {
+    expect(line(EMPTY_SHOP, 'first-product')).toMatchObject({ done: false, state: 'Not added', href: '/admin/products' })
+    expect(line({ ...EMPTY_SHOP, productsInShop: 1 }, 'first-product')).toBeUndefined()
+    // Nothing of the starting catalogue is there to replace.
+    for (const key of ['products', 'product-photographs', 'discounts', 'sample-orders'] as const) expect(line(EMPTY_SHOP, key)!.done, key).toBe(true)
+  })
+
+  it('asks for photograph storage where the host keeps no files itself, until it is connected', () => {
+    expect(line(NEW_SHOP, 'storage')).toMatchObject({ title: 'Photograph storage', state: 'Not connected', done: false })
+    expect(line(READY, 'storage')).toMatchObject({ done: true, text: null })
+    expect(line({ ...NEW_SHOP, photographStorage: null }, 'storage')).toBeUndefined()
   })
 
   it('names what is in use, in the singular and the plural', () => {

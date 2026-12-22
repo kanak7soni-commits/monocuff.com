@@ -9,6 +9,7 @@ import { db } from '@/server/db/client'
 import { categories, contentPages, contentRevisions, fabrics, journalStories, orders, productImages, products, refunds, returns, siteDocuments, staff, staffActions, users } from '@/server/db/schema'
 import { startingPages, startingStories } from '@/server/site/starting-content'
 import { readStoredSettings } from '@/server/site/stored'
+import { emptyDatabase } from './empty-database'
 
 /*
  * scripts/setup-db.ts, as every deployment runs it, against a real database: sample data only ever
@@ -26,12 +27,6 @@ function setup(variables: Record<string, string> = {}): string {
   const env: NodeJS.ProcessEnv = { ...process.env }
   for (const name of ['ADMIN_EMAIL', 'ADMIN_PASSWORD', 'ADMIN_NAME', 'SEED_SAMPLE_DATA', 'VERCEL']) delete env[name]
   return execFileSync('npx', ['tsx', 'scripts/setup-db.ts'], { env: { ...env, ...variables }, encoding: 'utf8' })
-}
-
-/** Every table of the shop emptied, as a database just created and migrated. */
-async function emptyDatabase() {
-  const rows = (await db.execute(sql`select tablename from pg_tables where schemaname = 'public'`)) as unknown as { tablename: string }[]
-  await db.execute(sql.raw(`TRUNCATE ${rows.map((r) => `"${r.tablename}"`).join(', ')} RESTART IDENTITY CASCADE`))
 }
 
 const countOf = async (table: typeof products | typeof staff | typeof users | typeof staffActions) => (await db.select({ n: count() }).from(table))[0]!.n

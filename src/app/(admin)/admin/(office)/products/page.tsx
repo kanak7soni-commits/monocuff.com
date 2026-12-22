@@ -189,9 +189,15 @@ async function ProductsList({ searchParams }: { searchParams: Promise<SearchPara
           { key: 'updated', header: 'Last updated', sort: 'updated', firstDir: 'desc', phone: 'hide', cell: (p) => formatStamp(p.updatedAt, now) },
         ]}
         empty={
-          <>
-            No products match these filters. <Link href={PATH}>Clear filters</Link>
-          </>
+          active ? (
+            <>
+              No products match these filters. <Link href={PATH}>Clear filters</Link>
+            </>
+          ) : (
+            <>
+              No products yet.{can(staff.role, 'products.create') ? <> <Link href="/admin/products/new">Add your first product</Link></> : null}
+            </>
+          )
         }
       />
       </BulkActions>

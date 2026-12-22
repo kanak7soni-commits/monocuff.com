@@ -1,5 +1,6 @@
 import 'server-only'
 
+import { blobStore, photographStorage } from '@/lib/hosting'
 import { LocalDiskStorage } from './local'
 import { VercelBlobStorage } from './vercel-blob'
 
@@ -16,8 +17,8 @@ export { STORAGE_KEY, UPLOADS_PATH, isStorageKey } from './keys'
  *   persistent disk.
  *
  * - `VercelBlobStorage` (./vercel-blob.ts) stores them in Vercel Blob. It is chosen automatically
- *   when BLOB_READ_WRITE_TOKEN is set (connecting a Blob store to a Vercel project sets it), since
- *   a serverless host keeps no disk between deployments.
+ *   once a Blob store is connected to the Vercel project, since a serverless host keeps no disk
+ *   between deployments; without one, nothing can be uploaded there (`storeFile` says so).
  *
  * - For other object storage (Amazon S3, Cloudflare R2, Google Cloud Storage): write a class with the same
  *   three methods that PUTs to the bucket and returns the bucket's (or CDN's) public URL from
@@ -39,8 +40,25 @@ export interface FileStorage {
 
 let storage: FileStorage | null = null
 
-/** The storage in use: Vercel Blob when its token is set, else the local disk (see above). */
+/** The storage in use: Vercel Blob once a store is connected, else the local disk (see above). */
 export function fileStorage(): FileStorage {
-  storage ??= process.env.BLOB_READ_WRITE_TOKEN ? new VercelBlobStorage() : new LocalDiskStorage()
+  if (!storage) {
+    const store = blobStore()
+    storage = store ? new VercelBlobStorage(store) : new LocalDiskStorage()
+  }
   return storage
+}
+
+const NO_STORAGE = 'Photograph storage is not connected yet, so nothing can be uploaded. Ask a developer to connect a Blob store in the hosting settings.'
+const NOT_STORED = 'The file could not be saved. Please try again. If this continues, ask a developer to check the photograph storage.'
+
+/** Stores an upload, or says why it cannot be stored in words for whoever is uploading; the cause goes to the log, for a developer. */
+export async function storeFile(key: string, bytes: Uint8Array, contentType: string): Promise<{ ok: true; url: string } | { ok: false; message: string }> {
+  if (photographStorage() === false) return { ok: false, message: NO_STORAGE }
+  try {
+    return { ok: true, ...(await fileStorage().put(key, bytes, contentType)) }
+  } catch (error) {
+    console.error('An uploaded file could not be stored.', error)
+    return { ok: false, message: NOT_STORED }
+  }
 }

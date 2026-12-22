@@ -12,7 +12,7 @@ import { stringsIn } from '@/lib/site/checks'
 import { db } from '../../db/client'
 import { fabrics, media, productColours, productImages, products } from '../../db/schema'
 import { documentRows, pageRows, storyRows } from '../../site/rows'
-import { fileStorage } from '../../storage'
+import { fileStorage, storeFile } from '../../storage'
 import { recordAction } from '../audit'
 import { processPhotograph } from '../images'
 import { can } from '../permissions'
@@ -155,7 +155,9 @@ export async function uploadPhotograph(actor: Actor, bytes: Uint8Array, details:
   const processed = await processPhotograph(bytes)
   if (!processed.ok) return { ok: false, message: processed.message, fieldErrors: { file: processed.message } }
   const key = mediaKey(randomUUID())
-  const { url } = await fileStorage().put(key, processed.photo.data, 'image/jpeg')
+  const stored = await storeFile(key, processed.photo.data, 'image/jpeg')
+  if (!stored.ok) return stored
+  const { url } = stored
   try {
     const photo = await db.transaction(async (tx) => {
       const [row] = await tx

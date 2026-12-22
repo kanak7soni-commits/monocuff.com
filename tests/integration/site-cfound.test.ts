@@ -648,6 +648,18 @@ describe('the photographs library', () => {
     expect(result.ok).toBe(false)
     if (!result.ok) expect(result.fieldErrors?.file).toBeTruthy()
   })
+
+  it('says what to do where the host has no storage for photographs, and records nothing', async () => {
+    const manager = await actor('manager')
+    const before = (await db.select({ id: media.id }).from(media)).length
+    vi.stubEnv('VERCEL', '1')
+    try {
+      expect(await uploadPhotograph(manager, await jpeg(), { name: 'Atelier window', alt: 'A tailor at a work table by the window.', credit: null })).toEqual({ ok: false, message: expect.stringContaining('Photograph storage is not connected yet') })
+    } finally {
+      vi.unstubAllEnvs()
+    }
+    expect((await db.select({ id: media.id }).from(media)).length).toBe(before)
+  })
 })
 
 describe('loading the starting content', () => {

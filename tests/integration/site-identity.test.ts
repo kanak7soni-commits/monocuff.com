@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { NextRequest } from 'next/server'
 import sharp, { type Sharp } from 'sharp'
 import { and, asc, desc, eq, sql } from 'drizzle-orm'
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { asBrowser, jar, newBrowser, type Browser } from './setup'
 import { migrationNamed, statementsOf } from './migrations'
 import { restoreDocumentAction, saveDocumentAction } from '@/app/actions/admin/site/documents'
@@ -330,6 +330,19 @@ describe('the picture for shared links', () => {
     expect(await save('store', { sharePicture: fileText({ ...PHOTOGRAPH, alt: '' }) })).toMatchObject({ ok: false, fieldErrors: { 'sharePicture.alt': expect.any(String) } })
     expect(await save('store', { sharePicture: fileText({ ...PHOTOGRAPH, src: '/uploads/media/gone.jpg' }) })).toMatchObject({ ok: false, fieldErrors: { 'sharePicture.src': expect.stringContaining('could not be read') } })
   })
+})
+
+it('says what to do where the host has no storage for photographs: the logo, the icon and the picture for shared links stay as they are', async () => {
+  const message = expect.stringContaining('Photograph storage is not connected yet')
+  vi.stubEnv('VERCEL', '1')
+  try {
+    expect(await send('logo', await boxed(600, 100, 0).png().toBuffer())).toMatchObject({ ok: false, message })
+    expect(await send('icon', await boxed(600, 600, 0).png().toBuffer())).toMatchObject({ ok: false, message })
+    expect(await save('store', { sharePicture: fileText({ ...PHOTOGRAPH, crop: '50% 20%' }) })).toMatchObject({ ok: false, message, fieldErrors: { 'sharePicture.src': message } })
+  } finally {
+    vi.unstubAllEnvs()
+  }
+  expect((await getSettings()).store).toMatchObject({ logo: null, icon: null, sharePicture: null })
 })
 
 describe('the announcement', () => {
