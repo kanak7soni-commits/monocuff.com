@@ -155,7 +155,7 @@ export function MakingSection({ making }: { making: MakingBand }) {
                 height={image.height}
                 alt={photo.alt}
                 // Under the words at 3 : 2, or, from 1080 px, a third of the page beside them, as tall as they are.
-                sizes={coverSizes('(min-width: 1440px) 420px, (min-width: 1080px) 30vw, 92vw', image, [3 / 4, 3 / 4, 3 / 2])}
+                sizes={coverSizes('(min-width: 1440px) 420px, (min-width: 1080px) 30vw, 92vw', image, [1, 1, 3 / 2])}
                 className={styles.makingImage}
                 style={photo.position ? { objectPosition: photo.position } : undefined}
               />

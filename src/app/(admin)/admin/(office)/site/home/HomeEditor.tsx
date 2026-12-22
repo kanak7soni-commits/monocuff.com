@@ -416,8 +416,10 @@ export function HomeEditor(props: HomeEditorProps) {
               />
               {newIn.shown ? (
                 <>
-                  <HomeWordField word="newIn" label="Heading" tools={sectionTools} />
-                  <HomeWordField word="newInLink" label="Link text" hint="Opens every new arrival. The number of new arrivals is added after it." tools={sectionTools} />
+                  <div className={styles.pair}>
+                    <HomeWordField word="newIn" label="Heading" tools={sectionTools} />
+                    <HomeWordField word="newInLink" label="Link text" hint="Opens every new arrival. Their number is added after it." tools={sectionTools} />
+                  </div>
                   <CountField
                     name="newIn.count"
                     label="Number of products"

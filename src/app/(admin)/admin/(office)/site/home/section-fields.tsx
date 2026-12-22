@@ -147,8 +147,10 @@ export function FabricFields({ tools, fabrics }: { tools: SectionTools; fabrics:
           </Select>
         )}
       </Field>
-      <HomeWordField word="fabricLink" label="Link to the fabric’s products" hint="The number of products is added after it." standard={fabric ? `Shop ${nameInSentence(fabric.name)}` : undefined} tools={tools} />
-      <HomeWordField word="fabricsLink" label="Link to all fabrics" hint="The number of fabrics is added after it." tools={tools} />
+      <div className={styles.pair}>
+        <HomeWordField word="fabricLink" label="Link to the fabric’s products" hint="The number of products is added after it." standard={fabric ? `Shop ${nameInSentence(fabric.name)}` : undefined} tools={tools} />
+        <HomeWordField word="fabricsLink" label="Link to all fabrics" hint="The number of fabrics is added after it." tools={tools} />
+      </div>
     </>
   )
 }
@@ -208,7 +210,7 @@ export function MakingFields({ making, tools }: { making: HomeMakingBand; tools:
               value={photo.position}
               onChange={(position) => change({ photo: { ...photo, position } })}
               frames={[
-                { label: 'Computers', aspect: 3 / 4 },
+                { label: 'Computers', aspect: 7 / 6 },
                 { label: 'Tablets and phones', aspect: 3 / 2 },
               ]}
               error={errors['making.photo.position']}
@@ -286,8 +288,10 @@ export function JournalFields({ side, stories, tools }: { side: Side; stories: r
   return (
     <>
       <p className={styles.partHint}>One main story, with up to three beside it. The section is hidden while no stories are published.</p>
-      <HomeWordField word="journal" label="Heading" tools={tools} />
-      <HomeWordField word="journalLink" label="Link text" hint="Opens every story." tools={tools} />
+      <div className={styles.pair}>
+        <HomeWordField word="journal" label="Heading" tools={tools} />
+        <HomeWordField word="journalLink" label="Link text" hint="Opens every story." tools={tools} />
+      </div>
       <CountField name="journalCount" label="Number of stories" value={count} counts={STORY_COUNTS} onChange={(journalCount) => set({ journalCount })} error={errors.journalCount} />
       <JournalPicks
         side={side}
