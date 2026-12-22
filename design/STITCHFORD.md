@@ -262,8 +262,9 @@ Load more, as a collection does. Women's and luxury fabrics go.
   inches as the Indian equivalent: S (38), M (40), L (42), XL (44), XXL (46), 3XL (48).
 - The owner can rename, add and reorder a product's sizes (existing office), and edit the shirt
   chart (Catalogue, Size guide). New products start with the live chart's sizes.
-- The size chart document keeps one chart, `shirts`, replacing women, menCoats, menKnitwear and
-  gloves. Rows (centimetres; the guide converts to inches):
+- The size chart document starts with the chart `shirts`, replacing women, menCoats, menKnitwear and
+  gloves, and one for T-shirts (4.6); the owner adds others in the office. The shirt chart's rows
+  (centimetres; the guide converts to inches):
 
 | Size | Fits chest (body) | Shirt chest | Length | Shoulder | Sleeve (full) |
 |---|---|---|---|---|---|

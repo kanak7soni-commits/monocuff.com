@@ -26,11 +26,11 @@ Copy follows `design/brand/voice.md` (the standard, the preferred terms, the len
 | `index.ts` | Import everything from here (`@/content`): `contentPages`, `getContentPage(href)`, `pagesInSection()`, `storiesForSide(side)` and the exports below |
 | `legal.ts` | `legalPages`, `getLegalPage(slug)` |
 | `help.ts` | `helpPages`, `getHelpPage(slug)`; re-exports `sizeCharts` |
-| `size-charts.ts` | `sizeCharts` (one chart, `shirts`: S to 3XL, each with the chest in inches it is named for) and `toHalfInch`, for the size guide page and drawer without the help text |
+| `size-charts.ts` | `sizeCharts` (`shirts` and `tShirts`: S to 3XL, each with the chest in inches it is named for) and `toHalfInch`, for the size guide page and drawer without the help text |
 | `about.ts` | `housePages` (About, the company page, and Credits), `getHousePage(slug)`, `creditedPhotographs` |
 | `journal.ts` | `journalStories`: three shirt guides, newest first (how a shirt should fit; caring for cotton and linen; Oxford, poplin or linen), `getStory(slug)`, `journalIndex` (title, description and intro for `/journal`) |
 | `facts.ts` | Facts derived from `src/theme/store.ts` (`facts`) and stand-in policies not yet in the store config (`standIn`) |
-| `campaign.ts` | The home page (`@/content/campaign`), in the order of the brand's mocks: the picture beside the headline, the neck label, the headline, paragraph, links and look, the photograph beside Shop by category and the fabric story's fabric (`campaigns`; the women's is a dormant copy), the making band's three facts (`MAKING_BAND`), Our services (`services`: delivery, returns and help with size) and `photoCredit(src)`. No gifting band, no gifts and no atelier band: Stitchford has none (STITCHFORD.md §8) |
+| `campaign.ts` | The home page (`@/content/campaign`), in the order of the brand's mocks: the picture beside the headline, the neck label, the headline, paragraph, links and look, the photograph beside Shop by category and the fabric story's fabric (`campaigns`; the women's is a dormant copy), the making band's three facts (`MAKING_BAND`), Shop with confidence (`services`: delivery, returns and help with size) and `photoCredit(src)`. No gifting band, no gifts and no atelier band: Stitchford has none (STITCHFORD.md §8) |
 | `collections.ts` | The collection pages (`@/content/collections`): the introduction beside each heading (every shirt type, New in and the Sale), the description for search engines, the "shop the look" row and the words of an empty collection (no fittings tile: Stitchford offers no fittings) |
 | `messages.ts` | The starting words of every email, SMS and WhatsApp message (`MESSAGE_WORDS`) and what every email ends with (`MESSAGE_ENDS`), with details such as `{{orderNumber}}`. Not stored: the office keeps only what the owner changes (src/server/site/README.md, "The words of the messages") |
 | `text.ts` | `parseInline`, `plainText`, `linksIn`, `itemText`, `rowCells`, `blockStrings`, `wordCount`, `readingMinutes`, `readTimeLabel`, and the shop's state applied: `blocksFor(blocks, state)`, `pageFor(page, state)`, `storyFor(story, state)` |
@@ -143,4 +143,4 @@ These are standard terms written so that the site reads as finished. Each one is
 ## Differences from the boards
 
 - The grievance page links to e-Jagriti (e-jagriti.gov.in), the consumer commissions' current filing portal, which replaced e-Daakhil.
-- The home page follows the brand's mocks (design/brand/mock-desktop.png, mock-phone.png) rather than the Home board: the picture beside the headline with New in under the words, then Shop by category, the fabric story, the making band, Our services and the journal.
+- The home page follows the brand's mocks (design/brand/mock-desktop.png, mock-phone.png) rather than the Home board: the picture beside the headline with New in under the words, then Shop by category, the fabric story, the making band, Shop with confidence and the journal.
