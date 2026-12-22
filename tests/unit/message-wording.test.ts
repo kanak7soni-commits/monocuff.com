@@ -20,12 +20,15 @@ import {
   messageFieldLabel,
   messageKind,
   messagePartLabel,
+  messagesNotInUse,
+  messageTextProblem,
   messageProblems,
   messagesChanged,
   messageSender,
   messageSettingsSchema,
   namesIn,
   smsLength,
+  specialInWords,
   startingWords,
   withDetailNames,
   withMessage,
@@ -42,6 +45,7 @@ import { startingSettings } from '@/lib/site/starting-settings'
  */
 
 const NOTHING: MessageSettings = { kinds: {} }
+const order = { orderNumber: 'SF-0419', storeName: 'Stitchford' }
 
 describe('the kinds of message', () => {
   it('are each listed once, in a group, with a name in the list of messages', () => {
@@ -52,8 +56,9 @@ describe('the kinds of message', () => {
   })
 
   it('start with words that pass their own checks, and use every detail that must stay', () => {
-    for (const { key, keep, details } of MESSAGE_KINDS) {
-      for (const field of fieldsOf(key)) expect(wordsProblem(startingWords(key)[field]!, detailsFor(key, field), detailsToKeep(key, field)), `${key}, ${field}`).toBeNull()
+    for (const { key, keep, sometimes, details } of MESSAGE_KINDS) {
+      for (const name of sometimes) expect(details, `${key}: ${name}`).toContain(name)
+      for (const field of fieldsOf(key)) expect(messageTextProblem(key, field, startingWords(key)[field]!), `${key}, ${field}`).toBeNull()
       const kept = fieldsOf(key).flatMap((field) => detailsToKeep(key, field))
       for (const name of keep) expect(kept, `${key}: ${name}`).toContain(name)
       for (const name of details) expect(detailDefinition(name), `${key}: ${name}`).toBeDefined()
@@ -88,8 +93,8 @@ describe('the kinds of message', () => {
 describe('Insert a detail', () => {
   it('offers a text its own details first and then the store’s, with what each says in the sample', () => {
     const options = detailOptions('refund-issued', 'email', { orderNumber: 'SF-0419', refundAmount: '₹1,598', storeName: 'Stitchford' })
-    expect(options[0]).toEqual({ name: 'orderNumber', label: 'Order number', token: '{{orderNumber}}', example: 'SF-0419', mustStay: true })
-    expect(options.find((option) => option.name === 'lowerReason')).toMatchObject({ example: '', mustStay: false })
+    expect(options[0]).toEqual({ name: 'orderNumber', label: 'Order number', token: '{{orderNumber}}', example: 'SF-0419', mustStay: true, sometimes: false })
+    expect(options.find((option) => option.name === 'lowerReason')).toMatchObject({ example: '', mustStay: false, sometimes: true })
     expect(options.findIndex((option) => option.name === 'storeName')).toBe(messageKind('refund-issued').details.length)
     expect(detailOptions('stall-receipt', 'subject', {}).map((option) => option.name)).not.toContain('invoice')
     expect(endOptions({ careHours: 'every day' }).map((option) => option.name)).toContain('careHours')
@@ -97,7 +102,6 @@ describe('Insert a detail', () => {
 })
 
 describe('a text with its details', () => {
-  const order = { orderNumber: 'SF-0419', storeName: 'Stitchford' }
 
   it('has each detail in its place', () => {
     expect(compose('Your {{storeName}} order {{ orderNumber }} is ready.', order)).toBe('Your Stitchford order SF-0419 is ready.')
@@ -121,10 +125,16 @@ describe('a text with its details', () => {
     expect(compose(words, { discount: '₹200' })).toBe('A discount of ₹200 has been applied.')
     expect(compose(words, { discount: '₹200', discountName: 'any 2 shirts for ₹1,598' })).toBe('A discount of ₹200 has been applied (any 2 shirts for ₹1,598).')
     expect(compose('Your tracking number (AWB) is {{trackingNumber}}.', { trackingNumber: '773' })).toBe('Your tracking number (AWB) is 773.')
+    // With one detail of two, the words around the other would be left with a hole.
+    expect(compose('A discount of {{discount}} has been applied ({{discountName}}, {{discount}}).', { discount: '₹200' })).toBe('A discount of ₹200 has been applied.')
   })
 
   it('never leaves out a sentence that gives what must stay', () => {
-    expect(compose('Your order {{orderNumber}} is with {{courier}}, number {{trackingNumber}}.', { ...order, courier: 'our own delivery team' })).toBe('Your order SF-0419 is with our own delivery team, number.')
+    const words = 'Your order {{orderNumber}} is with {{courier}} (AWB {{trackingNumber}}).'
+    expect(compose(words, { ...order, courier: 'our own delivery team' }, ['orderNumber', 'trackingNumber'])).toBe('Your order SF-0419 is with our own delivery team.')
+    // Of its own message only: the total must stay in a stall receipt, and here it carries nothing.
+    expect(compose('Your total is {{total}}, after {{discount}} off. Thank you.', { ...order, total: '₹1,598' }, messageKind('order-confirmed').keep)).toBe('Thank you.')
+    expect(compose('Order {{orderNumber}}, {{discount}} off.', order, ['orderNumber'])).toBe('Order SF-0419 off.')
   })
 
   it('keeps a sentence whose joining words do not apply', () => {
@@ -137,7 +147,28 @@ describe('a text with its details', () => {
     expect(compose(words, { ...order, trackingLink: 'https://a.example/1' })).toBe('Order SF-0419 is on its way. Track it at https://a.example/1 Please call us.')
     expect(compose(words, { ...order, arrivalSentence: 'It will arrive on Thursday.' })).toBe('Order SF-0419 is on its way. It will arrive on Thursday. Please call us.')
     // Within a sentence, an address is a word like any other.
-    expect(compose('Visit {{trackingPage}} and enter {{orderNumber}}.', order)).toBe('Visit and enter SF-0419.')
+    expect(compose('Visit {{trackingPage}} and enter {{orderNumber}}.', order)).toBe('')
+  })
+
+  it('is divided into sentences in Hindi, which ends them with a danda and has no capital letters', () => {
+    const words = 'धन्यवाद, {{firstName}}। आपका ऑर्डर {{orderNumber}} पक्का हो गया है। आपको {{discount}} की छूट मिली है। {{totalSentence}} हम आपको सूचित करेंगे।'
+    const customer = { ...order, firstName: 'अनन्या', totalSentence: 'The total is ₹1,598.' }
+    expect(compose(words, customer, ['orderNumber'])).toBe('धन्यवाद, अनन्या। आपका ऑर्डर SF-0419 पक्का हो गया है। The total is ₹1,598. हम आपको सूचित करेंगे।')
+    expect(compose(words, { ...customer, discount: '₹200' }, ['orderNumber'])).toContain('है। आपको ₹200 की छूट मिली है। The total')
+    // Typed without a space after the danda.
+    expect(compose('ऑर्डर {{orderNumber}} पक्का है।आपको {{discount}} की छूट मिली है।धन्यवाद।', order, ['orderNumber'])).toBe('ऑर्डर SF-0419 पक्का है।धन्यवाद।')
+    expect(compose('{{changes}}। धन्यवाद।', { changes: 'It will arrive on Friday.' })).toBe('It will arrive on Friday. धन्यवाद।')
+    expect(messageTextProblem('order-confirmed', 'mobile', words)).toBeNull()
+  })
+
+  it('is divided into sentences that start with a small letter or a figure, and not after an abbreviation', () => {
+    expect(compose('order {{orderNumber}} confirmed. you got {{discount}} off. thanks!', order, ['orderNumber'])).toBe('order SF-0419 confirmed. thanks!')
+    expect(compose('Order {{orderNumber}} is confirmed. 10% off with {{discountName}}. Thank you.', order, ['orderNumber'])).toBe('Order SF-0419 is confirmed. Thank you.')
+    expect(compose('Thank you. Your parcel has AWB No. {{trackingNumber}}.', order)).toBe('Thank you.')
+    expect(compose('Thank you. You saved Rs. {{discount}} today.', order)).toBe('Thank you.')
+    expect(compose('Thank you. It arrives by 2 p.m. with {{courier}}.', order)).toBe('Thank you.')
+    expect(compose('It arrives by 2 p.m. You saved {{discount}}.', order)).toBe('It arrives by 2 p.m.')
+    expect(compose('1. {{discount}} off\n2. Order {{orderNumber}}', order, ['orderNumber'])).toBe('2. Order SF-0419')
   })
 
   it('fits what a detail says into the sentence', () => {
@@ -187,9 +218,33 @@ describe('what a save refuses', () => {
     expect(save({ subject: 'Your order is on its way' })).toEqual({})
   })
 
-  it('switching off a message that is always sent, with the reason', () => {
-    expect(save({ off: true })).toEqual({ 'kinds.order-dispatched.off': 'Order dispatched cannot be switched off. The shop’s pages promise this message.' })
-    expect(save({ off: true }, 'order-delivered')).toEqual({})
+  it('curly brackets that are not those of a detail', () => {
+    const refusal = 'Remove the curly brackets, or use Insert a detail.'
+    expect(save({ mobile: 'Thank you, {firstName}. Order {{orderNumber}}.' }, 'order-confirmed')).toEqual({ 'kinds.order-confirmed.mobile': refusal })
+    expect(save({ subject: 'Order {{{orderNumber}}}' })).toEqual({ 'kinds.order-dispatched.subject': refusal })
+  })
+
+  it('a detail that does not always apply beside one that must stay, whose sentence is never left out', () => {
+    const apart = (label: string) => `“${label}” does not always apply. Put it in a sentence of its own, or in brackets, so that it can be left out.`
+    expect(save({ mobile: 'Thank you, {{firstName}}. You saved {{ discount }} on your order {{orderNumber}}.' }, 'order-confirmed')).toEqual({ 'kinds.order-confirmed.mobile': apart('Discount amount') })
+    expect(save({ mobile: 'Refund of {{refundAmount}} for order {{orderNumber}}, plus {{courierCharge}} for your courier.' }, 'refund-issued')).toEqual({ 'kinds.refund-issued.mobile': apart('Courier charge reimbursed') })
+    // One that must stay may itself not apply: the shop's own deliveries have no tracking number.
+    expect(save({ mobile: 'Order {{orderNumber}} is with {{courier}}, AWB {{trackingNumber}}. {{deliveryCodeSentence}}' })).toEqual({ 'kinds.order-dispatched.mobile': apart('Tracking number (AWB)') })
+    expect(save({ mobile: 'It is with {{courier}} (order {{orderNumber}}, AWB {{trackingNumber}}). {{deliveryCodeSentence}}' })).toEqual({ 'kinds.order-dispatched.mobile': apart('Tracking number (AWB)') })
+    expect(save({ mobile: 'Order {{orderNumber}} is with {{courier}} (AWB {{trackingNumber}}). {{deliveryCodeSentence}}' })).toEqual({})
+    expect(save({ mobile: 'Order {{orderNumber}} is confirmed. You saved {{discount}}. {{firstName}}, thank you.' }, 'order-confirmed')).toEqual({})
+  })
+
+  it('a text of which nothing would be left', () => {
+    expect(save({ subject: 'Track it with {{courierPage}}' })['kinds.order-dispatched.subject']).toBe('“Courier and its tracking page” does not always apply, and nothing would be left of this text. Add a sentence without it.')
+    expect(save({ subject: 'You saved {{discount}} with {{discountName}}!' }, 'order-confirmed')['kinds.order-confirmed.subject']).toBe('“Discount amount” and “Discount name” do not always apply, and nothing would be left of this text. Add a sentence without them.')
+    expect(save({ subject: 'Your order is confirmed. You saved {{discount}}!' }, 'order-confirmed')).toEqual({})
+  })
+
+  it('the switch of a message that is always sent, which is not kept, so it never holds up the others', () => {
+    expect(messageSettingsSchema.parse(withMessage(NOTHING, 'order-dispatched', { off: true, subject: 'Order {{orderNumber}}' }))).toEqual({ kinds: { 'order-dispatched': { subject: 'Order {{orderNumber}}' } } })
+    expect(save({ off: true })).toEqual({})
+    expect(messageSettingsSchema.parse(withMessage(NOTHING, 'order-delivered', { off: true }))).toEqual({ kinds: { 'order-delivered': { off: true } } })
     expect(isMessageOn(withMessage(NOTHING, 'order-dispatched', { off: true }), 'order-dispatched')).toBe(true)
     expect(isMessageOn(withMessage(NOTHING, 'order-delivered', { off: true }), 'order-delivered')).toBe(false)
   })
@@ -231,12 +286,25 @@ describe('what is kept', () => {
     const old: MessageSettings = { kinds: { 'order-delivered': { subject: 'Delivered', mobile: '{{orderNumber}} {{gone}}' } }, signOff: 'From {{gone}}' }
     expect(wordsFor(old, 'order-delivered')).toEqual({ ...startingWords('order-delivered'), subject: 'Delivered' })
     expect(messageEnds(old).signOff).toBe(MESSAGE_ENDS.signOff)
+    // The office says where, as the list otherwise calls them changed.
+    expect(isReworded(old, 'order-delivered')).toBe(true)
+    expect(messagesNotInUse(old)).toEqual(['order-delivered', 'emails'])
+    expect(messagesNotInUse(withMessage(NOTHING, 'order-delivered', { subject: 'Delivered' }))).toEqual([])
+  })
+
+  it('never writes a message without a subject or a text, whatever is stored', () => {
+    const details = { ...order, deliveredOn: '' }
+    const own = withMessage(NOTHING, 'order-delivered', { subject: '{{deliveredOn}}' })
+    expect(composeMessage(own, 'order-delivered', { email: details, mobile: details }).subject).toBe('Your order SF-0419 has been delivered')
   })
 
   it('names the sender and the address for replies after the store’s until they are set', () => {
     const { store, contact } = startingSettings
     expect(messageSender(NOTHING, startingSettings)).toEqual({ name: store.name, replyTo: contact.clientServices.email })
     expect(messageSender({ kinds: {}, senderName: 'Orders', replyTo: 'orders@example.com' }, startingSettings)).toEqual({ name: 'Orders', replyTo: 'orders@example.com' })
+    // Typed and emptied again, before it is saved.
+    expect(messageSender({ kinds: {}, senderName: '', replyTo: ' ' }, startingSettings)).toEqual({ name: store.name, replyTo: contact.clientServices.email })
+    expect(messageEnds({ kinds: {}, signOff: ' ', footer: '' })).toEqual({ signOff: MESSAGE_ENDS.signOff, footer: MESSAGE_ENDS.footer })
   })
 
   it('reads in the office with each detail by its name', () => {
@@ -258,6 +326,15 @@ describe('the length of an SMS', () => {
     expect(smsLength(`₹${'a'.repeat(69)}`)).toEqual({ characters: 70, parts: 1, room: 70, special: ['₹'] })
     expect(smsLength(`₹₹’${'a'.repeat(68)}`)).toEqual({ characters: 71, parts: 2, room: 134, special: ['₹', '’'] })
     expect(smsLength(`₹${'a'.repeat(134)}`).parts).toBe(3)
+  })
+
+  it('names the characters that shorten it while they are few, and in general otherwise', () => {
+    expect(specialInWords(['₹'])).toBe('₹')
+    expect(specialInWords(['₹', '’', '–'])).toBe('₹, ’ and –')
+    expect(specialInWords(['₹', '\u00a0', '\u200b'])).toBe('₹ and an invisible space')
+    expect(specialInWords(['₹', '’', '–', '“'])).toBe('Hindi or other special characters')
+    expect(specialInWords(smsLength('धन्यवाद, ₹200').special)).toBe('Hindi or other special characters')
+    expect(specialInWords(['न', 'म'])).toBe('Hindi or other special characters')
   })
 
   it('counts some characters as two, never divided between two parts', () => {
@@ -287,6 +364,6 @@ describe('what a draft changes, in the office’s words', () => {
 
   it('shows the words as they are typed, a problem in them included', () => {
     const words = { subject: 'Order {{orderNumber}}', email: 'Refund {{gone}}. Thank you.', mobile: 'Hello' }
-    expect(composeWords(words, { kinds: {}, signOff: 'Regards' }, { email: { orderNumber: 'SF-0419' }, mobile: {} })).toEqual({ subject: 'Order SF-0419', email: 'Thank you.\n\nRegards', mobile: 'Hello' })
+    expect(composeWords('order-delivered', words, { kinds: {}, signOff: 'Regards' }, { email: { orderNumber: 'SF-0419' }, mobile: {} })).toEqual({ subject: 'Order SF-0419', email: 'Thank you.\n\nRegards', mobile: 'Hello' })
   })
 })

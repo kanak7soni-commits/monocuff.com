@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process'
-import { asc, desc, eq, sql } from 'drizzle-orm'
+import { asc, desc, eq, isNull, sql } from 'drizzle-orm'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { migrationNamed, statementsOf } from './migrations'
 import { asBrowser, newBrowser, type Browser } from './setup'
 import { saveDocumentAction } from '@/app/actions/admin/site/documents'
 import { compose, composeMessage, detailOptions, fieldsOf, MESSAGE_KINDS, withMessage, type MessageSettings } from '@/lib/site/messages'
@@ -88,18 +89,25 @@ describe('saving the words', () => {
     expect(await send('manager', NOTHING, info.version)).toMatchObject({ ok: false })
   })
 
-  it('refuses a detail the message does not have, one that is missing, and switching off what is always sent', async () => {
+  it('refuses a detail the message does not have, one that is missing, and one that would leave a hole where it does not apply', async () => {
     expect(await save(withMessage(NOTHING, 'refund-issued', { email: 'We have refunded order {{orderNumber}}.' }))).toEqual({
       ok: false,
       message: 'Please check the highlighted field. Your changes have not been saved.',
       notes: [],
       fieldErrors: { 'kinds.refund-issued.email': '“Refund amount” must stay in this text. Use Insert a detail to put it back.' },
     })
-    const several = withMessage(withMessage({ ...NOTHING, signOff: 'Order {{orderNumber}}' }, 'order-confirmed', { off: true }), 'notify-me', { mobile: 'Noted. {{nothing}}' })
+    const several = withMessage(withMessage({ ...NOTHING, signOff: 'Order {{orderNumber}}' }, 'order-confirmed', { mobile: 'You saved {{discount}} on your order {{orderNumber}}.' }), 'notify-me', { mobile: 'Noted. {{nothing}}' })
     const refusal = await save(several)
     expect(refusal).toMatchObject({ ok: false, message: 'Please check the 3 highlighted fields. Your changes have not been saved.' })
-    expect(Object.keys((refusal as { fieldErrors: object }).fieldErrors).sort()).toEqual(['kinds.notify-me.mobile', 'kinds.order-confirmed.off', 'signOff'])
+    expect(Object.keys((refusal as { fieldErrors: object }).fieldErrors).sort()).toEqual(['kinds.notify-me.mobile', 'kinds.order-confirmed.mobile', 'signOff'])
     expect((await readDocument('messages')).value).toEqual(NOTHING)
+  })
+
+  it('publishes the others when a message kept as switched off is always sent now', async () => {
+    await store({ kinds: { 'order-confirmed': { off: true }, 'order-delivered': { off: true } } })
+    const { value } = await readDocument('messages')
+    await saved(withMessage(value as MessageSettings, 'notify-me', { mobile: 'Noted: {{item}}' }))
+    expect((await readDocument('messages')).value).toEqual({ kinds: { 'order-delivered': { off: true }, 'notify-me': { mobile: 'Noted: {{item}}' } } })
   })
 
   it('keeps every version, to restore as a draft that is checked again as it is published', async () => {
@@ -118,6 +126,8 @@ describe('saving the words', () => {
   it('keeps a draft that nothing is written with, unfinished words included, until it is published', async () => {
     const draft = async (value: unknown) => saveDocument(await owner(), 'messages', value, (await readDocument('messages')).info.version, { publish: false })
     expect(await draft(withMessage(NOTHING, 'order-delivered', { subject: 'It has arrived', email: 'Delivered.', off: true }))).toMatchObject({ ok: true, message: expect.stringContaining('Some details are still needed') })
+    expect(await draft(withMessage(NOTHING, 'order-delivered', { subject: 'It has arrived' }))).toMatchObject({ message: 'Message wording draft saved. Publish it to use it in new messages.' })
+    await draft(withMessage(NOTHING, 'order-delivered', { subject: 'It has arrived', email: 'Delivered.', off: true }))
     await messages.sendOrderDelivered({ ...ANANYA, ...DELIVERED }, db)
     expect((await written())[0]!.subject).toBe('Your order SF-0418 has been delivered')
     expect(await publishDocument(await owner(), 'messages', (await readDocument('messages')).info.version)).toMatchObject({ ok: false, fieldErrors: { 'kinds.order-delivered.email': expect.stringContaining('“Order number” must stay in this text.') } })
@@ -133,7 +143,7 @@ describe('saving the words', () => {
 
 describe('the owner’s words', () => {
   it('are what the shop writes, each text on its own', async () => {
-    await saved(withMessage(NOTHING, 'order-dispatched', { subject: 'On its way: {{orderNumber}}', mobile: '{{storeName}}: order {{orderNumber}} left with {{courier}}, AWB {{trackingNumber}}.\n{{deliveryCodeSentence}}' }))
+    await saved(withMessage(NOTHING, 'order-dispatched', { subject: 'On its way: {{orderNumber}}', mobile: '{{storeName}}: order {{orderNumber}} left with {{courier}} (AWB {{trackingNumber}}).\n{{deliveryCodeSentence}}' }))
     await messages.sendOrderDispatched({ ...ANANYA, ...PARCEL, arrives: null, invoice: null, hasAccount: true })
     const [email, sms] = await written()
     expect(email).toMatchObject({ channel: 'email', template: 'order-dispatched', subject: 'On its way: SF-0418' })
@@ -142,7 +152,7 @@ describe('the owner’s words', () => {
       channel: 'sms',
       template: 'order-dispatched',
       subject: null,
-      body: 'Stitchford: order SF-0418 left with Delhivery, AWB 77312045881.\nYour delivery code is 4821. Please share it with the courier only at the time of delivery.',
+      body: 'Stitchford: order SF-0418 left with Delhivery (AWB 77312045881).\nYour delivery code is 4821. Please share it with the courier only at the time of delivery.',
     })
     // The delivery code stays out of the email while a message reaches the mobile number.
     expect(email!.body).not.toContain('4821')
@@ -155,6 +165,14 @@ describe('the owner’s words', () => {
     expect(email!.subject).toBe('Arrived: SF-0418')
     expect(email!.body).toMatch(/^Your Stitchford order SF-0418 was delivered on Thursday 29 October\./)
     expect(email!.body).toMatch(/Stitchford customer care$/)
+  })
+
+  it('leave no hole where a detail does not apply, in Hindi as well', async () => {
+    await saved(withMessage(NOTHING, 'order-confirmed', { mobile: 'धन्यवाद, {{firstName}}। आपका ऑर्डर {{orderNumber}} पक्का हो गया है। आपको {{discount}} की छूट मिली है।' }))
+    const order = { ...ANANYA, name: 'Ananya Rao', total: 1_598_00, deliveryFee: 0, codFee: 0, arrives: 'Thursday 29 October', returns: { fee: 0 } }
+    await messages.sendOrderConfirmation(order)
+    await messages.sendOrderConfirmation({ ...order, discount: { label: 'Any 2 shirts for ₹1,598', amount: 200_00 } })
+    expect((await written()).filter((m) => m.channel === 'sms').map((m) => m.body)).toEqual(['धन्यवाद, Ananya। आपका ऑर्डर SF-0418 पक्का हो गया है।', 'धन्यवाद, Ananya। आपका ऑर्डर SF-0418 पक्का हो गया है। आपको ₹200 की छूट मिली है।'])
   })
 
   it('close every email, those staff write and a test included, and never an SMS', async () => {
@@ -198,7 +216,8 @@ describe('a message switched off', () => {
 })
 
 describe('how an email leaves', () => {
-  async function sent(): Promise<OutgoingMessage> {
+  /** Sends what waits, and gives back what the service was handed. */
+  async function sendWaiting(): Promise<OutgoingMessage[]> {
     const taken: OutgoingMessage[] = []
     const email: MessageSender = {
       service: 'Stand-in',
@@ -208,10 +227,43 @@ describe('how an email leaves', () => {
         return { ok: true, reference: 'ref' }
       },
     }
-    await db.insert(outbox).values({ channel: 'email', recipient: ANANYA.email, template: 'order-confirmed', subject: 'Your order', body: 'Thank you.', nextAttemptAt: sql`now()` })
+    await db.update(outbox).set({ nextAttemptAt: sql`now()` }).where(isNull(outbox.sentAt))
     await sendDueMessages({ senders: { email } })
-    return taken[0]!
+    return taken
   }
+  async function sent(subject = 'Your order'): Promise<OutgoingMessage> {
+    await db.insert(outbox).values({ channel: 'email', recipient: ANANYA.email, template: 'order-confirmed', subject, body: 'Thank you.' })
+    return (await sendWaiting())[0]!
+  }
+
+  it('always has a subject', async () => {
+    // Words kept from before the check: only details, and none applies to the shop's own delivery.
+    await store({ kinds: { 'order-dispatched': { subject: 'Track it with {{courierPage}}' } } })
+    await messages.sendOrderDispatched({ ...ANANYA, ...PARCEL, carrier: 'Own delivery', awb: null, arrives: null, invoice: null, hasAccount: true })
+    expect((await sendWaiting())[0]!.subject).toBe('Your order SF-0418 is on its way')
+    const nameless = await sent('')
+    expect(nameless.subject).toBe('Stitchford')
+    expect(nameless.html).toContain('<title>Stitchford</title>')
+  })
+
+  it('offers its own product while that is on sale, whatever other product its words name', async () => {
+    const back = (slug: string) => messages.sendBackInStock(db, { contact: ANANYA.email, productName: 'The Oxford Shirt', size: 'M', colourName: null, slug })
+    await saved(withMessage(NOTHING, 'back-in-stock', { email: 'See also http://localhost:3000/products/a-shirt-we-archived\n\n{{item}} is back in stock at {{productLink}}' }))
+    await back('the-oxford-shirt')
+    expect(await sendWaiting()).toHaveLength(1)
+    // The other way round: the item is no longer on sale, and the words name one that is.
+    await saved(withMessage(NOTHING, 'back-in-stock', { email: 'See also http://localhost:3000/products/the-oxford-shirt\n\n{{item}} is back in stock at {{productLink}}' }))
+    await back('a-shirt-we-archived')
+    expect(await sendWaiting()).toEqual([])
+    expect((await db.select().from(outbox).orderBy(desc(outbox.createdAt)))[0]).toMatchObject({ sentAt: null, problem: 'off-sale', productSlug: 'a-shirt-we-archived' })
+  })
+
+  it('knows the product of a message that waited when this was added', async () => {
+    await messages.sendBackInStock(db, { contact: ANANYA.email, productName: 'The Oxford Shirt', size: 'M', colourName: null, slug: 'the-oxford-shirt' })
+    await db.update(outbox).set({ productSlug: null })
+    for (const statement of statementsOf(migrationNamed('waiting_message_products'))) await db.execute(sql.raw(statement))
+    expect((await db.select().from(outbox))[0]!.productSlug).toBe('the-oxford-shirt')
+  })
 
   it('names the store and its customer care, with the registered office at the foot, until the owner says otherwise', async () => {
     const { store: shop, contact } = await getSettings()

@@ -1,7 +1,8 @@
 'use client'
 
-import { useMemo } from 'react'
-import { composeWords, detailOptions, fieldsOf, isMessageOn, isReworded, MESSAGE_FIELDS, MESSAGE_LIMITS, messageKind, startingWords, withMessage, type ChangedMessage, type MessageDetails, type MessageField, type MessageKindKey, type MessageSettings } from '@/lib/site/messages'
+import { useMemo, useState } from 'react'
+import { composeWords, detailOptions, fieldsOf, isMessageOn, isReworded, MESSAGE_FIELDS, MESSAGE_LIMITS, messageKind, namesIn, startingWords, withMessage, type ChangedMessage, type DetailName, type Details, type MessageDetails, type MessageField, type MessageKindKey, type MessageSettings } from '@/lib/site/messages'
+import { Checkbox } from '@/ui/Checkbox'
 import { Switch } from '@/ui/Switch'
 import { DetailField, OfficeLink, OriginalWords, Part, WordingEditor, type WordingForm } from '../form'
 import type { WordingScreen } from '../load'
@@ -26,24 +27,35 @@ export function MessageEditor({ kindKey: key, screen, sample }: { kindKey: Messa
       read={(settings) => settings.kinds[key] ?? {}}
       write={(settings, part) => withMessage(settings, key, { off: part.off, subject: part.subject, email: part.email, mobile: part.mobile })}
       fields={(form) => <Fields kindKey={key} form={form} screen={screen} sample={sample} />}
-      preview={(value) => {
-        const { subject, email, mobile } = composeWords(wordsOf(value, key), value, sample)
-        return (
-          <>
-            <p className={styles.note}>With example details and today’s settings.</p>
-            <EmailPreview subject={subject} text={email} value={value} details={sample.email} look={screen.look} shop={screen.shop} />
-            {mobile === null ? null : (
-              <>
-                <h3 className={styles.previewTitle}>{mobileTitle(key, screen.whatsapp)}</h3>
-                <TextPreview text={mobile} />
-              </>
-            )}
-          </>
-        )
-      }}
+      preview={(value) => <Preview kindKey={key} value={value} screen={screen} sample={sample} />}
     />
   )
 }
+
+/** The message with every detail of the example, or as it reads without those that do not always apply. */
+function Preview({ kindKey: key, value, screen, sample }: { kindKey: MessageKindKey; value: MessageSettings; screen: WordingScreen; sample: MessageDetails }) {
+  const [least, setLeast] = useState(false)
+  const words = wordsOf(value, key)
+  const { sometimes } = messageKind(key)
+  const shorter = MESSAGE_FIELDS.some((field) => namesIn(words[field] ?? '').some((name) => (sometimes as readonly string[]).includes(name)))
+  const details = least && shorter ? { email: without(sample.email, sometimes), mobile: without(sample.mobile, sometimes) } : sample
+  const { subject, email, mobile } = composeWords(key, words, value, details)
+  return (
+    <>
+      <p className={styles.note}>With example details and today’s settings.</p>
+      {shorter ? <Checkbox checked={least} onChange={(event) => setLeast(event.target.checked)} label="Leave out the details that do not always apply" /> : null}
+      <EmailPreview subject={subject} text={email} value={value} details={details.email} look={screen.look} shop={screen.shop} />
+      {mobile === null ? null : (
+        <>
+          <h3 className={styles.previewTitle}>{mobileTitle(key, screen.whatsapp)}</h3>
+          <TextPreview text={mobile} />
+        </>
+      )}
+    </>
+  )
+}
+
+const without = (details: Details, names: readonly DetailName[]): Details => ({ ...details, ...Object.fromEntries(names.map((name) => [name, ''])) })
 
 const mobileTitle = (key: MessageKindKey, whatsapp: boolean) => (whatsapp && messageKind(key).channels.includes('whatsapp') ? 'SMS and WhatsApp' : 'SMS')
 
@@ -85,7 +97,7 @@ function Fields({ kindKey: key, form: { value, edit, errors }, screen, sample }:
       <Part
         id={`${key}-part-email`}
         title="Email"
-        hint="Names in double curly brackets are details, filled in for each customer. A sentence is left out when a detail in it does not apply, and so are words in brackets."
+        hint={`Details in double curly brackets are filled in for each customer.${kind.sometimes.length ? ' If a detail does not apply, its sentence is left out, or only the words in brackets around it.' : ''}`}
       >
         {isReworded(value, key) ? (
           <OriginalWords

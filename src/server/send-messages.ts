@@ -206,12 +206,14 @@ async function handOver(row: Row, senders?: Senders): Promise<SendOutcome> {
     const [settings, messages] = await Promise.all([getSettings(), getMessageSettings()])
     const { name, replyTo } = messageSender(messages, settings)
     const email = row.channel === 'email'
+    // No email leaves without a subject, whatever it was written with.
+    const subject = email ? row.subject?.trim() || settings.store.name : null
     return await sender.send({
       key: row.sendKey,
       to: row.recipient,
-      subject: row.subject,
+      subject,
       text: row.body,
-      html: email ? emailHtml({ subject: row.subject ?? settings.store.name, text: row.body, look: emailLook(settings, messages) }) : null,
+      html: email ? emailHtml({ subject: subject ?? settings.store.name, text: row.body, look: emailLook(settings, messages) }) : null,
       from: { name, address: emailFrom(settings) },
       replyTo,
     })
@@ -224,10 +226,9 @@ async function handOver(row: Row, senders?: Senders): Promise<SendOutcome> {
 /**
  * Whether what a back-in-stock message offers can still be bought: a product archived, or hidden with
  * its category, after the message was written is not offered to anyone (spec/SIDES.md §16). It waits as
- * any other that did not go, and leaves if the product is on sale again within the day.
+ * any other that did not go, and leaves if the product is on sale again within the day. The product is
+ * kept with the message: its words are the owner's, and may name others.
  */
 async function onSaleStill(row: Row): Promise<boolean> {
-  if (row.template !== 'back-in-stock') return true
-  const slug = /\/products\/([a-z0-9-]+)/.exec(row.body)?.[1]
-  return !slug || (await getProductSlugs()).includes(slug)
+  return row.productSlug === null || (await getProductSlugs()).includes(row.productSlug)
 }

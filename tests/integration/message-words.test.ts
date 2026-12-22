@@ -14,6 +14,20 @@ import type { LimitedReturns } from '@/lib/return-terms'
  * `vitest -u` and read in the diff.
  */
 
+/** The details that were empty in some message of each kind, for what the office says of them (`sometimes`). */
+const empty = vi.hoisted(() => new Map<string, Set<string>>())
+vi.mock('@/lib/site/messages', async (original) => {
+  const words = await original<typeof import('@/lib/site/messages')>()
+  return {
+    ...words,
+    composeMessage: (...[settings, key, details]: Parameters<typeof words.composeMessage>) => {
+      const none = words.messageKind(key).details.filter((name) => !words.detailDefinition(name).joins && [details.email, details.mobile].some((said) => !said[name]?.trim()))
+      empty.set(key, new Set([...(empty.get(key) ?? []), ...none]))
+      return words.composeMessage(settings, key, details)
+    },
+  }
+})
+
 type Json = Record<string, unknown>
 /** Settings that differ from the starting ones, by document: merged into what is stored. */
 type Changed = Record<string, Json>
@@ -316,6 +330,7 @@ const returnsAfter: Case[] = [
   ['a new size dispatched, own delivery', (m) => m.sendReturnParcel(aboutExchange, { what: 'new-size', sizes: ['L'], parcel: OWN })],
   ['items sent back', (m) => m.sendReturnParcel(aboutReturn, { what: 'sent-back', items: 'the Oxford Shirt in Sky, size M,', parcel })],
   ['items sent back, the courier’s tracking page', (m) => m.sendReturnParcel(aboutReturn, { what: 'sent-back', items: 'the Oxford Shirt in Sky, size M,', parcel: { ...parcel, trackingUrl: TRACKING } })],
+  ['items sent back, own delivery', (m) => m.sendReturnParcel(aboutReturn, { what: 'sent-back', items: 'the Oxford Shirt in Sky, size M,', parcel: OWN })],
   ...[true, false].flatMap((askedByCustomer) =>
     [true, false].map((pickup): Case => [`return cancelled ${askedByCustomer ? 'by the customer' : 'by the shop'}, ${pickup ? 'with a pickup' : 'no pickup'}`, (m) => m.sendReturnCancelled({ ...cancelledReturn, askedByCustomer, pickup })]),
   ),
@@ -421,5 +436,13 @@ describe('while only emails are sent', () => {
   it('orders and their delivery', async () => {
     const depending = [...orderConfirmed, ...delivery].filter(([name]) => /WhatsApp|code|fee/.test(name))
     await expect(await textsOf(shop, depending)).toMatchFileSnapshot(file('emails-only'))
+  })
+})
+
+describe('the details that do not always apply', () => {
+  it('are those that were empty in one of these conditions, kind by kind', async () => {
+    const { MESSAGE_KINDS } = await import('@/lib/site/messages')
+    expect(new Set(empty.keys())).toEqual(new Set(MESSAGE_KINDS.map((kind) => kind.key)))
+    for (const { key, sometimes } of MESSAGE_KINDS) expect([...empty.get(key)!].sort(), key).toEqual([...sometimes].sort())
   })
 })

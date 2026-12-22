@@ -32,6 +32,8 @@ export interface Written {
   details: Details
   /** What they say in the text message instead, where that differs (the delivery code is written only there). */
   mobile?: Details
+  /** The address of the product it offers, which must still be on sale when the message leaves. */
+  product?: string
 }
 
 const and = (condition: unknown, words: string) => (condition ? words : '')
@@ -663,6 +665,7 @@ export const notifyRequest = (input: NotifyItem): Written => ({
 export const backInStock = (input: NotifyItem & { slug: string }): Written => ({
   kind: 'back-in-stock',
   details: { item: itemName(input, input.size === 'One size' ? '' : `size ${input.size}`), productLink: absoluteUrl(`/products/${input.slug}`) },
+  product: input.slug,
 })
 
 /* ───────────────────────── Accounts ───────────────────────── */

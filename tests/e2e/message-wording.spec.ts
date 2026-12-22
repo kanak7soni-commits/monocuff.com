@@ -171,6 +171,21 @@ test('an unknown detail and a missing order number are not published; a draft ke
   await expect(text).toBeFocused()
   await expect(text).toHaveAccessibleDescription(/“Refund amount” is a detail this text does not have\. Remove it, or choose another with Insert a detail\./)
 
+  // A detail that does not apply to every order would leave a hole beside the order number.
+  await text.fill('Thank you. You saved {{discount}} on your order {{orderNumber}}.')
+  await press()
+  await expect(text).toHaveAccessibleDescription(/“Discount amount” does not always apply\. Put it in a sentence of its own, or in brackets, so that it can be left out\./)
+  await text.fill('Thank you. Order {{orderNumber}} is confirmed. You saved {{discount}}.')
+  await expect(text).not.toHaveAttribute('aria-invalid', 'true')
+  await expect(email(page).getByText('Thank you. Order SF-0419 is confirmed. You saved ₹200.')).toBeVisible()
+  await main(page).getByLabel('Leave out the details that do not always apply').check()
+  await expect(email(page).getByText('Thank you. Order SF-0419 is confirmed.', { exact: true })).toBeVisible()
+  await main(page).getByLabel('Leave out the details that do not always apply').uncheck()
+
+  await text.fill('Thank you, {firstName}. Order {{orderNumber}} is confirmed.')
+  await press()
+  await expect(text).toHaveAccessibleDescription(/Remove the curly brackets, or use Insert a detail\./)
+
   await text.fill('Thank you. Your order is confirmed.')
   await expect(text).not.toHaveAttribute('aria-invalid', 'true')
   await press()
@@ -184,6 +199,11 @@ test('an unknown detail and a missing order number are not published; a draft ke
   await expect(main(page).getByRole('link', { name: 'Order confirmed', exact: true })).toBeVisible()
   await openOffice(page, WORDING)
   await expect(main(page).getByText(/Changed: Order confirmed\./)).toBeVisible()
+  // Discarding from another message says what else goes.
+  await openOffice(page, `${WORDING}/order-delivered`)
+  await page.getByRole('button', { name: 'Discard changes' }).click()
+  await expect(page.getByRole('dialog').getByText('This also discards the changes to Order confirmed.')).toBeVisible()
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click()
   await discardDraft(page)
   await openOffice(page, CONFIRMED)
   await expect(text).toHaveValue(/^Thank you, \{\{firstName\}\}\./)
@@ -193,6 +213,13 @@ test('the sender’s name, the reply address and the closing words are set for e
   await openOffice(page, `${WORDING}/sender`)
   await main(page).getByLabel('Sender’s name').fill('Stitchford orders')
   await main(page).getByLabel('Reply address').fill('not an address')
+  // Emptied again, the store's own address is used, as the hint says.
+  const envelope = main(page).locator('dl').filter({ hasText: 'Subject' })
+  await expect(envelope).toContainText('not an address')
+  await main(page).getByLabel('Reply address').fill('')
+  await expect(envelope).toContainText(/Reply address\s*\S+@/)
+  await main(page).getByLabel('Reply address').fill('not an address')
+  await expect(page.getByText('Unsaved changes. Save them as a draft, or publish them to use them in new messages.')).toBeVisible()
   await main(page).getByLabel('Closing words').fill('With thanks,\n{{storeName}}')
   await expect(email(page).getByText(/^With thanks,/)).toBeVisible()
   await page.getByRole('button', { name: 'Publish', exact: true }).click()

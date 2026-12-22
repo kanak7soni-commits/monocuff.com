@@ -8,7 +8,8 @@
  * starting words reach every shop that has not changed them.
  *
  * A text names its details in double braces ({{orderNumber}}). `compose` fills them in, and leaves out a
- * sentence, or words in brackets, with a detail that does not apply to the order.
+ * sentence, or words in brackets, with a detail that does not apply to the order. A detail that must stay
+ * is therefore kept apart from one that does not always apply (`messageTextProblem`).
  */
 
 import { z } from 'zod'
@@ -155,12 +156,14 @@ export interface MessageKind {
   details: readonly DetailName[]
   /** Those that must stay wherever the starting words have them. */
   keep: readonly DetailName[]
+  /** Those that are empty in some messages of this kind (src/server/message-details.ts), apart from words that only join a sentence. */
+  sometimes: readonly DetailName[]
   /** Why it is always sent; null for one that may be switched off, `without` then says what customers miss. */
   always: string | null
   without: string | null
 }
 
-type KindDefinition = Pick<MessageKind, 'label' | 'group' | 'when' | 'details' | 'keep'> & { template?: string; channels?: readonly MessageChannel[] } & ({ always: string } | { without: string })
+type KindDefinition = Pick<MessageKind, 'label' | 'group' | 'when' | 'details' | 'keep'> & { template?: string; channels?: readonly MessageChannel[]; sometimes?: readonly DetailName[] } & ({ always: string } | { without: string })
 
 const PROMISED = 'The shop’s pages promise this message.'
 const ASKED = 'The customer has asked for this message.'
@@ -188,6 +191,7 @@ const KINDS: Record<MessageKindKey, KindDefinition> = {
     when: 'When an order is paid for, or placed with cash on delivery.',
     details: ['firstName', 'orderNumber', 'deliveryDate', 'totalSentence', 'total', 'discount', 'discountName', 'usualCourier', 'howToReturn'],
     keep: ['orderNumber'],
+    sometimes: ['discount', 'discountName'],
     always: PROMISED,
   },
   'replacement-confirmed': {
@@ -220,6 +224,7 @@ const KINDS: Record<MessageKindKey, KindDefinition> = {
     when: 'When you cancel an item of an order or change its size.',
     details: ['orderNumber', 'changes', 'newTotalSentence'],
     keep: ['orderNumber', 'changes', 'newTotalSentence'],
+    sometimes: ['newTotalSentence'],
     always: 'It tells the customer what they pay and receive.',
   },
   'order-cancelled': {
@@ -246,6 +251,7 @@ const KINDS: Record<MessageKindKey, KindDefinition> = {
     when: 'When an order is marked as dispatched.',
     details: ['orderNumber', ...PARCEL, 'arrivalSentence', 'deliveryCodeSentence', 'trackingLink', 'trackingPage', 'courierPage', 'invoiceSentence', 'invoice'],
     keep: ['orderNumber', 'trackingNumber', 'deliveryCodeSentence', 'invoice'],
+    sometimes: ['trackingNumber', 'arrivalSentence', 'deliveryCodeSentence', 'courierPage', 'invoiceSentence', 'invoice'],
     always: PROMISED,
   },
   'delivery-date-changed': {
@@ -271,6 +277,7 @@ const KINDS: Record<MessageKindKey, KindDefinition> = {
     when: 'On the day of delivery, when an order is marked as out for delivery.',
     details: ['orderNumber', ...PARCEL, 'deliveryCodeSentence', 'trackingLink', 'trackingPage'],
     keep: ['orderNumber', 'deliveryCodeSentence'],
+    sometimes: ['trackingNumber', 'deliveryCodeSentence'],
     without: 'Customers are not told on the day of delivery, and the delivery code is not sent a second time.',
   },
   'parcel-changed': {
@@ -279,6 +286,7 @@ const KINDS: Record<MessageKindKey, KindDefinition> = {
     when: 'When you change the courier or tracking number of an order and choose to notify the customer.',
     details: ['orderNumber', ...PARCEL, 'trackingLink', 'trackingPage'],
     keep: ['orderNumber', 'trackingNumber'],
+    sometimes: ['trackingNumber'],
     always: CHOSEN,
   },
   'delivery-attempted': {
@@ -321,6 +329,7 @@ const KINDS: Record<MessageKindKey, KindDefinition> = {
     channels: BY_SMS,
     details: ['orderNumber', 'refundAmount', 'refundTo', 'refundDate', 'lowerReason', 'courierCharge'],
     keep: ['orderNumber', 'refundAmount'],
+    sometimes: ['lowerReason', 'courierCharge'],
     always: MONEY,
   },
   'return-refunded': {
@@ -330,6 +339,7 @@ const KINDS: Record<MessageKindKey, KindDefinition> = {
     channels: BY_SMS,
     details: ['returnNumber', 'orderNumber', 'refundAmount', 'refundTo', 'refundDate', 'lowerReason', 'courierCharge'],
     keep: ['returnNumber', 'refundAmount'],
+    sometimes: ['lowerReason', 'courierCharge'],
     always: MONEY,
   },
   'return-scheduled': {
@@ -339,6 +349,7 @@ const KINDS: Record<MessageKindKey, KindDefinition> = {
     channels: BY_SMS,
     details: [...RETURN_FACTS, 'handoverSentence', 'newSizeSentence', 'checkTime'],
     keep: ['returnNumber', 'handoverSentence'],
+    sometimes: ['newSizeSentence', 'checkTime'],
     always: PROMISED,
   },
   'return-changed': {
@@ -348,6 +359,7 @@ const KINDS: Record<MessageKindKey, KindDefinition> = {
     channels: BY_SMS,
     details: [...RETURN_FACTS, 'changes', 'refundSentence'],
     keep: ['returnNumber', 'changes'],
+    sometimes: ['refundSentence'],
     always: 'It tells the customer what they will receive.',
   },
   'return-pickup-changed': {
@@ -386,6 +398,7 @@ const KINDS: Record<MessageKindKey, KindDefinition> = {
     channels: BY_SMS,
     details: [...RETURN_FACTS, ...PARCEL, 'checkTime'],
     keep: ['returnNumber'],
+    sometimes: ['trackingNumber'],
     always: 'It confirms the parcel the customer has sent.',
   },
   'return-picked-up': {
@@ -395,6 +408,7 @@ const KINDS: Record<MessageKindKey, KindDefinition> = {
     channels: BY_SMS,
     details: [...RETURN_FACTS, 'andDelivered', 'newSizeSentence', 'refundSentence', 'checkTime'],
     keep: ['returnNumber'],
+    sometimes: ['newSizeSentence', 'refundSentence'],
     without: 'Customers are not told that their return was collected. The order’s page still shows it.',
   },
   'exchange-completed': {
@@ -414,6 +428,7 @@ const KINDS: Record<MessageKindKey, KindDefinition> = {
     channels: BY_SMS,
     details: ['returnNumber', 'checkTime', 'refundAmount', 'refundTo', 'newSizeSentence'],
     keep: ['returnNumber'],
+    sometimes: ['newSizeSentence'],
     without: 'Customers are not told that their return has arrived. They still receive the message about the refund.',
   },
   'exchange-received': {
@@ -424,7 +439,7 @@ const KINDS: Record<MessageKindKey, KindDefinition> = {
     channels: BY_SMS,
     details: [...RETURN_FACTS, 'nextStep'],
     keep: ['returnNumber'],
-    without: 'Customers are not told that their parcel has arrived. They still receive the message about the new size.',
+    without: 'Customers are not told that their parcel has arrived. If the new size is still to be dispatched, they receive a message about it.',
   },
   'return-not-accepted': {
     template: 'return-received',
@@ -434,6 +449,7 @@ const KINDS: Record<MessageKindKey, KindDefinition> = {
     channels: BY_SMS,
     details: [...RETURN_FACTS, 'notAccepted', 'refundSentence', 'newSizeSentence'],
     keep: ['returnNumber', 'notAccepted'],
+    sometimes: ['refundSentence', 'newSizeSentence'],
     always: 'The customer must be told why an item is not refunded.',
   },
   'return-new-size-sent': {
@@ -443,6 +459,7 @@ const KINDS: Record<MessageKindKey, KindDefinition> = {
     channels: BY_SMS,
     details: [...RETURN_FACTS, 'newSizes', 'newSizeHas', ...PARCEL, 'courierLink'],
     keep: ['returnNumber', 'trackingNumber'],
+    sometimes: ['trackingNumber', 'courierLink'],
     always: 'Other messages promise these tracking details.',
   },
   'return-sent-back': {
@@ -452,6 +469,7 @@ const KINDS: Record<MessageKindKey, KindDefinition> = {
     channels: BY_SMS,
     details: [...RETURN_FACTS, 'item', ...PARCEL, 'courierLink'],
     keep: ['returnNumber', 'trackingNumber'],
+    sometimes: ['trackingNumber', 'courierLink'],
     always: 'Other messages promise these tracking details.',
   },
   'return-cancelled': {
@@ -506,7 +524,7 @@ const KINDS: Record<MessageKindKey, KindDefinition> = {
     template: 'mobile-changed',
     label: 'New mobile number',
     group: 'Accounts',
-    when: 'The SMS goes to the new number of an account. The email is sent when the account had no number before.',
+    when: 'When a mobile number is added to an account or changed. The SMS goes to the new number. An email is also sent if the account had no number before.',
     channels: BY_SMS,
     details: ['mobileEnding'],
     keep: ['mobileEnding'],
@@ -529,6 +547,7 @@ const KINDS: Record<MessageKindKey, KindDefinition> = {
     channels: BY_EMAIL,
     details: ['signInSentence'],
     keep: [],
+    sometimes: ['signInSentence'],
     always: SECURITY,
   },
   'account-closing': {
@@ -591,6 +610,7 @@ export const MESSAGE_KINDS: readonly MessageKind[] = (Object.entries(KINDS) as [
     channels: kind.channels ?? BY_SMS_OR_WHATSAPP,
     details: kind.details,
     keep: kind.keep,
+    sometimes: kind.sometimes ?? [],
     always: 'always' in kind ? kind.always : null,
     without: 'without' in kind ? kind.without : null,
   }))
@@ -622,13 +642,15 @@ export interface DetailOption {
   /** What it says in the sample message (its first line), or empty when it does not apply to it. */
   example: string
   mustStay: boolean
+  /** It is empty in some messages, and its sentence is then left out. */
+  sometimes: boolean
 }
 
-const optionsOf = (names: readonly DetailName[], sample: Details, keep: readonly DetailName[] = []): DetailOption[] =>
-  names.map((name) => ({ name, label: detailDefinition(name).label, token: detailToken(name), example: (sample[name] ?? '').split('\n')[0]!, mustStay: keep.includes(name) }))
+const optionsOf = (names: readonly DetailName[], sample: Details, keep: readonly DetailName[] = [], sometimes: readonly DetailName[] = []): DetailOption[] =>
+  names.map((name) => ({ name, label: detailDefinition(name).label, token: detailToken(name), example: (sample[name] ?? '').split('\n')[0]!, mustStay: keep.includes(name), sometimes: sometimes.includes(name) }))
 
 /** The details of a text for Insert a detail, with what each says in a sample (src/server/admin/message-samples.ts). */
-export const detailOptions = (key: MessageKindKey, field: MessageField, sample: Details): DetailOption[] => optionsOf(detailsFor(key, field), sample, detailsToKeep(key, field))
+export const detailOptions = (key: MessageKindKey, field: MessageField, sample: Details): DetailOption[] => optionsOf(detailsFor(key, field), sample, detailsToKeep(key, field), messageKind(key).sometimes)
 
 /** The details for the closing words and the line at the foot. */
 export const endOptions = (sample: Details): DetailOption[] => optionsOf(SHOP_DETAIL_NAMES, sample)
@@ -672,13 +694,13 @@ export interface MessageSettings {
   footer?: string
 }
 
-/** Only what differs from the starting words, so the rest follows them; a kind the shop no longer has is dropped. */
+/** Only what differs from the starting words, so the rest follows them; a kind the shop no longer has is dropped, and so is the switch of one that is always sent. */
 function onlyChanged(value: Omit<MessageSettings, 'kinds'> & { kinds: Record<string, z.output<typeof kindSchema>> }): MessageSettings {
   const kinds: MessageSettings['kinds'] = {}
   for (const [key, kind] of Object.entries(value.kinds)) {
     if (!isMessageKind(key)) continue
     const changed: ChangedMessage = {}
-    if (kind.off) changed.off = true
+    if (kind.off && messageKind(key).always === null) changed.off = true
     for (const field of fieldsOf(key)) if (kind[field] !== undefined && kind[field] !== startingWords(key)[field]) changed[field] = kind[field]
     if (Object.keys(changed).length) kinds[key] = changed
   }
@@ -737,28 +759,34 @@ export function messageFieldLabel(path: string): string {
   return EMAIL_SETTING_NAMES[path as EmailSetting] ?? path
 }
 
-/** The texts a kind is written with: the owner's, or the starting words where there are none, or where theirs name a detail the message no longer has. */
+/** The texts a kind is written with: the owner's, or the starting words where there are none, or where theirs have a problem (a detail the message no longer has). */
 export function wordsFor(settings: MessageSettings, key: MessageKindKey): MessageWords {
   const changed = settings.kinds[key]
   if (!changed) return startingWords(key)
-  const usable = fieldsOf(key).filter((field) => changed[field] !== undefined && !wordsProblem(changed[field]!, detailsFor(key, field), detailsToKeep(key, field)))
+  const usable = fieldsOf(key).filter((field) => changed[field] !== undefined && !messageTextProblem(key, field, changed[field]!))
   return { ...startingWords(key), ...Object.fromEntries(usable.map((field) => [field, changed[field]!])) }
 }
 
 /** Whether the owner's words are used in a kind (its switch does not count). */
 export const isReworded = (settings: MessageSettings, key: MessageKindKey): boolean => MESSAGE_FIELDS.some((field) => settings.kinds[key]?.[field] !== undefined)
 
+/** Where published words of the owner have a problem, since the shop changed, so that the starting words are used in their place: kinds, then `emails`. */
+export function messagesNotInUse(published: MessageSettings): (MessageKindKey | 'emails')[] {
+  const paths = Object.keys(messageProblems(published))
+  return [...MESSAGE_KINDS.map((kind) => kind.key).filter((key) => paths.some((path) => path.startsWith(`kinds.${key}.`))), ...(paths.some((path) => !path.startsWith('kinds.')) ? (['emails'] as const) : [])]
+}
+
 /** Whether a kind is sent. One that is always sent is, whatever is stored. */
 export const isMessageOn = (settings: MessageSettings, key: MessageKindKey): boolean => messageKind(key).always !== null || !settings.kinds[key]?.off
 
 /** Who an email comes from and where a reply goes: the owner's choice, else the store's name and the address of customer care. */
 export function messageSender(settings: MessageSettings, shop: { store: Pick<SiteSettings['store'], 'name'>; contact: { clientServices: Pick<SiteSettings['contact']['clientServices'], 'email'> } }): { name: string; replyTo: string } {
-  return { name: settings.senderName ?? shop.store.name, replyTo: settings.replyTo ?? shop.contact.clientServices.email }
+  return { name: settings.senderName?.trim() || shop.store.name, replyTo: settings.replyTo?.trim() || shop.contact.clientServices.email }
 }
 
 /** The closing words of every email, and the line at its foot, the owner's or the starting ones. */
 export function messageEnds(settings: MessageSettings): { signOff: string; footer: string } {
-  const usable = (own: string | undefined, starting: string) => (own && !wordsProblem(own, SHOP_DETAIL_NAMES) ? own : starting)
+  const usable = (own: string | undefined, starting: string) => (own?.trim() && !wordsProblem(own, SHOP_DETAIL_NAMES) ? own : starting)
   return { signOff: usable(settings.signOff, MESSAGE_ENDS.signOff), footer: usable(settings.footer, MESSAGE_ENDS.footer) }
 }
 
@@ -783,9 +811,41 @@ export function wordsProblem(text: string, allowed: readonly DetailName[], keep:
     const several = misplaced.length > 1
     return `${quoted(misplaced.map((name) => DETAILS[name]?.label ?? name))} ${several ? 'are details' : 'is a detail'} this text does not have. Remove ${several ? 'them' : 'it'}, or choose another with Insert a detail.`
   }
-  if (/\{\{|\}\}/.test(text.replace(TOKEN, ''))) return 'Remove the curly brackets, or use Insert a detail.'
+  if (/[{}]/.test(text.replace(TOKEN, ''))) return 'Remove the curly brackets, or use Insert a detail.'
   const missing = keep.filter((name) => !names.includes(name))
   if (missing.length) return `${quoted(missing.map((name) => detailDefinition(name).label))} must stay in this text. Use Insert a detail to put ${missing.length > 1 ? 'them' : 'it'} back.`
+  return null
+}
+
+/** The words in brackets of a sentence, which are left out on their own. */
+const IN_BRACKETS = /\s*\([^()]*\)/g
+
+/**
+ * What stops a text of a message from being saved: a problem of its details (`wordsProblem`), or words that
+ * would not read well when a detail does not apply. A part of the text with a detail that must stay is
+ * never left out, so one that does not always apply would leave a hole in it; and something must remain
+ * of every text.
+ */
+export function messageTextProblem(key: MessageKindKey, field: MessageField, text: string): string | null {
+  const problem = wordsProblem(text, detailsFor(key, field), detailsToKeep(key, field))
+  if (problem) return problem
+  const { keep, sometimes, details } = messageKind(key)
+  const parts = text
+    .replace(TOKEN, '{{$1}}')
+    .split('\n')
+    .flatMap(sentencesOf)
+    .flatMap((sentence) => [sentence.replace(IN_BRACKETS, ''), ...(sentence.match(IN_BRACKETS) ?? [])])
+  for (const part of parts) {
+    const names = namesIn(part) as DetailName[]
+    const apart = names.find((name) => sometimes.includes(name) && names.some((other) => other !== name && keep.includes(other)))
+    if (apart) return `“${detailDefinition(apart).label}” does not always apply. Put it in a sentence of its own, or in brackets, so that it can be left out.`
+  }
+  const absent = details.filter((name) => sometimes.includes(name) || detailDefinition(name).joins)
+  const least = Object.fromEntries(detailsFor(key, field).filter((name) => !absent.includes(name)).map((name) => [name, 'x']))
+  if (text.trim() && !compose(text, least, keep)) {
+    const named = absent.filter((name) => namesIn(text).includes(name)).map((name) => detailDefinition(name).label)
+    return `${quoted(named)} ${named.length > 1 ? 'do' : 'does'} not always apply, and nothing would be left of this text. Add a sentence without ${named.length > 1 ? 'them' : 'it'}.`
+  }
   return null
 }
 
@@ -793,10 +853,8 @@ export function wordsProblem(text: string, allowed: readonly DetailName[], keep:
 export function messageProblems(settings: MessageSettings): Record<string, string> {
   const problems: Record<string, string> = {}
   for (const [key, changed] of Object.entries(settings.kinds) as [MessageKindKey, ChangedMessage][]) {
-    const { always, label } = messageKind(key)
-    if (changed.off && always) problems[`kinds.${key}.off`] = `${label} cannot be switched off. ${always}`
     for (const field of fieldsOf(key)) {
-      const problem = changed[field] === undefined ? null : wordsProblem(changed[field], detailsFor(key, field), detailsToKeep(key, field))
+      const problem = changed[field] === undefined ? null : messageTextProblem(key, field, changed[field])
       if (problem) problems[`kinds.${key}.${field}`] = problem
     }
   }
@@ -809,40 +867,51 @@ export function messageProblems(settings: MessageSettings): Record<string, strin
 
 /* ───────────────────────── Putting a text together ───────────────────────── */
 
-/** Where one sentence of a line ends and the next begins: after a full stop, a detail that is a sentence of its own, or an address. */
+/** The end of a sentence, Hindi's danda included, with the quotation marks or brackets that close after it. */
+const ENDS = /[.!?।॥][)”’"]*$/
+/** A full stop that ends no sentence: "No. 5", "Rs. 500", "e.g. a shirt", the number of a list. */
+const ABBREVIATED = /(?:^|[\s(“"])(?:nos?|rs|mr|mrs|ms|dr|approx|incl|excl|tel|mob|ph|e\.g|i\.e)\.$|^\s*\d+\.$/i
+/** One that ends a sentence only before a new one: "by 2 p.m. on Friday". */
+const MAY_GO_ON = /(?:^|[\s(\d])(?:a\.m|p\.m|etc)\.$/i
+
+/** Whether a sentence ends between two pieces of a line: after a full stop, a detail that is a sentence of its own, or an address. */
+function endsBetween(before: string, after: string): boolean {
+  const small = /^\p{Ll}/u.test(after)
+  const last = /\{\{([a-zA-Z0-9]+)\}\}$/.exec(before)?.[1]
+  if (last && DETAILS[last]?.sentence) return !small
+  // An address is a word like any other within a sentence: only a capital shows that a new one starts.
+  if (last) return Boolean(DETAILS[last]?.link) && /^(?:[\p{Lu}“"(]|\{\{)/u.test(after)
+  return ENDS.test(before) && !ABBREVIATED.test(before) && !(small && MAY_GO_ON.test(before))
+}
+
+/** The sentences of a line, each with the space before it, which goes with it. Hindi may have none after a danda. */
 function sentencesOf(text: string): string[] {
   const sentences: string[] = []
   let from = 0
-  for (const gap of text.matchAll(/\s+/g)) {
-    const [before, after] = [text.slice(from, gap.index), text.slice(gap.index + gap[0].length)]
-    const last = /\{\{([a-zA-Z0-9]+)\}\}$/.exec(before)?.[1]
-    const ends = /[.!?][)”’"]*$/.test(before) || (last !== undefined && (DETAILS[last]?.sentence || DETAILS[last]?.link))
-    if (!ends || !/^(?:[\p{Lu}“"(]|\{\{)/u.test(after)) continue
+  for (const gap of text.matchAll(/\s+|(?<=[।॥])(?=[^\s।॥)”’"])/g)) {
+    const before = text.slice(from, gap.index)
+    if (!before.trim() || !endsBetween(before, text.slice(gap.index + gap[0].length))) continue
     sentences.push(before)
-    // The space belongs to the sentence after it, and goes with it.
     from = gap.index
   }
   return [...sentences, text.slice(from)]
 }
 
-/** The details that must stay in some message: a sentence that states one is never left out. */
-const CARRYING = new Set<string>(MESSAGE_KINDS.flatMap((kind) => kind.keep))
-
 /**
  * A text with its details filled in. A sentence, or words in brackets, with a detail that does not
  * apply (it is empty) is left out, and a line of which nothing remains with it, so no blank line is left
- * double. A sentence that also states what must stay (the order number) is kept, as is one whose empty
+ * double. One that also states what must stay (`keep`: the order number) is kept, as is one whose empty
  * detail only joins it ("because…"): the detail then takes the space, comma or colon before it. What a
  * detail says is never read as words of the text: a customer's own words may hold anything.
  */
-export function compose(text: string, details: Details): string {
+export function compose(text: string, details: Details, keep: readonly DetailName[] = []): string {
   const value = (name: string) => (details[name as DetailName] ?? '').trim()
   const leftOut = (part: string) => {
     const names = namesIn(part)
-    return names.some((name) => !value(name) && !DETAILS[name]?.joins) && !names.some((name) => value(name) && CARRYING.has(name))
+    return names.some((name) => !value(name) && !DETAILS[name]?.joins) && !names.some((name) => value(name) && (keep as readonly string[]).includes(name))
   }
   const sentence = (written: string) => {
-    const kept = written.replace(/\s*\([^()]*\)/g, (brackets) => (namesIn(brackets).some((name) => !value(name)) && !namesIn(brackets).some(value) ? '' : brackets))
+    const kept = written.replace(IN_BRACKETS, (brackets) => (leftOut(brackets) || (namesIn(brackets).length && !namesIn(brackets).some(value)) ? '' : brackets))
     return leftOut(kept) ? '' : kept.replace(/[,:;]?[^\S\n]*\{\{([a-zA-Z0-9]+)\}\}/g, (found, name: string) => (value(name) ? found : ''))
   }
   const lines = text
@@ -868,16 +937,22 @@ function filled(text: string, value: (name: string) => string): string {
     const next = text.slice(from)
     let said = value(token[1]!)
     if (said.endsWith(',') && !/^[^\S\n]*[^\s.,:;!?)]/.test(next)) said = said.slice(0, -1)
-    if (DETAILS[token[1]!]?.phrase && /(?:^|[.!?]\s+|\n)$/.test(out)) said = said.charAt(0).toUpperCase() + said.slice(1)
-    if (/[.!?]$/.test(said) && next.startsWith('.')) from += 1
+    if (DETAILS[token[1]!]?.phrase && /(?:^|[.!?]\s+|[।॥]\s*|\n)$/.test(out)) said = said.charAt(0).toUpperCase() + said.slice(1)
+    if (/[.!?]$/.test(said) && /^[.।]/.test(next)) from += 1
     out += said
   }
   return out + text.slice(from)
 }
 
-/** A message as it goes out: the texts of its kind with their details, each email ending with the closing words. */
+/**
+ * A message as it goes out: the texts of its kind with their details, each email ending with the closing
+ * words. A text of which nothing is left gives way to the starting words, so no message goes out empty.
+ */
 export function composeMessage(settings: MessageSettings, key: MessageKindKey, details: MessageDetails): ComposedMessage {
-  return composeWords(wordsFor(settings, key), settings, details)
+  const own = wordsFor(settings, key)
+  const starting = startingWords(key)
+  const said = (field: MessageField) => (compose(own[field] ?? '', field === 'mobile' ? details.mobile : details.email, messageKind(key).keep) ? own[field] : starting[field])
+  return composeWords(key, { subject: said('subject')!, email: said('email')!, mobile: said('mobile') }, settings, details)
 }
 
 /** What the details of a message say in each text. */
@@ -893,11 +968,12 @@ export interface ComposedMessage {
 }
 
 /** The same for words as they are typed, whatever `messageProblems` says of them (the office's preview). */
-export function composeWords(words: MessageWords, settings: MessageSettings, details: MessageDetails): ComposedMessage {
+export function composeWords(key: MessageKindKey, words: MessageWords, settings: MessageSettings, details: MessageDetails): ComposedMessage {
+  const { keep } = messageKind(key)
   return {
-    subject: compose(words.subject, details.email).replace(/\s+/g, ' '),
-    email: `${compose(words.email, details.email)}\n\n${compose(messageEnds(settings).signOff, details.email)}`,
-    mobile: words.mobile === undefined ? null : compose(words.mobile, details.mobile),
+    subject: compose(words.subject, details.email, keep).replace(/\s+/g, ' '),
+    email: `${compose(words.email, details.email, keep)}\n\n${compose(messageEnds(settings).signOff, details.email)}`,
+    mobile: words.mobile === undefined ? null : compose(words.mobile, details.mobile, keep),
   }
 }
 
@@ -915,6 +991,13 @@ export interface SmsLength {
   room: number
   /** The characters outside the SMS alphabet, each once ("₹", "’"): one of them makes every part shorter. */
   special: string[]
+}
+
+/** The characters that shorten an SMS, in words: "₹ and ’", or in general where there are many, or letters that mean little one by one. */
+export function specialInWords(special: readonly string[]): string {
+  const named = [...new Set(special.map((c) => (/[\p{Z}\p{C}]/u.test(c) ? 'an invisible space' : c)))]
+  if (named.length > 3 || special.some((c) => /[\p{Lo}\p{M}]/u.test(c))) return 'Hindi or other special characters'
+  return named.length < 2 ? named.join('') : `${named.slice(0, -1).join(', ')} and ${named.at(-1)}`
 }
 
 /** How long an SMS is and how many parts it is sent, and charged, in: 160 characters, then 153 a part; with a character outside the SMS alphabet 70, then 67. */
