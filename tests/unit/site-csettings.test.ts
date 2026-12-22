@@ -11,7 +11,7 @@ import { totals } from '@/lib/pricing'
 import { deliveryParagraphs } from '@/lib/product-page'
 import { refundExpectedBy, refundWindow } from '@/lib/refunds'
 import { shopRules, STARTING_RULES } from '@/lib/shop-rules'
-import { factValues } from '@/lib/site/facts'
+import { factValues, withFacts } from '@/lib/site/facts'
 import { factsFollowing } from '@/lib/site/setting-facts'
 import {
   brandOf,
@@ -147,6 +147,11 @@ describe('the seller’s GST state follows the GSTIN', () => {
     // The words staff insert from Settings follow it.
     const values = factValues(settingsWith({ contact: { clientServices: { ...startingSettings.contact.clientServices, hours: 'Every day, 9 am to 8 pm IST' } } }))
     expect(values.hours).toBe('every day, 9 am to 8 pm IST')
+    expect(withFacts('Our customer care team is available {{hours}}.', values)).toBe('Our customer care team is available every day, 9 am to 8 pm IST.')
+    // Where they open a text or a sentence, with a capital: the contact page's Opening hours.
+    expect(withFacts('{{hours}}.', values)).toBe('Every day, 9 am to 8 pm IST.')
+    expect(withFacts('Please call us. **{{ hours }}**', values)).toBe('Please call us. **Every day, 9 am to 8 pm IST**')
+    expect(withFacts('{{phone}}, {{hours}}', values)).toBe(`${startingSettings.contact.clientServices.phone}, every day, 9 am to 8 pm IST`)
   })
 
   it('charges CGST and SGST within the seller’s state, IGST elsewhere', () => {

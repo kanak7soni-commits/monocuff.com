@@ -1,7 +1,7 @@
 import { createElement as h, type ComponentProps } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
-import { recipientLabel, templateLabel } from '@/lib/admin-messages'
+import { messageName, recipientLabel, templateLabel } from '@/lib/admin-messages'
 import {
   carriers,
   auditDetail,
@@ -374,5 +374,8 @@ describe('the office’s words', () => {
     expect(templateLabel('some-new-message')).toBe('Some new message')
     expect(recipientLabel('+919820041873')).toBe('+91 98200 41873')
     expect(recipientLabel('ananya.rao@gmail.com')).toBe('ananya.rao@gmail.com')
+    // The same message by email and by SMS: the buttons beside them have names of their own.
+    expect(messageName({ template: 'order-confirmed', recipient: 'ananya.rao@gmail.com' })).toBe('Order confirmed to ananya.rao@gmail.com')
+    expect(messageName({ template: 'order-confirmed', recipient: '+919820041873' })).toBe('Order confirmed to +91 98200 41873')
   })
 })

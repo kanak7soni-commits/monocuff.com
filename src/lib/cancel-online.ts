@@ -1,8 +1,9 @@
 import { formatINR } from './money'
 import { isReplacement, type OrderSource } from './office-orders'
 import type { OrderMoney } from './order-payment'
-import type { OrderStatus } from './order-status'
+import { isComingBack, type OrderStatus } from './order-status'
 import type { PaymentMethod } from './order-summary'
+import type { ParcelState } from './parcels'
 import type { PoliciesSettings } from './site/settings'
 
 /**
@@ -27,9 +28,10 @@ export function onlineCancellation(
 /**
  * How to change or cancel an order that has no button for it, on the order's own page and in Track an order:
  * with customer care, until it is dispatched (the terms of sale and the FAQs say the same). Null once it has
- * been dispatched or cancelled, for a replacement, and while the page offers to cancel it (`online`).
+ * been dispatched or cancelled, for a replacement, and while the page offers to cancel it (`online`). An order
+ * whose parcel came back (`parcel`) is packed again but was dispatched: the page says what happens to it.
  */
-export function cancelWithCare(order: { status: OrderStatus; source: OrderSource }, online: string | null): string | null {
-  if (online || (order.status !== 'confirmed' && order.status !== 'packed') || isReplacement(order)) return null
+export function cancelWithCare(order: { status: OrderStatus; source: OrderSource; parcel?: ParcelState | null }, online: string | null): string | null {
+  if (online || (order.status !== 'confirmed' && order.status !== 'packed') || isComingBack(order) || isReplacement(order)) return null
   return 'To change or cancel this order, please contact customer care before it is dispatched. Cancellation is free of charge.'
 }

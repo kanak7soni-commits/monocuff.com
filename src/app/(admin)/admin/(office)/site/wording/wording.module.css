@@ -3,6 +3,20 @@
   gap: var(--s-4);
 }
 
+/* What this screen does not change, and where that is done. */
+.note {
+  max-width: 46rem;
+  margin-bottom: var(--s-5);
+  color: var(--ink-muted);
+  font-size: var(--fs-small);
+  line-height: 1.6;
+}
+
+.note a {
+  color: var(--ink);
+  text-decoration: underline;
+}
+
 .fieldset {
   display: grid;
   min-width: 0;

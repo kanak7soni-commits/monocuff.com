@@ -3,7 +3,7 @@ import Link from 'next/link'
 import { Suspense } from 'react'
 import { sendMessageAction, sendWaitingAction } from '@/app/actions/admin/messages'
 import { SECRET_TEMPLATES, countLabel, formatStamp } from '@/lib/admin-format'
-import { CHANNEL_LABELS, MESSAGE_STATES, MESSAGE_STATE_LABELS, MESSAGE_TEMPLATES, recipientLabel, templateLabel } from '@/lib/admin-messages'
+import { CHANNEL_LABELS, MESSAGE_STATES, MESSAGE_STATE_LABELS, MESSAGE_TEMPLATES, messageName, recipientLabel, templateLabel } from '@/lib/admin-messages'
 import { oneOf, pageParam, param, type SearchParamsRecord } from '@/lib/admin-query'
 import { offersWhatsapp } from '@/lib/site/settings'
 import { MESSAGE_CHANNELS, MESSAGE_PAGE_SIZE, listMessages, mobilesOf, sendingStatus, sentTemplates, type MessageRow } from '@/server/admin/messages'
@@ -145,7 +145,7 @@ async function MessagesList({ searchParams }: { searchParams: Promise<SearchPara
                 <span className={styles.title}>{templateLabel(m.template)}</span>
                 {m.subject ? <span className={styles.subject}>{m.subject}</span> : null}
                 <MessageBody body={m.body} />
-                {SECRET_TEMPLATES.has(m.template) ? null : <MessageTools text={m.body} name={templateLabel(m.template)} mobile={whatsapp ? mobileOf(m) : null} />}
+                {SECRET_TEMPLATES.has(m.template) ? null : <MessageTools text={m.body} name={messageName(m)} mobile={whatsapp ? mobileOf(m) : null} />}
               </span>
             ),
           },

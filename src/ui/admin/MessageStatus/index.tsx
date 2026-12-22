@@ -1,5 +1,5 @@
 import { formatStamp } from '@/lib/admin-format'
-import { recipientLabel, sendLabel, templateLabel } from '@/lib/admin-messages'
+import { messageName, recipientLabel, sendLabel } from '@/lib/admin-messages'
 import type { MessageRow } from '@/server/admin/messages'
 import type { ConfirmAction } from '@/ui/admin/ConfirmDialog'
 import { StatusChip } from '@/ui/admin/StatusChip'
@@ -28,7 +28,7 @@ export function MessageStatus({ message, now, send }: { message: MessageRow; now
       ) : null}
       {problem && problemDetail ? <span className={styles.muted}>The provider replied: “{problemDetail}”</span> : null}
       {send && message.canSend ? (
-        <SendMessage id={message.id} label={sendLabel(state)} what={`${templateLabel(message.template)} to ${to}`} title={`${sendLabel(state)} to ${to}?`} action={send}>
+        <SendMessage id={message.id} label={sendLabel(state)} what={messageName(message)} title={`${sendLabel(state)} to ${to}?`} action={send}>
           <p>{again}</p>
         </SendMessage>
       ) : null}

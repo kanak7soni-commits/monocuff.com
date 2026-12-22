@@ -5,7 +5,7 @@ import { sendMessageAction } from '@/app/actions/admin/messages'
 import { streetLines, townAndState } from '@/lib/address'
 import { customerRef, guestRef } from '@/lib/admin-customers'
 import { countLabel, formatStamp } from '@/lib/admin-format'
-import { templateLabel, CHANNEL_LABELS, recipientLabel } from '@/lib/admin-messages'
+import { templateLabel, CHANNEL_LABELS, messageName, recipientLabel } from '@/lib/admin-messages'
 import { REFUND_REASONS, auditDetail, canCancelOrder, inSentence, nextOrderStep, refundReasonLabel } from '@/lib/admin-orders'
 import { OWN_DELIVERY } from '@/lib/courier'
 import { shownCodeLine } from '@/lib/discounts'
@@ -659,7 +659,7 @@ export function MessagesSection({
               {m.subject ? <p className={styles.messageSubject}>{m.subject}</p> : null}
               <MessageBody body={m.body} />
               <MessageStatus message={m} now={now} send={send} />
-              <MessageTools text={m.body} name={templateLabel(m.template)} mobile={mobile} />
+              <MessageTools text={m.body} name={messageName(m)} mobile={mobile} />
             </li>
           ))}
         </ul>

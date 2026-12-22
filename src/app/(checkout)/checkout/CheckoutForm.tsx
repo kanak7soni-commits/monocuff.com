@@ -574,7 +574,11 @@ export function CheckoutForm({
                   id="co-billing-same"
                   label="Billing address is the same as the delivery address"
                   checked={billingSame}
-                  onChange={(event) => setBillingSame(event.currentTarget.checked)}
+                  onChange={(event) => {
+                    setBillingSame(event.currentTarget.checked)
+                    // Nothing of a billing address of its own is left to correct.
+                    if (event.currentTarget.checked) clearError(...Object.keys(errors).filter((key) => key.startsWith('billingAddress.')))
+                  }}
                 />
                 {billingSame ? null : (
                   <div className={styles.billing} role="group" aria-labelledby="h-billing">

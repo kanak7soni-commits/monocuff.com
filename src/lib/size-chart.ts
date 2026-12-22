@@ -221,8 +221,10 @@ export function noteInUnit(note: string, unit: Unit): string {
   if (unit === 'cm' || /[\d½]\s?(?:in|inch|inches)\b/i.test(note)) return note
   return note.replace(/(\d+(?:\.\d+)?)(?: ?(to|and|–|-) ?(\d+(?:\.\d+)?))? ?cm\b/g, (_, from: string, between: string | undefined, to: string | undefined) => {
     const [a, b] = [halfInches(Number(from)), to === undefined ? null : halfInches(Number(to))]
-    if (b === null || a === b) return `${a} ${a === '1' || a === '½' ? 'inch' : 'inches'}`
-    return `${a}${between === 'to' || between === 'and' ? ` ${between} ` : '–'}${b} inches`
+    const last = b ?? a
+    const inches = last === '1' || last === '½' ? 'inch' : 'inches'
+    if (b === null || a === b) return `${a} ${inches}`
+    return `${a}${between === 'to' || between === 'and' ? ` ${between} ` : '–'}${b} ${inches}`
   })
 }
 

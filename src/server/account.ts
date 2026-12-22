@@ -16,6 +16,7 @@ import { guestOrdersOf } from './customer-data'
 import { db } from './db/client'
 import { addresses, newsletterSubscribers, orderLines, orders, payments, refunds, returnLines, returns, users } from './db/schema'
 import { lookupPinCode } from './pincode'
+import { reaches } from './senders'
 import { sendsOnWhatsapp, whatsappUnavailable } from './senders/updates'
 import { takesRefundAccount } from './returns'
 import { getSignedInUser } from './session'
@@ -220,21 +221,26 @@ export type SignsInWith = 'mobile' | 'email'
 /**
  * Whether orders placed with the number or address this account signs in with are in another
  * account, and how that one signs in: told to a customer who has none here, and may have signed in
- * the other way before. Null when there are none.
+ * the other way before. `signsInWith` is null while no code can be sent to it: an account with a mobile
+ * number alone, in a shop that sends only emails. Null when there are none.
  */
-export async function ordersInAnotherAccount(): Promise<{ placedWith: SignsInWith; signsInWith: SignsInWith } | null> {
+export async function ordersInAnotherAccount(): Promise<{ placedWith: SignsInWith; signsInWith: SignsInWith | null } | null> {
   const user = await getSignedInUser()
   if (!user) return null
   const confirmed = [...(user.mobile ? [eq(orders.mobile, user.mobile)] : []), ...(user.email && user.emailVerifiedAt ? [eq(orders.email, user.email)] : [])]
   if (!confirmed.length) return null
   const [other] = await db
-    .select({ mobile: orders.mobile, theirMobile: users.mobile })
+    .select({ mobile: orders.mobile, theirMobile: users.mobile, theirEmail: users.emailVerifiedAt })
     .from(orders)
     .innerJoin(users, eq(users.id, orders.userId))
     .where(and(ne(orders.userId, user.id), ne(orders.status, 'pending_payment'), or(...confirmed)))
     .orderBy(desc(orders.createdAt))
     .limit(1)
-  return other ? { placedWith: user.mobile && other.mobile === user.mobile ? 'mobile' : 'email', signsInWith: other.theirMobile ? 'mobile' : 'email' } : null
+  if (!other) return null
+  return {
+    placedWith: user.mobile && other.mobile === user.mobile ? 'mobile' : 'email',
+    signsInWith: other.theirMobile && reaches('sms') ? 'mobile' : other.theirEmail && reaches('email') ? 'email' : null,
+  }
 }
 
 export type AddOrderResult = { ok: true; number: string } | { ok: false; message: string; fieldErrors?: { number: string } }

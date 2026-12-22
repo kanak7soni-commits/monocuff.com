@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import Link from 'next/link'
 import { Suspense } from 'react'
 import { draftLine, historyRows } from '@/lib/site/versions'
 import { can } from '@/server/admin/permissions'
@@ -9,6 +10,7 @@ import { helpfulLinks } from '@/ui/NotFoundBody'
 import { Skeleton } from '@/ui/Skeleton'
 import { SiteScreenHeader } from '../../_shell/SiteScreen'
 import { WordingEditor } from './WordingEditor'
+import styles from './wording.module.css'
 
 export const metadata: Metadata = { title: 'Standard wording' }
 
@@ -21,6 +23,10 @@ export default function WordingPage() {
   return (
     <>
       <SiteScreenHeader section="site-wording" />
+      <p className={styles.note}>
+        Standard button labels, such as Add to bag, cannot be changed. The buttons on the home page and other pages are edited in <Link href="/admin/site/home">Home page</Link> and{' '}
+        <Link href="/admin/site/pages">Pages</Link>.
+      </p>
       <Suspense fallback={<Skeleton lines={14} />}>
         <Editor />
       </Suspense>

@@ -353,7 +353,7 @@ describe('SizeGuideDrawer', () => {
   it('names the right size when it is sold out, with how to be notified of it', () => {
     const stock = { S: 4, M: 6, L: 2, XL: 0, XXL: 3, '3XL': 0 }
     const html = renderToStaticMarkup(h(SizeGuideDrawer, { ...base, selected: '3XL', stock, onChoose: () => {} }))
-    expect(html).toMatch(/We recommend size 3XL, which is currently sold out in this colour\.<\/b><span>To be notified when it is back in stock, choose this size, then Notify me\.<\/span>/)
+    expect(html).toMatch(/We recommend size 3XL, which is currently sold out in this colour\.<\/b><span>To be notified when it is back in stock, please choose this size\.<\/span>/)
     expect(html).toContain('Choose size 3XL')
     // Where the store offers no Notify me, nothing is said of it.
     const choices = { low: STARTING_LOW_STOCK, notify: false, guests: true, percentOff: false, sends: { sms: true, email: true } }

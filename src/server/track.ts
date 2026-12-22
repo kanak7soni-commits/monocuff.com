@@ -216,7 +216,7 @@ export async function trackedOrder(order: typeof orders.$inferSelect, settings: 
     returnTerms: orderReturnTerms(order, settings.policies),
     limitedReturns: limitedReturnsIn(lines),
     cancel,
-    cancelNote: cancelWithCare(order, cancel),
+    cancelNote: cancelWithCare({ ...order, parcel: shipment?.state }, cancel),
     refund: order.status === 'cancelled' ? await refundOf(order, settings.policies.promises.refundWindow) : null,
   }
 }

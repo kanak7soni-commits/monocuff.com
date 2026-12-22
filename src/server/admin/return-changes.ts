@@ -600,7 +600,7 @@ export async function sendBackRefused(actor: Actor, raw: unknown, now = new Date
     if (!itemsToSendBack(facts)) return refused(`Return ${ret.number} has no items to send back.`)
     await tx.update(returns).set({ sentBackCarrier: input.carrier, sentBackAwb: awb, sentBackAt: now, status: completed({ ...facts, sentBackAt: now }) }).where(eq(returns.id, ret.id))
     await recordAction(tx, actor, 'return.sent_back', 'return', ret.number, { order: order.number, carrier: input.carrier, awb })
-    const items = lines.filter(({ line }) => line.accepted === false).map(({ ordered }) => ordered)
+    const items = lines.filter(({ line }) => line.accepted === false).map(({ line, ordered }) => ({ ...ordered, quantity: line.receivedQuantity ?? line.quantity }))
     await sendReturnParcel(recipient(ret, order, lines), { what: 'sent-back', items, parcel: { ...parcelCourier({ carrier: input.carrier, awb }, delivery), carrier: input.carrier } }, tx)
     return { ok: true, message: `Items sent back with ${courierInSentence(input.carrier)}. ${await returnToldAfter(order, [TRACKING], [TRACKING])}` }
   })

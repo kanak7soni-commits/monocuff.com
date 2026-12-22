@@ -630,15 +630,18 @@ export interface ReturnedItem {
   name: string
   colourName: string
   size: string
+  /** How many of it, where several items are counted together. One when it is left out. */
+  quantity?: number
 }
 
 const itemInFull = (item: ReturnedItem) => piecesInSentence([lineTitle(item)])
 
 /**
  * The items for the middle of a sentence, ended with a comma for the words after them: "the Oxford Shirt in Sky,
- * size M,", "the Oxford Shirt in Sky, size M, and the Linen Shirt in White, size L,", "3 items".
+ * size M,", "the Oxford Shirt in Sky, size M, and the Linen Shirt in White, size L,", "3 items" (counted in pieces).
  */
-const itemsInFull = (items: readonly ReturnedItem[]) => (items.length > 2 ? `${items.length} items` : `${items.map(itemInFull).join(', and ')},`)
+const itemsInFull = (items: readonly ReturnedItem[]) =>
+  items.length > 2 ? `${items.reduce((sum, item) => sum + (item.quantity ?? 1), 0)} items` : `${items.map(itemInFull).join(', and ')},`
 
 export interface Received {
   returnNumber: string

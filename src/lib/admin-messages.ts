@@ -107,3 +107,6 @@ export function recipientLabel(recipient: string): string {
   const m = /^\+91(\d{5})(\d{5})$/.exec(recipient)
   return m ? `+91 ${m[1]} ${m[2]}` : recipient
 }
+
+/** "Order confirmed to +91 98200 41873": a message told apart from the others in a list, for its buttons. */
+export const messageName = (message: { template: string; recipient: string }): string => `${templateLabel(message.template)} to ${recipientLabel(message.recipient)}`

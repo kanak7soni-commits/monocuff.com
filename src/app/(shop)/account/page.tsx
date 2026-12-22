@@ -349,7 +349,8 @@ async function NoOrders() {
       </p>
       {elsewhere ? (
         <p className={styles.body}>
-          Orders placed with this {SIGN_IN_WORDS[elsewhere.placedWith]} are in another account. To see them, sign out, then sign in with the {SIGN_IN_WORDS[elsewhere.signsInWith]} of that account.
+          Orders placed with this {SIGN_IN_WORDS[elsewhere.placedWith]} are in another account.{' '}
+          {elsewhere.signsInWith ? `To see them, sign out, then sign in with the ${SIGN_IN_WORDS[elsewhere.signsInWith]} of that account.` : 'For help with them, please contact customer care.'}
         </p>
       ) : null}
       <AddOrder />

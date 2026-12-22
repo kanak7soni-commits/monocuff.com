@@ -276,10 +276,10 @@ export function ProductDetailsForm({ initial, options, slug: currentSlug, versio
           <Section title="Size and fit">
             <SizeSystemField id={id} value={sizeSystem} options={options.sizeSystems} error={e.sizeSystem} onChange={setSizeSystem} hint="Sets the size guide customers see. Edit the sizes on the product’s page." />
             <div className={styles.grid}>
-              <Field id={`${id}-fit`} label="Fit" optional hint="Shown below the sizes, for example Regular fit. We recommend your usual size. For a relaxed or oversized fit, the size finder recommends the customer’s usual size." error={e.fit}>
+              <Field id={`${id}-fit`} label="Fit" optional hint="Shown below the sizes, for example “Regular fit. We recommend your usual size.” If you describe the fit as relaxed or oversized, customers who prefer a relaxed fit are recommended their usual size, not one size larger." error={e.fit}>
                 {(f) => <Textarea {...f} name="fit" defaultValue={initial.fit} maxLength={300} rows={2} />}
               </Field>
-              <Field id={`${id}-guideNote`} label="Size guide note" optional hint="Shown in the size guide, for example About 10 cm of room at the chest. Use cm: customers who view the guide in inches see them converted." error={e.guideNote}>
+              <Field id={`${id}-guideNote`} label="Size guide note" optional hint="Shown in the size guide, for example “About 10 cm of room at the chest.” Write measurements in cm: they are converted for customers who view the guide in inches." error={e.guideNote}>
                 {(f) => <Textarea {...f} name="guideNote" defaultValue={initial.guideNote} maxLength={300} rows={2} />}
               </Field>
             </div>

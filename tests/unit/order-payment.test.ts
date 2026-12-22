@@ -87,5 +87,9 @@ describe('an order’s money, as its customer reads it', () => {
     expect(says('packed', true)).toBe(CARE)
     for (const status of ['pending_payment', 'shipped', 'out_for_delivery', 'delivered', 'cancelled'] as const) expect(says(status), status).toBeNull()
     expect(says('confirmed', false, 'replacement')).toBeNull()
+    // Packed again because its parcel came back: it was dispatched, and the page says what happens to it.
+    const back = { status: 'packed', source: 'shop', parcel: 'back' } as const
+    expect(cancelWithCare(back, null)).toBeNull()
+    expect(cancelWithCare({ ...back, parcel: null }, null)).toBe(CARE)
   })
 })

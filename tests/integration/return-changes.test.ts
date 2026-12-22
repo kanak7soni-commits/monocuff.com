@@ -185,6 +185,18 @@ describe('receiving a return', () => {
     expect(await sendBackRefused(neha, { number, carrier: 'Delhivery', awb: nextAwb() })).toMatchObject({ ok: false })
   })
 
+  it('counts the items sent back in pieces, once there are too many to name', async () => {
+    const neha = await actor('assistant')
+    const order = await delivered([{ id: (await linen('S')).id, quantity: 2 }, { id: (await linen('M')).id, quantity: 2 }, { id: (await linen('L')).id }])
+    const number = await returned(order)
+    await markPickedUp(neha, { number })
+    const lines = (await linesOf(number)).map((line) => ({ id: line.id, restock: '0', accepted: false, refusal: 'The item has been worn' }))
+    expect(lines).toHaveLength(3)
+    expect(await markReceived(neha, { number, lines })).toMatchObject({ ok: true })
+    expect(await sendBackRefused(neha, { number, carrier: 'Delhivery', awb: nextAwb() })).toMatchObject({ ok: true })
+    expect((await sent(order.email, 'return-sent-back'))[0]!.body).toContain(`We have sent 5 items from your Stitchford return ${number} back to you with Delhivery`)
+  })
+
   it('closes a return whose only item is refused once it is sent back, and one refunded from the order', async () => {
     const neha = await actor('assistant')
     const arjun = await actor('manager')

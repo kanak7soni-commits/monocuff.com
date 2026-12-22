@@ -135,7 +135,7 @@ async function OrderContent({ params }: { params: Params }) {
         mobile={mobile}
         invoice={hasItsInvoice}
         cancel={cancel}
-        cancelNote={cancelWithCare(order, cancel)}
+        cancelNote={cancelWithCare({ ...order, parcel: order.shipment?.state }, cancel)}
         refund={cancelledRefund(order, money, refundWindow)}
       />
 

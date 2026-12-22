@@ -16,7 +16,7 @@ async function shopWithEmails() {
   vi.stubEnv('MESSAGE_PROVIDER', 'resend')
   vi.stubEnv('RESEND_API_KEY', 're_test_key')
   vi.stubEnv('RESEND_API_URL', 'http://127.0.0.1:9')
-  const [{ asBrowser, jar, newBrowser }, office, { db }, schema, { getSettings }, updates, { setOrderWhatsappUpdates }, { updateDetails }, { notifyMeAction }, { trackOrder }, orders, { overviewWork }, { signInAs }, waiting, stock] = await Promise.all([
+  const [{ asBrowser, jar, newBrowser }, office, { db }, schema, { getSettings }, updates, { setOrderWhatsappUpdates }, { updateDetails, ordersInAnotherAccount }, { notifyMeAction }, { trackOrder }, orders, { overviewWork }, { signInAs }, waiting, stock] = await Promise.all([
     import('./setup'),
     import('./office-orders'),
     import('@/server/db/client'),
@@ -33,7 +33,7 @@ async function shopWithEmails() {
     import('@/server/back-in-stock'),
     import('@/server/admin/stock'),
   ])
-  return { asBrowser, jar, newBrowser, office, db, schema, getSettings, updates, setOrderWhatsappUpdates, updateDetails, notifyMeAction, trackOrder, orders, overviewWork, signInAs, waiting, stock }
+  return { asBrowser, jar, newBrowser, office, db, schema, getSettings, updates, setOrderWhatsappUpdates, updateDetails, ordersInAnotherAccount, notifyMeAction, trackOrder, orders, overviewWork, signInAs, waiting, stock }
 }
 
 let shop: Awaited<ReturnType<typeof shopWithEmails>>
@@ -73,6 +73,22 @@ describe('while only emails are sent', () => {
     expect(await updateDetails({ whatsappUpdates: true })).toMatchObject({ ok: false, message: UNAVAILABLE })
     await db.update(schema.users).set({ marketingWhatsappConsentAt: new Date() }).where(eq(schema.users.id, ananya!.id))
     expect(await updateDetails({ whatsappUpdates: false })).toMatchObject({ ok: true })
+  })
+
+  it('a customer whose orders are in an account with a mobile number alone is not told to sign in with it', async () => {
+    const { db, schema, jar, signInAs, ordersInAnotherAccount } = shop
+    const [ananya] = await db.select().from(schema.users).where(eq(schema.users.mobile, '+919820041873'))
+    // The same email address, confirmed by a code, opened an account of its own.
+    const [byEmail] = await db.insert(schema.users).values({ email: 'ananya.orders@example.in', emailVerifiedAt: new Date() }).returning({ id: schema.users.id })
+    await db.update(schema.orders).set({ email: 'ananya.orders@example.in' }).where(eq(schema.orders.number, 'SF-0322'))
+    jar.clear()
+    await signInAs(byEmail!.id)
+    expect(await ordersInAnotherAccount()).toEqual({ placedWith: 'email', signsInWith: null })
+    // Once that account has a confirmed address of its own, a code can be sent there.
+    await db.update(schema.users).set({ email: 'ananya.rao@example.in', emailVerifiedAt: new Date() }).where(eq(schema.users.id, ananya!.id))
+    expect(await ordersInAnotherAccount()).toEqual({ placedWith: 'email', signsInWith: 'email' })
+    await db.update(schema.users).set({ email: ananya!.email, emailVerifiedAt: ananya!.emailVerifiedAt }).where(eq(schema.users.id, ananya!.id))
+    await db.delete(schema.users).where(eq(schema.users.id, byEmail!.id))
   })
 
   it('the delivery code goes by email, and the order’s pages say so', async () => {

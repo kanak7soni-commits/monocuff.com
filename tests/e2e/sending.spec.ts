@@ -100,7 +100,7 @@ test('an order is confirmed by email, and staff can see that it was sent and sen
   const sms = line(office, 'SMS')
   await expect(sms).toContainText('Not sent')
   await expect(sms.getByRole('button', { name: /^Send/ })).toHaveCount(0)
-  await expect(sms.getByRole('button', { name: /^Copy ?: Order confirmed$/ })).toBeVisible()
+  await expect(sms.getByRole('button', { name: /^Copy ?: Order confirmed to \+91 / })).toBeVisible()
   await expectProfessionalCopy(office)
   await expectNoOverflow(office, 'Messages')
 

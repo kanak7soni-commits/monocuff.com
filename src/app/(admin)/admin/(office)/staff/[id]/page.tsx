@@ -155,7 +155,8 @@ async function StaffMemberOffice({ params }: { params: Params }) {
                     </span>
                     {device.current ? null : (
                       <ConfirmDialog
-                        trigger={{ label: 'Sign out', variant: 'text', hiddenText: ` of ${device.browser}` }}
+                        // Two devices often have the same browser, so the button gives the time as well.
+                        trigger={{ label: 'Sign out', variant: 'text', hiddenText: ` of ${device.browser}, last used ${inSentence(formatStamp(device.lastSeenAt, now))}` }}
                         title={`Sign out of ${device.browser}?`}
                         confirmLabel="Sign out"
                         pendingLabel="Signing out"

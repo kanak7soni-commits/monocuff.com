@@ -403,6 +403,8 @@ another category.
 - An order placed without signing in, in another browser, is added in the account with its order number, when
   its mobile number or email address is one that signs the customer in. Every refusal reads the same, and
   tries are limited as in Track an order.
+- A customer without orders, whose number or address is on orders of another account, is told that they are
+  there and how that account signs in; while no code can be sent to it, to contact customer care.
 - Signing in ends every code sent to that number or address before it.
 - The number or address that signs in is shown in the account's details and changed by customer care.
 

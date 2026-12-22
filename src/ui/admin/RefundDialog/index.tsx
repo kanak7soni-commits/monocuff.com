@@ -40,7 +40,7 @@ export interface RefundDialogProps {
   byHand?: 'transfer' | 'cash' | null
   /** Why the refund is given (an order's refund); left out for a return. */
   reasons?: readonly { value: string; label: string }[]
-  /** What follows from the refund, above the fields, after how it is made: "The return is then marked as refunded." */
+  /** What follows from the refund, above the fields, after how it is made: "The return will be marked as refunded." */
   intro?: string
   /** The refund of a return: the order's fees, the customer's courier charge, and why the amount is lower. */
   forReturn?: RefundOfReturn

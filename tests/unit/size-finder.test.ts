@@ -131,6 +131,9 @@ describe('a product’s note in the size guide', () => {
     expect(noteInUnit('About 10 cm of room at the chest.', 'in')).toBe('About 4 inches of room at the chest.')
     expect(noteInUnit('A hem 2.5cm longer at the back, and 5–9 cm of room.', 'in')).toBe('A hem 1 inch longer at the back, and 2–3½ inches of room.')
     expect(noteInUnit('Between 5 and 9 cm of room.', 'in')).toBe('Between 2 and 3½ inches of room.')
+    // Up to an inch, it is an inch.
+    expect(noteInUnit('Cut 1 to 2 cm longer at the back.', 'in')).toBe('Cut ½ to 1 inch longer at the back.')
+    expect(noteInUnit('A hem 1 cm longer.', 'in')).toBe('A hem ½ inch longer.')
     for (const note of ['About 4 inches (10 cm) of room.', 'About 10 cm (4 in) of room.', 'Regular fit. We recommend your usual size.']) expect(noteInUnit(note, 'in')).toBe(note)
   })
 })

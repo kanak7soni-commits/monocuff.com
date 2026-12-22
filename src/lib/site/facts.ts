@@ -49,6 +49,8 @@ export interface FactDefinition {
   pickup?: boolean
   /** Its setting may be left empty: offered in the facts menu only once it has a value. */
   whenSet?: boolean
+  /** Written for the middle of a sentence ("every day, 9 am to 8 pm IST"): it takes a capital where it opens one. */
+  phrase?: boolean
   /**
    * May be written inside a link's address (`addressFactsProblem`): `href`, an address of its own
    * worked out from a checked setting ({{phoneHref}}, {{whatsappHref}}); `mailto`, a checked email
@@ -173,7 +175,7 @@ export const FACTS = [
   { name: 'whatsappHref', label: 'WhatsApp link address', description: 'The address to use in a link that opens a WhatsApp chat, for example [Chat with us](…).', group: 'Contact', address: 'href', whatsapp: true, compute: (s) => whatsappHref(whatsappNumber(s.contact)) },
   { name: 'email', label: 'Email address', description: 'The customer care email address, as text.', group: 'Contact', address: 'mailto', compute: (s) => s.contact.clientServices.email },
   { name: 'emailLink', label: 'Email link', description: 'The customer care email address, as a link that opens a new email.', group: 'Contact', link: true, compute: (s) => mailLink(s.contact.clientServices.email) },
-  { name: 'hours', label: 'Opening hours', description: 'When customer care is available, for example Monday to Saturday, 10 am to 7 pm IST.', group: 'Contact', compute: (s) => hoursInSentence(s.contact.clientServices.hours) },
+  { name: 'hours', label: 'Opening hours', description: 'When customer care is available, for example Monday to Saturday, 10 am to 7 pm IST.', group: 'Contact', phrase: true, compute: (s) => hoursInSentence(s.contact.clientServices.hours) },
   { name: 'grievanceName', label: 'Grievance Officer', description: 'The Grievance Officer’s name.', group: 'Contact', compute: (s) => s.contact.grievanceOfficer.name },
   { name: 'grievanceEmailLink', label: 'Grievance Officer’s email link', description: 'The Grievance Officer’s email address, as a link that opens a new email.', group: 'Contact', link: true, compute: (s) => mailLink(s.contact.grievanceOfficer.email) },
   { name: 'grievancePhoneLink', label: 'Grievance Officer’s telephone link', description: 'The Grievance Officer’s telephone number, as a link that starts a call.', group: 'Contact', link: true, compute: (s) => `[${s.contact.grievanceOfficer.phone}](${telHref(s.contact.grievanceOfficer.phone)})` },
@@ -329,10 +331,18 @@ export const startingFacts: FactValues = factValues(startingSettings)
 /** A fact in text: {{returnDays}} (spaces inside the braces are allowed). */
 const TOKEN = /\{\{\s*([a-zA-Z][a-zA-Z0-9]*)\s*\}\}/g
 
+/** The facts written for the middle of a sentence, and where a text or a sentence of it begins (in bold or italics too). */
+const PHRASES = new Set<string>(FACTS.filter((f) => (f as FactDefinition).phrase).map((f) => f.name))
+const OPENS = /(?:^|[.!?]\s+|\n)[*_]*$/
+
 /** The text with each fact replaced by its value. A name that is not a fact is left as written. */
 export function withFacts(text: string, values: FactValues): string {
   if (!text.includes('{{')) return text
-  return text.replace(TOKEN, (token, name: string) => (isFactName(name) ? values[name] : token))
+  return text.replace(TOKEN, (token, name: string, at: number) => {
+    if (!isFactName(name)) return token
+    const value = values[name]
+    return PHRASES.has(name) && OPENS.test(text.slice(0, at)) ? value.charAt(0).toUpperCase() + value.slice(1) : value
+  })
 }
 
 /** Every string in a document (objects and arrays, however deep) with its facts replaced. */
