@@ -56,7 +56,7 @@ async function Wording() {
         {hasDraft ? (
           <Notice tone="info" title={scheduledAt ? 'Scheduled changes.' : 'Unpublished changes.'}>
             {state} {waiting.length ? `Changed: ${waiting.map(messagePartLabel).join(', ')}.` : 'The draft matches the published version.'}
-            {readOnly ? null : ' Open one of them to publish or discard the draft.'}
+            {readOnly ? null : ' To publish or discard the draft, open any message.'}
           </Notice>
         ) : null}
         <nav aria-label="On this screen">

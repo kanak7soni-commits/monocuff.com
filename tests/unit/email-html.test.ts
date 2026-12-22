@@ -60,6 +60,12 @@ describe('an email laid out', () => {
     expect(html).toMatch(/border-top:1px solid #d0d6d2;border-bottom:1px solid #d0d6d2;"><p style="[^"]*font-weight:600;">GST tax invoice/)
   })
 
+  it('keeps the lines of any other paragraph as they were typed, such as closing words of two lines', () => {
+    const closed = emailHtml({ subject: 'Test', text: 'Your order is on its way.\n\nWith thanks,\nStitchford', look })
+    expect(closed).toMatch(/<p style="margin:0 0 18px;[^"]*">With thanks,<br>Stitchford<\/p>/)
+    expect(closed).not.toContain('border-top:1px solid #d0d6d2;border-bottom')
+  })
+
   it('reads with its picture blocked: the wordmark’s words stand in for it', () => {
     expect(html).toMatch(/<img src="https:\/\/www\.stitchford\.com\/images\/brand\/wordmark-email\.png" width="138" height="24" alt="stitchford"/)
     const plain = emailHtml({ subject: 'Test', text: 'A line.', look: { ...look, picture: null, wordmark: 'Loom & Thread' } })

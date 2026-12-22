@@ -229,7 +229,7 @@ test('a message that could not be sent is listed on the Overview', async ({ page
 
 test('the owner sees which providers are connected and tests the email', async ({ page }) => {
   await openOffice(page, '/admin/messages/providers')
-  await expect(main(page)).toContainText('Sent by Resend from orders@stitchford.com. Replies go to care@stitchford.com.')
+  await expect(main(page)).toContainText('Sent by Resend from Stitchford, orders@stitchford.com. Replies go to care@stitchford.com.')
   await expect(main(page)).toContainText('Until it is connected, customers sign in with a code sent to their email address, and order updates are sent by email only.')
   await expect(page.getByRole('heading', { name: 'How to connect email' })).toHaveCount(0)
   await expectProfessionalCopy(page)

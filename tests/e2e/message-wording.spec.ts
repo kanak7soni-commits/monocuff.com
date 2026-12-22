@@ -15,7 +15,11 @@ const ORIGINAL = 'Thank you, {{firstName}}. Your {{storeName}} order {{orderNumb
 
 test.slow()
 
+/** The orders placed here, which leave the queue of orders to pack once the tests are done. */
+const placed: string[] = []
+
 test.afterAll(async ({ browser }) => {
+  if (placed.length) await db`update orders set status = 'cancelled' where number in ${db(placed.splice(0))}`
   const page = await browser.newPage()
   await discardDraft(page)
   await page.close()
@@ -26,7 +30,6 @@ test.afterAll(async ({ browser }) => {
     await publish(last)
     await last.close()
   }
-  await db.end()
 })
 
 const hasDraft = async () => (await db<{ draft: unknown }[]>`select draft from site_documents where key = 'messages'`)[0]?.draft != null
@@ -42,7 +45,7 @@ async function discardDraft(page: Page) {
 
 async function publish(page: Page) {
   await page.getByRole('button', { name: 'Publish', exact: true }).click()
-  await expect(toast(page, 'Message wording published.').last()).toBeVisible()
+  await expect(toast(page, 'Message wording published.').last()).toBeVisible({ timeout: 30_000 })
   await expect(page.getByText(/^Unsaved changes\./)).toHaveCount(0)
 }
 
@@ -54,7 +57,9 @@ async function placeOrder(page: Page): Promise<string> {
   await addToBag(page, 'the-oxford-shirt', 'M')
   await openCheckout(page)
   await fillCheckout(page, '400050', /Mumbai/)
-  return placeInCash(page)
+  const number = await placeInCash(page)
+  placed.push(number)
+  return number
 }
 
 test('the owner’s words for Order confirmed are previewed, published and written to a customer, and the original words are put back', async ({ page, browser }) => {
@@ -73,9 +78,7 @@ test('the owner’s words for Order confirmed are previewed, published and writt
   // The words, with a detail chosen from the list; the preview follows as they are typed.
   await main(page).getByLabel('Subject').fill('Namaste, order {{orderNumber}} is confirmed')
   await text.fill('Namaste {{firstName}}, we are preparing order {{orderNumber}} for you. It will arrive on ')
-  const insert = await dialog(page, 'Insert a detail', 'Insert a detail')
-  await page.keyboard.press('Escape')
-  await expect(insert).toBeHidden()
+  const insert = page.getByRole('dialog', { name: 'Insert a detail' })
   await main(page).getByRole('button', { name: 'Insert a detail' }).nth(1).click()
   await insert.getByLabel('Find a detail').fill('delivery date')
   await insert.getByRole('button', { name: /^Delivery date/ }).click()

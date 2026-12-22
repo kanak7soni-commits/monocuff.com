@@ -440,6 +440,9 @@ Track an order read the order at request time and show the new state on their ne
   before keep that refund (`return_lines.refund_id`), the return is received again and
   `returns.refund_amount` is only what is still due, the return fee never taken twice; once paid it holds
   both refunds.
+- **The words of the messages** are the owner's: Messages, Wording (`/admin/messages/wording`, a page for each
+  message and one for the sender and closing words; `content.view` to read, `content.edit` to change). How
+  they are kept and checked is in src/server/site/README.md, "The words of the messages".
 - **Refunds** (`refunds.ts`, sums in src/lib/refunds.ts): recorded against one payment, never more
   than that payment took less its refunds, nor than the order's paid less refunded, nor (a return)
   than the items sent back for a refund. A return refunds the items accepted, less the order's return

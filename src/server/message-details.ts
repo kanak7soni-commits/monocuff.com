@@ -3,6 +3,7 @@ import 'server-only'
 import type { CancelReason } from '@/lib/admin-orders'
 import { courierInSentence, usualCourier, withCourier, type ParcelCourier } from '@/lib/courier'
 import { labelInSentence } from '@/lib/discounts'
+import { INVOICE_OPENS } from '@/lib/email-html'
 import { amountInWords, type SellerSnapshot } from '@/lib/invoice'
 import { absoluteUrl } from '@/lib/metadata'
 import { formatINR, type Paise } from '@/lib/money'
@@ -295,7 +296,7 @@ export function invoiceText(invoice: InvoiceForMessage): string {
     ? `IGST ${formatInvoiceAmount(invoice.totals.igst)}`
     : `CGST ${formatInvoiceAmount(invoice.totals.cgst)} and SGST ${formatInvoiceAmount(invoice.totals.sgst)}`
   return [
-    `GST tax invoice ${invoice.number}, dated ${invoice.date}`,
+    `${INVOICE_OPENS} ${invoice.number}, dated ${invoice.date}`,
     `Sold by ${invoice.seller.legalName}, ${invoice.seller.registeredOffice}. GSTIN ${invoice.seller.gstin}.${invoice.seller.cin ? ` CIN ${invoice.seller.cin}.` : ''}`,
     `Billed to ${invoice.billedTo}${invoice.gstin ? `, GSTIN ${invoice.gstin}` : ''}. Place of supply: ${invoice.placeOfSupply}.`,
     ...rows,
