@@ -410,14 +410,9 @@
 }
 
 /* An open section's own actions, after its fields. */
-.moveTo,
 .bodyActions {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
-  gap: var(--s-2) var(--s-3);
-}
-
-.bodyActions {
   align-items: flex-start;
+  gap: var(--s-2) var(--s-3);
 }

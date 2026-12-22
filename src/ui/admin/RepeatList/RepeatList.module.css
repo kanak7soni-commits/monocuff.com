@@ -100,6 +100,13 @@
   transform: rotate(180deg);
 }
 
+/* The position chosen for a row, under its buttons. */
+.place {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: var(--s-3);
+}
+
 .fields {
   display: grid;
   gap: var(--s-3);

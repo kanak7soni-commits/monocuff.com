@@ -153,8 +153,8 @@ export async function pickedSlugs(slug: string, on: Tx | typeof db = db): Promis
 
 export type Direction = 'first' | 'up' | 'down'
 
-/** Moves a product first, up or down among a collection's products. */
-export async function moveProductInCollection(actor: Actor, slug: string, productSlug: string, direction: Direction): Promise<SiteResult> {
+/** Moves a product first, up or down among a collection's products, or to a position in it, counted from 1. */
+export async function moveProductInCollection(actor: Actor, slug: string, productSlug: string, place: Direction | number): Promise<SiteResult> {
   const denied = permitted(actor)
   if (denied) return denied
   const result = await db.transaction(async (tx): Promise<SiteResult> => {
@@ -166,8 +166,8 @@ export async function moveProductInCollection(actor: Actor, slug: string, produc
     if (kind === 'picked') return refused(GONE_MESSAGE)
     const at = slugs.indexOf(productSlug)
     if (!product || at < 0) return refused('This product is no longer in this collection. Please reload the page.')
-    const to = direction === 'first' ? 0 : direction === 'up' ? at - 1 : at + 1
-    if (to < 0 || to >= slugs.length || to === at) return { ok: true, version: 1, message: `${product.name} is already ${direction === 'down' ? 'last' : 'first'}.` }
+    const to = typeof place === 'number' ? Math.min(place, slugs.length) - 1 : place === 'first' ? 0 : place === 'up' ? at - 1 : at + 1
+    if (to < 0 || to >= slugs.length || to === at) return { ok: true, version: 1, message: `${product.name} is already ${typeof place === 'number' ? `in position ${at + 1} of ${slugs.length}` : place === 'down' ? 'last' : 'first'}.` }
     const order = [...slugs]
     order.splice(at, 1)
     order.splice(to, 0, productSlug)

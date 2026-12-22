@@ -5,11 +5,12 @@ import { closeDb, expectNoOverflow, expectProfessionalCopy, interactive, restore
 
 /*
  * What the owner decides about the range, at 1440 px (desktop) and 390 px (phone): a collection picked
- * by hand, the order of a collection's products, New in and the Fabrics section taken off the shop, All
- * products shown without a menu link, a collection's opening order and filters, a name put back from the
- * History with its links, the menu in the categories' order, a size chart for another garment, a sale on
- * several products, reviews not shown, and prices and stock from a spreadsheet. Each is changed in the
- * office, seen in the shop at once, and put back through the office.
+ * by hand, the order of a collection's products (one first, one straight to a position), New in and the
+ * Fabrics section taken off the shop, All products shown without a menu link, a collection's opening
+ * order and filters, a name put back from the History with its links, the menu in the categories'
+ * order, a size chart for another garment, a sale on several products, reviews not shown, and prices
+ * and stock from a spreadsheet. Each is changed in the office, seen in the shop at once, and put back
+ * through the office.
  */
 
 test.setTimeout(120_000)
@@ -151,6 +152,30 @@ test('the order of a collection’s products: moved in the office, the same in t
     await expect(toast(page, `${name} moved to position 1 of ${before.length}.`).last()).toBeVisible()
   }
   expect(await shown(shop, '/men/formal-shirts')).toEqual(before)
+  await shop.close()
+})
+
+test('a product moved straight to a position in All products, seen in its category, and moved back', async ({ page, browser }) => {
+  const shop = await visitor(browser, page)
+  const before = await shown(shop, '/men/linen-shirts')
+  const last = before.at(-1)!
+  await openOffice(page, '/admin/site/collections/men/all')
+  const opens = page.getByRole('button', { name: `Move ${last} to a position` })
+  const move = async (position: number) => {
+    await opens.click()
+    const place = main(page).getByLabel('Move to position')
+    await expect(place).toBeFocused()
+    await place.selectOption(String(position - 1))
+    await main(page).getByRole('button', { name: `Move ${last}`, exact: true }).click()
+    await expect(toast(page, new RegExp(`^${last} moved to position ${position} of \\d+\\.$`)).last()).toBeVisible()
+    await expect(place).toHaveCount(0)
+    await expect(opens).toBeFocused()
+  }
+  const place = Number(await page.getByRole('row').evaluateAll((rows, name) => rows.findIndex((row) => row.textContent?.includes(name)), last))
+  await move(1)
+  expect(await shown(shop, '/men/linen-shirts')).toEqual([last, ...before.slice(0, -1)])
+  await move(place)
+  expect(await shown(shop, '/men/linen-shirts')).toEqual(before)
   await shop.close()
 })
 

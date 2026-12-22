@@ -101,6 +101,21 @@ describe('the order of a collection’s products', () => {
     expect(await db.select().from(staffActions).where(eq(staffActions.action, 'category.products_reordered'))).toHaveLength(3)
   })
 
+  it('moves a product straight to a position, counted from 1 and held within the list', async () => {
+    const start = await order('all')
+    const to = (product: string, position: string) => act(moveProductAction, { slug: 'all', product, direction: 'to', position })
+    expect(await to(start[8]!, '3')).toMatchObject({ ok: true, message: expect.stringContaining(`moved to position 3 of ${start.length}.`) })
+    expect(await order('all')).toEqual([...start.slice(0, 2), start[8], ...start.slice(2, 8), ...start.slice(9)])
+    expect(await to(start[8]!, '3')).toMatchObject({ ok: true, message: expect.stringContaining(`is already in position 3 of ${start.length}.`) })
+    expect(await to(start[8]!, '9')).toMatchObject({ ok: true })
+    expect(await order('all')).toEqual(start)
+    // Others left the collection since the page was opened: the last position there is.
+    expect(await to(start[0]!, '500')).toMatchObject({ ok: true, message: expect.stringContaining(`moved to position ${start.length} of ${start.length}.`) })
+    expect(await to(start[0]!, '1')).toMatchObject({ ok: true })
+    for (const position of ['0', '-1', '1.5', 'first', '']) expect(await to(start[1]!, position)).toMatchObject({ ok: false })
+    expect(await order('all')).toEqual(start)
+  })
+
   it('refuses a product of another collection, and anyone who may not change the shop', async () => {
     expect(await move('oxford-shirts', 'the-linen-shirt', 'first')).toMatchObject({ ok: false })
     expect(await act(moveProductAction, { slug: 'oxford-shirts', product: 'the-oxford-shirt', direction: 'first' }, 'assistant')).toMatchObject({ ok: false })

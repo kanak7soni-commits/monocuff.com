@@ -134,6 +134,7 @@ export function ProductPicker({ legend, hint, value, onChange, min = 0, max = 12
         min={min}
         max={max}
         error={error}
+        positions
         empty="No products added yet."
         render={(product, index) => (
           <div className={styles.product}>

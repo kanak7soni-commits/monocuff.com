@@ -1,0 +1,7 @@
+/* The choice of a place and its button, on one line. */
+.moveTo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--s-2) var(--s-3);
+}

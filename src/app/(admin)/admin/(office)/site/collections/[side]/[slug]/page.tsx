@@ -84,7 +84,7 @@ async function Screen({ params }: { params: Params }) {
       {kind === 'picked' ? (
         <PickedProducts key={order.slugs.join()} slug={slug} name={data.collection.name} products={products} opensWith={data.document.published.sorts?.[data.collection.key]} canEdit={canEdit} />
       ) : (
-        <CollectionProducts slug={slug} name={data.collection.name} order={order} opensWith={data.document.published.sorts?.[data.collection.key]} products={products} canEdit={canEdit} />
+        <CollectionProducts slug={slug} name={data.collection.name} order={order} opensWith={data.document.published.sorts?.[data.collection.key]} products={products} canEdit={canEdit} canRemove={can(staff.role, 'products.edit')} />
       )}
       {/* Its own block, so Save draft and Publish stay in view with the words they save, not with the products above. */}
       <div>
