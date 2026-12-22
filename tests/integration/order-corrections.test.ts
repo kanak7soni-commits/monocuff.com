@@ -3,23 +3,25 @@ import { execSync } from 'node:child_process'
 import { eq } from 'drizzle-orm'
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { jar } from './setup'
-import { actor, nextAwb, orderOf, packAndShip, place, sent, setStock, stockOf, variant, type Placed } from './office-orders'
+import { actor, deliver, nextAwb, orderOf, packAndShip, place, sent, setStock, stockOf, variant, type Placed } from './office-orders'
 import { asSeen } from '@/lib/admin-products'
 import { istDateValue } from '@/lib/admin-orders'
 import { addDays } from '@/lib/dates'
 import { billingShown, detailsSeen, itemSeen, itemsSeen } from '@/lib/order-changes'
 import { listActions } from '@/server/admin/audit'
 import { createOrder } from '@/server/admin/new-order'
-import { cancelItem, changeItemSize, correctOrder } from '@/server/admin/order-changes'
-import { changeParcel, markReturnedToUs, recordAttempt, reportLost } from '@/server/admin/order-parcels'
+import { cancelItem, changeItemSize, correctOrder, holdOrder, releaseHold } from '@/server/admin/order-changes'
+import { changeParcel, markReturnedToUs, recordAttempt, removeTrackingUpdate, reportLost, undoDelivered } from '@/server/admin/order-parcels'
 import { addTrackingEvent, cancelOrder, markPacked, shipOrder } from '@/server/admin/orders'
 import { dispatchMany } from '@/server/admin/orders-together'
+import { issueRefund } from '@/server/admin/refunds'
 import { db } from '@/server/db/client'
 import { orderLines, rateLimitHits, refunds, shipments } from '@/server/db/schema'
 
 /*
  * Two members of staff at one order: a page opened before the other's change never puts the old
- * values back, takes an item away twice, or rewrites a GST invoice the customer has been sent.
+ * values back, takes an item away twice, or rewrites a GST invoice the customer has been sent. And a
+ * step recorded by mistake, taken back: the order is again what it was before it.
  */
 
 beforeAll(() => {
@@ -231,5 +233,97 @@ describe('an order whose GST invoice has been sent', () => {
     if (!free.ok) throw new Error(free.message)
     await sentAndBack({ ...order, number: free.number! })
     expect(await correctOrder(arjun, await details(free.number!, { billingName: 'Iyer Textiles' }))).toMatchObject({ ok: true })
+  })
+})
+
+describe('an update or a step recorded by mistake', () => {
+  /** Dispatched to arrive in three days, with the assistant to record what follows. */
+  async function onItsWay(lines: { id: number; quantity?: number }[]) {
+    const order = await place(lines)
+    await packAndShip(order.number, nextAwb())
+    return order
+  }
+  const removeLatest = async (order: Placed) => {
+    const last = (await parcelOf(order.id)).events.at(-1)!
+    return removeTrackingUpdate(await actor('assistant'), { number: order.number, at: last.at, label: last.label, reason: 'Wrong order' })
+  }
+
+  it('leaves a parcel coming back on its way back, whichever later update or step is taken back', async () => {
+    const order = await onItsWay([{ id: (await shirt('M')).id }])
+    const neha = await actor('assistant')
+    const arjun = await actor('manager')
+    await recordAttempt(neha, { number: order.number, reason: 'refused', next: 'back' })
+    await addTrackingEvent(neha, { number: order.number, kind: 'in_transit', place: 'Bhiwandi hub' })
+    await markReturnedToUs(neha, { number: order.number })
+    expect(await removeLatest(order)).toMatchObject({ ok: true })
+    expect([(await orderOf(order.number)).status, (await parcelOf(order.id)).state]).toEqual(['shipped', 'coming_back'])
+    // Marked as delivered by mistake, and undone.
+    await deliver(order.number)
+    expect(await undoDelivered(arjun, { number: order.number, reason: 'Wrong order' })).toMatchObject({ ok: true })
+    expect([(await orderOf(order.number)).status, (await parcelOf(order.id)).state]).toEqual(['shipped', 'coming_back'])
+    // The courier tries again after all: from then on it is on its way to the customer.
+    await recordAttempt(neha, { number: order.number, reason: 'no_one', next: 'again' })
+    await addTrackingEvent(neha, { number: order.number, kind: 'in_transit', place: 'Pune hub' })
+    expect(await removeLatest(order)).toMatchObject({ ok: true })
+    expect((await parcelOf(order.id)).state).toBe('with_courier')
+    expect(await removeLatest(order)).toMatchObject({ ok: true })
+    expect((await parcelOf(order.id)).state).toBe('coming_back')
+  })
+
+  it('puts back the delivery date the update moved, unless it has been changed since', async () => {
+    const order = await onItsWay([{ id: (await shirt('M')).id }])
+    const neha = await actor('assistant')
+    const first = (await orderOf(order.number)).estimatedDelivery
+    const due = async () => (await orderOf(order.number)).estimatedDelivery
+    await recordAttempt(neha, { number: order.number, reason: 'no_one', next: 'again', arrives: inDays(8) })
+    await addTrackingEvent(neha, { number: order.number, kind: 'in_transit', place: 'Pune hub', arrives: inDays(10) })
+    expect(await due()).toBe(inDays(10))
+    expect(await removeLatest(order)).toMatchObject({ ok: true, message: expect.stringMatching(/ The delivery date is \w+day \d+ \w+ again\.$/) })
+    expect(await due()).toBe(inDays(8))
+    expect(await removeLatest(order)).toMatchObject({ ok: true })
+    expect(await due()).toBe(first)
+    expect((await listActions({ entity: 'order', entityId: order.number }))[0]).toMatchObject({ action: 'order.tracking_removed', detail: { arrives: first } })
+    // An update that moved no date moves none back.
+    await addTrackingEvent(neha, { number: order.number, kind: 'in_transit', place: 'Pune hub' })
+    expect((await removeLatest(order)).message).not.toContain('delivery date')
+
+    // Given a third date meanwhile, the order keeps it.
+    await recordAttempt(neha, { number: order.number, reason: 'no_one', next: 'again', arrives: inDays(8) })
+    await markReturnedToUs(neha, { number: order.number })
+    expect(await correctOrder(await actor('manager'), await details(order.number, { arrives: inDays(9) }))).toMatchObject({ ok: true })
+    expect(await removeLatest(order)).toMatchObject({ ok: true })
+    expect(await removeLatest(order)).toMatchObject({ ok: true })
+    expect(await due()).toBe(inDays(9))
+  })
+
+  it('never sends an order on hold on its way: Returned to us stays until it is released', async () => {
+    const order = await onItsWay([{ id: (await shirt('M')).id }])
+    const neha = await actor('assistant')
+    await markReturnedToUs(neha, { number: order.number })
+    expect(await holdOrder(neha, { number: order.number, reason: 'Customer is confirming the address' })).toMatchObject({ ok: true })
+    expect(await removeLatest(order)).toEqual({ ok: false, message: `Order ${order.number} is on hold (Customer is confirming the address). Release it first.` })
+    expect([(await orderOf(order.number)).status, (await parcelOf(order.id)).state]).toEqual(['packed', 'back'])
+    await releaseHold(neha, { number: order.number })
+    expect(await removeLatest(order)).toMatchObject({ ok: true })
+    expect([(await orderOf(order.number)).status, (await parcelOf(order.id)).state]).toEqual(['shipped', 'with_courier'])
+  })
+
+  it('undoes Delivered whatever was refunded before the delivery, and not once a refund follows it', async () => {
+    const m = await shirt('M')
+    const order = await place([{ id: m.id, quantity: 2 }])
+    const arjun = await actor('manager')
+    const line = (await linesOf(order.id))[0]!
+    expect(await cancelItem(arjun, { number: order.number, line: line.id, quantity: '1', reason: 'customer', restock: 'on' })).toMatchObject({ ok: true })
+    expect(await refundsOf(order.id)).toHaveLength(1)
+    await packAndShip(order.number, nextAwb())
+    await deliver(order.number)
+    expect(await undoDelivered(arjun, { number: order.number, reason: 'Wrong order' })).toMatchObject({ ok: true })
+    expect((await orderOf(order.number)).status).toBe('shipped')
+    await deliver(order.number)
+    expect(await issueRefund(arjun, { number: order.number, amount: '100', reason: 'goodwill', method: 'original' })).toMatchObject({ ok: true })
+    expect(await undoDelivered(arjun, { number: order.number, reason: 'Wrong order' })).toEqual({
+      ok: false,
+      message: `A refund has been recorded on order ${order.number} since it was marked as delivered, so its delivery cannot be undone.`,
+    })
   })
 })

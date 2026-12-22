@@ -250,6 +250,13 @@
   margin-top: var(--s-5);
 }
 
+/* Why a step staff may look for is not among them. */
+.why {
+  margin-top: var(--s-3);
+  font-size: var(--fs-small);
+  color: var(--ink-muted);
+}
+
 .itemSteps {
   display: flex;
   flex-wrap: wrap;

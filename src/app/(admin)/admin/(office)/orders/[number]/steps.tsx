@@ -37,12 +37,11 @@ import { COLLECTED_AS, hasInvoice, hrefForOrders, OFFICE_PAYMENTS } from '@/lib/
 import { itemSeen, itemsSeen } from '@/lib/order-changes'
 import { arrivalLabel } from '@/lib/order-summary'
 import { isDispatched } from '@/lib/order-status'
-import { ATTEMPT_REASONS, removableScan } from '@/lib/parcels'
+import { ATTEMPT_REASONS, dateToPutBack, deliveryStays, removableScan } from '@/lib/parcels'
 import { listed } from '@/lib/pay-methods'
 import { rupeesInput } from '@/lib/refunds'
 import type { ByMobile } from '@/lib/updates'
 import type { OrderDetail } from '@/server/admin/orders'
-import { UNDO_DELIVERED_HOURS } from '@/server/admin/order-parcels'
 import type { OfficeItem } from '@/server/admin/order-items'
 import { can, type StaffRole } from '@/server/admin/permissions'
 import { paymentRefundDue, paymentTook, refundsBack } from '@/server/admin/refunds'
@@ -206,7 +205,7 @@ export async function OrderActions({ detail, role, now }: { detail: OrderDetail;
             action={addTrackingAction}
             fields={[
               { name: 'kind', label: 'Status', kind: 'select', options: TRACKING_KINDS, defaultValue: 'in_transit' },
-              { name: 'place', label: 'Location', optional: true, hint: `As shown in the courier’s tracking. If left blank when out for delivery, ${order.shippingAddress.city} is shown.`, maxLength: 80 },
+              { name: 'place', label: 'Location', hint: `As shown in the courier’s tracking. For Out for delivery it can be left blank: ${order.shippingAddress.city} is then shown.`, maxLength: 80 },
               { name: 'at', label: 'Date and time', kind: 'datetime-local', optional: true, hint: 'Leave blank to use the current time.' },
               { name: 'arrives', label: 'New delivery date', kind: 'date', optional: true, hint: 'Enter only if the date has changed. A message is queued for the customer.' },
             ]}
@@ -326,9 +325,21 @@ export async function DeliverySteps({ detail, role, now }: { detail: OrderDetail
   const onItsWay = canMarkDelivered(order.status) && shipment !== null
   const back = order.status === 'packed' && shipment?.state === 'back'
   const last = shipment && (onItsWay || back) ? removableScan(shipment.events) : null
-  const deliveredAt = detail.history.find((h) => h.action === 'order.delivered')?.createdAt
-  const canUndoDelivered =
-    order.status === 'delivered' && shipment && deliveredAt && now.getTime() - deliveredAt.getTime() < UNDO_DELIVERED_HOURS * 3_600_000 && can(role, 'orders.edit') && !detail.refunds.length
+  const dateBack = last ? dateToPutBack(last, order.estimatedDelivery) : null
+  // One handed over at a stall never had a parcel.
+  const delivered = order.status === 'delivered' && shipment !== null && can(role, 'orders.edit')
+  const stays = delivered
+    ? deliveryStays(
+        {
+          number: n,
+          markedAt: detail.history.find((h) => h.action === 'order.delivered')?.createdAt ?? null,
+          refundedAt: detail.refunds.map((r) => r.createdAt),
+          returnNumber: detail.returns.find((r) => r.status !== 'cancelled')?.number ?? null,
+          courierPaid: detail.courierPayment !== null,
+        },
+        now,
+      )
+    : null
   const today = istDateValue(now)
   // A courier since switched off in Settings is still the one this parcel is with.
   const options = [...new Set([...(shipment ? [shipment.carrier] : []), ...carriers(couriers)])]
@@ -415,7 +426,7 @@ export async function DeliverySteps({ detail, role, now }: { detail: OrderDetail
         ]}
       />
     ) : null,
-    last && can(role, 'orders.fulfil') ? (
+    last && !order.heldAt && can(role, 'orders.fulfil') ? (
       <ConfirmDialog
         key="scan"
         trigger={{ label: 'Remove latest update', variant: 'secondary' }}
@@ -428,7 +439,8 @@ export async function DeliverySteps({ detail, role, now }: { detail: OrderDetail
       >
         <p>
           “{last.label}
-          {last.location ? `, ${last.location}` : ''}” is removed from the customer’s order tracking. Messages already sent are not withdrawn.
+          {last.location ? `, ${last.location}` : ''}” is removed from the customer’s order tracking.
+          {dateBack ? ` The delivery date is ${arrivalLabel(dateBack)} again.` : ''} Messages already sent are not withdrawn.
         </p>
       </ConfirmDialog>
     ) : null,
@@ -446,7 +458,7 @@ export async function DeliverySteps({ detail, role, now }: { detail: OrderDetail
         <p>No message is sent to the customer.</p>
       </ConfirmDialog>
     ) : null,
-    canUndoDelivered ? (
+    delivered && !stays ? (
       <ConfirmDialog
         key="delivered"
         trigger={{ label: 'Undo Delivered', variant: 'secondary' }}
@@ -468,7 +480,13 @@ export async function DeliverySteps({ detail, role, now }: { detail: OrderDetail
       </Button>
     ) : null,
   ].filter((s) => s !== null)
-  return steps.length ? <div className={styles.steps}>{steps}</div> : null
+  const why = stays ?? (last && order.heldAt && can(role, 'orders.fulfil') ? `The latest update cannot be removed while order ${n} is on hold.` : null)
+  return steps.length || why ? (
+    <>
+      {steps.length ? <div className={styles.steps}>{steps}</div> : null}
+      {why ? <p className={styles.why}>{why}</p> : null}
+    </>
+  ) : null
 }
 
 /* ───────────────────────── An item ───────────────────────── */

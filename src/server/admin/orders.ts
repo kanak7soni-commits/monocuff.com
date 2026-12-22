@@ -717,10 +717,12 @@ export async function addTrackingEvent(actor: Actor, raw: unknown, now = new Dat
     if (!stamp.ok) return stamp.result
 
     const city = order.shippingAddress.city
-    const event: TrackingEvent =
-      input.kind === 'out_for_delivery'
-        ? { at: stamp.at.toISOString(), label: 'Out for delivery', location: input.place || city }
-        : { at: stamp.at.toISOString(), label: 'In transit', location: input.place! }
+    const moved = input.arrives && input.arrives !== order.estimatedDelivery ? input.arrives : null
+    const event: TrackingEvent = {
+      at: stamp.at.toISOString(),
+      ...(input.kind === 'out_for_delivery' ? { label: 'Out for delivery', location: input.place || city } : { label: 'In transit', location: input.place! }),
+      ...(moved ? { moved: { from: order.estimatedDelivery, to: moved } } : {}),
+    }
     await tx
       .update(shipments)
       // Out for delivery again: the parcel is not coming back after all.
@@ -728,7 +730,6 @@ export async function addTrackingEvent(actor: Actor, raw: unknown, now = new Dat
       .where(eq(shipments.id, shipment.id))
     // Back in transit (a missed delivery returned to the hub) is shipped again, not out for delivery.
     const status: OrderStatus = input.kind === 'out_for_delivery' ? 'out_for_delivery' : 'shipped'
-    const moved = input.arrives && input.arrives !== order.estimatedDelivery ? input.arrives : null
     await tx
       .update(orders)
       .set({ status, ...(moved ? { estimatedDelivery: moved } : {}) })

@@ -14,6 +14,8 @@ import {
   BACK_LABEL,
   COMING_BACK_LABEL,
   currentScans,
+  dateToPutBack,
+  deliveryStays,
   LOST_LABEL,
   removableScan,
   stateAfter,
@@ -34,6 +36,7 @@ import {
   denied,
   fieldProblem,
   handedOver,
+  heldRefusal,
   isUniqueViolation,
   lockOrder,
   optionalArrivalField,
@@ -111,13 +114,12 @@ export async function recordAttempt(actor: Actor, raw: unknown, now = new Date()
     if (wrong) return wrong
     const stamp = stampFrom(input.at, now, handedOver(shipment), 'at')
     if (!stamp.ok) return stamp.result
-    const label = attemptLabel(input.reason)
-    const events = [scan(stamp.at, label, order.shippingAddress.city), ...(comingBack ? [scan(stamp.at, COMING_BACK_LABEL)] : [])]
+    const moved = !comingBack && input.arrives && input.arrives !== order.estimatedDelivery ? input.arrives : null
+    const attempt: TrackingEvent = { ...scan(stamp.at, attemptLabel(input.reason), order.shippingAddress.city), ...(moved ? { moved: { from: order.estimatedDelivery, to: moved } } : {}) }
     await tx
       .update(shipments)
-      .set({ events: [...shipment.events, ...events], state: comingBack ? 'coming_back' : 'with_courier' })
+      .set({ events: [...shipment.events, attempt, ...(comingBack ? [scan(stamp.at, COMING_BACK_LABEL)] : [])], state: comingBack ? 'coming_back' : 'with_courier' })
       .where(eq(shipments.id, shipment.id))
-    const moved = !comingBack && input.arrives && input.arrives !== order.estimatedDelivery ? input.arrives : null
     await tx
       .update(orders)
       .set({ status: 'shipped', ...(moved ? { estimatedDelivery: moved } : {}) })
@@ -335,7 +337,11 @@ const removeScanSchema = z.object({
   reason: reasonField,
 })
 
-/** Remove the latest tracking update, added by mistake: the order goes back to where the updates left say it is. The customer is not told. Needs orders.fulfil. */
+/**
+ * Remove the latest tracking update, added by mistake: the order goes back to where the updates left say
+ * it is, and to the delivery date the update moved. Not Returned to us while the order is on hold: it
+ * would be on its way again. The customer is not told. Needs orders.fulfil.
+ */
 export async function removeTrackingUpdate(actor: Actor, raw: unknown): Promise<AdminResult> {
   const no = denied(actor, 'orders.fulfil')
   if (no) return no
@@ -349,24 +355,34 @@ export async function removeTrackingUpdate(actor: Actor, raw: unknown): Promise<
     const last = shipment ? removableScan(shipment.events) : null
     const open = isInTransit(order.status) || (order.status === 'packed' && shipment?.state === 'back')
     if (!shipment || !last || !open || last.at !== input.at || last.label !== input.label) return refused('This is no longer the latest tracking update. Please reload the page.')
+    const held = heldRefusal(order)
+    if (held) return held
     const events = shipment.events.slice(0, -1)
     const after = stateAfter(events)
+    const arrives = dateToPutBack(last, order.estimatedDelivery)
     await tx.update(shipments).set({ events, state: after.parcel }).where(eq(shipments.id, shipment.id))
-    await tx.update(orders).set({ status: after.status }).where(eq(orders.id, order.id))
-    await recordAction(tx, actor, 'order.tracking_removed', 'order', order.number, { label: last.label, ...(last.location ? { location: last.location } : {}), at: last.at, reason: input.reason })
-    return { ok: true, message: `Tracking update “${last.label}” removed from order ${order.number}.` }
+    await tx
+      .update(orders)
+      .set({ status: after.status, ...(arrives ? { estimatedDelivery: arrives } : {}) })
+      .where(eq(orders.id, order.id))
+    await recordAction(tx, actor, 'order.tracking_removed', 'order', order.number, {
+      label: last.label,
+      ...(last.location ? { location: last.location } : {}),
+      at: last.at,
+      reason: input.reason,
+      ...(arrives ? { arrives, estimateWas: order.estimatedDelivery } : {}),
+    })
+    return { ok: true, message: `Tracking update “${last.label}” removed from order ${order.number}.${arrives ? ` The delivery date is ${arrivalLabel(arrives)} again.` : ''}` }
   })
 }
-
-/** How long after an order is marked as delivered the step can be undone. */
-export const UNDO_DELIVERED_HOURS = 24
 
 const undoDeliveredSchema = undoSchema.extend({ tell: tickField })
 
 /**
  * Undo Delivered within a day of marking it, for an order marked by mistake: it is on its way again,
- * and cash on delivery is waiting to be collected again. Not once money has been refunded, a return
- * has been requested, or the courier has paid the cash to the shop. Needs orders.edit.
+ * and cash on delivery is waiting to be collected again. Not once money has been refunded since, a
+ * return has been requested, or the courier has paid the cash to the shop (`deliveryStays`). Needs
+ * orders.edit.
  */
 export async function undoDelivered(actor: Actor, raw: unknown, now = new Date()): Promise<AdminResult> {
   const no = denied(actor, 'orders.edit')
@@ -385,13 +401,11 @@ export async function undoDelivered(actor: Actor, raw: unknown, now = new Date()
       .where(and(eq(staffActions.entity, 'order'), eq(staffActions.entityId, order.number), eq(staffActions.action, 'order.delivered')))
       .orderBy(desc(staffActions.createdAt))
       .limit(1)
-    if (!marked || now.getTime() - marked.at.getTime() > UNDO_DELIVERED_HOURS * 3_600_000) return refused(`Order ${order.number} was marked as delivered more than a day ago, so this can no longer be undone.`)
-    const [refund] = await tx.select({ id: refunds.id }).from(refunds).where(eq(refunds.orderId, order.id)).limit(1)
-    if (refund) return refused(`A refund has been recorded on order ${order.number}, so its delivery cannot be undone.`)
+    const refunded = await tx.select({ at: refunds.createdAt }).from(refunds).where(eq(refunds.orderId, order.id))
     const [ret] = await tx.select({ number: returns.number }).from(returns).where(and(eq(returns.orderId, order.id), ne(returns.status, 'cancelled'))).limit(1)
-    if (ret) return refused(`Return ${ret.number} has been requested for order ${order.number}, so its delivery cannot be undone.`)
     const [cod] = await tx.select().from(payments).where(and(eq(payments.orderId, order.id), eq(payments.method, 'cod'), eq(payments.status, 'captured'))).limit(1)
-    if (cod?.courierPaymentId) return refused(`The courier’s payment for order ${order.number} has been recorded. Remove it first.`)
+    const stays = deliveryStays({ number: order.number, markedAt: marked?.at ?? null, refundedAt: refunded.map((r) => r.at), returnNumber: ret?.number ?? null, courierPaid: Boolean(cod?.courierPaymentId) }, now)
+    if (stays) return refused(stays)
 
     const events = shipment.events.filter((e) => e.label !== 'Delivered')
     const after = stateAfter(events)
@@ -408,6 +422,6 @@ export async function undoDelivered(actor: Actor, raw: unknown, now = new Date()
       .where(eq(orders.id, order.id))
     await recordAction(tx, actor, 'order.delivery_undone', 'order', order.number, { reason: input.reason, ...(cod ? { cashCollected: cod.amount } : {}), told: input.tell })
     if (input.tell) await sendDeliveredWithdrawn(await recipientOf(order, tx), tx)
-    return { ok: true, message: `Order ${order.number} is on its way again.${input.tell ? ' A message to the customer has been queued.' : ''}` }
+    return { ok: true, message: `Order ${order.number} is ${after.parcel === 'coming_back' ? 'being returned to us' : 'on its way'} again.${input.tell ? ' A message to the customer has been queued.' : ''}` }
   })
 }

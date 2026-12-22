@@ -639,7 +639,7 @@ describe('cash on delivery money', () => {
     const [payment] = (await listCourierPayments()).rows
     expect(payment).toMatchObject({ carrier: 'Delhivery', reference: 'DLV-2211', amount: cash.total + upi.total, orders: 2 })
     // The delivery can no longer be undone until the payment is removed.
-    expect(await undoDelivered(arjun, { number: cash.number, reason: 'Wrong order' })).toMatchObject({ ok: false, message: expect.stringContaining('Remove it first') })
+    expect(await undoDelivered(arjun, { number: cash.number, reason: 'Wrong order' })).toMatchObject({ ok: false, message: expect.stringContaining('until that payment is removed') })
     expect(await removeCourierPayment(arjun, { id: payment!.id, reason: 'Wrong amount' })).toMatchObject({ ok: true })
     expect(await waiting()).toEqual(expect.arrayContaining([cash.number, upi.number]))
     expect(await history(cash.number)).toEqual(expect.arrayContaining(['order.courier_paid', 'order.courier_payment_removed']))

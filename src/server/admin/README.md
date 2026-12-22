@@ -347,8 +347,8 @@ Track an order read the order at request time and show the new state on their ne
 | Record parcel as lost | `reportLost` (send the same items again, or cancel) | `orders.cancel` | → confirmed, or cancelled | the items again; never back | `order-sent-again` or `order-cancelled` |
 | Move back to To pack | `undoPacked` | `orders.fulfil` | packed → confirmed | | |
 | Change courier or AWB | `changeParcel` | `orders.fulfil` | | | `parcel-changed`, when ticked |
-| Remove latest update | `removeTrackingUpdate` | `orders.fulfil` | follows the updates left | | |
-| Undo Delivered | `undoDelivered` (within a day; refused after a refund, a return or the courier's payment) | `orders.edit` | delivered → shipped or out_for_delivery; cash on delivery to be collected again | | `delivery-corrected`, when ticked |
+| Remove latest update | `removeTrackingUpdate` (not while on hold: the parcel back with us would be on its way again) | `orders.fulfil` | follows the updates left (`stateAfter`), and the delivery date goes back to the one the update moved | | |
+| Undo Delivered | `undoDelivered` (within a day; not after a refund recorded since the delivery, a return or the courier's payment: `deliveryStays`, which the page says in place of the button) | `orders.edit` | delivered → shipped or out_for_delivery; cash on delivery to be collected again | | `delivery-corrected`, when ticked |
 | Record the courier's payment, Remove | `recordCourierPayment`, `removeCourierPayment` (courier-money.ts) | `orders.edit` | | | |
 | Add note, Remove note | `addOrderNote`, `removeOrderNote` (its writer, or orders.edit; History keeps the reason, not the words) | `orders.note` | | | |
 | Mark as picked up | `markPickedUp` | `returns.process` | → picked_up | `exchange` (sizes handed over) | `return-picked-up` |

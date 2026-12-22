@@ -14,6 +14,8 @@ export interface TrackingEvent {
   label: string
   /** "Andheri East" */
   location?: string
+  /** The delivery date staff changed with this update ("2026-10-29"), put back when it is removed. */
+  moved?: { from: string; to: string }
 }
 
 export type TrackingState = 'done' | 'current' | 'upcoming'

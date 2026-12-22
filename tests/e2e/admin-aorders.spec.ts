@@ -550,6 +550,9 @@ test.describe('more that staff do with orders', () => {
     await check(arjun)
     await open(arjun, `/admin/orders/${order.number}`)
     await expect(main(arjun).getByText(`Paid to the shop by the courier on`, { exact: false })).toBeVisible()
+    // Delivered can no longer be undone, and the page says why.
+    await expect(main(arjun).getByRole('button', { name: 'Undo Delivered' })).toHaveCount(0)
+    await expect(main(arjun).getByText('so its delivery cannot be undone until that payment is removed.', { exact: false })).toBeVisible()
     await arjun.context().close()
   })
 

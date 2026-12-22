@@ -302,6 +302,7 @@ describe('the office’s words', () => {
     expect(auditDetail('return.received', { lines: [{ name: 'The Denim Shirt', restocked: false, note: 'Pulled thread' }] })).toBe('The Denim Shirt: not returned to stock. Pulled thread.')
     expect(auditDetail('return.picked_up', { handedOver: ['M'] })).toBe('Size M delivered at pickup.')
     expect(auditDetail('order.packed', {})).toBeNull()
+    expect(auditDetail('order.tracking_removed', { label: 'In transit', location: 'Pune hub', arrives: '2026-10-31', reason: 'wrong order' })).toBe('In transit, Pune hub. Delivery date Saturday 31 October again. Wrong order.')
     expect(inSentence('Today, 10:12 am')).toBe('today, 10:12 am')
     expect(inSentence('21 October, 6 pm')).toBe('21 October, 6 pm')
   })

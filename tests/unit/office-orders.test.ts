@@ -6,7 +6,7 @@ import { newOrderFigures, pastLimits, type NewOrderChoices, type NewOrderLine } 
 import { collectedPhrase, handedOverAtStall, paidOnDelivery, returnsThroughCare, STAFF_DISCOUNT_LABEL } from '@/lib/office-orders'
 import { billingShown, detailsSeen, itemSeen, itemsSeen, lineLess, lineOf, orderFigures } from '@/lib/order-changes'
 import { deliveryHeadline, statusSentence, timelineFor } from '@/lib/order-status'
-import { attemptLabel, BACK_LABEL, COMING_BACK_LABEL, currentScans, LOST_LABEL, removableScan, stateAfter } from '@/lib/parcels'
+import { attemptLabel, BACK_LABEL, COMING_BACK_LABEL, currentScans, dateToPutBack, deliveryStays, LOST_LABEL, removableScan, stateAfter } from '@/lib/parcels'
 import { priceLine } from '@/lib/pricing'
 import { STARTING_RULES } from '@/lib/shop-rules'
 
@@ -132,6 +132,35 @@ describe('a parcel that does not arrive the first time', () => {
     expect(removableScan([...first, at(26, LOST_LABEL)])).toBeNull()
     expect(stateAfter(first.slice(0, 3))).toEqual({ status: 'shipped', parcel: 'coming_back' })
     expect(stateAfter([...first.slice(0, 1), at(21, 'Out for delivery')])).toEqual({ status: 'out_for_delivery', parcel: 'with_courier' })
+  })
+
+  it('keeps a parcel that turned back coming back past every hub, until the courier tries again', () => {
+    const turned = [...first.slice(0, 3), at(23, 'In transit')]
+    expect(stateAfter(turned)).toEqual({ status: 'shipped', parcel: 'coming_back' })
+    expect(stateAfter([...turned, at(24, attemptLabel('other')), at(24, 'In transit')]).parcel).toBe('with_courier')
+    expect(stateAfter([...turned, at(24, 'Out for delivery'), at(24, 'In transit')])).toEqual({ status: 'shipped', parcel: 'with_courier' })
+    expect(stateAfter([...turned, at(24, attemptLabel('refused')), at(24, COMING_BACK_LABEL)]).parcel).toBe('coming_back')
+    // A new parcel of the same order does not turn back because the first one did.
+    expect(stateAfter([...first, at(26, 'Dispatched with Blue Dart'), at(27, 'In transit')]).parcel).toBe('with_courier')
+  })
+
+  it('puts back the delivery date an update moved, unless the order has another one by now', () => {
+    const attempt = { ...at(22, attemptLabel('no_one')), moved: { from: '2026-10-25', to: '2026-10-31' } }
+    expect(dateToPutBack(attempt, '2026-10-31')).toBe('2026-10-25')
+    expect(dateToPutBack(attempt, '2026-11-02')).toBeNull()
+    expect(dateToPutBack(at(22, 'In transit'), '2026-10-31')).toBeNull()
+  })
+
+  it('lets Delivered be undone for a day, and says what stands in its way after that', () => {
+    const markedAt = new Date('2026-10-28T09:00:00+05:30')
+    const order = { number: 'SF-0421', markedAt, refundedAt: [], returnNumber: null, courierPaid: false }
+    expect(deliveryStays(order, now)).toBeNull()
+    // An item cancelled before the parcel left says nothing about the delivery.
+    expect(deliveryStays({ ...order, refundedAt: [new Date('2026-10-26T10:00:00+05:30')] }, now)).toBeNull()
+    expect(deliveryStays({ ...order, refundedAt: [new Date('2026-10-28T09:30:00+05:30')] }, now)).toContain('A refund has been recorded on order SF-0421 since')
+    expect(deliveryStays({ ...order, returnNumber: 'RT-0121' }, now)).toContain('Return RT-0121 has been requested')
+    expect(deliveryStays({ ...order, courierPaid: true }, now)).toContain('until that payment is removed')
+    for (const late of [{ ...order, markedAt: new Date('2026-10-27T09:00:00+05:30') }, { ...order, markedAt: null }]) expect(deliveryStays(late, now)).toContain('more than a day ago')
   })
 
   it('tells the customer it was not delivered, with no step still to come', () => {
