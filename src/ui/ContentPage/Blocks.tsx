@@ -4,6 +4,7 @@ import { Fragment, type CSSProperties } from 'react'
 import { itemText, rowCells } from '@/content/text'
 import { PRODUCTS_MAX, type Block, type Figure, type SizeChartKey } from '@/content/types'
 import { coverSizes, cropStyle, editorialImage, photoCredit } from '@/lib/images'
+import { isSpecialCollection, type SpecialCollection } from '@/lib/listing'
 import { sizeChartTable, type SizeCharts } from '@/lib/site/size-charts'
 import { cardImageSizes, lowStockOf, stockLine } from '@/lib/product-display'
 import type { ListFilter, ProductCardData } from '@/server/catalog'
@@ -352,11 +353,14 @@ async function LiveProducts({ block, roomy }: { block: Extract<Block, { type: 'p
   )
 }
 
-/** What a Products section shows of the catalogue: the products chosen, or a collection's newest (New in and Sale are views across the categories). */
-function productsFilter(block: Extract<Block, { type: 'products' }>): ListFilter {
+/** The collections that are views across the categories: what each holds of the whole shop. */
+const ACROSS_CATEGORIES: Record<SpecialCollection, ListFilter> = { 'new-in': { isNew: true }, sale: { onSale: true }, all: {} }
+
+/** What a Products section shows of the catalogue: the products chosen, or a collection's newest. */
+export function productsFilter(block: Extract<Block, { type: 'products' }>): ListFilter {
   if (block.from === 'picked') return { side: 'men', slugs: block.slugs, limit: PRODUCTS_MAX }
-  const collection = block.collection === 'new-in' ? { isNew: true } : block.collection === 'sale' ? { onSale: true } : { category: block.collection }
-  return { side: 'men', ...collection, sort: 'new', limit: block.count ?? 4 }
+  const { collection = '' } = block
+  return { side: 'men', ...(isSpecialCollection(collection) ? ACROSS_CATEGORIES[collection] : { category: collection }), sort: 'new', limit: block.count ?? 4 }
 }
 
 /** Cards across: in the page's whole width four, or three where that leaves the last row fuller; beside a side list, three or two. */

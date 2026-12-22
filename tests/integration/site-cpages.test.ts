@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process'
 import { and, eq } from 'drizzle-orm'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { asBrowser, newBrowser, type Browser } from './setup'
+import { setCollectionHiddenAction } from '@/app/actions/admin/site/collections'
 import { saveDocumentAction } from '@/app/actions/admin/site/documents'
 import { discardPageDraftAction, duplicatePageAction, linkPageAction, removePageAction, restorePageAction, savePageAction, unpublishPageAction } from '@/app/actions/admin/site/pages'
 import { duplicateStoryAction, removeStoryAction, restoreStoryAction, saveStoryAction, unpublishStoryAction } from '@/app/actions/admin/site/stories'
@@ -18,6 +19,7 @@ import { linkChoices } from '@/server/admin/site/paths'
 import { removedItems } from '@/server/admin/site/removed'
 import { listOfficeStories, storyHistory } from '@/server/admin/site/stories'
 import { editorTitle, loadPageEditor, loadStoryEditor } from '@/server/admin/site/written'
+import { listProducts } from '@/server/catalog'
 import { db } from '@/server/db/client'
 import { contentPages, contentRevisions, journalStories, rateLimitHits, siteDocuments, staff, staffActions } from '@/server/db/schema'
 import { readEditorialPaths, readEditorialPathsWithSides } from '@/server/editorial-paths'
@@ -25,6 +27,7 @@ import { istDay } from '@/lib/dates'
 import { getDocument, getPage, getSettings, getStory, listPages, listStories } from '@/server/site'
 import { loadStartingContent } from '@/server/site/load'
 import { startingPages, startingStories } from '@/server/site/starting-content'
+import { productsFilter } from '@/ui/ContentPage/Blocks'
 
 /*
  * The written pages and the journal from the database (Site, Pages and Site, Journal), against a
@@ -625,6 +628,20 @@ describe('a campaign page', () => {
     expect((await linkChoices()).find((choice) => choice.href === row.href)).toMatchObject({ name: 'The Diwali edit', group: 'Pages', off: 'unpublished' })
     expect((await readDocument('settings.menus')).value.nav.men.some((l) => l.href === row.href)).toBe(true)
     expect(await as('manager', () => linkPageAction(null, form({ id: row.id, place: 'footer' })))).toMatchObject({ ok: false, message: 'Publish the page first, then add a link to it.' })
+  })
+})
+
+describe('a row of the newest products', () => {
+  it('shows those of every collection the editor offers: All products, hidden or shown, holds the whole shop', async () => {
+    const row = (collection: string) => listProducts(productsFilter({ type: 'products', from: 'newest', slugs: [], collection, count: 8 }))
+    const newest = (await listProducts({ side: 'men', sort: 'new', limit: 8 })).map((product) => product.slug)
+    expect(newest).toHaveLength(8)
+    expect((await linkChoices()).find((choice) => choice.href === '/men/all')).toMatchObject({ group: 'Collections', off: 'hidden' })
+    expect((await row('all')).map((product) => product.slug)).toEqual(newest)
+    expect((await as('manager', () => setCollectionHiddenAction(null, form({ slug: 'all', hidden: 'false' })))).ok).toBe(true)
+    expect((await row('all')).map((product) => product.slug)).toEqual(newest)
+    for (const choice of (await linkChoices()).filter((one) => one.group === 'Collections' && !one.off)) expect(await row(choice.href.split('/').at(-1)!), choice.name).not.toEqual([])
+    expect((await as('manager', () => setCollectionHiddenAction(null, form({ slug: 'all', hidden: 'true' })))).ok).toBe(true)
   })
 })
 
