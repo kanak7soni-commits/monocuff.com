@@ -2,6 +2,7 @@ import { formatDayMonth, formatWeekdayDate } from '@/lib/dates'
 import { piecesInSentence } from '@/lib/order-summary'
 import { refundDestination as accountDestination } from '@/lib/refunds'
 import { courierInSentence, type ParcelCourier } from '@/lib/courier'
+import { returnAddress } from '@/lib/site/parcels'
 import type { AccountReturn } from '@/server/account'
 import { getSettings } from '@/server/site'
 import { Typeset } from '@/ui/Typeset'
@@ -18,7 +19,7 @@ interface Promised {
   refundWindow: string
   returnCheckDays: number
   storeName: string
-  /** Where customers send a return themselves: the shop's legal name and registered office. */
+  /** Where customers send a return themselves (src/lib/site/parcels.ts). */
   returnTo: string
 }
 
@@ -308,8 +309,8 @@ const spoken = { done: 'completed', current: 'latest update', upcoming: 'to come
 export async function ReturnProgress({ ret, headingLevel = 2 }: { ret: AccountReturn; headingLevel?: 2 | 3 }) {
   const id = `return-${ret.number}`
   const Heading = `h${headingLevel}` as const
-  const { store, policies, contact } = await getSettings()
-  const p: Promised = { ...policies.promises, storeName: store.name, returnTo: `${contact.legalName}, ${contact.registeredOffice}` }
+  const settings = await getSettings()
+  const p: Promised = { ...settings.policies.promises, storeName: settings.store.name, returnTo: returnAddress(settings) }
   const list = steps(ret, p)
   return (
     <section aria-labelledby={id} className={styles.refund}>

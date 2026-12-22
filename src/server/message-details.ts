@@ -12,6 +12,7 @@ import { feesPhrase, piecesInSentence } from '@/lib/order-summary'
 import { mobileEnding } from '@/lib/order-status'
 import { limitedItemsSentence, limitedOrderSentence, returnCostSentence, returnTerms, sentenceCase, type LimitedReturns } from '@/lib/return-terms'
 import type { Details, MessageKindKey } from '@/lib/site/messages'
+import { returnAddress } from '@/lib/site/parcels'
 import { offersWhatsapp, whatsappNumber, type SiteSettings } from '@/lib/site/settings'
 import { formatInvoiceAmount, halfRate, type InvoiceRow, type InvoiceTotals } from '@/lib/tax-invoice'
 import { inSentence } from '@/ui/ShopTheLook/words'
@@ -477,8 +478,6 @@ function checkTime(s: SiteSettings): string {
 
 /** "return" or "exchange", as the customer's account page calls it. */
 const kindOf = (newSizes: readonly string[], exchangeOnly: boolean): 'return' | 'exchange' => (exchangeOnly && newSizes.length ? 'exchange' : 'return')
-
-const returnAddress = (s: SiteSettings) => `${s.contact.legalName}, ${s.contact.registeredOffice}`
 
 /** "We will dispatch size L and send you the tracking details.", when the new sizes are still to come. */
 const sizesFollowing = (newSizes: readonly string[], follow: boolean) => and(follow && newSizes.length, `We will dispatch ${sizesInWords(newSizes)} and send you the tracking details.`)

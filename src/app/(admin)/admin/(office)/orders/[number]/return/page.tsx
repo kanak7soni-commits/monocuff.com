@@ -3,9 +3,11 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { Suspense } from 'react'
 import { formatWeekdayDate } from '@/lib/dates'
+import { returnAddress } from '@/lib/site/parcels'
 import { can } from '@/server/admin/permissions'
 import { getBookable } from '@/server/admin/return-changes'
 import { requireStaff } from '@/server/admin/session'
+import { getSettings } from '@/server/site'
 import { PageHeader } from '@/ui/admin/PageHeader'
 import { Notice } from '@/ui/Notice'
 import { Skeleton } from '@/ui/Skeleton'
@@ -34,7 +36,7 @@ export default function BookReturnPage({ params }: { params: Params }) {
 async function BookReturn({ params }: { params: Params }) {
   const { number } = await params
   const staff = await requireStaff('returns.process', `/admin/orders/${encodeURIComponent(number)}/return`)
-  const found = await getBookable(number)
+  const [found, settings] = await Promise.all([getBookable(number), getSettings()])
   if (!found) notFound()
   const mayExcept = can(staff.role, 'returns.cancel')
   const left = found.lines.filter((l) => l.quantity > 0)
@@ -80,6 +82,7 @@ async function BookReturn({ params }: { params: Params }) {
           customer={found.order.customer}
           hasAddress={found.order.hasAddress}
           replaces={found.order.replaces}
+          returnTo={returnAddress(settings)}
         />
       )}
     </>

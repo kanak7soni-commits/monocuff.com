@@ -19,6 +19,8 @@ const STATED = [
   'whatsapp.phone',
   'legalName',
   'registeredOffice',
+  'parcels.address',
+  'parcels.phone',
   'gstin',
   'cin',
   'maker.name',
@@ -34,8 +36,8 @@ const STATED = [
 /**
  * /admin/settings/contact: customer care's telephone, email and hours, WhatsApp (offered or not, and its
  * number), the company's legal name, registered office, CIN and GSTIN (the GST state follows it, for new orders), the UPI ID
- * payments go to, the manufacturer when it is another company, the GST invoice (its prefix and next number, its PAN, signatory and note), GST on
- * clothing, and the Grievance Officer. Owners change it; everyone in the office can see it.
+ * payments go to, the address for parcels and returns, the manufacturer when it is another company, the GST invoice (its prefix and next number,
+ * its PAN, signatory and note), GST on clothing, and the Grievance Officer. Owners change it; everyone in the office can see it.
  */
 export default function ContactPage() {
   return (

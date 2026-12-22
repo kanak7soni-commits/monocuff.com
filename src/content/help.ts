@@ -276,7 +276,7 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
       { type: 'h2', text: 'If pickup is not available', id: 'self-ship' },
       {
         type: 'p',
-        text: `Doorstep pickup is available for most PIN codes. If it is not available for yours, we will notify you after you request the return. You can then send the item by tracked courier to ${f.legalName}, ${f.registeredOffice}, with your order number inside the parcel. Email us a photograph of the courier receipt, and we will reimburse the courier charge, up to ${f.selfShipCap}, separately from your refund, to a UPI ID or bank account in your name.`,
+        text: `Doorstep pickup is available for most PIN codes. If it is not available for yours, we will notify you after you request the return. You can then send the item by tracked courier to ${f.returnAddress}, with your order number inside the parcel. Email us a photograph of the courier receipt, and we will reimburse the courier charge, up to ${f.selfShipCap}, separately from your refund, to a UPI ID or bank account in your name.`,
       },
 
       { type: 'h2', text: 'Faulty, damaged or incorrect items', id: 'faulty' },

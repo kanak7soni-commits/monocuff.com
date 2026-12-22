@@ -21,6 +21,7 @@ import { returnCostSentence, returnsAndExchangesPhrase, returnsPhrase, returnTer
 import { dispatchPhrase, weekdaysPhrase } from '@/lib/working-days'
 import { store } from '@/theme/store'
 import { menusOnShop } from './menus'
+import { returnAddress } from './parcels'
 import { offersWhatsapp, sellerStateName, telHref, whatsappHref, whatsappNumber, type SettingsGroup, type SiteSettings } from './settings'
 import { withoutWhatsapp } from './whatsapp'
 import { startingSettings } from './starting-settings'
@@ -133,6 +134,7 @@ export const FACTS = [
   // Contact and legal
   { name: 'legalName', label: 'Legal name', description: 'The company’s registered name, for terms and invoices.', group: 'Contact', compute: (s) => s.contact.legalName },
   { name: 'registeredOffice', label: 'Registered office', description: 'The company’s registered address.', group: 'Contact', compute: (s) => s.contact.registeredOffice },
+  { name: 'returnAddress', label: 'Address for returns', description: 'Where customers send a return: the name, the address for parcels and returns, or the registered office while that is blank, and the telephone number there.', group: 'Contact', compute: returnAddress },
   { name: 'gstin', label: 'GSTIN', description: 'The company’s GST number.', group: 'Contact', compute: (s) => s.contact.gstin },
   { name: 'cin', label: 'Company CIN', description: 'The company’s Corporate Identity Number, for the terms and the contact page.', group: 'Contact', whenSet: true, compute: (s) => s.contact.cin },
   {

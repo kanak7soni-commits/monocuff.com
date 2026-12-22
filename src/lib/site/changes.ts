@@ -102,6 +102,8 @@ export const TOLD = {
     'whatsapp.phone': text('WhatsApp number'),
     legalName: text('Legal name'),
     registeredOffice: text('Registered office'),
+    'parcels.address': text('Address for parcels and returns'),
+    'parcels.phone': text('Telephone for parcels and returns'),
     gstin: text('GSTIN'),
     cin: text('CIN'),
     'maker.name': text('Manufacturer'),

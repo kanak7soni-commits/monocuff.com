@@ -101,7 +101,7 @@ These are standard terms written so that the site reads as finished. Each one is
 **Stand-ins in `facts.ts` (`standIn`)**
 - Returned items are checked within 2 working days, and refunds reach the customer within 5 to 7 working days, counted from the day we receive the item (from the ReturnRequest board).
 - Refunds by payment method, counted from the day we receive the item: UPI and refunds paid to a UPI ID within 3 working days; cards, net banking and refunds paid to a bank account within 5 to 7 working days (`fastRefundWindow` and `refundWindow`). Confirm both with the payment gateway.
-- Courier charges for a self-shipped return are reimbursed up to ₹500 when doorstep pickup is not available; the return goes to the registered office ({{legalName}}, {{registeredOffice}}).
+- Courier charges for a self-shipped return are reimbursed up to ₹500 when doorstep pickup is not available; the return goes to the address for parcels and returns, which is the registered office until another is entered in Settings, Contact and legal ({{returnAddress}}).
 - Damaged, faulty or incorrect items must be reported within 48 hours of delivery.
 - Manufacturing defects that appear within 12 months of delivery are replaced or refunded (Stitchford repairs nothing, STITCHFORD.md §8).
 - The courier attempts delivery 3 times before the parcel is returned to us.

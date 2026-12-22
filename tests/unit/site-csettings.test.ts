@@ -485,7 +485,8 @@ describe('which facts follow a setting (Pages that use this value)', () => {
     // {{cashOnDelivery}} words the cash on delivery terms from both: "free" at a fee of ₹0, "not available" at a limit of ₹0.
     expect(factsFollowing('policies', 'codFee')).toEqual(['codFee', 'cashOnDelivery'])
     expect(factsFollowing('policies', 'codMaxOrder')).toEqual(['paymentMethods', 'codMax', 'cashOnDelivery'])
-    expect(factsFollowing('contact', 'clientServices.phone')).toEqual(['phone', 'phoneHref', 'phoneLink', 'whatsappHref'])
+    // The telephone couriers ask for is customer care's until parcels have one of their own.
+    expect(factsFollowing('contact', 'clientServices.phone')).toEqual(['returnAddress', 'phone', 'phoneHref', 'phoneLink', 'whatsappHref'])
     expect(factsFollowing('contact', 'gstin')).toEqual(['gstin', 'homeState', 'standardTimes'])
     expect(factsFollowing('delivery', 'expressCities')).toEqual(['expressCities', 'standardTimes'])
     expect(factsFollowing('delivery', 'expressPrefixes')).toEqual([])

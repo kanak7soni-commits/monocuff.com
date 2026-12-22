@@ -199,11 +199,22 @@ const clothingRates = {
 /*
  * Stitchford has no atelier to visit (STITCHFORD.md §8): the atelier's name and addresses are gone, and
  * a contact document stored with them still parses (a plain object drops the keys it no longer has)
- * and is saved again without them. Returns sent by courier go to the registered office.
+ * and is saved again without them.
  */
 const contactFields = z.object({
   legalName: line('the legal name', 120),
   registeredOffice: line('the registered office', 200),
+  /**
+   * Where parcels are packed and returns are received, when that is not the registered office: a
+   * small company is often registered at a home or at its accountant's. Either left empty is the
+   * registered office or the customer care telephone (./parcels.ts). Documents saved before have none.
+   */
+  parcels: z
+    .object({
+      address: optionalLine('the address', 300).refine((value) => value === '' || /(?<!\d)[1-9]\d{2}\s?\d{3}(?!\d)/.test(value), 'Include the PIN code, so that parcels can be returned to you.'),
+      phone: telephone({ optional: true }),
+    })
+    .default({ address: '', phone: '' }),
   gstin: z
     .string({ error: 'Enter the GSTIN.' })
     .trim()

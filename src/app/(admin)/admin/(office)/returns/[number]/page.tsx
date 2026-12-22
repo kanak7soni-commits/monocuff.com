@@ -14,6 +14,7 @@ import { courierTrackingUrl } from '@/lib/courier'
 import { piecesInSentence } from '@/lib/order-summary'
 import { maskedAccount, refundRouteForStaff, refundSpeed, refundWindow } from '@/lib/refunds'
 import { itemChoices } from '@/lib/return-terms'
+import { addressee, parcelAddress } from '@/lib/site/parcels'
 import { offersWhatsapp } from '@/lib/site/settings'
 import { whatsappChat } from '@/lib/whatsapp'
 import { messagesAbout } from '@/server/admin/messages'
@@ -91,6 +92,7 @@ async function ReturnOffice({ params }: { params: Params }) {
   const [detail, settings, wording] = await Promise.all([isReturnNumber(number) ? getReturnDetail(number) : null, getSettings(), getMessageSettings()])
   // The promises staff repeat to the customer are the store's now (Settings, Policies).
   const { promises } = settings.policies
+  const parcels = parcelAddress(settings.contact)
   if (!detail) notFound()
   const { ret, order } = detail
   const now = new Date()
@@ -372,6 +374,23 @@ async function ReturnOffice({ params }: { params: Params }) {
                     </span>
                   ),
                 },
+                // Once the parcel is here, the address it came to may no longer be the one in Settings.
+                ...(waiting || ret.status === 'picked_up'
+                  ? [
+                      {
+                        label: 'To',
+                        value: (
+                          <span className={styles.addressLines}>
+                            <span>{addressee(settings)}</span>
+                            <span>{parcels.address}</span>
+                            <span>
+                              Telephone <span className="num">{parcels.phone}</span>
+                            </span>
+                          </span>
+                        ),
+                      },
+                    ]
+                  : []),
               ]}
               empty="Not scheduled"
             />

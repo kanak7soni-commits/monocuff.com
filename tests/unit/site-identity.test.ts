@@ -6,6 +6,7 @@ import { factOptions, factValues, settingsWithFacts, wordsOnShop } from '@/lib/s
 import { factsFollowing } from '@/lib/site/setting-facts'
 import { contactSettingsSchema, derivedSettings, menusSettingsSchema, offersWhatsapp, socialName, storeSettingsSchema, type ContactSettings, type SiteSettings } from '@/lib/site/settings'
 import { contactFromForm, contactToForm, storeFromForm, storeToForm } from '@/lib/site/settings-forms'
+import { returnAddress, returnLabel } from '@/lib/site/parcels'
 import { startingSettings } from '@/lib/site/starting-settings'
 import { phoneNumber, telHref, tollFree, whatsappHref } from '@/lib/site/telephone'
 import { textWithoutWhatsapp, withoutWhatsapp } from '@/lib/site/whatsapp'
@@ -112,6 +113,40 @@ describe('contact settings', () => {
       'The clothing offered on this website is manufactured for us and sold under our own brand name.',
     )
     expect(factsFollowing('contact', 'maker.name')).toEqual(['clothingMade'])
+  })
+
+  it('sends parcels back to their own address and telephone, or to the registered office and customer care', () => {
+    const { legalName, registeredOffice, clientServices } = startingSettings.contact
+    expect(returnAddress(startingSettings)).toBe(`${legalName}, ${registeredOffice} (telephone ${clientServices.phone})`)
+    // A document saved before it could be entered has none.
+    expect(contactSettingsSchema.parse({ ...startingSettings.contact, parcels: undefined }).parcels).toEqual({ address: '', phone: '' })
+    // Each follows its own field; the full stop at the end of an address does not end the sentence it is put into.
+    const parcels = (address: string, phone = '') => contactWith({ parcels: { address, phone } })
+    expect(returnAddress(parcels('Gala 6, Rahul Compound, Bhiwandi, Maharashtra 421302.'))).toBe(`${legalName}, Gala 6, Rahul Compound, Bhiwandi, Maharashtra 421302 (telephone ${clientServices.phone})`)
+    expect(returnAddress(parcels('', '+91 98200 00000'))).toBe(`${legalName}, ${registeredOffice} (telephone +91 98200 00000)`)
+    expect(factValues(parcels('12 Mill Road, Surat 395003')).returnAddress).toContain('12 Mill Road, Surat 395003')
+    expect(factValues(parcels('12 Mill Road, Surat 395003')).registeredOffice).toBe(registeredOffice)
+    expect(factsFollowing('contact', 'parcels.address')).toEqual(['returnAddress'])
+    expect(factsFollowing('contact', 'parcels.phone')).toEqual(['returnAddress'])
+    expect(factsFollowing('contact', 'registeredOffice')).toEqual(['registeredOffice', 'returnAddress'])
+    // Once parcels have an address of their own, the registered office no longer reaches the return pages.
+    expect(factsFollowing('contact', 'registeredOffice', parcels('12 Mill Road, Surat 395003'))).toEqual(['registeredOffice'])
+    // An address no courier could return a parcel to is refused beside its field.
+    expect(problems({ 'parcels.address': '12 Mill Road, Surat' })).toEqual({ 'parcels.address': 'Include the PIN code, so that parcels can be returned to you.' })
+    expect(problems({ 'parcels.address': '12 Mill Road, Surat 395 003', 'parcels.phone': '98200 00000' })).toEqual({})
+    expect(problems({ 'parcels.phone': '12345' })['parcels.phone']).toContain('Enter the number with +91')
+  })
+
+  it('puts the store’s name first on a parcel, then the legal name where it adds something and there is room', () => {
+    const { legalName, registeredOffice, clientServices } = startingSettings.contact
+    expect(returnLabel(startingSettings)).toEqual({ name: 'Stitchford', legalName, address: registeredOffice, phone: clientServices.phone })
+    // A store that trades under a name of its own: a parcel sent to the company alone would not be recognised.
+    const trading = { ...contactWith({ legalName: 'R. K. Mehta Traders' }), store: { ...startingSettings.store, name: 'Loom & Co' } }
+    expect(returnAddress(trading)).toMatch(/^Loom & Co, R\. K\. Mehta Traders, /)
+    expect(returnLabel(trading)).toMatchObject({ name: 'Loom & Co', legalName: 'R. K. Mehta Traders' })
+    expect(returnLabel(contactWith({ legalName: 'STITCHFORD' })).legalName).toBeNull()
+    const long = `${'Unit 14, Second floor, Laxmi Industrial Estate, '.repeat(5)}Mumbai 400053`
+    expect(returnLabel(contactWith({ parcels: { address: long, phone: '' } }))).toMatchObject({ name: 'Stitchford', legalName: null, address: long })
   })
 
   it('offers the CIN as a fact once there is one, and WhatsApp’s facts while it is offered', () => {

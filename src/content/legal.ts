@@ -160,7 +160,7 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
       },
       {
         type: 'p',
-        text: `Where doorstep pickup is not available for your PIN code, you may return the item by tracked courier. We will reimburse the courier charge, up to ${f.selfShipCap}, separately from your refund, to a UPI ID or bank account in your name.`,
+        text: `Where doorstep pickup is not available for your PIN code, you may return the item by tracked courier to ${f.returnAddress}. We will reimburse the courier charge, up to ${f.selfShipCap}, separately from your refund, to a UPI ID or bank account in your name.`,
       },
 
       { type: 'h2', text: 'Refunds', id: 'refunds' },

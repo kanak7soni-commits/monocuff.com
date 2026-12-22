@@ -58,10 +58,12 @@ export interface BookReturnFormProps {
   hasAddress: boolean
   /** The order a replacement was sent for, on which any refund is issued. */
   replaces: string | null
+  /** Where the customer sends the parcel, to tell them on the telephone. */
+  returnTo: string
 }
 
 /** The items, why each comes back and what is given for it, then how the parcel reaches us. */
-export function BookReturnForm({ number, lines, reasons, terms, pickupDates, closedOn, mayExcept, customer, hasAddress, replaces }: BookReturnFormProps) {
+export function BookReturnForm({ number, lines, reasons, terms, pickupDates, closedOn, mayExcept, customer, hasAddress, replaces, returnTo }: BookReturnFormProps) {
   const id = useId()
   const router = useRouter()
   const [chosen, setChosen] = useState<Record<number, Chosen>>({})
@@ -205,7 +207,7 @@ export function BookReturnForm({ number, lines, reasons, terms, pickupDates, clo
                 </Field>
               ) : null}
             </RadioCard>
-            <RadioCard name="sentBy" value="customer" checked={sentBy === 'customer'} onChange={() => setSentBy('customer')} title="Sent by the customer" description="With their own courier. The message tells them where to send it.">
+            <RadioCard name="sentBy" value="customer" checked={sentBy === 'customer'} onChange={() => setSentBy('customer')} title="Sent by the customer" description={`With their own courier, to ${returnTo}.`}>
               {sentBy === 'customer' ? (
                 <div className={styles.stack}>
                   <Field id={`${id}-carrier`} label="Customer’s courier" optional hint="Leave blank if the parcel has not been sent yet." error={e.carrier}>

@@ -43,6 +43,7 @@ export const startingSettings: SiteSettings = {
   contact: {
     legalName: store.legalName,
     registeredOffice: store.registeredOffice,
+    parcels: { address: '', phone: '' },
     gstin: store.gstin,
     cin: '',
     maker: { name: '', address: '' },

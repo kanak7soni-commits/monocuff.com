@@ -2,9 +2,9 @@ import type { Metadata } from 'next'
 import { Suspense } from 'react'
 import { countLabel } from '@/lib/admin-format'
 import type { SearchParamsRecord } from '@/lib/admin-query'
-import { orderSeller } from '@/lib/invoice'
 import { formatINR } from '@/lib/money'
 import { isReplacement, numbersFrom } from '@/lib/office-orders'
+import { returnLabel } from '@/lib/site/parcels'
 import { orderPapers, type OrderPaper } from '@/server/admin/order-papers'
 import { requireStaff } from '@/server/admin/session'
 import { getSettings } from '@/server/site'
@@ -16,7 +16,8 @@ export const metadata: Metadata = { title: 'Address labels' }
 
 /**
  * /admin/orders/labels?orders=SF-0419,SF-0421: an address label for each parcel, four to a sheet of
- * A4 (A6 each): where it goes, the cash to collect, the order, and where it returns to.
+ * A4 (A6 each): where it goes, the cash to collect, the order, and where it returns to, which is the
+ * shop's address for parcels today, whatever address the order was sold from.
  */
 export default function LabelsPage({ searchParams }: { searchParams: Promise<SearchParamsRecord> }) {
   return (
@@ -41,7 +42,7 @@ async function Labels({ searchParams }: { searchParams: Promise<SearchParamsReco
       {papers.length ? (
         <div className={styles.labels}>
           {papers.map((paper) => (
-            <Label key={paper.order.id} paper={paper} phone={settings.contact.clientServices.phone} />
+            <Label key={paper.order.id} paper={paper} from={returnLabel(settings)} />
           ))}
         </div>
       ) : (
@@ -51,8 +52,7 @@ async function Labels({ searchParams }: { searchParams: Promise<SearchParamsReco
   )
 }
 
-function Label({ paper: { order, lines, shipment }, phone }: { paper: OrderPaper; phone: string }) {
-  const seller = orderSeller(order)
+function Label({ paper: { order, lines, shipment }, from }: { paper: OrderPaper; from: ReturnType<typeof returnLabel> }) {
   const collect = order.paymentMethod === 'cod' && order.status !== 'delivered' && order.total > 0
   return (
     <article className={styles.parcel} aria-label={`Address label for order ${order.number}`}>
@@ -92,7 +92,10 @@ function Label({ paper: { order, lines, shipment }, phone }: { paper: OrderPaper
       <div className={styles.from}>
         <h2 className={styles.label}>If undelivered, return to</h2>
         <p>
-          <strong>{seller.legalName}</strong>, {seller.registeredOffice}. Telephone {phone}.
+          <strong>{from.name}</strong>
+          <br />
+          {from.legalName ? `${from.legalName}, ` : ''}
+          {from.address}. Telephone {from.phone}.
         </p>
       </div>
     </article>

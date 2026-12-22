@@ -148,6 +148,8 @@ export function contactToForm(c: ContactSettings): FlatForm {
   return {
     legalName: c.legalName,
     registeredOffice: c.registeredOffice,
+    'parcels.address': c.parcels.address,
+    'parcels.phone': c.parcels.phone,
     gstin: c.gstin,
     cin: c.cin,
     'maker.name': c.maker.name,
@@ -190,6 +192,7 @@ export function contactFromForm(form: Readonly<Record<string, unknown>>): unknow
   return {
     legalName: t('legalName'),
     registeredOffice: t('registeredOffice'),
+    parcels: { address: t('parcels.address'), phone: t('parcels.phone') },
     gstin: t('gstin').replace(/\s/g, ''),
     cin: t('cin'),
     maker: { name: t('maker.name'), address: t('maker.address') },
