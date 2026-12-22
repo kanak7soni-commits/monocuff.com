@@ -524,13 +524,16 @@ test('the terms: published with Last updated set to today, and put back', async 
   await expect(tick).toBeChecked()
   await publish(page)
   await expect(date).not.toHaveValue('2026-10-01')
-  const today = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Kolkata' }).format(new Date())
+  const now = new Date()
+  const today = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Kolkata' }).format(now)
   const shop = await shopper(browser, page)
   await shop.goto('/legal/terms')
   await expect(shop.getByText('The terms of every order placed with us.')).toBeVisible()
   await expect(shop.getByRole('main').getByText(new RegExp(`Last updated.*${today}`)).first()).toBeVisible()
 
+  // The original terms come back with their own date, unless the tick, offered for any date before today, sets it to today.
   await restoreStarting(page)
+  if (terms!.date < new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(now)) await tick.uncheck()
   await publish(page)
   await expect(page.getByText('Unpublished changes', { exact: true })).toHaveCount(0)
   const [after] = await db<{ date: string }[]>`select published->>'updated' as date from content_pages where id = ${terms!.id}`
