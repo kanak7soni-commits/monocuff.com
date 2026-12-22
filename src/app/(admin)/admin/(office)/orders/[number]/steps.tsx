@@ -284,7 +284,7 @@ export async function OrderActions({ detail, role, now }: { detail: OrderDetail;
               <Typeset text={nothingToRefund(money)} />
             )}
           </p>
-          <p>{customerTold(reach, ['the reason'])} This cannot be undone.</p>
+          <p>This cannot be undone. {customerTold(reach, ['the reason'])}</p>
         </CancelOrderDialog>
       ) : null}
 
@@ -557,7 +557,7 @@ export function ItemSteps({ detail, line, sizes, role, reach }: { detail: OrderD
             )}
           </p>
           <p>
-            {customerTold(reach)} This cannot be undone.{order.status === 'packed' ? ' The order goes back to To pack.' : ''}
+            This cannot be undone.{order.status === 'packed' ? ' The order goes back to To pack.' : ''} {customerTold(reach)}
           </p>
         </CancelItemDialog>
       ) : null}

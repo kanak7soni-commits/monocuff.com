@@ -61,10 +61,10 @@ describe('the payment on the customer’s order page', () => {
     expect(await cancelItem(arjun, { number: order.number, line: line!.id, quantity: '1', reason: 'customer', restock: 'on' })).toMatchObject({ ok: true })
     const [refund] = await db.select().from(refunds).where(eq(refunds.orderId, order.id))
     const back = formatINR(refund!.amount)
-    expect(await payment(order)).toEqual([paid, 'Card ending 1111', `We will refund ${back} for the cancelled part of your order to your card ending 1111 within ${window}.`])
+    expect(await payment(order)).toEqual([paid, 'Card ending 1111', `We will refund ${back} to your card ending 1111 within ${window}, for the cancelled part of your order.`])
 
     expect(await payRefund(arjun, { refundId: refund!.id, method: 'original' })).toMatchObject({ ok: true })
-    expect(await payment(order)).toEqual([paid, 'Card ending 1111', `${back} refunded for the cancelled part of your order to your card ending 1111 on ${today()}.`])
+    expect(await payment(order)).toEqual([paid, 'Card ending 1111', `${back} refunded to your card ending 1111 on ${today()}, for the cancelled part of your order.`])
   })
 
   it('of a cancelled order says its payment will be refunded, then that it has been', async () => {

@@ -15,9 +15,9 @@ describe('an order’s money, as its customer reads it', () => {
   it('is what the payment took, with the refund of a cancelled item to come and then made', () => {
     const due = orderMoney({ paymentMethod: 'upi', payments: [upi], refunds: [refund] }, WINDOW)
     expect(due).toMatchObject({ paid: 1_925_00, late: 0, refundedInFull: false })
-    expect(due.notes).toEqual(['We will refund ₹641.67 for the cancelled part of your order to the UPI account you paid from (ananyarao@okicici) within 5 to 7 working days.'])
+    expect(due.notes).toEqual(['We will refund ₹641.67 to the UPI account you paid from (ananyarao@okicici) within 5 to 7 working days, for the cancelled part of your order.'])
     expect(orderMoney({ paymentMethod: 'upi', payments: [upi], refunds: [{ ...refund, ...paidOn }] }, WINDOW).notes).toEqual([
-      '₹641.67 refunded for the cancelled part of your order to the UPI account you paid from (ananyarao@okicici) on 27 October.',
+      '₹641.67 refunded to the UPI account you paid from (ananyarao@okicici) on 27 October, for the cancelled part of your order.',
     ])
   })
 
@@ -28,7 +28,7 @@ describe('an order’s money, as its customer reads it', () => {
       { ...refund, ...paidOn, amount: 100_00, reason: 'goodwill', method: 'upi' as const, payee: { kind: 'upi' as const, upiId: 'ananya@okaxis' } },
     ]
     expect(orderMoney({ paymentMethod: 'cod', payments: [cash], refunds }, WINDOW).notes).toEqual([
-      '₹641.67 refunded for return RT-0121 to your bank account ending 9012 on 27 October.',
+      '₹641.67 refunded to your bank account ending 9012 on 27 October, for return RT-0121.',
       '₹100 refunded to UPI ID ananya@okaxis on 27 October.',
     ])
   })

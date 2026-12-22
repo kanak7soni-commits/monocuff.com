@@ -47,17 +47,17 @@ export interface OrderMoney {
 
 /** Why, where the customer would otherwise wonder: the items cancelled, or the return. The office's other reasons are its own. */
 function refundFor(refund: RefundRow): string {
-  if (refund.returnNumber) return ` for return ${refund.returnNumber}`
-  return refund.reason === 'items_cancelled' ? ' for the cancelled part of your order' : ''
+  if (refund.returnNumber) return `, for return ${refund.returnNumber}`
+  return refund.reason === 'items_cancelled' ? ', for the cancelled part of your order' : ''
 }
 
-/** "We will refund ₹849 for the cancelled part of your order to your card ending 1111 within 5 to 7 working days.", then "₹849 refunded … on 27 October." */
+/** "We will refund ₹849 to your card ending 1111 within 5 to 7 working days, for the cancelled part of your order.", then "₹849 refunded to … on 27 October, for …" */
 function refundSentence(refund: RefundRow, payment: PaymentRow | undefined, refundWindow: string): string {
   const to = refundDestination({ method: refund.method, paidBy: payment?.method, cardLast4: payment?.cardLast4, upiId: payment?.upiId, payee: refund.payee })
   const amount = formatINR(refund.amount)
   return refund.status === 'processed'
-    ? `${amount} refunded${refundFor(refund)} to ${to}${refund.processedAt ? ` on ${formatDayMonth(refund.processedAt)}` : ''}.`
-    : `We will refund ${amount}${refundFor(refund)} to ${to} within ${refundWindow}.`
+    ? `${amount} refunded to ${to}${refund.processedAt ? ` on ${formatDayMonth(refund.processedAt)}` : ''}${refundFor(refund)}.`
+    : `We will refund ${amount} to ${to} within ${refundWindow}${refundFor(refund)}.`
 }
 
 /** `refundWindow`: the store's promise now (Settings, Policies), "5 to 7 working days". */

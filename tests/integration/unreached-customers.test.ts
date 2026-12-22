@@ -103,7 +103,7 @@ describe('an order without an email address, while only emails are sent', () => 
     const first = await page(number)
     expect(first).toContain(`The price stays the same. ${BY_PHONE}`)
     // Cancel item and Cancel order.
-    expect(first.split(`${BY_PHONE} This cannot be undone.`)).toHaveLength(3)
+    expect(first.split(`This cannot be undone. ${BY_PHONE}`)).toHaveLength(3)
     expect(first).toContain('Order updates\nNot sent\nAdd an email address to send order updates.')
     expect(first).not.toMatch(PROMISED)
 
@@ -203,7 +203,7 @@ describe('an order with an email address, while only emails are sent', () => {
     const { number, message, order } = await byPhone([{ variantId: m.id, quantity: 1 }], office.contact().email)
     expect(message).toBe(`Order ${number} placed. A message is queued for the customer.`)
     const first = await page(number)
-    expect(first).toContain('A message is queued for the customer, with the reason. This cannot be undone.')
+    expect(first).toContain('This cannot be undone. A message is queued for the customer, with the reason.')
     expect(first).toContain('The price stays the same. A message is queued for the customer.')
     const neha = await office.actor('assistant')
     expect(await markPacked(neha, { number })).toMatchObject({ ok: true })
