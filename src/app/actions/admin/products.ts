@@ -21,6 +21,7 @@ import {
 import { invalid, refused, type AdminFailure, type AdminResult } from '@/lib/admin-result'
 import { moveImage, removeImage, updateImage } from '@/server/admin/images'
 import type { Permission } from '@/server/admin/permissions'
+import type { ProductResult } from '@/server/admin/product-changes'
 import {
   addColour,
   addSize,
@@ -58,6 +59,12 @@ type Form = Record<string, FormDataEntryValue>
 const productSlug = z.string({ error: 'Please reload the page.' }).trim().regex(SLUG_PATTERN, 'Please reload the page.')
 const direction = z.enum(['up', 'down'], { error: 'Please reload the page.' })
 const id = z.coerce.number({ error: 'Please reload the page.' }).int().positive('Please reload the page.')
+
+/** What the form was opened with (`asSeen`), to refuse a save over a change someone else has made since. */
+function seenIn(form: FormData): string | undefined {
+  const seen = form.get('seen')
+  return typeof seen === 'string' ? seen : undefined
+}
 
 /** Runs `change` for the signed-in staff member allowed to do `permission`, then updates the shop and the page. */
 async function change<Result extends AdminResult<object>>(permission: Permission, run: (staff: StaffViewer) => Promise<Result>): Promise<Result | AdminFailure> {
@@ -138,7 +145,7 @@ export async function deleteProductAction(_previous: AdminResult | null, form: F
 /* ───────────────────────── Words, price, status ───────────────────────── */
 
 /** Saves a product's words and settings. Owners and managers (products.edit). Answers with its address, which can change while it is a draft. */
-export async function updateDetailsAction(_previous: AdminResult | null, form: FormData): Promise<AdminResult<{ slug?: string }> & { conflict?: true }> {
+export async function updateDetailsAction(_previous: AdminResult | null, form: FormData): Promise<ProductResult<{ slug?: string }>> {
   const fields = fieldsOf(form)
   const product = productSlug.safeParse(fields.product)
   if (!product.success) return refused('Please reload the page.')
@@ -172,13 +179,13 @@ export async function previewDetailsAction(form: FormData): Promise<AdminResult>
 }
 
 /** Sets the price and the sale price, typed in rupees. Owners and managers (products.price). */
-export async function updatePriceAction(_previous: AdminResult | null, form: FormData): Promise<AdminResult> {
+export async function updatePriceAction(_previous: AdminResult | null, form: FormData): Promise<ProductResult> {
   const fields = fieldsOf(form)
   const product = productSlug.safeParse(fields.product)
   if (!product.success) return refused('Please reload the page.')
   const prices = priceSchema.safeParse(fields)
   if (!prices.success) return invalid(prices.error, 'Please check the price.')
-  return change('products.price', (staff) => updateProductPrice(staff, product.data, prices.data))
+  return change('products.price', (staff) => updateProductPrice(staff, product.data, prices.data, seenIn(form)))
 }
 
 const statusSchema = z.object({ product: productSlug, status: z.enum(['draft', 'active', 'archived'], { error: 'Please reload the page.' }) })
@@ -204,10 +211,10 @@ export async function addColourAction(_previous: AdminResult | null, form: FormD
 }
 
 /** Changes a colour's name, swatch or filter family. Owners and managers (products.edit). */
-export async function updateColourAction(_previous: AdminResult | null, form: FormData): Promise<AdminResult> {
+export async function updateColourAction(_previous: AdminResult | null, form: FormData): Promise<ProductResult> {
   const parsed = colourForm.extend({ colourId: id }).safeParse(fieldsOf(form))
   if (!parsed.success) return invalid(parsed.error, 'Please check the colour.')
-  return change('products.edit', (staff) => updateColour(staff, parsed.data.product, parsed.data.colourId, { name: parsed.data.name, hex: parsed.data.hex, family: parsed.data.family }))
+  return change('products.edit', (staff) => updateColour(staff, parsed.data.product, parsed.data.colourId, { name: parsed.data.name, hex: parsed.data.hex, family: parsed.data.family }, seenIn(form)))
 }
 
 /** Moves a colour one place earlier or later. Owners and managers (products.edit). */
@@ -275,13 +282,13 @@ export async function updateSkuAction(_previous: AdminResult | null, form: FormD
 /* ───────────────────────── Photographs ───────────────────────── */
 
 /** Changes what a photograph is for, its colour, alt text and caption. Owners and managers (products.edit). */
-export async function updateImageAction(_previous: AdminResult | null, form: FormData): Promise<AdminResult> {
+export async function updateImageAction(_previous: AdminResult | null, form: FormData): Promise<ProductResult> {
   const fields = fieldsOf(form)
   const target = z.object({ product: productSlug, imageId: id }).safeParse(fields)
   if (!target.success) return refused('Please reload the page.')
   const details = imageDetailsSchema.safeParse(fields)
   if (!details.success) return invalid(details.error, 'Please check the photograph’s details.')
-  return change('products.edit', (staff) => updateImage(staff, target.data.product, target.data.imageId, details.data))
+  return change('products.edit', (staff) => updateImage(staff, target.data.product, target.data.imageId, details.data, seenIn(form)))
 }
 
 /** Moves a photograph one place earlier or later in the gallery. Owners and managers (products.edit). */

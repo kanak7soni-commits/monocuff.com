@@ -6,11 +6,26 @@ import { and, desc, eq, sql } from 'drizzle-orm'
 import sharp from 'sharp'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { asBrowser, newBrowser, type Browser } from './setup'
-import { addColourAction, addSizeAction, createProductAction, deletePartAction, deleteProductAction, duplicateProductAction, previewDetailsAction, setOfferedAction, setStatusAction, updateColourAction, updateDetailsAction } from '@/app/actions/admin/products'
+import {
+  addColourAction,
+  addSizeAction,
+  createProductAction,
+  deletePartAction,
+  deleteProductAction,
+  duplicateProductAction,
+  previewDetailsAction,
+  setOfferedAction,
+  setStatusAction,
+  updateColourAction,
+  updateDetailsAction,
+  updateImageAction,
+  updatePriceAction,
+} from '@/app/actions/admin/products'
 import { adjustProductStockAction, adjustStockAction } from '@/app/actions/admin/stock'
 import { addCategoryAction, removeCategoryAction, updateCategoryAction } from '@/app/actions/admin/site/categories'
 import { saveDocumentAction } from '@/app/actions/admin/site/documents'
 import { searchAction } from '@/app/actions/search'
+import { asSeen } from '@/lib/admin-products'
 import { galleryForColour } from '@/lib/product-page'
 import type { CollectionsDocument } from '@/lib/site/content'
 import type { SizeCharts } from '@/lib/site/size-charts'
@@ -22,9 +37,9 @@ import { readDocument } from '@/server/admin/site/documents'
 import { listMovements, stockStaff } from '@/server/admin/stock'
 import { whereProductShown } from '@/server/admin/site/usage'
 import { addToBag, getCart } from '@/server/cart'
-import { getCategories, getProduct, getProductForOrder, getProductPreview, searchProducts } from '@/server/catalog'
+import { getCategories, getProduct, getProductForOrder, getProductPreview, listProducts, searchProducts } from '@/server/catalog'
 import { db } from '@/server/db/client'
-import { categories, fabrics, notifyRequests, orderLines, orders, outbox, productColours, productImages, products, rateLimitHits, staff, staffActions, stockMovements, variants } from '@/server/db/schema'
+import { categories, fabrics, notifyRequests, orderLines, orders, outbox, productColours, productImages, products, rateLimitHits, returnLines, returns, staff, staffActions, stockMovements, variants } from '@/server/db/schema'
 import { countSearchResults, getListingItems } from '@/server/listing'
 import { placeOrder } from '@/server/orders'
 import { getCompleteTheLook, getYouMayAlsoLike } from '@/server/related'
@@ -386,6 +401,30 @@ describe('a product that leaves the shop', () => {
     }
   })
 
+  it('keeps an exchange still to be handed over when its size is renamed, and leaves the ones already made as they were', async () => {
+    const slug = 'the-linen-shirt'
+    const [m, l] = [await variantOf(slug, 'White', 'M'), await variantOf(slug, 'White', 'L')]
+    await db.update(variants).set({ stock: 10 }).where(sql`${variants.id} in (${m.id}, ${l.id})`)
+    const rename = async (from: string, to: string) => expect(await renameSize(await actor('manager'), slug, from, to)).toMatchObject({ ok: true })
+    await asBrowser(newBrowser(), async () => {
+      await addToBag(m.id)
+      const placed = await placeOrder(checkoutDetails)
+      if (!placed.ok) throw new Error(placed.message)
+      await db.update(orders).set({ status: 'delivered' }).where(eq(orders.number, placed.orderNumber))
+      const info = (await getReturnable(placed.orderNumber))!
+      const lines = [{ orderLineId: info.lines[0]!.orderLineId, quantity: 1, reason: 'Too small', resolution: 'exchange', exchangeSize: 'L' }]
+      expect(await requestReturn({ orderNumber: placed.orderNumber, lines, pickupDate: info.pickupDates[0], refundTo: 'original' })).toMatchObject({ ok: true })
+      const asked = eq(returnLines.orderLineId, lines[0]!.orderLineId)
+      const size = async () => (await db.select({ size: returnLines.exchangeSize }).from(returnLines).where(asked))[0]!.size
+      await rename('L', 'Large')
+      expect(await size()).toBe('Large')
+      // Handed over, it stays as it was sent.
+      await db.update(returns).set({ status: 'picked_up' }).where(sql`${returns.id} = (select return_id from ${returnLines} where ${asked})`)
+      await rename('Large', 'L')
+      expect(await size()).toBe('Large')
+    })
+  })
+
   it('keeps its exchange sizes for the customers who bought it, archived or in a hidden category', async () => {
     const bought = await variantOf('the-linen-shirt', 'White', 'M')
     const exchangeable = async () => {
@@ -512,6 +551,10 @@ describe('a category’s settings for new products', () => {
     expect(added.details).toMatchObject({ care: [{ symbol: 'hand-wash', label: 'Hand wash cold' }], careNote: 'Dry in shade.' })
     // Products already there keep their own settings.
     expect(await productRow('the-linen-shirt')).toEqual(before)
+    // A fabric removed since is left out of the next one.
+    await db.update(categories).set({ newProduct: { ...(await db.select({ start: categories.newProduct }).from(categories).where(eq(categories.id, id)))[0]!.start, fabricId: 999_999 } }).where(eq(categories.id, id))
+    expect(await as('manager', () => createProductAction(null, form({ name: 'The Short Kurta', categoryId: String(id), slug: 'the-short-kurta' })))).toMatchObject({ ok: true })
+    expect((await getOfficeProduct('the-short-kurta'))!).toMatchObject({ hsn: '62114200', fabricId: null })
 
     // A product may have a word of its own.
     const own = await detailsFields({ name: 'The Linen Shirt', categoryId: String(id), styleCode: 'LN-201', genericName: 'Overshirt' })
@@ -713,6 +756,38 @@ describe('colours and sizes offered or not', () => {
     expect(await as('assistant', () => setOfferedAction(null, form({ product: slug, size: 'S', offered: '0' })))).toMatchObject({ ok: false })
     expect(await as('assistant', () => deletePartAction(null, form({ product: slug, size: 'S' })))).toMatchObject({ ok: false })
   })
+
+  it('keeps the only main photograph out of a hidden colour, and lists still open if a published product ever lacks one', async () => {
+    const office = (await getOfficeProduct(slug))!
+    const own = eq(productImages.productId, office.id)
+    const before = await db.select().from(productImages).where(own)
+    const [first, second] = office.colours
+    const main = before.find((i) => i.role === 'main' && i.colourId === first!.id)!
+    const details = { product: slug, imageId: String(main.id), alt: main.alt, caption: main.caption ?? '', position: main.position ?? '' }
+    try {
+      await db.update(productImages).set({ role: 'gallery' }).where(and(own, eq(productImages.role, 'main'), sql`${productImages.id} <> ${main.id}`))
+      await offer({ colourId: String(second!.id) }, false)
+      const move = (fields: Record<string, string>) => as('manager', () => updateImageAction(null, form({ ...details, role: 'main', colourId: String(first!.id), ...fields })))
+      const message = `${office.name} is published and needs a main photograph of a colour in the shop.`
+      expect(await move({ colourId: String(second!.id) })).toEqual({ ok: false, message, fieldErrors: { colourId: 'This colour is hidden from the shop. Set another photograph as the main one first.' } })
+      expect(await move({ role: 'gallery' })).toEqual({ ok: false, message, fieldErrors: { role: 'Set another photograph as the main one first.' } })
+      expect((await db.select().from(productImages).where(eq(productImages.id, main.id)))[0]).toEqual({ ...main })
+      expect(await move({})).toMatchObject({ ok: true })
+      expect((await listProducts({ slugs: [slug] })).map((c) => c.slug)).toEqual([slug])
+
+      // However it came to be, a published product with none is left out of the lists, and they open.
+      const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+      await db.update(productImages).set({ role: 'gallery' }).where(eq(productImages.id, main.id))
+      const listed = (await listProducts({ category: office.category.slug })).map((c) => c.slug)
+      expect(listed.length).toBeGreaterThan(0)
+      expect(listed).not.toContain(slug)
+      expect(log).toHaveBeenCalledWith(expect.stringContaining(`${slug} is published without a main photograph`))
+      log.mockRestore()
+    } finally {
+      for (const image of before) await db.update(productImages).set({ role: image.role, colourId: image.colourId, position: image.position }).where(eq(productImages.id, image.id))
+      await offer({ colourId: String(second!.id) }, true)
+    }
+  })
 })
 
 /* ───────────────────────── Stock of a whole product ───────────────────────── */
@@ -772,26 +847,43 @@ describe('previewing a product, and two people editing one', () => {
   it('shows staff a draft as customers will find it, and changes not yet saved, while the shop stays as it is', async () => {
     const slug = await newDraft('the-preview-shirt')
     expect(await getProduct(slug)).toBeNull()
-    const saved = await getProductPreview(slug, false)
+    const saved = await getProductPreview(slug)
     expect(saved).toMatchObject({ status: 'draft', product: { name: 'The Preview Shirt', sizes: ['S', 'M', 'L'], category: { slug: 'cuban-collar-shirts' } } })
     // Hidden in the office, a size is not in the preview either.
     await as('manager', () => setOfferedAction(null, form({ product: slug, size: 'L', offered: '0' })))
-    expect((await getProductPreview(slug, false))!.product.sizes).toEqual(['S', 'M'])
+    expect((await getProductPreview(slug))!.product.sizes).toEqual(['S', 'M'])
 
     const typed = await detailsFields({ name: 'The Oxford Shirt, Second Edition', categoryId: String(await categoryId('linen-shirts')), styleCode: 'OX-101' })
     const before = await productRow('the-oxford-shirt')
+    const [manager, owner] = [(await actor('manager')).id, (await actor('owner')).id]
     expect(await as('manager', () => previewDetailsAction(form({ ...typed, product: 'the-oxford-shirt' })))).toEqual({ ok: true })
-    expect((await getProductPreview('the-oxford-shirt', true))!.product).toMatchObject({ name: 'The Oxford Shirt, Second Edition', category: { slug: 'linen-shirts' }, price: before.price })
-    expect((await getProductPreview('the-oxford-shirt', false))!.product.name).toBe(before.name)
+    expect((await getProductPreview('the-oxford-shirt', manager))!.product).toMatchObject({ name: 'The Oxford Shirt, Second Edition', category: { slug: 'linen-shirts' }, price: before.price })
+    expect((await getProductPreview('the-oxford-shirt'))!.product.name).toBe(before.name)
     expect((await getProduct('the-oxford-shirt'))!.name).toBe(before.name)
-    expect((await productRow('the-oxford-shirt')).version).toBe(before.version)
+    // Nothing about the product has changed: not its version, nor when it was last updated.
+    expect(await productRow('the-oxford-shirt')).toEqual({ ...before, previewDetails: expect.any(Object) })
+    // Someone else previewing theirs meanwhile does not change what this person sees.
+    expect((await getProductPreview('the-oxford-shirt', owner))!.product.name).toBe(before.name)
+    expect(await as('owner', () => previewDetailsAction(form({ ...typed, name: 'The Oxford', product: 'the-oxford-shirt' })))).toEqual({ ok: true })
+    expect((await getProductPreview('the-oxford-shirt', owner))!.product.name).toBe('The Oxford')
+    expect((await getProductPreview('the-oxford-shirt', manager))!.product.name).toBe('The Oxford Shirt, Second Edition')
     // An assistant sees previews and does not keep changes; a problem is said and nothing is kept.
     expect(await as('assistant', () => previewDetailsAction(form({ ...typed, product: 'the-oxford-shirt' })))).toMatchObject({ ok: false })
     expect(await as('manager', () => previewDetailsAction(form({ ...typed, name: '', product: 'the-oxford-shirt' })))).toMatchObject({ ok: false, fieldErrors: { name: expect.any(String) } })
-    // Saved, nothing waits for the preview.
-    expect(await saveDetails('manager', { ...typed, name: before.name, categoryId: String(before.categoryId), product: 'the-oxford-shirt' })).toMatchObject({ ok: true })
-    expect((await productRow('the-oxford-shirt')).previewDetails).toBeNull()
-    expect((await getProductPreview('the-oxford-shirt', true))!.product.name).toBe(before.name)
+    // Saved, nothing of theirs waits for the preview.
+    const save = () => saveDetails('manager', { ...typed, name: before.name, categoryId: String(before.categoryId), product: 'the-oxford-shirt' })
+    expect(await save()).toMatchObject({ ok: true })
+    expect((await getProductPreview('the-oxford-shirt', manager))!.product.name).toBe(before.name)
+    expect(Object.keys((await productRow('the-oxford-shirt')).previewDetails ?? {})).toEqual([owner])
+    // Saved again as it is, only the preview goes: no new version, no line in History, the same time.
+    await as('manager', () => previewDetailsAction(form({ ...typed, product: 'the-oxford-shirt' })))
+    await as('owner', () => previewDetailsAction(form({ ...typed, product: 'the-oxford-shirt' })))
+    const stored = await productRow('the-oxford-shirt')
+    const entries = () => db.$count(staffActions, eq(staffActions.entityId, 'the-oxford-shirt'))
+    const lines = await entries()
+    expect(await save()).toMatchObject({ ok: true, message: 'No changes to save.' })
+    expect(await productRow('the-oxford-shirt')).toEqual({ ...stored, previewDetails: { [owner]: expect.any(Object) } })
+    expect(await entries()).toBe(lines)
   })
 
   it('refuses details typed over someone else’s, naming who saved first', async () => {
@@ -809,6 +901,40 @@ describe('previewing a product, and two people editing one', () => {
     // Saving again with nothing changed does not disturb a form open elsewhere.
     expect(await saveDetails('manager', { ...fields, summary: 'Saved by the manager.' })).toMatchObject({ ok: true, message: 'No changes to save.' })
     expect((await productRow(slug)).version).toBe(Number(opened) + 1)
+  })
+
+  it('refuses a price, a colour or a photograph’s details saved over someone else’s, naming who saved first', async () => {
+    const slug = await newDraft('the-crowded-shirt')
+    const late = (who: string) => ({ ok: false, conflict: true, message: expect.stringMatching(new RegExp(`^${who} .+ saved this at .+ Open the latest version to see their changes\\.$`)) })
+
+    const price = (role: StaffRole, value: string, seen: string) => as(role, () => updatePriceAction(null, form({ product: slug, price: value, salePrice: '', seen })))
+    const opened = asSeen(1_099_00, null)
+    expect(await price('manager', '1,299', opened)).toMatchObject({ ok: true })
+    expect(await price('owner', '1,199', opened)).toMatchObject(late('Arjun'))
+    expect((await productRow(slug)).price).toBe(1_299_00)
+    // The price already saved is nothing to argue about, and one typed on the latest price is taken.
+    expect(await price('owner', '1,299', opened)).toMatchObject({ ok: true, message: 'No changes to save.' })
+    expect(await price('owner', '1,199', asSeen(1_299_00, null))).toMatchObject({ ok: true })
+
+    const sky = (await getOfficeProduct(slug))!.colours[0]!
+    const colour = (role: StaffRole, fields: Record<string, string>) => as(role, () => updateColourAction(null, form({ product: slug, colourId: String(sky.id), hex: '#BFD3E6', family: '', seen: asSeen('Sky', '#BFD3E6', null), ...fields })))
+    expect(await colour('manager', { name: 'Pale Sky' })).toMatchObject({ ok: true, message: 'Sky renamed to Pale Sky.' })
+    expect(await colour('owner', { name: 'Sky', hex: '#AABBCC' })).toMatchObject(late('Arjun'))
+    expect((await getOfficeProduct(slug))!.colours[0]).toMatchObject({ name: 'Pale Sky', hex: '#BFD3E6' })
+
+    const added = await addImage(await actor('manager'), slug, await photograph(), { alt: 'The Crowded Shirt in Pale Sky, from the front.', caption: null, role: 'main', colourId: null })
+    if (!added.ok) throw new Error(added.message)
+    const [image] = await db.select().from(productImages).where(eq(productImages.id, added.id))
+    const shown = asSeen(image!.role, image!.colourId, image!.alt, image!.caption, image!.position)
+    const photo = (role: StaffRole, fields: Record<string, string>) => as(role, () => updateImageAction(null, form({ product: slug, imageId: String(added.id), role: 'main', colourId: '', alt: image!.alt, caption: '', position: '', seen: shown, ...fields })))
+    expect(await photo('owner', { caption: 'Front view.' })).toMatchObject({ ok: true })
+    expect(await photo('manager', { alt: 'The Crowded Shirt, buttoned to the collar.' })).toMatchObject(late('Priya'))
+    // Another file in its place counts too: the position typed was for the old one.
+    const now = asSeen('main', image!.colourId, image!.alt, 'Front view.', '50% 20%')
+    await db.update(productImages).set({ position: '50% 20%' }).where(eq(productImages.id, added.id))
+    expect(await replaceImage(await actor('manager'), slug, added.id, await photograph())).toMatchObject({ ok: true })
+    expect(await photo('owner', { position: '50% 30%', seen: now })).toMatchObject(late('Arjun'))
+    expect((await db.select().from(productImages).where(eq(productImages.id, added.id)))[0]).toMatchObject({ caption: 'Front view.', position: null, alt: image!.alt })
   })
 })
 

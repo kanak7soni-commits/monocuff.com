@@ -121,7 +121,7 @@ function fieldWords(key: string): string {
 }
 
 function roleWords(role: unknown): string {
-  return role === 'main' ? 'the main photograph' : role === 'alternate' ? 'the second view' : role === 'flat' ? 'the technical drawing' : 'a gallery photograph'
+  return role === 'main' ? 'the main photograph' : role === 'alternate' ? 'the second view' : role === 'flat' ? 'the technical drawing' : role === 'detail' ? 'a close-up' : 'a gallery photograph'
 }
 
 function sentence(words: string[]): string {

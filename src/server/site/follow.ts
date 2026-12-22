@@ -128,7 +128,7 @@ async function followCatalogue(tx: Tx): Promise<number> {
     .selectDistinct({ id: sql<string>`${staffActions.detail}->>'productId'` })
     .from(staffActions)
     .where(
-      sql`${staffActions.entity} = 'product' and (${staffActions.action} in ('product.created', 'product.updated', 'product.part_deleted') or ${staffActions.action} like 'product.image%' or (${staffActions.action} = 'variant.updated' and ${staffActions.detail} ? 'size'))`,
+      sql`${staffActions.entity} = 'product' and (${staffActions.action} in ('product.created', 'product.duplicated', 'product.updated', 'product.part_deleted') or ${staffActions.action} like 'product.image%' or (${staffActions.action} = 'variant.updated' and ${staffActions.detail} ? 'size'))`,
     )
   const touched = new Set(edited.map((e) => Number(e.id)))
   for (const row of await tx.select().from(products)) {

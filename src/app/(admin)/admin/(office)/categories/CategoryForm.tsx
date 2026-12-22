@@ -125,10 +125,11 @@ export interface CategoryDetailsFormProps {
  */
 export function CategoryDetailsForm({ id: categoryId, value: stored, fabrics, version, readOnly }: CategoryDetailsFormProps) {
   const id = useId()
-  const doc = useDocumentState({ name: stored.name, description: stored.description ?? '', searchWords: stored.searchWords ?? '' }, version)
-  const { value, setValue } = doc
   const start = newProductValues(stored)
-  const [sizeSystem, setSizeSystem] = useState(start.sizeSystem)
+  // The product type and the fields under New products keep their own value: they start again (their
+  // `key`) with a version someone else has saved, and a change to one of them counts as an edit.
+  const doc = useDocumentState({ name: stored.name, description: stored.description ?? '', searchWords: stored.searchWords ?? '', sizeSystem: start.sizeSystem }, version)
+  const { value, setValue } = doc
   const form = useAdminForm<SiteResult>(updateCategoryAction, {
     onSuccess: (result) => {
       doc.saved(result)
@@ -140,7 +141,7 @@ export function CategoryDetailsForm({ id: categoryId, value: stored, fabrics, ve
 
   return (
     <>
-      <form id={`${id}-form`} onSubmit={form.onSubmit} noValidate className={styles.form}>
+      <form id={`${id}-form`} onSubmit={form.onSubmit} onChange={doc.touch} noValidate className={styles.form}>
         <input type="hidden" name="id" value={categoryId} />
         <input type="hidden" name="version" value={doc.version} />
         <fieldset disabled={Boolean(readOnly)} className={styles.fields}>
@@ -155,6 +156,7 @@ export function CategoryDetailsForm({ id: categoryId, value: stored, fabrics, ve
             {(p) => <TextInput {...p} name="searchWords" value={value.searchWords} maxLength={200} autoComplete="off" onChange={(e) => setValue((v) => ({ ...v, searchWords: e.target.value }))} />}
           </Field>
           <Field
+            key={`type-${doc.loaded}`}
             id={`${id}-itemName`}
             label="Product type"
             optional
@@ -163,10 +165,10 @@ export function CategoryDetailsForm({ id: categoryId, value: stored, fabrics, ve
           >
             {(p) => <TextInput {...p} name="itemName" defaultValue={stored.itemName ?? ''} maxLength={30} autoComplete="off" />}
           </Field>
-          <div className={styles.group}>
+          <div key={`new-${doc.loaded}`} className={styles.group}>
             <h3 className={styles.groupTitle}>New products</h3>
             <p className={styles.note}>A product added to {stored.name} starts with these. Each can be changed on the product, and products already added keep their own.</p>
-            <SizeSystemField id={id} value={sizeSystem} error={form.errors.sizeSystem} onChange={setSizeSystem} />
+            <SizeSystemField id={id} value={value.sizeSystem} error={form.errors.sizeSystem} onChange={(sizeSystem) => setValue((v) => ({ ...v, sizeSystem }))} />
             <Field id={`${id}-hsn`} label="HSN code" hint="4, 6 or 8 digits, for example 62052000 for cotton shirts." error={form.errors.hsn}>
               {(p) => <TextInput {...p} name="hsn" defaultValue={start.hsn} inputMode="numeric" maxLength={12} autoComplete="off" />}
             </Field>

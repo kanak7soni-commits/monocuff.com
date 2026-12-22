@@ -187,33 +187,39 @@ async function withCardExtras(
       .where(and(inArray(variants.productId, ids), variantOffered))
       .groupBy(variants.productId),
   ])
-  const cards = rows.map((r): ProductCardData => {
+  const cards = rows.flatMap((r): ProductCardData[] => {
     const own = colours.filter((c) => c.productId === r.id)
     // The first colour's photographs (or those for every colour), never a mix of two colours.
     const { main, alternate: alt } = leadPhotographs(
       images.filter((i) => i.productId === r.id),
       own.map((c) => c.id),
     )
-    if (!main) throw new Error(`Product ${r.slug} has no main image`)
+    if (!main) {
+      // The office keeps a main photograph on every published product: one without is left out, so the page around it still opens.
+      console.error(`[catalogue] ${r.slug} is published without a main photograph of a colour in the shop, so lists leave it out`)
+      return []
+    }
     const total = stock.find((s) => s.productId === r.id)?.total ?? 0
     const label =
       total > 0 && total <= low ? 'Low stock' : r.priorPrice != null ? 'Sale' : (r.label ?? null)
-    return {
-      id: r.id,
-      slug: r.slug,
-      href: `/products/${r.slug}`,
-      name: r.name,
-      fabricLine: r.fabricLine,
-      side: r.side,
-      price: r.price,
-      priorPrice: r.priorPrice,
-      label,
-      image: toImage(main),
-      hoverImage: alt ? toImage(alt) : null,
-      colours: own.map((c) => ({ name: c.name, hex: c.hex })),
-      rating: r.rating,
-      reviewCount: r.reviewCount,
-    }
+    return [
+      {
+        id: r.id,
+        slug: r.slug,
+        href: `/products/${r.slug}`,
+        name: r.name,
+        fabricLine: r.fabricLine,
+        side: r.side,
+        price: r.price,
+        priorPrice: r.priorPrice,
+        label,
+        image: toImage(main),
+        hoverImage: alt ? toImage(alt) : null,
+        colours: own.map((c) => ({ name: c.name, hex: c.hex })),
+        rating: r.rating,
+        reviewCount: r.reviewCount,
+      },
+    ]
   })
   if (keepOrderOf?.length) cards.sort((a, b) => keepOrderOf.indexOf(a.slug) - keepOrderOf.indexOf(b.slug))
   return cards
@@ -275,21 +281,21 @@ export async function getProductForOrder(slug: string): Promise<ProductData | nu
 
 /**
  * The office's preview (/admin/preview/products/<slug>): a product whatever its status, as the shop
- * would show it now, or, with `changes`, with the details last sent with Preview changes in place
- * of the saved ones. Read afresh each time.
+ * would show it now, or, with `changesBy`, with the details that member of staff last sent with
+ * Preview changes in place of the saved ones. Read afresh each time.
  */
-export async function getProductPreview(slug: string, changes: boolean): Promise<{ product: ProductData; status: 'draft' | 'active' | 'archived' } | null> {
+export async function getProductPreview(slug: string, changesBy: string | null = null): Promise<{ product: ProductData; status: 'draft' | 'active' | 'archived' } | null> {
   const [product, [row]] = await Promise.all([
-    readProduct(slug, withHidden(await scopeOr()), changes ? 'changes' : 'preview'),
+    readProduct(slug, withHidden(await scopeOr()), changesBy ? { changesBy } : 'preview'),
     db.select({ status: products.status }).from(products).where(eq(products.slug, slug)),
   ])
   return product && row ? { product, status: row.status } : null
 }
 
-/** What is read of a product: on sale; as a customer bought it; or as the office previews it, saved or with its changes. */
-type ProductRead = 'sale' | 'order' | 'preview' | 'changes'
+/** What is read of a product: on sale; as a customer bought it; or as the office previews it, saved or with one person's changes. */
+type ProductRead = 'sale' | 'order' | 'preview' | { changesBy: string }
 
-async function productIn(slug: string, state: ShopState, hiddenToo: boolean, read: ProductRead = 'sale'): Promise<ProductData | null> {
+async function productIn(slug: string, state: ShopState, hiddenToo: boolean, read: 'sale' | 'order' = 'sale'): Promise<ProductData | null> {
   'use cache'
   cacheLife('hours')
   cacheTag('catalog', `product:${slug}`)
@@ -315,8 +321,9 @@ async function readProduct(slug: string, scope: ShopScope, read: ProductRead): P
     .limit(1)
   if (!found) return null
   let row = found
-  if (read === 'changes' && found.product.previewDetails) {
-    const product = { ...found.product, ...(found.product.previewDetails as Partial<typeof found.product>) }
+  const changes = typeof read === 'object' ? (found.product.previewDetails?.[read.changesBy] as Partial<typeof found.product> | undefined) : undefined
+  if (changes) {
+    const product = { ...found.product, ...changes }
     row = { ...found, product, ...(await changedPlaces(product.categoryId, product.fabricId)) }
   }
   const p = row.product

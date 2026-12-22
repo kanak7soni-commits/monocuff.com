@@ -2,8 +2,9 @@ import 'server-only'
 
 import { and, asc, count, desc, eq, ilike, inArray, ne, or, sql, type SQL } from 'drizzle-orm'
 import { pageWindow, type SortState } from '@/lib/admin-query'
-import { refused, type AdminFailure, type AdminResult, type AdminSuccess } from '@/lib/admin-result'
+import { refused, type AdminFailure, type AdminResult } from '@/lib/admin-result'
 import {
+  asSeen,
   gstRuleOf,
   MAX_PRICE,
   missingDetails,
@@ -27,7 +28,6 @@ import { formatINR, type Paise } from '@/lib/money'
 import type { GstRule } from '@/lib/gst'
 import { lowestPriceBefore, reductionOnPublish } from '@/lib/prior-price'
 import { chartSizes, type GarmentMeasurement } from '@/lib/size-chart'
-import { conflictMessage } from '@/lib/site/versions'
 import type { SizeSystem } from '@/lib/sizes'
 import { db, type Tx } from '../db/client'
 import {
@@ -38,6 +38,8 @@ import {
   productColours,
   productImages,
   products,
+  returnLines,
+  returns,
   staff as staffMembers,
   staffActions,
   stockMovements,
@@ -51,6 +53,7 @@ import { getSettings, getSizeCharts } from '../site'
 import { auditLabel, recordAction, type AuditEntry } from './audit'
 import { givePhotographsTo } from './images'
 import { can, type Permission } from './permissions'
+import { changedSince, type ProductResult } from './product-changes'
 import { Refusal, transact } from './tx'
 import { refusalFor, type StaffViewer } from './session'
 import { queuedMessages } from '../back-in-stock'
@@ -594,8 +597,13 @@ async function checkChoices(tx: Tx, input: ProductDetailsInput, sizes: readonly 
 /** What a new product in a category starts with (Catalogue, Categories); null when there is no such category. */
 export async function newProductStart(categoryId: number) {
   if (!Number.isSafeInteger(categoryId) || categoryId < 1 || categoryId > MAX_ID) return null
-  const [category] = await db.select({ slug: categories.slug, newProduct: categories.newProduct }).from(categories).where(eq(categories.id, categoryId))
-  return category ? newProductValues(category) : null
+  const [category] = await db
+    .select({ slug: categories.slug, newProduct: categories.newProduct, fabric: fabrics.id })
+    .from(categories)
+    .leftJoin(fabrics, sql`${fabrics.id}::text = ${categories.newProduct}->>'fabricId'`)
+    .where(eq(categories.id, categoryId))
+  // A fabric removed since the category was given it is left out.
+  return category ? { ...newProductValues(category), fabricId: category.fabric } : null
 }
 const MAX_ID = 2_147_483_647
 
@@ -735,26 +743,22 @@ function inOrder(value: unknown): string {
   return JSON.stringify(value ?? null, (_, v: unknown) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v))
 }
 
-/** The refusal when the product's details were saved after the form was opened: who saved them, and when. */
-async function conflictOn(tx: Tx, productId: number): Promise<AdminFailure & { conflict: true }> {
-  const [last] = await tx
-    .select({ name: staffMembers.name, at: staffActions.createdAt })
-    .from(staffActions)
-    .innerJoin(staffMembers, eq(staffMembers.id, staffActions.staffId))
-    .where(
-      and(
-        sql`${staffActions.detail}->>'productId' = ${String(productId)}`,
-        or(inArray(staffActions.action, ['product.updated', 'product.part_deleted']), and(eq(staffActions.action, 'variant.updated'), sql`${staffActions.detail} ? 'size'`)),
-      ),
-    )
-    .orderBy(desc(staffActions.createdAt), desc(staffActions.id))
-    .limit(1)
-  return { ok: false, conflict: true, message: conflictMessage(last?.name ?? null, last?.at ?? new Date()) }
+/** The log entries that change a product's details, which name each of its sizes. */
+const DETAILS_CHANGED = or(inArray(staffActions.action, ['product.updated', 'product.part_deleted']), and(eq(staffActions.action, 'variant.updated'), sql`${staffActions.detail} ? 'size'`))!
+
+/** The changes other members of staff are previewing, without this one's; null when there are none. */
+function previewsWithout(staffId: string, previews: Record<string, unknown> | null): Record<string, unknown> | null {
+  const others = Object.entries(previews ?? {}).filter(([id]) => id !== staffId)
+  return others.length ? Object.fromEntries(others) : null
 }
 
+/** Set with a change nobody outside the office can see, so the product's "Last updated" stays. */
+const unchangedTime = { updatedAt: sql`${products.updatedAt}` }
+
 /**
- * Keeps the details form as it is typed, for Preview changes: the shop, and the product itself, do
- * not change. The next save clears it. Needs products.edit.
+ * Keeps the details form as this member of staff has typed it, for their Preview changes: the shop,
+ * the product and what others are previewing do not change. Their next save clears it. Needs
+ * products.edit.
  */
 export async function previewProductDetails(staff: Staff, slug: string, input: ProductDetailsInput): Promise<AdminResult> {
   const refusal = denied(staff, 'products.edit')
@@ -767,7 +771,7 @@ export async function previewProductDetails(staff: Staff, slug: string, input: P
     if (Object.keys(errors).length) return { ok: false as const, message: 'Please check the details.', fieldErrors: errors }
     await tx
       .update(products)
-      .set({ previewDetails: detailsColumns(input, product.details) })
+      .set({ previewDetails: { ...product.previewDetails, [staff.id]: detailsColumns(input, product.details) }, ...unchangedTime })
       .where(eq(products.id, product.id))
     return { ok: true as const }
   })
@@ -782,13 +786,13 @@ export async function updateProductDetails(
   slug: string,
   input: ProductDetailsInput & { newSlug?: string },
   version: number,
-): Promise<AdminSuccess<{ slug: string }> | (AdminFailure & { conflict?: true })> {
+): Promise<ProductResult<{ slug: string }>> {
   const refusal = denied(staff, 'products.edit')
   if (refusal) return refusal
   return db.transaction(async (tx) => {
     const product = await lockProduct(tx, slug)
     if (!product) return refused(NOT_FOUND)
-    if (product.version !== version) return conflictOn(tx, product.id)
+    if (product.version !== version) return changedSince(tx, product.id, DETAILS_CHANGED)
     const sizes = await sizesOf(tx, product.id)
     const errors = await checkChoices(
       tx,
@@ -816,9 +820,14 @@ export async function updateProductDetails(
     // A detail cleared is a change too, though the stored details no longer name it.
     const cleared = Object.fromEntries(Object.keys(product.details).map((key) => [key, undefined]))
     const changed = changedFields({ ...product, ...product.details }, { ...columns, ...cleared, ...columns.details }).filter((key) => key !== 'details')
+    const previewDetails = previewsWithout(staff.id, product.previewDetails)
+    if (!changed.length && nextSlug === slug) {
+      if (product.previewDetails) await tx.update(products).set({ previewDetails, ...unchangedTime }).where(eq(products.id, product.id))
+      return { ok: true as const, slug, message: 'No changes to save.' }
+    }
     await tx
       .update(products)
-      .set({ ...columns, slug: nextSlug, previewDetails: null, ...(changed.length || nextSlug !== slug ? { version: product.version + 1 } : {}) })
+      .set({ ...columns, slug: nextSlug, previewDetails, version: product.version + 1 })
       .where(eq(products.id, product.id))
     // Until a product has been in the shop, its SKUs follow the style code they were made from.
     if (!everOut && input.styleCode !== product.details.styleCode) await renameSkus(tx, product.id, product.details.styleCode, input.styleCode)
@@ -839,15 +848,16 @@ export async function updateProductDetails(
       changed,
       ...(nextSlug !== slug ? { slug: { from: slug, to: nextSlug } } : {}),
     })
-    return { ok: true as const, slug: nextSlug, message: changed.length || nextSlug !== slug ? `${input.name} saved.` : 'No changes to save.' }
+    return { ok: true as const, slug: nextSlug, message: `${input.name} saved.` }
   })
 }
 
 /**
  * Sets the price and sale price, with the "was" price the shop may show and the record of prices
- * offered (../price-history.ts). Needs products.price.
+ * offered (../price-history.ts). `seen` is the price and sale price the form was opened with
+ * (`asSeen`): refused when someone has changed them since. Needs products.price.
  */
-export async function updateProductPrice(staff: Staff, slug: string, input: PriceInput): Promise<AdminResult> {
+export async function updateProductPrice(staff: Staff, slug: string, input: PriceInput, seen?: string): Promise<ProductResult> {
   const refusal = denied(staff, 'products.price') ?? priceRefusal(input)
   if (refusal) return refusal
   return db.transaction(async (tx) => {
@@ -855,6 +865,7 @@ export async function updateProductPrice(staff: Staff, slug: string, input: Pric
     if (!product) return refused(NOT_FOUND)
     const before = officePrices(product)
     if (before.price === input.price && before.salePrice === input.salePrice) return { ok: true as const, message: 'No changes to save.' }
+    if (seen !== undefined && seen !== asSeen(before.price, before.salePrice)) return changedSince(tx, product.id, eq(staffActions.action, 'product.price_changed'))
     const reduction = await recordPrice(tx, product, storedPrices(input.price, input.salePrice))
     const hiddenWith = await hiddenCategoryOf(tx, product.categoryId)
     const onSale = product.status === 'active' && !hiddenWith
@@ -1069,8 +1080,12 @@ export async function addColour(staff: Staff, slug: string, colour: { name: stri
   })
 }
 
-/** Changes a colour's name, its swatch and the family the colour filter lists it under. Needs products.edit. */
-export async function updateColour(staff: Staff, slug: string, colourId: number, colour: { name: string; hex: string; family: string | null }): Promise<AdminResult> {
+/**
+ * Changes a colour's name, its swatch and the family the colour filter lists it under. `seen` is
+ * those three as the form was opened with them (`asSeen`): refused when someone has changed them
+ * since. Needs products.edit.
+ */
+export async function updateColour(staff: Staff, slug: string, colourId: number, colour: { name: string; hex: string; family: string | null }, seen?: string): Promise<ProductResult> {
   const refusal = denied(staff, 'products.edit')
   if (refusal) return refusal
   return db.transaction(async (tx) => {
@@ -1079,10 +1094,13 @@ export async function updateColour(staff: Staff, slug: string, colourId: number,
     const colours = await tx.select().from(productColours).where(eq(productColours.productId, product.id))
     const current = colours.find((c) => c.id === colourId)
     if (!current) return refused('This colour could not be found. Please reload the page.')
+    if (current.name === colour.name && current.hex === colour.hex && current.family === colour.family) return { ok: true as const, message: 'No changes to save.' }
+    if (seen !== undefined && seen !== asSeen(current.name, current.hex, current.family)) {
+      return changedSince(tx, product.id, and(eq(staffActions.action, 'product.colour_changed'), sql`${staffActions.detail}->'to'->>'name' = ${current.name}`)!)
+    }
     if (colours.some((c) => c.id !== colourId && c.name.toLowerCase() === colour.name.toLowerCase())) {
       return { ok: false as const, message: 'Please check the colour.', fieldErrors: { name: `This product already has the colour ${colour.name}.` } }
     }
-    if (current.name === colour.name && current.hex === colour.hex && current.family === colour.family) return { ok: true as const, message: 'No changes to save.' }
     await tx.update(productColours).set({ name: colour.name, hex: colour.hex, family: colour.family }).where(eq(productColours.id, colourId))
     await touch(tx, product.id)
     await recordAction(tx, staff, 'product.colour_changed', 'product', slug, {
@@ -1151,8 +1169,8 @@ export async function addSize(staff: Staff, slug: string, size: string, stock: O
 
 /**
  * Renames a size in every colour (its stock, history and Notify me requests stay with it), in
- * wishlists that keep it, and in the measurements and the model's size. Orders keep the size they
- * were placed with. Needs products.edit.
+ * wishlists that keep it, in exchanges still to be handed over, and in the measurements and the
+ * model's size. Orders keep the size they were placed with. Needs products.edit.
  */
 export async function renameSize(staff: Staff, slug: string, from: string, to: string): Promise<AdminResult> {
   const refusal = denied(staff, 'products.edit')
@@ -1167,6 +1185,17 @@ export async function renameSize(staff: Staff, slug: string, from: string, to: s
     await tx.update(variants).set({ size: to }).where(and(eq(variants.productId, product.id), eq(variants.size, from)))
     // A wishlist keeps the size a customer chose; it would otherwise name a size the product no longer has.
     await tx.update(wishlistItems).set({ size: to }).where(and(eq(wishlistItems.productId, product.id), eq(wishlistItems.size, from)))
+    // So does an exchange that has not been handed over yet: the pickup looks for that size in stock.
+    await tx
+      .update(returnLines)
+      .set({ exchangeSize: to })
+      .where(
+        and(
+          eq(returnLines.exchangeSize, from),
+          inArray(returnLines.orderLineId, tx.select({ id: orderLines.id }).from(orderLines).where(eq(orderLines.productId, product.id))),
+          inArray(returnLines.returnId, tx.select({ id: returns.id }).from(returns).where(inArray(returns.status, ['requested', 'pickup_scheduled']))),
+        ),
+      )
     const details: ProductDetails = { ...product.details }
     if (details.measurements) {
       details.measurements = details.measurements.map((m) => {

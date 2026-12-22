@@ -15,6 +15,10 @@ export interface DocumentState<T> {
   replace: (value: T, version: number) => void
   /** Something was changed since the editor opened or last saved. */
   edited: boolean
+  /** The stored version what is on screen came from: the `key` of fields that keep their own value, so that a newer version replaces theirs as well. */
+  loaded: number
+  /** Marks it edited: the form's `onChange` while some of its fields keep their own value. */
+  touch: () => void
 }
 
 /**
@@ -34,14 +38,18 @@ export function useDocumentState<T>(stored: T, storedVersion: number): DocumentS
   const [value, setRaw] = useState(stored)
   const [version, setVersion] = useState(storedVersion)
   const [edited, setEdited] = useState(false)
+  const [loaded, setLoaded] = useState(storedVersion)
   if (storedVersion > version && !edited) {
     setVersion(storedVersion)
+    setLoaded(storedVersion)
     setRaw(stored)
   }
   return {
     value,
     version,
     edited,
+    loaded,
+    touch: () => setEdited(true),
     setValue: (next) => {
       setEdited(true)
       setRaw(next)
@@ -52,6 +60,7 @@ export function useDocumentState<T>(stored: T, storedVersion: number): DocumentS
     },
     replace: (next, nextVersion) => {
       setRaw(next)
+      setLoaded(nextVersion)
       setVersion((current) => Math.max(current, nextVersion))
       setEdited(false)
     },

@@ -112,6 +112,7 @@
   font-weight: var(--fw-name);
   letter-spacing: var(--tracking-name);
   line-height: 1.2;
+  overflow-wrap: anywhere;
 }
 
 .fabric {

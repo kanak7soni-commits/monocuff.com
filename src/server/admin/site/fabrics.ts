@@ -240,7 +240,8 @@ export async function moveFabric(actor: Actor, id: number, direction: 'up' | 'do
 
 /**
  * Removes a fabric no product is made in (draft and archived products count: each keeps its
- * fabric), and nothing in the site's words links to. Its swatch stays in the library. Asked first.
+ * fabric), no category gives its new products, and nothing in the site's words links to. Its swatch
+ * stays in the library. Asked first.
  */
 export async function removeFabric(actor: Actor, id: number, version: number): Promise<SiteResult> {
   const denied = permitted(actor)
@@ -260,6 +261,10 @@ export async function removeFabric(actor: Actor, id: number, version: number): P
       const names = made.slice(0, 3).map((p) => p.name)
       const more = made.length > 3 ? ` and ${made.length - 3} more` : ''
       return refused(`${row.name} cannot be removed while ${made.length === 1 ? '1 product uses' : `${made.length} products use`} it: ${names.join(', ')}${more}. Choose another fabric for ${made.length === 1 ? 'it' : 'them'} in Products first.`)
+    }
+    const starts = await tx.select({ name: categories.name }).from(categories).where(sql`${categories.newProduct}->>'fabricId' = ${String(id)}`).orderBy(asc(categories.name))
+    if (starts.length) {
+      return refused(`${row.name} cannot be removed while new products in ${placesSentence(starts.map((c) => ({ label: c.name, officeHref: '/admin/categories' })))} start with it. Choose another fabric under New products in ${starts.length === 1 ? 'that category' : 'those categories'} first.`)
     }
     await tx.delete(fabrics).where(eq(fabrics.id, id))
     await recordAction(tx, actor, 'fabric.removed', 'fabric', row.slug, { name: row.name })

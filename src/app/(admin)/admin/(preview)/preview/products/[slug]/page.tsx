@@ -18,7 +18,7 @@ type SearchParams = Promise<Record<string, string | string[] | undefined>>
 /**
  * /admin/preview/products/<slug>: the shop's own product page for any product, whatever its status,
  * with buying switched off. `?changes=1` (Preview changes in the details form) shows the details as
- * last typed there in place of the saved ones; hidden colours, sizes and photographs are left out,
+ * this member of staff last typed them there in place of the saved ones; hidden colours, sizes and photographs are left out,
  * as customers will find it. Any staff member may open it (products.view).
  */
 export default function ProductPreview({ params, searchParams }: { params: Params; searchParams: SearchParams }) {
@@ -32,8 +32,8 @@ export default function ProductPreview({ params, searchParams }: { params: Param
 async function Preview({ params, searchParams }: { params: Params; searchParams: SearchParams }) {
   const [{ slug: raw }, query] = await Promise.all([params, searchParams])
   const changes = query.changes === '1'
-  await requireStaff('products.view', `/admin/preview/products/${raw}${changes ? '?changes=1' : ''}`)
-  const [found, settings, charts, scope] = await Promise.all([getProductPreview(decodeURIComponent(raw), changes), getSettings(), getSizeCharts(), getShopScope()])
+  const staff = await requireStaff('products.view', `/admin/preview/products/${raw}${changes ? '?changes=1' : ''}`)
+  const [found, settings, charts, scope] = await Promise.all([getProductPreview(decodeURIComponent(raw), changes ? staff.id : null), getSettings(), getSizeCharts(), getShopScope()])
   if (!found) notFound()
   const { product, status } = found
   const { look, alsoLike } = await getPreviewRails(product, scope)

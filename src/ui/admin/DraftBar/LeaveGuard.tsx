@@ -1,6 +1,5 @@
 'use client'
 
-import { useRouter } from 'next/navigation'
 import { startTransition, useEffect, useRef, useState } from 'react'
 import { ConfirmDialog } from '@/ui/admin/ConfirmDialog'
 
@@ -50,10 +49,12 @@ export function useUnsavedChanges(form: string, savedKey: unknown): boolean {
  * page are left alone. The browser's Back and Forward buttons cannot be held up in the App Router,
  * so they are not asked about.
  *
+ * Leaving loads the next page afresh: the router keeps a visited page as it was, and would show the
+ * words given up again on the way back.
+ *
  * Render it while the form holds changes: `<LeaveGuard active={dirty && !readOnly} />`.
  */
 export function LeaveGuard({ active }: { active: boolean }) {
-  const router = useRouter()
   const [leavingTo, setLeavingTo] = useState<string | null>(null)
   // Set once staff choose to leave, so the browser's own question is not asked as well.
   const released = useRef(false)
@@ -101,7 +102,7 @@ export function LeaveGuard({ active }: { active: boolean }) {
       onDone={() => {
         if (!destination) return
         released.current = true
-        router.push(destination)
+        window.location.assign(destination)
       }}
     >
       <p>Your unsaved changes on this page will be lost.</p>

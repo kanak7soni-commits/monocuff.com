@@ -158,12 +158,12 @@ test('leaving a screen with changes not saved, by a link in the office, asks fir
   await expect(ask).toBeHidden()
   await expect(page).toHaveURL(/\/admin\/site\/announcement$/)
 
-  // Leave without saving goes where the link pointed; nothing was saved.
+  // Leave without saving goes where the link pointed; nothing was saved, and the words are gone from the screen left.
   await office(page).getByRole('link', { name: 'Pages', exact: true }).click()
   await ask.getByRole('button', { name: 'Leave without saving' }).click()
   await expect(page).toHaveURL(/\/admin\/site\/pages$/)
   await expect(page.getByRole('heading', { level: 1, name: 'Pages' })).toBeVisible()
-  await page.goto('/admin/site/announcement')
+  await office(page).getByRole('link', { name: 'Announcement', exact: true }).click()
   await expect(longLine).toHaveValue(STARTING_ANNOUNCEMENT)
 
   // A product's details (a form of its own, without the save bar) ask the same.
@@ -178,6 +178,8 @@ test('leaving a screen with changes not saved, by a link in the office, asks fir
   await office(page).getByRole('link', { name: 'Stock', exact: true }).click()
   await ask.getByRole('button', { name: 'Leave without saving' }).click()
   await expect(page).toHaveURL(/\/admin\/stock$/)
+  await page.goBack()
+  await expect(details.getByLabel('Name', { exact: true })).toHaveValue('The Pinstripe Shirt')
   const [product] = await db<{ name: string }[]>`select name from products where slug = 'the-pinstripe-shirt'`
   expect(product!.name).toBe('The Pinstripe Shirt')
 })

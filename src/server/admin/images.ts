@@ -5,6 +5,7 @@ import { and, asc, eq, isNull, ne, sql } from 'drizzle-orm'
 import sharp from 'sharp'
 import { refused, type AdminResult } from '@/lib/admin-result'
 import {
+  asSeen,
   IMAGE_MAX_BYTES,
   IMAGE_MIN_WIDTH,
   IMAGE_QUALITY,
@@ -15,11 +16,12 @@ import {
   type ImageDetailsInput,
 } from '@/lib/admin-products'
 import { db, type Tx } from '../db/client'
-import { productColours, productImages, products } from '../db/schema'
-import { photographOffered } from '../off-shop'
+import { productColours, productImages, products, staffActions } from '../db/schema'
+import { colourOffered, photographOffered } from '../off-shop'
 import { fileStorage } from '../storage'
 import { recordAction } from './audit'
 import { can } from './permissions'
+import { changedSince, type ProductResult } from './product-changes'
 import { refusalFor, type StaffViewer } from './session'
 
 /*
@@ -37,7 +39,7 @@ import { refusalFor, type StaffViewer } from './session'
  * colour, and the product for every colour, has one main photograph (cards, the bag, and the first
  * of that colour's gallery) and one second view; choosing either for a photograph moves the previous
  * one of the same colour to the gallery. While a product is in the shop its last main photograph
- * cannot be removed or changed without choosing another.
+ * cannot be removed, given another use or moved to a hidden colour without choosing another.
  */
 
 type Staff = Pick<StaffViewer, 'id' | 'role'>
@@ -131,6 +133,12 @@ async function hasOtherMain(tx: Tx, productId: number, imageId: number): Promise
     .where(and(eq(productImages.productId, productId), eq(productImages.role, 'main'), ne(productImages.id, imageId), photographOffered))
     .limit(1)
   return Boolean(other)
+}
+
+/** Whether the shop shows photographs of this colour (null is every colour). */
+async function colourInShop(tx: Tx, colourId: number | null): Promise<boolean> {
+  if (colourId == null) return true
+  return (await tx.select({ id: productColours.id }).from(productColours).where(and(eq(productColours.id, colourId), colourOffered))).length > 0
 }
 
 /**
@@ -240,24 +248,29 @@ export async function replaceImage(staff: Staff, slug: string, imageId: number, 
   return result
 }
 
-/** Changes what a photograph is for, its colour, its words, its position in the frame and its place. Needs products.edit. */
-export async function updateImage(staff: Staff, slug: string, imageId: number, details: ImageDetailsInput): Promise<AdminResult> {
+/**
+ * Changes what a photograph is for, its colour, its words, its position in the frame and its place.
+ * `seen` is what the form was opened with (`asSeen`: use, colour, description, caption, position):
+ * refused when someone has changed them, or replaced the file, since. Needs products.edit.
+ */
+export async function updateImage(staff: Staff, slug: string, imageId: number, details: ImageDetailsInput, seen?: string): Promise<ProductResult> {
   if (!can(staff.role, 'products.edit')) return refused(refusalFor('products.edit'))
   return db.transaction(async (tx) => {
     const product = await lockProduct(tx, slug)
     if (!product) return refused(NOT_FOUND)
     const [image] = await tx.select().from(productImages).where(and(eq(productImages.id, imageId), eq(productImages.productId, product.id)))
     if (!image) return refused(NO_PHOTO)
+    if (seen !== undefined && seen !== asSeen(image.role, image.colourId, image.alt, image.caption, image.position)) {
+      return changedSince(tx, product.id, sql`${staffActions.action} like 'product.image%' and ${staffActions.detail}->>'imageId' = ${String(image.id)}`)
+    }
     const problem = await colourProblem(tx, product.id, details.colourId)
     if (problem) return { ok: false as const, message: 'Please check the details.', fieldErrors: { colourId: problem } }
-    if (image.role === 'main' && details.role !== 'main' && product.status === 'active' && !(await hasOtherMain(tx, product.id, image.id))) {
-      return {
-        ok: false as const,
-        message: `${product.name} is published and needs a main photograph.`,
-        fieldErrors: { role: 'Set another photograph as the main one first.' },
-      }
-    }
     const colourId = await colourToSave(tx, product.id, details)
+    if (image.role === 'main' && product.status === 'active' && !(await hasOtherMain(tx, product.id, image.id))) {
+      const message = `${product.name} is published and needs a main photograph of a colour in the shop.`
+      if (details.role !== 'main') return { ok: false as const, message, fieldErrors: { role: 'Set another photograph as the main one first.' } }
+      if (!(await colourInShop(tx, colourId))) return { ok: false as const, message, fieldErrors: { colourId: 'This colour is hidden from the shop. Set another photograph as the main one first.' } }
+    }
     const position = details.position ?? null
     await freeRole(tx, product.id, details.role, colourId, image.id)
     await tx

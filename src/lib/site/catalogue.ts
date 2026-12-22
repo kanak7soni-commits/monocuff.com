@@ -149,12 +149,13 @@ export const fabricSchema = z.object({
   name: line('the fabric name', 40),
   /** "Ahmedabad, Gujarat": where it is woven. */
   origin: line('the origin', 60),
-  /** "620 g per metre" */
+  /** "620 g per metre"; a fabric stored without one gives null. */
   weight: z
     .string()
     .trim()
     .max(40, 'Keep the weight to 40 characters.')
     .refine((value) => !/[\r\n]/.test(value), 'Keep the weight on one line.')
+    .nullable()
     .transform((value) => value || null),
   /** What it is like, set in the house face on its page. */
   description: z

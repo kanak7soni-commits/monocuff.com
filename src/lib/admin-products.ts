@@ -41,6 +41,15 @@ export function officePrices(row: { price: Paise; compareAtPrice: Paise | null }
   return row.compareAtPrice != null ? { price: row.compareAtPrice, salePrice: row.price } : { price: row.price, salePrice: null }
 }
 
+/**
+ * What a form on a product's screen was opened with (a price, a colour, a photograph's details), as
+ * one line it sends back as `seen`. The save compares it with what is stored by then, so a change
+ * someone else has made since is never undone unseen (src/server/admin/product-changes.ts).
+ */
+export function asSeen(...values: readonly (string | number | null)[]): string {
+  return JSON.stringify(values)
+}
+
 /** What the database keeps for a price and an optional sale price. */
 export function storedPrices(price: Paise, salePrice: Paise | null): { price: Paise; compareAtPrice: Paise | null } {
   return salePrice != null ? { price: salePrice, compareAtPrice: price } : { price, compareAtPrice: null }

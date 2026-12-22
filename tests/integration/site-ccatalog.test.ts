@@ -348,6 +348,9 @@ describe('fabrics', () => {
     expect((await getFabrics()).find((f) => f.slug === 'seersucker')).toMatchObject({ origin: 'Coimbatore, Tamil Nadu', description: seersucker.description, usedFor: 'Shirts for the summer' })
     const stale = await as('owner', () => updateFabricAction(null, form({ id: String(fabric.id), version: String(fabric.version), value: JSON.stringify(seersucker) })))
     expect(stale).toMatchObject({ ok: false, conflict: true })
+    // One stored without a weight opens with none, and saves as it is.
+    expect(await as('manager', () => updateFabricAction(null, form({ id: String(fabric.id), version: String(fabric.version + 1), value: JSON.stringify({ ...value, weight: null }) })))).toMatchObject({ ok: true, version: fabric.version + 2 })
+    expect((await getFabrics()).find((f) => f.slug === 'seersucker')!.weight).toBeNull()
 
     const order = async () => (await listOfficeFabrics()).map((f) => f.slug)
     const start = await order()
@@ -357,7 +360,7 @@ describe('fabrics', () => {
     await as('manager', () => moveFabricAction(null, form({ id: String(fabric.id), direction: 'down' })))
     expect(await order()).toEqual(start)
     const entries = await listActions({ entity: 'fabric', entityId: 'seersucker' }, { limit: 10 })
-    expect(entries.map((e) => e.action).sort()).toEqual(['fabric.created', 'fabric.moved', 'fabric.moved', 'fabric.updated'])
+    expect(entries.map((e) => e.action).sort()).toEqual(['fabric.created', 'fabric.moved', 'fabric.moved', 'fabric.updated', 'fabric.updated'])
   })
 
   it('carry the side of their products for the proxy: men’s for every fabric on sale, none for one with nothing on sale', async () => {
@@ -394,6 +397,14 @@ describe('fabrics', () => {
     expect(refused.message).toMatch(/^Oxford cotton cannot be removed while 2 products use it: The Oxford Shirt, The Striped Oxford\. Choose another fabric for them in Products first\.$/)
 
     const added = (await listOfficeFabrics()).find((f) => f.slug === 'seersucker')!
+    // Nor while a category gives it to its new products.
+    const [linen] = await db.select({ id: categories.id, start: categories.newProduct }).from(categories).where(eq(categories.slug, 'linen-shirts'))
+    await db.update(categories).set({ newProduct: { fabricId: added.id } }).where(eq(categories.id, linen!.id))
+    expect(await as('manager', () => removeFabricAction(null, form({ id: String(added.id), version: String(added.version) })))).toMatchObject({
+      ok: false,
+      message: 'Seersucker cannot be removed while new products in Linen shirts start with it. Choose another fabric under New products in that category first.',
+    })
+    await db.update(categories).set({ newProduct: linen!.start }).where(eq(categories.id, linen!.id))
     const removed = await as('manager', () => removeFabricAction(null, form({ id: String(added.id), version: String(added.version) })))
     expect(removed).toMatchObject({ ok: true, message: 'Seersucker removed. Its page at /fabrics/seersucker is no longer available.' })
     expect(await readEditorialPaths()).not.toContain('/fabrics/seersucker')

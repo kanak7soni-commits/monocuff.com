@@ -4,11 +4,11 @@ import Image from 'next/image'
 import { useRouter } from 'next/navigation'
 import { useId, useRef, useState } from 'react'
 import { moveImageAction, removeImageAction, updateImageAction } from '@/app/actions/admin/products'
-import { IMAGE_ROLE_LABELS, IMAGE_ROLE_NAMES, IMAGE_ROLES, type ImageRole } from '@/lib/admin-products'
+import { asSeen, IMAGE_ROLE_LABELS, IMAGE_ROLE_NAMES, IMAGE_ROLES, type ImageRole } from '@/lib/admin-products'
 import { cropStyle } from '@/lib/images'
 import { PHOTO_ACCEPT, preparePhotograph, sendPhotograph } from '@/lib/photo-file'
 import { galleryForColour } from '@/lib/product-page'
-import { FormAlert, useAdminForm } from '@/ui/admin/AdminForm'
+import { useAdminForm } from '@/ui/admin/AdminForm'
 import { ConfirmDialog } from '@/ui/admin/ConfirmDialog'
 import { CropPicker } from '@/ui/admin/CropPicker'
 import { Button } from '@/ui/Button'
@@ -18,7 +18,7 @@ import { Textarea } from '@/ui/Textarea'
 import { TextInput } from '@/ui/TextInput'
 import { toast } from '@/ui/Toast'
 import { ALT_HINT, CAPTION_HINT, UploadPhotographs, uploadAddress } from './UploadPhotographs'
-import { MoveButtons } from './ProductParts'
+import { MoveButtons, Refused } from './ProductParts'
 import styles from './product.module.css'
 
 export interface PhotographItem {
@@ -247,6 +247,8 @@ const SHOP_FRAMES = [{ label: 'In the shop', aspect: 4 / 5 }]
 function ImageForm({ slug, image, place, count, colours, onDone }: { slug: string; image: PhotographItem; place: number; count: number; colours: { id: number; name: string }[]; onDone: () => void }) {
   const id = useId()
   const [position, setPosition] = useState(image.position ?? '50% 50%')
+  // What the photograph's details were when the form was opened: a change someone else has saved since is not written over.
+  const [opened] = useState(asSeen(image.role, image.colourId, image.alt, image.caption, image.position))
   const form = useAdminForm(updateImageAction, {
     onSuccess: (result) => {
       if (result.message) toast({ message: result.message })
@@ -257,6 +259,7 @@ function ImageForm({ slug, image, place, count, colours, onDone }: { slug: strin
     <form onSubmit={form.onSubmit} noValidate className={styles.stack} aria-label="Photograph details">
       <input type="hidden" name="product" value={slug} />
       <input type="hidden" name="imageId" value={image.id} />
+      <input type="hidden" name="seen" value={opened} />
       <RoleAndColour id={id} role={image.role} colourId={image.colourId} colours={colours} errors={form.errors} disabled={form.pending} />
       <Field id={`${id}-alt`} label="Description" hint={ALT_HINT} error={form.errors.alt}>
         {(field) => <Textarea {...field} name="alt" defaultValue={image.alt} maxLength={300} rows={3} disabled={form.pending} />}
@@ -284,7 +287,7 @@ function ImageForm({ slug, image, place, count, colours, onDone }: { slug: strin
           <CropPicker legend="Position in the frame" photo={image} value={position} onChange={setPosition} frames={SHOP_FRAMES} error={form.errors.position} />
         </>
       )}
-      <FormAlert form={form} />
+      <Refused form={form} />
       <span className={styles.formButtons}>
         <Button type="submit" variant="secondary" loading={form.pending} loadingLabel="Saving the changes">
           Save changes

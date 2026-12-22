@@ -31,6 +31,8 @@ body {
    */
   font-variant-numeric: proportional-nums;
   -webkit-font-smoothing: antialiased;
+  /* A name typed as one long word breaks at the edge of its line rather than widening the page. */
+  overflow-wrap: break-word;
 }
 
 /* On paper (the GST invoice) the page ground and its grain are left out, even with backgrounds printed. */

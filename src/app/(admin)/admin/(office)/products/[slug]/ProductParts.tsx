@@ -13,13 +13,14 @@ import {
   updatePriceAction,
   updateSkuAction,
 } from '@/app/actions/admin/products'
-import { DEFAULT_SWATCH, parseRupees, rupeesForField, sizeList } from '@/lib/admin-products'
+import { asSeen, DEFAULT_SWATCH, parseRupees, rupeesForField, sizeList } from '@/lib/admin-products'
 import type { AdminResult } from '@/lib/admin-result'
 import { COLOUR_FAMILIES } from '@/lib/colours'
 import type { Paise } from '@/lib/money'
 import { wasPriceIfSaved } from '@/lib/prior-price'
-import { FormAlert, useAdminForm } from '@/ui/admin/AdminForm'
+import { FormAlert, useAdminForm, type AdminForm } from '@/ui/admin/AdminForm'
 import { ConfirmDialog } from '@/ui/admin/ConfirmDialog'
+import { ConflictNotice } from '@/ui/admin/DraftBar'
 import { Chip } from '@/ui/admin/StatusChip'
 import { Button } from '@/ui/Button'
 import { Field } from '@/ui/Field'
@@ -36,7 +37,9 @@ import styles from './product.module.css'
 /**
  * The price and the sale price, typed in rupees (GST included, as customers see them). Says what
  * customers will see before it is saved: a sale price must be lower than the price, and shows a
- * "was" price only when it is below every price of the last 30 days (src/lib/prior-price.ts).
+ * "was" price only when it is below every price of the last 30 days (src/lib/prior-price.ts). A
+ * price someone else saves meanwhile replaces what the fields show, unless something has been typed:
+ * saving that is then refused, with who and when.
  */
 export function PriceForm({
   slug,
@@ -58,10 +61,24 @@ export function PriceForm({
   inShop: boolean
 }) {
   const id = useId()
-  const form = useAdminForm(updatePriceAction)
   // A draft without a price yet starts with an empty field.
-  const [priceText, setPriceText] = useState(price ? rupeesForField(price) : '')
-  const [saleText, setSaleText] = useState(rupeesForField(salePrice))
+  const texts = { price: price ? rupeesForField(price) : '', sale: rupeesForField(salePrice) }
+  const [priceText, setPriceText] = useState(texts.price)
+  const [saleText, setSaleText] = useState(texts.sale)
+  const stored = asSeen(price, salePrice)
+  const [seen, setSeen] = useState(stored)
+  const [edited, setEdited] = useState(false)
+  if (seen !== stored && !edited) {
+    setSeen(stored)
+    setPriceText(texts.price)
+    setSaleText(texts.sale)
+  }
+  const form = useAdminForm(updatePriceAction, {
+    onSuccess: (result) => {
+      setEdited(false)
+      if (result.message) toast({ message: result.message })
+    },
+  })
   const full = parseRupees(priceText)
   const sale = saleText.trim() ? parseRupees(saleText) : null
   const before = { price: salePrice ?? price, onSale: salePrice != null, priorPrice }
@@ -82,6 +99,7 @@ export function PriceForm({
   return (
     <form onSubmit={form.onSubmit} noValidate className={styles.stack} aria-label="Price">
       <input type="hidden" name="product" value={slug} />
+      <input type="hidden" name="seen" value={seen} />
       <div className={styles.pair}>
         <Field id={`${id}-price`} label="Price" hint="The MRP in rupees, including GST." error={form.errors.price}>
           {(field) => (
@@ -92,7 +110,10 @@ export function PriceForm({
               inputMode="numeric"
               autoComplete="off"
               value={priceText}
-              onChange={(e) => setPriceText(e.currentTarget.value)}
+              onChange={(e) => {
+                setEdited(true)
+                setPriceText(e.currentTarget.value)
+              }}
               disabled={form.pending}
               className="price"
             />
@@ -107,7 +128,10 @@ export function PriceForm({
               inputMode="numeric"
               autoComplete="off"
               value={saleText}
-              onChange={(e) => setSaleText(e.currentTarget.value)}
+              onChange={(e) => {
+                setEdited(true)
+                setSaleText(e.currentTarget.value)
+              }}
               disabled={form.pending}
               className="price"
             />
@@ -115,7 +139,7 @@ export function PriceForm({
         </Field>
       </div>
       {preview && !form.errors.price && !form.errors.salePrice ? <p className={styles.preview}>{preview}</p> : null}
-      <FormAlert form={form} />
+      <Refused form={form} />
       <div>
         <Button type="submit" variant="secondary" loading={form.pending} loadingLabel="Saving the price">
           Save price
@@ -123,6 +147,11 @@ export function PriceForm({
       </div>
     </form>
   )
+}
+
+/** A form's refusal: who saved first and the button that opens their version, or what no field shows. */
+export function Refused({ form }: { form: AdminForm<AdminResult & { conflict?: true }> }) {
+  return form.result && !form.result.ok && form.result.conflict ? <ConflictNotice message={form.result.message} /> : <FormAlert form={form} />
 }
 
 /* ───────────────────────── Actions beside a row ───────────────────────── */
@@ -296,6 +325,8 @@ export function ColourForm({
   onDone?: () => void
 }) {
   const id = useId()
+  // What the colour was when the form was opened: a change someone else has saved since is not written over.
+  const [opened] = useState(colour ? asSeen(colour.name, colour.hex, colour.family) : null)
   const [hex, setHex] = useState(colour?.hex ?? DEFAULT_SWATCH)
   const [name, setName] = useState('')
   const [typedSizes, setTypedSizes] = useState(firstSizes ?? '')
@@ -314,6 +345,7 @@ export function ColourForm({
     <form onSubmit={form.onSubmit} noValidate className={styles.inlineForm} aria-label={colour ? `Edit ${colour.name}` : 'Add colour'}>
       <input type="hidden" name="product" value={slug} />
       {colour ? <input type="hidden" name="colourId" value={colour.id} /> : null}
+      {opened ? <input type="hidden" name="seen" value={opened} /> : null}
       <Field id={`${id}-name`} label={colour ? 'Name' : 'New colour'} hint={colour ? undefined : inShop ? 'Added in every size and hidden from the shop until you choose Show.' : 'For example Sky.'} error={form.errors.name}>
         {(field) =>
           colour ? (
@@ -359,7 +391,7 @@ export function ColourForm({
       {!colour && name.trim() ? (
         <OpeningStock id={id} items={(firstSizes === undefined ? sizes : sizeList(typedSizes)).map((size) => ({ key: size, label: size }))} errors={form.errors} disabled={form.pending} />
       ) : null}
-      <FormAlert form={form} />
+      <Refused form={form} />
       <span className={styles.formButtons}>
         <Button type="submit" variant="secondary" loading={form.pending} loadingLabel={colour ? 'Saving the colour' : 'Adding the colour'}>
           {colour ? 'Save colour' : 'Add colour'}
