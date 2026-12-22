@@ -934,13 +934,18 @@ rules below are the ones a builder must keep; the screens' own words say the res
   differs from them is stored, so a later correction in the code reaches every text the owner has not
   changed. Only the invoices and the office's own notices keep their words in code.
 - **Details.** The order's number, date or amount in a message is a "detail" (Insert a detail). A
-  sentence with a detail that does not apply is left out. A detail a message must keep, such as the order
-  number, the sign-in code or the refund amount, cannot be published away, and neither can one the
-  message does not have.
+  sentence, or words in brackets, with a detail that does not apply is left out; sentences are recognised
+  in English and in Hindi. A detail a message must keep, such as the order number, the sign-in code or the
+  refund amount, cannot be published away, and neither can one the message does not have. A detail that
+  does not always apply is not published in the same sentence as one that must stay, so no sentence ever
+  goes out with a hole in it.
 - **Drafts.** All messages share one draft and one version history. A draft may be unfinished; it is
   published, now or at a set time, only when every detail is right.
-- **The preview** is live: the email in its real look with example details, and the SMS with its length and
-  the number of SMS it is charged as.
+- **The preview** is live: the email in its real look with example details, also without those that do not
+  always apply, and the SMS with its length and the number of SMS it is charged as.
+- **Words no longer valid** after a change of the shop's code give way to the original words, and the
+  wording screens say so.
+- **Back in stock** is sent only while its own product is on sale, whatever its words say.
 - **Six messages may be switched off:** Out for delivery, Order delivered, Return picked up, Exchange
   completed, Return received and Exchange received. All others are always sent, each with the reason. A
   message that is off is never queued, and no page or office line promises it (`sendsMessage`,
