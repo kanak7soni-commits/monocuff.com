@@ -123,6 +123,7 @@ async function OrderContent({ params }: { params: Params }) {
   const mobile = formatMobile(order.mobile)
   const address = order.shippingAddress
   const billing = order.billingAddress
+  const hasItsInvoice = customerHasInvoice({ ...order, parcel: order.shipment?.state })
   const active = view.returns.filter((r) => isActiveReturn(r, now))
   const finished = view.returns.filter((r) => !isActiveReturn(r, now))
 
@@ -131,7 +132,7 @@ async function OrderContent({ params }: { params: Params }) {
       <StatusPanel
         view={view}
         mobile={mobile}
-        invoice={customerHasInvoice(order)}
+        invoice={hasItsInvoice}
         cancel={onlineCancellation(order, settings.policies, money)}
         refund={cancelledRefund(money, refundWindow)}
       />
@@ -235,7 +236,7 @@ async function OrderContent({ params }: { params: Params }) {
               <div className={styles.fact}>
                 <dt className={styles.factLabel}>GST invoice</dt>
                 <dd className={styles.factValue}>
-                  {customerHasInvoice(order) ? (
+                  {hasItsInvoice ? (
                     <>
                       {order.invoiceNumber ? `Invoice ${order.invoiceNumber}` : 'Available to download'}
                       <span className={styles.factNote}>

@@ -22,7 +22,7 @@ import { limitedItemsSentence, limitedOrderSentence, limitedReturnsIn, returnsAn
 import { cardImageSizes, lowStockOf, stockLine, type LowStock } from '@/lib/product-display'
 import { signInHref } from '@/lib/sign-in'
 import { isOrderNumber } from '@/lib/ids'
-import { OFFICE_PROVIDER, paidOnDelivery } from '@/lib/office-orders'
+import { customerHasInvoice, OFFICE_PROVIDER, paidOnDelivery } from '@/lib/office-orders'
 import { orderReturnTerms } from '@/lib/invoice'
 import { shopRules } from '@/lib/shop-rules'
 import { updatesPhrase } from '@/lib/updates'
@@ -130,6 +130,7 @@ async function Confirmation({ order }: { order: OrderView }) {
   const isCod = order.paymentMethod === 'cod'
   const paid = order.payments.find((p) => p.status === 'captured') ?? null
   const money = orderMoney(order, settings.policies.promises.refundWindow)
+  const hasItsInvoice = customerHasInvoice({ ...order, parcel: order.shipment?.state })
   const signedIn = Boolean(order.userId)
   const a = order.shippingAddress
   const limited = limitedReturnsIn(order.lines)
@@ -369,8 +370,8 @@ async function Confirmation({ order }: { order: OrderView }) {
             </div>
             {signedIn ? (
               <p className={styles.small}>
-                Your GST invoice {parcel ? 'is' : 'will be'} available to download from <Link href="/account">Orders &amp; returns</Link>
-                {parcel ? '' : ' once your order is dispatched'}.
+                Your GST invoice {hasItsInvoice ? 'is' : 'will be'} available to download from <Link href="/account">Orders &amp; returns</Link>
+                {hasItsInvoice ? '' : ' once your order is dispatched'}.
               </p>
             ) : (
               <p className={styles.small}>
