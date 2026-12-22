@@ -6,9 +6,8 @@ import { expectProfessionalCopy } from './helpers'
 
 /*
  * The site shell: header, navigation, search dialog, phone menu, bag drawer and full-page bag,
- * footer newsletter and the 404 page. The shop sells men's shirts only, so the header carries no
- * Women / Men switch. Runs in both projects (desktop 1440 px
- * and phone 390 px); steps that only exist at one size check the project first.
+ * footer newsletter and the 404 page. The shop sells men's clothing only, so the header carries no
+ * Women / Men switch. Runs in both projects (desktop 1440 px and phone 390 px); steps that only exist at one size check the project first.
  */
 
 const db = postgres(process.env.TEST_DATABASE_URL ?? 'postgres://tenter:tenter@127.0.0.1:5432/tenter_test', { max: 1 })
@@ -235,8 +234,8 @@ test.describe('bag', () => {
     await page.getByRole('link', { name: 'Bag, 2 items' }).click()
     const drawer = page.getByRole('dialog', { name: 'Your bag' })
     await expect(drawer).toBeVisible()
-    // 5% GST inside each shirt's price: ₹57.10 and ₹47.57.
-    await expect(drawer.getByText('Includes GST of ₹105')).toBeVisible()
+    // Two shirts cost ₹1,799 with the offer, and 5% GST is inside what is paid: ₹85.67.
+    await expect(drawer.getByText('Includes GST of ₹86')).toBeVisible()
     await expect(drawer.getByRole('link', { name: 'Go to checkout' })).toHaveAttribute('href', '/checkout')
     await expect(drawer.getByRole('link', { name: 'Pay with UPI' })).toBeVisible()
 

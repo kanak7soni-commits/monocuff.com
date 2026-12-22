@@ -101,7 +101,7 @@ test('a save keeps focus on the button pressed, and each Restore names its versi
       await longLine.fill(words)
       await save.focus()
       await page.keyboard.press('Enter')
-      await expect(page.getByText(/Changes not saved yet/)).toHaveCount(0)
+      await expect(page.getByText(/^Unsaved changes\./)).toHaveCount(0)
       await expect(page.getByText(/Last changed today at .* by Arjun Shah\./)).toBeVisible()
       // The button keeps focus, so the next Tab goes on from where the person was.
       await expect(save).toBeFocused()
@@ -184,7 +184,7 @@ test('leaving a screen with changes not saved, by a link in the office, asks fir
 
 test('a field’s problem clears once the field is changed, and a refused fabric moves focus to the faulty field', async ({ page }) => {
   await signIn(page, 'manager', '/admin/size-guide')
-  const chest = page.getByRole('textbox', { name: 'Shirt chest, all round, in centimetres, size M' })
+  const chest = page.getByRole('textbox', { name: 'Shirt chest, all round, in centimetres, size M', exact: true })
   await expect(chest).toHaveValue(/^\d+$/)
   const stored = await chest.inputValue()
   const [before] = await db<{ version: number }[]>`select version from site_documents where key = 'size-charts'`
@@ -287,7 +287,7 @@ test('facts and links in the menus read in plain words beside the fields that ho
   await signIn(page, 'manager', '/admin/site/menus')
   await expect(page.getByRole('heading', { level: 1, name: 'Menus and footer' })).toBeVisible()
   // An address written as a fact says what it is and where it goes now.
-  const whatsapp = page.getByText('WhatsApp address: https://wa.me/912269000418', { exact: true })
+  const whatsapp = page.getByText('WhatsApp link address: https://wa.me/912269000418', { exact: true })
   await expect(whatsapp.first()).toBeAttached()
   // Words holding a fact read as the shop shows them.
   await expect(page.getByText('Shown as: About Stitchford', { exact: true })).toBeAttached()
@@ -311,23 +311,23 @@ test('a screen an assistant can read but not change says so: the journal, the pa
   await page.context().clearCookies()
   await signIn(page, 'manager', '/admin/site/journal')
   await expect(page.getByRole('heading', { level: 1, name: 'Journal' })).toBeVisible()
-  await expect(page.getByText(/but not change/)).toHaveCount(0)
+  await expect(page.getByText(/You can view the /)).toHaveCount(0)
   await page.goto('/admin/site/photographs')
-  await expect(page.getByText(/but not change/)).toHaveCount(0)
+  await expect(page.getByText(/You can view the /)).toHaveCount(0)
 })
 
 test('on a phone, filters and a product’s choices read in full, and the small controls are 44 px targets', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'phone', 'Only a phone cuts the choices off and is used by touch.')
   await signIn(page, 'manager', '/admin/newsletter')
   expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)).toBe(true)
-  expect(await choicesThatDoNotFit(page.getByLabel('Showing'))).toEqual([])
+  expect(await choicesThatDoNotFit(page.getByLabel('Status', { exact: true }))).toEqual([])
 
   await page.goto('/admin/products/the-pinstripe-shirt/details')
   const details = page.getByRole('form', { name: 'Product details' })
   expect(await choicesThatDoNotFit(details.getByLabel('GST', { exact: true }))).toEqual([])
   expect(await choicesThatDoNotFit(details.getByLabel('Size system'))).toEqual([])
   // The rule the shorter choice leaves out is written under it.
-  await expect(details.getByLabel('GST', { exact: true })).toHaveAccessibleDescription(/5% on a piece up to ₹2,500 before tax, and 18% above it/)
+  await expect(details.getByLabel('GST', { exact: true })).toHaveAccessibleDescription(/5% on items priced up to ₹2,500 before tax, and 18% above that/)
 
   await page.goto('/admin/products/the-pinstripe-shirt')
   // The stock counts: a figure or two, reached from 18 px above or below and to the left.

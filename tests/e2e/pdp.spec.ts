@@ -79,13 +79,13 @@ test.describe('product page', () => {
     await expect(page.getByRole('list', { name: 'You may also like' }).getByRole('listitem')).toHaveCount(4)
     await expect(page.getByRole('link', { name: 'All Oxford shirts (16)', exact: true })).toHaveAttribute('href', '/men/oxford-shirts')
 
-    // Structured data: the product with live availability (no rating, as no reviews are shown) and the breadcrumb.
+    // Structured data: the product with live availability and the rating of its one sample review, and the breadcrumb.
     const ld = (await page.locator('script[type="application/ld+json"]').allTextContents()).map((text) => JSON.parse(text))
     const product = ld.find((d) => d['@type'] === 'Product')
     expect(product.name).toBe('The Oxford Shirt')
     expect(product.offers.price).toBe('999.00')
     expect(product.offers.availability).toBe('https://schema.org/InStock')
-    expect(product.aggregateRating).toBeUndefined()
+    expect(product.aggregateRating).toMatchObject({ ratingValue: '5.0', reviewCount: 1 })
     const crumbs = ld.find((d) => d['@type'] === 'BreadcrumbList')
     expect(crumbs.itemListElement.map((i: { name: string }) => i.name)).toEqual(['Home', 'Oxford shirts', 'The Oxford Shirt'])
     await expect(page.locator('meta[property="og:image"]')).toHaveAttribute('content', /white-front\.jpg$/)
@@ -263,10 +263,10 @@ test.describe('product page', () => {
     const gallery = await page.getByRole('region', { name: 'Images of the Oxford Shirt' }).boundingBox()
     const name = await page.getByRole('heading', { level: 1, name: /^The Oxford Shirt/ }).boundingBox()
     expect(gallery && name).toBeTruthy()
-    // Side by side, and the name and price are on the first screen.
+    // Side by side, and the name and price are on the first screen, with Add to bag beside the sizes or in the bar at its foot.
     expect(name!.x).toBeGreaterThan(gallery!.x + gallery!.width - 1)
     expect(name!.y).toBeLessThan(400)
-    await expect(mainAdd(page)).toBeInViewport()
+    await expect(page.getByRole('main').getByRole('button', { name: 'Add to bag', exact: true }).filter({ visible: true }).last()).toBeInViewport()
     // One photograph at a time, with thumbnails; the drawing is named as a drawing.
     await expect(page.getByRole('group', { name: 'Images' }).getByRole('button', { name: 'Technical drawing' })).toBeVisible()
     await axe(page)
@@ -397,7 +397,7 @@ test.describe('wishlist', () => {
     }
     await expect(page.getByRole('heading', { level: 1, name: 'Wishlist' })).toBeVisible()
     await expect(page.getByRole('main').getByText('1 item', { exact: true })).toBeVisible()
-    await expect(page.getByText('Your wishlist is saved in this browser.')).toBeVisible()
+    await expect(page.getByText('Your wishlist is saved on this device.')).toBeVisible()
     const card = page.getByRole('article', { name: 'The Oxford Shirt' })
     await expect(card.getByText('₹999')).toBeVisible()
     // The heart saves the piece; it shows in its first colour, in that colour's photograph.

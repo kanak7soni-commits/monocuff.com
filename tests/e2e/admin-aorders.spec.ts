@@ -135,7 +135,7 @@ async function makeReturn(): Promise<{ order: Made; number: string }> {
   const order = await makeOrder({ status: 'delivered', slug: 'the-poplin-shirt', colour: 'Grey', size: 'S' })
   await db`insert into shipments (order_id, carrier, awb, delivery_code, events) values (${order.id}, 'Delhivery', ${`7731${String(Date.now()).slice(-7)}`}, '4821',
     ${db.json([
-      { at: new Date(Date.now() - 3 * 86_400_000).toISOString(), label: 'Shipped with Delhivery', location: 'Mumbai' },
+      { at: new Date(Date.now() - 3 * 86_400_000).toISOString(), label: 'Dispatched with Delhivery', location: 'Mumbai' },
       { at: new Date(Date.now() - 86_400_000).toISOString(), label: 'Delivered', location: 'Mumbai' },
     ])})`
   const [next] = await db<{ n: number }[]>`select nextval('return_number_seq')::int as n`
@@ -145,7 +145,7 @@ async function makeReturn(): Promise<{ order: Made; number: string }> {
     insert into returns (number, order_id, status, resolution, refund_to, refund_amount, pickup_date, pickup_address)
     select ${number}, ${order.id}, 'pickup_scheduled', 'refund', 'original', ${line.price}, ${istDate(new Date(Date.now() + 86_400_000))}, shipping_address from orders where id = ${order.id}
     returning id`
-  await db`insert into return_lines (return_id, order_line_id, quantity, reason, comment) values (${ret!.id}, ${line.lineId}, 1, 'Too big', 'A size too large.')`
+  await db`insert into return_lines (return_id, order_line_id, quantity, reason, comment, paid) values (${ret!.id}, ${line.lineId}, 1, 'Too big', 'A size too large.', ${line.price})`
   return { order, number }
 }
 
@@ -175,20 +175,20 @@ test.describe('orders in the office', () => {
     await expect(chips(neha)).toContainText('Packed')
 
     // Mark as shipped: the AWB is asked for, and a missing one is said beside the field.
-    await main(neha).getByRole('button', { name: 'Mark as shipped' }).click()
-    const ship = neha.getByRole('dialog', { name: 'Mark as shipped' })
+    await main(neha).getByRole('button', { name: 'Mark as dispatched' }).click()
+    const ship = neha.getByRole('dialog', { name: 'Mark as dispatched' })
     await expect(ship.getByLabel('Courier')).toHaveValue('Delhivery')
-    await ship.getByRole('button', { name: `Mark order ${order.number} as shipped` }).click()
+    await ship.getByRole('button', { name: `Mark order ${order.number} as dispatched` }).click()
     await expect(ship.getByLabel('AWB')).toBeFocused()
     await expect(ship.getByRole('alert').first()).toContainText('Enter the AWB')
     const awb = `7731${String(Date.now()).slice(-7)}`
     await ship.getByLabel('AWB').fill(awb)
-    await ship.getByRole('button', { name: `Mark order ${order.number} as shipped` }).click()
+    await ship.getByRole('button', { name: `Mark order ${order.number} as dispatched` }).click()
     await expect(ship).toBeHidden()
-    await expect(chips(neha)).toContainText('Shipped')
+    await expect(chips(neha)).toContainText('Dispatched')
     await expect(main(neha).getByText(awb).first()).toBeVisible()
     const dispatched = await latestMessage('ananya.rao@gmail.com', 'order-dispatched')
-    expect(dispatched.body).toContain(`The tracking number (AWB) is ${awb}.`)
+    expect(dispatched.body).toContain(`Your tracking number (AWB) is ${awb}.`)
     expect(dispatched.body).toContain(`/invoice/${order.number}`)
 
     // The customer, without signing in, finds it on Track an order.
@@ -196,7 +196,7 @@ test.describe('orders in the office', () => {
     await main(page).getByRole('textbox', { name: 'Order number' }).fill(order.number)
     await main(page).getByRole('textbox', { name: 'Mobile number' }).fill(ANANYA.typed)
     await main(page).getByRole('button', { name: 'Track order' }).click()
-    await expect(main(page).getByText(`Shipped with Delhivery, AWB ${awb}`)).toBeVisible()
+    await expect(main(page).getByText(`Dispatched with Delhivery, AWB ${awb}`)).toBeVisible()
 
     // Out for delivery, then delivered.
     await main(neha).getByRole('button', { name: 'Add tracking update' }).click()
@@ -251,7 +251,7 @@ test.describe('orders in the office', () => {
     await expect(chips(arjun)).toContainText('Cancelled')
     await expect(chips(arjun)).toContainText('Refund due')
     expect(await stockNow()).toBe(before + 1)
-    expect((await latestMessage('ananya.rao@gmail.com', 'order-cancelled')).body).toContain('has been cancelled, as you asked')
+    expect((await latestMessage('ananya.rao@gmail.com', 'order-cancelled')).body).toContain('has been cancelled at your request')
 
     // The refund waits to be paid, then goes back to the card.
     await expect(main(arjun).getByText('Refund due.', { exact: true })).toBeVisible()
@@ -262,7 +262,7 @@ test.describe('orders in the office', () => {
     await expect(main(arjun).getByText('Refund due.', { exact: true })).toHaveCount(0)
     await expect(chips(arjun)).toContainText('Refunded')
     const refunded = await latestMessage('ananya.rao@gmail.com', 'refund-issued')
-    expect(refunded.body).toContain(`for order ${order.number} to your card ending 1111`)
+    expect(refunded.body).toContain(`for your Stitchford order ${order.number} to your card ending 1111`)
     await check(arjun)
     await arjun.context().close()
   })
@@ -310,7 +310,7 @@ test.describe('returns in the office', () => {
     await refund.getByRole('button', { name: `Refund return ${number}` }).click()
     await expect(refund).toBeHidden()
     await expect(chips(arjun)).toContainText('Refunded')
-    expect((await latestMessage('ananya.rao@gmail.com', 'return-refunded')).body).toContain(`for your return ${number}`)
+    expect((await latestMessage('ananya.rao@gmail.com', 'return-refunded')).body).toContain(`for your Stitchford return ${number} (order ${order.number})`)
     await arjun.context().close()
 
     const ananya = await customer(browser, '/account', viewport)

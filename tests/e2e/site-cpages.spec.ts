@@ -135,7 +135,7 @@ test('a help page: added and published, opened on the shop, linked from the foot
   await expect(page.getByLabel('Web address, after /help/')).toHaveValue('shirt-care')
   await page.getByLabel('Web address, after /help/').fill(slug)
   await page.getByLabel('Description for search engines', { exact: true }).fill('How to wash, dry and iron a cotton or linen shirt so that it keeps its size and colour, and what the symbols on its label mean.')
-  await expect(page.getByText(/^127 of 160 characters, including inserted facts\.$/)).toBeVisible()
+  await expect(page.getByText(/^127 of 160 characters, including details inserted from Settings\.$/)).toBeVisible()
   await page.getByRole('textbox', { name: 'Introduction (optional)', exact: true }).fill('Return any shirt unworn within {{returnDays}} days of delivery.')
 
   // The blank page's first section: an empty paragraph, open and ready for its words.
@@ -165,7 +165,7 @@ test('a help page: added and published, opened on the shop, linked from the foot
   await link.getByLabel('Link text').fill('Shirt care')
   await link.getByLabel('Link address').fill(href)
   await page.getByRole('button', { name: 'Save changes', exact: true }).click()
-  await expect(toast(page, / published\./)).toBeVisible()
+  await expect(toast(page, 'Menus and footer saved.')).toBeVisible()
 
   await shop.goto('/help/delivery')
   // The footer is in the page (twice on phones: its columns open from their headings there).
@@ -188,7 +188,7 @@ test('a help page: added and published, opened on the shop, linked from the foot
   await expect(page).toHaveURL(/\/admin\/site\/menus$/)
   await page.getByRole('group', { name: 'Links under Customer care' }).getByRole('button', { name: 'Remove Shirt care' }).click()
   await page.getByRole('button', { name: 'Save changes', exact: true }).click()
-  await expect(toast(page, / published\./)).toBeVisible()
+  await expect(toast(page, 'Menus and footer saved.')).toBeVisible()
   await shop.goto('/help/delivery')
   await expect(shop.locator(`footer a[href="${href}"]`)).toHaveCount(0)
 
@@ -332,8 +332,8 @@ test('the returns page’s words take a fact from the facts menu, and the shop s
   const words = added.getByLabel('Text', { exact: true })
   await expect(words).toBeFocused()
   await words.fill('Couriers collect returns ')
-  await added.getByRole('button', { name: 'Insert a fact' }).click()
-  const facts = page.getByRole('dialog', { name: 'Insert a fact' })
+  await added.getByRole('button', { name: 'Insert from Settings' }).click()
+  const facts = page.getByRole('dialog', { name: 'Insert from Settings' })
   await facts.getByRole('button', { name: /^Pickup hours/ }).click()
   await expect(facts).toBeHidden()
   await expect(words).toHaveValue('Couriers collect returns {{pickupHours}}')

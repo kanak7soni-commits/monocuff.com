@@ -134,7 +134,7 @@ test.describe('a collection', () => {
       await openSheet(page)
       await chooseInSheet(page, { label: '3XL' })
     } else {
-      await chooseInPanel(page, 'Size', /^3XL 48 in chest/)
+      await chooseInPanel(page, 'Size', /^3XL 48-inch chest/)
     }
     await expect(page).toHaveURL(/\/men\/oxford-shirts\?size=3XL$/)
     await expectCount(page, '2 items')
@@ -308,12 +308,12 @@ test.describe('the phone filter sheet', () => {
     expect(Math.abs(ring.y + ring.height / 2 - (words.y + words.height / 2))).toBeLessThanOrEqual(2)
 
     await expect(sheet.getByRole('button', { name: 'Clear all' })).toBeDisabled()
-    await expect(sheet.getByText('Sizes S to 3XL fit a 38 to 48 in chest.')).toBeVisible()
+    await expect(sheet.getByText('Sizes S to 3XL fit chests of 38 to 48 inches.')).toBeVisible()
     await axe(page)
 
     await chooseInSheet(page, { label: 'S' })
     await expect(page).toHaveURL(/size=S$/)
-    await expect(sheet.getByText('S fits a 38 in chest.')).toBeVisible()
+    await expect(sheet.getByText('S fits a 38-inch chest.')).toBeVisible()
     await expect(sheet.getByRole('checkbox', { name: 'S', exact: true })).toBeChecked()
     await sheet.getByRole('button', { name: `Show ${OXFORD_SHIRTS} items` }).click()
     await expect(sheet).toBeHidden()
@@ -348,7 +348,7 @@ test.describe('before the page is interactive', () => {
       await page.locator('details[open] form').getByRole('button', { name: `Show ${OXFORD_SHIRTS} items` }).click()
     } else {
       await page.locator('summary', { hasText: 'Size' }).click()
-      await page.getByRole('checkbox', { name: /^3XL 48 in chest/ }).check()
+      await page.getByRole('checkbox', { name: /^3XL 48-inch chest/ }).check()
       await page.getByRole('group', { name: 'Size' }).getByRole('button', { name: `Show ${OXFORD_SHIRTS} items` }).click()
     }
     await expect(page).toHaveURL(/size=3XL/)

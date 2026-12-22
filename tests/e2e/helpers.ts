@@ -134,7 +134,7 @@ export async function setPolicies(browser: Browser, amounts: Record<string, stri
   await expect(page.getByRole('heading', { level: 1, name: 'Policies' })).toBeVisible()
   for (const [label, value] of Object.entries(amounts)) await page.getByLabel(label, { exact: true }).fill(value)
   for (const [label, value] of Object.entries(choices)) await page.getByLabel(label, { exact: true }).selectOption({ label: value })
-  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await page.getByRole('button', { name: 'Save changes', exact: true }).click()
   await expect(page.getByRole('region', { name: 'Notifications' }).getByText('Policies saved.')).toBeVisible()
   await page.context().close()
 }

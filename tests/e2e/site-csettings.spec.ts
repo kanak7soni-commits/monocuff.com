@@ -62,7 +62,7 @@ function toast(page: Page, text: string | RegExp) {
  * newest.
  */
 async function save(page: Page, label: string) {
-  const unsaved = page.getByText(/Changes not saved yet/)
+  const unsaved = page.getByText(/^Unsaved changes\./)
   await expect(unsaved).toBeVisible()
   await page.getByRole('button', { name: 'Save changes', exact: true }).click()
   await expect(unsaved).toHaveCount(0)
@@ -172,7 +172,9 @@ test('a link added to the menu shows in the header and the phone menu at once', 
   await expect(page.getByRole('heading', { level: 1, name: 'Menus and footer' })).toBeVisible()
   const menu = page.getByRole('group', { name: 'Menu', exact: true })
   await menu.getByRole('button', { name: 'Add link' }).click()
-  const added = menu.getByRole('group', { name: 'Link 10' })
+  // The new link is the last one.
+  const added = menu.getByRole('group', { name: /^Link \d+$/ }).last()
+  await expect(added.getByLabel('Link text')).toHaveValue('')
   await added.getByLabel('Link text').fill('Credits')
   await added.getByLabel('Link address').fill('/credits')
   await save(page, 'Menus and footer')
@@ -217,7 +219,8 @@ test('express: switched on in Policies with its fee changed, followed by the pro
   await expect(check.getByText('Delivering to 400050, Mumbai', { exact: true })).toBeVisible()
   // Whatever the hour (src/lib/product-display.ts, expressDeliveryLine): next day by the cut-off, a dated day after it, the day alone on a Saturday morning.
   await expect(check.getByText(/^(Next-day delivery for ₹900 if you order by 1 pm|Delivery by [A-Z][a-z]+day \d{1,2} [A-Z][a-z]+ for ₹900|Monday delivery for ₹900 if you order by 1 pm)\.$/)).toBeVisible()
-  await expect(shopper.getByText(/for ₹900 when you order by 1 pm\./)).toBeAttached()
+  // The hour is set with a no-break space ("1 pm" stays on one line), which a pattern does not read as a plain one.
+  await expect(shopper.getByText(/for ₹900 when you order by 1\spm\./)).toBeAttached()
 
   await addToBag(shopper, 'the-linen-shirt', 'M')
   await shopper.goto('/checkout')
@@ -250,7 +253,7 @@ test('express: switched on in Policies with its fee changed, followed by the pro
   await expect(pay).toHaveText('Pay ₹1,348')
   expect(Number((await db<{ n: number }[]>`select count(*)::int as n from orders`)[0]!.n)).toBe(ordersBefore)
   await shopper.goto('/products/the-linen-shirt')
-  await expect(shopper.getByText(/for ₹149 when you order by 1 pm\./)).toBeAttached()
+  await expect(shopper.getByText(/for ₹149 when you order by 1\spm\./)).toBeAttached()
 
   // Switched off again: nothing offers or promises it.
   await restoreStarting(page)
@@ -264,7 +267,7 @@ test('express: switched on in Policies with its fee changed, followed by the pro
 test('the store’s name and wordmark: changed in Store details, followed by the header, the browser tab and the footer', async ({ page, browser }) => {
   await signIn(page, 'owner', '/admin/settings/store')
   await expect(page.getByRole('heading', { level: 1, name: 'Store details' })).toBeVisible()
-  await page.getByLabel('Store name').fill('Loom')
+  await page.getByLabel('Store name', { exact: true }).fill('Loom')
   await page.getByLabel('Wordmark').fill('LOOM')
   await save(page, 'Store details')
 

@@ -122,12 +122,12 @@ test.describe('the sign-in page', () => {
     await expect(code).toBeFocused()
     await expect(code).toHaveAttribute('aria-invalid', 'true')
 
-    // Wrong: the server's answer, with the tries left; the code is selected to type over.
+    // Wrong: the server's answer, with the attempts remaining; the code is selected to type over.
     const real = await latestCode(mobile.e164)
     const wrong = real === '000000' ? '111111' : '000000'
     await code.fill(wrong)
     await page.getByRole('button', { name: 'Verify and sign in' }).click()
-    await expect(page.getByRole('main').getByRole('alert')).toHaveText('That code is not right. 4 tries left.')
+    await expect(page.getByRole('main').getByRole('alert')).toHaveText('Incorrect code. 4 attempts remaining.')
     await expect(code).toBeFocused()
     await expect(code).toHaveAttribute('aria-invalid', 'true')
     expect(await code.evaluate((input: HTMLInputElement) => [input.selectionStart, input.selectionEnd])).toEqual([0, 6])
@@ -219,7 +219,7 @@ test.describe('the sign-in page', () => {
   test('email and password: missing details and a wrong password are explained', async ({ page }) => {
     await page.goto('/sign-in')
     await page.getByRole('button', { name: 'Use email and password instead' }).click()
-    const email = page.getByLabel('Email', { exact: true })
+    const email = page.locator('main').getByLabel('Email address', { exact: true })
     await expect(email).toBeFocused()
     await expect(email).toHaveAttribute('autocomplete', 'email')
     await expect(page.getByLabel('Password')).toHaveAttribute('autocomplete', 'current-password')
@@ -238,7 +238,7 @@ test.describe('the sign-in page', () => {
 
     await email.fill('ananya.rao@gmail.com')
     await page.getByRole('button', { name: 'Sign in', exact: true }).click()
-    await expect(page.getByRole('main').getByRole('alert')).toHaveText('The email address or password is not right.')
+    await expect(page.getByRole('main').getByRole('alert')).toHaveText('Incorrect email address or password.')
     await expect(page.getByLabel('Password')).toBeFocused()
     await expect(page.getByLabel('Password')).toHaveAttribute('aria-invalid', 'true')
     await expectProfessionalCopy(page)
@@ -247,7 +247,7 @@ test.describe('the sign-in page', () => {
     // An unknown address gets exactly the same answer.
     await email.fill('no-one@example.com')
     await page.getByRole('button', { name: 'Sign in', exact: true }).click()
-    await expect(page.getByRole('main').getByRole('alert')).toHaveText('The email address or password is not right.')
+    await expect(page.getByRole('main').getByRole('alert')).toHaveText('Incorrect email address or password.')
 
     await page.getByRole('button', { name: 'Use mobile number instead' }).click()
     await expect(page.getByLabel('Mobile number')).toBeFocused()
@@ -261,7 +261,7 @@ test.describe('without JavaScript', () => {
     await page.goto('/sign-in')
     await expect(page.getByRole('heading', { level: 1, name: 'Sign in or create an account' })).toBeVisible()
     // Text inside <noscript> is left out of Playwright's text matching, so read the page's own text.
-    await expect.poll(() => page.locator('main').evaluate((main: HTMLElement) => main.innerText)).toContain('Signing in needs JavaScript.')
+    await expect.poll(() => page.locator('main').evaluate((main: HTMLElement) => main.innerText)).toContain('To sign in, please enable JavaScript in your browser and reload this page.')
     await expect(page.getByRole('button', { name: 'Send code' })).toBeHidden()
     await expect(page.getByRole('main').getByRole('link', { name: 'Track an order' })).toBeVisible()
     await expect(page.getByRole('main').getByRole('link', { name: 'Continue as a guest' })).toBeVisible()

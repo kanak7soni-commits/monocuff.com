@@ -1,7 +1,7 @@
 import { expect, test, type APIRequestContext } from '@playwright/test'
 
 /*
- * The shop sells men's shirts only (design/STITCHFORD.md §3), on a production build: the home page is
+ * The shop sells men's clothing only (design/STITCHFORD.md §3), on a production build: the home page is
  * /, /men answers 308 to / with its query, every /women address is the ordinary 404 (no
  * closed-side page), a closed-side header sent from a browser changes nothing, the side cookie of
  * the two-sided shop is deleted, robots.txt and the sitemap keep to the men's addresses, and search
@@ -28,7 +28,7 @@ async function fetchPage(request: APIRequestContext, path: string, headers: Reco
 test('the home page is /, and /men answers 308 to it with the query kept', async ({ request }) => {
   const home = await fetchPage(request, '/?utm_source=letter')
   expect(home.status).toBe(200)
-  expect(home.html).toContain('<title>Men’s shirts | Stitchford</title>')
+  expect(home.html).toContain('<title>Stitchford: men’s shirts</title>')
   const men = await fetchPage(request, '/men?utm_source=letter')
   expect(men.status).toBe(308)
   expect(men.location).toMatch(/\/\?utm_source=letter$/)

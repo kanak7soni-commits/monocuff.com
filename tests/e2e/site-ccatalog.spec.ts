@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { expect, test, type Browser, type Page } from '@playwright/test'
 import postgres from 'postgres'
+import { interactive } from './helpers'
 
 /*
  * The catalogue lists, the appearance and the newsletter in the browser, at 1440 px (desktop) and
@@ -13,7 +14,7 @@ import postgres from 'postgres'
  * headline, then the starting appearance restored; the newsletter list downloaded; a manager who
  * reads the appearance but cannot change it. Every test puts back what it changed through the
  * office, so the shop's cache follows; afterAll does it again for a test that stopped half way.
- * The shop sells men's shirts only: every category is the men's, at /men/<address>.
+ * The shop sells men's clothing only: every category is the men's, at /men/<address>.
  */
 
 const db = postgres(process.env.TEST_DATABASE_URL ?? 'postgres://tenter:tenter@127.0.0.1:5432/tenter_test', { max: 1 })
@@ -66,12 +67,12 @@ test.afterAll(async ({ browser }) => {
     await signIn(page, 'manager', '/admin/fabrics')
     if (oxford && oxford.usedFor !== 'Oxford shirts') {
       await page.goto(`/admin/fabrics/${oxford.id}`)
-      await page.getByRole('textbox', { name: 'Used for', exact: true }).fill('Oxford shirts')
+      await fill(page, 'Used for', 'Oxford shirts')
       await save(page, 'Oxford cotton saved.')
     }
     if (formal && formal.name !== 'Formal shirts') {
       await page.goto(`/admin/categories/${formal.id}`)
-      await page.getByRole('textbox', { name: 'Name', exact: true }).fill('Formal shirts')
+      await fill(page, 'Name', 'Formal shirts')
       await save(page, 'Formal shirts saved.')
     }
     await context.close()
@@ -102,13 +103,20 @@ function toast(page: Page, text: string | RegExp) {
   return page.getByRole('region', { name: 'Notifications' }).getByText(text)
 }
 
+/** Types into a field of a screen opened by its address, once the screen listens: words typed before that are not a change. */
+async function fill(page: Page, name: string, value: string) {
+  const field = page.getByRole('textbox', { name, exact: true })
+  await interactive(field)
+  await field.fill(value)
+}
+
 /**
  * Saves the screen open in `page` (one Save button, in its bar) and waits until the save is done: a
  * confirmation from an earlier save may still be showing (a toast stays six seconds), so the line
  * about unsaved changes, which goes once the saved version has come back, is awaited too.
  */
 async function save(page: Page, confirmation: string | RegExp) {
-  const unsaved = page.getByText(/Changes not saved yet/)
+  const unsaved = page.getByText(/^Unsaved changes\./)
   await expect(unsaved).toBeVisible()
   await page.getByRole('button', { name: 'Save changes', exact: true }).click()
   await expect(unsaved).toHaveCount(0)
@@ -135,8 +143,8 @@ async function putBack(browser: Browser, path: string) {
 async function moveProduct(page: Page, slug: string, category: string) {
   await page.goto(`/admin/products/${slug}/details`)
   const form = page.getByRole('form', { name: 'Product details' })
-  await form.getByLabel('Category').selectOption({ label: category })
-  await form.getByRole('button', { name: 'Save details' }).click()
+  await form.getByLabel('Category', { exact: true }).selectOption({ label: category })
+  await form.getByRole('button', { name: 'Save changes', exact: true }).click()
   await expect(toast(page, /saved|changed/i).first()).toBeVisible()
 }
 
@@ -165,7 +173,7 @@ test('a category: added with its menu link, given a product, open on the shop, h
   await signIn(page, 'manager', '/admin/categories')
   await page.getByRole('link', { name: 'Add category' }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Add category' })).toBeVisible()
-  // The shop sells men's shirts only: a category is the men's, with no Women or Men to choose.
+  // The shop sells men's clothing only: a category is the men's, with no Women or Men to choose.
   await expect(page.getByRole('radio', { name: /^(Women|Men|Unisex)/ })).toHaveCount(0)
   await page.getByRole('textbox', { name: 'Name' }).fill(name)
   // New in's address is refused as it is typed.
@@ -281,14 +289,14 @@ test('a fabric’s words and a category’s name: changed and seen on the first 
   await page.getByRole('link', { name: 'Oxford cotton', exact: true }).first().click()
   await expect(page.getByRole('heading', { level: 1, name: 'Oxford cotton' })).toBeVisible()
   const fabricScreen = page.url()
-  await page.getByRole('textbox', { name: 'Used for', exact: true }).fill(usedFor)
+  await fill(page, 'Used for', usedFor)
   await save(page, 'Oxford cotton saved.')
 
   await page.goto('/admin/categories')
   await page.getByRole('link', { name: 'Formal shirts', exact: true }).first().click()
   await expect(page.getByRole('heading', { level: 1, name: 'Formal shirts' })).toBeVisible()
   const categoryScreen = page.url()
-  await page.getByRole('textbox', { name: 'Name', exact: true }).fill(renamed)
+  await fill(page, 'Name', renamed)
   await save(page, `${renamed} saved.`)
 
   const shop = await browser.newPage({ viewport: page.viewportSize() ?? undefined })
@@ -303,10 +311,10 @@ test('a fabric’s words and a category’s name: changed and seen on the first 
 
   // Put back.
   await page.goto(fabricScreen)
-  await page.getByRole('textbox', { name: 'Used for', exact: true }).fill('Oxford shirts')
+  await fill(page, 'Used for', 'Oxford shirts')
   await save(page, 'Oxford cotton saved.')
   await page.goto(categoryScreen)
-  await page.getByRole('textbox', { name: 'Name', exact: true }).fill('Formal shirts')
+  await fill(page, 'Name', 'Formal shirts')
   await save(page, 'Formal shirts saved.')
 })
 
@@ -318,7 +326,8 @@ test('a size chart: a measurement out of order explained, a change and a measure
   await keepOfficeOffShop(page)
   await signIn(page, 'manager', '/admin/size-guide')
   await expect(page.getByRole('heading', { level: 1, name: 'Size guide' })).toBeVisible()
-  const from = page.getByRole('textbox', { name: 'Fits chest from, in centimetres, size M' })
+  const shirts = page.getByRole('region', { name: 'Shirts', exact: true })
+  const from = shirts.getByRole('textbox', { name: 'Fits chest from, in centimetres, size M' })
   await expect(from).toHaveValue('98')
   await from.fill('90')
   await from.blur()
@@ -359,7 +368,7 @@ test('a size chart: a measurement out of order explained, a change and a measure
 test('the appearance: a colour changed and seen on the shop, a pair too faint refused, the house typeface changed, then the starting appearance restored', async ({ page, browser }) => {
   await signIn(page, 'owner', '/admin/settings/appearance')
   await expect(page.getByRole('heading', { level: 1, name: 'Appearance' })).toBeVisible()
-  await expect(page.getByText(/colour pairs pass the contrast check/)).toBeVisible()
+  await expect(page.getByText(/colour pairs are easy to read/)).toBeVisible()
 
   // A deeper red and a warmer page: both pass the contrast check.
   await page.getByLabel('Bengal red', { exact: true }).fill('#8a2b22')
@@ -392,7 +401,7 @@ test('the appearance: a colour changed and seen on the shop, a pair too faint re
   await shop.reload()
   expect(await shop.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--ink-muted').trim())).not.toBe('#9aa0b0')
   await page.getByRole('button', { name: 'Restore default graphite' }).click()
-  await expect(page.getByText(/colour pairs pass the contrast check/)).toBeVisible()
+  await expect(page.getByText(/colour pairs are easy to read/)).toBeVisible()
 
   // Back to the starting appearance: nothing is set on the shop's page any more.
   await page.reload()

@@ -91,7 +91,7 @@ async function returnToPickUp(): Promise<string> {
     insert into returns (number, order_id, status, resolution, refund_to, refund_amount, pickup_date, pickup_address)
     select ${number}, ${order.id}, 'pickup_scheduled', 'refund', 'original', 99900, ${istDate(new Date(Date.now() + 86_400_000))}, shipping_address from orders where id = ${order.id}
     returning id`
-  await db`insert into return_lines (return_id, order_line_id, quantity, reason) values (${ret!.id}, ${line!.id}, 1, 'Too big')`
+  await db`insert into return_lines (return_id, order_line_id, quantity, reason, paid) values (${ret!.id}, ${line!.id}, 1, 'Too big', 99900)`
   return number
 }
 
@@ -193,7 +193,7 @@ test.describe('customers', () => {
     if ((viewport?.width ?? 1440) < 1280) await expect(call).toHaveAttribute('href', 'tel:+919820041873')
     else await expect(call).toHaveCount(0)
     await expect(main(arjun).getByRole('region', { name: 'Contact' })).toContainText('+91 98200 41873')
-    await expect(main(arjun).getByRole('region', { name: 'Consents' })).toContainText('Order updates on WhatsApp')
+    await expect(main(arjun).getByRole('region', { name: 'Message preferences' })).toContainText('Order updates on WhatsApp')
     await expect(main(arjun).getByRole('region', { name: 'Saved addresses' })).toContainText('Carter Road, Bandra West')
     await check(arjun)
     await expect(main(arjun).getByRole('link', { name: 'RT-0119', exact: true })).toHaveAttribute('href', '/admin/returns/RT-0119')

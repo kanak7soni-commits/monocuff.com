@@ -174,7 +174,7 @@ test.describe('a new product', () => {
     await form.getByRole('textbox', { name: 'Name', exact: true }).fill(name)
     await expect(form.getByLabel('Web address')).toHaveValue(slug)
     await form.getByRole('textbox', { name: 'Fabric line' }).fill('in cotton dobby')
-    await form.getByLabel('Category').selectOption({ label: 'Formal shirts' })
+    await form.getByRole('combobox', { name: 'Category' }).selectOption({ label: 'Formal shirts' })
     // A new shirt starts with the live size chart's sizes.
     await expect(form.getByRole('textbox', { name: 'Sizes', exact: true })).toHaveValue('S, M, L, XL, XXL, 3XL')
     await form.getByRole('textbox', { name: 'Price', exact: true }).fill('949')
@@ -185,14 +185,14 @@ test.describe('a new product', () => {
     await form.getByRole('textbox', { name: 'Composition' }).fill('100% cotton')
     await form.getByRole('textbox', { name: 'Style code' }).fill(`FM-49${suffix === 'phone' ? 2 : 1}`)
 
-    // A shirt starts with the cotton shirt's HSN code; left empty, it is explained beside its field,
+    // A shirt starts with the cotton shirt's HSN code; left blank, it is explained beside its field,
     // and focus goes there.
     const hsn = form.getByRole('textbox', { name: 'HSN code' })
     await expect(hsn).toHaveValue('62052000')
     await hsn.fill('')
     await form.getByRole('button', { name: 'Save draft' }).click()
     await expect(hsn).toBeFocused()
-    await expect(form.getByText('Enter the HSN code, for example 62052000.')).toBeVisible()
+    await expect(form.getByText('Enter a 4, 6 or 8-digit HSN code, for example 62052000.')).toBeVisible()
     await expect(form.getByRole('textbox', { name: 'Summary' })).toHaveValue(/woven dot/)
     await hsn.fill('62052000')
     await form.getByRole('button', { name: 'Save draft' }).click()
@@ -250,7 +250,7 @@ test.describe('a new product', () => {
     await page.getByRole('button', { name: 'Archive' }).click()
     await page.getByRole('dialog', { name: `Archive ${name}?` }).getByRole('button', { name: `Archive ${name}` }).click()
     await expect(page.getByText(`${name} archived. It is no longer visible to customers.`).first()).toBeVisible()
-    await expect(page.getByRole('heading', { level: 2, name: 'History' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 2, name: 'History', exact: true })).toBeVisible()
     await expect(page.getByRole('main')).toContainText('Archived')
     // At once and with a real 404 (search engines drop it): the proxy reads the product list again
     // after a change in the office, rather than keeping it for its minute.
@@ -317,7 +317,8 @@ test.describe('stock', () => {
 
     // Staff can read what the customer was sent in Messages.
     await page.goto(`/admin/messages?q=${encodeURIComponent(contact)}`)
-    const message = page.getByRole('main').getByRole('row').filter({ hasText: `${label}, is back in stock` })
+    // Two messages in all: the request confirmed when it was made, and this one, told apart by its words.
+    const message = page.getByRole('main').getByRole('row').filter({ hasText: `${label}, is back in stock` }).filter({ hasText: 'You can now order it at' })
     await expect(message).toHaveCount(1)
     await expect(message).toContainText(contact)
 

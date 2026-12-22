@@ -204,7 +204,7 @@ test.describe('checkout', () => {
       await track.getByRole('button', { name: 'Track order' }).click()
       await expect(track.getByRole('heading', { level: 2, name: /^Arrives / })).toBeVisible({ timeout: 2000 })
     }).toPass({ timeout: 30_000 })
-    await expect(track).toContainText('Confirmed. We send the tracking number as soon as Delhivery collects your parcel.')
+    await expect(track).toContainText('Confirmed. We will send your tracking number as soon as Delhivery collects your parcel.')
     await expect(track).not.toContainText('Confirmed. Arrives')
     await expectProfessionalCopy(page)
   })
@@ -320,9 +320,9 @@ test.describe('checkout', () => {
   })
 
   test.describe('with the limits lowered in the office', () => {
-    // UPI to ₹2,000 and cash on delivery to ₹1,000, so one or two shirts reach them.
+    // UPI to ₹1,500 and cash on delivery to ₹1,000, so one or two shirts reach them.
     test.beforeAll(async ({ browser }) => {
-      await setPolicies(browser, { 'Maximum UPI payment': '2,000', 'Maximum cash on delivery order': '1,000' })
+      await setPolicies(browser, { 'Maximum UPI payment': '1,500', 'Maximum cash on delivery order': '1,000' })
     })
     test.afterAll(async ({ browser }) => {
       await restorePolicies(browser)
@@ -358,7 +358,7 @@ test.describe('checkout', () => {
       await expect(m.getByText(/our payment partner’s secure page to sign in to your bank and approve the payment/).filter({ visible: true })).toBeVisible()
       await check(page)
 
-      // Two shirts are above the UPI limit: UPI is shown unavailable with the reason.
+      // Two shirts, ₹1,799 with the offer, are above the UPI limit: UPI is shown unavailable with the reason.
       await page.goto('/bag')
       const increase = main(page).getByRole('button', { name: 'Increase quantity of the Linen Shirt' })
       await expect(async () => {
@@ -367,9 +367,9 @@ test.describe('checkout', () => {
       }).toPass({ timeout: 30_000 })
       await page.goto('/checkout')
       await expect(page.getByRole('radio', { name: 'UPI' })).toBeDisabled()
-      await expect(main(page).getByText('Not available on orders above ₹2,000', { exact: true })).toBeVisible()
+      await expect(main(page).getByText('Not available on orders above ₹1,500', { exact: true })).toBeVisible()
       await expect(page.getByRole('radio', { name: 'Credit or debit card' })).toBeChecked()
-      await expect(placeButton(page)).toHaveText('Pay ₹2,398')
+      await expect(placeButton(page)).toHaveText('Pay ₹1,799')
     })
 
     test('net banking: the totals agree from bag to payment, and a cancelled payment takes nothing', async ({ page }) => {
@@ -592,15 +592,16 @@ test.describe('delivery and cash on delivery fees', () => {
     return page.getByRole('region', { name: 'Order summary' }).filter({ visible: true })
   }
 
+  /** The line about free delivery, said where a screen reader hears it change (offers have a line of their own beside it). */
+  const deliveryLine = (summary: Locator) => summary.locator('p[aria-live="polite"][aria-atomic="true"]').filter({ hasText: 'free delivery' })
+
   test('the bag says how much more makes delivery free, and drops the fee once it is reached', async ({ page }) => {
     // The Cuban Collar Shirt at ₹699: ₹79 for delivery below ₹999.
     const drawer = await addToBag(page, 'the-cuban-collar-shirt', 'M', 'Ecru')
     const summary = drawer.getByRole('region', { name: 'Order summary' })
     await expect(summary).toContainText('Delivery₹79')
     await expect(summary).toContainText('Total₹778')
-    // Said where a screen reader hears it change.
-    const progress = summary.locator('p[aria-live="polite"]')
-    await expect(progress).toHaveText('Add ₹300 more for free delivery.')
+    await expect(deliveryLine(summary)).toHaveText('Add ₹300 more for free delivery.')
     await check(page)
 
     // A second one reaches ₹999: delivery is free, and the line says so to a screen reader only (the
@@ -611,7 +612,7 @@ test.describe('delivery and cash on delivery fees', () => {
     const after = bagDrawer.getByRole('region', { name: 'Order summary' })
     await expect(after).toContainText('DeliveryFree')
     await expect(after).toContainText('Total₹1,398')
-    const freeNow = after.locator('p[aria-live="polite"][aria-atomic="true"]')
+    const freeNow = deliveryLine(after)
     await expect(freeNow).toHaveText('Your order qualifies for free delivery.')
     await expect(freeNow.locator('.visually-hidden')).toHaveText('Your order qualifies for free delivery.')
 
@@ -621,7 +622,7 @@ test.describe('delivery and cash on delivery fees', () => {
     await expect(bag).toContainText('DeliveryFree')
     await main(page).getByRole('button', { name: 'Decrease quantity of the Cuban Collar Shirt' }).click()
     await expect(bag).toContainText('Delivery₹79')
-    await expect(bag.locator('p[aria-live="polite"]')).toHaveText('Add ₹300 more for free delivery.')
+    await expect(deliveryLine(bag)).toHaveText('Add ₹300 more for free delivery.')
   })
 
   test('checkout adds the cash on delivery fee only when cash is chosen, and the order keeps it', async ({ page }) => {
@@ -638,7 +639,7 @@ test.describe('delivery and cash on delivery fees', () => {
     await expect(summary).toContainText('Delivery, arrives')
     await expect(summary).toContainText('₹79')
     await expect(summary).not.toContainText('Cash on delivery fee')
-    await expect(summary.locator('p[aria-live="polite"]')).toHaveText('Add ₹300 more for free delivery.')
+    await expect(deliveryLine(summary)).toHaveText('Add ₹300 more for free delivery.')
 
     await page.getByRole('radio', { name: 'Cash on delivery' }).check()
     await expect(m.getByText(/^Please keep ₹827 ready for the courier\./)).toBeVisible()
@@ -668,7 +669,7 @@ test.describe('delivery and cash on delivery fees', () => {
     // The text message asks for the amount with its fees.
     const [message] = await db<{ body: string }[]>`
       select body from outbox where template = 'order-confirmed' and body like ${`%${number}%`} order by created_at desc limit 1`
-    expect(message!.body).toContain('please keep ₹827 ready in cash for the courier (including ₹79 for delivery and ₹49 for cash on delivery)')
+    expect(message!.body).toContain('Please keep ₹827 ready in cash for the courier (including ₹79 for delivery and ₹49 for cash on delivery)')
   })
 
   test.describe('with the fees changed in the office', () => {
@@ -684,7 +685,7 @@ test.describe('delivery and cash on delivery fees', () => {
       const drawer = await addToBag(page, 'the-linen-shirt', 'M', 'Sand')
       const summary = drawer.getByRole('region', { name: 'Order summary' })
       await expect(summary).toContainText('Delivery₹99')
-      await expect(summary.locator('p[aria-live="polite"]')).toHaveText('Add ₹300 more for free delivery.')
+      await expect(deliveryLine(summary)).toHaveText('Add ₹300 more for free delivery.')
       await goToCheckout(page, drawer)
       await fillContactAndAddress(page)
       await expect(placeButton(page)).toHaveText('Pay ₹1,298')
