@@ -1,6 +1,7 @@
 import 'server-only'
 
 import { and, asc, count, eq, gt, inArray, sql } from 'drizzle-orm'
+import { detailsFieldName, newProductSchema, newProductValues } from '@/lib/admin-products'
 import { refused } from '@/lib/admin-result'
 import {
   categoryAddressProblem,
@@ -19,7 +20,7 @@ import { conflictMessage, GONE_MESSAGE } from '@/lib/site/versions'
 import type { MenusSettings } from '@/lib/site/settings'
 import { notifyBackInStock } from '../../back-in-stock'
 import { db, type Tx } from '../../db/client'
-import { categories, products, variants } from '../../db/schema'
+import { categories, fabrics, products, variants, type NewProductDefaults } from '../../db/schema'
 import { recordOffering } from '../../price-history'
 import { readStoredSettings } from '../../site/stored'
 import { recordAction } from '../audit'
@@ -66,6 +67,10 @@ export interface OfficeCategory {
   description: string | null
   /** Other words customers may type for it, read only by the shop's search. */
   searchWords: string | null
+  /** What one of its items is called on the product page; null for what its address says. */
+  itemName: string | null
+  /** What a new product in it starts with (newProductValues); null while the owner has set nothing. */
+  newProduct: NewProductDefaults | null
   hidden: boolean
   sort: number
   version: number
@@ -89,6 +94,8 @@ export async function listOfficeCategories(): Promise<OfficeCategory[]> {
       name: categories.name,
       description: categories.description,
       searchWords: categories.searchWords,
+      itemName: categories.itemName,
+      newProduct: categories.newProduct,
       hidden: categories.hidden,
       sort: categories.sort,
       version: categories.version,
@@ -253,14 +260,20 @@ export async function addCategory(actor: Actor, input: unknown): Promise<SiteRes
 }
 
 /**
- * Renames or describes a category. A menu link that read the old name follows the new one; links
+ * Saves a category's words and what it gives new products (`newProduct`, named as in a product's
+ * details, or null to leave it; products already added keep their own). A menu link that read the old name follows the new one; links
  * staff worded differently keep their words.
  */
-export async function updateCategory(actor: Actor, id: number, input: unknown, version: number): Promise<SiteResult> {
+export async function updateCategory(actor: Actor, id: number, input: unknown, newProduct: Record<string, unknown> | null, version: number): Promise<SiteResult> {
   const denied = permitted(actor)
   if (denied) return denied
   const parsed = categoryDetailsSchema.safeParse(input)
-  if (!parsed.success) return { ok: false, message: 'Please check the highlighted fields. Your changes have not been saved.', fieldErrors: problemsOf(parsed.error.issues) }
+  const start = newProduct && newProductSchema.safeParse(newProduct)
+  if (!parsed.success || start?.success === false) {
+    const fieldErrors = parsed.success ? {} : problemsOf(parsed.error.issues)
+    if (start?.success === false) for (const issue of start.error.issues) fieldErrors[detailsFieldName(issue.path, newProduct!)] ??= issue.message
+    return { ok: false, message: 'Please check the highlighted fields. Your changes have not been saved.', fieldErrors }
+  }
   const value = parsed.data
   const words = await checkWords(value)
   if (!words.ok) return words
@@ -270,13 +283,24 @@ export async function updateCategory(actor: Actor, id: number, input: unknown, v
     if (!row) return refused(GONE_MESSAGE)
     const clash = await conflict(tx, row, version)
     if (clash) return clash
-    const changed: Record<string, { from: string | null; to: string | null }> = {}
+    const changed: Record<string, { from: unknown; to: unknown }> = {}
     if (row.name !== value.name) changed.name = { from: row.name, to: value.name }
     if ((row.description ?? null) !== value.description) changed.description = { from: row.description, to: value.description }
     if ((row.searchWords ?? null) !== value.searchWords) changed.searchWords = { from: row.searchWords, to: value.searchWords }
+    if (row.itemName !== value.itemName) changed.itemName = { from: row.itemName, to: value.itemName }
+    // What the form starts with is not a choice until something in it changes.
+    const starts = (newProduct: NewProductDefaults | null) => JSON.stringify(newProductValues({ slug: row.slug, newProduct }))
+    const newStart = !start || starts(start.data) === starts(row.newProduct) ? row.newProduct : start.data
+    if (newStart !== row.newProduct) {
+      changed.newProduct = { from: row.newProduct, to: newStart }
+      const fabricId = newStart?.fabricId
+      if (fabricId && !(await tx.select({ id: fabrics.id }).from(fabrics).where(eq(fabrics.id, fabricId))).length) {
+        return { ok: false, message: 'Please check the highlighted fields. Your changes have not been saved.', fieldErrors: { fabricId: 'Choose a fabric from the list, or None.' } }
+      }
+    }
     if (!Object.keys(changed).length) return { ok: true, version: row.version, notes: words.notes, message: 'No changes to save.' }
     const next = row.version + 1
-    await tx.update(categories).set({ name: value.name, description: value.description, searchWords: value.searchWords, version: next, updatedAt: new Date(), updatedBy: actor.id }).where(eq(categories.id, id))
+    await tx.update(categories).set({ name: value.name, description: value.description, searchWords: value.searchWords, itemName: value.itemName, newProduct: newStart, version: next, updatedAt: new Date(), updatedBy: actor.id }).where(eq(categories.id, id))
     await recordAction(tx, actor, 'category.updated', 'category', id, { side: row.side, slug: row.slug, changed })
     return { ok: true, version: next, notes: words.notes, message: `${value.name} saved.`, before: { name: row.name, side: row.side, slug: row.slug } }
   })

@@ -4,8 +4,6 @@ import { useRouter } from 'next/navigation'
 import { useEffect, useId, useState, type ReactNode } from 'react'
 import { updateDetailsAction } from '@/app/actions/admin/products'
 import { DETAILS_FORM, LOOK_SLOTS, MEASUREMENT_ROWS, PRODUCT_LABELS, type CareSymbolKey } from '@/lib/admin-products'
-import { APPAREL_THRESHOLD } from '@/lib/gst'
-import { formatINR } from '@/lib/money'
 import type { SizeSystem } from '@/lib/sizes'
 import { FormAlert, useAdminForm } from '@/ui/admin/AdminForm'
 import { LeaveGuard, useUnsavedChanges } from '@/ui/admin/DraftBar'
@@ -16,7 +14,7 @@ import { Select } from '@/ui/Select'
 import { Textarea } from '@/ui/Textarea'
 import { TextInput } from '@/ui/TextInput'
 import { toast } from '@/ui/Toast'
-import { CareFields, SizeSystemField } from './ProductFields'
+import { CareFields, GstFields, SizeSystemField } from './ProductFields'
 import styles from './details.module.css'
 
 /** Every field as the form starts with it (strings, as they are typed). */
@@ -52,6 +50,7 @@ export interface ProductFormValues {
   hsn: string
   gstKind: 'apparel' | 'fixed'
   gstRate: string
+  genericName: string
   label: string
   isNew: boolean
   look: string[]
@@ -86,7 +85,6 @@ export function ProductDetailsForm({ initial, options, slug: currentSlug, sizes,
 
   const [slug, setSlug] = useState(initial.slug)
   const [sizeSystem, setSizeSystem] = useState<SizeSystem>(initial.sizeSystem)
-  const [gstKind, setGstKind] = useState(initial.gstKind)
   // Each save: what is on screen is what is stored (the guard stops asking before leaving).
   const [saves, setSaves] = useState(0)
   const formId = `${id}-form`
@@ -284,24 +282,16 @@ export function ProductDetailsForm({ initial, options, slug: currentSlug, sizes,
             </Field>
           </div>
           <div className={styles.grid}>
+            <GstFields id={id} kind={initial.gstKind} rate={initial.gstRate} errors={e} />
             <Field
-              id={`${id}-gstKind`}
-              label="GST"
-              hint={gstKind === 'apparel' ? `5% on items priced up to ${formatINR(APPAREL_THRESHOLD)} before tax, and 18% above that.` : undefined}
-              error={e.gstKind}
+              id={`${id}-genericName`}
+              label="One item is called"
+              optional
+              hint="The generic name in Product details, for example Kurta. Left blank, the category’s word is used."
+              error={e.genericName}
             >
-              {(f) => (
-                <Select {...f} name="gstKind" value={gstKind} onChange={(event) => setGstKind(event.currentTarget.value as 'apparel' | 'fixed')}>
-                  <option value="apparel">Clothing rate (5% or 18%)</option>
-                  <option value="fixed">Fixed rate</option>
-                </Select>
-              )}
+              {(f) => <TextInput {...f} name="genericName" defaultValue={initial.genericName} maxLength={30} autoComplete="off" />}
             </Field>
-            {gstKind === 'fixed' ? (
-              <Field id={`${id}-gstRate`} label="GST rate (%)" hint="For example 18." error={e.gstRate}>
-                {(f) => <TextInput {...f} name="gstRate" defaultValue={initial.gstRate} inputMode="numeric" maxLength={2} autoComplete="off" className={styles.short} />}
-              </Field>
-            ) : null}
           </div>
         </Section>
 

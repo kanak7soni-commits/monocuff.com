@@ -2,6 +2,8 @@
 
 import { useState } from 'react'
 import { CARE_SYMBOLS, SIZE_SYSTEMS, type CareSymbolKey } from '@/lib/admin-products'
+import { APPAREL_THRESHOLD } from '@/lib/gst'
+import { formatINR } from '@/lib/money'
 import type { SizeSystem } from '@/lib/sizes'
 import { Checkbox } from '@/ui/Checkbox'
 import { Field } from '@/ui/Field'
@@ -27,6 +29,33 @@ export function SizeSystemField({ id, value, error, onChange, hint }: { id: stri
         </Select>
       )}
     </Field>
+  )
+}
+
+/** GST: the clothing rate, or a fixed one with its percentage. */
+export function GstFields({ id, kind, rate, errors }: { id: string; kind: 'apparel' | 'fixed'; rate: string; errors: Record<string, string> }) {
+  const [gstKind, setGstKind] = useState(kind)
+  return (
+    <>
+      <Field
+        id={`${id}-gstKind`}
+        label="GST"
+        hint={gstKind === 'apparel' ? `5% on items priced up to ${formatINR(APPAREL_THRESHOLD)} before tax, and 18% above that.` : undefined}
+        error={errors.gstKind}
+      >
+        {(f) => (
+          <Select {...f} name="gstKind" value={gstKind} onChange={(event) => setGstKind(event.currentTarget.value as 'apparel' | 'fixed')}>
+            <option value="apparel">Clothing rate (5% or 18%)</option>
+            <option value="fixed">Fixed rate</option>
+          </Select>
+        )}
+      </Field>
+      {gstKind === 'fixed' ? (
+        <Field id={`${id}-gstRate`} label="GST rate (%)" hint="For example 18." error={errors.gstRate}>
+          {(f) => <TextInput {...f} name="gstRate" defaultValue={rate} inputMode="numeric" maxLength={2} autoComplete="off" className={styles.short} />}
+        </Field>
+      ) : null}
+    </>
   )
 }
 

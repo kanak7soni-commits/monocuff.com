@@ -22,7 +22,7 @@ import { whereProductShown } from '@/server/admin/site/usage'
 import { addToBag, getCart } from '@/server/cart'
 import { getCategories, getProduct, getProductForOrder, searchProducts } from '@/server/catalog'
 import { db } from '@/server/db/client'
-import { categories, orderLines, orders, productColours, productImages, products, rateLimitHits, staff, variants } from '@/server/db/schema'
+import { categories, fabrics, orderLines, orders, productColours, productImages, products, rateLimitHits, staff, variants } from '@/server/db/schema'
 import { countSearchResults } from '@/server/listing'
 import { placeOrder } from '@/server/orders'
 import { getWishlistView } from '@/server/shopper'
@@ -433,5 +433,46 @@ describe('adding a product step by step', () => {
     expect(emptied).toMatchObject({ ok: false, fieldErrors: { summary: 'Enter a summary of at least 20 characters.', composition: 'Enter the composition, for example 100% cotton.' } })
     expect(await as('manager', () => updateDetailsAction(null, form({ ...full, styleCode: 'ST-10' })))).toMatchObject({ ok: true })
     expect((await getOfficeProduct('the-step-shirt'))!.variants.map((v) => v.sku)).toEqual(['ST-9-01-S', 'ST-9-01-M'])
+  })
+})
+
+/* ───────────────────────── What a category gives its products ───────────────────────── */
+
+describe('a category’s settings for new products', () => {
+  it('start the next product added to it, and name what its items are called in the shop', async () => {
+    const manager = await actor('manager')
+    const id = await categoryId('linen-shirts')
+    const [row] = await db.select().from(categories).where(eq(categories.id, id))
+    const [linen] = await db.select({ id: fabrics.id }).from(fabrics).limit(1)
+    const before = await productRow('the-linen-shirt')
+    const save = (fields: Record<string, string>, version: number) => as('manager', () => updateCategoryAction(null, form({ id: String(id), version: String(version), name: row!.name, description: row!.description ?? '', searchWords: row!.searchWords ?? '', ...fields })))
+    const start = { sizeSystem: 'shirt', gstKind: 'apparel', hsn: '62052000' }
+    expect((await getProduct('the-linen-shirt'))!.itemName).toBe('Shirt')
+    // What the form shows before anything is chosen is not a change.
+    expect(await save(start, row!.version)).toMatchObject({ ok: true, message: 'No changes to save.' })
+
+    expect(await save({ ...start, gstKind: 'fixed', gstRate: '', hsn: '62' }, row!.version)).toMatchObject({
+      ok: false,
+      fieldErrors: { hsn: 'Enter a 4, 6 or 8-digit HSN code, for example 62052000.', gstRate: 'Enter the GST rate as a whole number, for example 18.' },
+    })
+    const kurta = { itemName: 'kurta', sizeSystem: 't-shirt', gstKind: 'fixed', gstRate: '12', hsn: '6211 42 00', fabricId: String(linen!.id), 'care.hand-wash': 'on', 'careLabel.hand-wash': 'Hand wash cold', careNote: 'Dry in shade.' }
+    const saved = await save(kurta, row!.version)
+    expect(saved).toMatchObject({ ok: true })
+    expect((await getProduct('the-linen-shirt'))!.itemName).toBe('Kurta')
+
+    expect(await as('manager', () => createProductAction(null, form({ name: 'The Long Kurta', categoryId: String(id), slug: 'the-long-kurta' })))).toMatchObject({ ok: true })
+    const added = (await getOfficeProduct('the-long-kurta'))!
+    expect(added).toMatchObject({ hsn: '62114200', gstRule: { kind: 'fixed', ratePercent: 12 }, sizeSystem: 't-shirt', fabricId: linen!.id })
+    expect(added.details).toMatchObject({ care: [{ symbol: 'hand-wash', label: 'Hand wash cold' }], careNote: 'Dry in shade.' })
+    // Products already there keep their own settings.
+    expect(await productRow('the-linen-shirt')).toEqual(before)
+
+    // A product may have a word of its own.
+    const own = await detailsFields({ name: 'The Linen Shirt', categoryId: String(id), styleCode: 'LN-201', genericName: 'Overshirt' })
+    expect(await as('manager', () => updateDetailsAction(null, form({ ...own, product: 'the-linen-shirt' })))).toMatchObject({ ok: true })
+    expect((await getProduct('the-linen-shirt'))!.itemName).toBe('Overshirt')
+    await db.update(products).set({ ...before, search: undefined }).where(eq(products.id, before.id))
+    await db.update(categories).set({ itemName: null, newProduct: null }).where(eq(categories.id, id))
+    expect(await updateProductPrice(manager, 'the-long-kurta', { price: 1_499_00, salePrice: null })).toMatchObject({ ok: true })
   })
 })

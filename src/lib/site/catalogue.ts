@@ -7,7 +7,7 @@
  */
 
 import { z } from 'zod'
-import { searchWordsField } from '@/lib/admin-products'
+import { itemNameField, searchWordsField } from '@/lib/admin-products'
 import { slugify, SPECIAL_COLLECTIONS } from '@/lib/listing'
 import { oneSide, type ShopState } from '@/lib/sides'
 import type { CopyField } from './copy-checks'
@@ -58,7 +58,7 @@ export function categoryPath(side: CategorySide, slug: string): string | null {
   return side === 'unisex' ? null : `/${side}/${slug}`
 }
 
-/** What can change once a category exists (its address cannot). */
+/** What can change once a category exists (its address cannot). What it gives new products is read apart (`newProductSchema`). */
 export const categoryDetailsSchema = z.object({
   /** In the menus and as the collection's heading. */
   name: line('the category name', 32),
@@ -71,6 +71,8 @@ export const categoryDetailsSchema = z.object({
     .transform((value) => value || null),
   /** Other words customers may type for it, read only by the shop's search. */
   searchWords: searchWordsField,
+  /** What one of its items is called on the product page ("Shirt", "Kurta"); null for what its address says. */
+  itemName: itemNameField,
 })
 export type CategoryDetails = z.output<typeof categoryDetailsSchema>
 

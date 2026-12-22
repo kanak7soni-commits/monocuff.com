@@ -15,6 +15,7 @@ import {
   leadPhotographs,
   madeInLabel,
   genericName,
+  itemWord,
   netQuantity,
   sizesDeclaration,
   productCrumbs,
@@ -30,6 +31,16 @@ describe('madeInLabel', () => {
     expect(madeInLabel('Sri Lanka')).toBe('Made in Sri Lanka')
     expect(madeInLabel('Italy')).toBe('Made in Italy')
     expect(madeInLabel('United Kingdom')).toBe('Made in the UK')
+  })
+})
+
+describe('itemWord', () => {
+  it('takes the product’s own word, then its category’s, then what the category and the sizes say', () => {
+    const category = { slug: 'oxford-shirts', itemName: null }
+    expect(itemWord('Overshirt', { ...category, itemName: 'Kurta' }, 'shirt')).toBe('Overshirt')
+    expect(itemWord(undefined, { ...category, itemName: 'Kurta' }, 'shirt')).toBe('Kurta')
+    expect(itemWord(undefined, category, 'shirt')).toBe('Shirt')
+    expect(genericName('men', 'Kurta')).toBe('Men’s kurta')
   })
 })
 

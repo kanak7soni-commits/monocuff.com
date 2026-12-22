@@ -38,6 +38,7 @@ export function valuesFor(product: OfficeProduct): ProductFormValues {
     hsn: product.hsn,
     gstKind: product.gstRule.kind,
     gstRate: product.gstRule.kind === 'fixed' ? String(product.gstRule.ratePercent) : '',
+    genericName: d.genericName ?? '',
     label: product.label ?? '',
     isNew: product.isNew,
     look: d.completeTheLook ?? [],

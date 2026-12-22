@@ -3,7 +3,7 @@ import 'server-only'
 import { and, asc, desc, eq, gt, ilike, inArray, isNotNull, ne, or, sql, type SQL } from 'drizzle-orm'
 import { cacheLife, cacheTag } from 'next/cache'
 import type { Paise } from '@/lib/money'
-import { leadPhotographs } from '@/lib/product-page'
+import { itemWord, leadPhotographs } from '@/lib/product-page'
 import { asSizeSystem, type SizeSystem } from '@/lib/sizes'
 import type { GstRule } from '@/lib/gst'
 import { fabricWording } from '@/lib/site/catalogue'
@@ -222,6 +222,8 @@ export interface ProductData {
   reviewCount: number
   /** `shown`: whether the collection the breadcrumb links to is on the shop (a category hidden in Catalogue, Categories is not: only its products' previews and after-sales pages are drawn). */
   category: { side: 'women' | 'men' | 'unisex'; slug: string; name: string; shown: boolean }
+  /** What one item is called: "Shirt", "T-shirt", "Kurta" (Catalogue, Categories, or the product's own word). */
+  itemName: string
   fabric: { slug: string; name: string; origin: string; weight: string | null; description: string; swatchImage: string } | null
   colours: { id: number; name: string; hex: string }[]
   /** Sizes in display order (from the first colour). */
@@ -278,6 +280,7 @@ async function productIn(slug: string, state: ShopState, hiddenToo: boolean, any
       .limit(1),
   ])
   const firstColour = colourRows[0]?.id
+  const sizeSystem = asSizeSystem(p.sizeSystem, new Set(variantRows.map((v) => v.size)).size)
   return {
     id: p.id,
     slug: p.slug,
@@ -289,13 +292,14 @@ async function productIn(slug: string, state: ShopState, hiddenToo: boolean, any
     mrp: p.compareAtPrice ?? p.price,
     gstRule: p.gstRule,
     hsn: p.hsn,
-    sizeSystem: asSizeSystem(p.sizeSystem, new Set(variantRows.map((v) => v.size)).size),
+    sizeSystem,
     summary: p.summary,
     details: p.details,
     label: p.label,
     rating: p.rating,
     reviewCount: p.reviewCount,
     category: { side: row.category.side, slug: row.category.slug, name: row.category.name, shown: shownRows.length > 0 },
+    itemName: itemWord(p.details.genericName, row.category, sizeSystem),
     fabric: row.fabric
       ? {
           slug: row.fabric.slug,

@@ -341,10 +341,6 @@ function variantFor(product: ProductData, size: string, colourIndex = 0): number
   return product.variants.find((v) => v.colourId === colour && v.size === size)?.id ?? -1
 }
 
-function garmentFor(product: ProductData): string {
-  return product.sizeSystem === 'shirt' ? 'Shirt' : 'Garment'
-}
-
 function demoProduct(product: ProductData, stock: Record<number, number>): DemoProduct {
   return {
     id: product.id,
@@ -358,7 +354,7 @@ function demoProduct(product: ProductData, stock: Record<number, number>): DemoP
     fitNote: product.details.fit ?? null,
     model: product.details.model ? { heightCm: product.details.model.heightCm, size: product.details.model.size } : null,
     measurements: product.details.measurements ?? null,
-    garment: garmentFor(product),
+    garment: product.itemName,
     image: product.images[0]?.src ?? '',
   }
 }

@@ -125,6 +125,8 @@ export interface NewProductDefaults {
 }
 
 export interface ProductDetails {
+  /** What one item is called ("Kurta"), when it differs from its category's word (`categories.item_name`). */
+  genericName?: string
   composition: string
   /** The fabric in full, for "Fabric & care": "100% cotton Oxford, woven in Ahmedabad, Gujarat, 140 g per square metre". */
   outer?: string

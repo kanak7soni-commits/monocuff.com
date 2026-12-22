@@ -334,6 +334,19 @@ export const careField = z
   .array(z.object({ symbol: z.enum(CARE_SYMBOLS.map((c) => c.symbol) as [CareSymbolKey, ...CareSymbolKey[]]), label: z.string().trim().min(2, 'Enter the care instruction.').max(80, 'Keep each instruction to 80 characters.') }))
   .max(CARE_SYMBOLS.length)
 
+/** What one item is called: "Shirt", "Kurta"; null when left blank. Capitalised, as headings begin with it. */
+export const itemNameField = z
+  .string()
+  .trim()
+  .max(30, 'Keep the word to 30 characters.')
+  .regex(/^[^{}[\]]*$/, 'Use letters only, for example Kurta.')
+  .default('')
+  .transform((v) => (v ? v.charAt(0).toUpperCase() + v.slice(1) : null))
+
+const GST_RATE = 'Enter the GST rate as a whole number, for example 18.'
+const gstRateMissing = (v: { gstKind: string; gstRate?: number }) => v.gstKind === 'fixed' && (v.gstRate === undefined || !Number.isInteger(v.gstRate) || v.gstRate < 0 || v.gstRate > 40)
+export const gstRuleOf = (v: { gstKind: 'apparel' | 'fixed'; gstRate?: number }): GstRule => (v.gstKind === 'fixed' ? { kind: 'fixed', ratePercent: v.gstRate ?? 18 } : { kind: 'apparel' })
+
 /**
  * A product's words and settings as the office saves them. A draft needs a name and a category
  * only: what is still to come may be blank, and `missingDetails` names what a published product needs.
@@ -404,7 +417,8 @@ export const productDetailsSchema = z
       .max(6, 'Enter up to 6 measurements.'),
     hsn: hsnField,
     gstKind: z.enum(['apparel', 'fixed'], { error: 'Choose a GST rate.' }),
-    gstRate: optionalNumber('Enter the GST rate as a whole number, for example 18.'),
+    gstRate: optionalNumber(GST_RATE),
+    genericName: itemNameField,
     label: z
       .enum(['', ...PRODUCT_LABELS])
       .optional()
@@ -413,9 +427,7 @@ export const productDetailsSchema = z
     completeTheLook: z.array(z.string().regex(SLUG_PATTERN, 'Choose a product from the list.')).max(4, 'Choose up to 4 products.'),
   })
   .superRefine((value, ctx) => {
-    if (value.gstKind === 'fixed' && (value.gstRate === undefined || !Number.isInteger(value.gstRate) || value.gstRate < 0 || value.gstRate > 40)) {
-      ctx.addIssue({ code: 'custom', path: ['gstRate'], message: 'Enter the GST rate as a whole number, for example 18.' })
-    }
+    if (gstRateMissing(value)) ctx.addIssue({ code: 'custom', path: ['gstRate'], message: GST_RATE })
     if (value.modelSize && value.modelHeight === undefined) {
       ctx.addIssue({ code: 'custom', path: ['modelHeight'], message: 'Enter the model’s height, or clear the size.' })
     }
@@ -436,6 +448,31 @@ export const productDetailsSchema = z
     }
   })
 export type ProductDetailsInput = z.output<typeof productDetailsSchema>
+
+/** The settings a category gives its new products (Catalogue, Categories, New products), named in the form as in a product's details. */
+export const newProductSchema = z
+  .object({
+    hsn: hsnField,
+    gstKind: z.enum(['apparel', 'fixed'], { error: 'Choose a GST rate.' }),
+    gstRate: optionalNumber(GST_RATE),
+    sizeSystem: z.enum(SIZE_SYSTEM_VALUES, { error: 'Choose a size system.' }),
+    fabricId: optionalId('Choose a fabric from the list, or None.'),
+    care: careField,
+    careNote: optionalText(400, 'the care note'),
+  })
+  .superRefine((value, ctx) => {
+    if (gstRateMissing(value)) ctx.addIssue({ code: 'custom', path: ['gstRate'], message: GST_RATE })
+  })
+  .transform(
+    (value): NewProductDefaults => ({
+      ...(value.hsn ? { hsn: value.hsn } : {}),
+      gstRule: gstRuleOf(value),
+      sizeSystem: value.sizeSystem,
+      ...(value.fabricId ? { fabricId: value.fabricId } : {}),
+      ...(value.care.length ? { care: value.care } : {}),
+      ...(value.careNote ? { careNote: value.careNote } : {}),
+    }),
+  )
 
 /** Something a product still needs before it can be published: its name in the checklist, and what to enter. */
 export interface MissingDetail {
@@ -553,6 +590,7 @@ export function detailsFromForm(form: FormData): Record<string, unknown> {
     hsn: text('hsn'),
     gstKind: text('gstKind'),
     gstRate: text('gstRate'),
+    genericName: text('genericName'),
     label: text('label') ?? '',
     isNew: form.get('isNew') != null,
     completeTheLook: look,

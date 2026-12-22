@@ -36,6 +36,11 @@ export function garmentWord(categorySlug: string, sizeSystem: SizeSystem): strin
   return sizeSystem === 'shirt' || /shirt/.test(categorySlug) ? 'Shirt' : 'Garment'
 }
 
+/** What one item is called, for the size guide, delivery and Product details: the product's own word, else its category's, else what the category and the sizes say (`garmentWord`). */
+export function itemWord(own: string | undefined, category: { slug: string; itemName: string | null }, sizeSystem: SizeSystem): string {
+  return own || category.itemName || garmentWord(category.slug, sizeSystem)
+}
+
 export interface Crumb {
   label: string
   href?: string

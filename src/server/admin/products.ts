@@ -4,6 +4,7 @@ import { and, asc, count, desc, eq, ilike, inArray, ne, or, sql, type SQL } from
 import { pageWindow, type SortState } from '@/lib/admin-query'
 import { refused, type AdminFailure, type AdminResult } from '@/lib/admin-result'
 import {
+  gstRuleOf,
   MAX_PRICE,
   missingDetails,
   newProductValues,
@@ -446,6 +447,7 @@ function detailsColumns(input: ProductDetailsInput, previous?: ProductDetails) {
   const details: ProductDetails = {
     // Fields the office does not edit (yet) are kept as they were.
     ...(previous ?? {}),
+    genericName: input.genericName ?? undefined,
     description: input.description,
     features: input.features.length ? input.features : undefined,
     composition: input.composition,
@@ -465,7 +467,6 @@ function detailsColumns(input: ProductDetailsInput, previous?: ProductDetails) {
   }
   // Undefined keys are left out of the stored JSON.
   for (const key of Object.keys(details) as (keyof ProductDetails)[]) if (details[key] === undefined) delete details[key]
-  const gstRule: GstRule = input.gstKind === 'fixed' ? { kind: 'fixed', ratePercent: input.gstRate ?? 18 } : { kind: 'apparel' }
   return {
     name: input.name,
     fabricLine: input.fabricLine,
@@ -476,7 +477,7 @@ function detailsColumns(input: ProductDetailsInput, previous?: ProductDetails) {
     searchWords: input.searchWords,
     sizeSystem: input.sizeSystem,
     hsn: input.hsn,
-    gstRule,
+    gstRule: gstRuleOf(input),
     label: input.label,
     isNew: input.isNew,
     details,

@@ -1,5 +1,6 @@
 'use server'
 
+import { detailsFromForm } from '@/lib/admin-products'
 import { refused } from '@/lib/admin-result'
 import { addCategory, moveCategory, removeCategory, setCategoryHidden, updateCategory } from '@/server/admin/site/categories'
 import type { SiteResult } from '@/server/admin/site/engine'
@@ -34,14 +35,15 @@ export async function addCategoryAction(_previous: unknown, form: FormData): Pro
   )
 }
 
-/** Renames or describes a category: `name`, `description`, `searchWords`. */
+/** Saves a category: `name`, `description`, `searchWords`, `itemName`, and what it gives new products, named as in a product's details (`hsn`, `gstKind`, `sizeSystem`, `fabricId`, `care.*`…). */
 export async function updateCategoryAction(_previous: unknown, form: FormData): Promise<SiteResult> {
   const id = idField.safeParse(form.get('id'))
   const at = versionField.safeParse(form.get('version'))
   if (!id.success || !at.success) return refused(RELOAD)
   const access = await authorizeStaff('content.edit')
   if (!access.ok) return refused(access.message)
-  return done(await updateCategory(access.staff, id.data, { name: text(form, 'name'), description: text(form, 'description'), searchWords: text(form, 'searchWords') }, at.data))
+  const words = { name: text(form, 'name'), description: text(form, 'description'), searchWords: text(form, 'searchWords'), itemName: text(form, 'itemName') }
+  return done(await updateCategory(access.staff, id.data, words, form.has('sizeSystem') ? detailsFromForm(form) : null, at.data))
 }
 
 /** Shows (`hidden` = false) or hides (`hidden` = true) a category on the shop. */

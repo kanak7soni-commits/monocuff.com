@@ -512,6 +512,7 @@ const FIELD_WORDS: Record<string, string> = {
   searchWords: 'search words',
   sizeSystem: 'size system',
   hsn: 'HSN',
+  genericName: 'generic name',
   gstRule: 'GST',
   label: 'badge',
   isNew: 'New in',
