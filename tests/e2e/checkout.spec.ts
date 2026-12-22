@@ -283,8 +283,10 @@ test.describe('checkout', () => {
 
     await page.getByRole('button', { name: 'Choose another payment method' }).click()
     await expect(page.getByRole('heading', { name: 'Choose another payment method' })).toBeFocused()
-    // Cash on delivery is for new orders only.
-    await expect(page.getByRole('radio', { name: 'Cash on delivery' })).toHaveCount(0)
+    // Cash on delivery is offered too, with its fee in the summary while it is chosen.
+    await page.getByRole('radio', { name: 'Cash on delivery' }).check()
+    await expect(page.getByRole('complementary', { name: 'Your order' })).toContainText('Cash on delivery fee')
+    await expect(page.getByRole('button', { name: 'Place order' })).toBeVisible()
     await page.getByRole('radio', { name: 'UPI' }).check()
     await m.getByLabel('UPI ID').fill('meera@okhdfcbank')
     await page.getByRole('button', { name: 'Pay ₹1,199' }).click()
