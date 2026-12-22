@@ -218,8 +218,8 @@ test('a form waits until the page is ready: nothing typed early is lost, and not
 
   release()
   await expect(main(page).locator('form[inert]')).toHaveCount(0)
-  await field.fill(`${saved}1`)
-  await expect(field).toHaveValue(`${saved}1`)
+  await field.fill('29ABCDE1234F1Z5')
+  await expect(field).toHaveValue('29ABCDE1234F1Z5')
   await expect(main(page).getByText(/^Unsaved changes\./)).toBeVisible()
   await field.fill(saved)
 })
