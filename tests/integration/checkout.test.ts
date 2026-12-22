@@ -320,7 +320,7 @@ describe('setOrderWhatsappUpdates', () => {
 
     expect(await asStranger(() => setOrderWhatsappUpdates(placed.orderNumber, true))).toEqual({
       ok: false,
-      message: 'We could not find this order.',
+      message: 'We could not find this order. Please reload the page and try again.',
     })
     expect(await setOrderWhatsappUpdates(placed.orderNumber, true)).toEqual({ ok: true, whatsappUpdates: true })
     const [row] = await db.select({ whatsapp: orders.whatsappUpdates }).from(orders).where(eq(orders.number, placed.orderNumber))

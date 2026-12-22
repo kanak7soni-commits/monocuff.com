@@ -34,7 +34,7 @@ export function ContactEditor({ savedGstin, ...props }: ContactEditorProps) {
       <Section
         id="contact-legal"
         title="Company"
-        description="Shown on invoices, the terms of sale, product pages and the footer. Changes apply to orders placed after you save; existing orders keep the legal name, registered office and GSTIN they were invoiced with."
+        description="Shown on invoices, the terms of sale, product pages and the footer. Changes apply to new orders; existing orders keep the previous details."
       >
         <SettingField name="legalName" label="Legal name" maxLength={120} wide />
         <SettingField name="registeredOffice" label="Registered office" hint="Also the return address where doorstep pickup is not available." maxLength={200} wide />
@@ -56,7 +56,7 @@ function PhoneLinks() {
   const phone = useFormValues()['clientServices.phone'] ?? ''
   const digits = phone.replace(/\D/g, '')
   if (digits.length !== 12 || !digits.startsWith('91')) return <LiveNote>The call and WhatsApp links use this number.</LiveNote>
-  return <LiveNote>“Call us” and “Chat on WhatsApp” use this number. Please check that it receives WhatsApp messages.</LiveNote>
+  return <LiveNote>“Call us” and “Chat with us on WhatsApp” use this number. Please check that it receives WhatsApp messages.</LiveNote>
 }
 
 /** The state the GSTIN names, and when a change applies. */

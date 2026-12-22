@@ -88,7 +88,7 @@ export function JournalIndexEditor({ value: stored, version, state, hasDraft, fa
                 rows={3}
               />
               <p className={length > META_MAX ? styles.countOver : styles.count} aria-live="polite">
-                <span className="num">{length}</span> of <span className="num">{META_MAX}</span> characters, including inserted facts{length > META_MAX ? `: ${length - META_MAX} too many.` : '.'}
+                <span className="num">{length}</span> of <span className="num">{META_MAX}</span> characters, including details inserted from Settings{length > META_MAX ? `: ${length - META_MAX} too many.` : '.'}
               </p>
             </div>
           </fieldset>

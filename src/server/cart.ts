@@ -195,7 +195,7 @@ export async function addToBag(variantId: number, quantity = 1): Promise<BagResu
     .where(and(eq(variants.id, variantId), sellableWhere(scope)))
     .limit(1)
   if (!variant) return { ok: false, message: NO_LONGER_AVAILABLE }
-  if (variant.stock < 1) return { ok: false, message: `Size ${variant.size} is sold out.` }
+  if (variant.stock < 1) return { ok: false, message: variant.size === 'One size' ? 'This item is sold out.' : `Size ${variant.size} is sold out.` }
 
   const viewer = await requireViewer()
   const cart = await findOrCreateCart(viewer)
@@ -210,7 +210,7 @@ export async function addToBag(variantId: number, quantity = 1): Promise<BagResu
     message:
       allowed === MAX_PER_LINE
         ? 'You can add up to 5 of each item. For larger orders, please contact customer care.'
-        : `Only ${variant.stock} left in ${variant.size}.${held > 0 ? ` You already have ${held} in your bag.` : ''}`,
+        : `Only ${variant.stock} left${variant.size === 'One size' ? '' : ` in ${variant.size}`}.${held > 0 ? ` You already have ${held} in your bag.` : ''}`,
   })
   if ((existing?.quantity ?? 0) + quantity > allowed) return refusal(existing?.quantity ?? 0)
   // One statement adds the line or adds to it, within the limit, so two additions at once (a

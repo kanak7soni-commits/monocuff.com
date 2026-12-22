@@ -49,7 +49,7 @@ export default async function SignInPage({ searchParams }: { searchParams: Searc
       <div className={styles.layout}>
         <div className={styles.main}>
           <noscript>
-            <p className={styles.noscript}>Signing in needs JavaScript. Please turn it on in your browser and reload this page.</p>
+            <p className={styles.noscript}>To sign in, please enable JavaScript in your browser and reload this page.</p>
           </noscript>
           {/* In the static shell, so it can be used the moment the page is ready; it reads ?next= itself. */}
           <SignInForm variant="page" />

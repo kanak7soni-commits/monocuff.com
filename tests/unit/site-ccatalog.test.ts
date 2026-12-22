@@ -445,7 +445,7 @@ describe('the house typeface', () => {
   it('is Albert Sans or one of the four serifs of the Reskin board, each loaded by next/font, only the face in use preloaded', () => {
     expect(HOUSE_FACES.map((face) => face.label)).toEqual(['Albert Sans', 'Baskervville', 'Brygada 1918', 'Bona Nova', 'Castoro'])
     expect(STARTING_HOUSE_FACE).toBe('albert-sans')
-    expect(appearanceSettingsSchema.safeParse(appearance({}, { houseFace: 'garamond' as never })).error?.issues[0]?.message).toBe('Choose a heading typeface.')
+    expect(appearanceSettingsSchema.safeParse(appearance({}, { houseFace: 'garamond' as never })).error?.issues[0]?.message).toBe('Choose a heading font.')
     const starting = readFileSync(join(root, 'src', 'theme', 'fonts.ts'), 'utf8')
     const others = readFileSync(join(root, 'src', 'theme', 'house-faces.ts'), 'utf8')
     expect(starting).toContain('Albert_Sans(')

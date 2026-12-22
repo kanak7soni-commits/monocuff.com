@@ -172,7 +172,7 @@ export async function addDiscount(actor: Actor, input: unknown, now = new Date()
     const [row] = await tx.insert(discounts).values(terms).returning({ id: discounts.id })
     const label = discountLabel(terms)
     await recordAction(tx, actor, 'discount.created', 'discount', row!.id, { name: nameOf({ code: terms.code, label }), label })
-    const when = terms.startsAt && terms.startsAt > now ? 'It applies from its start date.' : terms.kind === 'code' ? 'Customers can use it now.' : 'It applies to every bag now.'
+    const when = terms.startsAt && terms.startsAt > now ? 'It applies from its start date.' : terms.kind === 'code' ? 'Customers can use it now.' : 'It now applies automatically to eligible orders.'
     return { ok: true, id: row!.id, version: 1, message: `${nameOf({ code: terms.code, label })} added. ${when}` }
   })
   if (result.ok) expire()

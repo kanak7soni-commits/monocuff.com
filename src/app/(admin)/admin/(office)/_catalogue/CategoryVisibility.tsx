@@ -42,7 +42,7 @@ export function CategoryVisibility({ category, compact = false }: CategoryVisibi
           <p>Customers who asked to be notified about a size that is in stock will be notified now.</p>
         ) : (
           <p>
-            <strong>{name} has no published products, so its page will be empty.</strong> Publish products first, and they go on sale when you show {name}.
+            <strong>{name} has no published products, so its page will be empty.</strong> Publish products first, and they will appear in the shop when you show {name}.
           </p>
         )}
       </ConfirmDialog>

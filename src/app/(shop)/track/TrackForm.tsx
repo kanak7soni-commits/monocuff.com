@@ -105,7 +105,7 @@ function Form({ phone, phoneHref, whatsappHref, onFound }: TrackFormProps & { on
             </h2>
             {order.carrier && order.awb ? (
               <p>
-                {order.status === 'delivered' ? 'Delivered by' : order.status === 'out_for_delivery' ? 'Out for delivery with' : 'Shipped with'}{' '}
+                {order.status === 'delivered' ? 'Delivered by' : order.status === 'out_for_delivery' ? 'Out for delivery with' : 'Dispatched with'}{' '}
                 {order.carrier}, AWB <span className="num">{order.awb}</span>
               </p>
             ) : order.status === 'cancelled' || order.status === 'delivered' || order.status === 'pending_payment' ? null : (
@@ -157,8 +157,8 @@ function Form({ phone, phoneHref, whatsappHref, onFound }: TrackFormProps & { on
               <p className={styles.code}>
                 <Icon name="mobile" className={styles.codeIcon} />
                 <span>
-                  On the day of delivery, we will send a one-time code to the mobile number ending{' '}
-                  <span className="num">{order.mobileEnding}</span>. Please share it with the courier to receive your parcel.
+                  We have sent a delivery code to the mobile number ending{' '}
+                  <span className="num">{order.mobileEnding}</span>. Please share it with the courier only when your parcel arrives.
                 </span>
               </p>
             ) : null}

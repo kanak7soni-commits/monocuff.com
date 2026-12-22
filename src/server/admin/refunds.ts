@@ -14,7 +14,6 @@ import {
   refundExpectedBy,
   refundSpeed,
   refundSummary,
-  refundWindow,
   type RefundMethod,
   type RefundPayee,
   type RefundSummary,
@@ -190,7 +189,6 @@ interface RefundNotice {
   amount: Paise
   destination: string
   expectedBy: string
-  window: string
   dependsOnBank: boolean
 }
 
@@ -293,7 +291,6 @@ async function settle(
         payee: refund.payee,
       }),
       expectedBy: formatWeekdayDate(expectedBy),
-      window: refundWindow(speed, windows),
       dependsOnBank: speed === 'slow',
     },
   }
@@ -375,7 +372,7 @@ export async function recordRefund(tx: Tx, actor: Actor, order: typeof orders.$i
 /** What a refund paid (or left to pay) hands back: its id, and `pending` when it is waiting to be paid. */
 export type RefundOutcome = AdminResult<{ refundId?: string; pending?: boolean }>
 
-const PROVIDER_DID_NOT_ANSWER = 'The payment provider did not respond'
+const PROVIDER_DID_NOT_ANSWER = 'The payment provider did not confirm the refund'
 
 /**
  * Asks the payment provider to pay a refund that is already recorded as to pay, outside any
@@ -389,7 +386,7 @@ async function payThroughProvider(actor: Actor, refundId: string, now: Date): Pr
   if (!refund) return refused('This refund could not be found. Please reload the page.')
   const payment = await paymentOf(db, refund)
   const provider = paymentProvider()
-  if (!payment || !provider.refund) return refused('The payment for this refund could not be found.')
+  if (!payment || !provider.refund) return refused('This refund cannot be paid from here. Please make it in the payment provider’s dashboard, then enter the refund reference.')
   let providerRef: string
   try {
     providerRef = (await provider.refund({ refundId: refund.id, paymentId: payment.id, paymentRef: payment.providerRef, amount: refund.amount })).providerRef
@@ -453,7 +450,7 @@ export async function recordAndPay(
     ok: true,
     pending: true,
     refundId: recorded.viaProvider.id,
-    message: `A refund of ${formatINR(recorded.viaProvider.amount)} is due on order ${number}. The payment provider did not respond. Please pay it from the order in a few minutes.`,
+    message: `A refund of ${formatINR(recorded.viaProvider.amount)} is due on order ${number}. The payment provider did not confirm it. Please pay it from the order in a few minutes.`,
   }
 }
 

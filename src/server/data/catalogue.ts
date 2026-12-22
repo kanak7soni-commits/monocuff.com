@@ -84,7 +84,7 @@ const LINEN_CARE = careLabel('Machine wash at 30 °C', 'Iron at medium heat whil
 const DENIM_CARE = careLabel('Machine wash at 30 °C, inside out')
 const JERSEY_CARE = careLabel('Machine wash at 30 °C, inside out', 'Iron at medium heat, inside out')
 
-const COTTON_NOTE = 'Wash with similar colours. Dry the shirt on a hanger, away from direct sunlight, so that it needs only light ironing.'
+const COTTON_NOTE = 'Wash with similar colours. Dry the shirt on a hanger to reduce creasing, and keep it away from direct sunlight.'
 const JERSEY_NOTE = 'Wash with similar colours. Reshape the T-shirt while it is damp and dry it flat or on a line, away from direct sunlight.'
 
 const REGULAR = 'Regular fit. We recommend your usual size.'
@@ -193,7 +193,7 @@ export const FABRICS = [
     weight: '110 g per square metre',
     usedFor: 'Cuban collar and formal shirts',
     description:
-      'A smooth, lightweight cotton, closely woven from fine two-ply yarn. It feels cool against the skin, has a subtle sheen and irons to a crisp finish. Machine wash at 30\u00a0°C and iron while slightly damp.',
+      'A smooth, lightweight cotton, closely woven from fine yarns. It feels cool against the skin, has a subtle sheen and irons to a crisp finish. Machine wash at 30\u00a0°C and iron while slightly damp.',
     swatchImage: '/images/fabrics/cotton-poplin.jpg',
   },
   {
@@ -373,7 +373,7 @@ export const PRODUCTS: SeedProduct[] = [
     summary: 'A button-down shirt in finely striped Oxford cotton, with a clean, pocket-free front.',
     details: {
       description: [
-        'Fine stripes are woven into soft Oxford cotton rather than printed, so they keep their colour wash after wash. The button-down collar and clean front sit neatly under a jacket. Team the shirt with tailored trousers at the office, or roll up the sleeves for a casual look.',
+        'Fine stripes are woven into soft, breathable Oxford cotton for a smart, classic look. The button-down collar and clean front sit neatly under a jacket. Team the shirt with tailored trousers at the office, or roll up the sleeves for a casual look.',
       ],
       features: ['Fine woven stripe', 'Button-down collar', 'Clean, pocket-free front', 'Curved hem'],
       composition: '100% cotton, 140 g per square metre',
@@ -540,9 +540,9 @@ export const PRODUCTS: SeedProduct[] = [
     summary: 'A crisp formal shirt in smooth cotton poplin, with a spread collar and single-button cuffs.',
     details: {
       description: [
-        'Smooth cotton poplin with a subtle sheen irons to a crisp finish and stays cool through the working day. The spread collar can be worn with a tie or open at the neck, and the curved hem stays tucked in. The shirt works equally well with a suit for formal occasions and with smart trousers for the office.',
+        'Smooth cotton poplin with a subtle sheen irons to a crisp finish and stays cool through the working day. The spread collar can be worn with a tie or open at the neck, and the curved hem is designed to be worn tucked in. The shirt works equally well with a suit for formal occasions and with smart trousers for the office.',
       ],
-      features: ['Spread collar', 'Clean front without a pocket', 'Single-button cuffs', 'Curved hem that stays tucked in'],
+      features: ['Spread collar', 'Clean front without a pocket', 'Single-button cuffs', 'Curved hem'],
       composition: '100% cotton, 110 g per square metre',
       outer: '100% cotton poplin, woven in Coimbatore, Tamil Nadu, 110 g per square metre',
       care: COTTON_CARE,
@@ -574,7 +574,7 @@ export const PRODUCTS: SeedProduct[] = [
       description: [
         'A fine pinstripe, woven into smooth cotton poplin, gives this shirt a smart, professional look. The spread collar, single-button cuffs and pocket-free front keep the design clean and formal. Add a tie for business meetings, or leave the collar open in the evening.',
       ],
-      features: ['Fine woven pinstripe', 'Spread collar', 'Pocket-free front', 'Curved hem that stays tucked in'],
+      features: ['Fine woven pinstripe', 'Spread collar', 'Pocket-free front', 'Curved hem'],
       composition: '100% cotton, 110 g per square metre',
       outer: '100% cotton poplin, woven in Coimbatore, Tamil Nadu, 110 g per square metre',
       care: COTTON_CARE,
@@ -604,7 +604,7 @@ export const PRODUCTS: SeedProduct[] = [
     summary: 'A casual shirt in lightweight denim, with a button-down collar and two buttoned flap pockets.',
     details: {
       description: [
-        'This casual shirt is made from lightweight cotton denim, and its colour softens naturally with wear and washing. The button-down collar and two chest pockets with buttoned flaps give it classic denim styling. Button it up with chinos, or layer it over a plain T-shirt at the weekend.',
+        'This casual shirt is made from lightweight cotton denim, and its colour softens naturally with wear and washing. The button-down collar and two chest pockets with buttoned flaps give it classic denim styling. Wear it buttoned up with chinos, or open over a plain T-shirt at the weekend.',
       ],
       features: ['Two chest pockets with buttoned flaps', 'Button-down collar', 'Single-button cuffs', 'Curved hem'],
       composition: '100% cotton, 170 g per square metre',
@@ -700,12 +700,12 @@ export const PRODUCTS: SeedProduct[] = [
     sizeSystem: 't-shirt',
     sizes: SHIRT_SIZES,
     colours: HEAVYWEIGHT_COLOURS,
-    summary: 'A relaxed T-shirt in substantial 240 g cotton jersey, with a wide ribbed neck and longer sleeves.',
+    summary: 'A relaxed T-shirt in heavyweight cotton jersey, with a wide ribbed neck and longer sleeves.',
     details: {
       description: [
-        'Heavier cotton jersey gives this T-shirt a clean drape and a structured feel. Dropped shoulders and longer sleeves create a relaxed, contemporary shape. Wear it on its own in warm weather, or under a shirt when it is cooler.',
+        'Heavier cotton jersey gives this T-shirt a clean drape and a structured feel. Dropped shoulders and longer sleeves create a relaxed, contemporary shape. Wear it on its own, or under an open shirt when it is cooler.',
       ],
-      features: ['Heavyweight 240 g cotton jersey', 'Wide ribbed crew neck', 'Dropped shoulders and longer sleeves', 'Taped neck seam for comfort', 'Relaxed fit'],
+      features: ['Heavyweight cotton jersey', 'Wide ribbed crew neck', 'Dropped shoulders and longer sleeves', 'Taped neck seam for comfort', 'Relaxed fit'],
       composition: '100% cotton, 240 g per square metre',
       outer: '100% cotton jersey, knitted in Tiruppur, Tamil Nadu, 240 g per square metre',
       care: JERSEY_CARE,
@@ -737,7 +737,7 @@ export const PRODUCTS: SeedProduct[] = [
     summary: 'A crew-neck T-shirt in soft cotton jersey, with even stripes across the body and sleeves.',
     details: {
       description: [
-        'Even stripes are knitted into soft cotton jersey rather than printed, so they keep their colour wash after wash. The ribbed crew neck and regular fit make this an easy choice for the weekend. Pair it with plain trousers, denim or shorts.',
+        'Even stripes are knitted into soft, breathable cotton jersey for a classic, casual look. The ribbed crew neck and regular fit make this an easy choice for the weekend. Pair it with plain trousers, denim or shorts.',
       ],
       features: ['Stripes knitted into the fabric', 'Ribbed crew neck', 'Short sleeves', 'Twin-needle hems'],
       composition: '100% cotton, 180 g per square metre',

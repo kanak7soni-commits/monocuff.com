@@ -417,7 +417,7 @@ function ReturnForm({ onBooked, ...props }: ReturnRequestProps & { onBooked: () 
                         id={`${uid}-comment-${line.orderLineId}`}
                         label="Comments"
                         optional
-                        hint="Your comments on fit help us to improve our size guide."
+                        hint="Your comments help us to improve our products and size guide."
                       >
                         {(p) => (
                           <Textarea

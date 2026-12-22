@@ -54,7 +54,7 @@ async function ReviewsList({ searchParams }: { searchParams: Promise<SearchParam
   return (
     <>
       <p className={`${styles.note} ${own.standing}`}>
-        Reviews appear on the website once they are published. Please publish every genuine review, whether or not it is favourable.
+        Reviews appear in the shop once you publish them. Please publish every genuine review, favourable or not.
         {can(staff.role, 'reviews.moderate') ? null : ' You can view reviews. Only managers and owners can publish them.'}
       </p>
       <QueueLinks label="Reviews by status" links={[{ label: 'To check', href: hrefWith(PATH, {}, { status: 'pending' }), count: waiting, current: status === 'pending' && active === 1 }]} />

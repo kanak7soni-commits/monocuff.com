@@ -67,7 +67,7 @@ export const DOCUMENTS = {
   }),
   'settings.policies': settings('policies', {
     label: 'Policies',
-    changes: 'The return period, delivery and cash on delivery fees, free and express delivery, payment limits and service promises.',
+    changes: 'The return window, delivery fees, express delivery, cash on delivery, payment limits and reply times.',
     shopHref: '/help/returns',
     // The money rules are owners' and managers' to change (STITCHFORD.md §5).
     edit: 'settings.policies',
@@ -104,7 +104,7 @@ export const DOCUMENTS = {
   },
   'settings.appearance': settings('appearance', {
     label: 'Appearance',
-    changes: 'The shop’s colours, heading typeface and wordmark letter spacing.',
+    changes: 'The shop’s colours, heading font and wordmark letter spacing.',
     shopHref: '/',
     edit: 'settings.edit',
     officeHref: '/admin/settings/appearance',

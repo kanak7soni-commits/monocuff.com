@@ -105,7 +105,7 @@ policies, delivery, appearance, sides) hold no facts; the announcement and menus
 
 **Facts that follow the open sides** (spec/SIDES.md §12.3): `{{sidesPhrase}}` ("men") and
 `{{clothingPhrase}}` ("men’s clothing") are worked out from `settings.sides`, which is pinned to men
-only (group Shop in the facts menu). The store-wide
+only (group Store in Insert from Settings). The store-wide
 wording follows the sides too: `storeWording(settings)` (src/lib/site/settings.ts) gives the
 description (search engines, link previews, structured data) and the default title ("Stitchford: men’s
 clothing"), each with the one-side version written in Settings, Store details
@@ -728,7 +728,7 @@ download in the audit log.
 | `/admin/categories` | everyone reads; managers and owners change | The categories (the men's), each with its address, whether it is visible and its items, Up and Down; Add category |
 | `/admin/categories/new` | managers and owners | Name, address (created from the name, checked as typed, fixed once added), description, "Show in the shop", "Add to the menu"; every category is the men's |
 | `/admin/categories/[id]` | as above | Name and description (Save in the bar, conflict notice); the address; Visibility (Hide from the shop, asked first, saying what happens and which pages link to it in their words; Show in the shop; while it is hidden, a note naming the pages, stories and home page whose words still link to it, each linked to its editor, as those links are not shown until the category is); its products, linked to Products filtered by it; Remove (asked first; or why not, with the link to move its products); its changes. The product editor's category list and the Products filter mark a hidden category “(hidden from the shop)” (`productFormOptions()` carries `hidden`). |
-| `/admin/fabrics`, `/admin/fabrics/new`, `/admin/fabrics/[id]` | as above | The list with swatches and Up and Down; `FabricEditor`: name and address, origin, weight, description, used for, the swatch (`PhotoPicker`, upload in place) with its description, "Alternative text"; the products made in it; Remove (asked first, or why not); its changes |
+| `/admin/fabrics`, `/admin/fabrics/new`, `/admin/fabrics/[id]` | as above | The list with swatches and Up and Down; `FabricEditor`: name and address, origin, weight, description, used for, the swatch (`PhotoPicker`, upload in place) with its description, "Replacement text"; the products made in it; Remove (asked first, or why not); its changes |
 | `/admin/size-guide` | as above | `SizeChartsEditor`: each chart a table (on phones each size a group of labelled cells), a size added, moved or removed (Undo), measurements of the shop's own added, named, measured in cm or in, removed (Undo); every cell checked as it is left, the problem beside it; versions with Restore |
 | `/admin/settings/appearance` | everyone reads; owners change | `AppearanceEditor`: the colours in four groups, each a swatch, its name, where it shows in the shop's words (`ROLE_WORDS`) and a colour input, "Restore default …" and "Restore default colours"; the contrast check of every pair, live; the house typeface, each face shown in itself; the wordmark's spacing; a preview of the shop's parts in the edited palette (sticky from 1080 px); versions with Restore |
 | `/admin/newsletter` | managers and owners (assistants are sent to the no-access page) | Counts, Download (the list as filtered), search by address and dates, who receives it, who left; Remove, asked first; the empty state |

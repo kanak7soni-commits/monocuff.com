@@ -96,7 +96,7 @@ export async function sendOrderConfirmation(input: {
   const fees = feesPhrase(input)
   const confirmed = `Your ${s.store.name} order ${input.orderNumber} is confirmed and will arrive on ${input.arrives}.`
   const total = input.cashOnDelivery ? `Please keep ${amount} ready in cash for the courier (${fees}).` : `The total is ${amount}, ${fees}.`
-  const saved = input.discount ? ` You saved ${formatINR(input.discount.amount)} with ${labelInSentence(input.discount.label)}.` : ''
+  const saved = input.discount ? ` A discount of ${formatINR(input.discount.amount)} has been applied (${labelInSentence(input.discount.label)}).` : ''
   const text = `Thank you, ${first}. ${confirmed} ${total}${saved} We will send your tracking number as soon as ${s.delivery.carrier} collects your parcel.`
   await queue('email', input.email, 'order-confirmed', emailOf(s, text, sizeHelp(s)), `Your order ${input.orderNumber} is confirmed`)
   await queue(input.whatsapp ? 'whatsapp' : 'sms', input.mobile, 'order-confirmed', text)
@@ -119,14 +119,20 @@ export async function sendReturnScheduled(input: {
   const sizes = input.newSizes ?? []
   const kind = input.exchangeOnly && sizes.length ? 'exchange' : 'return'
   const handOver = sizes.length === 1 ? `, and deliver size ${sizes[0]} at the same time` : sizes.length > 1 ? ', and deliver your new sizes at the same time' : ''
-  const text = `Your ${s.store.name} ${kind} ${input.returnNumber} is booked. The courier will collect your parcel on ${input.pickup}, ${s.policies.promises.pickupHours}${handOver}. Please pack each item in its original bag with all tags attached.`
+  const text = `Your ${s.store.name} ${kind} ${input.returnNumber} is booked. The courier will collect your parcel on ${input.pickup}, ${s.policies.promises.pickupHours}${handOver}. Please pack each item in its original bag with all tags attached.${kind === 'return' ? ` We will check the items within ${checkTime(s)} of receiving them, and then issue your refund.` : ''}`
   await queue('email', input.email, 'return-scheduled', emailOf(s, text), `Your ${kind} ${input.returnNumber} is booked`)
   await queue('sms', input.mobile, 'return-scheduled', text)
 }
 
+/** How long the check of a return takes, from the settings: "2 working days", "1 working day". */
+function checkTime(s: SiteSettings): string {
+  const days = s.policies.promises.returnCheckDays
+  return `${days} working ${days === 1 ? 'day' : 'days'}`
+}
+
 /** "The Oxford Shirt in Sky, size M" (the colour is left out when the caller has none). */
 function variantName(productName: string, size: string, colourName: string | null): string {
-  return `${productName}${colourName ? ` in ${colourName}` : ''}, size ${size}`
+  return `${productName}${colourName ? ` in ${colourName}` : ''}, ${size === 'One size' ? 'one size' : `size ${size}`}`
 }
 
 export async function sendBackInStockRequestConfirmed(contact: string, productName: string, size: string, colourName: string | null = null) {
@@ -327,7 +333,7 @@ export async function sendOrderCancelled(
       ? `Your ${s.store.name} order ${input.orderNumber} has been cancelled at your request.`
       : `We are sorry, but we have had to cancel your ${s.store.name} order ${input.orderNumber}${cancelledBecause(input.reason, s)}.`
   const money = input.refund
-    ? `We will refund ${formatINR(input.refund.amount)} to ${input.refund.destination} and email you when the refund has been issued.`
+    ? `We will refund ${formatINR(input.refund.amount)} to ${input.refund.destination} within ${s.policies.promises.refundWindow}, and email you when the refund has been issued.`
     : 'You have not been charged.'
   const text = `${opening} ${money}`
   await toCustomer(s, input, 'order-cancelled', { subject: `Your order ${input.orderNumber} has been cancelled`, email: text, mobile: `${text} ${callUs(s)}` }, via)
@@ -347,14 +353,12 @@ export async function sendRefundIssued(input: {
   destination: string
   /** "Monday 2 November" */
   expectedBy: string
-  /** "5 to 7 working days" */
-  window: string
   /** Card, net banking and bank transfers depend on the customer's bank; UPI does not. */
   dependsOnBank: boolean
 }, via: MessageWriter = db) {
   const s = await getSettings()
   const what = input.returnNumber ? `${s.store.name} return ${input.returnNumber} (order ${input.orderNumber})` : `${s.store.name} order ${input.orderNumber}`
-  const text = `We have refunded ${formatINR(input.amount)} for your ${what} to ${input.destination}. It should reach you by ${input.expectedBy} (within ${input.window}${input.dependsOnBank ? ', depending on your bank' : ''}).`
+  const text = `We have refunded ${formatINR(input.amount)} for your ${what} to ${input.destination}. It should reach you by ${input.expectedBy}${input.dependsOnBank ? ', depending on your bank' : ''}.`
   const template = input.returnNumber ? 'return-refunded' : 'refund-issued'
   const subject = input.returnNumber ? `Your refund for return ${input.returnNumber} has been issued` : `Your refund for order ${input.orderNumber} has been issued`
   await queue('email', input.email, template, emailOf(s, text), subject, via)
@@ -383,7 +387,7 @@ export async function sendReturnPickedUp(input: {
   const sizes = input.newSizes
   const handedOver = sizes.length === 1 ? ` and delivered size ${sizes[0]}` : sizes.length > 1 ? ' and delivered your new sizes' : ''
   const next = input.refund
-    ? ` We will check the items within ${s.policies.promises.returnCheckDays} working days of receiving them, and then refund ${formatINR(input.refund.amount)} to ${input.refund.destination}.`
+    ? ` We will check the items within ${checkTime(s)} of receiving them, and then refund ${formatINR(input.refund.amount)} to ${input.refund.destination}.`
     : ''
   const collected =
     kind === 'exchange'
@@ -407,7 +411,7 @@ export async function sendReturnReceived(input: {
   const s = await getSettings()
   const kind = returnKind(input.newSizes, input.exchangeOnly)
   const text = input.refund
-    ? `We have received your ${s.store.name} return ${input.returnNumber} and will check the items within ${s.policies.promises.returnCheckDays} working days. We will then refund ${formatINR(input.refund.amount)} to ${input.refund.destination} and email you when the refund has been issued.`
+    ? `We have received your ${s.store.name} return ${input.returnNumber} and will check the items within ${checkTime(s)}. We will then refund ${formatINR(input.refund.amount)} to ${input.refund.destination} and email you when the refund has been issued.`
     : `We have received the parcel for your ${s.store.name} ${kind} ${input.returnNumber}. No further action is needed. Thank you for shopping with us.`
   await queue('email', input.email, 'return-received', emailOf(s, text), `We have received your ${kind} ${input.returnNumber}`, via)
   await queue('sms', input.mobile, 'return-received', text, undefined, via)
@@ -432,7 +436,7 @@ export async function sendReturnCancelled(input: {
   const opening = input.askedByCustomer
     ? `Your ${s.store.name} ${kind} ${input.returnNumber} and its pickup have been cancelled at your request.`
     : `We have cancelled your ${s.store.name} ${kind} ${input.returnNumber} and its pickup.`
-  const again = input.returnUntil ? ` You can still request a return or exchange until ${input.returnUntil}.` : ''
+  const again = input.returnUntil ? ` You can still request a return or exchange until ${input.returnUntil}.` : ' The return window for this order has now closed.'
   const text = `${opening}${again}`
   await queue('email', input.email, 'return-cancelled', emailOf(s, text), `Your ${kind} ${input.returnNumber} has been cancelled`, via)
   await queue('sms', input.mobile, 'return-cancelled', `${text} ${callUs(s)}`, undefined, via)

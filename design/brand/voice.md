@@ -36,7 +36,10 @@ These add to the glossary in DESIGN.md §13 (Bag, Wishlist, items, Sale, Free, S
 | Fit advice | Regular fit. We recommend your usual size. | Take your usual size. |
 | Between two sizes | If you are between sizes, choose the larger size. | take the larger one |
 | Sleeves | full-sleeve, half-sleeve | half-sleeved |
-| Sending an order | dispatched | leaves us, goes out |
+| Sending an order | dispatched; "Dispatched with Delhivery" | shipped, leaves us, goes out |
+| The code the courier asks for | delivery code | one-time code (that one signs a customer in) |
+| How long a customer has to return | return window; Free returns within 15 days | return period |
+| What the shop sells now | in the shop | on sale (that means a reduced price) |
 | Who brings it | the courier, or its name | they |
 | Finding out where an order is | track your order | follow your order |
 | Collecting a return | doorstep pickup | collected from your door |
@@ -44,7 +47,9 @@ These add to the glossary in DESIGN.md §13 (Bag, Wishlist, items, Sale, Free, S
 | How to pay | payment method | way to pay |
 | A payment that failed | You have not been charged. | No money has been taken |
 | Something badly made | manufacturing defect | a fault in the making |
-| Where to get help | customer care; Chat with us on WhatsApp | ask us |
+| Where to get help | customer care; Chat with us on WhatsApp | ask us, Chat on WhatsApp |
+| A product in one size | this item ("This item is sold out.") | size One size |
+| Emails and messages a customer agreed to | message preferences | consents |
 | Not on offer now | currently unavailable; not available for this PIN code | not just now |
 | A wrong entry | incorrect | not right |
 | Promising a message | we will notify you | we will let you know, we will tell you |
@@ -107,7 +112,7 @@ These add to the glossary in DESIGN.md §13 (Bag, Wishlist, items, Sale, Free, S
 
 ## The office
 
-The office is a work tool for the owner and staff. Labels are the nouns people know from any online store's admin: Status, Visibility, Published, Draft, Hidden, In stock, Refund due. Buttons are a verb and its object: Save changes, Add product, Publish. Help text is one sentence on what a field does or where it appears, with an example where the format matters. Messages say what happened and what to do. Leave out narration ("The form did not arrive whole"), and design or tailoring terms a new member of staff would not know: "neck label" is the label above the headline, "running stitch" the underlined word, "making band" the quality section, "look row" Shop the look.
+The office is a work tool for the owner and staff. Labels are the nouns people know from any online store's admin: Status, Visibility, Published, Draft, Hidden, In stock, Refund due. Buttons are a verb and its object: Save changes, Add product, Publish. Help text is one sentence on what a field does or where it appears, with an example where the format matters. Messages say what happened and what to do. Say "the shop", not "the website"; "Insert from Settings" and "details", not "facts"; "font", not "typeface"; "replacement text"; "customers who cannot see the photograph", not "screen readers". Leave out narration ("The form did not arrive whole"), and design or tailoring terms a new member of staff would not know: "neck label" is the label above the headline, "running stitch" the underlined word, "making band" the quality section, "look row" Shop the look.
 
 ## Formats that stay
 
@@ -118,6 +123,6 @@ The office is a work tool for the owner and staff. Labels are the nouns people k
 - Dates in words ("Thursday 29 October"), times as "2 pm", number ranges as "3 to 5".
 - Low stock is a fact: "Only 2 left in M".
 - An offer is stated once, with its condition.
-- Policies and prices in stored words are facts ({{returnDays}}, {{freeDeliveryPromise}}), so they follow the office's settings.
+- Policies and prices in stored words are inserted from Settings ({{returnDays}}, {{freeDeliveryPromise}}; "facts" in the code), so they follow the office's settings.
 
 The facts in the lines above (sizes, prices, the offer) are the starting content's stand-ins, to confirm with the owner before launch.

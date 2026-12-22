@@ -17,7 +17,7 @@ import { store } from '@/theme/store'
 import { sellerStateName, telHref, whatsappHref, type SettingsGroup, type SiteSettings } from './settings'
 import { startingSettings } from './starting-settings'
 
-export type FactGroup = 'Store' | 'Shop' | 'Contact' | 'Policies' | 'Service promises' | 'Delivery'
+export type FactGroup = 'Store' | 'Contact' | 'Policies' | 'Service promises' | 'Delivery'
 
 export interface FactDefinition {
   name: string
@@ -75,8 +75,8 @@ export const FACTS = [
   { name: 'season', label: 'Season', description: 'The current season, for example Winter 2026.', group: 'Store', compute: (s) => s.store.season },
 
   // The shop: men's clothing (STITCHFORD.md §1, §3)
-  { name: 'sidesPhrase', label: 'Who we sell to', description: 'Who the shop sells to, for example “Clothing for men, made in India”.', group: 'Shop', compute: sidesPhrase },
-  { name: 'clothingPhrase', label: 'What we sell', description: 'What the shop sells, for example “Shop men’s clothing for work and the weekend”.', group: 'Shop', compute: clothingPhrase },
+  { name: 'sidesPhrase', label: 'Who we sell to', description: 'Who the shop sells to, for example “Clothing for men, made in India”.', group: 'Store', compute: sidesPhrase },
+  { name: 'clothingPhrase', label: 'What we sell', description: 'What the shop sells, for example “Shop men’s clothing for work and the weekend”.', group: 'Store', compute: clothingPhrase },
 
   // Contact and legal
   { name: 'legalName', label: 'Legal name', description: 'The company’s registered name, for terms and invoices.', group: 'Contact', compute: (s) => s.contact.legalName },
@@ -84,9 +84,9 @@ export const FACTS = [
   { name: 'gstin', label: 'GSTIN', description: 'The company’s GST number.', group: 'Contact', compute: (s) => s.contact.gstin },
   { name: 'homeState', label: 'Home state', description: 'The state in which the company is registered, taken from the GSTIN.', group: 'Contact', compute: homeState },
   { name: 'phone', label: 'Telephone number', description: 'The customer care telephone number, as text.', group: 'Contact', compute: (s) => s.contact.clientServices.phone },
-  { name: 'phoneHref', label: 'Telephone address', description: 'The address to use in a link that starts a call, for example [Call us](…).', group: 'Contact', address: 'href', compute: (s) => telHref(s.contact.clientServices.phone) },
+  { name: 'phoneHref', label: 'Telephone link address', description: 'The address to use in a link that starts a call, for example [Call us](…).', group: 'Contact', address: 'href', compute: (s) => telHref(s.contact.clientServices.phone) },
   { name: 'phoneLink', label: 'Telephone link', description: 'The customer care telephone number, as a link that starts a call.', group: 'Contact', link: true, compute: (s) => `[${s.contact.clientServices.phone}](${telHref(s.contact.clientServices.phone)})` },
-  { name: 'whatsappHref', label: 'WhatsApp address', description: 'The address to use in a link that opens a WhatsApp chat, for example [Chat with us](…).', group: 'Contact', address: 'href', compute: (s) => whatsappHref(s.contact.clientServices.phone) },
+  { name: 'whatsappHref', label: 'WhatsApp link address', description: 'The address to use in a link that opens a WhatsApp chat, for example [Chat with us](…).', group: 'Contact', address: 'href', compute: (s) => whatsappHref(s.contact.clientServices.phone) },
   { name: 'email', label: 'Email address', description: 'The customer care email address, as text.', group: 'Contact', address: 'mailto', compute: (s) => s.contact.clientServices.email },
   { name: 'emailLink', label: 'Email link', description: 'The customer care email address, as a link that opens a new email.', group: 'Contact', link: true, compute: (s) => mailLink(s.contact.clientServices.email) },
   { name: 'hours', label: 'Opening hours', description: 'When customer care is available, for example Monday to Saturday, 10 am to 7 pm IST.', group: 'Contact', compute: (s) => s.contact.clientServices.hours },
@@ -225,7 +225,7 @@ export function addressFactsProblem(href: string): string | null {
       if (href.slice(0, match.index).trimStart().toLowerCase() === 'mailto:') continue
       return `“${definition.label}” can only be used in an address directly after mailto:, for example mailto:{{${definition.name}}}.`
     }
-    return `“${definition.label}” cannot be part of an address, because a later change to it would change where the link goes. Enter the address in full, or use the Telephone address or WhatsApp address fact.`
+    return `“${definition.label}” cannot be part of an address. Enter the address in full, or insert “Telephone link address” or “WhatsApp link address” from Settings.`
   }
   return null
 }

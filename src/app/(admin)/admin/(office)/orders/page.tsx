@@ -59,7 +59,7 @@ async function OrdersList({ searchParams }: { searchParams: Promise<SearchParams
         links={[
           { label: 'To pack', href: only({ status: 'confirmed' }), count: queues.confirmed, current: status === 'confirmed' && !payment && active === 1 },
           { label: 'Packed', href: only({ status: 'packed' }), count: queues.packed, current: status === 'packed' && !payment && active === 1 },
-          { label: 'Shipped', href: only({ status: 'shipped' }), count: queues.shipped, current: status === 'shipped' && !payment && active === 1 },
+          { label: 'Dispatched', href: only({ status: 'shipped' }), count: queues.shipped, current: status === 'shipped' && !payment && active === 1 },
           { label: 'Out for delivery', href: only({ status: 'out_for_delivery' }), count: queues.outForDelivery, current: status === 'out_for_delivery' && !payment && active === 1 },
           { label: 'Refund due', href: only({ payment: 'refund_due' }), count: queues.refundOwed, current: payment === 'refund_due' && active === 1 },
         ]}

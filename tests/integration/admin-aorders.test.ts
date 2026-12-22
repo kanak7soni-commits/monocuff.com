@@ -311,7 +311,7 @@ describe('packing, sending and delivering an order', () => {
     // Packed, with no place: Stitchford has no atelier to name (STITCHFORD.md §8).
     expect(packed.ok && packed.order.events.map((e) => e.label)).toEqual(['Order placed', 'Packed'])
     expect(packed.ok && packed.order.events.every((e) => !e.location)).toBe(true)
-    expect(packed.ok && packed.order.upcoming).toEqual(['Shipped', 'Out for delivery', 'Delivered'])
+    expect(packed.ok && packed.order.upcoming).toEqual(['Dispatched', 'Out for delivery', 'Delivered'])
 
     // The AWB and the date are checked, beside their fields.
     const badAwb = await shipOrder(neha, { number: order.number, carrier: 'Delhivery', awb: '12 34', arrives: in3Days() })
@@ -329,7 +329,7 @@ describe('packing, sending and delivering an order', () => {
     const [shipment] = await db.select().from(shipments).where(eq(shipments.orderId, order.id))
     expect(shipment).toMatchObject({ carrier: 'Delhivery', awb: '77312045999' })
     expect(shipment!.deliveryCode).toMatch(/^\d{4}$/)
-    expect(shipment!.events).toEqual([expect.objectContaining({ label: 'Packed' }), expect.objectContaining({ label: 'Shipped with Delhivery' })])
+    expect(shipment!.events).toEqual([expect.objectContaining({ label: 'Packed' }), expect.objectContaining({ label: 'Dispatched with Delhivery' })])
     expect(shipment!.events.every((e) => !e.location)).toBe(true)
     expect((await orderOf(order.number)).status).toBe('shipped')
 
@@ -392,7 +392,7 @@ describe('packing, sending and delivering an order', () => {
     expect(done.ok && done.order.events.map((e) => e.label)).toEqual([
       'Order placed',
       'Packed',
-      'Shipped with Delhivery',
+      'Dispatched with Delhivery',
       'In transit',
       'Out for delivery',
       'Delivered',
@@ -491,7 +491,7 @@ describe('cancelling an order', () => {
     const [message] = await sent(order.email, 'order-cancelled')
     expect(message!.body).toContain('because an item in it is no longer available')
     expect(message!.body).toContain('to your card ending 1111')
-    expect(message!.body).toMatch(/We will refund ₹[\d,]+ to your card ending 1111 and email you when the refund has been issued\./)
+    expect(message!.body).toMatch(/We will refund ₹[\d,]+ to your card ending 1111 within 5 to 7 working days, and email you when the refund has been issued\./)
 
     // Cancelled once; and nothing more can be refunded than is waiting.
     expect(await cancelOrder(arjun, { number: order.number, reason: 'customer' })).toEqual({ ok: false, message: `Order ${order.number} is already cancelled.` })
@@ -509,7 +509,7 @@ describe('cancelling an order', () => {
     expect((await orderOf(order.number)).paymentStatus).toBe('refunded')
     const [refunded] = await sent(order.email, 'refund-issued')
     expect(refunded!.subject).toBe(`Your refund for order ${order.number} has been issued`)
-    expect(refunded!.body).toMatch(/We have refunded ₹[\d,]+ for your Stitchford order SF-\d+ to your card ending 1111\. It should reach you by \w+day \d+ \w+ \(within 5 to 7 working days, depending on your bank\)\./)
+    expect(refunded!.body).toMatch(/We have refunded ₹[\d,]+ for your Stitchford order SF-\d+ to your card ending 1111\. It should reach you by \w+day \d+ \w+, depending on your bank\./)
     expect(await payRefund(arjun, { refundId: pending!.id })).toEqual({ ok: false, message: 'This refund has already been paid.' })
     expect((await listRefundsOwed()).some((r) => r.orderNumber === order.number)).toBe(false)
     // Newest first; the cancellation and its refund were written in one transaction.
@@ -528,7 +528,7 @@ describe('cancelling an order', () => {
     await packAndShip(sent2.number, nextAwb())
     expect(await cancelOrder(priya, { number: sent2.number, reason: 'customer' })).toEqual({
       ok: false,
-      message: `Order ${sent2.number} is shipped, so it can no longer be cancelled. Once it is delivered, the customer can return it.`,
+      message: `Order ${sent2.number} has been dispatched, so it can no longer be cancelled. Once it is delivered, the customer can return it.`,
     })
   })
 
@@ -676,7 +676,7 @@ describe('refunds', () => {
     })
     try {
       const first = await issueRefund(arjun, { number: order.number, amount: '500', reason: 'goodwill', method: 'original' })
-      expect(first).toMatchObject({ ok: true, pending: true, message: expect.stringContaining('The payment provider did not respond. Please pay it from the order') })
+      expect(first).toMatchObject({ ok: true, pending: true, message: expect.stringContaining('The payment provider did not confirm it. Please pay it from the order') })
       const [pending] = await db.select().from(refunds).where(eq(refunds.orderId, order.id))
       expect(pending).toMatchObject({ amount: 500_00, status: 'pending' })
       expect(asked).toEqual([pending!.id])
@@ -940,7 +940,7 @@ describe('returns', () => {
     await markPickedUp(await actor('assistant'), { number: second.returnNumber })
     expect(await cancelReturn(await actor('owner'), { number: second.returnNumber, reason: 'customer' })).toEqual({
       ok: false,
-      message: `Return ${second.returnNumber} is picked up, so it can no longer be cancelled.`,
+      message: `Return ${second.returnNumber} has been picked up, so it can no longer be cancelled.`,
     })
   })
 
@@ -1038,7 +1038,7 @@ describe('messages written with the change', () => {
     await db
       .transaction(async (tx) => {
         await sendOrderCancelled({ ...recipient, reason: 'customer', refund: null }, tx)
-        await sendRefundIssued({ ...recipient, amount: 100_00, destination: 'your card ending 1111', expectedBy: 'Monday 2 November', window: '5 to 7 working days', dependsOnBank: true }, tx)
+        await sendRefundIssued({ ...recipient, amount: 100_00, destination: 'your card ending 1111', expectedBy: 'Monday 2 November', dependsOnBank: true }, tx)
         throw new Error('roll back')
       })
       .catch(() => undefined)

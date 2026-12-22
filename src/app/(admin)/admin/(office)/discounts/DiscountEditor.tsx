@@ -244,7 +244,7 @@ function Outcome({ value, options }: { value: DiscountFormValue; options: Discou
           <div>
             <dt>Products covered</dt>
             <dd>
-              {effect.covered === 0 ? 'None of the products on sale now.' : `${effect.covered} of the ${countLabel(options.products.length, 'product')} in the shop now.`}
+              {effect.covered === 0 ? 'None of the products in the shop now.' : `${effect.covered} of the ${countLabel(options.products.length, 'product')} in the shop now.`}
               {effect.saleLeftOut ? ` ${countLabel(effect.saleLeftOut, 'Sale item')} excluded.` : null}
             </dd>
           </div>
@@ -256,10 +256,10 @@ function Outcome({ value, options }: { value: DiscountFormValue; options: Discou
                   <>
                     <span className="num">{example.quantity}</span> × <Typeset text={example.product} />: <span className="price">{formatINR(example.pays)}</span> instead of{' '}
                     <span className="price">{formatINR(example.goods)}</span>, a saving of <span className="price">{formatINR(example.saves)}</span>.
-                    {example.saves * 2 > example.goods ? ' This is more than half the price. Please check the details.' : null}
+                    {example.saves * 2 > example.goods ? ' The saving is more than half the price. Please check the details.' : null}
                   </>
                 ) : (
-                  'It does not reduce the price of any product on sale now. Please check the amounts.'
+                  'This discount does not reduce the price of any product in the shop. Please check the amounts.'
                 )}
               </dd>
             </div>

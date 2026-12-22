@@ -98,8 +98,8 @@ export function SectionForm({ block, index, blocks, update, errors, id, anchorFo
             optional={block.type === 'h3'}
             hint={
               anchorFollows
-                ? `Created from the heading. Links directly to it: ${shopPath}.`
-                : `Links directly to this heading: ${shopPath}. Changing it breaks existing links. Lower-case letters, numbers and hyphens.`
+                ? `Created automatically from the heading. To link directly to this section, use ${shopPath}.`
+                : `To link directly to this section, use ${shopPath}. Changing it breaks existing links. Use lower-case letters, numbers and hyphens.`
             }
             error={err('id')}
           >
@@ -225,7 +225,7 @@ export function SectionForm({ block, index, blocks, update, errors, id, anchorFo
             id={`${id}-caption`}
             name={`${path}.caption`}
             label="Caption"
-            hint="What the table shows, for example Delivery times in working days. Read by screen readers before the table."
+            hint="What the table shows, for example Delivery times in working days. Read aloud to customers who cannot see the table."
             value={block.caption}
             onChange={(caption) => update({ ...block, caption })}
             error={err('caption')}

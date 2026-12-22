@@ -77,7 +77,7 @@ async function CustomerOffice({ params }: { params: Params }) {
           </a>
         ) : null}
         {customer.email ? <a href={`mailto:${customer.email}`}>Email {customer.email}</a> : null}
-        <a href="#customer-details">Consents and saved addresses</a>
+        <a href="#customer-details">Message preferences and saved addresses</a>
       </p>
 
       <div className={detail.grid}>
@@ -100,7 +100,7 @@ async function CustomerOffice({ params }: { params: Params }) {
           </AdminSection>
         </div>
 
-        <aside id="customer-details" className={detail.side} aria-label="Contact, consents and addresses" tabIndex={-1}>
+        <aside id="customer-details" className={detail.side} aria-label="Contact, message preferences and addresses" tabIndex={-1}>
           <AdminSection title="Contact">
             <KeyValue
               layout="stacked"
@@ -125,7 +125,7 @@ async function CustomerOffice({ params }: { params: Params }) {
             />
           </AdminSection>
 
-          <AdminSection title="Consents" description="What the customer has agreed to receive. Order confirmations and delivery updates are always sent.">
+          <AdminSection title="Message preferences" description="What the customer has agreed to receive. Order confirmations and delivery updates are always sent.">
             <KeyValue layout="stacked" items={consentItems(customer)} />
           </AdminSection>
 

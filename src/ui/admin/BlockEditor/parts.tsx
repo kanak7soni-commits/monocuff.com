@@ -67,7 +67,7 @@ export interface WordsFieldProps {
 }
 
 /**
- * A field of words with, under it, Add link (where links can go) and Insert a fact. Both put their
+ * A field of words with, under it, Add link (where links can go) and Insert from Settings. Both put their
  * text at the cursor the way typing would, so the form's value follows. Words holding a fact or a
  * link say under them how the shop reads them ("On the shop: Free returns within 15 days.").
  */

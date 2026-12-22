@@ -164,7 +164,7 @@ export function WishlistView({ pieces, unavailable = [], signedIn, shopHref }: W
 
       {!signedIn ? (
         <p className={styles.signIn}>
-          {anythingSaved ? 'Your wishlist is saved in this browser. ' : 'Already have a wishlist? '}
+          {anythingSaved ? 'Your wishlist is saved on this device. ' : 'Already have a wishlist? '}
           <SignInLink next="/wishlist" />
           {anythingSaved ? ' to access it on any device.' : ' to view it.'}
         </p>
@@ -173,7 +173,7 @@ export function WishlistView({ pieces, unavailable = [], signedIn, shopHref }: W
       {shown.length === 0 ? (
         <div className={styles.empty}>
           <p className={styles.emptyText}>Your wishlist is empty</p>
-          <p className={styles.emptyHint}>Items you add to your wishlist will appear here, with the sizes available.</p>
+          <p className={styles.emptyHint}>Explore our new arrivals, and add the items you like to your wishlist.</p>
           <Link href={shopHref} className={styles.textLink}>
             Continue shopping
           </Link>

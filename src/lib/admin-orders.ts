@@ -30,7 +30,7 @@ export function carriers(storeCarrier: string): string[] {
 export const CANCEL_REASONS = [
   { value: 'customer', label: 'Customer request' },
   { value: 'unavailable', label: 'Item unavailable' },
-  { value: 'undeliverable', label: 'Address cannot be delivered to' },
+  { value: 'undeliverable', label: 'Courier cannot deliver to this address' },
   { value: 'payment', label: 'Payment not confirmed' },
   { value: 'other', label: 'Other reason' },
 ] as const
@@ -114,6 +114,26 @@ export function canMarkDelivered(status: OrderStatus): boolean {
   return status === 'shipped' || status === 'out_for_delivery'
 }
 
+/** Where an order stands, as the office's refusals say it: "Order SF-0421 has been delivered, so it cannot be packed." */
+export function orderStands(status: OrderStatus): string {
+  switch (status) {
+    case 'pending_payment':
+      return 'is awaiting payment'
+    case 'confirmed':
+      return 'has not been packed yet'
+    case 'packed':
+      return 'has not been dispatched yet'
+    case 'shipped':
+      return 'has been dispatched'
+    case 'out_for_delivery':
+      return 'is out for delivery'
+    case 'delivered':
+      return 'has been delivered'
+    case 'cancelled':
+      return 'has been cancelled'
+  }
+}
+
 export type ReturnStatus = 'requested' | 'pickup_scheduled' | 'picked_up' | 'received' | 'refunded' | 'exchanged' | 'cancelled'
 export type ReturnStep = 'pick_up' | 'receive' | 'refund' | 'exchange'
 
@@ -132,6 +152,25 @@ export function nextReturnStep(status: ReturnStatus, refundAmount: number): Retu
       return refundAmount > 0 ? 'refund' : 'exchange'
     default:
       return null
+  }
+}
+
+/** Where a return stands, for the same refusals: "Return RT-0121 has been picked up, so it can no longer be cancelled." */
+export function returnStands(status: ReturnStatus): string {
+  switch (status) {
+    case 'requested':
+    case 'pickup_scheduled':
+      return 'has not been picked up yet'
+    case 'picked_up':
+      return 'has been picked up'
+    case 'received':
+      return 'has been received'
+    case 'refunded':
+      return 'has been refunded'
+    case 'exchanged':
+      return 'has been exchanged'
+    case 'cancelled':
+      return 'has been cancelled'
   }
 }
 

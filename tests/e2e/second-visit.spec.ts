@@ -54,7 +54,7 @@ async function customer(page: Page, person: (typeof PEOPLE)[keyof typeof PEOPLE]
   }
   const days = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString()
   const events = [
-    { at: days(4), label: 'Shipped with Delhivery' },
+    { at: days(4), label: 'Dispatched with Delhivery' },
     { at: days(2), label: 'Delivered', location: 'Indiranagar, Bengaluru' },
   ]
   await db`insert into shipments (order_id, carrier, awb, events) values (${placed!.id}, 'Delhivery', ${`14932207${person.mobile.slice(-6)}`}, ${db.json(events)})`

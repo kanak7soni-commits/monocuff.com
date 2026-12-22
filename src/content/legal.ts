@@ -71,7 +71,7 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
       { type: 'h2', text: 'Discount codes and offers', id: 'offers' },
       {
         type: 'p',
-        text: 'Some discounts apply automatically in your bag, and others require a code, which you can enter in your bag or at checkout. One discount applies to an order: the one that saves you more. Unless we state otherwise, discounts do not apply to sale items, delivery charges or the cash on delivery fee, and cannot be exchanged for cash. Any conditions, such as a minimum order value, an end date or one use per customer, are shown with the discount or when you enter the code.',
+        text: 'Some discounts apply automatically in your bag, and others require a code, which you can enter in your bag or at checkout. Only one discount can be applied to each order. If more than one is available, we apply the one that saves you the most. Unless we state otherwise, discounts do not apply to sale items, delivery charges or the cash on delivery fee, and cannot be exchanged for cash. Any conditions, such as a minimum order value, an end date or one use per customer, are shown with the discount or when you enter the code.',
       },
       {
         type: 'p',
@@ -155,7 +155,7 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
       },
       {
         type: 'p',
-        text: 'The refund for a return is the amount you paid for the items returned. Any delivery charge and cash on delivery fee are not refunded on a return, unless the item is faulty or not what you ordered.',
+        text: 'The refund for a return is the amount you paid for the items returned. Any delivery charge and cash on delivery fee are not refunded on a return, unless the item is damaged, faulty, not as described or not what you ordered, or the order arrived late for a reason within our control.',
       },
 
       { type: 'h2', text: 'Faulty, damaged or incorrect items', id: 'faults' },
@@ -167,7 +167,7 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
       { type: 'h2', text: 'Product information', id: 'products' },
       {
         type: 'p',
-        text: 'We describe our products as accurately as we can. Until product photography is available, the images of our products and fabrics are illustrations prepared to match each colour. Colours may also appear slightly different from one screen to another. Cotton and linen fabrics vary slightly from one batch to the next, and the measurements of an item may differ from those listed by up to 1 cm.',
+        text: 'We describe our products as accurately as we can. The images of our products and fabrics are illustrations, prepared to match each colour. Colours may also appear slightly different from one screen to another. Cotton and linen fabrics vary slightly from one batch to the next, and the measurements of an item may differ from those listed by up to 1 cm.',
       },
       {
         type: 'p',
@@ -209,7 +209,7 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
       },
       {
         type: 'p',
-        text: 'We do not edit reviews. You can change or remove your review at any time from your order. By submitting a review, you allow us to show it on this website with your first name, the initial of your surname and your city.',
+        text: 'We do not edit reviews. You can change or remove your review at any time in [Orders & returns](/account). By submitting a review, you allow us to show it on this website with your first name, the initial of your surname and your city.',
       },
 
       { type: 'h2', text: 'Governing law and disputes', id: 'law' },
@@ -368,7 +368,7 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
       },
       {
         type: 'p',
-        text: `You can correct most of your details in [your account](/account). For any other request, please write to ${f.grievanceEmailLink} or call ${f.grievancePhoneLink}, quoting the mobile number or email address on your account. We may ask you to confirm your identity with a one-time code before we act on your request. We acknowledge requests within 48 hours and respond within one month.`,
+        text: `You can correct most of your details in [your account](/account). For any other request, please write to ${f.grievanceEmailLink} or call ${f.grievancePhoneLink}, quoting the mobile number or email address on your account. To confirm your identity, we may ask you to sign in to your account before we act on your request. We acknowledge requests within 48 hours and respond within one month.`,
       },
       {
         type: 'p',
@@ -479,7 +479,7 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
       { type: 'h2', text: 'Report an accessibility problem', id: 'report' },
       {
         type: 'p',
-        text: `If you have difficulty using any part of our website, please contact us. You can email ${f.emailLink} with “Accessibility” in the subject line, call ${f.phoneLink} or message us on ${whatsapp('WhatsApp')}. Please tell us which page you were using, what you were trying to do, and the device and any assistive technology you use. We reply within ${f.accessibilityReplyDays} working days and explain the action we will take.`,
+        text: `If you have difficulty using any part of our website, please contact us. You can email ${f.emailLink} with “Accessibility” in the subject line, call ${f.phoneLink} or message us on ${whatsapp('WhatsApp')}. Please tell us which page you were using, what you were trying to do, and the device and any assistive technology you use. We will send you a full reply within ${f.accessibilityReplyDays} working days, explaining the action we will take.`,
       },
       {
         type: 'p',

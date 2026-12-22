@@ -40,6 +40,12 @@ export const REMARKS =
 /** The material is fabric wherever a customer reads (DESIGN.md §13). */
 export const CLOTH = /\bcloths?\b/i
 
+/** An order is dispatched and a customer pays for delivery (DESIGN.md §13): never shipped, nor shipping. */
+export const SHIPPED = /\bshipp(ed|ing)\b/i
+
+/** Two codes, two names: the courier asks for the delivery code; a one-time code signs a customer in. */
+export const DELIVERY_CODE = /\bone-time delivery codes?\b/i
+
 /** Written in full: "cannot", "we will" (design/brand/voice.md). A possessive ("Stitchford’s") is not a contraction. */
 export const CONTRACTION = /\b\w+(n[’']t|[’'](re|ve|ll|d))\b/i
 
@@ -56,6 +62,8 @@ export const VOICE_RULES: [RegExp, string][] = [
   [FORMER_NAME, 'the shop’s former name'],
   [REMARKS, 'a remark a professional shop does not make'],
   [CLOTH, 'Fabric, not cloth'],
+  [SHIPPED, 'dispatched and delivery, not shipped and shipping'],
+  [DELIVERY_CODE, 'a delivery code, not a one-time one'],
   [CONTRACTION, 'a contraction'],
 ]
 

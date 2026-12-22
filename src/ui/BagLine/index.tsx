@@ -57,9 +57,9 @@ export function BagLine({ line, onChange, variant = 'drawer' }: BagLineProps) {
 
   const stockNote =
     line.stock === 0
-      ? `Size ${line.size} is sold out. Please remove this item to continue.`
+      ? `${line.size === 'One size' ? 'This item' : `Size ${line.size}`} is sold out. Please remove this item to continue.`
       : line.stock < line.quantity
-        ? `Only ${line.stock} left in ${line.size}. Please reduce the quantity.`
+        ? `Only ${line.stock} left${line.size === 'One size' ? '' : ` in ${line.size}`}. Please reduce the quantity.`
         : null
 
   // 4:5, as the product images are; on the bag page the photograph is 120 px wide from 768 px.

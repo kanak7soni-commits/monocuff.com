@@ -206,7 +206,7 @@ describe('why a code takes nothing off', () => {
     ['not begun', standing({ ...WELCOME, startsAt: ends }), BAG, NOW, 'This code can be used from Monday 4 January.'],
     ['used up', standing(WELCOME, { uses: 100, totalLimit: 100 }), BAG, NOW, 'This code has been fully redeemed and is no longer available.'],
     ['used by this customer', standing({ ...WELCOME, firstOrderOnly: false }, { customerUses: 1, customerLimit: 1 }), BAG, NOW, 'You have already used this code.'],
-    ['a later order', standing(WELCOME, { hasOrdered: true }), BAG, NOW, 'This code is for a first order only.'],
+    ['a later order', standing(WELCOME, { hasOrdered: true }), BAG, NOW, 'This code is valid on your first order only.'],
     ['only Sale items', standing(WELCOME), [line(1, 899, 1, OXFORD, true)], NOW, 'This code does not apply to Sale items.'],
     ['another category', standing(terms({ kind: 'code', code: 'LINEN15', goods: 'linen shirts', categoryIds: [LINEN], rule: { type: 'percent', percent: 15, cap: null } })), BAG, NOW, 'This code applies to linen shirts only.'],
     ['below its minimum', standing({ ...WELCOME, firstOrderOnly: false, minimumGoods: rupees(1_999) }), BAG, NOW, 'This code applies to orders of ₹1,999 or more. Add items worth ₹1,000 to use it.'],
@@ -252,7 +252,7 @@ describe('offers told before they apply', () => {
   })
   it('counts items for a percentage off several, and money for a minimum', () => {
     const three = terms({ rule: { type: 'multibuy', quantity: 3, percent: 10 } })
-    expect(nextOffer([three], [line(1, 999, 2)], NOW)).toBe('Add 1 more to get 10% off 3 or more shirts.')
+    expect(nextOffer([three], [line(1, 999, 2)], NOW)).toBe('Add 1 more to get 10% off your shirts.')
     expect(nextOffer([three], [line(1, 999, 3)], NOW, rupees(300))).toBeNull()
     const over = terms({ categoryIds: [], goods: 'items', minimumGoods: rupees(1_999), rule: { type: 'amount', amount: rupees(200) } })
     expect(nextOffer([over], [line(1, 999)], NOW)).toBe('Add items worth ₹1,000 to get ₹200 off orders of ₹1,999 or more.')

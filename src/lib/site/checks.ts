@@ -30,17 +30,17 @@ export function factProblems(value: unknown, { allowed }: { allowed: boolean }):
   for (const { path, text } of stringsIn(value)) {
     const names = factsIn(text)
     if (names.length && !allowed) {
-      problems.push({ path, message: 'Facts cannot be used in this field. Enter the text itself.' })
+      problems.push({ path, message: 'Details from Settings cannot be inserted in this field. Enter the text itself.' })
       continue
     }
     const unknown = names.filter((name) => !isFactName(name))
     if (unknown.length) {
       problems.push({
         path,
-        message: `${unknown.map((name) => `“${name}”`).join(' and ')} ${unknown.length === 1 ? 'is not a fact' : 'are not facts'}. Choose facts from the facts menu.`,
+        message: `${unknown.map((name) => `“${name}”`).join(' and ')} ${unknown.length === 1 ? 'is' : 'are'} not recognised. To add a detail such as the return window, use Insert from Settings.`,
       })
     } else if (strayBraces(text)) {
-      problems.push({ path, message: 'Remove the curly brackets, or choose a fact from the facts menu.' })
+      problems.push({ path, message: 'Remove the curly brackets, or use Insert from Settings.' })
     }
   }
   return problems

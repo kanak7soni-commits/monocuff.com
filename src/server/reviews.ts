@@ -258,7 +258,7 @@ export async function removeOwnReview(orderNumber: unknown, orderLineId: unknown
     return true
   })
   if (published) expireReviews()
-  return { ok: true, message: 'It is no longer shown on our website.' }
+  return { ok: true, message: 'It will not be shown on our website.' }
 }
 
 /* ───────────────────────── The product's average ───────────────────────── */

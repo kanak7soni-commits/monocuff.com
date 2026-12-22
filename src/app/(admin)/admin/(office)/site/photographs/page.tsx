@@ -51,7 +51,7 @@ async function Library({ searchParams }: { searchParams: Promise<SearchParamsRec
   return (
     <>
       {canEdit ? (
-        <AdminSection title="Upload photograph" description="Adds the photograph to the library, where it can be used on any page, story or home page. You can also upload from those editors.">
+        <AdminSection title="Upload photograph" description="Adds a photograph to the library, for use on the home page, collections, pages and journal. You can also upload one while editing a page.">
           <UploadSection />
         </AdminSection>
       ) : null}

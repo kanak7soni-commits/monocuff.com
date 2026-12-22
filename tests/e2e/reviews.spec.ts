@@ -125,7 +125,7 @@ test('a review from the order to the product page, changed, declined and removed
   await section.getByRole('link', { name: /^Write a review/ }).click()
   await page.waitForURL(`**${orderPage}/review/${line}`)
   await expect(page.getByRole('heading', { level: 1, name: 'Write a review' })).toBeVisible()
-  await expect(main(page).getByText('Your review will be signed “Meera I., Bengaluru”')).toBeVisible()
+  await expect(main(page).getByText('Your review will be published under the name “Meera I., Bengaluru”')).toBeVisible()
   await check(page)
 
   // Sent empty: each field says what it needs, and the first is where the customer is taken.
@@ -162,7 +162,7 @@ test('a review from the order to the product page, changed, declined and removed
   await expect(manager.getByRole('heading', { level: 1, name: 'Reviews' })).toBeVisible()
   await check(manager)
   await openReview(manager, journey)
-  await expect(main(manager).getByText('This review is waiting to be checked. It is not on the website.')).toBeVisible()
+  await expect(main(manager).getByText('This review is waiting to be checked. Customers cannot see it yet.')).toBeVisible()
   await expect(main(manager).getByRole('region', { name: 'Review' })).toContainText('It breathes well, dries quickly and the seams are neat.')
   await check(manager)
   await main(manager).getByRole('button', { name: 'Publish review' }).click()
@@ -197,7 +197,7 @@ test('a review from the order to the product page, changed, declined and removed
 
   // Changed: it leaves the shop until staff have read it again.
   await section.getByRole('link', { name: /^Edit your review/ }).click()
-  await expect(main(page).getByText('Your review is published. If you change it, we will check it again before it returns to the website.')).toBeVisible()
+  await expect(main(page).getByText('Your review is published. If you change it, we will check it again before publishing it.')).toBeVisible()
   await main(page).getByLabel('Your review').fill('Please call me on 98200 41873 to ask how it fits.')
   await main(page).getByRole('button', { name: 'Submit review' }).click()
   await expect(main(page).getByRole('heading', { name: 'Your review has been received' })).toBeVisible()
@@ -214,7 +214,7 @@ test('a review from the order to the product page, changed, declined and removed
   await dialog.getByLabel('Reason').selectOption({ label: 'Contains personal information' })
   await check(manager)
   await dialog.getByRole('button', { name: 'Do not publish' }).click()
-  await expect(main(manager).getByText('This review is not on the website. Reason: contains personal information. The customer can see this in their account.')).toBeVisible()
+  await expect(main(manager).getByText('This review is not published. Reason: contains personal information. The customer can see this in their account.')).toBeVisible()
   await manager.context().close()
 
   // The customer is told why, and removes it.

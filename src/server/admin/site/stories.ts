@@ -269,7 +269,7 @@ export async function restoreStory(actor: Actor, id: number, revisionId: number,
   const revision = await revisionById('story', String(id), revisionId)
   if (!revision) return refused('This version could not be found. Please reload the page.')
   const verdict = await check(revision.snapshot)
-  if (!verdict.ok) return { ...verdict, message: 'This version cannot be restored because it no longer passes the checks. For example, a product it shows may no longer be in the shop.' }
+  if (!verdict.ok) return { ...verdict, message: 'This version cannot be restored because part of it is out of date, for example a product that is no longer in the shop. Please choose another version, or edit the current one.' }
   return db.transaction(async (tx): Promise<SiteResult> => {
     const row = await lockStory(tx, id)
     if (!row) return refused(GONE_MESSAGE)

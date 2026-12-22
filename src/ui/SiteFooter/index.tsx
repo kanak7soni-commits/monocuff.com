@@ -87,7 +87,7 @@ export async function SiteFooter() {
             Call us
           </a>
           <a href={whatsappHref} className={styles.quickLink}>
-            Chat on WhatsApp
+            Chat with us on WhatsApp
           </a>
         </div>
         <nav aria-label="Footer" className={styles.accordions}>

@@ -420,7 +420,7 @@ async function seedCustomers(variantIndex: Map<string, { id: number; productId: 
       carrier,
       awb: '77312039114',
       events: [
-        { at: ist('2026-10-03T17:10:00').toISOString(), label: `Shipped with ${carrier}` },
+        { at: ist('2026-10-03T17:10:00').toISOString(), label: `Dispatched with ${carrier}` },
         { at: ist('2026-10-06T13:22:00').toISOString(), label: 'Delivered', location: 'Bandra West, Mumbai' },
       ],
     },
@@ -432,7 +432,7 @@ async function seedCustomers(variantIndex: Map<string, { id: number; productId: 
       events: [
         { at: ist('2026-10-21T18:40:00').toISOString(), label: 'Order placed' },
         { at: ist('2026-10-22T15:30:00').toISOString(), label: 'Packed', location: 'Mumbai' },
-        { at: ist('2026-10-23T17:05:00').toISOString(), label: `Shipped with ${carrier}`, location: 'Mumbai' },
+        { at: ist('2026-10-23T17:05:00').toISOString(), label: `Dispatched with ${carrier}`, location: 'Mumbai' },
         { at: ist('2026-10-23T22:40:00').toISOString(), label: 'Left the sorting centre', location: 'Bhiwandi' },
         { at: ist('2026-10-26T08:12:00').toISOString(), label: 'Arrived at the Mumbai hub', location: 'Andheri East' },
       ],

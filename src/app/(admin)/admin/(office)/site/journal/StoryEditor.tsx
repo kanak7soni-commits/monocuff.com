@@ -206,7 +206,7 @@ export function StoryEditor(props: StoryEditorProps) {
                 rows={3}
               />
               <p className={descriptionLength > META_MAX ? styles.countOver : styles.count} aria-live="polite">
-                <span className="num">{descriptionLength}</span> of <span className="num">{META_MAX}</span> characters, including inserted facts
+                <span className="num">{descriptionLength}</span> of <span className="num">{META_MAX}</span> characters, including details inserted from Settings
                 {descriptionLength > META_MAX ? `: ${descriptionLength - META_MAX} too many.` : '.'}
               </p>
             </div>

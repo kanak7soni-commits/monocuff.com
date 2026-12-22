@@ -113,7 +113,7 @@ async function FeaturedOrder({ order, mobile }: { order: AccountOrder; mobile: s
           <p className={styles.shipping}>
             {order.carrier && order.awb ? (
               <>
-                {order.status === 'out_for_delivery' ? 'Out for delivery' : 'Shipped'} with {order.carrier}, AWB{' '}
+                {order.status === 'out_for_delivery' ? 'Out for delivery' : 'Dispatched'} with {order.carrier}, AWB{' '}
                 <span className="num">{order.awb}</span>
               </>
             ) : (
@@ -158,7 +158,7 @@ async function FeaturedOrder({ order, mobile }: { order: AccountOrder; mobile: s
                   </>
                 ) : (
                   <>
-                    On the day of delivery, we will send a one-time code{mobile ? <> to <span className="num">{mobile}</span></> : null}. Please
+                    On the day of delivery, we will send a delivery code{mobile ? <> to <span className="num">{mobile}</span></> : null}. Please
                     share it with the courier to receive your parcel.
                   </>
                 )}

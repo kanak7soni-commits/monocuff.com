@@ -75,7 +75,7 @@ needs content.view.
 | Permission | owner | manager | assistant | Covers |
 |---|---|---|---|---|
 | `overview.view`, `orders.view`, `returns.view`, `customers.view`, `stock.view`, `products.view`, `messages.view` | yes | yes | yes | Open and read the section |
-| `orders.fulfil` | yes | yes | yes | Mark as packed, Mark as shipped, Add tracking update, Mark as delivered |
+| `orders.fulfil` | yes | yes | yes | Mark as packed, Mark as dispatched, Add tracking update, Mark as delivered |
 | `orders.note` | yes | yes | yes | Internal notes |
 | `returns.process` | yes | yes | yes | Mark as picked up, Mark as received (restock or not), Mark as exchanged |
 | `stock.adjust` | yes | yes | yes | Stock adjustments with a reason |
@@ -250,7 +250,7 @@ Track an order read the order at request time and show the new state on their ne
 | Step | Function | Permission | Status | Stock | Message |
 |---|---|---|---|---|---|
 | Mark as packed | `markPacked` | `orders.fulfil` | confirmed → packed | | |
-| Mark as shipped | `shipOrder` (carrier, AWB, delivery date) | `orders.fulfil` | packed → shipped; shipment, 4-digit delivery code, first scans | | `order-dispatched`: AWB, /track, GST invoice (and its link with an account); code to the mobile only |
+| Mark as dispatched | `shipOrder` (carrier, AWB, delivery date) | `orders.fulfil` | packed → shipped; shipment, 4-digit delivery code, first scans | | `order-dispatched`: AWB, /track, GST invoice (and its link with an account); code to the mobile only |
 | Add tracking update | `addTrackingEvent` (in transit at a place, or out for delivery; new date) | `orders.fulfil` | shipped ⇄ out_for_delivery | | `out-for-delivery` (code again), `delivery-date-changed` |
 | Mark as delivered | `markDelivered` (date and time) | `orders.fulfil` | → delivered; cash on delivery captured | | `order-delivered` with the last day to return |
 | Cancel order | `cancelOrder` (reason, note) | `orders.cancel` | confirmed or packed → cancelled | `order_cancelled`, Notify me | `order-cancelled`; a paid order leaves a pending refund |

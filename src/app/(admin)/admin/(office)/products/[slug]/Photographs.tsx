@@ -38,7 +38,7 @@ export interface PhotographsProps {
   inShop: boolean
 }
 
-const ALT_HINT = 'Describes the photograph for customers using a screen reader, for example: The Oxford Shirt in sky, laid flat, seen from the front.'
+const ALT_HINT = 'Describes the photograph for customers who cannot see it, for example: The Oxford Shirt in sky, laid flat, seen from the front.'
 const CAPTION_HINT = 'Shown under the photograph on the product page.'
 
 /**

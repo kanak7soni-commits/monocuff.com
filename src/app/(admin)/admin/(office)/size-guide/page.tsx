@@ -36,8 +36,8 @@ async function Editor() {
     <>
       <p className={styles.note}>
         These charts appear on <a href="/help/size-guide" target="_blank" rel="noopener">the size guide page<span className="visually-hidden"> (opens in a new tab)</span></a> and in the size guide on every product page,
-        where the size finder also uses them. Edit the text around the charts in <Link href="/admin/site/pages">Site, Pages</Link> (Size guide). The standard columns are fixed; you can add measurements, such as collar,
-        below each chart. New products start with the chart’s sizes, and the shop’s size filter lists sizes in the same order.
+        where the size finder also uses them. Edit the text around the charts in <Link href="/admin/site/pages">Site, Pages</Link> (Size guide). You can add measurements, such as collar,
+        below each chart.
       </p>
       <SizeChartsEditor
         value={document.value}

@@ -48,7 +48,7 @@ describe('words that hold a fact or a link', () => {
 describe('an address written as a fact', () => {
   it('names the fact and what it is now, not its code name', () => {
     const line = addressReading('{{whatsappHref}}', facts)
-    expect(line).toBe(`WhatsApp address: ${startingFacts.whatsappHref}`)
+    expect(line).toBe(`WhatsApp link address: ${startingFacts.whatsappHref}`)
     expect(line).not.toContain('{{')
     expect(line).not.toContain('Href')
   })

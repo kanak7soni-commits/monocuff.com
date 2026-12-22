@@ -397,7 +397,7 @@ test.describe('wishlist', () => {
     }
     await expect(page.getByRole('heading', { level: 1, name: 'Wishlist' })).toBeVisible()
     await expect(page.getByRole('main').getByText('1 item', { exact: true })).toBeVisible()
-    await expect(page.getByText('Your wishlist is saved in this browser.')).toBeVisible()
+    await expect(page.getByText('Your wishlist is saved on this device.')).toBeVisible()
     const card = page.getByRole('article', { name: 'The Oxford Shirt' })
     await expect(card.getByText('₹999')).toBeVisible()
     // The heart saves the piece; it shows in its first colour, in that colour's photograph.

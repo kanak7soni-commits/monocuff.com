@@ -29,8 +29,8 @@ const LABELS: Record<string, string> = {
   usedFor: 'Used for',
   'swatch.src': 'Swatch photograph',
   'swatch.alt': 'Swatch description',
-  'oneSide.usedFor.men': 'Used for (alternative)',
-  'oneSide.description.men': 'Description (alternative)',
+  'oneSide.usedFor.men': 'Used for (replacement)',
+  'oneSide.description.men': 'Description (replacement)',
 }
 
 export interface FabricEditorProps {
@@ -141,7 +141,7 @@ export function FabricEditor({ id, slug: storedSlug, value: stored, version, tak
             <Field id={`${formId}-description`} label="Description" hint="One or two sentences on how the fabric feels and how it is made, shown on its page. Up to 400 characters." error={errors.description}>
               {(p) => <Textarea {...p} name="description" value={value.description} maxLength={400} rows={4} onChange={(e) => set('description', e.target.value)} />}
             </Field>
-            <Field id={`${formId}-usedfor`} label="Used for" hint="Shown with the swatch and on the fabric’s page while a product in this fabric is on sale, for example Oxford shirts. Up to 60 characters." error={errors.usedFor}>
+            <Field id={`${formId}-usedfor`} label="Used for" hint="What the fabric is used for, for example Oxford shirts. Shown while a product in this fabric is in the shop. Up to 60 characters." error={errors.usedFor}>
               {(p) => <TextInput {...p} name="usedFor" value={value.usedFor} maxLength={60} onChange={(e) => set('usedFor', e.target.value)} />}
             </Field>
           </div>
@@ -160,12 +160,12 @@ export function FabricEditor({ id, slug: storedSlug, value: stored, version, tak
 
           {oneSideOpen ? (
             <div className={styles.group}>
-              <h2 className={styles.groupTitle}>Alternative text</h2>
+              <h2 className={styles.groupTitle}>Replacement text</h2>
               <p className={styles.groupText}>Shown in the shop in place of the text above. Clear both fields to use the text above.</p>
-              <Field id={`${formId}-uf-men`} label="Used for (alternative)" optional error={errors['oneSide.usedFor.men']}>
+              <Field id={`${formId}-uf-men`} label="Used for (replacement)" optional error={errors['oneSide.usedFor.men']}>
                 {(p) => <TextInput {...p} name="oneSide.usedFor.men" value={value.oneSide.usedFor?.men ?? ''} maxLength={60} onChange={(e) => setOneSide('usedFor', 'men', e.target.value)} />}
               </Field>
-              <Field id={`${formId}-d-men`} label="Description (alternative)" optional error={errors['oneSide.description.men']}>
+              <Field id={`${formId}-d-men`} label="Description (replacement)" optional error={errors['oneSide.description.men']}>
                 {(p) => <Textarea {...p} name="oneSide.description.men" value={value.oneSide.description?.men ?? ''} maxLength={400} rows={3} onChange={(e) => setOneSide('description', 'men', e.target.value)} />}
               </Field>
             </div>

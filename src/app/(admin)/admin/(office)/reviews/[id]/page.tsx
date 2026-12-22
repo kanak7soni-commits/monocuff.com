@@ -38,11 +38,11 @@ export default function ReviewScreen({ params }: { params: Promise<{ id: string 
 function standing(review: ReviewDetail): string {
   switch (review.status) {
     case 'pending':
-      return 'This review is waiting to be checked. It is not on the website.'
+      return 'This review is waiting to be checked. Customers cannot see it yet.'
     case 'published':
-      return review.productActive ? 'This review is on the product’s page and counts towards its rating.' : 'This review is published, but its product is not on the website.'
+      return review.productActive ? 'This review is on the product’s page and counts towards its rating.' : 'This review is published, but its product is not visible in the shop.'
     case 'rejected':
-      return `This review is not on the website. Reason: ${(rejectionReason(review.rejection)?.label ?? 'not given').toLowerCase()}. The customer can see this in their account.`
+      return `This review is not published. Reason: ${(rejectionReason(review.rejection)?.label ?? 'not given').toLowerCase()}. The customer can see this in their account.`
   }
 }
 

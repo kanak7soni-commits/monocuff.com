@@ -9,7 +9,7 @@ export interface TimelineEntry {
   id: string | number
   /** When it happened (a Date or an ISO string). */
   at: Date | string
-  /** What happened: "Marked as shipped", "Refund recorded". */
+  /** What happened: "Marked as dispatched", "Refund recorded". */
   title: ReactNode
   /** Who did it ("Priya Nair"); left out for the shop's own events (a payment, the customer). */
   by?: string | null

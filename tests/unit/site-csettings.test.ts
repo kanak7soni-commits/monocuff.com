@@ -427,8 +427,8 @@ describe('the settings forms', () => {
   })
 
   it('puts a problem with one item of a list under the list’s field', () => {
-    expect(errorsByField({ 'expressPrefixes.2': 'Enter each PIN code prefix as 2 to 6 digits.', 'expressPrefixes.4': 'Other', returnDays: 'Enter the days.' })).toEqual({
-      expressPrefixes: 'Enter each PIN code prefix as 2 to 6 digits.',
+    expect(errorsByField({ 'expressPrefixes.2': 'Enter only the first 2 to 6 digits of each PIN code.', 'expressPrefixes.4': 'Other', returnDays: 'Enter the days.' })).toEqual({
+      expressPrefixes: 'Enter only the first 2 to 6 digits of each PIN code.',
       returnDays: 'Enter the days.',
     })
   })

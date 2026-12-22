@@ -173,7 +173,7 @@ describe('copy rules in the code', () => {
       'UPI is available on orders up to ₹1,00,000.',
       'Add the Oxford Shirt to your wishlist',
       'Shop men’s shirts',
-      'Shipped with Delhivery, AWB X',
+      'Dispatched with Delhivery, AWB X',
       'Only X left in X',
       'October 2026',
       'Free returns, with doorstep pickup. Prices include GST.',

@@ -57,7 +57,7 @@ export default async function InvoicePage({ params }: { params: Params }) {
   if (!isDispatched(order.status)) {
     return (
       <div className={styles.notReady}>
-        <h1 className={styles.notReadyTitle}>{order.status === 'cancelled' ? 'This order was cancelled' : 'Your invoice is on its way'}</h1>
+        <h1 className={styles.notReadyTitle}>{order.status === 'cancelled' ? 'This order was cancelled' : 'Your invoice is not available yet'}</h1>
         <p>
           {order.status === 'cancelled'
             ? `Order ${order.number} was cancelled, so no tax invoice was issued for it.`

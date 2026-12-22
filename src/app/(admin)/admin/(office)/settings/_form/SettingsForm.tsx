@@ -226,13 +226,12 @@ export function ChoiceField({ name, label, hint, options }: { name: string; labe
  */
 export function StatedLine({ stated }: { stated?: StatedIn }) {
   if (!stated || stated.places.length === 0) return null
-  const facts = stated.facts.map((f) => f.label).join(', ')
   return (
     <details className={styles.stated}>
       <summary className={styles.statedSummary}>
         Pages that use this value ({stated.places.length})
       </summary>
-      <p className={styles.statedText}>These pages update automatically through {stated.facts.length === 1 ? 'the fact' : 'the facts'} {facts}:</p>
+      <p className={styles.statedText}>These pages update automatically when you save:</p>
       <ul className={styles.statedList}>
         {stated.places.map((place) => (
           <li key={place.officeHref + place.label}>

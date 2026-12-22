@@ -287,7 +287,7 @@ test('facts and links in the menus read in plain words beside the fields that ho
   await signIn(page, 'manager', '/admin/site/menus')
   await expect(page.getByRole('heading', { level: 1, name: 'Menus and footer' })).toBeVisible()
   // An address written as a fact says what it is and where it goes now.
-  const whatsapp = page.getByText('WhatsApp address: https://wa.me/912269000418', { exact: true })
+  const whatsapp = page.getByText('WhatsApp link address: https://wa.me/912269000418', { exact: true })
   await expect(whatsapp.first()).toBeAttached()
   // Words holding a fact read as the shop shows them.
   await expect(page.getByText('Shown as: About Stitchford', { exact: true })).toBeAttached()

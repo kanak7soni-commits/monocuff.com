@@ -433,7 +433,7 @@ export function CheckoutForm({
                   id="co-mobile"
                   label="Mobile number"
                   error={errors.mobile}
-                  hint={<span className={styles.balance}>For delivery updates and your one-time delivery code</span>}
+                  hint={<span className={styles.balance}>For delivery updates and your delivery code</span>}
                 >
                   {(control) => (
                     <TextInput
@@ -727,7 +727,7 @@ function UnavailableRefusal({ names, total }: { names: string[]; total: number |
   )
 }
 
-/** "This code is for a first order only. Your total is now ₹20,000. You have not been charged. Please review your order and place it again." */
+/** "This code is valid on your first order only. Your total is now ₹20,000. You have not been charged. Please review your order and place it again." */
 function TotalChangedRefusal({ total, reason }: { total: number; reason?: string }) {
   const words = totalChangedRefusal(total)
   return (

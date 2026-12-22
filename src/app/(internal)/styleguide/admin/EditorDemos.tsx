@@ -70,9 +70,9 @@ export function EditorDemos({ demoAction }: { demoAction: DemoAction }) {
         <LinkField legend="Button" value={link} onChange={setLink} paths={PATHS} labelMax={32} errors={{ href: 'There is no page at /help/fitings. Check the address, or choose a page from the list.' }} />
       </AdminSection>
 
-      <AdminSection title="FactsMenu and CopyNotes" description="Insert a fact at the cursor; house-style notes as staff type (they never stop saving).">
+      <AdminSection title="FactsMenu and CopyNotes" description="Insert from Settings at the cursor; house-style notes as staff type (they never stop saving).">
         <div className={styles.editorStack}>
-          <Field id="demo-line" label="Full text" hint="Try Insert a fact.">
+          <Field id="demo-line" label="Full text" hint="Try Insert from Settings.">
             {(p) => <TextInput {...p} value={line} onChange={(e) => setLine(e.target.value)} />}
           </Field>
           <FactsMenu facts={FACTS} target="demo-line" />

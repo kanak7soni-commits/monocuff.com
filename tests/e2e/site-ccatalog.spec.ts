@@ -360,7 +360,7 @@ test('a size chart: a measurement out of order explained, a change and a measure
 test('the appearance: a colour changed and seen on the shop, a pair too faint refused, the house typeface changed, then the starting appearance restored', async ({ page, browser }) => {
   await signIn(page, 'owner', '/admin/settings/appearance')
   await expect(page.getByRole('heading', { level: 1, name: 'Appearance' })).toBeVisible()
-  await expect(page.getByText(/colour pairs pass the contrast check/)).toBeVisible()
+  await expect(page.getByText(/colour pairs are easy to read/)).toBeVisible()
 
   // A deeper red and a warmer page: both pass the contrast check.
   await page.getByLabel('Bengal red', { exact: true }).fill('#8a2b22')
@@ -393,7 +393,7 @@ test('the appearance: a colour changed and seen on the shop, a pair too faint re
   await shop.reload()
   expect(await shop.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--ink-muted').trim())).not.toBe('#9aa0b0')
   await page.getByRole('button', { name: 'Restore default graphite' }).click()
-  await expect(page.getByText(/colour pairs pass the contrast check/)).toBeVisible()
+  await expect(page.getByText(/colour pairs are easy to read/)).toBeVisible()
 
   // Back to the starting appearance: nothing is set on the shop's page any more.
   await page.reload()

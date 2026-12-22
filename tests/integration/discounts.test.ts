@@ -211,7 +211,7 @@ describe('an order', () => {
 
     // The confirmation says what was saved.
     const [message] = await db.select({ body: outbox.body }).from(outbox).where(and(eq(outbox.template, 'order-confirmed'), sql`${outbox.body} like ${`%${order.number}%`}`)).limit(1)
-    expect(message!.body).toMatch(/You saved ₹[\d,]+ with any 2 shirts for ₹1,799\./)
+    expect(message!.body).toMatch(/A discount of ₹[\d,]+ has been applied \(any 2 shirts for ₹1,799\)\./)
 
     // The invoice: the unit's value, its discount and its taxable value read across, and it adds up.
     const { rows, totals } = invoiceRows({ lines: lines.map((l) => ({ description: l.name, ...l })), fees: orderFees(order), interState: order.igst > 0, cgst: order.cgst })
@@ -250,12 +250,12 @@ describe('an order', () => {
     })
     expect(result.refused.ok).toBe(false)
     if (result.refused.ok) return
-    expect(result.refused.changed).toMatchObject({ reason: 'This code is for a first order only.' })
-    expect(result.refused.message).toMatch(/^This code is for a first order only\. Your total is now ₹/)
+    expect(result.refused.changed).toMatchObject({ reason: 'This code is valid on your first order only.' })
+    expect(result.refused.message).toMatch(/^This code is valid on your first order only\. Your total is now ₹/)
     // The bag no longer holds it, so the total shown next is the one charged.
     expect(result.after.code).toBeNull()
     // Refused just the same when the page did not say what total it showed.
-    expect(await buy(mobile, ['the-oxford-shirt'], 'WELCOME10')).toMatchObject({ ok: false, changed: { reason: 'This code is for a first order only.' } })
+    expect(await buy(mobile, ['the-oxford-shirt'], 'WELCOME10')).toMatchObject({ ok: false, changed: { reason: 'This code is valid on your first order only.' } })
   })
 
   it('counts uses for each customer and in all, and a cancelled order gives its use back', async () => {

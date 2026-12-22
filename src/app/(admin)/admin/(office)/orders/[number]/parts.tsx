@@ -108,9 +108,9 @@ export async function OrderActions({ detail, role, now }: { detail: OrderDetail;
 
       {step === 'ship' ? (
         <ConfirmDialog
-          trigger={{ label: 'Mark as shipped', variant: 'primary' }}
-          title="Mark as shipped"
-          confirmLabel={`Mark order ${n} as shipped`}
+          trigger={{ label: 'Mark as dispatched', variant: 'primary' }}
+          title="Mark as dispatched"
+          confirmLabel={`Mark order ${n} as dispatched`}
           pendingLabel="Saving"
           hidden={{ number: n }}
           action={shipOrderAction}
@@ -141,7 +141,7 @@ export async function OrderActions({ detail, role, now }: { detail: OrderDetail;
             action={addTrackingAction}
             fields={[
               { name: 'kind', label: 'Status', kind: 'select', options: TRACKING_KINDS, defaultValue: 'in_transit' },
-              { name: 'place', label: 'Location', optional: true, hint: `As shown in the courier’s tracking. Defaults to ${order.shippingAddress.city} when out for delivery.`, maxLength: 80 },
+              { name: 'place', label: 'Location', optional: true, hint: `As shown in the courier’s tracking. If left blank when out for delivery, ${order.shippingAddress.city} is shown.`, maxLength: 80 },
               { name: 'at', label: 'Date and time', kind: 'datetime-local', optional: true, hint: 'Leave blank to use the current time.' },
               { name: 'arrives', label: 'New delivery date', kind: 'date', optional: true, hint: 'Enter only if the date has changed. The customer is notified.' },
             ]}

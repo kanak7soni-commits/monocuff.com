@@ -226,7 +226,7 @@ function feeList(fees: OrderFees): { words: string; count: number } | null {
  * What the return page says under the refund about the order's fees, from the reasons given for
  * the items sent back for a refund (an exchange leaves the fees as they are). Until a reason puts
  * the fault with us: "The ₹79 delivery charge is not refunded on a return, unless an item is
- * faulty or not what you ordered." Once one does: "We will also refund the ₹79 delivery charge
+ * damaged, faulty, not as described or not what you ordered." Once one does: "We will also refund the ₹79 delivery charge
  * once we have checked the item." Null when the order was charged no fees.
  */
 export function returnFeesNote(fees: OrderFees, refundReasons: readonly string[]): string | null {
@@ -234,7 +234,7 @@ export function returnFeesNote(fees: OrderFees, refundReasons: readonly string[]
   if (!list) return null
   const faulty = refundReasons.filter(isFaultReason).length
   if (faulty) return `We will also refund ${list.words} once we have checked the ${faulty > 1 ? 'items' : 'item'}.`
-  const sentence = `${list.words} ${list.count > 1 ? 'are' : 'is'} not refunded on a return, unless an item is faulty or not what you ordered.`
+  const sentence = `${list.words} ${list.count > 1 ? 'are' : 'is'} not refunded on a return, unless an item is damaged, faulty, not as described or not what you ordered.`
   return sentence.charAt(0).toUpperCase() + sentence.slice(1)
 }
 

@@ -3,15 +3,16 @@ import 'server-only'
 import { and, asc, count, desc, eq, gte, ilike, inArray, lt, or, sql, type SQL } from 'drizzle-orm'
 import { z } from 'zod'
 import {
-  RETURN_CANCEL_REASONS,
   canCancelReturn,
-  istDayStart,
   isReturnNumber,
+  istDayStart,
   likePattern,
   lineTitle,
   orderNumberFromSearch,
   refundBackTo,
+  RETURN_CANCEL_REASONS,
   returnNumberFromSearch,
+  returnStands,
   type ReturnCancelReason,
 } from '@/lib/admin-orders'
 import { countLabel } from '@/lib/admin-format'
@@ -20,7 +21,6 @@ import { invalid, refused, type AdminResult } from '@/lib/admin-result'
 import { addDays, formatWeekdayDate } from '@/lib/dates'
 import { formatINR, type Paise } from '@/lib/money'
 import { refundDestination, refundSummary, type OrderFees, type RefundSummary } from '@/lib/refunds'
-import { statusChip } from '@/ui/admin/StatusChip'
 import { inSentence } from '@/ui/ShopTheLook/words'
 import { db, type Tx } from '../db/client'
 import { orderLines, orders, payments, refunds, returnLines, returns, shipments, variants } from '../db/schema'
@@ -336,7 +336,7 @@ async function lockReturn(tx: Tx, number: string): Promise<{ ret: ReturnRow; ord
 }
 
 function returnIs(ret: ReturnRow): string {
-  return `Return ${ret.number} is ${statusChip('return', ret.status).label.toLowerCase()}`
+  return `Return ${ret.number} ${returnStands(ret.status)}`
 }
 
 /** The return's lines with what was bought, inside the caller's transaction. */
@@ -353,7 +353,7 @@ async function linesOf(tx: Tx, returnId: string) {
 async function refundsTo(tx: Tx, order: typeof orders.$inferSelect): Promise<string> {
   const rows = await tx.select().from(payments).where(eq(payments.orderId, order.id)).orderBy(asc(payments.createdAt))
   const captured = rows.find((p) => p.status === 'captured' && !paymentRefundDue(p))
-  if ((captured?.method ?? order.paymentMethod) === 'cod') return 'the UPI ID or bank account you give us'
+  if ((captured?.method ?? order.paymentMethod) === 'cod') return 'your UPI ID or bank account'
   return refundDestination({ method: 'original', paidBy: captured?.method ?? order.paymentMethod, cardLast4: captured?.cardLast4, upiId: captured?.upiId })
 }
 

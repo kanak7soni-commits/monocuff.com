@@ -103,7 +103,7 @@ export async function updateDetails(raw: unknown, now = new Date()): Promise<Det
   const wasSubscribed = await subscribed(user.email)
   const newsletter = input.newsletter ?? wasSubscribed
   if (!email && user.passwordHash) {
-    return { ok: false, message: 'Some details are missing or incorrect.', fieldErrors: { email: 'You use this email address to sign in, so it cannot be removed.' } }
+    return { ok: false, message: 'Some details are missing or incorrect.', fieldErrors: { email: 'You use this email address to sign in. To change it, enter another email address.' } }
   }
   if (newsletter && !email) {
     return { ok: false, message: 'Please add your email address to receive our newsletter.', fieldErrors: { email: 'Enter an email address to receive our newsletter.' } }

@@ -352,7 +352,7 @@ export function HomeEditor(props: HomeEditorProps) {
               <WordsField id={`${uid}title`} name="title" label="Title" hint={`Followed by | ${props.storeName}.`} value={value.title ?? ''} onChange={(title) => set({ title })} error={errors.title} max={60} />
               <WordsField id={`${uid}description`} name="description" label="Description for search engines" hint="One or two sentences." value={value.description} onChange={(description) => set({ description })} error={errors.description} multiline rows={3} />
               <p className={descriptionLength > META_MAX ? styles.countOver : styles.count} aria-live="polite">
-                <span className="num">{descriptionLength}</span> of <span className="num">{META_MAX}</span> characters, including inserted facts{descriptionLength > META_MAX ? `: ${descriptionLength - META_MAX} too many.` : '.'}
+                <span className="num">{descriptionLength}</span> of <span className="num">{META_MAX}</span> characters, including details inserted from Settings{descriptionLength > META_MAX ? `: ${descriptionLength - META_MAX} too many.` : '.'}
               </p>
               <SearchPreview title={`${withFacts(value.title ?? '', values)} | ${props.storeName}`} address={`/${side}`} description={withFacts(value.description, values)} />
             </Part>

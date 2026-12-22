@@ -85,7 +85,7 @@ export function buildJournalStories(): JournalStory[] {
     { type: 'h2', text: 'Collar', id: 'collar' },
     {
       type: 'p',
-      text: 'Our shirts are sized by chest measurement, so check the collar separately when your shirt arrives. Fasten the top button. You should be able to slide two fingers between the collar and your neck. If there is room for only one, the collar will feel tight with a tie. If there is room for four, it will not sit neatly under a tie. If you prefer to wear the collar open, a little extra room is not a concern.',
+      text: 'Our shirts are sized by chest measurement, so check the collar separately when your shirt arrives. Fasten the top button. You should be able to slide two fingers between the collar and your neck. If there is room for only one, the collar will feel tight with a tie. If there is room for three or more, it will be too loose to sit neatly under a tie. If you prefer to wear the collar open, a little extra room is not a concern.',
     },
     {
       type: 'p',
@@ -95,7 +95,7 @@ export function buildJournalStories(): JournalStory[] {
     { type: 'h2', text: 'Length', id: 'length' },
     {
       type: 'p',
-      text: 'Shirts with a curved hem, such as our Oxford, poplin and linen shirts, are long enough to stay tucked in when you sit down or reach up. To check, tuck in the shirt and raise your arms above your head. It should stay in place. If you wear the shirt untucked, the hem should end around the middle of your trouser fly. If it covers your seat, the shirt is better worn tucked in.',
+      text: 'Shirts with a curved hem, such as our Oxford, formal and linen shirts, are long enough to stay tucked in when you sit down or reach up. To check, tuck in the shirt and raise your arms above your head. It should stay in place. If you wear the shirt untucked, the hem should end around the middle of your trouser fly. If it covers your seat, the shirt is better worn tucked in.',
     },
     {
       type: 'p',
@@ -109,7 +109,7 @@ export function buildJournalStories(): JournalStory[] {
     },
     {
       type: 'p',
-      text: 'Measure around the fullest part of your chest, under your arms and across your shoulder blades. Keep the tape level, and close to your body but not tight. Then find this measurement in the Fits chest column of our [size guide](/help/size-guide). The Indian size is the chest measurement in inches, so a 40 inch chest is size M (40) and a 42 inch chest is size L (42).',
+      text: 'Measure around the fullest part of your chest, under your arms and across your shoulder blades. Keep the tape level, and close to your body but not tight. Then find this measurement in the “Fits chest” column of our [size guide](/help/size-guide). The Indian size is the chest measurement in inches, so a 40-inch chest is size M (40) and a 42-inch chest is size L (42).',
     },
     {
       type: 'p',
@@ -340,7 +340,7 @@ export function buildJournalStories(): JournalStory[] {
     { type: 'h2', text: 'Cotton poplin', id: 'poplin' },
     {
       type: 'p',
-      text: 'Cotton poplin is a smooth, lightweight fabric, closely woven from fine two-ply yarn. It feels cool against the skin and has a subtle sheen. At 110 g per square metre, it is the lightest of the three and drapes well.',
+      text: 'Cotton poplin is a smooth, lightweight fabric, closely woven from fine yarns. It feels cool against the skin and has a subtle sheen. At 110 g per square metre, it is the lightest of the three and drapes well.',
     },
     {
       type: 'p',
@@ -348,7 +348,7 @@ export function buildJournalStories(): JournalStory[] {
     },
     {
       type: 'p',
-      text: 'Choose poplin for the office and special occasions, with a tie or open at the neck. [The Poplin Shirt](/products/the-poplin-shirt) and [the Pinstripe Shirt](/products/the-pinstripe-shirt) both have a spread collar and a curved hem that stays tucked in. For warm weekends, [the Cuban Collar Shirt](/products/the-cuban-collar-shirt) offers the same lightweight fabric in a relaxed, half-sleeve style. Machine wash at 30\u00a0°C and iron at medium heat while slightly damp.',
+      text: 'Choose poplin for the office and special occasions, with a tie or open at the neck. [The Poplin Shirt](/products/the-poplin-shirt) and [the Pinstripe Shirt](/products/the-pinstripe-shirt) both have a spread collar and a curved hem designed to be worn tucked in. For warm weekends, [the Cuban Collar Shirt](/products/the-cuban-collar-shirt) offers the same lightweight fabric in a relaxed, half-sleeve style. Machine wash at 30\u00a0°C and iron at medium heat while slightly damp.',
     },
 
     { type: 'h2', text: 'Cotton-linen', id: 'cotton-linen' },

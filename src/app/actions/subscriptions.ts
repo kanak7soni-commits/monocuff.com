@@ -93,11 +93,11 @@ export async function notifyMeAction(variantId: unknown, contact: unknown): Prom
     .from(notifyRequests)
     .where(and(eq(notifyRequests.variantId, variantId), eq(notifyRequests.contact, value), isNull(notifyRequests.notifiedAt)))
     .limit(1)
-  if (asked) return { ok: true, message: `We will notify you when size ${row.size} is back in stock.` }
+  if (asked) return { ok: true, message: `We will notify you when ${row.size === 'One size' ? 'this item' : `size ${row.size}`} is back in stock.` }
   await db.insert(notifyRequests).values({ variantId, contact: value })
   // Name the colour when the piece comes in more than one, so the message says which.
   await sendBackInStockRequestConfirmed(value, row.name, row.size, row.colours > 1 ? row.colour : null)
-  return { ok: true, message: `We will notify you when size ${row.size} is back in stock.` }
+  return { ok: true, message: `We will notify you when ${row.size === 'One size' ? 'this item' : `size ${row.size}`} is back in stock.` }
 }
 
 /** Remembers whether the shopper browses Women or Men; nothing while one side is off (the cookie then means nothing, SIDES.md §17.3). */

@@ -4,12 +4,11 @@ import { randomInt } from 'node:crypto'
 import { and, asc, count, desc, eq, gte, ilike, inArray, like, lt, ne, or, sql, type SQL } from 'drizzle-orm'
 import { z } from 'zod'
 import {
-  CANCEL_REASONS,
-  carriers,
-  TRACKING_KINDS,
   canCancelOrder,
-  canMarkDelivered,
+  CANCEL_REASONS,
   cancelReasonLabel,
+  canMarkDelivered,
+  carriers,
   daysBetween,
   isAwb,
   istDateTime,
@@ -18,6 +17,8 @@ import {
   likePattern,
   normaliseAwb,
   orderNumberFromSearch,
+  orderStands,
+  TRACKING_KINDS,
   type CancelReason,
 } from '@/lib/admin-orders'
 import { countLabel } from '@/lib/admin-format'
@@ -31,7 +32,6 @@ import { arrivalLabel } from '@/lib/order-summary'
 import { refundDestination, refundSummary, type RefundSummary } from '@/lib/refunds'
 import { stateByCode } from '@/lib/states'
 import { invoiceRows, orderFees } from '@/lib/tax-invoice'
-import { statusChip } from '@/ui/admin/StatusChip'
 import { db, type Tx } from '../db/client'
 import {
   orderLines,
@@ -347,9 +347,9 @@ async function lockOrder(tx: Tx, number: string): Promise<OrderRow | null> {
   return order ?? null
 }
 
-/** "Order SF-0421 is delivered", for refusals: the status in the office's words. */
+/** "Order SF-0421 has been delivered", for refusals. */
 function orderIs(order: OrderRow): string {
-  return `Order ${order.number} is ${statusChip('order', order.status).label.toLowerCase()}`
+  return `Order ${order.number} ${orderStands(order.status)}`
 }
 
 /** Updates go by email, and by WhatsApp when the customer chose it for this order or for their account, otherwise by SMS. */
@@ -394,9 +394,9 @@ function checkArrival(value: string, now: Date, field = 'arrives'): AdminResult 
   return null
 }
 
-/** When the courier collected the parcel: the "Shipped with…" scan. */
+/** When the courier collected the parcel: the "Dispatched with…" scan ("Shipped with…" in orders sent before the wording changed). */
 function shippedAt(shipment: { events: readonly TrackingEvent[]; createdAt: Date }): Date {
-  const scan = shipment.events.find((e) => e.label.startsWith('Shipped'))
+  const scan = shipment.events.find((e) => /^(Dispatched|Shipped)\b/.test(e.label))
   return scan ? new Date(scan.at) : shipment.createdAt
 }
 
@@ -495,9 +495,9 @@ export async function shipOrder(actor: Actor, raw: unknown, now = new Date()): P
     const order = await lockOrder(tx, input.number)
     if (!order) return refused('This order could not be found. Please reload the page.')
     if (order.status === 'confirmed') return refused(`Order ${order.number} has not been packed yet. Mark it as packed first.`)
-    if (order.status !== 'packed') return refused(`${orderIs(order)}, so it cannot be marked as shipped.`)
+    if (order.status !== 'packed') return refused(`${orderIs(order)}, so it cannot be marked as dispatched.`)
     const [existing] = await tx.select({ id: shipments.id }).from(shipments).where(eq(shipments.orderId, order.id)).limit(1)
-    if (existing) return refused(`Order ${order.number} already has a shipment.`)
+    if (existing) return refused(`Order ${order.number} has already been dispatched. Please reload the page.`)
     const [taken] = await tx
       .select({ number: orders.number })
       .from(shipments)
@@ -510,7 +510,7 @@ export async function shipOrder(actor: Actor, raw: unknown, now = new Date()): P
     const deliveryCode = String(randomInt(1000, 10_000))
     const events: TrackingEvent[] = [
       { at: (packed ?? now).toISOString(), label: 'Packed' },
-      { at: now.toISOString(), label: `Shipped with ${input.carrier}` },
+      { at: now.toISOString(), label: `Dispatched with ${input.carrier}` },
     ]
     try {
       await tx.insert(shipments).values({ orderId: order.id, carrier: input.carrier, awb: input.awb, deliveryCode, events })
@@ -546,7 +546,7 @@ export async function shipOrder(actor: Actor, raw: unknown, now = new Date()): P
     const later = daysBetween(order.estimatedDelivery, input.arrives)
     return {
       ok: true,
-      message: `Order ${order.number} marked as shipped with ${input.carrier}, AWB ${input.awb}. The customer has been sent the tracking number, delivery code and GST invoice${later > 0 ? ', and notified of the later delivery date' : ''}.`,
+      message: `Order ${order.number} marked as dispatched with ${input.carrier}, AWB ${input.awb}. The customer has been sent the tracking number, delivery code and GST invoice${later > 0 ? ', and notified of the later delivery date' : ''}.`,
     }
   })
 }

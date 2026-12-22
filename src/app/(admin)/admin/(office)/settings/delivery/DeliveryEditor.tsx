@@ -42,7 +42,7 @@ export function DeliveryEditor({ homeState, ...props }: DeliveryEditorProps) {
         <SettingField name="standardDays.metro" label="To the express cities" kind="number" unit="working days" />
         <SettingField name="standardDays.sameState" label={`Within ${homeState}`} kind="number" unit="working days" hint="The state where the store is registered, from Contact and legal." />
         <SettingField name="standardDays.rest" label="To the rest of India" kind="number" unit="working days" />
-        <SettingField name="standardDays.remote" label="To remote areas" kind="number" unit="working days" hint="Maximum." />
+        <SettingField name="standardDays.remote" label="To remote areas" kind="number" unit="working days" hint="The longest delivery time." />
         <StandardTimes homeState={homeState} />
       </Section>
 
@@ -51,7 +51,7 @@ export function DeliveryEditor({ homeState, ...props }: DeliveryEditorProps) {
           name="remotePrefixes"
           label="PIN codes starting with"
           kind="lines"
-          hint="The first 2 to 6 digits, separated by commas. A prefix cannot be both express and remote."
+          hint="The first 2 to 6 digits, separated by commas. Express PIN codes cannot be entered here."
           optional
           after={<PrefixCount name="remotePrefixes" />}
         />
@@ -67,7 +67,7 @@ export function DeliveryEditor({ homeState, ...props }: DeliveryEditorProps) {
 /** How many prefixes the list holds, as it is typed. */
 function PrefixCount({ name }: { name: string }) {
   const count = listFrom(useFormValues()[name] ?? '').length
-  return <LiveNote>{count === 0 ? 'No PIN codes added.' : count === 1 ? '1 prefix.' : `${count} prefixes.`}</LiveNote>
+  return <LiveNote>{count === 0 ? 'No PIN codes added.' : count === 1 ? '1 entry added.' : `${count} entries added.`}</LiveNote>
 }
 
 /** The standard delivery times in a sentence, from what is typed. */

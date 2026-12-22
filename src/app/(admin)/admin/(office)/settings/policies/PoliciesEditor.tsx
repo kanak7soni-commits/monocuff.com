@@ -39,14 +39,14 @@ export function PoliciesEditor(props: PoliciesEditorProps) {
       <Section
         id="policies-returns"
         title="Returns and refunds"
-        description="Shown on product pages, in the bag, at checkout, in order confirmations, in accounts and on the help pages. A new return period applies to orders placed after you save; existing orders keep theirs."
+        description="Shown on product pages, at checkout, in order confirmations and on the help pages. A new return window applies to orders placed after you save."
       >
         <SettingField name="returnDays" label="Days to return" kind="number" unit="days" hint="Counted from delivery, 7 to 365. If you change this, update the description in Settings, Store details as well." />
         <SettingField name="promises.returnCheckDays" label="Days to check a return" kind="number" unit="working days" />
         <SettingField name="promises.refundWindow" label="Refund time to cards and banks" hint="End with working days, for example 5 to 7 working days. Refund dates use the last number." maxLength={40} />
         <SettingField name="promises.fastRefundWindow" label="Refund time to UPI" hint="For example 3 working days." maxLength={40} />
         <SettingField name="promises.pickupHours" label="Pickup hours" hint="For example between 10 am and 6 pm." maxLength={60} />
-        <SettingField name="promises.selfShipCap" label="Courier charge reimbursed" kind="rupees" hint="Maximum, for a return sent by the customer where doorstep pickup is not available. Paid by UPI or bank transfer, separately from the refund, which never exceeds the amount paid for the order." />
+        <SettingField name="promises.selfShipCap" label="Courier charge reimbursed" kind="rupees" hint="The most we repay when a customer sends a return because doorstep pickup is not available. Paid by UPI or bank transfer, separately from the refund." />
         <SettingField name="promises.damageReportHours" label="Hours to report damage" kind="number" unit="hours" hint="Counted from delivery." />
         <SettingField name="promises.faultMonths" label="Months defects are covered" kind="number" unit="months" hint="Counted from delivery." />
       </Section>
@@ -54,13 +54,13 @@ export function PoliciesEditor(props: PoliciesEditorProps) {
       <Section
         id="policies-delivery"
         title="Delivery"
-        description="Shown in the bag, at checkout, on product pages, in the PIN code check and on the delivery page. Changes apply to new orders; existing orders keep their fees. Express PIN codes are in Settings, Delivery."
+        description="Changes apply to new orders; existing orders keep their fees. Express PIN codes are in Settings, Delivery."
       >
         <SettingField
           name="freeDeliveryFrom"
           label="Free standard delivery from"
           kind="rupees"
-          hint="The value of the items, after any discount. Enter ₹0 here or as the fee for free standard delivery on every order, shown as “Free delivery across India”. If you change this, update the description in Settings, Store details as well."
+          hint="The value of the items, after any discount. Enter ₹0 for free delivery on every order. If you change this, update the description in Settings, Store details as well."
         />
         <SettingField name="standardFee" label="Standard delivery fee" kind="rupees" hint="Charged below that amount. Includes GST at the items’ rate. Up to ₹1,000." />
         <ChoiceField

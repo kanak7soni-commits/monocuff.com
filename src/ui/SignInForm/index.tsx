@@ -392,7 +392,7 @@ function Steps({ next, onSuccess, variant = 'page', onStepChange, className, onS
     return (
       <div className={rootClass} data-sign-in-form="">
         <form className={styles.form} onSubmit={onPasswordSubmit} noValidate>
-          <Field id={`${id}-email`} label="Email" error={emailError ?? undefined}>
+          <Field id={`${id}-email`} label="Email address" error={emailError ?? undefined}>
             {(field) => (
               <TextInput
                 {...field}

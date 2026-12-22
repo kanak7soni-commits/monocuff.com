@@ -128,7 +128,7 @@ test('the announcement: changed in the office, seen on the shop at once, turned 
   await page.getByRole('switch', { name: 'Show the announcement' }).click()
   await page.getByLabel('Full text').fill('Returns within {{returnDay}} days of delivery.')
   await page.getByRole('button', { name: 'Save changes', exact: true }).click()
-  await expect(page.getByRole('alert').filter({ hasText: '“returnDay” is not a fact' })).toBeVisible()
+  await expect(page.getByRole('alert').filter({ hasText: '“returnDay” is not recognised' })).toBeVisible()
   await expect(page.getByLabel('Full text')).toBeFocused()
 
   // Back to the starting words from the history.

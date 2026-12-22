@@ -18,7 +18,7 @@ const STATUSES = {
     pending_payment: ['Awaiting payment', 'neutral'],
     confirmed: ['To pack', 'attention'],
     packed: ['Packed', 'attention'],
-    shipped: ['Shipped', 'progress'],
+    shipped: ['Dispatched', 'progress'],
     out_for_delivery: ['Out for delivery', 'progress'],
     delivered: ['Delivered', 'positive'],
     cancelled: ['Cancelled', 'neutral'],

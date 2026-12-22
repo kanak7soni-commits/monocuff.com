@@ -254,7 +254,7 @@ export function codeProblem(standing: CodeStanding | null, now: Date): string | 
   if (!hasStarted(discount, now)) return `This code can be used from ${formatWeekdayDate(discount.startsAt!)}.`
   if (standing.totalLimit !== null && standing.uses >= standing.totalLimit) return 'This code has been fully redeemed and is no longer available.'
   if (standing.customerLimit !== null && standing.customerUses >= standing.customerLimit) return 'You have already used this code.'
-  if (discount.firstOrderOnly && standing.hasOrdered) return 'This code is for a first order only.'
+  if (discount.firstOrderOnly && standing.hasOrdered) return 'This code is valid on your first order only.'
   return null
 }
 
@@ -365,7 +365,7 @@ export function nextOffer(offers: readonly Discount[], lines: readonly DiscountL
       if (over === 0 || missing <= 0) continue
       const withMore = savingOf(offer, [...lines, { ...dearest, key: -1, quantity: missing }]).amount
       if (withMore <= savedNow) continue
-      if (rule.type === 'multibuy') return `Add ${missing} more to get ${discountLabel(offer)}.`
+      if (rule.type === 'multibuy') return `Add ${missing} more to get ${rule.percent}% off your ${offer.goods}.`
       return units < rule.quantity
         ? `Add ${missing} more to get ${labelInSentence(discountLabel(offer))}.`
         : `Add ${missing} more to use the offer again: ${labelInSentence(discountLabel(offer))}.`

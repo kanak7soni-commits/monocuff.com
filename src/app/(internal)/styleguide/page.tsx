@@ -238,7 +238,7 @@ export default function StyleguidePage() {
                   />
                 )}
               </Field>
-              <Field id="sg-mobile" label="Mobile number" hint="For delivery updates and the one-time delivery code">
+              <Field id="sg-mobile" label="Mobile number" hint="For delivery updates and your delivery code">
                 {(field) => (
                   <TextInput
                     {...field}
@@ -585,7 +585,7 @@ export default function StyleguidePage() {
             </PatternPaper>
             <div className={styles.emptyText}>
               <h3 className={styles.emptyTitle}>Your wishlist is empty</h3>
-              <p className={styles.secP}>Items you add to your wishlist will appear here. Sign in to access them on any device.</p>
+              <p className={styles.secP}>Explore our new arrivals, and add the items you like to your wishlist. Sign in to access them on any device.</p>
               <div className={styles.emptyActions}>
                 <Button href="#empty-state">Shop new arrivals</Button>
                 <Button variant="text" size="lg" href="#empty-state">

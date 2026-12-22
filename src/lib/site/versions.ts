@@ -38,7 +38,7 @@ function whenStandalone(date: Date, now: Date): string {
 
 /** The refusal when the version on screen is no longer the latest. */
 export function conflictMessage(by: string | null, at: Date, now: Date = new Date()): string {
-  const who = by ?? 'Someone'
+  const who = by ?? 'Another member of staff'
   return `${who} saved this ${whenPhrase(at, now)}. Open the latest version to see their changes.`
 }
 

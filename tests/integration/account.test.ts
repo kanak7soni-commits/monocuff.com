@@ -291,7 +291,7 @@ describe('guest order tracking', () => {
     expect(order.events.map((e) => e.label)).toEqual([
       'Order placed',
       'Packed',
-      'Shipped with Delhivery',
+      'Dispatched with Delhivery',
       'Left the sorting centre',
       'Arrived at the Mumbai hub',
     ])
@@ -413,7 +413,7 @@ describe('return requests', () => {
     expect((await getReturnable('SF-0371', sf0371Open))!.lines.find((l) => l.name === 'The Seersucker Shirt')).toMatchObject({ quantity: 1, inReturn: null })
 
     await signIn(KABIR)
-    expect(await requestReturn(request, sf0371Open)).toEqual({ ok: false, message: 'We could not find this order.' })
+    expect(await requestReturn(request, sf0371Open)).toEqual({ ok: false, message: 'We could not find this order. Please reload the page and try again.' })
     expect(await getReturnable('SF-0371', sf0371Open)).toBeNull()
   })
 

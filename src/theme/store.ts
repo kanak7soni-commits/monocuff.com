@@ -26,7 +26,7 @@ export const store = {
   wordmark: 'stitchford',
   /** For search engines and link previews when a page has no description of its own (at most 160 characters). */
   description:
-    'Shop men’s shirts in Oxford cotton, linen, poplin and denim. Free delivery on orders of ₹999 or more, free returns within 15 days and cash on delivery.',
+    'Shop men’s shirts in Oxford cotton, linen, poplin and denim. Free delivery on orders of ₹999 or more and free 15-day returns. Cash on delivery available.',
   /**
    * The browser tab's title on pages without one of their own is the name, then these words:
    * "Stitchford: men’s clothing".
@@ -143,7 +143,7 @@ export const store = {
   /** The phone menu's links under the categories (the sign-in, wishlist and Track an order rows come first). */
   menuLinks: [
     { label: 'Journal', href: '/journal' },
-    { label: 'Chat on WhatsApp', href: `https://wa.me/${PHONE.replace(/\D/g, '')}` },
+    { label: 'Chat with us on WhatsApp', href: `https://wa.me/${PHONE.replace(/\D/g, '')}` },
     { label: 'Contact us', href: '/help/contact' },
     { label: 'Returns & exchanges', href: '/help/returns' },
   ] satisfies NavItem[],
@@ -191,9 +191,9 @@ export const store = {
         ],
       },
     ],
-    acceptedPayments: ['UPI', 'RuPay', 'Visa', 'Mastercard', 'Amex', 'Net banking'],
+    acceptedPayments: ['UPI', 'RuPay', 'Visa', 'Mastercard', 'Amex', 'Net banking', 'Cash on delivery'],
     acceptedPaymentsSentence:
-      'We accept UPI, RuPay, Visa, Mastercard, American Express and net banking.',
+      'We accept UPI, RuPay, Visa, Mastercard, American Express and net banking. Cash on delivery is available on eligible orders.',
     regionLine: 'We deliver across India. Prices are in ₹ and include GST.',
   },
 } as const

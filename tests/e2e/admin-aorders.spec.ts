@@ -135,7 +135,7 @@ async function makeReturn(): Promise<{ order: Made; number: string }> {
   const order = await makeOrder({ status: 'delivered', slug: 'the-poplin-shirt', colour: 'Grey', size: 'S' })
   await db`insert into shipments (order_id, carrier, awb, delivery_code, events) values (${order.id}, 'Delhivery', ${`7731${String(Date.now()).slice(-7)}`}, '4821',
     ${db.json([
-      { at: new Date(Date.now() - 3 * 86_400_000).toISOString(), label: 'Shipped with Delhivery', location: 'Mumbai' },
+      { at: new Date(Date.now() - 3 * 86_400_000).toISOString(), label: 'Dispatched with Delhivery', location: 'Mumbai' },
       { at: new Date(Date.now() - 86_400_000).toISOString(), label: 'Delivered', location: 'Mumbai' },
     ])})`
   const [next] = await db<{ n: number }[]>`select nextval('return_number_seq')::int as n`
@@ -175,17 +175,17 @@ test.describe('orders in the office', () => {
     await expect(chips(neha)).toContainText('Packed')
 
     // Mark as shipped: the AWB is asked for, and a missing one is said beside the field.
-    await main(neha).getByRole('button', { name: 'Mark as shipped' }).click()
-    const ship = neha.getByRole('dialog', { name: 'Mark as shipped' })
+    await main(neha).getByRole('button', { name: 'Mark as dispatched' }).click()
+    const ship = neha.getByRole('dialog', { name: 'Mark as dispatched' })
     await expect(ship.getByLabel('Courier')).toHaveValue('Delhivery')
-    await ship.getByRole('button', { name: `Mark order ${order.number} as shipped` }).click()
+    await ship.getByRole('button', { name: `Mark order ${order.number} as dispatched` }).click()
     await expect(ship.getByLabel('AWB')).toBeFocused()
     await expect(ship.getByRole('alert').first()).toContainText('Enter the AWB')
     const awb = `7731${String(Date.now()).slice(-7)}`
     await ship.getByLabel('AWB').fill(awb)
-    await ship.getByRole('button', { name: `Mark order ${order.number} as shipped` }).click()
+    await ship.getByRole('button', { name: `Mark order ${order.number} as dispatched` }).click()
     await expect(ship).toBeHidden()
-    await expect(chips(neha)).toContainText('Shipped')
+    await expect(chips(neha)).toContainText('Dispatched')
     await expect(main(neha).getByText(awb).first()).toBeVisible()
     const dispatched = await latestMessage('ananya.rao@gmail.com', 'order-dispatched')
     expect(dispatched.body).toContain(`Your tracking number (AWB) is ${awb}.`)
@@ -196,7 +196,7 @@ test.describe('orders in the office', () => {
     await main(page).getByRole('textbox', { name: 'Order number' }).fill(order.number)
     await main(page).getByRole('textbox', { name: 'Mobile number' }).fill(ANANYA.typed)
     await main(page).getByRole('button', { name: 'Track order' }).click()
-    await expect(main(page).getByText(`Shipped with Delhivery, AWB ${awb}`)).toBeVisible()
+    await expect(main(page).getByText(`Dispatched with Delhivery, AWB ${awb}`)).toBeVisible()
 
     // Out for delivery, then delivered.
     await main(neha).getByRole('button', { name: 'Add tracking update' }).click()

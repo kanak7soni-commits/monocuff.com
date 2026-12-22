@@ -50,7 +50,7 @@ async function FabricsList() {
     <>
       <div className={styles.lead}>
         <p className={styles.note}>
-          A product’s fabric is chosen in <Link href="/admin/products">Products</Link>. A fabric with no products on sale keeps its page, without the product count and the “Used for” line.
+          A product’s fabric is chosen in <Link href="/admin/products">Products</Link>. A fabric with no products in the shop keeps its page, without the product count and the “Used for” line.
           {canEdit ? null : ' You can view fabrics. Only managers and owners can edit them.'}
         </p>
         {canEdit ? (
@@ -86,11 +86,11 @@ async function FabricsList() {
             { key: 'address', header: 'Web address', width: '24%', cell: (row) => <span className={styles.address}>/fabrics/{row.slug}</span> },
             {
               key: 'items',
-              header: 'Items on sale',
+              header: 'Products in the shop',
               width: '16%',
               cell: (row) => {
                 const closed = hiddenWith(row)
-                return closed ? <span className={styles.muted}>{hiddenFabricLine(closed)}</span> : countLabel(row.onSale, 'item')
+                return closed ? <span className={styles.muted}>{hiddenFabricLine(closed)}</span> : countLabel(row.onSale, 'product')
               },
             },
             ...(canEdit

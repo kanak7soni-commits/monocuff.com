@@ -40,7 +40,7 @@ export function BlockEditorDemo() {
   return (
     <AdminSection
       title="BlockEditor"
-      description="A page's or story's sections: open one to edit it, move it, remove it (with Undo), add a section from the menu, Add link, Insert a fact, Visibility, live checks under each section."
+      description="A page's or story's sections: open one to edit it, move it, remove it (with Undo), add a section from the menu, Add link, Insert from Settings, Visibility, live checks under each section."
     >
       <BlockEditor
         blocks={blocks}

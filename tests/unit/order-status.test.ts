@@ -67,8 +67,8 @@ describe('the tracking timeline for an order', () => {
   it('leads with the order being placed and shows packing and shipping ahead before dispatch', () => {
     const t = timelineFor({ ...base, status: 'confirmed', shipmentEvents: null })!
     expect(t.events).toEqual([{ at: placed.toISOString(), label: 'Order placed' }])
-    expect(t.upcoming).toEqual(['Packed', 'Shipped', 'Out for delivery', 'Delivered'])
-    expect(timelineFor({ ...base, status: 'packed', shipmentEvents: [] })!.upcoming).toEqual(['Shipped', 'Out for delivery', 'Delivered'])
+    expect(t.upcoming).toEqual(['Packed', 'Dispatched', 'Out for delivery', 'Delivered'])
+    expect(timelineFor({ ...base, status: 'packed', shipmentEvents: [] })!.upcoming).toEqual(['Dispatched', 'Out for delivery', 'Delivered'])
   })
 
   it('shows a packed order as packed, done, when it knows when it was packed', () => {
@@ -79,7 +79,7 @@ describe('the tracking timeline for an order', () => {
       { at: placed.toISOString(), label: 'Order placed' },
       { at: packedAt.toISOString(), label: 'Packed' },
     ])
-    expect(t.upcoming).toEqual(['Shipped', 'Out for delivery', 'Delivered'])
+    expect(t.upcoming).toEqual(['Dispatched', 'Out for delivery', 'Delivered'])
     // Only while it is packed: a confirmed order is not packed yet.
     expect(timelineFor({ ...base, status: 'confirmed', shipmentEvents: null, packedAt })!.events).toHaveLength(1)
   })
@@ -87,7 +87,7 @@ describe('the tracking timeline for an order', () => {
   it('uses the carrier’s scans once shipped, without repeating the order being placed', () => {
     const scans = [
       { at: placed.toISOString(), label: 'Order placed' },
-      { at: ist('2026-10-26T17:00:00').toISOString(), label: 'Shipped with Delhivery' },
+      { at: ist('2026-10-26T17:00:00').toISOString(), label: 'Dispatched with Delhivery' },
     ]
     const t = timelineFor({ ...base, status: 'shipped', shipmentEvents: scans })!
     expect(t.events).toEqual(scans)

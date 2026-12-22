@@ -23,7 +23,7 @@ const GROUPS: { title: string; note: string; colours: NamedColour[] }[] = [
   { title: 'Backgrounds', note: 'The page, panels, labels and drawings.', colours: ['oxford', 'oxford-deep', 'poplin', 'sky', 'marker-paper'] },
   { title: 'Text and borders', note: 'Text, buttons, field borders and divider lines.', colours: ['ink', 'graphite', 'pencil', 'rule'] },
   { title: 'Accents', note: 'The stripe at the top of the page, “In stock”, underlined words, sale prices and errors.', colours: ['madras-green', 'bengal-red'] },
-  { title: 'Footer and dark sections', note: 'Dark backgrounds, with the text, borders, stripe and focus outline on them.', colours: ['madras-green-deep', 'inv-text', 'inv-body', 'inv-muted', 'inv-small', 'inv-line', 'sprig', 'inv-hairline'] },
+  { title: 'Footer and dark sections', note: 'Dark backgrounds, with the text, borders and stripe on them.', colours: ['madras-green-deep', 'inv-text', 'inv-body', 'inv-muted', 'inv-small', 'inv-line', 'sprig', 'inv-hairline'] },
 ]
 
 export interface AppearanceEditorProps {
@@ -166,16 +166,16 @@ export function AppearanceEditor({ value: stored, version, book, history, readOn
                   </ul>
                 </>
               ) : (
-                <p className={styles.checkTitle}>All {report.length} colour pairs pass the contrast check.</p>
+                <p className={styles.checkTitle}>All {report.length} colour pairs are easy to read.</p>
               )}
             </div>
           </section>
 
           <section aria-labelledby={`${formId}-face`} className={styles.section}>
             <h2 id={`${formId}-face`} className={styles.title}>
-              Heading typeface
+              Heading font
             </h2>
-            <p className={styles.text}>Used for headings, product names and the journal. Prices and all other text keep their own typeface.</p>
+            <p className={styles.text}>Used for headings, product names and the journal. Prices and all other text keep their own font.</p>
             <div role="radiogroup" aria-labelledby={`${formId}-face`} className={styles.faces}>
               {HOUSE_FACES.map((face) => (
                 <label key={face.key} className={styles.face} data-checked={value.houseFace === face.key ? true : undefined}>
@@ -197,7 +197,7 @@ export function AppearanceEditor({ value: stored, version, book, history, readOn
             <p className={styles.text}>
               {drawn
                 ? 'The shop uses its standard wordmark, which has fixed spacing. The setting below applies only if you enter your own wordmark in Store details.'
-                : 'Your wordmark is shown in the heading typeface, with the letter spacing below.'}
+                : 'Your wordmark is shown in the heading font, with the letter spacing below.'}
             </p>
             <label htmlFor={`${formId}-tracking`} className={styles.label}>
               Letter spacing

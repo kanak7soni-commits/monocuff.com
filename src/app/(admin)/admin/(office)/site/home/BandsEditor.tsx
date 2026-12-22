@@ -154,7 +154,7 @@ export function BandsEditor({ value: stored, version, state, hasDraft, facts, pa
               <Part
                 id={`${uid}services-band`}
                 title="Services"
-                hint="Delivery, returns and size assistance, near the foot of the home page. Insert amounts and days as facts so that they follow Settings, Policies; {{deliveryCharges}} states the full delivery charge."
+                hint="Delivery, returns and size assistance, near the foot of the home page. Insert amounts and days from Settings, so that they stay up to date."
               >
                 <WordsField id={`${uid}services-title`} name="services.title" label="Title" value={band.title} onChange={(title) => services({ title })} error={errors['services.title']} max={40} />
                 <fieldset className={styles.sentence}>

@@ -8,17 +8,17 @@ import { Select } from '@/ui/Select'
 
 /** Asks why a review is not published: only what breaks the guidelines, never a low rating. */
 export function RejectReview({ hidden, published }: { hidden: Record<string, string>; published: boolean }) {
-  const label = published ? 'Remove from website' : 'Do not publish'
+  const label = published ? 'Remove from the shop' : 'Do not publish'
   return (
     <FormDialog
-      title={published ? 'Remove this review from the website?' : 'Do not publish this review?'}
+      title={published ? 'Remove this review from the shop?' : 'Do not publish this review?'}
       confirmLabel={label}
       pendingLabel="Saving"
       trigger={{ label, variant: 'secondary' }}
       hidden={hidden}
       action={rejectReviewAction}
       fieldNames={['reason']}
-      intro="The customer can see the reason in their account, change the review and submit it again. A low rating or an unfavourable opinion is not a reason."
+      intro="The customer can see the reason in their account, change the review and submit it again. Please do not refuse a review because of a low rating or an unfavourable opinion."
     >
       {({ errors, pending }) => (
         <Field id="review-reason" label="Reason" error={errors.reason}>

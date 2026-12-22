@@ -166,11 +166,11 @@ export function checkCopy(fields: readonly CopyField[], ctx: CopyContext): CopyR
     const raw = field.text ?? ''
     const unknown = unknownFacts(raw)
     if (unknown.length) {
-      problem(field.path, `${unknown.map((name) => `“${name}”`).join(' and ')} ${unknown.length === 1 ? 'is not a fact' : 'are not facts'}. Choose facts from the facts menu.`)
+      problem(field.path, `${unknown.map((name) => `“${name}”`).join(' and ')} ${unknown.length === 1 ? 'is' : 'are'} not recognised. To add a detail such as the return window, use Insert from Settings.`)
       continue
     }
     if (strayBraces(raw)) {
-      problem(field.path, 'Remove the curly brackets, or choose a fact from the facts menu.')
+      problem(field.path, 'Remove the curly brackets, or use Insert from Settings.')
       continue
     }
     const express = ctx.expressOn === false ? expressFactsIn(raw) : []
@@ -212,7 +212,7 @@ export function checkCopy(fields: readonly CopyField[], ctx: CopyContext): CopyR
       case 'meta':
       case 'text': {
         if (field.kind === 'meta' && text.length > META_MAX) {
-          problem(field.path, `Keep the description for search engines to ${META_MAX} characters, including the values of any facts (currently ${text.length}).`)
+          problem(field.path, `Keep the description for search engines to ${META_MAX} characters, including details inserted from Settings (currently ${text.length}).`)
         }
         if (field.links) {
           const written = linksIn(raw).map((link) => ({ link, message: addressFactsProblem(link.href) }))

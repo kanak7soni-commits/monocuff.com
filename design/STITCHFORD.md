@@ -565,10 +565,9 @@ editorial photographs, sample reviews, sample offer and code, carrier.
   placed as a guest; the return of a shirt received in an exchange, within the window from the first
   delivery (the help page asks the customer to call or message customer care); refunding the fees
   of a late standard order.
-- **Words written as plain words, not facts:** the price range on About (₹699 to ₹1,199), the
-  free-delivery amount and the return days in the store's description (₹999, 15 days), and the
-  catalogue's facts the journal's fabric guide repeats (the weights and the 55 to 45 blend). Change
-  them with the range and the policies. The room a shirt gives (5 to 9 cm, a Cuban collar
+- **Words written as plain words, not facts:** the free-delivery amount and the return days in the
+  store's description (₹999, 15 days), and the catalogue's facts the journal's fabric guide repeats
+  (the weights and the 55 to 45 blend). Change them with the range and the policies. The room a shirt gives (5 to 9 cm, a Cuban collar
   shirt 9 to 13 cm, in every size) in the help page's size guide, the fit guide and each product's
   size note follows the starting chart and the catalogue's measurements: change them with the chart.
 

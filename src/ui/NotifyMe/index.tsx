@@ -25,6 +25,8 @@ export interface NotifyMeProps {
  */
 export function NotifyMe({ variantId, size, autoFocus = false, className }: NotifyMeProps) {
   const id = useId()
+  const item = size === 'One size' ? 'this item' : `size ${size}`
+  const soldOut = size === 'One size' ? 'This item is sold out.' : `Size ${size} is sold out.`
   const inputRef = useRef<HTMLInputElement>(null)
   const doneRef = useRef<HTMLParagraphElement>(null)
   const [contact, setContact] = useState('')
@@ -60,8 +62,8 @@ export function NotifyMe({ variantId, size, autoFocus = false, className }: Noti
       }
       setDone(
         value.includes('@')
-          ? `Thank you. We will email you when size ${size} is back in stock.`
-          : `Thank you. We will send you an SMS when size ${size} is back in stock.`,
+          ? `Thank you. We will email you when ${item} is back in stock.`
+          : `Thank you. We will send you an SMS when ${item} is back in stock.`,
       )
     } catch {
       setError('We could not save your request. Please try again.')
@@ -82,8 +84,8 @@ export function NotifyMe({ variantId, size, autoFocus = false, className }: Noti
     <div role="group" aria-labelledby={introId} className={className ? `${styles.notify} ${className}` : styles.notify}>
       <p id={introId} className={styles.intro}>
         {done
-          ? `Size ${size} is sold out.`
-          : `Size ${size} is sold out. Enter your email address or mobile number and we will notify you when it is back in stock.`}
+          ? soldOut
+          : `${soldOut} Enter your email address or mobile number and we will notify you when it is back in stock.`}
       </p>
       {done ? null : (
         <Field

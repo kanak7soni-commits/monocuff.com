@@ -1,11 +1,11 @@
 /**
  * The About pages: /about and /credits. About is the company page, in the professional voice
- * (design/brand/voice.md, STITCHFORD.md §2.5): who Stitchford is, its range and prices, how it
+ * (design/brand/voice.md, STITCHFORD.md §2.5): who Stitchford is, its range, how it
  * chooses fabrics, fit and sizing, delivery and returns (facts from the settings), made in India and
  * the company's details. It says what the shop offers, never what it leaves out, and stays true when
  * another product joins the range: what holds for shirts alone says "our shirts". It names no city of
- * making, no workshop and no founders, as none is known yet (DESIGN.md §16). The price range is
- * written as words, not a fact: change it here, or in the office, if the prices move outside it.
+ * making, no workshop and no founders, as none is known yet (DESIGN.md §16), and quotes no prices:
+ * they are on the products.
  * Stitchford has no atelier to visit and offers no fittings, alterations or repairs, and has no
  * careers page (STITCHFORD.md §8): their pages are gone, and an old address of one answers 404.
  */
@@ -76,7 +76,7 @@ export function housePagesWith(f: FactValues): ContentPage[] {
       },
       {
         type: 'p',
-        text: 'Choose from plain colours, stripes and pinstripes, in sizes S to 3XL. Our shirts are priced from ₹699 to ₹1,199, including GST.',
+        text: 'Choose from plain colours, stripes and pinstripes, in sizes S to 3XL.',
       },
 
       { type: 'h2', text: 'Our fabrics', id: 'fabrics' },
@@ -109,7 +109,7 @@ export function housePagesWith(f: FactValues): ContentPage[] {
       { type: 'h2', text: 'Delivery and returns', id: 'service' },
       {
         type: 'p',
-        text: `Standard delivery is ${f.deliveryCharges}. Orders are dispatched on the next working day. You can pay by UPI, credit or debit card, net banking or cash on delivery.`,
+        text: `Standard delivery is ${f.deliveryCharges}. Orders are dispatched on the next working day. You can pay by UPI, credit or debit card, or net banking. ${f.cashOnDelivery}.`,
       },
       {
         type: 'p',

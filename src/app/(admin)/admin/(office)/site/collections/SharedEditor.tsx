@@ -155,7 +155,7 @@ export function SharedEditor(props: SharedEditorProps) {
               </div>
               <WordsField id={`${uid}empty-new`} name="empty.newIn" label="New in message" value={empty.newIn} onChange={(newIn) => setEmpty({ newIn })} error={errors['empty.newIn']} max={160} />
               <div className={styles.pair}>
-                <WordsField id={`${uid}empty-sale-title`} name="empty.saleTitle" label="Sale heading" hint="Shown when no products are on sale." value={empty.saleTitle} onChange={(saleTitle) => setEmpty({ saleTitle })} error={errors['empty.saleTitle']} max={60} />
+                <WordsField id={`${uid}empty-sale-title`} name="empty.saleTitle" label="Sale heading" hint="Shown when the Sale collection has no products." value={empty.saleTitle} onChange={(saleTitle) => setEmpty({ saleTitle })} error={errors['empty.saleTitle']} max={60} />
                 <WordsField id={`${uid}empty-sale`} name="empty.sale" label="Sale message" value={empty.sale} onChange={(sale) => setEmpty({ sale })} error={errors['empty.sale']} max={160} />
               </div>
             </Part>

@@ -34,7 +34,7 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
     { type: 'h2', text: 'Shirt sizes', id: 'shirts' },
     {
       type: 'p',
-      text: 'The Indian size is the chest measurement in inches, so M (40) fits a 40 inch chest. To find your size, look for your chest measurement in the Fits chest column. The other columns give the measurements of the shirt: the chest all the way round, the length from the collar seam at the back to the hem, the shoulder from seam to seam, and the full sleeve from the shoulder seam to the end of the cuff.',
+      text: 'The Indian size is the chest measurement in inches, so M (40) fits a 40-inch chest. To find your size, look for your chest measurement in the “Fits chest” column. The other columns give the measurements of the shirt: the chest all the way round, the length from the collar seam at the back to the hem, the shoulder from seam to seam, and the full sleeve from the shoulder seam to the end of the cuff.',
     },
     { type: 'sizeChart', chart: 'shirts', unit: 'cm' },
     { type: 'sizeChart', chart: 'shirts', unit: 'in' },
@@ -65,7 +65,7 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
     },
     {
       type: 'p',
-      text: 'Chest: measure around the fullest part of your chest, under your arms and across your shoulder blades, keeping the tape level. Then find this measurement in the Fits chest column of the chart.',
+      text: 'Chest: measure around the fullest part of your chest, under your arms and across your shoulder blades, keeping the tape level. Then find this measurement in the “Fits chest” column of the chart.',
     },
     { type: 'h3', text: 'Measuring a shirt you own', id: 'garment' },
     {
@@ -178,7 +178,7 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
       { type: 'h2', text: 'Where we deliver', id: 'where' },
       {
         type: 'p',
-        text: `We currently deliver within India only. Delivery to the North East, Jammu and Kashmir, Ladakh, the Andaman and Nicobar Islands and Lakshadweep may take up to ${f.standardDaysRemote} working days. If ${f.carrier} cannot deliver to your address, we will notify you and refund your order in full.`,
+        text: `We currently deliver within India only. If ${f.carrier} cannot deliver to your address, we will notify you and refund your order in full.`,
       },
     ],
   }
@@ -193,7 +193,7 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
     description: `Free returns and size exchanges within ${f.returnDays} days of delivery, with doorstep pickup. Refunds are made to your original payment method.`,
     intro: `You can return an item, or exchange it for another size, within ${f.returnDays} days of delivery. Both are free, with doorstep pickup.`,
     blocks: [
-      { type: 'h2', text: 'How to return or exchange', id: 'how' },
+      { type: 'h2', text: 'Returning or exchanging an item', id: 'how' },
       {
         type: 'list',
         ordered: true,
@@ -251,7 +251,7 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
       },
       {
         type: 'p',
-        text: 'We refund the amount you paid for the items you return. Delivery charges and cash on delivery fees are not refunded on a return, unless the item is faulty or not what you ordered. If an order is cancelled before it is dispatched, we refund the full amount you paid, including any delivery charge.',
+        text: 'We refund the amount you paid for the items you return. Delivery charges and cash on delivery fees are not refunded on a return, unless the item is damaged, faulty, not as described or not what you ordered, or the order arrived late for a reason within our control. If an order is cancelled before it is dispatched, we refund the full amount you paid, including any delivery charge.',
       },
 
       { type: 'h2', text: 'If pickup is not available', id: 'self-ship' },
@@ -273,7 +273,7 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
       { type: 'h2', text: 'Returning a gift', id: 'gifts' },
       {
         type: 'p',
-        text: 'If you received an item as a gift, we can exchange it for another size. Refunds are made to the original payment method of the person who placed the order.',
+        text: `If you received an item as a gift and would like another size, please call or message customer care with the order number within ${f.returnDays} days of delivery, and we will arrange the exchange. Refunds are made to the original payment method of the person who placed the order.`,
       },
     ],
   }
@@ -361,7 +361,7 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
           {
             question: 'How do I find my size?',
             answer:
-              'Measure around the fullest part of your chest and compare the measurement with our [size guide](/help/size-guide). The number given with each size is the chest measurement in inches, so M (40) fits a 40 inch chest. If you are between sizes, choose the larger size. For a closer fit in our relaxed Cuban collar shirts, choose one size down. The garment measurements are listed on every product page.',
+              'Measure around the fullest part of your chest and compare the measurement with our [size guide](/help/size-guide). The number given with each size is the chest measurement in inches, so M (40) fits a 40-inch chest. If you are between sizes, choose the larger size. For a closer fit in our relaxed Cuban collar shirts, choose one size down. The garment measurements are listed on every product page.',
           },
           {
             question: 'What if an item does not fit?',

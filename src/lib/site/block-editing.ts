@@ -21,7 +21,7 @@ export interface BlockKind {
 
 /** The menu's sections, in the order offered. */
 export const BLOCK_KINDS: readonly BlockKind[] = [
-  { type: 'p', label: BLOCK_LABELS.p, description: 'Text, with links and facts.' },
+  { type: 'p', label: BLOCK_LABELS.p, description: 'Text, with links and details from Settings.' },
   { type: 'h2', label: BLOCK_LABELS.h2, description: 'Starts a new section, listed under On this page.' },
   { type: 'h3', label: BLOCK_LABELS.h3, description: 'A heading within a section.' },
   { type: 'list', label: BLOCK_LABELS.list, description: 'Bulleted or numbered points.' },

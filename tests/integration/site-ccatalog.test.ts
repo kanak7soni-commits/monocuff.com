@@ -510,10 +510,10 @@ describe('the appearance', () => {
     expect((await readDocument('settings.appearance')).info.version).toBe(before.info.version)
   })
 
-  it('limits the house typeface to the five faces, and the wordmark’s spacing to a sensible range', async () => {
+  it('limits the heading font to the five faces, and the wordmark’s spacing to a sensible range', async () => {
     const before = await readDocument('settings.appearance')
     const face = await save({ ...before.value, houseFace: 'comic-sans' as never })
-    expect(face).toMatchObject({ ok: false, fieldErrors: { houseFace: 'Choose a heading typeface.' } })
+    expect(face).toMatchObject({ ok: false, fieldErrors: { houseFace: 'Choose a heading font.' } })
     const spacing = await save({ ...before.value, wordmarkTracking: 2 })
     expect(errorsOf(spacing).wordmarkTracking).toBe('Choose a letter spacing of 0.6 at most.')
   })

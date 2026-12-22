@@ -306,10 +306,10 @@ async function StatusPanel({ view, mobile }: { view: AccountOrder; mobile: strin
             {view.headline}
           </h2>
           {view.status === 'cancelled' ? (
-            <p>This order has been cancelled. If you have any questions, please contact customer care.</p>
+            <p>This order has been cancelled. Any payment made will be refunded to your original payment method within {settings.policies.promises.refundWindow}. If you have any questions, please contact customer care.</p>
           ) : view.carrier && view.awb ? (
             <p>
-              {view.status === 'delivered' ? 'Delivered by' : view.status === 'out_for_delivery' ? 'Out for delivery with' : 'Shipped with'}{' '}
+              {view.status === 'delivered' ? 'Delivered by' : view.status === 'out_for_delivery' ? 'Out for delivery with' : 'Dispatched with'}{' '}
               {view.carrier}, AWB <span className="num">{view.awb}</span>
             </p>
           ) : view.status === 'delivered' ? null : (
@@ -333,7 +333,7 @@ async function StatusPanel({ view, mobile }: { view: AccountOrder; mobile: strin
                 </>
               ) : (
                 <>
-                  On the day of delivery, we will send a one-time code to <span className="num">{mobile}</span>. Please share it with the courier to
+                  On the day of delivery, we will send a delivery code to <span className="num">{mobile}</span>. Please share it with the courier to
                   receive your parcel.
                 </>
               )}
@@ -384,7 +384,7 @@ function ReturnsBlock({ view }: { view: AccountOrder }) {
   if (view.returnsOpen) {
     return <p className={styles.body}>All items in this order have been returned or have a return in progress.</p>
   }
-  return <p className={styles.body}>The return window closed on {formatWeekdayDate(view.returnsCloseOn!)}.</p>
+  return <p className={styles.body}>The return window closed on {formatWeekdayDate(view.returnsCloseOn!)}. If an item has a manufacturing defect, please contact customer care.</p>
 }
 
 function HeadingPlaceholder() {

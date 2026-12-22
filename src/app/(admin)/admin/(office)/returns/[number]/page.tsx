@@ -272,7 +272,7 @@ async function ReturnOffice({ params }: { params: Params }) {
                   ),
                 },
                 { label: 'Customer', value: order.customer, hint: order.email },
-                { label: 'Returns until', value: order.returnUntil ? formatWeekdayDate(order.returnUntil) : null },
+                { label: 'Last day for returns', value: order.returnUntil ? formatWeekdayDate(order.returnUntil) : null },
               ]}
             />
           </AdminSection>
@@ -346,7 +346,7 @@ function ReturnActions({ detail, role }: { detail: ReturnDetail; role: StaffRole
               ]}
             >
               <p>
-                This refund was recorded {inSentence(formatStamp(waiting.createdAt, new Date()))}, but the payment provider did not respond. The refund will be paid to{' '}
+                This refund was recorded {inSentence(formatStamp(waiting.createdAt, new Date()))}, but the payment provider did not confirm it. The refund will be paid to{' '}
                 {order.refundsTo} through the payment provider. The return is then marked as refunded, and the customer is notified of the amount and when to expect it.
               </p>
             </ConfirmDialog>
@@ -359,7 +359,7 @@ function ReturnActions({ detail, role }: { detail: ReturnDetail; role: StaffRole
               action={refundReturnAction}
               amount={Math.min(ret.refundAmount, money.refundable)}
               max={Math.min(ret.refundAmount, money.refundable)}
-              maxNote="This is the value of the items returned for a refund, excluding delivery and cash on delivery fees. If an item was faulty or incorrect, also refund the fees with Issue refund on the order. If an item was returned damaged, refund less and give the reason in the note."
+              maxNote="This is the value of the items to refund, excluding fees. If an item was faulty or incorrect, also refund the fees with Issue refund on the order. If an item was returned damaged, refund less and give the reason in the note."
               paidBy={order.paymentMethod}
               original={`${capitalise(order.refundsTo)}, through the payment provider`}
               intro="The refund is processed immediately. The return is marked as refunded, and the customer is notified of the amount, where it will be paid and when to expect it."

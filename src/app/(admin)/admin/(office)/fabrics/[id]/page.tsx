@@ -67,7 +67,7 @@ async function Screen({ params }: { params: Promise<{ id: string }> }) {
         ) : (
           <p className={styles.note}>No products in {fabric.name} yet. A product’s fabric is chosen in <Link href="/admin/products">Products</Link>.</p>
         )}
-        <p className={styles.muted}>{countLabel(fabric.onSale, 'item')} on sale.</p>
+        <p className={styles.muted}>{countLabel(fabric.onSale, 'product')} in the shop.</p>
       </AdminSection>
 
       {canEdit ? (

@@ -156,7 +156,7 @@ describe('what the returns pages promise to pay back', () => {
 
   it('gives the delivery charge and the cash on delivery fee back for a faulty item, as the return page says', () => {
     expect(words).toMatch(/refund you in full, including any delivery charge and cash on delivery fee/)
-    expect(words).toMatch(/not refunded on a return, unless (the|an) item is faulty or not what you ordered/)
+    expect(words).toMatch(/not refunded on a return, unless (the|an) item is damaged, faulty, not as described or not what you ordered/)
   })
 })
 

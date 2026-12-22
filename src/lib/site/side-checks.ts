@@ -33,7 +33,7 @@ export const STATE_LABELS: Record<ShopState, string> = {
 
 const PAIRED = /\bwomen and men\b|\bwomen[’']s and men[’']s\b|\bwomen or men\b|\bfor both\b/i
 
-export const PAIRED_NOTE = 'This may be incorrect when only one department is shown. Use {{sidesPhrase}} or {{clothingPhrase}}, or choose when it shows.'
+export const PAIRED_NOTE = 'The shop sells men’s clothing, so this may be incorrect. Please write “men” or “men’s clothing” instead.'
 
 /** The states both conditions allow (an item inside a section shows only where the section does). */
 function within(outer: readonly ShopState[] | undefined, inner: readonly ShopState[] | undefined): ShopState[] {

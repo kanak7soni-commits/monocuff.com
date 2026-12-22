@@ -249,7 +249,7 @@ async function Confirmation({ order }: { order: OrderView }) {
                   2
                 </span>
                 <span className={styles.stepText}>
-                  <span className={styles.stepTitle}>Track your delivery</span>
+                  <span className={styles.stepTitle}>Track your order</span>
                   <span className={styles.stepBody}>
                     We will send your tracking number {order.whatsappUpdates ? 'on WhatsApp and by email' : 'by SMS and email'} as soon as{' '}
                     {settings.delivery.carrier} collects your parcel.
@@ -263,7 +263,7 @@ async function Confirmation({ order }: { order: OrderView }) {
                 <span className={styles.stepText}>
                   <span className={styles.stepTitle}>Share the delivery code with the courier</span>
                   <span className={styles.stepBody}>
-                    On the day of delivery, we will send a one-time code to <span className="num">{mobile}</span>. Please share it with the
+                    We will send a delivery code to <span className="num">{mobile}</span> when your order is dispatched. Please share it with the
                     courier{isCod ? ` and pay ${formatINR(order.total)} in cash` : ''} to receive your parcel.
                   </span>
                 </span>

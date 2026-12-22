@@ -221,10 +221,10 @@ export type PoliciesSettings = z.output<typeof policiesSettingsSchema>
 
 const prefixes = (what: string, min: number) =>
   z
-    .array(z.string().trim().regex(/^\d{2,6}$/, 'Enter each PIN code prefix as 2 to 6 digits.'))
-    .min(min, `Enter at least ${min} PIN code prefix for ${what}.`)
-    .max(80, `Enter up to 80 PIN code prefixes for ${what}.`)
-    .refine((values) => new Set(values).size === values.length, 'Enter each PIN code prefix only once.')
+    .array(z.string().trim().regex(/^\d{2,6}$/, 'Enter only the first 2 to 6 digits of each PIN code.'))
+    .min(min, `Enter the first digits of at least one PIN code for ${what}.`)
+    .max(80, `Enter up to 80 entries for ${what}.`)
+    .refine((values) => new Set(values).size === values.length, 'Each entry must be different.')
 
 export const deliverySettingsSchema = z
   .object({
@@ -352,7 +352,7 @@ export const appearanceSettingsSchema = z.object({
   /** Each named colour as #rrggbb. A colour left out keeps tokens.css's value. */
   colours: z.partialRecord(z.enum(NAMED_COLOURS), hexSchema),
   /** The house typeface, a key of HOUSE_FACES in src/theme/faces.ts. */
-  houseFace: z.enum(HOUSE_FACE_KEYS, { error: 'Choose a heading typeface.' }),
+  houseFace: z.enum(HOUSE_FACE_KEYS, { error: 'Choose a heading font.' }),
   /** The wordmark's letter spacing in em (0.34 in tokens.css). Null keeps tokens.css's. */
   wordmarkTracking: z.number().min(0, 'Choose a letter spacing of 0 or more.').max(0.6, 'Choose a letter spacing of 0.6 at most.').nullable(),
 })

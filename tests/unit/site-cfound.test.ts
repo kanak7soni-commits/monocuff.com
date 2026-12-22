@@ -257,7 +257,7 @@ describe('facts', () => {
     // The telephone is written once in store.ts; its call and WhatsApp links follow it.
     expect(startingFacts.phoneLink).toBe(`[${store.clientServices.phone}](tel:+912269000418)`)
     expect(startingFacts.whatsappHref).toBe('https://wa.me/912269000418')
-    expect(store.menuLinks.find((l) => l.label === 'Chat on WhatsApp')!.href).toBe(whatsappHref(store.clientServices.phone))
+    expect(store.menuLinks.find((l) => l.label === 'Chat with us on WhatsApp')!.href).toBe(whatsappHref(store.clientServices.phone))
     expect(startingFacts.homeState).toBe('Maharashtra')
     expect(startingFacts.standardTimes).toBe('3 working days to Mumbai, Delhi NCR, Bengaluru and the rest of Maharashtra, 5 to the rest of India')
   })
@@ -301,10 +301,10 @@ describe('facts', () => {
   })
 
   it('are refused where they cannot be used, or when they do not exist', () => {
-    expect(factProblems({ name: 'Shop {{name}}' }, { allowed: false })).toEqual([{ path: 'name', message: 'Facts cannot be used in this field. Enter the text itself.' }])
+    expect(factProblems({ name: 'Shop {{name}}' }, { allowed: false })).toEqual([{ path: 'name', message: 'Details from Settings cannot be inserted in this field. Enter the text itself.' }])
     expect(factProblems({ lines: ['ok', 'within {{retrunDays}} days'] }, { allowed: true })[0]).toEqual({
       path: 'lines.1',
-      message: '“retrunDays” is not a fact. Choose facts from the facts menu.',
+      message: '“retrunDays” is not recognised. To add a detail such as the return window, use Insert from Settings.',
     })
     expect(stringsIn({ a: { b: ['x', 'y'] } }).map((s) => s.path)).toEqual(['a.b.0', 'a.b.1'])
   })
@@ -377,7 +377,7 @@ describe('the copy checks', () => {
     )
     const errors = problemsByField(refused)
     expect(Object.keys(errors).sort()).toEqual(['a', 'b', 'c', 'd', 'e', 'g'])
-    expect(errors.a).toBe('“Season” cannot be part of an address, because a later change to it would change where the link goes. Enter the address in full, or use the Telephone address or WhatsApp address fact.')
+    expect(errors.a).toBe('“Season” cannot be part of an address. Enter the address in full, or insert “Telephone link address” or “WhatsApp link address” from Settings.')
     expect(errors.c).toBe('“Email address” can only be used in an address directly after mailto:, for example mailto:{{email}}.')
     expect(errors.e).toMatch(/^The link “about us”: “season” cannot be part of an address/i)
 
@@ -434,7 +434,7 @@ describe('the copy checks', () => {
     const result = checkValue(definition.schema, value, { copy: definition.copy, factsAllowed: definition.facts, context: { ...ctx, sitePaths } })
     expect(result.ok).toBe(false)
     if (result.ok) return
-    expect(result.problems['shortText']).toMatch(/“returnDayz” is not a fact/)
+    expect(result.problems['shortText']).toMatch(/“returnDayz” is not recognised/)
     expect(result.problems['link.href']).toMatch(/no page at \/help\/retruns/)
     expect(result.notes.map((n) => n.path)).toContain('text')
   })

@@ -48,7 +48,7 @@ function typed(e164: string): string {
 const FIELD_ORDER: (keyof FormValue)[] = ['fullName', 'mobile', 'pin', 'line1', 'line2', 'landmark', 'city', 'stateCode']
 
 /**
- * Saved addresses: each with Edit, Delete (asked once more in place) and Make default; "Add an
+ * Saved addresses: each with Edit, Delete (asked once more in place) and Set as default; "Add an
  * address" opens the form under the list. The PIN code fills in the city and state.
  */
 export function AddressBook({
@@ -233,9 +233,9 @@ export function AddressBook({
                           className={styles.textButton}
                           onClick={() => run(a.id, 'default')}
                           aria-disabled={busy === a.id || undefined}
-                          aria-label={`Make the address for ${a.fullName}, ${a.line1}, your default address`}
+                          aria-label={`Set as default: the address for ${a.fullName}, ${a.line1}`}
                         >
-                          Make default
+                          Set as default
                         </button>
                       )}
                     </div>
@@ -400,7 +400,7 @@ function AddressForm({
       <Field id={`${prefix}-name`} label="Full name" error={errors.fullName}>
         {(p) => <TextInput {...p} value={value.fullName} onChange={(e) => patch({ fullName: e.currentTarget.value })} autoComplete="shipping name" maxLength={80} />}
       </Field>
-      <Field id={`${prefix}-mobile`} label="Mobile number" error={errors.mobile} hint="For delivery updates and your one-time delivery code">
+      <Field id={`${prefix}-mobile`} label="Mobile number" error={errors.mobile} hint="For delivery updates and your delivery code">
         {(p) => (
           <TextInput
             {...p}

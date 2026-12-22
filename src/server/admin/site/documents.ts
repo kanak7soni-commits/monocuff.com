@@ -226,7 +226,7 @@ export async function restoreDocument(actor: Actor, key: DocumentKey, revisionId
   if (!revision) return refused('This version could not be found. Please reload the page.')
   const verdict = await checkForSave(definition.schema, revision.snapshot, { copy: definition.copy, factsAllowed: definition.facts })
   if (!verdict.ok) {
-    return { ...verdict, message: 'This version cannot be restored because it no longer passes the checks. For example, a page it links to may have been removed.' }
+    return { ...verdict, message: 'This version cannot be restored because part of it is out of date, for example a link to a page that has been removed. Please choose another version, or edit the current one.' }
   }
   const refusal = documentRefusal(key, verdict.value)
   if (refusal) return { ...refusal, message: `This version cannot be restored. ${refusal.message.replace(/ Your changes have not been saved\.$/, '')} The shop has not changed.` }

@@ -119,7 +119,7 @@ These are standard terms written so that the site reads as finished. Each one is
 - WhatsApp updates and the newsletter are consent-based (opt-in, never pre-ticked).
 
 **House, home and journal**
-- About names no city of making, no workshop and no founders: none is known (DESIGN.md §16). It states the price range (₹699 to ₹1,199) as words, not a fact: change it with the range.
+- About names no city of making, no workshop and no founders: none is known (DESIGN.md §16). It quotes no prices: they are on the products.
 - The three facts under "Why choose Stitchford" are true of the whole starting catalogue (cotton and linen, one size chart, made in India). The green thread on the clothes is not mentioned until production does it (STITCHFORD.md §2.6).
 - The journal's fabric guide repeats the catalogue's weights (140, 110 and 150 g per square metre) and the blend of 55% linen and 45% cotton; change it with the catalogue.
 - Delivery times by zone come from `store.delivery.standardDays` (3, 3, 5 and 7 working days).

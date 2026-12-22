@@ -21,10 +21,12 @@ import {
   nextReturnStep,
   normaliseAwb,
   orderNumberFromSearch,
+  orderStands,
   refundBackTo,
   refundReasonLabel,
   refundReasonsFor,
   returnNumberFromSearch,
+  returnStands,
 } from '@/lib/admin-orders'
 import {
   addWorkingDays,
@@ -48,6 +50,17 @@ import { formatWeekdayDate } from '@/lib/dates'
 vi.mock('@/app/actions/returns', () => ({ requestReturnAction: vi.fn(async () => ({ ok: false, message: '' })) }))
 
 describe('the order of an order’s steps', () => {
+  it('says where an order or a return stands in a sentence, never as a chip’s label', () => {
+    const order = (status: Parameters<typeof orderStands>[0]) => `Order SF-0421 ${orderStands(status)}, so it cannot be packed.`
+    expect(order('delivered')).toBe('Order SF-0421 has been delivered, so it cannot be packed.')
+    expect(order('shipped')).toBe('Order SF-0421 has been dispatched, so it cannot be packed.')
+    expect(order('pending_payment')).toBe('Order SF-0421 is awaiting payment, so it cannot be packed.')
+    expect(orderStands('confirmed')).toBe('has not been packed yet')
+    expect(orderStands('packed')).toBe('has not been dispatched yet')
+    expect(`Return RT-0121 ${returnStands('picked_up')}, so it can no longer be cancelled.`).toBe('Return RT-0121 has been picked up, so it can no longer be cancelled.')
+    expect(returnStands('requested')).toBe('has not been picked up yet')
+  })
+
   it('offers the next step by status, and cancelling only before the courier has it', () => {
     expect(nextOrderStep('confirmed')).toBe('pack')
     expect(nextOrderStep('packed')).toBe('ship')
@@ -194,10 +207,10 @@ describe('a return and the order’s fees', () => {
   })
 
   it('tells the customer the fees stay paid unless the fault is ours, and that they come back when it is', () => {
-    expect(returnFeesNote(both, [])).toBe('The ₹79 delivery charge and the ₹49 cash on delivery fee are not refunded on a return, unless an item is faulty or not what you ordered.')
+    expect(returnFeesNote(both, [])).toBe('The ₹79 delivery charge and the ₹49 cash on delivery fee are not refunded on a return, unless an item is damaged, faulty, not as described or not what you ordered.')
     expect(returnFeesNote(both, ['Too big', 'Changed my mind'])).toBe(returnFeesNote(both, []))
-    expect(returnFeesNote({ delivery: 79_00, cod: 0 }, ['Too small'])).toBe('The ₹79 delivery charge is not refunded on a return, unless an item is faulty or not what you ordered.')
-    expect(returnFeesNote({ delivery: 0, cod: 49_00 }, [''])).toBe('The ₹49 cash on delivery fee is not refunded on a return, unless an item is faulty or not what you ordered.')
+    expect(returnFeesNote({ delivery: 79_00, cod: 0 }, ['Too small'])).toBe('The ₹79 delivery charge is not refunded on a return, unless an item is damaged, faulty, not as described or not what you ordered.')
+    expect(returnFeesNote({ delivery: 0, cod: 49_00 }, [''])).toBe('The ₹49 cash on delivery fee is not refunded on a return, unless an item is damaged, faulty, not as described or not what you ordered.')
     expect(returnFeesNote(both, ['Too big', 'Arrived damaged'])).toBe('We will also refund the ₹79 delivery charge and the ₹49 cash on delivery fee once we have checked the item.')
     expect(returnFeesNote({ delivery: 79_00, cod: 0 }, ['Wrong item sent', 'Not as described'])).toBe('We will also refund the ₹79 delivery charge once we have checked the items.')
     // An order that paid no fees has nothing to say.
@@ -252,7 +265,7 @@ describe('a return and the order’s fees', () => {
       }),
     )
     // The only item starts chosen, before a reason is given.
-    expect(html).toContain('The ₹79 delivery charge is not refunded on a return, unless an item is faulty or not what you ordered.')
+    expect(html).toContain('The ₹79 delivery charge is not refunded on a return, unless an item is damaged, faulty, not as described or not what you ordered.')
   })
 })
 

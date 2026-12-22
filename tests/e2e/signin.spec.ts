@@ -219,7 +219,7 @@ test.describe('the sign-in page', () => {
   test('email and password: missing details and a wrong password are explained', async ({ page }) => {
     await page.goto('/sign-in')
     await page.getByRole('button', { name: 'Use email and password instead' }).click()
-    const email = page.getByLabel('Email', { exact: true })
+    const email = page.getByLabel('Email address', { exact: true })
     await expect(email).toBeFocused()
     await expect(email).toHaveAttribute('autocomplete', 'email')
     await expect(page.getByLabel('Password')).toHaveAttribute('autocomplete', 'current-password')
@@ -261,7 +261,7 @@ test.describe('without JavaScript', () => {
     await page.goto('/sign-in')
     await expect(page.getByRole('heading', { level: 1, name: 'Sign in or create an account' })).toBeVisible()
     // Text inside <noscript> is left out of Playwright's text matching, so read the page's own text.
-    await expect.poll(() => page.locator('main').evaluate((main: HTMLElement) => main.innerText)).toContain('Signing in needs JavaScript.')
+    await expect.poll(() => page.locator('main').evaluate((main: HTMLElement) => main.innerText)).toContain('To sign in, please enable JavaScript in your browser and reload this page.')
     await expect(page.getByRole('button', { name: 'Send code' })).toBeHidden()
     await expect(page.getByRole('main').getByRole('link', { name: 'Track an order' })).toBeVisible()
     await expect(page.getByRole('main').getByRole('link', { name: 'Continue as a guest' })).toBeVisible()

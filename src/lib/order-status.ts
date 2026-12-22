@@ -127,9 +127,9 @@ export function timelineFor(order: TimelineInput): { events: TrackingEvent[]; up
   }
   const upcoming =
     order.status === 'confirmed'
-      ? ['Packed', 'Shipped', ...FINAL_STEPS]
+      ? ['Packed', 'Dispatched', ...FINAL_STEPS]
       : order.status === 'packed'
-        ? ['Shipped', ...FINAL_STEPS]
+        ? ['Dispatched', ...FINAL_STEPS]
         : undefined
   return { events, upcoming }
 }

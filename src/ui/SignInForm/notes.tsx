@@ -60,12 +60,12 @@ export function GuestOrderNote({ headingLevel = 3, onNavigate, className }: Note
   )
 }
 
-/** "By continuing you agree to our Terms of sale and Privacy policy." */
+/** "By continuing, you agree to our Terms of sale and Privacy policy." */
 export function SignInTerms({ onNavigate, className }: Omit<NoteProps, 'headingLevel'>) {
   const { terms, privacy } = SIGN_IN_TERMS_LINKS
   return (
     <p className={className ? `${styles.terms} ${className}` : styles.terms}>
-      By continuing you agree to our{' '}
+      By continuing, you agree to our{' '}
       <Link href={terms.href} onClick={onNavigate}>
         {terms.label}
       </Link>{' '}

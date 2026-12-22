@@ -13,7 +13,7 @@ export { addressReading, onTheShop, readsDifferently, shopReading } from './read
 
 /**
  * A field's hint with, under it, how the shop reads what is typed ("On the shop: Free returns
- * within 15 days.", "WhatsApp address: https://wa.me/…"), from onTheShop or addressReading. Part of
+ * within 15 days.", "WhatsApp link address: https://wa.me/…"), from onTheShop or addressReading. Part of
  * the hint, so it is read out with the field.
  */
 export function hintWithReading(hint: ReactNode, reading: string | null): ReactNode {
@@ -39,7 +39,7 @@ export interface FactsMenuProps {
   label?: string
 }
 
-const GROUP_ORDER: FactGroup[] = ['Policies', 'Service promises', 'Delivery', 'Contact', 'Store', 'Shop']
+const GROUP_ORDER: FactGroup[] = ['Policies', 'Service promises', 'Delivery', 'Contact', 'Store']
 
 /** Puts text into an input or textarea at its cursor, the way typing would (React's onChange runs). */
 export function insertAtCursor(element: HTMLInputElement | HTMLTextAreaElement, text: string, range?: { start: number; end: number }): void {
@@ -54,13 +54,13 @@ export function insertAtCursor(element: HTMLInputElement | HTMLTextAreaElement, 
 }
 
 /**
- * "Insert a fact": the store's live values (the return window, the express fee, the telephone…)
+ * "Insert from Settings": the store's live values (the return window, the express fee, the telephone…)
  * with what each is now, to put into the words where the cursor is, written {{returnDays}}. The
  * shop fills each in when the page is shown, so a policy changed in Settings changes every page
  * that states it. Opens a panel (a bottom sheet on phones) with a search; choosing a fact puts it
  * in the field and returns there. Facts written as links are offered only where links can go.
  */
-export function FactsMenu({ facts, target, links = false, onInsert, label = 'Insert a fact' }: FactsMenuProps) {
+export function FactsMenu({ facts, target, links = false, onInsert, label = 'Insert from Settings' }: FactsMenuProps) {
   const id = useId()
   const [open, setOpen] = useState(false)
   const [q, setQ] = useState('')
@@ -106,10 +106,10 @@ export function FactsMenu({ facts, target, links = false, onInsert, label = 'Ins
         }} icon={<Icon name="plus" size={16} />} aria-haspopup="dialog" aria-controls={open ? `${id}-list` : undefined}>
         {label}
       </Button>
-      <Drawer open={open} onClose={() => setOpen(false)} title="Insert a fact" subtitle="Facts are details from your settings, such as fees and delivery times. They update automatically wherever they are used." side="bottom" width={520}>
+      <Drawer open={open} onClose={() => setOpen(false)} title="Insert from Settings" subtitle="Fees, delivery times, contact details and more. They update automatically wherever they are used." side="bottom" width={520}>
         <div className={styles.search}>
           <label htmlFor={`${id}-q`} className={styles.searchLabel}>
-            Find a fact
+            Find a detail
           </label>
           <TextInput id={`${id}-q`} type="search" value={q} onChange={(e) => setQ(e.target.value)}
             // Inside an editor's form: Enter searches, it never sends the form.
@@ -121,7 +121,7 @@ export function FactsMenu({ facts, target, links = false, onInsert, label = 'Ins
           />
         </div>
         <div id={`${id}-list`} aria-live="polite" className={styles.count}>
-          {shown.length === offered.length ? `${offered.length} facts` : `${shown.length} of ${offered.length} facts`}
+          {shown.length === offered.length ? `${offered.length} details` : `${shown.length} of ${offered.length} details`}
         </div>
         {GROUP_ORDER.map((group) => {
           const inGroup = shown.filter((f) => f.group === group)
@@ -146,7 +146,7 @@ export function FactsMenu({ facts, target, links = false, onInsert, label = 'Ins
             </section>
           )
         })}
-        {shown.length === 0 ? <p className={styles.note}>No facts found. Try another word, such as days, fee or address.</p> : null}
+        {shown.length === 0 ? <p className={styles.note}>No details found. Try another word, such as days, fee or address.</p> : null}
       </Drawer>
     </>
   )

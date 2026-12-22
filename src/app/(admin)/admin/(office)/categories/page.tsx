@@ -47,7 +47,7 @@ async function CategoriesList() {
     <>
       <div className={styles.lead}>
         <p className={styles.note}>
-          Shop by category and the menu’s category panel follow this order. Edit menu links in <Link href="/admin/site/menus">Menus and footer</Link>, and collection introductions in{' '}
+          Categories appear in this order in the menu and in Shop by category. Edit menu links in <Link href="/admin/site/menus">Menus and footer</Link>, and collection introductions in{' '}
           <Link href="/admin/site/collections">Collections</Link>.
           {canEdit ? null : ' You can view categories. Only managers and owners can edit them.'}
         </p>

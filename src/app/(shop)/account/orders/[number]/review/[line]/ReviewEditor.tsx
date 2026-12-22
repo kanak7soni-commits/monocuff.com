@@ -120,7 +120,7 @@ function Editor({ form, onSent }: { form: ReviewForm; onSent: () => void }) {
             ? `${existing.told ?? ''} You can change it and submit it again.`.trim()
             : existing.status === 'pending'
               ? 'Your review is being checked. You can still change it.'
-              : 'Your review is published. If you change it, we will check it again before it returns to the website.'}
+              : 'Your review is published. If you change it, we will check it again before publishing it.'}
         </Notice>
       ) : null}
 
@@ -174,7 +174,7 @@ function Editor({ form, onSent }: { form: ReviewForm; onSent: () => void }) {
         ) : null}
 
         <p className={styles.small}>
-          Your review will be signed “{form.signed}, {form.city}” and will show the colour and size you bought. Please read our{' '}
+          Your review will be published under the name “{form.signed}, {form.city}”, with the colour and size you bought. Please read our{' '}
           <Link href="/legal/terms#reviews">review guidelines</Link>.
         </p>
         {message ? (

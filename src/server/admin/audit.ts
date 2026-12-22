@@ -36,7 +36,7 @@ export async function recordAction(
 export interface AuditEntry {
   id: number
   action: string
-  /** "Marked as shipped", "Price changed": the action in words for the audit trail. */
+  /** "Marked as dispatched", "Price changed": the action in words for the audit trail. */
   label: string
   entity: AuditEntity
   entityId: string
@@ -48,7 +48,7 @@ export interface AuditEntry {
 /** What an action is called in the audit trail. Unknown actions are written out from their name. */
 const LABELS: Record<string, string> = {
   'order.packed': 'Marked as packed',
-  'order.shipped': 'Marked as shipped',
+  'order.shipped': 'Marked as dispatched',
   'order.tracking_added': 'Tracking update added',
   'order.out_for_delivery': 'Out for delivery',
   'order.delivered': 'Marked as delivered',
@@ -124,7 +124,7 @@ const LABELS: Record<string, string> = {
   'review.published': 'Published',
   'review.rejected': 'Not published',
   'subscriber.removed': 'Subscriber removed',
-  'subscriber.exported': 'Subscribers exported',
+  'subscriber.exported': 'Subscriber list downloaded',
   'media.changed': 'Photograph details changed',
   'media.removed': 'Photograph removed from the library',
   'sides.turned_off': 'Shop section hidden',

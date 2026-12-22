@@ -177,7 +177,7 @@ describe('the announcement (the worked example)', () => {
     const facts = await as('owner', () => saveAnnouncementAction(null, announcementForm(at, { text: 'Returns within {{returnDay}} days of delivery, always.', 'link.href': '/help/retruns' })))
     expect(facts.ok).toBe(false)
     if (facts.ok) return
-    expect(facts.fieldErrors?.text).toMatch(/“returnDay” is not a fact/)
+    expect(facts.fieldErrors?.text).toMatch(/“returnDay” is not recognised/)
     expect(facts.fieldErrors?.['link.href']).toMatch(/There is no page at \/help\/retruns/)
     expect(await versionOf('settings.announcement')).toBe(at)
   })
@@ -226,7 +226,7 @@ describe('settings and permissions', () => {
     const at = await versionOf('settings.store')
     const result = await saveDocument(await actor('owner'), 'settings.store', { ...startingSettings.store, season: '{{season}}' }, at, { publish: true })
     expect(result.ok).toBe(false)
-    if (!result.ok) expect(result.fieldErrors?.season).toMatch(/Facts cannot be used in this field/)
+    if (!result.ok) expect(result.fieldErrors?.season).toMatch(/Details from Settings cannot be inserted in this field/)
   })
 
   it('falls back to the starting value for a stored group that fails its checks, and logs it', async () => {

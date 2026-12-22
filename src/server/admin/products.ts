@@ -632,7 +632,7 @@ export async function updateProductPrice(staff: Staff, slug: string, input: Pric
  * Moves a product between draft, active (in the shop) and archived. Needs products.publish. A
  * product goes in the shop only with a main photograph and a size in stock; once it does, the
  * Notify me requests for sizes that are in stock are sent (they could not buy it before). In a
- * hidden category it is published and ready, and goes on sale when the category is shown.
+ * hidden category it is published and ready, and appears in the shop when the category is shown.
  */
 export async function setProductStatus(staff: Staff, slug: string, status: ProductStatus): Promise<AdminResult<{ notified: number }>> {
   const refusal = denied(staff, 'products.publish')
@@ -669,7 +669,7 @@ export async function setProductStatus(staff: Staff, slug: string, status: Produ
     await recordAction(tx, staff, action, 'product', slug, { productId: product.id, from: product.status, to: status, ...(notified ? { notified } : {}) })
     const message =
       status === 'active' && hiddenWith
-        ? `${product.name} published. It goes on sale when ${hiddenWith} is shown in the shop.`
+        ? `${product.name} published. It will appear in the shop when you show ${hiddenWith}.`
         : status === 'active'
           ? `${product.name} published.${notified ? ` ${notified === 1 ? '1 customer was' : `${notified} customers were`} notified that it is in stock.` : ''}`
         : status === 'archived'

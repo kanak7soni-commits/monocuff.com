@@ -193,7 +193,7 @@ test.describe('customers', () => {
     if ((viewport?.width ?? 1440) < 1280) await expect(call).toHaveAttribute('href', 'tel:+919820041873')
     else await expect(call).toHaveCount(0)
     await expect(main(arjun).getByRole('region', { name: 'Contact' })).toContainText('+91 98200 41873')
-    await expect(main(arjun).getByRole('region', { name: 'Consents' })).toContainText('Order updates on WhatsApp')
+    await expect(main(arjun).getByRole('region', { name: 'Message preferences' })).toContainText('Order updates on WhatsApp')
     await expect(main(arjun).getByRole('region', { name: 'Saved addresses' })).toContainText('Carter Road, Bandra West')
     await check(arjun)
     await expect(main(arjun).getByRole('link', { name: 'RT-0119', exact: true })).toHaveAttribute('href', '/admin/returns/RT-0119')

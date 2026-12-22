@@ -576,7 +576,9 @@ Everything else:
 | Saved products | Wishlist; "Add to wishlist"; "Move to wishlist" | Saved, Save for later |
 | Count | items ("24 items", "Showing 6 of 18 items") | pieces (editorial prose only) |
 | Material, everywhere a customer reads | Fabric; "Fabrics", "Shop by fabric", "Fabric & care" | cloth, Cloth library |
-| Sending an order | dispatched | leaves us |
+| Sending an order | dispatched ("Dispatched with Delhivery") | shipped, leaves us |
+| The code the courier asks for | delivery code | one-time code (that one signs a customer in) |
+| How long a customer has to return | return window | return period |
 | Collecting a return | doorstep pickup | collected from your door |
 | Money back | refunded to your original payment method | the way you paid |
 | Discounted goods | Sale | Archive sale, Reduced |
@@ -666,7 +668,7 @@ Example prices on the canvas, in rupees:
 - Customer care: care@stitchford.com, +91 22 6900 0418, and WhatsApp on the same number.
 - UPI ID: stitchford@icici.
 - The office's name, "Stitchford office", and the names of the cookies and browser storage the shop keeps (`stitchford_session`, `stitchford_pin`, `stitchford_staff`; the cookie policy lists them).
-- About names no city of making, no workshop and no founders (none is known); it states the price range, ₹699 to ₹1,199, as words. The inverse band's three facts are true of the starting catalogue. The journal's fabric guide repeats the catalogue's fabric weights and blend. The atelier, its address and its pages are gone.
+- About names no city of making, no workshop and no founders (none is known), and quotes no prices. The inverse band's three facts are true of the starting catalogue. The journal's fabric guide repeats the catalogue's fabric weights and blend. The atelier, its address and its pages are gone.
 - The editorial photographs: free-licence Pexels photographs by Thirdman, Magda Ehlers, Pew Nguyen, Caleb Oquendo and Marek Ruczaj (`scripts/images/manifest.json`), credited on /credits and under each photograph, until the shop's own photographs replace them (STITCHFORD.md §4.5). None shows Stitchford's own shirts: the fit guide's shows a double cuff, which Stitchford does not make, and its alt text says so.
 
 **Sample people:**

@@ -205,7 +205,7 @@ describe('the checks before saving', () => {
     expect(delivery.ok).toBe(false)
     if (!delivery.ok) {
       // A problem with one prefix comes back under the list's own field.
-      expect(delivery.fieldErrors!.expressPrefixes).toBe('Enter each PIN code prefix only once.')
+      expect(delivery.fieldErrors!.expressPrefixes).toBe('Each entry must be different.')
       expect(delivery.fieldErrors!['standardDays.metro']).toMatch(/days to the express cities/)
     }
     const overlap = await saveSettings('owner', 'delivery', { remotePrefixes: '18, 560' })

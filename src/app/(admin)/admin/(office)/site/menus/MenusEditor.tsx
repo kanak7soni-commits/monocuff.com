@@ -25,7 +25,7 @@ import styles from './menus.module.css'
 const FORM = 'menus-form'
 /** Said once per section rather than under every link's address. */
 const ADDRESSES =
-  'Link to a page of the shop, such as /help/returns, or to a full address starting https://, tel: or mailto:. An address inserted as a fact, such as the WhatsApp address, follows Settings, Contact and legal; its current value is shown below it.'
+  'Link to a page of the shop, such as /help/returns, or enter a full address: https:// for a website, tel: for a telephone number or mailto: for an email address.'
 const KEY = 'settings.menus'
 
 type Link = { label: string; href: string }
@@ -55,7 +55,7 @@ function labelFor(path: string): string {
   if (path === 'footer.newsletter.title') return 'Newsletter heading'
   if (path === 'footer.newsletter.text') return 'Newsletter text'
   if (path === 'footer.acceptedPaymentsSentence') return 'Payment methods text'
-  if (path === 'footer.regionLine') return 'Region text'
+  if (path === 'footer.regionLine') return 'Delivery and price note'
   if (parts[0] === 'footer' && parts[1] === 'columns') return parts[3] === 'links' ? `Footer column ${n(2)}, link ${n(4)}${what ? `: ${what}` : ''}` : `Footer column ${n(2)}: heading`
   return path
 }
@@ -340,7 +340,7 @@ export function MenusEditor({ value: stored, version, state, facts, paths, histo
               <Field
                 id="footer-payments-sentence"
                 label="Payment methods text"
-                hint="Shown on phones and read by screen readers. Name every payment method above. Up to 160 characters."
+                hint="Shown on phones, and read aloud to customers who cannot see the page. Name every payment method above. Up to 160 characters."
                 error={errors['footer.acceptedPaymentsSentence']}
               >
                 {(p) => (
@@ -355,7 +355,7 @@ export function MenusEditor({ value: stored, version, state, facts, paths, histo
               </Field>
             </div>
             <div className={styles.group}>
-              <Field id="footer-region" label="Region text" hint={hintWithReading('Shown in the footer and the phone menu. Up to 100 characters.', onTheShop(value.footer.regionLine, values))} error={errors['footer.regionLine']}>
+              <Field id="footer-region" label="Delivery and price note" hint={hintWithReading('Shown in the footer and the phone menu. Up to 100 characters.', onTheShop(value.footer.regionLine, values))} error={errors['footer.regionLine']}>
                 {(p) => (
                   <TextInput
                     {...p}

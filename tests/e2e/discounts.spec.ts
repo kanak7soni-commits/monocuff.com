@@ -149,7 +149,7 @@ test.describe('on the shop', () => {
     // The sample customer's number: known only once it is given.
     await fillAddress(page, '98200 41873')
     await placeButton(page).click()
-    await expect(main(page).getByRole('alert').filter({ hasText: 'This code is for a first order only.' })).toBeVisible()
+    await expect(main(page).getByRole('alert').filter({ hasText: 'This code is valid on your first order only.' })).toBeVisible()
     await expect(page).toHaveURL(/\/checkout/)
     // The bag's drawer stays in the page, closed, as it was; it reads the bag again when it opens.
     await expect(page.getByText('WELCOME10 applied').filter({ visible: true })).toHaveCount(0)

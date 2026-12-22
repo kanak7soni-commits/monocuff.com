@@ -77,7 +77,7 @@ async function resetMC0371(deliveredDaysAgo?: number) {
   const delivered = deliveredDaysAgo === undefined ? new Date(MC0371_DELIVERED) : new Date(Date.now() - deliveredDaysAgo * 86_400_000)
   const shipped = new Date(delivered.getTime() - 3 * 86_400_000 + 4 * 3_600_000)
   const events = [
-    { at: shipped.toISOString(), label: 'Shipped with Delhivery' },
+    { at: shipped.toISOString(), label: 'Dispatched with Delhivery' },
     { at: delivered.toISOString(), label: 'Delivered', location: 'Bandra West, Mumbai' },
   ]
   await db`update shipments set events = ${db.json(events)} where order_id = ${order!.id}`
@@ -114,7 +114,7 @@ test.describe('Orders & returns', () => {
 
     // The order on its way: carrier and AWB, the tracking steps, the item and the delivery code.
     const current = main(page).getByRole('region', { name: /^Order SF-0396, placed 21 October/ })
-    await expect(current).toContainText('Shipped with Delhivery, AWB 77312045881')
+    await expect(current).toContainText('Dispatched with Delhivery, AWB 77312045881')
     await expect(current).toContainText('Arrived at the Mumbai hub')
     await expect(current).toContainText('The Denim Shirt')
     await expect(current).toContainText('Indigo, size L (42)')
@@ -150,7 +150,7 @@ test.describe('Orders & returns', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Order SF-0396' })).toBeVisible()
     await expect(main(page).getByText('Placed on Wednesday 21 October')).toBeVisible()
     const status = main(page).getByRole('region').filter({ has: page.getByRole('heading', { name: 'Tracking updates' }) })
-    await expect(status).toContainText('Shipped with Delhivery, AWB 77312045881')
+    await expect(status).toContainText('Dispatched with Delhivery, AWB 77312045881')
     await expect(status).toContainText('Your delivery code is 4821')
     const summary = main(page).getByRole('region', { name: 'Order summary' })
     await expect(summary).toContainText('The Denim Shirt')
@@ -437,7 +437,7 @@ test.describe('details and addresses', () => {
     await edit.getByRole('button', { name: 'Save address' }).click()
     await expect(list).toContainText('Landmark: Near the Panchsheel Club.')
 
-    await list.getByRole('button', { name: `Make ${newOne}, your default address` }).click()
+    await list.getByRole('button', { name: `Set as default: ${newOne}` }).click()
     await expect(list.getByRole('listitem').first()).toContainText('C-14, Panchsheel Park')
     await expect(list.getByRole('listitem').first()).toContainText('Default address')
 
@@ -550,7 +550,7 @@ test.describe('Track an order', () => {
     await expect(result).toBeVisible()
     await expect(result.getByRole('heading', { level: 2 })).toBeFocused()
     await expect(result).toContainText('Order SF-0396, placed Wednesday 21 October')
-    await expect(result).toContainText('Shipped with Delhivery, AWB 77312045881')
+    await expect(result).toContainText('Dispatched with Delhivery, AWB 77312045881')
     await expect(result).toContainText('Arrived at the Mumbai hub')
     await expect(result).toContainText('Delivering to Mumbai, Maharashtra')
     await expect(result).toContainText('The Denim Shirt')
