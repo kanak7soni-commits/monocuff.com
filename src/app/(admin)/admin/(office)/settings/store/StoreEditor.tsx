@@ -28,7 +28,7 @@ export interface StoreEditorProps {
  * dark grounds, the icon, the home page's title and description in search results, the picture for
  * shared links, the codes for Google and Meta and the season.
  *
- * The shop sells men's shirts only, and with one side open it shows the men's "one side" words in
+ * The shop sells men's clothing only, and with one side open it shows the men's "one side" words in
  * place of the description and title when they are written. The store starts with none, so
  * that section is offered only where words stored before are there, to read, change or clear them.
  */

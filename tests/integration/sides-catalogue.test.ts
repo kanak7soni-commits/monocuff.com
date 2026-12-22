@@ -42,7 +42,7 @@ describe('the scope', () => {
 })
 
 describe('the catalogue reads', () => {
-  it('list, find and count the shirts only; a women’s product kept in the database is never sold', async () => {
+  it('list, find and count men’s clothing only; a women’s product kept in the database is never sold', async () => {
     expect((await listProducts({ limit: 50 })).map((p) => p.slug).sort()).toEqual(SHIRTS)
     expect(await listProducts({ side: 'women' })).toEqual([])
     expect(await searchProducts('dress')).toEqual([])

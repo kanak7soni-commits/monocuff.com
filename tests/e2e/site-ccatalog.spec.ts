@@ -14,7 +14,7 @@ import { interactive } from './helpers'
  * headline, then the starting appearance restored; the newsletter list downloaded; a manager who
  * reads the appearance but cannot change it. Every test puts back what it changed through the
  * office, so the shop's cache follows; afterAll does it again for a test that stopped half way.
- * The shop sells men's shirts only: every category is the men's, at /men/<address>.
+ * The shop sells men's clothing only: every category is the men's, at /men/<address>.
  */
 
 const db = postgres(process.env.TEST_DATABASE_URL ?? 'postgres://tenter:tenter@127.0.0.1:5432/tenter_test', { max: 1 })
@@ -173,7 +173,7 @@ test('a category: added with its menu link, given a product, open on the shop, h
   await signIn(page, 'manager', '/admin/categories')
   await page.getByRole('link', { name: 'Add category' }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Add category' })).toBeVisible()
-  // The shop sells men's shirts only: a category is the men's, with no Women or Men to choose.
+  // The shop sells men's clothing only: a category is the men's, with no Women or Men to choose.
   await expect(page.getByRole('radio', { name: /^(Women|Men|Unisex)/ })).toHaveCount(0)
   await page.getByRole('textbox', { name: 'Name' }).fill(name)
   // New in's address is refused as it is typed.

@@ -849,7 +849,7 @@ are under "Store settings, live everywhere" above. Every other value in the tabl
 
 ## Men only (design/STITCHFORD.md §3)
 
-The shop sells men's shirts only. The two-sided shop's machinery (spec/SIDES.md) stays, pinned to
+The shop sells men's clothing only. The two-sided shop's machinery (spec/SIDES.md) stays, pinned to
 men: `settings.sides` is `{ women: false, men: true }` in the starting settings, and every fallback
 in code is men-only (`MEN_ONLY` in src/lib/sides.ts: the proxy when the database cannot be read,
 the side of a product or category stored without one, back-in-stock, the home page). Nothing in the

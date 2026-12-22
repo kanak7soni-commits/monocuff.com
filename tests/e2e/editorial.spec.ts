@@ -38,7 +38,7 @@ async function axe(page: Page) {
   expect(results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([])
 }
 
-/** Categories with something in them, and their counts, as the home page should show them (the shop sells men's shirts only). */
+/** Categories with something in them, and their counts, as the home page should show them (the shop sells men's clothing only). */
 async function categoryCounts() {
   return db<{ name: string; slug: string; count: number }[]>`
     select c.name, c.slug, count(p.id)::int as count

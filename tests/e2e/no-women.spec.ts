@@ -245,7 +245,7 @@ test('the shop, walked: no word or link of women, no switch, no empty column, no
   }
 })
 
-test('the header, the menu and the search dialog hold men’s shirts only', async ({ page }) => {
+test('the header, the menu and the search dialog hold men’s clothing only', async ({ page }) => {
   test.setTimeout(120_000)
   await open(page, '/')
   const phone = (page.viewportSize()?.width ?? 1440) < 1080

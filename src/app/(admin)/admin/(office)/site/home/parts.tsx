@@ -44,7 +44,7 @@ export function Part({ id, title, hint, children }: { id: string; title: string;
 
 /**
  * "While the shop sells men’s clothing only": words or a link used instead of the main ones while the shop
- * sells only this side. The shop sells men's shirts only and starts with no such words, so it is
+ * sells only this side. The shop sells men's clothing only and starts with no such words, so it is
  * offered only where words stored before are there (or a problem), to read, change or clear them:
  * with one side open, they are what the shop shows. Opens itself when shown.
  */

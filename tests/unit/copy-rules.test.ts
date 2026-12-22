@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import ts from 'typescript'
 import { describe, expect, it } from 'vitest'
-import { HYPE, OLD_SHOP } from '../voice'
+import { CLOTH, CONTRACTION, DELIVERY_CODE, FORMER_NAME, HYPE, OLD_SHOP, REMARKS, SHIPPED } from '../voice'
 
 /*
  * The house copy rules (design/DESIGN.md §12–13) for every word the code itself shows or sends:
@@ -105,6 +105,16 @@ const RULES: [RegExp, string][] = [
   // words and the rendered pages are checked for them.
   [HYPE, 'a hype word the voice avoids'],
   [OLD_SHOP, 'the old shop’s products or places'],
+  [FORMER_NAME, 'the shop’s former name'],
+  // The standard (design/brand/voice.md) holds for the office's words as well as the shop's.
+  [REMARKS, 'a remark a professional shop does not make'],
+  [CLOTH, 'fabric, not cloth'],
+  [SHIPPED, 'dispatched and delivery, not shipped and shipping'],
+  [DELIVERY_CODE, 'a delivery code, not a one-time one'],
+  [CONTRACTION, 'a contraction'],
+  [/\bleave (\w+ ){0,3}empty\b/i, 'office: "Leave blank"'],
+  [/\bfacts?\b/i, 'office: details from Settings, not facts'],
+  [/\bscreen readers?\b/i, 'office: customers who cannot see the photograph'],
   [/\bRs\.?\s?\d|\bINR\s?\d|\$\s?\d/, 'amount not written as ₹'],
   [/₹\s\d/, 'space after ₹'],
   [/\b\d{1,2}(am|pm)\b/i, 'time without a space ("10 am")'],
@@ -164,6 +174,11 @@ describe('copy rules in the code', () => {
       'Chat with a client advisor on WhatsApp',
       'Please call client services on X.',
       'Diwali gifts',
+      'Leave this field empty to use the title.',
+      'Orders are shipped within two days.',
+      'Your order can’t be changed now.',
+      'We only make shirts.',
+      'Insert a fact to keep it current.',
     ]
     for (const t of bad) expect(RULES.some(([pattern]) => pattern.test(t)), t).toBe(true)
     const good = [
@@ -177,8 +192,16 @@ describe('copy rules in the code', () => {
       'Only X left in X',
       'October 2026',
       'Free returns, with doorstep pickup. Prices include GST.',
+      'Leave blank to use the title.',
+      'Stitchford’s bestsellers, dispatched within two days.',
     ]
     for (const t of good) expect(RULES.some(([pattern]) => pattern.test(t)), t).toBe(false)
+  })
+
+  it('words for the whole range say item or product, so T-shirts and later styles are always included (voice.md)', () => {
+    /** Where shirts are meant: sizes and their drawings, what one product is called, an example to search for, the starting range, and examples in the office. */
+    const aboutShirts = /^src\/(lib\/(drawings|site|images|product-page|admin-)|ui\/(LayPlan|SearchDialog|admin)|app\/(\(admin\)|actions\/admin|\(shop\)\/search)|server\/(data|admin)|content|theme)/
+    expect(strings.filter((s) => /\bshirts?\b/i.test(s.text) && !aboutShirts.test(s.where)).map((s) => `${s.where}: ${s.text}`)).toEqual([])
   })
 
   it.each(RULES.map(([pattern, rule]) => [rule, pattern] as const))('%s', (_, pattern) => {

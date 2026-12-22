@@ -340,7 +340,7 @@ catalogue lists and the newsletter.
 
 ## Men only (no Women and Men screen)
 
-The shop sells men's shirts only (design/STITCHFORD.md §3). The two-sided shop's Catalogue, Women and
+The shop sells men's clothing only (design/STITCHFORD.md §3). The two-sided shop's Catalogue, Women and
 Men screen (`/admin/sides`), its staff preview, its Server Actions, the "Worth reading again" scan,
 the header's "Women is off" line and every Women or Unisex choice in the office (categories,
 products, menus, journal, collections) are gone: nothing in the office can open the women's side.

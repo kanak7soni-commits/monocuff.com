@@ -26,7 +26,7 @@ export interface NewCategoryFormProps {
   taken: readonly string[]
 }
 
-/** Every category is for men (the shop sells men's shirts only): its collection is at /men/ and its address. */
+/** Every category is for men (the shop sells men's clothing only): its collection is at /men/ and its address. */
 const SIDE = 'men'
 
 /**
