@@ -369,6 +369,9 @@ describe('the page’s own words, Shop by category and Services', () => {
     expect(men({ services: { ...starting, rows: [row, row, row, row, row] } }).error?.issues[0]?.message).toBe('Add up to four services.')
     expect(men({ services: { ...starting, rows: [] } }).success).toBe(true)
     expect(men({ services: { ...starting, assistance: { shown: false, text: '', whatsappLink: '' } } }).success).toBe(true)
+    // Hidden, its words are not checked: their fields are not on the screen.
+    const paths = (shown: boolean) => homeFields(men({ services: { ...starting, assistance: { ...starting.assistance, shown } } }).data!).filter((f) => f.path.startsWith('services.assistance')).length
+    expect([paths(true), paths(false)]).toEqual([2, 0])
     expect(men({ services: { ...starting, rows: [], assistance: { shown: false, text: '', whatsappLink: '' } } }).error?.issues[0]?.path).toEqual(['services', 'rows'])
   })
 })

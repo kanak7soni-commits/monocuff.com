@@ -221,8 +221,8 @@ function servicesFields(band: HomeServicesBand): CopyField[] {
       { path: `services.rows.${i}.text`, text: row.text, kind: 'text' },
       ...(row.href ? [{ path: `services.rows.${i}.href`, text: row.href, kind: 'href' as const }] : []),
     ]),
-    ...written('services.assistance.text', band.assistance.text),
-    ...written('services.assistance.whatsappLink', band.assistance.whatsappLink),
+    // Hidden, its fields are not on the screen to be put right: checked once it is shown again.
+    ...(band.assistance.shown ? [...written('services.assistance.text', band.assistance.text), ...written('services.assistance.whatsappLink', band.assistance.whatsappLink)] : []),
   ]
 }
 

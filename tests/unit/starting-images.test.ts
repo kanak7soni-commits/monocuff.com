@@ -62,7 +62,9 @@ function references(value: unknown, where: string, parent?: Record<string, unkno
   if (Array.isArray(value)) return value.flatMap((item, i) => references(item, `${where}.${i}`, parent))
   if (value && typeof value === 'object') {
     const record = value as Record<string, unknown>
-    return Object.entries(record).flatMap(([key, item]) => references(item, `${where}.${key}`, record))
+    // The home page's one description (its hero's) serves the phone's photograph too.
+    const described = (key: string, item: unknown) => (key === 'phoneHero' ? { ...(item as object), alt: (record.hero as { alt: string }).alt } : item)
+    return Object.entries(record).flatMap(([key, item]) => references(described(key, item), `${where}.${key}`, record))
   }
   return []
 }

@@ -29,16 +29,16 @@ import styles from './home.module.css'
  * DESIGN.md §7), shared by the shop's page and the staff preview of a draft
  * (/admin/preview/home/men). First the photograph beside the headline, with the label above it, the
  * paragraph and links, and New in beside them from 1080 px (below them before); only the photograph and
- * the headline are always there, and the rest closes up. Then the sections in the owner's order (./HomeSections.tsx). The words, pictures, picks and order are one document
- * (Site, Home page: home.men), facts filled in; everything else is catalogue content: categories and
+ * the headline are always there, and the rest closes up. Then the sections in the owner's order
+ * (./HomeSections.tsx). The words, pictures, picks and order are one document (Site, Home page:
+ * home.men), facts filled in; everything else is catalogue content: categories and
  * their counts, new arrivals, the fabric's swatch and words, the prices. Every read is cached, so the
  * shop's page is prerendered with the static shell. The viewer's own state (wishlist hearts, the bag)
  * is filled in by the shop frame.
  *
  * Bands follow how much they hold (spec/SIDES.md §5): New in with fewer than three, or, with more than
- * three, across the page under the photograph; the journal's
- * lead across the band when no row is left beside it, the look with pieces left out, the stand-ins
- * of §5.4 for a pick that is no longer shown, and no featured fabric while no fabric has a product on
+ * three, across the page under the photograph; the journal's lead across the band when no row is
+ * left beside it, the look with pieces left out, the stand-ins of §5.4 for a pick that is no longer shown, and no featured fabric while no fabric has a product on
  * sale. Stitchford has no gifting season, no atelier and no fittings, alterations or repairs
  * (STITCHFORD.md §8): no band offers them.
  */

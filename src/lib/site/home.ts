@@ -2,8 +2,8 @@
  * The home page's rules, shared by the shop (src/app/(shop)/[side]), the staff preview and the
  * office's editor (Site, Home page), so all three agree: the chalk-marked word of the headline, the
  * page's own words, the sections below the first screen and their order, which of an editor's picks
- * the page shows, the stand-ins for a pick that is no longer shown (spec/SIDES.md §5.4), and the layout each band takes for the number of things it holds (§5.1,
- * §5.2, §5). Pure and unit tested (tests/unit/site-chome.test.ts).
+ * the page shows, the stand-ins for a pick that is no longer shown (spec/SIDES.md §5.4), and the
+ * layout each band takes for the number of things it holds (§5.1, §5.2, §5). Pure and unit tested (tests/unit/site-chome.test.ts).
  *
  * "Shown" is decided by src/lib/site/shown.ts (`isProductShown`, `isStoryShown`); these functions
  * take the result as sets of addresses, so they never decide it themselves.
@@ -282,8 +282,6 @@ export const FABRICS_NOTE = 'Learn where each fabric is made, how much it weighs
 /** How many items New in can show, and how many it starts with: three beside the headline, as the brand's mock has them, or six across the page under it. */
 export const NEW_IN_COUNTS = [3, 6] as const
 export const NEW_IN_SHOWN = 3
-
-export type NewInCount = (typeof NEW_IN_COUNTS)[number]
 
 /**
  * New in's items, by address: those the owner chose that are on the shop, in their order, then the
