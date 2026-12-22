@@ -14,7 +14,7 @@ import { isKnownSitePath, pagePath, siteIndexOf, waitingAt, type LinkChoice } fr
 import { GONE_MESSAGE } from '@/lib/site/versions'
 import type { ContentSection } from '@/content/types'
 import { db, type Tx } from '../../db/client'
-import { categories, contentPages, fabrics, journalStories, oldAddresses } from '../../db/schema'
+import { categories, contentPages, contentRevisions, fabrics, journalStories, oldAddresses } from '../../db/schema'
 import { oldAddressRows } from '../../old-addresses'
 import { readOldAddresses, readOpenAddresses } from '../../open-addresses'
 import { recordAction } from '../audit'
@@ -31,9 +31,10 @@ import { rewriteContent } from './rewrite'
  *
  * In one transaction with the change itself, `followAddress` rewrites every link and choice of the
  * address held in the documents, pages and stories, published and in drafts (each kept as a version
- * and audited), and `keepOldAddress` records the old address, so that src/proxy.ts sends its visitors
- * on for good. Addresses sent to the old one before are sent straight to the new one, and the new
- * address stops being an old one, so nothing goes round in a circle.
+ * and audited), and sends the old addresses that led there straight to the new one, whether or not it
+ * is published yet. `keepOldAddress` records the address itself, when customers could have had it, so
+ * that src/proxy.ts sends its visitors on; the new address stops being an old one, so nothing goes
+ * round in a circle.
  *
  * An address that a page, story, product, category or fabric has now can never be sent elsewhere
  * while it is in the shop; the proxy looks here only when nothing answers.
@@ -46,19 +47,28 @@ export function expireAddresses(): void {
   expireSiteContent([SETTINGS_TAG, PAGES_TAG, STORIES_TAG, CATEGORIES_TAG, 'catalog', ...DOCUMENT_KEYS.map(documentTag)], ['collections', 'products', 'editorial', 'redirects'])
 }
 
-/** Every stored document, page and story with its links and choices of a moved address following it, each kept as a version. Answers how many changed. */
+/**
+ * Every stored document, page and story with its links and choices of a moved address following it,
+ * each kept as a version, and the old addresses that led to it leading to where it is now. Answers
+ * how many documents, pages and stories changed.
+ */
 export async function followAddress(tx: Tx, actor: Actor, move: AddressMove): Promise<number> {
   const changed = await rewriteContent(tx, actor, (value) => withAddressesMoved(value, [move]), { action: 'links_followed', note: `Links to ${move.from} now open ${move.to}`, detail: { from: move.from, to: move.to } })
+  await tx
+    .update(oldAddresses)
+    .set({ target: sql`${move.to} || substr(${oldAddresses.target}, ${move.from.length + 1})` })
+    .where(leadsTo(move.from))
+  // One that led there from the address it has now would lead to itself.
+  await tx.delete(oldAddresses).where(and(eq(oldAddresses.path, move.to), leadsTo(move.to)))
   return changed.length
 }
 
-/** Records that an address moved: the old one sends its visitors on, and any sent there before go straight to the new one. */
+/** Old addresses sent to a path, to a heading of its page or with a search. */
+const leadsTo = (path: string) => sql`(${oldAddresses.target} = ${path} or ${oldAddresses.target} like ${`${path}#%`} or ${oldAddresses.target} like ${`${path}?%`})`
+
+/** Records that an address customers could have had moved: it sends its visitors on, and the new one is an old address no longer. After `followAddress`. */
 export async function keepOldAddress(tx: Tx, actor: Actor, { from, to }: AddressMove): Promise<void> {
   await tx.delete(oldAddresses).where(eq(oldAddresses.path, to))
-  await tx
-    .update(oldAddresses)
-    .set({ target: sql`${to} || substr(${oldAddresses.target}, ${from.length + 1})` })
-    .where(sql`${oldAddresses.target} = ${from} or ${oldAddresses.target} like ${`${from}#%`} or ${oldAddresses.target} like ${`${from}?%`}`)
   await tx
     .insert(oldAddresses)
     .values({ path: from, target: to, reason: 'moved', createdBy: actor.id })
@@ -81,10 +91,21 @@ function denied(actor: Actor): SiteFailure | null {
 type Moved = AddressMove & { links: number; redirected: boolean }
 
 /** The parts every change of address shares: the links follow, and the old address is kept when customers could have had it. */
-async function moveAddress(tx: Tx, actor: Actor, move: AddressMove, wasOut: boolean): Promise<Moved> {
+async function moveAddress(tx: Tx, actor: Actor, move: AddressMove, keep: boolean): Promise<Moved> {
   const links = await followAddress(tx, actor, move)
-  if (wasOut) await keepOldAddress(tx, actor, move)
-  return { ...move, links, redirected: wasOut }
+  if (keep) await keepOldAddress(tx, actor, move)
+  return { ...move, links, redirected: keep }
+}
+
+/** Whether customers could have had a page's or story's address: it has been in the shop, if only before it was removed and brought back. */
+async function wasOut(tx: Tx, kind: 'page' | 'story', row: { id: number; published: unknown; publishedAt: Date | null }): Promise<boolean> {
+  if (row.publishedAt !== null || row.published !== null) return true
+  const [version] = await tx
+    .select({ id: contentRevisions.id })
+    .from(contentRevisions)
+    .where(and(eq(contentRevisions.kind, kind), eq(contentRevisions.ref, String(row.id)), eq(contentRevisions.state, 'published')))
+    .limit(1)
+  return Boolean(version)
 }
 
 const movedMessage = (moved: Moved) => `The web address is now ${moved.to}.${movedLine(moved.links, moved.redirected ? moved.from : null)}`
@@ -109,7 +130,7 @@ export async function changePageAddress(actor: Actor, id: number, input: { secti
     if (href === row.href) return slugProblem(SAME)
     const [taken] = await tx.select({ id: contentPages.id }).from(contentPages).where(eq(contentPages.href, href))
     if (taken) return slugProblem(`The web address ${href} is already in use. Please choose another.`)
-    const moved = await moveAddress(tx, actor, { from: row.href, to: href }, row.publishedAt !== null || row.published !== null)
+    const moved = await moveAddress(tx, actor, { from: row.href, to: href }, await wasOut(tx, 'page', row))
     const sort = section === row.section ? {} : { sort: await lastPlace(tx, section) }
     const [after] = await tx
       .update(contentPages)
@@ -143,7 +164,7 @@ export async function changeStoryAddress(actor: Actor, id: number, typed: string
     if (slug.data === row.slug) return slugProblem(SAME)
     const [taken] = await tx.select({ id: journalStories.id }).from(journalStories).where(eq(journalStories.slug, slug.data))
     if (taken) return slugProblem(`The web address /journal/${slug.data} is already in use. Please choose another.`)
-    const moved = await moveAddress(tx, actor, { from: `/journal/${row.slug}`, to: `/journal/${slug.data}` }, row.publishedAt !== null || row.published !== null)
+    const moved = await moveAddress(tx, actor, { from: `/journal/${row.slug}`, to: `/journal/${slug.data}` }, await wasOut(tx, 'story', row))
     const [after] = await tx
       .update(journalStories)
       .set({ slug: slug.data, version: sql`${journalStories.version} + 1`, updatedAt: new Date(), updatedBy: actor.id })

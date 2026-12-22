@@ -283,13 +283,17 @@ export async function proxy(request: NextRequest) {
   const scope = (await shopScope()) ?? MEN_ONLY
   const answer = (response: NextResponse) => forgetSideCookie(request, response, scope)
   const closed = scope.closed
-  /** What answers an address with no page: where an old address leads (kept by browsers for an hour, so the owner can still change it), else the 404 page. */
+  /**
+   * What answers an address with no page: where an old address leads, else the 404 page. Browsers ask
+   * for the redirect again each time (no-cache), since one they kept would lead round in a circle once
+   * the owner changes an address back; a search engine reads the 308 as permanent all the same.
+   */
   const notFoundPage = async () => {
     const to = request.method === 'GET' || request.method === 'HEAD' ? await redirectFor(`/${segments.map(decodeSegment).join('/')}`, closed) : null
     if (!to) return NextResponse.rewrite(new URL('/_not-found', request.url))
     const target = new URL(to, request.url)
     if (!target.search) target.search = request.nextUrl.search
-    return NextResponse.redirect(target, { status: 308, headers: { 'Cache-Control': 'public, max-age=3600' } })
+    return NextResponse.redirect(target, { status: 308, headers: { 'Cache-Control': 'no-cache' } })
   }
 
   // The bare address is the home page (STITCHFORD.md §3).

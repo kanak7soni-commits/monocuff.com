@@ -3,10 +3,12 @@ import { eq } from 'drizzle-orm'
 import { NextRequest } from 'next/server'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { asBrowser, newBrowser, type Browser } from './setup'
-import { setStatusAction, updateDetailsAction } from '@/app/actions/admin/products'
+import { duplicateProductAction, setStatusAction, updateDetailsAction } from '@/app/actions/admin/products'
 import { addOldAddressAction, changeAddressAction, changeProductAddressAction, removeOldAddressAction } from '@/app/actions/admin/site/addresses'
 import { saveDocumentAction } from '@/app/actions/admin/site/documents'
-import { restorePageAction, savePageAction, unpublishPageAction } from '@/app/actions/admin/site/pages'
+import { removePageAction, restorePageAction, savePageAction, unpublishPageAction } from '@/app/actions/admin/site/pages'
+import { saveStoryAction } from '@/app/actions/admin/site/stories'
+import { bringBackAction } from '@/app/actions/admin/site/versions'
 import type { Block } from '@/content/types'
 import { garmentWord } from '@/lib/product-page'
 import { signInStaff } from '@/server/admin/auth'
@@ -61,6 +63,8 @@ async function visit(path: string): Promise<string> {
   const location = answer.headers.get('location')
   if (!location) return 'next'
   expect(answer.status).toBe(308)
+  // Asked for again each time: a browser that kept it would go round once the address is changed back.
+  expect(answer.headers.get('cache-control')).toBe('no-cache')
   return location.replace('http://localhost:3000', '')
 }
 
@@ -180,9 +184,78 @@ describe('a story, a category, a fabric and a product', () => {
   })
 })
 
-describe('Site, Old addresses', () => {
-  const add = (from: string, to: string, role: StaffRole = 'manager') => as(role, () => addOldAddressAction(null, form({ from, to })))
+const add = (from: string, to: string, role: StaffRole = 'manager') => as(role, () => addOldAddressAction(null, form({ from, to })))
 
+describe('an old address that leads to something not published yet', () => {
+  const words = async (href: string) => JSON.stringify((await page(href)).published)
+
+  it('follows a draft page to its new address, and the address the draft had, which nobody could open, is not kept', async () => {
+    const added = await as('manager', async () => savePageAction(null, form({ section: 'offers', slug: 'diwali-2026', version: 0, value: await words('/help/returns'), intent: 'draft' })))
+    if (!added.ok) throw new Error(added.message)
+    expect(await add('/leaflet', '/offers/diwali-2026#top')).toMatchObject({ ok: true })
+    expect(await visit('/leaflet')).toBe('404')
+
+    const moved = await change({ kind: 'page', id: added.id!, version: added.version, section: 'offers', slug: 'diwali' })
+    expect(moved).toMatchObject({ ok: true, message: 'The web address is now /offers/diwali.' })
+    expect((await db.select().from(oldAddresses).where(eq(oldAddresses.path, '/leaflet')))[0]).toMatchObject({ target: '/offers/diwali#top', reason: 'added' })
+    expect(await db.select().from(oldAddresses).where(eq(oldAddresses.path, '/offers/diwali-2026'))).toEqual([])
+
+    const row = await page('/offers/diwali')
+    expect(await as('manager', () => savePageAction(null, form({ id: row.id, version: row.version, value: JSON.stringify(row.draft), intent: 'publish' })))).toMatchObject({ ok: true })
+    expect(await visit('/leaflet')).toBe('/offers/diwali#top')
+    expect(await visit('/offers/diwali-2026')).toBe('404')
+  })
+
+  it('leaves the address a draft moves to where it leads until the draft is published, and never sends it to itself', async () => {
+    const added = await as('manager', async () => savePageAction(null, form({ section: 'offers', slug: 'holi', version: 0, value: await words('/help/returns'), intent: 'draft' })))
+    if (!added.ok) throw new Error(added.message)
+    expect(await add('/offers/spring', '/men/new-in')).toMatchObject({ ok: true })
+    expect(await add('/offers/colours', '/offers/holi')).toMatchObject({ ok: true })
+    expect(await change({ kind: 'page', id: added.id!, version: added.version, section: 'offers', slug: 'spring' })).toMatchObject({ ok: true })
+    expect(await visit('/offers/spring')).toBe('/men/new-in')
+    expect((await db.select().from(oldAddresses).where(eq(oldAddresses.path, '/offers/colours')))[0]).toMatchObject({ target: '/offers/spring' })
+
+    const row = await page('/offers/spring')
+    expect(await change({ kind: 'page', id: row.id, version: row.version, section: 'offers', slug: 'colours' })).toMatchObject({ ok: true })
+    expect(await db.select().from(oldAddresses).where(eq(oldAddresses.path, '/offers/colours'))).toEqual([])
+    expect(await visit('/offers/colours')).toBe('404')
+  })
+
+  it('keeps the address a page had in the shop before it was removed and brought back', async () => {
+    const added = await as('manager', async () => savePageAction(null, form({ section: 'offers', slug: 'summer-2026', version: 0, value: await words('/help/returns'), intent: 'publish' })))
+    if (!added.ok) throw new Error(added.message)
+    expect(await add('/summer', '/offers/summer-2026')).toMatchObject({ ok: true })
+    expect(await as('manager', () => removePageAction(null, form({ id: added.id!, version: added.version })))).toMatchObject({ ok: true })
+    expect(await as('manager', () => bringBackAction(null, form({ kind: 'page', id: added.id! })))).toMatchObject({ ok: true })
+    const back = await page('/offers/summer-2026')
+    expect(await change({ kind: 'page', id: back.id, version: back.version, section: 'offers', slug: 'summer-sale' })).toMatchObject({ ok: true, message: 'The web address is now /offers/summer-sale. Visitors who open /offers/summer-2026 are sent to the new address.' })
+    const now = await page('/offers/summer-sale')
+    expect(await as('manager', () => savePageAction(null, form({ id: now.id, version: now.version, value: JSON.stringify(now.draft), intent: 'publish' })))).toMatchObject({ ok: true })
+    expect(await visit('/summer')).toBe('/offers/summer-sale')
+    expect(await visit('/offers/summer-2026')).toBe('/offers/summer-sale')
+  })
+
+  it('follows a draft story and a draft product in the same way', async () => {
+    const [source] = await db.select().from(journalStories).where(eq(journalStories.slug, 'oxford-poplin-or-linen'))
+    const written = await as('manager', () => saveStoryAction(null, form({ slug: 'monsoon-2026', version: 0, value: JSON.stringify(source!.published), intent: 'draft' })))
+    if (!written.ok) throw new Error(written.message)
+    expect(await add('/monsoon', '/journal/monsoon-2026')).toMatchObject({ ok: true })
+    expect(await change({ kind: 'story', id: written.id!, version: written.version, slug: 'monsoon' })).toMatchObject({ ok: true })
+    const now = await story('monsoon')
+    expect(await as('manager', () => saveStoryAction(null, form({ id: now.id, version: now.version, value: JSON.stringify(now.draft), intent: 'publish' })))).toMatchObject({ ok: true })
+    expect(await visit('/monsoon')).toBe('/journal/monsoon')
+
+    expect(await as('manager', () => duplicateProductAction(null, form({ product: 'the-linen-shirt', name: 'The Festive Shirt', slug: 'the-festive-shirt-2026', styleCode: 'FS-1', photographs: 'on' })))).toMatchObject({ ok: true })
+    expect(await add('/festive-shirt', '/products/the-festive-shirt-2026')).toMatchObject({ ok: true })
+    const [draft] = await db.select().from(products).where(eq(products.slug, 'the-festive-shirt-2026'))
+    const details = { product: draft!.slug, version: draft!.version, slug: 'the-festive-shirt', name: draft!.name, fabricLine: draft!.fabricLine, categoryId: draft!.categoryId, fabricId: '', summary: draft!.summary, styleCode: 'FS-1', hsn: draft!.hsn, sizeSystem: draft!.sizeSystem, gstKind: draft!.gstRule.kind, countryOfOrigin: 'India' }
+    expect(await as('manager', () => updateDetailsAction(null, form(details)))).toMatchObject({ ok: true, slug: 'the-festive-shirt' })
+    expect((await db.select().from(oldAddresses).where(eq(oldAddresses.path, '/festive-shirt')))[0]).toMatchObject({ target: '/products/the-festive-shirt' })
+    expect(await db.select().from(oldAddresses).where(eq(oldAddresses.path, '/products/the-festive-shirt-2026'))).toEqual([])
+  })
+})
+
+describe('Site, Old addresses', () => {
   it('sends a short address and an archived product’s to a page of the shop, until it is removed', async () => {
     expect(await visit('/diwali')).toBe('404')
     expect(await add('/diwali', '/men/new-in', 'assistant')).toMatchObject({ ok: false })
