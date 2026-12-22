@@ -7,12 +7,26 @@ import { loadDocumentEditor } from '@/server/admin/site/editor'
 import { pickedProducts } from '@/server/admin/site/products'
 import { Skeleton } from '@/ui/Skeleton'
 import { SiteScreenHeader } from '../../_shell/SiteScreen'
+import { SectionLinks } from '../../settings/_form/SectionLinks'
 import { MenusEditor } from './MenusEditor'
 import { searchesThatFind } from '@/server/listing'
 import { readCategoryPaths } from '@/server/listing-paths'
 import { getShopScope } from '@/server/site/sides'
 
 export const metadata: Metadata = { title: 'Menus and footer' }
+
+const PARTS = [
+  { href: '#menus-nav', label: 'Navigation' },
+  { href: '#menus-phone', label: 'Phone menu' },
+  { href: '#menus-search', label: 'Popular searches' },
+  { href: '#menus-social', label: 'Social media' },
+  { href: '#menus-footer', label: 'Footer' },
+]
+const RELATED = [
+  { href: '/admin/site/announcement', label: 'Announcement' },
+  { href: '/admin/settings/store', label: 'Store name and logo' },
+  { href: '/admin/settings/contact', label: 'Contact details' },
+]
 
 /**
  * /admin/site/menus: the menu, the phone menu's links,
@@ -24,6 +38,7 @@ export default function MenusPage() {
   return (
     <>
       <SiteScreenHeader section="site-menus" />
+      <SectionLinks parts={PARTS} related={RELATED} />
       <Suspense fallback={<Skeleton lines={20} />}>
         <Editor />
       </Suspense>

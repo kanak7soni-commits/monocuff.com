@@ -366,6 +366,11 @@ test.describe('returns in the office', () => {
     await main(arjun).getByRole('button', { name: /^Refund ₹/ }).click()
     const refund = arjun.getByRole('dialog', { name: 'Refund return' })
     await expect(refund.getByLabel('Amount for the items')).toHaveValue(String(order.total / 100))
+    // It says who makes the refund: the payment provider, or staff themselves to another account.
+    await expect(refund).toContainText('The refund is processed immediately. The return is then marked as refunded.')
+    await refund.getByRole('radio', { name: /^UPI ID/ }).check()
+    await expect(refund).toContainText('Transfer the money from your bank or UPI app first, then record the refund here.')
+    await refund.getByRole('radio', { name: /^Original payment method/ }).check()
     await refund.getByLabel('Amount for the items').fill(String(order.total / 100 + 1))
     await refund.getByRole('button', { name: `Refund return ${number}` }).click()
     await expect(refund.getByLabel('Amount for the items')).toBeFocused()

@@ -308,12 +308,12 @@ test.describe('the phone filter sheet', () => {
     expect(Math.abs(ring.y + ring.height / 2 - (words.y + words.height / 2))).toBeLessThanOrEqual(2)
 
     await expect(sheet.getByRole('button', { name: 'Clear all' })).toBeDisabled()
-    await expect(sheet.getByText('Sizes S to 3XL fit chests of 38 to 48 inches.')).toBeVisible()
+    await expect(sheet.getByText('Sizes S to 3XL fit a chest of 36½ to 48 in.')).toBeVisible()
     await axe(page)
 
     await chooseInSheet(page, { label: 'S' })
     await expect(page).toHaveURL(/size=S$/)
-    await expect(sheet.getByText('S fits a 38-inch chest.')).toBeVisible()
+    await expect(sheet.getByText('S fits a chest of 36½ to 38 in.')).toBeVisible()
     await expect(sheet.getByRole('checkbox', { name: 'S', exact: true })).toBeChecked()
     await sheet.getByRole('button', { name: `Show ${OXFORD_SHIRTS} items` }).click()
     await expect(sheet).toBeHidden()

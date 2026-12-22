@@ -75,7 +75,7 @@ async function place(how: 'card' | 'cod' = 'cod') {
 describe('Cancelling an order online', () => {
   it('is off to start with: nothing is offered, a request is refused, and the FAQs send customers to customer care', async () => {
     const order = await place()
-    expect(await trackOrder(order.number, order.typed)).toMatchObject({ ok: true, order: { cancel: null } })
+    expect(await trackOrder(order.number, order.typed)).toMatchObject({ ok: true, order: { cancel: null, cancelNote: expect.stringContaining('please contact customer care before it is dispatched') } })
     expect(await asBrowser(order.browser, () => cancelOwnOrder(order.number))).toMatchObject({ ok: false })
     expect(await cancelTrackedOrder(order.number, order.typed)).toMatchObject({ ok: false })
     expect(await status(order.number)).toBe('confirmed')
@@ -109,7 +109,7 @@ describe('Cancelling an order online', () => {
     await allow()
     const order = await place()
     expect(await holdOrder(owner, { number: order.number, reason: 'Confirming the address' })).toMatchObject({ ok: true })
-    expect(await trackOrder(order.number, order.typed)).toMatchObject({ ok: true, order: { cancel: 'You have not been charged.' } })
+    expect(await trackOrder(order.number, order.typed)).toMatchObject({ ok: true, order: { cancel: 'You have not been charged.', cancelNote: null } })
     expect(await cancelTrackedOrder(order.number, '98002 99999')).toMatchObject({ ok: false, message: NOT_FOUND_MESSAGE })
     expect(await status(order.number)).toBe('confirmed')
     expect(await cancelTrackedOrder(order.number, order.typed)).toMatchObject({ ok: true, order: { status: 'cancelled', cancel: null, refund: 'You have not been charged.' } })
@@ -121,7 +121,8 @@ describe('Cancelling an order online', () => {
     const order = await place()
     expect(await asBrowser(newBrowser(), () => cancelOwnOrder(order.number))).toMatchObject({ ok: false, message: expect.stringContaining('could not find') })
     expect(await markPacked(owner, { number: order.number })).toMatchObject({ ok: true })
-    expect(await trackOrder(order.number, order.typed)).toMatchObject({ ok: true, order: { cancel: null } })
+    // Until it is dispatched, customer care still can.
+    expect(await trackOrder(order.number, order.typed)).toMatchObject({ ok: true, order: { cancel: null, cancelNote: expect.stringContaining('please contact customer care') } })
     expect(await asBrowser(order.browser, () => cancelOwnOrder(order.number))).toMatchObject({ ok: false, message: expect.stringContaining('can no longer be cancelled online') })
     expect(await status(order.number)).toBe('packed')
   })

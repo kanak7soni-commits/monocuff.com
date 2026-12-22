@@ -15,7 +15,7 @@
 import { COLOUR_FAMILIES } from './colours'
 import { formatINR, type Paise } from './money'
 import { stockLine, type LowStock, type SizeStock } from './product-display'
-import { SHIRT_INDIAN_SIZES, type SizeSystem } from './sizes'
+import { halfInches, SHIRT_INDIAN_SIZES, type SizeSystem } from './sizes'
 
 /** Items per page; a multiple of 2, 3 and 4 so only the last row of a collection can be short. */
 export const PAGE_SIZE = 12
@@ -402,6 +402,8 @@ export interface FacetOption {
   selected: boolean
   /** A muted line beside the label: "38". */
   note?: string
+  /** The chest a shirt size fits, in centimetres, for the line under the size buttons on a phone. */
+  chest?: readonly [number, number]
   /** The colour's swatch. */
   hex?: string
 }
@@ -433,8 +435,8 @@ export function compareSizes(a: string, b: string): number {
   return a.localeCompare(b)
 }
 
-/** The shirt chart's sizes as the Size filter reads them: their order, and the Indian size (the chest in inches) of each. */
-export type ChartSizes = readonly { size: string; chestIn: number }[]
+/** The shirt chart's sizes as the Size filter reads them: their order, the Indian size (the chest in inches) of each and the chest it fits. */
+export type ChartSizes = readonly { size: string; chestIn: number; fitsChestCm: readonly [number, number] }[]
 
 /**
  * The order of the sizes in the Size filter: the live shirt chart's order (Catalogue, Size guide),
@@ -458,27 +460,22 @@ export function sizeNote(system: SizeSystem, size: string, chart?: ChartSizes): 
   return chestIn ? `${chestIn}-inch chest` : undefined
 }
 
-const CHEST_NOTE = /^(\d+)-inch chest$/
-
 /**
  * The line under the size buttons in the phone sheet, where the notes beside the sizes do not
- * show: the chest each chosen size fits ("M fits a 40-inch chest."), or the range when none or
- * several are chosen. Shirt sizes only.
+ * show: the chest each chosen size fits ("M fits a chest of 38½ to 40 in."), or the range when none or
+ * several are chosen. Shirt sizes the chart has only; the same figures as the product page's line under its
+ * size buttons (conversionLine and sizeRangeLine in ./size-chart.ts).
  */
 export function sizeConversionNote(options: readonly FacetOption[]): string | null {
-  const shirts = options.flatMap((o) => {
-    const inches = o.note ? CHEST_NOTE.exec(o.note)?.[1] : undefined
-    return inches ? [{ option: o, inches }] : []
-  })
+  const shirts = options.flatMap((option) => (option.chest ? [{ option, from: halfInches(option.chest[0]), to: halfInches(option.chest[1]) }] : []))
   if (!shirts.length) return null
   const picked = shirts.filter((s) => s.option.selected)
-  const one = (s: (typeof shirts)[number]) => `${s.option.value} fits a ${s.inches}-inch chest.`
+  const one = (s: (typeof shirts)[number]) => `${s.option.value} fits a chest of ${s.from} to ${s.to} in.`
   if (picked.length > 0 && picked.length < 3) return picked.map(one).join(' ')
   const first = shirts[0]!
   const last = shirts[shirts.length - 1]!
   if (first === last) return one(first)
-  // Worded as the product page's line under the size buttons (sizeRangeLine).
-  return `Sizes ${first.option.value} to ${last.option.value} fit chests of ${first.inches} to ${last.inches} inches.`
+  return `Sizes ${first.option.value} to ${last.option.value} fit a chest of ${first.from} to ${last.to} in.`
 }
 
 function countWith(items: readonly ListingItem[], query: ListingQuery): number {
@@ -525,7 +522,7 @@ export function buildFacets(items: readonly ListingItem[], query: ListingQuery, 
 
   const sizeOptions = [...sizes.keys()]
     .sort(sizeOrder(chart))
-    .map((size) => option('sizes', size, size, { note: sizeNote(sizes.get(size)!, size, chart) }))
+    .map((size) => option('sizes', size, size, { note: sizeNote(sizes.get(size)!, size, chart), chest: sizes.get(size) === 'shirt' ? chart?.find((row) => row.size === size)?.fitsChestCm : undefined }))
   const colourOptions = [...colours]
     .map(([slug, c]) => option('colours', slug, c.name, { hex: c.hex }))
     .sort(byCollectionCount(colourTotals))
@@ -666,29 +663,5 @@ export function cardStockLine(item: ListingItem, query: ListingQuery, low: LowSt
   return stockLine(rows, low, {
     size: query.sizes.length === 1 ? query.sizes[0] : null,
     oneSize: item.sizeSystem === 'one-size',
-  })
-}
-
-/* ───────────────────────── Search words ───────────────────────── */
-
-/** The words of a search worth matching: two letters or more, lower case. */
-export function searchWords(query: string): string[] {
-  return query
-    .toLowerCase()
-    .split(/[^\p{L}\p{N}]+/u)
-    .filter((word) => word.length >= 2)
-}
-
-/**
- * True when every word of the search starts a word of the text, allowing a plural: "shirt" and
- * "shirts" both match "Men’s linen shirts"; "lin" matches "Linen shirts".
- */
-export function matchesSearch(text: string, query: string): boolean {
-  const words = searchWords(query)
-  if (!words.length) return false
-  const targets = text.toLowerCase().split(/[^\p{L}\p{N}]+/u)
-  return words.every((word) => {
-    const stem = word.length > 3 ? word.replace(/e?s$/, '') : word
-    return targets.some((target) => target.startsWith(stem))
   })
 }

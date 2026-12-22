@@ -3,6 +3,8 @@
  * the grid, sorting, paging, the applied-filter chips and the words around them.
  */
 import { STARTING_LOW_STOCK } from '@/lib/product-display'
+import { matchesSearch, withTShirts } from '@/lib/search-words'
+import { conversionLine, sizeRangeLine, STARTING_BODY_CHARTS } from '@/lib/size-chart'
 import { describe, expect, it } from 'vitest'
 import {
   appliedFilters,
@@ -18,7 +20,6 @@ import {
   listingHref,
   listingSearch,
   matchesQuery,
-  matchesSearch,
   PAGE_SIZE,
   parseListingQuery,
   filtersOffered,
@@ -250,11 +251,11 @@ describe('facets', () => {
 
   it('orders sizes and names their Indian sizes as the live shirt chart does', () => {
     const chart = [
-      { size: 'S', chestIn: 38 },
-      { size: 'L', chestIn: 42 },
-      { size: 'M', chestIn: 39 },
-      { size: 'XL', chestIn: 44 },
-    ]
+      { size: 'S', chestIn: 38, fitsChestCm: [93, 97] },
+      { size: 'L', chestIn: 42, fitsChestCm: [103, 107] },
+      { size: 'M', chestIn: 39, fitsChestCm: [98, 100] },
+      { size: 'XL', chestIn: 44, fitsChestCm: [108, 112] },
+    ] as const
     const facets = buildFacets(items, EMPTY_QUERY, 'category', chart)
     expect(facets.sizes.map((o) => o.value)).toEqual(['S', 'L', 'M', 'XL'])
     expect(facets.sizes.find((o) => o.value === 'M')?.note).toBe('39-inch chest')
@@ -375,12 +376,16 @@ describe('words', () => {
     expect(chips[0]!.query.colours).toEqual(['white'])
   })
 
-  it('explains the chosen sizes under the size buttons', () => {
-    const facets = buildFacets(items, q({ sizes: ['S'] }), 'category')
-    expect(sizeConversionNote(facets.sizes)).toBe('S fits a 38-inch chest.')
-    expect(sizeConversionNote(buildFacets(items, q({ sizes: ['S', 'XL'] }), 'category').sizes)).toBe('S fits a 38-inch chest. XL fits a 44-inch chest.')
-    expect(sizeConversionNote(buildFacets(items, EMPTY_QUERY, 'category').sizes)).toBe('Sizes S to XL fit chests of 38 to 44 inches.')
+  it('explains the chosen sizes under the size buttons, with the figures of the product page', () => {
+    const note = (query: Partial<ListingQuery>) => sizeConversionNote(buildFacets(items, q(query), 'category', STARTING_BODY_CHARTS.shirts).sizes)
+    expect(note({ sizes: ['S'] })).toBe('S fits a chest of 36½ to 38 in.')
+    expect(note({ sizes: ['S', 'XL'] })).toBe('S fits a chest of 36½ to 38 in. XL fits a chest of 42½ to 44 in.')
+    expect(note({})).toBe('Sizes S to XL fit a chest of 36½ to 44 in.')
     expect(sizeConversionNote([])).toBeNull()
+    // The product page's own lines, which add the Indian sizes and the centimetres.
+    const plain = (line: string | null) => line?.replace(/ \(\d+\)/g, '').replace(/ \([^)]*cm\)/, '')
+    expect(plain(conversionLine('shirt', 'S'))).toBe(note({ sizes: ['S'] }))
+    expect(plain(sizeRangeLine('shirt', ['S', 'M', 'L', 'XL']))).toBe(note({}))
   })
 
   it('files a product under its fabric, or the fabric its name gives', () => {
@@ -421,6 +426,18 @@ describe('words', () => {
     expect(matchesSearch('Linen shirts', 'linens')).toBe(true)
     expect(matchesSearch('Linen shirts', 'denim')).toBe(false)
     expect(matchesSearch('Linen shirts', 'a')).toBe(false)
+  })
+
+  it('reads a T-shirt as one word, however it is written, which no shirt is', () => {
+    for (const typed of ['T-shirt', 't shirt', 't-shirts', 'T–Shirts', 'tshirt', 'TSHIRTS', 'tee', 'Tees', 'tee shirt']) {
+      expect(matchesSearch('T-shirts', typed), typed).toBe(true)
+      expect(matchesSearch('Men’s t-shirts', typed), typed).toBe(true)
+      expect(matchesSearch('Oxford shirts', typed), typed).toBe(false)
+    }
+    expect(matchesSearch('T-shirts', 'shirt')).toBe(false)
+    for (const typed of ['print shirt', 'steel', 'committee', 'white shirt']) expect(withTShirts(typed), typed).toBe(typed)
+    expect(withTShirts('mens tee')).toBe('mens T-shirt')
+    expect(withTShirts('Black T–shirts in L')).toBe('Black T-shirts in L')
   })
 })
 

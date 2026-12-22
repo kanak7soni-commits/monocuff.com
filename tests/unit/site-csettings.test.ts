@@ -135,6 +135,20 @@ describe('the seller’s GST state follows the GSTIN', () => {
     expect(derivedSettings(settingsWith({ contact: { gstin: '07ABCDE1234F1Z5' } })).sellerStateCode).toBe('07')
   })
 
+  it('writes customer care’s hours for their place: inside a sentence, or on a line of their own', () => {
+    const hoursOf = (hours: string) => {
+      const { hours: inside, hoursAlone } = derivedSettings(settingsWith({ contact: { clientServices: { ...startingSettings.contact.clientServices, hours } } }))
+      return [inside, hoursAlone]
+    }
+    expect(hoursOf('Every day, 9 am to 8 pm IST')).toEqual(['every day, 9 am to 8 pm IST', 'Every day, 9 am to 8 pm IST'])
+    expect(hoursOf('Daily, 9 am to 8 pm IST')[0]).toBe('daily, 9 am to 8 pm IST')
+    expect(hoursOf('weekdays, 10 am to 6 pm')).toEqual(['weekdays, 10 am to 6 pm', 'Weekdays, 10 am to 6 pm'])
+    for (const days of ['Monday to Saturday, 10 am to 7 pm IST', 'Mon–Sat, 10 am to 7 pm', 'Wednesdays, 10 am to noon', 'IST 9 am to 6 pm', '24 hours a day']) expect(hoursOf(days)).toEqual([days, days])
+    // The words staff insert from Settings follow it.
+    const values = factValues(settingsWith({ contact: { clientServices: { ...startingSettings.contact.clientServices, hours: 'Every day, 9 am to 8 pm IST' } } }))
+    expect(values.hours).toBe('every day, 9 am to 8 pm IST')
+  })
+
   it('charges CGST and SGST within the seller’s state, IGST elsewhere', () => {
     const karnataka = shopRules(settingsWith({ contact: { gstin: '29ABCDE1234F1Z5' } }))
     const line = [{ unitPrice: 42_500_00, quantity: 1, gstRule: apparel }]

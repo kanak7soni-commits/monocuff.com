@@ -1,6 +1,6 @@
 /** What a customer reads of an order's money (src/lib/order-payment.ts): what was really paid, and each refund. */
 import { describe, expect, it } from 'vitest'
-import { onlineCancellation } from '@/lib/cancel-online'
+import { cancelWithCare, onlineCancellation } from '@/lib/cancel-online'
 import { cancelledRefund, orderMoney } from '@/lib/order-payment'
 import { REFUND_DUE } from '@/lib/refunds'
 import { startingSettings } from '@/lib/site/starting-settings'
@@ -72,5 +72,20 @@ describe('an order’s money, as its customer reads it', () => {
     expect(says('cod', [], [])).toBe('You have not been charged.')
     // Cash on delivery, with a payment begun before that arriving late.
     expect(says('cod', [card], [])).toBe('We will refund the full amount you paid within 5 to 7 working days.')
+  })
+
+  it('without a button to cancel it, an order says how it is changed or cancelled until it is dispatched', () => {
+    const CARE = 'To change or cancel this order, please contact customer care before it is dispatched. Cancellation is free of charge.'
+    const says = (status: Parameters<typeof cancelWithCare>[0]['status'], customerCancelOn = false, source: 'shop' | 'replacement' = 'shop') => {
+      const order = { status, source, paymentMethod: 'cod' as const }
+      return cancelWithCare(order, onlineCancellation(order, { ...startingSettings.policies, customerCancelOn }))
+    }
+    expect(says('confirmed')).toBe(CARE)
+    expect(says('packed')).toBe(CARE)
+    // Where customers cancel online, the button is there until the order is packed.
+    expect(says('confirmed', true)).toBeNull()
+    expect(says('packed', true)).toBe(CARE)
+    for (const status of ['pending_payment', 'shipped', 'out_for_delivery', 'delivered', 'cancelled'] as const) expect(says(status), status).toBeNull()
+    expect(says('confirmed', false, 'replacement')).toBeNull()
   })
 })

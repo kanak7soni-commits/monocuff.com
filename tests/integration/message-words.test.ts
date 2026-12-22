@@ -112,6 +112,9 @@ const LIMITED: [string, LimitedReturns | undefined][] = [
 
 const OXFORD = { name: 'The Oxford Shirt', colourName: 'Sky', sizeLabel: 'Size M', quantity: 2, unitPrice: 799_00 }
 const LINEN = { name: 'The Linen Shirt', colourName: 'White', sizeLabel: 'Size 3XL (50)', quantity: 1, unitPrice: 1_199_00 }
+/** Items of a return, as its order keeps them. */
+const SKY_M = { name: 'The Oxford Shirt', colourName: 'Sky', size: 'M' }
+const WHITE_M = { name: 'The Linen Shirt', colourName: 'White', size: 'M' }
 const confirmation = {
   ...ANANYA,
   name: 'Ananya Rao',
@@ -308,9 +311,9 @@ const returnsBooked: Case[] = [
   ['return and exchange booked, already on its way without a number', (m) => m.sendReturnScheduled({ ...RETURN, pickup: null, courierCharge: NOT_REPAID, parcel: { carrier: 'India Post', awb: null }, newSizes: ['L', 'M'] })],
   ['return booked, one day to check it', (m) => m.sendReturnScheduled({ ...RETURN, pickup: 'Friday 30 October' }), { policies: { promises: { returnCheckDays: 1, pickupHours: 'between 9 am and 6 pm' } } }],
   ['return booked, no email address', (m) => m.sendReturnScheduled({ ...RETURN, email: '', pickup: 'Friday 30 October' })],
-  ['return changed to a refund', (m) => m.sendReturnChanged(aboutReturn, { item: 'the Oxford Shirt in Sky, size M,', exchangeSize: null, received: false, refund: REFUND })],
-  ['return changed to a refund, already received', (m) => m.sendReturnChanged(aboutReturn, { item: 'the Oxford Shirt in Sky, size M,', exchangeSize: null, received: true, refund: REFUND })],
-  ['return changed to another size', (m) => m.sendReturnChanged(aboutExchange, { item: 'the Oxford Shirt in Sky, size M,', exchangeSize: 'L', received: false, refund: null })],
+  ['return changed to a refund', (m) => m.sendReturnChanged(aboutReturn, { item: SKY_M, exchangeSize: null, received: false, refund: REFUND })],
+  ['return changed to a refund, already received', (m) => m.sendReturnChanged(aboutReturn, { item: SKY_M, exchangeSize: null, received: true, refund: REFUND })],
+  ['return changed to another size', (m) => m.sendReturnChanged(aboutExchange, { item: SKY_M, exchangeSize: 'L', received: false, refund: null })],
   ['pickup changed', (m) => m.sendPickupChanged(aboutReturn, { pickup: 'Saturday 31 October', address: '12 Hill Road, Bandra West, Mumbai 400050', booked: false })],
   ['pickup booked in place of the customer’s courier', (m) => m.sendPickupChanged(aboutExchange, { pickup: 'Saturday 31 October', address: '12 Hill Road, Bandra West, Mumbai 400050', booked: true })],
   ['the customer will send it', (m) => m.sendCustomerSends(aboutReturn, { parcel: null, courierCharge: UP_TO_500 })],
@@ -333,9 +336,9 @@ const returnsAfter: Case[] = [
   ['exchange received, the new size to follow', (m) => m.sendReturnReceived({ ...received, newSizes: ['L'], sizesFollow: true, exchangeOnly: true, refund: null })],
   ['exchange received, the new size handed over before', (m) => m.sendReturnReceived({ ...received, newSizes: ['L'], exchangeOnly: true, refund: null })],
   ['return received, nothing to refund', (m) => m.sendReturnReceived({ ...received, refund: null })],
-  ['return received, fewer of one item', (m) => m.sendReturnReceived({ ...received, missing: [{ name: 'The Oxford Shirt in Sky, size M', received: 1, booked: 2 }] })],
-  ['return received, one item missing', (m) => m.sendReturnReceived({ ...received, missing: [{ name: 'The Oxford Shirt in Sky, size M', received: 0, booked: 1 }] })],
-  ['return received, one item refused', (m) => m.sendReturnReceived({ ...received, refund: null, refused: [{ name: 'The Oxford Shirt in Sky, size M', reason: 'the shirt has been worn' }] })],
+  ['return received, fewer of one item', (m) => m.sendReturnReceived({ ...received, missing: [{ ...SKY_M, received: 1, booked: 2 }] })],
+  ['return received, one item missing', (m) => m.sendReturnReceived({ ...received, missing: [{ ...SKY_M, received: 0, booked: 1 }] })],
+  ['return received, one item refused', (m) => m.sendReturnReceived({ ...received, refund: null, refused: [{ ...SKY_M, reason: 'the shirt has been worn' }] })],
   [
     'return received, items missing and refused, a new size to follow',
     (m) =>
@@ -343,10 +346,10 @@ const returnsAfter: Case[] = [
         ...received,
         newSizes: ['L'],
         sizesFollow: true,
-        missing: [{ name: 'The Linen Shirt in White, size M', received: 0, booked: 1 }],
+        missing: [{ ...WHITE_M, received: 0, booked: 1 }],
         refused: [
-          { name: 'The Oxford Shirt in Sky, size M', reason: 'The shirt has been washed.' },
-          { name: 'The Poplin Shirt in White, size M', reason: 'the tags are missing' },
+          { ...SKY_M, reason: 'The shirt has been washed.' },
+          { ...WHITE_M, name: 'The Poplin Shirt', reason: 'the tags are missing' },
         ],
       }),
     WHATSAPP_OFF,
@@ -354,9 +357,11 @@ const returnsAfter: Case[] = [
   ['a new size dispatched', (m) => m.sendReturnParcel(aboutExchange, { what: 'new-size', sizes: ['L'], parcel })],
   ['new sizes dispatched, the courier’s tracking page', (m) => m.sendReturnParcel(aboutReturn, { what: 'new-size', sizes: ['L', 'XL'], parcel: { ...parcel, trackingUrl: TRACKING } })],
   ['a new size dispatched, own delivery', (m) => m.sendReturnParcel(aboutExchange, { what: 'new-size', sizes: ['L'], parcel: OWN })],
-  ['items sent back', (m) => m.sendReturnParcel(aboutReturn, { what: 'sent-back', items: 'the Oxford Shirt in Sky, size M,', parcel })],
-  ['items sent back, the courier’s tracking page', (m) => m.sendReturnParcel(aboutReturn, { what: 'sent-back', items: 'the Oxford Shirt in Sky, size M,', parcel: { ...parcel, trackingUrl: TRACKING } })],
-  ['items sent back, own delivery', (m) => m.sendReturnParcel(aboutReturn, { what: 'sent-back', items: 'the Oxford Shirt in Sky, size M,', parcel: OWN })],
+  ['items sent back', (m) => m.sendReturnParcel(aboutReturn, { what: 'sent-back', items: [SKY_M], parcel })],
+  ['items sent back, the courier’s tracking page', (m) => m.sendReturnParcel(aboutReturn, { what: 'sent-back', items: [SKY_M], parcel: { ...parcel, trackingUrl: TRACKING } })],
+  ['two items sent back', (m) => m.sendReturnParcel(aboutReturn, { what: 'sent-back', items: [SKY_M, WHITE_M], parcel })],
+  ['three items sent back', (m) => m.sendReturnParcel(aboutReturn, { what: 'sent-back', items: [SKY_M, WHITE_M, { ...WHITE_M, name: 'The Tie', size: 'One size' }], parcel })],
+  ['items sent back, own delivery', (m) => m.sendReturnParcel(aboutReturn, { what: 'sent-back', items: [SKY_M], parcel: OWN })],
   ...[true, false].flatMap((askedByCustomer) =>
     [true, false].map((pickup): Case => [`return cancelled ${askedByCustomer ? 'by the customer' : 'by the shop'}, ${pickup ? 'with a pickup' : 'no pickup'}`, (m) => m.sendReturnCancelled({ ...cancelledReturn, askedByCustomer, pickup })]),
   ),

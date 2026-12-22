@@ -1,7 +1,7 @@
 import 'server-only'
 
 import { addressInline, type WrittenAddress } from '@/lib/address'
-import type { CancelReason } from '@/lib/admin-orders'
+import { lineTitle, type CancelReason } from '@/lib/admin-orders'
 import { courierInSentence, usualCourier, withCourier, type ParcelCourier } from '@/lib/courier'
 import { labelInSentence } from '@/lib/discounts'
 import { INVOICE_OPENS, SUMMARY_OPENS, SUMMARY_TOTAL } from '@/lib/email-html'
@@ -625,6 +625,21 @@ export function returnPickedUp(s: SiteSettings, input: PickedUp): Written {
   }
 }
 
+/** An item of a return, which its messages name in full: "The Oxford Shirt in Sky, size M". */
+export interface ReturnedItem {
+  name: string
+  colourName: string
+  size: string
+}
+
+const itemInFull = (item: ReturnedItem) => piecesInSentence([lineTitle(item)])
+
+/**
+ * The items for the middle of a sentence, ended with a comma for the words after them: "the Oxford Shirt in Sky,
+ * size M,", "the Oxford Shirt in Sky, size M, and the Linen Shirt in White, size L,", "3 items".
+ */
+const itemsInFull = (items: readonly ReturnedItem[]) => (items.length > 2 ? `${items.length} items` : `${items.map(itemInFull).join(', and ')},`)
+
 export interface Received {
   returnNumber: string
   /** The new sizes of the items accepted for exchange. */
@@ -634,8 +649,8 @@ export interface Received {
   exchangeOnly: boolean
   refund: Refund | null
   /** The items of which fewer came than were booked. */
-  missing: readonly { name: string; received: number; booked: number }[]
-  refused: readonly { name: string; reason: string }[]
+  missing: readonly (ReturnedItem & { received: number; booked: number })[]
+  refused: readonly (ReturnedItem & { reason: string })[]
 }
 
 export function returnReceived(s: SiteSettings, input: Received): Written {
@@ -644,8 +659,8 @@ export function returnReceived(s: SiteSettings, input: Received): Written {
   const { refund, missing, refused } = input
   if (missing.length || refused.length) {
     const notAccepted = [
-      ...missing.map((m) => (m.received ? `For ${piecesInSentence([m.name])}, we received ${m.received} ${m.received === 1 ? 'item' : 'items'} instead of ${m.booked}.` : `The parcel did not contain ${piecesInSentence([m.name])}.`)),
-      ...refused.map((r) => `We could not accept ${piecesInSentence([r.name])}: ${sentenceOf(r.reason)}`),
+      ...missing.map((m) => (m.received ? `For ${itemInFull(m)}, we received ${m.received} ${m.received === 1 ? 'item' : 'items'} instead of ${m.booked}.` : `The parcel did not contain ${itemInFull(m)}.`)),
+      ...refused.map((r) => `We could not accept ${itemInFull(r)}: ${sentenceOf(r.reason)}`),
       ...(refused.length ? [`We will send ${refused.length > 1 ? 'these items' : 'this item'} back to you and share the tracking details.`] : []),
     ].join(' ')
     const refundSentence = refund ? willRefund(s, refund) : ''
@@ -667,7 +682,7 @@ export interface AboutReturn {
 const about = (to: AboutReturn): Details => ({ returnNumber: to.returnNumber, returnKind: to.kind })
 
 export interface OutcomeChanged {
-  item: string
+  item: ReturnedItem
   exchangeSize: string | null
   received: boolean
   refund: Refund | null
@@ -677,7 +692,7 @@ export const returnChanged = (_: SiteSettings, to: AboutReturn, input: OutcomeCh
   kind: 'return-changed',
   details: {
     ...about(to),
-    changes: `${sentenceCase(input.item)} will be ${input.exchangeSize ? `exchanged for size ${input.exchangeSize}` : 'refunded instead of exchanged'}.`,
+    changes: `${sentenceCase(itemsInFull([input.item]))} will be ${input.exchangeSize ? `exchanged for size ${input.exchangeSize}` : 'refunded instead of exchanged'}.`,
     refundSentence: input.refund ? `${input.received ? 'We' : 'Once we have received and checked your parcel, we'} will refund ${formatINR(input.refund.amount)} to ${input.refund.destination}.` : '',
   },
 })
@@ -698,11 +713,11 @@ export const customerSends = (s: SiteSettings, to: AboutReturn, { parcel, courie
     ? { kind: 'return-sent-by-customer', details: { ...about(to), courier: courierInSentence(parcel.carrier), trackingNumber: parcel.awb ?? '', checkTime: checkTime(s) } }
     : { kind: 'return-to-send', details: { ...about(to), returnAddress: returnAddress(s), courierChargeSentence: chargeInWords(s, courierCharge) } }
 
-export type ReturnParcel = ({ what: 'new-size'; sizes: readonly string[] } | { what: 'sent-back'; items: string }) & { parcel: ParcelCourier & { carrier: string } }
+export type ReturnParcel = ({ what: 'new-size'; sizes: readonly string[] } | { what: 'sent-back'; items: readonly ReturnedItem[] }) & { parcel: ParcelCourier & { carrier: string } }
 
 export function returnParcel(_: SiteSettings, to: AboutReturn, input: ReturnParcel): Written {
   const details = { ...about(to), ...parcelDetails(input.parcel) }
-  if (input.what === 'sent-back') return { kind: 'return-sent-back', details: { ...details, item: input.items } }
+  if (input.what === 'sent-back') return { kind: 'return-sent-back', details: { ...details, item: itemsInFull(input.items) } }
   return { kind: 'return-new-size-sent', details: { ...details, newSizes: sizesInWords(input.sizes), newSizeHas: input.sizes.length > 1 ? 'new sizes have' : 'new size has' } }
 }
 

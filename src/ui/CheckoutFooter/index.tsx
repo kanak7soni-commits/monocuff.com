@@ -18,7 +18,7 @@ export async function CheckoutFooter() {
   const [year, settings] = await Promise.all([copyrightYear(), getSettings()])
   const { contact } = settings
   const { clientServices } = contact
-  const { whatsappHref } = derivedSettings(settings)
+  const { whatsappHref, hours } = derivedSettings(settings)
   return (
     <footer className={styles.footer}>
       <div className={styles.inner}>
@@ -31,7 +31,7 @@ export async function CheckoutFooter() {
           <Link href="/help/returns">Returns &amp; exchanges</Link>
           {whatsappHref ? <a href={whatsappHref}>Chat with us on WhatsApp</a> : null}
           <span>
-            {clientServices.phone}, {clientServices.hours}
+            {clientServices.phone}, {hours}
           </span>
         </nav>
       </div>

@@ -299,7 +299,12 @@ export function HomeEditor(props: HomeEditorProps) {
               <PhotoPicker
                 legend="Photograph on tablets and computers"
                 value={value.hero.src ? value.hero : null}
-                onChange={(photo) => set({ hero: { src: photo?.src ?? '', width: photo?.width, height: photo?.height, alt: photo?.alt ?? '', position: photo?.src === value.hero.src ? value.hero.position : undefined } })}
+                onChange={(photo) => {
+                  const hero = { src: photo?.src ?? '', width: photo?.width, height: photo?.height, alt: photo?.alt ?? '', position: photo?.src === value.hero.src ? value.hero.position : undefined }
+                  // Phones show the same photograph until another is chosen for them.
+                  const phoneHero = { src: hero.src, width: hero.width, height: hero.height, position: hero.src === value.phoneHero.src ? value.phoneHero.position : undefined }
+                  set({ hero, ...(value.phoneHero.src === value.hero.src ? { phoneHero } : {}) })
+                }}
                 errors={{ src: errors['hero.src'], alt: errors['hero.alt'] }}
                 canUpload={canUpload && !readOnly}
                 name="hero"
@@ -321,7 +326,11 @@ export function HomeEditor(props: HomeEditorProps) {
                 described={false}
                 name="phoneHero"
               />
-              <p className={styles.note}>The description of the photograph above also applies on phones. Please choose the same photograph, or one of the same scene.</p>
+              <p className={styles.note}>
+                {value.phoneHero.src === value.hero.src
+                  ? 'Phones show the photograph above until you choose another. Its description also applies on phones, so please choose one of the same scene.'
+                  : 'Phones show a photograph of their own. The description above also applies to it, so please choose the same photograph, or one of the same scene.'}
+              </p>
               {value.phoneHero.src !== value.hero.src && value.hero.src && !readOnly ? (
                 <div>
                   <Button type="button" variant="text" onClick={() => set({ phoneHero: { src: value.hero.src, width: value.hero.width, height: value.hero.height, position: undefined } })}>
@@ -341,7 +350,7 @@ export function HomeEditor(props: HomeEditorProps) {
                 id={`${uid}hero-title`}
                 name="heroTitle"
                 label="Photograph caption"
-                hint="What the photograph shows, for example The Oxford Shirt in sky. The model’s height and size are added after it."
+                hint="What the photograph shows, for example The Oxford Shirt in sky. Update it when you change the photograph. The model’s height and size are added after it."
                 value={value.heroTitle}
                 onChange={(heroTitle) => set({ heroTitle })}
                 error={errors.heroTitle}

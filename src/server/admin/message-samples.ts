@@ -24,7 +24,7 @@ export function sampleDetails(s: SiteSettings): Record<MessageKindKey, MessageDe
   const terms = promisedReturns(s.policies)
   const returns = { fee: terms.returnFee, courierCap: terms.returnCourierCap }
   const courierCharge = { cap: s.policies.promises.selfShipCap, fault: false }
-  const item = 'the Oxford Shirt in Sky, size M'
+  const item: say.ReturnedItem = { name: 'The Oxford Shirt', colourName: 'Sky', size: 'M' }
   const carrier = couriersOn(s.delivery)[0]!
   const awb = '77312045881'
   const parcel = { carrier, awb, trackingUrl: courierTrackingUrl(s.delivery.couriers, carrier, awb) }
@@ -90,9 +90,9 @@ export function sampleDetails(s: SiteSettings): Record<MessageKindKey, MessageDe
     say.returnPickedUp(s, exchange),
     say.returnReceived(s, booked),
     say.returnReceived(s, { ...exchange, sizesFollow: true }),
-    say.returnReceived(s, { ...booked, refused: [{ name: 'The Oxford Shirt in Navy, size M', reason: 'the shirt has been worn' }] }),
+    say.returnReceived(s, { ...booked, refused: [{ ...item, reason: 'the shirt has been worn' }] }),
     say.returnParcel(s, anExchange, { what: 'new-size', sizes: ['L'], parcel }),
-    say.returnParcel(s, aReturn, { what: 'sent-back', items: item, parcel }),
+    say.returnParcel(s, aReturn, { what: 'sent-back', items: [item], parcel }),
     say.returnCancelled(s, { ...booked, askedByCustomer: true, pickup: true, returnUntil: 'Friday 13 November' }),
     say.returnCancelled(s, { ...booked, askedByCustomer: false, pickup: true, returnUntil: 'Friday 13 November' }),
     say.notifyRequest(notified),

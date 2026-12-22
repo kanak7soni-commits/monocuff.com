@@ -108,6 +108,8 @@ export interface SaleCandidate extends SaleProduct {
   name: string
   image: PickedProduct['image']
   status: ProductStatus
+  /** Its category is hidden from the shop, and the product with it (STITCHFORD.md §4.6). */
+  categoryHidden: boolean
   /** The sale to come it already has, which a new one replaces. */
   next: { price: Paise; startsAt: Date } | null
   gstRule: GstRule
@@ -122,11 +124,13 @@ export async function saleCandidates(slugs: readonly string[]): Promise<SaleCand
   const found = await Promise.all(
     rows.map(async (row): Promise<SaleCandidate> => {
       const { price, salePrice } = officePrices(row)
+      const picked = pictures.find((p) => p.slug === row.slug)
       return {
         slug: row.slug,
         name: row.name,
-        image: pictures.find((p) => p.slug === row.slug)?.image ?? null,
+        image: picked?.image ?? null,
         status: row.status,
+        categoryHidden: Boolean(picked?.hiddenWith),
         regular: price,
         price: salePrice ?? price,
         onSale: salePrice !== null,

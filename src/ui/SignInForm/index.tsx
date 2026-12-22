@@ -11,6 +11,7 @@ import { Icon } from '@/ui/Icon'
 import { useShopChoices } from '@/ui/ShopChoices'
 import { TextInput } from '@/ui/TextInput'
 import { useFreshVisit } from '@/ui/useWhenHidden'
+import { takeSignInStart } from './start'
 import styles from './SignInForm.module.css'
 
 /** The number or address is asked for first, then the code sent to it. */
@@ -113,6 +114,17 @@ function Steps({ next, onSuccess, variant = 'page', onStepChange, className, onS
     const field = addressRef.current
     if (field?.value) setTyped((current) => ({ ...current, [field.name as Way]: current[field.name as Way] || field.value }))
   }, [])
+
+  // From "Create an account" on the order confirmation, the page opens with the order's own number or address.
+  useEffect(() => {
+    const start = variant === 'page' ? takeSignInStart() : null
+    if (!start || !(start.way === 'mobile' ? sends.sms : sends.email)) return
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- known only in the browser, once this page is shown
+    setWay(start.way)
+    setTyped((current) => ({ ...current, [start.way]: start.way === 'mobile' ? formatMobileInput(start.address) : start.address }))
+    setAddressError(null)
+    setStep('address')
+  }, [variant, sends])
 
   // The resend countdown. Only whole-second changes re-render.
   useEffect(() => {

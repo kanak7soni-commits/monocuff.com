@@ -13,6 +13,7 @@ import {
 } from '@/lib/sign-in'
 import { startingSettings } from '@/lib/site/starting-settings'
 import { NewCustomerNote, SIGN_IN_TERMS_LINKS } from '@/ui/SignInForm/notes'
+import { signInFor, startSignInWith, takeSignInStart } from '@/ui/SignInForm/start'
 
 vi.mock('next/navigation', () => ({
   usePathname: () => '/women',
@@ -197,6 +198,19 @@ describe('sign-in components, as first drawn', () => {
     expect(html).toMatch(/type="email"[^>]*autoComplete="email"/)
     expect(html).toContain('We will send a 6-digit code to this address.')
     expect(html).not.toMatch(/SMS|[Mm]obile number|\+91/)
+  })
+
+  it('opens with what the guest ordered with, once, where a code can be sent to it', () => {
+    const order = { mobile: '9820012345', email: 'meera@example.in' }
+    expect(signInFor(order, true)).toEqual({ way: 'mobile', address: '9820012345' })
+    expect(signInFor(order, false)).toEqual({ way: 'email', address: 'meera@example.in' })
+    // An order staff added for a customer without an email address, while no code can be sent to the number.
+    expect(signInFor({ ...order, email: '' }, false)).toBeNull()
+
+    expect(takeSignInStart()).toBeNull()
+    startSignInWith(signInFor(order, false)!)
+    expect(takeSignInStart()).toEqual({ way: 'email', address: 'meera@example.in' })
+    expect(takeSignInStart()).toBeNull()
   })
 
   it('draws Account alike signed out (a button for the drawer) and signed in (a link)', () => {

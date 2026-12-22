@@ -31,7 +31,7 @@ import { Button } from '@/ui/Button'
 import { Price } from '@/ui/Price'
 import { Skeleton } from '@/ui/Skeleton'
 import { productHistoryDetail } from '@/lib/product-history'
-import { priceInShop } from '../price-words'
+import { priceInShop, priceState } from '../price-words'
 import { ChangeAddress } from '../../_shell/ChangeAddress'
 import { DeleteProduct, DuplicateProduct } from './CopyAndDelete'
 import { Photographs } from './Photographs'
@@ -152,7 +152,7 @@ async function ProductOffice({ params }: { params: Params }) {
                   salePrice={product.salePrice}
                   priorPrice={product.priorPrice}
                   lowest={product.lowestRecentPrice}
-                  inShop={product.status === 'active'}
+                  state={priceState({ status: product.status, categoryHidden: product.category.hidden })}
                 />
               ) : (
                 <KeyValue
@@ -204,6 +204,7 @@ async function ProductOffice({ params }: { params: Params }) {
                   sizes={product.sizes}
                   inShop={product.status === 'active'}
                   firstSizes={product.sizes.length ? undefined : sizesFor(product.sizeSystem, options.chartSizes).join(', ')}
+                  swatches={options.swatches}
                 />
               ) : null}
             </AdminSection>
@@ -290,9 +291,12 @@ function SaleDates({ product, now, mayPrice }: { product: OfficeProduct; now: Da
 
 function StatusPanel({ product, mayEdit, mayPublish, mayDelete, closed, places }: { product: OfficeProduct; mayEdit: boolean; mayPublish: boolean; mayDelete: boolean; closed: Side | null; places: readonly Place[] }) {
   const waitingInStock = product.variants.filter((v) => v.stock > 0 && v.offered).reduce((sum, v) => sum + v.waiting, 0)
+  const hiddenWith = product.category.hidden ? product.category.name : null
   const statusLine =
     product.status === 'active'
-      ? 'Published. Customers can view and buy this product.'
+      ? hiddenWith
+        ? `Published, but not in the shop, because its category, ${hiddenWith}, is hidden. Customers can view and buy it once the category is shown.`
+        : 'Published. Customers can view and buy this product.'
       : product.status === 'archived'
         ? 'Archived. Not visible to customers. Its orders and history are kept.'
         : 'Draft. Not visible to customers.'
@@ -310,6 +314,10 @@ function StatusPanel({ product, mayEdit, mayPublish, mayDelete, closed, places }
           {closed ? (
             <>
               It will be published at {priceInShop(product)}. {publishWhileOffLine(closed)}
+            </>
+          ) : hiddenWith ? (
+            <>
+              It will be published at {priceInShop(product)}. Customers will be able to view and buy it once its category, {hiddenWith}, is shown.
             </>
           ) : (
             <>

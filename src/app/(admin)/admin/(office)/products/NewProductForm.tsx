@@ -3,7 +3,8 @@
 import { useRouter } from 'next/navigation'
 import { useId, useState } from 'react'
 import { createProductAction } from '@/app/actions/admin/products'
-import { DEFAULT_SWATCH, parseRupees, sizeList, sizesFor, slugify, type ChartSizeNames } from '@/lib/admin-products'
+import { DEFAULT_SWATCH, parseRupees, sizeList, sizesFor, slugify, SWATCH_HINT, type ChartSizeNames } from '@/lib/admin-products'
+import { swatchFor, type SwatchesUsed } from '@/lib/colours'
 import type { SizeSystem } from '@/lib/sizes'
 import { FormAlert, useAdminForm } from '@/ui/admin/AdminForm'
 import { LeaveGuard, useUnsavedChanges } from '@/ui/admin/DraftBar'
@@ -25,6 +26,8 @@ export interface NewProductFormProps {
   /** The sizes of each live size chart (Catalogue, Size guide). */
   chartSizes: ChartSizeNames
   sizeSystems: readonly SizeSystemOption[]
+  /** The swatches of the colours the shop has, which a new colour of the same name starts with. */
+  swatches: SwatchesUsed
   /** The category to start with, when the page was opened from one. */
   categoryId?: number
 }
@@ -33,7 +36,7 @@ export interface NewProductFormProps {
  * Add product: a name and a category are enough to save a draft. Its price and its first colour
  * with its sizes may be added at once; the product's own page then lists what is still to come.
  */
-export function NewProductForm({ categories, chartSizes, sizeSystems, categoryId }: NewProductFormProps) {
+export function NewProductForm({ categories, chartSizes, sizeSystems, swatches, categoryId }: NewProductFormProps) {
   const id = useId()
   const router = useRouter()
   const [name, setName] = useState('')
@@ -41,6 +44,7 @@ export function NewProductForm({ categories, chartSizes, sizeSystems, categoryId
   const [category, setCategory] = useState(categoryId ? String(categoryId) : '')
   const [price, setPrice] = useState('')
   const [colour, setColour] = useState('')
+  const [chosenSwatch, setChosenSwatch] = useState<string | null>(null)
   const [chosenSystem, setChosenSystem] = useState<SizeSystem | null>(null)
   const [typedSizes, setTypedSizes] = useState<string | null>(null)
   const [saves, setSaves] = useState(0)
@@ -70,7 +74,7 @@ export function NewProductForm({ categories, chartSizes, sizeSystems, categoryId
               <Field id={`${id}-name`} label="Name" hint="For example The Oxford Shirt." error={e.name}>
                 {(f) => <TextInput {...f} name="name" value={name} onChange={(event) => setName(event.currentTarget.value)} maxLength={80} autoComplete="off" />}
               </Field>
-              <Field id={`${id}-category`} label="Category" hint="The collection the product is listed in. It also sets the product’s starting size system, HSN code, GST, fabric and care." error={e.categoryId}>
+              <Field id={`${id}-category`} label="Category" hint="The collection the product is listed in. It also sets the product’s starting size system, HSN code and GST, with its fabric and care if they are set in Categories." error={e.categoryId}>
                 {(f) => (
                   <Select {...f} name="categoryId" value={category} onChange={(event) => setCategory(event.currentTarget.value)}>
                     <option value="">Choose a category</option>
@@ -113,8 +117,17 @@ export function NewProductForm({ categories, chartSizes, sizeSystems, categoryId
               {full ? <p className={styles.hint}>{priceOutcome({ name: name.trim() || 'The product', price: full, salePrice: null, priorPrice: null, lowest: null, state: 'new' })}</p> : null}
               {colour.trim() ? (
                 <div className={styles.grid}>
-                  <Field id={`${id}-colourHex`} label="Swatch colour" error={e.colourHex}>
-                    {(f) => <input {...f} type="color" name="colourHex" defaultValue={DEFAULT_SWATCH.toLowerCase()} className={styles.colourInput} />}
+                  <Field id={`${id}-colourHex`} label="Swatch colour" hint={SWATCH_HINT} error={e.colourHex}>
+                    {(f) => (
+                      <input
+                        {...f}
+                        type="color"
+                        name="colourHex"
+                        value={(chosenSwatch ?? swatchFor(colour, swatches) ?? DEFAULT_SWATCH).toLowerCase()}
+                        onChange={(event) => setChosenSwatch(event.currentTarget.value)}
+                        className={styles.colourInput}
+                      />
+                    )}
                   </Field>
                   <SizeSystemField id={id} value={system} options={sizeSystems} error={e.sizeSystem} onChange={setChosenSystem} hint="Sets the size guide customers see." />
                   <Field id={`${id}-sizes`} label="Sizes" hint="In display order, separated by commas." error={e.sizes}>

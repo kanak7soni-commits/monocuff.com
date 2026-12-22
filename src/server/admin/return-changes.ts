@@ -388,7 +388,7 @@ export async function changeReturnItem(actor: Actor, raw: unknown): Promise<Admi
     await sendReturnChanged(
       recipient(ret, order, await linesOf(tx, ret.id)),
       {
-        item: piecesInSentence([ordered.name]),
+        item: ordered,
         exchangeSize: size,
         received: ret.status === 'received' || ret.status === 'refunded',
         refund: due > 0 ? { amount: due, destination: await refundsTo(tx, order, ret) } : null,
@@ -600,7 +600,7 @@ export async function sendBackRefused(actor: Actor, raw: unknown, now = new Date
     if (!itemsToSendBack(facts)) return refused(`Return ${ret.number} has no items to send back.`)
     await tx.update(returns).set({ sentBackCarrier: input.carrier, sentBackAwb: awb, sentBackAt: now, status: completed({ ...facts, sentBackAt: now }) }).where(eq(returns.id, ret.id))
     await recordAction(tx, actor, 'return.sent_back', 'return', ret.number, { order: order.number, carrier: input.carrier, awb })
-    const items = piecesInSentence(lines.filter(({ line }) => line.accepted === false).map(({ ordered }) => ordered.name))
+    const items = lines.filter(({ line }) => line.accepted === false).map(({ ordered }) => ordered)
     await sendReturnParcel(recipient(ret, order, lines), { what: 'sent-back', items, parcel: { ...parcelCourier({ carrier: input.carrier, awb }, delivery), carrier: input.carrier } }, tx)
     return { ok: true, message: `Items sent back with ${courierInSentence(input.carrier)}. ${await returnToldAfter(order, [TRACKING], [TRACKING])}` }
   })

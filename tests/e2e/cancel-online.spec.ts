@@ -40,9 +40,11 @@ test('customers cancel an order online until it is packed, once the owner allows
   await fillCheckout(page, '560001', /Bengaluru/)
   const number = await placeInCash(page)
 
-  // Off: Track an order does not offer it, and the FAQs send customers to customer care.
+  // Off: Track an order and the FAQs send customers to customer care.
+  const care = main(page).getByText(/^To change or cancel this order, please contact customer care/)
   await track(page, number)
   await expect(main(page).getByRole('button', { name: 'Cancel this order' })).toHaveCount(0)
+  await expect(care).toBeVisible()
 
   const context = await browser.newContext()
   const office = await context.newPage()
@@ -55,6 +57,7 @@ test('customers cancel an order online until it is packed, once the owner allows
   await expect(main(page).getByText(/You can cancel an order online until it is packed/)).toBeAttached()
 
   await track(page, number)
+  await expect(care).toHaveCount(0)
   await main(page).getByRole('button', { name: 'Cancel this order' }).click()
   const dialog = page.getByRole('dialog', { name: `Cancel order ${number}?` })
   await expect(dialog.getByText('You have not been charged.')).toBeVisible()

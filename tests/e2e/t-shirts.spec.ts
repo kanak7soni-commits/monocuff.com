@@ -84,9 +84,17 @@ test('T-shirts: hidden to start with, shown and hidden again by the owner', asyn
   expect(await isHidden()).toBe(true)
   await expectOffTheShop(shop, isPhone)
 
-  // Shown: one button in Catalogue, Categories puts the whole section on the shop at once.
+  // Until then the office says why customers cannot see a product that is published.
   await signIn(page)
+  await page.goto('/admin/products/the-crew-neck-t-shirt')
+  await expect(page.getByRole('main')).toContainText('Published, but not in the shop, because its category, T-shirts, is hidden. Customers can view and buy it once the category is shown.')
+  await page.goto('/admin/products?q=crew+neck')
+  await expect(page.getByRole('main')).toContainText('Not in the shop: its category is hidden')
+
+  // Shown: one button in Catalogue, Categories puts the whole section on the shop at once.
   await setVisibility(page, 'Show')
+  await page.goto('/admin/products/the-crew-neck-t-shirt')
+  await expect(page.getByRole('main')).toContainText('Published. Customers can view and buy this product.')
   await shop.goto('/men')
   await (await menuLink(shop, isPhone)).click()
   await expect(shop).toHaveURL(/\/men\/t-shirts$/)
@@ -94,6 +102,20 @@ test('T-shirts: hidden to start with, shown and hidden again by the owner', asyn
   for (const name of T_SHIRTS) await expect(shop.getByRole('main').getByRole('link', { name: new RegExp(name) }).first()).toBeVisible()
   await shop.goto('/search?q=crew+neck')
   await expect(shop.getByRole('main').getByRole('link', { name: /The Crew Neck T-Shirt/ }).first()).toBeVisible()
+  // However customers write the word, search finds the T-shirts and their category, and no shirt.
+  for (const typed of ['tshirt', 't shirt', 'tee']) {
+    await shop.goto(`/search?q=${encodeURIComponent(typed)}`)
+    const results = shop.getByRole('main')
+    await expect(results.getByRole('link', { name: /The Crew Neck T-Shirt/ }).first()).toBeVisible()
+    await expect(results.getByRole('link', { name: /^T-shirts/ }).first()).toBeVisible()
+    await expect(results.getByRole('link', { name: /Oxford|Linen|Denim|Cuban/ })).toHaveCount(0)
+  }
+  await shop.getByRole('button', { name: 'Search', exact: true }).first().click()
+  const panel = shop.getByRole('dialog', { name: 'Search' })
+  await panel.getByRole('searchbox').fill('tees')
+  await expect(panel.getByRole('link', { name: /The Crew Neck T-Shirt/ }).first()).toBeVisible()
+  await expect(panel.getByRole('link', { name: /^T-shirts/ })).toBeVisible()
+  await expect(panel.getByRole('link', { name: /^Oxford shirts/ })).toHaveCount(0)
 
   // The pages it joins keep their layout.
   for (const path of [...ADDRESSES, '/', '/men', '/men/new-in', '/men/oxford-shirts', '/fabrics', '/search?q=t-shirt', '/help/size-guide']) {
@@ -119,7 +141,7 @@ test('T-shirts: hidden to start with, shown and hidden again by the owner', asyn
   await shop.getByRole('button', { name: 'Size guide', exact: true }).first().click()
   const guide = shop.getByRole('dialog', { name: 'Size guide' })
   await expect(guide.getByRole('columnheader', { name: 'T-shirt measurements, laid flat' })).toBeVisible()
-  await expect(guide.getByText(/the T-shirt is 5 to 9 cm bigger around the chest/)).toBeVisible()
+  await expect(guide.getByText(/the T-shirt is 2 to 3½ inches bigger around the chest/)).toBeVisible()
   await shop.keyboard.press('Escape')
 
   // One goes into the bag.

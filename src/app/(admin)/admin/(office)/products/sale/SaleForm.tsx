@@ -23,7 +23,7 @@ import { Typeset } from '@/ui/Typeset'
 import catalogue from '../../_catalogue/catalogue.module.css'
 import discounts from '../../discounts/discounts.module.css'
 import { NotChanged } from '../NotChanged'
-import { priceOutcome } from '../price-words'
+import { priceOutcome, priceState } from '../price-words'
 import styles from '../products.module.css'
 
 type TextFieldName = Exclude<keyof SaleFormValue, 'kind'>
@@ -142,7 +142,7 @@ export function SaleForm({ products, now }: { products: readonly SaleCandidate[]
                 const { priorPrice, lowest } = saleOutcome(product, salePrice, startsAt, now)
                 return (
                   <>
-                    <Typeset text={priceOutcome({ name: product.name, price: product.regular, salePrice, priorPrice, lowest, state: product.status === 'active' ? 'shop' : 'draft' })} />
+                    <Typeset text={priceOutcome({ name: product.name, price: product.regular, salePrice, priorPrice, lowest, state: priceState(product) })} />
                     {product.next ? <span className={styles.replaces}>Replaces the sale set to start: {discountDates({ startsAt: product.next.startsAt, endsAt: null }, now)}.</span> : null}
                   </>
                 )

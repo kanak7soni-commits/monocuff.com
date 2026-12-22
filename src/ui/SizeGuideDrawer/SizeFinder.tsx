@@ -13,6 +13,7 @@ import type { SizeSystem } from '@/lib/sizes'
 import { Button } from '@/ui/Button'
 import { Field } from '@/ui/Field'
 import { Select } from '@/ui/Select'
+import { useShopChoices } from '@/ui/ShopChoices'
 import styles from './SizeGuideDrawer.module.css'
 
 export interface SizeFinderState {
@@ -39,10 +40,12 @@ interface SizeFinderProps {
 /**
  * "Find your size" (SizeGuide board): height, the size the shopper usually wears and the fit
  * they like, then the recommendation with where the hem will fall and a button that chooses the
- * size in the buy box. The recommendation is a polite status, so each change is read out.
+ * size in the buy box (a sold-out one offers Notify me there). The recommendation is a polite status, so
+ * each change is read out.
  */
 export function SizeFinder({ system, sizes, state, onState, recommendation, length, askHeight, onChoose, charts }: SizeFinderProps) {
   const id = useId()
+  const { notify } = useShopChoices()
   const usual = usualSizeOptions(system, sizes, charts)
 
   return (
@@ -111,6 +114,7 @@ export function SizeFinder({ system, sizes, state, onState, recommendation, leng
           {recommendation ? (
             <>
               <b className={styles.adviceTitle}>{recommendation.title}</b>
+              {recommendation.soldOut && notify && onChoose ? <span>To be notified when it is back in stock, choose this size, then Notify me.</span> : null}
               {length ? <span>{length}</span> : null}
             </>
           ) : (

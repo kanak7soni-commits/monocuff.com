@@ -65,6 +65,21 @@ export function heightLabel(cm: number): string {
   return `${feet} ft${inches ? ` ${inches} in` : ''} (${cm} cm)`
 }
 
+/** To the nearest half inch, as a tape measure reads: 58 cm → 23, 84 cm → 33. */
+export function cmToHalfInch(cm: number): number {
+  return Math.round((cm / 2.54) * 2) / 2
+}
+
+/** 23 → "23", 7.5 → "7½", 0.5 → "½" */
+export function formatInches(inches: number): string {
+  const whole = Math.floor(inches)
+  const half = inches - whole >= 0.5
+  return `${whole > 0 || !half ? whole : ''}${half ? '½' : ''}`
+}
+
+/** A body measurement in inches to the nearest half, as a tape measure reads: 103 → "40½". */
+export const halfInches = (cm: number) => formatInches(cmToHalfInch(cm))
+
 export function cmToIn(cm: number): number {
   return Math.round((cm / 2.54) * 10) / 10
 }

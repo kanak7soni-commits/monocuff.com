@@ -228,8 +228,9 @@ export function sizeList(text: string): string[] {
     .filter(Boolean)
 }
 
-/** The swatch colour a new colour starts with: indigo, the house's ink. */
+/** The swatch colour a new colour starts with when its name says none (`swatchFor`, src/lib/colours.ts): indigo, the house's ink. */
 export const DEFAULT_SWATCH = '#22273A'
+export const SWATCH_HINT = 'Shown beside the colour name in the shop. Match it to the fabric.'
 
 /** "#22273A" (upper case, six digits). */
 export const HEX_PATTERN = /^#[0-9A-Fa-f]{6}$/

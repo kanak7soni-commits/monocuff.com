@@ -116,6 +116,7 @@ function Form({ phone, phoneHref, whatsappHref, onFound }: TrackFormProps & { on
                 {order.statusName}. {order.trackingNote}
               </p>
             )}
+            {order.cancelNote ? <p className={styles.muted}>{order.cancelNote}</p> : null}
             {order.headline === NOT_DELIVERED ? <p>{notDeliveredNote(order.parcel.carrier !== null)}</p> : null}
             {order.headline === DELIVERY_DELAYED ? (
               <p className={styles.muted}>We are sorry for the delay. Your order was expected on {order.estimated}.</p>

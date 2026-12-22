@@ -111,12 +111,14 @@ describe('one change to several prices', () => {
   })
 
   it('says what customers pay, what becomes of a sale and when GST changes', () => {
-    const words = (over: Partial<PricedForChange>, price: number, status: 'active' | 'draft' = 'active') => {
-      const product = { ...SHIRT, status, ...over }
+    const words = (over: Partial<PricedForChange>, price: number, status: 'active' | 'draft' = 'active', categoryHidden = false) => {
+      const product = { ...SHIRT, status, categoryHidden, ...over }
       return newPriceOutcome(product, price, priceChangeOutcome(product, price, STARTING_CLOTHING_GST, now), now)
     }
     expect(words({}, 1_099_00)).toBe('Customers pay ₹1,099.')
     expect(words({}, 1_099_00, 'draft')).toBe('Once it is published, customers pay ₹1,099.')
+    expect(words({}, 1_099_00, 'active', true)).toBe('Once its category is shown, customers pay ₹1,099.')
+    expect(words({}, 1_099_00, 'draft', true)).toBe('Once it is published, customers pay ₹1,099.')
     expect(words({}, 2_799_00)).toBe('Customers pay ₹2,799. GST changes from 5% to 18%.')
     const sale = { price: 899_00, onSale: true, priorPrice: 999_00 }
     expect(words(sale, 1_099_00)).toBe('Its sale price stays ₹899, was ₹999. The new price applies once the sale ends.')

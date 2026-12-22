@@ -303,8 +303,18 @@ test('the first screen closes up on the photograph and the headline, with the ow
       const link = page.getByRole('group', { name, exact: true })
       await linkTo(page, link, 'No link')
     }
-    // One description serves both photographs.
-    await expect(page.getByRole('region', { name: 'Main photograph' }).getByRole('textbox', { name: 'Description' })).toHaveCount(1)
+    // One description serves both photographs, and a new main photograph shows on phones too until another is chosen for them.
+    const photograph = page.getByRole('region', { name: 'Main photograph' })
+    await expect(photograph.getByRole('textbox', { name: 'Description' })).toHaveCount(1)
+    const onComputers = photograph.getByRole('group', { name: 'Photograph on tablets and computers' })
+    const onPhones = photograph.getByRole('group', { name: 'Photograph on phones' })
+    await onComputers.getByRole('button', { name: 'Change photograph' }).click()
+    await page.getByRole('dialog', { name: 'Change photograph' }).getByRole('button', { name: /hangers/i }).first().click()
+    await expect(onComputers.getByRole('textbox', { name: 'Description' })).toBeFocused()
+    const chosen = await onComputers.locator('input[name="hero.src"]').inputValue()
+    expect(chosen).toMatch(/hangers/)
+    await expect(onPhones.locator('input[name="phoneHero.src"]')).toHaveValue(chosen)
+    await expect(photograph).toContainText('Phones show the photograph above until you choose another.')
 
     const newIn = page.getByRole('region', { name: 'New in', exact: true })
     await expect(newIn.getByRole('textbox', { name: /^Heading/ })).toHaveAttribute('placeholder', 'New in')
@@ -325,6 +335,7 @@ test('the first screen closes up on the photograph and the headline, with the ow
     const title = main.getByRole('heading', { level: 1 })
     await expect(title).toHaveText('Shirts for every occasion')
     await expect(chalkWord(title)).toHaveCount(0)
+    await expect.poll(() => main.locator('picture img').first().evaluate((img: HTMLImageElement) => decodeURIComponent(img.currentSrc)), { message: 'the photograph on this screen' }).toContain(chosen)
     // Only the point of Why choose us says it now: the label above the headline is gone.
     await expect(main.getByText('Made in India', { exact: true })).toHaveCount(1)
     await expect(main.getByText('Crisp poplin for the office', { exact: false })).toHaveCount(0)

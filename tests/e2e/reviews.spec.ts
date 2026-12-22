@@ -144,6 +144,8 @@ test('a review from the order to the product page, changed, declined and removed
   await expect(main(page).getByRole('radio', { name: 'True to size' })).toBeChecked()
   await main(page).getByRole('button', { name: 'Submit review' }).click()
   await expect(main(page).getByRole('heading', { name: 'Your review has been received' })).toBeFocused()
+  // The page around the thanks is no longer headed as a form to fill in.
+  await expect(page.getByRole('heading', { level: 1, name: 'Your review', exact: true })).toBeVisible()
   await check(page)
   await main(page).getByRole('link', { name: 'Return to your order' }).click()
   await expect(section.getByText('Your review is being checked.')).toBeVisible()

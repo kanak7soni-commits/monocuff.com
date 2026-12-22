@@ -286,7 +286,13 @@ Load more, as a collection does. Women's and luxury fabrics go.
 - "How to measure" uses the shirt technical drawing: A chest, B length, C sleeve, D shoulder.
 - Care symbols cover shirts: machine wash at 30 °C, do not bleach, iron at medium heat, do not
   tumble dry (or tumble dry low), line dry in shade, do not dry clean.
-- The size filter orders sizes by the live chart.
+- The size filter orders sizes by the live chart, and says which chest they fit in inches ("Sizes S to
+  3XL fit a chest of 36½ to 48 in."), as the guide does.
+- **The size finder** starts from the customer's usual size: one smaller for a closer fit, one larger for a
+  relaxed fit. A product whose fit is described as relaxed, loose, oversized or boxy is a relaxed fit in the
+  usual size already. When the right size is sold out it offers the one beside it and says how it fits, never
+  one smaller than the customer wears; with none near enough it names the right size and leads to Notify me.
+- A product's size guide note is written in centimetres and converted while the guide shows inches.
 
 ### 4.5 Images (generated stand-ins)
 
@@ -370,6 +376,8 @@ another category.
   knitted, of cotton); GST as for shirts. Generic name "Men’s T-shirt".
 - "T-shirt" keeps its capital T everywhere, inside sentences too.
 - Search finds them by "t shirt", "tshirt" and "tee" as well as "T-shirt", and only them.
+- While a category is hidden, the office says of its published products that they are not in the shop, and
+  why: in the list of products, on the product's page and where a price is changed.
 - Offers and codes name their categories (§6): "Any 2 shirts for ₹1,799" covers the five shirt
   categories and not T-shirts.
 - The rest of the site already says "item", "product" or "order" where the words cover the whole
@@ -381,6 +389,9 @@ another category.
   boards' email address and password are gone: no screen let a customer choose a password.
 - The mobile number comes first, with "Use your email address instead" below it. While emails are
   sent and SMS is not (§10), the email address comes first and SMS is not mentioned.
+- "Create an account" on an order's confirmation opens the sign-in page with the order's mobile number
+  filled in, or its email address while only emails are sent. It is handed over in the browser's memory, never
+  in the page's address. An order with nowhere a code could be sent does not offer an account.
 - A confirmed code proves that the number or address is the customer's: it opens the account that
   number or address signs in to, or creates one, and brings along the orders placed as a guest in
   the same browser with it. What was only typed signs no one in: an email address in the account's
@@ -674,9 +685,9 @@ rules below are the ones a builder must keep; the screens' own words say the res
   and version history. "Why choose us" and "Services" had a document of their own before
   (`home.bands`, retired by migration 0018).
 - **The first screen** needs a photograph and a headline. The label, underlined word, caption,
-  paragraph and both links are optional, and the space closes up without them. One description
-  serves the computer's and the phone's photograph, so they show the same scene. The photographer's
-  credit always stays.
+  paragraph and both links are optional, and the space closes up without them. Phones show the same
+  photograph until another is chosen for them. One description serves both, so they show the same scene.
+  The photographer's credit always stays.
 - **New in** belongs to the first screen and can be hidden. It shows 3 products beside the photograph
   or 6 below it (one row from 1280 px, rows of three before); up to six can be chosen, in order, and
   the newest fill any places left.
@@ -810,7 +821,8 @@ rules below are the ones a builder must keep; the screens' own words say the res
   together, so "white shirt" finds white shirts.
 - **Colours and sizes** can be hidden from the shop, one by one or in one step across the product,
   and shown again: a hidden one is not sold, counted, filtered or searched. One never sold and without
-  stock can be deleted. A colour may be listed under another name in the colour filter.
+  stock can be deleted. A colour may be listed under another name in the colour filter. A new colour starts
+  with the swatch the shop shows for that name, or one read from it ("Navy stripe").
 - **Product details** may hold up to six lines of the owner’s own, the pieces in a pack (the page then
   shows the price of each, and GST on clothing follows it), and a manufacturer or packer of another
   name. A product may be marked as not returnable: customers read it on the page, in the bag and at
@@ -867,7 +879,8 @@ rules below are the ones a builder must keep; the screens' own words say the res
   sheet. The picking list leaves out orders on hold, which the Overview lists with the reason for each.
 - **Customers can cancel online** (off to start with): the whole order, until it is packed. The items
   return to stock and a refund due is recorded. The FAQs and the terms follow the setting. A replacement
-  is cancelled by customer care.
+  is cancelled by customer care. Where no button is offered, the order's page asks the customer to contact
+  customer care before dispatch, and says that cancelling is free of charge.
 
 ### 13.6 Returns, refunds and GST (Shop, Returns; Settings, Policies, Contact and legal)
 
@@ -913,6 +926,8 @@ rules below are the ones a builder must keep; the screens' own words say the res
   changed to another size, or refunded for its own amount only.
 - **The customer's courier charge**, reimbursed up to the limit in Policies, is an expense of the shop:
   never part of the refund, nor of a credit note.
+- **The Refund panel** says who makes the refund, by the way chosen: the payment provider at once, or staff
+  first, by a transfer or in cash, before they record it.
 - **A return's credit note** is for what was refunded for it, whatever else was paid by mistake. A second
   payment given back has none.
 - **GST for a month** lists the invoices and credit notes issued in it, each by its own date, and leaves
@@ -1010,7 +1025,8 @@ rules below are the ones a builder must keep; the screens' own words say the res
 - **The journal** can be hidden as a whole, its story categories are the owner's list (Fit, Fabric and Care
   to start with), and "Read next" is optional.
 - **Standard wording** holds the shop's standing lines: Page not found, the empty bag and wishlist, a
-  search without results, the error page and signing in.
+  search without results, the error page and signing in. The labels of the shop's own buttons are fixed,
+  and the screen says so.
 - **Photographs** can be uploaded several at once, cropped, and replaced everywhere they are used.
 
 ### 13.10 Messages (Shop, Messages; Messages, Wording)
@@ -1059,5 +1075,6 @@ rules below are the ones a builder must keep; the screens' own words say the res
   so. Downloads are recorded in History.
 - **The menu** opens one group at a time. **Find a setting**, in the header of every screen, leads from the
   owner's own words to the field itself (`src/lib/office-finder.ts` lists every section; a test keeps the
-  list complete).
+  list complete). "Google title" leads to every screen where one is edited. Policies, Delivery, and Menus and
+  footer start with links to their sections.
 - **A form waits until its page is ready** (`OfficeForm`), so nothing typed early is lost.

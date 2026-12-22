@@ -14,6 +14,7 @@ import {
   lengthNote,
   measurePointNote,
   modelNote,
+  noteInUnit,
   recommendSize,
   sizeGuideTable,
   STARTING_BODY_CHARTS,
@@ -58,15 +59,17 @@ export interface SizeGuideDrawerProps {
   measurements?: readonly GarmentMeasurement[] | null
   /** The size chosen in the buy box: its row is marked. */
   selected?: string | null
-  /** The product's fit ("Relaxed through the body…"). */
+  /** The product's note on its room or fit, written in centimetres and read in the unit of the table ("5 to 9 cm bigger", "2 to 3½ inches bigger"). */
   fitNote?: string | null
+  /** The garment is cut relaxed (`cutRelaxed`): the size finder then gives the usual size for a relaxed fit too. */
+  relaxedCut?: boolean
   /** The model's height and size (`product.details.model`). */
   model?: { heightCm: number; size: string } | null
   /** What the garment is called in "Shirt measurements, laid flat". Default "Garment". */
   garment?: string
   /**
-   * Live stock by size for the colour shown. The size finder then never recommends a sold-out
-   * size and says when one is low; without it every size counts as available.
+   * Live stock by size for the colour shown. The size finder then says when the size it recommends is
+   * low or sold out, and what fits instead; without it every size counts as available.
    */
   stock?: Readonly<Record<string, number>> | null
   /**
@@ -93,6 +96,7 @@ export function SizeGuideDrawer({
   measurements,
   selected,
   fitNote,
+  relaxedCut,
   model,
   garment = 'Garment',
   stock,
@@ -104,23 +108,20 @@ export function SizeGuideDrawer({
   const table = sizeGuideTable({ system, sizes, measurements, unit, garment, charts: help.charts })
   const order = sizes?.length ? [...sizes] : (table?.rows.map((row) => row.size) ?? [])
 
-  // Find your size: the size usually worn starts at the size chosen, else the model's.
-  const [finder, setFinder] = useState<SizeFinderState>(() => ({
+  // Find your size: the size usually worn starts at the size chosen in the buy box, else the model's, else the
+  // middle one. What the shopper answers here is kept from then on: a size chosen because the finder
+  // recommended it, one down from the usual size, is not taken for the usual size when the guide opens again.
+  const middle = order[Math.floor((order.length - 1) / 2)]
+  const [answers, setAnswers] = useState<SizeFinderState | null>(null)
+  const finder: SizeFinderState = answers ?? {
     heightBand: defaultHeightBand().id,
-    usual: [selected, model?.size].find((size) => size && order.includes(size)) ?? order[Math.floor((order.length - 1) / 2)] ?? '',
+    usual: [selected, model?.size].find((size) => size && order.includes(size)) ?? middle ?? '',
     fit: 'regular',
-  }))
-  // Each time the guide opens, start from the size chosen in the buy box since it was last open.
-  const [shown, setShown] = useState(open)
-  if (open !== shown) {
-    setShown(open)
-    if (open && selected && order.includes(selected) && selected !== finder.usual) setFinder({ ...finder, usual: selected })
   }
   const showFinder = hasSizeFinder(system, order)
   const { low } = useShopChoices()
-  const recommendation = showFinder ? recommendSize({ sizes: order, usual: finder.usual, fit: finder.fit, stock, lowSize: low.size }) : null
+  const recommendation = showFinder ? recommendSize({ sizes: order, usual: finder.usual, fit: finder.fit, relaxedCut, stock, lowSize: low.size }) : null
   const length = garmentLength(measurements)
-  const middle = order[Math.floor((order.length - 1) / 2)]
   const lengthFor = (size: string | undefined, heightCm: number) => {
     const cm = size ? length?.bySize[size] : undefined
     return cm == null ? null : lengthNote({ lengthCm: cm, heightCm, unit })
@@ -133,6 +134,7 @@ export function SizeGuideDrawer({
   const marked = selected ?? recommendation?.size ?? null
 
   function choose(size: string) {
+    setAnswers(finder)
     onChoose?.(size)
     onClose()
   }
@@ -246,7 +248,7 @@ export function SizeGuideDrawer({
 
           {fitNote || model_ ? (
             <div className={styles.notes}>
-              {fitNote ? <p>{fitNote}</p> : null}
+              {fitNote ? <p>{noteInUnit(fitNote, table?.measured === false ? 'cm' : unit)}</p> : null}
               {model_ ? <p className={styles.muted}>{model_}</p> : null}
             </div>
           ) : null}
@@ -257,7 +259,7 @@ export function SizeGuideDrawer({
             system={system}
             sizes={order}
             state={finder}
-            onState={setFinder}
+            onState={setAnswers}
             recommendation={recommendation}
             length={fall}
             askHeight={askHeight}

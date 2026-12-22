@@ -736,6 +736,7 @@ export async function markReceived(actor: Actor, raw: unknown, now = new Date())
     })
     const current = await linesOf(tx, ret.id)
     const facts = { ...after, lines: current.map(({ line }) => line) }
+    const named = ({ name, colourName, size }: typeof orderLines.$inferSelect) => ({ name, colourName, size })
     const told = await sendReturnReceived(
       {
         email: order.email,
@@ -745,8 +746,8 @@ export async function markReceived(actor: Actor, raw: unknown, now = new Date())
         sizesFollow: newSizesToSend(facts),
         exchangeOnly: allExchanged(lines),
         refund: after.refundAmount > 0 ? { amount: after.refundAmount, destination: await refundsTo(tx, order, ret) } : null,
-        missing: counted.filter((l) => l.received < l.line.quantity).map((l) => ({ name: l.ordered.name, received: l.received, booked: l.line.quantity })),
-        refused: counted.filter((l) => !l.accepted).map((l) => ({ name: l.ordered.name, reason: l.refusal! })),
+        missing: counted.filter((l) => l.received < l.line.quantity).map((l) => ({ ...named(l.ordered), received: l.received, booked: l.line.quantity })),
+        refused: counted.filter((l) => !l.accepted).map((l) => ({ ...named(l.ordered), reason: l.refusal! })),
       },
       tx,
     )

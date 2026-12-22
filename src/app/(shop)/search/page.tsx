@@ -4,7 +4,7 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { Suspense, type ReactNode } from 'react'
 import { cropStyle } from '@/lib/images'
-import { itemCount, matchesSearch } from '@/lib/listing'
+import { itemCount } from '@/lib/listing'
 import { pageMetadata } from '@/lib/metadata'
 import { cardImageSizes } from '@/lib/product-display'
 import { getCategories, listProducts, searchProducts, type ProductCardData } from '@/server/catalog'
@@ -14,6 +14,7 @@ import { getShopScope } from '@/server/site/sides'
 import { getStandingCollection } from '@/server/standing-collections'
 import { derivedSettings } from '@/lib/site/settings'
 import { newThisWeekForm, searchCategoryForm } from '@/lib/rails'
+import { matchesSearch } from '@/lib/search-words'
 import { searchDescription, searchLede, searchTerms, type ShopScope } from '@/lib/sides'
 import type { Side } from '@/theme/store'
 import { Button } from '@/ui/Button'
@@ -220,8 +221,7 @@ async function Suggestions({ query, scope }: { query: string | null; scope: Shop
   const popular = scope.only ? await searchesThatFind(settings.menus.popularSearches, scope) : settings.menus.popularSearches
   // The search just made is not offered again; with nothing left to offer, the heading goes too.
   const offered = popular.filter((p) => p.query !== query?.toLowerCase())
-  const { hours } = settings.contact.clientServices
-  const { whatsappHref, phoneHref } = derivedSettings(settings)
+  const { whatsappHref, phoneHref, hours } = derivedSettings(settings)
   const oneList = scope.only ? (lists[0] ?? []).filter((c) => c.count > 0) : null
 
   return (

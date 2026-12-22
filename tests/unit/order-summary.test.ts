@@ -5,6 +5,7 @@ import {
   feesPhrase,
   deliveryRowLabel,
   itemNames,
+  namesApart,
   orderSummaryRows,
   orderTotals,
   paymentMethodDetail,
@@ -95,6 +96,14 @@ describe('order summary helpers', () => {
     // A name without "The" stays as it is.
     expect(piecesInSentence(['Chambray Shirt'])).toBe('Chambray Shirt')
     expect(piecesInSentence([])).toBe('')
+  })
+
+  it('tells two sizes or colours of one product apart', () => {
+    const linen = { name: 'The Linen Shirt', colourName: 'White', size: 'L' }
+    const tie = { name: 'The Tie', colourName: 'Navy', size: 'One size' }
+    expect(namesApart([linen, { ...linen, name: 'The Oxford Shirt' }])).toEqual(['The Linen Shirt', 'The Oxford Shirt'])
+    expect(piecesInSentence(namesApart([linen, { ...linen, size: 'M' }]))).toBe('the Linen Shirt (White, size L) and the Linen Shirt (White, size M)')
+    expect(namesApart([tie, linen, { ...tie, colourName: 'Green' }])).toEqual(['The Tie (Navy, one size)', 'The Linen Shirt', 'The Tie (Green, one size)'])
   })
 
   it('names the payment method', () => {

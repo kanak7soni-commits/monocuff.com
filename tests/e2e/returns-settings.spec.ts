@@ -152,6 +152,7 @@ test('the refund of an order paid in cash goes to the account the customer gives
   await expect(main(page)).not.toContainText('123456789012')
   const refund = await dialog(page, /^Refund ₹/, 'Refund return')
   await expect(refund).toContainText('Meera Iyer, account 123456789012, IFSC HDFC0000123')
+  await expect(refund).toContainText('Transfer the money from your bank or UPI app first, then record the refund here.')
   await refund.getByLabel(/UTR/).fill('UTR990011')
   await refund.getByRole('button', { name: /^Refund return / }).click()
   await expect(main(page)).toContainText('Refunded')

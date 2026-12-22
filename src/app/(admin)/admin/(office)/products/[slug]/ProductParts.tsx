@@ -13,9 +13,9 @@ import {
   updatePriceAction,
   updateSkuAction,
 } from '@/app/actions/admin/products'
-import { asSeen, DEFAULT_SWATCH, parseRupees, rupeesForField, sizeList } from '@/lib/admin-products'
+import { asSeen, DEFAULT_SWATCH, parseRupees, rupeesForField, sizeList, SWATCH_HINT } from '@/lib/admin-products'
 import type { AdminResult } from '@/lib/admin-result'
-import { COLOUR_FAMILIES } from '@/lib/colours'
+import { COLOUR_FAMILIES, swatchFor, type SwatchesUsed } from '@/lib/colours'
 import type { Paise } from '@/lib/money'
 import { wasPriceIfSaved } from '@/lib/prior-price'
 import { FormAlert, useAdminForm, type AdminForm } from '@/ui/admin/AdminForm'
@@ -30,7 +30,7 @@ import { Select } from '@/ui/Select'
 import { TextInput } from '@/ui/TextInput'
 import { toast } from '@/ui/Toast'
 import { OpeningStock } from '../OpeningStock'
-import { priceOutcome } from '../price-words'
+import { priceOutcome, type PriceState } from '../price-words'
 import styles from './product.module.css'
 
 /* ───────────────────────── Price ───────────────────────── */
@@ -49,7 +49,7 @@ export function PriceForm({
   salePrice,
   priorPrice,
   lowest,
-  inShop,
+  state,
 }: {
   slug: string
   name: string
@@ -59,7 +59,7 @@ export function PriceForm({
   priorPrice: Paise | null
   /** The lowest price it was offered at in the last 30 days; null when it was not published. */
   lowest: Paise | null
-  inShop: boolean
+  state: PriceState
 }) {
   const id = useId()
   // A draft without a price yet starts with an empty field.
@@ -94,8 +94,8 @@ export function PriceForm({
             salePrice: sale,
             priorPrice: wasPriceIfSaved(before, { price: sale ?? full, onSale: sale != null }, lowest),
             lowest,
-            state: inShop ? 'shop' : 'draft',
-            saved: inShop && sale === salePrice,
+            state,
+            saved: state !== 'draft' && sale === salePrice,
           })
   return (
     <OfficeForm onSubmit={form.onSubmit} noValidate className={styles.stack} aria-label="Price">
@@ -314,6 +314,7 @@ export function ColourForm({
   colour,
   sizes = [],
   firstSizes,
+  swatches = {},
   inShop = false,
   onDone,
 }: {
@@ -321,6 +322,8 @@ export function ColourForm({
   colour?: ColourItem
   sizes?: string[]
   firstSizes?: string
+  /** The swatches of the colours the shop has, which a new colour of the same name starts with. */
+  swatches?: SwatchesUsed
   /** The product is published: a new colour starts hidden. */
   inShop?: boolean
   onDone?: () => void
@@ -328,15 +331,16 @@ export function ColourForm({
   const id = useId()
   // What the colour was when the form was opened: a change someone else has saved since is not written over.
   const [opened] = useState(colour ? asSeen(colour.name, colour.hex, colour.family) : null)
-  const [hex, setHex] = useState(colour?.hex ?? DEFAULT_SWATCH)
+  const [chosen, setChosen] = useState<string | null>(null)
   const [name, setName] = useState('')
+  const hex = (chosen ?? colour?.hex ?? swatchFor(name, swatches) ?? DEFAULT_SWATCH).toUpperCase()
   const [typedSizes, setTypedSizes] = useState(firstSizes ?? '')
   const form = useAdminForm(colour ? updateColourAction : addColourAction, {
     resetOnSuccess: !colour,
     onSuccess: (result) => {
       if (result.message) toast({ message: result.message })
       if (!colour) {
-        setHex(DEFAULT_SWATCH)
+        setChosen(null)
         setName('')
       }
       onDone?.()
@@ -356,7 +360,7 @@ export function ColourForm({
           )
         }
       </Field>
-      <Field id={`${id}-hex`} label="Swatch colour" error={form.errors.hex}>
+      <Field id={`${id}-hex`} label="Swatch colour" hint={SWATCH_HINT} error={form.errors.hex}>
         {(field) => (
           <span className={styles.hexPair}>
             <input
@@ -364,11 +368,11 @@ export function ColourForm({
               type="color"
               name="hex"
               value={hex.toLowerCase()}
-              onChange={(e) => setHex(e.currentTarget.value.toUpperCase())}
+              onChange={(e) => setChosen(e.currentTarget.value)}
               className={styles.colourInput}
               disabled={form.pending}
             />
-            <span className={styles.muted}>{hex.toUpperCase()}</span>
+            <span className={styles.muted}>{hex}</span>
           </span>
         )}
       </Field>

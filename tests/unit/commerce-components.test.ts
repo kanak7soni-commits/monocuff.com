@@ -5,6 +5,7 @@
 import { createElement as h } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
+import { STARTING_LOW_STOCK } from '@/lib/product-display'
 
 vi.mock('@/app/actions/wishlist', () => ({ toggleWishlistAction: vi.fn(async () => true) }))
 vi.mock('@/app/actions/subscriptions', () => ({ notifyMeAction: vi.fn(async () => ({ ok: true, message: '' })) }))
@@ -19,6 +20,7 @@ const { TrackingTimeline } = await import('@/ui/TrackingTimeline')
 const { MeasurementsPanel, ProductGallery } = await import('@/ui/ProductGallery')
 const { NotifyMe } = await import('@/ui/NotifyMe')
 const { SizeGuideDrawer } = await import('@/ui/SizeGuideDrawer')
+const { ShopChoicesProvider } = await import('@/ui/ShopChoices')
 
 const inkCoat = {
   id: 1,
@@ -346,6 +348,24 @@ describe('SizeGuideDrawer', () => {
     expect(html).toMatch(/<label[^>]*>Your height<\/label>/)
     expect(html).toContain('5 ft 9 in to 5 ft 11 in (175 to 180 cm)')
     expect(html).toMatch(/We recommend size M\.<\/b><span>It will finish just below your knee\.<\/span>/)
+  })
+
+  it('names the right size when it is sold out, with how to be notified of it', () => {
+    const stock = { S: 4, M: 6, L: 2, XL: 0, XXL: 3, '3XL': 0 }
+    const html = renderToStaticMarkup(h(SizeGuideDrawer, { ...base, selected: '3XL', stock, onChoose: () => {} }))
+    expect(html).toMatch(/We recommend size 3XL, which is currently sold out in this colour\.<\/b><span>To be notified when it is back in stock, choose this size, then Notify me\.<\/span>/)
+    expect(html).toContain('Choose size 3XL')
+    // Where the store offers no Notify me, nothing is said of it.
+    const choices = { low: STARTING_LOW_STOCK, notify: false, guests: true, percentOff: false, sends: { sms: true, email: true } }
+    const plain = renderToStaticMarkup(h(ShopChoicesProvider, { choices, children: h(SizeGuideDrawer, { ...base, selected: '3XL', stock, onChoose: () => {} }) }))
+    expect(plain).toContain('which is currently sold out in this colour.')
+    expect(plain).not.toContain('Notify me')
+  })
+
+  it('writes the product’s note in the unit of the table, and goes no larger in a relaxed cut', () => {
+    const html = renderToStaticMarkup(h(SizeGuideDrawer, { ...base, selected: 'M', fitNote: 'The shirt is 9 to 13 cm bigger around the chest.', relaxedCut: true, onChoose: () => {} }))
+    expect(html).toContain('All measurements in inches')
+    expect(html).toContain('The shirt is 3½ to 5 inches bigger around the chest.')
   })
 
   it('leaves out the button with nothing to choose into', () => {

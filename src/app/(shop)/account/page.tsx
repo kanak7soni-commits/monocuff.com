@@ -210,7 +210,7 @@ function OrderRow({ order }: { order: AccountOrder }) {
 function returnNotes(order: AccountOrder): string[] {
   const notes: string[] = []
   const listed = (lines: AccountOrder['returns'][number]['lines']) => {
-    const names = lines.map((l) => shortName(l.name))
+    const names = [...new Set(lines.map((l) => shortName(l.name)))]
     return names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : (names[0] ?? '')
   }
   for (const ret of order.returns) {

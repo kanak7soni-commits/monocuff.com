@@ -447,9 +447,20 @@ test.describe('checkout', () => {
     await expect(page).toHaveURL(/\/checkout$/)
     await check(page)
 
-    // Choosing the right state clears the error.
+    // Choosing the right state clears the error, by the field and by the button.
     await state.selectOption({ label: 'Maharashtra' })
     await expect(m.getByText('PIN code 400050 is in Maharashtra.')).toHaveCount(0)
+    await expect(summary).toHaveCount(0)
+
+    // Several fields: each leaves the list as it is corrected, and the box goes with the last.
+    await m.getByLabel('Full name').fill('')
+    await m.getByLabel('Mobile number').fill('98')
+    await placeButton(page).click()
+    await expect(summary.getByRole('link')).toHaveText(['Mobile number', 'Full name'])
+    await m.getByLabel('Mobile number').fill(GUEST.mobile)
+    await expect(summary.getByRole('link')).toHaveText(['Full name'])
+    await m.getByLabel('Full name').fill('Meera Iyer')
+    await expect(summary).toHaveCount(0)
   })
 
   test('a signed-in customer finds her details filled in', async ({ page }) => {
@@ -558,8 +569,10 @@ test.describe('checkout', () => {
 
     await page.getByRole('link', { name: 'Create an account' }).click()
     await page.waitForURL(/\/sign-in/)
+    // The order's own number is filled in, and is not in the page's address.
     const form = main(page)
-    await form.getByLabel('Mobile number').fill(shopper.mobile)
+    await expect(form.getByLabel('Mobile number')).toHaveValue(shopper.mobile)
+    expect(page.url()).not.toContain('91234')
     await form.getByRole('button', { name: 'Send code' }).click()
     await form.getByLabel('6-digit code').fill(await latestCode(e164))
     await form.getByRole('button', { name: 'Verify and sign in' }).click()

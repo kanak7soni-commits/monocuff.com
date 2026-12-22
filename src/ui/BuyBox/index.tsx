@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { useEffect, useRef, useState, useSyncExternalStore, type RefObject } from 'react'
 import { addToBagAction } from '@/app/actions/bag'
 import type { Paise } from '@/lib/money'
-import type { GarmentMeasurement } from '@/lib/size-chart'
+import { cutRelaxed, type GarmentMeasurement } from '@/lib/size-chart'
 import { startingSize, type SizeSystem } from '@/lib/sizes'
 import { useBag } from '@/ui/BagDrawer'
 import { Button } from '@/ui/Button'
@@ -247,6 +247,7 @@ function BuyBoxBody({ product, stock, inWishlist = false, help, preview = false,
         measurements={product.measurements}
         selected={chosen?.size ?? null}
         fitNote={product.guideNote ?? product.fitNote}
+        relaxedCut={cutRelaxed(product.fitNote ?? product.guideNote)}
         model={product.model}
         garment={product.garment}
         stock={stock ? sizeStock : null}

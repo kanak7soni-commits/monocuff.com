@@ -31,6 +31,7 @@ import {
 import { formatINR, type Paise } from '@/lib/money'
 import type { GstRule } from '@/lib/gst'
 import { lowestPriceBefore, reductionOnPublish } from '@/lib/prior-price'
+import type { SwatchesUsed } from '@/lib/colours'
 import { chartSizes, type GarmentMeasurement } from '@/lib/size-chart'
 import type { SizeSystem } from '@/lib/sizes'
 import { db, type Tx } from '../db/client'
@@ -491,11 +492,11 @@ export async function productHistory(productId: number, limit = 40): Promise<Aud
 
 /**
  * The choices the product form offers: the categories (with whether each is hidden from the shop,
- * Catalogue, Categories), fabrics, the products for Complete the look, and the live size
- * charts' sizes, which a new product starts with.
+ * Catalogue, Categories), fabrics, the products for Complete the look, the live size charts' sizes,
+ * which a new product starts with, and the swatch each colour name in the shop has, for a new colour of that name.
  */
 export async function productFormOptions() {
-  const [categoryRows, fabricRows, productRows, charts] = await Promise.all([
+  const [categoryRows, fabricRows, productRows, charts, swatchRows] = await Promise.all([
     db
       .select({ id: categories.id, slug: categories.slug, name: categories.name, hidden: categories.hidden, newProduct: categories.newProduct })
       .from(categories)
@@ -514,6 +515,7 @@ export async function productFormOptions() {
       .where(ne(products.status, 'archived'))
       .orderBy(asc(products.name)),
     getSizeCharts(),
+    db.select({ name: sql<string>`lower(${productColours.name})`, hex: productColours.hex }).from(productColours).orderBy(asc(productColours.id)),
   ])
   return {
     // Every badge in use, to suggest beside the shop's usual ones.
@@ -525,6 +527,8 @@ export async function productFormOptions() {
     products: productRows.map(({ slug, name, fabricLine, measurements }) => ({ slug, name, fabricLine, measurements: measurements ?? [] })),
     chartSizes: Object.fromEntries(sizeSystemOptions(charts).map(({ value }) => [value, chartSizes(value, charts)])) as ChartSizeNames,
     sizeSystems: sizeSystemOptions(charts),
+    // The latest one, where a name has had several.
+    swatches: Object.fromEntries(swatchRows.map((c) => [c.name, c.hex])) as SwatchesUsed,
   }
 }
 

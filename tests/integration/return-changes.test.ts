@@ -168,7 +168,7 @@ describe('receiving a return', () => {
     expect(await stockOf(m.id)).toBe(before + 1)
     expect((await retOf(number)).refundAmount).toBe(each)
     const [message] = await sent(order.email, 'return-received')
-    expect(message!.body).toContain('For the Linen Shirt, we received 1 item instead of 2. We could not accept the Linen Shirt: The item has been worn and washed.')
+    expect(message!.body).toContain('For the Linen Shirt in White, size M, we received 1 item instead of 2. We could not accept the Linen Shirt in White, size L: The item has been worn and washed.')
     expect(message!.body).toContain(formatINR(each))
     // The one that did not come can still be returned later.
     expect((await getBookable(order.number))!.lines.map((x) => x.quantity)).toEqual([1, 0])
@@ -222,7 +222,7 @@ describe('changing a return', () => {
     await setStock(xl.id, 1)
     expect(await changeReturnItem(neha, { number, lineId: line!.id, outcome: 'XL' })).toMatchObject({ ok: true })
     expect(await retOf(number)).toMatchObject({ resolution: 'exchange', refundAmount: 0 })
-    expect((await sent(order.email, 'return-changed'))[0]!.body).toMatch(/exchange RT-\d+ has been updated\. The Linen Shirt will be exchanged for size XL\./)
+    expect((await sent(order.email, 'return-changed'))[0]!.body).toMatch(/exchange RT-\d+ has been updated\. The Linen Shirt in White, size M, will be exchanged for size XL\./)
     expect(await changeReturnItem(neha, { number, lineId: line!.id, outcome: 'refund' })).toMatchObject({ ok: true })
     expect(await retOf(number)).toMatchObject({ resolution: 'refund', refundAmount: 1_199_00 })
     expect((await sent(order.email, 'return-changed'))[0]!.body).toContain('we will refund ₹1,199 to your card ending 1111.')
@@ -264,6 +264,39 @@ describe('changing a return', () => {
     await db.execute(sql.raw(statementsOf(migrationNamed('returns_ways')).find((statement) => statement.includes('UPDATE "returns"'))!))
     expect((await retOf(number)).collectedOn).toBe(day(0))
     expect((await retOf(waiting)).collectedOn).toBeNull()
+  })
+
+  it('names the new size and the item refunded, when one item is exchanged and another refunded', async () => {
+    const [kept, tooSmall] = [await linen('L'), await linen('M')]
+    await setStock((await linen('XL')).id, 3)
+    const order = await delivered([{ id: kept.id }, { id: tooSmall.id }])
+    const [user] = await db.insert(users).values({ mobile: order.mobile, email: order.email }).returning()
+    await db.update(orders).set({ userId: user!.id }).where(eq(orders.id, order.id))
+    await asBrowser(order.browser, () => signInAs(user!.id))
+    const progress = () =>
+      asBrowser(order.browser, async () => renderToStaticMarkup(await ReturnProgress({ ret: (await listAccountReturns())[0]! })).replace(/<[^>]+>/g, ''))
+    const booked = await asBrowser(order.browser, async () => {
+      const info = (await getReturnable(order.number))!
+      const [first, second] = info.lines
+      return requestReturn({
+        orderNumber: order.number,
+        lines: [
+          { orderLineId: first!.orderLineId, quantity: 1, reason: 'Changed my mind', resolution: 'refund' },
+          { orderLineId: second!.orderLineId, quantity: 1, reason: 'Too small', resolution: 'exchange', exchangeSize: 'XL' },
+        ],
+        pickupDate: info.pickupDates[0],
+        refundTo: 'original',
+      })
+    })
+    if (!booked.ok) throw new Error(booked.message)
+    const day = formatWeekdayDate(new Date(`${(await retOf(booked.returnNumber)).pickupDate!}T12:00:00+05:30`))
+    expect(await progress()).toMatch(
+      new RegExp(
+        `The courier will collect the Linen Shirt \\(White, size L\\) and the Linen Shirt \\(White, size M\\) on ${day}, .+, and deliver the Linen Shirt in size XL at the same time\\. We check returns within .+ of receiving them, and will then refund ₹[\\d,.]+ for the Linen Shirt \\(White, size L\\) to your card ending 1111\\.`,
+      ),
+    )
+    expect(await markPickedUp(await actor('assistant'), { number: booked.returnNumber, collectedOn: istDateValue(new Date()) })).toMatchObject({ ok: true })
+    expect(await progress()).toContain(`The courier collected the Linen Shirt (White, size L) and the Linen Shirt (White, size M) on ${formatDayMonth(new Date())} and delivered the Linen Shirt in size XL. We check returns`)
   })
 
   it('tells the customer of a new day or address, not of the courier’s details, and of sending it themselves', async () => {
@@ -494,7 +527,7 @@ describe('a return with an item to refund and a new size to send', () => {
     expect(await changeReturnItem(neha, { number, lineId: exchange, outcome: 'XL' })).toMatchObject({ ok: true })
     expect(await retOf(number)).toMatchObject({ status: 'refunded', refundAmount: first })
     const told = (await sent(order.email, 'return-changed'))[0]!.body
-    expect(told).toContain('The Linen Shirt will be exchanged for size XL.')
+    expect(told).toContain('The Linen Shirt in White, size L, will be exchanged for size XL.')
     expect(told).not.toContain('refund')
 
     // A refund: received again, with only that item's amount due.

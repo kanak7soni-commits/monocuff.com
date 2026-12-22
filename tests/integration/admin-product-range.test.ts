@@ -363,6 +363,23 @@ describe('search', () => {
     expect((await find('beachwear')).sort()).toEqual(inLinen.sort())
     expect((await getCategories('men')).find((c) => c.slug === 'linen-shirts')).toMatchObject({ searchWords: 'summer, beachwear' })
   })
+
+  it('finds T-shirts, and only them, however customers write the word, while they are shown', async () => {
+    const ways = ['T-shirt', 't-shirts', 't shirt', 'T Shirts', 'tshirt', 'tshirts', 'tee', 'tees', 'tee shirt', 't–shirt', 'mens tee']
+    const inTShirts = (await db.select({ slug: products.slug }).from(products).innerJoin(categories, eq(categories.id, products.categoryId)).where(and(eq(products.status, 'active'), eq(categories.slug, 't-shirts')))).map((r) => r.slug).sort()
+    expect(inTShirts.length).toBeGreaterThan(2)
+    const show = (shown: boolean) => db.update(categories).set({ hidden: !shown }).where(eq(categories.slug, 't-shirts'))
+    for (const typed of ways) expect(await find(typed), typed).toEqual([])
+    await show(true)
+    try {
+      for (const typed of ways) expect((await find(typed)).sort(), typed).toEqual(inTShirts)
+      expect(await find('striped tee')).toEqual(['the-striped-t-shirt'])
+      // The panel names their category alone, as the results page does.
+      expect(await find('oxford shirt')).not.toContain('the-crew-neck-t-shirt')
+    } finally {
+      await show(false)
+    }
+  })
 })
 
 /* ───────────────────────── Leaving the shop ───────────────────────── */

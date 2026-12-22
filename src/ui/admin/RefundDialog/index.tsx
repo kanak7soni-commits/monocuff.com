@@ -40,7 +40,7 @@ export interface RefundDialogProps {
   byHand?: 'transfer' | 'cash' | null
   /** Why the refund is given (an order's refund); left out for a return. */
   reasons?: readonly { value: string; label: string }[]
-  /** A sentence or two above the fields. */
+  /** What follows from the refund, above the fields, after how it is made: "The return is then marked as refunded." */
   intro?: string
   /** The refund of a return: the order's fees, the customer's courier charge, and why the amount is lower. */
   forReturn?: RefundOfReturn
@@ -73,6 +73,14 @@ const FIELD_NAMES = ['amount', ...REFUND_ROUTE_FIELDS, 'reason', 'lowerBecause',
 /** `saved`: the account kept with a return. */
 export type RefundWay = 'original' | 'saved' | 'upi' | 'bank'
 
+/** How a refund is made, by the way chosen: by the payment provider at once, or by staff, who then record it. */
+const madeBy = (way: RefundWay, byHand: 'transfer' | 'cash' | null) =>
+  way === 'original' && !byHand
+    ? 'The refund is processed immediately.'
+    : way === 'original' && byHand === 'cash'
+      ? 'Return the cash to the customer first, then record the refund here.'
+      : 'Transfer the money from your bank or UPI app first, then record the refund here.'
+
 /**
  * Issue refund: the amount (never more than is left), where it goes (the original payment method,
  * or for cash on delivery a UPI ID or a bank account with the transfer's reference), why,
@@ -98,7 +106,11 @@ export function RefundDialog({ title, confirmLabel, trigger, hidden, action, amo
       hidden={hidden}
       action={action}
       fieldNames={FIELD_NAMES}
-      intro={intro ? <p>{intro}</p> : undefined}
+      intro={
+        <p>
+          {madeBy(method, byHand)} {intro}
+        </p>
+      }
     >
       {({ errors, pending }) => (
         <>

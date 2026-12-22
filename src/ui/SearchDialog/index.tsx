@@ -12,6 +12,7 @@ import { Icon } from '@/ui/Icon'
 import { Price } from '@/ui/Price'
 import { Selvedge } from '@/ui/Selvedge'
 import { newThisWeekForm, searchCategoryForm } from '@/lib/rails'
+import { matchesSearch, searchWords } from '@/lib/search-words'
 import { searchTerms, scopeForState } from '@/lib/sides'
 import { useOnlySide, useSide } from '@/ui/SideSwitch/side'
 import { Skeleton } from '@/ui/Skeleton'
@@ -410,10 +411,9 @@ function Found({
   /** The words categories and fabrics are matched against (the open side's own words dropped, SIDES.md §8.1). */
   matchQuery?: string
 }) {
-  const words = tokens(results.query)
-  const matchWords = tokens(matchQuery)
-  const matchingCategories = categories.filter((c) => matchesWords(`${c.label} ${c.searchWords ?? ''}`, matchWords)).slice(0, 4)
-  const matchingFabrics = fabrics.filter((f) => matchesWords(f.name, matchWords)).slice(0, 3)
+  const words = searchWords(results.query)
+  const matchingCategories = categories.filter((c) => matchesSearch(`${c.label} ${c.searchWords ?? ''}`, matchQuery)).slice(0, 4)
+  const matchingFabrics = fabrics.filter((f) => matchesSearch(f.name, matchQuery)).slice(0, 3)
   const seeAll = `/search?q=${encodeURIComponent(results.query)}`
 
   return (
@@ -685,23 +685,6 @@ function matchQuery(query: string, only: 'women' | 'men' | null): string {
 /** "1 result", "12 results" */
 function resultCount(n: number): string {
   return n === 1 ? '1 result' : `${n} results`
-}
-
-function tokens(query: string): string[] {
-  return query
-    .toLowerCase()
-    .split(/[^\p{L}\p{N}]+/u)
-    .filter((word) => word.length >= MIN_QUERY)
-}
-
-/** True when every query word starts a word in the text ("shirt" matches "Oxford shirts"). */
-function matchesWords(text: string, words: string[]): boolean {
-  if (!words.length) return false
-  const targets = text.toLowerCase().split(/[^\p{L}\p{N}]+/u)
-  return words.every((word) => {
-    const stem = word.length > 3 ? word.replace(/s$/, '') : word
-    return targets.some((target) => target.startsWith(stem))
-  })
 }
 
 function escapeRegExp(text: string) {

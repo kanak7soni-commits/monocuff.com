@@ -304,7 +304,7 @@ export async function OrderActions({ detail, role, now }: { detail: OrderDetail;
           original={refund.original}
           byHand={refund.byHand}
           reasons={refundReasonsFor(order)}
-          intro={`The refund is processed immediately. ${await refundTold(order)}`}
+          intro={await refundTold(order)}
         />
       ) : null}
 

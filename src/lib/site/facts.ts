@@ -23,7 +23,7 @@ import { store } from '@/theme/store'
 import { menusOnShop } from './menus'
 import { returnAddress } from './parcels'
 import { withoutPickup } from './pickup'
-import { offersWhatsapp, sellerStateName, telHref, whatsappHref, whatsappNumber, type SettingsGroup, type SiteSettings } from './settings'
+import { hoursInSentence, offersWhatsapp, sellerStateName, telHref, whatsappHref, whatsappNumber, type SettingsGroup, type SiteSettings } from './settings'
 import { withoutWhatsapp } from './whatsapp'
 import { startingSettings } from './starting-settings'
 
@@ -173,7 +173,7 @@ export const FACTS = [
   { name: 'whatsappHref', label: 'WhatsApp link address', description: 'The address to use in a link that opens a WhatsApp chat, for example [Chat with us](…).', group: 'Contact', address: 'href', whatsapp: true, compute: (s) => whatsappHref(whatsappNumber(s.contact)) },
   { name: 'email', label: 'Email address', description: 'The customer care email address, as text.', group: 'Contact', address: 'mailto', compute: (s) => s.contact.clientServices.email },
   { name: 'emailLink', label: 'Email link', description: 'The customer care email address, as a link that opens a new email.', group: 'Contact', link: true, compute: (s) => mailLink(s.contact.clientServices.email) },
-  { name: 'hours', label: 'Opening hours', description: 'When customer care is available, for example Monday to Saturday, 10 am to 7 pm IST.', group: 'Contact', compute: (s) => s.contact.clientServices.hours },
+  { name: 'hours', label: 'Opening hours', description: 'When customer care is available, for example Monday to Saturday, 10 am to 7 pm IST.', group: 'Contact', compute: (s) => hoursInSentence(s.contact.clientServices.hours) },
   { name: 'grievanceName', label: 'Grievance Officer', description: 'The Grievance Officer’s name.', group: 'Contact', compute: (s) => s.contact.grievanceOfficer.name },
   { name: 'grievanceEmailLink', label: 'Grievance Officer’s email link', description: 'The Grievance Officer’s email address, as a link that opens a new email.', group: 'Contact', link: true, compute: (s) => mailLink(s.contact.grievanceOfficer.email) },
   { name: 'grievancePhoneLink', label: 'Grievance Officer’s telephone link', description: 'The Grievance Officer’s telephone number, as a link that starts a call.', group: 'Contact', link: true, compute: (s) => `[${s.contact.grievanceOfficer.phone}](${telHref(s.contact.grievanceOfficer.phone)})` },

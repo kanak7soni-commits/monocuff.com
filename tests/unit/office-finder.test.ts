@@ -77,6 +77,13 @@ describe('findPlaces', () => {
     expect(first('close the shop')).toBe('/admin/settings/status')
     expect(first('instagram')).toBe('/admin/site/menus#menus-social')
     expect(first('phone number')).toBe('/admin/settings/contact#setting-clientServices-phone')
+    expect(first('button label')).toBe('/admin/site/wording')
+  })
+
+  it('names every screen where a title for Google is edited, the home page’s first', () => {
+    const labels = findPlaces(OFFICE_PLACES, 'google title').map((place) => place.label)
+    expect(labels.slice(0, 2)).toContain('Title after the store name')
+    for (const screen of ['Products', 'Fabrics', 'Collections', 'Pages', 'Journal']) expect(labels, screen).toContain(screen)
   })
 
   it('needs every word, and finds a place by where it is too', () => {

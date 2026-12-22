@@ -167,7 +167,8 @@ export function CheckoutForm({
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [formError, setFormError] = useState<{
     message: string
-    fields: { id: string; label: string }[]
+    /** The fields to correct when Pay was pressed, each with the errors it stands for. */
+    fields: { id: string; label: string; keys: string[] }[]
     toBag: boolean
     /** Pieces shown that became unavailable while paying (spec/SIDES.md §13.3), with the new total (null: nothing left to order). */
     unavailable?: { names: string[]; total: number | null }
@@ -232,6 +233,10 @@ export function CheckoutForm({
   const arrives = deliveryMethod === 'express' ? pinInfo?.express?.arrives : pinInfo?.standardArrives
   const arrivesDay = deliveryMethod === 'express' ? pinInfo?.express?.day : pinInfo?.standardDay
   const deliveryLabel = arrives ? deliveryRowLabel(deliveryMethod, arrives) : deliveryMethod === 'express' ? 'Express delivery' : 'Delivery'
+
+  // The list by the button follows the fields: each leaves it as its own message does, and the box goes with the last.
+  const toCorrect = formError?.fields.filter((f) => f.keys.some((key) => errors[key])) ?? []
+  const refused = formError?.fields.length && !toCorrect.length ? null : formError
 
   function clearError(...keys: string[]) {
     if (!keys.some((k) => errors[k])) return
@@ -299,11 +304,14 @@ export function CheckoutForm({
     if (method === 'upi' && payment.upiFlow === 'collect' && !looksLikeUpiId(payment.upiId)) merged['payment.upiId'] ??= UPI_ID_ERROR
     if (address.pin && address.pin.length < 6) merged['address.pin'] ??= PIN_FORMAT_ERROR
     if (merged.gstin) setGstOpen(true)
-    const listed = FIELDS.filter((f) => merged[f.key]).map((f) => ({
-      id: f.id.endsWith('pm-') ? `${f.id}${method ?? rules.payMethods[0]}` : f.id,
-      label: f.label,
-    }))
-    const unique = listed.filter((f, i) => listed.findIndex((g) => g.label === f.label) === i)
+    const listed = FIELDS.filter((f) => merged[f.key])
+    const unique = listed
+      .filter((f, i) => listed.findIndex((g) => g.label === f.label) === i)
+      .map((f) => ({
+        id: f.id.endsWith('pm-') ? `${f.id}${method ?? rules.payMethods[0]}` : f.id,
+        label: f.label,
+        keys: listed.filter((g) => g.label === f.label).map((g) => g.key),
+      }))
     setErrors(merged)
     setFormError({ message, fields: unique, toBag: false })
     setFocusTarget({ id: unique[0]?.id ?? '' })
@@ -690,12 +698,12 @@ export function CheckoutForm({
                 </dl>
               ) : null}
 
-              {formError ? (
+              {refused ? (
                 <div id="co-form-error" ref={errorRef} tabIndex={-1} className={styles.formError}>
-                  <Notice tone="error" title={formError.fields.length ? 'Some details are missing or incorrect.' : undefined}>
-                    {formError.fields.length ? (
+                  <Notice tone="error" title={toCorrect.length ? 'Some details are missing or incorrect.' : undefined}>
+                    {toCorrect.length ? (
                       <ul className={styles.errorList}>
-                        {formError.fields.map((f) => (
+                        {toCorrect.map((f) => (
                           <li key={f.id}>
                             <a
                               href={`#${f.id}`}
@@ -709,14 +717,14 @@ export function CheckoutForm({
                           </li>
                         ))}
                       </ul>
-                    ) : formError.unavailable ? (
-                      <UnavailableRefusal names={formError.unavailable.names} total={formError.unavailable.total} />
-                    ) : formError.totalNow !== undefined ? (
-                      <TotalChangedRefusal total={formError.totalNow} reason={formError.reason} />
+                    ) : refused.unavailable ? (
+                      <UnavailableRefusal names={refused.unavailable.names} total={refused.unavailable.total} />
+                    ) : refused.totalNow !== undefined ? (
+                      <TotalChangedRefusal total={refused.totalNow} reason={refused.reason} />
                     ) : (
                       <>
-                        <Typeset text={formError.message} />
-                        {formError.toBag ? (
+                        <Typeset text={refused.message} />
+                        {refused.toBag ? (
                           <>
                             {' '}
                             <Link href="/bag">Review your bag</Link>

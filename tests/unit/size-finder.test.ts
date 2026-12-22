@@ -1,16 +1,20 @@
 /**
  * Find your size (SizeGuide board) and the gallery's grid: the recommendation from the size
- * usually worn and the fit preferred, where a long garment falls for a height, how each point on
- * the drawing is measured, and how photographs fill the two-column grid without holes.
+ * usually worn, the fit preferred and how the garment is cut, a product's note in the unit the guide is
+ * read in, where a long garment falls for a height, how each point on the drawing is measured, and how
+ * photographs fill the two-column grid without holes.
  */
 import { describe, expect, it } from 'vitest'
+import { PRODUCTS } from '@/server/data/catalogue'
 import {
+  cutRelaxed,
   defaultHeightBand,
   garmentLength,
   hasSizeFinder,
   HEIGHT_BANDS,
   lengthNote,
   measurePointNote,
+  noteInUnit,
   recommendSize,
   usualSizeOptions,
 } from '@/lib/size-chart'
@@ -39,18 +43,53 @@ describe('size recommendation', () => {
     )
   })
 
-  it('offers the nearest size in stock when the one recommended is sold out, towards the usual size', () => {
+  it('offers the size beside it when the one recommended is sold out, and says how it fits', () => {
     expect(recommendSize({ sizes: SIZES, usual: 'XXL', fit: 'relaxed', stock: WHITE_STOCK })).toEqual({
       size: 'XXL',
-      title: 'Size 3XL is sold out, so we recommend size XXL.',
+      title: 'Size 3XL is sold out, so we recommend size XXL for a slightly closer fit.',
     })
-    // L is the size for a closer fit; M and XL are as near, and XL is the shopper's usual size.
+    // L is the size for a closer fit; XL is the shopper's usual size.
     expect(recommendSize({ sizes: SIZES, usual: 'XL', fit: 'closer', stock: { ...WHITE_STOCK, L: 0 } })).toEqual({
       size: 'XL',
-      title: 'Size L is sold out, so we recommend size XL.',
+      title: 'Size L is sold out, so we recommend size XL for a slightly looser fit.',
     })
-    // As near either way: the smaller size.
-    expect(recommendSize({ sizes: SIZES, usual: 'L', fit: 'regular', stock: { ...WHITE_STOCK, L: 0 } })?.size).toBe('M')
+    // The usual size gone: one larger, and how few are left of it.
+    expect(recommendSize({ sizes: SIZES, usual: 'L', fit: 'regular', stock: { ...WHITE_STOCK, L: 0, XL: 1 } })).toEqual({
+      size: 'XL',
+      title: 'Size L is sold out, so we recommend size XL for a slightly looser fit. Only 1 left.',
+    })
+  })
+
+  it('never recommends a size smaller than the usual one in its place, nor one two sizes away', () => {
+    const gone = { size: '3XL', title: 'We recommend size 3XL, which is currently sold out in this colour.', soldOut: true }
+    expect(recommendSize({ sizes: SIZES, usual: '3XL', fit: 'regular', stock: WHITE_STOCK })).toEqual(gone)
+    expect(recommendSize({ sizes: SIZES, usual: '3XL', fit: 'relaxed', stock: WHITE_STOCK })).toEqual(gone)
+    expect(recommendSize({ sizes: SIZES, usual: 'M', fit: 'regular', stock: { ...WHITE_STOCK, M: 0, L: 0 } })).toEqual({
+      size: 'M',
+      title: 'We recommend size M, which is currently sold out in this colour.',
+      soldOut: true,
+    })
+    for (const usual of SIZES)
+      for (const stock of [WHITE_STOCK, { S: 1, M: 0, L: 0, XL: 0, XXL: 0, '3XL': 0 }, { S: 0, M: 0, L: 3, XL: 0, XXL: 0, '3XL': 2 }])
+        for (const fit of ['regular', 'relaxed'] as const) expect(SIZES.indexOf(recommendSize({ sizes: SIZES, usual, fit, stock })!.size), `${usual}, ${fit}`).toBeGreaterThanOrEqual(SIZES.indexOf(usual))
+  })
+
+  it('never offers a looser size to a shopper of the smallest one who asked for a closer fit', () => {
+    const stock = { ...WHITE_STOCK, S: 0 }
+    expect(recommendSize({ sizes: SIZES, usual: 'S', fit: 'closer', stock })).toEqual({ size: 'S', title: 'We recommend size S, which is currently sold out in this colour.', soldOut: true })
+    expect(recommendSize({ sizes: SIZES, usual: 'S', fit: 'regular', stock })?.size).toBe('M')
+  })
+
+  it('goes no larger than the usual size in a garment cut relaxed, as its fit says', () => {
+    expect(recommendSize({ sizes: SIZES, usual: 'M', fit: 'relaxed', relaxedCut: true })?.title).toBe('We recommend size M.')
+    expect(recommendSize({ sizes: SIZES, usual: 'M', fit: 'regular', relaxedCut: true })?.size).toBe('M')
+    expect(recommendSize({ sizes: SIZES, usual: 'M', fit: 'closer', relaxedCut: true })?.size).toBe('S')
+    const relaxed = PRODUCTS.filter((product) => cutRelaxed(product.details.fit)).map((product) => product.slug)
+    expect(relaxed.sort()).toEqual(['the-cuban-collar-shirt', 'the-heavyweight-t-shirt', 'the-striped-cuban'])
+    for (const product of PRODUCTS) expect(cutRelaxed(product.details.guideNote), product.slug).toBe(relaxed.includes(product.slug))
+    // In the owner's own words.
+    for (const fit of ['Oversized fit.', 'A loose fit through the body. Choose your usual size.', 'Boxy, with a dropped shoulder.']) expect(cutRelaxed(fit), fit).toBe(true)
+    for (const fit of [null, undefined, '', 'Slim fit. For a relaxed fit, choose one size up.', 'Regular fit, slightly relaxed at the waist.']) expect(cutRelaxed(fit), String(fit)).toBe(false)
   })
 
   it('recommends nothing when every size has gone', () => {
@@ -76,6 +115,23 @@ describe('size recommendation', () => {
     ])
     expect(usualSizeOptions('shirt', ['4XL'])).toEqual([{ size: '4XL', note: null }])
     expect(usualSizeOptions('one-size', ['One size'])).toEqual([{ size: 'One size', note: null }])
+  })
+})
+
+describe('a product’s note in the size guide', () => {
+  it('is read in the unit of the table, to the nearest half inch', () => {
+    const note = (slug: string) => PRODUCTS.find((product) => product.slug === slug)!.details.guideNote!
+    expect(noteInUnit(note('the-oxford-shirt'), 'cm')).toBe(note('the-oxford-shirt'))
+    expect(noteInUnit(note('the-oxford-shirt'), 'in')).toBe('In your size, the shirt is 2 to 3½ inches bigger around the chest than your body measurement, for a comfortable regular fit.')
+    expect(noteInUnit(note('the-cuban-collar-shirt'), 'in')).toContain('the shirt is 3½ to 5 inches bigger around the chest')
+    expect(noteInUnit(note('the-heavyweight-t-shirt'), 'in')).toContain('the T-shirt is 4½ to 6½ inches bigger around the chest')
+  })
+
+  it('takes the owner’s own ways of writing a measurement, and leaves inches as they are', () => {
+    expect(noteInUnit('About 10 cm of room at the chest.', 'in')).toBe('About 4 inches of room at the chest.')
+    expect(noteInUnit('A hem 2.5cm longer at the back, and 5–9 cm of room.', 'in')).toBe('A hem 1 inch longer at the back, and 2–3½ inches of room.')
+    expect(noteInUnit('Between 5 and 9 cm of room.', 'in')).toBe('Between 2 and 3½ inches of room.')
+    for (const note of ['About 4 inches (10 cm) of room.', 'About 10 cm (4 in) of room.', 'Regular fit. We recommend your usual size.']) expect(noteInUnit(note, 'in')).toBe(note)
   })
 })
 

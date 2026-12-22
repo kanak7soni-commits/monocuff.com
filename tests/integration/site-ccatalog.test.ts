@@ -15,6 +15,7 @@ import { removePhotographAction } from '@/app/actions/admin/site/photographs'
 import { unsubscribeAction } from '@/app/actions/subscriptions'
 import { subscribe, unsubscribeEmail, unsubscribeUrl } from '@/server/newsletter'
 import { pathsChangedAt } from '@/lib/catalogue-changes'
+import { swatchFor } from '@/lib/colours'
 import { productCrumbs } from '@/lib/product-page'
 import { MEN_ONLY, withHidden } from '@/lib/sides'
 import { dyeBookFrom, paletteOf } from '@/lib/site/appearance'
@@ -31,6 +32,7 @@ import { listOfficeFabrics } from '@/server/admin/site/fabrics'
 import { listLibrary, uploadPhotograph } from '@/server/admin/site/media'
 import { changeMenus } from '@/server/admin/site/menu-links'
 import { productFormOptions } from '@/server/admin/products'
+import { saleCandidates } from '@/server/admin/sales'
 import { getCategories, getCategory, getFabrics, getProduct } from '@/server/catalog'
 import { db } from '@/server/db/client'
 import { categories, contentRevisions, fabrics, newsletterSubscribers, products, rateLimitHits, siteDocuments, staff, staffActions } from '@/server/db/schema'
@@ -264,8 +266,13 @@ describe('categories', () => {
     expect((await getProduct('the-oxford-shirt'))!.category).toMatchObject({ slug: 'oxford-shirts', shown: true })
     // The office still reads it, marked, and the product editor's category list says it is hidden.
     expect((await listOfficeCategories()).find((c) => c.id === linen.id)).toMatchObject({ hidden: true, path: '/men/linen-shirts' })
-    const choices = (await productFormOptions()).categories
+    const { categories: choices, swatches } = await productFormOptions()
     expect(choices.find((c) => c.id === linen.id)).toMatchObject({ name: 'Linen shirts', hidden: true })
+    // A price of a product in it is changed for the day it is shown again.
+    expect((await saleCandidates(['the-linen-shirt', 'the-oxford-shirt'])).map((p) => [p.slug, p.categoryHidden])).toEqual([['the-linen-shirt', true], ['the-oxford-shirt', false]])
+    // The swatches of the colours the shop has start a new colour of the same name.
+    expect(swatchFor('Navy pinstripe', swatches)).toBe('#22304D')
+    expect(swatchFor('light wash', swatches)).toBe('#7F9BBD')
     expect(choices.find((c) => c.slug === 'oxford-shirts')).toMatchObject({ hidden: false })
 
     const again = await as('manager', () => setCategoryHiddenAction(null, form({ id: String(linen.id), hidden: 'true' })))

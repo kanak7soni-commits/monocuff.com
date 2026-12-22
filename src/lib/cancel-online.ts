@@ -23,3 +23,13 @@ export function onlineCancellation(
   const amount = money && money.left < money.paid + money.late ? `the remaining ${formatINR(money.left)} of your payment` : 'the full amount you paid'
   return `We will refund ${amount} within ${policies.promises.refundWindow}.`
 }
+
+/**
+ * How to change or cancel an order that has no button for it, on the order's own page and in Track an order:
+ * with customer care, until it is dispatched (the terms of sale and the FAQs say the same). Null once it has
+ * been dispatched or cancelled, for a replacement, and while the page offers to cancel it (`online`).
+ */
+export function cancelWithCare(order: { status: OrderStatus; source: OrderSource }, online: string | null): string | null {
+  if (online || (order.status !== 'confirmed' && order.status !== 'packed') || isReplacement(order)) return null
+  return 'To change or cancel this order, please contact customer care before it is dispatched. Cancellation is free of charge.'
+}

@@ -20,6 +20,7 @@ import { collectedPhrase, orderSourceLabel, type CollectedAs } from './office-or
 import type { OrderStatus } from './order-status'
 import { paidBy, type PaymentMethod } from './order-summary'
 import { ATTEMPT_REASONS, type ParcelState } from './parcels'
+import { ONE_SIZE } from './sizes'
 import { OWN_DELIVERY, type Courier } from './courier'
 
 /** What staff choose from when an order is dispatched: the couriers that are on (Settings, Delivery), the usual one first, then the shop's own delivery. */
@@ -338,9 +339,9 @@ export function likePattern(term: string): string {
   return `%${term.replace(/[\\%_]/g, (c) => `\\${c}`)}%`
 }
 
-/** "The Oxford Shirt in Sky, size M": an order line or return line for staff. */
+/** "The Oxford Shirt in Sky, size M": an order line or return line for staff, and in the messages about a return. */
 export function lineTitle(line: { name: string; colourName: string; size: string }): string {
-  return `${line.name} in ${line.colourName}, size ${line.size}`
+  return `${line.name} in ${line.colourName}, ${line.size === ONE_SIZE ? 'one size' : `size ${line.size}`}`
 }
 
 /* ───────────────────────── The audit trail in words ───────────────────────── */

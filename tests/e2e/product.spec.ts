@@ -224,12 +224,28 @@ test.describe('commerce components', () => {
     // XXL for a relaxed fit would be 3XL, which is sold out in white.
     await usual.getByRole('button', { name: 'XXL 46' }).click()
     await fit.getByRole('button', { name: 'Relaxed' }).click()
-    await expect(guide.getByRole('status')).toContainText('Size 3XL is sold out, so we recommend size XXL.')
+    await expect(guide.getByRole('status')).toContainText('Size 3XL is sold out, so we recommend size XXL for a slightly closer fit.')
 
     await guide.getByRole('button', { name: 'Choose size XXL' }).click()
     await expect(guide).toBeHidden()
     await expect(box.getByRole('button', { name: /^XXL\b/ })).toHaveAttribute('aria-pressed', 'true')
     await expect(box.getByRole('group', { name: 'Size: XXL' })).toBeVisible()
+
+    // For a slim fit, one size down; the guide opened again keeps the usual size, not the size chosen from it.
+    await box.getByRole('button', { name: 'Size guide' }).click()
+    await fit.getByRole('button', { name: 'Slim' }).click()
+    await guide.getByRole('button', { name: 'Choose size XL', exact: true }).click()
+    await box.getByRole('button', { name: 'Size guide' }).click()
+    await expect(usual.getByRole('button', { name: 'XXL 46' })).toHaveAttribute('aria-pressed', 'true')
+    await expect(guide.getByRole('status')).toContainText('We recommend size XL.')
+
+    // One who wears 3XL is told that it is sold out, never sent to a smaller size, and can ask to be notified.
+    await usual.getByRole('button', { name: '3XL 48' }).click()
+    await fit.getByRole('button', { name: 'Regular' }).click()
+    await expect(guide.getByRole('status')).toContainText('We recommend size 3XL, which is currently sold out in this colour.')
+    await guide.getByRole('button', { name: 'Choose size 3XL' }).click()
+    await expect(guide).toBeHidden()
+    await expect(box.getByRole('textbox', { name: 'Email address or mobile number' })).toBeVisible()
   })
 
   test('a photograph opens enlarged, moves with the arrow keys and closes with Esc', async ({ page }) => {

@@ -176,7 +176,7 @@ export function ReturnActions({ detail, role, settings, messages, now }: { detai
               }
               paidBy={order.paymentMethod}
               {...order.refundsBack}
-              intro={`The refund is processed immediately, and the return is marked as refunded. ${customerTold(reach, ['the amount', 'where it will be paid', 'when to expect it'])}`}
+              intro={`The return is then marked as refunded. ${customerTold(reach, ['the amount', 'where it will be paid', 'when to expect it'])}`}
               forReturn={{
                 fees: feeWords && money.refundable > amount ? { words: feeWords, amount: order.fees.delivery + order.fees.cod, due: fault } : null,
                 courierCharge: ret.courierPaidAt || !reimbursed ? null : courierCharge,

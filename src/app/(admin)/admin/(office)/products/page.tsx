@@ -158,7 +158,11 @@ async function ProductsList({ searchParams }: { searchParams: Promise<SearchPara
               <>
                 <StatusChip kind="product" status={p.status} />
                 {/* While a side is off its products keep their status, and are not on sale (spec/SIDES.md §20.7). */}
-                {scope.closed && p.side === scope.closed ? <span className={styles.offLine}>{notOnSaleLine(scope.closed)}</span> : null}
+                {scope.closed && p.side === scope.closed ? (
+                  <span className={styles.offLine}>{notOnSaleLine(scope.closed)}</span>
+                ) : p.status === 'active' && p.categoryHidden ? (
+                  <span className={styles.offLine}>Not in the shop: its category is hidden</span>
+                ) : null}
               </>
             ),
           },

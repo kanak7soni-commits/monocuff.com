@@ -243,7 +243,7 @@ const contactFields = z.object({
   clientServices: z.object({
     phone: phoneSchema,
     email: emailSchema,
-    /** "Monday to Saturday, 10 am to 7 pm IST" */
+    /** "Monday to Saturday, 10 am to 7 pm IST". Shown through `derivedSettings`, which writes it for its place. */
     hours: line('the opening hours', 80),
   }),
   /** Customer care on WhatsApp: offered or not, and its own number (empty: the telephone number). Documents saved before it offered it on the telephone number. */
@@ -1028,11 +1028,23 @@ export function officeNameUnderWordmark(brand: Brand, officeName: string): strin
   return rest || office
 }
 
+const NAMES_A_DAY = /^(mon|tues?|wed(nes)?|thu(rs)?|fri|sat(ur)?|sun)(day)?s?\b/i
+
+/**
+ * Opening hours as they read after a comma or "available": "every day, 9 am to 8 pm IST" for "Every day, …",
+ * while a day of the week keeps its capital ("Monday to Saturday, 10 am to 7 pm IST").
+ */
+export const hoursInSentence = (hours: string) => (/^\p{Lu}\p{Ll}/u.test(hours) && !NAMES_A_DAY.test(hours) ? hours.charAt(0).toLowerCase() + hours.slice(1) : hours)
+
 /** Values the shop works out from the settings rather than storing them. */
 export function derivedSettings(settings: Pick<SiteSettings, 'contact'>) {
   const { contact } = settings
+  const { hours } = contact.clientServices
   return {
     phoneHref: telHref(contact.clientServices.phone),
+    /** Customer care's opening hours inside a sentence, and on a line of their own. */
+    hours: hoursInSentence(hours),
+    hoursAlone: hours.charAt(0).toUpperCase() + hours.slice(1),
     /** The address of a WhatsApp chat with customer care, or null while WhatsApp is not offered. */
     whatsappHref: contact.whatsapp.on ? whatsappHref(whatsappNumber(contact)) : null,
     sellerStateCode: sellerStateCode(contact.gstin),

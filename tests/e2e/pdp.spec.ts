@@ -202,12 +202,14 @@ test.describe('product page', () => {
     await expect(guide.getByRole('button', { name: 'Close the size guide' })).toBeVisible()
     // Inches first, as shirts are sized in India; centimetres a press away.
     await expect(guide.getByRole('button', { name: 'in', exact: true })).toHaveAttribute('aria-pressed', 'true')
+    await expect(guide.getByText(/the shirt is 2 to 3½ inches bigger around the chest/)).toBeVisible()
     const inches = guide.getByRole('table', { name: 'All measurements in inches' })
     for (const header of ['Indian size', 'Fits chest', 'A Chest', 'B Length', 'C Sleeve', 'D Shoulder']) await expect(inches.getByRole('columnheader', { name: header })).toBeVisible()
     await expect(inches.getByRole('row', { name: /^M / })).toContainText(/40\s*38½–40\s*21\s*29\s*25\s*17½/)
     await guide.getByRole('button', { name: 'cm', exact: true }).click()
     const centimetres = guide.getByRole('table', { name: 'All measurements in centimetres' })
     await expect(centimetres.getByRole('row', { name: /^S / })).toContainText(/38\s*93–97\s*51\s*72\s*62\s*43/)
+    await expect(guide.getByText(/the shirt is 5 to 9 cm bigger around the chest/)).toBeVisible()
     await expect(guide.getByRole('img', { name: 'Drawing of the shirt laid flat with a tape measure across the chest, marked A for chest, B for length, C for sleeve and D for shoulder' })).toBeVisible()
     await expect(guide.getByRole('status')).toContainText('We recommend size L.')
 

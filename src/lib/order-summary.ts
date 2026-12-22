@@ -11,6 +11,7 @@ import { splitTax } from './gst'
 import { OFFICE_PROVIDER } from './office-orders'
 import { feeBreakdown, withinCodLimits, type Totals } from './pricing'
 import type { ShopRules } from './shop-rules'
+import { ONE_SIZE } from './sizes'
 
 export interface StoredOrderLine {
   id: number
@@ -161,6 +162,16 @@ export function itemNames(names: readonly string[]): string {
  */
 export function piecesInSentence(names: readonly string[]): string {
   return itemNames(names).replace(/^The /, 'the ')
+}
+
+/**
+ * The names of a return's items, with the colour and size of a product that is in it more than once, so that a
+ * sentence tells them apart: "The Linen Shirt (White, size L)", "The Linen Shirt (White, size M)".
+ */
+export function namesApart(lines: readonly { name: string; colourName: string; size: string }[]): string[] {
+  return lines.map((l) =>
+    lines.some((other) => other !== l && other.name === l.name) ? `${l.name} (${l.colourName}, ${l.size === ONE_SIZE ? 'one size' : `size ${l.size}`})` : l.name,
+  )
 }
 
 /** The reason stored on a payment attempt closed because the shopper checked out the same bag again. */

@@ -255,9 +255,9 @@ test.describe('the sign-in page', () => {
     // The address signs in, so the account shows it and does not let it be changed there.
     await expect(page).toHaveURL(/\/account\/details$/)
     await expect(main).toContainText(`You sign in with this email address, and we send your order confirmations to it. To change it, please call customer care on`)
-    await expect(main.getByText(address, { exact: true })).toBeVisible()
+    // Only what is on the screen: the sign-in page is kept, hidden, with the address and its number field.
+    await expect(main.getByText(address, { exact: true }).filter({ visible: true })).toHaveCount(1)
     await expect(main.getByRole('textbox', { name: 'Email address' })).toHaveCount(0)
-    // Only what is on the screen: the sign-in page is kept, hidden, with its number field.
     await expect(main.getByText('Mobile number', { exact: true }).filter({ visible: true })).toHaveCount(0)
     await main.getByRole('textbox', { name: 'Full name' }).fill('Asha Menon')
     await main.getByRole('button', { name: 'Save changes' }).click()

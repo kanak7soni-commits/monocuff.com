@@ -440,7 +440,7 @@ The Components board on the canvas is the reference; build from it.
   - Accordions: Description, Fabric & care (care label), Size & fit, Delivery & returns, and Product details (country of origin, marketer and address, MRP inclusive of all taxes, net quantity, style code, customer care).
   - Then "Complete the look" and "You may also like".
   - A rail never leaves an empty column: with fewer cards than columns the heading takes the free columns, as New in does; one card takes New in's single form or two halves; an odd count in two columns puts the first card across both in a 3 : 2 frame (SIDES.md §7.1). A collection grid is a listing: its rows are not reshaped (and Stitchford has no fittings tile).
-- **Size guide drawer:** cm / in switch, the shirt chart with each size's chest in inches, garment measurements linked to the flat drawing, a size finder, how to measure, and a link to WhatsApp ("Chat with us on WhatsApp"; the boards' video fitting is not offered, STITCHFORD.md §8).
+- **Size guide drawer:** cm / in switch, the shirt chart with each size's chest in inches, garment measurements linked to the flat drawing, a size finder (STITCHFORD.md §4.4), how to measure, and a link to WhatsApp ("Chat with us on WhatsApp"; the boards' video fitting is not offered, STITCHFORD.md §8).
 - **Bag drawer:**
   - "Added to your bag", then the order summary with quantity controls, the delivery row (Free, or ₹79 below ₹999 of shirts) with its date, total and GST, and while delivery costs something, "Add ₹150 more for free delivery." in a polite live region (the board's gift wrap option is not offered in Stitchford).
   - "Go to checkout", plus "Pay with UPI" when the total is within the UPI limit.

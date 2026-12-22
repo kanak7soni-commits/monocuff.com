@@ -33,10 +33,10 @@ export default function NewProductPage({ searchParams }: { searchParams: Search 
 
 async function NewProduct({ searchParams }: { searchParams: Search }) {
   await requireStaff('products.create', '/admin/products/new')
-  const [{ categories, chartSizes, sizeSystems }, { category }] = await Promise.all([productFormOptions(), searchParams])
+  const [{ categories, chartSizes, sizeSystems, swatches }, { category }] = await Promise.all([productFormOptions(), searchParams])
   return (
     <FreshVisit>
-      <NewProductForm categories={categories} chartSizes={chartSizes} sizeSystems={sizeSystems} categoryId={categories.find((c) => String(c.id) === category)?.id} />
+      <NewProductForm categories={categories} chartSizes={chartSizes} sizeSystems={sizeSystems} swatches={swatches} categoryId={categories.find((c) => String(c.id) === category)?.id} />
     </FreshVisit>
   )
 }

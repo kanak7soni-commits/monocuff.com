@@ -49,17 +49,18 @@ async function Content({ params }: { params: Params }) {
   await requireAccount(`/account/orders/${encodeURIComponent(number)}/review/${encodeURIComponent(line)}`)
   const form = (await reviewsOffered()) && /^\d{1,10}$/.test(line) ? await getReviewForm(number, Number(line)) : null
   if (!form) notFound()
-  const changing = form.existing !== null
+  // One name for the page whether the review is being changed or has just been sent, when the page still shows the thanks.
+  const heading = form.existing ? 'Your review' : 'Write a review'
   return (
     <div className={styles.page}>
       <Breadcrumbs
         items={[
           { label: 'Orders & returns', href: '/account' },
           { label: `Order ${form.orderNumber}`, href: `/account/orders/${form.orderNumber}` },
-          { label: changing ? 'Edit your review' : 'Write a review' },
+          { label: heading },
         ]}
       />
-      <h1 className={styles.title}>{changing ? 'Edit your review' : 'Write a review'}</h1>
+      <h1 className={styles.title}>{heading}</h1>
       <ReviewEditor form={form} />
     </div>
   )

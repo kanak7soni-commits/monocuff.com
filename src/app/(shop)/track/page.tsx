@@ -24,7 +24,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function TrackPage() {
   const settings = await getSettings()
   const cs = settings.contact.clientServices
-  const { phoneHref, whatsappHref } = derivedSettings(settings)
+  const { phoneHref, whatsappHref, hours } = derivedSettings(settings)
   return (
     <div className={styles.page}>
       <noscript>
@@ -54,7 +54,7 @@ export default async function TrackPage() {
               Cannot find your order number?
             </h2>
             <p className={styles.noteText}>
-              Our customer care team can find it for you, {cs.hours}.
+              Our customer care team can find it for you, {hours}.
             </p>
             <p className={styles.noteText}>
               {whatsappHref ? (

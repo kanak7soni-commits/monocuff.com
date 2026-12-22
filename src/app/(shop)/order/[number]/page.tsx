@@ -21,7 +21,6 @@ import {
 import { COD_CHECK_NOTE } from '@/lib/pay-methods'
 import { doesNotFitSentence, limitedItemsSentence, limitedOrderSentence, limitedReturnsIn, returnsAndExchangesPhrase, sentenceCase } from '@/lib/return-terms'
 import { cardImageSizes, lowStockOf, stockLine, type LowStock } from '@/lib/product-display'
-import { signInHref } from '@/lib/sign-in'
 import { isOrderNumber } from '@/lib/ids'
 import { awaitsConfirming, cashToCollect, customerHasInvoice, OFFICE_PROVIDER, paidOnDelivery } from '@/lib/office-orders'
 import { orderReturnTerms } from '@/lib/invoice'
@@ -48,8 +47,10 @@ import { Price } from '@/ui/Price'
 import { ProductCard } from '@/ui/ProductCard'
 import { ProductGrid } from '@/ui/ProductGrid'
 import { Selvedge } from '@/ui/Selvedge'
+import { signInFor } from '@/ui/SignInForm/start'
 import { Skeleton } from '@/ui/Skeleton'
 import { Typeset } from '@/ui/Typeset'
+import { CreateAccountLink } from './CreateAccountLink'
 import { WhatsappUpdates } from './WhatsappUpdates'
 import styles from './order.module.css'
 
@@ -115,7 +116,7 @@ async function Confirmation({ order }: { order: OrderView }) {
   const settings = await getSettings()
   const { contact } = settings
   const cs = contact.clientServices
-  const { phoneHref, whatsappHref } = derivedSettings(settings)
+  const { phoneHref, whatsappHref, hours } = derivedSettings(settings)
   const rules = shopRules(settings)
   // Once dispatched, the parcel's own courier and delivery code; before then, what the settings say now.
   const parcel = isDispatched(order.status) ? order.shipment : null
@@ -143,12 +144,15 @@ async function Confirmation({ order }: { order: OrderView }) {
   const hidden = new Set(active.filter((slug) => !onSale.includes(slug)))
   const lines = rows.map((row, index) => (hidden.has(order.lines[index]!.productSlug) ? { ...row, href: undefined } : row))
   const itemCount = order.lines.reduce((n, l) => n + l.quantity, 0)
-  const names = order.lines.length <= 3 ? itemNames(order.lines.map((l) => l.name)) : `Your ${itemCount} items`
+  // By name, unless there are many or one product is there twice, in two sizes or colours.
+  const productNames = [...new Set(order.lines.map((l) => l.name))]
+  const names = order.lines.length <= 3 && productNames.length === order.lines.length ? itemNames(productNames) : `Your ${itemCount} items`
   // Where its messages go: the email address, and the mobile number by SMS, or on WhatsApp when the
   // customer asked for that. A way no message goes is not named (src/server/senders/updates.ts).
   const toMobile = byMobile(settings, order.whatsappUpdates)
   const email = (reaches('email') && order.email) || null
   const trackingBy = updatesPhrase(toMobile, email !== null)
+  const signsInBy = signInFor(order, reaches('sms'))
 
   const [recommendations, scope] = await Promise.all([
     youMayAlsoLike(order, lowStockOf(settings.policies)),
@@ -384,18 +388,16 @@ async function Confirmation({ order }: { order: OrderView }) {
             <WhatsappUpdates orderNumber={order.number} mobile={mobile} codeUsed={!parcel && codeKind === 'shop'} sms={reaches('sms')} />
           )}
 
-          {signedIn ? null : (
+          {signedIn || !signsInBy ? null : (
             <section aria-labelledby="h-account" className={styles.account}>
               <h2 id="h-account" className={styles.smallHeading}>
                 Save your details for next time
               </h2>
               <p className={styles.muted}>
-                Create an account with <span className="num">{mobile}</span> to view this order at any time, check out faster and access
+                Create an account with {signsInBy.way === 'mobile' ? <span className="num">{mobile}</span> : signsInBy.address} to view this order at any time, check out faster and access
                 your wishlist on any device. We will send you a 6-digit code to sign in, so no password is required.
               </p>
-              <Link href={signInHref()} className={styles.textLink}>
-                Create an account
-              </Link>
+              <CreateAccountLink {...signsInBy} className={styles.textLink} />
             </section>
           )}
 
@@ -408,7 +410,7 @@ async function Confirmation({ order }: { order: OrderView }) {
             ) : (
               'Call'
             )}{' '}
-            <a href={phoneHref}>{cs.phone}</a>, {cs.hours}.
+            <a href={phoneHref}>{cs.phone}</a>, {hours}.
           </p>
         </div>
 
@@ -505,7 +507,7 @@ async function NotCompleted({ order, reason }: { order: OrderView; reason: 'expi
   const { number } = order
   const settings = await getSettings()
   const cs = settings.contact.clientServices
-  const { phoneHref } = derivedSettings(settings)
+  const { phoneHref, hours } = derivedSettings(settings)
   const { refundWindow } = settings.policies.promises
   const money = orderMoney(order, refundWindow)
   return (
@@ -516,7 +518,7 @@ async function NotCompleted({ order, reason }: { order: OrderView; reason: 'expi
           {reason === 'cancelled' ? (
             <>
               Order <span className="unbroken">{number}</span> has been cancelled. {cancelledRefund(order, money, refundWindow)}{' '}
-              If you have any questions, please call customer care on <a href={phoneHref}>{cs.phone}</a>, {cs.hours}.
+              If you have any questions, please call customer care on <a href={phoneHref}>{cs.phone}</a>, {hours}.
             </>
           ) : money.late ? (
             <>

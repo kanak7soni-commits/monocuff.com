@@ -46,7 +46,7 @@ function dayOf(date: string | null): Date | null {
 
 /** "the Oxford Shirt", "the Oxford Shirt and the Linen Shirt", for the middle of a sentence. */
 function items(lines: AccountReturn['lines']): string {
-  return piecesInSentence(lines.map((l) => l.name))
+  return piecesInSentence(lines.map((l) => l.named))
 }
 
 /** Once the parcel has left the customer: collected, or received when they sent it themselves. */
@@ -163,6 +163,12 @@ function NewSize({ ret }: { ret: AccountReturn }) {
   return <> We will dispatch {sizes} once {ret.sentBy === 'customer' ? 'we have received your parcel' : 'the courier has collected your parcel'}.</>
 }
 
+/** The new size the courier hands over when it collects a return of which another item is refunded: "the Oxford Shirt in size XL", "your new sizes". */
+function newAtPickup(ret: AccountReturn): string | null {
+  const lines = ret.exchangeAt === 'pickup' ? ret.lines.filter((l) => l.exchangeSize && l.accepted !== false) : []
+  return lines.length > 1 ? 'your new sizes' : lines[0] ? `${piecesInSentence([lines[0].name])} in size ${lines[0].exchangeSize}` : null
+}
+
 /** The customer's own courier, paid back apart from the refund. */
 function CourierPaid({ ret }: { ret: AccountReturn }) {
   if (ret.courierPaid === null) return null
@@ -246,10 +252,14 @@ function Summary({ ret, p }: { ret: AccountReturn; p: Promised }) {
     )
   }
   const refund = ret.resolution === 'refund' && ret.refundAmount > 0
+  // An amount for some of the items, the others being exchanged, names what it is for.
+  const refundFor = refunded.length && refunded.length < ret.lines.length ? ` for ${items(refunded)}` : ''
+  const handedOver = newAtPickup(ret)
   const then = refund ? (
     <>
       {' '}
-      We check returns within {checkTime} of receiving them, and will then refund <Amount value={ret.refundAmount} /> to {to}.
+      We check returns within {checkTime} of receiving them, and will then refund <Amount value={ret.refundAmount} />
+      {refundFor} to {to}.
     </>
   ) : null
   // One item refunded after the others: each amount beside its own items.
@@ -294,7 +304,8 @@ function Summary({ ret, p }: { ret: AccountReturn; p: Promised }) {
       return (
         <>
           The courier collected {what}
-          {collectedOn ? ` on ${formatDayMonth(collectedOn)}` : ''}.{then}
+          {collectedOn ? ` on ${formatDayMonth(collectedOn)}` : ''}
+          {handedOver ? ` and delivered ${handedOver}` : ''}.{then}
           <NewSize ret={ret} />
         </>
       )
@@ -326,7 +337,8 @@ function Summary({ ret, p }: { ret: AccountReturn; p: Promised }) {
           ) : (
             <>
               The courier will collect {what}
-              {pickup ? ` on ${formatWeekdayDate(pickup)}, ${p.pickupHours}` : ''}.
+              {pickup ? ` on ${formatWeekdayDate(pickup)}, ${p.pickupHours}${handedOver ? ',' : ''}` : ''}
+              {handedOver ? ` and deliver ${handedOver} at the same time` : ''}.
             </>
           )}
           {then}

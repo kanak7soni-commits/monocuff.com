@@ -3,7 +3,7 @@ import 'server-only'
 import { and, asc, desc, eq, inArray, isNotNull, isNull, ne, or } from 'drizzle-orm'
 import { z } from 'zod'
 import { itemsOfRefund, itemsToSendBack, newSizesToSend, type ReturnStatus } from '@/lib/admin-orders'
-import type { PaymentMethod } from '@/lib/order-summary'
+import { namesApart, type PaymentMethod } from '@/lib/order-summary'
 import { parcelCourier, type ParcelCourier } from '@/lib/courier'
 import { pinListed } from '@/lib/delivery'
 import { formerContactsAfter } from '@/lib/former-contacts'
@@ -382,6 +382,8 @@ export interface PaidWith {
 export interface AccountReturnLine {
   orderLineId: number
   name: string
+  /** Its name in a sentence that lists the items, with its colour and size when the product is in the return twice. */
+  named: string
   /** How many came back once received, else how many are booked. */
   quantity: number
   reason: string
@@ -476,7 +478,7 @@ export async function listAccountReturns(): Promise<AccountReturn[]> {
   const ids = rows.map((r) => r.ret.id)
   const [lineRows, paid, { delivery, policies }, refunded] = await Promise.all([
     db
-      .select({ line: returnLines, name: orderLines.name })
+      .select({ line: returnLines, name: orderLines.name, colourName: orderLines.colourName, size: orderLines.size })
       .from(returnLines)
       .innerJoin(orderLines, eq(orderLines.id, returnLines.orderLineId))
       .where(inArray(returnLines.returnId, ids))
@@ -493,6 +495,7 @@ export async function listAccountReturns(): Promise<AccountReturn[]> {
   return rows.map(({ ret, orderNumber, paymentMethod, mobile, courierCap }) => {
     const lines = lineRows.filter((l) => l.line.returnId === ret.id)
     const facts = { ...ret, lines: lines.map((l) => l.line) }
+    const named = namesApart(lines)
     const paidBack = refunded.filter((r) => r.returnId === ret.id && r.status === 'processed')
     // Refunded: its last refund. Otherwise the one still due, after any paid for its other items.
     const last = ret.status === 'refunded' ? paidBack.at(-1) : undefined
@@ -522,9 +525,10 @@ export async function listAccountReturns(): Promise<AccountReturn[]> {
       notWanted: ret.notWantedAt !== null,
       toSend: newSizesToSend(facts) || itemsToSendBack(facts),
       createdAt: ret.createdAt,
-      lines: lines.map(({ line, name }) => ({
+      lines: lines.map(({ line, name }, index) => ({
         orderLineId: line.orderLineId,
         name,
+        named: named[index]!,
         quantity: line.receivedQuantity ?? line.quantity,
         reason: line.reason,
         exchangeSize: line.exchangeSize,

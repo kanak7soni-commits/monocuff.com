@@ -52,7 +52,7 @@ export async function SiteFooter({ menus }: { menus?: MenusSettings } = {}) {
   const { contact } = settings
   const { clientServices, grievanceOfficer } = contact
   const { footer, social } = menus ?? settings.menus
-  const { phoneHref, whatsappHref } = derivedSettings(settings)
+  const { phoneHref, whatsappHref, hours, hoursAlone } = derivedSettings(settings)
   const columnsOn = (screen: 'computers' | 'phones') => footer.columns.map((column) => ({ ...column, links: linksOn(screen, column.links) })).filter((column) => column.links.length > 0)
   const columns = columnsOn('computers')
   const accordions = columnsOn('phones')
@@ -124,7 +124,7 @@ export async function SiteFooter({ menus }: { menus?: MenusSettings } = {}) {
             <a href={phoneHref} className={styles.contactLink}>
               {clientServices.phone}
             </a>
-            <span className={styles.contactNote}>{keepUnits(clientServices.hours)}</span>
+            <span className={styles.contactNote}>{keepUnits(hoursAlone)}</span>
           </div>
           {whatsappHref ? (
             <div className={styles.contactBlock}>
@@ -148,7 +148,7 @@ export async function SiteFooter({ menus }: { menus?: MenusSettings } = {}) {
 
         <div className={styles.phoneInfo}>
           <p>
-            Customer care: {clientServices.phone}, {keepUnits(clientServices.hours)}.
+            Customer care: {clientServices.phone}, {keepUnits(hours)}.
           </p>
           {footer.regionLine ? <p>{footer.regionLine}</p> : null}
           {footer.acceptedPaymentsSentence ? <p>{footer.acceptedPaymentsSentence}</p> : null}

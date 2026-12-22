@@ -8,7 +8,7 @@ import { limitedReturnsIn, type LimitedReturns, type ReturnTerms } from '@/lib/r
 import { EXAMPLE_ORDER_NUMBER, ORDER_PREFIX, orderNumberFor } from '@/lib/ids'
 import { arrivalLabel } from '@/lib/order-summary'
 import { deliveryHeadline, mobileEnding, packedOn, statusName, statusSentence, timelineFor, type OrderStatus } from '@/lib/order-status'
-import { onlineCancellation } from '@/lib/cancel-online'
+import { cancelWithCare, onlineCancellation } from '@/lib/cancel-online'
 import { cancelledRefund, orderMoney } from '@/lib/order-payment'
 import type { DeliveryCodeKind, SiteSettings } from '@/lib/site/settings'
 import type { TrackingEvent } from '@/lib/tracking'
@@ -98,6 +98,8 @@ export interface TrackedOrder {
   limitedReturns?: LimitedReturns
   /** It can be cancelled here: what happens to the payment. Null when it cannot. */
   cancel: string | null
+  /** Until it is dispatched, when it cannot: how to change or cancel it with customer care. */
+  cancelNote: string | null
   /** Once it is cancelled: what becomes of the payment, without its amount. */
   refund: string | null
 }
@@ -174,6 +176,7 @@ export async function trackedOrder(order: typeof orders.$inferSelect, settings: 
   })()
   const state = { status: order.status, estimatedDelivery: order.estimatedDelivery, deliveredAt, parcel: shipment?.state }
   const reach = customerReach({ email: order.email, whatsapp: order.whatsappUpdates }, settings)
+  const cancel = onlineCancellation(order, settings.policies)
   const timeline = timelineFor({
     status: order.status,
     placedAt: order.placedAt,
@@ -212,7 +215,8 @@ export async function trackedOrder(order: typeof orders.$inferSelect, settings: 
     trackingNote: trackingNumberNote(reach, usualCourier(settings.delivery)),
     returnTerms: orderReturnTerms(order, settings.policies),
     limitedReturns: limitedReturnsIn(lines),
-    cancel: onlineCancellation(order, settings.policies),
+    cancel,
+    cancelNote: cancelWithCare(order, cancel),
     refund: order.status === 'cancelled' ? await refundOf(order, settings.policies.promises.refundWindow) : null,
   }
 }

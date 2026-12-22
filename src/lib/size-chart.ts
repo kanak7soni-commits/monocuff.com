@@ -11,8 +11,10 @@
 import { sizeCharts as startingCharts } from '@/content/size-charts'
 import type { SizeChartKey } from '@/content/types'
 import { nameInSentence } from './listing'
-import { heightLabel, isAddedChart, ONE_SIZE, type AddedChartKey, type SizeSystem } from './sizes'
+import { cmToHalfInch, formatInches, halfInches, heightLabel, isAddedChart, ONE_SIZE, type AddedChartKey, type SizeSystem } from './sizes'
 import { STARTING_LOW_STOCK } from './product-display'
+
+export { cmToHalfInch, formatInches }
 
 /** A measurement staff added to a chart (Catalogue, Size guide): its name and unit. */
 export interface AddedMeasurement {
@@ -201,29 +203,28 @@ export function inchesToCm(inches: number): number {
   return Math.round(inches * CM_PER_INCH)
 }
 
-/** To the nearest half inch, as a tape measure reads: 58 cm → 23, 84 cm → 33. */
-export function cmToHalfInch(cm: number): number {
-  return Math.round((cm / CM_PER_INCH) * 2) / 2
-}
-
-/** 23 → "23", 7.5 → "7½", 0.5 → "½" */
-export function formatInches(inches: number): string {
-  const whole = Math.floor(inches)
-  const half = inches - whole >= 0.5
-  return `${whole > 0 || !half ? whole : ''}${half ? '½' : ''}`
-}
-
 /**
  * A measurement held in centimetres, written in the chosen unit (no unit name). Centimetres keep
  * a half, as the shirt chart and the products' own measurements do (a 44.5 cm shoulder), so the
  * drawer and the size guide page give the same figure.
  */
 export function formatMeasure(cm: number, unit: Unit): string {
-  return unit === 'cm' ? String(Math.round(cm * 2) / 2) : formatInches(cmToHalfInch(cm))
+  return unit === 'cm' ? String(Math.round(cm * 2) / 2) : halfInches(cm)
 }
 
-/** A body measurement in inches to the nearest half, as a tape measure reads: 103 → "40½". */
-const halfInches = (cm: number) => formatInches(cmToHalfInch(cm))
+/**
+ * A product's note as the guide is read: written in centimetres, as every measurement of a product is, and
+ * read in inches with the table above it. "The shirt is 5 to 9 cm bigger around the chest" → "The shirt is
+ * 2 to 3½ inches bigger around the chest". A note that gives inches of its own stays as written.
+ */
+export function noteInUnit(note: string, unit: Unit): string {
+  if (unit === 'cm' || /[\d½]\s?(?:in|inch|inches)\b/i.test(note)) return note
+  return note.replace(/(\d+(?:\.\d+)?)(?: ?(to|and|–|-) ?(\d+(?:\.\d+)?))? ?cm\b/g, (_, from: string, between: string | undefined, to: string | undefined) => {
+    const [a, b] = [halfInches(Number(from)), to === undefined ? null : halfInches(Number(to))]
+    if (b === null || a === b) return `${a} ${a === '1' || a === '½' ? 'inch' : 'inches'}`
+    return `${a}${between === 'to' || between === 'and' ? ` ${between} ` : '–'}${b} inches`
+  })
+}
 
 /**
  * The line under the size buttons once a size is chosen, from the product's chart:
@@ -503,34 +504,49 @@ export function usualSizeOptions(system: SizeSystem, sizes: readonly string[], c
 export interface SizeRecommendation {
   /** The size to choose. */
   size: string
-  /** "We recommend size S.", "We recommend size M. Only 2 left.", "Size L is sold out, so we recommend size M." */
+  /** "We recommend size S.", "We recommend size M. Only 2 left.", "Size L is sold out, so we recommend size XL for a slightly looser fit." */
   title: string
+  /** The size is right and sold out, with no other near enough: choosing it offers Notify me. */
+  soldOut?: true
 }
 
 /**
- * The size finder: the size the shopper usually wears, one size down for a closer fit or one up
- * for a relaxed fit, kept within the product's sizes. When that size is sold out it offers the
- * nearest size in stock (towards the shopper's usual size when two are as near); null when
- * nothing is left in any size. `stock` is by size for the colour shown; without it every size
- * counts as available.
+ * Whether a garment is cut relaxed, by its fit as the product page gives it: "Relaxed, boxy fit. We recommend
+ * your usual size, or one size down for a closer fit." The usual size is then the relaxed fit already.
+ */
+export function cutRelaxed(fitNote: string | null | undefined): boolean {
+  const [fit = ''] = (fitNote ?? '').split(/[.!?]/)
+  return /\b(relaxed|loose|oversized|boxy)\b/i.test(fit) && !/\b(regular|slim|tailored)\b/i.test(fit)
+}
+
+/**
+ * The size finder: the size the shopper usually wears, one size down for a closer fit or one up for a
+ * relaxed fit (the usual size in a garment cut relaxed), kept within the product's sizes. When that size is
+ * sold out, the one beside it takes its place, with how it fits: the usual size, or one larger, never one
+ * smaller than the shopper wears, nor a looser one for a shopper of the smallest size who asked for a closer
+ * fit. With neither in stock it still names the right size, as sold out. Null when nothing is left in any size. `stock` is by size for the colour shown; without it every size counts as
+ * available.
  */
 export function recommendSize({
   sizes,
   usual,
   fit,
+  relaxedCut = false,
   stock,
   lowSize = STARTING_LOW_STOCK.size,
 }: {
   sizes: readonly string[]
   usual: string
   fit: FitPreference
+  /** The garment itself is cut relaxed (`cutRelaxed`). */
+  relaxedCut?: boolean
   stock?: Readonly<Record<string, number>> | null
   /** "Only 2 left." from this many left in the size (0: never said). */
   lowSize?: number
 }): SizeRecommendation | null {
   const from = sizes.indexOf(usual)
   if (from < 0) return null
-  const shift = fit === 'closer' ? -1 : fit === 'relaxed' ? 1 : 0
+  const shift = fit === 'closer' ? -1 : fit === 'relaxed' && !relaxedCut ? 1 : 0
   const ideal = Math.min(sizes.length - 1, Math.max(0, from + shift))
   const left = (index: number) => (stock ? Math.max(0, stock[sizes[index]!] ?? 0) : Infinity)
   const lowNote = (index: number) => {
@@ -541,20 +557,15 @@ export function recommendSize({
   if (left(ideal) > 0) {
     return { size: sizes[ideal]!, title: `We recommend size ${sizes[ideal]}.${lowNote(ideal)}` }
   }
-  for (let distance = 1; distance < sizes.length; distance++) {
-    const candidates = [ideal - distance, ideal + distance]
-      .filter((index) => index >= 0 && index < sizes.length && left(index) > 0)
-      // Nearer the shopper's usual size first; the smaller size when both are as near.
-      .sort((a, b) => Math.abs(a - from) - Math.abs(b - from) || a - b)
-    const next = candidates[0]
-    if (next !== undefined) {
-      return {
-        size: sizes[next]!,
-        title: `Size ${sizes[ideal]} is sold out, so we recommend size ${sizes[next]}.${lowNote(next)}`,
-      }
+  if (sizes.every((_, index) => left(index) <= 0)) return null
+  const next = ideal === from ? from + 1 : from
+  if (next < sizes.length && left(next) > 0 && !(fit === 'closer' && next > from)) {
+    return {
+      size: sizes[next]!,
+      title: `Size ${sizes[ideal]} is sold out, so we recommend size ${sizes[next]} for a slightly ${next > ideal ? 'looser' : 'closer'} fit.${lowNote(next)}`,
     }
   }
-  return null
+  return { size: sizes[ideal]!, title: `We recommend size ${sizes[ideal]}, which is currently sold out in this colour.`, soldOut: true }
 }
 
 /** The garment's length (point B, "Length from the shoulder"), if the product gives one. */

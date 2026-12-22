@@ -52,7 +52,7 @@ export function StoreEditor({ canUpload, address, ...props }: StoreEditorProps) 
         <BrandFileField kind="icon" label="Icon" hint="A square PNG or WebP picture, up to 2 MB and at least 512 by 512 pixels." restore="Use the standard icon" preview={<IconPreview />} />
       </Section>
 
-      <Section id="store-search" title="Home page in search results" description="Shown when the home page appears in search results, in shared links and in the browser tab. Other pages show their own title and description.">
+      <Section id="store-search" title="Home page in search results" description="Shown when the home page appears in search results, in shared links and in the browser tab. To edit the title and description of another page, open it in Products, Collections, Fabrics, Pages or Journal.">
         <SettingField name="titleLine" label="Title after the store name" hint="Follows the store name and a colon. Up to 80 characters; search engines usually show about 60 in total." maxLength={80} wide facts />
         <SettingField name="description" label="Description" kind="lines" hint="One or two sentences, 50 to 160 characters including details inserted from Settings." facts after={<SearchPreview address={address} />} />
       </Section>

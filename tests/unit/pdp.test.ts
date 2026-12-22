@@ -354,8 +354,9 @@ describe('the Oxford Shirt in the size finder, with its own measurements', () =>
     expect(lengthNote({ lengthCm: length('M'), heightCm: 177.5, unit: 'cm' })).toBeNull()
   })
 
-  it('recommends a size in stock around 3XL, which is sold out in white', () => {
-    expect(recommendSize({ sizes: oxford.sizes, usual: 'XXL', fit: 'relaxed', stock: stockIn('White') })?.title).toBe('Size 3XL is sold out, so we recommend size XXL.')
+  it('recommends the size beside 3XL, which is sold out in white, and to one who wears it says that it is', () => {
+    expect(recommendSize({ sizes: oxford.sizes, usual: 'XXL', fit: 'relaxed', stock: stockIn('White') })?.title).toBe('Size 3XL is sold out, so we recommend size XXL for a slightly closer fit.')
+    expect(recommendSize({ sizes: oxford.sizes, usual: '3XL', fit: 'regular', stock: stockIn('White') })?.title).toBe('We recommend size 3XL, which is currently sold out in this colour.')
   })
 
   it('says when the size recommended is nearly gone, as L is in sky', () => {

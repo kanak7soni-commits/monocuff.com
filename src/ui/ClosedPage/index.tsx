@@ -15,7 +15,7 @@ import styles from './ClosedPage.module.css'
 export async function ClosedPage({ status }: { status: ShopStatus }) {
   const settings = await getSettings()
   const { clientServices } = settings.contact
-  const { phoneHref, whatsappHref } = derivedSettings(settings)
+  const { phoneHref, whatsappHref, hoursAlone } = derivedSettings(settings)
   const opens = opensAgainLine(status)
   return (
     <div className={styles.frame}>
@@ -39,7 +39,7 @@ export async function ClosedPage({ status }: { status: ShopStatus }) {
           ) : null}
           <li>
             <a href={phoneHref}>{clientServices.phone}</a>
-            <span className={styles.hours}>{clientServices.hours}</span>
+            <span className={styles.hours}>{hoursAlone}</span>
           </li>
           <li>
             <a href={`mailto:${clientServices.email}`}>{clientServices.email}</a>

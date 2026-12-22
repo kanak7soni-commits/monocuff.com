@@ -566,7 +566,7 @@ function accordionItems(product: ProductData, garment: string, settings: SiteSet
             <dt>Customer care</dt>
             <dd>
               <a href={derivedSettings(settings).phoneHref}>{contact.clientServices.phone}</a>,{' '}
-              <a href={`mailto:${contact.clientServices.email}`}>{contact.clientServices.email}</a>, {contact.clientServices.hours}
+              <a href={`mailto:${contact.clientServices.email}`}>{contact.clientServices.email}</a>, {derivedSettings(settings).hours}
             </dd>
           </div>
           <div>

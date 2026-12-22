@@ -3,7 +3,7 @@ import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
 import { connection } from 'next/server'
 import { cache, Suspense } from 'react'
-import { onlineCancellation } from '@/lib/cancel-online'
+import { cancelWithCare, onlineCancellation } from '@/lib/cancel-online'
 import { courierInSentence, usualCourier } from '@/lib/courier'
 import { formatDayMonth, formatWeekdayDate } from '@/lib/dates'
 import { pageMetadata } from '@/lib/metadata'
@@ -117,13 +117,14 @@ async function OrderContent({ params }: { params: Params }) {
   ])
   const view = await accountOrder(order, returns, now)
   const cs = settings.contact.clientServices
-  const { phoneHref, whatsappHref } = derivedSettings(settings)
+  const { phoneHref, whatsappHref, hours } = derivedSettings(settings)
   const { refundWindow } = settings.policies.promises
   const money = orderMoney(order, refundWindow)
   const mobile = formatMobile(order.mobile)
   const address = order.shippingAddress
   const billing = order.billingAddress
   const hasItsInvoice = customerHasInvoice({ ...order, parcel: order.shipment?.state })
+  const cancel = onlineCancellation(order, settings.policies, money)
   const active = view.returns.filter((r) => isActiveReturn(r, now))
   const finished = view.returns.filter((r) => !isActiveReturn(r, now))
 
@@ -133,7 +134,8 @@ async function OrderContent({ params }: { params: Params }) {
         view={view}
         mobile={mobile}
         invoice={hasItsInvoice}
-        cancel={onlineCancellation(order, settings.policies, money)}
+        cancel={cancel}
+        cancelNote={cancelWithCare(order, cancel)}
         refund={cancelledRefund(order, money, refundWindow)}
       />
 
@@ -158,10 +160,10 @@ async function OrderContent({ params }: { params: Params }) {
                   {ret.status === 'closed' ? (
                     order.replaces ? 'closed.' : 'closed, with no refund due.'
                   ) : ret.resolution === 'exchange' ? (
-                    <>exchange completed for {piecesInSentence(ret.lines.map((l) => l.name))}.</>
+                    <>exchange completed for {piecesInSentence(ret.lines.map((l) => l.named))}.</>
                   ) : (
                     <>
-                      <Amount value={ret.refundAmount} /> refunded for {piecesInSentence(ret.lines.filter((l) => l.accepted !== false && !l.exchangeSize).map((l) => l.name))}
+                      <Amount value={ret.refundAmount} /> refunded for {piecesInSentence(ret.lines.filter((l) => l.accepted !== false && !l.exchangeSize).map((l) => l.named))}
                       {ret.refundedAt ? ` on ${formatDayMonth(ret.refundedAt)}` : ''}.
                     </>
                   )}
@@ -280,7 +282,7 @@ async function OrderContent({ params }: { params: Params }) {
         ) : (
           'Call'
         )}{' '}
-        <a href={phoneHref}>{cs.phone}</a>, {cs.hours}.
+        <a href={phoneHref}>{cs.phone}</a>, {hours}.
       </p>
     </div>
   )
@@ -314,8 +316,12 @@ function ReviewsBlock({ orderNumber, lines }: { orderNumber: string; lines: Revi
 
 const REVIEW_STATES = { pending: 'Your review is being checked.', published: 'Your review is published.', rejected: 'Your review was not published.' } as const
 
-/** Where the order is: the delivery headline, carrier and AWB, the delivery code, and the tracking steps. `refund`: what becomes of its payment once it is cancelled. */
-async function StatusPanel({ view, mobile, invoice, cancel, refund }: { view: AccountOrder; mobile: string; invoice: boolean; cancel: string | null; refund: string }) {
+/**
+ * Where the order is: the delivery headline, carrier and AWB, the delivery code, and the tracking steps.
+ * `cancel`: what happens to the payment when it is cancelled here, else `cancelNote`: how to change or cancel
+ * it with customer care. `refund`: what becomes of its payment once it is cancelled.
+ */
+async function StatusPanel({ view, mobile, invoice, cancel, cancelNote, refund }: { view: AccountOrder; mobile: string; invoice: boolean; cancel: string | null; cancelNote: string | null; refund: string }) {
   const settings = await getSettings()
   const codeWords = orderCodeWords(view, mobile)
   return (
@@ -335,6 +341,7 @@ async function StatusPanel({ view, mobile, invoice, cancel, refund }: { view: Ac
               {statusName(view.status)}. {view.trackingNote}
             </p>
           )}
+          {cancelNote ? <p className={shared.muted}>{cancelNote}</p> : null}
           {view.headline === NOT_DELIVERED ? <p>{notDeliveredNote(view.parcel.carrier !== null)}</p> : null}
           {view.headline === DELIVERY_DELAYED ? (
             <p className={shared.muted}>We are sorry for the delay. Your order was expected on {arrivalLabel(view.estimatedDelivery)}.</p>
