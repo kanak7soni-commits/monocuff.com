@@ -268,7 +268,7 @@ test('the home page’s sections: hidden, moved, added and removed, and the shop
     await expect(sections.getByRole('button', { name: /^Row of products/ })).toHaveCount(0)
     // Another section added meanwhile: Undo still puts the removed one back, in its place, and keeps the new one.
     await page.getByRole('button', { name: 'Add section' }).click()
-    await page.getByRole('button', { name: /^Photograph and text/ }).click()
+    await page.getByRole('button', { name: /^Photograph and text A heading/ }).click()
     await page.getByRole('region', { name: 'Notifications' }).getByRole('button', { name: 'Undo' }).last().click()
     await expect(sections.locator('> li').first().getByRole('button', { name: /^Row of products/ })).toBeVisible()
     await expect(sections.locator('> li')).toHaveCount(8)
@@ -370,7 +370,7 @@ test('a draft discarded and a version restored: New in as each has it, its produ
     await page.getByRole('button', { name: 'Discard changes' }).click()
     await page.getByRole('dialog', { name: 'Discard changes?' }).getByRole('button', { name: 'Discard changes' }).click()
     await expect(page.getByRole('button', { name: 'Discard changes' })).toHaveCount(0)
-    await expect(newIn.getByRole('radio', { name: 'Newest products' })).toBeChecked()
+    await expect(newIn.getByRole('radio', { name: /^Newest products/ })).toBeChecked()
     await expect(newIn.getByText('The Pinstripe Shirt')).toHaveCount(0)
 
     // On a new visit the editor knows only the page's own products: those of the version restored come with it.
@@ -378,7 +378,7 @@ test('a draft discarded and a version restored: New in as each has it, its produ
     await page.getByRole('listitem').filter({ hasText: /^Version 2/ }).getByRole('button', { name: 'Restore' }).click()
     await page.getByRole('dialog').getByRole('button', { name: 'Restore version 2' }).click()
     await expect(toast(page, /version 2 restored as a draft/)).toBeVisible()
-    await expect(newIn.getByRole('radio', { name: 'Choose products' })).toBeChecked()
+    await expect(newIn.getByRole('radio', { name: /^Choose products/ })).toBeChecked()
     await expect(newIn.getByText('The Pinstripe Shirt').first()).toBeVisible()
     await expect(newIn.getByText(/^₹/).first()).toBeVisible()
     await expect(newIn.getByText(/the-pinstripe-shirt|Not visible in the shop|^Free$/)).toHaveCount(0)

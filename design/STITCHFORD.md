@@ -605,13 +605,15 @@ rules below are the ones a builder must keep; the screens' own words say the res
   serves the computer's and the phone's photograph, so they show the same scene. The photographer's
   credit always stays.
 - **New in** belongs to the first screen and can be hidden. It shows 3 products beside the photograph
-  or 6 in a row below it; up to six can be chosen, in order, and the newest fill any places left.
+  or 6 below it (one row from 1280 px, rows of three before); up to six can be chosen, in order, and
+  the newest fill any places left.
 - **New in is newest first everywhere** (home page, menus, search, the New in page): by the day an
   item first had a price in the shop, or the day it was entered. Ties keep the catalogue's order.
 - **Sections** follow in the owner's order. The shop's five (Shop by category, Featured fabric, Why
   choose us, Services, From the journal) can be hidden and moved, never removed. Up to eight more can
   be added, of two kinds: Photograph and text, and Row of products (3 to 6 chosen products, or the newest
   of a category). A link to a page that is not shown is left out, and a row with no items is not drawn.
+  What is hidden is checked once it is shown again, so it never stops the rest from being saved.
 - Every heading and link is the owner's; left blank, the standard words are used.
 - Shop by category shows a product's photograph, a library photograph with a caption and link, or
   nothing beside its list; item counts can be on or off, and a category can be left out of this
@@ -623,8 +625,9 @@ rules below are the ones a builder must keep; the screens' own words say the res
 
 - **Logo.** One upload for light grounds and one for dark, PNG or WebP. Clear margins are trimmed and
   each logo is scaled to cover the area of the drawn wordmark, so any shape sits well in the header,
-  footer, checkout, invoices and the office. Without one for dark grounds, the footer shows the
-  wordmark. A wordmark as text may have 24 letters and shrinks to fit every header from 320 px, on
+  footer, checkout, invoices and the office; one more than ten times as wide as it is tall is refused,
+  and one that is hard to see on its background is pointed out. Without one for dark grounds, the
+  footer shows the wordmark. A wordmark as text may have 24 letters and shrinks to fit every header from 320 px, on
   two lines where that keeps it larger.
 - **Icon.** One square upload of at least 512 px gives the browser tab, `/favicon.ico`, Apple devices
   and the manifest. Without one, the icons in `public/images/brand` are used.
@@ -634,7 +637,9 @@ rules below are the ones a builder must keep; the screens' own words say the res
   no longer the home page's own; migration 0019 carries earlier words across. The title reads
   "Stitchford: men’s shirts". Codes from Google and Meta are added to every page.
 - **WhatsApp** can be turned off or given a number of its own. While it is off, no page, message or
-  sentence mentions it. Telephone numbers may be landlines, mobiles or toll-free 1800 and 1860
+  sentence mentions it: a sentence keeps its other ways to reach the shop, a button, section or
+  announcement about it goes whole, a page or story with a title about it waits until it is offered
+  again, and size assistance offers a call. Telephone numbers may be landlines, mobiles or toll-free 1800 and 1860
   numbers. The company's CIN is optional and shows in the footer, at checkout and on invoices.
 - **Announcement.** The short text and the link are optional. It may have a first and a last day
   (Indian time), and may show at checkout, without its link.
@@ -644,4 +649,7 @@ rules below are the ones a builder must keep; the screens' own words say the res
   media pages show in the footer, the phone menu and the structured data.
 - **Colours** can be typed as codes. Filled buttons have a colour of their own (`--button`), which
   starts as the ink; their words take the light surface or the ink, whichever is easier to read.
-  Chosen sizes, checkboxes and switches stay in the ink. Every pair is checked for contrast.
+  Chosen sizes, checkboxes and switches stay in the ink. Every pair is checked for contrast, on the
+  page, on panels and on dark backgrounds (4.5 to 1 for text, 3 to 1 for borders). A filled button may
+  be any colour that stands out from what is behind it, so a yellow is allowed and a pale grey is not
+  (`src/lib/site/contrast.ts`).

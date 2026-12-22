@@ -26,7 +26,7 @@ src/ui/README.md ("Site editors") first.
 | The shop's rules from the settings (delivery, payment limits, the seller's GST state) | `src/lib/shop-rules.ts` (`shopRules(settings)`, `ShopRules`) |
 | The settings screens' forms, both ways, and which facts follow a setting | `src/lib/site/settings-forms.ts`, `src/lib/site/setting-facts.ts` |
 | The settings screens' shared form | `src/app/(admin)/admin/(office)/settings/_form/*` (`SettingsForm`, `loadSettingsScreen`) |
-| The logo, the icon and the picture for shared links | `src/server/admin/site/brand-files.ts` checks and stores an uploaded logo (kept a PNG or WebP; only empty margins are cut) or icon (five PNG sizes); `share-picture.ts` cuts the chosen photograph to 1200 × 630 as Store details is saved. The shop reads them from `settings.store`: `Wordmark`, `siteIcons` and `webManifest` (src/lib/metadata.ts), /favicon.ico (src/app/favicon.ico, which answers with the store's icon or the drawn one), `storeShareImage`, `organizationNode` |
+| The logo, the icon and the picture for shared links | `src/server/admin/site/brand-files.ts` checks and stores an uploaded logo (kept a PNG or WebP; only empty margins are cut; refused when it is more than ten times as wide as it is tall; a note when it is hard to see on its background) or icon (five PNG sizes); `share-picture.ts` cuts the chosen photograph to 1200 × 630 as Store details is saved. The shop reads them from `settings.store`: `Wordmark`, `siteIcons` and `webManifest` (src/lib/metadata.ts), /favicon.ico (src/app/favicon.ico, which answers with the store's icon or the drawn one), `storeShareImage`, `organizationNode` |
 | What a menu link does, and where | `src/lib/site/menus.ts`: `linksOn(links, 'computer' \| 'phone')`, `menusOnShop`; `src/lib/site/announcement.ts`: whether the notice is due today; `src/lib/wordmark.ts`: the size a text wordmark fits its header at |
 | The store's name, wordmark, logo and customer care's telephone for Client Components | `src/ui/Brand` (`BrandProvider` in the root layout, `useBrand`, `useClientServices`) |
 
@@ -69,9 +69,11 @@ number, empty for the telephone's). Components read `derivedSettings(settings).w
 null while it is not offered, or ask `offersWhatsapp(settings)`; they then offer a call, or nothing.
 Stored words lose WhatsApp when they are read (`wordsOnShop(value, settings)` in facts.ts, which fills
 in the facts and applies src/lib/site/whatsapp.ts): the list of ways to reach the shop closes up, a
-chat inside a sentence becomes a call, any other sentence, link, row or question about it goes. The
-stored words never change, so they come back whole when it is offered again; the office's previews show
-the same. Order updates go by SMS whatever was chosen, and the choice is not offered or taken.
+chat inside a sentence becomes a call, any other sentence, link, row, question or social page about it
+goes, and so does a section, a page or a story with a title about it. Words that may go blank this way
+take what frames them with them: `linkShown` (src/lib/site/home.ts) draws a link only with its words,
+and `getAnnouncement()` gives no bar without its text. The stored words never change, so they come back
+whole when it is offered again; the office's previews show the same. Order updates go by SMS whatever was chosen, and the choice is not offered or taken.
 
 ## The shop's reads (`@/server/site`), all `'use cache'` with tags
 
@@ -295,7 +297,7 @@ frame (`current` when nothing is waiting to be published, so the band does not c
 | `/journal` | `getDocument('journal.index')`, `listStories()` | `JournalIndexView` (shared with the journal page's preview) |
 | `/journal/[slug]` | `getStory(slug)`, `listStories()` for Read next; `generateStaticParams` from `listStories()` | `StoryArticle` (shared with the story preview); Read next is `readNextFor(story, stories)` (read-next.ts): the story chosen, or the newest other story on the journal when it has gone |
 | home page journal section (`[side]/HomeSections.tsx`) | `shownStories()` through `homePicks()`: the stories chosen in Site, Home page, or this side's newest leading, then the next three | see "Home page and collections" below |
-| `sitemap.ts` | `listPages()`, `listStories()` | `lastModified` from `updated` and the story's date |
+| `sitemap.ts` | `listPages()`, `listStories()` | `lastModified` from `updated` and the story's date; New in and Sale come from `SPECIAL_COLLECTIONS` |
 
 `ShopContentPage` (src/ui/ContentPage) renders a page as the shop does: the section links beside it
 from the live footer (`sectionFor(href, settings.menus.footer.columns)`), "On this page" from its
@@ -619,8 +621,8 @@ side is closed, a story for a closed side only, are not shown) and every pick be
 | The secondary link | left out (the button stands alone); with one side open, the one-side link when written | `secondaryLink` |
 | The photograph beside Shop by category | the newest piece shown in the first category of the index that holds one, cropped at the centre; with none, or when the owner chose no photograph, the index takes the full width. A library photograph's link to somewhere not shown is left out | `homePicks` (`categoryPicture`) |
 | Shop by fabric | 4 or more: as built; 2 or 3: the heading and a note in the columns the swatches leave from 768 px; 1: the same, the note beside the swatch on phones | `fabricsForm`, `FABRICS_NOTE` |
-| The sections | hidden ones, a row of items with none left (or whose category is hidden) and Shop by category with no category to show are left out; a link of an added section to somewhere not shown is left out | `homePicks` (`sections`) |
-| A row of items | no row is left part empty at any width: phones show pairs, tablets pairs or threes, computers three, four, five or two threes; one or two left stand beside the heading, as a short New in does | `itemsRowForm` |
+| The sections | hidden ones, a row of products with none left (or whose category is hidden) and Shop by category with no category to show are left out; a link of an added section to somewhere not shown is left out | `homePicks` (`sections`) |
+| A row of products | no row is left part empty at any width: phones show pairs, tablets pairs or threes, computers three, four, five or two threes; one or two left stand beside the heading, as a short New in does | `itemsRowForm` |
 | New in | the owner's products shown, in order, then the newest until it holds its count | `newInItems` |
 | New in with more than three products | across the page under the photograph: one row of four, five or six on computers, pairs or threes on tablets, pairs on phones | `itemsRowForm`, `.heroAlone > .newIn` |
 | New in hidden, nothing new, or across the page | the words stand in the middle of the picture's height | `.heroAlone` (home.module.css) |
@@ -780,7 +782,7 @@ download in the audit log.
 | `/admin/categories/[id]` | as above | Name and description (Save in the bar, conflict notice); the address; Visibility (Hide from the shop, asked first, saying what happens and which pages link to it in their words; Show in the shop; while it is hidden, a note naming the pages, stories and home page whose words still link to it, each linked to its editor, as those links are not shown until the category is); its products, linked to Products filtered by it; Remove (asked first; or why not, with the link to move its products); its changes. The product editor's category list and the Products filter mark a hidden category “(hidden from the shop)” (`productFormOptions()` carries `hidden`). |
 | `/admin/fabrics`, `/admin/fabrics/new`, `/admin/fabrics/[id]` | as above | The list with swatches and Up and Down; `FabricEditor`: name and address, origin, weight, description, used for, the swatch (`PhotoPicker`, upload in place) with its description, "Replacement text"; the products made in it; Remove (asked first, or why not); its changes |
 | `/admin/size-guide` | as above | `SizeChartsEditor`: each chart a table (on phones each size a group of labelled cells), a size added, moved or removed (Undo), measurements of the shop's own added, named, measured in cm or in, removed (Undo); every cell checked as it is left, the problem beside it; versions with Restore |
-| `/admin/settings/appearance` | everyone reads; owners change | `AppearanceEditor`: the colours in five groups, each a swatch, its name, where it shows in the shop's words (`ROLE_WORDS`), a colour input and its code to type (`colourCode`, with or without #); Buttons is the ink until it has a colour of its own, and the words on filled buttons are the light surface or the ink, whichever reads better (`appearanceStyle`); "Restore default …" and "Restore default colours"; the contrast check of every pair, live; the house typeface, each face shown in itself; the wordmark's spacing; a preview of the shop's parts in the edited palette (sticky from 1080 px); versions with Restore |
+| `/admin/settings/appearance` | everyone reads; owners change | `AppearanceEditor`: the colours in five groups, each a swatch, its name, where it shows in the shop's words (`ROLE_WORDS`), a colour input and its code to type (`colourCode`, with or without #); Buttons is the ink until it has a colour of its own, and the words on filled buttons are the light surface or the ink, whichever reads better (`appearanceStyle`); "Restore default …" and "Restore default colours"; the contrast check of every pair, live (`CONTRAST_PAIRS` in src/lib/site/contrast.ts: text 4.5 to 1 and borders 3 to 1 on each ground they are drawn on; a filled button is measured by how far its colour looks from what is behind it, `colourDifference`, so a yellow passes and a pale grey does not); the house typeface, each face shown in itself; the wordmark's spacing; a preview of the shop's parts in the edited palette (sticky from 1080 px); versions with Restore |
 | `/admin/newsletter` | managers and owners (assistants are sent to the no-access page) | Counts, Download (the list as filtered), search by address and dates, who receives it, who left; Remove, asked first; the empty state |
 
 **The fabric pages by count** (SIDES.md §9, decision 30; `fabricIndexForm`, `otherFabricsForm`,
@@ -894,9 +896,9 @@ sides-customers.test.ts insert a women's category, fabric, product and story
 (tests/integration/older-rows.ts) and prove none of them reaches a customer.
 
 **Search.** "men", "men's" and "gents" are the shop's own words: dropped from the query, so "men's
-shirts" finds what "shirts" finds, and a query of nothing else lists every shirt on sale. The
-women's words are kept, so "women's shirts" finds nothing and the page offers the newest shirts
-instead. A shirt is also found by its category's name (`searchVector`).
+shirts" finds what "shirts" finds, and a query with no other word lists every product in the shop.
+The women's words are kept, so "women's shirts" finds nothing and the page offers the newest products
+instead. A product is also found by its category's name (`searchVector`).
 
 **Written words.** The store's description and title, `{{sidesPhrase}}` ("men") and
 `{{clothingPhrase}}` ("men's clothing"), a fabric's "Used for" and the home page's words are the

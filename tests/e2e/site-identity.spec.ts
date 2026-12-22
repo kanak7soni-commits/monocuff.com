@@ -225,7 +225,7 @@ test('Menus and footer: a social page added, a link hidden, a panel on a link, a
   await expect(footer.getByRole('link', { name: /Instagram/ })).toHaveAttribute('href', 'https://www.instagram.com/stitchford')
   await expect(footer.getByRole('button', { name: 'Subscribe' })).toHaveCount(0)
   const pages = shop.getByRole('main').getByRole('navigation', { name: / pages$/ }).filter({ visible: true })
-  await expect(pages.getByRole('link', { name: 'Returns and exchanges' })).toBeVisible()
+  await expect(pages.getByRole('link', { name: 'Returns & exchanges' })).toBeVisible()
   await expect(pages.getByRole('link', { name: 'Size guide' })).toHaveCount(isPhone ? 0 : 1)
   const nav = await shopNav(shop, isPhone)
   await expect(nav.getByRole('link', { name: /^Linen shirts/ }).first()).toBeVisible()
