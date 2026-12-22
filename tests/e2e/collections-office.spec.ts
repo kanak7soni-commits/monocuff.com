@@ -185,6 +185,11 @@ test('a product moved straight to a position in All products, seen in its catego
     await expect(place).toHaveCount(0)
     await expect(opens).toBeFocused()
   }
+  // First, Up, Down and Move to fit on the narrowest phone too.
+  const window = page.viewportSize()!
+  await page.setViewportSize({ width: 320, height: window.height })
+  await expectNoOverflow(page, 'Move to')
+  await page.setViewportSize(window)
   const place = Number(await page.getByRole('row').evaluateAll((rows, name) => rows.findIndex((row) => row.textContent?.includes(name)), last))
   await move(1)
   expect(await shown(shop, '/men/linen-shirts')).toEqual([last, ...before.slice(0, -1)])
