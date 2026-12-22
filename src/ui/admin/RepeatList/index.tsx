@@ -64,6 +64,15 @@ export function RepeatList<T>({ legend, hint, items, onChange, render, itemLabel
   // The list changed from outside (a restore, a reload): keys for the rows that are new.
   if (keys.length !== items.length) setKeys(items.map((_, i) => keys[i] ?? freshKey(keys, i)))
   const rowKeys = keys.length === items.length ? keys : items.map((_, i) => keys[i] ?? -1 - i)
+  // The rows as they are now, for an Undo pressed after later changes.
+  const latest = useRef({ items, keys: rowKeys, onChange })
+  // The highest key given on this visit: a removed row's is never given again, so its Undo finds it gone.
+  const highest = useRef(-1)
+
+  useEffect(() => {
+    latest.current = { items, keys: rowKeys, onChange }
+    highest.current = Math.max(highest.current, ...rowKeys)
+  })
 
   useEffect(() => {
     const target = focusNext.current
@@ -94,9 +103,8 @@ export function RepeatList<T>({ legend, hint, items, onChange, render, itemLabel
   }
 
   function remove(index: number) {
-    const before = [...items]
-    const beforeKeys = [...rowKeys]
     const removed = items[index]!
+    const key = rowKeys[index]!
     const name = label(removed, index)
     const order = removeItem(items.map((_, i) => i), index)
     const keysAfter = removeItem(rowKeys, index)
@@ -110,9 +118,13 @@ export function RepeatList<T>({ legend, hint, items, onChange, render, itemLabel
       action: {
         label: 'Undo',
         onClick: () => {
-          setKeys(beforeKeys)
+          // Put back where it was, into the rows as they are now (changes made since are kept).
+          const now = latest.current
+          if (now.keys.includes(key)) return
+          const at = Math.min(index, now.items.length)
+          setKeys(insertItem(now.keys, key, at))
           setSaid(`${name} restored.`)
-          onChange(before, before.map((_, i) => i))
+          now.onChange(insertItem(now.items, removed, at), insertItem(now.items.map((_, i) => i), -1, at))
         },
       },
     })
@@ -120,7 +132,7 @@ export function RepeatList<T>({ legend, hint, items, onChange, render, itemLabel
 
   function add() {
     if (!newItem) return
-    const key = freshKey(rowKeys)
+    const key = highest.current + 1
     setKeys([...rowKeys, key])
     focusNext.current = { key, act: 'first' }
     setSaid(`Row ${items.length + 1} added.`)

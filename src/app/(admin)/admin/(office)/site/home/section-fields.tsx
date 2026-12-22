@@ -82,7 +82,7 @@ export function CategoriesFields({ tools, categories }: { tools: SectionTools; c
         {categories.map((category) => (
           <Checkbox
             key={category.slug}
-            label={category.hidden ? `${category.name} (hidden in the shop)` : category.name}
+            label={category.hidden ? `${category.name} (hidden in the shop)` : category.products ? category.name : `${category.name} (no published products)`}
             checked={!list.leftOut.includes(category.slug)}
             onChange={(e) => set({ categoryList: { ...list, leftOut: e.target.checked ? list.leftOut.filter((slug) => slug !== category.slug) : [...list.leftOut, category.slug] } })}
           />

@@ -78,6 +78,10 @@ describe('colours', () => {
     for (const text of ['--ink', '--ink-muted', '--thread-text', '--negative', '--sale', '--positive', '--chalk']) {
       for (const ground of ['--ground', '--surface']) expect(pairs).toContain(`${text} on ${ground}`)
     }
+    // The shaded panels, the dark ground, and what must be seen rather than read: borders and filled buttons.
+    for (const pair of ['--ink on --surface-sunk', '--ink-muted on --surface-sunk', '--inverse-body on --inverse', '--inverse-thread on --inverse', '--line on --surface', '--inverse-line on --inverse', '--button on --ground', '--button on --surface']) {
+      expect(pairs).toContain(pair)
+    }
   })
 })
 

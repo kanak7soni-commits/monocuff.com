@@ -39,6 +39,9 @@ describe('telephone numbers', () => {
       ['1800 123 4567', '1800 123 4567', 'tel:18001234567'],
       ['1860-2662-100', '1860 2662 100', 'tel:18602662100'],
       ['+91 1800 123 4567', '1800 123 4567', 'tel:18001234567'],
+      ['91 1800 123 4567', '1800 123 4567', 'tel:18001234567'],
+      // Ten digits beginning 911800 are a mobile number, not the country's code before a toll-free one.
+      ['91180 01234', '+91 91180 01234', 'tel:+919118001234'],
     ] as const) {
       expect(phoneNumber(typed), typed).toBe(stated)
       expect(telHref(stated)).toBe(href)
@@ -82,7 +85,7 @@ describe('contact settings', () => {
 
   it('asks for a WhatsApp number when the telephone is toll-free, unless WhatsApp is off', () => {
     expect(problems({ 'clientServices.phone': '1800 123 4567' })).toEqual({
-      'whatsapp.phone': 'Enter the WhatsApp number. A toll-free telephone number cannot be used for WhatsApp.',
+      'whatsapp.phone': 'The telephone number is toll-free. Please enter the number you use for WhatsApp.',
     })
     expect(problems({ 'clientServices.phone': '1800 123 4567', 'whatsapp.phone': '98200 00000' })).toEqual({})
     expect(problems({ 'clientServices.phone': '1800 123 4567', 'whatsapp.on': 'off' })).toEqual({})
@@ -143,6 +146,30 @@ describe('the words while WhatsApp is not offered', () => {
       [`[Chat with us on WhatsApp](https://wa.me/912269000418) or call [us](${CALL}).`, `Call [us](${CALL}).`],
       [`Email us, call [us](${CALL}) or message us on [WhatsApp](https://wa.me/912269000418).`, `Email us or call [us](${CALL}).`],
       ['By phone, by email or on WhatsApp.', 'By phone or by email.'],
+      ['For a gift, tell us on WhatsApp, by phone or by email.', 'For a gift, tell us by phone or by email.'],
+      ['Send us a photograph on WhatsApp or email.', 'Send us a photograph by email.'],
+      ['Write to us on WhatsApp or at care@stitchford.com.', 'Write to us at care@stitchford.com.'],
+      ['Follow us on Instagram and WhatsApp.', 'Follow us on Instagram.'],
+      ['We reply to emails and WhatsApp messages within a day.', 'We reply to emails within a day.'],
+    ] as const)
+      expect(textWithoutWhatsapp(before, CALL), before).toBe(after)
+  })
+
+  it('keeps what a sentence asks for after its condition, and the other ways to reach the shop', () => {
+    for (const [before, after] of [
+      ['If you need help, message us on WhatsApp or call us.', 'If you need help, call us.'],
+      ['If your parcel is late, damaged or lost, message us on WhatsApp or call us.', 'If your parcel is late, damaged or lost, call us.'],
+      ['If you have a question, call us, message us on WhatsApp or email us.', 'If you have a question, call us or email us.'],
+      ['For bulk orders, WhatsApp us or write to care@stitchford.com.', 'For bulk orders, write to care@stitchford.com.'],
+      ['Please message us on WhatsApp or call us.', 'Please call us.'],
+      ['Call or WhatsApp us on +91 22 6900 0418.', 'Call us on +91 22 6900 0418.'],
+      ['Pay by UPI, card, or on delivery, and WhatsApp us the receipt.', 'Pay by UPI, card, or on delivery.'],
+      ['Order before 1 pm and WhatsApp your address to us.', 'Order before 1 pm.'],
+      ['Questions? [Chat with us on WhatsApp](https://wa.me/912269000418), Monday to Saturday.', `Questions? [Call us](${CALL}), Monday to Saturday.`],
+      // Nothing else to do: the sentence goes, and the question it answers with it.
+      ['When your order is dispatched, we will message you on WhatsApp.', ''],
+      ['Free delivery across India. Need help? WhatsApp us. We are open every day.', 'Free delivery across India. We are open every day.'],
+      ['Join our [WhatsApp channel](https://www.whatsapp.com/channel/0029) for new arrivals.', ''],
     ] as const)
       expect(textWithoutWhatsapp(before, CALL), before).toBe(after)
   })
@@ -173,6 +200,15 @@ describe('the words while WhatsApp is not offered', () => {
       ],
       cta: { label: '', href: '' },
     })
+    // A social page called WhatsApp goes whole, not only its name; so does a section with a heading about it, whatever its text.
+    const social = [{ name: 'WhatsApp', href: 'https://example.com/stitchford' }, { name: 'Channel', href: 'https://whatsapp.com/channel/0029' }, { name: 'Instagram', href: 'https://instagram.com/stitchford' }]
+    expect(withoutWhatsapp({ social }, CALL)).toEqual({ social: [social[2]] })
+    const sections = [
+      { type: 'words', heading: 'Order on WhatsApp', text: 'Our team will help you.' },
+      { type: 'items', heading: 'New linen', text: 'Ask us on WhatsApp.', products: ['the-linen-shirt'] },
+      { type: 'items', heading: '', text: '', products: ['the-oxford-shirt'] },
+    ]
+    expect(withoutWhatsapp({ sections }, CALL)).toEqual({ sections: [{ type: 'items', heading: 'New linen', text: '', products: ['the-linen-shirt'] }, sections[2]] })
     expect(settingsWithFacts(startingSettings).menus.menuLinks.some((link) => /wa\.me/.test(link.href))).toBe(true)
     expect(settingsWithFacts(withoutChat).menus.menuLinks.some((link) => /wa\.me/.test(link.href))).toBe(false)
   })

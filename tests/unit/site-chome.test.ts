@@ -21,6 +21,7 @@ import {
   isAddedSection,
   itemsRowForm,
   journalBand,
+  linkShown,
   lookModelLine,
   NEW_IN_SHOWN,
   newInItems,
@@ -286,6 +287,20 @@ describe('the sections below the first screen', () => {
     expect(problems['sections.2.category']).toBe('This category has been removed. Choose another category.')
   })
 
+  it('leaves what is hidden out of the check until it is shown again', () => {
+    const start = startingDocument('home.men')
+    const check = (change: Partial<HomeDocument>) =>
+      Object.keys(problemsByField(checkCopy(homeFields({ ...start, ...change }).filter((f) => !/^(primary|secondary|fabric|label)/.test(f.path)), { facts: startingFacts, sitePaths: { paths: [] }, productSlugs: new Set() })))
+    const newIn = { shown: false, picks: ['gone'], count: 3 as const }
+    const rows = [{ ...words, text: 'From {{nonsense}}' }, items] as HomeSection[]
+    const own = (['categories', 'fabric', 'making', 'services', 'journal'] as const).map((type) => ({ type, shown: false }))
+    const making = { ...MAKING_BAND, title: 'From {{nonsense}}' }
+    const page = { newIn, making, journal: ['gone'], categoryFeature: { slug: 'gone', caption: '' } }
+    expect(check({ ...page, sections: [...rows.map((row) => ({ ...row, shown: false })), ...own] })).toEqual([])
+    const shown = check({ ...page, newIn: { ...newIn, shown: true }, sections: [...rows, ...own.map((row) => ({ ...row, shown: true }))] })
+    for (const field of ['newIn.picks.0', 'sections.0.text', 'sections.1.products.0', 'making.title', 'journal.0', 'categoryFeature.slug']) expect(shown, field).toContain(field)
+  })
+
   it('leave no row of items part empty at any width', () => {
     for (let count = 1; count <= 6; count++) {
       const { columns, phone, tablet, short } = itemsRowForm(count)
@@ -439,11 +454,27 @@ describe('picks and their stand-ins (spec/SIDES.md §5.4)', () => {
     expect(addressShown('/women/tailoring', shown)).toBe(false)
     expect(addressShown('/help/returns', shown)).toBe(true)
     expect(addressShown('https://example.com', shown)).toBe(true)
+    // The fabrics of a hidden category left the shop with it.
+    const off = { ...shown, offShop: new Set(['/fabrics/cotton-jersey']) }
+    expect(addressShown('/fabrics/cotton-jersey', off)).toBe(false)
+    expect(addressShown('/fabrics/cotton-jersey/#care', off)).toBe(false)
+    expect(addressShown('/fabrics/linen', off)).toBe(true)
+  })
+
+  it('draws a link only while it has its words and leads somewhere shown', () => {
+    const link = { label: 'Shop Oxford shirts', href: '/women/oxford-shirts' }
+    expect(linkShown(link, shown)).toBe(link)
+    expect(linkShown(undefined, shown)).toBeNull()
+    expect(linkShown({ ...link, href: '/women/tailoring' }, shown)).toBeNull()
+    // A link to a chat has neither words nor address while the shop does not offer WhatsApp (src/lib/site/whatsapp.ts).
+    for (const blank of [{ label: '', href: '' }, { ...link, label: ' ' }, { ...link, href: '' }]) expect(linkShown(blank, shown)).toBeNull()
   })
 
   it('keeps one filled button: "Shop new arrivals" stands in for a button whose page is not shown', () => {
     expect(primaryLink({ label: 'Shop Oxford shirts', href: '/women/oxford-shirts' }, 'women', shown)).toEqual({ label: 'Shop Oxford shirts', href: '/women/oxford-shirts', standIn: false })
     expect(primaryLink({ label: 'Shop the Linen Shirt', href: '/products/the-linen-shirt' }, 'men', shown)).toEqual({ label: 'Shop new arrivals', href: '/men/new-in', standIn: true })
+    // A button to a chat, while the shop does not offer WhatsApp.
+    expect(primaryLink({ label: '', href: '' }, 'men', shown)).toMatchObject({ label: 'Shop new arrivals', standIn: true })
     // No button written, none shown: nothing stands in for a choice.
     expect(primaryLink(undefined, 'men', shown)).toBeNull()
   })

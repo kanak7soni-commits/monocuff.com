@@ -123,7 +123,9 @@ export function BlockEditor({
   const [opened, setOpened] = useState<Set<number>>(() => new Set(blocks.flatMap((block, i) => (blockExcerpt(block) ? [] : [i]))))
   const [closed, setClosed] = useState<Set<number>>(() => new Set())
   const [fresh, setFresh] = useState<Set<number>>(() => new Set())
-  const [products, setProducts] = useState<Record<string, PickedProduct>>({ ...initialProducts })
+  // The products chosen on this visit; the others come with the page, and again after a version is restored.
+  const [chosen, setChosen] = useState<Record<string, PickedProduct>>({})
+  const products = { ...initialProducts, ...chosen }
   const [said, setSaid] = useState('')
   const focusNext = useRef<{ key: number; act: string } | 'add' | null>(null)
   if (keys.length !== blocks.length) setKeys(blocks.map((_, i) => keys[i] ?? freshKey(keys) + i))
@@ -137,7 +139,9 @@ export function BlockEditor({
   const fill = (text: string) => withFacts(text, values)
   const label = (block: Block, index: number) => blockName(block, index, productName, fill)
   // The sections as they are now, for an Undo pressed after later changes.
-  const latest = useRef({ blocks, keys: rowKeysOf(keys, blocks) })
+  const latest = useRef({ blocks, keys: rowKeysOf(keys, blocks), onChange })
+  // The highest key given on this visit: a removed section's is never given again, so its Undo finds it gone.
+  const highest = useRef(-1)
 
   const tools: EditorTools = {
     idBase,
@@ -149,11 +153,12 @@ export function BlockEditor({
     readOnly,
     variant,
     products,
-    rememberProduct: (product) => setProducts((current) => ({ ...current, [product.slug]: product })),
+    rememberProduct: (product) => setChosen((current) => ({ ...current, [product.slug]: product })),
   }
 
   useEffect(() => {
-    latest.current = { blocks, keys: rowKeys }
+    latest.current = { blocks, keys: rowKeys, onChange }
+    highest.current = Math.max(highest.current, ...rowKeys)
   })
 
   useEffect(() => {
@@ -243,7 +248,7 @@ export function BlockEditor({
           const at = Math.min(index, now.blocks.length)
           setKeys(insertItem(now.keys, removedKey, at))
           setSaid(`${removedName} restored.`)
-          onChange(
+          now.onChange(
             insertItem(now.blocks, removed, at),
             insertItem(
               now.blocks.map((_, i) => i),
@@ -257,7 +262,7 @@ export function BlockEditor({
   }
 
   function add(type: BlockType, at: number) {
-    const key = freshKey(rowKeys)
+    const key = highest.current + 1
     const block = newBlock(type)
     setKeys(insertItem(rowKeys, key, at))
     setFresh((s) => new Set(s).add(key))

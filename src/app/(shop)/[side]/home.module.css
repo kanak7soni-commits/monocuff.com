@@ -380,9 +380,11 @@
     flex-direction: column;
   }
 
+  /* Up to a third of the shortest photograph: with one or two categories, the rows keep to the top beside it. */
   .categoryList > li {
     flex: 1 1 auto;
     display: flex;
+    max-height: 134px;
   }
 
   .categoryRow {
@@ -483,6 +485,13 @@
   /* Three would leave the last alone beside an empty column: the rows of two stay full, and "Shop all new arrivals" leads to every one. */
   .phoneFull > li:last-child {
     display: none;
+  }
+}
+
+/* Six new arrivals: two rows of three on smaller computers, where six across leave no room for a card's label beside its heart. */
+@media (min-width: 1080px) and (max-width: 1279.98px) {
+  .newIn .newSix {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 

@@ -57,7 +57,8 @@ export async function getSettings(): Promise<SiteSettings> {
 }
 
 /**
- * The announcement to show now, or null: it is off, or today is outside its days. Kept no longer
+ * The announcement to show now, or null: it is off, today is outside its days, or it was about
+ * WhatsApp alone and the shop does not offer it (its words are then left out). Kept no longer
  * than its days allow, so the header of every page changes by itself when its first day begins and
  * its last one ends.
  */
@@ -69,7 +70,7 @@ export async function getAnnouncement(): Promise<AnnouncementSettings | null> {
   const changesAt = announcement.on ? announcementChangesAt(announcement, now) : null
   if (changesAt) cacheLife(announcementLife(changesAt, now))
   else cacheLife(LIFE)
-  return announcement.on && announcementStage(announcement, now) === 'now' ? announcement : null
+  return announcement.on && announcement.text && announcementStage(announcement, now) === 'now' ? announcement : null
 }
 
 /**
@@ -119,9 +120,11 @@ async function publishedPages(): Promise<ContentPage[]> {
   const scope = scopeOf(settings.sides)
   const off = await offShop(scope)
   const sidesChanged = sides.changedAt ? isoDayInIndia(sides.changedAt) : null
-  return pages.map((row) => {
-    const page = pageFor(toContentPage(row, wordsOnShop(row.document, settings, facts)), scope.state)
-    return withSidesDate(pageOnShop(page, off), sidesChanged)
+  return pages.flatMap((row) => {
+    const document = wordsOnShop(row.document, settings, facts)
+    // A page about WhatsApp has no title while the shop does not offer it: it is off the shop until it does.
+    if (!document.title) return []
+    return [withSidesDate(pageOnShop(pageFor(toContentPage(row, document), scope.state), off), sidesChanged)]
   })
 }
 
@@ -211,7 +214,11 @@ export async function listStories({ everySide = false }: { everySide?: boolean }
   const scope = scopeOf(settings.sides)
   const off = await offShop(scope)
   // The reading time is worked out from what shows (storyFor), as the office's editor shows it.
-  const all = stories.map((row) => storyOnShop(storyFor(toJournalStory(row.slug, wordsOnShop(row.document, settings, facts), 0), scope.state), off))
+  const all = stories.flatMap((row) => {
+    const document = wordsOnShop(row.document, settings, facts)
+    // As for the pages above: a story about WhatsApp waits until the shop offers it.
+    return document.title ? [storyOnShop(storyFor(toJournalStory(row.slug, document, 0), scope.state), off)] : []
+  })
   return everySide ? all : all.filter((story) => isStorySideOpen(story.side, scope))
 }
 

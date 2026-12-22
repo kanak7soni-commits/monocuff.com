@@ -71,7 +71,9 @@ export function CollectionEditor(props: CollectionEditorProps) {
   const doc = useDocumentState(props.value, props.version)
   const { value, setValue } = doc
   const [intent, setIntent] = useState<DraftIntent | null>(null)
-  const [known, setKnown] = useState<Record<string, PickedProduct>>(props.products)
+  // The products chosen on this visit; the others come with the page, and again after a version is restored.
+  const [chosen, setChosen] = useState<Record<string, PickedProduct>>({})
+  const known = { ...props.products, ...chosen }
   const form = useAdminForm<SiteResult>(saveDocumentAction, {
     onSuccess: (result) => {
       doc.saved(result)
@@ -168,7 +170,7 @@ export function CollectionEditor(props: CollectionEditorProps) {
                     value={row.productSlugs.map((slug) => productFor(known, slug))}
                     onChange={(list, order) => {
                       reorder(`${at}.productSlugs`, order)
-                      setKnown((current) => ({ ...current, ...Object.fromEntries(list.map((p) => [p.slug, p])) }))
+                      setChosen((current) => ({ ...current, ...Object.fromEntries(list.map((p) => [p.slug, p])) }))
                       setRow({ productSlugs: list.map((p) => p.slug) })
                     }}
                     max={4}

@@ -4,6 +4,7 @@ import { Suspense } from 'react'
 import { HomeView } from '@/app/(shop)/[side]/HomeView'
 import { factValues, settingsWithFacts, wordsOnShop } from '@/lib/site/facts'
 import { homeKey } from '@/lib/site/home'
+import { homeWithDefaults } from '@/lib/site/home-defaults'
 import { requireStaff } from '@/server/admin/session'
 import { readDocument } from '@/server/admin/site/documents'
 import { readStoredSettings } from '@/server/site/stored'
@@ -36,7 +37,8 @@ async function Preview({ params }: { params: Params }) {
   const current = !home.info.hasDraft
   return (
     <PreviewFrame what={current ? 'the home page' : 'the draft of the home page'} current={current} backHref="/admin/site/home" shopHref="/">
-      <HomeView side={side} home={wordsOnShop(home.value, stored, facts)} settings={settingsWithFacts(stored, facts)} />
+      {/* A draft is as it was stored, so one from before a field was editable is completed as its editor completes it. */}
+      <HomeView side={side} home={wordsOnShop(homeWithDefaults(home.value), stored, facts)} settings={settingsWithFacts(stored, facts)} />
     </PreviewFrame>
   )
 }

@@ -34,8 +34,6 @@ export interface SectionsListProps {
   readOnly: boolean
 }
 
-const freshKey = (keys: readonly number[]) => Math.max(-1, ...keys) + 1
-
 /**
  * The home page's sections below its first screen, in the page's order: each shown or hidden with a
  * switch, moved up or down, and opened to change what it says. The shop's own sections always stay in
@@ -60,10 +58,13 @@ export function SectionsList({ sections, onChange, excerpt, hasProblem, answer, 
   const rowKeys = keys.length === sections.length ? keys : sections.map((_, i) => i)
   if (rowKeys !== keys) setKeys(rowKeys)
   // The sections as they are now, for an Undo pressed after later changes.
-  const latest = useRef({ sections, keys: rowKeys })
+  const latest = useRef({ sections, keys: rowKeys, onChange })
+  // The highest key given on this visit: a removed section's is never given again, so its Undo finds it gone.
+  const highest = useRef(-1)
 
   useEffect(() => {
-    latest.current = { sections, keys: rowKeys }
+    latest.current = { sections, keys: rowKeys, onChange }
+    highest.current = Math.max(highest.current, ...rowKeys)
   })
 
   useEffect(() => {
@@ -122,7 +123,7 @@ export function SectionsList({ sections, onChange, excerpt, hasProblem, answer, 
           if (now.keys.includes(key)) return
           setKeys(insertItem(now.keys, key, index))
           setSaid(`${name} restored.`)
-          onChange(
+          now.onChange(
             insertItem(now.sections, removed, index),
             insertItem(
               now.sections.map((_, i) => i),
@@ -136,7 +137,7 @@ export function SectionsList({ sections, onChange, excerpt, hasProblem, answer, 
   }
 
   function add(type: AddedType) {
-    const key = freshKey(rowKeys)
+    const key = highest.current + 1
     setKeys([...rowKeys, key])
     setOpen(key, true)
     focusNext.current = { key, act: 'first' }

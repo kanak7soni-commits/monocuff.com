@@ -118,7 +118,8 @@ export async function HomeView({ side, home, settings }: HomeViewProps) {
         <div className={styles.heroText}>
           {label ? <WovenLabel>{label}</WovenLabel> : null}
           <h1 id="home-title" className={styles.display}>
-            <Headline text={home.headline.text} chalk={home.headline.chalk} />
+            {/* A headline about WhatsApp has no words while the shop does not offer it. */}
+            <Headline text={home.headline.text || settings.store.name} chalk={home.headline.chalk} />
           </h1>
           {picks.intro ? (
             <p className={styles.introParagraph}>
@@ -179,7 +180,8 @@ async function NewIn({ side, shown: newShown, chosen, words, season, scope }: { 
   const newHeadSpan = featureImage ? 1 : NEW_IN_SHOWN - newShown.length
   const wide = newShown.length > NEW_IN_SHOWN
   const form = itemsRowForm(newShown.length)
-  // Across the page, one row of them on computers (six are the size of the three beside the headline); on phones, rows of two.
+  // Across the page, one row of them on computers (six in two rows of three until there is room for six); on phones, rows of two.
+  const six = newShown.length === 6
   const cardColumns: GridColumns = wide ? { ...form.columns, desktop: newShown.length as 4 | 5 | 6 } : { phone: 2, tablet: 3, desktop: 3 }
   return (
     <section
@@ -225,7 +227,7 @@ async function NewIn({ side, shown: newShown, chosen, words, season, scope }: { 
         columns={cardColumns}
         label={words.newIn}
         // Phones leave an odd last one, and tablets a fifth, to the link to every new arrival, so no row is part empty.
-        className={[styles.newCards, form.phone < newShown.length ? styles.phoneFull : null, form.tablet < newShown.length ? styles.tabletFull : null].filter(Boolean).join(' ')}
+        className={[styles.newCards, six ? styles.newSix : null, form.phone < newShown.length ? styles.phoneFull : null, form.tablet < newShown.length ? styles.tabletFull : null].filter(Boolean).join(' ')}
       >
         {newShown.map((product) => (
           <ProductCard
@@ -233,7 +235,7 @@ async function NewIn({ side, shown: newShown, chosen, words, season, scope }: { 
             product={product}
             stockLine={stock[product.id] ? stockLine(stock[product.id]!) : null}
             // In the hero's second column from 1080 px: a third of it.
-            sizes={wide ? cardImageSizes(cardColumns) : '(min-width: 1440px) 230px, (min-width: 1080px) 16vw, (min-width: 768px) 30vw, 46vw'}
+            sizes={six ? '(min-width: 1440px) 199px, (min-width: 1280px) 16vw, (min-width: 768px) 31vw, 46vw' : wide ? cardImageSizes(cardColumns) : '(min-width: 1440px) 230px, (min-width: 1080px) 16vw, (min-width: 768px) 30vw, 46vw'}
           />
         ))}
       </ProductGrid>

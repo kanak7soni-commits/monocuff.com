@@ -106,8 +106,9 @@ export function StoryEditor(props: StoryEditorProps) {
   const [slug, setSlug] = useState('')
   const [slugTyped, setSlugTyped] = useState(false)
   const [intent, setIntent] = useState<DraftIntent | null>(null)
-  // The products known by address (their cards); Shop the story is worked out from the story's own list, so a restored version shows its own.
-  const [known, setKnown] = useState<Record<string, PickedProduct>>(props.products)
+  // The products known by address (their cards): those chosen on this visit and those that come with the page, again after a version is restored.
+  const [chosen, setChosen] = useState<Record<string, PickedProduct>>({})
+  const known = { ...props.products, ...chosen }
   const adding = id === null
 
   const form = useAdminForm<StoryActionResult>(saveStoryAction, {
@@ -316,7 +317,7 @@ export function StoryEditor(props: StoryEditorProps) {
               value={picked}
               onChange={(products, order) => {
                 reorder('productSlugs', order)
-                setKnown((current) => ({ ...current, ...Object.fromEntries(products.map((p) => [p.slug, p])) }))
+                setChosen((current) => ({ ...current, ...Object.fromEntries(products.map((p) => [p.slug, p])) }))
                 set({ productSlugs: products.map((p) => p.slug) })
               }}
               max={6}

@@ -15,6 +15,8 @@ export function isBrandFileKind(value: unknown): value is BrandFileKind {
 export const BRAND_FILE_TYPES = ['image/png', 'image/webp'] as const
 export const BRAND_FILE_MAX_BYTES = 2 * 1024 * 1024
 export const LOGO_MIN_WIDTH = 300
+/** The widest a logo may be for its height: a longer one is a sliver in the header, too small to read. */
+export const LOGO_MAX_RATIO = 10
 export const ICON_MIN_SIZE = 512
 
 /** Where the files are sent (a route handler: a Server Action takes no more than 1 MB). */

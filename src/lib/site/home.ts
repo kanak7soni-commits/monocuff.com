@@ -179,18 +179,21 @@ export interface ShownAddresses {
   collections?: ReadonlySet<string>
   /** The sides open: an address of a side that is off (its home, any collection) is not shown. Left out, every side counts as open. */
   sides?: readonly Side[]
+  /** Addresses that left the shop with a hidden category: its fabrics too ("/fabrics/cotton-jersey"). */
+  offShop?: ReadonlySet<string>
 }
 
 /**
  * Whether a link leads somewhere shown: a product's page while the product is shown, a story's
  * while the story is, a collection while it answers, a side's pages while the side is open
- * (spec/SIDES.md §12.5). Other addresses (written pages, the shop's own pages, other sites) are
+ * (spec/SIDES.md §12.5), a fabric's unless a hidden category took it off. Other addresses (written pages, the shop's own pages, other sites) are
  * checked when they are saved and stay.
  */
 export function addressShown(href: string, shown: ShownAddresses): boolean {
   const path = href.trim().split(/[?#]/)[0] ?? ''
   const side = sideOfPath(path)
   if (side && shown.sides && !shown.sides.includes(side)) return false
+  if (shown.offShop?.has(path.replace(/\/+$/, ''))) return false
   const product = /^\/products\/([^/]+)\/?$/.exec(path)
   if (product) return shown.products.has(product[1]!)
   const story = /^\/journal\/([^/]+)\/?$/.exec(path)
@@ -205,21 +208,25 @@ export interface HomeLink {
   href: string
 }
 
+/** A link the page can draw: it leads somewhere shown, and has its words (one to a chat has neither while the shop does not offer WhatsApp: ./whatsapp.ts). */
+export function linkShown<Link extends HomeLink>(link: Link | undefined, shown: ShownAddresses): Link | null {
+  return link?.label.trim() && link.href.trim() && addressShown(link.href, shown) ? link : null
+}
+
 /** The words of the page's one filled button when its own address is not shown (SIDES.md §5.4). */
 export const PRIMARY_STAND_IN = 'Shop new arrivals'
 
 /** The page's one filled button: as chosen, or "Shop new arrivals" to this side's New in when its address is not shown; none when the owner wrote none. */
 export function primaryLink(link: HomeLink | undefined, side: Side, shown: ShownAddresses): (HomeLink & { standIn: boolean }) | null {
   if (!link) return null
-  if (addressShown(link.href, shown)) return { ...link, standIn: false }
+  if (linkShown(link, shown)) return { ...link, standIn: false }
   return { label: PRIMARY_STAND_IN, href: `/${side}/new-in`, standIn: true }
 }
 
 /** The second link, in the words for this state; left out when the owner wrote none or its address is not shown (the button then stands alone). */
 export function secondaryLink(link: HomeLink | undefined, versions: { women?: HomeLink; men?: HomeLink } | undefined, scope: ShopScope, shown: ShownAddresses): HomeLink | null {
   if (!link) return null
-  const chosen = oneSide(link, versions, scope.state)
-  return addressShown(chosen.href, shown) ? chosen : null
+  return linkShown(oneSide(link, versions, scope.state), shown)
 }
 
 /** The paragraph in the words for this state; empty, there is none. */

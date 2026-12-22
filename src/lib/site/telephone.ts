@@ -25,7 +25,8 @@ export function phoneNumber(typed: string): string | null {
   const digits = digitsOf(value)
   const plus = value.startsWith('+')
   if (!plus && TOLL_FREE.test(digits)) return value
-  if (digits.startsWith('91') && TOLL_FREE.test(digits.slice(2))) return value.replace(/^\+? ?9 ?1 ?/, '')
+  // The country's code before a toll-free number. Ten digits without a + are a number of their own ("91180 01234").
+  if ((plus || digits.length > 10) && digits.startsWith('91') && TOLL_FREE.test(digits.slice(2))) return value.replace(/^\+? ?9 ?1 ?/, '')
   // +91 or 91, then ten digits that do not start with the trunk 0.
   if (/^91[1-9]\d{9}$/.test(digits)) return plus ? value : `+${value}`
   if (plus) return null

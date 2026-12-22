@@ -1,4 +1,5 @@
 import type { MetadataRoute } from 'next'
+import { SPECIAL_COLLECTIONS } from '@/lib/listing'
 import { absoluteUrl } from '@/lib/metadata'
 import { getCategories, getFabrics, getProductSlugs } from '@/server/catalog'
 import { getSettings, listPages, listStories } from '@/server/site'
@@ -29,7 +30,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     // The journal and written pages as published in the office (cached, tagged site:stories and site:pages).
     listStories(),
     listPages(),
-    // New in and Sale come from the menus as edited in the office (Site, Menus and footer).
+    // The menus, which stand in for the categories when they cannot be read.
     getSettings(),
   ])
   const nav = settings.menus.nav
@@ -50,12 +51,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       for (const item of nav[side]) if (item.href.startsWith(`/${side}/`)) add(item.href, dated)
       continue
     }
-    const slugs = new Set(categories.map((c) => c.slug))
-    // New in and Sale come from the navigation: they are views across categories, not categories.
-    for (const item of nav[side]) {
-      const slug = item.href.split('/')[2]
-      if (item.href.startsWith(`/${side}/`) && slug && !slugs.has(slug)) add(item.href, dated)
-    }
+    // New in and Sale: views across the categories, open whether or not a menu lists them.
+    for (const slug of SPECIAL_COLLECTIONS) add(`/${side}/${slug}`, dated)
     for (const category of categories) if (category.count > 0) add(`/${side}/${category.slug}`, dated)
   }
 

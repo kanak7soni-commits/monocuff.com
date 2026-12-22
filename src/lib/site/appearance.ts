@@ -7,7 +7,7 @@
  */
 
 import { STARTING_HOUSE_FACE, type HouseFaceKey } from '@/theme/faces'
-import { CONTRAST_PAIRS, contrastFailures, contrastMessage, contrastRatio, type ContrastFailure } from './contrast'
+import { CONTRAST_PAIRS, contrastFailures, contrastMessage, contrastRatio, measureOf, type ContrastFailure } from './contrast'
 import { NAMED_COLOURS, type AppearanceSettings, type NamedColour } from './settings'
 
 /** The dye book of a stylesheet like tokens.css: each named colour's value, and which named colour each role points at. */
@@ -149,8 +149,7 @@ export function contrastReport(appearance: Pick<AppearanceSettings, 'colours'>, 
   const colour = (role: string) => palette[colourOfRole(role, palette, book)]
   return CONTRAST_PAIRS.map((pair) => {
     const failure = failing.get(pair)
-    const ratio = contrastRatio(colour(pair.text), colour(pair.ground))
-    return { label: pair.label, ratio, min: pair.min, ok: !failure, message: failure ? contrastMessage(failure) : null }
+    return { label: pair.label, ratio: measureOf(pair, colour), min: pair.min, ok: !failure, message: failure ? contrastMessage(failure) : null }
   })
 }
 

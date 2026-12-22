@@ -6,8 +6,10 @@ import { asBrowser, newBrowser, type Browser } from './setup'
 import { discardDocumentDraftAction, publishDocumentAction, restoreDocumentAction, saveDocumentAction } from '@/app/actions/admin/site/documents'
 import { removeStoryAction } from '@/app/actions/admin/site/stories'
 import { emptyCollection, lookRowFor } from '@/content/collections'
+import { stringsIn } from '@/lib/site/checks'
 import type { CollectionsDocument, HomeDocument, HomeSection } from '@/lib/site/content'
 import { resolveFacts, startingFacts } from '@/lib/site/facts'
+import { homeWithDefaults } from '@/lib/site/home-defaults'
 import { MEN_ONLY } from '@/lib/sides'
 import { signInStaff } from '@/server/admin/auth'
 import type { StaffRole } from '@/server/admin/permissions'
@@ -260,6 +262,15 @@ describe('Site, Home page: Why choose us and Services, once a document of their 
     expect((await homeRow()).draft).toBeNull()
   })
 
+  it('are in the preview of a draft moved across as in its editor, though the draft is as it was stored', async () => {
+    await storeAsBefore({ homeDraft: { ...homeBefore, heroTitle: 'Another caption.' } })
+    await moveAcross()
+    const draft = (await homeRow()).draft as HomeDocument
+    expect(draft.services?.rows).toBeUndefined()
+    const { sections } = await homePicks('men', homeWithDefaults(draft), MEN_ONLY)
+    expect(sections.find((s) => s.type === 'services')).toMatchObject({ title: 'At your service', rows: BANDS.services.rows.map(({ name }) => ({ name })) })
+  })
+
   it('stay the owner’s where the owner had edited them: the next deployment leaves the home page as it is', async () => {
     const asLoaded = { version: 1, updatedBy: null, publishedBy: null }
     const [priya] = await db.select({ id: staff.id }).from(staff).where(eq(staff.email, EMAIL.owner))
@@ -375,6 +386,66 @@ describe('Site, Home page: its sections', () => {
     expect(band).toMatchObject({ type: 'words', heading: 'Diwali at Stitchford', primary: null, secondary: { href: '/help/size-guide' }, credit: null })
     await db.update(products).set({ status: 'active' }).where(eq(products.slug, 'the-linen-shirt'))
     expect((await picks()).sections[0]).toMatchObject({ primary: { label: 'Shop the Linen Shirt' } })
+  })
+
+  it('leave out a link to a fabric that left the shop with a hidden category', async () => {
+    const jersey = { label: 'Cotton jersey', href: '/fabrics/cotton-jersey' }
+    await publishSections([{ ...words, primary: jersey, secondary: { label: 'Our linen', href: '/fabrics/cotton-linen' } }])
+    // T-shirts are hidden until the owner shows them, and jersey is only theirs.
+    expect((await picks()).sections[0]).toMatchObject({ primary: null, secondary: { href: '/fabrics/cotton-linen' } })
+    expect((await homePicks('men', { ...(await getDocument('home.men')), primary: jersey }, MEN_ONLY)).primary).toMatchObject({ label: 'Shop new arrivals', standIn: true })
+    await db.update(categories).set({ hidden: false }).where(eq(categories.slug, 't-shirts'))
+    expect((await picks()).sections[0]).toMatchObject({ primary: jersey })
+    await db.update(categories).set({ hidden: true }).where(eq(categories.slug, 't-shirts'))
+  })
+
+  it('say nothing of WhatsApp while the shop does not offer it, and lose nothing else: no empty button or heading', async () => {
+    const chat = { label: 'Chat with us', href: '{{whatsappHref}}' }
+    await save(
+      'manager',
+      'home.men',
+      {
+        ...startingDocument('home.men'),
+        headline: { text: 'Order on WhatsApp', chalk: '' },
+        primary: chat,
+        secondary: { label: 'Message us on WhatsApp', href: '/help/contact' },
+        making: { ...BANDS.making, title: 'Why order on WhatsApp' },
+        services: { ...BANDS.services, title: 'Help on WhatsApp' },
+        sections: [
+          { ...words, heading: 'Order on WhatsApp' },
+          { ...words, primary: chat, secondary: { label: 'Size guide', href: '/help/size-guide' } },
+          { ...row, text: 'Ask us on WhatsApp.' },
+          { type: 'making', shown: true },
+          { type: 'services', shown: true },
+        ],
+      },
+      await versionOf('home.men'),
+      'publish',
+    )
+    expect(await picks()).toMatchObject({ primary: { label: 'Chat with us' }, secondary: { href: '/help/contact' } })
+    expect((await picks()).sections.map((s) => s.type)).toEqual(['words', 'words', 'items', 'making', 'services', 'categories', 'fabric', 'journal'])
+    const [contact] = await db.select({ published: siteDocuments.published }).from(siteDocuments).where(eq(siteDocuments.key, 'settings.contact'))
+    await db.update(siteDocuments).set({ published: { ...(contact!.published as object), whatsapp: { on: false, phone: '' } } }).where(eq(siteDocuments.key, 'settings.contact'))
+    try {
+      const shown = await picks()
+      expect(stringsIn([await getDocument('home.men'), shown]).filter(({ text }) => /whatsapp|wa\.me/i.test(text))).toEqual([])
+      expect(shown).toMatchObject({ primary: { label: 'Shop new arrivals', standIn: true }, secondary: null })
+      expect(shown.sections.slice(0, 4)).toMatchObject([
+        { type: 'words', heading: words.heading, primary: null, secondary: { href: '/help/size-guide' } },
+        { type: 'items', heading: row.heading, text: '', products: row.products.map((slug) => ({ slug })) },
+        { type: 'making', title: BANDS.making.title },
+        { type: 'services', title: BANDS.services.title },
+      ])
+    } finally {
+      await db.update(siteDocuments).set({ published: contact!.published }).where(eq(siteDocuments.key, 'settings.contact'))
+    }
+  })
+
+  it('leave Services out once it has no service and no size assistance to show', async () => {
+    const page = await getDocument('home.men')
+    const types = async (services: object) => (await homePicks('men', { ...page, sections: [{ type: 'services', shown: true }], services: { ...BANDS.services, rows: [], ...services } }, MEN_ONLY)).sections.map((s) => s.type)
+    expect(await types({ assistance: { ...BANDS.services.assistance, shown: true } })).toContain('services')
+    expect(await types({ assistance: { ...BANDS.services.assistance, shown: false } })).not.toContain('services')
   })
 
   it('show the chosen items in order, those no longer on the shop left out, and no row once none is left', async () => {

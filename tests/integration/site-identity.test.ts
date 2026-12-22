@@ -23,11 +23,11 @@ import { readDocument } from '@/server/admin/site/documents'
 import { sendCode, verifyCode } from '@/server/auth'
 import { addToBag } from '@/server/cart'
 import { db } from '@/server/db/client'
-import { newsletterSubscribers, orders, outbox, products, rateLimitHits, siteDocuments, staff, users, variants } from '@/server/db/schema'
+import { contentPages, journalStories, newsletterSubscribers, orders, outbox, products, rateLimitHits, siteDocuments, staff, users, variants } from '@/server/db/schema'
 import { sendOrderConfirmation } from '@/server/messages'
 import { setOrderWhatsappUpdates } from '@/server/order-updates'
 import { placeOrder } from '@/server/orders'
-import { getAnnouncement, getDocument, getSettings, listPages } from '@/server/site'
+import { getAnnouncement, getDocument, getSettings, listPages, listStories } from '@/server/site'
 import { loadStartingContent } from '@/server/site/load'
 import { fileStorage, UPLOADS_PATH } from '@/server/storage'
 import { store as startingStore } from '@/theme/store'
@@ -128,6 +128,20 @@ describe('WhatsApp', () => {
     expect((await told()).length).toBeGreaterThan(5)
   })
 
+  it('takes a page and a story with a title about it off the shop until it is on again', async () => {
+    const page = (await listPages()).find((one) => one.href === '/help/size-guide')!
+    const story = (await listStories())[0]!
+    await db.update(contentPages).set({ published: sql`jsonb_set(${contentPages.published}, '{title}', '"Order on WhatsApp"')` }).where(eq(contentPages.slug, page.slug))
+    await db.update(journalStories).set({ published: sql`jsonb_set(${journalStories.published}, '{title}', '"A day on WhatsApp"')` }).where(eq(journalStories.slug, story.slug))
+    const listed = async () => [(await listPages()).find((one) => one.href === page.href)?.title, (await listStories()).find((one) => one.slug === story.slug)?.title]
+    expect(await listed()).toEqual(['Order on WhatsApp', 'A day on WhatsApp'])
+    await save('contact', { 'whatsapp.on': 'off' })
+    expect(await listed()).toEqual([undefined, undefined])
+    expect((await listPages()).every((one) => one.title)).toBe(true)
+    await save('contact', { 'whatsapp.on': 'on' })
+    expect(await listed()).toEqual(['Order on WhatsApp', 'A day on WhatsApp'])
+  })
+
   it('has its own number when one is entered, on the pages and in messages', async () => {
     expect(await save('contact', { 'whatsapp.phone': '98200 00000' })).toMatchObject({ ok: true })
     expect((await getSettings()).contact.whatsapp).toEqual({ on: true, phone: '+91 98200 00000' })
@@ -158,7 +172,7 @@ describe('WhatsApp', () => {
     await sendCode('98200 41873')
     const code = (await latest('+919820041873', 'sign-in-code')).body.match(/^\d{6}/)![0]
     expect((await verifyCode('98200 41873', code)).ok).toBe(true)
-    expect(await updateDetails({ whatsappUpdates: true })).toMatchObject({ ok: false, message: expect.stringContaining('not available') })
+    expect(await updateDetails({ whatsappUpdates: true })).toMatchObject({ ok: false, message: expect.stringContaining('currently unavailable') })
     // Turning it off is always taken.
     expect(await updateDetails({ whatsappUpdates: false })).toMatchObject({ ok: true })
     expect((await db.select().from(users).where(eq(users.mobile, '+919820041873')))[0]!.marketingWhatsappConsentAt).toBeNull()
@@ -213,7 +227,7 @@ describe('the logo and the icon', () => {
   })
 
   it('says when a logo will show as a box, and refuses what cannot be one with the reason', async () => {
-    expect(await send('logo', await sharp({ create: { width: 600, height: 200, channels: 3, background: '#fff' } }).png().toBuffer())).toMatchObject({ ok: true, note: expect.stringContaining('no clear background') })
+    expect(await send('logo', await sharp({ create: { width: 600, height: 200, channels: 3, background: '#fff' } }).png().toBuffer())).toMatchObject({ ok: true, note: 'This picture does not have a transparent background, so a box will show around the logo.' })
     const refusal = async (kind: BrandFileKind, bytes: Uint8Array | string) => {
       const answer = await send(kind, bytes)
       return answer.ok ? null : answer.message
@@ -221,11 +235,28 @@ describe('the logo and the icon', () => {
     expect(await refusal('logo', '<?xml version="1.0"?><svg xmlns="http://www.w3.org/2000/svg" width="900" height="200"></svg>')).toBe(BRAND_FILE_SVG)
     expect(await refusal('logo', await boxed(600, 100, 0).flatten().jpeg().toBuffer())).toBe(BRAND_FILE_JPEG)
     expect(await refusal('logo', await boxed(200, 100, 100).png().toBuffer())).toContain('200 pixels wide without its empty margins')
-    expect(await refusal('logo', await sharp({ create: { width: 600, height: 200, channels: 4, background: CLEAR } }).png().toBuffer())).toContain('empty')
+    expect(await refusal('logo', await boxed(400, 900, 0).png().toBuffer())).toContain('too tall')
+    // The header draws a logo 24 px high at most this wide; a longer one would be a line.
+    expect(await refusal('logo', await boxed(1200, 100, 0).png().toBuffer())).toBe('The logo is too wide for the header. Please upload one no more than 10 times as wide as it is tall.')
+    expect(await refusal('logo', await sharp({ create: { width: 9000, height: 6000, channels: 4, background: RED } }).png({ compressionLevel: 9 }).toBuffer())).toBe('The picture is 9,000 by 6,000 pixels. Please upload a smaller one.')
+    expect(await refusal('logo', await sharp({ create: { width: 600, height: 200, channels: 4, background: CLEAR } }).png().toBuffer())).toContain('The picture is blank.')
     expect(await refusal('logo', (await boxed(600, 100, 0).png({ compressionLevel: 0 }).toBuffer()).subarray(0, 4000))).toContain('could not be read')
     expect(await refusal('logo', new Uint8Array(BRAND_FILE_MAX_BYTES + 1))).toBe(BRAND_FILE_TOO_LARGE)
     expect(await refusal('icon', await boxed(600, 500, 0).png().toBuffer())).toContain('square')
     expect(await refusal('icon', await boxed(300, 300, 0).png().toBuffer())).toContain('at least 512 by 512')
+  })
+
+  it('says when a logo is hard to see on its background, by the shop’s own colours', async () => {
+    const mark = (background: string) => sharp({ create: { width: 600, height: 100, channels: 4, background } }).extend({ top: 20, bottom: 20, left: 20, right: 20, background: CLEAR }).png().toBuffer()
+    const note = async (kind: BrandFileKind, colour: string) => {
+      const answer = await send(kind, await mark(colour))
+      if (!answer.ok) throw new Error(answer.message)
+      return answer.note
+    }
+    expect(await note('logo', '#ffffff')).toBe('The logo is hard to see on the page background. Please check the preview, and upload a darker version if needed.')
+    expect(await note('logoDark', '#121816')).toBe('The logo is hard to see on the footer’s dark background. Please check the preview, and upload a lighter version if needed.')
+    expect(await note('logo', '#121816')).toBeNull()
+    expect(await note('logoDark', '#ffffff')).toBeNull()
   })
 
   it('is the owner’s to upload', async () => {
@@ -299,6 +330,16 @@ describe('the announcement', () => {
     expect(await getAnnouncement()).toBeNull()
     await change({ from: null, until: null, on: false, text: '' })
     expect(await getAnnouncement()).toBeNull()
+  })
+
+  it('is left out while it is about WhatsApp and the shop does not offer it, never an empty bar', async () => {
+    const saved = await saveSite('settings.announcement', (value) => ({ ...value, on: true, text: 'Order on WhatsApp', shortText: '', link: { label: '', href: '' }, from: null, until: null }))
+    expect(saved).toMatchObject({ ok: true })
+    expect(await getAnnouncement()).toMatchObject({ text: 'Order on WhatsApp' })
+    await save('contact', { 'whatsapp.on': 'off' })
+    expect(await getAnnouncement()).toBeNull()
+    await save('contact', { 'whatsapp.on': 'on' })
+    expect(await getAnnouncement()).toMatchObject({ text: 'Order on WhatsApp' })
   })
 })
 

@@ -175,7 +175,7 @@ export function MakingSection({ making }: { making: MakingBand }) {
 
 /** Services: the owner's rows (delivery and returns to start with), each opening its page, and size assistance with the WhatsApp link. */
 export function ServicesSection({ services, assistance: assistanceTitle, settings }: { services: ServicesBand; assistance: string; settings: SiteSettings }) {
-  const { whatsappHref } = derivedSettings(settings)
+  const { whatsappHref, phoneHref } = derivedSettings(settings)
   const { rows, assistance } = services
   const count = rows.length + (assistance.shown ? 1 : 0)
   if (!count) return null
@@ -222,7 +222,11 @@ export function ServicesSection({ services, assistance: assistanceTitle, setting
                 </span>
               ) : null}
             </span>
-            {assistance.whatsappLink && whatsappHref ? (
+            {!whatsappHref ? (
+              <a href={phoneHref} className={styles.textLink}>
+                Call {settings.contact.clientServices.phone}
+              </a>
+            ) : assistance.whatsappLink ? (
               <a href={whatsappHref} className={styles.textLink}>
                 {assistance.whatsappLink}
               </a>

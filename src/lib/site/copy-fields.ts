@@ -152,6 +152,8 @@ function categoryPictureFields(feature: HomeDocument['categoryFeature']): CopyFi
 }
 
 export function homeFields(home: HomeDocument): CopyField[] {
+  // What is hidden is not on the page: its words, links and picks are checked once it is shown again.
+  const shown = (type: HomeSection['type']) => !home.sections?.some((section) => section.type === type && !section.shown)
   const oneSideLinks = (['women', 'men'] as const).flatMap((side) => (home.secondaryOneSide?.[side] ? linkFields(home.secondaryOneSide[side]!, `secondaryOneSide.${side}`) : []))
   return [
     ...photoFields(home.hero, 'hero'),
@@ -167,13 +169,13 @@ export function homeFields(home: HomeDocument): CopyField[] {
     ...oneSideLinks,
     ...home.look.map((slug, i): CopyField => ({ path: `look.${i}`, text: slug, kind: 'product' })),
     ...Object.entries(home.words ?? {}).flatMap(([key, text]) => written(`words.${key}`, text)),
-    ...(home.newIn?.picks ?? []).map((slug, i): CopyField => ({ path: `newIn.picks.${i}`, text: slug, kind: 'product' })),
-    ...categoryPictureFields(home.categoryFeature),
-    ...(home.making ? makingFields(home.making) : []),
-    ...(home.services ? servicesFields(home.services) : []),
+    ...(home.newIn?.shown === false ? [] : (home.newIn?.picks ?? [])).map((slug, i): CopyField => ({ path: `newIn.picks.${i}`, text: slug, kind: 'product' })),
+    ...(shown('categories') ? categoryPictureFields(home.categoryFeature) : []),
+    ...(home.making && shown('making') ? makingFields(home.making) : []),
+    ...(home.services && shown('services') ? servicesFields(home.services) : []),
     // The journal section's stories must be on the journal.
-    ...home.journal.map((slug, i): CopyField => ({ path: `journal.${i}`, text: slug, kind: 'story' })),
-    ...(home.sections ?? []).flatMap((section, i) => sectionFields(section, `sections.${i}`)),
+    ...(shown('journal') ? home.journal : []).map((slug, i): CopyField => ({ path: `journal.${i}`, text: slug, kind: 'story' })),
+    ...(home.sections ?? []).flatMap((section, i) => (section.shown ? sectionFields(section, `sections.${i}`) : [])),
   ]
 }
 

@@ -87,7 +87,7 @@ function WhatsappNumber() {
       maxLength={24}
       after={
         !own && tollFree(telephone) ? (
-          <LiveNote tone="warning">A toll-free number cannot be used for WhatsApp. Please enter a separate WhatsApp number.</LiveNote>
+          <LiveNote tone="warning">The telephone number is toll-free. Please enter the number you use for WhatsApp.</LiveNote>
         ) : number ? (
           <LiveNote>Chats open with {number}. Please check that it receives WhatsApp messages.</LiveNote>
         ) : null

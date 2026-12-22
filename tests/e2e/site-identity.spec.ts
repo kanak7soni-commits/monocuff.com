@@ -167,7 +167,7 @@ test('WhatsApp switched off, a toll-free telephone number and the CIN: every pag
   await expect(phone).toHaveAttribute('aria-invalid', 'true')
   await phone.fill('1800 200 1234')
   // A toll-free number takes no chats: said as it is typed.
-  await expect(page.getByText('A toll-free number cannot be used for WhatsApp. Please enter a separate WhatsApp number.')).toBeVisible()
+  await expect(page.getByText('The telephone number is toll-free. Please enter the number you use for WhatsApp.')).toBeVisible()
   await page.getByRole('combobox', { name: 'WhatsApp', exact: true }).selectOption({ label: 'Not offered' })
   await page.getByLabel('CIN').fill('U17299MH2026PTC123456')
   await save(page, 'Contact and legal details')
@@ -180,6 +180,15 @@ test('WhatsApp switched off, a toll-free telephone number and the CIN: every pag
     await expect(shop.getByText(/WhatsApp/), path).toHaveCount(0)
   }
   await expect(shop.getByRole('contentinfo').getByText(/U17299MH2026PTC123456/).first()).toBeAttached()
+  // Help with sizes is by telephone meanwhile.
+  await shop.goto('/')
+  await expect(shop.getByRole('region', { name: 'Shop with confidence' }).getByRole('link', { name: 'Call 1800 200 1234' })).toHaveAttribute('href', 'tel:18002001234')
+  // An announcement about WhatsApp would be an empty bar: its editor says that none appears.
+  const other = await page.context().newPage()
+  await other.goto('/admin/site/announcement')
+  await other.getByLabel('Full text').fill('Order on WhatsApp')
+  await expect(other.getByText('This announcement is about WhatsApp, which the shop does not currently offer. No bar appears above the header.')).toBeVisible()
+  await other.close()
 
   await restoreStarting(page)
   await shop.goto('/help/contact')
@@ -202,6 +211,8 @@ test('Menus and footer: a social page added, a link hidden, a panel on a link, a
   await options('Formal shirts').getByLabel('Visibility').selectOption({ label: 'Hidden' })
   await expect(menu.getByRole('group', { name: /^Link \d+ \(hidden\)$/ })).toHaveCount(1)
   await options('Linen shirts').getByLabel('Panel on computers').selectOption({ label: 'With a product chosen automatically' })
+  // A footer link for one kind of screen: the list beside a written page follows it too.
+  await page.getByRole('group', { name: 'Options for Size guide', exact: true }).last().getByLabel('Visibility').selectOption({ label: 'Computers only' })
   const newsletter = page.getByRole('switch', { name: 'Offer the newsletter' })
   await expect(newsletter).toHaveAttribute('aria-checked', 'true')
   await newsletter.click()
@@ -213,6 +224,9 @@ test('Menus and footer: a social page added, a link hidden, a panel on a link, a
   const footer = shop.getByRole('contentinfo')
   await expect(footer.getByRole('link', { name: /Instagram/ })).toHaveAttribute('href', 'https://www.instagram.com/stitchford')
   await expect(footer.getByRole('button', { name: 'Subscribe' })).toHaveCount(0)
+  const pages = shop.getByRole('main').getByRole('navigation', { name: / pages$/ }).filter({ visible: true })
+  await expect(pages.getByRole('link', { name: 'Returns and exchanges' })).toBeVisible()
+  await expect(pages.getByRole('link', { name: 'Size guide' })).toHaveCount(isPhone ? 0 : 1)
   const nav = await shopNav(shop, isPhone)
   await expect(nav.getByRole('link', { name: /^Linen shirts/ }).first()).toBeVisible()
   await expect(nav.getByRole('link', { name: /^Formal shirts/ })).toHaveCount(0)
@@ -337,7 +351,12 @@ test('the buttons’ colour: typed as its code, with words that read on it, and 
   await expect(page.getByLabel('Buttons', { exact: true })).toHaveValue('#f2c14e')
   await code.blur()
   await expect(code).toHaveValue('#f2c14e')
-  await expect(page.getByText(/colour pairs pass the contrast check/)).toBeVisible()
+  await expect(page.getByText(/^All \d+ colour pairs are easy to read\.$/)).toBeVisible()
+  // A button of the page's own colour would be words with no shape: said at once, before it is saved.
+  await code.fill('eef0ee')
+  await expect(page.getByRole('status').getByText('Filled buttons on the page background are hard to see, because the two colours are too close.')).toBeVisible()
+  await code.fill('f2c14e')
+  await expect(page.getByText(/^All \d+ colour pairs are easy to read\.$/)).toBeVisible()
   await save(page, 'Appearance')
 
   const shop = await openShop(page, browser)

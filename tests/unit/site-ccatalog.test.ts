@@ -45,7 +45,7 @@ import {
   swatchCaption,
 } from '@/lib/site/catalogue'
 import { ILLUSTRATION_NOTE, isIllustration, photoCredit } from '@/lib/images'
-import { CONTRAST_PAIRS, contrastMessage, ratioWords } from '@/lib/site/contrast'
+import { colourDifference, CONTRAST_PAIRS, contrastMessage, ratioWords } from '@/lib/site/contrast'
 import { checkCopy } from '@/lib/site/copy-checks'
 import type { FactValues } from '@/lib/site/facts'
 import { appearanceSettingsSchema, NAMED_COLOURS, type AppearanceSettings } from '@/lib/site/settings'
@@ -447,6 +447,27 @@ describe('what the shop sets on <html>', () => {
     expect(appearanceProblems(appearance({ button: '#f2c14e' }), book)).toEqual({})
     // Ink and panels both too close to one mid tone: refused beside the buttons.
     expect(appearanceProblems(appearance({ button: '#7a8f86', ink: '#3a4a44' }), book)['colours.button']).toMatch(/^Text on filled buttons is too faint to read/)
+  })
+
+  it('refuses a filled button that disappears into the page or a panel, and keeps every colour that stands out', () => {
+    // The page's own colour, the panels', and pale greys and greens like them: their words read well, their shape is gone.
+    for (const button of [book.colours.oxford, book.colours.poplin, book.colours.sky, '#c8ccc9', '#fff3b0', '#b8e0c8']) {
+      const problems = appearanceProblems(appearance({ button }), book)
+      expect(Object.keys(problems), button).toEqual(['colours.button'])
+      expect(problems['colours.button'], button).toMatch(/^Filled buttons on (the page background|panels and side drawers) are hard to see, because the two colours are too close\.$/)
+    }
+    // As light as that grey, and seen at once: yellow, orange, the sprig green, a clear blue; and the dark ones.
+    for (const button of ['#f2c14e', '#ffd400', '#ff9900', book.colours.sprig, '#a9cbe8', '#a3261f', book.colours.ink]) expect(appearanceProblems(appearance({ button }), book), button).toEqual({})
+    expect(colourDifference('#000000', '#ffffff')).toBeCloseTo(1, 5)
+    expect(colourDifference('#eef0ee', '#eef0ee')).toBe(0)
+    // Said beside the page's colour when that is what was changed.
+    expect(Object.keys(appearanceProblems(appearance({ oxford: '#2a2f2d' }), book))).toContain('colours.oxford')
+  })
+
+  it('checks the text and the borders drawn on dark backgrounds and on panels', () => {
+    expect(appearanceProblems(appearance({ 'inv-body': '#3f5f52' }), book)['colours.inv-body']).toMatch(/^Text in the footer and on dark backgrounds is too faint to read/)
+    expect(appearanceProblems(appearance({ 'inv-line': '#1c4a38' }), book)['colours.inv-line']).toMatch(/^Borders of fields in the footer are too faint to see/)
+    expect(appearanceProblems(appearance({ 'oxford-deep': '#7d8581' }), book)['colours.oxford-deep']).toMatch(/^(Text|Secondary text) on (labels and badges|shaded panels) is too faint to read/)
   })
 
   it('reads a colour’s code typed with or without its #', () => {

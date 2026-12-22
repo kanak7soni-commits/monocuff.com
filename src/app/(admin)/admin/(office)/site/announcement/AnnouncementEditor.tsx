@@ -8,9 +8,10 @@ import { formatWeekdayDate } from '@/lib/dates'
 import { announcementStage } from '@/lib/site/announcement'
 import { checkCopy } from '@/lib/site/copy-checks'
 import { announcementFields } from '@/lib/site/copy-fields'
-import { withFacts, type FactOption, type FactValues } from '@/lib/site/facts'
+import { resolveFacts, type FactOption, type FactValues } from '@/lib/site/facts'
 import type { AnnouncementSettings } from '@/lib/site/settings'
 import type { HistoryRow } from '@/lib/site/versions'
+import { withoutWhatsapp } from '@/lib/site/whatsapp'
 import type { SiteResult } from '@/server/admin/site/engine'
 import { FormAlert, useAdminForm } from '@/ui/admin/AdminForm'
 import { CopyNotes } from '@/ui/admin/CopyNotes'
@@ -84,7 +85,11 @@ export function AnnouncementEditor({ value: stored, version, state, facts, paths
   const edited = () => formRef.current?.dispatchEvent(new Event('site-edit', { bubbles: true }))
   const set = (next: Partial<AnnouncementSettings>) => setValue((current) => ({ ...current, ...next }))
 
-  const shown = { text: withFacts(value.text, values), shortText: withFacts(value.shortText || value.text, values), label: value.link.href ? value.link.label : '' }
+  // As the shop shows it: facts filled in, and WhatsApp left out while the shop does not offer it.
+  const words = resolveFacts({ text: value.text, shortText: value.shortText, link: value.link }, values)
+  const bar = facts.some((f) => f.name === 'whatsappHref' && !f.offered) ? withoutWhatsapp(words, values.phoneHref) : words
+  const shown = { text: bar.text, shortText: bar.shortText || bar.text, label: bar.link.href ? bar.link.label : '' }
+  const waiting = Boolean(value.text) && !bar.text
   const days = value.on ? daysLine(value, new Date(now)) : null
 
   return (
@@ -93,7 +98,9 @@ export function AnnouncementEditor({ value: stored, version, state, facts, paths
         <h2 id="announcement-preview" className={styles.previewTitle}>
           Preview
         </h2>
-        {value.on ? (
+        {value.on && waiting ? (
+          <p className={styles.off}>This announcement is about WhatsApp, which the shop does not currently offer. No bar appears above the header.</p>
+        ) : value.on ? (
           <div className={styles.previewGrid}>
             <figure className={styles.previewFigure}>
               <figcaption className={styles.previewCaption}>Tablets and computers</figcaption>

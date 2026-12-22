@@ -6,6 +6,7 @@ import type { HomeDocument, HomeSection } from '@/lib/site/content'
 import { checkCopy } from '@/lib/site/copy-checks'
 import { homeFields } from '@/lib/site/copy-fields'
 import { withFacts, type FactOption, type FactValues } from '@/lib/site/facts'
+import { homeWithDefaults } from '@/lib/site/home-defaults'
 import { homeKey, homeSections, journalBand, NEW_IN_COUNTS, NEW_IN_SHOWN, SECTION_NAMES, type BuiltInSection } from '@/lib/site/home'
 import type { Side } from '@/lib/sides'
 import type { HistoryRow } from '@/lib/site/versions'
@@ -178,7 +179,9 @@ export function HomeEditor(props: HomeEditorProps) {
   const doc = useDocumentState(props.value, props.version)
   const { value, setValue } = doc
   const [intent, setIntent] = useState<DraftIntent | null>(null)
-  const [known, setKnown] = useState<Record<string, PickedProduct>>(props.products)
+  // The products chosen on this visit; the others come with the page, and again after a version is restored or the draft discarded.
+  const [chosen, setChosen] = useState<Record<string, PickedProduct>>({})
+  const known = { ...props.products, ...chosen }
   const form = useAdminForm<SiteResult>(saveDocumentAction, {
     onSuccess: (result) => {
       doc.saved(result)
@@ -194,15 +197,16 @@ export function HomeEditor(props: HomeEditorProps) {
     setValue((current) => ({ ...current, ...next }))
     markEdited(FORM)
   }
-  const remember = (list: readonly PickedProduct[]) => setKnown((current) => ({ ...current, ...Object.fromEntries(list.map((p) => [p.slug, p])) }))
+  const remember = (list: readonly PickedProduct[]) => setChosen((current) => ({ ...current, ...Object.fromEntries(list.map((p) => [p.slug, p])) }))
   const sideName = side === 'men' ? 'men’s' : 'women’s'
-  // Opened through homeWithDefaults, so every section is in the list; a version restored may be older.
+  // Opened and restored through homeWithDefaults, so every section is in the list.
   const sections = homeSections(value.sections)
   const newIn = value.newIn ?? { shown: true }
   const newInPicks = newIn.picks ?? []
   const newInCount = newIn.count ?? NEW_IN_SHOWN
-  // Choosing with nothing chosen yet still shows the picker.
-  const [choosingNewIn, setChoosingNewIn] = useState(newInPicks.length > 0)
+  // Choosing with nothing chosen yet still shows the picker, until the page is saved, restored or its draft discarded.
+  const [choosing, setChoosing] = useState({ at: doc.version, on: newInPicks.length > 0 })
+  const choosingNewIn = newInPicks.length > 0 || (choosing.on && choosing.at === doc.version)
   const linkErrors = (path: string) => ({ label: errors[`${path}.label`], href: errors[`${path}.href`] })
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
@@ -225,7 +229,7 @@ export function HomeEditor(props: HomeEditorProps) {
     switch (section.type) {
       case 'categories':
         return props.categories
-          .filter((c) => !c.hidden && !value.categoryList?.leftOut.includes(c.slug))
+          .filter((c) => !c.hidden && c.products > 0 && !value.categoryList?.leftOut.includes(c.slug))
           .map((c) => c.name)
           .join(', ')
       case 'fabric':
@@ -429,7 +433,7 @@ export function HomeEditor(props: HomeEditorProps) {
                     legend="Products to show"
                     value={choosingNewIn ? 'picked' : 'newest'}
                     onChange={(from) => {
-                      setChoosingNewIn(from === 'picked')
+                      setChoosing({ at: doc.version, on: from === 'picked' })
                       if (from === 'newest') set({ newIn: { ...newIn, picks: [] } })
                     }}
                     options={[
@@ -505,9 +509,7 @@ export function HomeEditor(props: HomeEditorProps) {
                   hidden: { key, version: String(doc.version) },
                   onRestored: (result) => {
                     if (!result.value || !result.version) return
-                    const restored = result.value as HomeDocument
-                    doc.replace(restored, result.version)
-                    setChoosingNewIn(Boolean(restored.newIn?.picks?.length))
+                    doc.replace(homeWithDefaults(result.value as HomeDocument), result.version)
                   },
                 }
           }

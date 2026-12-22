@@ -266,8 +266,14 @@ test('the home page’s sections: hidden, moved, added and removed, and the shop
     if (!(await removeRow.count())) await sections.getByRole('button', { name: /^Row of products/ }).click()
     await removeRow.click()
     await expect(sections.getByRole('button', { name: /^Row of products/ })).toHaveCount(0)
+    // Another section added meanwhile: Undo still puts the removed one back, in its place, and keeps the new one.
+    await page.getByRole('button', { name: 'Add section' }).click()
+    await page.getByRole('button', { name: /^Photograph and text/ }).click()
     await page.getByRole('region', { name: 'Notifications' }).getByRole('button', { name: 'Undo' }).last().click()
     await expect(sections.locator('> li').first().getByRole('button', { name: /^Row of products/ })).toBeVisible()
+    await expect(sections.locator('> li')).toHaveCount(8)
+    await sections.getByRole('button', { name: 'Remove Photograph and text', exact: true }).click()
+    await expect(sections.locator('> li')).toHaveCount(7)
     if (!(await removeRow.count())) await sections.getByRole('button', { name: /^Row of products/ }).click()
     await removeRow.click()
     await publishHome(page)
@@ -304,6 +310,7 @@ test('the first screen closes up on the photograph and the headline, with the ow
     await pickProduct(page, newIn, 'The Pinstripe Shirt')
     await pickProduct(page, newIn, 'The Oxford Shirt')
     await newIn.getByRole('button', { name: 'Move The Oxford Shirt up' }).click()
+    await pickProduct(page, newIn, 'The Denim Shirt')
     await expectNoOverflow(page)
     await publishHome(page)
 
@@ -324,12 +331,73 @@ test('the first screen closes up on the photograph and the headline, with the ow
     const cards = main.getByRole('list', { name: 'Just arrived' }).getByRole('article')
     await expect(cards.first()).toContainText('The Oxford Shirt')
     await expect(cards.nth(1)).toContainText('The Pinstripe Shirt')
-    // The three newest follow; phones keep to full rows of two.
-    await expect(cards.filter({ visible: true })).toHaveCount(shop.viewportSize()!.width < 1080 ? 4 : 5)
-    const tops = await cards.filter({ visible: true }).evaluateAll((all) => new Set(all.map((card) => Math.round(card.getBoundingClientRect().top))).size)
-    expect(tops).toBe(shop.viewportSize()!.width < 768 ? 2 : 1)
-    await expectNoOverflow(shop)
+    // The three newest follow, in full rows: of two on phones, of three on tablets and smaller computers, and all six across from 1280 px.
+    await expect(cards.filter({ visible: true })).toHaveCount(6)
+    const width = shop.viewportSize()!.width
+    for (const [at, rows] of width < 768 ? ([[width, 3]] as const) : ([[800, 2], [1080, 2], [1279, 2], [1280, 1], [width, 1]] as const)) {
+      await shop.setViewportSize({ width: at, height: 900 })
+      const tops = await cards.evaluateAll((all) => new Set(all.map((card) => Math.round(card.getBoundingClientRect().top))).size)
+      expect(tops, `${at} px`).toBe(rows)
+      // No heart over a card's label: each stands beside the other.
+      const covered = await cards.evaluateAll((all) =>
+        all.filter((card) => {
+          const heart = card.querySelector('button')?.getBoundingClientRect()
+          return heart && [...card.querySelectorAll('span')].some((label) => {
+            if (!label.textContent?.trim() || label.closest('button, h3, [class*="price" i]') || label.children.length) return false
+            const box = label.getBoundingClientRect()
+            return box.width > 1 && box.left < heart.right && heart.left < box.right && box.top < heart.bottom && heart.top < box.bottom
+          })
+        }).map((card) => card.textContent),
+      )
+      expect(covered, `${at} px`).toEqual([])
+      await expectNoOverflow(shop)
+    }
     await shop.close()
+  } finally {
+    await restoreStarting(browser, HOME)
+  }
+})
+
+test('a draft discarded and a version restored: New in as each has it, its products by name and price', async ({ page, browser }) => {
+  try {
+    await signIn(page, 'manager', HOME)
+    const newIn = page.getByRole('region', { name: 'New in', exact: true })
+    await newIn.getByText('Choose products').click()
+    await pickProduct(page, newIn, 'The Pinstripe Shirt')
+    await page.getByRole('button', { name: 'Save draft' }).click()
+    await expect(toast(page, 'Home page draft saved. Publish it to update the shop.')).toBeVisible()
+
+    await page.getByRole('button', { name: 'Discard changes' }).click()
+    await page.getByRole('dialog', { name: 'Discard changes?' }).getByRole('button', { name: 'Discard changes' }).click()
+    await expect(page.getByRole('button', { name: 'Discard changes' })).toHaveCount(0)
+    await expect(newIn.getByRole('radio', { name: 'Newest products' })).toBeChecked()
+    await expect(newIn.getByText('The Pinstripe Shirt')).toHaveCount(0)
+
+    // On a new visit the editor knows only the page's own products: those of the version restored come with it.
+    await page.reload()
+    await page.getByRole('listitem').filter({ hasText: /^Version 2/ }).getByRole('button', { name: 'Restore' }).click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Restore version 2' }).click()
+    await expect(toast(page, /version 2 restored as a draft/)).toBeVisible()
+    await expect(newIn.getByRole('radio', { name: 'Choose products' })).toBeChecked()
+    await expect(newIn.getByText('The Pinstripe Shirt').first()).toBeVisible()
+    await expect(newIn.getByText(/^₹/).first()).toBeVisible()
+    await expect(newIn.getByText(/the-pinstripe-shirt|Not visible in the shop|^Free$/)).toHaveCount(0)
+  } finally {
+    await restoreStarting(browser, HOME)
+  }
+})
+
+test('the preview of a draft written before its services could be edited: complete, as its editor shows it', async ({ page, browser }) => {
+  try {
+    // As migration 0018 leaves a draft of an earlier version: Services in two fixed rows, no sections of their own.
+    await db`update site_documents set draft = (published - 'services' - 'making' - 'sections') || jsonb_build_object('heroTitle', 'An earlier caption.', 'services', jsonb_build_object(
+      'title', 'At your service', 'sentence', 'Our team will help you find your size.', 'whatsappLink', 'Chat with us on WhatsApp',
+      'delivery', published->'services'->'rows'->0, 'returns', published->'services'->'rows'->1)) where key = 'home.men'`
+    await signIn(page, 'manager', '/admin/preview/home/men')
+    const main = page.getByRole('main')
+    await expect(main.getByRole('region', { name: 'At your service' }).getByRole('listitem')).toHaveCount(3)
+    await expect(main.getByRole('heading', { level: 2, name: 'Why choose Stitchford' })).toBeVisible()
+    await expect(main.getByRole('heading', { level: 1 })).toHaveText('Shirts for every occasion')
   } finally {
     await restoreStarting(browser, HOME)
   }

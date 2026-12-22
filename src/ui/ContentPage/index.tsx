@@ -2,6 +2,8 @@ import Link from 'next/link'
 import type { ReactNode } from 'react'
 import type { ContentPage as ContentPageData } from '@/content/types'
 import { formatFullDate } from '@/lib/dates'
+import { linksOn } from '@/lib/site/menus'
+import type { LinkShows } from '@/lib/site/settings'
 import type { SizeCharts } from '@/lib/site/size-charts'
 import type { ProductCardData } from '@/server/catalog'
 import { Button } from '@/ui/Button'
@@ -14,7 +16,7 @@ export { ContentBlocks, FigureView, InlineText, shopLabel, slugify, type Content
 export interface SectionNav {
   /** "Customer care", "About", "Legal" */
   title: string
-  links: readonly { label: string; href: string }[]
+  links: readonly { label: string; href: string; show?: LinkShows }[]
 }
 
 /** The first part of an address: "help" for /help/returns, "about" for /about/team and /about. */
@@ -64,14 +66,16 @@ export interface ContentPageProps {
 export function ContentPage({ page, section = null, products, sizeCharts, children }: ContentPageProps) {
   const toc = page.blocks.flatMap((b) => (b.type === 'h2' ? [{ id: b.id, text: b.text }] : []))
   const showToc = toc.length >= 3
-  const sectionLinks = section?.links ?? []
+  // As in the footer, a link may be for computers or for phones only (Site, Menus and footer).
+  const besideLinks = linksOn('computers', section?.links ?? [])
+  const belowLinks = linksOn('phones', section?.links ?? [])
 
-  const sectionList = (
+  const sectionList = (links: SectionNav['links']) => (
     <ul className={styles.sectionList}>
-      {sectionLinks.map((link) => {
+      {links.map((link, index) => {
         const current = link.href === page.href
         return (
-          <li key={link.href}>
+          <li key={`${index}-${link.href}`}>
             <Link href={link.href} aria-current={current ? 'page' : undefined} className={current ? styles.current : undefined}>
               {link.label}
             </Link>
@@ -121,13 +125,13 @@ export function ContentPage({ page, section = null, products, sizeCharts, childr
         ) : null}
       </header>
 
-      <div className={sectionLinks.length || showToc ? styles.layout : `${styles.layout} ${styles.single}`}>
-        {sectionLinks.length || showToc ? (
+      <div className={besideLinks.length || showToc ? styles.layout : `${styles.layout} ${styles.single}`}>
+        {besideLinks.length || showToc ? (
           <div className={styles.rail}>
-            {sectionLinks.length ? (
+            {besideLinks.length ? (
               <nav aria-label={`${section!.title} pages`} className={styles.railGroup}>
                 <p className={styles.railTitle}>{section!.title}</p>
-                {sectionList}
+                {sectionList(besideLinks)}
               </nav>
             ) : null}
             {showToc ? (
@@ -150,10 +154,10 @@ export function ContentPage({ page, section = null, products, sizeCharts, childr
           {children}
         </div>
 
-        {sectionLinks.length ? (
+        {belowLinks.length ? (
           <nav aria-label={`${section!.title} pages`} className={styles.sectionMobile}>
             <h2 className={styles.sectionMobileTitle}>{section!.title}</h2>
-            {sectionList}
+            {sectionList(belowLinks)}
           </nav>
         ) : null}
       </div>

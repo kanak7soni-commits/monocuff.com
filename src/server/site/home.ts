@@ -4,7 +4,7 @@ import { MAKING_BAND, photoCredit, servicesWith } from '@/content/campaign'
 import type { JournalStory } from '@/content/types'
 import type { HomeDocument, HomeItemsSection, HomeMakingBand, HomeSection, HomeServicesBand, HomeWordsSection } from '@/lib/site/content'
 import { factValues } from '@/lib/site/facts'
-import { addressShown, homeSections, introFor, journalBand, NEW_IN_SHOWN, newInItems, primaryLink, secondaryLink, shownPicks, type HomeLink, type ShownAddresses } from '@/lib/site/home'
+import { addressShown, homeSections, introFor, journalBand, linkShown, NEW_IN_SHOWN, newInItems, primaryLink, secondaryLink, shownPicks, type HomeLink, type ShownAddresses } from '@/lib/site/home'
 import { photographCreditLine } from '@/lib/site/media'
 import type { ShopScope, Side } from '@/lib/sides'
 import { store } from '@/theme/store'
@@ -81,8 +81,6 @@ export interface HomePicks {
   sections: ({ type: 'categories' | 'fabric' | 'journal' } | MakingBand | ServicesBand | WordsBand | ItemsRow)[]
 }
 
-const linkIfShown = (link: HomeLink | undefined, addresses: ShownAddresses) => (link && addressShown(link.href, addresses) ? link : null)
-
 const creditOf = async (photo: { src: string } | undefined) => (photo ? photographCredit(photo.src, (await getSettings()).store.name) : null)
 
 /** New in's items as the page shows them: the owner's choice still on the shop, then the newest. */
@@ -101,7 +99,7 @@ async function categoryPicture(feature: HomeDocument['categoryFeature'], side: S
   if (feature.show === 'none') return null
   if (feature.show === 'photo') {
     if (!feature.photo) return null
-    return { photo: feature.photo, caption: feature.caption ?? null, link: linkIfShown(feature.link, addresses), credit: await creditOf(feature.photo) }
+    return { photo: feature.photo, caption: feature.caption ?? null, link: linkShown(feature.link, addresses), credit: await creditOf(feature.photo) }
   }
   if (addresses.products.has(feature.slug)) return { slug: feature.slug, position: feature.position, standIn: false }
   const standIn = await featureStandIn(side, addresses.products, scope)
@@ -109,23 +107,25 @@ async function categoryPicture(feature: HomeDocument['categoryFeature'], side: S
 }
 
 /**
- * A section as the page shows it now, or null while it is hidden or a row of items has none left: the
- * items chosen that are still shown, in their order, or the category's newest.
+ * A section as the page shows it now, or null while it is hidden or has nothing left to show. A row of
+ * items has those chosen that are still shown, in their order, or the category's newest.
  */
 async function sectionShown(section: HomeSection, home: HomeDocument, side: Side, addresses: ShownAddresses, scope: ShopScope): Promise<HomePicks['sections'][number] | null> {
   if (!section.shown) return null
-  const linkShown = (link: HomeLink | undefined) => linkIfShown(link, addresses)
   if (section.type === 'words') {
-    return { ...section, primary: linkShown(section.primary), secondary: linkShown(section.secondary), credit: await creditOf(section.photo) }
+    return { ...section, primary: linkShown(section.primary, addresses), secondary: linkShown(section.secondary, addresses), credit: await creditOf(section.photo) }
   }
   if (section.type === 'making') {
     // A value stored before the section was editable reads as the starting words.
     const making: HomeMakingBand = home.making ?? MAKING_BAND
-    return { type: section.type, ...making, credit: await creditOf(making.photo) }
+    // A title about WhatsApp has no words while the shop does not offer it: the shop's own then stands.
+    return { type: section.type, ...making, title: making.title || MAKING_BAND.title, credit: await creditOf(making.photo) }
   }
   if (section.type === 'services') {
-    const services = home.services ?? servicesWith(factValues(await getSettings()))
-    return { type: section.type, ...services, rows: services.rows.map((row) => (row.href && addressShown(row.href, addresses) ? row : { ...row, href: undefined })) }
+    const starting = servicesWith(factValues(await getSettings()))
+    const services = home.services ?? starting
+    if (!services.rows.length && !services.assistance.shown) return null
+    return { type: section.type, ...services, title: services.title || starting.title, rows: services.rows.map((row) => (row.href && addressShown(row.href, addresses) ? row : { ...row, href: undefined })) }
   }
   if (section.type === 'items') {
     const picked = section.from === 'picked' ? shownPicks(section.products, addresses.products) : []
@@ -135,7 +135,7 @@ async function sectionShown(section: HomeSection, home: HomeDocument, side: Side
         : picked.length
           ? await listProducts({ side, slugs: picked }, scope)
           : []
-    return products.length ? { type: section.type, heading: section.heading, text: section.text, link: linkShown(section.link), products } : null
+    return products.length ? { type: section.type, heading: section.heading, text: section.text, link: linkShown(section.link, addresses), products } : null
   }
   return { type: section.type }
 }

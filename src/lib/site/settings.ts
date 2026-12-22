@@ -211,10 +211,10 @@ const contactFields = z.object({
   }),
 })
 
-/** A toll-free telephone number cannot stand in for the WhatsApp number: a chat opens on a mobile or landline number. */
+/** A toll-free telephone number does not stand in for the WhatsApp number: the shop's chats open with a number its owner has entered for them. */
 export const contactSettingsSchema = contactFields.superRefine((value, ctx) => {
   if (value.whatsapp.on && !value.whatsapp.phone && tollFree(value.clientServices.phone)) {
-    ctx.addIssue({ code: 'custom', path: ['whatsapp', 'phone'], message: 'Enter the WhatsApp number. A toll-free telephone number cannot be used for WhatsApp.' })
+    ctx.addIssue({ code: 'custom', path: ['whatsapp', 'phone'], message: 'The telephone number is toll-free. Please enter the number you use for WhatsApp.' })
   }
 })
 export type ContactSettings = z.output<typeof contactSettingsSchema>

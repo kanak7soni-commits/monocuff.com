@@ -38,6 +38,8 @@ export interface CategoryChoice {
   name: string
   /** Hidden in Catalogue, Categories: the row waits until it is shown. */
   hidden: boolean
+  /** How many of its products are published: a category with none is not listed. */
+  products: number
 }
 
 /** A story the journal section can show: on the journal now. */
@@ -119,7 +121,16 @@ export async function loadHomeEditor(side: Side): Promise<HomeEditorData> {
     journalBandChoices(),
     readStoredSettings(),
     fabricStoryChoices(),
-    db.select({ slug: categories.slug, name: categories.name, hidden: categories.hidden }).from(categories).where(eq(categories.side, 'men')).orderBy(asc(categories.sort), asc(categories.id)),
+    db
+      .select({
+        slug: categories.slug,
+        name: categories.name,
+        hidden: categories.hidden,
+        products: sql<number>`(select count(*)::int from ${products} p where p.category_id = ${categories}.${sql.identifier('id')} and p.status = 'active')`,
+      })
+      .from(categories)
+      .where(eq(categories.side, 'men'))
+      .orderBy(asc(categories.sort), asc(categories.id)),
   ])
   const scope = scopeOf(settings.sides)
   return {
