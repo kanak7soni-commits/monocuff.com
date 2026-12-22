@@ -13,7 +13,7 @@ import { complaintsOf, customerPerson, messagesOf } from '../customer-data'
 import { db } from '../db/client'
 import { cartLines, carts, complaints, orderLines, orders, outbox, productColours, products, refunds, reviews, variants, wishlistItems, type AddressSnapshot } from '../db/schema'
 import { getSettings } from '../site'
-import { getCustomer } from './customers'
+import { getCustomer, notifyRequestsOf } from './customers'
 import { statusChip } from '@/ui/admin/StatusChip'
 
 const day = (at: Date) => formatFullDate(at)
@@ -33,7 +33,7 @@ export async function customerFile(id: string, now: Date = new Date()): Promise<
   const { orderIds, contacts, userId } = person
   // An address somebody else gave too receives what is not theirs: the file does not speak for it.
   const theirEmail = !customer.email || contacts.includes(customer.email)
-  const [settings, placed, lines, paidBack, written, sent, saved, bag, raised] = await Promise.all([
+  const [settings, placed, lines, paidBack, written, sent, saved, bag, notify, raised] = await Promise.all([
     getSettings(),
     orderIds.length ? db.select().from(orders).where(inArray(orders.id, orderIds)).orderBy(desc(orders.createdAt)) : [],
     orderIds.length ? db.select().from(orderLines).where(inArray(orderLines.orderId, orderIds)).orderBy(orderLines.id) : [],
@@ -51,6 +51,8 @@ export async function customerFile(id: string, now: Date = new Date()): Promise<
           .innerJoin(productColours, eq(productColours.id, variants.colourId))
           .where(eq(carts.userId, userId))
       : [],
+    // Those left with a number or address they had before too, as they are erased with the account.
+    notifyRequestsOf(contacts),
     db.select().from(complaints).where(complaintsOf(person)).orderBy(desc(complaints.receivedAt)),
   ])
   const numberOf = new Map(placed.map((o) => [o.id, o.number]))
@@ -97,7 +99,7 @@ export async function customerFile(id: string, now: Date = new Date()): Promise<
     { title: 'Reviews', head: ['Product', 'Rating', 'Review', 'Signed'], rows: written.map(({ review: r, product }) => [product, `${r.rating} of 5`, [r.title, r.body].filter(Boolean).join('\n'), `${r.name}, ${r.city}`]), empty: 'None.' },
     { title: 'Wishlist', head: ['Product', 'Added'], rows: saved.map((w) => [w.size ? variantTitle(w.name, w.size, null) : w.name, day(w.at)]), empty: 'Empty.' },
     { title: 'Bag', head: ['Product', 'Quantity', 'Added'], rows: bag.map((b) => [variantTitle(b.name, b.size, b.colour), String(b.quantity), day(b.at)]), empty: 'Empty.' },
-    { title: 'Notify me requests', head: ['Product', 'Requested'], rows: customer.notify.filter((n) => contacts.includes(n.contact)).map((n) => [n.item, day(n.createdAt)]), empty: 'None.' },
+    { title: 'Notify me requests', head: ['Product', 'Requested'], rows: notify.map((n) => [n.item, day(n.createdAt)]), empty: 'None.' },
     { title: 'Complaints', head: ['Reference', 'Received', 'Complaint', 'Answer'], rows: raised.map((c) => [c.number, day(c.receivedAt), c.words, c.answer ?? 'Not yet answered']), empty: 'None.' },
     {
       title: 'Messages',
