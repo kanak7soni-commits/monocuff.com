@@ -7,7 +7,6 @@
 
 /* Below a list of orders: a quiet offer, set apart by a hairline. */
 .quiet {
-  margin-top: var(--s-7);
   padding-top: var(--s-5);
   border-top: 1px solid var(--hairline);
 }
@@ -45,7 +44,7 @@
 
 /* The button stands beside the field, below its label. */
 .form > button {
-  margin-top: calc(var(--fs-ui) * 1.5 + var(--s-2));
+  margin-top: calc(var(--fs-ui) * 1.4 + 6px);
 }
 
 @media (max-width: 767.98px) {

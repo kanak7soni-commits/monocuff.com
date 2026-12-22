@@ -234,7 +234,7 @@ export function PaymentOptions({
         }
       >
         <p className={styles.note}>
-          Please keep <Price amount={(codTotals ?? totals).total} size="sm" className={styles.inlinePrice} /> ready for the courier.
+          Please keep <Price amount={(codTotals ?? totals).total} size="sm" className={styles.inlinePrice} /> ready for the courier.{' '}
           {rules.codCheck === 'none' ? 'Your order will be confirmed as soon as you place it.' : COD_CHECK_NOTE}
         </p>
       </RadioCard>

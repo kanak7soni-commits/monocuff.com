@@ -390,12 +390,23 @@
     break-inside: avoid;
   }
 
+  /* Close enough together that an order of a few items keeps to one page. */
+  .foot:has(+ .signature) {
+    padding-bottom: 3mm;
+  }
+
   .signature {
     width: 70mm;
     padding-inline: 0;
+    padding-bottom: 3mm;
   }
 
   .signHere {
-    margin-top: 14mm;
+    margin-top: 11mm;
+  }
+
+  .footer {
+    padding-top: 3mm;
+    padding-bottom: 0;
   }
 }
