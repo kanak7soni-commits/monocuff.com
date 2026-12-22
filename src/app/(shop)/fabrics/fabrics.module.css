@@ -220,7 +220,7 @@
 }
 
 /* "Load more" ends a collection's page; here the next section keeps its own distance. */
-.more > * {
+.more > div {
   padding-bottom: 0;
 }
 
