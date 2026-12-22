@@ -533,16 +533,24 @@ export const discounts = pgTable(
     /** What the customer enters, in capitals and figures; null for an offer, which applies by itself. */
     code: text('code').unique(),
     rule: jsonb('rule').$type<DiscountRule>().notNull(),
-    /** What its label calls the items it covers, a plural inside a sentence: "shirts", "linen shirts". */
+    /** What its label calls the items it covers, a plural inside a sentence, as staff typed it ("festive shirts"); blank follows what it covers (`goodsWord`, src/lib/discounts.ts). */
     goods: text('goods').notNull(),
     minimumGoods: integer('minimum_goods').notNull().default(0),
     firstOrderOnly: boolean('first_order_only').notNull().default(false),
+    /** For orders paid online: it does not apply to cash on delivery. */
+    onlineOnly: boolean('online_only').notNull().default(false),
     /** The most orders that can use a code, in all and for one customer; null for no limit. */
     totalLimit: integer('total_limit'),
     customerLimit: integer('customer_limit'),
-    /** The categories it covers; empty: every category. */
+    /** The categories it covers; empty: every category, unless it covers a collection or chosen products. */
     categoryIds: integer('category_ids').array().notNull().default([]),
+    /** The hand-picked collection it covers, whose products are read with it. A collection cannot be removed while a discount covers it. */
+    collectionId: integer('collection_id').references(() => collections.id, { onDelete: 'restrict' }),
+    /** The products it covers, chosen one by one; null: it covers categories or a collection. One removed or archived since is passed over. */
+    productIds: integer('product_ids').array(),
     includesSale: boolean('includes_sale').notNull().default(false),
+    /** A code listed in the shop while it can be used: on the pages of the products it covers, and in the bag. */
+    shown: boolean('shown').notNull().default(false),
     startsAt: timestamp('starts_at', { withTimezone: true }),
     /** The moment it stops: midnight after its last day, for one that ends with a day. */
     endsAt: timestamp('ends_at', { withTimezone: true }),
@@ -561,6 +569,9 @@ export const discounts = pgTable(
     check('discounts_limits_positive', sql`(${t.totalLimit} is null or ${t.totalLimit} > 0) and (${t.customerLimit} is null or ${t.customerLimit} > 0)`),
     // Who and how often are asked of a code only: an offer applies to every bag that meets its terms.
     check('discounts_limits_on_codes', sql`${t.kind} = 'code' or (${t.totalLimit} is null and ${t.customerLimit} is null and not ${t.firstOrderOnly})`),
+    // An offer is always shown: only a code is shown or kept to those who are given it.
+    check('discounts_shown_codes', sql`${t.kind} = 'code' or not ${t.shown}`),
+    check('discounts_covers_one_way', sql`(cardinality(${t.categoryIds}) > 0)::int + (${t.collectionId} is not null)::int + (${t.productIds} is not null)::int <= 1`),
   ],
 )
 
@@ -740,6 +751,10 @@ export const orders = pgTable(
     discountId: integer('discount_id').references(() => discounts.id, { onDelete: 'set null' }),
     discountCode: text('discount_code'),
     discountLabel: text('discount_label'),
+    /** What standard delivery would have cost, when the discount made it free (`delivery_fee` is what was charged: 0). Kept for what the discount gave in all. */
+    deliveryDiscount: integer('delivery_discount').notNull().default(0),
+    /** The discount was for paying online: paid in cash on delivery after all, the order is worked out again without it. */
+    discountOnlineOnly: boolean('discount_online_only').notNull().default(false),
     taxTotal: integer('tax_total').notNull(),
     cgst: integer('cgst').notNull().default(0),
     sgst: integer('sgst').notNull().default(0),
@@ -804,6 +819,7 @@ export const orders = pgTable(
     index('orders_discount_idx').on(t.discountId).where(sql`${t.discountId} is not null`),
     index('orders_replaces_idx').on(t.replacesOrderId).where(sql`${t.replacesOrderId} is not null`),
     check('orders_discount_within_goods', sql`${t.discount} >= 0 and ${t.discount} <= ${t.subtotal}`),
+    check('orders_delivery_discount_not_negative', sql`${t.deliveryDiscount} >= 0`),
   ],
 )
 

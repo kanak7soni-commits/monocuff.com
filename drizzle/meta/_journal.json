@@ -253,6 +253,13 @@
       "when": 1797956196223,
       "tag": "0035_orders_email_lower",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1797959819091,
+      "tag": "0036_discounts",
+      "breakpoints": true
     }
   ]
 }

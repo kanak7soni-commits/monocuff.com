@@ -8,9 +8,10 @@
  *   goods (the lines at their prices) less the discount = the goods after discount. An order gets one
  *     discount (src/lib/discounts.ts decides which), shared between its lines and their units in
  *     whole paise; each unit's GST is worked out on what it costs after its share;
- *   delivery: standard is free when the goods after discount reach the free-delivery threshold and
- *     costs the standard fee below it (the remote fee at a remote PIN code, when there is one);
- *     express costs the express fee, or nothing from its own threshold;
+ *   delivery: standard is free when the goods after discount reach the free-delivery threshold, or
+ *     when the discount is free delivery, and costs the standard fee otherwise (the remote fee at a
+ *     remote PIN code, when there is one); express costs the express fee, or nothing from its own
+ *     threshold;
  *   the cash on delivery fee, only when the payment method is cash on delivery;
  *   total = goods after discount + delivery fee + cash on delivery fee.
  *
@@ -76,6 +77,8 @@ export interface Totals {
   delivery: DeliveryMethod
   /** GST inclusive: 0 when standard delivery is free. */
   deliveryFee: Paise
+  /** The standard delivery fee the discount took away (free delivery), inside no other figure here; 0 otherwise. */
+  deliveryDiscount: Paise
   /** GST inclusive: only when the payment method is cash on delivery. */
   codFee: Paise
   /** The GST rate of both fees: the highest among the lines (0 with no lines). */
@@ -105,6 +108,8 @@ export interface TotalsOptions {
   remote?: boolean
   /** The way to pay, once chosen: cash on delivery adds its fee. */
   payment?: PaymentMethod | null
+  /** The order's discount is free delivery: standard delivery costs nothing. */
+  freeDelivery?: boolean
   /** The state the goods go to: CGST + SGST within the seller's state, IGST elsewhere. */
   placeOfSupplyStateCode?: string
   /** The moment the order is placed, which decides the GST rates on clothing; now when left out. */
@@ -161,7 +166,9 @@ export function totals(lines: readonly PricedLineInput[], rules: PricingRules, o
   const discount = priced.reduce((t, l) => t + l.discount, 0)
   const goods = subtotal - discount
   const delivery = options.delivery ?? 'standard'
-  const deliveryFee = itemCount > 0 ? deliveryFeeFor(delivery, goods, rules, options.remote) : 0
+  const charged = itemCount > 0 ? deliveryFeeFor(delivery, goods, rules, options.remote) : 0
+  const deliveryDiscount = options.freeDelivery && delivery === 'standard' ? charged : 0
+  const deliveryFee = charged - deliveryDiscount
   const codFee = itemCount > 0 && options.payment === 'cod' ? rules.codFee : 0
   const rate = feeGstRate(priced)
   const deliveryFeeTax = feeBreakdown(deliveryFee, rate).tax
@@ -177,6 +184,7 @@ export function totals(lines: readonly PricedLineInput[], rules: PricingRules, o
     goods,
     delivery,
     deliveryFee,
+    deliveryDiscount,
     codFee,
     feeGstRate: rate,
     deliveryFeeTax,

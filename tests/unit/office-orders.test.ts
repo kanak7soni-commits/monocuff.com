@@ -18,10 +18,10 @@ import { STARTING_RULES } from '@/lib/shop-rules'
 const FIVE: GstRule = { kind: 'fixed', ratePercent: 5 }
 const rules = { ...STARTING_RULES, freeDeliveryFrom: 199_900, standardFee: 7_900, remoteFee: null, codFee: 4_900, codMaxOrder: 500_000, codMinOrder: 0, maxPerItem: 5, maxItems: 10, minOrder: 0 }
 const now = new Date('2026-10-28T10:00:00+05:30')
-const shirt = (variantId: number, unitPrice: number, quantity = 1): NewOrderLine => ({ variantId, unitPrice, quantity, gstRule: FIVE, categoryId: 1, onSale: false })
+const shirt = (variantId: number, unitPrice: number, quantity = 1): NewOrderLine => ({ variantId, unitPrice, quantity, gstRule: FIVE, productId: variantId, categoryId: 1, onSale: false })
 const choices = (over: Partial<NewOrderChoices> = {}): NewOrderChoices => ({ source: 'phone', delivery: 'standard', handedOver: false, waiveFees: false, payment: 'cod', amountOff: null, ...over })
 const shop = (offers: Discount[] = []) => ({ rules, offers, remote: false, stateCode: '29', now })
-const twoFor1799: Discount = { id: 7, kind: 'offer', code: null, rule: { type: 'bundle', quantity: 2, price: 179_900 }, goods: 'shirts', minimumGoods: 0, firstOrderOnly: false, categoryIds: [], includesSale: true, startsAt: null, endsAt: null }
+const twoFor1799: Discount = { id: 7, kind: 'offer', code: null, rule: { type: 'bundle', quantity: 2, price: 179_900 }, goods: 'shirts', minimumGoods: 0, firstOrderOnly: false, onlineOnly: false, categoryIds: [], productIds: null, includesSale: true, startsAt: null, endsAt: null }
 
 describe('an order taken in the office', () => {
   it('adds up as checkout does: the goods, both fees and the GST by the state it goes to', () => {
@@ -42,6 +42,23 @@ describe('an order taken in the office', () => {
     expect(off.totals.goods).toBe(159_800)
     // Never below ₹0.
     expect(newOrderFigures(lines, choices({ amountOff: 9_999_900, waiveFees: true }), shop()).totals.total).toBe(0)
+  })
+
+  it('gives an offer of free delivery, which takes nothing off the goods', () => {
+    const freeDelivery: Discount = { ...twoFor1799, id: 8, rule: { type: 'delivery' }, goods: 'items' }
+    const { discount, totals: t } = newOrderFigures([shirt(1, 99_900)], choices(), shop([freeDelivery]))
+    expect(discount).toMatchObject({ id: 8, label: 'Free delivery', amount: 0 })
+    expect(t).toMatchObject({ discount: 0, deliveryFee: 0, deliveryDiscount: 7_900, codFee: 4_900, total: 104_800 })
+    // With no fee to charge there is none to take off, and the next best offer applies.
+    expect(newOrderFigures([shirt(1, 99_900)], choices({ waiveFees: true }), shop([freeDelivery])).discount).toBeNull()
+  })
+
+  it('gives an offer for paying online to an order paid by UPI or bank transfer, not in cash', () => {
+    const online: Discount = { ...twoFor1799, id: 9, rule: { type: 'percent', percent: 5, cap: null }, onlineOnly: true }
+    const paid = (payment: NewOrderChoices['payment']) => newOrderFigures([shirt(1, 100_000)], choices({ payment }), shop([online])).discount
+    expect(paid('upi')).toMatchObject({ id: 9, amount: 5_000, onlineOnly: true })
+    expect(paid('cod')).toBeNull()
+    expect(paid('cash')).toBeNull()
   })
 
   it('charges no fee when they are waived or the items are handed over, and nothing at all for a replacement', () => {

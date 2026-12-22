@@ -154,7 +154,7 @@ const newOrderSchema = z
 /** What the form is told: the order's number, or the items as they are now when a price or the stock changed. */
 export type NewOrderResult = AdminResult<{ number?: string }> & { items?: OfficeItem[] }
 
-const toLine = (item: OfficeItem, quantity: number): NewOrderLine => ({ variantId: item.variantId, unitPrice: item.price, quantity, gstRule: item.gstRule, categoryId: item.categoryId, onSale: item.onSale })
+const toLine = (item: OfficeItem, quantity: number): NewOrderLine => ({ variantId: item.variantId, unitPrice: item.price, quantity, gstRule: item.gstRule, productId: item.productId, categoryId: item.categoryId, onSale: item.onSale })
 
 /** Take an order in the office, or send a replacement for one. Needs orders.edit (owners and managers). */
 export async function createOrder(actor: Actor, raw: unknown, now = new Date()): Promise<NewOrderResult> {
@@ -258,6 +258,8 @@ export async function createOrder(actor: Actor, raw: unknown, now = new Date()):
         discount: t.discount,
         discountId: figures.discount?.id ?? null,
         discountLabel: figures.discount?.label ?? null,
+        deliveryDiscount: t.deliveryDiscount,
+        discountOnlineOnly: figures.discount?.onlineOnly ?? false,
         discountReason: amountOff === null ? null : input.discountReason,
         taxTotal: t.tax,
         cgst: t.split!.cgst,
@@ -359,7 +361,7 @@ export async function createOrder(actor: Actor, raw: unknown, now = new Date()):
           ...to,
           name: shipping.fullName,
           total: t.total,
-          discount: figures.discount,
+          discount: figures.discount?.amount ? figures.discount : null,
           deliveryFee: t.deliveryFee,
           codFee: t.codFee,
           arrives: arrivalLabel(arrives),

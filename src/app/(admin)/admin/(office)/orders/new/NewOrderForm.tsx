@@ -85,7 +85,7 @@ export function NewOrderForm({ rules, offers, toMobile, whatsapp, first, refused
   const paidBy = payment === 'cod' && !cod ? 'cash' : payment
   const express = place?.express
   const choices: NewOrderChoices = { source, delivery: express && delivery === 'express' ? 'express' : 'standard', handedOver, waiveFees, payment: paidBy, amountOff: amountOff.trim() ? (parseRupees(amountOff) ?? 0) : null }
-  const priced = lines.map(({ item, quantity }) => ({ variantId: item.variantId, unitPrice: item.price, quantity, gstRule: item.gstRule, categoryId: item.categoryId, onSale: item.onSale }))
+  const priced = lines.map(({ item, quantity }) => ({ variantId: item.variantId, unitPrice: item.price, quantity, gstRule: item.gstRule, productId: item.productId, categoryId: item.categoryId, onSale: item.onSale }))
   // Seen once per page: an offer that starts or ends while the form is open is told by the server.
   const [now] = useState(() => new Date())
   const figures = newOrderFigures(priced, choices, { rules, offers, remote: Boolean(place?.remote) && !handedOver, stateCode: place?.stateCode, now })
@@ -283,7 +283,7 @@ export function NewOrderForm({ rules, offers, toMobile, whatsapp, first, refused
               <Price amount={t.subtotal} />
             </dd>
           </div>
-          {figures.discount ? (
+          {figures.discount?.amount ? (
             <div>
               <dt>
                 <Typeset text={figures.discount.label} />
@@ -293,7 +293,14 @@ export function NewOrderForm({ rules, offers, toMobile, whatsapp, first, refused
           ) : null}
           {handedOver ? null : (
             <div>
-              <dt>{t.delivery === 'express' ? 'Express delivery' : 'Delivery'}</dt>
+              <dt>
+                {t.delivery === 'express' ? 'Express delivery' : 'Delivery'}
+                {figures.discount && t.deliveryDiscount ? (
+                  <span className={styles.why}>
+                    <Typeset text={figures.discount.label} />
+                  </span>
+                ) : null}
+              </dt>
               <dd>{t.deliveryFee ? <Price amount={t.deliveryFee} /> : 'Free'}</dd>
             </div>
           )}

@@ -1,7 +1,8 @@
 import 'server-only'
 
 import { and, asc, eq, inArray, sql } from 'drizzle-orm'
-import { codeProblem, discountRowLabel, nextOffer, normaliseCode, type CodeOutcome, type DiscountLine } from '@/lib/discounts'
+import { bagFigures, type BagFigures, type BagPricingLine, type DiscountWords } from '@/lib/bag-pricing'
+import { codeProblem, normaliseCode } from '@/lib/discounts'
 import { totals, type Totals } from '@/lib/pricing'
 import { itemsLimit, overLimits, perItemLimit } from '@/lib/order-limits'
 import { itemReturns } from '@/lib/return-terms'
@@ -14,7 +15,7 @@ import { asSizeSystem } from '@/lib/sizes'
 import { sellableWhere } from './catalog'
 import { db, type Tx } from './db/client'
 import { cartLines, carts, categories, productColours, productImages, products, variants } from './db/schema'
-import { discountFor, getOffers, standingOf } from './discounts'
+import { discountChoices, shownCodes, standingOf } from './discounts'
 import { variantOffered } from './off-shop'
 import { settleSales } from './sale-dates'
 import { getViewer, requireViewer, type Viewer } from './session'
@@ -52,14 +53,12 @@ export interface CartLineView {
   exchangeOnly?: boolean
 }
 
-/** The discount on a bag: what its row says ("Any 2 shirts for ₹1,799", "Code WELCOME10") and what it takes off. */
-export interface CartDiscount {
-  code: string | null
-  label: string
-  amount: Paise
+/** What the bag comes to, and what is said of its discount (STITCHFORD.md §6), which is already inside the totals. */
+export interface CartFigures extends DiscountWords {
+  totals: Totals
 }
 
-export interface CartView {
+export interface CartView extends CartFigures {
   id: string | null
   /** The lines that can be ordered: counted, priced and charged. */
   lines: CartLineView[]
@@ -70,15 +69,8 @@ export interface CartView {
    * among `lines`, as it always did, and checkout refuses it.)
    */
   unavailable: CartLineView[]
-  totals: Totals
-  /** The one discount that applies (STITCHFORD.md §6), already inside `totals`; null when none does. */
-  discount: CartDiscount | null
-  /** The code entered and what became of it; null when the bag holds none. */
-  code: CodeOutcome | null
-  /** "Add 1 more to get any 2 shirts for ₹1,799." while one or two more items would save more. */
-  nextOffer: string | null
-  /** The totals at a remote PIN code, when delivery there has a fee of its own; null when they are the same. */
-  remoteTotals: Totals | null
+  /** The same at a remote PIN code, when delivery there has a fee of its own; null when it has none. */
+  remote: CartFigures | null
   /** What must change before this bag can be ordered (src/lib/order-limits.ts), or null. */
   refusal: string | null
 }
@@ -92,8 +84,9 @@ function emptyView(rules: ShopRules): CartView {
     totals: totals([], rules),
     discount: null,
     code: null,
+    codes: [],
     nextOffer: null,
-    remoteTotals: null,
+    remote: null,
     refusal: null,
   }
 }
@@ -203,26 +196,24 @@ async function loadCart(cart: typeof carts.$inferSelect, viewer: Viewer, rules: 
   // The one discount the bag gets now, and each line's share of it. The mobile number is not known
   // here: a code that is not for this customer after all is refused when the order is placed.
   const now = new Date()
-  const discountLines = ordered.map((r): DiscountLine => ({ key: r.line.id, unitPrice: r.product.price, quantity: r.line.quantity, categoryId: r.product.categoryId, onSale: r.product.priorPrice !== null }))
-  const [{ applied, code }, offers] = await Promise.all([discountFor(discountLines, cart.discountCode, { ...viewer, mobile: null }, now), getOffers()])
-  const shareOf = (lineId: number) => applied?.byLine.get(lineId) ?? 0
-  const lines = views.filter((_, i) => sellable[i]).map((view) => ({ ...view, discount: shareOf(view.id) }))
-  const pricedInput = ordered.map((r) => ({ unitPrice: r.product.price, quantity: r.line.quantity, gstRule: r.product.gstRule, discount: shareOf(r.line.id) }))
-  const priced = totals(pricedInput, rules)
-  const remote = rules.remoteFee === null ? null : totals(pricedInput, rules, { remote: true })
+  const customer = { ...viewer, mobile: null }
+  const [choices, shown] = await Promise.all([discountChoices(cart.discountCode, customer), shownCodes(customer, now)])
+  const pricing = ordered.map(({ line, product }): BagPricingLine => ({ key: line.id, unitPrice: product.price, quantity: line.quantity, productId: product.id, categoryId: product.categoryId, onSale: product.priorPrice !== null, gstRule: product.gstRule }))
+  const priced = (remote: boolean) => bagFigures(pricing, { ...choices, shown }, rules, { remote, now })
+  const figures = priced(false)
+  const lines = views.filter((_, i) => sellable[i]).map((view) => ({ ...view, discount: figures.shares.get(view.id) ?? 0 }))
   return {
     id: cart.id,
     lines,
     unavailable,
-    totals: priced,
-    remoteTotals: remote && remote.deliveryFee !== priced.deliveryFee ? remote : null,
+    ...asShown(figures),
+    remote: rules.remoteFee === null ? null : asShown(priced(true)),
     // The smallest order counts the items at their prices: a discount never takes a bag below it.
-    refusal: lines.length ? overLimits({ lines, goods: priced.subtotal }, rules) : null,
-    discount: applied ? { code: applied.code, label: discountRowLabel(applied), amount: applied.amount } : null,
-    code,
-    nextOffer: nextOffer(offers, discountLines, now, applied?.amount),
+    refusal: lines.length ? overLimits({ lines, goods: figures.totals.subtotal }, rules) : null,
   }
 }
+
+const asShown = ({ totals, discount, code, codes, nextOffer }: BagFigures): CartFigures => ({ totals, discount, code, codes, nextOffer })
 
 export type BagResult = { ok: true; cart: CartView } | { ok: false; message: string }
 

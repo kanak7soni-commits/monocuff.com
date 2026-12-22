@@ -44,6 +44,11 @@ export function itemWord(own: string | undefined, category: { slug: string; item
   return own || category.itemName || garmentWord(category.slug, sizeSystem)
 }
 
+/** Whether an item is a shirt by its `itemWord`: "Shirt" and "Linen shirt" are, "T-shirt" and "Kurta" are not. */
+export function isShirt(word: string): boolean {
+  return /(^|\s)shirt$/i.test(word.trim())
+}
+
 export interface Crumb {
   label: string
   href?: string

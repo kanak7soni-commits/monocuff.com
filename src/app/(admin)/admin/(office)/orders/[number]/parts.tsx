@@ -8,6 +8,7 @@ import { countLabel, formatStamp } from '@/lib/admin-format'
 import { templateLabel, CHANNEL_LABELS, recipientLabel } from '@/lib/admin-messages'
 import { REFUND_REASONS, auditDetail, canCancelOrder, inSentence, nextOrderStep, refundReasonLabel } from '@/lib/admin-orders'
 import { OWN_DELIVERY } from '@/lib/courier'
+import { shownCodeLine } from '@/lib/discounts'
 import { isInterState, orderSeller } from '@/lib/invoice'
 import { formatINR } from '@/lib/money'
 import { collectedPhrase, handedOverAtStall, isReplacement } from '@/lib/office-orders'
@@ -147,6 +148,11 @@ export async function ItemsSection({ detail, role }: { detail: OrderDetail; role
           <dd>
             {order.deliveryFee ? <Amount value={order.deliveryFee} /> : <span className="price">Free</span>}
             {order.deliveryFee ? <FeeGst tax={order.deliveryFeeTax} rate={order.feeGstRate} /> : null}
+            {order.deliveryDiscount && order.discountLabel ? (
+              <span className={styles.muted}>
+                <Typeset text={order.discountCode ? shownCodeLine({ code: order.discountCode, label: order.discountLabel }) : order.discountLabel} />
+              </span>
+            ) : null}
           </dd>
         </div>
         {order.codFee ? (

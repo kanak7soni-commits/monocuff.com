@@ -80,6 +80,17 @@
   color: var(--ink-muted);
 }
 
+/* The codes shown in the shop that suit the bag, each under a hairline. */
+.codes {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.codes > li {
+  border-top: 1px solid var(--hairline);
+}
+
 .error {
   display: flex;
   gap: 6px;

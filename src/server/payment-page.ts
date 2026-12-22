@@ -1,6 +1,5 @@
 import 'server-only'
 
-import { orderSeller } from '@/lib/invoice'
 import type { Paise } from '@/lib/money'
 import {
   arrivalLabel,
@@ -9,7 +8,6 @@ import {
   type OrderSummaryRow,
   orderSummaryRows,
   orderTotals,
-  paidInCash,
   paymentMethodDetail,
 } from '@/lib/order-summary'
 import { codAtPin, isPayMethod, withoutCash, type PayMethod } from '@/lib/pay-methods'
@@ -20,6 +18,7 @@ import { shopRules, type ShopRules } from '@/lib/shop-rules'
 import { derivedSettings } from '@/lib/site/settings'
 import type { ShopStatus } from '@/lib/site/shop-status'
 import { codBlocked } from './cod-blocks'
+import { orderInCash } from './order-in-cash'
 import { getPaymentForViewer, paymentProvider } from './orders'
 import { readShopStatus } from './shop-status'
 import { getSettings } from './site'
@@ -56,9 +55,12 @@ export interface PaymentPageView {
   payee: string
   /** The ways to pay and their limits now (Settings, Policies), for choosing another payment method. */
   rules: Pick<ShopRules, 'payMethods' | 'upiMaxPerTransaction' | 'codMaxOrder' | 'codMinOrder' | 'codFee'>
-  /** Whether cash on delivery is available at the order's PIN code, and the order's totals if it is paid that way (with its fee). */
+  /** Whether cash on delivery is available at the order's PIN code, and the order's totals if it is paid that way (with its fee, and without a discount for paying online). */
   codAtPin: boolean
   codTotals: Totals
+  /** What the discount's row says then (null without one), and the sentence that a discount for paying online leaves the order (null otherwise). */
+  codDiscountLabel: string | null
+  codLeavesOut: string | null
   /** Why the shop is not taking orders (Settings, Shop status), or null: this payment may finish, but no other is started. */
   notTaking: ShopStatus | null
   /** "Need help?": customer care on WhatsApp (null while it is not offered) and by telephone. */
@@ -110,7 +112,7 @@ export async function getPaymentPage(paymentId: string, now = new Date()): Promi
     qr = { path: qrSvgPath(code), viewBox: code.size + 8, payload }
   }
 
-  const onlineTotals = orderTotals(order, rules)
+  const inCash = await orderInCash(order, rules, now)
   const arrives = arrivalLabel(order.estimatedDelivery)
   return {
     paymentId: payment.id,
@@ -136,7 +138,9 @@ export async function getPaymentPage(paymentId: string, now = new Date()): Promi
       codFee: rules.codFee,
     },
     codAtPin: codAtPin(order.shippingAddress.pin, rules.codExcludedPins),
-    codTotals: paidInCash(onlineTotals, { ...rules, sellerStateCode: orderSeller(order).stateCode }, order.placeOfSupply),
+    codTotals: inCash.totals,
+    codDiscountLabel: inCash.discountLabel,
+    codLeavesOut: inCash.leftOut,
     notTaking: shop.mode === 'open' ? null : shop,
     help: { whatsappHref, phone: settings.contact.clientServices.phone, phoneHref },
     refundWindow: settings.policies.promises.refundWindow,
@@ -152,7 +156,7 @@ export async function getPaymentPage(paymentId: string, now = new Date()): Promi
       arrives,
       deliveryLabel: deliveryRowLabel(order.deliveryMethod, arrives),
       lines: orderSummaryRows(order.lines, { link: false }),
-      totals: onlineTotals,
+      totals: orderTotals(order, rules),
       discountLabel: orderDiscountLabel(order),
     },
   }

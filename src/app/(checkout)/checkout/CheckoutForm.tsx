@@ -224,9 +224,11 @@ export function CheckoutForm({
   const priced = deliveryMethod === 'express' && expressTotals ? expressTotals : standardTotals
   const cashAtPin = codAtPin(address.pin, rules.codExcludedPins)
   // Null when the order can use none of the methods offered: the page says so in place of the button.
-  const method = effectiveMethod(payment, usableMethods(rules, priced.online, cashAtPin))
-  // Cash on delivery adds its fee; every other payment method is the order without it.
-  const totals = method === 'cod' ? priced.cod : priced.online
+  const method = effectiveMethod(payment, usableMethods(rules, { upiAvailable: priced.online.upiAvailable, codAvailable: priced.cod.codAvailable }, cashAtPin))
+  // Cash on delivery adds its fee and leaves out a discount for paying online; every other payment method is the order without the one and with the other.
+  const paid = method === 'cod' ? 'cod' : 'online'
+  const totals = priced[paid]
+  const told = priced.words[paid]
   const arrives = deliveryMethod === 'express' ? pinInfo?.express?.arrives : pinInfo?.standardArrives
   const arrivesDay = deliveryMethod === 'express' ? pinInfo?.express?.day : pinInfo?.standardDay
   const deliveryLabel = arrives ? deliveryRowLabel(deliveryMethod, arrives) : deliveryMethod === 'express' ? 'Express delivery' : 'Delivery'
@@ -383,11 +385,11 @@ export function CheckoutForm({
       id={id}
       lines={cart.lines}
       totals={totals}
-      discountLabel={cart.discount?.label}
+      discountLabel={told.discount?.label}
       deliveryLabel={deliveryLabel}
       freeDeliveryProgress
-      offerProgress={cart.nextOffer}
-      footer={<DiscountCode id={id} code={cart.code} />}
+      offerProgress={told.nextOffer}
+      footer={<DiscountCode id={id} code={told.code} codes={told.codes} />}
     />
   )
 
@@ -628,7 +630,7 @@ export function CheckoutForm({
                   onChange={() => setDeliveryChoice('standard')}
                   title="Standard delivery"
                   description={pinInfo?.standardArrives ? `Arrives ${pinInfo.standardArrives}` : pinInfo?.notServed ? 'Not available for this PIN code' : 'Enter your PIN code to see the delivery date'}
-                  aside={<Price amount={standardTotals.online.deliveryFee} />}
+                  aside={<Price amount={standardTotals[paid].deliveryFee} />}
                 />
                 {pinInfo?.express && expressTotals ? (
                   <RadioCard
@@ -639,7 +641,7 @@ export function CheckoutForm({
                     onChange={() => setDeliveryChoice('express')}
                     title="Express delivery"
                     description={expressDescription(pinInfo.express, now, rules.expressCutoffHour)}
-                    aside={<Price amount={expressTotals.online.deliveryFee} />}
+                    aside={<Price amount={expressTotals[paid].deliveryFee} />}
                   />
                 ) : null}
               </RadioCardGroup>
@@ -661,6 +663,7 @@ export function CheckoutForm({
                 }}
                 totals={priced.online}
                 codTotals={priced.cod}
+                codLeavesOut={priced.leftOutInCash}
                 codAtPin={cashAtPin}
                 netbankingBanks={netbankingBanks}
                 errors={errors}

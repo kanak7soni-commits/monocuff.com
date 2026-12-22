@@ -4,11 +4,13 @@
  * the same functions as checkout: pricing.ts, discounts.ts and gst.ts. Pure.
  */
 
-import { bestOffer, share, type Discount } from './discounts'
+import { priceBag } from './bag-pricing'
+import { share, type Discount } from './discounts'
 import type { GstRule } from './gst'
 import { formatINR, type Paise } from './money'
 import { isReplacement, STAFF_DISCOUNT_LABEL, type OfficePayment, type OrderSource } from './office-orders'
-import { totals, type DeliveryMethod, type PricedLineInput, type PricingRules, type Totals } from './pricing'
+import { totals, type DeliveryMethod, type PricedLineInput, type Totals } from './pricing'
+import type { ShopRules } from './shop-rules'
 
 /** How staff take an order: every way but the shop itself. */
 export type OfficeSource = Exclude<OrderSource, 'shop'>
@@ -18,6 +20,7 @@ export interface NewOrderLine {
   unitPrice: Paise
   quantity: number
   gstRule: GstRule
+  productId: number
   categoryId: number
   onSale: boolean
 }
@@ -36,43 +39,31 @@ export interface NewOrderChoices {
 export interface NewOrderFigures {
   /** The lines as they are charged: at no price for a replacement, and with their shares of the discount. */
   lines: PricedLineInput[]
-  /** The discount the order gets: the amount staff took off, or the best offer running. */
-  discount: { id: number | null; label: string; amount: Paise } | null
+  /** The discount the order gets: the amount staff took off, or the best offer running. Free delivery takes nothing off the goods: its amount is 0. */
+  discount: { id: number | null; label: string; amount: Paise; onlineOnly?: boolean } | null
   totals: Totals
 }
 
 export function newOrderFigures(
   lines: readonly NewOrderLine[],
   choices: NewOrderChoices,
-  shop: { rules: PricingRules; offers: readonly Discount[]; remote: boolean; stateCode: string | undefined; now: Date },
+  shop: { rules: ShopRules; offers: readonly Discount[]; remote: boolean; stateCode: string | undefined; now: Date },
 ): NewOrderFigures {
   const free = isReplacement(choices)
-  const priced = lines.map((l) => ({ key: l.variantId, unitPrice: free ? 0 : l.unitPrice, quantity: l.quantity, categoryId: l.categoryId, onSale: l.onSale }))
-  const goods = priced.reduce((t, l) => t + l.unitPrice * l.quantity, 0)
-  let discount: NewOrderFigures['discount'] = null
-  let shares: Paise[] = lines.map(() => 0)
-  if (!free && choices.amountOff !== null) {
-    const amount = Math.min(choices.amountOff, goods)
-    if (amount > 0) {
-      discount = { id: null, label: STAFF_DISCOUNT_LABEL, amount }
-      shares = share(amount, priced.map((l) => l.unitPrice * l.quantity))
-    }
-  } else if (!free) {
-    const offer = bestOffer(shop.offers, priced, shop.now)
-    if (offer) {
-      discount = { id: offer.id, label: offer.label, amount: offer.amount }
-      shares = lines.map((l) => offer.byLine.get(l.variantId) ?? 0)
-    }
-  }
-  const input = priced.map((l, i): PricedLineInput => ({ unitPrice: l.unitPrice, quantity: l.quantity, gstRule: lines[i]!.gstRule, discount: shares[i]! }))
   // No fee is charged for a replacement or an item handed over, nor when staff waive them.
   const noFees = free || choices.handedOver || choices.waiveFees
   const rules = noFees ? { ...shop.rules, standardFee: 0, remoteFee: null, expressFee: 0, codFee: 0 } : shop.rules
-  return {
-    lines: input,
-    discount,
-    totals: totals(input, rules, { delivery: choices.delivery, remote: shop.remote, payment: free ? null : choices.payment, placeOfSupplyStateCode: shop.stateCode, now: shop.now }),
+  const options = { delivery: choices.delivery, remote: shop.remote, payment: free ? null : choices.payment, placeOfSupplyStateCode: shop.stateCode, now: shop.now }
+  if (!free && choices.amountOff === null) {
+    const { applied, lines: input, totals: t } = priceBag(lines.map((l) => ({ ...l, key: l.variantId })), { offers: shop.offers, entered: null }, rules, options)
+    return { lines: input, discount: applied && { id: applied.id, label: applied.label, amount: applied.amount, onlineOnly: applied.onlineOnly }, totals: t }
   }
+  // What staff take off replaces any offer. A replacement has no price to take it off.
+  const goods = lines.map((l) => (free ? 0 : l.unitPrice * l.quantity))
+  const amount = Math.min(choices.amountOff ?? 0, goods.reduce((sum, value) => sum + value, 0))
+  const shares = share(amount, goods)
+  const input = lines.map((l, i): PricedLineInput => ({ unitPrice: free ? 0 : l.unitPrice, quantity: l.quantity, gstRule: l.gstRule, discount: shares[i]! }))
+  return { lines: input, discount: amount > 0 ? { id: null, label: STAFF_DISCOUNT_LABEL, amount } : null, totals: totals(input, rules, options) }
 }
 
 /**

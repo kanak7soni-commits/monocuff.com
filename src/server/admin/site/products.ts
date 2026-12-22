@@ -1,6 +1,6 @@
 import 'server-only'
 
-import { and, asc, desc, eq, ilike, inArray, ne, or, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, ilike, inArray, ne, or, sql, type SQL } from 'drizzle-orm'
 import type { Paise } from '@/lib/money'
 import { db } from '../../db/client'
 import { categories, productImages, products } from '../../db/schema'
@@ -15,6 +15,8 @@ import { settleSales } from '../../sale-dates'
  */
 
 export interface PickedProduct {
+  /** Its number; absent for one that is gone from the catalogue, which a document still names by its address. */
+  id?: number
   slug: string
   name: string
   fabricLine: string
@@ -42,6 +44,7 @@ async function withImages(rows: { id: number; slug: string; name: string; fabric
   return rows.map((r) => {
     const image = main.get(r.id)
     return {
+      id: r.id,
       slug: r.slug,
       name: r.name,
       fabricLine: r.fabricLine,
@@ -74,16 +77,18 @@ export async function searchShopProducts(q: string): Promise<PickedProduct[]> {
 
 /** The products chosen in a document, in the order given (any no longer in the shop marked so). */
 export async function pickedProducts(slugs: readonly string[]): Promise<PickedProduct[]> {
-  if (!slugs.length) return []
+  return inOrder(slugs, inArray(products.slug, [...new Set(slugs)]), (product) => product.slug)
+}
+
+/** The products a discount covers one by one, in the order given; one removed or archived since is left out. */
+export async function pickedProductsById(ids: readonly number[]): Promise<PickedProduct[]> {
+  return inOrder(ids, and(inArray(products.id, [...new Set(ids)]), ne(products.status, 'archived')), (product) => product.id)
+}
+
+async function inOrder<Key>(keys: readonly Key[], which: SQL | undefined, keyOf: (product: PickedProduct) => Key | undefined): Promise<PickedProduct[]> {
+  if (!keys.length) return []
   await settleSales()
-  const rows = await db
-    .select(columns)
-    .from(products)
-    .innerJoin(categories, eq(categories.id, products.categoryId))
-    .where(inArray(products.slug, [...new Set(slugs)]))
-  const found = new Map((await withImages(rows)).map((p) => [p.slug, p]))
-  return slugs.flatMap((slug) => {
-    const product = found.get(slug)
-    return product ? [product] : []
-  })
+  const rows = await db.select(columns).from(products).innerJoin(categories, eq(categories.id, products.categoryId)).where(which)
+  const found = new Map((await withImages(rows)).map((product) => [keyOf(product), product]))
+  return keys.flatMap((key) => found.get(key) ?? [])
 }

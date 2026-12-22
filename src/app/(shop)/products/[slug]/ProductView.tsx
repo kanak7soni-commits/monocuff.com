@@ -1,8 +1,10 @@
 import Image from 'next/image'
 import Link from 'next/link'
 import { unstable_rethrow } from 'next/navigation'
+import { connection } from 'next/server'
 import { Suspense } from 'react'
 import { ILLUSTRATION_NOTE, isIllustration } from '@/lib/images'
+import { shownCodeLine } from '@/lib/discounts'
 import { formatINR } from '@/lib/money'
 import { itemReturns, itemReturnsSentence, returnsPhrase, returnTerms, sentenceCase } from '@/lib/return-terms'
 import { cardImageSizes, lowStockOf, pinCheckDelivery, stockLine, type LowStock, type PinCheckDelivery } from '@/lib/product-display'
@@ -24,10 +26,11 @@ import { brandOf, derivedSettings, type SiteSettings } from '@/lib/site/settings
 import type { ShopScope } from '@/lib/sides'
 import { breadcrumbJsonLd, productJsonLd } from '@/lib/structured-data'
 import { getProduct, getStock, type ProductCardData, type ProductData } from '@/server/catalog'
-import { getOfferLines } from '@/server/discounts'
+import { getProductCodes, getProductOffers } from '@/server/discounts'
 import { getCardStock } from '@/server/editorial'
 import { getImageColours, type AlsoLike } from '@/server/related'
 import { getProductReviews, type ReviewView } from '@/server/reviews'
+import { getViewer } from '@/server/session'
 import { getSavedPin } from '@/server/shopper'
 import { getWishlistProductIds } from '@/server/wishlist'
 import { railPlan, type RailPlan } from '@/lib/rails'
@@ -46,6 +49,7 @@ import { Measure } from '@/ui/Typeset/Measure'
 import { railParts, railSection } from '@/ui/RailForms'
 import { RatingLink, Reviews } from '@/ui/Reviews'
 import type { SizeHelp } from '@/ui/SizeGuideDrawer'
+import { Skeleton } from '@/ui/Skeleton'
 import { Wordmark } from '@/ui/Wordmark'
 import { WovenLabel } from '@/ui/WovenLabel'
 import { OpenOnDesktop, ProductPhotos, type ProductPhoto } from './ProductPhotos'
@@ -75,7 +79,7 @@ export async function ProductView({ product, look, alsoLike, settings, charts, s
   const rated = product.rating !== null && product.reviewCount > 0
   const [imageColours, offers, reviews] = await Promise.all([
     getImageColours(product.id),
-    getOfferLines(product.id),
+    getProductOffers(product.id),
     rated ? getProductReviews(product.id) : null,
   ])
   // The short-row rule (SIDES.md §7.1): a rail never leaves an empty column. Complete the look
@@ -171,15 +175,11 @@ export async function ProductView({ product, look, alsoLike, settings, charts, s
                 )}
               </p>
               {rated ? <RatingLink rating={product.rating!} count={product.reviewCount} className={styles.rating} /> : null}
-              {offers.length ? (
-                <div className={styles.offers}>
-                  {offers.map((offer) => (
-                    <p key={offer} className={styles.offer}>
-                      <Typeset text={offer} />
-                    </p>
-                  ))}
-                  <p className={styles.small}>Applied automatically in your bag.</p>
-                </div>
+              {offers.offers.length ? <Told lines={offers.offers} how={offers.offers.length === 1 ? 'Applied automatically in your bag.' : 'The offer that saves you the most is applied automatically in your bag.'} /> : null}
+              {offers.codes ? (
+                <Suspense fallback={<Skeleton lines={offers.codes + 1} />}>
+                  <ShownCodes productId={product.id} />
+                </Suspense>
               ) : null}
             </div>
 
@@ -322,6 +322,36 @@ async function LiveBuyBox({ product, box, help, settings, reviews, preview }: { 
       <BuyBox preview={preview} product={box} stock={stock} inWishlist={saved.includes(product.id)} help={help} />
     </>
   )
+}
+
+/** Discounts that cover the product, in the thread's colour, and how a customer gets them. */
+function Told({ lines, how }: { lines: string[]; how: string }) {
+  return (
+    <div className={styles.offers}>
+      {lines.map((line) => (
+        <p key={line} className={styles.offer}>
+          <Typeset text={line} />
+        </p>
+      ))}
+      <p className={styles.small}>{how}</p>
+    </div>
+  )
+}
+
+/**
+ * Request-time: the codes shown in the shop that cover the product and that this customer can use now,
+ * so that none stays in the page once it stops working. None while they cannot be read.
+ */
+async function ShownCodes({ productId }: { productId: number }) {
+  await connection()
+  const codes = await getViewer()
+    .then((viewer) => getProductCodes(productId, { userId: viewer?.userId ?? null, sessionId: viewer?.sessionId ?? null, mobile: null }))
+    .catch((error: unknown) => {
+      unstable_rethrow(error)
+      console.error('[product] could not read the codes', error)
+      return []
+    })
+  return codes.length ? <Told lines={codes.map(shownCodeLine)} how={codes.length === 1 ? 'Apply the code in your bag.' : 'Apply one of these codes in your bag.'} /> : null
 }
 
 /** Request-time: the delivery check starts from a signed-in customer's saved PIN code (or none, if it cannot be read). */

@@ -188,24 +188,24 @@ export function BagDrawer() {
 function DrawerContents({ cart, setCart }: { cart: CartView | null; setCart: (cart: CartView) => void }) {
   const editor = useBagEditor(cart, setCart)
   const delivery = useBagDelivery(true)
-  const hasItems = Boolean(cart && cart.lines.length > 0)
+  const shown = (delivery.remote && cart?.remote) || cart
   return (
     <div className={styles.stack}>
       <BagNotice editor={editor} />
-      {hasItems && cart ? (
+      {cart?.lines.length && shown ? (
         <>
           <OrderSummary
             id="bag-drawer-summary"
             headingLevel={3}
             lines={cart.lines}
-            totals={(delivery.remote && cart.remoteTotals) || cart.totals}
-            discountLabel={cart.discount?.label}
+            totals={shown.totals}
+            discountLabel={shown.discount?.label}
             deliveryLabel={delivery.label}
             freeDeliveryProgress
-            offerProgress={cart.nextOffer}
+            offerProgress={shown.nextOffer}
             editable
             renderLine={(line) => <BagLine line={line} onChange={editor.onLineChange} />}
-            footer={<DiscountCode id="bag-drawer" code={cart.code} onCart={setCart} />}
+            footer={<DiscountCode id="bag-drawer" code={shown.code} codes={shown.codes} onCart={setCart} />}
           />
         </>
       ) : (

@@ -38,7 +38,7 @@ export interface OrderSummaryProps<L extends SummaryLine = SummaryLine> {
   lines: L[]
   /** From totals() in src/lib/pricing: the single source of every figure shown. */
   totals: Totals
-  /** What the discount's row says ("Any 2 shirts for ₹1,799", "Code WELCOME10"); the row shows only when `totals` hold a discount. Default "Discount". */
+  /** What the discount's row says ("Any 2 shirts for ₹1,799", "Code WELCOME10"); the row shows only when `totals` hold a discount. Free delivery is said under Delivery instead. Default "Discount". */
   discountLabel?: string | null
   /** "Delivery, arrives Thursday 29 October". Default "Delivery". */
   deliveryLabel?: string
@@ -81,8 +81,8 @@ export function itemCountLabel(count: number): string {
 
 /**
  * The order summary (internally "the docket"): item rows, a perforation, then Subtotal, the discount
- * when there is one, Delivery (Free, or its fee), the cash on delivery fee when there is one, the
- * Total and "Includes GST of ₹…" (the fees' GST included). Poplin, no shadow and no order number. Safe in Server Components (no hooks); in a Client Component
+ * when there is one, Delivery (Free, with the discount that made it so, or its fee), the cash on
+ * delivery fee when there is one, the Total and "Includes GST of ₹…" (the fees' GST included). Poplin, no shadow and no order number. Safe in Server Components (no hooks); in a Client Component
  * it can take `renderLine` for editable bag rows.
  */
 export function OrderSummary<L extends SummaryLine>({
@@ -143,7 +143,14 @@ export function OrderSummary<L extends SummaryLine>({
           </div>
         ) : null}
         <div className={`${styles.row} ${styles.muted}`}>
-          <dt>{deliveryLabel}</dt>
+          <dt>
+            {deliveryLabel}
+            {totals.deliveryDiscount > 0 && discountLabel ? (
+              <span className={styles.why}>
+                <Typeset text={discountLabel} />
+              </span>
+            ) : null}
+          </dt>
           <dd>
             {/* Free when it costs nothing (DESIGN.md §13). */}
             <Price amount={totals.deliveryFee} size="sm" className={styles.amount} />

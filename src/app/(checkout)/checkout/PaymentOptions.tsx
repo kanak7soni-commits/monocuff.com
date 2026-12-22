@@ -12,6 +12,7 @@ import { Price } from '@/ui/Price'
 import { RadioCard, RadioCardGroup } from '@/ui/RadioCard'
 import { Select } from '@/ui/Select'
 import { TextInput } from '@/ui/TextInput'
+import { Typeset } from '@/ui/Typeset'
 import styles from './payment-options.module.css'
 
 /** The payment methods the shop can accept; the owner chooses which it does (Settings, Policies). EMI is not one of them (STITCHFORD.md §5). */
@@ -69,8 +70,10 @@ export interface PaymentOptionsProps {
   onChange: (next: PaymentState) => void
   /** The order paid online (UPI, card or net banking): what it allows, and the amount a QR code asks for. */
   totals: Totals
-  /** The order paid in cash on delivery, with its fee: the amount to keep ready. */
-  codTotals?: Totals
+  /** The order paid in cash on delivery, with its fee and without a discount for paying online: the amount to keep ready. */
+  codTotals: Totals
+  /** Said once cash on delivery is chosen: the discount that is only for paying online leaves the order; null when none does. */
+  codLeavesOut: string | null
   /** Whether cash on delivery is available at the order's PIN code (`codAtPin`). */
   codAtPin: boolean
   netbankingBanks: readonly string[]
@@ -94,6 +97,7 @@ export function PaymentOptions({
   onChange,
   totals,
   codTotals,
+  codLeavesOut,
   codAtPin,
   netbankingBanks,
   errors = {},
@@ -101,7 +105,7 @@ export function PaymentOptions({
   legend,
   rules,
 }: PaymentOptionsProps) {
-  const usable = usableMethods(rules, totals, codAtPin)
+  const usable = usableMethods(rules, { upiAvailable: totals.upiAvailable, codAvailable: codTotals.codAvailable }, codAtPin)
   const method = effectiveMethod(value, usable)
   const set = (patch: Partial<PaymentState>) => onChange({ ...value, ...patch })
   const radio = (key: PaymentMethodKey) => ({
@@ -228,13 +232,13 @@ export function PaymentOptions({
         disabledReason={
           !codAtPin
             ? 'Not available for this PIN code'
-            : totals.total < rules.codMinOrder
+            : codTotals.total - codTotals.codFee < rules.codMinOrder
               ? `Available on orders of ${formatINR(rules.codMinOrder)} or more`
               : `Not available on orders above ${formatINR(rules.codMaxOrder)}`
         }
       >
         <p className={styles.note}>
-          Please keep <Price amount={(codTotals ?? totals).total} size="sm" className={styles.inlinePrice} /> ready for the courier.
+          Please keep <Price amount={codTotals.total} size="sm" className={styles.inlinePrice} /> ready for the courier.
           Your order will be confirmed as soon as you place it.
         </p>
       </RadioCard>
@@ -242,10 +246,16 @@ export function PaymentOptions({
   }
 
   return (
-    <RadioCardGroup legend={legend} error={errors.payment} className={styles.group}>
-      {rules.payMethods.map((key) => (
-        <Fragment key={key}>{cards[key]}</Fragment>
-      ))}
-    </RadioCardGroup>
+    <>
+      <RadioCardGroup legend={legend} error={errors.payment} className={styles.group}>
+        {rules.payMethods.map((key) => (
+          <Fragment key={key}>{cards[key]}</Fragment>
+        ))}
+      </RadioCardGroup>
+      {/* Always in the page, so that it is read out when cash on delivery is chosen. */}
+      <p className={styles.leftOut} aria-live="polite">
+        {method === 'cod' && codLeavesOut ? <Typeset text={codLeavesOut} /> : null}
+      </p>
+    </>
   )
 }

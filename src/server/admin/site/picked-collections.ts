@@ -12,6 +12,7 @@ import { categories, collectionProducts, collections, products } from '../../db/
 import type { PickedCollection } from '../../listing-paths'
 import { readStoredSettings } from '../../site/stored'
 import { recordAction } from '../audit'
+import { discountsOfCollection } from '../discounts'
 import { conflict, expireCollections, permitted, wordsWithout } from './categories'
 import { lockCollection, pickedSlugs, type Direction } from './collections'
 import { amendDocument } from './documents'
@@ -158,7 +159,7 @@ export async function movePickedCollection(actor: Actor, slug: string, direction
   return result
 }
 
-/** Removes a hand-picked collection with its words and menu links; its products stay in the shop. A link from a page, story or home page holds it back, said where. */
+/** Removes a hand-picked collection with its words and menu links; its products stay in the shop. A link from a page, story or home page holds it back, said where, and so does a discount that covers it. */
 export async function removePickedCollection(actor: Actor, slug: string, version: number): Promise<SiteResult> {
   const denied = permitted(actor)
   if (denied) return denied
@@ -171,6 +172,9 @@ export async function removePickedCollection(actor: Actor, slug: string, version
     if (links.length) {
       return refused(`${row.name} cannot be removed while ${placesSentence(links)} ${links.length === 1 ? 'links' : 'link'} to it. Change ${links.length === 1 ? 'that link' : 'those links'} first, or hide the collection instead.`)
     }
+    // A discount for this collection covers its products: its terms are changed first, by whoever sets discounts.
+    const [discount, more] = await discountsOfCollection(row.id, tx)
+    if (discount) return refused(`${row.name} cannot be removed while the discount ${discount.name}${more ? ' and others apply' : ' applies'} to it. Change the items covered in Discounts first.`)
     await tx.delete(collections).where(eq(collections.id, row.id))
     await recordAction(tx, actor, 'collection.removed', 'collection', path(slug), { name: row.name })
     return { ok: true, version: row.version + 1, message: `${row.name} removed. Its products stay in the shop.` }

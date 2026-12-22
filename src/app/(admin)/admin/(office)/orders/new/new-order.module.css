@@ -105,9 +105,14 @@
 }
 
 .meta,
-.count {
+.count,
+.why {
   color: var(--ink-muted);
   font-size: var(--fs-small);
+}
+
+.why {
+  display: block;
 }
 
 .count {
