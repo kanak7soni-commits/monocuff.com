@@ -10,6 +10,7 @@ import { leaveNewsletter, subscribe, unsubscribeEmail } from '@/server/newslette
 import { coloursOffered, variantOffered } from '@/server/off-shop'
 import { normaliseMobile } from '@/server/auth'
 import { clientAddress, takeRate, waitPhrase } from '@/server/rate-limit'
+import { reaches } from '@/server/senders'
 import { getViewer } from '@/server/session'
 import { getSettings } from '@/server/site'
 import { getShopScope } from '@/server/site/sides'
@@ -49,16 +50,17 @@ export async function unsubscribeAction(_previous: unknown, form: FormData): Pro
 }
 
 /**
- * "Notify me" for a sold-out size. Contact is a mobile number or an email address. Each request is
+ * "Notify me" for a sold-out size. Contact is a mobile number or an email address, whichever the
+ * shop's messages reach (src/server/senders). Each request is
  * confirmed by a message to that contact, so requests are limited for each contact, browser and
  * network address, and asking twice for the same size sends nothing more.
  */
 export async function notifyMeAction(variantId: unknown, contact: unknown): Promise<{ ok: boolean; message: string }> {
   const trimmed = typeof contact === 'string' ? contact.trim().slice(0, 254) : ''
-  const mobile = normaliseMobile(trimmed)
-  const email = z.string().email().safeParse(trimmed).success ? trimmed.toLowerCase() : null
+  const mobile = reaches('sms') ? normaliseMobile(trimmed) : null
+  const email = reaches('email') && z.string().email().safeParse(trimmed).success ? trimmed.toLowerCase() : null
   const value = mobile ?? email
-  if (!value) return { ok: false, message: 'Enter an email address or a 10-digit mobile number.' }
+  if (!value) return { ok: false, message: `Enter ${!reaches('sms') ? 'an email address' : reaches('email') ? 'an email address or a 10-digit mobile number' : 'a 10-digit mobile number'}.` }
   if (typeof variantId !== 'number' || !Number.isSafeInteger(variantId) || variantId < 1 || variantId > 2_147_483_647) {
     return { ok: false, message: 'This item is no longer available.' }
   }

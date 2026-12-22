@@ -31,8 +31,10 @@ export interface DetailsWords {
   phoneHref: string
   /** "Join our newsletter" and its line (Site, Menus and footer). */
   newsletter: { on: boolean; title: string; text: string }
-  /** Whether order updates on WhatsApp are offered (Settings, Contact and legal). */
+  /** Whether order updates on WhatsApp are offered: WhatsApp is (Settings, Contact and legal), and messages are sent there. */
   whatsapp: boolean
+  /** Whether they go by SMS otherwise. */
+  sms: boolean
   /** A delivery code is sent by mobile (Settings, Delivery). */
   codeUsed: boolean
 }
@@ -116,7 +118,9 @@ export function DetailsForm({ initial, mobile, words }: { initial: DetailsValue;
           key === 'whatsappUpdates'
             ? on
               ? 'You will now receive order updates on WhatsApp.'
-              : 'You will now receive order updates by SMS.'
+              : words.sms
+                ? 'You will now receive order updates by SMS.'
+                : 'You will no longer receive order updates on WhatsApp.'
             : on
               ? 'You are now subscribed to our newsletter.'
               : 'You have unsubscribed from our newsletter.',
@@ -216,7 +220,7 @@ export function DetailsForm({ initial, mobile, words }: { initial: DetailsValue;
               checked={saved.whatsappUpdates}
               onChange={(on) => setConsent('whatsappUpdates', on)}
               label="Order updates on WhatsApp"
-              description={`Receive delivery updates${words.codeUsed ? ' and your delivery code' : ''} on WhatsApp instead of by SMS.`}
+              description={`Receive delivery updates${words.codeUsed ? ' and your delivery code' : ''} on WhatsApp ${words.sms ? 'instead of by SMS' : 'as well as by email'}.`}
             />
           ) : null}
           {newsletterShown ? (

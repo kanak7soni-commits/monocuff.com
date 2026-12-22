@@ -41,11 +41,6 @@ export function courierTrackingUrl(couriers: readonly Courier[], carrier: string
   return address && number ? address.replaceAll(TRACKING_PLACE, encodeURIComponent(number)) : null
 }
 
-/** The hint of a delivery address's mobile number: the shop's delivery code comes to it, where it makes one. */
-export function deliveryMobileHint(codeUsed: boolean): string {
-  return codeUsed ? 'For delivery updates and your delivery code' : 'For delivery updates'
-}
-
 /**
  * What applies to one parcel, whatever Settings, Delivery says since: an order already dispatched keeps
  * its own delivery code, which the shop has sent (its own, or the courier's as typed at dispatch), and

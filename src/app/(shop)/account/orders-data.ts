@@ -12,6 +12,7 @@ import { getProductForOrder, getProductSlugs } from '@/server/catalog'
 import { returnsThroughCare } from '@/lib/office-orders'
 import type { listOrdersForUser, OrderView } from '@/server/orders'
 import { deliveredOn, returnsCloseOn } from '@/server/returns'
+import { byMobile } from '@/server/senders/updates'
 import { getSettings } from '@/server/site'
 import type { LineItemData } from './shared'
 
@@ -51,19 +52,21 @@ export interface AccountOrder {
   /** Its courier, tracking number and the courier's own tracking page, once dispatched. */
   parcel: ParcelCourier
   deliveryCode: string | null
-  /** Whether and by whom this parcel's delivery code is sent. */
+  /** Whether and by whom this parcel's delivery code is sent, and whether by email (no message reaches the mobile number). */
   codeKind: DeliveryCodeKind
+  codeByEmail: boolean
 }
 
 export async function accountOrder(order: AnyOrder, allReturns: readonly AccountReturn[], now = new Date()): Promise<AccountOrder> {
   const returns = allReturns.filter((r) => r.orderId === order.id && r.status !== 'cancelled')
   // What was bought, whatever the sides open (the after-sales read), and which pieces are on sale
   // now: a line's name links to its page only while it is (spec/SIDES.md §15).
-  const [products, onSale, { delivery, policies }] = await Promise.all([
+  const [products, onSale, settings] = await Promise.all([
     Promise.all(order.lines.map((l) => (l.productId ? getProductForOrder(l.productSlug) : Promise.resolve(null)))),
     getProductSlugs(),
     getSettings(),
   ])
+  const { delivery, policies } = settings
   const sold = new Set(onSale)
   const lines = order.lines.map((l, i) => ({
     id: l.id,
@@ -118,6 +121,7 @@ export async function accountOrder(order: AnyOrder, allReturns: readonly Account
     parcel: parcelCourier(order.shipment, delivery),
     deliveryCode: order.shipment?.deliveryCode ?? null,
     codeKind: parcelCodeKind(order.shipment, delivery.deliveryCode),
+    codeByEmail: !byMobile(settings, order.whatsappUpdates),
   }
 }
 

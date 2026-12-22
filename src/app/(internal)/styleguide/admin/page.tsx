@@ -111,7 +111,7 @@ export default function AdminStyleguidePage({ searchParams }: { searchParams: Pr
               ]}
               action={demoCancelAction}
             >
-              <p>1 item will be returned to stock. The customer is refunded ₹68,500 and notified by email and SMS.</p>
+              <p>1 item will be returned to stock. The customer is refunded ₹68,500, and a message is queued for them.</p>
             </ConfirmDialog>
             <Button>Mark packed</Button>
           </>

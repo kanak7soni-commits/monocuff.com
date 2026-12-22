@@ -43,7 +43,7 @@ export function ContactEditor({ savedGstin, testMode, counter, ...props }: Conta
         <ChoiceField
           name="whatsapp.on"
           label="WhatsApp"
-          hint="If not offered, WhatsApp does not appear anywhere in the shop, and order updates go by SMS and email."
+          hint="If not offered, WhatsApp does not appear anywhere in the shop, and no order updates are sent there."
           options={WHATSAPP}
         />
         <WhatsappNumber />

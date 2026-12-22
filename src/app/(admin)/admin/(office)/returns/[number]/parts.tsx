@@ -80,7 +80,7 @@ export function ReturnActions({ detail, role, settings, now }: { detail: ReturnD
             {exchanges.length && ret.exchangeAt === 'pickup'
               ? ` ${exchanges.map((l) => `Size ${l.exchangeSize}`).join(' and ')}, delivered at pickup, ${exchanges.length === 1 ? 'is' : 'are'} deducted from stock.`
               : ''}{' '}
-            An email and an SMS are queued for the customer.
+            A message is queued for the customer.
           </p>
         </ConfirmDialog>
       ) : null}

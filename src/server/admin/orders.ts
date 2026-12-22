@@ -456,6 +456,7 @@ export async function getOrderDetail(number: string): Promise<OrderDetail | null
             name: users.name,
             email: users.email,
             mobile: users.mobile,
+            whatsapp: users.marketingWhatsappConsentAt,
             orders: sql<number>`(select count(*) from orders o where o.user_id = "users"."id" and o.placed_at is not null)::int`,
           })
           .from(users)
@@ -477,7 +478,8 @@ export async function getOrderDetail(number: string): Promise<OrderDetail | null
   const variantIds = lines.map((l) => l.variantId).filter((id): id is number => id !== null)
   const skuRows = variantIds.length ? await db.select({ id: variants.id, sku: variants.sku }).from(variants).where(inArray(variants.id, variantIds)) : []
   return {
-    order,
+    // Its updates go on WhatsApp when the customer asked for that on this order or in their account (`recipientOf` in order-step.ts).
+    order: { ...order, whatsappUpdates: order.whatsappUpdates || Boolean(account?.whatsapp) },
     skus: Object.fromEntries(skuRows.map((r) => [r.id, r.sku])),
     lines,
     payments: paymentRows,
@@ -488,7 +490,7 @@ export async function getOrderDetail(number: string): Promise<OrderDetail | null
     money,
     notes: noteRows,
     history,
-    account: account ? { ...account, orders: Number(account.orders) } : null,
+    account: account ? { id: account.id, name: account.name, email: account.email, mobile: account.mobile, orders: Number(account.orders) } : null,
     replaces: replaces ?? null,
     replacements,
     courierPayment: courierPayment ?? null,

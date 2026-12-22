@@ -6,7 +6,6 @@ import { useEffect, useRef, useState, useTransition, type FormEvent, type Keyboa
 
 import { placeOrderAction, type PinCheckResult } from '@/app/actions/checkout'
 import { addDays, formatWeekdayDate, hourLabel } from '@/lib/dates'
-import { deliveryMobileHint } from '@/lib/courier'
 import { MAX_INSTRUCTIONS } from '@/lib/order-limits'
 import { deliveryRowLabel } from '@/lib/order-summary'
 import { codAtPin } from '@/lib/pay-methods'
@@ -76,10 +75,10 @@ export interface CheckoutWords {
   returnTerms: ReturnTerms
   /** The newsletter's name and its line (Site, Menus and footer), as the footer and the account state them; null while it is not offered here. */
   newsletter: { title: string; text: string } | null
-  /** Whether order updates on WhatsApp are offered (Settings, Contact and legal). */
+  /** Whether order updates on WhatsApp are offered: WhatsApp is (Settings, Contact and legal), and messages are sent there. */
   whatsapp: boolean
-  /** The delivery code comes by mobile (Settings, Delivery). */
-  codeUsed: boolean
+  /** What the mobile number is for: updates and the delivery code, or the courier's calls. */
+  mobileHint: string
   /** The optional parts offered (Settings, Policies): delivery instructions, and a GSTIN. */
   instructions: boolean
   gstin: boolean
@@ -451,7 +450,7 @@ export function CheckoutForm({
                   id="co-mobile"
                   label="Mobile number"
                   error={errors.mobile}
-                  hint={<span className={styles.balance}>{deliveryMobileHint(words.codeUsed)}</span>}
+                  hint={<span className={styles.balance}>{words.mobileHint}</span>}
                 >
                   {(control) => (
                     <TextInput

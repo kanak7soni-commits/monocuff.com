@@ -181,7 +181,7 @@ export async function withdrawConsent(actor: Actor, raw: unknown): Promise<Admin
       if (!person.email || !(await leaveNewsletter(tx, person.email))) return refused('This customer does not receive the newsletter.')
     } else if (person.userId) await tx.update(users).set({ marketingWhatsappConsentAt: null }).where(eq(users.id, person.userId))
     await recordAction(tx, actor, 'customer.consent_withdrawn', 'customer', entityOf(person), { which })
-    return { ok: true, message: which === 'newsletter' ? 'Unsubscribed from the newsletter.' : 'Order updates will be sent by SMS.' }
+    return { ok: true, message: which === 'newsletter' ? 'Unsubscribed from the newsletter.' : 'WhatsApp updates stopped.' }
   })
 }
 

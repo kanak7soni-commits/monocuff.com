@@ -2,10 +2,12 @@ import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
 import { Suspense } from 'react'
 import { pageMetadata } from '@/lib/metadata'
-import { derivedSettings, offersWhatsapp } from '@/lib/site/settings'
+import { derivedSettings } from '@/lib/site/settings'
 import { signInHref } from '@/lib/sign-in'
 import { getAccountDetails } from '@/server/account'
 import { formatMobile } from '@/server/auth'
+import { reaches } from '@/server/senders'
+import { sendsOnWhatsapp } from '@/server/senders/updates'
 import { getSettings } from '@/server/site'
 import { Skeleton } from '@/ui/Skeleton'
 import { AccountFrame, TitleBlock } from '../AccountFrame'
@@ -43,7 +45,8 @@ async function Details() {
     phone: settings.contact.clientServices.phone,
     phoneHref: derivedSettings(settings).phoneHref,
     newsletter: settings.menus.footer.newsletter,
-    whatsapp: offersWhatsapp(settings),
+    whatsapp: sendsOnWhatsapp(settings),
+    sms: reaches('sms'),
     codeUsed: settings.delivery.deliveryCode === 'shop',
   }
   return <DetailsForm initial={details} mobile={details.mobile ? formatMobile(details.mobile) : null} words={words} />

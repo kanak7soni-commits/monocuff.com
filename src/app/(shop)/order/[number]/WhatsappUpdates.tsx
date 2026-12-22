@@ -8,9 +8,10 @@ import styles from './order.module.css'
 
 /**
  * For an order placed without WhatsApp updates: the offer to send the tracking number and the
- * delivery code there instead of by SMS (setOrderWhatsappAction), answered in place.
+ * delivery code there instead of by SMS, or as well as by email while no SMS is sent
+ * (setOrderWhatsappAction), answered in place.
  */
-export function WhatsappUpdates({ orderNumber, mobile, codeUsed }: { orderNumber: string; mobile: string; codeUsed: boolean }) {
+export function WhatsappUpdates({ orderNumber, mobile, codeUsed, sms }: { orderNumber: string; mobile: string; codeUsed: boolean; sms: boolean }) {
   const [done, setDone] = useState(false)
   const sent = codeUsed ? 'tracking number and delivery code' : 'tracking number'
   const [error, setError] = useState<string | null>(null)
@@ -35,7 +36,9 @@ export function WhatsappUpdates({ orderNumber, mobile, codeUsed }: { orderNumber
         <p role="status" className={styles.muted}>
           {done
             ? `We will send your ${sent} to ${mobile} on WhatsApp.`
-            : `We will send your ${sent} to ${mobile} by SMS. You can choose to receive updates on WhatsApp instead.`}
+            : sms
+              ? `We will send your ${sent} to ${mobile} by SMS. You can choose to receive updates on WhatsApp instead.`
+              : `You can also receive your ${sent} on WhatsApp at ${mobile}.`}
         </p>
         {error ? (
           <p role="alert" className={styles.error}>

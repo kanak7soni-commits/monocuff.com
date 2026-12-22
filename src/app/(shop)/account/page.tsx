@@ -102,7 +102,7 @@ async function Overview() {
 async function FeaturedOrder({ order, mobile }: { order: AccountOrder; mobile: string | null }) {
   const settings = await getSettings()
   const care = derivedSettings(settings)
-  const codeWords = deliveryCodeWords({ kind: order.codeKind, code: order.deliveryCode, mobile })
+  const codeWords = deliveryCodeWords({ kind: order.codeKind, code: order.deliveryCode, mobile, byEmail: order.codeByEmail })
   const kickerId = `o-${order.number}-k`
   const headingId = `o-${order.number}`
   return (
@@ -111,7 +111,7 @@ async function FeaturedOrder({ order, mobile }: { order: AccountOrder; mobile: s
       <div className={styles.featuredBody}>
         <div className={styles.featuredHead}>
           <p id={kickerId} className={shared.kicker}>
-            Order {order.number}, placed {formatDayMonth(order.placedAt)}
+            Order <span className="unbroken">{order.number}</span>, placed {formatDayMonth(order.placedAt)}
           </p>
           <h2 id={headingId} className={styles.headline}>
             {order.headline}
@@ -192,7 +192,7 @@ function OrderRow({ order }: { order: AccountOrder }) {
       </div>
       <div className={styles.rowText}>
         <h2 id={id} className={styles.rowHeading}>
-          Order {order.number}, placed {formatDayMonth(order.placedAt)}
+          Order <span className="unbroken">{order.number}</span>, placed {formatDayMonth(order.placedAt)}
         </h2>
         <span className={shared.muted}>{order.sentence}</span>
       </div>

@@ -36,12 +36,16 @@ import { COLLECTED_AS, hasInvoice, hrefForOrders, OFFICE_PAYMENTS } from '@/lib/
 import { arrivalLabel } from '@/lib/order-summary'
 import { isDispatched } from '@/lib/order-status'
 import { ATTEMPT_REASONS, removableScan } from '@/lib/parcels'
+import { listed } from '@/lib/pay-methods'
 import { rupeesInput } from '@/lib/refunds'
+import type { ByMobile } from '@/lib/updates'
 import type { OrderDetail } from '@/server/admin/orders'
 import { UNDO_DELIVERED_HOURS } from '@/server/admin/order-parcels'
 import type { OfficeItem } from '@/server/admin/order-items'
 import { can, type StaffRole } from '@/server/admin/permissions'
 import { paymentRefundDue, paymentTook, refundsBack } from '@/server/admin/refunds'
+import { reaches } from '@/server/senders'
+import { byMobile } from '@/server/senders/updates'
 import { getSettings } from '@/server/site'
 import { ActionButton } from '@/ui/admin/ActionButton'
 import { CancelOrderDialog } from '@/ui/admin/CancelOrderDialog'
@@ -98,6 +102,13 @@ function paidNote(detail: OrderDetail): string {
 
 const reason = (hint?: string): ConfirmField => ({ name: 'reason', label: 'Reason', kind: 'textarea', maxLength: 300, hint: hint ?? 'Kept in the order’s history. Visible to staff only.' })
 
+/** What the customer receives when the order is marked as dispatched, and how. */
+function dispatchMessage({ email, toMobile, invoice, code }: { email: boolean; toMobile: ByMobile; invoice: boolean; code: boolean }): string {
+  if (!email && !toMobile) return 'This order has no email address, so no message is sent. Please give the customer the tracking number by telephone.'
+  const written = ['the tracking number', invoice && email ? 'the GST invoice' : null, code && !(email && toMobile) ? 'the delivery code' : null].filter((part) => part !== null)
+  return `The customer receives ${listed(written, 'and')} ${email ? 'by email' : toMobile}${code && email && toMobile ? `, and the delivery code ${toMobile}` : ''}.`
+}
+
 /* ───────────────────────── Under the heading ───────────────────────── */
 
 /**
@@ -105,7 +116,8 @@ const reason = (hint?: string): ConfirmField => ({ name: 'reason', label: 'Reaso
  * Cancelling and refunding appear for managers and owners only (the server checks again).
  */
 export async function OrderActions({ detail, role, now }: { detail: OrderDetail; role: StaffRole; now: Date }) {
-  const { couriers, deliveryCode } = (await getSettings()).delivery
+  const settings = await getSettings()
+  const { couriers, deliveryCode } = settings.delivery
   const { order, money, shipment } = detail
   const n = order.number
   const held = order.heldAt !== null
@@ -116,6 +128,9 @@ export async function OrderActions({ detail, role, now }: { detail: OrderDetail;
   const arrives = daysBetween(today, order.estimatedDelivery) >= 0 ? order.estimatedDelivery : today
   const refund = refundsBack(ownPayment(detail))
   const papers = papersFor(detail)
+  // Where the dispatch message goes (src/server/senders).
+  const email = Boolean(order.email) && reaches('email')
+  const toMobile = byMobile(settings, order.whatsappUpdates)
 
   return (
     <>
@@ -159,7 +174,7 @@ export async function OrderActions({ detail, role, now }: { detail: OrderDetail;
             { name: 'carrier', label: 'Courier', kind: 'select', options: carriers(couriers).map((c) => ({ value: c, label: c })), defaultValue: carriers(couriers)[0] },
             { name: 'awb', label: back ? 'New AWB' : 'AWB', hint: `The tracking number on the courier’s label. Leave blank for ${OWN_DELIVERY}.`, autoComplete: 'off', maxLength: 40 },
             ...(deliveryCode === 'courier'
-              ? [{ name: 'code', label: 'Delivery code', optional: true, hint: 'Enter only if the courier has provided one. It is sent to the customer’s mobile only.', autoComplete: 'off', maxLength: 10 } as const]
+              ? [{ name: 'code', label: 'Delivery code', optional: true, hint: `Enter only if the courier has provided one. It is sent to the customer ${toMobile ? `${toMobile} only` : 'by email'}.`, autoComplete: 'off', maxLength: 10 } as const]
               : []),
             {
               name: 'arrives',
@@ -172,7 +187,7 @@ export async function OrderActions({ detail, role, now }: { detail: OrderDetail;
           ]}
         >
           <p>
-            The customer receives the tracking number{order.source === 'replacement' ? '' : ' and GST invoice'} by email{deliveryCode === 'none' ? '' : ', and the delivery code on their mobile'}.
+            {dispatchMessage({ email, toMobile, invoice: order.source !== 'replacement', code: deliveryCode !== 'none' })}
           </p>
         </ConfirmDialog>
       ) : null}

@@ -8,10 +8,10 @@ import { getCart } from '@/server/cart'
 import { codBlocked } from '@/server/cod-blocks'
 import { getCheckoutDefaults, getDeliveryTotals } from '@/server/checkout-defaults'
 import { NETBANKING_BANKS } from '@/server/payments/types'
+import { mobileNumberHint, sendsOnWhatsapp } from '@/server/senders/updates'
 import { readShopStatus } from '@/server/shop-status'
 import { getSettings } from '@/server/site'
 import { withoutCash } from '@/lib/pay-methods'
-import { offersWhatsapp } from '@/lib/site/settings'
 import { returnTerms } from '@/lib/return-terms'
 import { signInHref } from '@/lib/sign-in'
 import { shopRules } from '@/lib/shop-rules'
@@ -133,8 +133,8 @@ async function CheckoutContent({ searchParams }: { searchParams: SearchParams })
           settings.menus.footer.newsletter.on && settings.policies.newsletterTickOn
             ? { title: settings.menus.footer.newsletter.title, text: settings.menus.footer.newsletter.text }
             : null,
-        whatsapp: offersWhatsapp(settings),
-        codeUsed: settings.delivery.deliveryCode === 'shop',
+        whatsapp: sendsOnWhatsapp(settings),
+        mobileHint: mobileNumberHint(settings),
         instructions: settings.policies.deliveryNotesOn,
         gstin: settings.policies.gstinOn,
       }}

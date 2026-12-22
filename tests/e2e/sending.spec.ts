@@ -162,6 +162,69 @@ test('customers sign in with a code by email while no SMS is sent', async ({ pag
   await expect(page).toHaveURL(/\/account$/)
 })
 
+test('no page promises an SMS or a WhatsApp message while only emails are sent', async ({ page, browser }) => {
+  // A sold-out size: the email address is asked for, and a mobile number is refused.
+  await page.goto('/products/the-oxford-shirt')
+  const box = page.locator('#product')
+  await expect(async () => {
+    await box.getByRole('button', { name: '3XL Sold out' }).click()
+    await expect(box.getByRole('group', { name: 'Size: 3XL' })).toBeVisible({ timeout: 1000 })
+  }).toPass({ timeout: 30_000 })
+  await expect(box.getByText('Size 3XL is sold out. Enter your email address and we will notify you when it is back in stock.')).toBeVisible()
+  const contact = box.getByRole('textbox', { name: 'Email address', exact: true })
+  await contact.fill('99000 12345')
+  await box.getByRole('button', { name: 'Notify me' }).click()
+  await expect(box.getByRole('alert')).toHaveText('Enter an email address.')
+
+  // Checkout asks for the number for the courier's sake, and offers no updates on WhatsApp.
+  await addToBag(page, 'the-poplin-shirt', 'M')
+  await openCheckout(page)
+  await expect(main(page).getByText('For the courier to call you about your delivery')).toBeVisible()
+  await expect(main(page)).not.toContainText(/WhatsApp|SMS/)
+  await fillCheckout(page, '400050', /Mumbai, Maharashtra/)
+  const number = await placeInCash(page)
+  await expect(main(page)).toContainText(`We have emailed your order confirmation to ${SHOPPER.email} and will send delivery updates to the same address.`)
+  await expect(main(page)).toContainText('We will send your tracking number by email as soon as')
+  await expect(page.getByRole('region', { name: 'Delivery updates on WhatsApp' })).toHaveCount(0)
+  await expect(main(page)).not.toContainText('SMS')
+  await expectProfessionalCopy(page)
+  await expectNoOverflow(page, 'Confirmation, by email only')
+
+  // The office names the same ways, before and after the order is dispatched.
+  const office = await (await browser.newContext({ baseURL: SHOP })).newPage()
+  await openOffice(office, `/admin/orders/${number}`, 'assistant')
+  await expect(main(office).getByRole('region', { name: 'Customer', exact: true })).toContainText(/Order updates\s*Email(?! and)/)
+  await main(office).getByRole('button', { name: 'Mark as packed' }).click()
+  await main(office).getByRole('button', { name: 'Mark as dispatched' }).click()
+  const dispatch = office.getByRole('dialog', { name: 'Mark as dispatched' })
+  await expect(dispatch).toContainText('The customer receives the tracking number, the GST invoice and the delivery code by email.')
+  await dispatch.getByLabel('AWB').fill('77319900112')
+  await dispatch.getByRole('button', { name: `Mark order ${number} as dispatched` }).click()
+  await expect.poll(() => taken.map((email) => email.subject)).toContain(`Your order ${number} is on its way`)
+  expect(taken.at(-1)!.text).toMatch(/Your delivery code is \d{4}\./)
+
+  await page.goto('/track')
+  await main(page).getByLabel('Order number').fill(number)
+  await main(page).getByLabel('Mobile number').fill(SHOPPER.mobile)
+  await main(page).getByRole('button', { name: /^Track/ }).click()
+  await expect(main(page)).toContainText('We have sent a delivery code by email. Please share it with the courier only when your parcel arrives.')
+  await office.context().close()
+})
+
+test('a message that could not be sent is listed on the Overview', async ({ page }) => {
+  await db`insert into outbox (channel, recipient, template, subject, body, failed_at, problem) values ('email', 'meera@example.invalid', 'order-dispatched', 'Your order SF-0999 is on its way', 'Order SF-0999 is on its way.', now(), 'address')`
+  await openOffice(page, '/admin', 'assistant')
+  const failed = main(page).getByRole('region', { name: 'Messages not sent' })
+  await expect(failed).toContainText('Order dispatched')
+  await expect(failed).toContainText('To meera@example.invalid')
+  await expect(failed).toContainText('The address was not accepted. Please check it with the customer.')
+  await expectProfessionalCopy(page)
+  await expectNoOverflow(page, 'Overview, a failed message')
+  await failed.getByRole('link', { name: 'View failed messages' }).click()
+  await expect(page).toHaveURL(/\/admin\/messages\?state=failed$/)
+  await expect(line(page, 'meera@example.invalid')).toContainText('Failed')
+})
+
 test('the owner sees which providers are connected and tests the email', async ({ page }) => {
   await openOffice(page, '/admin/messages/providers')
   await expect(main(page)).toContainText('Sent by Resend from orders@stitchford.com. Replies go to care@stitchford.com.')

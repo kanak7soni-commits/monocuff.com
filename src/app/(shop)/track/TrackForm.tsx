@@ -96,14 +96,14 @@ function Form({ phone, phoneHref, whatsappHref, onFound }: TrackFormProps & { on
 
   if (order) {
     const inTransit = order.status === 'shipped' || order.status === 'out_for_delivery'
-    const codeWords = deliveryCodeWords({ kind: order.codeKind, code: null, mobile: order.mobileEnding, ending: true })
+    const codeWords = deliveryCodeWords({ kind: order.codeKind, code: null, mobile: order.mobileEnding, ending: true, byEmail: order.codeByEmail })
     return (
       <section aria-labelledby="track-result" className={styles.result}>
         <Selvedge />
         <div className={styles.resultBody}>
           <div className={styles.resultHead}>
             <p className={styles.kicker}>
-              Order {order.number}, placed {order.placedOn}
+              Order <span className="unbroken">{order.number}</span>, placed {order.placedOn}
             </p>
             <h2 id="track-result" ref={resultRef} tabIndex={-1} className={styles.headline}>
               {order.headline}

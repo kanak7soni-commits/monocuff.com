@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import { Suspense } from 'react'
 import { pageMetadata } from '@/lib/metadata'
 import { listAddresses, MAX_ADDRESSES } from '@/server/account'
+import { mobileNumberHint } from '@/server/senders/updates'
 import { getSettings } from '@/server/site'
 import { Skeleton } from '@/ui/Skeleton'
 import { AccountFrame, TitleBlock } from '../AccountFrame'
@@ -33,9 +34,9 @@ export default function AddressesPage() {
 
 async function Addresses() {
   const user = await requireAccount('/account/addresses')
-  const [addresses, { delivery }] = await Promise.all([listAddresses(), getSettings()])
+  const [addresses, settings] = await Promise.all([listAddresses(), getSettings()])
   const typed = user.mobile ? `${user.mobile.slice(3, 8)} ${user.mobile.slice(8)}` : ''
-  return <AddressBook initial={addresses} defaults={{ fullName: user.name ?? '', mobile: typed }} max={MAX_ADDRESSES} codeUsed={delivery.deliveryCode === 'shop'} />
+  return <AddressBook initial={addresses} defaults={{ fullName: user.name ?? '', mobile: typed }} max={MAX_ADDRESSES} mobileHint={mobileNumberHint(settings)} />
 }
 
 function AddressesPlaceholder() {

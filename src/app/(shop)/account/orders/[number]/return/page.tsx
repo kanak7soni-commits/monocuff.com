@@ -14,6 +14,8 @@ import { derivedSettings, type Promises } from '@/lib/site/settings'
 import { listAccountReturns, type AccountReturn, type PaidWith } from '@/server/account'
 import { formatMobile } from '@/server/auth'
 import { getProductForOrder, getStock } from '@/server/catalog'
+import { reaches } from '@/server/senders'
+import { byMobile } from '@/server/senders/updates'
 import { deliveredOn, getReturnable, type ReturnableLine } from '@/server/returns'
 import { getSettings, getSizeCharts } from '@/server/site'
 import { Breadcrumbs } from '@/ui/Breadcrumbs'
@@ -87,8 +89,12 @@ async function ReturnContent({ params }: { params: Params }) {
           <h1 className={styles.title}>Return items</h1>
           <p className={styles.lead}>
             {order.status === 'cancelled'
-              ? `Order ${order.number} was cancelled, so no return is required.`
-              : `Order ${order.number} has not been delivered yet. You can return ${info.terms.exchanges ? 'or exchange ' : ''}items within ${info.terms.days} days of delivery, with ${info.terms.fee ? '' : 'free '}doorstep pickup.`}
+              ? <>Order <span className="unbroken">{order.number}</span> was cancelled, so no return is required.</>
+              : (
+                  <>
+                    Order <span className="unbroken">{order.number}</span> has not been delivered yet. You can return {info.terms.exchanges ? 'or exchange ' : ''}items within {info.terms.days} days of delivery, with {info.terms.fee ? '' : 'free '}doorstep pickup.
+                  </>
+                )}
           </p>
         </div>
         <div className={styles.closedActions}>
@@ -109,10 +115,10 @@ async function ReturnContent({ params }: { params: Params }) {
           <h1 className={styles.title}>Return items</h1>
           <p className={styles.lead}>
             {returnsThroughCare(order) ? (
-              `To return or exchange an item from order ${order.number}, please contact customer care.`
+              <>To return or exchange an item from order <span className="unbroken">{order.number}</span>, please contact customer care.</>
             ) : (
               <>
-                Order {order.number} was delivered on {formatDayMonth(delivered)}. The {info.terms.days}-day return window closed on{' '}
+                Order <span className="unbroken">{order.number}</span> was delivered on {formatDayMonth(delivered)}. The {info.terms.days}-day return window closed on{' '}
                 {formatWeekdayDate(info.closesOn)}, so these items can no longer be returned.
               </>
             )}
@@ -142,7 +148,7 @@ async function ReturnContent({ params }: { params: Params }) {
       <div className={styles.intro}>
         <h1 className={styles.title}>Return items</h1>
         <p className={styles.lead}>
-          Order {order.number}, delivered on {formatDayMonth(delivered)}. Returns are accepted until {formatDayMonth(info.closesOn)}.
+          Order <span className="unbroken">{order.number}</span>, delivered on {formatDayMonth(delivered)}. Returns are accepted until {formatDayMonth(info.closesOn)}.
         </p>
       </div>
       <ReturnRequest
@@ -159,7 +165,7 @@ async function ReturnContent({ params }: { params: Params }) {
           mobile,
         }}
         refund={refundRoute(paid, mobile, promises)}
-        contact={{ mobile, email: order.email || user.email || null }}
+        contact={{ mobile, byMobile: byMobile(settings, order.whatsappUpdates), email: (reaches('email') && (order.email || user.email)) || null }}
         pickupHours={promises.pickupHours}
         checkDays={promises.returnCheckDays}
         terms={info.terms}

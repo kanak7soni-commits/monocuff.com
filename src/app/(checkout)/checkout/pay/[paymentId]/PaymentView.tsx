@@ -258,7 +258,7 @@ export function PaymentView({ view, testMode, netbankingBanks }: PaymentViewProp
       <Panel headingRef={headingRef} title="Your payment will be refunded">
         <p className={styles.p}>
           We received your payment of {amount} after{' '}
-          {replaced ? 'you had placed a new order' : 'your payment session had expired'}, so order {view.order.number} has been cancelled. The
+          {replaced ? 'you had placed a new order' : 'your payment session had expired'}, so order <span className="unbroken">{view.order.number}</span> has been cancelled. The
           full amount will be refunded to your original payment method within {view.refundWindow}.
         </p>
         {replaced ? null : <p className={styles.p}>Your items are still in your bag. Please return to checkout to place your order again.</p>}
@@ -275,7 +275,7 @@ export function PaymentView({ view, testMode, netbankingBanks }: PaymentViewProp
       <Panel headingRef={headingRef} title="This order has been replaced">
         <p className={styles.p}>
           You have placed a new order, so this payment request has been cancelled. You have not been charged for order{' '}
-          {view.order.number}. Please continue with your new order.
+          <span className="unbroken">{view.order.number}</span>. Please continue with your new order.
         </p>
         <div className={styles.actions}>
           <Button href="/checkout" fullWidth>

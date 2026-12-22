@@ -28,9 +28,10 @@ export function CourierLine({ parcel, status, className }: { parcel: ParcelCouri
  * What a parcel's customer reads of its delivery code (Settings, Delivery): the code once it is
  * known, or that it has been sent (the shop's goes out as the parcel is dispatched); null where none
  * is used. `kind` is the parcel's (parcelCodeKind); `ending` when only the last digits of the mobile
- * number are shown.
+ * number are shown; `byEmail` while no message of the shop's reaches a mobile number, so its code goes
+ * to the order's email address instead (src/server/senders/updates.ts).
  */
-export function deliveryCodeWords({ kind, code, mobile, ending }: { kind: DeliveryCodeKind; code: string | null; mobile: string | null; ending?: boolean }): ReactNode {
+export function deliveryCodeWords({ kind, code, mobile, ending, byEmail }: { kind: DeliveryCodeKind; code: string | null; mobile: string | null; ending?: boolean; byEmail?: boolean }): ReactNode {
   const to = mobile ? (
     <>
       {' '}
@@ -42,11 +43,11 @@ export function deliveryCodeWords({ kind, code, mobile, ending }: { kind: Delive
     return (
       <>
         Your delivery code is <strong className="num">{code}</strong>. Please share it with the courier only when your parcel arrives.
-        {to ? <> We will also send it{to} on the day of delivery.</> : null}
+        {byEmail ? ' We will also send it by email on the day of delivery.' : to ? <> We will also send it{to} on the day of delivery.</> : null}
       </>
     )
   }
   if (kind === 'none') return null
   if (kind === 'courier') return <>The courier may send a delivery code{to}. Please share it only when your parcel arrives.</>
-  return <>We have sent a delivery code{to}. Please share it with the courier only when your parcel arrives.</>
+  return <>We have sent a delivery code{byEmail ? ' by email' : to}. Please share it with the courier only when your parcel arrives.</>
 }

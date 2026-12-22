@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { Suspense, type ReactNode } from 'react'
 import { countLabel, formatDay, formatStamp } from '@/lib/admin-format'
 import { inSentence, istDateValue } from '@/lib/admin-orders'
+import { recipientLabel, templateLabel } from '@/lib/admin-messages'
 import { OVERVIEW_LINKS, dayLabel, nearestRupee, ordersPlacedHref, rangeLabel, type Figures } from '@/lib/admin-overview'
 import { complaintDue } from '@/lib/complaints'
 import { variantTitle } from '@/lib/admin-products'
@@ -10,6 +11,7 @@ import { formatTime } from '@/lib/dates'
 import { formatINR } from '@/lib/money'
 import { arrivalDate } from '@/lib/order-summary'
 import { addWorkingDays, workingDaysLeft, type WorkingCalendar } from '@/lib/working-days'
+import { FAILED_DAYS } from '@/server/admin/messages'
 import { overviewFigures, overviewWork, type DayFigures, type OverviewWork, type StockWorkRow } from '@/server/admin/overview'
 import { can } from '@/server/admin/permissions'
 import { requireStaff } from '@/server/admin/session'
@@ -42,8 +44,8 @@ export const metadata: Metadata = { title: 'Overview' }
  * the average order value), from the orders' stored totals by the day in India, and what needs
  * attention: orders to pack, parcels coming back, deliveries running late, refunds due, returns to
  * pick up, to receive and to refund or close, low stock and out-of-stock sizes with Notify me requests,
- * unpaid orders, reviews to check, drafts of the site. Each list shows the first few and leads to its
- * filtered list (OVERVIEW_LINKS). Read again each minute while it is in view.
+ * unpaid orders, reviews to check, messages that could not be sent, drafts of the site. Each list shows
+ * the first few and leads to its filtered list (OVERVIEW_LINKS). Read again each minute while it is in view.
  */
 export default function OverviewPage() {
   return (
@@ -82,6 +84,14 @@ async function Overview() {
             <Link href="/admin/settings/status">Change the shop status</Link>
           </Notice>
         )}
+        {work.held ? (
+          <Notice tone="info" title={`${countLabel(work.held.messages, 'message')} ${work.held.messages === 1 ? 'has' : 'have'} not been sent yet.`}>
+            {work.held.problem} The next attempt is automatic.{' '}
+            <Link href={OVERVIEW_LINKS.waitingMessages} prefetch={false}>
+              View messages
+            </Link>
+          </Notice>
+        ) : null}
       </div>
       <div className={styles.periods}>
         <AdminSection
@@ -575,6 +585,25 @@ function WorkLists({ work, now, closed, canRelease, checkDays, calendar }: { wor
                 <span className="num">{r.rating}</span> out of 5
               </>
             }
+          />
+        ))}
+      </WorkSection>
+
+      <WorkSection
+        title="Messages not sent"
+        total={work.failed.total}
+        shown={work.failed.rows.length}
+        description={`Could not be sent in the last ${FAILED_DAYS} days, latest first. Check the address with the customer, or send the message again.`}
+        href={OVERVIEW_LINKS.failedMessages}
+        noun={['failed message', 'failed messages']}
+        empty="No failed messages."
+      >
+        {work.failed.rows.map((m) => (
+          <WorkRow
+            key={m.id}
+            href={`/admin/messages?state=failed&q=${encodeURIComponent(m.recipient)}`}
+            title={templateLabel(m.template)}
+            meta={`To ${recipientLabel(m.recipient)}, ${stamp(m.createdAt)}.${m.problem ? ` ${m.problem}` : ''}`}
           />
         ))}
       </WorkSection>

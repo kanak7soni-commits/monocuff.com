@@ -3,10 +3,10 @@ import { Suspense } from 'react'
 import { checkPinAction } from '@/app/actions/checkout'
 import { param, type SearchParamsRecord } from '@/lib/admin-query'
 import { shopRules } from '@/lib/shop-rules'
-import { offersWhatsapp } from '@/lib/site/settings'
 import { replacementStart } from '@/server/admin/new-order'
 import { requireStaff } from '@/server/admin/session'
 import { getOffers } from '@/server/discounts'
+import { byMobile, sendsOnWhatsapp } from '@/server/senders/updates'
 import { getSettings } from '@/server/site'
 import { PageHeader } from '@/ui/admin/PageHeader'
 import { Skeleton } from '@/ui/Skeleton'
@@ -43,7 +43,8 @@ async function Screen({ searchParams }: { searchParams: Promise<SearchParamsReco
         key={replaces ?? 'new'}
         rules={shopRules(settings)}
         offers={offers}
-        offersWhatsapp={offersWhatsapp(settings)}
+        toMobile={byMobile(settings, false) !== null}
+        whatsapp={sendsOnWhatsapp(settings)}
         first={first}
         refused={first ? null : replaces}
         place={place?.ok ? place : null}

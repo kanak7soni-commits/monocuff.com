@@ -239,7 +239,7 @@ export function BookReturnForm({ number, lines, reasons, terms, pickupDates, clo
         <Button type="submit" loading={form.pending} loadingLabel="Booking return">
           Book return
         </Button>
-        <p className={styles.note}>A message is queued for the customer by email and SMS.</p>
+        <p className={styles.note}>A message is queued for the customer.</p>
       </div>
     </form>
   )

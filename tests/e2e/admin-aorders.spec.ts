@@ -332,7 +332,7 @@ test.describe('returns in the office', () => {
     // Picking up messages the customer, so it is confirmed first.
     await main(neha).getByRole('button', { name: 'Mark as picked up' }).click()
     const pickUp = neha.getByRole('dialog', { name: `Mark return ${number} as picked up?` })
-    await expect(pickUp).toContainText('An email and an SMS are queued for the customer.')
+    await expect(pickUp).toContainText('A message is queued for the customer.')
     await pickUp.getByRole('button', { name: `Mark return ${number} as picked up` }).click()
     await expect(pickUp).toBeHidden()
     await expect(chips(neha)).toContainText('Picked up')

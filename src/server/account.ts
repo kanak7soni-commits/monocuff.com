@@ -6,13 +6,14 @@ import type { ReturnStatus } from '@/lib/admin-orders'
 import type { PaymentMethod } from '@/lib/order-summary'
 import { parcelCourier, type ParcelCourier } from '@/lib/courier'
 import { pinListed } from '@/lib/delivery'
-import { NEWSLETTER_OFF, offersWhatsapp } from '@/lib/site/settings'
+import { NEWSLETTER_OFF } from '@/lib/site/settings'
 import type { RefundPayee } from '@/lib/refunds'
 import { stateByCode } from '@/lib/states'
 import { normaliseMobile } from './auth'
 import { db } from './db/client'
 import { addresses, newsletterSubscribers, orderLines, orders, payments, refunds, returnLines, returns, users } from './db/schema'
 import { lookupPinCode } from './pincode'
+import { sendsOnWhatsapp, whatsappUnavailable } from './senders/updates'
 import { getSignedInUser } from './session'
 import { getSettings } from './site'
 
@@ -102,11 +103,9 @@ export async function updateDetails(raw: unknown, now = new Date()): Promise<Det
   const parsed = detailsSchema.safeParse(raw)
   if (!parsed.success) return { ok: false, message: 'Some details are missing or incorrect.', fieldErrors: fieldErrorsOf(parsed.error.issues) }
   const input = parsed.data
-  // Withdrawn at any time, but given only while the shop offers WhatsApp (Settings, Contact and legal).
+  // Withdrawn at any time, but given only while the shop sends updates there (src/server/senders/updates.ts).
   const settings = await getSettings()
-  if (input.whatsappUpdates && !offersWhatsapp(settings)) {
-    return { ok: false, message: 'Order updates on WhatsApp are currently unavailable. We will send your updates by SMS and email.' }
-  }
+  if (input.whatsappUpdates && !sendsOnWhatsapp(settings)) return { ok: false, message: whatsappUnavailable(settings) }
 
   const email = input.email === undefined ? user.email : input.email || null
   const wasSubscribed = await subscribed(user.email)

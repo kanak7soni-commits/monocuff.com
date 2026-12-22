@@ -21,7 +21,6 @@ import { stateByCode } from '@/lib/states'
 import { unavailableRefusal } from '@/lib/no-longer-available'
 import { sellableSides } from '@/lib/sides'
 import { ONE_SIZE } from '@/lib/sizes'
-import { offersWhatsapp } from '@/lib/site/settings'
 import { istDay } from '@/lib/working-days'
 import { inSentence } from '@/ui/ShopTheLook/words'
 import { formatMobile, normaliseMobile } from './auth'
@@ -50,6 +49,7 @@ import { noticeNewOrder, noticeRefundDue } from './office-notices'
 import { subscribe } from './newsletter'
 import { categoryShown, variantOffered } from './off-shop'
 import { lookupPinCode } from './pincode'
+import { sendsOnWhatsapp } from './senders/updates'
 import { getViewer, requireViewer } from './session'
 import { notTakingOrders } from './shop-status'
 import { getSettings } from './site'
@@ -273,7 +273,7 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
   // order is checked against the same ones (src/server/site getSettings()).
   const settings = await getSettings()
   // Asked for at checkout only while the shop offers WhatsApp; a form sent with it all the same is told by SMS.
-  const whatsappUpdates = input.whatsappUpdates && offersWhatsapp(settings)
+  const whatsappUpdates = input.whatsappUpdates && sendsOnWhatsapp(settings)
   const rules = shopRules(settings)
 
   const pinInfo = await lookupPinCode(input.address.pin)
@@ -555,7 +555,8 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
           .set({
             name: user.name ?? input.address.fullName,
             email: user.email ?? input.email,
-            marketingWhatsappConsentAt: whatsappUpdates ? (user.marketingWhatsappConsentAt ?? now) : user.marketingWhatsappConsentAt,
+            // The tick at checkout starts as the account's choice and settles it, given or withdrawn; without the tick it stands.
+            marketingWhatsappConsentAt: !sendsOnWhatsapp(settings) ? user.marketingWhatsappConsentAt : whatsappUpdates ? (user.marketingWhatsappConsentAt ?? now) : null,
           })
           .where(eq(users.id, user.id))
         const existing = await tx.select().from(addresses).where(eq(addresses.userId, user.id))
@@ -860,6 +861,13 @@ export const ANOTHER_WAY_TO_PAY = 'You chose another payment method'
 export type OrderView = NonNullable<Awaited<ReturnType<typeof getOrderForViewer>>>
 
 /** The order if the viewer placed it (signed in, or in this browser session). Request-time. */
+/** Whether an account asks for its order updates on WhatsApp: they then go there for all its orders, as the office sends them (src/server/admin/order-step.ts). */
+async function asksForWhatsapp(userId: string | null): Promise<boolean> {
+  if (!userId) return false
+  const [user] = await db.select({ consent: users.marketingWhatsappConsentAt }).from(users).where(eq(users.id, userId))
+  return Boolean(user?.consent)
+}
+
 export async function getOrderForViewer(number: string) {
   const viewer = await getViewer()
   if (!viewer) return null
@@ -876,7 +884,7 @@ export async function getOrderForViewer(number: string) {
     order.replacesOrderId ? db.select({ number: orders.number }).from(orders).where(eq(orders.id, order.replacesOrderId)) : [],
   ])
   // `replaces`: the order a replacement was sent for.
-  return { ...order, lines, payments: paymentRows, shipment: shipmentRows[0] ?? null, returns: returnRows, replaces: first?.number ?? null }
+  return { ...order, whatsappUpdates: order.whatsappUpdates || (await asksForWhatsapp(order.userId)), lines, payments: paymentRows, shipment: shipmentRows[0] ?? null, returns: returnRows, replaces: first?.number ?? null }
 }
 
 export async function getPaymentForViewer(paymentId: string) {
@@ -898,13 +906,15 @@ export async function listOrdersForUser(userId: string) {
     .orderBy(desc(orders.createdAt))
   if (!rows.length) return []
   const ids = rows.map((o) => o.id)
-  const [lines, shipmentRows, returnRows] = await Promise.all([
+  const [lines, shipmentRows, returnRows, whatsapp] = await Promise.all([
     db.select().from(orderLines).where(inArray(orderLines.orderId, ids)).orderBy(asc(orderLines.id)),
     db.select().from(shipments).where(inArray(shipments.orderId, ids)),
     db.select().from(returns).where(inArray(returns.orderId, ids)),
+    asksForWhatsapp(userId),
   ])
   return rows.map((o) => ({
     ...o,
+    whatsappUpdates: o.whatsappUpdates || whatsapp,
     lines: lines.filter((l) => l.orderId === o.id),
     shipment: shipmentRows.find((s) => s.orderId === o.id) ?? null,
     returns: returnRows.filter((r) => r.orderId === o.id),

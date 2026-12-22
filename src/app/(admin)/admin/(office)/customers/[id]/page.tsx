@@ -14,6 +14,7 @@ import { formatMobile } from '@/server/auth'
 import { getCustomer, newsletterSource, type CustomerAddress, type CustomerDetail, type CustomerOrderRow, type CustomerReturnRow } from '@/server/admin/customers'
 import { can } from '@/server/admin/permissions'
 import { requireStaff } from '@/server/admin/session'
+import { sendsOnWhatsapp } from '@/server/senders/updates'
 import { getSettings } from '@/server/site'
 import { AdminSection } from '@/ui/admin/AdminSection'
 import { ConfirmDialog } from '@/ui/admin/ConfirmDialog'
@@ -202,7 +203,7 @@ async function CustomerOffice({ params }: { params: Params }) {
           </AdminSection>
 
           <AdminSection title="Message preferences" description="What the customer has agreed to receive. Order confirmations and delivery updates are always sent.">
-            <KeyValue layout="stacked" items={consentItems(customer, whatsapp && !guest, canEdit)} />
+            <KeyValue layout="stacked" items={consentItems(customer, sendsOnWhatsapp(settings) && !guest, canEdit)} />
           </AdminSection>
 
           <AdminSection title="Cash on delivery">
@@ -278,7 +279,7 @@ function formatPaise(amount: number) {
   return <Price amount={amount} size="sm" className={detail.inlinePrice} />
 }
 
-/** What the customer agreed to receive; the WhatsApp choice only while the shop offers WhatsApp (Settings, Contact and legal). */
+/** What the customer agreed to receive; the WhatsApp choice only while order updates are sent there (src/server/senders/updates.ts). */
 function consentItems(customer: CustomerDetail, whatsappOffered: boolean, canEdit: boolean) {
   const withdraw = (which: 'newsletter' | 'whatsapp', label: string, title: string, what: string) =>
     canEdit ? (
@@ -292,7 +293,7 @@ function consentItems(customer: CustomerDetail, whatsappOffered: boolean, canEdi
       ? [
           {
             label: 'Order updates on WhatsApp',
-            value: <span className={detail.chipLine}>{whatsappUpdates ? <Chip tone="positive">Yes</Chip> : <Chip tone="neutral">No, by SMS</Chip>}{whatsappUpdates ? withdraw('whatsapp', 'Stop WhatsApp updates', 'Stop WhatsApp updates?', 'Order updates will be sent by SMS instead.') : null}</span>,
+            value: <span className={detail.chipLine}>{whatsappUpdates ? <Chip tone="positive">Yes</Chip> : <Chip tone="neutral">No</Chip>}{whatsappUpdates ? withdraw('whatsapp', 'Stop WhatsApp updates', 'Stop WhatsApp updates?', 'Order updates will no longer be sent on WhatsApp.') : null}</span>,
             hint: whatsappUpdates ? `Since ${formatFullDate(whatsappUpdates.since)}` : undefined,
           },
         ]

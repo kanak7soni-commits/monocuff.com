@@ -276,7 +276,7 @@ describe('a return and the order’s fees', () => {
         pickupDates: [{ value: '2026-12-14', label: 'Monday 14 December' }],
         address: { fullName: 'Meera Iyer', lines: ['22 Hill Road'], landmark: null, mobile: '99002 10001' },
         refund: { destination: 'your card ending 1111', detail: 'Card ending 1111.', timing: 'within 5 to 7 working days of the item reaching us' },
-        contact: { mobile: '99002 10001', email: null },
+        contact: { mobile: '99002 10001', byMobile: 'by SMS', email: null },
         pickupHours: 'between 10 am and 6 pm',
         checkDays: 2,
         terms: returnTerms(startingSettings.policies),

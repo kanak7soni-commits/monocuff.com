@@ -8,6 +8,7 @@ import { misfitOf, suggestedExchangeSize } from '@/lib/exchange-size'
 import { formatINR } from '@/lib/money'
 import { returnFeesNote, type OrderFees } from '@/lib/refunds'
 import { itemChoices, itemReturnsNote, returnFeeFor, returnsLine, type ReturnReason, type ReturnTerms } from '@/lib/return-terms'
+import { updatesPhrase, type ByMobile } from '@/lib/updates'
 import { Button } from '@/ui/Button'
 import { Field } from '@/ui/Field'
 import { Icon } from '@/ui/Icon'
@@ -68,7 +69,8 @@ export interface ReturnRequestProps {
   pickupDates: { value: string; label: string }[]
   address: { fullName: string; lines: string[]; landmark: string | null; mobile: string }
   refund: RefundRoute
-  contact: { mobile: string; email: string | null }
+  /** Where its messages go: the mobile number and how (null while none does), and the email address. */
+  contact: { mobile: string; byMobile: ByMobile; email: string | null }
   /** "between 10 am and 6 pm" */
   pickupHours: string
   checkDays: number
@@ -216,6 +218,7 @@ export function ReturnRequest(props: ReturnRequestProps) {
 function ReturnForm({ onBooked, ...props }: ReturnRequestProps & { onBooked: () => void }) {
   const { lines, refund, pickupDates } = props
   const helpInSentence = props.helpLabel.replace(/^C/, 'c')
+  const confirmedBy = updatesPhrase(props.contact.byMobile, props.contact.email !== null)
   const uid = useId()
   const { terms } = props
   const reasonOf = (words: string) => props.reasons.find((r) => r.words === words)
@@ -703,9 +706,16 @@ function ReturnForm({ onBooked, ...props }: ReturnRequestProps & { onBooked: () 
           <div ref={doneRef} tabIndex={-1} role="status" className={styles.done}>
             <span className={styles.doneTitle}>Your pickup is booked</span>
             <span>
-              Your return number is {done.returnNumber}. A {props.carrier} courier will collect {pieces} on {done.pickup}, {props.pickupHours}. We
-              have sent the details by SMS to <span className="num">{props.contact.mobile}</span>
-              {props.contact.email ? ` and by email to ${props.contact.email}` : ''}.
+              Your return number is <span className="unbroken">{done.returnNumber}</span>. A {props.carrier} courier will collect {pieces} on {done.pickup}, {props.pickupHours}.
+              {props.contact.byMobile ? (
+                <>
+                  {' '}
+                  We have sent the details {props.contact.byMobile} to <span className="num">{props.contact.mobile}</span>
+                  {props.contact.email ? ` and by email to ${props.contact.email}` : ''}.
+                </>
+              ) : props.contact.email ? (
+                ` We have sent the details by email to ${props.contact.email}.`
+              ) : null}
             </span>
             <Link href={`/account/orders/${props.orderNumber}`} className={styles.doneLink}>
               Track your return
@@ -740,7 +750,7 @@ function ReturnForm({ onBooked, ...props }: ReturnRequestProps & { onBooked: () 
               <span className="num" aria-hidden="true">
                 1
               </span>
-              <span>We will confirm your pickup by SMS and email.</span>
+              <span>{confirmedBy ? `We will confirm your pickup ${confirmedBy}.` : 'You will receive a return number as soon as you request the pickup.'}</span>
             </li>
             <li>
               <span className="num" aria-hidden="true">

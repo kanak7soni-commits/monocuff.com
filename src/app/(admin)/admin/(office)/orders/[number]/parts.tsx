@@ -14,7 +14,6 @@ import { collectedPhrase, handedOverAtStall } from '@/lib/office-orders'
 import { arrivalLabel, orderDiscountLabel, paymentChoice, paymentMethodDetail } from '@/lib/order-summary'
 import { deliveryHeadline, packedOn, timelineFor } from '@/lib/order-status'
 import { refundRouteForStaff } from '@/lib/refunds'
-import { offersWhatsapp } from '@/lib/site/settings'
 import { stateByCode } from '@/lib/states'
 import type { CustomerNote } from '@/server/admin/customers'
 import type { MessageRow } from '@/server/admin/messages'
@@ -24,6 +23,8 @@ import { can, type StaffRole } from '@/server/admin/permissions'
 import { paymentRefundDue, refundsBack } from '@/server/admin/refunds'
 import { formatMobile } from '@/server/auth'
 import type { AddressSnapshot, PaymentEvent } from '@/server/db/schema'
+import { reaches } from '@/server/senders'
+import { byMobile } from '@/server/senders/updates'
 import { getSettings } from '@/server/site'
 import { AdminSection } from '@/ui/admin/AdminSection'
 import { ConfirmDialog } from '@/ui/admin/ConfirmDialog'
@@ -509,7 +510,9 @@ export function ReturnsSection({ detail, now }: { detail: OrderDetail; now: Date
 
 export async function CustomerSection({ detail, role }: { detail: OrderDetail; role: StaffRole }) {
   const { order, account } = detail
-  const byWhatsapp = order.whatsappUpdates && offersWhatsapp(await getSettings())
+  // Where its messages go (src/server/senders).
+  const toMobile = byMobile(await getSettings(), order.whatsappUpdates)
+  const updates = [order.email && reaches('email') ? 'Email' : null, toMobile?.replace(/^(on|by) /, '') ?? null].filter((way) => way !== null)
   const billing = order.billingAddress
   const supply = stateByCode(order.placeOfSupply)
   return (
@@ -535,7 +538,7 @@ export async function CustomerSection({ detail, role }: { detail: OrderDetail; r
           { label: 'Name', value: order.shippingAddress.fullName },
           { label: 'Email', value: order.email ? <a href={`mailto:${order.email}`}>{order.email}</a> : null },
           { label: 'Mobile', value: <a href={`tel:${order.mobile}`} className="num">{formatMobile(order.mobile)}</a> },
-          { label: 'Order updates', value: [order.email ? 'Email' : null, byWhatsapp ? 'WhatsApp' : 'SMS'].filter(Boolean).join(' and ') },
+          { label: 'Order updates', value: updates.length ? updates.join(' and ') : 'Not sent', hint: updates.length ? undefined : 'Add an email address to send order updates.' },
           {
             label: 'Account',
             value: account ? (

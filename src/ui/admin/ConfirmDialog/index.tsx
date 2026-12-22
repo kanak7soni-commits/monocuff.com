@@ -85,7 +85,7 @@ export interface ConfirmDialogProps {
  *     fields={[{ name: 'reason', label: 'Reason', kind: 'select', options: REASONS }]}
  *     action={cancelOrderAction}
  *   >
- *     <p>2 items will be returned to stock. The customer is notified by email and SMS.</p>
+ *     <p>2 items will be returned to stock. A message is queued for the customer.</p>
  *   </ConfirmDialog>
  */
 export function ConfirmDialog({

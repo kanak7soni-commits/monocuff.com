@@ -18,6 +18,7 @@ import { offersWhatsapp, whatsappNumber, type SiteSettings } from '@/lib/site/se
 import { inSentence } from '@/ui/ShopTheLook/words'
 import { sendAfterResponse } from './send-messages'
 import { reaches, senderFor } from './senders'
+import { mobileChannel } from './senders/updates'
 import { getSettings } from './site'
 
 /**
@@ -75,9 +76,6 @@ function signOff(s: SiteSettings): string {
   const care = s.contact.clientServices
   return `If you have any questions, please ${callOrWhatsapp(s)} (${care.hours}) or email ${care.email}.\n\n${s.store.name} customer care`
 }
-
-/** The mobile number's channel: WhatsApp when the customer chose it, while the shop offers it; otherwise SMS. */
-const mobileChannel = (s: SiteSettings, to: { whatsapp: boolean }): Channel => (to.whatsapp && offersWhatsapp(s) ? 'whatsapp' : 'sms')
 
 /** An email: its paragraphs, then the sign-off. */
 const emailOf = (s: SiteSettings, ...paragraphs: string[]) => [...paragraphs, signOff(s)].join('\n\n')
@@ -174,7 +172,7 @@ export async function sendOrderConfirmation(
   const saved = input.discount ? ` A discount of ${formatINR(input.discount.amount)} has been applied${input.discount.label === STAFF_DISCOUNT_LABEL ? '' : ` (${labelInSentence(input.discount.label)})`}.` : ''
   const text = `Thank you, ${first}. ${confirmed} ${total}${saved} We will send your tracking number as soon as ${usualCourier(s.delivery)} collects your parcel.`
   await queue('email', input.email, 'order-confirmed', emailOf(s, text, sizeHelp(s, undefined, input.returns)), `Your order ${input.orderNumber} is confirmed`, via)
-  await queue(mobileChannel(s, input), input.mobile, 'order-confirmed', text, undefined, via)
+  await queue(mobileChannel(s, input.whatsapp), input.mobile, 'order-confirmed', text, undefined, via)
 }
 
 /** A replacement for an order, free of charge, on its way to being packed. */
@@ -296,7 +294,7 @@ export interface OrderRecipient {
  */
 async function toCustomer(s: SiteSettings, to: OrderRecipient, template: string, message: { subject: string; email: string; mobile?: string }, via: MessageWriter) {
   await queue('email', to.email, template, emailOf(s, message.email), message.subject, via)
-  await queue(mobileChannel(s, to), to.mobile, template, message.mobile ?? message.email, undefined, via)
+  await queue(mobileChannel(s, to.whatsapp), to.mobile, template, message.mobile ?? message.email, undefined, via)
 }
 
 /** How an SMS or WhatsApp message offers help; an email has its sign-off instead. */
@@ -361,13 +359,12 @@ function codeSentence(code: string | null): string {
  */
 function codeByEmail(s: SiteSettings, to: OrderRecipient, code: string | null, sent: string): string | null {
   if (!code) return null
-  return reaches(mobileChannel(s, to)) ? `${sent} to your mobile number ending ${mobileEnding(to.mobile)}. ${SHARE_CODE}` : codeSentence(code).trim()
+  return reaches(mobileChannel(s, to.whatsapp)) ? `${sent} to your mobile number ending ${mobileEnding(to.mobile)}. ${SHARE_CODE}` : codeSentence(code).trim()
 }
 
 /**
- * The order has been dispatched (help: "When your order is dispatched, we will send the tracking
- * number (AWB) to your email address and mobile number"; the invoice page: "we will also send it to
- * you by email"). The email carries the GST tax invoice itself, so a guest without an account has it
+ * The order has been dispatched (help: "When your order is dispatched, we will send you the tracking
+ * number (AWB) by email."; the invoice page: "we will also send it to you by email"). The email carries the GST tax invoice itself, so a guest without an account has it
  * too; a customer with an account also gets the link to view and print it. The link is the courier's
  * own tracking page when Settings, Delivery has one, in the mobile message in place of the shop's. The
  * delivery code, when one is used, goes only to the mobile number (`codeByEmail` has the exception).
@@ -416,8 +413,8 @@ export async function sendOrderDispatched(
 }
 
 /**
- * A new delivery date (help: "If your delivery date changes, we will notify you by SMS or on
- * WhatsApp."; terms: "If your order is going to arrive later than this date, we will notify you.").
+ * A new delivery date (help: "If your delivery date changes, we will notify you."; terms: "If your
+ * order is going to arrive later than this date, we will notify you.").
  */
 export async function sendDeliveryDateChanged(
   input: OrderRecipient & {

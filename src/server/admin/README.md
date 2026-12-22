@@ -550,7 +550,9 @@ itself, and is guarded:
   products in the shop), sold-out sizes with Notify me requests waiting, and drafts of the site
   that nobody has published or scheduled (`draftsWaiting`, site/waiting.ts); deliveries running late
   (`isRunningLate`, src/lib/order-status.ts: from the day after the delivery date), returns received and
-  not yet refunded or closed, with the working days left of the days the shop promises (`workingDaysLeft`). The page reads
+  not yet refunded or closed, with the working days left of the days the shop promises (`workingDaysLeft`),
+  and messages to customers that could not be sent in the last `FAILED_DAYS` days (`failedMessages`, messages.ts); a notice
+  at the top says when the provider takes none (`sendingStatus().held`). The page reads
   itself again each minute while it is open. `navigationCounts()` gives the counts beside Orders and
   Returns in the navigation: orders to pack, and returns not yet closed.
 - **Customers** (`customers.ts`, `customers.view`): `listCustomers({ q, kind, orders, spent, last,

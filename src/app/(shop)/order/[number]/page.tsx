@@ -25,6 +25,7 @@ import { isOrderNumber } from '@/lib/ids'
 import { OFFICE_PROVIDER, paidOnDelivery } from '@/lib/office-orders'
 import { orderReturnTerms } from '@/lib/invoice'
 import { shopRules } from '@/lib/shop-rules'
+import { updatesPhrase } from '@/lib/updates'
 import { derivedSettings } from '@/lib/site/settings'
 import { homeSide } from '@/lib/sides'
 import { deliveryHeadline, deliveryRow, isComingBack, isDispatched, NOT_DELIVERED, notDeliveredNote } from '@/lib/order-status'
@@ -34,6 +35,8 @@ import { getAllProductSlugs, getProduct, getProductSlugs, getStock, listProducts
 import { formatMobile, getOrderForViewer, type OrderView } from '@/server/orders'
 import { getCompleteTheLook, sideOf } from '@/server/related'
 import { deliveredOn } from '@/server/returns'
+import { reaches } from '@/server/senders'
+import { byMobile, sendsOnWhatsapp } from '@/server/senders/updates'
 import { getSettings } from '@/server/site'
 import { getShopScope } from '@/server/site/sides'
 import { Button } from '@/ui/Button'
@@ -138,9 +141,11 @@ async function Confirmation({ order }: { order: OrderView }) {
   const lines = rows.map((row, index) => (hidden.has(order.lines[index]!.productSlug) ? { ...row, href: undefined } : row))
   const itemCount = order.lines.reduce((n, l) => n + l.quantity, 0)
   const names = order.lines.length <= 3 ? itemNames(order.lines.map((l) => l.name)) : `Your ${itemCount} items`
-  // Updates follow the customer's choice while WhatsApp is offered; otherwise they go by SMS (src/server/messages.ts).
-  const onWhatsapp = order.whatsappUpdates && whatsappHref !== null
-  const updatesBy = onWhatsapp ? 'on WhatsApp' : 'by SMS'
+  // Where its messages go: the email address, and the mobile number by SMS, or on WhatsApp when the
+  // customer asked for that. A way no message goes is not named (src/server/senders/updates.ts).
+  const toMobile = byMobile(settings, order.whatsappUpdates)
+  const email = (reaches('email') && order.email) || null
+  const trackingBy = updatesPhrase(toMobile, email !== null)
 
   const [recommendations, scope] = await Promise.all([
     youMayAlsoLike(order, lowStockOf(settings.policies)),
@@ -162,6 +167,8 @@ async function Confirmation({ order }: { order: OrderView }) {
 
   const cash = formatINR(order.total)
   const phoneNumber = <span className="num">{mobile}</span>
+  // The shop's delivery code goes to the mobile number alone, and by email while no message reaches that.
+  const codeTo = toMobile ? phoneNumber : email
   const steps: { title: string; body: ReactNode }[] = comingBack
     ? [{ title: NOT_DELIVERED, body: notDeliveredNote(parcel !== null) }]
     : parcel
@@ -178,12 +185,18 @@ async function Confirmation({ order }: { order: OrderView }) {
         },
         {
           title: 'Track your order',
-          body: `We will send your tracking number ${onWhatsapp ? 'on WhatsApp and by email' : 'by SMS and email'} as soon as ${usualCourier(settings.delivery)} collects your parcel.`,
+          body: trackingBy ? (
+            `We will send your tracking number ${trackingBy} as soon as ${usualCourier(settings.delivery)} collects your parcel.`
+          ) : (
+            <>
+              You will find your tracking number in <Link href="/track">Track an order</Link> as soon as {usualCourier(settings.delivery)} collects your parcel.
+            </>
+          ),
         },
       ]
   if (!delivered && !comingBack) {
     steps.push(
-      codeKind === 'none'
+      codeKind === 'none' || (codeKind === 'shop' && !codeTo)
         ? {
             title: 'Receive your parcel',
             body: isCod ? `Please keep ${cash} ready in cash for the courier.` : <>The courier may call {phoneNumber} on the day of delivery.</>,
@@ -198,12 +211,12 @@ async function Confirmation({ order }: { order: OrderView }) {
                 </>
               ) : parcel ? (
                 <>
-                  We have sent a delivery code to {phoneNumber}. Please share it with the courier only when your parcel arrives
+                  We have sent a delivery code to {codeTo}. Please share it with the courier only when your parcel arrives
                   {isCod ? `, and pay ${cash} in cash` : ''}.
                 </>
               ) : (
                 <>
-                  We will send a delivery code to {phoneNumber} when your order is dispatched. Please share it with the courier
+                  We will send a delivery code to {codeTo} when your order is dispatched. Please share it with the courier
                   {isCod ? ` and pay ${cash} in cash` : ''} to receive your parcel.
                 </>
               ),
@@ -234,8 +247,18 @@ async function Confirmation({ order }: { order: OrderView }) {
         </p>
         <h1 className={styles.title}>{firstName ? `Thank you, ${firstName}` : 'Thank you'}</h1>
         <p className={styles.lead}>
-          Your order number is {order.number}. {order.email ? `We have emailed your order confirmation to ${order.email} and will send` : 'We will send'} delivery updates{' '}
-          {updatesBy} to <span className="num">{mobile}</span>.
+          Your order number is <span className="unbroken">{order.number}</span>.{' '}
+          {email ? (
+            <>
+              We have emailed your order confirmation to {email} and will send delivery updates {toMobile ? <>{toMobile} to {phoneNumber}</> : 'to the same address'}.
+            </>
+          ) : toMobile ? (
+            <>
+              We will send delivery updates {toMobile} to {phoneNumber}.
+            </>
+          ) : (
+            'You can track your order at any time with this number and your mobile number.'
+          )}
         </p>
       </div>
 
@@ -350,8 +373,8 @@ async function Confirmation({ order }: { order: OrderView }) {
             )}
           </div>
 
-          {whatsappHref === null || order.whatsappUpdates || order.status === 'delivered' || order.status === 'cancelled' ? null : (
-            <WhatsappUpdates orderNumber={order.number} mobile={mobile} codeUsed={!parcel && codeKind === 'shop'} />
+          {!sendsOnWhatsapp(settings) || order.whatsappUpdates || order.status === 'delivered' || order.status === 'cancelled' ? null : (
+            <WhatsappUpdates orderNumber={order.number} mobile={mobile} codeUsed={!parcel && codeKind === 'shop'} sms={reaches('sms')} />
           )}
 
           {signedIn ? null : (
@@ -483,13 +506,13 @@ async function NotCompleted({ number, reason, received }: { number: string; reas
         <p className={styles.lead}>
           {reason === 'cancelled' ? (
             <>
-              Order {number} has been cancelled. Any payment made will be refunded to your original payment method within {refundWindow}.
+              Order <span className="unbroken">{number}</span> has been cancelled. Any payment made will be refunded to your original payment method within {refundWindow}.
               If you have any questions, please call customer care on <a href={phoneHref}>{cs.phone}</a>, {cs.hours}.
             </>
           ) : received ? (
             <>
               We received your payment of <Price amount={received} className={styles.inherit} /> after{' '}
-              {reason === 'replaced' ? 'you had placed a new order' : 'your payment session had expired'}, so order {number} has been cancelled.
+              {reason === 'replaced' ? 'you had placed a new order' : 'your payment session had expired'}, so order <span className="unbroken">{number}</span> has been cancelled.
               The full amount will be refunded to your original payment method within {refundWindow}.
               {reason === 'replaced' ? '' : ' You can place your order again from your bag.'}
             </>

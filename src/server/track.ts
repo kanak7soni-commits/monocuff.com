@@ -15,6 +15,7 @@ import { normaliseMobile } from './auth'
 import { db } from './db/client'
 import { orderLines, orders, shipments } from './db/schema'
 import { clientAddress, takeRate } from './rate-limit'
+import { byMobile } from './senders/updates'
 import { requireViewer } from './session'
 import { getSettings } from './site'
 
@@ -76,8 +77,9 @@ export interface TrackedOrder {
   deliveryMethod: 'standard' | 'express'
   /** Its courier, tracking number and the courier's own tracking page, once dispatched. */
   parcel: ParcelCourier
-  /** Whether and by whom its delivery code is sent (never the code). */
+  /** Whether and by whom its delivery code is sent (never the code), and whether by email (no message reaches the mobile number). */
   codeKind: DeliveryCodeKind
+  codeByEmail: boolean
   events: TrackingEvent[]
   upcoming: string[] | null
   lines: TrackedLine[]
@@ -183,6 +185,7 @@ export async function trackedOrder(order: typeof orders.$inferSelect, settings: 
     deliveryMethod: order.deliveryMethod,
     parcel: parcelCourier(shipment, settings.delivery),
     codeKind: parcelCodeKind(shipment, settings.delivery.deliveryCode),
+    codeByEmail: !byMobile(settings, order.whatsappUpdates),
     events: timeline?.events ?? [],
     upcoming: timeline?.upcoming ?? null,
     lines: lines.map((l) => ({

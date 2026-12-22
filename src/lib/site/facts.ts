@@ -247,7 +247,7 @@ export const FACTS = [
         ? 'A delivery code is not needed.'
         : s.delivery.deliveryCode === 'courier'
           ? 'The courier may send a delivery code to the mobile number on the order.'
-          : 'When your order is dispatched, we will send a delivery code to the mobile number on the order.',
+          : 'When your order is dispatched, we will send you a delivery code.',
   },
   { name: 'dispatchTime', label: 'Dispatch time', description: 'A phrase to complete “Orders are dispatched …”, for example “on the next working day” or “within 3 working days”.', group: 'Delivery', compute: (s) => dispatchPhrase(s.delivery) },
   { name: 'dispatchDays', label: 'Working days', description: 'The days on which orders are dispatched, for example Monday to Saturday.', group: 'Delivery', compute: (s) => weekdaysPhrase(s.delivery.dispatchDays) },

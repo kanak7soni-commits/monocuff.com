@@ -271,7 +271,7 @@ function Summary({ ret, p }: { ret: AccountReturn; p: Promised }) {
         <>
           {ret.sentBy === 'customer' ? (
             <>
-              Please send {what} by tracked courier to {p.returnTo}, with return number {ret.number} inside the parcel.
+              Please send {what} by tracked courier to {p.returnTo}, with return number <span className="unbroken">{ret.number}</span> inside the parcel.
             </>
           ) : (
             <>
@@ -302,7 +302,7 @@ export async function ReturnProgress({ ret, headingLevel = 2 }: { ret: AccountRe
     <section aria-labelledby={id} className={styles.refund}>
       <div className={styles.refundText}>
         <p className={styles.kicker}>
-          Return {ret.number} from order {ret.orderNumber}
+          Return <span className="unbroken">{ret.number}</span> from order <span className="unbroken">{ret.orderNumber}</span>
         </p>
         <Heading id={id} className={styles.h2}>
           {heading(ret)}

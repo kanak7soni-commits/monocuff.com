@@ -180,7 +180,7 @@ export function DeliveryEditor({ homeState, now, ...props }: DeliveryEditorProps
           name="deliveryCode"
           label="Delivery code"
           options={CODES}
-          hint="If the courier provides the code, staff can enter it when they mark the order as dispatched. If the shop provides it, a 4-digit code is sent to the customer’s mobile when the order is dispatched."
+          hint="If the courier provides the code, staff can enter it when they mark the order as dispatched. If the shop provides it, a 4-digit code is sent to the customer when the order is dispatched."
         />
       </Section>
     </SettingsForm>

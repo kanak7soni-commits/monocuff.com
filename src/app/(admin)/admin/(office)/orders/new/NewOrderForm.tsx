@@ -34,7 +34,9 @@ import styles from './new-order.module.css'
 export interface NewOrderFormProps {
   rules: ShopRules
   offers: readonly Discount[]
-  offersWhatsapp: boolean
+  /** Whether the shop’s messages reach a mobile number, and whether order updates go out on WhatsApp (src/server/senders/updates.ts). */
+  toMobile: boolean
+  whatsapp: boolean
   /** The order a replacement is for: its customer, address and items to start with. */
   first: Awaited<ReturnType<typeof replacementStart>>
   /** The number asked for when no replacement can be sent for it. */
@@ -55,7 +57,7 @@ const addressOf = (from: Partial<Record<keyof AddressValue, string | null>>): Ad
  * An order staff take: how it came, the items, the customer, the delivery, a discount and the payment,
  * with the total beside them as the customer will pay it. The server works everything out again.
  */
-export function NewOrderForm({ rules, offers, offersWhatsapp, first, refused, place: startingPlace }: NewOrderFormProps) {
+export function NewOrderForm({ rules, offers, toMobile, whatsapp, first, refused, place: startingPlace }: NewOrderFormProps) {
   const router = useRouter()
   const [source, setSource] = useState<OfficeSource>(first || refused ? 'replacement' : 'phone')
   const [lines, setLines] = useState<Line[]>(first?.lines ?? [])
@@ -206,10 +208,10 @@ export function NewOrderForm({ rules, offers, offersWhatsapp, first, refused, pl
 
         <AdminSection title="Customer">
           <div className={styles.fields}>
-            <Field id="new-order-mobile" label="Mobile number" error={form.errors.mobile} hint={<span aria-live="polite">{found ?? (first ? 'Delivery updates are sent to this number.' : 'A customer with this number is found as you type.')}</span>}>
+            <Field id="new-order-mobile" label="Mobile number" error={form.errors.mobile} hint={<span aria-live="polite">{found ?? (first ? (toMobile ? 'Delivery updates are sent to this number.' : 'For the courier to call the customer about the delivery.') : 'A customer with this number is found as you type.')}</span>}>
               {(p) => <TextInput {...p} name="mobile" type="tel" inputMode="tel" autoComplete="off" maxLength={16} value={mobile} onChange={(e) => void typedMobile(e.target.value)} />}
             </Field>
-            <Field id="new-order-email" label="Email address" optional error={form.errors.email} hint="For the confirmation and the GST invoice.">
+            <Field id="new-order-email" label="Email address" optional error={form.errors.email} hint={toMobile ? 'For the confirmation and the GST invoice.' : 'For the confirmation, the GST invoice and delivery updates.'}>
               {(p) => <TextInput {...p} name="email" type="email" autoComplete="off" maxLength={254} value={email} onChange={(e) => setEmail(e.target.value)} />}
             </Field>
             {handedOver ? (
@@ -218,7 +220,7 @@ export function NewOrderForm({ rules, offers, offersWhatsapp, first, refused, pl
               </Field>
             ) : null}
           </div>
-          {offersWhatsapp ? <Checkbox name="whatsappUpdates" label="The customer agreed to updates on WhatsApp" className={styles.tick} /> : null}
+          {whatsapp ? <Checkbox name="whatsappUpdates" label="The customer agreed to updates on WhatsApp" className={styles.tick} /> : null}
         </AdminSection>
 
         {handedOver ? null : (

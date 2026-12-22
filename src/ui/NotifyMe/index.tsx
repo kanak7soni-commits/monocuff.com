@@ -5,6 +5,7 @@ import { notifyMeAction } from '@/app/actions/subscriptions'
 import { Button } from '@/ui/Button'
 import { Field } from '@/ui/Field'
 import { Icon } from '@/ui/Icon'
+import { useShopChoices } from '@/ui/ShopChoices'
 import { TextInput } from '@/ui/TextInput'
 import styles from './NotifyMe.module.css'
 
@@ -20,7 +21,8 @@ export interface NotifyMeProps {
 
 /**
  * "Notify me" for a sold-out size, inline under the size buttons as on the Product boards. It
- * takes an email address or an Indian mobile number, needs no account, and confirms in place.
+ * takes an email address or an Indian mobile number, each while the shop's messages reach it, needs no
+ * account, and confirms in place.
  * It is a group rather than a form, so it can sit inside the buy box's own form.
  */
 export function NotifyMe({ variantId, size, autoFocus = false, className }: NotifyMeProps) {
@@ -33,6 +35,8 @@ export function NotifyMe({ variantId, size, autoFocus = false, className }: Noti
   const [error, setError] = useState<string | undefined>()
   const [busy, setBusy] = useState(false)
   const [done, setDone] = useState<string | null>(null)
+  const { sends } = useShopChoices()
+  const asked = !sends.sms ? 'email address' : sends.email ? 'email address or mobile number' : 'mobile number'
 
   useEffect(() => {
     if (autoFocus) inputRef.current?.focus()
@@ -47,7 +51,7 @@ export function NotifyMe({ variantId, size, autoFocus = false, className }: Noti
     if (busy) return
     const value = contact.trim()
     if (!value) {
-      setError('Enter your email address or mobile number.')
+      setError(`Enter your ${asked}.`)
       inputRef.current?.focus()
       return
     }
@@ -85,12 +89,12 @@ export function NotifyMe({ variantId, size, autoFocus = false, className }: Noti
       <p id={introId} className={styles.intro}>
         {done
           ? soldOut
-          : `${soldOut} Enter your email address or mobile number and we will notify you when it is back in stock.`}
+          : `${soldOut} Enter your ${asked} and we will notify you when it is back in stock.`}
       </p>
       {done ? null : (
         <Field
           id={`${id}-contact`}
-          label="Email address or mobile number"
+          label={asked.replace(/^./, (c) => c.toUpperCase())}
           hint="We will notify you once. No account is required."
           error={error}
         >
@@ -100,8 +104,8 @@ export function NotifyMe({ variantId, size, autoFocus = false, className }: Noti
                 {...control}
                 ref={inputRef}
                 type="text"
-                inputMode="email"
-                autoComplete="email"
+                inputMode={sends.email ? 'email' : 'tel'}
+                autoComplete={sends.email ? 'email' : 'tel'}
                 autoCapitalize="none"
                 spellCheck={false}
                 value={contact}

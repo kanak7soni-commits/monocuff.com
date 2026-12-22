@@ -148,13 +148,13 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
       },
       {
         type: 'note',
-        text: 'Delivery may take an extra day around national holidays. If your delivery date changes, we will notify you by SMS or on WhatsApp.',
+        text: 'Delivery may take an extra day around national holidays. If your delivery date changes, we will notify you.',
       },
 
       { type: 'h2', text: 'Order tracking', id: 'tracking' },
       {
         type: 'p',
-        text: `Orders are delivered by ${f.couriers}. When your order is dispatched, we will send the tracking number (AWB) to your email address and mobile number. To track your order, sign in and open [Orders & returns](/account), or enter your order number and mobile number on the [Track an order](/track) page.`,
+        text: `Orders are delivered by ${f.couriers}. When your order is dispatched, we will send you the tracking number (AWB) by email. To track your order, sign in and open [Orders & returns](/account), or enter your order number and mobile number on the [Track an order](/track) page.`,
       },
 
       { type: 'h2', text: 'On the day of delivery', id: 'handover' },
@@ -213,7 +213,7 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
       },
       {
         type: 'p',
-        text: 'We will confirm the pickup by email and on your mobile. If you checked out as a guest, please call or message customer care with your order number, and we will arrange the pickup for you.',
+        text: 'We will confirm the pickup by email. If you checked out as a guest, please call or message customer care with your order number, and we will arrange the pickup for you.',
       },
 
       { type: 'h2', text: 'Return conditions', id: 'conditions' },

@@ -144,6 +144,9 @@ export const OVERVIEW_LINKS = {
   complaints: '/admin/complaints',
   /** Reviews waiting to be checked, oldest first. */
   reviews: '/admin/reviews?status=pending&sort=written&dir=asc',
+  /** Messages that could not be sent, and those still waiting to be. */
+  failedMessages: '/admin/messages?state=failed',
+  waitingMessages: '/admin/messages?state=waiting',
 } as const
 
 /** The Orders screen for orders placed between two IST days (inclusive): "/admin/orders?from=2026-10-24&to=2026-10-30". */

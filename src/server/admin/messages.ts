@@ -199,6 +199,19 @@ export async function sendingStatus(): Promise<SendingStatus> {
   return { channels, held: held?.messages ? { messages: held.messages, problem: problemWords(held.problem) } : null }
 }
 
+/** How long the Overview lists a message that could not be sent. */
+export const FAILED_DAYS = 7
+
+/** The messages to customers that could not be sent in the last days, newest first: staff send them again, or call the customer. Not sign-in codes, which have expired. */
+export async function failedMessages(limit: number): Promise<{ rows: MessageRow[]; total: number }> {
+  const where = and(inState('failed'), gt(outbox.failedAt, sql`now() - make_interval(days => ${FAILED_DAYS})`), notInArray(outbox.template, [...SECRET_TEMPLATES]))
+  const [rows, [counted]] = await Promise.all([
+    db.select().from(outbox).where(where).orderBy(desc(outbox.failedAt), desc(outbox.id)).limit(limit),
+    db.select({ total: count() }).from(outbox).where(where),
+  ])
+  return { rows: rows.map(rowOf), total: counted?.total ?? 0 }
+}
+
 /* ───────────────────────── Sending from the office ───────────────────────── */
 
 /** Pressed twice, or by two people at once: a copy sent this lately is the one that was asked for. */

@@ -67,12 +67,12 @@ function Steps({ next, onSuccess, variant = 'page', onStepChange, className, onS
   const router = useRouter()
   const id = useId()
   const brand = useBrand()
-  const { codes } = useShopChoices()
+  const { sends } = useShopChoices()
   const [isPending, startTransition] = useTransition()
   const [busy, setBusy] = useState<Busy>(null)
 
   const [step, setStep] = useState<SignInStep>('address')
-  const [way, setWay] = useState<Way>(codes.sms ? 'mobile' : 'email')
+  const [way, setWay] = useState<Way>(sends.sms ? 'mobile' : 'email')
   const [typed, setTyped] = useState<Record<Way, string>>({ mobile: '', email: '' })
   const [addressError, setAddressError] = useState<string | null>(null)
   const [sentTo, setSentTo] = useState<{ way: Way; address: string } | null>(null)
@@ -88,7 +88,7 @@ function Steps({ next, onSuccess, variant = 'page', onStepChange, className, onS
 
   const loading = (kind: Busy) => isPending && busy === kind
   const other: Way = way === 'mobile' ? 'email' : 'mobile'
-  const otherOffered = other === 'mobile' ? codes.sms : codes.email
+  const otherOffered = other === 'mobile' ? sends.sms : sends.email
 
   // Move focus once the step or error it belongs to is on screen. A render that commits before
   // the new step does (effects left over from hydrating the page, say) leaves the request in place.

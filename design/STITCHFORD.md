@@ -547,7 +547,10 @@ WELCOME10 (10% off a first order, up to ₹200).
   SMS only from a sender, and in words, registered with them (DLT), and WhatsApp only templates it has
   approved, so both need registrations in the store's own name. Until then these messages are kept in
   the office (Messages) and customers sign in with a code by email (§4.7). Emails are sent once a
-  Resend account is connected (README, "Send emails").
+  Resend account is connected (README, "Send emails"). From then on no page promises what does not
+  come: checkout and the account offer no updates on WhatsApp, Notify me asks for an email address, the
+  delivery code is in the email, and each confirmation names only the ways that reach the customer
+  (`src/server/senders/updates.ts`). Before that the shop is being tried out, and speaks of them all.
 - A courier connection (Delhivery or Shiprocket) for live serviceability and tracking.
 - Analytics and ad pixels (Meta, Google), with consent.
 

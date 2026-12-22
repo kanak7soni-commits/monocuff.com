@@ -18,7 +18,6 @@ import { priceLine } from '@/lib/pricing'
 import { parseRupees } from '@/lib/refunds'
 import { limitedReturnsIn } from '@/lib/return-terms'
 import { shopRules } from '@/lib/shop-rules'
-import { offersWhatsapp } from '@/lib/site/settings'
 import { stateByCode } from '@/lib/states'
 import { istDay } from '@/lib/working-days'
 import { formatMobile, normaliseMobile } from '../auth'
@@ -30,6 +29,7 @@ import { issueInvoice } from '../invoices'
 import { sendOrderConfirmation, sendStallReceipt } from '../messages'
 import { addressSchema, EMAIL_PROBLEM, MOBILE_PROBLEM, nextOrderNumber, paymentProvider, snapshot } from '../orders'
 import { settleSales } from '../sale-dates'
+import { sendsOnWhatsapp } from '../senders/updates'
 import { getSettings } from '../site'
 import { moveStock } from '../stock-movements'
 import { recordAction } from './audit'
@@ -267,7 +267,7 @@ export async function createOrder(actor: Actor, raw: unknown, now = new Date()):
         returnDays: settings.policies.returnDays,
         returnFee: settings.policies.returnFee,
         shippingAddress: shipping,
-        whatsappUpdates: input.whatsappUpdates && offersWhatsapp(settings),
+        whatsappUpdates: input.whatsappUpdates && sendsOnWhatsapp(settings),
         estimatedDelivery: arrives,
         dispatchBy,
         source: input.source,

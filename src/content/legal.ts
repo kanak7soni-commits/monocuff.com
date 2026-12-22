@@ -87,7 +87,7 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
       { type: 'h2', text: 'Your order', id: 'orders' },
       {
         type: 'p',
-        text: 'You must be at least 18 years old to place an order. After you place an order, we send a confirmation by email and to your mobile number. The confirmation acknowledges that we have received your order. The contract of sale between you and us is formed when we dispatch the order.',
+        text: 'You must be at least 18 years old to place an order. After you place an order, we send you a confirmation by email. The confirmation acknowledges that we have received your order. The contract of sale between you and us is formed when we dispatch the order.',
       },
       {
         type: 'p',
@@ -209,7 +209,7 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
       { type: 'h2', text: 'Your account', id: 'account' },
       {
         type: 'p',
-        text: 'You sign in to your account with a one-time code sent to your mobile number or your email address. Please do not share this code with anyone. We will never ask you for a sign-in code, a UPI PIN or a card one-time password by phone, on WhatsApp or by email.',
+        text: 'You sign in to your account with a one-time code that we send to you. Please do not share this code with anyone. We will never ask you for a sign-in code, a UPI PIN or a card one-time password by phone, on WhatsApp or by email.',
       },
 
       { type: 'h2', text: 'Website content', id: 'content' },
@@ -306,7 +306,7 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
         head: ['Purpose', 'Data used', 'Legal basis'],
         rows: [
           ['Processing, delivering and invoicing your order, and verifying that payments are genuine', 'Contact details, addresses, order details and payment details', 'Provided by you for this purpose'],
-          ['Sending order, delivery and return updates by email and SMS', 'Name, mobile number and email address', 'Provided by you for this purpose'],
+          ['Sending order, delivery and return updates', 'Name, mobile number and email address', 'Provided by you for this purpose'],
           ['Sending order updates on WhatsApp', 'Name and mobile number', 'Your consent'],
           ['Signing you in and keeping your account secure', 'Mobile number, email address and technical data', 'Provided by you for this purpose'],
           ['Processing returns, exchanges and refunds', 'Order details, payment details and refund details', 'Provided by you for this purpose'],
@@ -325,7 +325,7 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
       { type: 'h2', text: 'Withdrawing your consent', id: 'consent' },
       {
         type: 'p',
-        text: 'You may withdraw your consent at any time, as easily as you gave it, by using the unsubscribe link in any marketing email from us, replying STOP to any WhatsApp message from us, changing your communication preferences in [your account](/account) or writing to us. Once you withdraw your consent, we will stop using your personal data for that purpose. This does not affect our use of the data before that time, or your orders. When Consent Managers registered with the Data Protection Board of India become available, you may also give, manage and withdraw your consent through one of them.',
+        text: 'You may withdraw your consent at any time, as easily as you gave it, by using the unsubscribe link in any marketing email from us, changing your communication preferences in [your account](/account) or writing to us. Once you withdraw your consent, we will stop using your personal data for that purpose. This does not affect our use of the data before that time, or your orders. When Consent Managers registered with the Data Protection Board of India become available, you may also give, manage and withdraw your consent through one of them.',
       },
 
       { type: 'h2', text: 'Sharing your data', id: 'sharing' },
@@ -338,7 +338,7 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
         items: [
           `${f.couriers}, to deliver orders and collect returns: your name, address and mobile number.`,
           'Our payment partner and your bank, to process payments and refunds.',
-          'The service providers that send emails, SMS and WhatsApp messages on our behalf.',
+          'The service providers that send messages on our behalf.',
           'The service providers that host our website and store our data.',
           'Our accountants and auditors, for our tax and company records.',
           'Government authorities, courts and regulators, where required by law.',

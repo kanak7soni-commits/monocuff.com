@@ -8,6 +8,7 @@ import { db } from '../db/client'
 import { notifyRequests, orders, productColours, products, returns, variants } from '../db/schema'
 import { categoryShown, variantOffered } from '../off-shop'
 import { listComplaints, type ComplaintRow } from './complaints'
+import { failedMessages, sendingStatus, type MessageRow, type SendingStatus } from './messages'
 import { listOrders, type OrderListRow } from './orders'
 import { listRefundsOwed, type RefundOwed } from './refunds'
 import { listReturns, type ReturnListRow } from './returns'
@@ -146,6 +147,10 @@ export interface OverviewWork {
   complaints: WorkList<ComplaintRow>
   /** Customers' reviews waiting to be checked and published. */
   reviews: WorkList<ReviewRow>
+  /** Messages to customers that could not be sent in the last days, newest first. */
+  failed: WorkList<MessageRow>
+  /** Messages the provider could not take yet, and why (src/server/admin/messages.ts). */
+  held: SendingStatus['held']
 }
 
 const waitingCount = sql<number>`(select count(*) from ${notifyRequests} n where n.variant_id = ${variants.id} and n.notified_at is null)::int`
@@ -211,13 +216,13 @@ async function unpaidWork(limit: number): Promise<WorkList<UnpaidRow>> {
  * many there are: orders to pack (oldest first; those on hold wait in a list of their own), parcels
  * coming back, orders past their delivery date, unpaid checkouts, money owed back, returns to
  * pick up (earliest pickup first), to receive and to refund or close (first received first), sizes running low, sold-out sizes customers are
- * waiting for, and reviews to check (oldest first). Sizes count only for products on sale.
+ * waiting for, reviews to check (oldest first), and messages that could not be sent. Sizes count only for products on sale.
  */
 export async function overviewWork(limit = OVERVIEW_LIST_SIZE): Promise<OverviewWork> {
   const low = await officeLowStock()
   const oldestFirst = { key: 'placed', dir: 'asc' } as const
   const byPickup = { key: 'pickup', dir: 'asc' } as const
-  const [toPack, toShip, comingBack, late, unpaid, owed, toPickUp, [requested], toReceive, toClose, lowStock, soldOutWaiting, reviews, drafts, unanswered] = await Promise.all([
+  const [toPack, toShip, comingBack, late, unpaid, owed, toPickUp, [requested], toReceive, toClose, lowStock, soldOutWaiting, reviews, drafts, unanswered, failed, sending] = await Promise.all([
     listOrders({ status: 'confirmed', sort: oldestFirst, pageSize: limit }),
     listOrders({ status: 'packed', pageSize: 1 }),
     listOrders({ view: 'coming_back', sort: oldestFirst, pageSize: limit }),
@@ -233,6 +238,8 @@ export async function overviewWork(limit = OVERVIEW_LIST_SIZE): Promise<Overview
     listReviews({ status: 'pending', sort: { key: 'written', dir: 'asc' }, pageSize: limit }),
     draftsWaiting(),
     listComplaints({ open: true, pageSize: limit }),
+    failedMessages(limit),
+    sendingStatus(),
   ])
   const unpublished = drafts.filter((draft) => !draft.scheduledAt)
   return {
@@ -252,6 +259,8 @@ export async function overviewWork(limit = OVERVIEW_LIST_SIZE): Promise<Overview
     complaints: unanswered,
     reviews,
     drafts: { total: unpublished.length, rows: unpublished.slice(0, limit) },
+    failed,
+    held: sending.held,
   }
 }
 
