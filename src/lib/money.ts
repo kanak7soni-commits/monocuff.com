@@ -32,6 +32,19 @@ export function formatINR(amount: Paise): string {
   return `${negative ? '−' : ''}₹${body}`
 }
 
+/** A figure whose commas stand between thousands ("104,900") or between thousands, lakhs and crores ("1,04,900"). */
+const SEPARATED = /^(\d{1,3}(,\d{3})+|\d{1,2}(,\d{2})+,\d{3})(\.\d*)?$/
+
+/**
+ * A figure as typed, without its thousands separators: "1,299" → "1299", "1,04,900.50" → "104900.50".
+ * Null when a comma stands anywhere else: "1099,00", as many spreadsheets write ₹1,099, must never be
+ * read as ₹1,09,900.
+ */
+export function withoutSeparators(figure: string): string | null {
+  if (!figure.includes(',')) return figure
+  return SEPARATED.test(figure) ? figure.replaceAll(',', '') : null
+}
+
 /** Spoken form for screen readers and aria labels: "68,500 rupees". */
 export function formatINRSpoken(amount: Paise): string {
   assertPaise(amount)

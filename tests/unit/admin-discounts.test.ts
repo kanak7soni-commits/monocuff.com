@@ -55,7 +55,7 @@ describe('a discount as typed', () => {
   it('says what is wrong with each field, in plain words', () => {
     expect(errors(code({ code: 'AB' })).code).toBe('Enter a code of 3 to 20 letters and numbers, for example WELCOME10.')
     expect(errors(code({ code: 'SAVE-10' })).code).toMatch(/letters and numbers/)
-    for (const percent of ['', '0', '91', '10.5', 'ten']) expect(errors(code({ percent })).percent).toBe('Enter a whole percentage from 1 to 90.')
+    for (const percent of ['', '0', '91', '10.5', '7,5', 'ten']) expect(errors(code({ percent })).percent).toBe('Enter a whole percentage from 1 to 90.')
     expect(errors(code({ cap: 'lots' })).cap).toMatch(/or leave this field blank/)
     expect(errors(offer({ quantity: '1' })).quantity).toBe('Enter a number of items from 2 to 10.')
     expect(errors(offer({ price: '' })).price).toMatch(/for example 1,799/)

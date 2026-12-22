@@ -219,6 +219,11 @@
   }
 }
 
+/* "Load more" ends a collection's page; here the next section keeps its own distance. */
+.more > * {
+  padding-bottom: 0;
+}
+
 .empty {
   max-width: 40em;
   padding: 24px;

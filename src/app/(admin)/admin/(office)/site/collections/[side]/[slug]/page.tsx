@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { Suspense } from 'react'
 import { draftLine, historyRows } from '@/lib/site/versions'
@@ -52,7 +53,7 @@ async function Screen({ params }: { params: Params }) {
   const { kind } = data.collection
   const [order, others] = await Promise.all([collectionOrder(slug), kind === 'category' ? [] : kind === 'picked' ? listPickedCollections() : listStandingCollections()])
   const own = others.find((collection) => collection.slug === slug)
-  const [menus, links] = kind === 'picked' ? await Promise.all([menuLinksTo(data.collection.path), collectionLinks(slug)]) : [null, []]
+  const [{ shown: menus }, links] = await Promise.all([menuLinksTo(data.collection.path), kind === 'picked' ? collectionLinks(slug) : []])
   const [products, sales] = await Promise.all([pickedProducts(order.slugs), slug === 'sale' ? listSales() : null])
   const canEdit = can(staff.role, 'content.edit')
   const label = collectionLabel(data.collection)
@@ -65,7 +66,15 @@ async function Screen({ params }: { params: Params }) {
           <CollectionName key={own.slug} slug={own.slug} name={own.name} inSentence={'inSentence' in own ? own.inSentence : undefined} version={own.version} readOnly={!canEdit} />
           <p className={catalogue.note}>
             {own.hidden ? `${own.name} is hidden. Customers cannot see its page at ${own.path} or any link to it.` : `Visible to customers at ${own.path}.`}
-            {menus ? (menus.length ? ` Linked from ${menus.join(', ').replace(/, ([^,]*)$/, ' and $1')}${own.hidden ? ' once it is shown' : ''}.` : ' It is not linked from the menus.') : ''}
+            {menus.length ? (
+              ` Linked from ${menus.join(', ').replace(/, ([^,]*)$/, ' and $1')}${own.hidden ? ' once it is shown' : ''}.`
+            ) : (
+              <>
+                {' '}
+                It is not linked from the menus.
+                {canEdit ? <> To add a link, open <Link href="/admin/site/menus">Site, Menus and footer</Link>.</> : null}
+              </>
+            )}
           </p>
           {canEdit ? <CollectionVisibility collection={own} /> : null}
           </div>

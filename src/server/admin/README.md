@@ -267,12 +267,18 @@ export async function markPackedAction(_previous: AdminResult | null, form: Form
   `cacheLife()`, so it expires at the next boundary. Read prices in a new place the same way.
 - **Several products at once** (`bulk.ts`, `BulkActions.tsx`): `changeProducts` runs the same function as
   each product's own page, one transaction a product, and answers with what was changed and, by name,
-  what was not and why (`ProductOutcome`, `NotChanged.tsx`).
+  what was not and why (`ProductOutcome`, `NotChanged.tsx`). A product given another category, here or
+  in its details, goes through `recordCategoryChange` (products.ts): its record of prices follows, and
+  once it is back in the shop the customers waiting for a size in stock are told.
 - **Spreadsheet** (`spreadsheet.ts`, src/lib/product-sheet.ts, `/admin/products/spreadsheet`): the
   download has one row a size and follows the list's filters; the upload changes prices and stock only.
-  `planSheet` works out every change and names each row it cannot use; `applySheet` makes the plan staff
-  saw (its key comes back with the upload) and shows a new one when the shop has changed since. "Stock
-  when downloaded" tells an edited stock from one that has only sold since.
+  `planSheet` works out every change and names the rows to check; `applySheet` makes the plan staff saw
+  (its key comes back with the upload) and shows a new one when the shop has changed since. "Price when
+  downloaded", "Sale price when downloaded" and "Stock when downloaded" tell an edited cell from one the
+  shop has changed since: a cell that still holds its downloaded figure changes nothing, and an edited
+  one is used only while the shop still has the figure it was changed from, and is named with both
+  figures otherwise (a price and its sale price together or not at all). A file without these columns,
+  or a row added by hand, is used as it is typed.
 - **Photographs** (`images.ts`): uploaded through the route handler
   `POST /admin/products/<slug>/photographs` (a photograph is up to 15 MB; Server Actions take 1 MB),
   which src/proxy.ts leaves out so the body is not buffered twice. `processPhotograph` checks the

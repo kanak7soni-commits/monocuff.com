@@ -2,11 +2,12 @@ import type { Metadata } from 'next'
 import Image from 'next/image'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
+import { Suspense } from 'react'
 import { coverSizes, editorialImage } from '@/lib/images'
 import { otherFabrics, otherFabricsForm, swatchAlt, swatchCaption } from '@/lib/site/catalogue'
 import { pageMetadata } from '@/lib/metadata'
-import { cardImageSizes, lowStockOf, stockLine } from '@/lib/product-display'
-import { sentenceName } from '@/lib/listing'
+import { cardImageSizes, lowStockOf, stockLine, type LowStock } from '@/lib/product-display'
+import { EMPTY_QUERY, PAGE_SIZE, parseListingQuery, sentenceName, showingLabel } from '@/lib/listing'
 import { slugParams } from '@/lib/static-params'
 import { breadcrumbJsonLd } from '@/lib/structured-data'
 import { BOTH_OPEN } from '@/lib/sides'
@@ -20,13 +21,17 @@ import { JsonLd } from '@/ui/JsonLd'
 import { ProductCard } from '@/ui/ProductCard'
 import { ProductGrid } from '@/ui/ProductGrid'
 import { Typeset } from '@/ui/Typeset'
+import { ListingFrame, LoadMore } from '../../[side]/[category]/ListingControls'
 import styles from '../fabrics.module.css'
 
 /*
  * One fabric: where it is made, its weight, what it is like, a photograph of it, and the pieces
- * made in it. Prerendered for every fabric in the catalogue; an unknown slug is a 404.
+ * made in it, twelve at a time as in a collection. Prerendered for every fabric in the catalogue; an
+ * unknown slug is a 404.
  */
 export const instant = false
+
+type SearchParams = Promise<Record<string, string | string[] | undefined>>
 
 export async function generateStaticParams() {
   // Every fabric's page, whatever the sides open (a fabric hidden with a side has its shell too, so
@@ -71,15 +76,47 @@ const FOUR_SIZES = '(min-width: 1440px) 310px, (min-width: 768px) 22vw, 46vw'
 
 const COLUMNS = { phone: 2, tablet: 3, desktop: 4 } as const
 
-export default async function FabricPage({ params }: { params: Promise<{ slug: string }> }) {
+const GRID_ID = 'fabric-grid'
+
+/**
+ * The products made in the fabric, in the shop's order: the first twelve, or as many pages of them as
+ * the address asks for, with "Load more" while there are others, as a collection has it.
+ */
+async function FabricStyles({ fabric, low, searchParams }: { fabric: Parameters<typeof sentenceName>[0] & { slug: string; count: number }; low: LowStock; searchParams?: SearchParams }) {
+  const asked = searchParams ? parseListingQuery(await searchParams).page : 1
+  const page = Math.min(asked, Math.ceil(fabric.count / PAGE_SIZE))
+  const products = await listProducts({ fabric: fabric.slug, limit: page * PAGE_SIZE })
+  const stock = await getCardStock(products.map((p) => p.id))
+  const grid = (
+    <ProductGrid columns={COLUMNS} label={`Styles in ${sentenceName(fabric)}`}>
+      {products.map((product) => (
+        <ProductCard key={product.id} product={product} stockLine={stock[product.id] ? stockLine(stock[product.id]!, low) : null} sizes={cardImageSizes(COLUMNS)} />
+      ))}
+    </ProductGrid>
+  )
+  if (fabric.count <= PAGE_SIZE) return grid
+  return (
+    <>
+      {/* Later pages repeat the first: only the plain address is indexed. */}
+      {asked > 1 ? <meta name="robots" content="noindex, follow" /> : null}
+      <ListingFrame path={`/fabrics/${fabric.slug}`} collection={{ kind: 'all' }} query={{ ...EMPTY_QUERY, page }} announcement={showingLabel(products.length, fabric.count)}>
+        <div id={GRID_ID}>{grid}</div>
+        <div className={styles.more}>
+          <LoadMore shown={products.length} total={fabric.count} gridId={GRID_ID} />
+        </div>
+      </ListingFrame>
+    </>
+  )
+}
+
+export default async function FabricPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: SearchParams }) {
   // The fabrics shown (which follow the sides open) are read with the address, so the route's shared
   // shell carries their tags and a side turned off or on shows on the first visit after it.
   const [{ slug }, fabrics, settings] = await Promise.all([params, getFabrics(), getSettings()])
-  const products = await listProducts({ fabric: slug })
   const fabric = fabrics.find((f) => f.slug === slug)
   if (!fabric) notFound()
-  const stock = await getCardStock(products.map((p) => p.id))
   const low = lowStockOf(settings.policies)
+  const firstStyles = <FabricStyles fabric={fabric} low={low} />
   const others = otherFabrics(fabrics, fabric.slug)
   const othersForm = otherFabricsForm(others.length)
   const swatch = swatchOf(fabric)
@@ -131,7 +168,7 @@ export default async function FabricPage({ params }: { params: Promise<{ slug: s
                 <dd>{fabric.weight}</dd>
               </div>
             ) : null}
-            {fabric.usedFor && products.length ? (
+            {fabric.usedFor && fabric.count ? (
               <div>
                 <dt>Used for</dt>
                 <dd>{fabric.usedFor}</dd>
@@ -146,19 +183,15 @@ export default async function FabricPage({ params }: { params: Promise<{ slug: s
           <h2 id="fabric-pieces" className={styles.h2}>
             Styles in {sentenceName(fabric)}
           </h2>
-          {products.length ? <p className={styles.count}>{itemCount(products.length)}</p> : null}
+          {fabric.count ? <p className={styles.count}>{itemCount(fabric.count)}</p> : null}
         </div>
-        {products.length ? (
-          <ProductGrid columns={COLUMNS} label={`Styles in ${sentenceName(fabric)}`}>
-            {products.map((product) => (
-              <ProductCard
-                key={product.id}
-                product={product}
-                stockLine={stock[product.id] ? stockLine(stock[product.id]!, low) : null}
-                sizes={cardImageSizes(COLUMNS)}
-              />
-            ))}
-          </ProductGrid>
+        {fabric.count > PAGE_SIZE ? (
+          // The first twelve are part of the static shell; the address may ask for more of them.
+          <Suspense fallback={firstStyles}>
+            <FabricStyles fabric={fabric} low={low} searchParams={searchParams} />
+          </Suspense>
+        ) : fabric.count ? (
+          firstStyles
         ) : (
           <p className={styles.empty}>
             There are currently no products available in {sentenceName(fabric)}.{' '}

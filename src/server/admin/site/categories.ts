@@ -33,7 +33,7 @@ import { transact } from '../tx'
 import { amendDocument } from './documents'
 import { renameLinks } from './renamed-links'
 import { staffNames, type Actor, type SiteFailure, type SiteResult } from './engine'
-import { addMenuLink, changeMenus, type MenuPlace } from './menu-links'
+import { addMenuLink, changeMenus, linksFound, type MenuPlace } from './menu-links'
 import { takenAddresses } from './paths'
 import { linkedPlaces, placesSentence, whereLinked, type Place } from './usage'
 
@@ -337,6 +337,10 @@ const listed = (parts: readonly string[]) => (parts.length < 2 ? (parts[0] ?? ''
 export async function setCategoryHidden(actor: Actor, id: number, hidden: boolean): Promise<SiteResult> {
   const denied = permitted(actor)
   if (denied) return denied
+  const [current] = await db.select({ side: categories.side, slug: categories.slug }).from(categories).where(eq(categories.id, id))
+  if (!current) return refused(GONE_MESSAGE)
+  const path = categoryPath(current.side, current.slug)
+  const { links, note } = path ? await linksFound(path) : { links: '', note: '' }
   // A sale that started or ended while its category was shown, or hidden, is recorded as it was then.
   await settleSales()
   const result = await transact(async (tx): Promise<SiteResult> => {
@@ -365,16 +369,14 @@ export async function setCategoryHidden(actor: Actor, id: number, hidden: boolea
       products: published.map((p) => p.slug),
       ...(notified ? { notified } : {}),
     })
-    const path = categoryPath(row.side, row.slug)
     const parts = [withProducts(published.length)].filter(Boolean)
+    const has = listed([...parts, links].filter(Boolean))
     return {
       ok: true,
       version: row.version,
       message: hidden
         ? `${row.name} hidden from the shop. ${capital(listed(['its page', ...parts, 'its links']))} are no longer visible to customers.`
-        : `${row.name} shown in the shop${path ? ` at ${path}` : ''}, with ${listed([...parts, 'its menu links'])}.${
-            notified ? ` ${queuedMessages(notified)} to say a size is in stock.` : ''
-          }`,
+        : `${row.name} shown in the shop${path ? ` at ${path}` : ''}${has ? `, with ${has}` : ''}.${note}${notified ? ` ${queuedMessages(notified)} to say a size is in stock.` : ''}`,
     }
   })
   if (result.ok) expireCollections()

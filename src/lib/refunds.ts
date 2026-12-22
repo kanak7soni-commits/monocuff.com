@@ -8,7 +8,7 @@
  * lines, and the refunds of an order never add up to more than was paid.
  */
 
-import { formatINR, sum, type Paise } from './money'
+import { formatINR, sum, withoutSeparators, type Paise } from './money'
 import type { PaymentMethod } from './order-summary'
 import type { Promises } from './site/settings'
 import { addWorkingDays, MONDAY_TO_SATURDAY, type WorkingCalendar } from './working-days'
@@ -248,8 +248,8 @@ export function receivedTooLate(payments: readonly { amount: Paise; events: read
  */
 export function parseRupees(text: unknown): Paise | null {
   if (typeof text !== 'string') return null
-  const clean = text.trim().replace(/^₹\s*/, '').replace(/,/g, '')
-  if (!/^\d{1,9}(\.\d{1,2})?$/.test(clean)) return null
+  const clean = withoutSeparators(text.trim().replace(/^₹\s*/, ''))
+  if (!clean || !/^\d{1,9}(\.\d{1,2})?$/.test(clean)) return null
   const [whole, fraction = ''] = clean.split('.')
   return Number(whole) * 100 + Number(fraction.padEnd(2, '0'))
 }

@@ -70,6 +70,32 @@ describe('a fabric shown or hidden', () => {
     expect(await readEditorialPaths()).toContain('/fabrics/oxford-cotton')
   })
 
+  it('is said to be in the shop only when customers can see it', async () => {
+    const add = async (slug: string, name: string) => {
+      const value = { ...fabricFormValue(await fabric('oxford-cotton')), name, slug, hidden: false }
+      return (await act(addFabricAction, { value: JSON.stringify(value) })).message
+    }
+    const shown = async (slug: string) => {
+      const id = String((await fabric(slug)).id)
+      await act(setFabricHiddenAction, { id, hidden: 'true' })
+      return (await act(setFabricHiddenAction, { id, hidden: 'false' })).message
+    }
+    expect(await shown('chambray')).toBe('Chambray shown in the shop at /fabrics/chambray, with its links.')
+    expect(await add('khadi', 'Khadi')).toBe('Khadi added. Its page is now visible at /fabrics/khadi.')
+    // Every product in Cotton jersey is a T-shirt, and T-shirts are hidden.
+    expect(await onShop()).not.toContain('cotton-jersey')
+    expect(await shown('cotton-jersey')).toBe('Cotton jersey will appear in the shop when you show T-shirts, the category of its products.')
+
+    expect(await save('fabrics.index', (value) => ({ ...value, shown: false }))).toMatchObject({ ok: true })
+    try {
+      expect(await shown('chambray')).toBe('Chambray will appear in the shop when you show the Fabrics section in Site, Fabrics page.')
+      expect(await shown('cotton-jersey')).toBe('Cotton jersey will appear in the shop when you show the Fabrics section in Site, Fabrics page, and T-shirts, the category of its products.')
+      expect(await add('mulmul', 'Mulmul')).toBe('Mulmul added. Its page will appear in the shop when you show the Fabrics section in Site, Fabrics page.')
+    } finally {
+      expect(await save('fabrics.index', (value) => ({ ...value, shown: true }))).toMatchObject({ ok: true })
+    }
+  })
+
   it('may start hidden, and takes its own words for search engines', async () => {
     const value = { ...fabricFormValue(await fabric('oxford-cotton')), name: 'Kota Doria', inSentence: 'Kota doria', knitted: true, slug: 'kota-doria', hidden: true }
     expect(await act(addFabricAction, { value: JSON.stringify(value) })).toMatchObject({ ok: true, message: 'Kota Doria added. The fabric is hidden until you show it.' })

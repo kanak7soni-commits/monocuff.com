@@ -5,7 +5,7 @@ import { Suspense } from 'react'
 import { countLabel } from '@/lib/admin-format'
 import { can } from '@/server/admin/permissions'
 import { requireStaff } from '@/server/admin/session'
-import { fabricFormValue, getOfficeFabric } from '@/server/admin/site/fabrics'
+import { fabricFormValue, fabricWaits, getOfficeFabric, hiddenCategoriesOf } from '@/server/admin/site/fabrics'
 import { fabricsSectionShown } from '@/server/fabric-places'
 import { placesSentence, whereLinked } from '@/server/admin/site/usage'
 import { AdminSection } from '@/ui/admin/AdminSection'
@@ -41,11 +41,12 @@ async function Screen({ params }: { params: Promise<{ id: string }> }) {
   if (!fabric) notFound()
   const canEdit = can(staff.role, 'content.edit')
   const [links, section] = await Promise.all([whereLinked(`/fabrics/${fabric.slug}`), fabricsSectionShown()])
-  const hidden = fabric.hidden || !section
+  const waits = fabricWaits(fabric, section)
+  const hidden = fabric.hidden || waits !== null
 
   return (
     <>
-      <SiteScreenHeader section="fabrics" title={fabric.name} trail={[{ label: 'Fabrics', href: '/admin/fabrics' }, { label: fabric.name }]} status={hidden ? <Chip tone="neutral">Hidden</Chip> : <Chip tone="positive">Visible</Chip>} shopHref={hidden || fabric.hiddenWith.length ? null : `/fabrics/${fabric.slug}`} noLastChange />
+      <SiteScreenHeader section="fabrics" title={fabric.name} trail={[{ label: 'Fabrics', href: '/admin/fabrics' }, { label: fabric.name }]} status={hidden ? <Chip tone="neutral">Hidden</Chip> : <Chip tone="positive">Visible</Chip>} shopHref={hidden ? null : `/fabrics/${fabric.slug}`} noLastChange />
       <AdminSection title="Details">
         <FabricEditor
           key={fabric.id}
@@ -63,20 +64,20 @@ async function Screen({ params }: { params: Promise<{ id: string }> }) {
         <div className={styles.stack}>
           <p className={styles.note}>
             {fabric.hidden ? (
-              'Hidden from the shop. Its products stay in the shop.'
+              `Hidden from the shop.${fabric.onSale ? ' Its products stay in the shop.' : ''}`
             ) : !section ? (
               <>
                 Hidden, because the Fabrics section is hidden from the shop. To show it, open <Link href="/admin/site/fabrics">Site, Fabrics page</Link>.
               </>
             ) : fabric.hiddenWith.length ? (
-              `Hidden, because its products are in ${fabric.hiddenWith.join(' and ')}, which ${fabric.hiddenWith.length === 1 ? 'is' : 'are'} hidden from the shop.`
+              `Hidden, because its products are in ${hiddenCategoriesOf(fabric)} from the shop.`
             ) : (
               <>
                 Visible to customers at <Link href={`/fabrics/${fabric.slug}`}>/fabrics/{fabric.slug}</Link>.
               </>
             )}
           </p>
-          {canEdit ? <FabricVisibility fabric={fabric} /> : null}
+          {canEdit ? <FabricVisibility fabric={fabric} waits={waits} /> : null}
         </div>
       </AdminSection>
 

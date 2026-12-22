@@ -210,7 +210,7 @@ the new words, also from the upload route handler; and `notePathsChanged('editor
 | Written pages (`pages.ts`) | `listOfficePages` (`unlinked`: nothing links to it), `readPage(id)`, `pageHistory`, `createPage(actor, { section, slug, document, publication? })`, `savePage(…, { publish, at? })`, `publishPage`, `unschedulePage`, `discardPageDraft`, `unpublishPage` (allowed while linked; refused for fixed pages, but for About and Credits once nothing links to them), `removePage` (refused for fixed pages and while anything links to it, saying where), `movePage`, `restorePage`, `pageHref` |
 | Journal (`stories.ts`) | `listOfficeStories`, `readStory`, `storyHistory`, `createStory`, `saveStory`, `publishStory`, `unscheduleStory`, `discardStoryDraft`, `unpublishStory`, `removeStory` (refused while anything links to it or the home page's journal section offers it), `restoreStory` |
 | Photographs (`media.ts`) | `listLibrary({ q, kind })` (with where each is used; `kind`: `uploaded`, `built-in`, `product`, `undescribed`; the screen shows 48 to a page), `getUploadedPhotograph(id)`, `getBuiltInPhotograph(src)`, `replacePhotograph(actor, from, to)` (another photograph with its description wherever the site uses one, in the shop and in drafts, and in fabric swatches; not a product's own nor the picture for shared links), `uploadPhotograph(actor, bytes, details)` (processPhotograph: 2,000 px JPEG, stored by src/server/storage; the description may follow), `updatePhotograph`, `removePhotograph` (refused while used) |
-| The menus and footer changed from another screen (`menu-links.ts`) | `changeMenus(actor, change)` (through the engine: versioned and audited; the menus on the shop and a draft of them that is waiting, which stays a draft), `addMenuLink(actor, { label, href }, 'menu' \| 'footer')` (the only way a link is added for the owner: in the menu a collection goes after the last of them and any other link before Sale; `footerWithLink` in src/lib/site/menus.ts chooses the footer column), `menuLinksTo(path)` (filtered views and panel photographs count), `menusWithoutPage(path)`, `linkPageInMenus(actor, id, 'menu' \| 'footer')` (a page added from its own screen) |
+| The menus and footer changed from another screen (`menu-links.ts`) | `changeMenus(actor, change)` (through the engine: versioned and audited; the menus on the shop and a draft of them that is waiting, which stays a draft), `addMenuLink(actor, { label, href }, 'menu' \| 'footer')` (the only way a link is added for the owner: in the menu a collection goes after the last of them and any other link before Sale; `footerWithLink` in src/lib/site/menus.ts chooses the footer column), `menuLinksTo(path)` (`lists`: the menus that link to it, filtered views and panel photographs included; `shown`: those whose link customers find, without one kept hidden), `linksFound(path)` (what the message says of them when a category or a collection is shown), `menusWithoutPage(path)`, `linkPageInMenus(actor, id, 'menu' \| 'footer')` (a page added from its own screen) |
 | Addresses that change (`addresses.ts`) | `changePageAddress`, `changeStoryAddress`, `changeCategoryAddress`, `changeFabricAddress` (a product's: `changeProductAddress` in `../products.ts`), `listOldAddresses`, `addOldAddress`, `removeOldAddress`. `followAddress(tx, actor, { from, to })` rewrites every link and choice of the address in the documents, pages and stories (published and drafts, each kept as a version) and sends the old addresses that led to it to where it is now, a draft's included; `keepOldAddress`, after it, records the address itself, once customers could have had it. Both are one call each for anything else that gets an address. `withAddressesNow(snapshot)` before an earlier version is restored |
 | One change across the whole site (`rewrite.ts`) | `rewriteContent(tx, actor, change, { action, note, detail })`: every document, page and story, published and draft, each changed one kept as a version and audited (an address followed, a photograph replaced) |
 | What waits and what was done | `draftsWaiting()` (`waiting.ts`: every draft with where to open and preview it; on Overview and Site), `subjectsOf(entries)` (`../admin/audit-subjects.ts`: what an audit entry is about, by name, and where it is in the office) |
@@ -924,7 +924,9 @@ old name (below).
 **The order of products**: one order for a product, `products.sort`, which every category, All products
 and search read; a new product or a copy starts first. New in is newest first and Sale largest
 reduction first until the owner moves a product there; its own order is then kept in
-`collection_products` (a product that joins later comes first) until Use the automatic order.
+`collection_products` (a product that joins later comes first) until Use the automatic order. Moving
+a product shares out the places of the products shown now: the ones that are not, unpublished or in a
+hidden category, keep theirs in every collection and come back to them.
 
 **Hand-picked collections** (`collections.picked`, src/server/admin/site/picked-collections.ts): an
 address, a name, an introduction and products chosen in order (`collection_products`). `getCategories()`
@@ -943,12 +945,16 @@ hidden product, category or fabric, a page not published); the words stay, and t
 with the page. **Renaming** a category or a collection renames every link that read the old name, on
 the shop and in waiting drafts, and leaves the rest of the text as it was typed (`renameLinks`, src/server/admin/site/renamed-links.ts, through
 `rewriteContent`, so each changed page, story and document keeps the version before), and the message
-names the places. **History** of a category, fabric or collection shows each name and
-text from … to …, with Restore (src/lib/site/word-history.ts, src/server/admin/site/word-history.ts).
+names the places. **Showing** one says which menu links customers find, and, while no menu links to it,
+where to add one (`linksFound`, src/server/admin/site/menu-links.ts). **History** of a category, fabric
+or collection shows each name and text from … to …, with Restore (src/lib/site/word-history.ts,
+src/server/admin/site/word-history.ts).
 
 **A fabric** may be hidden (`fabrics.hidden`: its page answers 404, its links and swatches go, its
 products stay), knitted ("Made in" in place of "Woven in") and have search words of its own. The
-section as a whole is `fabrics.index.shown` (src/server/fabric-places.ts).
+section as a whole is `fabrics.index.shown` (src/server/fabric-places.ts). One that is off the shop with
+the section, or with the categories of its products, reads Hidden in the office, and showing it says when
+customers will see it (`fabricWaits`, src/server/admin/site/fabrics.ts).
 
 **Reviews** (Settings, Policies, `reviewsOn`): off, `ratingShown()` (src/server/catalog.ts) gives every
 card, page and structured data no rating, the product page no Reviews, and the order page no Write a
@@ -1005,7 +1011,9 @@ leave its last row fullest (five fabrics in one row from 768 px; six, with the T
 in two rows of three), and puts one or two in the first columns of a three-column grid with the closing
 line beside them; "Other fabrics" on a fabric's page shows four at most, those that follow it, in one
 row from 768 px, and takes the short form (heading, note and "All fabrics (n)" in the columns the
-swatches leave) for one to three.
+swatches leave) for one to three. A fabric's page gives the number of products made in it and shows
+twelve of them at a time, with the tape measure and Load more, as a collection does; the first twelve
+are part of the static shell.
 
 ## Starting content and loading
 

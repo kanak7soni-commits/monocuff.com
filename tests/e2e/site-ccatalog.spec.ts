@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { expect, test, type Browser, type Page } from '@playwright/test'
 import postgres from 'postgres'
+import { OXFORD_SHIRTS } from './fixtures'
 import { interactive } from './helpers'
 
 /*
@@ -8,8 +9,8 @@ import { interactive } from './helpers'
  * 390 px (phone), on a production build: a category added with its menu link, given a product in
  * the product editor, open on the shop with its header link, hidden (404 at once) and removed; a
  * fabric added with a swatch from the library, on /fabrics and its own page, then removed (404); a
- * fabric's words and a category's name changed and seen on the first visit after saving; a
- * size chart edited and seen in the size guide on a product page, then restored; a colour changed
+ * fabric's words and a category's name changed and seen on the first visit after saving, with more
+ * products made in the fabric than its page shows at once; a size chart edited and seen in the size guide on a product page, then restored; a colour changed
  * and seen on the shop, a pair too faint refused, the house typeface changed and seen in the
  * headline, then the starting appearance restored; the newsletter list downloaded; a manager who
  * reads the appearance but cannot change it. Every test puts back what it changed through the
@@ -57,7 +58,8 @@ test.afterAll(async ({ browser }) => {
     if (fabric) await removeFrom(page, `/admin/fabrics/${fabric.id}`, 'Remove fabric')
     await context.close()
   }
-  // Oxford cotton's "Used for" or Formal shirts' name, left changed by a test that stopped half way.
+  // Oxford cotton's products and "Used for" or Formal shirts' name, left changed by a test that stopped half way.
+  await fileUnder(null)
   const [oxford] = await db<{ id: number; usedFor: string | null }[]>`select id, used_for as "usedFor" from fabrics where slug = 'oxford-cotton'`
   const [formal] = await db<{ id: number; name: string }[]>`select id, name from categories where slug = 'formal-shirts'`
   if ((oxford && oxford.usedFor !== 'Oxford shirts') || (formal && formal.name !== 'Formal shirts')) {
@@ -267,6 +269,11 @@ test('a fabric: added with a swatch from the library, on /fabrics and its own pa
   await shop.close()
 })
 
+/** Files the Oxford shirts the tests add under this fabric, or none, as they start (tests/e2e/fixtures.ts). */
+async function fileUnder(fabric: string | null) {
+  await db`update products set fabric_id = (select id from fabrics where slug = ${fabric}) where slug like 'the-everyday-oxford-%'`
+}
+
 /**
  * Keeps the office page from prefetching shop pages, so the shop's visit after a save is the first
  * the server answers (the route's shared shell must carry the content's tag: src/server/site/README.md).
@@ -289,6 +296,8 @@ test('a fabric’s words and a category’s name: changed and seen on the first 
   await page.getByRole('link', { name: 'Oxford cotton', exact: true }).first().click()
   await expect(page.getByRole('heading', { level: 1, name: 'Oxford cotton' })).toBeVisible()
   const fabricScreen = page.url()
+  // Used for the shirts the tests add as well, more than its page shows at once; saving its words brings the page up to date.
+  await fileUnder('oxford-cotton')
   await fill(page, 'Used for', usedFor)
   await save(page, 'Oxford cotton saved.')
 
@@ -300,8 +309,17 @@ test('a fabric’s words and a category’s name: changed and seen on the first 
   await save(page, `${renamed} saved.`)
 
   const shop = await browser.newPage({ viewport: page.viewportSize() ?? undefined })
-  await shop.goto('/fabrics/oxford-cotton')
+  await shop.goto('/fabrics/oxford-cotton', { waitUntil: 'networkidle' })
   await expect(shop.getByText(usedFor, { exact: true }).first()).toBeVisible()
+  const made = shop.getByRole('region', { name: 'Styles in Oxford cotton' })
+  await expect(made.getByText(`${OXFORD_SHIRTS} items`, { exact: true })).toBeVisible()
+  await expect(made.locator('article')).toHaveCount(12)
+  await expect(made.getByText(`Showing 12 of ${OXFORD_SHIRTS} items`).first()).toBeVisible()
+  await made.getByRole('button', { name: 'Load more' }).click()
+  await expect(shop).toHaveURL(/\/fabrics\/oxford-cotton\?page=2$/)
+  await expect(made.locator('article')).toHaveCount(OXFORD_SHIRTS)
+  await expect(made.locator('article').nth(12).locator('a[href^="/products/"]')).toBeFocused()
+  await expect(made.getByRole('button', { name: 'Load more' })).toHaveCount(0)
   await shop.goto('/fabrics')
   await expect(shop.getByText(usedFor, { exact: true }).first()).toBeVisible()
   await shop.goto('/men/formal-shirts')
@@ -310,6 +328,7 @@ test('a fabric’s words and a category’s name: changed and seen on the first 
   await shop.close()
 
   // Put back.
+  await fileUnder(null)
   await page.goto(fabricScreen)
   await fill(page, 'Used for', 'Oxford shirts')
   await save(page, 'Oxford cotton saved.')

@@ -4,6 +4,7 @@ import type { ReactNode } from 'react'
 import { addCategoryLinkAction } from '@/app/actions/admin/site/categories'
 import { countLabel } from '@/lib/admin-format'
 import type { OfficeCategory } from '@/server/admin/site/categories'
+import type { MenuLinks } from '@/server/admin/site/menu-links'
 import type { PickedProduct } from '@/server/admin/site/products'
 import { ActionButton } from '@/ui/admin/ActionButton'
 import { AdminSection } from '@/ui/admin/AdminSection'
@@ -18,8 +19,8 @@ export interface ReadyForShopProps {
   picture: { src: string; alt: string; width?: number; height?: number } | null
   /** The product shown beside it in the menu: its first. */
   first: PickedProduct | null
-  /** The lists that link to it: "the menu", "the phone menu", "the footer". */
-  menus: readonly string[]
+  /** Where the menus link to it. */
+  menus: MenuLinks
   canEdit: boolean
 }
 
@@ -38,12 +39,20 @@ export function ReadyForShop({ category, introduction, picture, first, menus, ca
   const published = category.published.length
   const drafts = category.products - published
   const editor = `/admin/site/collections/${category.side}/${category.slug}`
+  /** Whether customers find its link in the menu or the footer. One kept hidden there is shown again in Menus and footer; without one, it is added here. */
+  const linked = (add: 'menu' | 'footer', optional = ''): Pick<Point, 'done' | 'says' | 'add'> => {
+    const list = `the ${add}`
+    if (menus.shown.includes(list)) return { done: true, says: `Linked from ${list}.` }
+    if (menus.lists.includes(list)) return { done: false, says: `Its link in ${list} is hidden.${optional}` }
+    return { done: false, says: `Not in ${list}.${optional}`, add }
+  }
+  const beside = menus.shown.includes('the menu') ? 'is shown beside it in the menu' : 'will be shown beside it once it is in the menu'
   const points: Point[] = [
     { name: 'Introduction', done: introduction !== null, says: introduction ?? 'A sentence or two at the top of its page.', screen: { label: 'Edit the introduction', href: editor } },
     {
       name: 'Products',
       done: published > 0,
-      says: published ? `${countLabel(published, 'product')} published.` : drafts ? `${countLabel(drafts, 'product')} in draft. Publish at least one.` : 'The category appears in the menu and in Shop by category once a product in it is published.',
+      says: published ? `${countLabel(published, 'product')} published.` : drafts ? `${countLabel(drafts, 'product')} in draft. Publish at least one.` : 'The category is listed in Shop by category and in search once a product in it is published.',
       screen: category.products ? { label: 'View products', href: `/admin/products?category=${category.id}` } : { label: 'Add product', href: `/admin/products/new?category=${category.id}` },
     },
     {
@@ -54,22 +63,22 @@ export function ReadyForShop({ category, introduction, picture, first, menus, ca
           <span className={styles.productPhoto}>
             <Image src={picture.src} alt="" width={48} height={60} sizes="48px" className={styles.productImage} />
           </span>
-          <span>Your picture is shown beside it in the menu, and with a shared link.</span>
+          <span>Your picture {beside}, and with a shared link.</span>
         </span>
       ) : first?.image ? (
         <span className={styles.product}>
           <span className={styles.productPhoto}>
             <Image src={first.image.src} alt="" width={48} height={60} sizes="48px" className={styles.productImage} />
           </span>
-          <span>{first.name}, its first product, is shown beside it in the menu.</span>
+          <span>{first.name}, its first product, {beside}.</span>
         </span>
       ) : (
-        'The photograph of its first product is shown beside it in the menu.'
+        `The photograph of its first product ${beside}.`
       ),
       screen: published || picture ? { label: picture ? 'Change the picture' : 'Choose a picture', href: editor } : { label: 'Add product', href: `/admin/products/new?category=${category.id}` },
     },
-    { name: 'Menu', done: menus.includes('the menu'), says: menus.includes('the menu') ? 'Linked from the menu.' : 'Not in the menu.', screen: { label: 'Open Menus and footer', href: '/admin/site/menus' }, add: 'menu' },
-    { name: 'Footer', done: menus.includes('the footer'), says: menus.includes('the footer') ? 'Linked from the footer.' : 'Not in the footer. A footer link is optional.', screen: { label: 'Open Menus and footer', href: '/admin/site/menus' }, add: 'footer' },
+    { name: 'Menu', ...linked('menu'), screen: { label: 'Open Menus and footer', href: '/admin/site/menus' } },
+    { name: 'Footer', ...linked('footer', ' A footer link is optional.'), screen: { label: 'Open Menus and footer', href: '/admin/site/menus' } },
   ]
   return (
     <AdminSection title="Ready for the shop" description="What customers need to find the category and shop from it.">
@@ -83,7 +92,7 @@ export function ReadyForShop({ category, introduction, picture, first, menus, ca
             </h3>
             <div className={styles.readySays}>{point.says}</div>
             <div className={styles.readyAction}>
-              {point.add && !point.done && canEdit ? (
+              {point.add && canEdit ? (
                 <ActionButton label={`Add to the ${point.add}`} pendingLabel={`Adding to the ${point.add}`} action={addCategoryLinkAction} hidden={{ id: String(category.id), where: point.add }} variant="secondary" />
               ) : (
                 <Link href={point.screen.href}>{point.screen.label}</Link>

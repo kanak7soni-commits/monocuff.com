@@ -10,7 +10,7 @@ import { z } from 'zod'
 import type { CareInstruction, NewProductDefaults } from '@/server/db/schema'
 import { COLOUR_FAMILY_NAMES } from './colours'
 import type { GstRule } from './gst'
-import type { Paise } from './money'
+import { withoutSeparators, type Paise } from './money'
 import { garmentWord } from './product-page'
 import type { BodyCharts } from './size-chart'
 import { isSizeSystem, LONGEST_SIZE, SIZE_PATTERN, type SizeSystem } from './sizes'
@@ -39,8 +39,8 @@ export const MAX_PRICE: Paise = 50_00_000_00
  */
 export function parseRupees(text: unknown): Paise | null {
   if (typeof text !== 'string') return null
-  const plain = text.replace(/[₹\s,]/g, '').replace(/\.0{1,2}$/, '')
-  if (!/^\d{1,9}$/.test(plain)) return null
+  const plain = withoutSeparators(text.replace(/[₹\s]/g, ''))?.replace(/\.0{1,2}$/, '')
+  if (!plain || !/^\d{1,9}$/.test(plain)) return null
   return Number(plain) * 100
 }
 

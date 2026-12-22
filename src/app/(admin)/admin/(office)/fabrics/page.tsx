@@ -7,7 +7,7 @@ import { countLabel } from '@/lib/admin-format'
 import { editorialImage } from '@/lib/images'
 import { can } from '@/server/admin/permissions'
 import { requireStaff } from '@/server/admin/session'
-import { listOfficeFabrics, type OfficeFabric } from '@/server/admin/site/fabrics'
+import { fabricWaits, hiddenCategoriesOf, listOfficeFabrics, type OfficeFabric } from '@/server/admin/site/fabrics'
 import { AdminSection } from '@/ui/admin/AdminSection'
 import { DataTable } from '@/ui/admin/DataTable'
 import { Chip } from '@/ui/admin/StatusChip'
@@ -48,6 +48,8 @@ async function FabricsList() {
   const [rows, scope, section] = await Promise.all([listOfficeFabrics(), getShopScope(), fabricsSectionShown()])
   // A fabric only the closed side's pieces use is hidden with it (spec/SIDES.md §9, §20.7).
   const hiddenWith = (row: OfficeFabric) => (scope.closed && row.activeSides.length === 1 && row.activeSides[0] === scope.closed ? scope.closed : null)
+  /** Hidden itself, or with the section or the categories of its products. */
+  const isHidden = (row: OfficeFabric) => row.hidden || fabricWaits(row, section) !== null
   const canEdit = can(staff.role, 'content.edit')
   return (
     <>
@@ -67,7 +69,7 @@ async function FabricsList() {
         <DataTable<OfficeFabric>
           caption="Fabrics"
           rows={rows}
-          isMuted={(row) => row.hidden}
+          isMuted={isHidden}
           rowKey={(row) => row.id}
           empty={<p className={styles.note}>No fabrics yet.</p>}
           columns={[
@@ -89,19 +91,20 @@ async function FabricsList() {
               },
             },
             { key: 'address', header: 'Web address', width: '20%', cell: (row) => <span className={styles.address}>/fabrics/{row.slug}</span> },
-            { key: 'state', header: 'Visibility', width: '14%', cell: (row) => (row.hidden || !section ? <Chip tone="neutral">Hidden</Chip> : <Chip tone="positive">Visible</Chip>) },
+            { key: 'state', header: 'Visibility', width: '14%', cell: (row) => (isHidden(row) ? <Chip tone="neutral">Hidden</Chip> : <Chip tone="positive">Visible</Chip>) },
             {
               key: 'items',
               header: 'Products in the shop',
               width: '14%',
               cell: (row) => {
                 const closed = hiddenWith(row)
-                return closed ? <span className={styles.muted}>{hiddenFabricLine(closed)}</span> : countLabel(row.onSale, 'product')
+                const reason = closed ? hiddenFabricLine(closed) : row.hiddenWith.length ? `Its products are in ${hiddenCategoriesOf(row)}.` : null
+                return reason ? <span className={styles.muted}>{reason}</span> : countLabel(row.onSale, 'product')
               },
             },
             ...(canEdit
               ? [
-                  { key: 'visibility', header: 'Show or hide', cell: (row: OfficeFabric) => <FabricVisibility fabric={row} compact /> },
+                  { key: 'visibility', header: 'Show or hide', cell: (row: OfficeFabric) => <FabricVisibility fabric={row} waits={fabricWaits(row, section)} compact /> },
                   {
                     key: 'order',
                     header: 'Position',

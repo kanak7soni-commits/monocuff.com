@@ -855,16 +855,7 @@ export async function updateProductDetails(
       .where(eq(products.id, product.id))
     // Until a product has been in the shop, its SKUs follow the style code they were made from.
     if (!everOut && input.styleCode !== product.details.styleCode) await renameSkus(tx, product.id, product.details.styleCode, input.styleCode)
-    // Moved to a hidden category it leaves the shop, and to one that is shown it goes on sale: its record of prices follows.
-    // On sale again, customers who asked to be notified about a size now in stock hear of it, as when it is published.
-    let notified = 0
-    if (columns.categoryId !== product.categoryId) {
-      await recordOffering(tx, { ...product, categoryId: columns.categoryId })
-      if (product.status === 'active' && (await hiddenCategoryOf(tx, product.categoryId))) {
-        const { sizes: offered } = await offeredNow(tx, product.id)
-        notified = await notifyBackInStock(tx, offered.filter((v) => v.stock > 0).map((v) => v.id))
-      }
-    }
+    const notified = columns.categoryId === product.categoryId ? 0 : await recordCategoryChange(tx, product, columns.categoryId)
     if (nextSlug !== slug) await followProductAddress(tx, staff, slug, nextSlug)
     await recordAction(tx, staff, 'product.updated', 'product', nextSlug, {
       productId: product.id,
@@ -876,6 +867,20 @@ export async function updateProductDetails(
   })
   if (result.ok && result.slug !== slug) expireAddresses()
   return result
+}
+
+/**
+ * What follows a product to the category it has just been given: moved to a hidden one it leaves the
+ * shop, and to one that is shown it goes on sale, so its record of prices follows; in the shop again,
+ * customers who asked to be notified about a size now in stock hear of it, as when it is published.
+ * Used wherever a category changes (the product's details, several products at once). `product` is the
+ * product as it was; answers with how many messages were queued.
+ */
+export async function recordCategoryChange(tx: Tx, product: typeof products.$inferSelect, categoryId: number): Promise<number> {
+  await recordOffering(tx, { ...product, categoryId })
+  if (product.status !== 'active' || !(await hiddenCategoryOf(tx, product.categoryId))) return 0
+  const { sizes } = await offeredNow(tx, product.id)
+  return notifyBackInStock(tx, sizes.filter((v) => v.stock > 0).map((v) => v.id))
 }
 
 /** What names a product by its address follows a new one: other products' Complete the look and You may also like, and every link and choice in the site's content. Answers how many pages and menus changed. */

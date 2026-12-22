@@ -1,18 +1,20 @@
 import 'server-only'
 
-import { and, asc, eq, sql } from 'drizzle-orm'
+import { and, asc, eq, isNotNull, or, sql } from 'drizzle-orm'
 import { refused } from '@/lib/admin-result'
-import { EMPTY_QUERY, isSpecialCollection, runListing, STANDING_COLLECTIONS, type CollectionKind } from '@/lib/listing'
+import { EMPTY_QUERY, isSpecialCollection, runListing, sortItems, STANDING_COLLECTIONS, type CollectionKind } from '@/lib/listing'
 import { MEN_ONLY, withHidden } from '@/lib/sides'
 import { collectionNameSchema } from '@/lib/site/catalogue'
 import { GONE_MESSAGE } from '@/lib/site/versions'
+import { firstOffered } from '../../catalog'
 import { db, type Tx } from '../../db/client'
-import { categories, collectionProducts, collections, products } from '../../db/schema'
+import { categories, collectionProducts, collections, productPrices, products } from '../../db/schema'
 import { readListingItems } from '../../listing'
 import { readPickedCollections, readStandingCollections, type StandingCollection } from '../../listing-paths'
 import { settleSales } from '../../sale-dates'
 import { recordAction } from '../audit'
 import { conflict, expireCollections, permitted } from './categories'
+import { linksFound } from './menu-links'
 import { renameLinks } from './renamed-links'
 import type { Actor, SiteResult } from './engine'
 
@@ -27,7 +29,8 @@ import type { Actor, SiteResult } from './engine'
  *   first (src/server/admin/products.ts).
  * - New in is newest first and Sale largest reduction first until the owner moves a product: the
  *   collection then has an order of its own (`collection_products`), which products that join it
- *   later start first, until the owner returns to the automatic one.
+ *   later start first, until the owner returns to the automatic one. The products not shown at that
+ *   moment (unpublished, or in a hidden category) keep their places in it.
  * - New in, Sale and All products have a row once they are changed; before that they are as
  *   `STANDING_COLLECTIONS` says.
  */
@@ -95,6 +98,7 @@ export async function renameCollection(actor: Actor, slug: string, input: unknow
 export async function setCollectionHidden(actor: Actor, slug: string, hidden: boolean): Promise<SiteResult> {
   const denied = permitted(actor)
   if (denied) return denied
+  const { links, note } = await linksFound(path(slug))
   const result = await db.transaction(async (tx): Promise<SiteResult> => {
     const row = await lockCollection(tx, slug)
     if (!row) return refused(GONE_MESSAGE)
@@ -106,7 +110,7 @@ export async function setCollectionHidden(actor: Actor, slug: string, hidden: bo
     return {
       ok: true,
       version: row.version,
-      message: hidden ? `${row.name} hidden from the shop. Its page and its links are no longer visible to customers.` : `${row.name} shown in the shop at ${path(slug)}, with its menu links.`,
+      message: hidden ? `${row.name} hidden from the shop. Its page and its links are no longer visible to customers.` : `${row.name} shown in the shop at ${path(slug)}${links ? `, with ${links}` : ''}.${note}`,
     }
   })
   if (result.ok) expireCollections()
@@ -173,8 +177,12 @@ export async function moveProductInCollection(actor: Actor, slug: string, produc
     const detail = { slug, product: productSlug, name: product.name, from: at + 1, to: to + 1 }
     if (kind === 'new-in' || kind === 'sale') {
       const row = (await lockCollection(tx, kind))!
+      // The products customers see share out the places they had; the others keep theirs.
+      const held = await productsHeld(tx, kind, row)
+      const waiting = [...ids]
+      const arranged = held.map((id) => (ids.includes(id) ? waiting.shift()! : id)).concat(waiting)
       await tx.delete(collectionProducts).where(eq(collectionProducts.collectionId, row.id))
-      await tx.insert(collectionProducts).values(ids.map((productId, sort) => ({ collectionId: row.id, productId, sort })))
+      await tx.insert(collectionProducts).values(arranged.map((productId, sort) => ({ collectionId: row.id, productId, sort })))
       await tx.update(collections).set({ ownOrder: true, updatedAt: new Date(), updatedBy: actor.id }).where(eq(collections.id, row.id))
       await recordAction(tx, actor, 'collection.products_reordered', 'collection', path(slug), detail)
     } else {
@@ -190,6 +198,31 @@ export async function moveProductInCollection(actor: Actor, slug: string, produc
   })
   if (result.ok) expireCollections()
   return result
+}
+
+/**
+ * Every product of New in or Sale in its order, shown now or not: one that is unpublished, or in a
+ * hidden category, has a place to come back to if it was given one or had been in the collection
+ * before. Without either it has none yet, and starts first when it is shown, as any product that joins.
+ */
+async function productsHeld(tx: Tx, kind: 'new-in' | 'sale', { id: collectionId, ownOrder }: { id: number; ownOrder: boolean }): Promise<number[]> {
+  const placed = isNotNull(collectionProducts.sort)
+  const wasOffered = sql`exists (select 1 from ${productPrices} where ${productPrices.productId} = ${products.id})`
+  const rows = await tx
+    .select({ id: products.id, price: products.price, priorPrice: products.priorPrice, isNew: products.isNew, shopSort: products.sort, firstOffered, place: collectionProducts.sort })
+    .from(products)
+    .leftJoin(collectionProducts, and(eq(collectionProducts.productId, products.id), eq(collectionProducts.collectionId, collectionId)))
+    .where(
+      and(
+        or(eq(products.side, 'men'), eq(products.side, 'unisex')),
+        kind === 'new-in' ? and(eq(products.isNew, true), or(placed, wasOffered)) : and(isNotNull(products.compareAtPrice), or(placed, isNotNull(products.priorPrice))),
+      ),
+    )
+  const items = rows.map(({ shopSort, place, ...row }) => {
+    const offered = row.firstOffered.getTime()
+    return { ...row, firstOffered: offered, sort: ownOrder ? (place ?? -offered) : shopSort }
+  })
+  return sortItems(items, ownOrder ? 'recommended' : kind === 'new-in' ? 'new' : 'reduction').map((item) => item.id)
 }
 
 /** Gives the places these products hold in the shop's order to the same products in a new order; every other product keeps its place. */

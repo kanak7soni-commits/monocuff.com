@@ -39,15 +39,22 @@ export function CategoryVisibility({ category, links, compact = false }: Categor
         hidden={{ id, hidden: 'false' }}
         action={setCategoryHiddenAction}
       >
-        <p>
-          Customers will see the page at {path}, its links in the menus, Shop by category and search{published.length ? `, and its ${products}: ${productNames(published)}.` : '.'}
-        </p>
         {published.length ? (
-          <p>A message will be queued for each customer who asked to be notified about a size that is now in stock.</p>
+          <>
+            <p>
+              Customers will see the page at {path}, any link to it in the menus and on other pages, the category in Shop by category and in search, and its {products}: {productNames(published)}.
+            </p>
+            <p>A message will be queued for each customer who asked to be notified about a size that is now in stock.</p>
+          </>
         ) : (
-          <p>
-            <strong>{name} has no published products, so its page will be empty.</strong> Publish products first, and they will appear in the shop when you show {name}.
-          </p>
+          <>
+            <p>
+              Customers will see the page at {path} and any link to it in the menus and on other pages.
+            </p>
+            <p>
+              <strong>{name} has no published products, so its page will be empty.</strong> Publish products first, and they will appear in the shop when you show {name}.
+            </p>
+          </>
         )}
       </ConfirmDialog>
     )
