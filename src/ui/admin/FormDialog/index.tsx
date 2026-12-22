@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, useTransition, type FormEvent, type ReactN
 import { refusalSummary, type AdminResult } from '@/lib/admin-result'
 import { Button } from '@/ui/Button'
 import { Drawer } from '@/ui/Drawer'
+import { ConflictNotice } from '@/ui/admin/DraftBar/ConflictNotice'
 import { useWhenHidden } from '@/ui/admin/ResetWhenHidden'
 import { Icon } from '@/ui/Icon'
 import { toast } from '@/ui/Toast'
@@ -118,6 +119,9 @@ interface DialogFormProps {
 function DialogForm({ confirmLabel, pendingLabel, cancelLabel, hidden, action, intro, fieldNames, onCancel, onSuccess, children }: DialogFormProps) {
   const formRef = useRef<HTMLFormElement>(null)
   const messageRef = useRef<HTMLParagraphElement>(null)
+  const conflictRef = useRef<HTMLDivElement>(null)
+  // What the page showed (`seen`) is kept as the dialog was opened, like the values its fields began with: the page behind may be read again meanwhile, and what it shows then was never read here.
+  const [seen] = useState(hidden.seen)
   const [result, setResult] = useState<AdminResult | null>(null)
   const [pending, startTransition] = useTransition()
   const errors = result && !result.ok ? (result.fieldErrors ?? {}) : {}
@@ -125,7 +129,7 @@ function DialogForm({ confirmLabel, pendingLabel, cancelLabel, hidden, action, i
   useEffect(() => {
     if (!result || result.ok) return
     const first = fieldNames.find((name) => errors[name])
-    const target = first ? formRef.current?.querySelector<HTMLElement>(`[name="${CSS.escape(first)}"]`) : messageRef.current
+    const target = first ? formRef.current?.querySelector<HTMLElement>(`[name="${CSS.escape(first)}"]`) : (messageRef.current ?? conflictRef.current)
     target?.focus()
     // Only when a new answer arrives.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -150,15 +154,21 @@ function DialogForm({ confirmLabel, pendingLabel, cancelLabel, hidden, action, i
   }
 
   const announcedByFields = fieldNames.some((name) => errors[name])
-  const summary = result && !result.ok ? refusalSummary(result, fieldNames) : null
+  const conflict = result && !result.ok && result.conflict ? result.message : null
+  const summary = result && !result.ok && !conflict ? refusalSummary(result, fieldNames) : null
 
   return (
     <form ref={formRef} className={styles.form} onSubmit={submit} noValidate aria-busy={pending || undefined}>
-      {Object.entries(hidden).map(([name, value]) => (
+      {Object.entries(seen === undefined ? hidden : { ...hidden, seen }).map(([name, value]) => (
         <input key={name} type="hidden" name={name} value={value} />
       ))}
       {intro ? <div className={styles.intro}>{intro}</div> : null}
       <div className={styles.fields}>{children({ errors, pending })}</div>
+      {conflict ? (
+        <div ref={conflictRef} tabIndex={-1} className={styles.conflict}>
+          <ConflictNotice message={conflict} />
+        </div>
+      ) : null}
       {summary ? (
         <p ref={messageRef} tabIndex={-1} role={announcedByFields ? undefined : 'alert'} className={styles.alert}>
           <Icon name="alert" size={16} />

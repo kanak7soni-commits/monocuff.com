@@ -415,6 +415,12 @@ Track an order read the order at request time and show the new state on their ne
   before keep that refund (`return_lines.refund_id`), the return is received again and
   `returns.refund_amount` is only what is still due, the return fee never taken twice; once paid it holds
   both refunds.
+- **Two people at one return, or one customer**: Change pickup, The customer sends it, an item's outcome and
+  Edit customer send back what their page showed (`seen`: `pickupSeen`, `asSeen`), which is compared under the
+  lock. When it has been changed since, nothing is saved (`conflict: true`; the dialog offers Open latest
+  version), so an old page never puts an old address or mobile number back. A return's refusal says who
+  changed it and when (`changedSince`, return-changes.ts); a customer's names nobody, as customers change
+  their details in their account too.
 - **Refunds** (`refunds.ts`, sums in src/lib/refunds.ts): recorded against one payment, never more
   than that payment took less its refunds, nor than the order's paid less refunded, nor (a return)
   than the items sent back for a refund. A return refunds the items accepted, less the order's return
