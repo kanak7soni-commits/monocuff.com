@@ -172,7 +172,7 @@ async function CustomerOffice({ params }: { params: Params }) {
                     Orders, payments, invoices and answered complaints are kept, as required by law. This cannot be undone.
                   </p>
                   {emailShared ? <p>Another customer also uses {customer.email}. Its newsletter subscription, Notify me requests and messages are kept, except messages about this customer’s orders and returns.</p> : null}
-                  <p>The customer is sent a confirmation.</p>
+                  <p>The customer is sent a confirmation. If an order is returned later, the messages about it are removed 48 hours after the return is complete.</p>
                 </ConfirmDialog>
               </div>
             </AdminSection>

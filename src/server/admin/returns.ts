@@ -254,7 +254,7 @@ export interface ReturnDetail {
     email: string
     mobile: string
     userId: string | null
-    /** The customer's personal data has been erased: nobody is written to about this order. */
+    /** The customer's personal data has been erased: their page is gone, and what is written about the return goes 48 hours after it is complete. */
     erased: boolean
     customer: string
     paymentMethod: (typeof orders.$inferSelect)['paymentMethod']

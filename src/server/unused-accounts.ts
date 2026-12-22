@@ -3,7 +3,7 @@ import 'server-only'
 import { and, asc, count, eq, isNotNull, isNull, sql } from 'drizzle-orm'
 import { db } from './db/client'
 import { orders, outbox, sessions, users } from './db/schema'
-import { customerPerson, eraseCustomer, guestOrdersOfAccounts, stillNeeded } from './customer-data'
+import { customerPerson, eraseCustomer, forgetErasedOrders, guestOrdersOfAccounts, stillNeeded } from './customer-data'
 import { CLOSING_NOTICE_HOURS } from './message-details'
 import { sendClosingNotice } from './messages'
 import { expireReviews } from './reviews'
@@ -12,7 +12,8 @@ import { getSettings } from './site'
 /*
  * Accounts not used for the years set in Settings, Policies (/legal/privacy, Data retention): the
  * customer is told, and 48 hours after the notice was sent the account is closed and erased, by the
- * same steps as a customer's own request. Run by the scheduled job (/api/cron/expire-orders).
+ * same steps as a customer's own request. Run by the scheduled job (/api/cron/expire-orders), with what
+ * was written since about the orders of customers erased before (`forgetErasedOrders`).
  */
 
 /** The most accounts one run writes to, and closes. */
@@ -83,5 +84,6 @@ export async function closeUnusedAccounts(): Promise<{ noticed: number; closed: 
       noticed++
     })
   }
+  await forgetErasedOrders()
   return { noticed, closed }
 }
