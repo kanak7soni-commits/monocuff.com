@@ -146,12 +146,12 @@ export async function correctOrder(actor: Actor, raw: unknown, now = new Date())
       const checked = await checkDestination({ pin: input.pin, stateCode: input.stateCode, express: order.deliveryMethod === 'express', cashOnDelivery: order.paymentMethod === 'cod' }, settings)
       if (!checked.ok) return checked
     }
-    // The billing address: the delivery address, or its own; a name of its own keeps the delivery address with it.
+    // The billing address: the delivery address, or the order's own, which goes only when its name is cleared and moves with the delivery address while it is the same.
     const oldBilling = order.billingAddress
     const gstin = input.gstin || null
     const sent = !isReplacement(order) && (await hasLeft(tx, order))
     let billing: AddressSnapshot | null =
-      !input.billingName || (input.billingName === shipping.fullName && (!oldBilling || sameAddress(oldBilling, was)))
+      !input.billingName || (!oldBilling && input.billingName === shipping.fullName)
         ? null
         : { ...(oldBilling && !sameAddress(oldBilling, was) ? oldBilling : shipping), fullName: input.billingName, mobile }
     if (sent) {

@@ -181,6 +181,22 @@ describe('the billing address of an order', () => {
     expect(await correctOrder(arjun, await details(order.number, { billingName: '' }))).toMatchObject({ ok: true })
     expect((await orderOf(order.number)).billingAddress).toBeNull()
   })
+
+  it('stays while it is the delivery address too, and nothing is noted or told of an invoice nobody changed', async () => {
+    // Typed again at checkout, in place of “Same as delivery address”.
+    const own = { ...billing, fullName: 'Meera Iyer' }
+    const order = await place([{ id: (await shirt('M')).id }], { method: 'card' }, { address: own, billingSame: false, billingAddress: own })
+    const arjun = await actor('manager')
+    expect(await correctOrder(arjun, await details(order.number, { mobile: '98200 41999', tell: 'on' }))).toMatchObject({ ok: true })
+    expect((await orderOf(order.number)).billingAddress).toMatchObject({ fullName: 'Meera Iyer', line1: own.line1, mobile: '+919820041999' })
+    const [told] = await sent(order.email, 'order-updated')
+    expect(told!.body).toContain(`Updates will be sent to ${order.email} and +91 98200 41999.`)
+    expect(told!.body).not.toContain('invoice')
+    expect((await listActions({ entity: 'order', entityId: order.number }))[0]).toMatchObject({ detail: { changes: [{ field: 'Mobile' }] } })
+    // Corrected with the delivery address.
+    expect(await correctOrder(arjun, await details(order.number, { line1: 'Flat 403, Sea Breeze Apartments' }))).toMatchObject({ ok: true })
+    expect((await orderOf(order.number)).billingAddress).toMatchObject({ fullName: 'Meera Iyer', line1: 'Flat 403, Sea Breeze Apartments' })
+  })
 })
 
 describe('an order whose GST invoice has been sent', () => {
