@@ -29,6 +29,12 @@ export function intentOf(event: { nativeEvent: Event }): DraftIntent {
 
 type Action = (previous: AdminResult | null, form: FormData) => Promise<AdminResult>
 
+/** What the bar says of publishing, for the documents of the shop's pages and for the words of its messages. */
+const PUBLISHED = {
+  shop: { publish: 'publish to update the shop', kept: 'The shop does not change.', schedule: 'The changes appear in the shop within a few minutes of this time.' },
+  messages: { publish: 'publish them to use them in new messages', kept: 'The messages sent to customers do not change.', schedule: 'New messages use the changes within a few minutes of this time.' },
+} as const
+
 export interface DraftBarProps {
   /** The id of the editor's <form>: the bar's buttons submit it from outside (so Discard can be a dialog of its own). */
   form: string
@@ -55,8 +61,13 @@ export interface DraftBarProps {
   intent?: DraftIntent | null
   /** What still has to be filled in before it can be published: the list's id (ToFinish) and how many fields it names. */
   toFinish?: { id: string; count: number }
-  /** Discards the draft: discardDocumentDraftAction with `hidden` ({ key, version }). */
-  discard?: { action: Action; hidden: Record<string, string> }
+  /** Where the words are used: the pages of the shop, or its messages to customers. */
+  updates?: keyof typeof PUBLISHED
+  /**
+   * Discards the draft: discardDocumentDraftAction with `hidden` ({ key, version }). `also` names what the
+   * draft changes outside this editor, which goes with it ("Sender and closing words").
+   */
+  discard?: { action: Action; hidden: Record<string, string>; also?: string }
   /**
    * Publish on: the date and time (Indian time) a draft goes on the shop by itself, sent as
    * `publishAt` with intent=schedule. `at` is the time it is scheduled for now (ISO), `offered` one to
@@ -87,7 +98,7 @@ export interface DraftBarProps {
  * the work is under way the pressed button shows it and keeps focus (a disabled button would drop
  * focus to the top of the page); neither button sends the form again until it is done.
  */
-export function DraftBar({ form, version, edited, state, drafts, hasDraft = false, previewHref, kept, pending, intent, toFinish, discard, schedule, option, readOnly, publishLabel }: DraftBarProps) {
+export function DraftBar({ form, version, edited, state, drafts, hasDraft = false, previewHref, kept, pending, intent, toFinish, updates = 'shop', discard, schedule, option, readOnly, publishLabel }: DraftBarProps) {
   const dirty = edited && !readOnly
   const panelId = useId()
   // Save and preview: the tab it opened shows the draft once it is saved, and closes if it is not.
@@ -102,7 +113,7 @@ export function DraftBar({ form, version, edited, state, drafts, hasDraft = fals
   const [pressed, setPressed] = useState<{ version: number; open: boolean } | null>(null)
   const choosing = Boolean(schedule) && !readOnly && (pressed?.version === version ? pressed.open : Boolean(schedule?.error || (schedule?.offered && !schedule.at)))
 
-  const line = dirty ? (drafts ? (schedule?.at ? 'Unsaved changes. The scheduled draft does not include them until you save.' : 'Unsaved changes. Save them as a draft, or publish to update the shop.') : 'Unsaved changes. They appear in the shop as soon as you save.') : state
+  const line = dirty ? (drafts ? (schedule?.at ? 'Unsaved changes. The scheduled draft does not include them until you save.' : `Unsaved changes. Save them as a draft, or ${PUBLISHED[updates].publish}.`) : 'Unsaved changes. They appear in the shop as soon as you save.') : state
 
   return (
     <div className={styles.bar}>
@@ -148,7 +159,8 @@ export function DraftBar({ form, version, edited, state, drafts, hasDraft = fals
               hidden={discard.hidden}
               action={discard.action}
             >
-              <p>The shop does not change. {schedule?.at ? 'The draft will not be published, and stays in the version history.' : 'The draft stays in the version history and can be restored.'}</p>
+              <p>{PUBLISHED[updates].kept} {schedule?.at ? 'The draft will not be published, and stays in the version history.' : 'The draft stays in the version history and can be restored.'}</p>
+              {discard.also ? <p>This also discards the changes to {discard.also}.</p> : null}
             </ConfirmDialog>
           ) : null}
           {drafts && previewHref && hasDraft && !dirty ? (
@@ -193,7 +205,7 @@ export function DraftBar({ form, version, edited, state, drafts, hasDraft = fals
       )}
       {choosing && schedule ? (
         <div className={styles.schedule} id={panelId}>
-          <Field id={`${panelId}at`} label="Publish on" hint="Indian time. The changes appear in the shop within a few minutes of this time." error={schedule.error}>
+          <Field id={`${panelId}at`} label="Publish on" hint={`Indian time. ${PUBLISHED[updates].schedule}`} error={schedule.error}>
             {(p) => <TextInput {...p} key={schedule.at ?? schedule.offered} form={form} name="publishAt" type="datetime-local" defaultValue={schedule.at ? istDateTimeValue(schedule.at) : schedule.offered} />}
           </Field>
           <Button type={pending ? 'button' : 'submit'} form={form} name="intent" value="schedule" variant="secondary" loading={pending && intent === 'schedule'} loadingLabel="Scheduling">

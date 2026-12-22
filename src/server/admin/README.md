@@ -459,7 +459,7 @@ Track an order read the order at request time and show the new state on their ne
   provider is asked **outside any transaction** (no row stays locked while it answers, and a
   commit that fails afterwards cannot lose the id of money already sent), then a second
   transaction marks it paid and writes the message. A provider that does not answer leaves the
-  refund pending ("Refund to pay" on the order, "Pay ₹… back" on its return) and the step answers
+  refund pending ("Refund due" on the order and on its return) and the step answers
   `{ ok: true, pending: true }`, so pressing again cannot record it twice; a return with a pending
   refund refuses a second one. A reference typed when paying means staff made the refund in the
   provider's dashboard: it is kept and the provider is not asked again. Cash on delivery goes to a
@@ -468,6 +468,12 @@ Track an order read the order at request time and show the new state on their ne
   `listRefundsOwed()` lists pending refunds and payments marked `refund_due` not yet covered,
   oldest first (for the Overview); `refundOwedCondition()` is the same test in SQL (the orders
   list's "Refund due" filter, which also shows a checkout never placed whose payment arrived late).
+- **Two people at one return, or one customer**: Change pickup, The customer sends it, an item's outcome and
+  Edit customer send back what their page showed (`seen`: `pickupSeen`, `asSeen`), which is compared under the
+  lock. When it has been changed since, nothing is saved (`conflict: true`; the dialog offers Open latest
+  version), so an old page never puts an old address or mobile number back. A return's refusal says who
+  changed it and when (`changedSince`, return-changes.ts); a customer's names nobody, as customers change
+  their details in their account too.
 - **Reads**: `listOrders`, `orderQueueCounts`, `getOrderDetail` (lines with HSN and GST, payments
   and events, shipment, returns, refunds and what is left, notes, audit, account, SKUs);
   `listReturns`, `returnQueueCounts`, `getReturnDetail`; `listMessages`, `sentTemplates`,
@@ -491,7 +497,7 @@ Track an order read the order at request time and show the new state on their ne
   payment marked `refund_due`, so the order itself stays paid.
 - **Paper** (the `(print)` group): `/admin/orders/<number>/invoice` renders the shop's `TaxInvoice`
   for staff once the order is packed (`hasInvoice`, src/lib/office-orders.ts; customers open theirs once
-  it is dispatched, `customerHasInvoice`). `/admin/orders/packing-slips` (one to a page, no amounts), `/labels` (A6, four to an
+  it has been dispatched, `customerHasInvoice`). `/admin/orders/packing-slips` (one to a page, no amounts), `/labels` (A6, four to an
   A4 sheet) and `/picking-list` (every size to collect, orders on hold left out) read the orders named in
   `?orders=SF-0419,SF-0420` (`numbersFrom`, `hrefForOrders`: up to 100); order-papers.ts reads them,
   src/lib/office-papers.ts words them.
@@ -617,7 +623,7 @@ itself, and is guarded:
   gives a customer's orders and contacts: a number or address of theirs is their own when they sign in
   with it, or when nobody else has it (`contacts`); of one that somebody else has too (`shared`) only
   the messages and complaints that name one of their orders or returns are theirs. `users.former_contacts`
-  keeps the numbers and addresses an account had before, written wherever they change (`changedContacts`,
+  keeps the numbers and addresses an account had before, written wherever they change (`formerContactsAfter`,
   src/lib/former-contacts.ts).
 - **Changes to a customer** (`customer-changes.ts`, `customers.edit`): name, mobile and email. What a
   customer signs in with (`users.mobile`, or `users.email` once `email_verified_at` is set) can be

@@ -13,9 +13,9 @@ import {
   attemptLabel,
   BACK_LABEL,
   COMING_BACK_LABEL,
-  currentScans,
   dateToPutBack,
   deliveryStays,
+  dispatchScan,
   LOST_LABEL,
   removableScan,
   stateAfter,
@@ -308,7 +308,7 @@ export async function changeParcel(actor: Actor, raw: unknown): Promise<AdminRes
     // The tracking page of the courier it is with, as it is now (kept with the parcel, as shipOrder does).
     const trackingAddress = input.carrier === shipment.carrier ? shipment.trackingAddress : delivery.couriers.find((c) => c.name === input.carrier)?.trackingUrl || null
     // The scan that names the courier follows it.
-    const dispatched = currentScans(shipment.events).findLast((e) => e.label.startsWith('Dispatched with '))
+    const dispatched = dispatchScan(shipment.events)
     const events = shipment.events.map((e) => (e === dispatched ? { ...e, label: `Dispatched with ${courierInSentence(input.carrier)}` } : e))
     try {
       await tx.update(shipments).set({ carrier: input.carrier, awb, trackingAddress, events }).where(eq(shipments.id, shipment.id))
@@ -426,7 +426,7 @@ export async function undoDelivered(actor: Actor, raw: unknown, now = new Date()
       .where(eq(orders.id, order.id))
     await recordAction(tx, actor, 'order.delivery_undone', 'order', order.number, { reason: input.reason, ...(cod ? { cashCollected: cod.amount } : {}), told: input.tell })
     const to = await recipientOf(order, tx)
-    if (input.tell) await sendDeliveredWithdrawn(to, tx)
+    if (input.tell) await sendDeliveredWithdrawn({ ...to, comingBack: after.parcel === 'coming_back' }, tx)
     return { ok: true, message: `Order ${order.number} is ${after.parcel === 'coming_back' ? 'being returned to us' : 'on its way'} again.${await toldWhenAsked(input.tell, to)}` }
   })
 }

@@ -17,7 +17,7 @@ import { signInStaff } from '@/server/admin/auth'
 import { duplicateProduct } from '@/server/admin/products'
 import type { StaffRole } from '@/server/admin/permissions'
 import { collectionOrder, listStandingCollections } from '@/server/admin/site/collections'
-import { addMenuLink, changeMenus, menuLinksTo } from '@/server/admin/site/menu-links'
+import { addMenuLink, changeMenus, linksSentence, menuLinksTo } from '@/server/admin/site/menu-links'
 import { listProducts } from '@/server/catalog'
 import { db } from '@/server/db/client'
 import { categories, collections, products, rateLimitHits, staff, staffActions } from '@/server/db/schema'
@@ -293,27 +293,37 @@ describe('New in, Sale and All products', () => {
     const menu = async (change: (item: SiteNavItem) => SiteNavItem) =>
       expect(await changeMenus(await owner(), (menus) => ({ ...menus, nav: { ...menus.nav, men: menus.nav.men.map(change) } }))).toEqual({ ok: true, changed: true })
 
+    /** The same on its screen in the office (Site, Collections). */
+    const screen = async (waiting = false) => linksSentence(await menuLinksTo('/men/all'), waiting)
+
     expect(await shown('new-in')).toBe('New in shown in the shop at /men/new-in, with its menu links.')
     expect(await shown('sale')).toBe('Sale shown in the shop at /men/sale, with its menu links.')
     // Nothing leads to All products until the owner adds a link.
     expect(await shown('all')).toBe(`All products shown in the shop at /men/all. ${MISSING}`)
     expect(await menuLinksTo('/men/all')).toEqual({ lists: [], shown: [] })
+    expect(await screen()).toEqual({ says: 'It is not linked from the menus.', to: 'To add a link' })
     await add('footer')
     expect(await shown('all')).toBe(`All products shown in the shop at /men/all, with its footer link. ${MISSING}`)
     await add('menu')
     expect(await shown('all')).toBe('All products shown in the shop at /men/all, with its menu links.')
     expect(await menuLinksTo('/men/all')).toEqual({ lists: ['the menu', 'the footer'], shown: ['the menu', 'the footer'] })
+    expect(await screen()).toEqual({ says: 'Linked from the menu and the footer.' })
+    expect(await screen(true)).toEqual({ says: 'Linked from the menu and the footer once it is shown.' })
 
     // Customers do not find a link kept hidden (Hide this link), nor one under a link that is off the shop itself.
     await menu((item) => (item.href === '/men/all' ? { ...item, show: 'hidden' } : item))
     expect(await shown('all')).toBe('All products shown in the shop at /men/all, with its footer link. Its menu link is hidden. To show it, open Site, Menus and footer.')
     expect(await menuLinksTo('/men/all')).toEqual({ lists: ['the menu', 'the footer'], shown: ['the footer'] })
+    expect(await screen()).toEqual({ says: 'Linked from the footer.' })
+    expect(await changeMenus(await owner(), (menus) => ({ ...menus, footer: { ...menus.footer, columns: menus.footer.columns.map((column) => ({ ...column, links: column.links.map((link) => (link.href === '/men/all' ? { ...link, show: 'hidden' } : link)) })) } }))).toMatchObject({ ok: true })
+    expect(await screen()).toEqual({ says: 'Its links in the menu and the footer are hidden.', to: 'To show the links' })
     expect(await changeMenus(await owner(), (menus) => menusWithout(menus, '/men/all'))).toMatchObject({ ok: true })
     const photograph = { src: '/images/fabrics/cotton-poplin.jpg', alt: 'White cotton poplin, close up' }
     await menu((item) => (item.href === '/men/sale' ? { ...item, panel: { kind: 'photo', photo: photograph, text: 'Every shirt', link: { label: 'Shop all products', href: '/men/all' } } } : item))
     expect(await shown('all')).toBe('All products shown in the shop at /men/all, with its menu links.')
     await show('sale', true)
     expect(await shown('all')).toBe('All products shown in the shop at /men/all. Its menu link is hidden. To show it, open Site, Menus and footer.')
+    expect(await screen()).toEqual({ says: 'Its link in the menu is hidden.', to: 'To show the link' })
 
     await show('sale', false)
     expect(await changeMenus(await owner(), (menus) => menusWithout(menus, '/men/all'))).toMatchObject({ ok: true })

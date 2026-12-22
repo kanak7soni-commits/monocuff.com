@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { eq } from 'drizzle-orm'
+import { eq, like } from 'drizzle-orm'
 import { renderToReadableStream } from 'react-dom/server'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { asBrowser, newBrowser } from './setup'
@@ -77,6 +77,13 @@ describe('a fabric used for more products than a page of them shows', () => {
     // Only the plain address is for search engines, and one past the last page is the last page.
     expect(last).toContain('<meta name="robots" content="noindex, follow"/>')
     expect(productsOn(await fabricPage({ page: '40' }))).toHaveLength(all.length)
+  })
+
+  it('keeps one order from page to page, also where products share a place in the shop’s', async () => {
+    await db.update(products).set({ sort: 1000 }).where(like(products.slug, 'denim-shirt-%'))
+    const all = productsOn(await fabricPage({ page: '18' }))
+    expect(all).toHaveLength(ADDED + 1)
+    for (const page of [1, 2, 3]) expect(productsOn(await fabricPage({ page: String(page) }))).toEqual(all.slice(0, page * PAGE_SIZE))
   })
 
   it('leaves the page of any other fabric as it is, every product at once', async () => {

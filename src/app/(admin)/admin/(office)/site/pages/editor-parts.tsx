@@ -55,7 +55,7 @@ export interface TakeOffProps {
   listHref: string
 }
 
-/** Bring back as a draft: one press, which changes nothing in the shop; then the page or story opens. */
+/** Restore as a draft: one press, which changes nothing in the shop; then the page or story opens. */
 export function BringBack({ kind, id, title }: { kind: 'page' | 'story'; id: number; title: string }) {
   const router = useRouter()
   return (

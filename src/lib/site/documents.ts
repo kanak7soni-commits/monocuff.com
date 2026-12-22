@@ -46,6 +46,8 @@ export interface DocumentDefinition<Schema extends z.ZodTypeAny = z.ZodTypeAny> 
   copy?(value: z.output<Schema>): CopyField[]
   /** The office screen that edits it. */
   officeHref: string
+  /** What a saved draft says of publishing it, where that does not update the shop's pages. */
+  publishLine?: string
   /** Kept in the database but not in use: it never counts as a place where something is linked or used. */
   dormant?: true
 }
@@ -225,6 +227,7 @@ export const DOCUMENTS = {
     edit: 'content.edit',
     schema: messageSettingsSchema,
     officeHref: '/admin/messages/wording',
+    publishLine: 'Publish it to use it in new messages.',
   },
 } as const satisfies Record<string, DocumentDefinition>
 

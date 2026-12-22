@@ -976,7 +976,7 @@ export async function closeOrder(
     ...(notified ? { notified } : {}),
   })
   const to = await recipientOf(order, tx)
-  await sendOrderCancelled({ ...to, reason: input.reason, refund: due ? { amount: due, destination: destination! } : null }, tx)
+  await sendOrderCancelled({ ...to, reason: input.reason, refund: due ? { amount: due, destination: destination! } : null, refunded: state.summary.processed }, tx)
   const items = restocked ? ` and ${countLabel(restocked, 'item')} returned to stock` : ', with nothing returned to stock'
   return {
     ok: true,

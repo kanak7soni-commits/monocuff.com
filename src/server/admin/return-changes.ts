@@ -1,6 +1,6 @@
 import 'server-only'
 
-import { and, eq, isNull, ne, sql } from 'drizzle-orm'
+import { and, desc, eq, inArray, isNull, ne, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import {
   canCancelReturn,
@@ -18,6 +18,7 @@ import {
   type ReturnCloseReason,
   type ReturnFacts,
 } from '@/lib/admin-orders'
+import { asSeen } from '@/lib/admin-products'
 import { invalid, refused, type AdminResult } from '@/lib/admin-result'
 import { courierInSentence, OWN_DELIVERY, parcelCourier } from '@/lib/courier'
 import { formatWeekdayDate } from '@/lib/dates'
@@ -27,9 +28,10 @@ import { formatINR } from '@/lib/money'
 import { piecesInSentence } from '@/lib/order-summary'
 import { maskedAccount } from '@/lib/refunds'
 import { courierChargeOf, isOurFault, itemChoices, type ReturnReason, type ReturnTerms } from '@/lib/return-terms'
+import { whenPhrase } from '@/lib/site/versions'
 import { normaliseMobile } from '../auth'
 import { db, type Tx } from '../db/client'
-import { orderLines, orderNotes, orders, refunds, returnLines, returns, shipments, variants } from '../db/schema'
+import { orderLines, orderNotes, orders, refunds, returnLines, returns, shipments, staff, staffActions, variants } from '../db/schema'
 import {
   sendCustomerSends,
   sendPickupChanged,
@@ -72,6 +74,26 @@ function recipient(ret: ReturnRow, order: typeof orders.$inferSelect, lines: Awa
 async function refundWaiting(tx: Tx, returnId: string): Promise<boolean> {
   const [row] = await tx.select({ id: refunds.id }).from(refunds).where(and(eq(refunds.returnId, returnId), eq(refunds.status, 'pending'))).limit(1)
   return Boolean(row)
+}
+
+/** What a form's page showed when it was opened (`asSeen`), sent back with it: a page of the office always sends it. */
+const seenField = z.string().optional()
+
+/**
+ * The refusal for a form opened before a change it would undo: who made that change, and when, from the
+ * return's history. `steps` are the ones it may have been. The dialog shows it with a button that opens
+ * the latest version (ConfirmDialog).
+ */
+async function changedSince(tx: Tx, ret: ReturnRow, steps: readonly string[]): Promise<AdminResult> {
+  const [last] = await tx
+    .select({ name: staff.name, at: staffActions.createdAt })
+    .from(staffActions)
+    .innerJoin(staff, eq(staff.id, staffActions.staffId))
+    .where(and(eq(staffActions.entity, 'return'), eq(staffActions.entityId, ret.number), inArray(staffActions.action, [...steps])))
+    .orderBy(desc(staffActions.createdAt), desc(staffActions.id))
+    .limit(1)
+  const who = last ? `${last.name} changed this return ${whenPhrase(last.at)}` : 'This return has been changed since you opened it'
+  return { ok: false, conflict: true, message: `${who}. Open the latest version to see ${last ? 'their' : 'the'} changes.` }
 }
 
 /* ───────────────────────── A parcel's courier and tracking number ───────────────────────── */
@@ -305,7 +327,7 @@ const dayWords = (day: string) => formatWeekdayDate(new Date(`${day}T12:00:00+05
 
 /* ───────────────────────── Changing an item ───────────────────────── */
 
-const itemSchema = z.object({ number: returnNumber, lineId: z.coerce.number().int(), outcome: z.string().trim().min(1, 'Choose a refund or a size.') })
+const itemSchema = z.object({ number: returnNumber, lineId: z.coerce.number().int(), seen: seenField, outcome: z.string().trim().min(1, 'Choose a refund or a size.') })
 
 /** An item's outcome can change until its parcel is collected, and after that while its new size has not been sent: also when the other items were refunded first. */
 export function canChangeItem(ret: Pick<ReturnRow, 'status' | 'exchangeAt' | 'exchangeSentOn'>, line: { exchangeSize: string | null; accepted: boolean | null; receivedQuantity: number | null }): boolean {
@@ -318,7 +340,8 @@ export function canChangeItem(ret: Pick<ReturnRow, 'status' | 'exchangeAt' | 'ex
  * Change an item to a refund, or to another size in stock, when the customer changes their mind or a
  * size sells out before it is handed over. What is refunded follows: a return refunded for its other
  * items is received again, with only this item's amount due. An item sold for exchange only
- * is changed to a refund by a manager or an owner. The customer is told. Needs returns.process.
+ * is changed to a refund by a manager or an owner. Refused when someone has changed it since the page
+ * was opened (`seen`, the size it was to be exchanged for). The customer is told. Needs returns.process.
  */
 export async function changeReturnItem(actor: Actor, raw: unknown): Promise<AdminResult> {
   const no = denied(actor, 'returns.process')
@@ -336,6 +359,7 @@ export async function changeReturnItem(actor: Actor, raw: unknown): Promise<Admi
     if (!at) return refused('The items in this return have changed. Please reload the page and try again.')
     const { line, ordered } = at
     if (!canChangeItem(ret, line)) return refused(`${returnIs(ret)}, so this item can no longer be changed.`)
+    if (input.seen !== undefined && input.seen !== asSeen(line.exchangeSize)) return changedSince(tx, ret, ['return.item_changed'])
     if (await refundWaiting(tx, ret.id)) return refused('A refund for this return is already due. Pay it before changing an item.')
     const size = input.outcome === 'refund' ? null : input.outcome
     if (size === line.exchangeSize) return check({ outcome: 'Choose a different outcome.' })
@@ -380,8 +404,17 @@ async function refundOneMore(tx: Tx, ret: ReturnRow, order: typeof orders.$infer
 
 /* ───────────────────────── The pickup ───────────────────────── */
 
+/** The steps that change how a return comes to us. */
+const PICKUP_STEPS = ['return.pickup_changed', 'return.sent_by_customer'] as const
+
+/** What Change pickup and The customer sends it were opened with, as the page sends it back (`seen`): who sends the parcel and when, with which courier, and where it is collected. */
+export function pickupSeen({ sentBy, pickupDate, carrier, awb, pickupAddress: at }: Pick<ReturnRow, 'sentBy' | 'pickupDate' | 'carrier' | 'awb' | 'pickupAddress'>): string {
+  return asSeen(sentBy, pickupDate, carrier, awb, at.fullName, at.mobile, at.line1, at.line2, at.landmark || null, at.city, at.pin)
+}
+
 const pickupSchema = z.object({
   number: returnNumber,
+  seen: seenField,
   pickupDate: z.string().trim(),
   ...optionalParcel,
   fullName: z.string().trim().min(2, 'Enter the full name.').max(80, 'Use 80 characters or fewer.'),
@@ -395,9 +428,10 @@ const pickupSchema = z.object({
 
 /**
  * Change pickup: the day, the address and mobile number it is collected from, and the courier and AWB
- * once it is arranged. The customer is told when the day or the address changes, not of the
- * courier's details alone. For a return the customer was to send, it books a pickup instead. Needs
- * returns.process.
+ * once it is arranged. Refused when someone has changed them since the page was opened (`seen`), so
+ * that an old page never puts an old address back. The customer is told when the day or the address
+ * changes, not of the courier's details alone. For a return the customer was to send, it books a pickup
+ * instead. Needs returns.process.
  */
 export async function changePickup(actor: Actor, raw: unknown, now = new Date()): Promise<AdminResult> {
   const no = denied(actor, 'returns.process')
@@ -412,6 +446,7 @@ export async function changePickup(actor: Actor, raw: unknown, now = new Date())
     if (!found) return refused(NOT_FOUND)
     const { ret, order } = found
     if (!canCancelReturn(ret.status)) return refused(`${returnIs(ret)}, so the pickup can no longer be changed.`)
+    if (input.seen !== undefined && input.seen !== pickupSeen(ret)) return changedSince(tx, ret, PICKUP_STEPS)
     if (input.pickupDate !== ret.pickupDate && !pickupDates(settings.delivery, now, 10).includes(input.pickupDate)) return check({ pickupDate: 'Choose a day on which the courier collects.' })
     const address = {
       fullName: input.fullName,
@@ -449,19 +484,20 @@ export async function changePickup(actor: Actor, raw: unknown, now = new Date())
   })
 }
 
-const customerSchema = z.object({ number: returnNumber, ...optionalParcel })
+const customerSchema = z.object({ number: returnNumber, seen: seenField, ...optionalParcel })
 
 /**
  * The customer sends it: with no pickup, the parcel comes with their own courier, whose name and AWB
- * can be added when they are known. A new size is then sent once it has arrived. The customer is told
- * where to send it, or that their parcel is noted. Needs returns.process.
+ * can be added when they are known. A new size is then sent once it has arrived. Refused, as Change
+ * pickup is, from a page opened before someone else's change. The customer is told where to send it, or
+ * that their parcel is noted. Needs returns.process.
  */
 export async function customerSends(actor: Actor, raw: unknown): Promise<AdminResult> {
   const no = denied(actor, 'returns.process')
   if (no) return no
   const parsed = customerSchema.safeParse(raw)
   if (!parsed.success) return invalid(parsed.error)
-  const { number, carrier, awb } = parsed.data
+  const { number, seen, carrier, awb } = parsed.data
   if (awb && !carrier) return check({ carrier: 'Enter the courier’s name.' })
   const { policies } = await getSettings()
   return transact(async (tx): Promise<AdminResult> => {
@@ -469,6 +505,7 @@ export async function customerSends(actor: Actor, raw: unknown): Promise<AdminRe
     if (!found) return refused(NOT_FOUND)
     const { ret, order } = found
     if (!canCancelReturn(ret.status)) return refused(`${returnIs(ret)}, so this can no longer be changed.`)
+    if (seen !== undefined && seen !== pickupSeen(ret)) return changedSince(tx, ret, PICKUP_STEPS)
     if (ret.sentBy === 'customer' && carrier === ret.carrier && awb === ret.awb) return refused('Nothing has been changed.')
     await tx.update(returns).set({ sentBy: 'customer', status: 'pickup_scheduled', pickupDate: null, carrier, awb, exchangeAt: 'after' }).where(eq(returns.id, ret.id))
     await recordAction(tx, actor, 'return.sent_by_customer', 'return', ret.number, { order: order.number, carrier, awb })

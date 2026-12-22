@@ -33,6 +33,7 @@ import { feesInWords, maskedAccount } from '@/lib/refunds'
 import { isMessageOn, type MessageSettings } from '@/lib/site/messages'
 import type { SiteSettings } from '@/lib/site/settings'
 import { can, type StaffRole } from '@/server/admin/permissions'
+import { pickupSeen } from '@/server/admin/return-changes'
 import type { ReturnDetail } from '@/server/admin/returns'
 import { formatMobile } from '@/server/auth'
 import { pickupDates } from '@/server/returns'
@@ -279,7 +280,7 @@ export function PickupActions({ detail, settings, now }: { detail: ReturnDetail;
         title={customer ? 'Book a pickup' : 'Change pickup'}
         confirmLabel="Save pickup"
         pendingLabel="Saving"
-        hidden={{ number: ret.number }}
+        hidden={{ number: ret.number, seen: pickupSeen(ret) }}
         action={changePickupAction}
         fields={[
           { name: 'pickupDate', label: 'Pickup date', kind: 'select', options: days.map((day) => ({ value: day, label: pickupDay(day) })), defaultValue: ret.pickupDate ?? days[0] },
@@ -301,7 +302,7 @@ export function PickupActions({ detail, settings, now }: { detail: ReturnDetail;
         title={customer ? 'Parcel from the customer' : 'The customer sends it'}
         confirmLabel="Save"
         pendingLabel="Saving"
-        hidden={{ number: ret.number }}
+        hidden={{ number: ret.number, seen: pickupSeen(ret) }}
         action={customerSendsAction}
         fields={[
           { name: 'carrier', label: 'Customer’s courier', optional: true, hint: 'Leave blank if the parcel has not been sent yet.', defaultValue: customer ? (ret.carrier ?? '') : '', maxLength: 60 },

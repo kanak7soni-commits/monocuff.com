@@ -7,11 +7,12 @@ import sharp from 'sharp'
 
 /*
  * The site's content foundation in the browser, at 1440 px (desktop) and 390 px (phone): the
- * announcement changed in the office and seen on the shop at once, turned off and on, and restored
- * from its first version; a photograph uploaded to the library, found and chosen in the photograph
- * picker, and removed again; the grouped navigation for each role, and an assistant who can see the
- * site's screens but not change them. Every test puts back what it changed, through the office (so
- * the shop's cache follows), and the files it uploaded.
+ * announcement changed in the office and seen on the shop at once, a word without a space broken at
+ * the edge of a phone's line, the bar turned off and on, and its first version restored; a photograph
+ * uploaded to the library, found and chosen in the photograph picker, and removed again; the grouped
+ * navigation for each role, and an assistant who can see the site's screens but not change them. Every
+ * test puts back what it changed, through the office (so the shop's cache follows), and the files it
+ * uploaded.
  */
 
 const db = postgres(process.env.TEST_DATABASE_URL ?? 'postgres://tenter:tenter@127.0.0.1:5432/tenter_test', { max: 1 })
@@ -92,7 +93,7 @@ function shopLine(page: Page, isPhone: boolean, words: { text: string; shortText
   return page.locator('header').getByText(isPhone ? words.shortText : words.text, { exact: true })
 }
 
-test('the announcement: changed in the office, seen on the shop at once, turned off and on, and restored', async ({ page, browser }, testInfo) => {
+test('the announcement: changed in the office, seen on the shop at once, never wider than a phone, turned off and on, and restored', async ({ page, browser }, testInfo) => {
   const isPhone = testInfo.project.name === 'phone'
   const changed = { text: 'Free delivery on every shirt this week, anywhere in India.', shortText: 'Free delivery this week' }
 
@@ -112,6 +113,20 @@ test('the announcement: changed in the office, seen on the shop at once, turned 
   await shop.goto('/')
   await expect(shopLine(shop, isPhone, changed)).toBeVisible()
 
+  // One long word breaks at the edge of a phone's line, in the bar and in the office's preview of it.
+  const long = { ...changed, shortText: 'Handwoven'.repeat(6) }
+  await page.getByLabel('Short text for phones').fill(long.shortText)
+  await page.getByRole('button', { name: 'Save changes', exact: true }).click()
+  await expect(page.getByText('Unsaved changes.', { exact: false })).toHaveCount(0)
+  const size = page.viewportSize()!
+  for (const screen of [page, shop]) await screen.setViewportSize({ width: 320, height: 640 })
+  await shop.goto('/')
+  await expect(shopLine(shop, true, long)).toBeVisible()
+  for (const screen of [page, shop]) {
+    expect(await screen.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
+    await screen.setViewportSize(size)
+  }
+
   // Off: no line above the header at all.
   const openNow = page.getByRole('listitem').filter({ hasText: 'In the shop' })
   const before = (await openNow.textContent()) ?? ''
@@ -121,8 +136,8 @@ test('the announcement: changed in the office, seen on the shop at once, turned 
   await expect(page.getByText('Unsaved changes.', { exact: false })).toHaveCount(0)
   await expect(page.getByText('The announcement is hidden')).toBeVisible()
   await shop.goto('/help/delivery')
-  await expect(shop.locator('header').getByText(changed.shortText)).toHaveCount(0)
-  await expect(shop.locator('header').getByText(changed.text)).toHaveCount(0)
+  await expect(shop.locator('header').getByText(long.shortText)).toHaveCount(0)
+  await expect(shop.locator('header').getByText(long.text)).toHaveCount(0)
 
   // A fact that does not exist is refused beside its field, and nothing is saved.
   await page.getByRole('switch', { name: 'Show the announcement' }).click()

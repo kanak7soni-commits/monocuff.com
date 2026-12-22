@@ -11,6 +11,7 @@ import { readProductSlugs } from '@/server/product-paths'
 import { getCompleteTheLook, getImageColours, getYouMayAlsoLike, sideOf } from '@/server/related'
 import { signInAs } from '@/server/session'
 import { getSavedPin, getWishlistView } from '@/server/shopper'
+import BagPage from '@/app/(shop)/bag/page'
 import { setWishlistSize, toggleWishlist } from '@/server/wishlist'
 import { restoreWishlistAction } from '@/app/actions/wishlist'
 
@@ -264,6 +265,12 @@ describe('getWishlistView', () => {
     const skyVariants = await db.select({ id: variants.id }).from(variants).where(eq(variants.colourId, sky!.id))
     expect(shirt!.sizes.every((s) => skyVariants.some((v) => v.id === s.variantId))).toBe(true)
     expect(shirt!.image.src).toBe('/images/products/the-oxford-shirt/sky-front.jpg')
+    // The bag lists it below in the same colour and size, ready to move.
+    const bag = await BagPage()
+    const skyM = shirt!.sizes.find((s) => s.size === 'M')!
+    expect(bag.props.children.props.wishlist).toMatchObject([
+      { detail: 'Sky, size M (40)', image: { src: '/images/products/the-oxford-shirt/sky-front.jpg' }, variantId: skyM.variantId, soldOut: skyM.stock < 1 },
+    ])
 
     // Already there: nothing changes. Nonsense is refused.
     expect(await restoreWishlistAction(oxford, { size: 'XL' })).toBe(true)

@@ -38,12 +38,12 @@ type Channel = 'sms' | 'whatsapp' | 'email'
 export type MessageWriter = Pick<typeof db, 'insert'>
 
 /** Writes a message. Nothing is written for a customer who gave no address for the channel: an order staff took may have no email address. */
-async function queue(channel: Channel, recipient: string, template: string, body: string, subject?: string, via: MessageWriter = db): Promise<string | null> {
+async function queue(channel: Channel, recipient: string, template: string, body: string, subject?: string, via: MessageWriter = db, productSlug?: string): Promise<string | null> {
   if (!recipient) return null
   const carried = senderFor(channel) !== null
   const [row] = await via
     .insert(outbox)
-    .values({ channel, recipient, template, body, subject, nextAttemptAt: carried ? sql`now()` : null })
+    .values({ channel, recipient, template, body, subject, productSlug, nextAttemptAt: carried ? sql`now()` : null })
     .returning({ id: outbox.id })
   if (carried) sendAfterResponse(via === db ? null : via)
   return row!.id
@@ -62,14 +62,14 @@ interface Recipient {
  * Writes a message in the owner's words, or the starting ones, to each address given. Nothing while its
  * kind is switched off: answers whether this kind is sent, for what the office says of it.
  */
-async function write(s: SiteSettings, { kind, details, mobile }: Written, to: Recipient, via: MessageWriter): Promise<boolean> {
+async function write(s: SiteSettings, { kind, details, mobile, product }: Written, to: Recipient, via: MessageWriter): Promise<boolean> {
   const messages = await getMessageSettings()
   if (!isMessageOn(messages, kind)) return false
   const { template, channels } = messageKind(kind)
   const all = { ...say.shopDetails(s), ...details }
   const texts = composeMessage(messages, kind, { email: all, mobile: { ...all, ...mobile } })
-  if (to.email) await queue('email', to.email, template, texts.email, texts.subject, via)
-  if (to.mobile && texts.mobile) await queue(channels.includes('whatsapp') ? mobileChannel(s, to.whatsapp ?? false) : 'sms', to.mobile, template, texts.mobile, undefined, via)
+  if (to.email) await queue('email', to.email, template, texts.email, texts.subject, via, product)
+  if (to.mobile && texts.mobile) await queue(channels.includes('whatsapp') ? mobileChannel(s, to.whatsapp ?? false) : 'sms', to.mobile, template, texts.mobile, undefined, via, product)
   return true
 }
 
@@ -140,7 +140,7 @@ export async function sendOrderDelivered(input: OrderRecipient & say.Delivered, 
   return write(s, say.orderDelivered(s, input), input, via)
 }
 
-/** An order cancelled (before it was dispatched, or once its parcel came back or was lost), with the refund to come when it was paid. */
+/** An order cancelled (before it was dispatched, or once its parcel came back or was lost), with what becomes of its payment. */
 export async function sendOrderCancelled(input: OrderRecipient & say.Cancelled, via: MessageWriter = db) {
   const s = await getSettings()
   await write(s, say.orderCancelled(s, input), input, via)
@@ -167,8 +167,8 @@ export async function sendParcelChanged(input: OrderRecipient & say.MessageParce
   await write(s, say.parcelChanged(s, input), input, via)
 }
 
-/** An order marked as delivered by mistake, still on its way. */
-export async function sendDeliveredWithdrawn(input: OrderRecipient, via: MessageWriter = db) {
+/** An order marked as delivered by mistake: still on its way, or on its way back to the shop. */
+export async function sendDeliveredWithdrawn(input: OrderRecipient & { comingBack: boolean }, via: MessageWriter = db) {
   const s = await getSettings()
   await write(s, say.deliveryCorrected(s, input), input, via)
 }

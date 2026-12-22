@@ -1,6 +1,7 @@
 import 'server-only'
 
 import { refused } from '@/lib/admin-result'
+import { listed } from '@/lib/pay-methods'
 import { documentDefinition } from '@/lib/site/documents'
 import { menusLeading, menuWithCategory } from '@/lib/site/catalogue'
 import { pagePath } from '@/lib/site/links'
@@ -60,6 +61,17 @@ export interface MenuLinks {
 export async function menuLinksTo(path: string): Promise<MenuLinks> {
   const [{ published }, open] = await Promise.all([readDocument('settings.menus'), readOpenAddresses(null)])
   return { lists: listsLinking(published, path), shown: listsLinking(menusLeading(menusOnShop(published), open.add(path)), path) }
+}
+
+/**
+ * What a collection's own screen says of the links to it, `waiting` while the collection is hidden: from
+ * where customers find it, or what keeps them from finding it and what Menus and footer is opened for
+ * then ("To add a link").
+ */
+export function linksSentence({ lists, shown }: MenuLinks, waiting: boolean): { says: string; to?: string } {
+  if (shown.length) return { says: `Linked from ${listed(shown, 'and')}${waiting ? ' once it is shown' : ''}.` }
+  if (lists.length > 1) return { says: `Its links in ${listed(lists, 'and')} are hidden.`, to: 'To show the links' }
+  return lists.length ? { says: `Its link in ${lists[0]} is hidden.`, to: 'To show the link' } : { says: 'It is not linked from the menus.', to: 'To add a link' }
 }
 
 /** What a message says of the links customers find to a page once it is shown: `links` ("its menu links", or "" for none), and a `note` while no menu links to it, or its link there is hidden. */
