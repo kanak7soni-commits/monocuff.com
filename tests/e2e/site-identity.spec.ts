@@ -107,13 +107,13 @@ function picture(width: number, height: number) {
 test('the logo and the icon: uploaded in Store details, shown in the header, at checkout and in the browser tab, then put back', async ({ page, browser }) => {
   await openAsOwner(page, '/admin/settings/store')
   // A file of the wrong kind is refused beside its field and changes nothing.
-  await page.getByLabel('Logo', { exact: true }).setInputFiles({ name: 'logo.svg', mimeType: 'image/svg+xml', buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>') })
-  await expect(page.getByRole('alert').filter({ hasText: /PNG or WebP/ }).first()).toBeVisible()
+  await page.locator('input[type="file"]').first().setInputFiles({ name: 'logo.svg', mimeType: 'image/svg+xml', buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>') })
+  await expect(page.getByRole('alert').filter({ hasText: 'SVG files cannot be used.' })).toBeVisible()
   await expect(page.getByText(/^Unsaved changes\./)).toHaveCount(0)
 
-  await page.getByLabel('Logo', { exact: true }).setInputFiles({ name: 'logo.png', mimeType: 'image/png', buffer: await picture(800, 200) })
+  await page.locator('input[type="file"]').first().setInputFiles({ name: 'logo.png', mimeType: 'image/png', buffer: await picture(800, 200) })
   await expect(page.getByText(/^Unsaved changes\./)).toBeVisible()
-  await page.getByLabel('Icon', { exact: true }).setInputFiles({ name: 'icon.png', mimeType: 'image/png', buffer: await picture(512, 512) })
+  await page.getByRole('region', { name: 'Icon', exact: true }).locator('input[type="file"]').setInputFiles({ name: 'icon.png', mimeType: 'image/png', buffer: await picture(512, 512) })
   await expect(page.getByRole('button', { name: 'Use the standard icon' })).toBeVisible()
   await save(page, 'Store details')
 
@@ -141,7 +141,10 @@ test('the picture for shared links: a photograph from the library, on the pages 
 
   const section = page.getByRole('region', { name: 'Picture for shared links' })
   await section.getByRole('button', { name: /^Choose/ }).click()
-  await page.getByRole('dialog').getByRole('listitem').getByRole('button').first().click()
+  const library = page.getByRole('dialog', { name: 'Choose photograph' })
+  await library.getByLabel('Search photographs').fill('dark green shirt')
+  await library.getByRole('listitem').getByRole('button', { name: /dark green shirt/i }).first().click()
+  await expect(library).toBeHidden()
   await save(page, 'Store details')
   await shop.reload()
   await expect(image).not.toHaveAttribute('content', starting!)
@@ -165,7 +168,7 @@ test('WhatsApp switched off, a toll-free telephone number and the CIN: every pag
   await phone.fill('1800 200 1234')
   // A toll-free number takes no chats: said as it is typed.
   await expect(page.getByText('The telephone number is toll-free, so WhatsApp needs a number of its own.')).toBeVisible()
-  await page.getByLabel('WhatsApp', { exact: true }).selectOption({ label: 'Not offered' })
+  await page.getByRole('combobox', { name: 'WhatsApp', exact: true }).selectOption({ label: 'Not offered' })
   await page.getByLabel('CIN').fill('U17299MH2026PTC123456')
   await save(page, 'Contact and legal details')
 
@@ -195,15 +198,10 @@ test('Menus and footer: a social page added, a link hidden, a panel on a link, a
   await social.getByLabel('Address').fill('https://www.instagram.com/stitchford')
 
   const menu = page.getByRole('group', { name: 'Menu', exact: true })
-  const row = async (label: string) => {
-    const links = menu.getByRole('group', { name: /^Link \d+/ })
-    const labels = await links.getByLabel('Link text').evaluateAll((fields) => fields.map((field) => (field as HTMLInputElement).value))
-    return links.nth(labels.indexOf(label))
-  }
-  await (await row('Journal')).getByLabel('Show on').selectOption({ label: 'Hidden' })
+  const options = (link: string) => menu.getByRole('group', { name: `Options for ${link}`, exact: true })
+  await options('Formal shirts').getByLabel('Show on').selectOption({ label: 'Hidden' })
   await expect(menu.getByRole('group', { name: /^Link \d+ \(hidden\)$/ })).toHaveCount(1)
-  const linen = await row('Linen shirts')
-  await linen.getByLabel('Panel on computers').selectOption({ label: 'With the first product of the category' })
+  await options('Linen shirts').getByLabel('Panel on computers').selectOption({ label: 'With the first product of the category' })
   const newsletter = page.getByRole('switch', { name: 'Offer the newsletter' })
   await expect(newsletter).toHaveAttribute('aria-checked', 'true')
   await newsletter.click()
@@ -216,18 +214,18 @@ test('Menus and footer: a social page added, a link hidden, a panel on a link, a
   await expect(footer.getByRole('link', { name: /Instagram/ })).toHaveAttribute('href', 'https://www.instagram.com/stitchford')
   await expect(footer.getByRole('button', { name: 'Subscribe' })).toHaveCount(0)
   const nav = await shopNav(shop, isPhone)
-  await expect(nav.getByRole('link', { name: 'Linen shirts', exact: true }).first()).toBeVisible()
-  await expect(nav.getByRole('link', { name: 'Journal', exact: true })).toHaveCount(0)
+  await expect(nav.getByRole('link', { name: /^Linen shirts/ }).first()).toBeVisible()
+  await expect(nav.getByRole('link', { name: /^Formal shirts/ })).toHaveCount(0)
   if (!isPhone) {
     // The panel holds the category's first product.
     await nav.getByRole('link', { name: 'Linen shirts', exact: true }).first().hover()
-    await expect(shop.getByRole('banner').locator('[id^="mega-men-"] a[href^="/products/"]').first()).toBeVisible()
+    await expect(shop.getByRole('banner').locator('[id^="mega-men-"] a[href^="/products/"]').filter({ visible: true }).first()).toBeVisible()
   }
 
   await restoreStarting(page)
   await shop.goto('/')
   await expect(shop.getByRole('contentinfo').getByRole('button', { name: 'Subscribe' })).toBeAttached()
-  await expect((await shopNav(shop, isPhone)).getByRole('link', { name: 'Journal', exact: true })).toBeVisible()
+  await expect((await shopNav(shop, isPhone)).getByRole('link', { name: /^Formal shirts/ }).first()).toBeVisible()
   await expect(shop.getByRole('contentinfo').getByRole('link', { name: /Instagram/ })).toHaveCount(0)
   await shop.close()
 })
@@ -312,13 +310,14 @@ test('what Google shows: the home page’s title and description with facts, and
   await expect(page.getByText(/^Enter the code from Google/)).toBeVisible()
   await page.getByLabel('Google verification code').fill(`<meta name="google-site-verification" content="${google}" />`)
   await save(page, 'Store details')
-  await expect(page.getByLabel('Google verification code')).toHaveValue(google)
 
   const shop = await openShop(page, browser)
   await shop.goto('/')
   await expect(shop).toHaveTitle('Stitchford: shirts, returned free within 15 days')
   await expect(shop.locator('meta[name="description"]')).toHaveAttribute('content', 'Shirts for men, made in India in sizes S to 3XL. Free delivery on orders of ₹999 or more.')
   await expect(shop.locator('meta[name="google-site-verification"]')).toHaveAttribute('content', google)
+  await page.reload()
+  await expect(page.getByLabel('Google verification code')).toHaveValue(google)
 
   await restoreStarting(page)
   await shop.goto('/')

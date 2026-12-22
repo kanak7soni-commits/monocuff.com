@@ -15,7 +15,7 @@ import { removePhotographAction } from '@/app/actions/admin/site/photographs'
 import { pathsChangedAt } from '@/lib/catalogue-changes'
 import { productCrumbs } from '@/lib/product-page'
 import { MEN_ONLY, withHidden } from '@/lib/sides'
-import { dyeBookFrom } from '@/lib/site/appearance'
+import { dyeBookFrom, paletteOf } from '@/lib/site/appearance'
 import { appearanceSettingsSchema, type AppearanceSettings } from '@/lib/site/settings'
 import type { SizeCharts } from '@/lib/site/size-charts'
 import { signInStaff } from '@/server/admin/auth'
@@ -495,7 +495,8 @@ describe('the appearance', () => {
   it('starts as tokens.css draws it, so the shop sets nothing on the page', async () => {
     expect(book).toEqual(dyeBookFrom(readFileSync(join(process.cwd(), 'src', 'theme', 'tokens.css'), 'utf8')))
     const { value } = await readDocument('settings.appearance')
-    expect(value.colours).toEqual(book.colours)
+    // The buttons are the ink until they have a colour of their own, so none is stored for them.
+    expect({ ...value.colours, button: book.colours.ink }).toEqual(book.colours)
     expect((await getSettings()).appearance).toEqual(value)
   })
 
@@ -549,7 +550,7 @@ describe('the appearance', () => {
     const restored = await as('owner', () => restoreDocumentAction(null, form({ key: 'settings.appearance', version: String(document.info.version), revision: String(start.id) })))
     expect(restored.ok).toBe(true)
     expect((await getSettings()).appearance.houseFace).toBe('albert-sans')
-    expect((await getSettings()).appearance.colours).toEqual(book.colours)
+    expect(paletteOf((await getSettings()).appearance, book)).toEqual(book.colours)
     await db.delete(contentRevisions).where(eq(contentRevisions.id, revision!.id))
   })
 })

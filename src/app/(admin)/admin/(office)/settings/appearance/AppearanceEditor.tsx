@@ -71,6 +71,12 @@ export function AppearanceEditor({ value: stored, version, book, history, readOn
 
   // A code being typed, by colour, until it is one: sent as it is, so the save says what is wrong with it.
   const [typed, setTyped] = useState<Partial<Record<NamedColour, string>>>({})
+  // Another version in the form (saved or restored): nothing is half typed any more.
+  const [typedOver, setTypedOver] = useState(doc.version)
+  if (typedOver !== doc.version) {
+    setTypedOver(doc.version)
+    setTyped({})
+  }
   const setColour = (key: NamedColour, hex: string) => {
     setTyped((current) => ({ ...current, [key]: undefined }))
     setValue((v) => ({ ...v, colours: { ...v.colours, [key]: hex.toLowerCase() } }))

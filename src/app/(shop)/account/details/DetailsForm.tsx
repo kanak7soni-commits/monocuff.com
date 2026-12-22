@@ -206,7 +206,7 @@ export function DetailsForm({ initial, mobile, words }: { initial: DetailsValue;
             <Switch
               checked={saved.newsletter}
               onChange={(on) => setConsent('newsletter', on)}
-              label={words.newsletter.title}
+              label={words.newsletter.title || 'Newsletter'}
               description={`${words.newsletter.text} Sent to ${saved.email || 'your email address'}.`}
             />
           ) : null}

@@ -137,7 +137,7 @@ export function MenusEditor({ value: stored, version, state, facts, paths, histo
             addressHint={null}
             errors={{ label: errors[`nav.${side}.${i}.label`], href: errors[`nav.${side}.${i}.href`] }}
           />
-          <div className={styles.options}>
+          <div className={styles.options} role="group" aria-label={`Options for ${item.label || rowName(item, i)}`}>
             <ShowsField id={`nav-${side}-${i}-show`} value={item.show} onChange={(show) => change({ ...item, show })} />
             {item.show === 'phones' || item.show === 'hidden' ? null : (
               <PanelFields
@@ -422,7 +422,7 @@ export function MenusEditor({ value: stored, version, state, facts, paths, histo
                             addressHint={null}
                             errors={{ label: under[`links.${i}.label`], href: under[`links.${i}.href`] }}
                           />
-                          <div className={styles.options}>
+                          <div className={styles.options} role="group" aria-label={`Options for ${link.label || rowName(link, i)}`}>
                             <ShowsField id={`footer-${c}-${i}-show`} value={link.show} onChange={(show) => changeLink({ ...link, show })} />
                           </div>
                         </div>
