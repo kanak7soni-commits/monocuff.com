@@ -46,7 +46,7 @@ export default async function BagPage() {
 async function wishlistForBag(): Promise<BagWishlistItem[]> {
   const entries = await getWishlist()
   if (!entries.length) return []
-  const [cards, charts] = await Promise.all([listProducts({ limit: 200 }), getSizeCharts()])
+  const [cards, charts] = await Promise.all([listProducts({ ids: entries.map((entry) => entry.productId), limit: entries.length }), getSizeCharts()])
   const items = await Promise.all(
     entries.map(async (entry): Promise<BagWishlistItem | null> => {
       const card = cards.find((c) => c.id === entry.productId)

@@ -111,9 +111,11 @@ export interface ListFilter {
   onSale?: boolean
   fabric?: string
   slugs?: string[]
+  ids?: number[]
   excludeSlug?: string
   /** Left out: the catalogue's order, or newest first for new arrivals (`isNew`). */
   sort?: SortKey
+  /** The most read: 60 when left out. A list that must be whole asks for as many as there are. */
   limit?: number
 }
 
@@ -145,6 +147,7 @@ async function listProductsIn(filter: ListFilter, ...key: ScopeKey): Promise<Pro
   if (filter.onSale) where.push(isNotNull(products.priorPrice))
   if (filter.fabric) where.push(eq(fabrics.slug, filter.fabric))
   if (filter.slugs?.length) where.push(inArray(products.slug, filter.slugs))
+  if (filter.ids?.length) where.push(inArray(products.id, filter.ids))
   if (filter.excludeSlug) where.push(ne(products.slug, filter.excludeSlug))
 
   const sort = filter.sort ?? (filter.isNew ? 'new' : 'recommended')

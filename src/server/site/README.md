@@ -995,7 +995,9 @@ leave its last row fullest (five fabrics in one row from 768 px; six, with the T
 in two rows of three), and puts one or two in the first columns of a three-column grid with the closing
 line beside them; "Other fabrics" on a fabric's page shows four at most, those that follow it, in one
 row from 768 px, and takes the short form (heading, note and "All fabrics (n)" in the columns the
-swatches leave) for one to three.
+swatches leave) for one to three. A fabric's page gives the number of products made in it and shows
+twelve of them at a time, with the tape measure and Load more, as a collection does; the first twelve
+are part of the static shell.
 
 ## Starting content and loading
 

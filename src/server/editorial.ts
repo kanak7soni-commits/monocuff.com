@@ -18,11 +18,11 @@ import { getShopScope } from './site/sides'
  * tests/integration/editorial.test.ts.
  */
 
-/** At most this many products are read in one call (a rail or a look is never longer). */
+/** At most this many products are read for one opening of a panel (a look is never longer). */
 export const MAX_PRODUCTS_PER_READ = 24
 
 function cleanIds(productIds: readonly number[]): number[] {
-  return [...new Set(productIds.filter((id) => Number.isInteger(id) && id > 0))].slice(0, MAX_PRODUCTS_PER_READ)
+  return [...new Set(productIds.filter((id) => Number.isInteger(id) && id > 0))]
 }
 
 /**
@@ -86,7 +86,7 @@ async function countNewArrivalsIn(side: Side, state: ShopState): Promise<number>
  * through `lookStockAction`.
  */
 export async function getVariantStock(productIds: number[]): Promise<Record<number, number>> {
-  const ids = cleanIds(productIds)
+  const ids = cleanIds(productIds).slice(0, MAX_PRODUCTS_PER_READ)
   if (!ids.length) return {}
   const rows = await db
     .select({ id: variants.id, stock: variants.stock })
