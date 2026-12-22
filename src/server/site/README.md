@@ -953,6 +953,10 @@ section as a whole is `fabrics.index.shown` (src/server/fabric-places.ts). One t
 the section, or with the categories of its products, reads Hidden in the office, and showing it says when
 customers will see it (`fabricWaits`, src/server/admin/site/fabrics.ts).
 
+**The percentage off** (Settings, Policies, `percentOffShown`, off to start with): `<Price>` adds "14% off"
+after a "was" price, in whole percents rounded down, wherever `ShopChoicesProvider` says so
+(src/server/shop-choices.ts). The office's own tables never show it.
+
 **Reviews** (Settings, Policies, `reviewsOn`): off, `ratingShown()` (src/server/catalog.ts) gives every
 card, page and structured data no rating, the product page no Reviews, and the order page no Write a
 review; the office keeps them all.

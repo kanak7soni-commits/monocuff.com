@@ -1,13 +1,15 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Browser, type Locator, type Page } from '@playwright/test'
 import postgres from 'postgres'
-import { closeDb, expectProfessionalCopy } from './helpers'
+import { closeDb, expectNoOverflow, expectProfessionalCopy, restorePolicies, setPolicies } from './helpers'
 
 /*
  * Discounts (STITCHFORD.md §6) at 1440 px (desktop project) and 390 px (phone project): the offer
  * on two shirts, told on the product page and applied by itself; a code entered in the bag, refused
  * with the reason, carried to checkout and onto the order; a first-order code refused for a customer
- * who has ordered; and the office's Discounts section, whose changes the shop follows at once.
+ * who has ordered; and the office's Discounts section, whose changes the shop follows at once: a code
+ * shown in the shop, items free or delivered free, a discount for paying online, and the percentage
+ * off beside sale prices. Every discount added here is removed again through the office.
  */
 
 const db = postgres(process.env.TEST_DATABASE_URL ?? 'postgres://tenter:tenter@127.0.0.1:5432/tenter_test', { max: 1 })
@@ -171,7 +173,182 @@ async function office(browser: Browser, page: Page, email: string): Promise<Page
   return own
 }
 
+/** Adds a discount in the office; the page is then the discount's own screen. */
+async function addDiscount(staff: Page, fill: (form: Locator) => Promise<void>, name: string) {
+  await staff.goto('/admin/discounts/new')
+  await staff.waitForLoadState('networkidle')
+  await fill(main(staff))
+  await main(staff).getByRole('button', { name: 'Add discount' }).click()
+  await staff.waitForURL(/\/admin\/discounts\/\d+$/)
+  await expect(staff.getByRole('heading', { level: 1, name })).toBeVisible()
+}
+
+/** Removes the discount open in the office, so the shop is as the test found it. */
+async function removeDiscount(staff: Page) {
+  await main(staff).getByRole('button', { name: 'Remove discount' }).click()
+  await staff.getByRole('dialog').getByRole('button', { name: /^Remove / }).click()
+  await staff.waitForURL(/\/admin\/discounts$/)
+}
+
+const saveChanges = async (staff: Page) => {
+  await staff.getByRole('button', { name: 'Save changes', exact: true }).click()
+  await expect(staff.getByText(/^Unsaved changes\./)).toHaveCount(0)
+}
+
 test.describe('in the office', () => {
+  test('a code shown in the shop is told where it applies and applied by its button, until it is hidden', async ({ page, browser }, info) => {
+    const code = info.project.name === 'phone' ? 'LINENPHONE' : 'LINENDESKTOP'
+    const line = `Code ${code}: 25% off linen shirts`
+    const manager = await office(browser, page, 'arjun@stitchford.com')
+    await addDiscount(
+      manager,
+      async (form) => {
+        await form.getByLabel('Code', { exact: true }).fill(code)
+        await expect(form.getByText('Customers see this code only where you announce it.')).toBeVisible()
+        await form.getByRole('checkbox', { name: 'Show this code in the shop' }).check({ force: true })
+        await expect(form.getByText('Customers see this code only where you announce it.')).toHaveCount(0)
+        await form.getByLabel('Percentage off').fill('25')
+        await form.getByRole('radio', { name: 'Specific categories' }).check({ force: true })
+        await form.getByRole('checkbox', { name: 'Linen shirts' }).check({ force: true })
+        // The items are called what is covered, until another word is typed.
+        await expect(form.getByLabel(/^What the items are called/)).toHaveAttribute('placeholder', 'linen shirts')
+        await expect(form.getByRole('region', { name: 'What customers see' })).toContainText(line)
+      },
+      code,
+    )
+    await check(manager)
+
+    await page.goto('/products/the-oxford-shirt')
+    await expect(main(page).getByText('Any 2 shirts for ₹1,799', { exact: true })).toBeAttached()
+    await expect(main(page).getByText(line)).toHaveCount(0)
+    const drawer = await addToBag(page, 'the-linen-shirt', 'S')
+    await expect(main(page).getByText(line)).toBeAttached()
+    await drawer.getByRole('button', { name: `Apply code ${code}` }).click()
+    await expect(drawer.getByText(`${code} applied`)).toBeVisible()
+    await expect(drawer.getByRole('region', { name: 'Order summary' })).toContainText(`Code ${code}−₹300`)
+    await check(page)
+
+    // Hidden again: customers can still enter it.
+    await main(manager).getByRole('checkbox', { name: 'Show this code in the shop' }).uncheck({ force: true })
+    await saveChanges(manager)
+    await page.goto('/products/the-linen-shirt')
+    await expect(main(page).getByText('Any 2 shirts for ₹1,799', { exact: true })).toBeAttached()
+    await expect(main(page).getByText(line)).toHaveCount(0)
+    await page.goto('/bag')
+    await expect(main(page).getByText(`${code} applied`)).toBeVisible()
+    await main(page).getByRole('button', { name: `Remove code ${code}` }).click()
+    await expect(main(page).getByRole('button', { name: 'Add a discount code' })).toBeVisible()
+    await expect(main(page).getByRole('button', { name: `Apply code ${code}` })).toHaveCount(0)
+
+    await removeDiscount(manager)
+    await manager.context().close()
+  })
+
+  test('buy 2, get 1 free, and free delivery, apply by themselves in the bag', async ({ page, browser }) => {
+    const manager = await office(browser, page, 'arjun@stitchford.com')
+    await addDiscount(
+      manager,
+      async (form) => {
+        await form.getByRole('radio', { name: 'Automatic offer' }).check({ force: true })
+        await form.getByLabel('Type').selectOption('getfree')
+        await form.getByLabel('Items to buy').fill('2')
+        await form.getByLabel('Items free').fill('1')
+        await form.getByRole('radio', { name: 'Specific categories' }).check({ force: true })
+        await form.getByRole('checkbox', { name: 'Linen shirts' }).check({ force: true })
+        await expect(form.getByRole('region', { name: 'What customers see' })).toContainText('Buy 2 linen shirts, get 1 free')
+      },
+      'Buy 2 linen shirts, get 1 free',
+    )
+    const drawer = await addToBag(page, 'the-linen-shirt', 'M')
+    await expect(main(page).getByText('Buy 2 linen shirts, get 1 free', { exact: true })).toBeAttached()
+    const summary = drawer.getByRole('region', { name: 'Order summary' })
+    const more = drawer.getByRole('button', { name: 'Increase quantity of the Linen Shirt' })
+    await more.click()
+    // Two are the offer on any 2 shirts; the third is free, which saves more.
+    await expect(summary).toContainText('Total₹1,799')
+    await more.click()
+    await expect(summary).toContainText('Buy 2 linen shirts, get 1 free−₹1,199')
+    await expect(summary).toContainText('Total₹2,398')
+    await check(page)
+    await removeDiscount(manager)
+    await page.goto('/bag')
+    await expect(main(page).getByRole('region', { name: 'Order summary' })).not.toContainText('get 1 free')
+    await page.context().clearCookies()
+
+    await addDiscount(
+      manager,
+      async (form) => {
+        await form.getByRole('radio', { name: 'Automatic offer' }).check({ force: true })
+        await form.getByLabel('Type').selectOption('delivery')
+        await form.getByLabel(/^Minimum order value/).fill('799')
+        await expect(form.getByRole('region', { name: 'What customers see' })).toContainText('Free delivery on orders of ₹799 or more')
+      },
+      'Free delivery on orders of ₹799 or more',
+    )
+    await addToBag(page, 'the-poplin-shirt', 'M')
+    await page.goto('/bag')
+    const total = main(page).getByRole('region', { name: 'Order summary' })
+    await expect(total).toContainText('Free delivery on orders of ₹799 or more')
+    await expect(total).toContainText('Total₹849')
+    await check(page)
+    await removeDiscount(manager)
+    await page.goto('/bag')
+    await expect(total).toContainText('Total₹928')
+    await manager.context().close()
+  })
+
+  test('a discount for paying online is taken off at checkout when cash on delivery is chosen', async ({ page, browser }) => {
+    const manager = await office(browser, page, 'arjun@stitchford.com')
+    await addDiscount(
+      manager,
+      async (form) => {
+        await form.getByRole('radio', { name: 'Automatic offer' }).check({ force: true })
+        await form.getByLabel('Percentage off').fill('5')
+        await form.getByRole('checkbox', { name: 'Online payment only' }).check({ force: true })
+        await expect(form.getByRole('region', { name: 'What customers see' })).toContainText('5% off your order when you pay online')
+      },
+      '5% off your order when you pay online',
+    )
+    const drawer = await addToBag(page, 'the-linen-shirt', 'M')
+    await expect(drawer.getByRole('region', { name: 'Order summary' })).toContainText('5% off your order when you pay online−₹60')
+    await page.goto('/checkout')
+    await expect(placeButton(page)).toHaveText('Pay ₹1,139')
+    const left = main(page).getByText('5% off your order applies only when you pay online, so it is not included with cash on delivery.')
+    await expect(left).toHaveCount(0)
+    await fillAddress(page, '99003 00009')
+    await expect(left).toBeVisible()
+    // Without the discount, and with the cash on delivery fee.
+    await expect(main(page).getByText(/^Please keep ₹1,248 ready for the courier\./)).toBeVisible()
+    await check(page)
+    await main(page).getByRole('radio', { name: 'Net banking' }).check({ force: true })
+    await expect(left).toHaveCount(0)
+    await expect(placeButton(page)).toHaveText('Pay ₹1,139')
+    await removeDiscount(manager)
+    await manager.context().close()
+  })
+
+  test('the percentage off stands beside sale prices once the owner shows it', async ({ page, browser }) => {
+    test.setTimeout(120_000)
+    const places = ['/men/sale', '/products/the-chambray-shirt', '/search?q=chambray']
+    try {
+      await page.goto(places[0]!)
+      await expect(main(page).getByText('was ₹1,049').first()).toBeVisible()
+      await expect(main(page).getByText(/% off$/)).toHaveCount(0)
+      await setPolicies(browser, {}, { 'Percentage off beside sale prices': 'Shown' })
+      for (const place of places) {
+        await page.goto(place)
+        await expect(main(page).getByText('14% off', { exact: true }).filter({ visible: true }).first()).toBeVisible()
+        await expectNoOverflow(page, place)
+      }
+      await check(page)
+    } finally {
+      await restorePolicies(browser)
+    }
+    await page.goto(places[1]!)
+    await expect(main(page).getByText('was ₹1,049').first()).toBeVisible()
+    await expect(main(page).getByText('14% off', { exact: true })).toHaveCount(0)
+  })
+
   test('a manager adds a code; the shop accepts it at once, and stops when it is paused', async ({ page, browser }, info) => {
     const code = info.project.name === 'phone' ? 'PHONE20' : 'DESKTOP20'
     await db`delete from discounts where code = ${code}`
