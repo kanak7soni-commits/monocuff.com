@@ -42,7 +42,7 @@ interface AccountFieldsProps {
   errors: Record<string, string>
   /** How soon a refund reaches each of the two: "Within 3 working days after we receive the item." */
   times?: { upi: string; bank: string }
-  /** "We will call you on +91 98200 41873 for the details." Left out where an account is being entered. */
+  /** "We will call you on +91 98200 41873 for your account details." Left out where an account is being entered. */
   call?: string
 }
 
@@ -55,7 +55,7 @@ export function RefundAccountFields({ id, legend, value, onChange, errors, times
   })
   const card = (method: AccountChoice['method']) => ({ name: `${id}-way`, value: method, checked: value.method === method, onChange: () => onChange({ method }) })
   return (
-    <RadioCardGroup legend={legend} error={errors.method}>
+    <RadioCardGroup legend={legend} hint="The account must be in your name." error={errors.method}>
       <RadioCard {...card('upi')} title="UPI ID" description={times?.upi}>
         {value.method === 'upi' ? (
           <Field id={`${id}-upiId`} label="Your UPI ID" hint="For example name@okicici" error={errors.upiId}>
@@ -72,7 +72,7 @@ export function RefundAccountFields({ id, legend, value, onChange, errors, times
             <Field id={`${id}-accountNumber`} label="Account number" error={errors.accountNumber}>
               {(p) => <TextInput {...p} {...input('accountNumber')} autoComplete="off" inputMode="numeric" />}
             </Field>
-            <Field id={`${id}-ifsc`} label="IFSC" hint="11 characters, for example HDFC0000123" error={errors.ifsc}>
+            <Field id={`${id}-ifsc`} label="IFSC" hint="11 characters, on your cheque book or in your banking app" error={errors.ifsc}>
               {(p) => <TextInput {...p} {...input('ifsc')} autoComplete="off" autoCapitalize="characters" spellCheck={false} className={styles.ifsc} />}
             </Field>
           </div>
@@ -161,7 +161,6 @@ export function RefundAccount({ returnNumber, given, call }: { returnNumber: str
         }}
         errors={errors}
       />
-      <p className={styles.call}>The account must be in your name.</p>
       {problem ? (
         <p role="alert" className={forms.error}>
           <Icon name="alert" size={16} />

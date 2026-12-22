@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { deliveredOrder, look, newCustomer } from './customers'
+import { deliveredOrder, dialog, look, newCustomer, signInCustomer } from './customers'
 import { closeDb } from './helpers'
 import { db, main, openOffice, putBack, save } from './office'
 
@@ -48,4 +48,105 @@ test('parcels and returns go to their own address, and the registered office sta
   await shopper.close()
 
   await putBack(browser, { 'settings.contact': SCREENS['settings.contact'] })
+})
+
+test('the first pickup day and the packing instructions are followed on the return form and the help page', async ({ page, browser }) => {
+  const customer = await newCustomer()
+  const order = await deliveredOrder(customer, [OXFORD])
+  const shopper = await signInCustomer(browser, customer, `/account/orders/${order.number}/return`)
+  await shopper.setViewportSize(page.viewportSize()!)
+  const dates = main(shopper).getByRole('group', { name: 'Pickup date' }).getByRole('radio')
+  await expect(dates).toHaveCount(3)
+  const third = await dates.nth(2).getAttribute('value')
+
+  await openOffice(page, SCREENS['settings.policies'])
+  await main(page).getByLabel('First pickup day').fill('3')
+  await main(page).getByLabel('Packing instructions').fill('Please fold each item into a strong bag.')
+  await save(page, 'Policies')
+  await look(page, 'Policies')
+
+  await shopper.reload()
+  await expect(dates).toHaveCount(3)
+  expect(await dates.first().getAttribute('value')).toBe(third)
+  await expect(main(shopper)).toContainText('Please fold each item into a strong bag.')
+  await expect(main(shopper)).not.toContainText('original bag')
+  await shopper.goto('/help/returns')
+  await expect(main(shopper)).toContainText('Choose a pickup date from three working days, starting 3 working days after your request.')
+  await expect(main(shopper)).toContainText('Please fold each item into a strong bag.')
+  await look(shopper, 'Returns & exchanges with a later first pickup')
+  await shopper.context().close()
+  await putBack(browser, { 'settings.policies': SCREENS['settings.policies'] })
+})
+
+test('customers send their returns themselves, and no page promises a pickup', async ({ page, browser }) => {
+  await openOffice(page, SCREENS['settings.policies'])
+  await main(page).getByLabel('How items are returned').selectOption({ label: 'The customer sends the parcel' })
+  await save(page, 'Policies')
+  const customer = await newCustomer()
+  const order = await deliveredOrder(customer, [OXFORD])
+  // An order keeps the way it was placed with: this one was placed after the change.
+  await db`update orders set return_courier_cap = 50000 where id = ${order.id}`
+
+  const shopper = await signInCustomer(browser, customer, `/account/orders/${order.number}/return`)
+  await shopper.setViewportSize(page.viewportSize()!)
+  await expect(main(shopper).getByRole('group', { name: 'Pickup date' })).toHaveCount(0)
+  await expect(main(shopper)).not.toContainText(/pickup/i)
+  await look(shopper, 'Return form for a parcel the customer sends')
+  await main(shopper).getByRole('combobox', { name: 'Reason for return' }).selectOption('Too big')
+  await main(shopper).getByRole('button', { name: 'Request return' }).click()
+  const done = main(shopper).getByRole('status').filter({ hasText: /Your return number is RT-/ })
+  await expect(done).toBeFocused()
+  await expect(done).toContainText(/by tracked courier to Stitchford/)
+  await look(shopper, 'A return the customer sends, requested')
+
+  for (const path of ['/', '/help/returns', '/help/faqs', '/legal/terms', `/products/${OXFORD.slug}`]) {
+    await shopper.goto(path)
+    await expect(main(shopper), path).not.toContainText(/doorstep pickup|free returns/i)
+  }
+  await shopper.context().close()
+  await putBack(browser, { 'settings.policies': SCREENS['settings.policies'] })
+})
+
+test('the refund of an order paid in cash goes to the account the customer gives, and can be changed until it is paid', async ({ page, browser }) => {
+  const customer = await newCustomer()
+  const order = await deliveredOrder(customer, [OXFORD], { inCash: true })
+  const shopper = await signInCustomer(browser, customer, `/account/orders/${order.number}/return`)
+  await shopper.setViewportSize(page.viewportSize()!)
+  await main(shopper).getByRole('combobox', { name: 'Reason for return' }).selectOption('Too big')
+  const account = main(shopper).getByRole('group', { name: 'Where should we send your refund?' })
+  await expect(account.getByRole('radio', { name: /^By phone/ })).toBeChecked()
+  await account.getByRole('radio', { name: /^UPI ID/ }).check()
+  await account.getByLabel('Your UPI ID').fill('meera')
+  await main(shopper).getByRole('button', { name: 'Request pickup' }).click()
+  await expect(account.getByText('Enter your UPI ID, for example name@okicici.')).toBeVisible()
+  await expect(account.getByLabel('Your UPI ID')).toBeFocused()
+  await look(shopper, 'Return form with an account to correct')
+  await account.getByLabel('Your UPI ID').fill('meera.iyer@okaxis')
+  await main(shopper).getByRole('button', { name: 'Request pickup' }).click()
+  await expect(main(shopper).getByRole('status').filter({ hasText: 'Your pickup is booked' })).toBeFocused()
+  await expect(main(shopper)).toContainText('to UPI ID me••••@okaxis')
+  await expect(main(shopper)).not.toContainText(/We will call you/)
+
+  // Changed on the return, in the account.
+  await shopper.goto(`/account/orders/${order.number}`)
+  await main(shopper).getByRole('button', { name: 'Change refund account' }).click()
+  const change = main(shopper).getByRole('group', { name: 'Where should we send your refund?' })
+  await change.getByRole('radio', { name: 'Bank account' }).check()
+  await change.getByLabel('Account holder’s name').fill('Meera Iyer')
+  await change.getByLabel('Account number').fill('1234 5678 9012')
+  await change.getByLabel('IFSC').fill('hdfc0000123')
+  await look(shopper, 'An order with its refund account being changed')
+  await main(shopper).getByRole('button', { name: 'Save refund account' }).click()
+  await expect(main(shopper).getByText('Saved. We will refund to bank account •••• 9012, HDFC0000123.')).toBeFocused()
+  await shopper.context().close()
+
+  // The office's Refund dialog opens with it, in full for the transfer.
+  const [ret] = await db<{ number: string }[]>`update returns set status = 'received' where order_id = ${order.id} returning number`
+  await openOffice(page, `/admin/returns/${ret!.number}`)
+  await expect(main(page)).not.toContainText('123456789012')
+  const refund = await dialog(page, /^Refund ₹/, 'Refund return')
+  await expect(refund).toContainText('Meera Iyer, account 123456789012, IFSC HDFC0000123')
+  await refund.getByLabel(/UTR/).fill('UTR990011')
+  await refund.getByRole('button', { name: /^Refund return / }).click()
+  await expect(main(page)).toContainText('Refunded')
 })

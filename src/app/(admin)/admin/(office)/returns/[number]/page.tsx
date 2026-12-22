@@ -330,7 +330,7 @@ async function ReturnOffice({ params }: { params: Params }) {
             mobile={offersWhatsapp(settings) && !order.erased ? order.mobile : null}
           />
 
-          <AdminSection title="History" description="Changes made by staff, newest first.">
+          <AdminSection title="History" description="Changes to this return, newest first.">
             <Timeline
               entries={detail.history.map((entry) => ({
                 id: entry.id,

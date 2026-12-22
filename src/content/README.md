@@ -62,7 +62,8 @@ so (`offered: 'upi' | 'card' | 'netbanking' | 'cod'`) and shows only while it is
 lists them all uses `f.paymentMethods` ("You can pay by …"). What concerns orders already placed (refunds for
 cash on delivery) carries no condition. `offered` works in the same way for `'exchanges'`, `'returnFee'` (while a
 return has a fee), `'returnLimits'` (while an item in the shop cannot be returned, or only exchanged), `'pickup'`
-(while returns are collected by doorstep pickup) and `'customerSends'` (while customers send their returns).
+(while returns are collected by doorstep pickup), `'customerSends'` (while customers send their returns) and
+`'packing'` (while Settings, Policies has packing instructions).
 
 **Returns.** Never write "free returns" or "returns and exchanges" by hand: `f.returnsPromise`, `f.returnsPhrase`,
 `f.returnsAndExchanges`, `f.returnPolicy`, `f.saleReturns` and `f.doorstepPickup` follow the fee, the days,
@@ -109,7 +110,7 @@ These are standard terms written so that the site reads as finished. Each one is
 - Manufacturing defects that appear within 12 months of delivery are replaced or refunded (Stitchford repairs nothing, STITCHFORD.md §8).
 - The courier attempts delivery 3 times before the parcel is returned to us.
 - Email replies within one working day; WhatsApp replies within one hour during opening hours; accessibility reports answered within 2 working days.
-- Pickup is offered on the next three working days, between 10 am and 6 pm.
+- Pickup is offered on three working days starting with the next one (`{{pickupDates}}`, from Settings, Policies), between 10 am and 6 pm. Items are packed as `{{packing}}` says, also from Settings, Policies.
 
 **Terms of sale**
 - The contract is made at dispatch; buyers must be 18 or over; quantity limits may apply.

@@ -95,6 +95,13 @@ the pickup as they lose WhatsApp (`wordsOnShop`, src/lib/site/pickup.ts): ", wit
 sentence, and any other sentence about it goes whole. Sections that say more are marked: `offered`
 `'pickup'` or `'customerSends'`.
 
+The first pickup day (`policies.firstPickupDay`, working days after the request) moves the three days offered
+on the return form and the day staff start with (`pickupDates`, `staffPickupDates`, src/server/returns.ts); the
+pages say it by the fact `{{pickupDates}}`. The packing instructions (`policies.packing`, may be blank) are the
+fact `{{packing}}`: the help page, the return form and the return-booked message show the same words, read
+through `packingFor` (src/lib/return-terms.ts), which leaves out the courier's label while customers send
+their parcels. The section on the help page is marked `offered: 'packing'` and goes while they are blank.
+
 ## The shop's reads (`@/server/site`), all `'use cache'` with tags
 
 | Function | Returns | Tags |

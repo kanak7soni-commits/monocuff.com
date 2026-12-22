@@ -200,7 +200,7 @@ export function refundRouteForStaff(method: RefundMethod, payee: RefundPayee | n
 
 /** Said while the refund of an order paid in cash has no account to go to yet. */
 export function refundCall(mobile: string, when = ''): string {
-  return `We will call you on ${mobile} for the details${when}.`
+  return `We will call you on ${mobile} for your account details${when}.`
 }
 
 /* ───────────────────────── Returns and the order's fees ───────────────────────── */

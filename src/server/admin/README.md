@@ -464,7 +464,13 @@ Track an order read the order at request time and show the new state on their ne
   refund refuses a second one. A reference typed when paying means staff made the refund in the
   provider's dashboard: it is kept and the provider is not asked again. Cash on delivery goes to a
   UPI ID or bank account once staff have made the transfer and typed its reference (UTR), in one
-  transaction; the audit keeps only the account's last four digits.
+  transaction; the audit keeps only the account's last four digits, or a UPI ID in part.
+  The customer of an order paid in cash can give that account with the return, and give or change it
+  on the return in their account until the refund is paid (`giveRefundAccount`, src/server/returns.ts;
+  the checks are shared, src/lib/refund-account.ts; the history says "the customer"). Pages, messages
+  and the history show it in part; the Refund dialog alone shows it in full, for the transfer, and
+  sends back `accountMark`, so a refund is refused when the account has changed since the page was
+  opened.
   `listRefundsOwed()` lists pending refunds and payments marked `refund_due` not yet covered,
   oldest first (for the Overview); `refundOwedCondition()` is the same test in SQL (the orders
   list's "Refund due" filter, which also shows a checkout never placed whose payment arrived late).

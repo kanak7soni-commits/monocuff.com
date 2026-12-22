@@ -290,9 +290,9 @@ describe('the account for a refund, given online', () => {
     const order = await inCash()
     const number = await returned(order, { pickupDate: (await infoOf(order)).pickupDates[0] })
     expect((await retOf(number)).refundAccount).toBeNull()
-    expect((await progressOf(order)).words).toMatch(/We will call you on \+91 [\d ]+ for the details\. You can also enter them here\./)
+    expect((await progressOf(order)).words).toMatch(/We will call you on \+91 [\d ]+ for your account details\. You can also enter them here\./)
     const give = (raw: unknown, who = order) => asBrowser(who.browser, () => giveRefundAccount(raw))
-    expect(await give({ returnNumber: number, method: 'bank', ...bank, ifsc: 'HDFC' })).toMatchObject({ ok: false, fieldErrors: { ifsc: expect.any(String) } })
+    expect(await give({ returnNumber: number, ...bank, ifsc: 'HDFC' })).toMatchObject({ ok: false, fieldErrors: { ifsc: expect.any(String) } })
     // Only the order's own customer.
     expect(await give({ returnNumber: number, ...upi }, await inCash())).toMatchObject({ ok: false, message: expect.stringContaining('could not find this return') })
     expect(await asBrowser(newBrowser(), () => giveRefundAccount({ returnNumber: number, ...upi }))).toMatchObject({ ok: false, message: expect.stringContaining('sign in') })
