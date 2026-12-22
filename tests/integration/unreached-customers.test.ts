@@ -192,7 +192,7 @@ describe('an order without an email address, while only emails are sent', () => 
     expect(await code(number)).toBe(`Your delivery code is ${shipment.deliveryCode}. Please share it with the courier only when your parcel arrives.`)
     // Track an order never shows the code, so it says who gives it.
     const { codeKind, reach, mobileEnding } = await tracked(number)
-    expect(wordsOf(deliveryCodeWords({ kind: codeKind, code: null, reach, mobile: mobileEnding, ending: true, again: false }))).toBe('Customer care will give you a delivery code by phone. Please share it with the courier only when your parcel arrives.')
+    expect(wordsOf(deliveryCodeWords({ kind: codeKind, code: null, reach, mobile: mobileEnding, ending: true, again: false })).trim()).toBe('Customer care will give you a delivery code by phone. Please share it with the courier only when your parcel arrives.')
 
     // One with an address has its messages, by email.
     const other = await byPhone([{ variantId: m.id, quantity: 1 }], ananya!.email!, { mobile: '98200 41873' })

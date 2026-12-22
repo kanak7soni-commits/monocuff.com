@@ -595,7 +595,7 @@ Stitchford customer care
 ── order-delivered, email to ananya.rao@gmail.com
 Subject: Your order SF-0418 has been delivered
 
-Your Stitchford order SF-0418 was delivered on Thursday 29 October. The items in this order can be returned only if they are faulty or not what you ordered. To request a return or exchange, visit your account at http://localhost:3000/account/orders/SF-0418
+Your Stitchford order SF-0418 was delivered on Thursday 29 October. The items in this order can be returned only if they are faulty, delivered late or not what you ordered. To request a return or exchange, visit your account at http://localhost:3000/account/orders/SF-0418
 
 If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
 
@@ -606,7 +606,7 @@ Stitchford customer care
 ── order-delivered, email to ananya.rao@gmail.com
 Subject: Your order SF-0418 has been delivered
 
-Your Stitchford order SF-0418 was delivered on Thursday 29 October. The items in this order can be returned only if they are faulty or not what you ordered. To request a return, visit your account at http://localhost:3000/account/orders/SF-0418
+Your Stitchford order SF-0418 was delivered on Thursday 29 October. The items in this order can be returned only if they are faulty, delivered late or not what you ordered. To request a return, visit your account at http://localhost:3000/account/orders/SF-0418
 
 If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
 
@@ -617,7 +617,7 @@ Stitchford customer care
 ── order-delivered, email to ananya.rao@gmail.com
 Subject: Your order SF-0418 has been delivered
 
-Your Stitchford order SF-0418 was delivered on Thursday 29 October. The items in this order can be returned only if they are faulty or not what you ordered. To request a return or exchange, please call or WhatsApp customer care on +91 22 6900 0418 with your order number, and we will arrange the pickup for you.
+Your Stitchford order SF-0418 was delivered on Thursday 29 October. The items in this order can be returned only if they are faulty, delivered late or not what you ordered. To request a return or exchange, please call or WhatsApp customer care on +91 22 6900 0418 with your order number, and we will arrange the pickup for you.
 
 If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
 
@@ -628,7 +628,7 @@ Stitchford customer care
 ── order-delivered, email to ananya.rao@gmail.com
 Subject: Your order SF-0418 has been delivered
 
-Your Stitchford order SF-0418 was delivered on Thursday 29 October. The items in this order can be returned only if they are faulty or not what you ordered. To request a return, please call or WhatsApp customer care on +91 22 6900 0418 with your order number, and we will arrange the pickup for you.
+Your Stitchford order SF-0418 was delivered on Thursday 29 October. The items in this order can be returned only if they are faulty, delivered late or not what you ordered. To request a return, please call or WhatsApp customer care on +91 22 6900 0418 with your order number, and we will arrange the pickup for you.
 
 If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
 
@@ -639,7 +639,7 @@ Stitchford customer care
 ── order-delivered, email to ananya.rao@gmail.com
 Subject: Your order SF-0418 has been delivered
 
-Your Stitchford order SF-0418 was delivered on Thursday 29 October. The items in this order can be exchanged for another size, but not returned for a refund, unless they are faulty or not what you ordered. To request a return or exchange, visit your account at http://localhost:3000/account/orders/SF-0418
+Your Stitchford order SF-0418 was delivered on Thursday 29 October. The items in this order can be exchanged for another size, but not returned for a refund, unless they are faulty, delivered late or not what you ordered. To request a return or exchange, visit your account at http://localhost:3000/account/orders/SF-0418
 
 If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
 
@@ -650,7 +650,7 @@ Stitchford customer care
 ── order-delivered, email to ananya.rao@gmail.com
 Subject: Your order SF-0418 has been delivered
 
-Your Stitchford order SF-0418 was delivered on Thursday 29 October. The items in this order can be exchanged for another size, but not returned for a refund, unless they are faulty or not what you ordered. To request a return, visit your account at http://localhost:3000/account/orders/SF-0418
+Your Stitchford order SF-0418 was delivered on Thursday 29 October. The items in this order can be exchanged for another size, but not returned for a refund, unless they are faulty, delivered late or not what you ordered. To request a return, visit your account at http://localhost:3000/account/orders/SF-0418
 
 If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
 
@@ -661,7 +661,7 @@ Stitchford customer care
 ── order-delivered, email to ananya.rao@gmail.com
 Subject: Your order SF-0418 has been delivered
 
-Your Stitchford order SF-0418 was delivered on Thursday 29 October. The items in this order can be exchanged for another size, but not returned for a refund, unless they are faulty or not what you ordered. To request a return or exchange, please call or WhatsApp customer care on +91 22 6900 0418 with your order number, and we will arrange the pickup for you.
+Your Stitchford order SF-0418 was delivered on Thursday 29 October. The items in this order can be exchanged for another size, but not returned for a refund, unless they are faulty, delivered late or not what you ordered. To request a return or exchange, please call or WhatsApp customer care on +91 22 6900 0418 with your order number, and we will arrange the pickup for you.
 
 If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
 
@@ -672,7 +672,7 @@ Stitchford customer care
 ── order-delivered, email to ananya.rao@gmail.com
 Subject: Your order SF-0418 has been delivered
 
-Your Stitchford order SF-0418 was delivered on Thursday 29 October. The items in this order can be exchanged for another size, but not returned for a refund, unless they are faulty or not what you ordered. To request a return, please call or WhatsApp customer care on +91 22 6900 0418 with your order number, and we will arrange the pickup for you.
+Your Stitchford order SF-0418 was delivered on Thursday 29 October. The items in this order can be exchanged for another size, but not returned for a refund, unless they are faulty, delivered late or not what you ordered. To request a return, please call or WhatsApp customer care on +91 22 6900 0418 with your order number, and we will arrange the pickup for you.
 
 If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
 
@@ -727,7 +727,7 @@ Stitchford customer care
 ── order-delivered, email to ananya.rao@gmail.com
 Subject: Your order SF-0418 has been delivered
 
-Your Stitchford order SF-0418 was delivered on Thursday 29 October. If an item does not fit, you can exchange it for another size or return it until Friday 13 November. Both are free, with doorstep pickup. Items marked as not returnable can be returned only if they are faulty or not what you ordered. To request a return or exchange, visit your account at http://localhost:3000/account/orders/SF-0418
+Your Stitchford order SF-0418 was delivered on Thursday 29 October. If an item does not fit, you can exchange it for another size or return it until Friday 13 November. Both are free, with doorstep pickup. Items marked as not returnable can be returned only if they are faulty, delivered late or not what you ordered. To request a return or exchange, visit your account at http://localhost:3000/account/orders/SF-0418
 
 If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
 
@@ -738,7 +738,7 @@ Stitchford customer care
 ── order-delivered, email to ananya.rao@gmail.com
 Subject: Your order SF-0418 has been delivered
 
-Your Stitchford order SF-0418 was delivered on Thursday 29 October. If an item does not fit, you can return it until Friday 13 November. Returns are free, with doorstep pickup. Items marked as not returnable can be returned only if they are faulty or not what you ordered. To request a return, visit your account at http://localhost:3000/account/orders/SF-0418
+Your Stitchford order SF-0418 was delivered on Thursday 29 October. If an item does not fit, you can return it until Friday 13 November. Returns are free, with doorstep pickup. Items marked as not returnable can be returned only if they are faulty, delivered late or not what you ordered. To request a return, visit your account at http://localhost:3000/account/orders/SF-0418
 
 If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
 
@@ -749,7 +749,7 @@ Stitchford customer care
 ── order-delivered, email to ananya.rao@gmail.com
 Subject: Your order SF-0418 has been delivered
 
-Your Stitchford order SF-0418 was delivered on Thursday 29 October. If an item does not fit, you can exchange it for another size or return it until Friday 13 November. Both are free, with doorstep pickup. Items marked as not returnable can be returned only if they are faulty or not what you ordered. To request a return or exchange, please call or WhatsApp customer care on +91 22 6900 0418 with your order number, and we will arrange the pickup for you.
+Your Stitchford order SF-0418 was delivered on Thursday 29 October. If an item does not fit, you can exchange it for another size or return it until Friday 13 November. Both are free, with doorstep pickup. Items marked as not returnable can be returned only if they are faulty, delivered late or not what you ordered. To request a return or exchange, please call or WhatsApp customer care on +91 22 6900 0418 with your order number, and we will arrange the pickup for you.
 
 If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
 
@@ -760,7 +760,7 @@ Stitchford customer care
 ── order-delivered, email to ananya.rao@gmail.com
 Subject: Your order SF-0418 has been delivered
 
-Your Stitchford order SF-0418 was delivered on Thursday 29 October. If an item does not fit, you can return it until Friday 13 November. Returns are free, with doorstep pickup. Items marked as not returnable can be returned only if they are faulty or not what you ordered. To request a return, please call or WhatsApp customer care on +91 22 6900 0418 with your order number, and we will arrange the pickup for you.
+Your Stitchford order SF-0418 was delivered on Thursday 29 October. If an item does not fit, you can return it until Friday 13 November. Returns are free, with doorstep pickup. Items marked as not returnable can be returned only if they are faulty, delivered late or not what you ordered. To request a return, please call or WhatsApp customer care on +91 22 6900 0418 with your order number, and we will arrange the pickup for you.
 
 If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
 
@@ -771,7 +771,7 @@ Stitchford customer care
 ── order-delivered, email to ananya.rao@gmail.com
 Subject: Your order SF-0418 has been delivered
 
-Your Stitchford order SF-0418 was delivered on Thursday 29 October. If an item does not fit, you can exchange it for another size or return it until Friday 13 November. Both are free, with doorstep pickup. Items marked as exchange only can be returned for a refund only if they are faulty or not what you ordered. To request a return or exchange, visit your account at http://localhost:3000/account/orders/SF-0418
+Your Stitchford order SF-0418 was delivered on Thursday 29 October. If an item does not fit, you can exchange it for another size or return it until Friday 13 November. Both are free, with doorstep pickup. Items marked as exchange only can be returned for a refund only if they are faulty, delivered late or not what you ordered. To request a return or exchange, visit your account at http://localhost:3000/account/orders/SF-0418
 
 If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
 
@@ -782,7 +782,7 @@ Stitchford customer care
 ── order-delivered, email to ananya.rao@gmail.com
 Subject: Your order SF-0418 has been delivered
 
-Your Stitchford order SF-0418 was delivered on Thursday 29 October. If an item does not fit, you can return it until Friday 13 November. Returns are free, with doorstep pickup. Items marked as exchange only can be returned for a refund only if they are faulty or not what you ordered. To request a return, visit your account at http://localhost:3000/account/orders/SF-0418
+Your Stitchford order SF-0418 was delivered on Thursday 29 October. If an item does not fit, you can return it until Friday 13 November. Returns are free, with doorstep pickup. Items marked as exchange only can be returned for a refund only if they are faulty, delivered late or not what you ordered. To request a return, visit your account at http://localhost:3000/account/orders/SF-0418
 
 If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
 
@@ -793,7 +793,7 @@ Stitchford customer care
 ── order-delivered, email to ananya.rao@gmail.com
 Subject: Your order SF-0418 has been delivered
 
-Your Stitchford order SF-0418 was delivered on Thursday 29 October. If an item does not fit, you can exchange it for another size or return it until Friday 13 November. Both are free, with doorstep pickup. Items marked as exchange only can be returned for a refund only if they are faulty or not what you ordered. To request a return or exchange, please call or WhatsApp customer care on +91 22 6900 0418 with your order number, and we will arrange the pickup for you.
+Your Stitchford order SF-0418 was delivered on Thursday 29 October. If an item does not fit, you can exchange it for another size or return it until Friday 13 November. Both are free, with doorstep pickup. Items marked as exchange only can be returned for a refund only if they are faulty, delivered late or not what you ordered. To request a return or exchange, please call or WhatsApp customer care on +91 22 6900 0418 with your order number, and we will arrange the pickup for you.
 
 If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
 
@@ -804,7 +804,7 @@ Stitchford customer care
 ── order-delivered, email to ananya.rao@gmail.com
 Subject: Your order SF-0418 has been delivered
 
-Your Stitchford order SF-0418 was delivered on Thursday 29 October. If an item does not fit, you can return it until Friday 13 November. Returns are free, with doorstep pickup. Items marked as exchange only can be returned for a refund only if they are faulty or not what you ordered. To request a return, please call or WhatsApp customer care on +91 22 6900 0418 with your order number, and we will arrange the pickup for you.
+Your Stitchford order SF-0418 was delivered on Thursday 29 October. If an item does not fit, you can return it until Friday 13 November. Returns are free, with doorstep pickup. Items marked as exchange only can be returned for a refund only if they are faulty, delivered late or not what you ordered. To request a return, please call or WhatsApp customer care on +91 22 6900 0418 with your order number, and we will arrange the pickup for you.
 
 If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
 
@@ -815,7 +815,7 @@ Stitchford customer care
 ── order-delivered, email to ananya.rao@gmail.com
 Subject: Your order SF-0418 has been delivered
 
-Your Stitchford order SF-0418 was delivered on Thursday 29 October. If an item does not fit, you can exchange it for another size or return it until Friday 13 November. Both are free, with doorstep pickup. Items marked as not returnable can be returned only if they are faulty or not what you ordered. Items marked as exchange only can be returned for a refund only if they are faulty or not what you ordered. To request a return or exchange, visit your account at http://localhost:3000/account/orders/SF-0418
+Your Stitchford order SF-0418 was delivered on Thursday 29 October. If an item does not fit, you can exchange it for another size or return it until Friday 13 November. Both are free, with doorstep pickup. Items marked as not returnable can be returned only if they are faulty, delivered late or not what you ordered. Items marked as exchange only can be returned for a refund only if they are faulty, delivered late or not what you ordered. To request a return or exchange, visit your account at http://localhost:3000/account/orders/SF-0418
 
 If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
 
@@ -826,7 +826,7 @@ Stitchford customer care
 ── order-delivered, email to ananya.rao@gmail.com
 Subject: Your order SF-0418 has been delivered
 
-Your Stitchford order SF-0418 was delivered on Thursday 29 October. If an item does not fit, you can return it until Friday 13 November. Returns are free, with doorstep pickup. Items marked as not returnable can be returned only if they are faulty or not what you ordered. Items marked as exchange only can be returned for a refund only if they are faulty or not what you ordered. To request a return, visit your account at http://localhost:3000/account/orders/SF-0418
+Your Stitchford order SF-0418 was delivered on Thursday 29 October. If an item does not fit, you can return it until Friday 13 November. Returns are free, with doorstep pickup. Items marked as not returnable can be returned only if they are faulty, delivered late or not what you ordered. Items marked as exchange only can be returned for a refund only if they are faulty, delivered late or not what you ordered. To request a return, visit your account at http://localhost:3000/account/orders/SF-0418
 
 If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
 
@@ -837,7 +837,7 @@ Stitchford customer care
 ── order-delivered, email to ananya.rao@gmail.com
 Subject: Your order SF-0418 has been delivered
 
-Your Stitchford order SF-0418 was delivered on Thursday 29 October. If an item does not fit, you can exchange it for another size or return it until Friday 13 November. Both are free, with doorstep pickup. Items marked as not returnable can be returned only if they are faulty or not what you ordered. Items marked as exchange only can be returned for a refund only if they are faulty or not what you ordered. To request a return or exchange, please call or WhatsApp customer care on +91 22 6900 0418 with your order number, and we will arrange the pickup for you.
+Your Stitchford order SF-0418 was delivered on Thursday 29 October. If an item does not fit, you can exchange it for another size or return it until Friday 13 November. Both are free, with doorstep pickup. Items marked as not returnable can be returned only if they are faulty, delivered late or not what you ordered. Items marked as exchange only can be returned for a refund only if they are faulty, delivered late or not what you ordered. To request a return or exchange, please call or WhatsApp customer care on +91 22 6900 0418 with your order number, and we will arrange the pickup for you.
 
 If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
 
@@ -848,7 +848,7 @@ Stitchford customer care
 ── order-delivered, email to ananya.rao@gmail.com
 Subject: Your order SF-0418 has been delivered
 
-Your Stitchford order SF-0418 was delivered on Thursday 29 October. If an item does not fit, you can return it until Friday 13 November. Returns are free, with doorstep pickup. Items marked as not returnable can be returned only if they are faulty or not what you ordered. Items marked as exchange only can be returned for a refund only if they are faulty or not what you ordered. To request a return, please call or WhatsApp customer care on +91 22 6900 0418 with your order number, and we will arrange the pickup for you.
+Your Stitchford order SF-0418 was delivered on Thursday 29 October. If an item does not fit, you can return it until Friday 13 November. Returns are free, with doorstep pickup. Items marked as not returnable can be returned only if they are faulty, delivered late or not what you ordered. Items marked as exchange only can be returned for a refund only if they are faulty, delivered late or not what you ordered. To request a return, please call or WhatsApp customer care on +91 22 6900 0418 with your order number, and we will arrange the pickup for you.
 
 If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
 
