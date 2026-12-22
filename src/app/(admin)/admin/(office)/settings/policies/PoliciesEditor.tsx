@@ -143,6 +143,15 @@ export function PoliciesEditor(props: PoliciesEditorProps) {
         <SettingField name="promises.faultMonths" label="Months defects are covered" kind="number" unit="months" hint="Counted from delivery." />
       </Section>
 
+      <Section id="policies-sale" title="Sale prices" description="The “was” price is the item’s lowest price in the 30 days before the reduction, as the terms of sale explain.">
+        <ChoiceField
+          name="percentOffShown"
+          label="Percentage off beside sale prices"
+          hint="For example ₹899, was ₹1,049, 14% off. In whole percentages, rounded down, wherever a “was” price is shown."
+          options={SHOWN}
+        />
+      </Section>
+
       <Section
         id="policies-delivery"
         title="Delivery fees"

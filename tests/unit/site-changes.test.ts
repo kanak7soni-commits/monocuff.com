@@ -61,10 +61,11 @@ describe('what restoring a version changes', () => {
 
   it('reads the return rules and the tax on clothing', () => {
     const now = settings.policies
-    const then = { ...now, returnFee: 9900, saleReturns: 'exchange', returnReasons: now.returnReasons.map((reason, index) => (index ? reason : { ...reason, on: false })) }
+    const then = { ...now, returnFee: 9900, saleReturns: 'exchange', percentOffShown: true, returnReasons: now.returnReasons.map((reason, index) => (index ? reason : { ...reason, on: false })) }
     expect(changesBetween('settings.policies', now, then)).toEqual([
       { what: 'Return fee', from: '₹0', to: '₹99' },
       { what: 'Returns of Sale items', from: 'Like other items', to: 'Exchange only' },
+      { what: 'Percentage off beside sale prices', from: 'Off', to: 'On' },
       { what: `Reasons for a return, ${now.returnReasons[0]!.words}: offered`, from: 'On', to: 'Off' },
     ])
     const { contact } = settings

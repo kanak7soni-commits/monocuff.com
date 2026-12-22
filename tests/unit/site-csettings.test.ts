@@ -348,7 +348,7 @@ const STARTING_FEES = { freeDeliveryFrom: 999_00, standardFee: 79_00, expressOn:
 
 /** The order limits, stock messages and checkout's choices, as the shop did without them. */
 /** Returns as they always were: free, exchanged at the pickup, Sale items like any other. */
-const STARTING_RETURNS = { returnFee: 0, exchangesOn: true, exchangeHandover: 'pickup', saleReturns: 'policy', returnReasons: STARTING_RETURN_REASONS }
+const STARTING_RETURNS = { returnFee: 0, exchangesOn: true, exchangeHandover: 'pickup', saleReturns: 'policy', percentOffShown: false, returnReasons: STARTING_RETURN_REASONS }
 
 const STARTING_ORDERS = {
   remoteFee: null,

@@ -27,6 +27,7 @@ const STATED = [
 
 const PARTS = [
   { href: '#policies-returns', label: 'Returns' },
+  { href: '#policies-sale', label: 'Sale prices' },
   { href: '#policies-delivery', label: 'Delivery fees' },
   { href: '#policies-paying', label: 'Payment' },
   { href: '#policies-cod', label: 'Cash on delivery' },

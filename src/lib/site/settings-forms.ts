@@ -215,7 +215,7 @@ export const POLICY_OPTIONAL_AMOUNTS = ['remoteFee', 'expressFreeFrom'] as const
 /** The policies kept as whole numbers (days, an hour, minutes, items). */
 export const POLICY_COUNTS = ['returnDays', 'expressCutoffHour', 'holdMinutes', 'maxPerItem', 'lowStockSize', 'lowStockProduct', 'officeLowStock'] as const
 /** The policies kept as a choice of on or off. */
-export const POLICY_SWITCHES = ['expressOn', 'lowStockShown', 'notifyOn', 'deliveryNotesOn', 'newsletterTickOn', 'gstinOn', 'guestOn', 'reviewsOn', 'exchangesOn', 'customerCancelOn'] as const
+export const POLICY_SWITCHES = ['expressOn', 'lowStockShown', 'notifyOn', 'deliveryNotesOn', 'newsletterTickOn', 'gstinOn', 'guestOn', 'reviewsOn', 'percentOffShown', 'exchangesOn', 'customerCancelOn'] as const
 /** A choice of one of several, stored as its own word. */
 export const POLICY_CHOICES = ['exchangeHandover', 'saleReturns'] as const
 

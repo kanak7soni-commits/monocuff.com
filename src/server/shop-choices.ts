@@ -12,6 +12,7 @@ export async function getShopChoices(): Promise<ShopChoices> {
     low: lowStockOf(policies),
     notify: policies.notifyOn,
     guests: policies.guestOn,
+    percentOff: policies.percentOffShown,
     sends: { sms: reaches('sms'), email: reaches('email') },
   }
 }

@@ -6,6 +6,7 @@ import { createElement as h, type ReactElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { rupees } from '@/lib/money'
+import { STARTING_LOW_STOCK } from '@/lib/product-display'
 import { Accordion } from '@/ui/Accordion'
 import { Breadcrumbs } from '@/ui/Breadcrumbs'
 import { Button } from '@/ui/Button'
@@ -19,6 +20,7 @@ import { Price } from '@/ui/Price'
 import { QuantityStepper } from '@/ui/QuantityStepper'
 import { RadioCard, RadioCardGroup } from '@/ui/RadioCard'
 import { Select } from '@/ui/Select'
+import { ShopChoicesProvider } from '@/ui/ShopChoices'
 import { Selvedge } from '@/ui/Selvedge'
 import { Skeleton } from '@/ui/Skeleton'
 import { Switch } from '@/ui/Switch'
@@ -123,6 +125,19 @@ describe('Price', () => {
 
   it('reads zero as Free', () => {
     expect(text(html(h(Price, { amount: 0 })))).toBe('Free')
+  })
+
+  it('gives the percentage off only where the owner shows it, in whole percents from 1%', () => {
+    const inShop = (percentOff: boolean, amount: number, was: number) =>
+      html(h(ShopChoicesProvider, { choices: { low: STARTING_LOW_STOCK, notify: true, guests: true, percentOff, sends: { sms: true, email: true } }, children: h(Price, { amount, was }) }))
+    // 14.29%, never rounded up; read after a pause, as the was price is.
+    expect(inShop(true, rupees(899), rupees(1_049))).toContain('<span class="visually-hidden">,</span> <span class="_off_')
+    expect(text(inShop(true, rupees(899), rupees(1_049)))).toBe('Sale price ₹899 , was ₹1,049 , 14% off')
+    expect(text(inShop(false, rupees(899), rupees(1_049)))).not.toContain('%')
+    expect(text(html(h(Price, { amount: rupees(899), was: rupees(1_049) })))).not.toContain('%')
+    // Less than 1%, and a price that is not reduced.
+    expect(text(inShop(true, rupees(1_045), rupees(1_049)))).toBe('Sale price ₹1,045 , was ₹1,049')
+    expect(text(inShop(true, rupees(1_049), rupees(1_049)))).toBe('₹1,049')
   })
 })
 
