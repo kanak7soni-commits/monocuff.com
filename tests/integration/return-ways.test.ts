@@ -224,7 +224,7 @@ describe('a return the customer sends', () => {
       })
     await addToBag(line.id, 1)
     await sentByCustomers()
-    expect(await order('pickup')).toMatchObject({ ok: false, message: expect.stringMatching(/^Doorstep pickup is no longer available for returns, which customers now send to us by tracked courier\. You have not been charged\./) })
+    expect(await order('pickup')).toMatchObject({ ok: false, message: expect.stringMatching(/^Returns are now sent to us by tracked courier, as doorstep pickup is no longer available\. You have not been charged\./) })
     expect(await order('customer')).toMatchObject({ ok: true })
   })
 })

@@ -8,6 +8,7 @@ import { amountInWords, type SellerSnapshot } from '@/lib/invoice'
 import { absoluteUrl } from '@/lib/metadata'
 import { formatINR, type Paise } from '@/lib/money'
 import { STAFF_DISCOUNT_LABEL } from '@/lib/office-orders'
+import { COD_CHECK_NOTE } from '@/lib/pay-methods'
 import { feesPhrase, piecesInSentence } from '@/lib/order-summary'
 import { mobileEnding } from '@/lib/order-status'
 import { courierChargeSentence, limitedItemsSentence, limitedOrderSentence, packingFor, promisedWay, returnCostSentence, returnTerms, sentenceCase, type CourierCharge, type LimitedReturns } from '@/lib/return-terms'
@@ -164,6 +165,8 @@ export interface Confirmed {
   replaces?: string | null
   /** Cash on delivery: the message asks for the amount in cash instead of confirming a payment. */
   cashOnDelivery?: boolean
+  /** It waits for staff to confirm it with the customer, by phone (Settings, Policies, Confirm before packing). */
+  mayCall?: boolean
   returns: OrderReturns
 }
 
@@ -178,7 +181,7 @@ export function orderConfirmed(s: SiteSettings, input: Confirmed): Written {
     details: {
       ...sending,
       total,
-      totalSentence: input.cashOnDelivery ? `Please keep ${total} ready in cash for the courier (${fees}).` : `The total is ${total}, ${fees}.`,
+      totalSentence: input.cashOnDelivery ? `Please keep ${total} ready in cash for the courier (${fees}).${input.mayCall ? ` ${COD_CHECK_NOTE}` : ''}` : `The total is ${total}, ${fees}.`,
       discount: discount ? formatINR(discount.amount) : '',
       discountName: discount && discount.label !== STAFF_DISCOUNT_LABEL ? labelInSentence(discount.label) : '',
       howToReturn: sizeHelp(s, undefined, input.returns),

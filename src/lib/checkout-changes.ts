@@ -66,7 +66,7 @@ export function returnsRefusal(
   // The fee is taken from a refund, so it matters while something in the bag can be returned for one.
   const fee = shown.fee !== undefined && now.fee > shown.fee && now.lines.some((item) => !strictness(item)) ? [`A fee of ${formatINR(now.fee)} now applies to returns.`] : []
   // The way back matters while something in the bag can be sent back at all.
-  const sent = shown.by === 'pickup' && now.by === 'customer' && now.lines.some((item) => strictness(item) < 2) ? ['Doorstep pickup is no longer available for returns, which customers now send to us by tracked courier.'] : []
+  const sent = shown.by === 'pickup' && now.by === 'customer' && now.lines.some((item) => strictness(item) < 2) ? ['Returns are now sent to us by tracked courier, as doorstep pickup is no longer available.'] : []
   const changes = [
     ...saying('can no longer be returned or exchanged', stricter.filter((item) => item.noReturns)),
     ...saying('can now only be exchanged for another size', stricter.filter((item) => !item.noReturns)),

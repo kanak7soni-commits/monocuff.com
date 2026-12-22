@@ -189,6 +189,7 @@ const orderConfirmed: Case[] = [
   ...([0, 79_00] as const).flatMap((deliveryFee) =>
     ([0, 49_00] as const).map((codFee): Case => [`order confirmed, cash on delivery, delivery ${deliveryFee / 100}, cash fee ${codFee / 100}`, (m) => m.sendOrderConfirmation({ ...confirmation, cashOnDelivery: true, deliveryFee, codFee })]),
   ),
+  ['order confirmed, cash on delivery, which staff confirm by phone first', (m) => m.sendOrderConfirmation({ ...confirmation, cashOnDelivery: true, mayCall: true })],
   ['order confirmed, cash on delivery with a discount', (m) => m.sendOrderConfirmation({ ...confirmation, cashOnDelivery: true, codFee: 49_00, discount: { label: 'Any 2 shirts for ₹1,799', amount: 199_00 } })],
   ...LIMITED.flatMap(([what, limited]): Case[] =>
     [{}, NO_EXCHANGES].flatMap((changed) =>

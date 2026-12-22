@@ -185,6 +185,8 @@ export interface CustomerOrderRow {
   paymentStatus: OrderRow['paymentStatus']
   paymentMethod: OrderRow['paymentMethod']
   source: OrderRow['source']
+  /** On hold: it is not packed until it is released. */
+  held: boolean
   total: Paise
   items: number
   /** Placed without signing in, with this customer's email address or mobile number. */
@@ -296,6 +298,7 @@ async function ordersWhere(where: SQL, asGuest: boolean): Promise<CustomerOrderR
       paymentStatus: orders.paymentStatus,
       paymentMethod: orders.paymentMethod,
       source: orders.source,
+      heldAt: orders.heldAt,
       total: orders.total,
       items: sql<number>`(select coalesce(sum(ol.quantity), 0) from order_lines ol where ol.order_id = "orders"."id")::int`,
     })
@@ -303,7 +306,7 @@ async function ordersWhere(where: SQL, asGuest: boolean): Promise<CustomerOrderR
     .where(and(where, sql`${orders.placedAt} is not null`))
     .orderBy(desc(orders.placedAt), desc(orders.number))
     .limit(200)
-  return rows.map((r) => ({ ...r, placedAt: r.placedAt!, items: Number(r.items), asGuest }))
+  return rows.map(({ heldAt, ...r }) => ({ ...r, placedAt: r.placedAt!, held: heldAt !== null, items: Number(r.items), asGuest }))
 }
 
 /** The notes on a customer: those on their account (which a guest order's number may lead to), and those on their mobile number (as a guest). */

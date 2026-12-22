@@ -132,8 +132,8 @@ export async function sendOutForDelivery(input: OrderRecipient & say.MessageParc
 
 /**
  * Delivered, with the return window. A customer with an account requests a return from it; a guest
- * contacts customer care (help: "If you checked out as a guest, please call or message customer care
- * with your order number, and we will arrange the pickup for you."). Answers whether this message is sent.
+ * contacts customer care, or adds the order to an account first (help, Returning or exchanging an
+ * item). Answers whether this message is sent.
  */
 export async function sendOrderDelivered(input: OrderRecipient & say.Delivered, via: MessageWriter = db): Promise<boolean> {
   const s = await getSettings()

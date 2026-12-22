@@ -363,6 +363,7 @@ function OrdersTable({ rows, now, caption, empty }: { rows: CustomerOrderRow[]; 
           cell: (o) => (
             <>
               <StatusChip kind="order" status={o.status} />
+              {o.held ? <Chip tone="attention">On hold</Chip> : null}
               {o.source === 'shop' ? null : <Chip>{orderSourceLabel(o.source)}</Chip>}
             </>
           ),

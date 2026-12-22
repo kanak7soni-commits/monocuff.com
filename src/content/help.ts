@@ -214,12 +214,12 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
       },
       {
         type: 'p',
-        text: 'We will confirm the pickup by email. If you checked out as a guest, please call or message customer care with your order number, and we will arrange the pickup for you.',
+        text: 'We will confirm the pickup by email. If you checked out as a guest, sign in and add the order to your account with its order number, or call or message customer care and we will arrange the pickup for you.',
         offered: 'pickup',
       },
       {
         type: 'p',
-        text: 'We will email you your return number. If you checked out as a guest, please call or message customer care with your order number, and we will book the return for you.',
+        text: 'We will email you your return number. If you checked out as a guest, sign in and add the order to your account with its order number, or call or message customer care and we will book the return for you.',
         offered: 'customerSends',
       },
 
