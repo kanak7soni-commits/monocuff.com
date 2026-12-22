@@ -490,7 +490,7 @@ describe('which facts follow a setting (Pages that use this value)', () => {
     expect(factsFollowing('contact', 'gstin')).toEqual(['gstin', 'homeState', 'standardTimes'])
     expect(factsFollowing('delivery', 'expressCities')).toEqual(['expressCities', 'standardTimes'])
     expect(factsFollowing('delivery', 'expressPrefixes')).toEqual([])
-    expect(factsFollowing('store', 'name')).toEqual(['name'])
+    expect(factsFollowing('store', 'name')).toEqual(['name', 'returnAddress'])
   })
 
   it('works out the facts for every value of every settings screen, a number set to 0 included, without failing', () => {
