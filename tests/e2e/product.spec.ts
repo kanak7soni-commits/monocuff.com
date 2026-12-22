@@ -182,6 +182,7 @@ test.describe('commerce components', () => {
     await open(page)
     const section = page.locator('#delivery')
     const field = section.getByRole('textbox', { name: 'Email address or mobile number' })
+    await interactive(section.getByRole('button', { name: 'Notify me' }))
     await section.getByRole('button', { name: 'Notify me' }).click()
     await expect(section.getByRole('alert')).toHaveText('Enter your email address or mobile number.')
     await expect(field).toBeFocused()
@@ -200,8 +201,8 @@ test.describe('commerce components', () => {
     // The email names the shirt, its colour (the shirt comes in four) and the size, in a sentence,
     // and ends with how to reach customer care.
     const message = await latestMessage('ananya.rao@gmail.com', 'notify-me')
-    expect(message.subject).toBe('The Oxford Shirt in White, size L')
-    expect(message.body.split('\n\n')[0]).toBe('Thank you for asking about the Oxford Shirt in White, size L. Stitchford will let you know once, as soon as it is back in stock.')
+    expect(message.subject).toBe('Your back-in-stock request for the Oxford Shirt in White, size L')
+    expect(message.body.split('\n\n')[0]).toBe('Thank you for your request. We will notify you when the Oxford Shirt in White, size L, is back in stock at Stitchford.')
     expect(message.body).toMatch(/\n\nStitchford customer care$/)
   })
 

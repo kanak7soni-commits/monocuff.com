@@ -123,13 +123,13 @@ test.describe('Orders & returns', () => {
 
     // The refund on its way, until it is due.
     if (Date.now() <= RT0119_SHOWN_UNTIL) {
-      const refund = main(page).getByRole('region', { name: 'Your refund is on its way' })
+      const refund = main(page).getByRole('region', { name: 'Your refund has been issued' })
       await expect(refund).toContainText('Return RT-0119 from order SF-0371')
       await expect(refund).toContainText('We have refunded ₹949 for the Madras Check Shirt. It will reach your card ending 4417 by 2 November.')
     }
 
-    // Earlier orders, with returns while the window is open, and no repairs after it (STITCHFORD.md §8).
-    const earlier = main(page).getByRole('table', { name: 'Earlier orders' })
+    // Previous orders, with returns while the window is open, and no repairs after it (STITCHFORD.md §8).
+    const earlier = main(page).getByRole('table', { name: 'Previous orders' })
     for (const number of ['SF-0371', 'SF-0322', 'SF-0287']) {
       await expect(earlier.getByRole('link', { name: number, exact: true })).toHaveAttribute('href', `/account/orders/${number}`)
     }
@@ -140,7 +140,7 @@ test.describe('Orders & returns', () => {
     await expect(main(page).getByRole('link', { name: /Book a (fitting|repair)/ })).toHaveCount(0)
     if (Date.now() < MC0371_RETURNS_CLOSE) {
       await expect(earlier.getByRole('link', { name: 'Return the Seersucker Shirt' })).toHaveAttribute('href', '/account/orders/SF-0371/return')
-      await expect(earlier).toContainText('Returns open until 21 October')
+      await expect(earlier).toContainText('Returns accepted until 21 October')
     }
     await check(page)
 
@@ -240,7 +240,7 @@ test.describe('Orders & returns', () => {
     await signIn(page, ANANYA, '/account/orders/SF-0322/return')
     await expect(page.getByRole('heading', { level: 1, name: 'Return items' })).toBeVisible()
     await expect(main(page)).toContainText('Order SF-0322 was delivered on 18 August. The 15-day return window closed on Wednesday 2 September')
-    await expect(main(page)).toContainText('If an item has a fault in the making, it is covered for 12 months from delivery: please chat with us.')
+    await expect(main(page)).toContainText('If a manufacturing defect appears within 12 months of delivery, we will replace the item or refund you.')
     await expect(main(page).getByRole('link', { name: 'Chat with us on WhatsApp' })).toHaveAttribute('href', /^https:\/\/wa\.me\//)
     await expect(main(page).getByRole('link', { name: /repair|fitting/i })).toHaveCount(0)
     await expect(main(page)).not.toContainText(/alter or repair|alter and repair/)
@@ -255,7 +255,7 @@ test.describe('Orders & returns', () => {
       await expect(main(page)).toContainText('Free returns and exchanges until Wednesday 21 October, with doorstep pickup.')
       await main(page).getByRole('link', { name: 'Return or exchange' }).click()
       await expect(page).toHaveURL(/\/account\/orders\/SF-0371\/return$/)
-      await expect(main(page)).toContainText('From order SF-0371, delivered 6 October. Returns are open until 21 October.')
+      await expect(main(page)).toContainText('Order SF-0371, delivered on 6 October. Returns are accepted until 21 October.')
       // The Seersucker Shirt is the one item left, so it starts chosen; the Madras Check Shirt has been refunded.
       await expect(main(page).getByRole('checkbox', { name: 'The Seersucker Shirt' })).toBeChecked()
       await expect(main(page).getByRole('checkbox', { name: 'The Madras Check Shirt' })).toBeDisabled()
@@ -285,10 +285,10 @@ test.describe('Orders & returns', () => {
     }).toPass({ timeout: 30_000 })
     await expect(reason).toBeFocused()
     await reason.selectOption('Too big')
-    // The Seersucker Shirt is no longer made, so it can be refunded but not exchanged.
+    // The Seersucker Shirt is no longer in the shop, so it can be refunded but not exchanged.
     await expect(form.getByRole('radio', { name: /^Exchange for another size/ })).toBeDisabled()
     await expect(form.getByRole('radio', { name: /^Refund/ })).toBeChecked()
-    await expect(form.getByText('This shirt is no longer made, so it can be refunded but not exchanged.')).toBeVisible()
+    await expect(form.getByText('This item is no longer available, so it cannot be exchanged. You can return it for a refund.')).toBeVisible()
     // As on the ReturnRequest board: "Refund or exchange" is named like the field labels above it,
     // and the chosen row carries the 2 px ink bar of every radio card.
     const label = await form.getByText('Reason for return', { exact: true }).evaluate((el) => [getComputedStyle(el).fontSize, getComputedStyle(el).fontWeight])
@@ -316,9 +316,9 @@ test.describe('Orders & returns', () => {
     await check(page)
 
     await form.getByRole('button', { name: 'Request pickup' }).click()
-    const done = form.getByRole('status').filter({ hasText: 'Pickup requested' })
+    const done = form.getByRole('status').filter({ hasText: 'Your pickup is booked' })
     await expect(done).toBeFocused()
-    await expect(done).toContainText(new RegExp(`Return RT-\\d{4}\\. A Delhivery courier collects the Seersucker Shirt on ${escape(day)}, between 10 am and 6 pm\\.`))
+    await expect(done).toContainText(new RegExp(`Your return number is RT-\\d{4}\\. A Delhivery courier will collect the Seersucker Shirt on ${escape(day)}, between 10 am and 6 pm\\.`))
     const returnNumber = (await done.innerText()).match(/RT-\d{4}/)![0]
     await expect(done).toContainText('We have sent the details by SMS to +91 98200 41873 and by email to ananya.rao@gmail.com.')
     await check(page)
@@ -328,14 +328,14 @@ test.describe('Orders & returns', () => {
     await expect(page).toHaveURL(/\/account\/orders\/SF-0371$/)
     const booked = main(page).getByRole('region', { name: 'Your pickup is booked' })
     await expect(booked).toContainText(`Return ${returnNumber} from order SF-0371`)
-    await expect(booked).toContainText(`A courier collects the Seersucker Shirt on ${day}, between 10 am and 6 pm.`)
-    await expect(booked).toContainText('refund ₹899 to your card ending 4417')
-    await expect(main(page)).toContainText('Every item in this order has been returned or is on its way back to us.')
+    await expect(booked).toContainText(`The courier will collect the Seersucker Shirt on ${day}, between 10 am and 6 pm.`)
+    await expect(booked).toContainText('will then refund ₹899 to your card ending 4417')
+    await expect(main(page)).toContainText('All items in this order have been returned or have a return in progress.')
     await check(page)
 
     // With nothing left to return, the return page says where each item has got to.
     await page.goto('/account/orders/SF-0371/return')
-    await expect(main(page)).toContainText('Every item in this order has been returned or is already on its way back to us.')
+    await expect(main(page)).toContainText('All items in this order have been returned or have a return in progress.')
     await expect(main(page)).toContainText(`Return ${returnNumber} booked, with pickup on ${day}.`)
     await expect(main(page).getByRole('button', { name: 'Request pickup' })).toHaveCount(0)
     await expect(main(page).getByRole('link', { name: 'Back to order SF-0371' })).toHaveAttribute('href', '/account/orders/SF-0371')
@@ -372,12 +372,12 @@ test.describe('details and addresses', () => {
 
     await name.fill('Ananya S. Rao')
     await form.getByRole('button', { name: 'Save changes' }).click()
-    await expect(form.getByRole('status').filter({ hasText: 'Your details are saved.' })).toBeVisible()
+    await expect(form.getByRole('status').filter({ hasText: 'Your details have been saved.' })).toBeVisible()
     await whatsapp.click()
     await expect(whatsapp).toHaveAttribute('aria-checked', 'true')
     await letters.click()
     await expect(letters).toHaveAttribute('aria-checked', 'true')
-    await expect(form.getByRole('status').filter({ hasText: 'You will get our newsletter by email.' })).toBeAttached()
+    await expect(form.getByRole('status').filter({ hasText: 'You are now subscribed to our newsletter.' })).toBeAttached()
 
     await page.reload()
     await expect(form.getByRole('textbox', { name: 'Full name' })).toHaveValue('Ananya S. Rao')
@@ -505,7 +505,7 @@ test.describe('privacy', () => {
     // The invoice keeps its plain frame.
     const invoice = await page.goto('/invoice/SF-0396')
     expect(invoice?.status()).toBe(404)
-    await expect(page.getByRole('heading', { level: 1, name: 'We can’t find that invoice' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: 'Invoice not found' })).toBeVisible()
     await expect(page.locator('meta[name="robots"]').first()).toHaveAttribute('content', /noindex/)
     await expect(page.getByRole('link', { name: 'Go to Orders & returns' })).toHaveAttribute('href', '/account')
     await expect(page.locator('body')).not.toContainText('Denim Shirt')
@@ -536,11 +536,11 @@ test.describe('Track an order', () => {
     await mobile.fill('98110 27364')
     await form.getByRole('button', { name: 'Track order' }).click()
     const notFound = form.getByRole('alert')
-    await expect(notFound).toContainText('We could not find an order with that order number and mobile number. Please check both and try again.')
+    await expect(notFound).toContainText('We could not find an order with this order number and mobile number. Please check both and try again.')
     await number.fill('SF-0999')
     await mobile.fill('98200 41873')
     await form.getByRole('button', { name: 'Track order' }).click()
-    await expect(notFound).toContainText('We could not find an order with that order number and mobile number.')
+    await expect(notFound).toContainText('We could not find an order with this order number and mobile number.')
     await expect(form).not.toContainText('Delhivery')
 
     // The right pair, typed as customers do.

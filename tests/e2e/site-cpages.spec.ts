@@ -165,7 +165,7 @@ test('a help page: added and published, opened on the shop, linked from the foot
   await link.getByLabel('Link text').fill('Shirt care')
   await link.getByLabel('Link address').fill(href)
   await page.getByRole('button', { name: 'Save changes', exact: true }).click()
-  await expect(toast(page, / published\./)).toBeVisible()
+  await expect(toast(page, 'Menus and footer saved.')).toBeVisible()
 
   await shop.goto('/help/delivery')
   // The footer is in the page (twice on phones: its columns open from their headings there).
@@ -188,7 +188,7 @@ test('a help page: added and published, opened on the shop, linked from the foot
   await expect(page).toHaveURL(/\/admin\/site\/menus$/)
   await page.getByRole('group', { name: 'Links under Customer care' }).getByRole('button', { name: 'Remove Shirt care' }).click()
   await page.getByRole('button', { name: 'Save changes', exact: true }).click()
-  await expect(toast(page, / published\./)).toBeVisible()
+  await expect(toast(page, 'Menus and footer saved.')).toBeVisible()
   await shop.goto('/help/delivery')
   await expect(shop.locator(`footer a[href="${href}"]`)).toHaveCount(0)
 
