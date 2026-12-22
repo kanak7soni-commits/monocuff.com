@@ -38,6 +38,8 @@ const EXPECTED: Record<Permission, StaffRole[]> = {
   'products.view': everyone,
   'messages.view': everyone,
   'messages.send': everyone,
+  // The shop's takings: Sales figures, the figures on Overview, what each customer spent
+  'figures.view': managers,
   // Pack, ship, tracking events, mark delivered, receive returns
   'orders.fulfil': everyone,
   'orders.note': everyone,
@@ -94,10 +96,10 @@ describe('the permission table', () => {
     }
   })
 
-  it('gives an assistant fulfilment and stock, never money, prices, products or staff', () => {
+  it('gives an assistant fulfilment and stock, never money, takings, prices, products or staff', () => {
     const assistant = permissionsFor('assistant')
     expect(assistant).toEqual(expect.arrayContaining(['orders.fulfil', 'returns.process', 'stock.adjust', 'orders.note']))
-    for (const forbidden of ['orders.cancel', 'refunds.issue', 'products.price', 'products.publish', 'products.create', 'products.edit', 'discounts.edit', 'staff.manage'] as const) {
+    for (const forbidden of ['figures.view', 'orders.cancel', 'refunds.issue', 'products.price', 'products.publish', 'products.create', 'products.edit', 'discounts.edit', 'staff.manage'] as const) {
       expect(assistant).not.toContain(forbidden)
     }
   })
@@ -146,10 +148,10 @@ describe('the permission table', () => {
 })
 
 describe('the navigation', () => {
-  it('lists the sections in order, in their groups, with Staff for owners only and Newsletter for managers and owners', () => {
+  it('lists the sections in order, in their groups, with Staff for owners only, and Sales figures and Newsletter for managers and owners', () => {
     const shape = (role: StaffRole) => groupsFor(role).map((g) => `${g.label}: ${g.sections.map((s) => s.label).join(', ')}`)
     expect(shape('owner')).toEqual([
-      'Shop: Overview, Orders, Returns, Customers, Complaints, Discounts, Newsletter, Messages',
+      'Shop: Overview, Orders, Returns, Customers, Complaints, Discounts, Sales figures, Newsletter, Messages',
       'Catalogue: Products, Stock, Reviews, Categories, Fabrics, Size guide',
       'Site: Home page, Collections, Fabrics page, Pages, Journal, Menus and footer, Announcement, Standard wording, Photographs, Old addresses',
       'Settings: Shop status, Store details, Contact and legal, Policies, Delivery, Appearance, Office notices, Staff, History',
@@ -157,7 +159,9 @@ describe('the navigation', () => {
     expect(ADMIN_SECTIONS.map((s) => s.label)).toEqual(groupsFor('owner').flatMap((g) => g.sections.map((s) => s.label)))
     expect(sectionsFor('manager').map((s) => s.key)).not.toContain('staff')
     expect(sectionsFor('manager').map((s) => s.key)).toContain('newsletter')
+    expect(sectionsFor('manager').map((s) => s.key)).toContain('sales')
     expect(sectionsFor('assistant').map((s) => s.key)).not.toContain('newsletter')
+    expect(sectionsFor('assistant').map((s) => s.key)).not.toContain('sales')
     expect(sectionsFor('assistant').map((s) => s.key)).toContain('settings-policies')
     // The shop's existing sections keep their addresses.
     for (const [key, href] of Object.entries({ overview: '/admin', orders: '/admin/orders', returns: '/admin/returns', products: '/admin/products', stock: '/admin/stock', customers: '/admin/customers', messages: '/admin/messages', staff: '/admin/staff' })) {
@@ -176,6 +180,8 @@ describe('the navigation', () => {
 
   it('knows the permission each page needs before it renders', () => {
     expect(permissionForPath('/admin')).toBe('overview.view')
+    expect(permissionForPath('/admin/sales')).toBe('figures.view')
+    expect(permissionForPath('/admin/sales/export')).toBe('figures.view')
     expect(permissionForPath('/admin/staff')).toBe('staff.manage')
     expect(permissionForPath('/admin/staff/abc')).toBe('staff.manage')
     expect(permissionForPath('/admin/products')).toBe('products.view')

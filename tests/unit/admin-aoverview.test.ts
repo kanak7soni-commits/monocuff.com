@@ -1,56 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { oneOf, param, sortParam } from '@/lib/admin-query'
-import { OVERVIEW_LINKS, addUp, dayLabel, fillDays, istDays, nearestRupee, ordersPlacedHref, rangeLabel } from '@/lib/admin-overview'
+import { OVERVIEW_LINKS, dayLabel, ordersPlacedHref, rangeLabel } from '@/lib/admin-overview'
 import { auditSubjectHref, roleWithArticle, staffAuditDetail, staffChangeProblem, type StaffSnapshot } from '@/lib/admin-staff'
 
-/* The overview's days and figures, and the rules for staff accounts (src/lib/admin-overview.ts, admin-staff.ts). */
+/* The overview's days in words and its links, and the rules for staff accounts (src/lib/admin-overview.ts, admin-staff.ts). Its figures: sales-figures.test.ts. */
 
-describe('the overview’s days in India', () => {
-  it('ends with today in India, even when it is still yesterday in UTC', () => {
-    // 00:30 on Friday 30 October in India is 19:00 on Thursday 29 October in UTC.
-    const days = istDays(new Date('2026-10-29T19:00:00Z'))
-    expect(days.map((d) => d.day)).toEqual(['2026-10-24', '2026-10-25', '2026-10-26', '2026-10-27', '2026-10-28', '2026-10-29', '2026-10-30'])
-    expect(days.at(-1)!.start.toISOString()).toBe('2026-10-29T18:30:00.000Z')
-    expect(days.at(-1)!.end.toISOString()).toBe('2026-10-30T18:30:00.000Z')
-    expect(days[0]!.start.toISOString()).toBe('2026-10-23T18:30:00.000Z')
-  })
-
-  it('treats 23:59 in India as that day, one minute before the next begins', () => {
-    const [today] = istDays(new Date('2026-10-30T18:29:00Z'), 1)
-    expect(today!.day).toBe('2026-10-30')
-    const [tomorrow] = istDays(new Date('2026-10-30T18:30:00Z'), 1)
-    expect(tomorrow!.day).toBe('2026-10-31')
-  })
-
-  it('adds days up: net of GST, the average order to the paisa, cancelled orders counted apart', () => {
-    const figures = addUp([
-      { orders: 2, sales: 1_37_000_00, tax: 20_898_31, cancelled: 1 },
-      { orders: 1, sales: 14_500_00, tax: 1_553_57, cancelled: 0 },
-    ])
-    expect(figures).toEqual({ orders: 3, sales: 1_51_500_00, tax: 22_451_88, net: 1_51_500_00 - 22_451_88, average: 50_500_00, cancelled: 1 })
-    expect(addUp([]).average).toBeNull()
-    expect(addUp([{ orders: 3, sales: 100_00, tax: 0, cancelled: 0 }]).average).toBe(3333)
-  })
-
-  it('fills days without orders with zeros, in the window’s order', () => {
-    const days = istDays(new Date('2026-10-30T06:00:00Z'), 3)
-    const filled = fillDays(days, [
-      { day: '2026-10-30', orders: 2, sales: 500_00, tax: 50_00, cancelled: 0 },
-      { day: '2026-10-01', orders: 9, sales: 9, tax: 0, cancelled: 0 },
-    ])
-    expect(filled.map((d) => [d.day, d.orders])).toEqual([
-      ['2026-10-28', 0],
-      ['2026-10-29', 0],
-      ['2026-10-30', 2],
-    ])
-  })
-
-  it('rounds figures to the rupee for display', () => {
-    expect(nearestRupee(2_56_610_20)).toBe(2_56_610_00)
-    expect(nearestRupee(2_56_610_50)).toBe(2_56_611_00)
-  })
-
-  it('writes days and ranges in words', () => {
+describe('the overview’s days', () => {
+  it('are written in words, one or several', () => {
     expect(dayLabel('2026-10-30')).toBe('Friday 30 October')
     expect(rangeLabel('2026-10-24', '2026-10-30')).toBe('24 to 30 October')
     expect(rangeLabel('2026-10-28', '2026-11-03')).toBe('28 October to 3 November')

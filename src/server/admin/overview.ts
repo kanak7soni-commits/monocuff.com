@@ -1,14 +1,15 @@
 import 'server-only'
 
-import { and, asc, count, eq, gt, gte, isNotNull, isNull, lt, lte, ne, sql, type SQL } from 'drizzle-orm'
-import { addUp, fillDays, istDays, OVERVIEW_LIST_SIZE, type DayTally, type DayWindow, type Figures } from '@/lib/admin-overview'
+import { and, asc, count, eq, gt, isNull, lte, sql, type SQL } from 'drizzle-orm'
+import { OVERVIEW_DAYS, OVERVIEW_LIST_SIZE } from '@/lib/admin-overview'
 import type { Paise } from '@/lib/money'
-import { store } from '@/theme/store'
+import { addUp, lastDays, type Figures, type Period } from '@/lib/sales-figures'
 import { db } from '../db/client'
 import { notifyRequests, orders, productColours, products, returns, variants } from '../db/schema'
 import { categoryShown, variantOffered } from '../off-shop'
 import { returnOpen } from '../returns'
 import { listComplaints, type ComplaintRow } from './complaints'
+import { salesByDate } from './figures'
 import { failedMessages, sendingStatus, type MessageRow, type SendingStatus } from './messages'
 import { listOrders, type OrderListRow } from './orders'
 import { listRefundsOwed, type RefundOwed } from './refunds'
@@ -20,69 +21,28 @@ import { officeLowStock } from './stock'
 /*
  * The office overview (ADMIN.md, screen 2): the figures for today and the last seven days, and the
  * lists of work waiting, each leading to its filtered list (OVERVIEW_LINKS in
- * src/lib/admin-overview.ts). Read-only; the page checks `overview.view` (every role).
- *
- * The figures come from the orders' stored totals, never recomputed: an order counts on the day
- * it was placed in India (paid, or confirmed for cash on delivery), and an order cancelled since
- * is left out of the sales and counted on its own. Checkouts never paid for were never placed.
+ * src/lib/admin-overview.ts). Read-only; the page checks `overview.view` (every role), and
+ * `figures.view` for the figures, which are counted as Shop, Sales figures counts them (./figures.ts).
  */
 
 /* ───────────────────────── Figures ───────────────────────── */
 
-export interface DayFigures extends Figures {
-  /** "2026-10-30" (IST). */
-  day: string
-  start: Date
-}
+export type DayFigures = Figures & { /** "2026-10-30" (IST). */ day: string }
 
 export interface OverviewFigures {
   today: DayFigures
   /** Today and the six days before it. */
-  week: Figures & { from: string; to: string }
+  week: Figures & Period
   /** The same seven days one by one, oldest first. */
   days: DayFigures[]
 }
 
-/** The store's time zone as an SQL literal (a fixed setting, checked to be a zone name). */
-const zone = (() => {
-  if (!/^[A-Za-z_]+(?:\/[A-Za-z_+-]+)*$/.test(store.timeZone)) throw new Error(`Unexpected time zone "${store.timeZone}"`)
-  return sql.raw(`'${store.timeZone}'`)
-})()
-
-/** The calendar day an order was placed on, in India ("orders"."placed_at" written out: it is grouped by too). */
-const placedDay = sql<string>`to_char(${sql.raw('"orders"."placed_at"')} at time zone ${zone}, 'YYYY-MM-DD')`
-
-/** Each day's orders in the window (placed, by IST day), as stored. A replacement sent free of charge is not a sale. */
-async function tallies(window: readonly DayWindow[]): Promise<DayTally[]> {
-  const first = window[0]!
-  const last = window[window.length - 1]!
-  const rows = await db
-    .select({
-      day: placedDay,
-      orders: sql<number>`count(*) filter (where ${orders.status} <> 'cancelled')::int`,
-      sales: sql<string>`coalesce(sum(${orders.total}) filter (where ${orders.status} <> 'cancelled'), 0)::bigint`,
-      tax: sql<string>`coalesce(sum(${orders.taxTotal}) filter (where ${orders.status} <> 'cancelled'), 0)::bigint`,
-      cancelled: sql<number>`count(*) filter (where ${orders.status} = 'cancelled')::int`,
-    })
-    .from(orders)
-    .where(and(isNotNull(orders.placedAt), ne(orders.source, 'replacement'), gte(orders.placedAt, first.start), lt(orders.placedAt, last.end)))
-    .groupBy(placedDay)
-  return rows.map((r) => ({ day: r.day, orders: Number(r.orders), sales: Number(r.sales), tax: Number(r.tax), cancelled: Number(r.cancelled) }))
-}
-
-/**
- * Orders, sales including GST, sales net of GST and the average order, for today and for the last
- * seven days (today included), by the calendar day in India. `now` is for tests.
- */
+/** The Sales figures (./figures.ts) of today and of the last seven days, today included. `now` is for tests. */
 export async function overviewFigures(now: Date = new Date()): Promise<OverviewFigures> {
-  const window = istDays(now)
-  const filled = fillDays(window, await tallies(window))
-  const days = filled.map((tally, index) => ({ ...addUp([tally]), day: tally.day, start: window[index]!.start }))
-  return {
-    today: days[days.length - 1]!,
-    week: { ...addUp(filled), from: window[0]!.day, to: window[window.length - 1]!.day },
-    days,
-  }
+  const period = lastDays(OVERVIEW_DAYS, now)
+  const { total, rows } = await salesByDate(period)
+  const days = rows.map((row) => ({ ...addUp([row]), day: row.key }))
+  return { today: days.at(-1)!, week: { ...total, ...period }, days }
 }
 
 /* ───────────────────────── Work waiting ───────────────────────── */

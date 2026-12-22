@@ -12,6 +12,7 @@ import { staffAuditDetail } from './admin-staff'
 import { formatTime } from './dates'
 import { monthLabel } from './office-downloads'
 import { productHistoryDetail } from './product-history'
+import { periodLabel } from './sales-figures'
 import { wordChanges } from './site/word-history'
 
 /** What each section of the office is recorded as (staff_actions.entity). Document keys go with the site or the settings. */
@@ -72,6 +73,8 @@ export function historyDetail(entity: string, action: string, detail: Record<str
       return count === null ? null : `${countLabel(count, 'return')}.`
     case 'order.gst_exported':
       return `${detail.part === 'credit-notes' ? 'Credit notes' : 'Invoices'} for ${monthLabel(String(detail.month))}.`
+    case 'order.figures_exported':
+      return `By ${detail.part}, ${periodLabel({ from: String(detail.from), to: String(detail.to) })}.`
     case 'customer.exported':
       return count === null ? null : `${countLabel(count, 'customer')}.`
     case 'customer.samples_cleared':

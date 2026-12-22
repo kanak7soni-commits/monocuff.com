@@ -91,6 +91,7 @@ export async function subjectsOf(entries: readonly Entry[]): Promise<(AuditSubje
     switch (entity) {
       case 'order':
         if (entityId === 'gst') return { name: 'GST for a month', href: '/admin/orders/gst' }
+        if (entityId === 'figures') return { name: 'Sales figures', href: '/admin/sales' }
         return entityId === 'list' ? { name: 'Orders', href: '/admin/orders' } : named(`Order ${entityId}`)
       case 'return':
         return entityId === 'list' ? { name: 'Returns', href: '/admin/returns' } : named(`Return ${entityId}`)

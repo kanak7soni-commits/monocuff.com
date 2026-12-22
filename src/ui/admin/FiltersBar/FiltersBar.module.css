@@ -167,6 +167,18 @@
   .wide {
     grid-column: span 2;
   }
+
+  /* Dates alone, with no search or choice beside them, are as wide as a date needs, and the button follows them. */
+  .bar .fields:not(:has(.searchWrap, .selectWrap)) {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: 12rem;
+    justify-content: start;
+  }
+
+  .bar .all:not(:has(.searchWrap, .selectWrap)) {
+    flex: none;
+  }
 }
 
 @media (min-width: 1080px) {

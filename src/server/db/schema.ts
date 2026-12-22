@@ -801,6 +801,8 @@ export const orders = pgTable(
     index('orders_email_lower_idx').on(sql`lower(${t.email})`),
     // The GST download, by the month invoiced.
     index('orders_invoiced_idx').on(t.invoicedAt),
+    // Overview and Sales figures, by the day placed.
+    index('orders_placed_idx').on(t.placedAt).where(sql`${t.placedAt} is not null`),
     index('orders_discount_idx').on(t.discountId).where(sql`${t.discountId} is not null`),
     index('orders_replaces_idx').on(t.replacesOrderId).where(sql`${t.replacesOrderId} is not null`),
     check('orders_discount_within_goods', sql`${t.discount} >= 0 and ${t.discount} <= ${t.subtotal}`),

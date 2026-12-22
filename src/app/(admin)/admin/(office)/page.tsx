@@ -4,19 +4,22 @@ import { Suspense, type ReactNode } from 'react'
 import { countLabel, formatDay, formatStamp } from '@/lib/admin-format'
 import { inSentence, istDateValue } from '@/lib/admin-orders'
 import { recipientLabel, templateLabel } from '@/lib/admin-messages'
-import { OVERVIEW_LINKS, dayLabel, nearestRupee, ordersPlacedHref, rangeLabel, type Figures } from '@/lib/admin-overview'
+import { OVERVIEW_LINKS, dayLabel, ordersPlacedHref, rangeLabel } from '@/lib/admin-overview'
 import { complaintDue } from '@/lib/complaints'
 import { variantTitle } from '@/lib/admin-products'
 import { formatTime } from '@/lib/dates'
 import { formatINR } from '@/lib/money'
 import { arrivalDate } from '@/lib/order-summary'
+import { FIGURES_COUNT, excludedLine, nearestRupee, type Figures } from '@/lib/sales-figures'
 import { addWorkingDays, workingDaysLeft, type WorkingCalendar } from '@/lib/working-days'
 import { FAILED_DAYS } from '@/server/admin/messages'
 import { overviewFigures, overviewWork, type DayFigures, type OverviewWork, type StockWorkRow } from '@/server/admin/overview'
 import { can } from '@/server/admin/permissions'
 import { requireStaff } from '@/server/admin/session'
 import { AdminSection } from '@/ui/admin/AdminSection'
+import { Count } from '@/ui/admin/Count'
 import { DataTable } from '@/ui/admin/DataTable'
+import { FigureList } from '@/ui/admin/FigureList'
 import { OrderChips } from '@/ui/admin/OrderChips'
 import { PageHeader } from '@/ui/admin/PageHeader'
 import { RefreshEachMinute } from '@/ui/admin/RefreshEachMinute'
@@ -103,7 +106,7 @@ async function Overview() {
             </Link>
           }
         >
-          <FigureList figures={figures.today} />
+          <PeriodFigures figures={figures.today} />
         </AdminSection>
         <AdminSection
           title="Last 7 days"
@@ -114,12 +117,12 @@ async function Overview() {
             </Link>
           }
         >
-          <FigureList figures={figures.week} />
+          <PeriodFigures figures={figures.week} />
         </AdminSection>
       </div>
       <DayByDay days={figures.days} today={figures.today.day} />
       <p className={styles.footnote}>
-        Figures are based on the date an order was placed (IST). Cancelled orders are excluded; returns and refunds are not deducted.
+        {FIGURES_COUNT} Refunds are not taken off here: <Link href="/admin/sales">Sales figures</Link> has them, for any dates, with what each product sold.
       </p>
 
       <h2 className={styles.workTitle}>Needs attention</h2>
@@ -130,30 +133,19 @@ async function Overview() {
 
 /* ───────────────────────── Figures ───────────────────────── */
 
-function FigureList({ figures }: { figures: Figures }) {
+function PeriodFigures({ figures }: { figures: Figures }) {
+  const excluded = excludedLine(figures)
   return (
     <>
-      <dl className={styles.figures}>
-        <div className={styles.figure}>
-          <dt>Orders</dt>
-          <dd className={`${styles.value} num`}>{figures.orders.toLocaleString('en-IN')}</dd>
-        </div>
-        <div className={styles.figure}>
-          <dt>Sales, including GST</dt>
-          <dd className={`${styles.value} price`}>{rupees(figures.sales)}</dd>
-        </div>
-        <div className={styles.figure}>
-          <dt>Sales, excluding GST</dt>
-          <dd className={`${styles.value} price`}>{rupees(figures.net)}</dd>
-        </div>
-        <div className={styles.figure}>
-          <dt>Average order value</dt>
-          <dd className={`${styles.value} price`}>{figures.average === null ? <span className={styles.none}>None yet</span> : rupees(figures.average)}</dd>
-        </div>
-      </dl>
-      {figures.cancelled ? (
-        <p className={styles.cancelled}>Excludes {countLabel(figures.cancelled, 'cancelled order')}.</p>
-      ) : null}
+      <FigureList
+        items={[
+          { label: 'Orders', count: figures.orders },
+          { label: 'Sales, including GST', amount: figures.sales },
+          { label: 'Sales, excluding GST', amount: figures.net },
+          { label: 'Average order value', amount: figures.average },
+        ]}
+      />
+      {excluded ? <p className={styles.cancelled}>{excluded}</p> : null}
     </>
   )
 }
@@ -181,7 +173,7 @@ function DayByDay({ days, today }: { days: DayFigures[]; today: string }) {
               </Link>
             ),
           },
-          { key: 'orders', header: 'Orders', align: 'end', phone: 'title', cell: (d) => <span className="num">{d.orders.toLocaleString('en-IN')}</span> },
+          { key: 'orders', header: 'Orders', align: 'end', phone: 'title', cell: (d) => <Count n={d.orders} /> },
           { key: 'sales', header: 'Sales, including GST', align: 'end', cell: (d) => <span className="price">{rupees(d.sales)}</span> },
           { key: 'net', header: 'Sales, excluding GST', align: 'end', cell: (d) => <span className="price">{rupees(d.net)}</span> },
           {
@@ -224,7 +216,7 @@ function WorkSection({ title, total, shown, description, href, noun, empty, chil
       description={description}
       actions={
         <Chip tone={total ? 'attention' : 'neutral'}>
-          <span className="num">{total.toLocaleString('en-IN')}</span>
+          <Count n={total} />
           <span className="visually-hidden"> {total === 1 ? noun[0] : noun[1]}</span>
         </Chip>
       }

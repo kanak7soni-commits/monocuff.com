@@ -20,6 +20,8 @@ const OWNERS: readonly StaffRole[] = ['owner']
  *
  * - `overview.view`, `orders.view`, `returns.view`, `customers.view`, `stock.view`,
  *   `products.view`, `messages.view`: open the section and read it.
+ * - `figures.view`: the shop's takings: Sales figures and their download, the figures on Overview, and
+ *   what each customer spent (owners and managers).
  * - `messages.send`: write to a customer from an order, a return, a complaint or their page; send a
  *   message again, send a test email to oneself, and try the waiting messages now. Everyone: whoever
  *   answers the customer can send the message they are missing.
@@ -74,6 +76,7 @@ const OWNERS: readonly StaffRole[] = ['owner']
  */
 export const PERMISSIONS = {
   'overview.view': EVERYONE,
+  'figures.view': MANAGERS,
   'orders.view': EVERYONE,
   'orders.fulfil': EVERYONE,
   'orders.note': EVERYONE,
@@ -200,6 +203,7 @@ export const ADMIN_SECTIONS = [
   { key: 'customers', group: 'shop', label: 'Customers', href: '/admin/customers', permission: 'customers.view' },
   { key: 'complaints', group: 'shop', label: 'Complaints', href: '/admin/complaints', permission: 'complaints.view' },
   { key: 'discounts', group: 'shop', label: 'Discounts', href: '/admin/discounts', permission: 'discounts.view', description: 'Discount codes, and offers that apply automatically.' },
+  { key: 'sales', group: 'shop', label: 'Sales figures', href: '/admin/sales', permission: 'figures.view', description: 'Orders, sales and refunds for any dates, and what each product sold.' },
   { key: 'newsletter', group: 'shop', label: 'Newsletter', href: '/admin/newsletter', permission: 'newsletter.manage', description: 'Subscribers from the footer, checkout and customer accounts.' },
   { key: 'messages', group: 'shop', label: 'Messages', href: '/admin/messages', permission: 'messages.view' },
   { key: 'products', group: 'catalogue', label: 'Products', href: '/admin/products', permission: 'products.view' },

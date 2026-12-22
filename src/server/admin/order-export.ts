@@ -82,6 +82,9 @@ export function isTestPaid(rows: readonly (typeof payments.$inferSelect)[]): boo
   return rows.some((p) => p.provider === 'test' && p.method !== 'cod' && paymentTook(p))
 }
 
+/** SQL: the orders `isTestPaid` is true of, as a table of `order_id` to join. */
+export const testPaidOrders = sql`(select distinct order_id from payments where provider = 'test' and method <> 'cod' and (status = 'captured' or events @> '[{"type":"captured"}]'::jsonb))`
+
 /** Every return a filter finds, with its items, for the Returns download. */
 export async function exportReturns(filter: ReturnFilter): Promise<ReturnCells[]> {
   const found = await db

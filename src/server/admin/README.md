@@ -66,7 +66,7 @@ office page stays in memory for the next person at a shared computer.
   staff_id (null when a customer cancelled online), created_at, processed_at). `payment_id` is the payment refunded: a payment whose
   events include `REFUND_DUE` (src/server/orders.ts) is settled once a refund names it.
 - Indexes for the lists: orders by created_at, (status, created_at), (payment_status,
-  created_at), email, mobile; returns by (status, created_at); payments' events (GIN, for
+  created_at), placed_at (Overview and Sales figures), email, mobile; returns by (status, created_at); payments' events (GIN, for
   `events @> '[{"type":"refund_due"}]'`); outbox by created_at; users by created_at;
   notify_requests by (variant_id, notified_at); refunds by (status, created_at); audit by
   (entity, entity_id, created_at) and (staff_id, created_at); stock movements by
@@ -95,6 +95,7 @@ needs content.view.
 | `customers.edit` | yes | yes | no | A customer's details, cash on delivery, consents, their data's download and erasure, the list's download |
 | `stock.adjust` | yes | yes | yes | Stock adjustments with a reason |
 | `orders.export` | yes | yes | no | Download orders and returns as spreadsheets; GST by month |
+| `figures.view` | yes | yes | no | Shop, Sales figures, and its downloads |
 | `orders.cancel` | yes | yes | no | Cancel before shipping, or once the parcel is back or lost; cancel an item; release an unpaid order |
 | `refunds.issue` | yes | yes | no | Record a refund (order, return, or a payment marked refund due) |
 | `returns.cancel` | yes | yes | no | Cancel a return, close one without a refund, book one after the return window or against an item's terms (with a reason) |
@@ -496,7 +497,8 @@ Track an order read the order at request time and show the new state on their ne
   and `/admin/returns/export` give the list as it is filtered, a row for each order or item returned, up to 5,000
   orders or returns (order-export.ts; columns and safe cells in src/lib/office-downloads.ts). `/admin/orders/gst` shows a
   month's GST and `/admin/orders/gst/export` its two files, invoices and credit notes, each by the date it
-  was issued (gst.ts). Orders paid in test mode are left out and counted.
+  was issued (gst.ts). Orders paid in test mode are left out and counted. `/admin/sales/export` (`figures.view`)
+  gives the sales of its dates by product, or by day or month (`part=date`).
 
 ## Discounts (discounts.ts, src/lib/admin-discounts.ts)
 
@@ -584,12 +586,9 @@ itself, and is guarded:
 ## Overview, customers and staff (overview.ts, customers.ts, staff.ts)
 
 - **Overview** (`overview.ts`, pure parts in src/lib/admin-overview.ts; page `(office)/page.tsx`,
-  `overview.view`): `overviewFigures(now?)` gives today and the last seven days (today included) by
-  the calendar day in India: orders, sales including GST, net of GST and the average order, from the
-  orders' **stored** totals (`total`, `tax_total`), never recomputed. An order counts on the day it
-  was placed (`placed_at`: paid, or confirmed for cash on delivery); one cancelled since is left out
-  and counted apart; a checkout never paid for has no `placed_at`. `overviewWork(limit?)` gives the
-  first few of each list of work waiting and how many there are: complaints to answer, orders to pack (oldest first),
+  `overview.view`): `overviewFigures(now?)` gives today and the last seven days (today included),
+  counted as Sales figures counts them (below). `overviewWork(limit?)` gives the first few of each
+  list of work waiting and how many there are: complaints to answer, orders to pack (oldest first),
   packed orders waiting for the courier, unpaid checkouts (still open first), refunds owed
   (`listRefundsOwed`), returns to pick up and to receive (earliest pickup first), low stock (1 to `officeLowStock()`, Settings, Policies;
   products in the shop), sold-out sizes with Notify me requests waiting, and drafts of the site
@@ -600,6 +599,19 @@ itself, and is guarded:
   at the top says when the provider takes none (`sendingStatus().held`). The page reads
   itself again each minute while it is open. `navigationCounts()` gives the counts beside Orders and
   Returns in the navigation: orders to pack, and returns with something still to do (`returnOpen`).
+- **Sales figures** (`/admin/sales`, `figures.view`; `figures.ts`, pure parts in src/lib/sales-figures.ts):
+  what was sold and refunded between two days in India. `salesByDate(period)` gives the totals and a
+  row for each day, or for each month of more than 31 days; `salesByProduct(period)` each product with
+  its colours and sizes: sold, returned since, the amount after discounts, the stock now. A product is
+  known by its id, so its sales follow it through a new name or address and into the archive; one no
+  longer in the catalogue keeps the name it was sold under. This is the one place that decides what
+  counts, and `FIGURES_COUNT` says it on both screens. An order counts on the day it was placed
+  (`placed_at`: paid, or confirmed for cash on delivery), at its **stored** totals (`total`, `tax_total`),
+  never recomputed; a checkout never paid for has no `placed_at`. Cancelled orders and orders paid in
+  test mode (`testPaidOrders`, order-export.ts) are left out and counted apart, and replacements are left
+  out. A refund counts on the day it was paid, and comes off the sales only when its order is in them:
+  one for a cancelled order or item, or for a payment made twice, is said apart (`otherRefunds`). The
+  database adds it all up (`orders_placed_idx`).
 - **Customers** (`customers.ts`, `customers.view`): `listCustomers({ q, kind, orders, spent, last,
   newsletter, sort, page })` lists accounts and guests in one list: a guest is everyone who ordered
   signed out with one mobile number, and is addressed by its digits (`/admin/customers/919820041873`,
@@ -671,6 +683,7 @@ staff would have chosen there. Changing a filter returns to page 1 (`hrefWith`).
 |---|---|
 | `/admin/orders` | `q` (number, name, mobile, email, AWB, product, colour or SKU, city or PIN code), `status` (an order status), `payment` (a payment status, `refund_due` or `with_courier`), `method` (a way to pay), `delivery` (`standard`, `express`), `courier` (its name), `source` (`shop`, `phone`, `whatsapp`, `stall`, `replacement`), `view` (`on_hold`, `coming_back`, `late`), `orders` (numbers separated by commas), `from`, `to` (`YYYY-MM-DD`, day placed in India), `sort` `placed` \| `arrives` \| `total`, `dir` `asc` \| `desc`, `page` |
 | `/admin/returns` | `q`, `status` (a return status, or `to_complete`), `from`, `to`, `sort` `requested` \| `pickup` \| `received` \| `amount`, `dir`, `page` |
+| `/admin/sales` | `from`, `to` (`YYYY-MM-DD`, days in India; this month when left out) |
 | `/admin/stock` | `q`, `state` `low` \| `sold_out` \| `waiting`, `side`, `product` (slug), `all=1` (drafts and archived too), `sort` `product` \| `stock` \| `waiting`, `dir`, `page` |
 | `/admin/stock/movements` | `q` (product, colour or SKU), `reason`, `by` (a staff id), `page` |
 | `/admin/customers` | `q` (name, mobile, email, order number), `kind` `account` \| `guest`, `orders`, `spent`, `last`, `newsletter` (values in src/lib/admin-customers.ts), `sort` `joined` \| `name` \| `orders` \| `spent` \| `last`, `dir`, `page` |

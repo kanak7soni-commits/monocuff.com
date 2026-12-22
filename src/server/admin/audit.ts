@@ -79,6 +79,7 @@ const LABELS: Record<string, string> = {
   'order.courier_payment_removed': 'Courier’s payment removed',
   'order.exported': 'Orders downloaded',
   'order.gst_exported': 'GST figures downloaded',
+  'order.figures_exported': 'Sales figures downloaded',
   'return.exported': 'Returns downloaded',
   'refund.issued': 'Refund recorded',
   'refund.processed': 'Refund paid',
