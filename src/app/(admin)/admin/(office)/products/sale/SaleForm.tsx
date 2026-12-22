@@ -154,7 +154,7 @@ export function SaleForm({ products, now }: { products: readonly SaleCandidate[]
 
       <FormAlert form={form} summary />
       <div className={catalogue.actions}>
-        <Button type="submit" loading={form.pending} loadingLabel="Setting the sale" disabled={offer !== null && ready.length === 0}>
+        <Button type="submit" loading={form.pending} loadingLabel="Setting sale" disabled={offer !== null && ready.length === 0}>
           {offer && ready.length ? `Set the sale on ${countLabel(ready.length, 'product')}` : 'Set the sale'}
         </Button>
       </div>

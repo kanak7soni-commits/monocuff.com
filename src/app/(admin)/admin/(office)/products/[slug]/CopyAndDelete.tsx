@@ -18,7 +18,7 @@ export function DuplicateProduct({ slug, name, photographs }: { slug: string; na
     <FormDialog
       title={`Duplicate ${name}`}
       confirmLabel="Save draft"
-      pendingLabel="Saving the draft"
+      pendingLabel="Saving draft"
       trigger={{ label: 'Duplicate', variant: 'text' }}
       hidden={{ product: slug }}
       action={duplicateProductAction}
@@ -63,7 +63,7 @@ export function DeleteProduct({ slug, name }: { slug: string; name: string }) {
     <ConfirmDialog
       title={`Delete ${name}?`}
       confirmLabel={`Delete ${name}`}
-      pendingLabel="Deleting the product"
+      pendingLabel="Deleting product"
       trigger={{ label: 'Delete', variant: 'text' }}
       hidden={{ product: slug }}
       action={deleteProductAction}

@@ -185,7 +185,7 @@ function Editor({ form, onSent }: { form: ReviewForm; onSent: () => void }) {
           </p>
         ) : null}
         <div className={styles.actions}>
-          <Button type="submit" loading={pending} loadingLabel="Submitting your review">
+          <Button type="submit" loading={pending} loadingLabel="Submitting">
             Submit review
           </Button>
           {existing ? (

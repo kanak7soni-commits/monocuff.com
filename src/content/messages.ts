@@ -130,7 +130,7 @@ export const MESSAGE_WORDS = {
   ),
   'return-sent-by-customer': bothWithCare(
     'Your {{returnKind}} {{returnNumber}}: your parcel is on its way to us',
-    'Thank you for sending your {{storeName}} {{returnKind}} {{returnNumber}}. Your parcel is on its way to us with {{courier}} (AWB {{trackingNumber}}). We will notify you when it arrives, and check the items within {{checkTime}} of receiving them.',
+    'Thank you for sending your {{storeName}} {{returnKind}} {{returnNumber}}. Your parcel is on its way to us with {{courier}} (AWB {{trackingNumber}}). We will check the items within {{checkTime}} of receiving them.',
   ),
   'return-picked-up': both(
     'We have collected your {{returnKind}} {{returnNumber}}',

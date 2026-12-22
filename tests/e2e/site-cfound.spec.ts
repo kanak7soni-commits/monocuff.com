@@ -137,7 +137,7 @@ test('the announcement: changed in the office, seen on the shop at once, never w
   await page.getByRole('button', { name: 'Save changes', exact: true }).click()
   await expect(openNow).not.toHaveText(before)
   await expect(page.getByText('Unsaved changes.', { exact: false })).toHaveCount(0)
-  await expect(page.getByText('The announcement is hidden')).toBeVisible()
+  await expect(page.getByText('The usual announcement is hidden, so no announcement is shown.')).toBeVisible()
   await shop.goto('/help/delivery')
   await expect(shop.locator('header').getByText(long.shortText)).toHaveCount(0)
   await expect(shop.locator('header').getByText(long.text)).toHaveCount(0)

@@ -328,7 +328,7 @@ export function NewOrderForm({ rules, offers, toMobile, whatsapp, first, refused
           </Notice>
         ) : null}
         <FormAlert form={form} summary />
-        <Button type="submit" fullWidth loading={form.pending} loadingLabel="Placing the order">
+        <Button type="submit" fullWidth loading={form.pending} loadingLabel="Placing order">
           {free ? 'Send the replacement' : 'Place order'}
         </Button>
       </section>

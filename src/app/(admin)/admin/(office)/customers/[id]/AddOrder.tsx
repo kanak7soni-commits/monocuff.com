@@ -35,7 +35,7 @@ export function AddOrder({ customer }: { customer: string }) {
     <FormDialog
       title="Add an order to this account"
       confirmLabel={found ? `Add order ${found.number}` : 'Find order'}
-      pendingLabel={found ? 'Adding the order' : 'Finding the order'}
+      pendingLabel={found ? 'Adding order' : 'Finding order'}
       trigger={{ label: 'Add an order', variant: 'secondary', hiddenText: ' to this account' }}
       hidden={{ customer }}
       action={act}

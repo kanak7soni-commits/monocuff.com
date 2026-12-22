@@ -129,7 +129,7 @@ export function NewProductForm({ categories, chartSizes, sizeSystems, categoryId
 
         <div className={styles.submit}>
           <FormAlert form={form} summary />
-          <Button type="submit" size="lg" loading={form.pending} loadingLabel="Saving the draft">
+          <Button type="submit" size="lg" loading={form.pending} loadingLabel="Saving draft">
             Save draft
           </Button>
           <p className={styles.hint}>Not visible to customers until you publish it.</p>

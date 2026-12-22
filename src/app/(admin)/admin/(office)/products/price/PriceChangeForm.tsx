@@ -158,7 +158,7 @@ export function PriceChangeForm({ products, clothing, now }: { products: readonl
 
       <FormAlert form={form} summary />
       <div className={catalogue.actions}>
-        <Button type="submit" loading={form.pending} loadingLabel="Changing the prices" disabled={change !== null && ready.length === 0}>
+        <Button type="submit" loading={form.pending} loadingLabel="Changing prices" disabled={change !== null && ready.length === 0}>
           {change && ready.length ? `Change the price of ${countLabel(ready.length, 'product')}` : 'Change price'}
         </Button>
       </div>

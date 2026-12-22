@@ -23,6 +23,8 @@ export interface EmailLook {
 export const INVOICE_OPENS = 'GST tax invoice'
 /** How the summary of an order opens: its items with their amounts, set apart too, the amounts in a column of their own. */
 export const SUMMARY_OPENS = 'Order summary'
+/** What the last amount of the summary is called: its row is set in bold. */
+export const SUMMARY_TOTAL = 'Total, including GST'
 /** A line of the summary that ends with its amount: "The Oxford Shirt in Sky, size M: ₹999", "Delivery: Free". */
 const WITH_AMOUNT = /^(.+): (−?₹[\d,]+(?:\.\d+)?|Free)$/
 
@@ -47,7 +49,7 @@ export function emailHtml({ subject, text, look }: { subject: string; text: stri
         // The order's items and amounts, as on its page: a row each, the total in bold, and where it goes.
         const row = (line: string) => {
           const [, label, amount] = WITH_AMOUNT.exec(line) ?? []
-          const style = `padding:0 0 8px;vertical-align:top;${type(15, 22, colours.ink)}${label?.startsWith('Total') ? 'font-weight:600;' : ''}`
+          const style = `padding:0 0 8px;vertical-align:top;${type(15, 22, colours.ink)}${label === SUMMARY_TOTAL ? 'font-weight:600;' : ''}`
           return amount
             ? `<tr><td align="left" style="${style}">${words(label!)}</td><td align="right" style="${style}padding-left:16px;white-space:nowrap;">${words(amount)}</td></tr>`
             : `<tr><td colspan="2" align="left" style="${style}color:${colours.muted};">${words(line)}</td></tr>`

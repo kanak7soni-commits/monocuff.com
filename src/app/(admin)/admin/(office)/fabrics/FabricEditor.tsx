@@ -202,7 +202,7 @@ export function FabricEditor({ id, slug: storedSlug, value: stored, version, tak
         ) : null}
         {adding ? (
           <div className={styles.actions}>
-            <Button type="submit" loading={form.pending} loadingLabel="Adding the fabric">
+            <Button type="submit" loading={form.pending} loadingLabel="Adding fabric">
               Add fabric
             </Button>
           </div>

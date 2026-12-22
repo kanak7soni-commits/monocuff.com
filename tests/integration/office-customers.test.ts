@@ -7,6 +7,7 @@ import { guestRef } from '@/lib/admin-customers'
 import { auditDetail, istDateTimeValue } from '@/lib/admin-orders'
 import { asSeen } from '@/lib/admin-products'
 import { EXAMPLE_ORDER_NUMBER } from '@/lib/ids'
+import { formatINR } from '@/lib/money'
 import { updateDetails } from '@/server/account'
 import { listActions } from '@/server/admin/audit'
 import { recordComplaint } from '@/server/admin/complaints'
@@ -346,6 +347,20 @@ describe('a customer’s data', () => {
     expect(page).not.toContain('Internal remark')
     expect(page).not.toContain('424242')
     expect(await customerFile('919999999999')).toBeNull()
+  })
+
+  it('says how each order was paid, a replacement sent free of charge included', async () => {
+    const guest = await place([{ id: oxford }], { method: 'cod' })
+    const paid = async (as: Partial<typeof orders.$inferInsert>) => {
+      await db.update(orders).set(as).where(eq(orders.id, guest.id))
+      return (await customerFile(guestRef(guest.mobile)))!
+    }
+    const { total } = await orderOf(guest.number)
+    expect(await paid({ paymentMethod: 'cod' })).toContain(`${formatINR(total)}, Cash on delivery`)
+    expect(await paid({ paymentMethod: 'bank' })).toContain(`${formatINR(total)}, Bank transfer`)
+    const replacement = await paid({ source: 'replacement', paymentMethod: null, total: 0 })
+    expect(replacement).toContain('Free of charge')
+    expect(replacement).not.toContain('null')
   })
 
   it('has what a return keeps: the items and their reasons, where it was collected, and the account for the refund in part', async () => {

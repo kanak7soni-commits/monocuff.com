@@ -1031,10 +1031,12 @@ rules below are the ones a builder must keep; the screens' own words say the res
   always apply, and the SMS with its length and the number of SMS it is charged as.
 - **Words no longer valid** after a change of the shop's code give way to the original wording, and the
   wording screens say so.
-- **The confirmation lists the order** (email): each item with its size, quantity and amount, the discount,
-  delivery, the total and the delivery address. A message to the mobile number keeps to the date and the
-  total. **Out for delivery** reminds a customer who pays in cash of the amount to keep ready
-  (`cashToCollect`, `src/lib/office-orders.ts`, which the address label uses too).
+- **The confirmation lists the order** (email): each item with its size, quantity and amount, marked “not
+  returnable” or “exchange only” where it is so, the discount, delivery, the total and the delivery address
+  with its landmark. A message to the mobile number keeps to the date and the total. **Out for delivery**
+  reminds a customer who pays in cash of the amount to keep ready (`cashToCollect`,
+  `src/lib/office-orders.ts`, which the order's page and the address label use too). An order with nothing
+  left to pay is never asked for cash.
 - **Back in stock** is sent only while its own product is on sale, whatever its words say.
 - **Six messages may be switched off:** Out for delivery, Order delivered, Return picked up, Exchange
   completed, Return received and Exchange received. All others are always sent, each with the reason. A
@@ -1043,8 +1045,8 @@ rules below are the ones a builder must keep; the screens' own words say the res
 - **The sender's name, the reply address, the closing words** and the line at the foot of emails are the
   owner's. The address emails come from is set in the hosting (`EMAIL_FROM`).
 - In an email the order summary and the GST invoice are set apart between hairlines: the summary with its
-  amounts in a column of their own, the invoice in small type. Any other paragraph keeps its line breaks as
-  typed.
+  amounts in a column of their own, the invoice in small type. Both are always a paragraph of their own,
+  wherever the owner's words put them. Any other paragraph keeps its line breaks as typed.
 
 ### 13.11 The office itself (Overview, Sales figures, Find a setting)
 

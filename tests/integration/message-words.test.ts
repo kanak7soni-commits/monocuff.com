@@ -184,6 +184,9 @@ const orderConfirmed: Case[] = [
   ['order confirmed, free delivery', (m) => m.sendOrderConfirmation(confirmation)],
   ['order confirmed, a delivery fee', (m) => m.sendOrderConfirmation({ ...confirmation, deliveryFee: 79_00, total: 1_677_00 })],
   ['order confirmed, two items by express delivery', (m) => m.sendOrderConfirmation({ ...confirmation, items: [OXFORD, LINEN], express: true, deliveryFee: 149_00, total: 2_946_00 })],
+  ['order confirmed, items with their own return terms', (m) =>
+    m.sendOrderConfirmation({ ...confirmation, items: [OXFORD, { ...LINEN, noReturns: true }, { ...OXFORD, colourName: 'White', exchangeOnly: true }], total: 4_395_00, returns: { limited: { all: false, none: true, exchange: true }, fee: 0 } })],
+  ['order confirmed, an address with a landmark', (m) => m.sendOrderConfirmation({ ...confirmation, address: { ...confirmation.address, landmark: 'opposite the post office' } })],
   ['order confirmed, updates on WhatsApp', (m) => m.sendOrderConfirmation({ ...confirmation, whatsapp: true })],
   ['order confirmed, updates on WhatsApp, which the shop does not offer', (m) => m.sendOrderConfirmation({ ...confirmation, whatsapp: true }), WHATSAPP_OFF],
   ['order confirmed, no email address', (m) => m.sendOrderConfirmation({ ...confirmation, email: '' })],
@@ -196,6 +199,7 @@ const orderConfirmed: Case[] = [
     ([0, 49_00] as const).map((codFee): Case => [`order confirmed, cash on delivery, delivery ${deliveryFee / 100}, cash fee ${codFee / 100}`, (m) => m.sendOrderConfirmation({ ...confirmation, cashOnDelivery: true, deliveryFee, codFee, total: 1_598_00 + deliveryFee + codFee })]),
   ),
   ['order confirmed, cash on delivery, which staff confirm by phone first', (m) => m.sendOrderConfirmation({ ...confirmation, cashOnDelivery: true, mayCall: true })],
+  ['order confirmed, cash on delivery with nothing to pay', (m) => m.sendOrderConfirmation({ ...confirmation, cashOnDelivery: true, discount: { label: STAFF_DISCOUNT_LABEL, amount: 1_598_00 }, total: 0 })],
   ['order confirmed, cash on delivery with a discount', (m) => m.sendOrderConfirmation({ ...confirmation, cashOnDelivery: true, codFee: 49_00, items: [{ ...OXFORD, unitPrice: 999_00 }], discount: { label: 'Any 2 shirts for ₹1,799', amount: 199_00 }, total: 1_848_00 })],
   ...LIMITED.flatMap(([what, limited]): Case[] =>
     [{}, NO_EXCHANGES].flatMap((changed) =>

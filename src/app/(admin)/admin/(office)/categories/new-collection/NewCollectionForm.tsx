@@ -72,7 +72,7 @@ export function NewCollectionForm({ taken }: { taken: readonly string[] }) {
       </fieldset>
       <FormAlert form={form} summary />
       <div className={styles.actions}>
-        <Button type="submit" loading={form.pending} loadingLabel="Adding the collection">
+        <Button type="submit" loading={form.pending} loadingLabel="Adding collection">
           Add collection
         </Button>
       </div>

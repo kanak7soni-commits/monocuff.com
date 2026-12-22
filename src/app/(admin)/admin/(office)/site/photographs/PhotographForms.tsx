@@ -141,7 +141,7 @@ export function UploadSection() {
           </ul>
           <FormAlert form={form} />
           <div>
-            <Button type="submit" loading={form.pending} loadingLabel="Saving the details">
+            <Button type="submit" loading={form.pending} loadingLabel="Saving details">
               Save details
             </Button>
           </div>
@@ -189,7 +189,7 @@ export function ReplacePhotograph({ src, name, places }: { src: string; name: st
       </p>
       <FormAlert form={form} />
       <div className={styles.buttons}>
-        <Button type="submit" loading={form.pending} loadingLabel="Replacing the photograph">
+        <Button type="submit" loading={form.pending} loadingLabel="Replacing photograph">
           Replace everywhere
         </Button>
         <Button
@@ -224,7 +224,7 @@ export function PhotographDetailsForm({ id, name, alt, credit }: { id: number; n
       </Field>
       <FormAlert form={form} />
       <div>
-        <Button type="submit" loading={form.pending} loadingLabel="Saving the details">
+        <Button type="submit" loading={form.pending} loadingLabel="Saving details">
           Save details
         </Button>
       </div>
@@ -239,7 +239,7 @@ export function RemovePhotograph({ id, name }: { id: number; name: string }) {
     <ConfirmDialog
       title={`Remove ${name} from the library?`}
       confirmLabel="Remove photograph"
-      pendingLabel="Removing the photograph"
+      pendingLabel="Removing photograph"
       cancelLabel="Cancel"
       trigger={{ label: 'Remove photograph', variant: 'text' }}
       hidden={{ id: String(id) }}

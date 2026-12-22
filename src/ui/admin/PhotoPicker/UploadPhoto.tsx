@@ -127,7 +127,7 @@ export function UploadPhoto({ onUploaded, submitLabel = 'Upload photograph' }: {
           {problem}
         </p>
       ) : null}
-      <Button type="button" variant="secondary" onClick={upload} loading={pending} loadingLabel="Uploading the photograph">
+      <Button type="button" variant="secondary" onClick={upload} loading={pending} loadingLabel="Uploading photograph">
         {submitLabel}
       </Button>
     </div>

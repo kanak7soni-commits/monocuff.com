@@ -8,7 +8,7 @@ export function ReleaseOrderDialog({ number, payable, variant }: { number: strin
       trigger={{ label: 'Release the items', variant, hiddenText: ` of order ${number}` }}
       title={`Release the items of order ${number}?`}
       confirmLabel="Release the items"
-      pendingLabel="Releasing the items"
+      pendingLabel="Releasing items"
       hidden={{ number }}
       action={releaseUnpaidOrderAction}
     >

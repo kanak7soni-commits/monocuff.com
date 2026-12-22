@@ -100,7 +100,7 @@ test('a badge and the returns of two products, seen on their cards and pages, an
   await dialog(page).getByRole('button', { name: 'Change returns' }).click()
   await expect(toast(page, '2 products now for exchange only.')).toBeVisible()
   await shop.goto('/products/the-poplin-shirt')
-  await expect(main(shop).getByText(/^Exchange only/).first()).toBeAttached()
+  await expect(main(shop).getByText(/^This item can be exchanged for another size, but not returned for a refund/).first()).toBeAttached()
 
   await choose(page, names, 'Change returns')
   await dialog(page).getByLabel('Returns').selectOption({ label: 'Standard returns policy' })
@@ -119,7 +119,7 @@ test('a badge and the returns of two products, seen on their cards and pages, an
   }
   await shop.goto('/products/the-poplin-shirt')
   await expect(main(shop).getByRole('heading', { level: 1 })).toBeVisible()
-  await expect(main(shop).getByText(/^Exchange only/)).toHaveCount(0)
+  await expect(main(shop).getByText(/^This item can be exchanged/)).toHaveCount(0)
   await openOffice(page, '/admin/products/the-poplin-shirt')
   await expect(page.getByText('Badge “Festive edit” removed').first()).toBeVisible()
   await shop.close()
@@ -174,8 +174,8 @@ test('New in: the filter, a product removed with its badge from the collection�
 
   await openOffice(page, '/admin/products?new-in=in')
   await expect(page.getByLabel('New in')).toHaveValue('in')
-  await expect(page.getByRole('link', { name: 'The Linen Shirt' })).toBeVisible()
-  await expect(page.getByRole('link', { name })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: 'The Linen Shirt', exact: true })).toBeVisible()
+  await expect(page.getByRole('link', { name, exact: true })).toHaveCount(0)
   await choose(page, [name], 'Add to New in', '/admin/products?new-in=out')
   await dialog(page).getByRole('button', { name: 'Add to New in' }).click()
   await expect(toast(page, `${name} added to New in.`)).toBeVisible()

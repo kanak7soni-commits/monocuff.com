@@ -231,7 +231,7 @@ export function ProductPicker({ legend, hint, value, onChange, min = 0, max = 12
         {/* Not while another search is on its way: it would add the new search's products to the old one's. */}
         {found && found.q === q && found.products.length < found.total ? (
           <div className={styles.more}>
-            <Button type="button" variant="secondary" onClick={showMore} loading={searching} loadingLabel="Loading products">
+            <Button type="button" variant="secondary" onClick={showMore} loading={searching} loadingLabel="Loading more">
               Show more
             </Button>
           </div>

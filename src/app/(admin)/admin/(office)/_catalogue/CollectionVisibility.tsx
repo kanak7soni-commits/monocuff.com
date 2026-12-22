@@ -24,7 +24,7 @@ export function CollectionVisibility({ collection, compact = false }: Collection
     <ConfirmDialog
       title={`${verb} ${name} ${place}?`}
       confirmLabel={`${verb} ${name}`}
-      pendingLabel={hidden ? 'Showing the collection' : 'Hiding the collection'}
+      pendingLabel={hidden ? 'Showing collection' : 'Hiding collection'}
       trigger={{ label: compact ? verb : `${verb} ${place}`, variant: 'secondary', hiddenText: compact ? ` ${name} ${place}` : undefined }}
       hidden={{ slug, hidden: String(!hidden) }}
       action={setCollectionHiddenAction}

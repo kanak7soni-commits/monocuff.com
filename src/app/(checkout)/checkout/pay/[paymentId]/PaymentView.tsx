@@ -224,7 +224,7 @@ export function PaymentView({ view, testMode, netbankingBanks }: PaymentViewProp
       {retryError ? <Notice tone="error">{retryError.message}</Notice> : null}
       <div className={styles.actions}>
         {canTryAgain ? (
-          <Button fullWidth onClick={tryAgain} loading={retrying} loadingLabel="Starting the payment">
+          <Button fullWidth onClick={tryAgain} loading={retrying} loadingLabel="Starting payment">
             Try again
           </Button>
         ) : null}
@@ -650,7 +650,7 @@ function ChooseAnother({
             size="lg"
             onClick={pay}
             loading={busy}
-            loadingLabel={method === 'cod' ? 'Placing your order' : 'Starting the payment'}
+            loadingLabel={method === 'cod' ? 'Placing your order' : 'Starting payment'}
             icon={<Icon name="lock" size={16} />}
           >
             {method === 'cod' ? (

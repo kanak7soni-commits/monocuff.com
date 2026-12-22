@@ -34,7 +34,7 @@ export function CategoryVisibility({ category, links, compact = false }: Categor
       <ConfirmDialog
         title={`Show ${name} in the shop?`}
         confirmLabel={`Show ${name}`}
-        pendingLabel="Showing the category"
+        pendingLabel="Showing category"
         trigger={{ label: compact ? 'Show' : 'Show in the shop', variant: 'secondary', hiddenText: compact ? ` ${name} in the shop` : undefined }}
         hidden={{ id, hidden: 'false' }}
         action={setCategoryHiddenAction}
@@ -63,7 +63,7 @@ export function CategoryVisibility({ category, links, compact = false }: Categor
     <ConfirmDialog
       title={`Hide ${name} from the shop?`}
       confirmLabel={`Hide ${name}`}
-      pendingLabel="Hiding the category"
+      pendingLabel="Hiding category"
       trigger={{ label: compact ? 'Hide' : 'Hide from the shop', variant: 'secondary', hiddenText: compact ? ` ${name} from the shop` : undefined }}
       hidden={{ id, hidden: 'true' }}
       action={setCategoryHiddenAction}

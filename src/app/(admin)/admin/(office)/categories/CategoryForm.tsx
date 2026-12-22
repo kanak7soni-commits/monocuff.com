@@ -106,7 +106,7 @@ export function NewCategoryForm({ taken }: NewCategoryFormProps) {
       <FormAlert form={form} summary />
       <CopyNotes notes={notes} labelFor={(path) => LABELS[path] ?? path} />
       <div className={styles.actions}>
-        <Button type="submit" loading={form.pending} loadingLabel="Adding the category">
+        <Button type="submit" loading={form.pending} loadingLabel="Adding category">
           Add category
         </Button>
       </div>

@@ -42,7 +42,7 @@ export function SalePrices({ sales, now, canPrice }: { sales: readonly SaleRow[]
             trigger={{ label: 'End every sale' }}
             title={`End the sale of ${countLabel(running.length, 'product')}?`}
             confirmLabel="End every sale"
-            pendingLabel="Ending the sales"
+            pendingLabel="Ending sales"
             cancelLabel="Keep the sales"
             hidden={{ products: running.map((row) => row.slug).join(',') }}
             action={endSaleAction}
@@ -101,7 +101,7 @@ export function SalePrices({ sales, now, canPrice }: { sales: readonly SaleRow[]
                           trigger={{ label: 'End the sale', hiddenText: ` of ${row.name}` }}
                           title={`End the sale of ${row.name}?`}
                           confirmLabel="End the sale"
-                          pendingLabel="Ending the sale"
+                          pendingLabel="Ending sale"
                           cancelLabel="Keep the sale"
                           hidden={{ products: row.slug }}
                           action={endSaleAction}
@@ -111,7 +111,7 @@ export function SalePrices({ sales, now, canPrice }: { sales: readonly SaleRow[]
                           </p>
                         </ConfirmDialog>
                       ) : null}
-                      {row.next ? <ActionButton label="Cancel the scheduled sale" pendingLabel="Cancelling the sale" action={clearSaleDatesAction} hidden={{ products: row.slug }} variant="secondary" /> : null}
+                      {row.next ? <ActionButton label="Cancel the scheduled sale" pendingLabel="Cancelling sale" action={clearSaleDatesAction} hidden={{ products: row.slug }} variant="secondary" /> : null}
                     </span>
                   ),
                 },

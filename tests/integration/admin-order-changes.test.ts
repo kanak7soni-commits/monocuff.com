@@ -6,6 +6,7 @@ import { asBrowser, jar, newBrowser } from './setup'
 import { createOrderAction, findCustomerAction, recordCourierPaymentAction, searchItemsAction } from '@/app/actions/admin/orders'
 import { istDateTimeValue, istDateValue } from '@/lib/admin-orders'
 import { addDays } from '@/lib/dates'
+import { formatINR } from '@/lib/money'
 import { STAFF_DISCOUNT_LABEL } from '@/lib/office-orders'
 import { listActions } from '@/server/admin/audit'
 import { signInStaff } from '@/server/admin/auth'
@@ -200,6 +201,16 @@ describe('New order', () => {
     const [message] = await said(who.mobile, 'order-confirmed')
     expect(message).toContain('A discount of ₹100 has been applied.')
     expect(message).not.toContain('Late delivery')
+    // With nothing left to pay, a cash on delivery order asks for no cash.
+    const free = contact()
+    const given = await createOrder(arjun, input({ lines: [{ variantId: m.id, quantity: 1 }], mobile: free.typed, email: free.email, waiveFees: true, amountOff: String(m.price / 100), discountReason: 'Goodwill', payment: 'cod', expectedTotal: 0 }))
+    if (!given.ok) throw new Error(given.message)
+    expect((await orderOf(given.number!)).total).toBe(0)
+    for (const recipient of [free.mobile, free.email]) {
+      const [confirmed] = await said(recipient, 'order-confirmed')
+      expect(confirmed).toContain('The total is ₹0, with free delivery.')
+      expect(confirmed).not.toContain('in cash')
+    }
     // More off than the items come to is refused beside its field.
     expect(await createOrder(arjun, { ...order, id: randomUUID(), reference: '1', discountReason: 'Goodwill', amountOff: '99999' })).toMatchObject({ ok: false, fieldErrors: { amountOff: expect.stringContaining('Enter that amount or less') } })
   })
@@ -435,6 +446,12 @@ describe('changing the items of an order before it is dispatched', () => {
     expect(await paymentsOf(order.id)).toMatchObject([{ amount: row.total, status: 'created' }])
     expect(await refundsOf(order.id)).toEqual([])
     expect(await stockOf(m.id)).toBe(stock)
+    // On the day of delivery the customer keeps the new total ready.
+    await dispatch(order.number)
+    expect(await addTrackingEvent(await actor('assistant'), { number: order.number, kind: 'out_for_delivery', at: istDateTimeValue(new Date()) })).toMatchObject({ ok: true })
+    const [message] = await said(order.mobile, 'out-for-delivery')
+    expect(message).toContain(`Please keep ${formatINR(row.total)} ready in cash for the courier.`)
+    expect(message).not.toContain(formatINR(order.total))
   })
 
   it('changes a size at the price charged, taking one from stock and returning the other', async () => {

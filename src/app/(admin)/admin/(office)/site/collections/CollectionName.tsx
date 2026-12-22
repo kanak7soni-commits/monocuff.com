@@ -49,7 +49,7 @@ export function CollectionName({ slug, name, inSentence, version, readOnly }: Co
       {failed?.conflict ? <ConflictNotice message={failed.message} /> : <FormAlert form={form} summary />}
       {readOnly ? null : (
         <div className={styles.actions}>
-          <Button type="submit" variant="secondary" loading={form.pending} loadingLabel="Saving the name">
+          <Button type="submit" variant="secondary" loading={form.pending} loadingLabel="Saving name">
             Save name
           </Button>
         </div>

@@ -151,7 +151,7 @@ function PhotographCard({
                   trigger={{ label: 'Remove', variant: 'text', hiddenText: ` ${name}` }}
                   title={`Remove ${name}?`}
                   confirmLabel={`Remove ${name}`}
-                  pendingLabel="Removing the photograph"
+                  pendingLabel="Removing photograph"
                   hidden={{ product: slug, imageId: String(image.id) }}
                   action={removeImageAction}
                 >
@@ -290,7 +290,7 @@ function ImageForm({ slug, image, place, count, colours, onDone }: { slug: strin
       )}
       <Refused form={form} />
       <span className={styles.formButtons}>
-        <Button type="submit" variant="secondary" loading={form.pending} loadingLabel="Saving the changes">
+        <Button type="submit" variant="secondary" loading={form.pending} loadingLabel="Saving changes">
           Save changes
         </Button>
         <Button variant="text" onClick={onDone}>

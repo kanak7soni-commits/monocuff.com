@@ -12,7 +12,7 @@ export function CollectionRemoved({ slug, name, path, version }: { slug: string;
     <ConfirmDialog
       title={`Remove ${name}?`}
       confirmLabel={`Remove ${name}`}
-      pendingLabel="Removing the collection"
+      pendingLabel="Removing collection"
       trigger={{ label: 'Remove collection', variant: 'text' }}
       hidden={{ slug, version: String(version) }}
       action={removeCollectionAction}

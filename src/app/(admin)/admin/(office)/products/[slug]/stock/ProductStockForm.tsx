@@ -119,7 +119,7 @@ export function ProductStockForm({ slug, colours }: ProductStockFormProps) {
       ))}
       <div className={styles.save}>
         <FormAlert form={form} />
-        <Button type="submit" size="lg" loading={form.pending} loadingLabel="Saving the stock">
+        <Button type="submit" size="lg" loading={form.pending} loadingLabel="Saving stock">
           {changed ? `Save ${changed === 1 ? '1 size' : `${changed} sizes`}` : 'Save stock'}
         </Button>
       </div>

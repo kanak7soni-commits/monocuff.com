@@ -131,7 +131,7 @@ export function Duplicate({ what, id, action }: { what: 'page' | 'story'; id: nu
       <p className={styles.note}>Adds a copy as a draft, with its own web address, and opens it. The copy contains the last saved version.</p>
       <ActionButton
         label={`Duplicate ${what}`}
-        pendingLabel={`Duplicating the ${what}`}
+        pendingLabel={`Duplicating ${what}`}
         variant="secondary"
         action={action}
         hidden={{ id: String(id) }}
@@ -161,7 +161,7 @@ export function Unpublish({ href, linkedFrom, hidden, unpublish, children }: Pic
           <ConfirmDialog
             title={`Unpublish ${href}?`}
             confirmLabel="Unpublish page"
-            pendingLabel="Unpublishing the page"
+            pendingLabel="Unpublishing page"
             cancelLabel="Cancel"
             trigger={{ label: 'Unpublish', variant: 'secondary' }}
             hidden={hidden}
@@ -232,7 +232,7 @@ export function TakeOff({ what, href, where, isPublished, linkedFrom, hidden, un
           <ConfirmDialog
             title={`Unpublish ${href}?`}
             confirmLabel={`Unpublish ${what}`}
-            pendingLabel={`Unpublishing the ${what}`}
+            pendingLabel={`Unpublishing ${what}`}
             cancelLabel="Cancel"
             trigger={{ label: `Unpublish`, variant: 'secondary' }}
             hidden={hidden}
@@ -246,7 +246,7 @@ export function TakeOff({ what, href, where, isPublished, linkedFrom, hidden, un
           <ConfirmDialog
             title={`Remove ${href}?`}
             confirmLabel={`Remove ${what}`}
-            pendingLabel={`Removing the ${what}`}
+            pendingLabel={`Removing ${what}`}
             cancelLabel="Cancel"
             trigger={{ label: `Remove ${what}`, variant: 'text' }}
             hidden={hidden}

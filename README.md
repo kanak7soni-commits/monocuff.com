@@ -73,7 +73,7 @@ The staff office ("Stitchford office") is at <http://localhost:3000/admin>. Staf
   | To change | Open |
   |---|---|
   | The home page: photograph, headline, sections and their order | Site, Home page |
-  | The bar at the top of every page, also for certain days only | Site, Announcement |
+  | The announcement above the header, also for certain days only | Site, Announcement |
   | Menus, the footer and social media links | Site, Menus and footer |
   | Collections: introduction, picture, filters, order of the products, products picked by hand | Site, Collections |
   | Help, legal, About and campaign pages; journal stories | Site, Pages; Site, Journal |

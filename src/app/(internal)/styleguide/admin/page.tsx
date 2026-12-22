@@ -102,7 +102,7 @@ export default function AdminStyleguidePage({ searchParams }: { searchParams: Pr
               trigger={{ label: 'Cancel order' }}
               title={`Cancel order ${orderNumberFor(421)}?`}
               confirmLabel={`Cancel order ${orderNumberFor(421)}`}
-              pendingLabel="Cancelling the order"
+              pendingLabel="Cancelling order"
               cancelLabel="Keep the order"
               hidden={{ number: orderNumberFor(421) }}
               fields={[

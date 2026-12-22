@@ -142,7 +142,7 @@ export function StockAdjust({ variantId, stock, toPack, title, waiting, inShop =
         {(field) => <TextInput {...field} name="note" maxLength={300} autoComplete="off" disabled={form.pending} />}
       </Field>
       <FormAlert form={form} />
-      <Button type="submit" variant={variant === 'open' ? 'primary' : 'secondary'} loading={form.pending} loadingLabel="Saving the adjustment" className={styles.save}>
+      <Button type="submit" variant={variant === 'open' ? 'primary' : 'secondary'} loading={form.pending} loadingLabel="Saving adjustment" className={styles.save}>
         Save adjustment<span className="visually-hidden"> to {title}</span>
       </Button>
     </OfficeForm>

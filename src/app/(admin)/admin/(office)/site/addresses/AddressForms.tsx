@@ -39,7 +39,7 @@ export function AddOldAddress({ from: given, linkChoices }: { from: string; link
       </Field>
       <LinkField legend="Page that it opens" addressOnly value={{ label: '', href: to }} onChange={(next) => setTo(next.href)} linkChoices={linkChoices} errors={{ href: form.errors['to.href'] }} name="to" />
       <FormAlert form={form} summary />
-      <Button type="submit" loading={form.pending} loadingLabel="Adding the address">
+      <Button type="submit" loading={form.pending} loadingLabel="Adding address">
         Add address
       </Button>
     </OfficeForm>
@@ -52,7 +52,7 @@ export function RemoveOldAddress({ path, moved }: { path: string; moved: boolean
     <ConfirmDialog
       title={`Remove ${path}?`}
       confirmLabel="Remove address"
-      pendingLabel="Removing the address"
+      pendingLabel="Removing address"
       trigger={{ label: 'Remove', variant: 'text' }}
       hidden={{ path }}
       action={removeOldAddressAction}

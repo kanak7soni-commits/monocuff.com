@@ -79,6 +79,12 @@ describe('an email laid out', () => {
       ['left', 'Delivery address: Ananya Rao, 12 Hill Road, Bandra West, Mumbai, Maharashtra 400050', false],
     ])
     expect(summary).toMatch(/border-top:1px solid #d0d6d2;border-bottom:1px solid #d0d6d2;"><p style="[^"]*font-weight:600;">Order summary<\/p><table role="presentation" width="100%"/)
+    // Only the order's own total is in bold, whatever an item is called.
+    const named = emailHtml({ subject: 'Test', text: 'Order summary\nTotal Comfort Shirt in Sky, size M: ₹999\nTotal, including GST: ₹999', look })
+    expect([...named.matchAll(/<td align="left" style="([^"]*)">(.*?)<\/td>/g)].map(([, style, words]) => [words, style!.includes('font-weight:600;')])).toEqual([
+      ['Total Comfort Shirt in Sky, size M', false],
+      ['Total, including GST', true],
+    ])
     // The words "Order summary" alone are a line like any other.
     expect(emailHtml({ subject: 'Test', text: 'Order summary\n\nA line.', look })).not.toContain('border-bottom:1px solid #d0d6d2;"><p')
   })

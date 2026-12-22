@@ -112,7 +112,7 @@ export function SpreadsheetForm() {
           {plan.stock.length ? <StockChanges rows={plan.stock} /> : null}
           <div className={catalogue.buttons}>
             {changes ? (
-              <Button type="button" loading={pending} loadingLabel="Saving the changes" onClick={() => run(() => applySheetAction(text, plan.key))}>
+              <Button type="button" loading={pending} loadingLabel="Saving changes" onClick={() => run(() => applySheetAction(text, plan.key))}>
                 Make {countLabel(changes, 'change')}
               </Button>
             ) : null}

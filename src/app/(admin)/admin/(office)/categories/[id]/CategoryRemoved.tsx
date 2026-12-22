@@ -12,7 +12,7 @@ export function CategoryRemoved({ id, name, version, path, menus }: { id: number
     <ConfirmDialog
       title={`Remove ${name}?`}
       confirmLabel={`Remove ${name}`}
-      pendingLabel="Removing the category"
+      pendingLabel="Removing category"
       trigger={{ label: 'Remove category', variant: 'text' }}
       hidden={{ id: String(id), version: String(version) }}
       action={removeCategoryAction}

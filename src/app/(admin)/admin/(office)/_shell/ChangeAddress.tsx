@@ -46,7 +46,7 @@ export function ChangeAddress({ kind, id, version, prefix, slug, section, wasPub
     <FormDialog
       title="Change web address"
       confirmLabel="Change address"
-      pendingLabel="Changing the address"
+      pendingLabel="Changing address"
       trigger={{ label: 'Change address', variant: 'text' }}
       hidden={named ? { [kind]: slug, version: String(version) } : { kind, id: String(id), version: String(version) }}
       action={named?.action ?? changeAddressAction}

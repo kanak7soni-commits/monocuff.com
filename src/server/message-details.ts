@@ -4,7 +4,7 @@ import { addressInline, type WrittenAddress } from '@/lib/address'
 import type { CancelReason } from '@/lib/admin-orders'
 import { courierInSentence, usualCourier, withCourier, type ParcelCourier } from '@/lib/courier'
 import { labelInSentence } from '@/lib/discounts'
-import { INVOICE_OPENS, SUMMARY_OPENS } from '@/lib/email-html'
+import { INVOICE_OPENS, SUMMARY_OPENS, SUMMARY_TOTAL } from '@/lib/email-html'
 import { amountInWords, type SellerSnapshot } from '@/lib/invoice'
 import { absoluteUrl } from '@/lib/metadata'
 import { formatINR, type Paise } from '@/lib/money'
@@ -12,7 +12,7 @@ import { STAFF_DISCOUNT_LABEL } from '@/lib/office-orders'
 import { COD_CHECK_NOTE } from '@/lib/pay-methods'
 import { feesPhrase, piecesInSentence } from '@/lib/order-summary'
 import { mobileEnding } from '@/lib/order-status'
-import { courierChargeSentence, limitedItemsSentence, limitedOrderSentence, packingFor, promisedWay, returnCostSentence, returnTerms, sentenceCase, type CourierCharge, type LimitedReturns } from '@/lib/return-terms'
+import { courierChargeSentence, limitedItemsSentence, limitedOrderSentence, packingFor, promisedWay, returnCostSentence, returnTerms, sentenceCase, type CourierCharge, type ItemReturns, type LimitedReturns } from '@/lib/return-terms'
 import type { Details, MessageKindKey } from '@/lib/site/messages'
 import { returnAddress } from '@/lib/site/parcels'
 import { offersWhatsapp, whatsappNumber, type SiteSettings } from '@/lib/site/settings'
@@ -152,8 +152,8 @@ export const signInCode = (code: string): Written => ({ kind: 'sign-in-code', de
 
 /* ───────────────────────── Orders ───────────────────────── */
 
-/** An item of an order, for its summary: "The Oxford Shirt", "Sky", "Size M", at the price it was ordered at. */
-export interface OrderedItem {
+/** An item of an order, for its summary: "The Oxford Shirt", "Sky", "Size M", at the price it was ordered at, and its own return terms. */
+export interface OrderedItem extends ItemReturns {
   name: string
   colourName: string
   sizeLabel: string
@@ -167,7 +167,7 @@ export interface Confirmed {
   /** What was ordered. */
   items: readonly OrderedItem[]
   /** Where it goes; an order handed over at a stall has a state of sale and no address. */
-  address: WrittenAddress & { fullName: string }
+  address: WrittenAddress & { fullName: string; landmark?: string | null }
   express?: boolean
   /** The order's total, its discount and the fees inside it, as stored when it was placed. */
   total: Paise
@@ -188,21 +188,27 @@ export interface Confirmed {
 /** The name a customer reads for a discount, for the middle of a sentence; none for an amount staff took off. */
 const discountName = (label: string): string => (label === STAFF_DISCOUNT_LABEL ? '' : labelInSentence(label))
 
+/** "The Linen Shirt in White, size L (42), quantity 2, not returnable": marked as its order's page marks it, as the message's words on returns refer to it. */
+const itemLine = (item: OrderedItem): string =>
+  [
+    `${item.name} in ${item.colourName}`,
+    `${item.sizeLabel.charAt(0).toLowerCase()}${item.sizeLabel.slice(1)}`,
+    ...(item.quantity > 1 ? [`quantity ${item.quantity}`] : []),
+    ...(item.noReturns ? ['not returnable'] : item.exchangeOnly ? ['exchange only'] : []),
+  ].join(', ')
+
 /** The order as its page sums it up, one line for each amount (src/lib/email-html.ts sets them in a column), then where it goes. */
 function orderSummaryText({ items, discount, deliveryFee, codFee, total, express, address }: Confirmed): string {
-  const amounts: [string, Paise][] = items.map((item) => [
-    `${item.name} in ${item.colourName}, ${item.sizeLabel.charAt(0).toLowerCase()}${item.sizeLabel.slice(1)}${and(item.quantity > 1, `, quantity ${item.quantity}`)}`,
-    item.unitPrice * item.quantity,
-  ])
+  const amounts: [string, Paise][] = items.map((item) => [itemLine(item), item.unitPrice * item.quantity])
   if (items.length > 1) amounts.push(['Subtotal', amounts.reduce((sum, [, amount]) => sum + amount, 0)])
   if (discount) amounts.push([`Discount${and(discountName(discount.label), ` (${discountName(discount.label)})`)}`, -discount.amount])
   amounts.push([express ? 'Express delivery' : 'Delivery', deliveryFee])
   if (codFee) amounts.push(['Cash on delivery fee', codFee])
-  amounts.push(['Total, including GST', total])
+  amounts.push([SUMMARY_TOTAL, total])
   return [
     SUMMARY_OPENS,
     ...amounts.map(([label, amount]) => `${label}: ${amount === 0 ? 'Free' : formatINR(amount)}`),
-    ...(address.line1 ? [`Delivery address: ${address.fullName}, ${addressInline(address)}`] : []),
+    ...(address.line1 ? [`Delivery address: ${address.fullName}, ${addressInline(address)}${and(address.landmark, ` (landmark: ${address.landmark})`)}`] : []),
   ].join('\n')
 }
 
@@ -217,7 +223,7 @@ export function orderConfirmed(s: SiteSettings, input: Confirmed): Written {
     details: {
       ...sending,
       total,
-      totalSentence: input.cashOnDelivery ? `The total is ${total}, ${fees}. Please keep this amount ready in cash for the courier.${input.mayCall ? ` ${COD_CHECK_NOTE}` : ''}` : `The total is ${total}, ${fees}.`,
+      totalSentence: input.cashOnDelivery && input.total > 0 ? `The total is ${total}, ${fees}. Please keep this amount ready in cash for the courier.${input.mayCall ? ` ${COD_CHECK_NOTE}` : ''}` : `The total is ${total}, ${fees}.`,
       discount: discount ? formatINR(discount.amount) : '',
       discountName: discount ? discountName(discount.label) : '',
       orderSummary: orderSummaryText(input),

@@ -142,7 +142,7 @@ export function DraftBar({ form, version, edited, state, drafts, hasDraft = fals
               <ConfirmDialog
                 title="Cancel the schedule?"
                 confirmLabel="Cancel schedule"
-                pendingLabel="Cancelling the schedule"
+                pendingLabel="Cancelling schedule"
                 cancelLabel="Keep schedule"
                 trigger={{ label: 'Cancel schedule', variant: 'text' }}
                 hidden={schedule.cancel.hidden}

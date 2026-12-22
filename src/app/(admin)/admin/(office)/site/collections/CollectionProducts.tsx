@@ -58,7 +58,7 @@ export function CollectionProducts({ slug, name, order, opensWith, soldOutLast, 
       }
       actions={
         canEdit && order.ownOrder ? (
-          <ActionButton label={order.kind === 'sale' ? 'Use largest reduction first' : 'Use newest first'} pendingLabel="Saving the order" action={restoreAutomaticOrderAction} hidden={{ slug }} variant="secondary" />
+          <ActionButton label={order.kind === 'sale' ? 'Use largest reduction first' : 'Use newest first'} pendingLabel="Saving order" action={restoreAutomaticOrderAction} hidden={{ slug }} variant="secondary" />
         ) : undefined
       }
     >

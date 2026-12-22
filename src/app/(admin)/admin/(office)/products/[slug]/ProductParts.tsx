@@ -142,7 +142,7 @@ export function PriceForm({
       {preview && !form.errors.price && !form.errors.salePrice ? <p className={styles.preview}>{preview}</p> : null}
       <Refused form={form} />
       <div>
-        <Button type="submit" variant="secondary" loading={form.pending} loadingLabel="Saving the price">
+        <Button type="submit" variant="secondary" loading={form.pending} loadingLabel="Saving price">
           Save price
         </Button>
       </div>
@@ -394,7 +394,7 @@ export function ColourForm({
       ) : null}
       <Refused form={form} />
       <span className={styles.formButtons}>
-        <Button type="submit" variant="secondary" loading={form.pending} loadingLabel={colour ? 'Saving the colour' : 'Adding the colour'}>
+        <Button type="submit" variant="secondary" loading={form.pending} loadingLabel={colour ? 'Saving colour' : 'Adding colour'}>
           {colour ? 'Save colour' : 'Add colour'}
         </Button>
         {onDone && colour ? (
@@ -488,7 +488,7 @@ export function SizeForm({ slug, from, colours = [], onDone }: { slug: string; f
       ) : null}
       <FormAlert form={form} />
       <span className={styles.formButtons}>
-        <Button type="submit" variant="secondary" loading={form.pending} loadingLabel={from ? 'Saving the size' : 'Adding the size'}>
+        <Button type="submit" variant="secondary" loading={form.pending} loadingLabel={from ? 'Saving size' : 'Adding size'}>
           {from ? 'Save size' : 'Add size'}
         </Button>
         {from && onDone ? (
@@ -544,7 +544,7 @@ export function SkuForm({ slug, variantId, sku, title }: { slug: string; variant
         )}
       </Field>
       <span className={styles.skuButtons}>
-        <Button type="submit" variant="text" loading={form.pending} loadingLabel="Saving the SKU" className={styles.skuSave}>
+        <Button type="submit" variant="text" loading={form.pending} loadingLabel="Saving" className={styles.skuSave}>
           Save<span className="visually-hidden"> the SKU of {title}</span>
         </Button>
         <Button variant="text" onClick={() => setEditing(false)} className={styles.skuSave}>

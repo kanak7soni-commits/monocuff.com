@@ -277,8 +277,8 @@ function SaleDates({ product, now, mayPrice }: { product: OfficeProduct; now: Da
       ) : null}
       {mayPrice ? (
         <div className={styles.saleDates}>
-          {nextSale ? <ActionButton label="Cancel the scheduled sale" pendingLabel="Cancelling the sale" action={clearSaleDatesAction} hidden={{ products: product.slug }} variant="secondary" /> : null}
-          {saleEndsAt ? <ActionButton label="Remove the end date" pendingLabel="Removing the end date" action={clearSaleDatesAction} hidden={{ products: product.slug }} variant="secondary" /> : null}
+          {nextSale ? <ActionButton label="Cancel the scheduled sale" pendingLabel="Cancelling sale" action={clearSaleDatesAction} hidden={{ products: product.slug }} variant="secondary" /> : null}
+          {saleEndsAt ? <ActionButton label="Remove the end date" pendingLabel="Removing end date" action={clearSaleDatesAction} hidden={{ products: product.slug }} variant="secondary" /> : null}
           {product.price ? <Link href={`/admin/products/sale?products=${product.slug}`}>Set a sale with dates</Link> : null}
         </div>
       ) : null}

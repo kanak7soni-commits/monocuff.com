@@ -23,7 +23,7 @@ import { doesNotFitSentence, limitedItemsSentence, limitedOrderSentence, limited
 import { cardImageSizes, lowStockOf, stockLine, type LowStock } from '@/lib/product-display'
 import { signInHref } from '@/lib/sign-in'
 import { isOrderNumber } from '@/lib/ids'
-import { awaitsConfirming, customerHasInvoice, OFFICE_PROVIDER, paidOnDelivery } from '@/lib/office-orders'
+import { awaitsConfirming, cashToCollect, customerHasInvoice, OFFICE_PROVIDER, paidOnDelivery } from '@/lib/office-orders'
 import { orderReturnTerms } from '@/lib/invoice'
 import { shopRules } from '@/lib/shop-rules'
 import { updatesPhrase } from '@/lib/updates'
@@ -168,7 +168,9 @@ async function Confirmation({ order }: { order: OrderView }) {
   if (paid?.providerRef) paymentLines.push(`Payment reference ${paid.providerRef}`)
   if (order.gstin) paymentLines.push(`Business invoice for GSTIN ${order.gstin}`)
 
-  const cash = formatINR(order.total)
+  // What to keep ready for the courier: nothing when the order is paid, or a discount covers it all.
+  const due = cashToCollect(order)
+  const cash = due ? formatINR(due) : null
   const phoneNumber = <span className="num">{mobile}</span>
   // The shop's delivery code goes to the mobile number alone, and by email while no message reaches that.
   const codeTo = toMobile ? phoneNumber : email
@@ -202,7 +204,7 @@ async function Confirmation({ order }: { order: OrderView }) {
       codeKind === 'none' || (codeKind === 'shop' && !codeTo)
         ? {
             title: 'Receive your parcel',
-            body: isCod ? `Please keep ${cash} ready in cash for the courier.` : <>The courier may call {phoneNumber} on the day of delivery.</>,
+            body: cash ? `Please keep ${cash} ready in cash for the courier.` : <>The courier may call {phoneNumber} on the day of delivery.</>,
           }
         : {
             title: 'Share the delivery code with the courier',
@@ -210,17 +212,17 @@ async function Confirmation({ order }: { order: OrderView }) {
               codeKind === 'courier' ? (
                 <>
                   The courier may send a delivery code to {phoneNumber}. Please share it only when your parcel arrives
-                  {isCod ? `, and pay ${cash} in cash` : ''}.
+                  {cash ? `, and pay ${cash} in cash` : ''}.
                 </>
               ) : parcel ? (
                 <>
                   We have sent a delivery code to {codeTo}. Please share it with the courier only when your parcel arrives
-                  {isCod ? `, and pay ${cash} in cash` : ''}.
+                  {cash ? `, and pay ${cash} in cash` : ''}.
                 </>
               ) : (
                 <>
                   We will send a delivery code to {codeTo} when your order is dispatched. Please share it with the courier
-                  {isCod ? ` and pay ${cash} in cash` : ''} to receive your parcel.
+                  {cash ? ` and pay ${cash} in cash` : ''} to receive your parcel.
                 </>
               ),
           },

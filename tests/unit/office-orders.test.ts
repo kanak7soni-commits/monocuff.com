@@ -3,7 +3,7 @@ import { addressInline } from '@/lib/address'
 import type { Discount } from '@/lib/discounts'
 import type { GstRule } from '@/lib/gst'
 import { newOrderFigures, pastLimits, type NewOrderChoices, type NewOrderLine } from '@/lib/new-order'
-import { collectedPhrase, handedOverAtStall, paidOnDelivery, returnsThroughCare, STAFF_DISCOUNT_LABEL } from '@/lib/office-orders'
+import { cashToCollect, collectedPhrase, handedOverAtStall, paidOnDelivery, returnsThroughCare, STAFF_DISCOUNT_LABEL } from '@/lib/office-orders'
 import { billingShown, detailsSeen, itemSeen, itemsSeen, lineLess, lineOf, orderFigures } from '@/lib/order-changes'
 import { deliveryHeadline, statusSentence, timelineFor } from '@/lib/order-status'
 import { attemptLabel, BACK_LABEL, COMING_BACK_LABEL, currentScans, dateToPutBack, deliveryStays, LOST_LABEL, removableScan, stateAfter } from '@/lib/parcels'
@@ -22,6 +22,20 @@ const shirt = (variantId: number, unitPrice: number, quantity = 1): NewOrderLine
 const choices = (over: Partial<NewOrderChoices> = {}): NewOrderChoices => ({ source: 'phone', delivery: 'standard', handedOver: false, waiveFees: false, payment: 'cod', amountOff: null, ...over })
 const shop = (offers: Discount[] = []) => ({ rules, offers, remote: false, stateCode: '29', now })
 const twoFor1799: Discount = { id: 7, kind: 'offer', code: null, rule: { type: 'bundle', quantity: 2, price: 179_900 }, goods: 'shirts', minimumGoods: 0, firstOrderOnly: false, onlineOnly: false, categoryIds: [], productIds: null, includesSale: true, startsAt: null, endsAt: null }
+
+describe('the cash a courier collects', () => {
+  it('is the total of a cash on delivery order until it is delivered, and nothing for any other order', () => {
+    const order = { paymentMethod: 'cod', status: 'out_for_delivery', total: 114_900 } as const
+    expect(cashToCollect(order)).toBe(114_900)
+    expect(cashToCollect({ ...order, status: 'confirmed' })).toBe(114_900)
+    expect(cashToCollect({ ...order, status: 'delivered' })).toBeNull()
+    // A discount that covers it all leaves nothing to keep ready.
+    expect(cashToCollect({ ...order, total: 0 })).toBeNull()
+    for (const paymentMethod of ['card', 'upi', 'netbanking', 'bank', 'cash'] as const) expect(cashToCollect({ ...order, paymentMethod }), paymentMethod).toBeNull()
+    // A replacement is sent free of charge and has no way of payment.
+    expect(cashToCollect({ ...order, paymentMethod: null })).toBeNull()
+  })
+})
 
 describe('an order taken in the office', () => {
   it('adds up as checkout does: the goods, both fees and the GST by the state it goes to', () => {

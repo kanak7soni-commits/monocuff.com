@@ -179,6 +179,20 @@ describe('a text with its details', () => {
     expect(compose('Look for {{item}}.', { item: 'the Oxford Shirt, size M,' })).toBe('Look for the Oxford Shirt, size M.')
   })
 
+  it('sets the order summary and the invoice in a paragraph of their own, wherever a text puts them', () => {
+    const orderSummary = 'Order summary\nThe Oxford Shirt in Sky, size M: ₹999\nTotal, including GST: ₹999'
+    const alone = `Thank you.\n\n${orderSummary}\n\nWe will be in touch.`
+    for (const text of ['Thank you.\n\n{{orderSummary}}\n\nWe will be in touch.', 'Thank you.\n{{orderSummary}}\nWe will be in touch.', 'Thank you. {{orderSummary}}. We will be in touch.', 'Thank you.\n\n\n{{ orderSummary }}\nWe will be in touch.'])
+      expect(compose(text, { orderSummary }), text).toBe(alone)
+    expect(compose('Your order:\n{{orderSummary}}', { orderSummary })).toBe(`Your order:\n\n${orderSummary}`)
+    expect(compose('{{orderSummary}}', { orderSummary })).toBe(orderSummary)
+    // The invoice too; one that does not apply leaves no gap behind.
+    expect(compose('Your invoice is below. {{invoice}}', { invoice: 'GST tax invoice SF/2026-27/0418\nTotal ₹999.00' })).toBe('Your invoice is below.\n\nGST tax invoice SF/2026-27/0418\nTotal ₹999.00')
+    expect(compose('Your order is on its way.\n\n{{invoice}}\n\nThank you.', { invoice: '' })).toBe('Your order is on its way.\n\nThank you.')
+    // A detail of one line keeps its place in the sentence.
+    expect(compose('Your order {{orderNumber}} is confirmed.', order)).toBe('Your order SF-0419 is confirmed.')
+  })
+
   it('never reads what a detail says as words of the text', () => {
     const words = 'The parcel was open (twice).\n\n\n{{orderNumber}} {{answer}} $& $1'
     expect(compose('Your complaint:\n{{complaint}}', { ...order, complaint: words })).toBe(`Your complaint:\n${words}`)

@@ -7,7 +7,8 @@ import { CHANNEL_LABELS, templateLabel } from '@/lib/admin-messages'
 import { variantTitle } from '@/lib/admin-products'
 import { formatFullDate, formatTime } from '@/lib/dates'
 import { formatINR } from '@/lib/money'
-import { PAY_METHOD_LABELS } from '@/lib/pay-methods'
+import { isReplacement } from '@/lib/office-orders'
+import { paymentChoice } from '@/lib/order-summary'
 import { maskedAccount } from '@/lib/refunds'
 import { formatMobile } from '../auth'
 import { complaintsOf, customerPerson, messagesOf } from '../customer-data'
@@ -95,7 +96,7 @@ export async function customerFile(id: string, now: Date = new Date()): Promise<
           .join('\n'),
         `${addressText(o.shippingAddress)}\n${o.email}${o.deliveryInstructions ? `\nInstructions: ${o.deliveryInstructions}` : ''}`,
         [o.billingAddress ? addressText(o.billingAddress) : 'Same as delivery', o.gstin].filter(Boolean).join('\n'),
-        `${formatINR(o.total)}, ${PAY_METHOD_LABELS[o.paymentMethod as keyof typeof PAY_METHOD_LABELS] ?? o.paymentMethod}`,
+        isReplacement(o) ? 'Free of charge' : `${formatINR(o.total)}${o.paymentMethod ? `, ${paymentChoice(o.paymentMethod)}` : ''}`,
         statusChip('order', o.status).label,
       ]),
       empty: 'None.',

@@ -767,7 +767,7 @@ export function LoadMore({ shown, total, gridId }: LoadMoreProps) {
             variant="secondary"
             className={styles.loadMoreButton}
             loading={pending && loadingFrom != null}
-            loadingLabel="Loading more items"
+            loadingLabel="Loading more"
             onClick={() => {
               setLoadingFrom(shown)
               go(next, { replace: true })

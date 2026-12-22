@@ -12,7 +12,7 @@ export function FabricRemoved({ id, name, slug, version }: { id: number; name: s
     <ConfirmDialog
       title={`Remove ${name}?`}
       confirmLabel={`Remove ${name}`}
-      pendingLabel="Removing the fabric"
+      pendingLabel="Removing fabric"
       trigger={{ label: 'Remove fabric', variant: 'text' }}
       hidden={{ id: String(id), version: String(version) }}
       action={removeFabricAction}

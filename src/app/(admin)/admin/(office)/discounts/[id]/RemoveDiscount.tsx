@@ -12,7 +12,7 @@ export function RemoveDiscount({ id, name, version }: { id: number; name: string
     <ConfirmDialog
       title={`Remove ${name}?`}
       confirmLabel={`Remove ${name}`}
-      pendingLabel="Removing the discount"
+      pendingLabel="Removing discount"
       trigger={{ label: 'Remove discount', variant: 'text' }}
       hidden={{ id: String(id), version: String(version) }}
       action={removeDiscountAction}

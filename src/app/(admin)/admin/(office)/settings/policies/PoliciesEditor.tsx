@@ -145,7 +145,7 @@ export function PoliciesEditor(props: PoliciesEditorProps) {
           name="returnFee"
           label="Return fee"
           kind="rupees"
-          hint="Taken from the refund, up to ₹1,000. Enter ₹0 for no fee. The fee never applies to exchanges, or to returns of faulty, incorrect or late items."
+          hint="Deducted from the refund, up to ₹1,000. Enter ₹0 for no fee. The fee never applies to exchanges, or to returns of faulty, incorrect or late items."
         />
         <SettingField
           name="packing"

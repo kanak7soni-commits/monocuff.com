@@ -20,7 +20,7 @@ export function FabricVisibility({ fabric, waits, compact = false }: FabricVisib
     <ConfirmDialog
       title={`${verb} ${name} ${place}?`}
       confirmLabel={`${verb} ${name}`}
-      pendingLabel={hidden ? 'Showing the fabric' : 'Hiding the fabric'}
+      pendingLabel={hidden ? 'Showing fabric' : 'Hiding fabric'}
       trigger={{ label: compact ? verb : `${verb} ${place}`, variant: 'secondary', hiddenText: compact ? ` ${name} ${place}` : undefined }}
       hidden={{ id: String(id), hidden: String(!hidden) }}
       action={setFabricHiddenAction}

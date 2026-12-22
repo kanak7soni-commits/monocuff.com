@@ -61,7 +61,7 @@ export function PickedProducts({ slug, name, products, opensWith, soldOutLast, c
         <FormAlert form={form} summary />
         {canEdit ? (
           <div className={styles.actions}>
-            <Button type="submit" variant="secondary" loading={form.pending} loadingLabel="Saving the products">
+            <Button type="submit" variant="secondary" loading={form.pending} loadingLabel="Saving products">
               Save products
             </Button>
             {dirty ? <span className={styles.muted}>Unsaved changes.</span> : null}

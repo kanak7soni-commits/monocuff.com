@@ -74,7 +74,7 @@ export function AddOrder({ quiet = false }: { quiet?: boolean }) {
               />
             )}
           </Field>
-          <Button type="submit" variant="secondary" loading={pending} loadingLabel="Adding the order">
+          <Button type="submit" variant="secondary" loading={pending} loadingLabel="Adding order">
             Add order
           </Button>
         </form>

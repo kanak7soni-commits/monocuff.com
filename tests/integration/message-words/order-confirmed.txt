@@ -69,6 +69,55 @@ Stitchford customer care
 
 Thank you, Ananya. Your Stitchford order SF-0418 is confirmed and will arrive on Thursday 29 October. The total is ₹2,946, including ₹149 for delivery. We will send your tracking number as soon as Delhivery collects your parcel.
 
+════ order confirmed, items with their own return terms
+
+── order-confirmed, email to ananya.rao@gmail.com
+Subject: Your order SF-0418 is confirmed
+
+Thank you, Ananya. Your Stitchford order SF-0418 is confirmed and will arrive on Thursday 29 October. The total is ₹4,395, with free delivery. We will send your tracking number as soon as Delhivery collects your parcel.
+
+Order summary
+The Oxford Shirt in Sky, size M, quantity 2: ₹1,598
+The Linen Shirt in White, size 3XL (50), not returnable: ₹1,199
+The Oxford Shirt in White, size M, quantity 2, exchange only: ₹1,598
+Subtotal: ₹4,395
+Delivery: Free
+Total, including GST: ₹4,395
+Delivery address: Ananya Rao, Flat 402, Sea Breeze Apartments, Turner Road, Bandra West, Mumbai, Maharashtra 400050
+
+If an item does not fit, you can exchange it for another size or return it within 15 days of delivery. Both are free, with doorstep pickup. Items marked as not returnable in your order details are accepted for return only if they are faulty, delivered late or not what you ordered. Items marked as exchange only in your order details can be refunded only if they are faulty, delivered late or not what you ordered.
+
+If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
+
+Stitchford customer care
+
+── order-confirmed, sms to +919820041873
+
+Thank you, Ananya. Your Stitchford order SF-0418 is confirmed and will arrive on Thursday 29 October. The total is ₹4,395, with free delivery. We will send your tracking number as soon as Delhivery collects your parcel.
+
+════ order confirmed, an address with a landmark
+
+── order-confirmed, email to ananya.rao@gmail.com
+Subject: Your order SF-0418 is confirmed
+
+Thank you, Ananya. Your Stitchford order SF-0418 is confirmed and will arrive on Thursday 29 October. The total is ₹1,598, with free delivery. We will send your tracking number as soon as Delhivery collects your parcel.
+
+Order summary
+The Oxford Shirt in Sky, size M, quantity 2: ₹1,598
+Delivery: Free
+Total, including GST: ₹1,598
+Delivery address: Ananya Rao, Flat 402, Sea Breeze Apartments, Turner Road, Bandra West, Mumbai, Maharashtra 400050 (landmark: opposite the post office)
+
+If an item does not fit, you can exchange it for another size or return it within 15 days of delivery. Both are free, with doorstep pickup.
+
+If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
+
+Stitchford customer care
+
+── order-confirmed, sms to +919820041873
+
+Thank you, Ananya. Your Stitchford order SF-0418 is confirmed and will arrive on Thursday 29 October. The total is ₹1,598, with free delivery. We will send your tracking number as soon as Delhivery collects your parcel.
+
 ════ order confirmed, updates on WhatsApp
 
 ── order-confirmed, email to ananya.rao@gmail.com
@@ -354,6 +403,30 @@ Stitchford customer care
 ── order-confirmed, sms to +919820041873
 
 Thank you, Ananya. Your Stitchford order SF-0418 is confirmed and will arrive on Thursday 29 October. The total is ₹1,598, with free delivery. Please keep this amount ready in cash for the courier. We may call you to confirm the order before it is dispatched. We will send your tracking number as soon as Delhivery collects your parcel.
+
+════ order confirmed, cash on delivery with nothing to pay
+
+── order-confirmed, email to ananya.rao@gmail.com
+Subject: Your order SF-0418 is confirmed
+
+Thank you, Ananya. Your Stitchford order SF-0418 is confirmed and will arrive on Thursday 29 October. The total is ₹0, with free delivery. We will send your tracking number as soon as Delhivery collects your parcel.
+
+Order summary
+The Oxford Shirt in Sky, size M, quantity 2: ₹1,598
+Discount: −₹1,598
+Delivery: Free
+Total, including GST: Free
+Delivery address: Ananya Rao, Flat 402, Sea Breeze Apartments, Turner Road, Bandra West, Mumbai, Maharashtra 400050
+
+If an item does not fit, you can exchange it for another size or return it within 15 days of delivery. Both are free, with doorstep pickup.
+
+If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
+
+Stitchford customer care
+
+── order-confirmed, sms to +919820041873
+
+Thank you, Ananya. Your Stitchford order SF-0418 is confirmed and will arrive on Thursday 29 October. The total is ₹0, with free delivery. A discount of ₹1,598 has been applied. We will send your tracking number as soon as Delhivery collects your parcel.
 
 ════ order confirmed, cash on delivery with a discount
 

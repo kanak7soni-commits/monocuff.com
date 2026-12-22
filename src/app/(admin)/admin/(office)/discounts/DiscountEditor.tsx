@@ -319,7 +319,7 @@ export function DiscountEditor({ id, value: stored, version, options, chosen = [
         {failed?.conflict ? <ConflictNotice message={failed.message} /> : <FormAlert form={form} summary />}
         {adding ? (
           <div className={styles.actions}>
-            <Button type="submit" loading={form.pending} loadingLabel="Adding the discount">
+            <Button type="submit" loading={form.pending} loadingLabel="Adding discount">
               Add discount
             </Button>
           </div>

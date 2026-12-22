@@ -3,7 +3,7 @@ import 'server-only'
 import { countLabel } from '@/lib/admin-format'
 import { refused, type AdminResult } from '@/lib/admin-result'
 import { OWN_DELIVERY } from '@/lib/courier'
-import { MOST_AT_ONCE } from '@/lib/office-orders'
+import { cashToCollect, MOST_AT_ONCE } from '@/lib/office-orders'
 import type { Paise } from '@/lib/money'
 import { customersTold, isReached } from '@/lib/updates'
 import { customerReach } from '../customer-reach'
@@ -62,7 +62,7 @@ export async function ordersToDispatch(numbers?: readonly string[]): Promise<Ord
     city: o.city,
     items: o.items,
     express: o.deliveryMethod === 'express',
-    collect: o.paymentMethod === 'cod' && o.total > 0 ? o.total : null,
+    collect: cashToCollect(o),
     estimatedDelivery: o.estimatedDelivery,
     reached: isReached(customerReach(o, settings)),
   }))

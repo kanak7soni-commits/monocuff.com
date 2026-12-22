@@ -33,6 +33,8 @@ export interface DetailDefinition {
   joins?: true
   /** Written with a small letter within a sentence and a capital at the start of one: "the Oxford Shirt". */
   phrase?: true
+  /** Lines that belong together: always a paragraph of their own, wherever a text puts them, so that an email can set them in columns. */
+  apart?: true
 }
 
 /** The store's own details, for any message, the closing words and the line at the foot of every email. */
@@ -60,14 +62,14 @@ const MESSAGE_DETAILS = {
   usualCourier: { label: 'Your usual courier', phrase: true },
   total: { label: 'Order total' },
   totalSentence: { label: 'The total, or the cash to keep ready', sentence: true },
-  orderSummary: { label: 'Order summary, with the delivery address', textOnly: true },
+  orderSummary: { label: 'Order summary, with the delivery address', textOnly: true, apart: true },
   discount: { label: 'Discount amount' },
   discountName: { label: 'Discount name' },
   paidBy: { label: 'How it was paid', joins: true },
   howToReturn: { label: 'How to return or exchange an item', sentence: true },
   returnRequestSentence: { label: 'Where to request a return', sentence: true },
   invoiceSentence: { label: 'Introduction to the GST invoice', sentence: true },
-  invoice: { label: 'GST invoice', textOnly: true },
+  invoice: { label: 'GST invoice', textOnly: true, apart: true },
   changes: { label: 'What has changed', sentence: true },
   newTotalSentence: { label: 'New total and any refund', sentence: true },
   cancelReason: { label: 'Reason for the cancellation', joins: true },
@@ -823,6 +825,8 @@ export function wordsProblem(text: string, allowed: readonly DetailName[], keep:
 
 /** The words in brackets of a sentence, which are left out on their own. */
 const IN_BRACKETS = /\s*\([^()]*\)/g
+/** The order summary and the invoice, with the line break and the full stop beside them. */
+const APART = new RegExp(`[^\\S\\n]*\\n?\\{\\{(${Object.keys(DETAILS).filter((name) => DETAILS[name]!.apart).join('|')})\\}\\}[.।]?[^\\S\\n]*\\n?`, 'g')
 
 /**
  * What stops a text of a message from being saved: a problem of its details (`wordsProblem`), or words that
@@ -925,7 +929,7 @@ export function compose(text: string, details: Details, keep: readonly DetailNam
       const kept = sentencesOf(written).map(sentence).join('').trim()
       return written.trim() && !kept ? [] : [kept]
     })
-  return filled(lines.join('\n').replace(/\n{3,}/g, '\n\n').trim(), value)
+  return filled(lines.join('\n').replace(APART, '\n\n{{$1}}\n\n').replace(/\n{3,}/g, '\n\n').trim(), value)
 }
 
 /**

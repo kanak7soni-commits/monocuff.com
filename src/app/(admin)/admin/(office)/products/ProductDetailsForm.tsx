@@ -403,10 +403,10 @@ export function ProductDetailsForm({ initial, options, slug: currentSlug, versio
             </Notice>
           ) : null}
           <div className={styles.submitButtons}>
-            <Button type="submit" size="lg" loading={form.pending} loadingLabel="Saving the changes">
+            <Button type="submit" size="lg" loading={form.pending} loadingLabel="Saving changes">
               Save changes
             </Button>
-            <Button type="button" variant="secondary" size="lg" loading={preview.pending} loadingLabel="Opening the preview" onClick={() => void previewChanges()}>
+            <Button type="button" variant="secondary" size="lg" loading={preview.pending} loadingLabel="Opening preview" onClick={() => void previewChanges()}>
               Preview changes<span className="visually-hidden"> (opens in a new tab)</span>
             </Button>
           </div>
