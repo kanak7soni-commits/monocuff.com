@@ -145,6 +145,10 @@ export function ReturnRequest(props: ReturnRequestProps) {
   // reason puts the fault with us (damaged, not as described, the wrong item): then they are refunded too.
   const feesNote = returnFeesNote(props.fees, refunds.map((r) => r.choice.reason))
   const exchanges = rows.filter((r) => r.choice.resolution === 'exchange')
+  // "size M of the Oxford Shirt and size L of the Poplin Shirt"; "the new size" until every size is chosen.
+  const newSizes = exchanges.every((r) => r.choice.exchangeSize) ? exchanges.map((r) => ({ size: sizeName(r.line, r.choice.exchangeSize), of: r.line.shortName })) : null
+  const anySize = exchanges.length > 1 ? 'new sizes' : 'new size'
+  const exchangeItems = newSizes ? newSizes.map((n) => `size ${n.size}${newSizes.length > 1 ? ` of the ${n.of}` : ''}`).join(' and ') : `the ${anySize}`
   const refundTotal = refunds.reduce((t, r) => t + r.line.unitPrice * r.choice.quantity, 0)
   const pickupLabel = done?.pickup ?? pickupDates.find((d) => d.value === pickup)?.label ?? ''
   const allExchange = rows.length > 0 && exchanges.length === rows.length
@@ -527,14 +531,7 @@ export function ReturnRequest(props: ReturnRequestProps) {
           </h2>
           {allExchange ? (
             <p className={styles.panel}>
-              The courier will deliver{' '}
-              {exchanges.map((r, i) => (
-                <span key={r.line.orderLineId}>
-                  {i > 0 ? ' and ' : ''}size {sizeName(r.line, r.choice.exchangeSize)}
-                  {exchanges.length > 1 ? ` of the ${r.line.shortName}` : ''}
-                </span>
-              ))}{' '}
-              when collecting {exchanges.length > 1 ? 'the original items' : pieces}, free of charge. If the new size does not fit, please call or message customer care within {props.returnDays} days of the first delivery, and we will arrange its return.
+              {`The courier will deliver ${exchangeItems} when collecting ${exchanges.length > 1 ? 'the original items' : pieces}, free of charge. If the new size does not fit, please call or message customer care within ${props.returnDays} days of the first delivery, and we will arrange its return.`}
             </p>
           ) : (
             <div className={styles.panel}>
@@ -612,7 +609,7 @@ export function ReturnRequest(props: ReturnRequestProps) {
           {rows.length ? (
             <p className={styles.totalNote}>
               {allExchange
-                ? `${exchanges.map((r) => `Size ${sizeName(r.line, r.choice.exchangeSize)}`).join(' and ')}, delivered when the courier collects ${pieces}.`
+                ? `${newSizes ? newSizes.map((n) => `Size ${n.size}`).join(' and ') : `The ${anySize}`}, delivered when the courier collects ${pieces}.`
                 : `To ${refund.destination}, ${refund.timing}.${exchanges.length ? ' Exchanges are free.' : ''}`}
             </p>
           ) : null}

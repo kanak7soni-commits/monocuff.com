@@ -181,8 +181,9 @@ describe('categories', () => {
     expect(errorsOf(taken).slug).toBe('There is already a category at /men/linen-shirts.')
     const badForm = await as('manager', () => addCategoryAction(null, form({ side: 'men', name: 'Resort shirts', slug: 'resort shirts!', description: '', shown: 'on' })))
     expect(errorsOf(badForm).slug).toMatch(/^Use lower-case letters/)
-    const amount = await as('manager', () => addCategoryAction(null, form({ side: 'men', name: 'Under ₹1,000', slug: 'under-a-thousand', description: '', shown: 'on' })))
-    expect(errorsOf(amount).name).toBeTruthy()
+    // An amount may be written in any words (src/ui/Typeset); a curly bracket may not.
+    const bracket = await as('manager', () => addCategoryAction(null, form({ side: 'men', name: 'Under {price}', slug: 'under-a-thousand', description: '', shown: 'on' })))
+    expect(errorsOf(bracket).name).toBeTruthy()
     expect(await category('men', 'under-a-thousand')).toBeNull()
 
     const added = await as('manager', () =>
