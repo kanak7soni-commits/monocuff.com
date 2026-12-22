@@ -21,7 +21,7 @@ import { messageProblems, messageSettingsSchema } from './messages'
 import { SETTINGS_SCHEMAS, type SettingsGroup } from './settings'
 import { sizeChartsSchema } from './size-charts'
 
-/** Who may edit: managers and owners (the site's words; the Policies and Shop status screens), or owners only (src/server/admin/permissions.ts). */
+/** Who may edit: managers and owners (the site's words; the Policies, Delivery and Shop status screens), or owners only (src/server/admin/permissions.ts). */
 export type EditPermission = 'content.edit' | 'settings.policies' | 'settings.edit'
 
 export interface DocumentDefinition<Schema extends z.ZodTypeAny = z.ZodTypeAny> {
@@ -90,7 +90,8 @@ export const DOCUMENTS = {
     label: 'Delivery settings',
     changes: 'Working days and holidays, delivery times and areas, PIN codes, couriers and the delivery code.',
     shopHref: '/help/delivery',
-    edit: 'settings.edit',
+    // Whoever sets the delivery fees and closes the shop sets the couriers and the holidays too.
+    edit: 'settings.policies',
     officeHref: '/admin/settings/delivery',
   }),
   'settings.status': settings('status', {

@@ -1,0 +1,48 @@
+import { readdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { createElement } from 'react'
+import { renderToStaticMarkup, renderToString } from 'react-dom/server'
+import { describe, expect, it } from 'vitest'
+import { OfficeForm, WhenReady } from '@/ui/admin/OfficeForm'
+
+/** Every component of the office, comments left out. */
+const files = ['src/app/(admin)', 'src/ui/admin'].flatMap((root) =>
+  readdirSync(root, { recursive: true, encoding: 'utf8' })
+    .filter((name) => name.endsWith('.tsx'))
+    .map((name) => ({ file: join(root, name), code: readFileSync(join(root, name), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '') })),
+)
+
+/** The opening tags of a component or element, with their attributes. */
+function tags(code: string, name: string): string[] {
+  return [...code.matchAll(new RegExp(`<${name}\\b`, 'g'))].map(({ index }) => {
+    let depth = 0
+    for (let at = index; at < code.length; at += 1) {
+      if (code[at] === '{') depth += 1
+      else if (code[at] === '}') depth -= 1
+      else if (code[at] === '>' && depth === 0) return code.slice(index, at + 1)
+    }
+    return code.slice(index)
+  })
+}
+
+describe('a field typed into before the page is ready', () => {
+  it('cannot be: the HTML the server sends holds the form still', () => {
+    const field = createElement('input', { name: 'sundays', defaultValue: 'Closed' })
+    const html = renderToString(createElement(OfficeForm, { className: 'form' }, field))
+    expect(html).toMatch(/^<form inert="" class="form [^"]*waiting[^"]*">/)
+    expect(renderToStaticMarkup(createElement(WhenReady, null, field))).toMatch(/^<div inert="" class="[^"]*">/)
+  })
+
+  it('holds for every form of the office that React handles', () => {
+    expect(files.length).toBeGreaterThan(150)
+    expect(files.flatMap(({ code }) => tags(code, 'OfficeForm')).length).toBeGreaterThan(35)
+    // Find a setting's own field is in a dialog, which only a page that is ready opens; its button is a link to Settings until then.
+    const plain = files.filter(({ file }) => !/OfficeForm|FindSetting/.test(file)).flatMap(({ file, code }) => tags(code, 'form').filter((tag) => tag.includes('onSubmit')).map(() => file))
+    expect(plain, 'use OfficeForm (src/ui/admin/OfficeForm)').toEqual([])
+  })
+
+  it('holds for the ticks and files that stand outside a form', () => {
+    const outside = ['src/ui/admin/OrderTicks/index.tsx', 'src/ui/admin/CourierPaymentForm/index.tsx', 'src/ui/admin/DraftBar/index.tsx', 'BulkActions.tsx', 'SpreadsheetForm.tsx']
+    for (const name of outside) expect(files.find(({ file }) => file.endsWith(name))?.code, name).toContain('<WhenReady>')
+  })
+})

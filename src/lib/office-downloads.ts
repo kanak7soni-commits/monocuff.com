@@ -1,5 +1,5 @@
 /**
- * The spreadsheets the office downloads: orders, returns, and a month's GST. Amounts are in rupees
+ * The spreadsheets the office downloads: orders, returns, sales figures, and a month's GST. Amounts are in rupees
  * without a sign, so a spreadsheet adds them up; dates are the day in India. Pure, and safe to open
  * (csvCell in admin-newsletter.ts keeps a cell that looks like a formula as text).
  */
@@ -8,6 +8,7 @@ import { csvFile } from './admin-newsletter'
 import { istDateTimeValue, istDateValue } from './admin-orders'
 import { formatFullDate } from './dates'
 import type { Paise } from './money'
+import type { DatedTally, ProductSales } from './sales-figures'
 import { stateByCode } from './states'
 
 /** ₹1,149 as "1149.00": a number to a spreadsheet. */
@@ -104,6 +105,26 @@ export function returnsCsv(rows: readonly ReturnCells[]): string {
         rupeesCell(i.paid), r.pickupDate, index === 0 ? rupeesCell(r.refundAmount) : '', index === 0 ? time(r.refundedAt) : '',
       ]),
     ),
+  ])
+}
+
+/* ───────────────────────── Sales figures ───────────────────────── */
+
+/** What was sold, a row for each size, in the order of the screen: most sold first. */
+export function salesByProductCsv(products: readonly ProductSales[]): string {
+  return csvFile([
+    ['Product', 'Colour', 'Size', 'SKU', 'Sold', 'Returned', 'Amount', 'Stock now'],
+    ...products.flatMap((product) => product.colours.flatMap((colour) => colour.sizes.map((size) => [product.name, colour.name, size.size, size.sku, size.sold, size.returned, rupeesCell(size.amount), size.stock]))),
+  ])
+}
+
+/** Orders, sales and refunds, a row for each day or month, oldest first. */
+export function salesByDateCsv(rows: readonly DatedTally[]): string {
+  return csvFile([
+    ['From', 'To', 'Orders', 'Items sold', 'Sales including GST', 'GST included', 'Sales excluding GST', 'Refunds paid', 'Sales less refunds'],
+    ...rows.map((row) => [
+      row.from, row.to, row.orders, row.items, rupeesCell(row.sales), rupeesCell(row.tax), rupeesCell(row.sales - row.tax), rupeesCell(row.refunds), rupeesCell(row.sales - row.refunds),
+    ]),
   ])
 }
 

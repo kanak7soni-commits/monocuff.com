@@ -10,6 +10,7 @@ import { Selvedge } from '@/ui/Selvedge'
 import { TextInput } from '@/ui/TextInput'
 import { toast } from '@/ui/Toast'
 import { FormAlert, useAdminForm } from '@/ui/admin/AdminForm'
+import { OfficeForm } from '@/ui/admin/OfficeForm'
 import styles from './StockAdjust.module.css'
 
 export interface StockAdjustProps {
@@ -106,7 +107,7 @@ export function StockAdjust({ variantId, stock, toPack, title, waiting, inShop =
       : change
 
   const body = (
-    <form onSubmit={form.onSubmit} noValidate className={styles.form} aria-label={`Adjust the stock of ${title}`}>
+    <OfficeForm onSubmit={form.onSubmit} noValidate className={styles.form} aria-label={`Adjust the stock of ${title}`}>
       <input type="hidden" name="variantId" value={variantId} />
       <input type="hidden" name="expected" value={stock} />
       <input type="hidden" name="toPack" value={toPack.quantity} />
@@ -144,7 +145,7 @@ export function StockAdjust({ variantId, stock, toPack, title, waiting, inShop =
       <Button type="submit" variant={variant === 'open' ? 'primary' : 'secondary'} loading={form.pending} loadingLabel="Saving the adjustment" className={styles.save}>
         Save adjustment<span className="visually-hidden"> to {title}</span>
       </Button>
-    </form>
+    </OfficeForm>
   )
 
   if (variant === 'open') return body

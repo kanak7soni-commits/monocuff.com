@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { useId, type CSSProperties } from 'react'
+import type { CSSProperties } from 'react'
 import { isInSection } from '@/lib/admin-paths'
 import styles from './AdminNav.module.css'
 
@@ -20,7 +20,7 @@ export interface AdminNavGroup {
   key: string
   /** "Shop", "Catalogue", "Site", "Settings" */
   label: string
-  /** Where the group's name leads on phones and tablets: its first section, or the overview of its screens. */
+  /** Where the group's name leads: its first section, or the overview of its screens. */
   href: string
   items: readonly AdminNavItem[]
 }
@@ -53,16 +53,15 @@ function ItemLabel({ item: { label, count } }: { item: AdminNavItem }) {
 }
 
 /**
- * The office's sections in their groups (Shop, Catalogue, Site, Settings). From 1080 px a column
- * on the left with every group and section, which stays in view while the page scrolls. Below
- * that, compact: the four groups in one row, then the sections of the group in use (four to a row
- * on phones, one row on tablets), so every section is at most two presses away and the page is
- * not pushed down by twenty-odd links. The current section is underlined with the thread and carries
+ * The office's sections in their groups (Shop, Catalogue, Site, Settings). Only the group in use
+ * shows its sections; the names of the others lead to them, so every section is at most two presses
+ * away. From 1080 px a column on the left, short enough for a laptop's screen, which stays in view
+ * while the page scrolls. Below that, compact: the four groups in one row, then the sections of the
+ * group in use (three to a row on phones, one row on tablets). The current section is underlined with the thread and carries
  * `aria-current` ("page" on the section's own page, "true" on a page inside it, such as an
  * order), as does its group. Orders and Returns say how much waits there. Reads the path, so render it inside a Suspense boundary.
  */
 export function AdminNav({ groups, label }: AdminNavProps) {
-  const id = useId()
   const pathname = (usePathname() ?? '').replace(/\/+$/, '')
   const current =
     groups.find((g) => g.items.some((item) => isInSection(item.href, pathname))) ??
@@ -70,51 +69,46 @@ export function AdminNav({ groups, label }: AdminNavProps) {
     groups[0]
   if (!current) return null
 
+  const groupLink = (group: AdminNavGroup) => (
+    <Link href={group.href} className={styles.groupLink} aria-current={group.key === current.key ? (pathname === group.href ? 'page' : 'true') : undefined}>
+      {group.label}
+    </Link>
+  )
+  const sections = current.items.map((item) => (
+    <li key={item.key} className={styles.item}>
+      <Link href={item.href} className={styles.link} aria-current={currentFor(item, pathname)}>
+        <ItemLabel item={item} />
+      </Link>
+    </li>
+  ))
+
   return (
     <nav aria-label={label} className={styles.nav}>
       <div className={styles.compact}>
         <ul className={styles.groups} style={{ '--groups': groups.length } as CSSProperties}>
           {groups.map((group) => (
             <li key={group.key} className={styles.item}>
-              <Link
-                href={group.href}
-                className={styles.groupLink}
-                aria-current={group.key === current.key ? (pathname === group.href ? 'page' : 'true') : undefined}
-              >
-                {group.label}
-              </Link>
+              {groupLink(group)}
             </li>
           ))}
         </ul>
-        <ul className={styles.list} aria-label={current.label} style={{ '--items': current.items.length } as CSSProperties}>
-          {current.items.map((item) => (
-            <li key={item.key} className={styles.item}>
-              <Link href={item.href} className={styles.link} aria-current={currentFor(item, pathname)}>
-                <ItemLabel item={item} />
-              </Link>
-            </li>
-          ))}
+        <ul className={styles.list} aria-label={current.label}>
+          {sections}
         </ul>
       </div>
 
-      <div className={styles.column}>
+      <ul className={styles.column}>
         {groups.map((group) => (
-          <div key={group.key} className={styles.group}>
-            <p id={`${id}-${group.key}`} className={styles.groupLabel}>
-              {group.label}
-            </p>
-            <ul className={styles.columnList} aria-labelledby={`${id}-${group.key}`}>
-              {group.items.map((item) => (
-                <li key={item.key} className={styles.item}>
-                  <Link href={item.href} className={styles.link} aria-current={currentFor(item, pathname)}>
-                    <ItemLabel item={item} />
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
+          <li key={group.key} className={styles.group}>
+            {groupLink(group)}
+            {group.key === current.key ? (
+              <ul className={styles.columnList} aria-label={group.label}>
+                {sections}
+              </ul>
+            ) : null}
+          </li>
         ))}
-      </div>
+      </ul>
     </nav>
   )
 }

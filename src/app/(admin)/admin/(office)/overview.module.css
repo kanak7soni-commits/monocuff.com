@@ -11,40 +11,6 @@
   gap: 0 var(--s-7);
 }
 
-.figures {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  border-top: 1px solid var(--hairline);
-}
-
-.figure {
-  display: flex;
-  flex-direction: column-reverse;
-  justify-content: flex-end;
-  gap: var(--s-1);
-  padding: var(--s-3) var(--s-3) var(--s-3) 0;
-  border-bottom: 1px solid var(--hairline);
-}
-
-.figure:nth-child(even) {
-  padding-left: var(--s-4);
-  border-left: 1px solid var(--hairline);
-}
-
-.figure dt {
-  font-size: var(--fs-small);
-  color: var(--ink-muted);
-}
-
-.value {
-  font-family: var(--font-shop-stack);
-  font-size: 24px;
-  line-height: 1.2;
-  font-weight: 500;
-  color: var(--ink);
-  overflow-wrap: anywhere;
-}
-
 .none {
   font-size: var(--fs-ui);
   font-weight: 400;
@@ -102,6 +68,7 @@
 
 .footnote {
   max-width: 70ch;
+  margin-bottom: var(--s-8);
   font-size: var(--fs-small);
   line-height: 1.5;
   color: var(--ink-muted);
@@ -111,7 +78,7 @@
 
 /* Under the page's h1 (28–34 px) and over the sections' titles (22 px): never louder than the page title. */
 .workTitle {
-  margin: var(--s-8) 0 var(--s-5);
+  margin-bottom: var(--s-5);
   font-size: clamp(24px, 22.9px + 0.28vw, 28px);
   line-height: var(--lh-heading);
   letter-spacing: var(--tracking-heading);
@@ -216,35 +183,10 @@
   margin-top: 0;
 }
 
-@media (min-width: 768px) {
-  .figures {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-
-  .figure:nth-child(n + 2) {
-    padding-left: var(--s-4);
-    border-left: 1px solid var(--hairline);
-  }
-}
-
 @media (min-width: 1080px) {
   .periods,
   .work {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .figures {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .figure:nth-child(n + 2) {
-    padding-left: 0;
-    border-left: 0;
-  }
-
-  .figure:nth-child(even) {
-    padding-left: var(--s-4);
-    border-left: 1px solid var(--hairline);
   }
 }
 

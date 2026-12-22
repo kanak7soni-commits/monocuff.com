@@ -11,6 +11,7 @@ import { nameFromFile, type LibraryPhoto } from '@/lib/site/media'
 import { FormAlert, useAdminForm } from '@/ui/admin/AdminForm'
 import { ConfirmDialog } from '@/ui/admin/ConfirmDialog'
 import { LeaveGuard } from '@/ui/admin/DraftBar'
+import { OfficeForm } from '@/ui/admin/OfficeForm'
 import { PHOTO_UPLOAD_PATH, PhotoPicker, type PickedPhoto } from '@/ui/admin/PhotoPicker'
 import { Button } from '@/ui/Button'
 import { Field } from '@/ui/Field'
@@ -117,7 +118,7 @@ export function UploadSection() {
         </ul>
       ) : null}
       {added.length ? (
-        <form onSubmit={form.onSubmit} noValidate className={styles.details}>
+        <OfficeForm onSubmit={form.onSubmit} noValidate className={styles.details}>
           <input type="hidden" name="photos" value={JSON.stringify(added.map(({ id: photo, name, alt, credit }) => ({ id: photo, name, alt, credit })))} />
           <p>{added.length === 1 ? 'The photograph is in the library. Add its description now, or later from its own page.' : 'The photographs are in the library. Add their descriptions now, or later from each photograph’s own page.'}</p>
           <ul className={styles.added} aria-label="Photographs added">
@@ -145,7 +146,7 @@ export function UploadSection() {
             </Button>
           </div>
           <LeaveGuard active={added.some((photo) => photo.alt.trim() !== '')} />
-        </form>
+        </OfficeForm>
       ) : null}
     </div>
   )
@@ -177,7 +178,7 @@ export function ReplacePhotograph({ src, name, places }: { src: string; name: st
     )
   }
   return (
-    <form onSubmit={form.onSubmit} noValidate className={styles.details} aria-label={`Replace ${name}`}>
+    <OfficeForm onSubmit={form.onSubmit} noValidate className={styles.details} aria-label={`Replace ${name}`}>
       <input type="hidden" name="from" value={src} />
       {/* Held while it is replaced: the form closes once it has been. */}
       <div inert={form.pending}>
@@ -202,7 +203,7 @@ export function ReplacePhotograph({ src, name, places }: { src: string; name: st
           Cancel
         </Button>
       </div>
-    </form>
+    </OfficeForm>
   )
 }
 
@@ -210,7 +211,7 @@ export function ReplacePhotograph({ src, name, places }: { src: string; name: st
 export function PhotographDetailsForm({ id, name, alt, credit }: { id: number; name: string; alt: string; credit: string | null }) {
   const form = useAdminForm<AdminResult>(updatePhotographAction)
   return (
-    <form onSubmit={form.onSubmit} noValidate className={styles.details}>
+    <OfficeForm onSubmit={form.onSubmit} noValidate className={styles.details}>
       <input type="hidden" name="id" value={id} />
       <Field id="photo-name" label="Name" hint={NAME_HINT} error={form.errors.name}>
         {(p) => <TextInput {...p} name="name" defaultValue={name} maxLength={80} />}
@@ -227,7 +228,7 @@ export function PhotographDetailsForm({ id, name, alt, credit }: { id: number; n
           Save details
         </Button>
       </div>
-    </form>
+    </OfficeForm>
   )
 }
 

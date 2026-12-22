@@ -5,6 +5,7 @@ import { asc, desc, eq } from 'drizzle-orm'
 import { IMAGE_ROLE_NAMES } from '@/lib/admin-products'
 import { editorialImage, isBuiltInImage } from '@/lib/images'
 import { refused, type AdminResult } from '@/lib/admin-result'
+import { DEFAULT_SHARE_SRC } from '@/lib/metadata'
 import { DOCUMENT_KEYS, documentTag, MEDIA_TAG, PAGES_TAG, SETTINGS_TAG, STORIES_TAG } from '@/lib/site/documents'
 import { builtInPhotos, isProductPicture, matchesSearch, mediaKey, withPhotographReplaced, type LibraryKind, type LibraryPhoto, type MediaDetails, type Replacement } from '@/lib/site/media'
 import { stringsIn } from '@/lib/site/checks'
@@ -111,6 +112,12 @@ export async function listLibrary({ q = '', kind = 'all' }: { q?: string; kind?:
     .map((p) => ({ ...p, usedIn: usage.get(p.src) ?? [], createdAt: null, uploadedBy: null }))
   const all = kind === 'uploaded' ? uploaded : kind === 'built-in' ? builtIn : kind === 'undescribed' ? uploaded.filter((p) => !p.alt) : [...uploaded, ...builtIn]
   return all.filter((p) => matchesSearch(p, q))
+}
+
+/** How many of the pictures that came with the shop are on the site: neither a product's own, nor the standard picture for shared links. */
+export async function builtInPicturesInUse(): Promise<number> {
+  const usage = await photographUsage()
+  return builtInPhotos().filter(({ src }) => !isProductPicture(src) && src !== DEFAULT_SHARE_SRC && usage.has(src)).length
 }
 
 /** A photograph that came with the shop, by its address, with where it is used; null when there is none, or it is a product's. */

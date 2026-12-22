@@ -192,9 +192,10 @@ test.describe('the office for each role', () => {
       await expect(page.getByRole('heading', { level: 1, name: 'Overview' })).toBeVisible()
       await expect(page.getByRole('banner')).toContainText(STAFF[role].name)
       await expect(page.getByRole('banner')).toContainText(STAFF[role].role)
-      // From 1080 px every group and section in a column; on phones the four groups, then the
-      // sections of the group in use (Shop, on the overview).
-      const expected = isPhone(page) ? [...Object.keys(GROUPS), ...sectionsOf(role, 'Shop')] : sectionsOf(role)
+      // The four groups and the sections of the one in use (Shop, on the overview): under its name in
+      // the column from 1080 px, after the groups on phones.
+      const [shop, ...others] = Object.keys(GROUPS)
+      const expected = isPhone(page) ? [shop!, ...others, ...sectionsOf(role, 'Shop')] : [shop!, ...sectionsOf(role, 'Shop'), ...others]
       // Orders and Returns say how much waits in them, when something does.
       const waits: Record<string, RegExp> = { Orders: /^Orders(\d+ orders? to pack)?$/, Returns: /^Returns(\d+ open returns?)?$/ }
       await expect(office(page).getByRole('link')).toHaveText(expected.map((name) => waits[name] ?? name))
@@ -204,10 +205,8 @@ test.describe('the office for each role', () => {
         const box = await link.boundingBox()
         expect(box!.height).toBeGreaterThanOrEqual(isPhone(page) ? 44 : 24)
       }
-      if (isPhone(page)) {
-        await office(page).getByRole('link', { name: 'Catalogue', exact: true }).click()
-        await expect(page).toHaveURL('/admin/products')
-      }
+      await office(page).getByRole('link', { name: 'Catalogue', exact: true }).click()
+      await expect(page).toHaveURL('/admin/products')
       await office(page).getByRole('link', { name: 'Stock' }).click()
       await expect(page).toHaveURL('/admin/stock')
       await expect(page.getByRole('heading', { level: 1, name: 'Stock' })).toBeVisible()
@@ -249,8 +248,8 @@ test.describe('the office for each role', () => {
       const response = await page.goto(path)
       expect(response!.status(), path).toBe(404)
       await expect(page.getByRole('heading', { level: 1, name: 'Page not found' })).toBeVisible()
-      // Inside the office, not the shop: the navigation of the role (on phones, its groups), and no Bag.
-      await expect(office(page).getByRole('link', { name: isPhone(page) ? 'Shop' : 'Orders', exact: true })).toBeVisible()
+      // Inside the office, not the shop: the navigation of the role, and no Bag.
+      await expect(office(page).getByRole('link', { name: 'Shop', exact: true })).toBeVisible()
       await expect(page.getByRole('link', { name: /^Bag/ })).toHaveCount(0)
       await expect(page).toHaveTitle('Stitchford office')
     }

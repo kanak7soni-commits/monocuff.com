@@ -19,6 +19,7 @@ import { CopyNotes } from '@/ui/admin/CopyNotes'
 import { ConflictNotice, DraftBar, useDocumentState } from '@/ui/admin/DraftBar'
 import { FactsMenu } from '@/ui/admin/FactsMenu'
 import { LinkField } from '@/ui/admin/LinkField'
+import { OfficeForm } from '@/ui/admin/OfficeForm'
 import { VersionHistory } from '@/ui/admin/VersionHistory'
 import { Field } from '@/ui/Field'
 import { Switch } from '@/ui/Switch'
@@ -88,14 +89,14 @@ export function AnnouncementEditor({ value: stored, version, state, facts, linkC
     <>
       <Preview value={value} facts={facts} values={values} now={now} />
 
-      <form id={FORM} onSubmit={(event: FormEvent<HTMLFormElement>) => form.onSubmit(event)} noValidate className={styles.form}>
+      <OfficeForm id={FORM} onSubmit={(event: FormEvent<HTMLFormElement>) => form.onSubmit(event)} noValidate className={styles.form}>
         <input type="hidden" name="version" value={doc.version} />
         <input type="hidden" name="on" value={value.on ? 'on' : ''} />
         <input type="hidden" name="days.on" value={days.on ? 'on' : ''} />
         <input type="hidden" name="checkout" value={value.checkout ? 'on' : ''} />
         <fieldset disabled={Boolean(readOnly)} className={styles.fields}>
           <legend className="visually-hidden">Announcement</legend>
-          <AdminSection title="Usual announcement" description="Shown every day, unless an announcement for certain days takes its place.">
+          <AdminSection id="announcement-usual" title="Usual announcement" description="Shown every day, unless an announcement for certain days takes its place.">
             <Switch
               checked={value.on}
               onChange={(on) => set({ on })}
@@ -108,7 +109,7 @@ export function AnnouncementEditor({ value: stored, version, state, facts, linkC
             </div>
           </AdminSection>
 
-          <AdminSection title="For certain days" description="For a sale, a festival or a change in delivery. It takes the place of the usual announcement on its days, and the usual one then returns by itself.">
+          <AdminSection id="announcement-certain-days" title="For certain days" description="For a sale, a festival or a change in delivery. It takes the place of the usual announcement on its days, and the usual one then returns by itself.">
             <Switch
               checked={days.on}
               onChange={(on) => setDays({ on })}
@@ -132,7 +133,7 @@ export function AnnouncementEditor({ value: stored, version, state, facts, linkC
             </div>
           </AdminSection>
 
-          <AdminSection title="Checkout">
+          <AdminSection id="announcement-checkout" title="Checkout">
             <Switch
               checked={value.checkout}
               onChange={(checkout) => set({ checkout })}
@@ -145,7 +146,7 @@ export function AnnouncementEditor({ value: stored, version, state, facts, linkC
 
         {failed?.conflict ? <ConflictNotice message={failed.message} /> : <FormAlert form={form} summary />}
         <CopyNotes notes={notes} labelFor={fieldLabel} />
-      </form>
+      </OfficeForm>
 
       <DraftBar form={FORM} version={doc.version} edited={doc.edited} state={state} drafts={false} pending={form.pending} readOnly={readOnly} />
 

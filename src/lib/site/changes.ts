@@ -199,7 +199,9 @@ export const TOLD = {
   },
   'settings.status': {
     mode: choice('The shop is', MODES),
+    heading: text('Heading of the closed page'),
     message: text('Message'),
+    startsAt: { label: 'From', read: (v) => (v ? opensAtWords(String(v)) : NONE) },
     opensAt: { label: 'Opens again on', read: (v) => (v ? opensAtWords(String(v)) : NONE) },
   },
   'settings.announcement': {

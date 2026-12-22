@@ -43,7 +43,7 @@ import {
 import { appearanceProblems } from '@/lib/site/appearance'
 import type { AppearanceSettings } from '@/lib/site/settings'
 import type { SizeCharts } from '@/lib/site/size-charts'
-import { opensIn, type ShopStatus } from '@/lib/site/shop-status'
+import type { ShopStatus } from '@/lib/site/shop-status'
 import { getDyeBook } from '../../site/dye-book'
 
 /*
@@ -65,9 +65,9 @@ import { getDyeBook } from '../../site/dye-book'
  * - A draft can be given a time to go on the shop (`at`), and lose it again (`unscheduleDocument`).
  *   Publishing, discarding and restoring clear it.
  *
- * Who may write: the document's `edit` permission (content.edit; settings.policies for the
- * Policies and Shop status screens, owners and managers; settings.edit for the owner's other settings). Reading needs
- * content.view, checked by the page.
+ * Who may write: the document's `edit` permission (content.edit; settings.policies for the Shop status,
+ * Policies and Delivery screens, owners and managers; settings.edit for the owner's other settings).
+ * Reading needs content.view, checked by the page.
  */
 
 export interface EditableDocument<K extends DocumentKey> {
@@ -129,14 +129,17 @@ function invalidation(key: DocumentKey): { tags: string[]; lists: PathList[] } {
 /**
  * What a document must pass beyond its schema and the copy checks: a palette (Settings, Appearance)
  * whose text would be too faint to read is refused, with each pair named beside its colours
- * (DESIGN.md §4.3, the check tests/unit/theme.test.ts runs on tokens.css); and a time to open the
+ * (DESIGN.md §4.3, the check tests/unit/theme.test.ts runs on tokens.css); and a time to close or to open the
  * shop again that has already passed is refused (Settings, Shop status). Null when it passes.
  */
 function documentRefusal(key: DocumentKey, value: unknown): SiteFailure | null {
   if (key === 'settings.status') {
-    if (opensIn(value as ShopStatus, new Date()) !== 0) return null
+    const { mode, startsAt, opensAt } = value as ShopStatus
+    const isPast = (at: string | null) => mode !== 'open' && at !== null && Date.parse(at) <= Date.now()
+    const past = isPast(startsAt) ? 'startsAt' : isPast(opensAt) ? 'opensAt' : null
+    if (!past) return null
     const message = 'Choose a date and time in the future, or leave the field blank.'
-    return { ok: false, message: `This date and time has already passed. ${message}`, fieldErrors: { opensAt: message } }
+    return { ok: false, message: `This date and time has already passed. ${message}`, fieldErrors: { [past]: message } }
   }
   if (key !== 'settings.appearance') return null
   const book = getDyeBook()

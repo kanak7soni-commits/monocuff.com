@@ -14,6 +14,7 @@ import { ToolsContext, WordsField } from '@/ui/admin/BlockEditor'
 import { CopyNotes } from '@/ui/admin/CopyNotes'
 import { ConflictNotice, DraftBar, useDocumentState } from '@/ui/admin/DraftBar'
 import { LinkField } from '@/ui/admin/LinkField'
+import { OfficeForm } from '@/ui/admin/OfficeForm'
 import { RepeatList } from '@/ui/admin/RepeatList'
 import { VersionHistory } from '@/ui/admin/VersionHistory'
 import { Field } from '@/ui/Field'
@@ -70,7 +71,7 @@ export function WordingEditor({ value: stored, version, state, facts, linkChoice
 
   return (
     <>
-      <form id={FORM} onSubmit={(event: FormEvent<HTMLFormElement>) => form.onSubmit(event)} noValidate className={styles.form}>
+      <OfficeForm id={FORM} onSubmit={(event: FormEvent<HTMLFormElement>) => form.onSubmit(event)} noValidate className={styles.form}>
         <input type="hidden" name="key" value={KEY} />
         <input type="hidden" name="version" value={doc.version} />
         <input type="hidden" name="value" value={JSON.stringify(value)} />
@@ -171,7 +172,7 @@ export function WordingEditor({ value: stored, version, state, facts, linkChoice
         </ToolsContext.Provider>
         {failed?.conflict ? <ConflictNotice message={failed.message} /> : <FormAlert form={form} summary />}
         <CopyNotes notes={notes} labelFor={labelFor} />
-      </form>
+      </OfficeForm>
 
       <DraftBar form={FORM} version={doc.version} edited={doc.edited} state={state} drafts={false} pending={form.pending} readOnly={readOnly} />
 

@@ -5,6 +5,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { altTextProblem, IMAGE_MIN_WIDTH, IMAGE_ROLE_LABELS, IMAGE_ROLES, type ImageRole } from '@/lib/admin-products'
 import { fileSize, PHOTO_ACCEPT, preparePhotograph, sendPhotograph } from '@/lib/photo-file'
 import { LeaveGuard } from '@/ui/admin/DraftBar'
+import { OfficeForm } from '@/ui/admin/OfficeForm'
 import { Button } from '@/ui/Button'
 import { Field } from '@/ui/Field'
 import { Select } from '@/ui/Select'
@@ -139,7 +140,7 @@ export function UploadPhotographs({ slug, colours, images }: { slug: string; col
   }
 
   return (
-    <form
+    <OfficeForm
       ref={box}
       onSubmit={(event) => {
         event.preventDefault()
@@ -253,6 +254,6 @@ export function UploadPhotographs({ slug, colours, images }: { slug: string; col
         </span>
       </div>
       <LeaveGuard active={chosen.length > 0} />
-    </form>
+    </OfficeForm>
   )
 }

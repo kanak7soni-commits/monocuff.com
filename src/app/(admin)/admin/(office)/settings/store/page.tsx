@@ -42,7 +42,7 @@ async function SampleData() {
   const samples = can(staff.role, 'settings.edit') ? await sampleData() : null
   if (!samples) return null
   return (
-    <AdminSection className={styles.samples} title="Sample data" description={`The shop was set up with sample data for trying the office: ${samples}. Clear it before real sales start.`}>
+    <AdminSection id="sample-data" className={styles.samples} title="Sample data" description={`The shop was set up with sample data for trying the office: ${samples}. Clear it before real sales start.`}>
       <ConfirmDialog
         title="Clear the sample orders and customers?"
         confirmLabel="Clear sample data"

@@ -15,6 +15,9 @@ const catalog = vi.hoisted(() => ({
   // The fabrics shown (getFabrics leaves out one hidden with a side).
   getFabrics: vi.fn(async () => [{ slug: 'oxford-cotton' }, { slug: 'cotton-linen' }]),
 }))
+// Next's own wait for the request, which there is none of here.
+const { connection } = vi.hoisted(() => ({ connection: vi.fn(async () => {}) }))
+vi.mock('next/server', () => ({ connection }))
 vi.mock('@/server/catalog', () => catalog)
 // New in and Sale shown, All products off until the owner shows it (src/server/standing-collections.ts).
 vi.mock('@/server/standing-collections', () => ({
@@ -129,12 +132,20 @@ describe('sitemap', () => {
 })
 
 describe('robots', () => {
-  it('keeps private and transactional pages out of crawling and points at the sitemap', () => {
-    const r = robots()
+  it('keeps private and transactional pages out of crawling and points at the sitemap', async () => {
+    const r = await robots()
     const rule = Array.isArray(r.rules) ? r.rules[0]! : r.rules
     expect(rule.userAgent).toBe('*')
     expect(rule.allow).toBe('/')
     for (const path of ['/account', '/checkout', '/bag', '/pay', '/api/', '/styleguide']) expect(rule.disallow).toContain(path)
     expect(r.sitemap).toBe(`${BASE}/sitemap.xml`)
+  })
+  it('gives the address the running shop has, like the sitemap', async () => {
+    connection.mockClear()
+    vi.stubEnv('SITE_URL', 'https://shop.example.com')
+    expect((await robots()).sitemap).toBe('https://shop.example.com/sitemap.xml')
+    expect((await sitemap())[0]!.url.startsWith('https://shop.example.com/')).toBe(true)
+    // Both wait for the request: without it Next would answer with what the build wrote.
+    expect(connection).toHaveBeenCalledTimes(2)
   })
 })

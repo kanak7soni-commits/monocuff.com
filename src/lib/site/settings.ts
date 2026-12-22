@@ -18,7 +18,7 @@ import { ALL_PAY_METHODS, offeredMethods, PAY_METHODS } from '@/lib/pay-methods'
 import { OWN_DELIVERY, TRACKING_PLACE, type Courier } from '@/lib/courier'
 import { MONDAY_TO_SATURDAY } from '@/lib/working-days'
 import { altSchema, count, cropSchema, FOOTER_COLUMNS_MAX, hexSchema, HREF_PROBLEM, hrefSchema, hrefShapeAllowed, isoDateSchema, isPhotoAddress, line, linkKind, linkSchema, paise, photoSrcSchema, productSlugSchema, prose } from './fields'
-import { SHOP_MODES } from './shop-status'
+import { SHOP_MODES, STANDARD_HEADING } from './shop-status'
 import { wordingSettingsSchema } from './wording'
 import { phoneNumber, telHref, tollFree, whatsappHref } from './telephone'
 
@@ -670,13 +670,20 @@ export type DeliverySettings = z.output<typeof deliverySettingsSchema>
 
 /**
  * Whether the shop is open, not taking orders or closed (src/lib/site/shop-status.ts), with the
- * message customers read and the moment it opens by itself. A time already past is kept: the shop
- * has opened. The office refuses one when it is saved (src/server/admin/site/documents.ts).
+ * message customers read, the closed page's heading, and the moments it begins and opens by itself. A
+ * time already past is kept: it has begun, or the shop has opened. The office refuses one when it is saved
+ * (src/server/admin/site/documents.ts). The heading and the time to begin were added later: a status
+ * stored without them reads as it did.
  */
 export const statusSettingsSchema = z.object({
   mode: z.enum(SHOP_MODES, { error: 'Choose whether the shop is open.' }),
+  heading: line('the heading', 60).default(STANDARD_HEADING),
   message: prose('the message', 300, { min: 10 }).refine((v) => !/[\r\n]/.test(v), 'Keep the message in one paragraph.'),
+  startsAt: z.iso.datetime({ error: 'Enter the date and time, or leave the field blank.' }).nullable().default(null),
   opensAt: z.iso.datetime({ error: 'Enter the date and time, or leave the field blank.' }).nullable(),
+}).refine((status) => !status.startsAt || !status.opensAt || Date.parse(status.opensAt) > Date.parse(status.startsAt), {
+  path: ['opensAt'],
+  message: 'The shop opens again after the date and time in From.',
 })
 
 /* ───────────────────────── Announcement ───────────────────────── */

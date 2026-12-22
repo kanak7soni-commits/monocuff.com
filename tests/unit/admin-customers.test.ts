@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { customerFilter } from '@/app/(admin)/admin/(office)/customers/filter'
 import { customerDataPage, customerRef, customersCsv, guestRef, maskedMobile } from '@/lib/admin-customers'
 import { withoutCash } from '@/lib/pay-methods'
 import { rupees } from '@/lib/money'
@@ -17,14 +18,24 @@ describe('a customer’s address in the office', () => {
 })
 
 describe('the customer list as a file', () => {
+  const rows: Parameters<typeof customersCsv>[0] = [
+    { kind: 'guest', name: '=HYPERLINK("x")', mobile: '+919900100001', email: 'a@example.in', city: 'Pune', orders: 2, spent: rupees(4999.5), lastOrderAt: new Date('2026-10-28T20:00:00Z'), joinedAt: new Date('2026-10-01T06:00:00Z'), newsletter: true },
+  ]
+
   it('has one row a customer, amounts in rupees, and nothing a spreadsheet runs', () => {
-    const file = customersCsv([
-      { kind: 'guest', name: '=HYPERLINK("x")', mobile: '+919900100001', email: 'a@example.in', city: 'Pune', orders: 2, spent: rupees(4999.5), lastOrderAt: new Date('2026-10-28T20:00:00Z'), joinedAt: new Date('2026-10-01T06:00:00Z'), newsletter: true },
-    ])
-    const [head, row] = file.split('\r\n')
+    const [head, row] = customersCsv(rows, { spent: true }).split('\r\n')
     expect(head).toBe('Name,Mobile,Email address,City,Customer,Orders,Amount spent (₹),Last order,Customer since,Newsletter')
     expect(row).toContain('919900100001,a@example.in,Pune,Guest,2,4999.5,2026-10-29,2026-10-01,Subscribed')
     expect(row!.startsWith('=')).toBe(false)
+  })
+
+  it('leaves out what each spent for a role that may not see the shop’s takings, as the list does', () => {
+    const [head, row] = customersCsv(rows, { spent: false }).split('\r\n')
+    expect(head).toBe('Name,Mobile,Email address,City,Customer,Orders,Last order,Customer since,Newsletter')
+    expect(row).toContain('Guest,2,2026-10-29,')
+    const asked = { q: 'Meera', spent: '25000', orders: '2' }
+    expect(customerFilter(asked, 'manager')).toMatchObject(asked)
+    expect(customerFilter(asked, 'assistant')).toMatchObject({ q: 'Meera', spent: undefined, orders: '2' })
   })
 })
 

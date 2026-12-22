@@ -2,6 +2,7 @@ import Form from 'next/form'
 import Link from 'next/link'
 import type { ReactNode } from 'react'
 import { Icon } from '@/ui/Icon'
+import { FilterChoice, FilterInput } from './controls'
 import styles from './FiltersBar.module.css'
 
 export interface FiltersBarProps {
@@ -110,7 +111,7 @@ export function FilterSearch({ name, label, defaultValue, hint, wide = true }: F
     <FilterField id={id} label={label} hint={hint} wide={wide}>
       <span className={styles.searchWrap}>
         <Icon name="search" size={16} strokeWidth={1.4} className={styles.searchIcon} />
-        <input
+        <FilterInput
           id={id}
           name={name}
           type="search"
@@ -139,14 +140,14 @@ export function FilterSelect({ name, label, defaultValue, hint, wide, options, a
   return (
     <FilterField id={id} label={label} hint={hint} wide={wide} choice>
       <span className={styles.selectWrap}>
-        <select id={id} name={name} defaultValue={defaultValue ?? ''} className={`${styles.control} ${styles.select}`} aria-describedby={hint ? `${id}-hint` : undefined}>
+        <FilterChoice id={id} name={name} defaultValue={defaultValue} className={`${styles.control} ${styles.select}`} aria-describedby={hint ? `${id}-hint` : undefined}>
           <option value="">{allLabel}</option>
           {options.map((option) => (
             <option key={option.value} value={option.value}>
               {option.label}
             </option>
           ))}
-        </select>
+        </FilterChoice>
         <Icon name="chevron-down" size={16} className={styles.chevron} />
       </span>
     </FilterField>
@@ -158,7 +159,7 @@ export function FilterDate({ name, label, defaultValue, hint, wide, min, max }: 
   const id = fieldId(name)
   return (
     <FilterField id={id} label={label} hint={hint} wide={wide}>
-      <input
+      <FilterInput
         id={id}
         name={name}
         type="date"

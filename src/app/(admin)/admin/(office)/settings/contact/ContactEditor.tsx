@@ -5,6 +5,7 @@ import { STATES } from '@/lib/states'
 import { phoneNumber, tollFree } from '@/lib/site/telephone'
 import { contactToForm, type FlatForm } from '@/lib/site/settings-forms'
 import type { HistoryRow } from '@/lib/site/versions'
+import { Notice } from '@/ui/Notice'
 import { ChoiceField, LiveNote, Section, SettingField, SettingsForm, useFormValues, type StatedIn } from '../_form/SettingsForm'
 import styles from '../_form/settings-form.module.css'
 
@@ -15,6 +16,8 @@ export interface ContactEditorProps {
   history: readonly HistoryRow[]
   readOnly: string | null
   stated: Record<string, StatedIn>
+  /** The invented details the shop started with, by field, that nobody has confirmed as their own. */
+  samples: Readonly<Record<string, string>>
   /** The GSTIN orders are placed with now, to say when a change applies. */
   savedGstin: string
   /** Payments go through the test gateway: nothing is paid to the UPI ID yet. */
@@ -34,6 +37,7 @@ export interface ContactEditorProps {
 export function ContactEditor({ savedGstin, testMode, counter, ...props }: ContactEditorProps) {
   return (
     <SettingsForm group="contact" documentKey="settings.contact" toForm={contactToForm} {...props}>
+      <SamplesNote samples={props.samples} />
       <Section id="contact-services" title="Customer care" description="Shown in the footer, help pages, checkout, product pages, messages and invoices.">
         <SettingField name="clientServices.phone" label="Telephone" kind="tel" hint="With +91 and the area code, or a toll-free 1800 or 1860 number." maxLength={24} />
         <SettingField name="clientServices.email" label="Email address" kind="email" maxLength={120} />
@@ -103,6 +107,17 @@ export function ContactEditor({ savedGstin, testMode, counter, ...props }: Conta
         <SettingField name="grievanceOfficer.phone" label="Telephone" kind="tel" hint="With +91 and the area code, or a toll-free number." maxLength={24} />
       </Section>
     </SettingsForm>
+  )
+}
+
+/** What Sample means beside a field, while one still holds what the shop started with. */
+function SamplesNote({ samples }: { samples: Readonly<Record<string, string>> }) {
+  const values = useFormValues()
+  if (!Object.entries(samples).some(([name, value]) => values[name] === value)) return null
+  return (
+    <Notice tone="info" title="Some of these details are samples.">
+      The fields marked Sample hold what the shop was set up with. Replace them with your own before you take orders.
+    </Notice>
   )
 }
 

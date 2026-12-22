@@ -11,6 +11,7 @@ import { galleryForColour } from '@/lib/product-page'
 import { useAdminForm } from '@/ui/admin/AdminForm'
 import { ConfirmDialog } from '@/ui/admin/ConfirmDialog'
 import { CropPicker } from '@/ui/admin/CropPicker'
+import { OfficeForm } from '@/ui/admin/OfficeForm'
 import { Button } from '@/ui/Button'
 import { Field } from '@/ui/Field'
 import { Select } from '@/ui/Select'
@@ -256,7 +257,7 @@ function ImageForm({ slug, image, place, count, colours, onDone }: { slug: strin
     },
   })
   return (
-    <form onSubmit={form.onSubmit} noValidate className={styles.stack} aria-label="Photograph details">
+    <OfficeForm onSubmit={form.onSubmit} noValidate className={styles.stack} aria-label="Photograph details">
       <input type="hidden" name="product" value={slug} />
       <input type="hidden" name="imageId" value={image.id} />
       <input type="hidden" name="seen" value={opened} />
@@ -296,6 +297,6 @@ function ImageForm({ slug, image, place, count, colours, onDone }: { slug: strin
           Cancel
         </Button>
       </span>
-    </form>
+    </OfficeForm>
   )
 }

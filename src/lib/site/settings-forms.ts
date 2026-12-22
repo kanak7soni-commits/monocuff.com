@@ -335,13 +335,15 @@ export function deliveryFromForm(form: Readonly<Record<string, unknown>>): unkno
 /* ───────────────────────── Shop status ───────────────────────── */
 
 export function statusToForm(status: ShopStatus): FlatForm {
-  return { mode: status.mode, message: status.message, opensAt: status.opensAt ? istDateTimeValue(status.opensAt) : '' }
+  const at = (moment: string | null) => (moment ? istDateTimeValue(moment) : '')
+  return { mode: status.mode, heading: status.heading, message: status.message, startsAt: at(status.startsAt), opensAt: at(status.opensAt) }
 }
 
 export function statusFromForm(form: Readonly<Record<string, unknown>>): unknown {
   const mode = text(form, 'mode')
-  // An open shop has no time to open again: one left in the field is dropped.
-  return { mode, message: text(form, 'message'), opensAt: mode === 'open' ? null : istDateTimeFrom(text(form, 'opensAt')) }
+  // An open shop has nothing planned: a time left in a field is dropped.
+  const at = (name: string) => (mode === 'open' ? null : istDateTimeFrom(text(form, name)))
+  return { mode, heading: text(form, 'heading'), message: text(form, 'message'), startsAt: at('startsAt'), opensAt: at('opensAt') }
 }
 
 /* ───────────────────────── All of them ───────────────────────── */

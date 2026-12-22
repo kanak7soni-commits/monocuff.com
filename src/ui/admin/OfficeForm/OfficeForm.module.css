@@ -1,0 +1,16 @@
+.parts {
+  display: contents;
+}
+
+/* Only a page that takes more than a moment to be ready shows that it waits. */
+.waiting,
+.waitingParts > * {
+  animation: waiting 1ms linear 1200ms both;
+  cursor: progress;
+}
+
+@keyframes waiting {
+  to {
+    opacity: 0.5;
+  }
+}

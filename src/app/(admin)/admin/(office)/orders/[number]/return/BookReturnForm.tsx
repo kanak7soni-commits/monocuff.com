@@ -8,6 +8,7 @@ import { itemChoices, itemReturnsNote, returnFeeFor, type ReturnReason, type Ret
 import { AdminSection } from '@/ui/admin/AdminSection'
 import { FormAlert, useAdminForm } from '@/ui/admin/AdminForm'
 import { EMPTY_ADDRESS, OfficeAddress, type AddressValue } from '@/ui/admin/OfficeAddress'
+import { OfficeForm } from '@/ui/admin/OfficeForm'
 import { Button } from '@/ui/Button'
 import { Checkbox } from '@/ui/Checkbox'
 import { Field } from '@/ui/Field'
@@ -87,7 +88,7 @@ export function BookReturnForm({ number, lines, reasons, terms, pickupDates, clo
   const change = (line: number, next: Partial<Chosen>) => setChosen((all) => ({ ...all, [line]: { ...all[line]!, ...next } }))
 
   return (
-    <form onSubmit={form.onSubmit} noValidate className={styles.form}>
+    <OfficeForm onSubmit={form.onSubmit} noValidate className={styles.form}>
       <input type="hidden" name="number" value={number} />
       <input type="hidden" name="lines" value={rows.map((l) => l.id).join(',')} />
       {closedOn ? (
@@ -241,6 +242,6 @@ export function BookReturnForm({ number, lines, reasons, terms, pickupDates, clo
         </Button>
         <p className={styles.note}>A message is queued for the customer.</p>
       </div>
-    </form>
+    </OfficeForm>
   )
 }

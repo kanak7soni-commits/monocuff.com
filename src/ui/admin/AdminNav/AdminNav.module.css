@@ -109,7 +109,7 @@
   }
 }
 
-/* Desktop: every group in a column on the left (the layout draws its hairline) that stays in view while the page scrolls. */
+/* Desktop: a column on the left (the layout draws its hairline) that stays in view while the page scrolls. */
 @media (min-width: 1080px) {
   .nav {
     position: sticky;
@@ -125,51 +125,40 @@
 
   .column {
     display: block;
-    padding: var(--s-4) 0 var(--s-6);
-  }
-
-  .group + .group {
-    margin-top: var(--s-3);
-  }
-
-  .groupLabel {
     margin: 0;
-    padding: var(--s-2) var(--s-6) var(--s-1);
-    color: var(--ink-muted);
-    font-size: var(--fs-label);
-    font-weight: 500;
-    letter-spacing: var(--tracking-label);
-    text-transform: uppercase;
-  }
-
-  .columnList {
-    margin: 0;
-    padding: 0;
+    padding: var(--s-4) 0;
     list-style: none;
   }
 
-  .link {
+  /* The group in use is set apart from the names of the others. */
+  .columnList {
+    margin: 0;
+    padding: 0 0 var(--s-3);
+    list-style: none;
+  }
+
+  .link,
+  .groupLink {
     justify-content: flex-start;
     padding: 0 var(--s-6);
-    font-size: var(--fs-ui);
     text-align: left;
+  }
+
+  .link {
+    font-size: var(--fs-ui);
   }
 }
 
 /*
- * With a mouse, the column's rows are closer together so the four groups (24 sections for an
- * owner) fit a laptop's screen without scrolling the column; touch screens keep 44 px rows.
+ * With a mouse, the column's rows are closer together, so that the group in use (ten sections at
+ * most) and the names of the others fit a laptop's screen; touch screens keep 44 px rows.
  */
 @media (min-width: 1080px) and (pointer: fine) {
-  .column {
-    padding-bottom: var(--s-4);
-  }
-
   .column .link {
-    min-height: 30px;
+    min-height: 32px;
   }
 
-  .group + .group {
-    margin-top: var(--s-2);
+  .column .groupLink {
+    min-height: 38px;
   }
 }

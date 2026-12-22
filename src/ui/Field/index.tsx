@@ -19,6 +19,8 @@ export interface FieldProps {
   error?: string
   /** Adds "(optional)" in muted after the label. */
   optional?: boolean
+  /** What is said of the value it holds, beside the label and apart from the control's name (the office's "Sample"). */
+  mark?: ReactNode
   children: (props: FieldControlProps) => ReactNode
   className?: string
 }
@@ -30,17 +32,30 @@ export interface FieldProps {
  *     {(p) => <TextInput {...p} inputMode="numeric" autoComplete="postal-code" />}
  *   </Field>
  */
-export function Field({ id, label, hint, error, optional = false, children, className }: FieldProps) {
+export function Field({ id, label, hint, error, optional = false, mark, children, className }: FieldProps) {
   const hintId = hint ? `${id}-hint` : null
   const errorId = error ? `${id}-error` : null
-  const describedBy = [errorId, hintId].filter(Boolean).join(' ') || undefined
+  const markId = mark ? `${id}-mark` : null
+  const describedBy = [errorId, markId, hintId].filter(Boolean).join(' ') || undefined
+  const labelled = (
+    <label htmlFor={id} className={styles.label}>
+      {label}
+      {optional ? <span className={styles.optional}> (optional)</span> : null}
+    </label>
+  )
 
   return (
     <div className={className ? `${styles.field} ${className}` : styles.field}>
-      <label htmlFor={id} className={styles.label}>
-        {label}
-        {optional ? <span className={styles.optional}> (optional)</span> : null}
-      </label>
+      {markId ? (
+        <div className={styles.marked}>
+          {labelled}
+          <span id={markId} className={styles.mark}>
+            {mark}
+          </span>
+        </div>
+      ) : (
+        labelled
+      )}
       {children({ id, 'aria-describedby': describedBy, 'aria-invalid': error ? true : undefined })}
       {error ? (
         <p id={errorId ?? undefined} className={styles.error} role="alert">

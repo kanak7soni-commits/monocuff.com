@@ -13,6 +13,7 @@ import { FormAlert, useAdminForm } from '@/ui/admin/AdminForm'
 import { ToolsContext, WordsField } from '@/ui/admin/BlockEditor'
 import { CopyNotes } from '@/ui/admin/CopyNotes'
 import { ConflictNotice, DraftBar, useDocumentState } from '@/ui/admin/DraftBar'
+import { OfficeForm } from '@/ui/admin/OfficeForm'
 import { VersionHistory } from '@/ui/admin/VersionHistory'
 import { Switch } from '@/ui/Switch'
 import { toast } from '@/ui/Toast'
@@ -58,7 +59,7 @@ export function FabricsIndexEditor({ value: stored, version, facts, linkChoices,
 
   return (
     <>
-      <form id={FORM} onSubmit={form.onSubmit} noValidate className={styles.form}>
+      <OfficeForm id={FORM} onSubmit={form.onSubmit} noValidate className={styles.form}>
         <input type="hidden" name="key" value={KEY} />
         <input type="hidden" name="version" value={doc.version} />
         <input type="hidden" name="intent" value="publish" />
@@ -117,7 +118,7 @@ export function FabricsIndexEditor({ value: stored, version, facts, linkChoices,
         </ToolsContext.Provider>
         {failed?.conflict ? <ConflictNotice message={failed.message} /> : <FormAlert form={form} summary />}
         <CopyNotes notes={notes} labelFor={(path) => LABELS[path] ?? path} />
-      </form>
+      </OfficeForm>
 
       <DraftBar form={FORM} version={doc.version} edited={doc.edited} state="Changes are published when you save." drafts={false} pending={form.pending} readOnly={readOnly} />
 

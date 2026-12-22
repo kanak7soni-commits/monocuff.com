@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, useTransition, type FormEvent, type ReactNode } from 'react'
 import type { AdminResult } from '@/lib/admin-result'
+import { OfficeForm } from '@/ui/admin/OfficeForm'
 import { Button } from '@/ui/Button'
 import { Drawer } from '@/ui/Drawer'
 import { useWhenHidden } from '@/ui/admin/ResetWhenHidden'
@@ -179,7 +180,7 @@ function DialogBody({ confirmLabel, pendingLabel, cancelLabel, hidden, action, i
     .map(([, message]) => message)
 
   return (
-    <form ref={formRef} className={styles.form} onSubmit={submit} noValidate aria-busy={pending || undefined}>
+    <OfficeForm ref={formRef} className={styles.form} onSubmit={submit} noValidate aria-busy={pending || undefined}>
       {Object.entries(hidden).map(([name, value]) => (
         <input key={name} type="hidden" name={name} value={value} />
       ))}
@@ -199,7 +200,7 @@ function DialogBody({ confirmLabel, pendingLabel, cancelLabel, hidden, action, i
           {cancelLabel}
         </Button>
       </div>
-    </form>
+    </OfficeForm>
   )
 }
 

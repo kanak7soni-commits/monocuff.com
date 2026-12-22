@@ -11,6 +11,7 @@ import type { SiteResult } from '@/server/admin/site/engine'
 import { FormAlert, useAdminForm } from '@/ui/admin/AdminForm'
 import { CopyNotes } from '@/ui/admin/CopyNotes'
 import { ConflictNotice, DraftBar, useDocumentState } from '@/ui/admin/DraftBar'
+import { OfficeForm } from '@/ui/admin/OfficeForm'
 import { PhotoPicker } from '@/ui/admin/PhotoPicker'
 import { Button } from '@/ui/Button'
 import { Checkbox } from '@/ui/Checkbox'
@@ -100,7 +101,7 @@ export function FabricEditor({ id, slug: storedSlug, value: stored, version, tak
           {readOnly ? null : doc.edited ? <span className={styles.muted}>Save your changes to change the web address.</span> : <ChangeAddress kind="fabric" id={id} version={doc.version} prefix="/fabrics/" slug={storedSlug} wasPublished />}
         </div>
       ) : null}
-      <form id={`${formId}-form`} onSubmit={form.onSubmit} noValidate className={styles.form}>
+      <OfficeForm id={`${formId}-form`} onSubmit={form.onSubmit} noValidate className={styles.form}>
         {id ? <input type="hidden" name="id" value={id} /> : null}
         <input type="hidden" name="version" value={doc.version} />
         <input type="hidden" name="value" value={JSON.stringify(sent)} />
@@ -206,7 +207,7 @@ export function FabricEditor({ id, slug: storedSlug, value: stored, version, tak
             </Button>
           </div>
         ) : null}
-      </form>
+      </OfficeForm>
       {adding ? null : <DraftBar form={`${formId}-form`} version={doc.version} edited={doc.edited} state="Changes are published when you save." drafts={false} pending={form.pending} readOnly={readOnly} />}
     </>
   )

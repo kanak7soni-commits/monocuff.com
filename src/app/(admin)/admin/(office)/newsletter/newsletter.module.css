@@ -8,7 +8,10 @@
   border-bottom: 1px solid var(--hairline);
 }
 
-.off {
+.where {
+  max-width: 72ch;
+  font-size: var(--fs-ui);
+  line-height: var(--lh-body);
   margin-bottom: var(--s-5);
 }
 

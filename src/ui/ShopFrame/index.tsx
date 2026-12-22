@@ -49,7 +49,7 @@ async function Frame({ children, scope: given, menus }: { children: ReactNode; s
   const shop = await shopLink(scope.only ?? 'men', scope)
   return (
     <ShopScopeProvider scope={scope}>
-    <ShopStatusProvider status={status.mode === 'open' ? null : status}>
+    <ShopStatusProvider status={status.mode === 'open' && !status.planned ? null : status}>
     <ShopChoicesProvider choices={choices}>
     <BagProvider
       promises={{

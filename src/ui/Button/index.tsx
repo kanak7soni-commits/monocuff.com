@@ -9,6 +9,8 @@ interface ButtonOwnProps {
   size?: 'md' | 'lg'
   /** Renders a `<Link>` for navigation instead of a `<button>`. */
   href?: string
+  /** With `href`: opens in a new tab (say so in the label, visually hidden). */
+  target?: '_blank'
   type?: 'button' | 'submit'
   /** Keeps the button's width, shows a spinner and `loadingLabel`, and ignores presses. */
   loading?: boolean

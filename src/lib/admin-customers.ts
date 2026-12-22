@@ -91,9 +91,10 @@ export interface CustomerExportRow {
   newsletter: boolean
 }
 
-export function customersCsv(rows: readonly CustomerExportRow[]): string {
+/** `spent`: with what each customer spent. */
+export function customersCsv(rows: readonly CustomerExportRow[], { spent }: { spent: boolean }): string {
   return csvFile([
-    ['Name', 'Mobile', 'Email address', 'City', 'Customer', 'Orders', 'Amount spent (₹)', 'Last order', 'Customer since', 'Newsletter'],
+    ['Name', 'Mobile', 'Email address', 'City', 'Customer', 'Orders', ...(spent ? ['Amount spent (₹)'] : []), 'Last order', 'Customer since', 'Newsletter'],
     ...rows.map((r) => [
       r.name,
       r.mobile?.replace(/^\+/, ''),
@@ -101,7 +102,7 @@ export function customersCsv(rows: readonly CustomerExportRow[]): string {
       r.city,
       r.kind === 'account' ? 'Account' : 'Guest',
       r.orders,
-      r.spent / 100,
+      ...(spent ? [r.spent / 100] : []),
       r.lastOrderAt ? istDateValue(r.lastOrderAt) : '',
       istDateValue(r.joinedAt),
       r.newsletter ? 'Subscribed' : 'Not subscribed',

@@ -9,9 +9,11 @@ import { csvFile } from './admin-newsletter'
 import { auditDetail, istDateValue } from './admin-orders'
 import { STOCK_REASON_LABELS } from './admin-products'
 import { staffAuditDetail } from './admin-staff'
+import { isOpeningKey, openingItem } from './before-opening'
 import { formatTime } from './dates'
 import { monthLabel } from './office-downloads'
 import { productHistoryDetail } from './product-history'
+import { periodLabel } from './sales-figures'
 import { wordChanges } from './site/word-history'
 
 /** What each section of the office is recorded as (staff_actions.entity). Document keys go with the site or the settings. */
@@ -74,6 +76,8 @@ export function historyDetail(entity: string, action: string, detail: Record<str
       return count === null ? null : `${countLabel(count, 'return')}.`
     case 'order.gst_exported':
       return `${detail.part === 'credit-notes' ? 'Credit notes' : 'Invoices'} for ${monthLabel(String(detail.month))}.`
+    case 'order.figures_exported':
+      return `By ${detail.part}, ${periodLabel({ from: String(detail.from), to: String(detail.to) })}.`
     case 'customer.exported':
       return count === null ? null : `${countLabel(count, 'customer')}.`
     case 'customer.samples_cleared':
@@ -85,6 +89,9 @@ export function historyDetail(entity: string, action: string, detail: Record<str
       return count === null ? null : `${countLabel(count, 'entry', 'entries')}.`
     case 'site.notices_changed':
       return [text(detail.email), text(detail.change)].filter(Boolean).join(' ') || null
+    case 'site.opening_confirmed':
+    case 'site.opening_reopened':
+      return isOpeningKey(detail.line) ? `${openingItem(detail.line).title}.` : null
     case 'invoice.number_changed':
       return `From ${detail.from} to ${detail.to}.`
     case 'review.rejected':

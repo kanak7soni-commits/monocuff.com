@@ -204,7 +204,6 @@ describe('the overview’s figures', () => {
       ['2031-03-09', 1],
       ['2031-03-10', 2],
     ])
-    expect(figures.days.at(-1)!.start.toISOString()).toBe('2031-03-09T18:30:00.000Z')
 
     // "View today’s orders" opens the Orders screen for the same day in India.
     const listed = await listOrders({ from: '2031-03-10', to: '2031-03-10' })

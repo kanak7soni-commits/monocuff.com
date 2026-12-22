@@ -7,6 +7,7 @@ import { Button } from '@/ui/Button'
 import { Field } from '@/ui/Field'
 import { TextInput } from '@/ui/TextInput'
 import { ConfirmDialog } from '@/ui/admin/ConfirmDialog'
+import { WhenReady } from '@/ui/admin/OfficeForm'
 import { Icon } from '@/ui/Icon'
 import { LeaveGuard } from './LeaveGuard'
 import { closePreviewTab, openPreviewTab, showInPreviewTab } from './preview-tab'
@@ -131,88 +132,90 @@ export function DraftBar({ form, version, edited, state, drafts, hasDraft = fals
           ) : null}
         </span>
       </p>
-      {option && !readOnly ? <div className={styles.option}>{option}</div> : null}
-      {readOnly ? (
-        <p className={styles.readOnly}>{readOnly}</p>
-      ) : (
-        <div className={styles.actions}>
-          {schedule?.at && schedule.cancel && !dirty ? (
-            <ConfirmDialog
-              title="Cancel the schedule?"
-              confirmLabel="Cancel schedule"
-              pendingLabel="Cancelling the schedule"
-              cancelLabel="Keep schedule"
-              trigger={{ label: 'Cancel schedule', variant: 'text' }}
-              hidden={schedule.cancel.hidden}
-              action={schedule.cancel.action}
-            >
-              <p>The changes are kept as a draft and will not be published until you publish them.</p>
-            </ConfirmDialog>
-          ) : null}
-          {drafts && hasDraft && discard && !dirty ? (
-            <ConfirmDialog
-              title="Discard changes?"
-              confirmLabel="Discard changes"
-              pendingLabel="Discarding changes"
-              cancelLabel="Cancel"
-              trigger={{ label: 'Discard changes', variant: 'text' }}
-              hidden={discard.hidden}
-              action={discard.action}
-            >
-              <p>{PUBLISHED[updates].kept} {schedule?.at ? 'The draft will not be published, and stays in the version history.' : 'The draft stays in the version history and can be restored.'}</p>
-              {discard.also ? <p>This also discards the changes to {discard.also}.</p> : null}
-            </ConfirmDialog>
-          ) : null}
-          {drafts && previewHref && hasDraft && !dirty ? (
-            <a href={previewHref} target="_blank" rel="noopener" className={styles.preview}>
-              Preview
-              <span className="visually-hidden"> the draft (opens in a new tab)</span>
-            </a>
-          ) : drafts && previewHref !== undefined && (dirty || previewHref === null) ? (
-            <Button type={pending ? 'button' : 'submit'} form={form} name="intent" value="draft" variant="text" onClick={pending ? undefined : openPreviewTab}>
-              Save and preview
-            </Button>
-          ) : null}
-          {drafts ? (
+      <WhenReady>
+        {option && !readOnly ? <div className={styles.option}>{option}</div> : null}
+        {readOnly ? (
+          <p className={styles.readOnly}>{readOnly}</p>
+        ) : (
+          <div className={styles.actions}>
+            {schedule?.at && schedule.cancel && !dirty ? (
+              <ConfirmDialog
+                title="Cancel the schedule?"
+                confirmLabel="Cancel schedule"
+                pendingLabel="Cancelling the schedule"
+                cancelLabel="Keep schedule"
+                trigger={{ label: 'Cancel schedule', variant: 'text' }}
+                hidden={schedule.cancel.hidden}
+                action={schedule.cancel.action}
+              >
+                <p>The changes are kept as a draft and will not be published until you publish them.</p>
+              </ConfirmDialog>
+            ) : null}
+            {drafts && hasDraft && discard && !dirty ? (
+              <ConfirmDialog
+                title="Discard changes?"
+                confirmLabel="Discard changes"
+                pendingLabel="Discarding changes"
+                cancelLabel="Cancel"
+                trigger={{ label: 'Discard changes', variant: 'text' }}
+                hidden={discard.hidden}
+                action={discard.action}
+              >
+                <p>{PUBLISHED[updates].kept} {schedule?.at ? 'The draft will not be published, and stays in the version history.' : 'The draft stays in the version history and can be restored.'}</p>
+                {discard.also ? <p>This also discards the changes to {discard.also}.</p> : null}
+              </ConfirmDialog>
+            ) : null}
+            {drafts && previewHref && hasDraft && !dirty ? (
+              <a href={previewHref} target="_blank" rel="noopener" className={styles.preview}>
+                Preview
+                <span className="visually-hidden"> the draft (opens in a new tab)</span>
+              </a>
+            ) : drafts && previewHref !== undefined && (dirty || previewHref === null) ? (
+              <Button type={pending ? 'button' : 'submit'} form={form} name="intent" value="draft" variant="text" onClick={pending ? undefined : openPreviewTab}>
+                Save and preview
+              </Button>
+            ) : null}
+            {drafts ? (
+              <Button
+                type={pending ? 'button' : 'submit'}
+                form={form}
+                name="intent"
+                value="draft"
+                variant="secondary"
+                loading={pending && intent === 'draft'}
+                loadingLabel="Saving draft"
+              >
+                Save draft
+              </Button>
+            ) : null}
+            {schedule ? (
+              <Button type="button" variant="secondary" aria-expanded={choosing} aria-controls={choosing ? panelId : undefined} onClick={() => setPressed({ version, open: !choosing })}>
+                {schedule.at ? 'Change time' : 'Publish on'}
+              </Button>
+            ) : null}
             <Button
               type={pending ? 'button' : 'submit'}
               form={form}
               name="intent"
-              value="draft"
-              variant="secondary"
-              loading={pending && intent === 'draft'}
-              loadingLabel="Saving draft"
+              value="publish"
+              loading={pending && (intent === 'publish' || !drafts)}
+              loadingLabel={drafts ? 'Publishing' : 'Saving'}
             >
-              Save draft
+              {publishLabel ?? (drafts ? (schedule?.at ? 'Publish now' : 'Publish') : 'Save changes')}
             </Button>
-          ) : null}
-          {schedule ? (
-            <Button type="button" variant="secondary" aria-expanded={choosing} aria-controls={choosing ? panelId : undefined} onClick={() => setPressed({ version, open: !choosing })}>
-              {schedule.at ? 'Change time' : 'Publish on'}
+          </div>
+        )}
+        {choosing && schedule ? (
+          <div className={styles.schedule} id={panelId}>
+            <Field id={`${panelId}at`} label="Publish on" hint={`Indian time. ${PUBLISHED[updates].schedule}`} error={schedule.error}>
+              {(p) => <TextInput {...p} key={schedule.at ?? schedule.offered} form={form} name="publishAt" type="datetime-local" defaultValue={schedule.at ? istDateTimeValue(schedule.at) : schedule.offered} />}
+            </Field>
+            <Button type={pending ? 'button' : 'submit'} form={form} name="intent" value="schedule" variant="secondary" loading={pending && intent === 'schedule'} loadingLabel="Scheduling">
+              Schedule
             </Button>
-          ) : null}
-          <Button
-            type={pending ? 'button' : 'submit'}
-            form={form}
-            name="intent"
-            value="publish"
-            loading={pending && (intent === 'publish' || !drafts)}
-            loadingLabel={drafts ? 'Publishing' : 'Saving'}
-          >
-            {publishLabel ?? (drafts ? (schedule?.at ? 'Publish now' : 'Publish') : 'Save changes')}
-          </Button>
-        </div>
-      )}
-      {choosing && schedule ? (
-        <div className={styles.schedule} id={panelId}>
-          <Field id={`${panelId}at`} label="Publish on" hint={`Indian time. ${PUBLISHED[updates].schedule}`} error={schedule.error}>
-            {(p) => <TextInput {...p} key={schedule.at ?? schedule.offered} form={form} name="publishAt" type="datetime-local" defaultValue={schedule.at ? istDateTimeValue(schedule.at) : schedule.offered} />}
-          </Field>
-          <Button type={pending ? 'button' : 'submit'} form={form} name="intent" value="schedule" variant="secondary" loading={pending && intent === 'schedule'} loadingLabel="Scheduling">
-            Schedule
-          </Button>
-        </div>
-      ) : null}
+          </div>
+        ) : null}
+      </WhenReady>
       <LeaveGuard active={dirty} kept={kept} />
     </div>
   )

@@ -6,6 +6,7 @@ import { addCollectionAction } from '@/app/actions/admin/site/collections'
 import { CATEGORY_ADDRESS_MAX, categoryAddressProblem, suggestedCategoryAddress } from '@/lib/site/catalogue'
 import type { SiteResult } from '@/server/admin/site/engine'
 import { FormAlert, useAdminForm } from '@/ui/admin/AdminForm'
+import { OfficeForm } from '@/ui/admin/OfficeForm'
 import { Button } from '@/ui/Button'
 import { Checkbox } from '@/ui/Checkbox'
 import { Field } from '@/ui/Field'
@@ -31,7 +32,7 @@ export function NewCollectionForm({ taken }: { taken: readonly string[] }) {
   const problem = (left || typed !== null) && address ? categoryAddressProblem(address, 'men', taken) : null
 
   return (
-    <form onSubmit={form.onSubmit} noValidate className={styles.form}>
+    <OfficeForm onSubmit={form.onSubmit} noValidate className={styles.form}>
       {/* Held while it is added: what was typed then would be left behind as its own page opens. */}
       <fieldset disabled={form.pending} className={styles.fields}>
         <legend className="visually-hidden">New hand-picked collection</legend>
@@ -75,6 +76,6 @@ export function NewCollectionForm({ taken }: { taken: readonly string[] }) {
           Add collection
         </Button>
       </div>
-    </form>
+    </OfficeForm>
   )
 }

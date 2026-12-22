@@ -5,6 +5,7 @@ import { adjustProductStockAction } from '@/app/actions/admin/stock'
 import { ADJUST_REASONS, MAX_STOCK, stockDelta, type AdjustReason } from '@/lib/admin-products'
 import { FormAlert, useAdminForm } from '@/ui/admin/AdminForm'
 import { LeaveGuard } from '@/ui/admin/DraftBar'
+import { OfficeForm } from '@/ui/admin/OfficeForm'
 import { Chip } from '@/ui/admin/StatusChip'
 import { Button } from '@/ui/Button'
 import { Field } from '@/ui/Field'
@@ -58,7 +59,7 @@ export function ProductStockForm({ slug, colours }: ProductStockFormProps) {
   }
 
   return (
-    <form onSubmit={form.onSubmit} noValidate aria-label="Update stock" className={styles.form}>
+    <OfficeForm onSubmit={form.onSubmit} noValidate aria-label="Update stock" className={styles.form}>
       <input type="hidden" name="product" value={slug} />
       <div className={styles.why}>
         <Field id={`${id}-reason`} label="Reason" hint={chosen.hint} error={form.errors.reason}>
@@ -123,6 +124,6 @@ export function ProductStockForm({ slug, colours }: ProductStockFormProps) {
         </Button>
       </div>
       <LeaveGuard active={changed > 0} />
-    </form>
+    </OfficeForm>
   )
 }

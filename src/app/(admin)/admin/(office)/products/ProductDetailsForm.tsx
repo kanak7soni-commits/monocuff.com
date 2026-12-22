@@ -1,7 +1,7 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
-import { useEffect, useId, useState, type ReactNode } from 'react'
+import { useId, useState, type ReactNode } from 'react'
 import { previewDetailsAction, updateDetailsAction } from '@/app/actions/admin/products'
 import { DETAILS_FORM, LABEL_LENGTH, PRODUCT_RETURNS, type CareSymbolKey, type ProductReturns } from '@/lib/admin-products'
 import type { BodyCharts } from '@/lib/size-chart'
@@ -9,6 +9,7 @@ import type { SizeSystem } from '@/lib/sizes'
 import type { PickedProduct } from '@/server/admin/site/products'
 import { FormAlert, useAdminForm } from '@/ui/admin/AdminForm'
 import { ConflictNotice, LeaveGuard, useUnsavedChanges } from '@/ui/admin/DraftBar'
+import { OfficeForm } from '@/ui/admin/OfficeForm'
 import { Button } from '@/ui/Button'
 import { Checkbox } from '@/ui/Checkbox'
 import { Field } from '@/ui/Field'
@@ -145,17 +146,9 @@ export function ProductDetailsForm({ initial, options, slug: currentSlug, versio
     setPreview({ pending: false, problem })
   }
 
-  // Opened from a line of the checklist: the field it names is ready to type in.
-  useEffect(() => {
-    const field = document.getElementById(window.location.hash.slice(1))
-    if (!field?.closest('form')) return
-    field.scrollIntoView({ block: 'center' })
-    field.focus({ preventScroll: true })
-  }, [])
-
   return (
     <>
-      <form id={formId} onSubmit={form.onSubmit} noValidate className={styles.form} aria-label="Product details">
+      <OfficeForm id={formId} onSubmit={form.onSubmit} noValidate className={styles.form} aria-label="Product details">
         <input type="hidden" name="product" value={currentSlug} />
         <input type="hidden" name="version" value={version} />
 
@@ -418,7 +411,7 @@ export function ProductDetailsForm({ initial, options, slug: currentSlug, versio
             </Button>
           </div>
         </div>
-      </form>
+      </OfficeForm>
       <LeaveGuard active={dirty} />
     </>
   )

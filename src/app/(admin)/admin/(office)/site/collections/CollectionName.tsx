@@ -5,6 +5,7 @@ import { renameCollectionAction } from '@/app/actions/admin/site/collections'
 import type { SiteResult } from '@/server/admin/site/engine'
 import { FormAlert, useAdminForm } from '@/ui/admin/AdminForm'
 import { ConflictNotice, useDocumentState } from '@/ui/admin/DraftBar'
+import { OfficeForm } from '@/ui/admin/OfficeForm'
 import { Button } from '@/ui/Button'
 import { Field } from '@/ui/Field'
 import { TextInput } from '@/ui/TextInput'
@@ -33,7 +34,7 @@ export function CollectionName({ slug, name, inSentence, version, readOnly }: Co
   })
   const failed = form.result && !form.result.ok ? form.result : null
   return (
-    <form onSubmit={form.onSubmit} noValidate className={styles.form}>
+    <OfficeForm onSubmit={form.onSubmit} noValidate className={styles.form}>
       <input type="hidden" name="slug" value={slug} />
       <input type="hidden" name="version" value={doc.version} />
       <fieldset disabled={readOnly} className={styles.fields}>
@@ -53,6 +54,6 @@ export function CollectionName({ slug, name, inSentence, version, readOnly }: Co
           </Button>
         </div>
       )}
-    </form>
+    </OfficeForm>
   )
 }

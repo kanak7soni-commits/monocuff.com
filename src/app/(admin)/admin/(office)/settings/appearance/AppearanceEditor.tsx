@@ -10,6 +10,7 @@ import type { SiteResult } from '@/server/admin/site/engine'
 import { HOUSE_FACES, type HouseFaceKey } from '@/theme/faces'
 import { FormAlert, useAdminForm } from '@/ui/admin/AdminForm'
 import { ConflictNotice, DraftBar, useDocumentState } from '@/ui/admin/DraftBar'
+import { OfficeForm } from '@/ui/admin/OfficeForm'
 import { VersionHistory } from '@/ui/admin/VersionHistory'
 import { Icon } from '@/ui/Icon'
 import { TextInput } from '@/ui/TextInput'
@@ -100,7 +101,7 @@ export function AppearanceEditor({ value: stored, version, book, history, readOn
 
   return (
     <>
-      <form id={`${formId}-form`} onSubmit={(event: FormEvent<HTMLFormElement>) => form.onSubmit(event)} noValidate className={styles.layout}>
+      <OfficeForm id={`${formId}-form`} onSubmit={(event: FormEvent<HTMLFormElement>) => form.onSubmit(event)} noValidate className={styles.layout}>
         <input type="hidden" name="key" value={KEY} />
         <input type="hidden" name="version" value={doc.version} />
         <input type="hidden" name="value" value={JSON.stringify(sent)} />
@@ -111,9 +112,9 @@ export function AppearanceEditor({ value: stored, version, book, history, readOn
         <fieldset disabled={disabled} className={styles.fields}>
           <legend className="visually-hidden">Appearance</legend>
 
-          <section aria-labelledby={`${formId}-colours`} className={styles.section}>
+          <section aria-labelledby="appearance-colours" className={styles.section}>
             <div className={styles.sectionHead}>
-              <h2 id={`${formId}-colours`} className={styles.title}>
+              <h2 id="appearance-colours" className={styles.title}>
                 Colours
               </h2>
               <p className={styles.text}>Each colour applies to the items listed below it, on every page of the shop. Choose a colour, or enter its code, such as {book.colours['madras-green']}. The office is not affected.</p>
@@ -209,12 +210,12 @@ export function AppearanceEditor({ value: stored, version, book, history, readOn
             </div>
           </section>
 
-          <section aria-labelledby={`${formId}-face`} className={styles.section}>
-            <h2 id={`${formId}-face`} className={styles.title}>
+          <section aria-labelledby="appearance-face" className={styles.section}>
+            <h2 id="appearance-face" className={styles.title}>
               Heading font
             </h2>
             <p className={styles.text}>Used for headings, product names and the journal. Prices and all other text keep their own font.</p>
-            <div role="radiogroup" aria-labelledby={`${formId}-face`} className={styles.faces}>
+            <div role="radiogroup" aria-labelledby="appearance-face" className={styles.faces}>
               {HOUSE_FACES.map((face) => (
                 <label key={face.key} className={styles.face} data-checked={value.houseFace === face.key ? true : undefined}>
                   <input type="radio" name="houseFace" value={face.key} checked={value.houseFace === face.key} onChange={() => setValue((v) => ({ ...v, houseFace: face.key as HouseFaceKey }))} className={styles.radio} />
@@ -228,8 +229,8 @@ export function AppearanceEditor({ value: stored, version, book, history, readOn
             </div>
           </section>
 
-          <section aria-labelledby={`${formId}-wordmark`} className={styles.section}>
-            <h2 id={`${formId}-wordmark`} className={styles.title}>
+          <section aria-labelledby="appearance-wordmark" className={styles.section}>
+            <h2 id="appearance-wordmark" className={styles.title}>
               Wordmark
             </h2>
             <p className={styles.text}>
@@ -303,7 +304,7 @@ export function AppearanceEditor({ value: stored, version, book, history, readOn
         </aside>
 
         <div className={styles.alerts}>{failed?.conflict ? <ConflictNotice message={failed.message} /> : <FormAlert form={form} summary />}</div>
-      </form>
+      </OfficeForm>
 
       <DraftBar form={`${formId}-form`} version={doc.version} edited={doc.edited} state="Changes appear on every page of the shop as soon as you save." drafts={false} pending={form.pending} readOnly={readOnly} />
 

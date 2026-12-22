@@ -13,6 +13,7 @@ import { changedPrice, MAX_CHANGE_PERCENT, NEW_PRICE_CHANGE, priceChangeOutcome,
 import type { SaleCandidate } from '@/server/admin/sales'
 import { FormAlert, useAdminForm } from '@/ui/admin/AdminForm'
 import { DataTable } from '@/ui/admin/DataTable'
+import { OfficeForm } from '@/ui/admin/OfficeForm'
 import { Button } from '@/ui/Button'
 import { Field } from '@/ui/Field'
 import { Price } from '@/ui/Price'
@@ -83,7 +84,7 @@ export function PriceChangeForm({ products, clothing, now }: { products: readonl
   )
 
   return (
-    <form onSubmit={form.onSubmit} noValidate className={catalogue.form}>
+    <OfficeForm onSubmit={form.onSubmit} noValidate className={catalogue.form}>
       {failed.length ? <NotChanged outcomes={failed} onClose={() => setFailed([])} /> : null}
       <input type="hidden" name="products" value={slugs} />
       <input type="hidden" name="seen" value={JSON.stringify(Object.fromEntries(products.map((p) => [p.slug, asSeen(p.regular, p.onSale ? p.price : null)])))} />
@@ -161,6 +162,6 @@ export function PriceChangeForm({ products, clothing, now }: { products: readonl
           {change && ready.length ? `Change the price of ${countLabel(ready.length, 'product')}` : 'Change price'}
         </Button>
       </div>
-    </form>
+    </OfficeForm>
   )
 }

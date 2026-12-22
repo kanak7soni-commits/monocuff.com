@@ -4,7 +4,8 @@ import styles from './QueueLinks.module.css'
 export interface QueueLink {
   label: string
   href: string
-  count: number
+  /** How many wait there; left out for a view that is not a queue (the dates of the Sales figures). */
+  count?: number
   /** This view is the one shown. */
   current?: boolean
 }
@@ -19,7 +20,7 @@ export function QueueLinks({ label, links }: { label: string; links: readonly Qu
     <nav aria-label={label} className={styles.nav}>
       <ul className={styles.list}>
         {links.map((link) => (
-          <li key={link.href}>
+          <li key={link.label}>
             <Link
               href={link.href}
               prefetch={false}
@@ -27,7 +28,7 @@ export function QueueLinks({ label, links }: { label: string; links: readonly Qu
               className={[styles.link, link.count === 0 ? styles.empty : null].filter(Boolean).join(' ')}
             >
               <span>{link.label}</span>
-              <span className={`${styles.count} num`}>{link.count}</span>
+              {link.count === undefined ? null : <span className={`${styles.count} num`}>{link.count}</span>}
             </Link>
           </li>
         ))}

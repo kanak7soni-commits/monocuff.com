@@ -1,10 +1,11 @@
 'use client'
 
 import { statusToForm, type FlatForm } from '@/lib/site/settings-forms'
-import { STANDARD_MESSAGES, type ShopMode } from '@/lib/site/shop-status'
+import { STANDARD_HEADING, STANDARD_MESSAGES, type ShopMode } from '@/lib/site/shop-status'
 import type { HistoryRow } from '@/lib/site/versions'
+import { Button } from '@/ui/Button'
 import { RadioCard, RadioCardGroup } from '@/ui/RadioCard'
-import { Section, SettingField, SettingsForm, useSettingsForm } from '../_form/SettingsForm'
+import { Section, SettingField, SettingsForm, useFormValues, useSettingsForm } from '../_form/SettingsForm'
 import styles from './status.module.css'
 
 const MODES: readonly { value: ShopMode; label: string; hint: string }[] = [
@@ -21,7 +22,7 @@ export interface StatusEditorProps {
   readOnly: string | null
 }
 
-/** Settings, Shop status: one choice; when the shop is not open, the message and when it opens again. */
+/** Settings, Shop status: one choice; when the shop is not open, from when, until when and what customers read. */
 export function StatusEditor(props: StatusEditorProps) {
   return (
     <SettingsForm group="status" documentKey="settings.status" toForm={statusToForm} {...props}>
@@ -40,8 +41,9 @@ function StatusFields() {
   function choose(next: ShopMode) {
     set('mode', next)
     if (next !== 'open' && isStandard(doc.value.message)) set('message', STANDARD_MESSAGES[next])
-    // The message is not shown while the shop is open, so one left blank cannot stop it opening.
+    // The words are not shown while the shop is open, so ones left blank cannot stop it opening.
     if (next === 'open' && !doc.value.message?.trim()) set('message', STANDARD_MESSAGES.paused)
+    if (next !== 'closed' && !doc.value.heading?.trim()) set('heading', STANDARD_HEADING)
   }
 
   return (
@@ -62,11 +64,37 @@ function StatusFields() {
       {mode === 'open' ? (
         <input type="hidden" name="message" value={doc.value.message ?? ''} />
       ) : (
-        <Section id="status-message" title="What customers see">
-          <SettingField name="message" label="Message" kind="lines" maxLength={300} />
-          <SettingField name="opensAt" label="Opens again on" kind="datetime" optional hint="Indian time. The shop opens automatically at this time, and customers see the date and time. Leave blank to open it yourself." />
-        </Section>
+        <>
+          <Section id="status-dates" title="Dates" description="Both in Indian time.">
+            <SettingField
+              name="startsAt"
+              label="From"
+              kind="datetime"
+              optional
+              hint={mode === 'closed' ? 'The shop stays open until this time, then closes automatically. Leave blank to close it now.' : 'The shop takes orders until this time, then stops automatically. Leave blank to stop now.'}
+            />
+            <SettingField name="opensAt" label="Opens again on" kind="datetime" optional hint="The shop opens automatically at this time, and customers see the date and time. Leave blank to open it yourself." />
+          </Section>
+          <Section id="status-message" title="What customers see">
+            {mode === 'closed' ? <SettingField name="heading" label="Heading" maxLength={60} wide hint="For example Opening soon. Up to 60 characters." /> : null}
+            <SettingField name="message" label="Message" kind="lines" maxLength={300} />
+            {mode === 'closed' ? <PreviewLink /> : null}
+          </Section>
+        </>
       )}
+      {mode === 'closed' ? null : <input type="hidden" name="heading" value={doc.value.heading ?? ''} />}
     </>
+  )
+}
+
+/** The closed page with what is typed here, saved or not, in a new tab. */
+function PreviewLink() {
+  const { heading = '', message = '', opensAt = '' } = useFormValues()
+  return (
+    <div>
+      <Button href={`/admin/preview/closed?${new URLSearchParams({ heading, message, opensAt })}`} target="_blank" variant="secondary">
+        Preview<span className="visually-hidden"> of the closed page (opens in a new tab)</span>
+      </Button>
+    </div>
   )
 }

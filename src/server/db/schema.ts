@@ -816,6 +816,8 @@ export const orders = pgTable(
     index('orders_email_lower_idx').on(sql`lower(${t.email})`),
     // The GST download, by the month invoiced.
     index('orders_invoiced_idx').on(t.invoicedAt),
+    // Overview and Sales figures, by the day placed.
+    index('orders_placed_idx').on(t.placedAt).where(sql`${t.placedAt} is not null`),
     index('orders_discount_idx').on(t.discountId).where(sql`${t.discountId} is not null`),
     index('orders_replaces_idx').on(t.replacesOrderId).where(sql`${t.replacesOrderId} is not null`),
     check('orders_discount_within_goods', sql`${t.discount} >= 0 and ${t.discount} <= ${t.subtotal}`),
@@ -1279,6 +1281,19 @@ export const officeNotices = pgTable('office_notices', {
 })
 
 /**
+ * Before you open, the list at the top of Overview (src/lib/before-opening.ts): what a person has
+ * confirmed by hand, by the line's key, with who and when. The row `list` is there while an owner has
+ * hidden the list.
+ */
+export const openingChecks = pgTable('opening_checks', {
+  key: text('key').primaryKey(),
+  staffId: uuid('staff_id')
+    .notNull()
+    .references(() => staff.id),
+  createdAt: createdAt(),
+})
+
+/**
  * What an audit entry is about. `document`, `page`, `story` and `media` are the site's words and
  * photographs (src/server/admin/site); `category`, `fabric` and `subscriber` are for the catalogue
  * lists and the newsletter (their entity ids: the category's id, the fabric's slug, the subscriber's id);
@@ -1311,7 +1326,10 @@ export type AuditEntity =
   | 'complaint'
   /** The history itself: downloading it. */
   | 'history'
-  /** The shop as a whole: which sides are open (entity id `settings.sides`, spec/SIDES.md §20.6). */
+  /**
+   * The shop as a whole: which sides are open (entity id `settings.sides`, spec/SIDES.md §20.6), Office
+   * notices (`notices`) and Before you open (`opening`).
+   */
   | 'site'
 
 /** The audit log: one row for every change made in the office, written in the same transaction as the change. */

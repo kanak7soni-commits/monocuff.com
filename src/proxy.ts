@@ -4,7 +4,7 @@ import { ADMIN_SECTIONS, can, permissionForPath } from '@/server/admin/permissio
 import { catalogueChangedAt, pathsChangedAt } from '@/lib/catalogue-changes'
 import { MEN_ONLY, scopeOf, type ProductSide, type ShopScope, type Side } from '@/lib/sides'
 import { signInHref } from '@/lib/sign-in'
-import { answersWhileClosed, retryAfterSeconds, statusAt, type ShopStatus } from '@/lib/site/shop-status'
+import { answersWhileClosed, retryAfterSeconds, statusAt, type StatusNow } from '@/lib/site/shop-status'
 import { store } from '@/theme/store'
 
 /**
@@ -214,14 +214,14 @@ async function shopScope(): Promise<ShopScope | null> {
 /*
  * Whether the shop is open (Settings, Shop status), read straight from the database and kept for two
  * seconds, so closing the shop takes effect at once: immediately on this server, and within moments on
- * any other. The time to open again is judged on every request. If it cannot be read, the shop is as it
+ * any other. The times it closes and opens by itself are judged on every request. If it cannot be read, the shop is as it
  * last was, and open to begin with.
  */
 const STATUS_TTL_MS = 2_000
-let shopStatus: { at: number; status: ShopStatus } | null = null
-let loadingStatus: Promise<ShopStatus | null> | null = null
+let shopStatus: { at: number; status: StatusNow } | null = null
+let loadingStatus: Promise<StatusNow | null> | null = null
 
-async function currentStatus(): Promise<ShopStatus | null> {
+async function currentStatus(): Promise<StatusNow | null> {
   if (shopStatus && Date.now() - shopStatus.at < STATUS_TTL_MS && shopStatus.at > pathsChangedAt('status')) return shopStatus.status
   const startedAt = Date.now()
   loadingStatus ??= import('@/server/shop-status')
@@ -256,8 +256,9 @@ async function closedResponse(request: NextRequest): Promise<NextResponse | null
   if (request.method !== 'GET' && request.method !== 'HEAD') return null
   if (answersWhileClosed(request.nextUrl.pathname)) return null
   const now = new Date()
-  const status = await currentStatus()
-  if (!status || statusAt(status, now).mode !== 'closed' || (await fromStaff(request))) return null
+  const stored = await currentStatus()
+  const status = stored && statusAt(stored, now)
+  if (status?.mode !== 'closed' || (await fromStaff(request))) return null
   return NextResponse.rewrite(new URL('/closed', request.url), {
     status: 503,
     headers: { 'Retry-After': String(retryAfterSeconds(status, now)), 'Cache-Control': 'private, no-store' },

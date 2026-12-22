@@ -4,20 +4,24 @@ import { Suspense, type ReactNode } from 'react'
 import { countLabel, formatDay, formatStamp } from '@/lib/admin-format'
 import { inSentence, istDateValue, sentenceOf } from '@/lib/admin-orders'
 import { recipientLabel, templateLabel } from '@/lib/admin-messages'
-import { OVERVIEW_LINKS, dayLabel, nearestRupee, ordersPlacedHref, rangeLabel, type Figures } from '@/lib/admin-overview'
+import { OVERVIEW_LINKS, dayLabel, ordersPlacedHref, rangeLabel } from '@/lib/admin-overview'
 import { complaintDue } from '@/lib/complaints'
 import { variantTitle } from '@/lib/admin-products'
 import { formatTime } from '@/lib/dates'
 import { formatINR } from '@/lib/money'
 import { arrivalDate } from '@/lib/order-summary'
+import { FIGURES_COUNT, excludedLine, nearestRupee, type Figures } from '@/lib/sales-figures'
 import { addWorkingDays, workingDaysLeft, type WorkingCalendar } from '@/lib/working-days'
+import { openingList } from '@/server/admin/before-opening'
 import { FAILED_DAYS } from '@/server/admin/messages'
-import { overviewFigures, overviewWork, type DayFigures, type OverviewWork, type StockWorkRow } from '@/server/admin/overview'
+import { overviewFigures, overviewWork, type DayFigures, type OverviewFigures, type OverviewWork, type StockWorkRow } from '@/server/admin/overview'
 import { can } from '@/server/admin/permissions'
 import { requireStaff } from '@/server/admin/session'
 import { formatMobile } from '@/server/auth'
 import { AdminSection } from '@/ui/admin/AdminSection'
+import { Count } from '@/ui/admin/Count'
 import { DataTable } from '@/ui/admin/DataTable'
+import { FigureList } from '@/ui/admin/FigureList'
 import { OrderChips } from '@/ui/admin/OrderChips'
 import { PageHeader } from '@/ui/admin/PageHeader'
 import { RefreshEachMinute } from '@/ui/admin/RefreshEachMinute'
@@ -27,8 +31,9 @@ import { Icon } from '@/ui/Icon'
 import styles from './overview.module.css'
 import { waitingForLine } from '@/lib/admin-sides'
 import type { Side } from '@/lib/sides'
+import { BeforeYouOpen } from './_shell/BeforeYouOpen'
 import { TestModeNotice } from './_shell/TestModeNotice'
-import { opensAtWords } from '@/lib/site/shop-status'
+import { opensAtWords, plannedLine } from '@/lib/site/shop-status'
 import { readShopStatus } from '@/server/shop-status'
 import { getSettings } from '@/server/site'
 import { getShopScope } from '@/server/site/sides'
@@ -41,9 +46,10 @@ const rupees = (amount: number) => formatINR(nearestRupee(amount))
 export const metadata: Metadata = { title: 'Overview' }
 
 /**
- * /admin: the overview. Today and the last seven days (orders, sales including and excluding GST,
- * the average order value), from the orders' stored totals by the day in India, and what needs
- * attention: orders to pack, parcels coming back, deliveries running late, refunds due, returns to
+ * /admin: the overview. For managers and owners, Before you open until its list is done or hidden. For
+ * the same (figures.view), today and the last seven days: orders,
+ * sales including and excluding GST and the average order value, counted as Sales figures counts them.
+ * For everyone, what needs attention: orders to pack, parcels coming back, deliveries running late, refunds due, returns to
  * pick up, to receive and to complete, low stock and out-of-stock sizes with Notify me requests,
  * unpaid orders, reviews to check, messages that could not be sent, drafts of the site. Each list shows
  * the first few and leads to its filtered list (OVERVIEW_LINKS). Read again each minute while it is in view.
@@ -51,7 +57,7 @@ export const metadata: Metadata = { title: 'Overview' }
 export default function OverviewPage() {
   return (
     <>
-      <PageHeader title="Overview" description="Sales today, and the orders, returns and stock that need attention." />
+      <PageHeader title="Overview" description="The orders, returns and stock that need attention." />
       <Suspense fallback={<OverviewSkeleton />}>
         <Overview />
       </Suspense>
@@ -73,12 +79,25 @@ function OverviewSkeleton() {
 async function Overview() {
   const staff = await requireStaff('overview.view', '/admin')
   const now = new Date()
-  const [figures, work, scope, status, settings] = await Promise.all([overviewFigures(now), overviewWork(), getShopScope(), readShopStatus(now), getSettings()])
+  const [opening, figures, work, scope, status, settings] = await Promise.all([
+    can(staff.role, 'settings.policies') ? openingList() : null,
+    can(staff.role, 'figures.view') ? overviewFigures(now) : null,
+    overviewWork(),
+    getShopScope(),
+    readShopStatus(now),
+    getSettings(),
+  ])
   return (
     <>
       <RefreshEachMinute />
       <div className={styles.notices}>
         <TestModeNotice />
+        {status.planned ? (
+          <Notice tone="info" title={plannedLine(status)!}>
+            {status.opensAt ? `It ${status.planned === 'closed' ? 'opens again' : 'takes orders again'} automatically on ${opensAtWords(status.opensAt)}. ` : status.planned === 'closed' ? 'It then stays closed until you open it. ' : 'After that, no orders are taken until you open it. '}
+            <Link href="/admin/settings/status">Change the shop status</Link>
+          </Notice>
+        ) : null}
         {status.mode === 'open' ? null : (
           <Notice tone="info" title={status.mode === 'closed' ? 'The shop is closed.' : 'The shop is not taking orders.'}>
             {status.opensAt ? `It opens automatically on ${opensAtWords(status.opensAt)}. ` : 'This applies until you open it. '}
@@ -94,6 +113,20 @@ async function Overview() {
           </Notice>
         ) : null}
       </div>
+      {opening ? <BeforeYouOpen lines={opening} role={staff.role} now={now} /> : null}
+      {figures ? <RecentSales figures={figures} /> : null}
+
+      <h2 className={styles.workTitle}>Needs attention</h2>
+      <WorkLists work={work} now={now} closed={scope.closed} canRelease={can(staff.role, 'orders.cancel')} checkDays={settings.policies.promises.returnCheckDays} calendar={settings.delivery} />
+    </>
+  )
+}
+
+/* ───────────────────────── Figures ───────────────────────── */
+
+function RecentSales({ figures }: { figures: OverviewFigures }) {
+  return (
+    <>
       <div className={styles.periods}>
         <AdminSection
           title="Today"
@@ -104,7 +137,7 @@ async function Overview() {
             </Link>
           }
         >
-          <FigureList figures={figures.today} />
+          <PeriodFigures figures={figures.today} />
         </AdminSection>
         <AdminSection
           title="Last 7 days"
@@ -115,46 +148,30 @@ async function Overview() {
             </Link>
           }
         >
-          <FigureList figures={figures.week} />
+          <PeriodFigures figures={figures.week} />
         </AdminSection>
       </div>
       <DayByDay days={figures.days} today={figures.today.day} />
       <p className={styles.footnote}>
-        Figures are based on the date an order was placed (IST). Cancelled orders are excluded; returns and refunds are not deducted.
+        {FIGURES_COUNT} Refunds are not taken off here: <Link href="/admin/sales">Sales figures</Link> has them, for any dates, with what each product sold.
       </p>
-
-      <h2 className={styles.workTitle}>Needs attention</h2>
-      <WorkLists work={work} now={now} closed={scope.closed} canRelease={can(staff.role, 'orders.cancel')} checkDays={settings.policies.promises.returnCheckDays} calendar={settings.delivery} />
     </>
   )
 }
 
-/* ───────────────────────── Figures ───────────────────────── */
-
-function FigureList({ figures }: { figures: Figures }) {
+function PeriodFigures({ figures }: { figures: Figures }) {
+  const excluded = excludedLine(figures)
   return (
     <>
-      <dl className={styles.figures}>
-        <div className={styles.figure}>
-          <dt>Orders</dt>
-          <dd className={`${styles.value} num`}>{figures.orders.toLocaleString('en-IN')}</dd>
-        </div>
-        <div className={styles.figure}>
-          <dt>Sales, including GST</dt>
-          <dd className={`${styles.value} price`}>{rupees(figures.sales)}</dd>
-        </div>
-        <div className={styles.figure}>
-          <dt>Sales, excluding GST</dt>
-          <dd className={`${styles.value} price`}>{rupees(figures.net)}</dd>
-        </div>
-        <div className={styles.figure}>
-          <dt>Average order value</dt>
-          <dd className={`${styles.value} price`}>{figures.average === null ? <span className={styles.none}>None yet</span> : rupees(figures.average)}</dd>
-        </div>
-      </dl>
-      {figures.cancelled ? (
-        <p className={styles.cancelled}>Excludes {countLabel(figures.cancelled, 'cancelled order')}.</p>
-      ) : null}
+      <FigureList
+        items={[
+          { label: 'Orders', count: figures.orders },
+          { label: 'Sales, including GST', amount: figures.sales },
+          { label: 'Sales, excluding GST', amount: figures.net },
+          { label: 'Average order value', amount: figures.average },
+        ]}
+      />
+      {excluded ? <p className={styles.cancelled}>{excluded}</p> : null}
     </>
   )
 }
@@ -182,7 +199,7 @@ function DayByDay({ days, today }: { days: DayFigures[]; today: string }) {
               </Link>
             ),
           },
-          { key: 'orders', header: 'Orders', align: 'end', phone: 'title', cell: (d) => <span className="num">{d.orders.toLocaleString('en-IN')}</span> },
+          { key: 'orders', header: 'Orders', align: 'end', phone: 'title', cell: (d) => <Count n={d.orders} /> },
           { key: 'sales', header: 'Sales, including GST', align: 'end', cell: (d) => <span className="price">{rupees(d.sales)}</span> },
           { key: 'net', header: 'Sales, excluding GST', align: 'end', cell: (d) => <span className="price">{rupees(d.net)}</span> },
           {
@@ -225,7 +242,7 @@ function WorkSection({ title, total, shown, description, href, noun, empty, chil
       description={description}
       actions={
         <Chip tone={total ? 'attention' : 'neutral'}>
-          <span className="num">{total.toLocaleString('en-IN')}</span>
+          <Count n={total} />
           <span className="visually-hidden"> {total === 1 ? noun[0] : noun[1]}</span>
         </Chip>
       }

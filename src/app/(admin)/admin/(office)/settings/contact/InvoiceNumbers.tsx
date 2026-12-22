@@ -8,6 +8,7 @@ export function InvoiceNumbers({ prefix, counter, canEdit }: { prefix: string; c
   const next = counter.last + 1
   return (
     <AdminSection
+      id="next-invoice-number"
       title="Next invoice number"
       description={`The next invoice will be ${documentNumber(prefix, counter.year, next)}. Invoices are numbered in order, starting again from 1 on 1 April each year. Credit notes for refunds have a series of their own.`}
     >

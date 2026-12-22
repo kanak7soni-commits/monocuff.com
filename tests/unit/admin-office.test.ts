@@ -33,6 +33,8 @@ describe('the history', () => {
   it('says what changed in words, and never shows a customer’s details', () => {
     expect(historyDetail('customer', 'customer.updated', { changed: ['mobile', 'email'], reason: 'Asked by telephone' })).toBe('Changed: mobile number, email address. Reason: Asked by telephone')
     expect(historyDetail('subscriber', 'subscriber.exported', { count: 1 })).toBe('1 address.')
+    expect(historyDetail('order', 'order.figures_exported', { from: '2026-10-01', to: '2026-10-31', part: 'product' })).toBe('By product, 1 to 31 October 2026.')
+    expect(historyDetail('order', 'order.figures_exported', { from: '2026-04-01', to: '2026-10-31', part: 'month' })).toBe('By month, 1 April to 31 October 2026.')
     expect(historyDetail('staff', 'staff.updated', { nameFrom: 'Neha', nameTo: 'Neha Kulkarni' })).toBe('Name from Neha to Neha Kulkarni.')
     expect(historyDetail('order', 'order.shipped', { carrier: 'Delhivery', awb: '77' })).toBe('Delhivery, AWB 77.')
     expect(historyDetail('page', 'page.published', { version: 3 })).toBeNull()

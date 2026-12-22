@@ -6,6 +6,7 @@ import { countLabel } from '@/lib/admin-format'
 import { hrefForOrders } from '@/lib/office-orders'
 import type { OrderStatus } from '@/lib/order-status'
 import { Button } from '@/ui/Button'
+import { WhenReady } from '@/ui/admin/OfficeForm'
 import { Checkbox } from '@/ui/Checkbox'
 import { Notice } from '@/ui/Notice'
 import { toast } from '@/ui/Toast'
@@ -76,7 +77,9 @@ export function OrderTicks({ orders, canFulfil, canDownload, children }: OrderTi
       ) : null}
       {orders.length ? (
         <div className={styles.top}>
-          <Checkbox label="Tick all orders on this page" checked={all} onChange={() => setChosen(new Set(all ? [] : orders.map((o) => o.number)))} />
+          <WhenReady>
+            <Checkbox label="Tick all orders on this page" checked={all} onChange={() => setChosen(new Set(all ? [] : orders.map((o) => o.number)))} />
+          </WhenReady>
         </div>
       ) : null}
       {children}
@@ -129,5 +132,9 @@ export function OrderTicks({ orders, canFulfil, canDownload, children }: OrderTi
 /** The tick beside an order's number in the list. */
 export function OrderTick({ number }: { number: string }) {
   const { ticked, toggle } = useContext(Ticked)
-  return <Checkbox className={styles.tick} label={<span className="visually-hidden">Tick order {number}</span>} checked={ticked.has(number)} onChange={() => toggle(number)} />
+  return (
+    <WhenReady>
+      <Checkbox className={styles.tick} label={<span className="visually-hidden">Tick order {number}</span>} checked={ticked.has(number)} onChange={() => toggle(number)} />
+    </WhenReady>
+  )
 }

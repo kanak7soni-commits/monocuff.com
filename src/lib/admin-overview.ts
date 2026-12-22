@@ -1,89 +1,17 @@
 /**
- * The office overview's arithmetic and addresses (ADMIN.md, screen 2): the India Standard Time
- * days the figures cover, how a day's orders add up, and the filtered lists each "Needs attention"
- * list opens. Pure: no request, no database; safe anywhere and unit-tested.
+ * The office overview's words and addresses (ADMIN.md, screen 2): its days in words, and the filtered
+ * lists each "Needs attention" list opens. The figures themselves are the Sales figures'
+ * (./sales-figures.ts). Pure: no request, no database; safe anywhere and unit-tested.
  */
 
 import { hrefWith } from './admin-query'
-import { istDateValue, istDayStart } from './admin-orders'
-import { addDays, formatDayMonth, formatWeekdayDate } from './dates'
-import type { Paise } from './money'
+import { formatDayMonth, formatWeekdayDate } from './dates'
 
-/** The overview's longer period: today and the six days before it. */
+/** How many days the overview's longer figures cover, today included. */
 export const OVERVIEW_DAYS = 7
 
 /** How many items each "Needs attention" list shows before "View all". */
 export const OVERVIEW_LIST_SIZE = 5
-
-export interface DayWindow {
-  /** The IST calendar day, "2026-10-30" (the value the Orders screen's date filters take). */
-  day: string
-  /** Midnight at the start of the day in India. */
-  start: Date
-  /** Midnight at its end (the next day's start). */
-  end: Date
-}
-
-/**
- * The last `count` calendar days in India, oldest first, ending with today. India keeps one
- * offset all year (UTC+5:30, no daylight saving), so every day is 24 hours long.
- */
-export function istDays(now: Date, count = OVERVIEW_DAYS): DayWindow[] {
-  const today = istDayStart(istDateValue(now))!
-  return Array.from({ length: Math.max(1, count) }, (_, index) => {
-    const start = addDays(today, index - (Math.max(1, count) - 1))
-    return { day: istDateValue(start), start, end: addDays(start, 1) }
-  })
-}
-
-/** One day's orders as the database adds them up (orders placed that day, at their stored totals). */
-export interface DayTally {
-  day: string
-  /** Orders placed that day and not cancelled since. */
-  orders: number
-  /** Their stored totals, including GST (paise). */
-  sales: Paise
-  /** The GST inside those totals (paise). */
-  tax: Paise
-  /** Orders placed that day and cancelled since (left out of the figures above). */
-  cancelled: number
-}
-
-export interface Figures {
-  orders: number
-  /** Including GST. */
-  sales: Paise
-  /** Sales less the GST inside them. */
-  net: Paise
-  /** The GST inside the sales. */
-  tax: Paise
-  /** Sales including GST divided by orders, to the paisa; null with no orders. */
-  average: Paise | null
-  cancelled: number
-}
-
-/** The figures of one or more days: counts and money added up, net of GST and the average order worked out. */
-export function addUp(tallies: readonly Omit<DayTally, 'day'>[]): Figures {
-  const orders = tallies.reduce((n, t) => n + t.orders, 0)
-  const sales = tallies.reduce((n, t) => n + t.sales, 0)
-  const tax = tallies.reduce((n, t) => n + t.tax, 0)
-  const cancelled = tallies.reduce((n, t) => n + t.cancelled, 0)
-  return { orders, sales, tax, net: sales - tax, average: orders ? Math.round(sales / orders) : null, cancelled }
-}
-
-/** An amount to the nearest rupee, for figures that add up many orders ("₹2,56,610", not "₹2,56,610.20"). */
-export function nearestRupee(amount: Paise): Paise {
-  return Math.round(amount / 100) * 100
-}
-
-/**
- * Every day of `days` with its tally (a day without orders reads as zero), in the same order.
- * Tallies for days outside the window are ignored.
- */
-export function fillDays(days: readonly DayWindow[], tallies: readonly DayTally[]): DayTally[] {
-  const byDay = new Map(tallies.map((t) => [t.day, t]))
-  return days.map((d) => byDay.get(d.day) ?? { day: d.day, orders: 0, sales: 0, tax: 0, cancelled: 0 })
-}
 
 /* ───────────────────────── Days in words ───────────────────────── */
 

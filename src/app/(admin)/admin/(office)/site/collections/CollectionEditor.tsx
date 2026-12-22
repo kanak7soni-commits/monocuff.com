@@ -22,6 +22,7 @@ import { ToolsContext, WordsField } from '@/ui/admin/BlockEditor'
 import { CopyNotes } from '@/ui/admin/CopyNotes'
 import { ConflictNotice, DraftBar, intentOf, KeptWords, useDocumentState, type DraftIntent } from '@/ui/admin/DraftBar'
 import { CropPicker } from '@/ui/admin/CropPicker'
+import { OfficeForm } from '@/ui/admin/OfficeForm'
 import { PhotoPicker } from '@/ui/admin/PhotoPicker'
 import { ProductPicker } from '@/ui/admin/ProductPicker'
 import { ToFinish, useToFinish } from '@/ui/admin/ToFinish'
@@ -188,7 +189,7 @@ export function CollectionEditor(props: CollectionEditorProps) {
   return (
     <>
       {readOnly ? null : <KeptWords id={`collection-${collection.side}-${collection.slug}`} doc={doc} part={part} savedAgain={COLLECTIONS_SAVED_AGAIN} />}
-      <form id={FORM} onSubmit={onSubmit} noValidate className={styles.form}>
+      <OfficeForm id={FORM} onSubmit={onSubmit} noValidate className={styles.form}>
         <input type="hidden" name="key" value={KEY} />
         <input type="hidden" name="version" value={doc.version} />
         <input type="hidden" name="value" value={JSON.stringify(value)} />
@@ -329,7 +330,7 @@ export function CollectionEditor(props: CollectionEditorProps) {
             The draft also includes changes to {props.waiting.map((w) => w.label).join(', ')}. These will be published too.
           </p>
         ) : null}
-      </form>
+      </OfficeForm>
 
       <DraftBar
         form={FORM}

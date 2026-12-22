@@ -6,6 +6,7 @@ import { Button } from '@/ui/Button'
 import { Checkbox } from '@/ui/Checkbox'
 import { Drawer } from '@/ui/Drawer'
 import { ConflictNotice } from '@/ui/admin/DraftBar/ConflictNotice'
+import { OfficeForm } from '@/ui/admin/OfficeForm'
 import { useWhenHidden } from '@/ui/admin/ResetWhenHidden'
 import { Field } from '@/ui/Field'
 import { Icon } from '@/ui/Icon'
@@ -228,7 +229,7 @@ function ConfirmForm({ confirmLabel, pendingLabel, cancelLabel, fields, hidden, 
   const summary = result && !result.ok && !conflict ? refusalSummary(result, fieldNames) : null
 
   return (
-    <form ref={formRef} className={styles.form} onSubmit={submit} noValidate aria-busy={pending || undefined}>
+    <OfficeForm ref={formRef} className={styles.form} onSubmit={submit} noValidate aria-busy={pending || undefined}>
       {Object.entries(seen === undefined ? hidden : { ...hidden, seen }).map(([name, value]) => (
         <input key={name} type="hidden" name={name} value={value} />
       ))}
@@ -269,7 +270,7 @@ function ConfirmForm({ confirmLabel, pendingLabel, cancelLabel, fields, hidden, 
           {cancelLabel}
         </Button>
       </div>
-    </form>
+    </OfficeForm>
   )
 }
 

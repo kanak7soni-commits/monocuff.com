@@ -9,6 +9,7 @@ import { useWhenHidden } from '@/ui/admin/ResetWhenHidden'
 import { Icon } from '@/ui/Icon'
 import { toast } from '@/ui/Toast'
 import type { ConfirmAction } from '@/ui/admin/ConfirmDialog'
+import { OfficeForm } from '@/ui/admin/OfficeForm'
 import styles from './FormDialog.module.css'
 
 export interface FormDialogFieldsProps {
@@ -162,7 +163,7 @@ function DialogForm({ confirmLabel, pendingLabel, cancelLabel, hidden, action, i
   const summary = result && !result.ok && !conflict ? refusalSummary(result, fieldNames) : null
 
   return (
-    <form ref={formRef} className={styles.form} onSubmit={submit} noValidate aria-busy={pending || undefined}>
+    <OfficeForm ref={formRef} className={styles.form} onSubmit={submit} noValidate aria-busy={pending || undefined}>
       {Object.entries(seen === undefined ? hidden : { ...hidden, seen }).map(([name, value]) => (
         <input key={name} type="hidden" name={name} value={value} />
       ))}
@@ -187,6 +188,6 @@ function DialogForm({ confirmLabel, pendingLabel, cancelLabel, hidden, action, i
           {cancelLabel}
         </Button>
       </div>
-    </form>
+    </OfficeForm>
   )
 }

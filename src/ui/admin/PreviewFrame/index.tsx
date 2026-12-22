@@ -38,6 +38,8 @@ export interface PreviewFrameProps {
   scope?: ShopScope
   /** The menus and footer to draw the frame with, when what is previewed is a draft of them (`menusOnShop`). */
   menus?: MenusSettings
+  /** A page that stands alone, without the shop's header and footer (the closed page). */
+  alone?: boolean
 }
 
 /**
@@ -53,13 +55,13 @@ export interface PreviewFrameProps {
  *     <ContentPage page={draftPage} />
  *   </PreviewFrame>
  */
-export async function PreviewFrame({ what, backHref, shopHref, current, hidden, version, text, backLabel, children, band, scope, menus }: PreviewFrameProps) {
+export async function PreviewFrame({ what, backHref, shopHref, current, hidden, version, text, backLabel, children, band, scope, menus, alone = false }: PreviewFrameProps) {
   // The office keeps its own palette (data-palette on its frame); the preview shows the shop's (Settings, Appearance).
   const book = getDyeBook()
   const palette = book ? appearanceStyle((await getSettings()).appearance, book) : {}
   const page = (
     <div data-palette="shop" style={palette as CSSProperties} className={styles.shop}>
-      <ShopFrame scope={scope} menus={menus}>{children}</ShopFrame>
+      {alone ? children : <ShopFrame scope={scope} menus={menus}>{children}</ShopFrame>}
     </div>
   )
   // Shown at a phone's width, inside the frame the band's switch opens: the band is outside it.

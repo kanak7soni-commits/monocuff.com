@@ -7,6 +7,7 @@ import { countLabel } from '@/lib/admin-format'
 import { OWN_DELIVERY } from '@/lib/courier'
 import { formatINR } from '@/lib/money'
 import type { OrderToDispatch } from '@/server/admin/orders-together'
+import { OfficeForm } from '@/ui/admin/OfficeForm'
 import { Button } from '@/ui/Button'
 import { Field } from '@/ui/Field'
 import { Icon } from '@/ui/Icon'
@@ -101,7 +102,7 @@ export function DispatchTable({ orders, carriers, askCode, today, told }: Dispat
   }
 
   return (
-    <form ref={form} onSubmit={submit} noValidate aria-busy={pending || undefined} className={askCode ? `${styles.form} ${styles.withCode}` : styles.form}>
+    <OfficeForm ref={form} onSubmit={submit} noValidate aria-busy={pending || undefined} className={askCode ? `${styles.form} ${styles.withCode}` : styles.form}>
       <div className={styles.usual}>
         <Field id="usual-courier" label="Courier for all orders" hint="You can choose another courier for any order below.">
           {(p) => (
@@ -206,7 +207,7 @@ export function DispatchTable({ orders, carriers, askCode, today, told }: Dispat
           {told}
         </p>
       </div>
-    </form>
+    </OfficeForm>
   )
 }
 
