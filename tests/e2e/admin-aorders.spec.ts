@@ -188,7 +188,7 @@ test.describe('orders in the office', () => {
     await expect(chips(neha)).toContainText('Shipped')
     await expect(main(neha).getByText(awb).first()).toBeVisible()
     const dispatched = await latestMessage('ananya.rao@gmail.com', 'order-dispatched')
-    expect(dispatched.body).toContain(`The tracking number (AWB) is ${awb}.`)
+    expect(dispatched.body).toContain(`Your tracking number (AWB) is ${awb}.`)
     expect(dispatched.body).toContain(`/invoice/${order.number}`)
 
     // The customer, without signing in, finds it on Track an order.
@@ -251,7 +251,7 @@ test.describe('orders in the office', () => {
     await expect(chips(arjun)).toContainText('Cancelled')
     await expect(chips(arjun)).toContainText('Refund due')
     expect(await stockNow()).toBe(before + 1)
-    expect((await latestMessage('ananya.rao@gmail.com', 'order-cancelled')).body).toContain('has been cancelled, as you asked')
+    expect((await latestMessage('ananya.rao@gmail.com', 'order-cancelled')).body).toContain('has been cancelled at your request')
 
     // The refund waits to be paid, then goes back to the card.
     await expect(main(arjun).getByText('Refund due.', { exact: true })).toBeVisible()
@@ -262,7 +262,7 @@ test.describe('orders in the office', () => {
     await expect(main(arjun).getByText('Refund due.', { exact: true })).toHaveCount(0)
     await expect(chips(arjun)).toContainText('Refunded')
     const refunded = await latestMessage('ananya.rao@gmail.com', 'refund-issued')
-    expect(refunded.body).toContain(`for order ${order.number} to your card ending 1111`)
+    expect(refunded.body).toContain(`for your Stitchford order ${order.number} to your card ending 1111`)
     await check(arjun)
     await arjun.context().close()
   })
@@ -310,7 +310,7 @@ test.describe('returns in the office', () => {
     await refund.getByRole('button', { name: `Refund return ${number}` }).click()
     await expect(refund).toBeHidden()
     await expect(chips(arjun)).toContainText('Refunded')
-    expect((await latestMessage('ananya.rao@gmail.com', 'return-refunded')).body).toContain(`for your return ${number}`)
+    expect((await latestMessage('ananya.rao@gmail.com', 'return-refunded')).body).toContain(`for your Stitchford return ${number} (order ${order.number})`)
     await arjun.context().close()
 
     const ananya = await customer(browser, '/account', viewport)
