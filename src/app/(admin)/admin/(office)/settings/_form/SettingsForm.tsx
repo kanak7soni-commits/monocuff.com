@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { createContext, useContext, useRef, type FormEvent, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useRef, type FormEvent, type ReactNode } from 'react'
 import { restoreDocumentAction } from '@/app/actions/admin/site/documents'
 import { saveSettingsAction } from '@/app/actions/admin/site/settings'
 import type { FlatForm, FormGroup } from '@/lib/site/settings-forms'
@@ -85,6 +85,11 @@ export function SettingsForm({ group, documentKey, fields, version, state, histo
       if (result.message) toast({ message: result.message })
     },
   })
+  // A link from another screen to a part of this one arrives before the form does, so the form goes to its part.
+  useEffect(() => {
+    const part = window.location.hash.slice(1)
+    if (part) document.getElementById(part)?.scrollIntoView()
+  }, [])
   const failed = form.result && !form.result.ok ? form.result : null
   const set = (name: string, value: string) => {
     doc.setValue((current) => ({ ...current, [name]: value }))

@@ -343,7 +343,7 @@ function AddressForm({
       const result = await checkPinAction(pin)
       if (request !== latest.current) return
       if (result.ok) {
-        setPlace(`${result.city}, ${result.stateName}`)
+        setPlace(result.notServed ? null : `${result.city}, ${result.stateName}`)
         setValue((v) => ({ ...v, city: result.city ?? v.city, stateCode: result.stateCode ?? v.stateCode }))
         setErrors((e) => {
           const copy = { ...e }

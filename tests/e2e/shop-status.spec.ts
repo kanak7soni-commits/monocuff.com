@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type BrowserContext, type Page } from '@playwright/test'
 import { addToBag, db, fillCheckout, main, openCheckout, openOffice, placeInCash, putBack, save, SHOPPER } from './office'
 import { forgetSignInCodeLimits, latestCode, latestMessage } from './helpers'
 
@@ -30,14 +30,19 @@ test.beforeEach(async () => {
 
 test.afterEach(async ({ browser }) => {
   test.setTimeout(180_000)
+  await Promise.all(shoppers.map((context) => context.close()))
+  shoppers = []
   await putBack(browser, SCREENS)
 })
 
 test.afterAll(() => db.end())
 
-/** A shopper's own browser, beside the office's. */
+let shoppers: BrowserContext[] = []
+
+/** A shopper's own browser, beside the office's; closed after the test. */
 async function shopperOf(page: Page) {
   const context = await page.context().browser()!.newContext({ viewport: page.viewportSize() })
+  shoppers.push(context)
   return context.newPage()
 }
 
@@ -224,12 +229,17 @@ test.describe('Delivery', () => {
   test('the links at the top lead to each part, and to the delivery fees in Policies', async ({ page }) => {
     await openOffice(page, DELIVERY)
     const parts = page.getByRole('navigation', { name: 'On this screen' })
+    const couriers = main(page).getByRole('heading', { level: 2, name: 'Couriers' })
+    await expect(couriers).toBeVisible()
     await parts.getByRole('link', { name: 'Couriers' }).click()
-    await expect(main(page).getByRole('heading', { name: 'Couriers' }).first()).toBeInViewport()
+    await expect(couriers).toBeInViewport()
     for (const link of await parts.getByRole('link').all()) {
       const to = (await link.getAttribute('href'))!
       if (to.startsWith('#')) await expect(page.locator(to), to).toHaveCount(1)
     }
+    await page.getByRole('navigation', { name: 'Related settings' }).getByRole('link', { name: 'Delivery fees' }).click()
+    await expect(page).toHaveURL(/\/policies#policies-delivery$/)
+    await expect(main(page).getByRole('heading', { level: 2, name: 'Delivery fees' })).toBeInViewport()
   })
 
   test('a holiday and PIN codes not served: the delivery check, checkout and the help page follow them', async ({ page }) => {
@@ -239,9 +249,9 @@ test.describe('Delivery', () => {
     const check = async (pin: string) => {
       await expect(async () => {
         const change = main(shopper).getByRole('button', { name: 'Change the PIN code' })
-        if (await change.isVisible()) await change.click()
+        if (await change.isVisible()) await change.click({ timeout: 2000 })
         await main(shopper).getByLabel('PIN code', { exact: true }).fill(pin, { timeout: 2000 })
-        await main(shopper).getByRole('button', { name: 'Check', exact: true }).click()
+        await main(shopper).getByRole('button', { name: 'Check', exact: true }).click({ timeout: 2000 })
         await expect(main(shopper).getByText(new RegExp(`^(Delivering to|PIN code) ${pin}, `))).toBeVisible({ timeout: 3000 })
       }).toPass({ timeout: 30_000 })
     }
