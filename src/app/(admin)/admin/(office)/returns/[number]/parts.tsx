@@ -62,8 +62,16 @@ export function ReturnActions({ detail, role, settings, now }: { detail: ReturnD
   const waiting = detail.refunds.find((r) => r.status === 'pending') ?? null
   const exchanges = lines.filter((l) => l.exchangeSize)
   const amount = Math.min(ret.refundAmount, money.refundable)
+  // An item changed to a refund after the others were refunded: the return fee was taken then.
+  const refundedBefore = detail.refunds.some((r) => r.status === 'processed')
+  const max = Math.min(ret.refundAmount + (refundedBefore ? 0 : ret.fee), money.refundable)
+  const refundFirst = step === 'refund' ? 'primary' : 'secondary'
   const feeWords = feesInWords(order.fees)
   const fault = lines.some((l) => l.ourFault && !l.exchangeSize && l.accepted !== false)
+  const notAccepted = lines
+    .filter((l) => l.accepted === false)
+    .map((l) => lineTitle(l))
+    .join('; ')
   return (
     <>
       {step === 'pick_up' ? (
@@ -98,44 +106,6 @@ export function ReturnActions({ detail, role, settings, now }: { detail: ReturnD
           }))}
         />
       ) : null}
-      {step === 'refund' ? (
-        can(role, 'refunds.issue') ? (
-          waiting ? (
-            <PayRefundDialog
-              refundId={waiting.id}
-              amount={waiting.amount}
-              variant="primary"
-              {...order.refundsBack}
-              cashOnDelivery={order.paymentMethod === 'cod'}
-              intro={`This refund was recorded ${inSentence(formatStamp(waiting.createdAt, now))} and has not been paid. Once it is paid, the return is marked as refunded, and a message is queued for the customer with the amount and when to expect it.`}
-            />
-          ) : money.refundable > 0 ? (
-            <RefundDialog
-              // What it starts with follows the return: an item changed, or an account saved, starts it again.
-              key={`${amount} ${ret.refundAccount ? maskedAccount(ret.refundAccount) : ''}`}
-              title="Refund return"
-              confirmLabel={`Refund return ${n}`}
-              trigger={{ label: `Refund ${formatINR(amount)}`, variant: 'primary' }}
-              hidden={{ number: n }}
-              action={refundReturnAction}
-              amount={amount}
-              max={Math.min(ret.refundAmount + ret.fee, money.refundable)}
-              maxNote={ret.fee ? `The return fee of ${formatINR(ret.fee)} has been deducted from the amount.` : 'This is what was paid for the items accepted.'}
-              paidBy={order.paymentMethod}
-              {...order.refundsBack}
-              intro="The refund is processed immediately. The return is marked as refunded, and one message is queued for the customer with the amount, where it will be paid and when to expect it."
-              forReturn={{
-                fees: feeWords && money.refundable > amount ? { words: feeWords, amount: order.fees.delivery + order.fees.cod, due: fault } : null,
-                courierCap: settings.policies.promises.selfShipCap,
-                sentByCustomer: ret.sentBy === 'customer',
-                savedAccount: ret.refundAccount ? maskedAccount(ret.refundAccount) : null,
-              }}
-            />
-          ) : null
-        ) : (
-          <p className={styles.muted}>A manager or owner can issue this refund.</p>
-        )
-      ) : null}
       {newSizesToSend(facts) ? (
         <ConfirmDialog
           trigger={{ label: 'Send the new size', variant: step === 'send_new_size' ? 'primary' : 'secondary' }}
@@ -155,27 +125,83 @@ export function ReturnActions({ detail, role, settings, now }: { detail: ReturnD
           </p>
         </ConfirmDialog>
       ) : null}
+      {ret.status === 'received' && ret.refundAmount > 0 ? (
+        can(role, 'refunds.issue') ? (
+          waiting ? (
+            <PayRefundDialog
+              refundId={waiting.id}
+              amount={waiting.amount}
+              variant={refundFirst}
+              {...order.refundsBack}
+              cashOnDelivery={order.paymentMethod === 'cod'}
+              intro={`This refund was recorded ${inSentence(formatStamp(waiting.createdAt, now))} and has not been paid. Once it is paid, the return is marked as refunded, and a message is queued for the customer with the amount and when to expect it.`}
+            />
+          ) : money.refundable > 0 ? (
+            <RefundDialog
+              // What it starts with follows the return: an item changed, or an account saved, starts it again.
+              key={`${amount} ${ret.refundAccount ? maskedAccount(ret.refundAccount) : ''}`}
+              title="Refund return"
+              confirmLabel={`Refund return ${n}`}
+              trigger={{ label: `Refund ${formatINR(amount)}`, variant: refundFirst }}
+              hidden={{ number: n }}
+              action={refundReturnAction}
+              amount={amount}
+              max={max}
+              maxNote={
+                refundedBefore
+                  ? 'This is what was paid for the items not refunded yet.'
+                  : ret.fee
+                    ? `The return fee of ${formatINR(ret.fee)} has been deducted from the amount.`
+                    : 'This is what was paid for the items accepted.'
+              }
+              paidBy={order.paymentMethod}
+              {...order.refundsBack}
+              intro="The refund is processed immediately. The return is marked as refunded, and one message is queued for the customer with the amount, where it will be paid and when to expect it."
+              forReturn={{
+                fees: feeWords && money.refundable > amount ? { words: feeWords, amount: order.fees.delivery + order.fees.cod, due: fault } : null,
+                courierCap: ret.courierPaidAt ? null : settings.policies.promises.selfShipCap,
+                sentByCustomer: ret.sentBy === 'customer',
+                savedAccount: ret.refundAccount ? maskedAccount(ret.refundAccount) : null,
+              }}
+            />
+          ) : null
+        ) : (
+          <p className={styles.muted}>A manager or owner can issue this refund.</p>
+        )
+      ) : null}
       {itemsToSendBack(facts) ? (
-        <ConfirmDialog
-          trigger={{ label: 'Send back to the customer', variant: step === 'send_back' ? 'primary' : 'secondary' }}
-          title="Send back to the customer"
-          confirmLabel="Mark as sent back"
-          pendingLabel="Saving"
-          hidden={{ number: n }}
-          action={sendBackRefusedAction}
-          fields={parcelFields(settings)}
-        >
-          <p>
-            {lines
-              .filter((l) => l.accepted === false)
-              .map((l) => lineTitle(l))
-              .join('; ')}
-            . A message with the tracking details is queued for the customer.
-          </p>
-        </ConfirmDialog>
+        <>
+          <ConfirmDialog
+            trigger={{ label: 'Send back to the customer', variant: step === 'send_back' ? 'primary' : 'secondary' }}
+            title="Send back to the customer"
+            confirmLabel="Mark as sent back"
+            pendingLabel="Saving"
+            hidden={{ number: n }}
+            action={sendBackRefusedAction}
+            fields={parcelFields(settings)}
+          >
+            <p>{notAccepted}. A message with the tracking details is queued for the customer.</p>
+          </ConfirmDialog>
+          {can(role, 'returns.cancel') ? (
+            <ConfirmDialog
+              trigger={{ label: 'The customer does not want them back', variant: 'text' }}
+              title="The customer does not want the items back"
+              confirmLabel="Do not send them back"
+              pendingLabel="Saving"
+              hidden={{ number: n, reason: 'not_wanted' }}
+              action={closeReturnAction}
+              fields={[{ name: 'note', label: 'Note', kind: 'textarea', optional: true, hint: 'Visible to staff only.', maxLength: 500 }]}
+            >
+              <p>
+                {notAccepted}. Items not accepted belong to the customer and are sent back, so use this only when the customer has told you that they do not want them. No message is sent.
+                {step === 'send_back' ? ' The return is then complete.' : ' Everything else due for this return stays as it is.'}
+              </p>
+            </ConfirmDialog>
+          ) : null}
+        </>
       ) : null}
       {step === 'exchange' ? <ActionButton label="Mark as exchanged" pendingLabel="Marking as exchanged" action={markExchangedAction} hidden={{ number: n }} /> : null}
-      {ret.status === 'received' && !waiting && !newSizesToSend(facts) && step !== 'exchange' && can(role, 'returns.cancel') ? (
+      {ret.status === 'received' && !waiting && !newSizesToSend(facts) && !itemsToSendBack(facts) && step !== 'exchange' && can(role, 'returns.cancel') ? (
         <ConfirmDialog
           trigger={{ label: 'Close without a refund', variant: step === 'close' ? 'primary' : 'secondary' }}
           title={`Close return ${n} without a refund?`}
@@ -184,11 +210,11 @@ export function ReturnActions({ detail, role, settings, now }: { detail: ReturnD
           hidden={{ number: n }}
           action={closeReturnAction}
           fields={[
-            { name: 'reason', label: 'Reason', kind: 'select', options: RETURN_CLOSE_REASONS, defaultValue: ret.refundAmount > 0 || order.replaces ? 'refunded' : lines.some((l) => l.accepted === false) ? 'refused' : 'other' },
+            { name: 'reason', label: 'Reason', kind: 'select', options: RETURN_CLOSE_REASONS.filter((r) => r.value !== 'not_wanted'), defaultValue: ret.refundAmount > 0 || order.replaces ? 'refunded' : 'other' },
             { name: 'note', label: 'Note', kind: 'textarea', optional: true, hint: 'Visible to staff only.', maxLength: 500 },
           ]}
         >
-          <p>No money is refunded and no message is sent. Use this when the items were refunded from the order, or were not accepted.</p>
+          <p>No money is refunded and no message is sent. Use this when the items were refunded from the order, or no refund is due.</p>
         </ConfirmDialog>
       ) : null}
       {can(role, 'returns.cancel') && canCancelReturn(ret.status) ? (

@@ -155,6 +155,8 @@ export interface ReturnFacts {
   exchangeAt: 'pickup' | 'after'
   exchangeSentOn: string | null
   sentBackAt: Date | null
+  /** The customer does not want the items not accepted, so they are not sent back. */
+  notWantedAt: Date | null
   /** Each item: the size it is exchanged for, if any, whether it was accepted (null until it is received), and how many are booked and came. */
   lines: readonly { exchangeSize: string | null; accepted: boolean | null; quantity: number; receivedQuantity: number | null }[]
 }
@@ -172,14 +174,15 @@ export function newSizesToSend(ret: ReturnFacts): boolean {
   return back && ret.exchangeAt === 'after' && !ret.exchangeSentOn && ret.lines.some((l) => l.exchangeSize && l.accepted !== false && came(l) > 0)
 }
 
-/** Items were refused and are still with us. */
+/** Items were not accepted and are still to go back to the customer. */
 export function itemsToSendBack(ret: ReturnFacts): boolean {
-  return (ret.status === 'received' || ret.status === 'refunded') && !ret.sentBackAt && ret.lines.some((l) => l.accepted === false && came(l) > 0)
+  return (ret.status === 'received' || ret.status === 'refunded') && !ret.sentBackAt && !ret.notWantedAt && ret.lines.some((l) => l.accepted === false && came(l) > 0)
 }
 
 /**
- * The next step for a return: collect it (unless the customer sends it), receive it, then refund it,
- * send the new size, send back what was refused, and complete it. A refund comes first of these.
+ * The next step for a return: collect it (unless the customer sends it), receive it, then send the
+ * new size, refund it, send back what was not accepted, and complete it. The new size comes first of
+ * these: until it has left stock it can sell out, and its item is then refunded with the others.
  */
 export function nextReturnStep(ret: ReturnFacts): ReturnStep | null {
   switch (ret.status) {
@@ -189,8 +192,8 @@ export function nextReturnStep(ret: ReturnFacts): ReturnStep | null {
     case 'picked_up':
       return 'receive'
     case 'received':
-      if (ret.refundAmount > 0) return 'refund'
       if (newSizesToSend(ret)) return 'send_new_size'
+      if (ret.refundAmount > 0) return 'refund'
       if (itemsToSendBack(ret)) return 'send_back'
       return ret.lines.some((l) => l.exchangeSize && l.accepted !== false) ? 'exchange' : 'close'
     case 'refunded':
@@ -200,10 +203,22 @@ export function nextReturnStep(ret: ReturnFacts): ReturnStep | null {
   }
 }
 
-/** Why a received return is closed without a refund. */
+/**
+ * The items one refund of a return is for: those marked with it, or, for its only or latest refund and
+ * for the one still due (null), those not marked with any. Never an item exchanged, not accepted or
+ * that did not come.
+ */
+export function itemsOfRefund<L extends ReturnFacts['lines'][number] & { refundId: string | null }>(lines: readonly L[], refundId: string | null): L[] {
+  const refunded = lines.filter((l) => !l.exchangeSize && l.accepted !== false && came(l) > 0)
+  const marked = refunded.filter((l) => l.refundId !== null && l.refundId === refundId)
+  return marked.length ? marked : refunded.filter((l) => l.refundId === null)
+}
+
+/** Why a received return is closed without a refund. `not_wanted` alone closes one whose items not accepted were still to be sent back. */
 export const RETURN_CLOSE_REASONS = [
   { value: 'refunded', label: 'Already refunded' },
   { value: 'refused', label: 'Items not accepted' },
+  { value: 'not_wanted', label: 'Customer does not want the items back' },
   { value: 'other', label: 'Other reason' },
 ] as const
 export type ReturnCloseReason = (typeof RETURN_CLOSE_REASONS)[number]['value']
@@ -477,6 +492,7 @@ export function auditDetail(action: string, detail: Record<string, unknown>): st
       if (text(detail.carrier)) parts.push(`${detail.carrier}${text(detail.awb) ? `, AWB ${detail.awb}` : ''}.`)
       break
     case 'return.closed':
+    case 'return.not_sent_back':
       parts.push(`${RETURN_CLOSE_REASONS.find((r) => r.value === detail.reason)?.label ?? 'Other reason'}.`)
       parts.push(text(detail.note))
       break

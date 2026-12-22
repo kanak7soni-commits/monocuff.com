@@ -10,6 +10,7 @@ import {
   canMarkDelivered,
   daysBetween,
   inSentence,
+  itemsOfRefund,
   isAwb,
   isReturnNumber,
   istDateTime,
@@ -78,7 +79,7 @@ describe('the order of an order’s steps', () => {
 
   it('takes a return from pickup to refund, or to exchanged when nothing is refunded', () => {
     const line = { exchangeSize: null as string | null, accepted: null as boolean | null, quantity: 1, receivedQuantity: null as number | null }
-    const refund: ReturnFacts = { status: 'pickup_scheduled', sentBy: 'pickup', refundAmount: 14_500_00, exchangeAt: 'pickup', exchangeSentOn: null, sentBackAt: null, lines: [line] }
+    const refund: ReturnFacts = { status: 'pickup_scheduled', sentBy: 'pickup', refundAmount: 14_500_00, exchangeAt: 'pickup', exchangeSentOn: null, sentBackAt: null, notWantedAt: null, lines: [line] }
     const exchange: ReturnFacts = { ...refund, refundAmount: 0, lines: [{ ...line, exchangeSize: 'M' }] }
     expect(nextReturnStep(refund)).toBe('pick_up')
     expect(nextReturnStep({ ...refund, sentBy: 'customer' })).toBe('receive')
@@ -95,16 +96,35 @@ describe('the order of an order’s steps', () => {
     expect(nextReturnStep({ ...after, status: 'received', exchangeSentOn: '2026-10-30' })).toBe('exchange')
     expect(newSizeGone({ ...after, status: 'received' })).toBe(false)
     expect(newSizeGone({ ...exchange, status: 'picked_up' })).toBe(true)
+    // With another item to refund, the new size goes first: until then it can sell out. A return refunded before it is still waiting for it.
+    const both: ReturnFacts = { ...after, status: 'received', refundAmount: 14_500_00, lines: [line, { ...line, exchangeSize: 'M' }] }
+    expect(nextReturnStep(both)).toBe('send_new_size')
+    expect(nextReturnStep({ ...both, exchangeSentOn: '2026-10-30' })).toBe('refund')
+    expect(nextReturnStep({ ...both, status: 'refunded' })).toBe('send_new_size')
 
-    // What is refused is sent back; with nothing else due the return is then closed.
+    // What is refused is sent back, unless the customer does not want it; with nothing else due the return is then closed.
     const refused = [{ ...line, accepted: false, receivedQuantity: 1 }]
     expect(nextReturnStep({ ...refund, status: 'received', refundAmount: 0, lines: refused })).toBe('send_back')
     expect(nextReturnStep({ ...refund, status: 'received', refundAmount: 0, lines: refused, sentBackAt: new Date() })).toBe('close')
+    expect(nextReturnStep({ ...refund, status: 'received', refundAmount: 0, lines: refused, notWantedAt: new Date() })).toBe('close')
     expect(nextReturnStep({ ...refund, status: 'refunded', lines: [line, ...refused] })).toBe('send_back')
+    expect(nextReturnStep({ ...refund, status: 'refunded', lines: [line, ...refused], notWantedAt: new Date() })).toBeNull()
     // Nothing came of it: there is nothing to send back.
     expect(nextReturnStep({ ...refund, status: 'received', refundAmount: 0, lines: [{ ...line, accepted: true, receivedQuantity: 0 }] })).toBe('close')
     expect(canCancelReturn('pickup_scheduled')).toBe(true)
     expect(canCancelReturn('picked_up')).toBe(false)
+  })
+
+  it('knows which items each refund of a return is for', () => {
+    const item = (id: number, more: object = {}) => ({ id, exchangeSize: null as string | null, accepted: true, quantity: 1, receivedQuantity: 1, refundId: null as string | null, ...more })
+    const ids = (lines: readonly { id: number }[]) => lines.map((l) => l.id)
+    const others = [item(8, { exchangeSize: 'M' }), item(9, { accepted: false }), item(10, { receivedQuantity: 0 })]
+    // One refund: every item refunded, whether it is still due or paid.
+    const one = [item(1), item(2), ...others]
+    expect([ids(itemsOfRefund(one, null)), ids(itemsOfRefund(one, 'first'))]).toEqual([[1, 2], [1, 2]])
+    // An item refunded after the others: they are marked with the first refund.
+    const two = [item(1, { refundId: 'first' }), item(2), ...others]
+    expect([ids(itemsOfRefund(two, 'first')), ids(itemsOfRefund(two, null)), ids(itemsOfRefund(two, 'second'))]).toEqual([[1], [2], [2]])
   })
 
   it('offers the couriers that are on, the usual one first, and the shop’s own delivery', () => {

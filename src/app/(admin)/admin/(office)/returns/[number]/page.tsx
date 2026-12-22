@@ -7,7 +7,7 @@ import { addReturnNoteAction, changeReturnItemAction, saveRefundAccountAction } 
 import { streetLines, townAndState } from '@/lib/address'
 import { customerRef, guestRef } from '@/lib/admin-customers'
 import { countLabel, formatStamp } from '@/lib/admin-format'
-import { auditDetail, canCancelReturn, capitalise, inSentence, isReturnNumber, lineTitle } from '@/lib/admin-orders'
+import { auditDetail, canCancelReturn, capitalise, inSentence, isReturnNumber, lineTitle, newSizesToSend, nextReturnStep } from '@/lib/admin-orders'
 import { formatWeekdayDate } from '@/lib/dates'
 import { formatINR } from '@/lib/money'
 import { courierTrackingUrl } from '@/lib/courier'
@@ -98,6 +98,9 @@ async function ReturnOffice({ params }: { params: Params }) {
   const kind = exchanges.length === detail.lines.length ? 'exchange' : 'return'
   const waiting = canCancelReturn(ret.status)
   const ended = ret.status === 'refunded' || ret.status === 'exchanged' || ret.status === 'closed' || ret.status === 'cancelled'
+  const facts = { ...ret, lines: detail.lines }
+  // An item changed to a refund after the others were refunded: only its amount is still due.
+  const refundedBefore = !ended && detail.refunds.some((r) => r.status === 'processed')
   const messages = await messagesAbout(ret.number, [order.email, order.mobile])
   const canProcess = can(staff.role, 'returns.process')
   // What each item can be changed to while it can be: a refund, or another size in stock.
@@ -129,6 +132,7 @@ async function ReturnOffice({ params }: { params: Params }) {
         status={
           <>
             <ReturnChip ret={ret} />
+            {ret.status === 'refunded' && nextReturnStep(facts) ? <Chip tone="attention">Parcel to send</Chip> : null}
             <Chip tone="neutral">{kind === 'exchange' ? 'Exchange' : exchanges.length ? 'Refund and exchange' : 'Refund'}</Chip>
           </>
         }
@@ -201,7 +205,7 @@ async function ReturnOffice({ params }: { params: Params }) {
                     l.exchangeSize ? (
                       <span className={styles.itemText}>
                         <span>Exchange for size {l.exchangeSize}</span>
-                        {l.exchangeStock !== null && !ret.exchangeSentOn && !ended && (waiting || ret.exchangeAt === 'after') ? (
+                        {l.exchangeStock !== null && l.accepted !== false && (waiting || newSizesToSend(facts)) ? (
                           <span className={styles.muted}>{l.exchangeStock > 0 ? `${l.exchangeStock} in stock` : 'Out of stock'}</span>
                         ) : null}
                       </span>
@@ -255,6 +259,7 @@ async function ReturnOffice({ params }: { params: Params }) {
                             >
                               <p>
                                 {lineTitle(l)}. A message is queued for the customer.
+                                {ret.status === 'refunded' ? ' The refund already paid stays as it is. If this item is changed to a refund, only its own amount is still due.' : ''}
                               </p>
                             </ConfirmDialog>
                           ) : null,
@@ -270,14 +275,14 @@ async function ReturnOffice({ params }: { params: Params }) {
               <KeyValue
                 items={[
                   {
-                    label: 'Refund amount',
+                    label: refundedBefore ? 'Still to be refunded' : 'Refund amount',
                     value: ret.refundAmount ? <Amount value={ret.refundAmount} /> : 'None',
-                    hint: ret.refundAmount && ret.fee ? `After the return fee of ${formatINR(ret.fee)}` : undefined,
+                    hint: ret.refundAmount && ret.fee && !refundedBefore ? `After the return fee of ${formatINR(ret.fee)}` : undefined,
                   },
                   // Once a refund is recorded, the table below says where it went.
-                  ...(ret.refundAmount && !detail.refunds.length ? [{ label: 'Refund to', value: ret.refundAccount ? maskedAccount(ret.refundAccount) : capitalise(order.refundsTo) }] : []),
+                  ...(ret.refundAmount && !ended && !detail.refunds.some((r) => r.status === 'pending') ? [{ label: 'Refund to', value: ret.refundAccount ? maskedAccount(ret.refundAccount) : capitalise(order.refundsTo) }] : []),
                   ...(ret.courierPaid ? [{ label: 'Courier charge reimbursed', value: <Amount value={ret.courierPaid} />, hint: `Reference ${ret.courierPaidReference}. An expense, not part of the refund.` }] : []),
-                  { label: 'Expected by', value: ret.refundExpectedBy ? pickupDay(ret.refundExpectedBy) : null, hint: ret.status === 'refunded' ? undefined : `Within ${refundWindow(refundSpeed('original', order.paymentMethod), promises)} of the refund` },
+                  { label: 'Expected by', value: ret.refundExpectedBy && ended ? pickupDay(ret.refundExpectedBy) : null, hint: ret.status === 'refunded' ? undefined : `Within ${refundWindow(refundSpeed('original', order.paymentMethod), promises)} of the refund` },
                 ]}
                 empty="Not yet"
               />

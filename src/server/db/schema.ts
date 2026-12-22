@@ -1005,6 +1005,8 @@ export const returns = pgTable(
     sentBackCarrier: text('sent_back_carrier'),
     sentBackAwb: text('sent_back_awb'),
     sentBackAt: timestamp('sent_back_at', { withTimezone: true }),
+    /** The customer does not want the items not accepted: they are not sent back. */
+    notWantedAt: timestamp('not_wanted_at', { withTimezone: true }),
     /** Where to pay the refund when it cannot go back the way the customer paid, kept until it is needed. */
     refundAccount: jsonb('refund_account').$type<RefundPayee>(),
     /** The customer's own courier charge, paid back apart from the refund: an expense of the shop. */
@@ -1040,6 +1042,8 @@ export const returnLines = pgTable(
     restockedQuantity: integer('restocked_quantity'),
     accepted: boolean('accepted'),
     refusal: text('refusal'),
+    /** The refund that paid for the item, kept when another item of the return is to be refunded after it: nothing more is due for this one. */
+    refundId: uuid('refund_id').references((): AnyPgColumn => refunds.id, { onDelete: 'set null' }),
   },
   (t) => [index('return_lines_return_idx').on(t.returnId)],
 )

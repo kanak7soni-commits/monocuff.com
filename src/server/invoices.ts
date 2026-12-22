@@ -1,6 +1,7 @@
 import 'server-only'
 
 import { and, asc, eq, lt, sql } from 'drizzle-orm'
+import { itemsOfRefund } from '@/lib/admin-orders'
 import { creditNoteRows, type CreditedPart, type CreditNoteRow } from '@/lib/credit-note'
 import { documentNumber, financialYear } from '@/lib/invoice'
 import type { Paise } from '@/lib/money'
@@ -135,9 +136,7 @@ export async function creditRefund(tx: Tx, orderId: string, refund: typeof refun
   const credited = (await creditNotesOf(orderId, tx)).reduce((t, note) => t + note.amount, 0)
   const amount = Math.min(refund.amount, order.total - credited - (taken - back))
   if (amount <= 0) return null
-  const returned = refund.returnId
-    ? await tx.select().from(returnLines).where(and(eq(returnLines.returnId, refund.returnId), sql`${returnLines.exchangeSize} is null`, sql`${returnLines.accepted} is distinct from false`))
-    : []
+  const returned = refund.returnId ? itemsOfRefund(await tx.select().from(returnLines).where(eq(returnLines.returnId, refund.returnId)).orderBy(asc(returnLines.id)), refund.id) : []
   return issueCreditNote(
     tx,
     order,

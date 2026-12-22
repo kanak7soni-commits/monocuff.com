@@ -1,12 +1,13 @@
 import 'server-only'
 
-import { and, asc, count, eq, gt, gte, inArray, isNotNull, isNull, lt, lte, ne, sql, type SQL } from 'drizzle-orm'
+import { and, asc, count, eq, gt, gte, isNotNull, isNull, lt, lte, ne, sql, type SQL } from 'drizzle-orm'
 import { addUp, fillDays, istDays, OVERVIEW_LIST_SIZE, type DayTally, type DayWindow, type Figures } from '@/lib/admin-overview'
 import type { Paise } from '@/lib/money'
 import { store } from '@/theme/store'
 import { db } from '../db/client'
 import { notifyRequests, orders, productColours, products, returns, variants } from '../db/schema'
 import { categoryShown, variantOffered } from '../off-shop'
+import { returnOpen } from '../returns'
 import { listComplaints, type ComplaintRow } from './complaints'
 import { failedMessages, sendingStatus, type MessageRow, type SendingStatus } from './messages'
 import { listOrders, type OrderListRow } from './orders'
@@ -136,7 +137,7 @@ export interface OverviewWork {
   /** Returns requested without a pickup scheduled (rare: the shop schedules one as the return is made). */
   requested: number
   toReceive: WorkList<ReturnListRow>
-  /** Received, and waiting for their refund or exchange. */
+  /** Received and not completed, or refunded with a parcel to the customer still to be sent. */
   toClose: WorkList<ReturnListRow>
   lowStock: WorkList<StockWorkRow>
   /** The office's low stock number (Settings, Policies). */
@@ -215,7 +216,7 @@ async function unpaidWork(limit: number): Promise<WorkList<UnpaidRow>> {
  * The lists of work waiting, the first `limit` of each (the one to do first at the top) and how
  * many there are: orders to pack (oldest first; those on hold wait in a list of their own), parcels
  * coming back, orders past their delivery date, unpaid checkouts, money owed back, returns to
- * pick up (earliest pickup first), to receive and to refund or close (first received first), sizes running low, sold-out sizes customers are
+ * pick up (earliest pickup first), to receive and to complete (first received first), sizes running low, sold-out sizes customers are
  * waiting for, reviews to check (oldest first), and messages that could not be sent. Sizes count only for products on sale.
  */
 export async function overviewWork(limit = OVERVIEW_LIST_SIZE): Promise<OverviewWork> {
@@ -232,7 +233,7 @@ export async function overviewWork(limit = OVERVIEW_LIST_SIZE): Promise<Overview
     listReturns({ status: 'pickup_scheduled', sort: byPickup, pageSize: limit }),
     db.select({ n: count() }).from(returns).where(eq(returns.status, 'requested')),
     listReturns({ status: 'picked_up', sort: byPickup, pageSize: limit }),
-    listReturns({ status: 'received', sort: { key: 'received', dir: 'asc' }, pageSize: limit }),
+    listReturns({ status: 'to_complete', sort: { key: 'received', dir: 'asc' }, pageSize: limit }),
     stockWork(and(gt(variants.stock, 0), lte(variants.stock, low)), [asc(variants.stock)], limit),
     stockWork(and(lte(variants.stock, 0), sql`${waitingCount} > 0`), [sql`${waitingCount} desc`], limit),
     listReviews({ status: 'pending', sort: { key: 'written', dir: 'asc' }, pageSize: limit }),
@@ -264,11 +265,11 @@ export async function overviewWork(limit = OVERVIEW_LIST_SIZE): Promise<Overview
   }
 }
 
-/** What waits in the sections of the navigation: orders to pack, and returns not yet closed. */
+/** What waits in the sections of the navigation: orders to pack, and returns with something still to be done. */
 export async function navigationCounts(): Promise<{ orders: number; returns: number }> {
   const [[toPack], [open]] = await Promise.all([
     db.select({ n: count() }).from(orders).where(and(eq(orders.status, 'confirmed'), isNull(orders.heldAt))),
-    db.select({ n: count() }).from(returns).where(inArray(returns.status, ['requested', 'pickup_scheduled', 'picked_up', 'received'])),
+    db.select({ n: count() }).from(returns).where(returnOpen),
   ])
   return { orders: toPack?.n ?? 0, returns: open?.n ?? 0 }
 }

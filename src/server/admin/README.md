@@ -353,14 +353,15 @@ Track an order read the order at request time and show the new state on their ne
 | Add note, Remove note | `addOrderNote`, `removeOrderNote` (its writer, or orders.edit; History keeps the reason, not the words) | `orders.note` | | | |
 | Mark as picked up | `markPickedUp` | `returns.process` | → picked_up | `exchange` (sizes handed over) | `return-picked-up` |
 | Book a return | `bookReturn` (items, quantity, reason, refund or size, pickup day or sent by the customer) | `returns.process`; outside the policy also `returns.cancel` and a reason | → pickup_scheduled | | `return-scheduled` |
-| Change an item | `changeReturnItem` (a refund, or another size in stock) | `returns.process` | | | `return-changed` |
+| Change an item | `changeReturnItem` (a refund, or another size in stock; until its new size has been sent) | `returns.process` | refunded → received when the item is to be refunded as well | | `return-changed` |
 | Change pickup, Book a pickup | `changePickup` (day, address, mobile, courier, AWB) | `returns.process` | | | `return-pickup-changed`, when the day, address or mobile changes |
 | The customer sends it | `customerSends` (courier, AWB) | `returns.process` | stays pickup_scheduled, no pickup date | | `return-sent-by-customer` |
 | Mark as received | `markReceived` (per line: how many came, how many go back into stock, accepted or refused with a reason) | `returns.process` | → received | `returned`, Notify me | `return-received`, with what was refused or missing |
-| Send the new size | `sendNewSize` (courier, AWB, date) | `returns.process` | received → exchanged when nothing else is due | `exchange` | `return-new-size-sent` |
-| Send back to the customer | `sendBackRefused` (courier, AWB) | `returns.process` | received → closed or exchanged when nothing else is due | | `return-sent-back` |
+| Send the new size | `sendNewSize` (courier, AWB, date) | `returns.process` | received → exchanged when nothing else is due; a refunded return stays refunded | `exchange` | `return-new-size-sent` |
+| Send back to the customer | `sendBackRefused` (courier, AWB) | `returns.process` | received → closed or exchanged when nothing else is due; a refunded return stays refunded | | `return-sent-back` |
+| The customer does not want them back | `closeReturn` with the reason `not_wanted` | `returns.cancel` | as Send back, without a parcel | | |
 | Refund return | `refundReturn` (amount, the order's fees, a courier charge reimbursed) | `refunds.issue` | → refunded | | `return-refunded` |
-| Close without a refund | `closeReturn` (reason) | `returns.cancel` | received → closed | | |
+| Close without a refund | `closeReturn` (reason; once no parcel is left to send) | `returns.cancel` | received → closed, or refunded again for what was refunded before | | |
 | Mark as exchanged | `markExchanged` | `returns.process` | received → exchanged | | |
 | Cancel return | `cancelReturn` | `returns.cancel` | before pickup → cancelled | | `return-cancelled` |
 
@@ -405,6 +406,15 @@ Track an order read the order at request time and show the new state on their ne
   provider, write a `MessageSender` beside `resend.ts`, name it in src/server/env.ts and return it from
   `senderFor`. Emails are laid out by src/lib/email-html.ts from the same words as their plain text, with
   the colours, wordmark or logo and legal name of the settings (src/server/email-look.ts).
+- **Completing a return** (`nextReturnStep`, src/lib/admin-orders.ts): a return received is sent its new
+  size first, because until that has left stock it can sell out and its item be refunded with the others;
+  then it is refunded, the items not accepted are sent back, and it is complete. A return refunded
+  before its parcels have gone is still in progress (`parcelToSend` and `returnOpen`,
+  src/server/returns.ts, are the same rules in SQL): the list's To complete, the Overview, the
+  navigation and `stillNeeded` count it. When its unsent item is refunded after all, the items refunded
+  before keep that refund (`return_lines.refund_id`), the return is received again and
+  `returns.refund_amount` is only what is still due, the return fee never taken twice; once paid it holds
+  both refunds.
 - **Refunds** (`refunds.ts`, sums in src/lib/refunds.ts): recorded against one payment, never more
   than that payment took less its refunds, nor than the order's paid less refunded, nor (a return)
   than the items sent back for a refund. A return refunds the items accepted, less the order's return
@@ -549,12 +559,12 @@ itself, and is guarded:
   (`listRefundsOwed`), returns to pick up and to receive (earliest pickup first), low stock (1 to `officeLowStock()`, Settings, Policies;
   products in the shop), sold-out sizes with Notify me requests waiting, and drafts of the site
   that nobody has published or scheduled (`draftsWaiting`, site/waiting.ts); deliveries running late
-  (`isRunningLate`, src/lib/order-status.ts: from the day after the delivery date), returns received and
-  not yet refunded or closed, with the working days left of the days the shop promises (`workingDaysLeft`),
+  (`isRunningLate`, src/lib/order-status.ts: from the day after the delivery date), returns to complete (received, or
+  refunded with a parcel still to send), with the working days left of the days the shop promises (`workingDaysLeft`),
   and messages to customers that could not be sent in the last `FAILED_DAYS` days (`failedMessages`, messages.ts); a notice
   at the top says when the provider takes none (`sendingStatus().held`). The page reads
   itself again each minute while it is open. `navigationCounts()` gives the counts beside Orders and
-  Returns in the navigation: orders to pack, and returns not yet closed.
+  Returns in the navigation: orders to pack, and returns with something still to do (`returnOpen`).
 - **Customers** (`customers.ts`, `customers.view`): `listCustomers({ q, kind, orders, spent, last,
   newsletter, sort, page })` lists accounts and guests in one list: a guest is everyone who ordered
   signed out with one mobile number, and is addressed by its digits (`/admin/customers/919820041873`,
@@ -614,7 +624,7 @@ staff would have chosen there. Changing a filter returns to page 1 (`hrefWith`).
 | List | Parameters |
 |---|---|
 | `/admin/orders` | `q` (number, name, mobile, email, AWB, product, colour or SKU, city or PIN code), `status` (an order status), `payment` (a payment status, `refund_due` or `with_courier`), `method` (a way to pay), `delivery` (`standard`, `express`), `courier` (its name), `source` (`shop`, `phone`, `whatsapp`, `stall`, `replacement`), `view` (`on_hold`, `coming_back`, `late`), `orders` (numbers separated by commas), `from`, `to` (`YYYY-MM-DD`, day placed in India), `sort` `placed` \| `arrives` \| `total`, `dir` `asc` \| `desc`, `page` |
-| `/admin/returns` | `q`, `status` (a return status), `from`, `to`, `sort` `requested` \| `pickup` \| `received` \| `amount`, `dir`, `page` |
+| `/admin/returns` | `q`, `status` (a return status, or `to_complete`), `from`, `to`, `sort` `requested` \| `pickup` \| `received` \| `amount`, `dir`, `page` |
 | `/admin/stock` | `q`, `state` `low` \| `sold_out` \| `waiting`, `side`, `product` (slug), `all=1` (drafts and archived too), `sort` `product` \| `stock` \| `waiting`, `dir`, `page` |
 | `/admin/stock/movements` | `q` (product, colour or SKU), `reason`, `by` (a staff id), `page` |
 | `/admin/customers` | `q` (name, mobile, email, order number), `kind` `account` \| `guest`, `orders`, `spent`, `last`, `newsletter` (values in src/lib/admin-customers.ts), `sort` `joined` \| `name` \| `orders` \| `spent` \| `last`, `dir`, `page` |

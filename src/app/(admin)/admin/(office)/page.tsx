@@ -43,7 +43,7 @@ export const metadata: Metadata = { title: 'Overview' }
  * /admin: the overview. Today and the last seven days (orders, sales including and excluding GST,
  * the average order value), from the orders' stored totals by the day in India, and what needs
  * attention: orders to pack, parcels coming back, deliveries running late, refunds due, returns to
- * pick up, to receive and to refund or close, low stock and out-of-stock sizes with Notify me requests,
+ * pick up, to receive and to complete, low stock and out-of-stock sizes with Notify me requests,
  * unpaid orders, reviews to check, messages that could not be sent, drafts of the site. Each list shows
  * the first few and leads to its filtered list (OVERVIEW_LINKS). Read again each minute while it is in view.
  */
@@ -458,16 +458,17 @@ function WorkLists({ work, now, closed, canRelease, checkDays, calendar }: { wor
       </WorkSection>
 
       <WorkSection
-        title="Returns to refund or close"
+        title="Returns to complete"
         total={work.toClose.total}
         shown={work.toClose.rows.length}
-        description={`Received, oldest first. Customers are told that returns are checked within ${countLabel(checkDays, 'working day')}.`}
+        description={`Received, or refunded with a parcel still to send, oldest first. Customers are told that returns are checked within ${countLabel(checkDays, 'working day')}.`}
         href={OVERVIEW_LINKS.toClose}
-        noun={['return to refund or close', 'returns to refund or close']}
-        empty="No returns to refund or close."
+        noun={['return to complete', 'returns to complete']}
+        empty="No returns to complete."
       >
         {work.toClose.rows.map((r) => {
           const left = r.receivedAt ? workingDaysLeft(now, addWorkingDays(r.receivedAt, checkDays, 'shop', calendar), 'shop', calendar) : null
+          const refunded = r.status === 'refunded'
           return (
             <WorkRow
               key={r.id}
@@ -480,11 +481,17 @@ function WorkLists({ work, now, closed, canRelease, checkDays, calendar }: { wor
               chips={
                 <>
                   {r.resolution === 'exchange' ? <Chip tone="neutral">Exchange</Chip> : null}
-                  {left === null ? <Chip tone="negative">Overdue</Chip> : <Chip tone={left ? 'neutral' : 'attention'}>{left ? `${countLabel(left, 'working day')} left` : 'Due today'}</Chip>}
+                  {refunded ? (
+                    <Chip tone="attention">Parcel to send</Chip>
+                  ) : left === null ? (
+                    <Chip tone="negative">Overdue</Chip>
+                  ) : (
+                    <Chip tone={left ? 'neutral' : 'attention'}>{left ? `${countLabel(left, 'working day')} left` : 'Due today'}</Chip>
+                  )}
                 </>
               }
               meta={`${r.customer}, ${r.city}. ${countLabel(r.items, 'item')} from order ${r.orderNumber}${r.receivedAt ? `, received ${stamp(r.receivedAt)}` : ''}.`}
-              end={r.refundAmount ? <span className="price">{formatINR(r.refundAmount)}</span> : null}
+              end={r.refundAmount && !refunded ? <span className="price">{formatINR(r.refundAmount)}</span> : null}
             />
           )
         })}

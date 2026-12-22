@@ -132,8 +132,8 @@ export const OVERVIEW_LINKS = {
   requested: '/admin/returns?status=requested&sort=requested&dir=asc',
   /** Returns collected and on their way back, earliest pickup first. */
   toReceive: '/admin/returns?status=picked_up&sort=pickup&dir=asc',
-  /** Returns received and waiting for their refund or exchange, the first received at the top. */
-  toClose: '/admin/returns?status=received&sort=received&dir=asc',
+  /** Returns received and not completed, or refunded with a parcel still to be sent, the first received at the top. */
+  toClose: '/admin/returns?status=to_complete&sort=received&dir=asc',
   /** Orders past their delivery date and not delivered, the longest late first. */
   late: '/admin/orders?view=late&sort=arrives&dir=asc',
   /** Sizes with 1 to 3 pieces left, fewest first. */

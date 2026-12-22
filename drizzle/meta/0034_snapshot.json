@@ -1,5 +1,5 @@
 {
-  "id": "52f2dd8a-c0bc-42a4-98ee-fad027454bad",
+  "id": "7821d9d0-f813-4904-b0c0-14559cc266cd",
   "prevId": "edff20bb-fb91-4f10-acad-f0ab92b5f25e",
   "version": "7",
   "dialect": "postgresql",
@@ -4860,6 +4860,12 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
+        },
+        "refund_id": {
+          "name": "refund_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -4904,6 +4910,19 @@
             "id"
           ],
           "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "return_lines_refund_id_refunds_id_fk": {
+          "name": "return_lines_refund_id_refunds_id_fk",
+          "tableFrom": "return_lines",
+          "tableTo": "refunds",
+          "columnsFrom": [
+            "refund_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
           "onUpdate": "no action"
         }
       },
@@ -5070,6 +5089,12 @@
         },
         "sent_back_at": {
           "name": "sent_back_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "not_wanted_at": {
+          "name": "not_wanted_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false

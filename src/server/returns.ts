@@ -48,7 +48,7 @@ const someItem = (is: string) => sql`exists (select 1 from return_lines l where 
  */
 export const parcelToSend = or(
   and(inArray(returns.status, ['picked_up', 'received', 'refunded']), eq(returns.exchangeAt, 'after'), isNull(returns.exchangeSentOn), someItem('l.exchange_size is not null and l.accepted is not false')),
-  and(inArray(returns.status, ['received', 'refunded']), isNull(returns.sentBackAt), someItem('l.accepted is false')),
+  and(inArray(returns.status, ['received', 'refunded']), isNull(returns.sentBackAt), isNull(returns.notWantedAt), someItem('l.accepted is false')),
 )!
 
 /** A return with something still to be done for the customer: not completed, or completed but for a parcel to send. */

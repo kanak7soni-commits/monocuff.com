@@ -1,6 +1,6 @@
 import 'server-only'
 
-import { and, eq } from 'drizzle-orm'
+import { and, eq, isNull, ne, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import {
   canCancelReturn,
@@ -16,6 +16,7 @@ import {
   normaliseAwb,
   RETURN_CLOSE_REASONS,
   type ReturnCloseReason,
+  type ReturnFacts,
 } from '@/lib/admin-orders'
 import { invalid, refused, type AdminResult } from '@/lib/admin-result'
 import { courierInSentence, OWN_DELIVERY, parcelCourier } from '@/lib/courier'
@@ -46,7 +47,7 @@ import { recordAction } from './audit'
 import { checkDestination } from './order-address'
 import { can } from './permissions'
 import { payeeOf, refundAccountFields, type Actor } from './refunds'
-import { allExchanged, denied, linesOf, lockReturn, recount, refundsTo, returnIs, returnNumber, takeNewSizes } from './returns'
+import { allExchanged, denied, linesOf, lockReturn, recount, refundsPaid, refundsTo, returnIs, returnNumber, takeNewSizes } from './returns'
 import { transact } from './tx'
 
 /*
@@ -305,15 +306,17 @@ const dayWords = (day: string) => formatWeekdayDate(new Date(`${day}T12:00:00+05
 
 const itemSchema = z.object({ number: returnNumber, lineId: z.coerce.number().int(), outcome: z.string().trim().min(1, 'Choose a refund or a size.') })
 
-/** An item's outcome can change until its parcel is collected, and after that while its new size has not been sent. */
-export function canChangeItem(ret: Pick<ReturnRow, 'status' | 'exchangeAt' | 'exchangeSentOn'>, line: { exchangeSize: string | null; accepted: boolean | null }): boolean {
+/** An item's outcome can change until its parcel is collected, and after that while its new size has not been sent: also when the other items were refunded first. */
+export function canChangeItem(ret: Pick<ReturnRow, 'status' | 'exchangeAt' | 'exchangeSentOn'>, line: { exchangeSize: string | null; accepted: boolean | null; receivedQuantity: number | null }): boolean {
   if (canCancelReturn(ret.status)) return true
-  return (ret.status === 'picked_up' || ret.status === 'received') && Boolean(line.exchangeSize) && line.accepted !== false && !newSizeGone(ret)
+  const back = ret.status === 'picked_up' || ret.status === 'received' || ret.status === 'refunded'
+  return back && Boolean(line.exchangeSize) && line.accepted !== false && line.receivedQuantity !== 0 && !newSizeGone(ret)
 }
 
 /**
  * Change an item to a refund, or to another size in stock, when the customer changes their mind or a
- * size sells out before it is handed over. What is refunded follows. An item sold for exchange only
+ * size sells out before it is handed over. What is refunded follows: a return refunded for its other
+ * items is received again, with only this item's amount due. An item sold for exchange only
  * is changed to a refund by a manager or an owner. The customer is told. Needs returns.process.
  */
 export async function changeReturnItem(actor: Actor, raw: unknown): Promise<AdminResult> {
@@ -342,15 +345,36 @@ export async function changeReturnItem(actor: Actor, raw: unknown): Promise<Admi
       return refused('This is outside the policy the item was sold with. A manager or owner can change it.')
     }
     await tx.update(returnLines).set({ exchangeSize: size }).where(eq(returnLines.id, line.id))
-    const after = await recount(tx, ret, order)
+    const due = ret.status === 'refunded' ? (size ? 0 : await refundOneMore(tx, ret, order, line.id)) : (await recount(tx, ret, order)).refundAmount
     await recordAction(tx, actor, 'return.item_changed', 'return', ret.number, { order: order.number, name: ordered.name, size })
     await sendReturnChanged(
       recipient(ret, order, await linesOf(tx, ret.id)),
-      { item: piecesInSentence([ordered.name]), exchangeSize: size, received: ret.status === 'received', refund: after.refundAmount > 0 ? { amount: after.refundAmount, destination: await refundsTo(tx, order, ret) } : null },
+      {
+        item: piecesInSentence([ordered.name]),
+        exchangeSize: size,
+        received: ret.status === 'received' || ret.status === 'refunded',
+        refund: due > 0 ? { amount: due, destination: await refundsTo(tx, order, ret) } : null,
+      },
       tx,
     )
     return { ok: true, message: `Item changed to ${size ? `an exchange for size ${size}` : 'a refund'}. A message to the customer has been queued.` }
   })
+}
+
+/**
+ * One more item of a refunded return is to be refunded: the items refunded already are marked with the
+ * refund that paid for them, and the return is received again with only this item's amount due. What it
+ * was refunded stays when nothing is due for the item. Returns the amount due.
+ */
+async function refundOneMore(tx: Tx, ret: ReturnRow, order: typeof orders.$inferSelect, lineId: number): Promise<number> {
+  const paid = await refundsPaid(tx, ret.id)
+  await tx
+    .update(returnLines)
+    .set({ refundId: paid.at(-1)!.id })
+    .where(and(eq(returnLines.returnId, ret.id), ne(returnLines.id, lineId), isNull(returnLines.exchangeSize), isNull(returnLines.refundId), sql`${returnLines.accepted} is distinct from false`))
+  const { refundAmount } = await recount(tx, ret, order)
+  await tx.update(returns).set(refundAmount > 0 ? { status: 'received' } : { refundAmount: ret.refundAmount }).where(eq(returns.id, ret.id))
+  return refundAmount
 }
 
 /* ───────────────────────── The pickup ───────────────────────── */
@@ -492,10 +516,16 @@ export async function sendNewSize(actor: Actor, raw: unknown, now = new Date()):
   })
 }
 
+/** Where a return stands once nothing is left to send back: closed or exchanged when that was all there was to do, else as it was. */
+function completed(facts: ReturnFacts): ReturnFacts['status'] {
+  const next = nextReturnStep(facts)
+  return next === 'close' ? 'closed' : next === 'exchange' ? 'exchanged' : facts.status
+}
+
 /**
- * Sent back to the customer: the items refused when the return was checked, on their way back. With
- * nothing refunded or exchanged, that closes the return. The customer is sent the tracking details.
- * Needs returns.process.
+ * Sent back to the customer: the items not accepted when the return was checked, on their way back.
+ * With nothing refunded or exchanged, that closes the return. The customer is sent the tracking
+ * details. Needs returns.process.
  */
 export async function sendBackRefused(actor: Actor, raw: unknown, now = new Date()): Promise<AdminResult> {
   const no = denied(actor, 'returns.process')
@@ -514,9 +544,7 @@ export async function sendBackRefused(actor: Actor, raw: unknown, now = new Date
     const facts = { ...ret, lines: lines.map(({ line }) => line) }
     if (ret.sentBackAt) return refused(`The items not accepted in return ${ret.number} have already been sent back.`)
     if (!itemsToSendBack(facts)) return refused(`Return ${ret.number} has no items to send back.`)
-    const next = nextReturnStep({ ...facts, sentBackAt: now })
-    const status = next === 'close' ? ('closed' as const) : next === 'exchange' ? ('exchanged' as const) : ret.status
-    await tx.update(returns).set({ sentBackCarrier: input.carrier, sentBackAwb: awb, sentBackAt: now, status }).where(eq(returns.id, ret.id))
+    await tx.update(returns).set({ sentBackCarrier: input.carrier, sentBackAwb: awb, sentBackAt: now, status: completed({ ...facts, sentBackAt: now }) }).where(eq(returns.id, ret.id))
     await recordAction(tx, actor, 'return.sent_back', 'return', ret.number, { order: order.number, carrier: input.carrier, awb })
     const items = piecesInSentence(lines.filter(({ line }) => line.accepted === false).map(({ ordered }) => ordered.name))
     await sendReturnParcel(recipient(ret, order, lines), { what: 'sent-back', items, parcel: { ...parcelCourier({ carrier: input.carrier, awb }, delivery), carrier: input.carrier } }, tx)
@@ -535,11 +563,13 @@ const closeSchema = z
   .refine((v) => v.reason !== 'other' || v.note, { path: ['note'], message: 'Enter the reason.' })
 
 /**
- * Close a received return without a refund: it was refunded already (from the order), or its items
- * were not accepted. No money moves and no message goes out: the customer has been told of either.
+ * Close a received return without a refund: it was refunded already (from the order), or nothing is
+ * due. Items not accepted are sent back first, unless the customer does not want them (`not_wanted`,
+ * on a refunded return too): they stay with us, and the return is closed when nothing else is left to
+ * do. No money moves and no message goes out: the customer has been told of either.
  * Needs returns.cancel (owners and managers).
  */
-export async function closeReturn(actor: Actor, raw: unknown): Promise<AdminResult> {
+export async function closeReturn(actor: Actor, raw: unknown, now = new Date()): Promise<AdminResult> {
   const no = denied(actor, 'returns.cancel')
   if (no) return no
   const parsed = closeSchema.safeParse(raw)
@@ -549,12 +579,23 @@ export async function closeReturn(actor: Actor, raw: unknown): Promise<AdminResu
     const found = await lockReturn(tx, input.number)
     if (!found) return refused(NOT_FOUND)
     const { ret, order } = found
+    const facts = { ...ret, lines: (await linesOf(tx, ret.id)).map(({ line }) => line) }
+    const why = { order: order.number, reason: input.reason, ...(input.note ? { note: input.note } : {}) }
+    if (input.reason === 'not_wanted') {
+      if (!itemsToSendBack(facts)) return refused(`Return ${ret.number} has no items to send back.`)
+      const status = completed({ ...facts, notWantedAt: now })
+      await tx.update(returns).set({ notWantedAt: now, status }).where(eq(returns.id, ret.id))
+      await recordAction(tx, actor, status === 'closed' ? 'return.closed' : 'return.not_sent_back', 'return', ret.number, why)
+      return { ok: true, message: status === 'closed' ? `Return ${ret.number} closed without a refund.` : 'Saved. The items are not sent back.' }
+    }
     if (ret.status !== 'received') return refused(`${returnIs(ret)}, so it cannot be closed without a refund.`)
     if (await refundWaiting(tx, ret.id)) return refused('A refund for this return is already due. Pay it instead.')
-    const facts = { ...ret, lines: (await linesOf(tx, ret.id)).map(({ line }) => line) }
     if (newSizesToSend(facts)) return refused(`The new size for return ${ret.number} has not been sent yet. Send it, or change the item to a refund, first.`)
-    await tx.update(returns).set({ status: 'closed', refundAmount: 0 }).where(eq(returns.id, ret.id))
-    await recordAction(tx, actor, 'return.closed', 'return', ret.number, { order: order.number, reason: input.reason, ...(input.note ? { note: input.note } : {}), ...(ret.refundAmount ? { value: ret.refundAmount } : {}) })
+    if (itemsToSendBack(facts)) return refused(`The items not accepted in return ${ret.number} have not been sent back yet. Send them back, or record that the customer does not want them, first.`)
+    // Refunded once for its other items, it stays refunded for those.
+    const before = (await refundsPaid(tx, ret.id)).reduce((t, r) => t + r.amount - r.deliveryFee - r.codFee, 0)
+    await tx.update(returns).set(before ? { status: 'refunded', refundAmount: before } : { status: 'closed', refundAmount: 0 }).where(eq(returns.id, ret.id))
+    await recordAction(tx, actor, 'return.closed', 'return', ret.number, { ...why, ...(ret.refundAmount ? { value: ret.refundAmount } : {}) })
     return { ok: true, message: `Return ${ret.number} closed without a refund${ret.refundAmount ? ` of ${formatINR(ret.refundAmount)}` : ''}.` }
   })
 }

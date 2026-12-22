@@ -298,13 +298,17 @@ async function settle(
   let courierPaid = 0
   const fees = refund.deliveryFee + refund.codFee
   if (refund.returnId) {
+    // An item refunded after the others: the return is worth both refunds.
+    const before = state.refunds.filter((r) => r.returnId === refund.returnId && r.status === 'processed' && r.id !== refund.id)
+    const itemsBefore = before.reduce((t, r) => t + r.amount - r.deliveryFee - r.codFee, 0)
     const [ret] = await tx
       .update(returns)
-      .set({ status: 'refunded', refundedAt: now, refundExpectedBy: expectedBy.toISOString().slice(0, 10), refundAmount: refund.amount - fees })
+      .set({ status: 'refunded', refundedAt: now, refundExpectedBy: expectedBy.toISOString().slice(0, 10), refundAmount: itemsBefore + refund.amount - fees })
       .where(and(eq(returns.id, refund.returnId), eq(returns.status, 'received')))
-      .returning({ number: returns.number, courierPaid: returns.courierPaid })
+      .returning({ number: returns.number, courierPaid: returns.courierPaid, courierPaidAt: returns.courierPaidAt })
     returnNumber = ret?.number ?? null
-    courierPaid = ret?.courierPaid ?? 0
+    // The message names the customer's courier charge once: with the refund it was paid back with.
+    courierPaid = ret?.courierPaidAt && before.every((r) => r.processedAt! < ret.courierPaidAt!) ? ret.courierPaid : 0
     if (ret) await recordAction(tx, actor, 'return.refunded', 'return', ret.number, { amount: refund.amount, refund: refund.id })
   }
   await recordAction(tx, actor, 'refund.processed', 'order', order.number, {

@@ -125,13 +125,12 @@ export async function accountOrder(order: AnyOrder, allReturns: readonly Account
   }
 }
 
-/** A return still worth showing at the top of the account: not cancelled, not yet credited, or with a parcel lately on its way to the customer. */
+/** A return still worth showing at the top of the account: not cancelled, not yet credited, or with a parcel still to be sent to the customer or lately on its way. */
 export function isActiveReturn(ret: AccountReturn, now = new Date()): boolean {
   if (ret.status === 'cancelled') return false
-  if (ret.status === 'exchanged' || ret.status === 'closed') {
-    const sent = ret.status === 'closed' ? ret.sentBack?.at : ret.newSize ? new Date(`${ret.newSize.sentOn}T12:00:00+05:30`) : null
-    return Boolean(sent && addDays(sent, 14) >= now)
-  }
+  const parcels = [ret.newSize ? new Date(`${ret.newSize.sentOn}T12:00:00+05:30`) : null, ret.sentBack?.at ?? null]
+  if (ret.toSend || parcels.some((sent) => sent && addDays(sent, 14) >= now)) return true
+  if (ret.status === 'exchanged' || ret.status === 'closed') return false
   if (ret.status !== 'refunded') return true
   if (ret.refundExpectedBy) return new Date(`${ret.refundExpectedBy}T23:59:59+05:30`) >= now
   return Boolean(ret.refundedAt && addDays(ret.refundedAt, 14) >= now)

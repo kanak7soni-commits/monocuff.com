@@ -1,8 +1,8 @@
 import 'server-only'
 
-import { and, asc, desc, eq, inArray, isNull, ne, or, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray, isNull, ne, or } from 'drizzle-orm'
 import { z } from 'zod'
-import type { ReturnStatus } from '@/lib/admin-orders'
+import { itemsOfRefund, itemsToSendBack, newSizesToSend, type ReturnStatus } from '@/lib/admin-orders'
 import type { PaymentMethod } from '@/lib/order-summary'
 import { parcelCourier, type ParcelCourier } from '@/lib/courier'
 import { pinListed } from '@/lib/delivery'
@@ -351,6 +351,8 @@ export interface AccountReturnLine {
   /** Once checked: whether the item was accepted, and why not. */
   accepted: boolean | null
   refusal: string | null
+  /** The refund due, or the one paid last, is for this item. */
+  inRefund: boolean
 }
 
 export interface AccountReturn {
@@ -361,8 +363,10 @@ export interface AccountReturn {
   status: ReturnStatus
   resolution: 'refund' | 'exchange'
   refundTo: 'original' | 'credit'
-  /** What will be refunded for the items; once paid, all that was, with any fees given back. */
+  /** What is refunded for the items in all, with any fees given back: what has been, and what is still due. */
   refundAmount: number
+  /** The part of it refunded before, when one item is refunded after the others; else 0. */
+  refundedBefore: number
   /** "2026-11-02" */
   refundExpectedBy: string | null
   refundedAt: Date | null
@@ -375,8 +379,11 @@ export interface AccountReturn {
   /** The new size of an exchange: handed over at the pickup, or sent on its own, with its parcel once it is. */
   exchangeAt: 'pickup' | 'after'
   newSize: { sentOn: string; parcel: ParcelCourier } | null
-  /** Items not accepted, sent back to the customer. */
+  /** Items not accepted, sent back to the customer; `notWanted` when the customer does not want them. */
   sentBack: { at: Date; parcel: ParcelCourier } | null
+  notWanted: boolean
+  /** A new size, or items not accepted, are still to be sent to the customer. */
+  toSend: boolean
   createdAt: Date
   lines: AccountReturnLine[]
   /** How the order was paid, which is where a refund goes, unless the customer gave another account. */
@@ -422,16 +429,7 @@ export async function listAccountReturns(): Promise<AccountReturn[]> {
   const ids = rows.map((r) => r.ret.id)
   const [lineRows, paid, { delivery }, refunded] = await Promise.all([
     db
-      .select({
-        returnId: returnLines.returnId,
-        orderLineId: returnLines.orderLineId,
-        quantity: sql<number>`coalesce(${returnLines.receivedQuantity}, ${returnLines.quantity})::int`,
-        reason: returnLines.reason,
-        exchangeSize: returnLines.exchangeSize,
-        accepted: returnLines.accepted,
-        refusal: returnLines.refusal,
-        name: orderLines.name,
-      })
+      .select({ line: returnLines, name: orderLines.name })
       .from(returnLines)
       .innerJoin(orderLines, eq(orderLines.id, returnLines.orderLineId))
       .where(inArray(returnLines.returnId, ids))
@@ -439,35 +437,53 @@ export async function listAccountReturns(): Promise<AccountReturn[]> {
     paymentsForOrders([...new Set(rows.map((r) => r.ret.orderId))]),
     getSettings(),
     db
-      .select({ returnId: refunds.returnId, amount: refunds.amount, payee: refunds.payee })
+      .select({ id: refunds.id, returnId: refunds.returnId, amount: refunds.amount, payee: refunds.payee })
       .from(refunds)
-      .where(and(inArray(refunds.returnId, ids), eq(refunds.status, 'processed'))),
+      .where(and(inArray(refunds.returnId, ids), eq(refunds.status, 'processed')))
+      .orderBy(asc(refunds.processedAt)),
   ])
   const parcel = (carrier: string | null, awb: string | null) => parcelCourier(carrier ? { carrier, awb } : null, delivery)
-  // A return is refunded once.
-  const refundOf = (id: string) => refunded.find((r) => r.returnId === id)
-  return rows.map(({ ret, orderNumber }) => ({
-    id: ret.id,
-    number: ret.number,
-    orderId: ret.orderId,
-    orderNumber,
-    status: ret.status,
-    resolution: ret.resolution,
-    refundTo: ret.refundTo,
-    refundAmount: refundOf(ret.id)?.amount ?? ret.refundAmount,
-    refundExpectedBy: ret.refundExpectedBy,
-    refundedAt: ret.refundedAt,
-    pickupDate: ret.pickupDate,
-    sentBy: ret.sentBy,
-    parcel: parcel(ret.carrier, ret.awb),
-    exchangeAt: ret.exchangeAt,
-    newSize: ret.exchangeSentOn ? { sentOn: ret.exchangeSentOn, parcel: parcel(ret.exchangeCarrier, ret.exchangeAwb) } : null,
-    sentBack: ret.sentBackAt ? { at: ret.sentBackAt, parcel: parcel(ret.sentBackCarrier, ret.sentBackAwb) } : null,
-    createdAt: ret.createdAt,
-    lines: lineRows
-      .filter((l) => l.returnId === ret.id)
-      .map((l) => ({ orderLineId: l.orderLineId, name: l.name, quantity: l.quantity, reason: l.reason, exchangeSize: l.exchangeSize, accepted: l.accepted, refusal: l.refusal })),
-    paidWith: paid.get(ret.orderId) ?? null,
-    refundAccount: refundOf(ret.id) ? refundOf(ret.id)!.payee : ret.refundAccount,
-  }))
+  return rows.map(({ ret, orderNumber }) => {
+    const lines = lineRows.filter((l) => l.line.returnId === ret.id)
+    const facts = { ...ret, lines: lines.map((l) => l.line) }
+    const paidBack = refunded.filter((r) => r.returnId === ret.id)
+    // Refunded: its last refund. Otherwise the one still due, after any paid for its other items.
+    const last = ret.status === 'refunded' ? paidBack.at(-1) : undefined
+    const before = paidBack.filter((r) => r !== last).reduce((t, r) => t + r.amount, 0)
+    const toRefund = new Set(itemsOfRefund(facts.lines, last?.id ?? null).map((l) => l.id))
+    return {
+      id: ret.id,
+      number: ret.number,
+      orderId: ret.orderId,
+      orderNumber,
+      status: ret.status,
+      resolution: ret.resolution,
+      refundTo: ret.refundTo,
+      refundAmount: before + (last?.amount ?? ret.refundAmount),
+      refundedBefore: before,
+      refundExpectedBy: ret.status === 'refunded' ? ret.refundExpectedBy : null,
+      refundedAt: ret.status === 'refunded' ? ret.refundedAt : null,
+      pickupDate: ret.pickupDate,
+      sentBy: ret.sentBy,
+      parcel: parcel(ret.carrier, ret.awb),
+      exchangeAt: ret.exchangeAt,
+      newSize: ret.exchangeSentOn ? { sentOn: ret.exchangeSentOn, parcel: parcel(ret.exchangeCarrier, ret.exchangeAwb) } : null,
+      sentBack: ret.sentBackAt ? { at: ret.sentBackAt, parcel: parcel(ret.sentBackCarrier, ret.sentBackAwb) } : null,
+      notWanted: ret.notWantedAt !== null,
+      toSend: newSizesToSend(facts) || itemsToSendBack(facts),
+      createdAt: ret.createdAt,
+      lines: lines.map(({ line, name }) => ({
+        orderLineId: line.orderLineId,
+        name,
+        quantity: line.receivedQuantity ?? line.quantity,
+        reason: line.reason,
+        exchangeSize: line.exchangeSize,
+        accepted: line.accepted,
+        refusal: line.refusal,
+        inRefund: toRefund.has(line.id),
+      })),
+      paidWith: paid.get(ret.orderId) ?? null,
+      refundAccount: last ? last.payee : ret.refundAccount,
+    }
+  })
 }
