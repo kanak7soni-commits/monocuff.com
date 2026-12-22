@@ -294,10 +294,10 @@ test.describe('stock', () => {
     const adjust = page.getByRole('form', { name: `Adjust the stock of ${label}` })
     await expect(adjust.getByLabel('Reason')).toHaveValue('received')
     await adjust.getByLabel('Quantity received').fill('2')
-    await expect(adjust.getByText('Stock will change from 0 to 2. 1 customer will be notified.')).toBeVisible()
+    await expect(adjust.getByText('Stock will change from 0 to 2. A message will be queued for 1 customer.')).toBeVisible()
     await adjust.getByLabel('Note').fill('Delivery from the workshop in Bengaluru')
     await adjust.getByRole('button', { name: /Save adjustment/ }).click()
-    await expect(page.getByText(`Stock updated. ${label}, now has 2 in stock. 1 customer was notified.`).first()).toBeVisible()
+    await expect(page.getByText(`Stock updated. ${label}, now has 2 in stock. 1 message has been queued for a customer.`).first()).toBeVisible()
 
     // The customer who follows the link can buy size 3XL at once.
     const shop = await browser.newPage()

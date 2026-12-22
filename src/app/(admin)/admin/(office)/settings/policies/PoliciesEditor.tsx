@@ -121,8 +121,8 @@ export function PoliciesEditor(props: PoliciesEditorProps) {
       </Section>
 
       <Section id="policies-cod" title="Cash on delivery" description="These limits apply while cash on delivery is on. The items and delivery are compared, excluding the cash on delivery fee.">
-        <SettingField name="codMinOrder" label="Minimum order" kind="rupees" hint="Enter ₹0 for no minimum." />
-        <SettingField name="codMaxOrder" label="Maximum order" kind="rupees" />
+        <SettingField name="codMinOrder" label="Minimum cash on delivery order" kind="rupees" hint="Enter ₹0 for no minimum." />
+        <SettingField name="codMaxOrder" label="Maximum cash on delivery order" kind="rupees" />
         <SettingField name="codFee" label="Cash on delivery fee" kind="rupees" hint="Added to the order. Includes GST at the items’ rate. Up to ₹1,000." />
         <SettingField
           name="codExcludedPins"
