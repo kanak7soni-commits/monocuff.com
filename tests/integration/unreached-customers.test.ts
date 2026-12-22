@@ -259,8 +259,8 @@ describe('an order without an email address, while only emails are sent', () => 
     expect(await changeReturnItem(neha, { number: rt, lineId: line, outcome: 'L' })).toEqual({ ok: true, message: `Item changed to an exchange for size L. ${BY_PHONE}` })
     expect(await changeReturnItem(neha, { number: rt, lineId: line, outcome: 'refund' })).toEqual({ ok: true, message: `Item changed to a refund. ${BY_PHONE}` })
     expect(await customerSends(neha, { number: rt })).toEqual({ ok: true, message: `Saved. ${give('the address for the parcel')}` })
-    const { landmark, stateCode: _code, stateName: _name, ...address } = (await getReturnDetail(rt))!.ret.pickupAddress
-    expect(await changePickup(neha, { number: rt, ...address, landmark: landmark ?? '', pickupDate: pickupDates[1] })).toEqual({ ok: true, message: `Pickup saved. ${BY_PHONE}` })
+    const address = (await getReturnDetail(rt))!.ret.pickupAddress
+    expect(await changePickup(neha, { number: rt, ...address, landmark: address.landmark ?? '', pickupDate: pickupDates[1] })).toEqual({ ok: true, message: `Pickup saved. ${BY_PHONE}` })
     expect(await markPickedUp(neha, { number: rt })).toEqual({ ok: true, message: `Return ${rt} marked as picked up. ${BY_PHONE}` })
     // Mark as received.
     expect(await returnPage(rt)).toContain(BY_PHONE)
