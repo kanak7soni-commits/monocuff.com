@@ -11,6 +11,7 @@ import type { DiscountOptions } from '@/server/admin/discounts'
 import type { SiteResult } from '@/server/admin/site/engine'
 import { FormAlert, useAdminForm } from '@/ui/admin/AdminForm'
 import { ConflictNotice, DraftBar, useDocumentState } from '@/ui/admin/DraftBar'
+import { OfficeForm } from '@/ui/admin/OfficeForm'
 import { Button } from '@/ui/Button'
 import { Checkbox } from '@/ui/Checkbox'
 import { Field } from '@/ui/Field'
@@ -91,7 +92,7 @@ export function DiscountEditor({ id, value: stored, version, options, readOnly }
 
   return (
     <>
-      <form id={`${formId}-form`} onSubmit={form.onSubmit} noValidate className={styles.form}>
+      <OfficeForm id={`${formId}-form`} onSubmit={form.onSubmit} noValidate className={styles.form}>
         {id ? <input type="hidden" name="id" value={id} /> : null}
         <input type="hidden" name="version" value={doc.version} />
         <input type="hidden" name="value" value={JSON.stringify(value)} />
@@ -215,7 +216,7 @@ export function DiscountEditor({ id, value: stored, version, options, readOnly }
             </Button>
           </div>
         ) : null}
-      </form>
+      </OfficeForm>
       {adding ? null : <DraftBar form={`${formId}-form`} version={doc.version} edited={doc.edited} state="Changes apply as soon as you save. Orders already placed keep their discount." drafts={false} pending={form.pending} readOnly={readOnly} />}
     </>
   )

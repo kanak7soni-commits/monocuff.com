@@ -17,6 +17,7 @@ import type { OfficeItem } from '@/server/admin/order-items'
 import { fieldsFilled, FormAlert, useAdminForm } from '@/ui/admin/AdminForm'
 import { AdminSection } from '@/ui/admin/AdminSection'
 import { EMPTY_ADDRESS, OfficeAddress, type AddressValue } from '@/ui/admin/OfficeAddress'
+import { OfficeForm } from '@/ui/admin/OfficeForm'
 import { Button } from '@/ui/Button'
 import { Checkbox } from '@/ui/Checkbox'
 import { Field } from '@/ui/Field'
@@ -161,7 +162,7 @@ export function NewOrderForm({ rules, offers, toMobile, whatsapp, first, refused
   if (free && !first) return <ReplacementFor source={source} onSource={setSource} refused={refused} />
 
   return (
-    <form onSubmit={form.onSubmit} noValidate className={styles.grid}>
+    <OfficeForm onSubmit={form.onSubmit} noValidate className={styles.grid}>
       <input ref={linesField} type="hidden" name="lines" value={JSON.stringify(lines.map((l) => ({ variantId: l.item.variantId, quantity: l.quantity })))} />
       <input type="hidden" name="expectedTotal" value={t.total} />
       <div className={styles.main}>
@@ -324,7 +325,7 @@ export function NewOrderForm({ rules, offers, toMobile, whatsapp, first, refused
           {free ? 'Send the replacement' : 'Place order'}
         </Button>
       </section>
-    </form>
+    </OfficeForm>
   )
 }
 

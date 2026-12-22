@@ -20,6 +20,7 @@ import { CopyNotes } from '@/ui/admin/CopyNotes'
 import { CropPicker } from '@/ui/admin/CropPicker'
 import { ConflictNotice, DraftBar, intentOf, KeptWords, useDocumentState, type DraftIntent } from '@/ui/admin/DraftBar'
 import { LinkField } from '@/ui/admin/LinkField'
+import { OfficeForm } from '@/ui/admin/OfficeForm'
 import { PhotoPicker } from '@/ui/admin/PhotoPicker'
 import { ProductPicker } from '@/ui/admin/ProductPicker'
 import { ToFinish, useToFinish } from '@/ui/admin/ToFinish'
@@ -286,7 +287,7 @@ export function HomeEditor(props: HomeEditorProps) {
   return (
     <>
       {readOnly ? null : <KeptWords id={`home.${props.side}`} doc={doc} />}
-      <form id={FORM} onSubmit={onSubmit} noValidate className={styles.form}>
+      <OfficeForm id={FORM} onSubmit={onSubmit} noValidate className={styles.form}>
         <input type="hidden" name="key" value={key} />
         <input type="hidden" name="version" value={doc.version} />
         <input type="hidden" name="value" value={JSON.stringify(sent)} />
@@ -485,7 +486,7 @@ export function HomeEditor(props: HomeEditorProps) {
         {failed?.conflict ? <ConflictNotice message={failed.message} /> : <FormAlert form={form} summary />}
         <CopyNotes notes={notes} labelFor={(path) => labelFor(path, sections)} />
         {readOnly ? null : <ToFinish id={`${uid}finish`} problems={toFinish} labelFor={(path) => labelFor(path, sections)} />}
-      </form>
+      </OfficeForm>
 
       <DraftBar
         form={FORM}

@@ -10,6 +10,7 @@ import type { SiteResult } from '@/server/admin/site/engine'
 import { HOUSE_FACES, type HouseFaceKey } from '@/theme/faces'
 import { FormAlert, useAdminForm } from '@/ui/admin/AdminForm'
 import { ConflictNotice, DraftBar, useDocumentState } from '@/ui/admin/DraftBar'
+import { OfficeForm } from '@/ui/admin/OfficeForm'
 import { VersionHistory } from '@/ui/admin/VersionHistory'
 import { Icon } from '@/ui/Icon'
 import { TextInput } from '@/ui/TextInput'
@@ -100,7 +101,7 @@ export function AppearanceEditor({ value: stored, version, book, history, readOn
 
   return (
     <>
-      <form id={`${formId}-form`} onSubmit={(event: FormEvent<HTMLFormElement>) => form.onSubmit(event)} noValidate className={styles.layout}>
+      <OfficeForm id={`${formId}-form`} onSubmit={(event: FormEvent<HTMLFormElement>) => form.onSubmit(event)} noValidate className={styles.layout}>
         <input type="hidden" name="key" value={KEY} />
         <input type="hidden" name="version" value={doc.version} />
         <input type="hidden" name="value" value={JSON.stringify(sent)} />
@@ -303,7 +304,7 @@ export function AppearanceEditor({ value: stored, version, book, history, readOn
         </aside>
 
         <div className={styles.alerts}>{failed?.conflict ? <ConflictNotice message={failed.message} /> : <FormAlert form={form} summary />}</div>
-      </form>
+      </OfficeForm>
 
       <DraftBar form={`${formId}-form`} version={doc.version} edited={doc.edited} state="Changes appear on every page of the shop as soon as you save." drafts={false} pending={form.pending} readOnly={readOnly} />
 

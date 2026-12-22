@@ -22,6 +22,7 @@ import type { HistoryRow } from '@/lib/site/versions'
 import type { SiteResult } from '@/server/admin/site/engine'
 import { FormAlert, useAdminForm } from '@/ui/admin/AdminForm'
 import { ConflictNotice, DraftBar, useDocumentState } from '@/ui/admin/DraftBar'
+import { OfficeForm } from '@/ui/admin/OfficeForm'
 import { VersionHistory } from '@/ui/admin/VersionHistory'
 import { Field } from '@/ui/Field'
 import { Icon } from '@/ui/Icon'
@@ -135,7 +136,7 @@ export function SizeChartsEditor({ value: stored, version, history, uses, readOn
 
   return (
     <>
-      <form id={`${formId}-form`} onSubmit={(event: FormEvent<HTMLFormElement>) => form.onSubmit(event)} noValidate className={styles.form}>
+      <OfficeForm id={`${formId}-form`} onSubmit={(event: FormEvent<HTMLFormElement>) => form.onSubmit(event)} noValidate className={styles.form}>
         <input type="hidden" name="key" value={KEY} />
         <input type="hidden" name="version" value={doc.version} />
         <input type="hidden" name="value" value={JSON.stringify(cellsToCharts(editor))} />
@@ -292,7 +293,7 @@ export function SizeChartsEditor({ value: stored, version, history, uses, readOn
           />
         </fieldset>
         {failed?.conflict ? <ConflictNotice message={failed.message} /> : <FormAlert form={form} summary />}
-      </form>
+      </OfficeForm>
 
       <DraftBar form={`${formId}-form`} version={doc.version} edited={doc.edited} state="Changes to the size guide page and product pages are published when you save." drafts={false} pending={form.pending} readOnly={readOnly} />
 

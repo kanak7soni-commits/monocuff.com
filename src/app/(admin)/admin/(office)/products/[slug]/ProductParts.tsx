@@ -21,6 +21,7 @@ import { wasPriceIfSaved } from '@/lib/prior-price'
 import { FormAlert, useAdminForm, type AdminForm } from '@/ui/admin/AdminForm'
 import { ConfirmDialog } from '@/ui/admin/ConfirmDialog'
 import { ConflictNotice } from '@/ui/admin/DraftBar'
+import { OfficeForm } from '@/ui/admin/OfficeForm'
 import { Chip } from '@/ui/admin/StatusChip'
 import { Button } from '@/ui/Button'
 import { Field } from '@/ui/Field'
@@ -97,7 +98,7 @@ export function PriceForm({
             saved: inShop && sale === salePrice,
           })
   return (
-    <form onSubmit={form.onSubmit} noValidate className={styles.stack} aria-label="Price">
+    <OfficeForm onSubmit={form.onSubmit} noValidate className={styles.stack} aria-label="Price">
       <input type="hidden" name="product" value={slug} />
       <input type="hidden" name="seen" value={seen} />
       <div className={styles.pair}>
@@ -145,7 +146,7 @@ export function PriceForm({
           Save price
         </Button>
       </div>
-    </form>
+    </OfficeForm>
   )
 }
 
@@ -342,7 +343,7 @@ export function ColourForm({
     },
   })
   return (
-    <form onSubmit={form.onSubmit} noValidate className={styles.inlineForm} aria-label={colour ? `Edit ${colour.name}` : 'Add colour'}>
+    <OfficeForm onSubmit={form.onSubmit} noValidate className={styles.inlineForm} aria-label={colour ? `Edit ${colour.name}` : 'Add colour'}>
       <input type="hidden" name="product" value={slug} />
       {colour ? <input type="hidden" name="colourId" value={colour.id} /> : null}
       {opened ? <input type="hidden" name="seen" value={opened} /> : null}
@@ -402,7 +403,7 @@ export function ColourForm({
           </Button>
         ) : null}
       </span>
-    </form>
+    </OfficeForm>
   )
 }
 
@@ -471,7 +472,7 @@ export function SizeForm({ slug, from, colours = [], onDone }: { slug: string; f
     },
   })
   return (
-    <form onSubmit={form.onSubmit} noValidate className={styles.inlineForm} aria-label={from ? `Rename size ${from}` : 'Add size'}>
+    <OfficeForm onSubmit={form.onSubmit} noValidate className={styles.inlineForm} aria-label={from ? `Rename size ${from}` : 'Add size'}>
       <input type="hidden" name="product" value={slug} />
       {from ? <input type="hidden" name="from" value={from} /> : null}
       <Field
@@ -496,7 +497,7 @@ export function SizeForm({ slug, from, colours = [], onDone }: { slug: string; f
           </Button>
         ) : null}
       </span>
-    </form>
+    </OfficeForm>
   )
 }
 
@@ -523,7 +524,7 @@ export function SkuForm({ slug, variantId, sku, title }: { slug: string; variant
     )
   }
   return (
-    <form onSubmit={form.onSubmit} noValidate className={styles.skuForm} aria-label={`SKU of ${title}`}>
+    <OfficeForm onSubmit={form.onSubmit} noValidate className={styles.skuForm} aria-label={`SKU of ${title}`}>
       <input type="hidden" name="product" value={slug} />
       <input type="hidden" name="variantId" value={variantId} />
       <Field id={`${id}-sku`} label={<span className="visually-hidden">SKU of {title}</span>} error={form.errors.sku}>
@@ -551,6 +552,6 @@ export function SkuForm({ slug, variantId, sku, title }: { slug: string; variant
         </Button>
       </span>
       <FormAlert form={form} className={styles.skuAlert} />
-    </form>
+    </OfficeForm>
   )
 }

@@ -7,6 +7,7 @@ import { DEFAULT_SWATCH, parseRupees, sizeList, sizesFor, slugify, type ChartSiz
 import type { SizeSystem } from '@/lib/sizes'
 import { FormAlert, useAdminForm } from '@/ui/admin/AdminForm'
 import { LeaveGuard, useUnsavedChanges } from '@/ui/admin/DraftBar'
+import { OfficeForm } from '@/ui/admin/OfficeForm'
 import { Button } from '@/ui/Button'
 import { Checkbox } from '@/ui/Checkbox'
 import { Field } from '@/ui/Field'
@@ -60,7 +61,7 @@ export function NewProductForm({ categories, chartSizes, sizeSystems, categoryId
 
   return (
     <>
-      <form id={formId} onSubmit={form.onSubmit} noValidate className={styles.form} aria-label="New product">
+      <OfficeForm id={formId} onSubmit={form.onSubmit} noValidate className={styles.form} aria-label="New product">
         {/* Held while it is added: what was typed then would be left behind as the product's own page opens. */}
         <fieldset disabled={form.pending} className={styles.fieldset}>
           <legend className="visually-hidden">New product</legend>
@@ -133,7 +134,7 @@ export function NewProductForm({ categories, chartSizes, sizeSystems, categoryId
           </Button>
           <p className={styles.hint}>Not visible to customers until you publish it.</p>
         </div>
-      </form>
+      </OfficeForm>
       <LeaveGuard active={dirty} />
     </>
   )

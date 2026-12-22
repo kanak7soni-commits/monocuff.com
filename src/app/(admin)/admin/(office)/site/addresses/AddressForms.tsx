@@ -6,6 +6,7 @@ import type { LinkChoice } from '@/lib/site/links'
 import { FormAlert, useAdminForm } from '@/ui/admin/AdminForm'
 import { ConfirmDialog } from '@/ui/admin/ConfirmDialog'
 import { LinkField } from '@/ui/admin/LinkField'
+import { OfficeForm } from '@/ui/admin/OfficeForm'
 import { useWhenHidden } from '@/ui/admin/ResetWhenHidden'
 import { Button } from '@/ui/Button'
 import { Field } from '@/ui/Field'
@@ -31,7 +32,7 @@ export function AddOldAddress({ from: given, linkChoices }: { from: string; link
     setTo('')
   })
   return (
-    <form onSubmit={form.onSubmit} noValidate className={styles.form}>
+    <OfficeForm onSubmit={form.onSubmit} noValidate className={styles.form}>
       <input type="hidden" name="to" value={to} />
       <Field id={`${id}from`} label="Old address" hint="For example /festive. You can paste the full address." error={form.errors.from}>
         {(p) => <TextInput {...p} name="from" value={from} maxLength={300} autoComplete="off" autoCapitalize="none" spellCheck={false} onChange={(e) => setFrom(e.target.value)} />}
@@ -41,7 +42,7 @@ export function AddOldAddress({ from: given, linkChoices }: { from: string; link
       <Button type="submit" loading={form.pending} loadingLabel="Adding the address">
         Add address
       </Button>
-    </form>
+    </OfficeForm>
   )
 }
 

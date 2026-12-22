@@ -11,6 +11,7 @@ import type { SiteResult } from '@/server/admin/site/engine'
 import { FormAlert, useAdminForm } from '@/ui/admin/AdminForm'
 import { ConflictNotice, DraftBar, useDocumentState, type DocumentState } from '@/ui/admin/DraftBar'
 import { FactsMenu, hintWithReading, onTheShop } from '@/ui/admin/FactsMenu'
+import { OfficeForm } from '@/ui/admin/OfficeForm'
 import { Chip } from '@/ui/admin/StatusChip'
 import { VersionHistory } from '@/ui/admin/VersionHistory'
 import { Field } from '@/ui/Field'
@@ -116,7 +117,7 @@ export function SettingsForm({ group, documentKey, fields, version, state, histo
 
   return (
     <Context.Provider value={{ doc, errors: form.errors, readOnly: Boolean(readOnly), stated, facts, samples, set }}>
-      <form id={formId} onSubmit={(event: FormEvent<HTMLFormElement>) => form.onSubmit(event)} noValidate className={styles.form}>
+      <OfficeForm id={formId} onSubmit={(event: FormEvent<HTMLFormElement>) => form.onSubmit(event)} noValidate className={styles.form}>
         <input type="hidden" name="group" value={group} />
         <input type="hidden" name="version" value={doc.version} />
         <fieldset disabled={Boolean(readOnly)} className={styles.fieldset}>
@@ -124,7 +125,7 @@ export function SettingsForm({ group, documentKey, fields, version, state, histo
           {children}
         </fieldset>
         {failed?.conflict ? <ConflictNotice message={failed.message} /> : <FormAlert form={form} summary />}
-      </form>
+      </OfficeForm>
 
       <DraftBar form={formId} version={doc.version} edited={doc.edited} state={state} drafts={false} pending={form.pending} readOnly={readOnly} />
 

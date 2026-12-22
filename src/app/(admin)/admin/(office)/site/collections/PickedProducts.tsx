@@ -9,6 +9,7 @@ import type { PickedProduct } from '@/server/admin/site/products'
 import { FormAlert, useAdminForm } from '@/ui/admin/AdminForm'
 import { AdminSection } from '@/ui/admin/AdminSection'
 import { LeaveGuard, markEdited, useUnsavedChanges } from '@/ui/admin/DraftBar'
+import { OfficeForm } from '@/ui/admin/OfficeForm'
 import { ProductPicker } from '@/ui/admin/ProductPicker'
 import { Button } from '@/ui/Button'
 import { toast } from '@/ui/Toast'
@@ -39,7 +40,7 @@ export function PickedProducts({ slug, name, products, opensWith, canEdit }: Pic
   })
   return (
     <AdminSection title="Products" description={`${opensWith ? opensWithNote(opensWith) : 'Customers see the products in this order.'} Each product also stays in its own category. One that is unpublished, or in a hidden category, is not shown in ${name}.`}>
-      <form id={id} onSubmit={form.onSubmit} noValidate className={styles.form}>
+      <OfficeForm id={id} onSubmit={form.onSubmit} noValidate className={styles.form}>
         <input type="hidden" name="slug" value={slug} />
         <input type="hidden" name="was" value={products.map((p) => p.slug).join()} />
         {/* Held while it is saved: the list is then drawn afresh from what was stored. */}
@@ -65,7 +66,7 @@ export function PickedProducts({ slug, name, products, opensWith, canEdit }: Pic
             {dirty ? <span className={styles.muted}>Unsaved changes.</span> : null}
           </div>
         ) : null}
-      </form>
+      </OfficeForm>
       <LeaveGuard active={dirty && canEdit} />
     </AdminSection>
   )

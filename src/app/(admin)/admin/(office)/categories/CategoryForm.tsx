@@ -13,6 +13,7 @@ import type { SiteResult } from '@/server/admin/site/engine'
 import { FormAlert, useAdminForm } from '@/ui/admin/AdminForm'
 import { CopyNotes } from '@/ui/admin/CopyNotes'
 import { ConflictNotice, DraftBar, useDocumentState } from '@/ui/admin/DraftBar'
+import { OfficeForm } from '@/ui/admin/OfficeForm'
 import { Button } from '@/ui/Button'
 import { Checkbox } from '@/ui/Checkbox'
 import { Field } from '@/ui/Field'
@@ -60,7 +61,7 @@ export function NewCategoryForm({ taken }: NewCategoryFormProps) {
   const notes = useMemo(() => checkCopy(categoryFields({ name, description }), { facts: NO_FACTS }).notes, [name, description])
 
   return (
-    <form onSubmit={form.onSubmit} noValidate className={styles.form}>
+    <OfficeForm onSubmit={form.onSubmit} noValidate className={styles.form}>
       {/* Held while it is added: what was typed then would be left behind as its own screen opens. */}
       <fieldset disabled={form.pending} className={styles.fields}>
         <legend className="visually-hidden">New category</legend>
@@ -109,7 +110,7 @@ export function NewCategoryForm({ taken }: NewCategoryFormProps) {
           Add category
         </Button>
       </div>
-    </form>
+    </OfficeForm>
   )
 }
 
@@ -146,7 +147,7 @@ export function CategoryDetailsForm({ id: categoryId, value: stored, introduced,
 
   return (
     <>
-      <form id={`${id}-form`} onSubmit={form.onSubmit} onChange={doc.touch} noValidate className={styles.form}>
+      <OfficeForm id={`${id}-form`} onSubmit={form.onSubmit} onChange={doc.touch} noValidate className={styles.form}>
         <input type="hidden" name="id" value={categoryId} />
         <input type="hidden" name="version" value={doc.version} />
         <fieldset disabled={Boolean(readOnly)} className={styles.fields}>
@@ -206,7 +207,7 @@ export function CategoryDetailsForm({ id: categoryId, value: stored, introduced,
         </fieldset>
         {failed?.conflict ? <ConflictNotice message={failed.message} /> : <FormAlert form={form} summary />}
         <CopyNotes notes={notes} labelFor={(path) => LABELS[path] ?? path} />
-      </form>
+      </OfficeForm>
       <DraftBar form={`${id}-form`} version={doc.version} edited={doc.edited} state="Changes are published when you save." drafts={false} pending={form.pending} readOnly={readOnly} />
     </>
   )

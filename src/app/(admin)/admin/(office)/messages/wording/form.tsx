@@ -10,6 +10,7 @@ import type { SiteResult } from '@/server/admin/site/engine'
 import { FormAlert, useAdminForm } from '@/ui/admin/AdminForm'
 import { ConflictNotice, DraftBar, intentOf, KeptWords, useDocumentState, type DraftIntent } from '@/ui/admin/DraftBar'
 import { InsertMenu, type InsertOption } from '@/ui/admin/InsertMenu'
+import { OfficeForm } from '@/ui/admin/OfficeForm'
 import { ToFinish } from '@/ui/admin/ToFinish'
 import { VersionHistory } from '@/ui/admin/VersionHistory'
 import { Button } from '@/ui/Button'
@@ -73,7 +74,7 @@ export function WordingEditor<Part>({ screen, part, words, fields, preview }: Wo
     <>
       {readOnly ? null : <KeptWords id={`message-${part}`} doc={doc} part={words} savedAgain="The messages have been saved again since, so check your changes before you save." />}
       <div className={styles.editor}>
-        <form
+        <OfficeForm
           id={formId}
           onSubmit={(event: FormEvent<HTMLFormElement>) => {
             setIntent(intentOf(event))
@@ -104,7 +105,7 @@ export function WordingEditor<Part>({ screen, part, words, fields, preview }: Wo
               . These will be published too.
             </p>
           ) : null}
-        </form>
+        </OfficeForm>
         <aside className={styles.preview} aria-labelledby={previewId}>
           <h2 id={previewId} className={styles.partTitle}>
             Preview

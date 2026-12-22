@@ -13,6 +13,7 @@ import { FormAlert, useAdminForm } from '@/ui/admin/AdminForm'
 import { ToolsContext, WordsField } from '@/ui/admin/BlockEditor'
 import { CopyNotes } from '@/ui/admin/CopyNotes'
 import { ConflictNotice, DraftBar, intentOf, KeptWords, useDocumentState, type DraftIntent } from '@/ui/admin/DraftBar'
+import { OfficeForm } from '@/ui/admin/OfficeForm'
 import { RepeatList } from '@/ui/admin/RepeatList'
 import { ToFinish, useToFinish } from '@/ui/admin/ToFinish'
 import { VersionHistory } from '@/ui/admin/VersionHistory'
@@ -80,7 +81,7 @@ export function JournalIndexEditor({ value: stored, version, state, hasDraft, sc
   return (
     <>
       {readOnly ? null : <KeptWords id="journal.index" doc={doc} />}
-      <form id={FORM} onSubmit={onSubmit} noValidate className={styles.form}>
+      <OfficeForm id={FORM} onSubmit={onSubmit} noValidate className={styles.form}>
         <input type="hidden" name="key" value={KEY} />
         <input type="hidden" name="version" value={doc.version} />
         <input type="hidden" name="value" value={JSON.stringify(value)} />
@@ -142,7 +143,7 @@ export function JournalIndexEditor({ value: stored, version, state, hasDraft, sc
         {failed?.conflict ? <ConflictNotice message={failed.message} /> : <FormAlert form={form} summary />}
         <CopyNotes notes={notes} labelFor={labelFor} />
         {readOnly ? null : <ToFinish id={`${uid}finish`} problems={toFinish} labelFor={labelFor} />}
-      </form>
+      </OfficeForm>
 
       <DraftBar
         form={FORM}

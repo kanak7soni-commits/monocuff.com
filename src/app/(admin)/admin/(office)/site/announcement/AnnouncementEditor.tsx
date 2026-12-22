@@ -19,6 +19,7 @@ import { CopyNotes } from '@/ui/admin/CopyNotes'
 import { ConflictNotice, DraftBar, useDocumentState } from '@/ui/admin/DraftBar'
 import { FactsMenu } from '@/ui/admin/FactsMenu'
 import { LinkField } from '@/ui/admin/LinkField'
+import { OfficeForm } from '@/ui/admin/OfficeForm'
 import { VersionHistory } from '@/ui/admin/VersionHistory'
 import { Field } from '@/ui/Field'
 import { Switch } from '@/ui/Switch'
@@ -121,7 +122,7 @@ export function AnnouncementEditor({ value: stored, version, state, facts, linkC
         {days ? <p className={styles.off}>{days}</p> : null}
       </section>
 
-      <form id={FORM} onSubmit={(event: FormEvent<HTMLFormElement>) => form.onSubmit(event)} noValidate className={styles.form}>
+      <OfficeForm id={FORM} onSubmit={(event: FormEvent<HTMLFormElement>) => form.onSubmit(event)} noValidate className={styles.form}>
         <input type="hidden" name="version" value={doc.version} />
         <input type="hidden" name="on" value={value.on ? 'on' : ''} />
         <input type="hidden" name="checkout" value={value.checkout ? 'on' : ''} />
@@ -191,7 +192,7 @@ export function AnnouncementEditor({ value: stored, version, state, facts, linkC
 
         {failed?.conflict ? <ConflictNotice message={failed.message} /> : <FormAlert form={form} summary />}
         <CopyNotes notes={notes} labelFor={(path) => LABELS[path] ?? path} />
-      </form>
+      </OfficeForm>
 
       <DraftBar form={FORM} version={doc.version} edited={doc.edited} state={state} drafts={false} pending={form.pending} readOnly={readOnly} />
 

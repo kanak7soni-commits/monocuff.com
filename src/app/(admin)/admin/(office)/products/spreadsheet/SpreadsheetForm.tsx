@@ -8,6 +8,7 @@ import type { ProductOutcome } from '@/lib/admin-result'
 import { sheetText, type OfficePrices } from '@/lib/product-sheet'
 import type { PriceChange, SheetPlan, StockChange } from '@/server/admin/spreadsheet'
 import { DataTable } from '@/ui/admin/DataTable'
+import { WhenReady } from '@/ui/admin/OfficeForm'
 import { Button } from '@/ui/Button'
 import { Field } from '@/ui/Field'
 import { Notice } from '@/ui/Notice'
@@ -84,9 +85,11 @@ export function SpreadsheetForm() {
   return (
     <div className={catalogue.stack}>
       {refused.length ? <NotChanged outcomes={refused} onClose={() => setRefused([])} /> : null}
-      <Field id={`${id}-file`} label="Spreadsheet (CSV)" hint="Save the file as CSV in your spreadsheet first. Nothing changes until you confirm." error={problem ?? undefined}>
-        {(control) => <input {...control} ref={input} type="file" accept=".csv,.txt,text/csv" onChange={choose} disabled={pending} className={styles.fileInput} />}
-      </Field>
+      <WhenReady>
+        <Field id={`${id}-file`} label="Spreadsheet (CSV)" hint="Save the file as CSV in your spreadsheet first. Nothing changes until you confirm." error={problem ?? undefined}>
+          {(control) => <input {...control} ref={input} type="file" accept=".csv,.txt,text/csv" onChange={choose} disabled={pending} className={styles.fileInput} />}
+        </Field>
+      </WhenReady>
       <p role="status" className={catalogue.note}>
         {pending ? (plan ? 'Saving the changes.' : 'Reading the file.') : null}
       </p>

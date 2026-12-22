@@ -6,6 +6,7 @@ import { changeProductsAction, type BulkResult } from '@/app/actions/admin/bulk'
 import { countLabel } from '@/lib/admin-format'
 import type { ProductOutcome } from '@/lib/admin-result'
 import { ConfirmDialog, type ConfirmField } from '@/ui/admin/ConfirmDialog'
+import { WhenReady } from '@/ui/admin/OfficeForm'
 import { useWhenHidden } from '@/ui/admin/ResetWhenHidden'
 import { Button } from '@/ui/Button'
 import { Checkbox } from '@/ui/Checkbox'
@@ -148,5 +149,9 @@ export function BulkActions({ products, choices, categories, children }: BulkAct
 /** The tick box of a product's row. */
 export function PickBox({ slug, name }: PickableProduct) {
   const picks = use(PicksContext)
-  return <Checkbox className={styles.pick} checked={picks?.picked.has(slug) ?? false} onChange={(event) => picks?.toggle(slug, event.target.checked)} label={<span className="visually-hidden">Choose {name}</span>} />
+  return (
+    <WhenReady>
+      <Checkbox className={styles.pick} checked={picks?.picked.has(slug) ?? false} onChange={(event) => picks?.toggle(slug, event.target.checked)} label={<span className="visually-hidden">Choose {name}</span>} />
+    </WhenReady>
+  )
 }

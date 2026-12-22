@@ -7,6 +7,7 @@ import { countLabel } from '@/lib/admin-format'
 import { formatINR, type Paise } from '@/lib/money'
 import { collectedPhrase, type CollectedAs } from '@/lib/office-orders'
 import { FormDialog } from '@/ui/admin/FormDialog'
+import { WhenReady } from '@/ui/admin/OfficeForm'
 import { Checkbox } from '@/ui/Checkbox'
 import { Field } from '@/ui/Field'
 import { TextInput } from '@/ui/TextInput'
@@ -37,40 +38,42 @@ export function CourierPaymentForm({ carrier, orders, today, canRecord }: Courie
   )
   return (
     <div className={styles.group}>
-      {canRecord && orders.length > 1 ? (
-        <Checkbox label={all ? 'All orders ticked' : 'Tick all orders'} checked={all} onChange={() => setTicked(new Set(all ? [] : orders.map((o) => o.number)))} className={styles.all} />
-      ) : null}
-      <ul className={styles.list}>
-        {orders.map((o) => (
-          <li key={o.number} className={styles.row}>
-            <div className={styles.text}>
-              {canRecord ? (
-                <Checkbox
-                  label={
-                    <>
-                      Order <span className="num">{o.number}</span>
-                    </>
-                  }
-                  checked={ticked.has(o.number)}
-                  onChange={(event) => {
-                    const next = new Set(ticked)
-                    if (event.currentTarget.checked) next.add(o.number)
-                    else next.delete(o.number)
-                    setTicked(next)
-                  }}
-                />
-              ) : null}
-              <p className={canRecord ? styles.under : undefined}>
-                {row(o)}{' '}
-                <Link href={`/admin/orders/${o.number}`} prefetch={false}>
-                  View order<span className="visually-hidden"> {o.number}</span>
-                </Link>
-              </p>
-            </div>
-            <span className="price">{formatINR(o.amount)}</span>
-          </li>
-        ))}
-      </ul>
+      <WhenReady>
+        {canRecord && orders.length > 1 ? (
+          <Checkbox label={all ? 'All orders ticked' : 'Tick all orders'} checked={all} onChange={() => setTicked(new Set(all ? [] : orders.map((o) => o.number)))} className={styles.all} />
+        ) : null}
+        <ul className={styles.list}>
+          {orders.map((o) => (
+            <li key={o.number} className={styles.row}>
+              <div className={styles.text}>
+                {canRecord ? (
+                  <Checkbox
+                    label={
+                      <>
+                        Order <span className="num">{o.number}</span>
+                      </>
+                    }
+                    checked={ticked.has(o.number)}
+                    onChange={(event) => {
+                      const next = new Set(ticked)
+                      if (event.currentTarget.checked) next.add(o.number)
+                      else next.delete(o.number)
+                      setTicked(next)
+                    }}
+                  />
+                ) : null}
+                <p className={canRecord ? styles.under : undefined}>
+                  {row(o)}{' '}
+                  <Link href={`/admin/orders/${o.number}`} prefetch={false}>
+                    View order<span className="visually-hidden"> {o.number}</span>
+                  </Link>
+                </p>
+              </div>
+              <span className="price">{formatINR(o.amount)}</span>
+            </li>
+          ))}
+        </ul>
+      </WhenReady>
       {canRecord ? (
         <div className={styles.foot}>
           <p aria-live="polite">

@@ -9,6 +9,7 @@ import type { SizeSystem } from '@/lib/sizes'
 import type { PickedProduct } from '@/server/admin/site/products'
 import { FormAlert, useAdminForm } from '@/ui/admin/AdminForm'
 import { ConflictNotice, LeaveGuard, useUnsavedChanges } from '@/ui/admin/DraftBar'
+import { OfficeForm } from '@/ui/admin/OfficeForm'
 import { Button } from '@/ui/Button'
 import { Checkbox } from '@/ui/Checkbox'
 import { Field } from '@/ui/Field'
@@ -147,7 +148,7 @@ export function ProductDetailsForm({ initial, options, slug: currentSlug, versio
 
   return (
     <>
-      <form id={formId} onSubmit={form.onSubmit} noValidate className={styles.form} aria-label="Product details">
+      <OfficeForm id={formId} onSubmit={form.onSubmit} noValidate className={styles.form} aria-label="Product details">
         <input type="hidden" name="product" value={currentSlug} />
         <input type="hidden" name="version" value={version} />
 
@@ -410,7 +411,7 @@ export function ProductDetailsForm({ initial, options, slug: currentSlug, versio
             </Button>
           </div>
         </div>
-      </form>
+      </OfficeForm>
       <LeaveGuard active={dirty} />
     </>
   )

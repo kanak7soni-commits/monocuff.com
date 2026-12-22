@@ -12,6 +12,7 @@ import { MAX_SALE_PERCENT, NEW_SALE, readSaleOffer, saleOutcome, salePriceOf, sa
 import type { SaleCandidate } from '@/server/admin/sales'
 import { FormAlert, useAdminForm } from '@/ui/admin/AdminForm'
 import { DataTable } from '@/ui/admin/DataTable'
+import { OfficeForm } from '@/ui/admin/OfficeForm'
 import { Button } from '@/ui/Button'
 import { Field } from '@/ui/Field'
 import { Price } from '@/ui/Price'
@@ -81,7 +82,7 @@ export function SaleForm({ products, now }: { products: readonly SaleCandidate[]
   )
 
   return (
-    <form onSubmit={form.onSubmit} noValidate className={catalogue.form}>
+    <OfficeForm onSubmit={form.onSubmit} noValidate className={catalogue.form}>
       {failed.length ? <NotChanged outcomes={failed} onClose={() => setFailed([])} /> : null}
       <input type="hidden" name="products" value={products.map((p) => p.slug).join(',')} />
       <fieldset disabled={form.pending} className={discounts.choices}>
@@ -157,6 +158,6 @@ export function SaleForm({ products, now }: { products: readonly SaleCandidate[]
           {offer && ready.length ? `Set the sale on ${countLabel(ready.length, 'product')}` : 'Set the sale'}
         </Button>
       </div>
-    </form>
+    </OfficeForm>
   )
 }

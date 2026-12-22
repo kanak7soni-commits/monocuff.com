@@ -19,6 +19,7 @@ import { CopyNotes } from '@/ui/admin/CopyNotes'
 import { CropPicker } from '@/ui/admin/CropPicker'
 import { ConflictNotice, DraftBar, intentOf, KeptWords, showInPreviewTab, useDocumentState, useOpenAdded, type DraftIntent } from '@/ui/admin/DraftBar'
 import { LinkField } from '@/ui/admin/LinkField'
+import { OfficeForm } from '@/ui/admin/OfficeForm'
 import { PhotoPicker } from '@/ui/admin/PhotoPicker'
 import { RepeatList } from '@/ui/admin/RepeatList'
 import { ToFinish, useToFinish } from '@/ui/admin/ToFinish'
@@ -192,7 +193,7 @@ export function PageEditor(props: PageEditorProps) {
         </AddressLine>
       ) : null}
       {readOnly ? null : <KeptWords id={`page-${id ?? 'new'}`} doc={doc} />}
-      <form id={FORM} onSubmit={onSubmit} noValidate inert={adding && working} className={styles.form}>
+      <OfficeForm id={FORM} onSubmit={onSubmit} noValidate inert={adding && working} className={styles.form}>
         <input type="hidden" name="version" value={doc.version} />
         {id ? <input type="hidden" name="id" value={id} /> : null}
         {adding ? <input type="hidden" name="slug" value={shownSlug} /> : null}
@@ -423,7 +424,7 @@ export function PageEditor(props: PageEditorProps) {
         {failed?.conflict ? <ConflictNotice message={failed.message} /> : <FormAlert form={form} summary />}
         <CopyNotes notes={notes} labelFor={labelFor} />
         {readOnly ? null : <ToFinish id={`${uid}finish`} problems={toFinish} labelFor={(path) => sectionFieldLabel(sent.blocks as Block[], path) ?? labelFor(path)} />}
-      </form>
+      </OfficeForm>
 
       <DraftBar
         form={FORM}

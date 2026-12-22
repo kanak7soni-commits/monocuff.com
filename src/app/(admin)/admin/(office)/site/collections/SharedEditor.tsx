@@ -17,6 +17,7 @@ import { FormAlert, useAdminForm } from '@/ui/admin/AdminForm'
 import { ToolsContext, WordsField } from '@/ui/admin/BlockEditor'
 import { CopyNotes } from '@/ui/admin/CopyNotes'
 import { ConflictNotice, DraftBar, intentOf, KeptWords, useDocumentState, type DraftIntent } from '@/ui/admin/DraftBar'
+import { OfficeForm } from '@/ui/admin/OfficeForm'
 import { ToFinish, useToFinish } from '@/ui/admin/ToFinish'
 import { VersionHistory } from '@/ui/admin/VersionHistory'
 import { Checkbox } from '@/ui/Checkbox'
@@ -148,7 +149,7 @@ export function SharedEditor(props: SharedEditorProps) {
   return (
     <>
       {readOnly ? null : <KeptWords id="collections-shared" doc={doc} part={SHARED_PART} savedAgain={COLLECTIONS_SAVED_AGAIN} />}
-      <form id={FORM} onSubmit={onSubmit} noValidate className={styles.form}>
+      <OfficeForm id={FORM} onSubmit={onSubmit} noValidate className={styles.form}>
         <input type="hidden" name="key" value={KEY} />
         <input type="hidden" name="version" value={doc.version} />
         <input type="hidden" name="value" value={JSON.stringify(value)} />
@@ -190,7 +191,7 @@ export function SharedEditor(props: SharedEditorProps) {
         <CopyNotes notes={notes} problems={elsewhere} labelFor={(path) => (path.includes('.') ? labelFor(path) : path)} />
         {readOnly ? null : <ToFinish id={`${uid}finish`} problems={toFinish} labelFor={labelFor} />}
         {props.waiting.length ? <p className={styles.note}>The draft also includes changes to {props.waiting.map((w) => w.label).join(', ')}. These will be published too.</p> : null}
-      </form>
+      </OfficeForm>
 
       <DraftBar
         form={FORM}

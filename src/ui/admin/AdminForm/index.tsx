@@ -48,11 +48,11 @@ export interface AdminForm<Result extends AdminResult<object>> {
  * it is working, and a success is confirmed in a toast.
  *
  *   const form = useAdminForm(updatePriceAction)
- *   <form onSubmit={form.onSubmit} noValidate>
+ *   <OfficeForm onSubmit={form.onSubmit} noValidate>
  *     <Field id="price" label="Price" error={form.errors.price}>…</Field>
  *     <FormAlert form={form} />
  *     <Button type="submit" loading={form.pending} loadingLabel="Saving price">Save price</Button>
- *   </form>
+ *   </OfficeForm>
  */
 export function useAdminForm<Result extends AdminResult<object>>(action: AdminFormAction<Result>, options: UseAdminFormOptions<Result> = {}): AdminForm<Result> {
   // The form last sent (from its submit event), to move focus in and to empty after a success.

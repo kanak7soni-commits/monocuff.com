@@ -17,6 +17,7 @@ import { CopyNotes } from '@/ui/admin/CopyNotes'
 import { ConflictNotice, DraftBar, intentOf, KeptWords, useDocumentState, type DraftIntent } from '@/ui/admin/DraftBar'
 import { FactsMenu, hintWithReading, onTheShop } from '@/ui/admin/FactsMenu'
 import { LinkField } from '@/ui/admin/LinkField'
+import { OfficeForm } from '@/ui/admin/OfficeForm'
 import { RepeatList } from '@/ui/admin/RepeatList'
 import { ToFinish, useToFinish } from '@/ui/admin/ToFinish'
 import { VersionHistory } from '@/ui/admin/VersionHistory'
@@ -215,7 +216,7 @@ export function MenusEditor({ value: stored, version, state, hasDraft, scheduled
   return (
     <>
       {readOnly ? null : <KeptWords id="menus" doc={doc} />}
-      <form
+      <OfficeForm
         id={FORM}
         onSubmit={(event: FormEvent<HTMLFormElement>) => {
           setIntent(intentOf(event))
@@ -512,7 +513,7 @@ export function MenusEditor({ value: stored, version, state, hasDraft, scheduled
         {failed?.conflict ? <ConflictNotice message={failed.message} /> : <FormAlert form={form} summary />}
         <CopyNotes notes={notes} labelFor={labelFor} />
         {readOnly ? null : <ToFinish id="menus-finish" problems={toFinish} labelFor={labelFor} />}
-      </form>
+      </OfficeForm>
 
       <DraftBar
         form={FORM}
