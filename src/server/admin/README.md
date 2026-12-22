@@ -451,6 +451,11 @@ Track an order read the order at request time and show the new state on their ne
   src/lib/credit-note.ts and kept in `credit_notes`), printed at
   `/admin/orders/<number>/credit-notes/<id>` and listed on both order pages; from then on the order's items
   and state can no longer be changed.
+  How much a refund takes off is `creditForRefund`'s to say, whichever refund is paid first: for a return,
+  what was refunded for it, whatever else the customer paid by mistake; for a second payment given back,
+  nothing; for an item cancelled before dispatch, nothing more, as the invoice lost it then; for any other,
+  what the invoice claims above the money kept. A refund for the reason Duplicate payment goes against the
+  payment marked `refund_due`, so the order itself stays paid.
 - **Paper** (the `(print)` group): `/admin/orders/<number>/invoice` renders the shop's `TaxInvoice`
   for staff once the order is packed (`hasInvoice`, src/lib/office-orders.ts; customers open theirs once
   it is dispatched, `customerHasInvoice`). `/admin/orders/packing-slips` (one to a page, no amounts), `/labels` (A6, four to an
