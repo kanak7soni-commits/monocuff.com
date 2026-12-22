@@ -15,6 +15,7 @@ import {
   leadPhotographs,
   madeInLabel,
   genericName,
+  isShirt,
   itemWord,
   makerRows,
   netQuantity,
@@ -42,6 +43,13 @@ describe('itemWord', () => {
     expect(itemWord(undefined, { ...category, itemName: 'Kurta' }, 'shirt')).toBe('Kurta')
     expect(itemWord(undefined, category, 'shirt')).toBe('Shirt')
     expect(genericName('men', 'Kurta')).toBe('Men’s kurta')
+  })
+})
+
+describe('isShirt', () => {
+  it('counts shirts of every kind, and no T-shirt, sweatshirt or kurta', () => {
+    for (const word of ['Shirt', 'shirt', 'Linen shirt', 'Polo shirt']) expect(isShirt(word), word).toBe(true)
+    for (const word of ['T-shirt', 'Sweatshirt', 'Overshirt', 'Kurta', 'Shirt dress', '']) expect(isShirt(word), word).toBe(false)
   })
 })
 

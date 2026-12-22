@@ -75,6 +75,7 @@ export type InvoiceOrder = Pick<
   | 'sgst'
   | 'igst'
   | 'total'
+  | 'discount'
   | 'discountCode'
   | 'discountLabel'
   | 'seller'
@@ -114,7 +115,8 @@ export async function TaxInvoice({ order, credit, back }: { order: InvoiceOrder;
   const seller = stateByCode(sold.stateCode)
   const billing = order.billingAddress ?? order.shippingAddress
   const paid = order.payments.find((p) => p.status === 'captured')
-  const discount = credit ? null : orderDiscountLabel(order)
+  // Free delivery takes nothing off the goods: the fee is not charged, so it is not on the invoice.
+  const discount = credit || !order.discount ? null : orderDiscountLabel(order)
   const what = credit ? 'credit note' : 'invoice'
   const payment = credit
     ? `Reason: ${refundReasonLabel(credit.reason).toLowerCase()}.`

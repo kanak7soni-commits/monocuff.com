@@ -44,6 +44,7 @@ export function BagView({ initialCart, wishlist }: { initialCart: CartView; wish
   const delivery = useBagDelivery(true)
   const hasItems = cart.lines.length > 0
   const count = cart.totals.itemCount
+  const shown = (delivery.remote && cart.remote) || cart
 
   return (
     <div className={styles.layout}>
@@ -80,12 +81,12 @@ export function BagView({ initialCart, wishlist }: { initialCart: CartView; wish
           <OrderSummary
             id="bag-page-summary"
             lines={[]}
-            totals={(delivery.remote && cart.remoteTotals) || cart.totals}
-            discountLabel={cart.discount?.label}
+            totals={shown.totals}
+            discountLabel={shown.discount?.label}
             deliveryLabel={delivery.label}
             freeDeliveryProgress
-            offerProgress={cart.nextOffer}
-            footer={<DiscountCode id="bag-page" code={cart.code} onCart={setCart} />}
+            offerProgress={shown.nextOffer}
+            footer={<DiscountCode id="bag-page" code={shown.code} codes={shown.codes} onCart={setCart} />}
           />
           <div className={styles.checkout}>
             <CheckoutActions totals={cart.totals} lines={cart.lines} refusal={cart.refusal} />

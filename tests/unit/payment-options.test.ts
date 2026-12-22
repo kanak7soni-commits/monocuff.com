@@ -25,13 +25,14 @@ const priced = (price: number, rules = STARTING_RULES) => {
   return { online: totals(lines, rules), cod: totals(lines, rules, { payment: 'cod' }) }
 }
 
-const render = (value: PaymentState, total = 88_300_00, { rules = STARTING_RULES, codAtPin = true } = {}) =>
+const render = (value: PaymentState, total = 88_300_00, { rules = STARTING_RULES, codAtPin = true, codTotal = total, codLeavesOut = null as string | null } = {}) =>
   renderToStaticMarkup(
     h(PaymentOptions, {
       value,
       onChange: () => {},
       totals: priced(total, rules).online,
-      codTotals: priced(total, rules).cod,
+      codTotals: priced(codTotal, rules).cod,
+      codLeavesOut,
       codAtPin,
       netbankingBanks: ['HDFC Bank', 'ICICI Bank'],
       idPrefix: 'co',
@@ -81,6 +82,25 @@ describe('cash on delivery', () => {
     expect(usableMethods(STARTING_RULES, priced(3_000_00).online, true)).toContain('cod')
     expect(text(render(state(), 699_00, { rules: { ...STARTING_RULES, codMinOrder: 1_000_00 } }))).toContain('Available on orders of ₹1,000 or more')
     expect(text(render(state(), 699_00, { codAtPin: false }))).toContain('Not available for this PIN code')
+  })
+
+  it('says, once it is chosen, that a discount for paying online is not included, and asks for the total without it', () => {
+    const codLeavesOut = '5% off your order applies only when you pay online, so it is not included with cash on delivery.'
+    // ₹1,000 of goods: ₹950 paid online, and in cash the whole price with the fee.
+    const given = { codTotal: 1_000_00, codLeavesOut }
+    const chosen = text(render(state({ method: 'cod' }), 950_00, given))
+    expect(chosen).toContain('Please keep ₹1,049 ready for the courier.')
+    expect(chosen).toMatch(new RegExp(`${codLeavesOut}$`))
+    // Not while another way to pay is chosen, though the place it is read out from is there.
+    const online = render(state({ method: 'card' }), 950_00, given)
+    expect(text(online)).not.toContain('applies only when you pay online')
+    expect(online).toMatch(/<p [^>]*aria-live="polite"><\/p>$/)
+  })
+
+  it('judges its smallest and largest order by what it would come to, not by the total paid online', () => {
+    const limits = { rules: { ...STARTING_RULES, codMinOrder: 980_00, codMaxOrder: 1_000_00 } }
+    expect(render(state({ method: 'cod' }), 950_00, { ...limits, codTotal: 1_000_00 })).toMatch(/id="co-pm-cod"[^>]*checked/)
+    expect(text(render(state(), 990_00, { ...limits, codTotal: 1_042_00 }))).toContain('Not available on orders above ₹1,000')
   })
 
   it('and every other method are shown only while offered, in the owner’s order', () => {

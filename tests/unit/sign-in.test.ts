@@ -191,7 +191,7 @@ describe('sign-in components, as first drawn', () => {
   })
 
   it('starts with the email address, and offers nothing else, while the shop sends no SMS', () => {
-    const choices = { low: STARTING_LOW_STOCK, notify: true, guests: true, sends: { sms: false, email: true } }
+    const choices = { low: STARTING_LOW_STOCK, notify: true, guests: true, percentOff: false, sends: { sms: false, email: true } }
     const html = renderToStaticMarkup(inShop(h(ShopChoicesProvider, { choices, children: h(SignInForm, { variant: 'page' }) })))
     expect(html).toContain('>Email address</label>')
     expect(html).toMatch(/type="email"[^>]*autoComplete="email"/)

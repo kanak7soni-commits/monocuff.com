@@ -9,6 +9,7 @@ import { formatINR } from '@/lib/money'
 import { discountOptions, getDiscountDetail, type DiscountDetail } from '@/server/admin/discounts'
 import { can } from '@/server/admin/permissions'
 import { requireStaff } from '@/server/admin/session'
+import { pickedProductsById } from '@/server/admin/site/products'
 import { ActionButton } from '@/ui/admin/ActionButton'
 import { AdminSection } from '@/ui/admin/AdminSection'
 import { DataTable } from '@/ui/admin/DataTable'
@@ -65,6 +66,8 @@ async function Screen({ params }: { params: Promise<{ id: string }> }) {
   const [detail, options] = await Promise.all([getDiscountDetail(id, now), discountOptions()])
   if (!detail) notFound()
   const { discount, orders, history } = detail
+  // A product removed or archived since it was chosen has left the list.
+  const chosen = await pickedProductsById(discount.productIds ?? [])
   const canEdit = can(staff.role, 'discounts.edit')
   const name = discount.code ?? discount.label
   const hidden = { id: String(discount.id) }
@@ -92,9 +95,10 @@ async function Screen({ params }: { params: Promise<{ id: string }> }) {
       <DiscountEditor
         key={discount.id}
         id={discount.id}
-        value={discountToForm(discount)}
+        value={discountToForm({ ...discount, productIds: discount.productIds && chosen.flatMap((product) => product.id ?? []) }, options.words)}
         version={discount.version}
         options={options}
+        chosen={chosen}
         readOnly={canEdit ? null : 'You can view this discount. Only managers and owners can change it.'}
       />
 

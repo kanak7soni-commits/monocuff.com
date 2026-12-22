@@ -37,12 +37,20 @@
   white-space: nowrap;
 }
 
+.off {
+  color: var(--sale);
+  white-space: nowrap;
+}
+
 .sm .was,
-.md .was {
+.md .was,
+.sm .off,
+.md .off {
   font-size: var(--fs-small);
 }
 
-.lg .was {
+.lg .was,
+.lg .off {
   font-size: var(--fs-body);
 }
 

@@ -4,24 +4,35 @@ import { describe, expect, it } from 'vitest'
 import {
   bestOffer,
   CODE_PATTERN,
+  codesInBag,
+  codesOnProduct,
   coversItem,
   decide,
   discountLabel,
   discountRowLabel,
+  freeDeliveryShort,
+  goodsWord,
   hasEnded,
   isRunning,
+  leftOutInCash,
   nextOffer,
   normaliseCode,
   offersFor,
+  onOrder,
   paidForUnits,
   refusal,
   savingOf,
   share,
+  shownCodeLine,
   unitPrices,
   UNKNOWN_CODE,
+  withCoverage,
+  wordFits,
   type CodeStanding,
   type Discount,
   type DiscountLine,
+  type GoodsWords,
+  type OrderTerms,
 } from '@/lib/discounts'
 import { rupees } from '@/lib/money'
 import { voiceProblems } from '../voice'
@@ -33,7 +44,8 @@ const CUBAN = 3
 const TSHIRTS = 6
 const SHIRTS = [OXFORD, LINEN, CUBAN, 4, 5]
 
-const line = (key: number, price: number, quantity = 1, categoryId = OXFORD, onSale = false): DiscountLine => ({ key, unitPrice: rupees(price), quantity, categoryId, onSale })
+/** A line of one product: the product's number is its line's. */
+const line = (key: number, price: number, quantity = 1, categoryId = OXFORD, onSale = false): DiscountLine => ({ key, unitPrice: rupees(price), quantity, productId: key, categoryId, onSale })
 
 const terms = (over: Partial<Discount> & Pick<Discount, 'rule'>): Discount => ({
   id: 1,
@@ -42,7 +54,9 @@ const terms = (over: Partial<Discount> & Pick<Discount, 'rule'>): Discount => ({
   goods: 'shirts',
   minimumGoods: 0,
   firstOrderOnly: false,
+  onlineOnly: false,
   categoryIds: SHIRTS,
+  productIds: null,
   includesSale: false,
   startsAt: null,
   endsAt: null,
@@ -56,11 +70,91 @@ const total = (map: ReadonlyMap<number, number>) => [...map.values()].reduce((a,
 
 describe('what a discount covers', () => {
   it('leaves out items on Sale unless it includes them, and other categories', () => {
-    expect(coversItem(ANY_TWO, { categoryId: OXFORD, onSale: false })).toBe(true)
-    expect(coversItem(ANY_TWO, { categoryId: OXFORD, onSale: true })).toBe(false)
-    expect(coversItem({ ...ANY_TWO, includesSale: true }, { categoryId: OXFORD, onSale: true })).toBe(true)
-    expect(coversItem(ANY_TWO, { categoryId: TSHIRTS, onSale: false })).toBe(false)
-    expect(coversItem(WELCOME, { categoryId: TSHIRTS, onSale: false })).toBe(true)
+    expect(coversItem(ANY_TWO, { productId: 1, categoryId: OXFORD, onSale: false })).toBe(true)
+    expect(coversItem(ANY_TWO, { productId: 1, categoryId: OXFORD, onSale: true })).toBe(false)
+    expect(coversItem({ ...ANY_TWO, includesSale: true }, { productId: 1, categoryId: OXFORD, onSale: true })).toBe(true)
+    expect(coversItem(ANY_TWO, { productId: 1, categoryId: TSHIRTS, onSale: false })).toBe(false)
+    expect(coversItem(WELCOME, { productId: 1, categoryId: TSHIRTS, onSale: false })).toBe(true)
+  })
+  it('covers the products of its list alone, whatever their categories, and still leaves out those on Sale', () => {
+    const chosen = { ...ANY_TWO, categoryIds: [], productIds: [3, 8] }
+    expect(coversItem(chosen, { productId: 8, categoryId: TSHIRTS, onSale: false })).toBe(true)
+    expect(coversItem(chosen, { productId: 8, categoryId: TSHIRTS, onSale: true })).toBe(false)
+    expect(coversItem({ ...chosen, includesSale: true }, { productId: 8, categoryId: TSHIRTS, onSale: true })).toBe(true)
+    expect(coversItem(chosen, { productId: 1, categoryId: OXFORD, onSale: false })).toBe(false)
+    // A collection with nothing in it covers nothing, never everything.
+    expect(coversItem({ ...chosen, productIds: [] }, { productId: 1, categoryId: OXFORD, onSale: false })).toBe(false)
+  })
+  it('reads the products of a collection when the discount is read, and a list of products as it is', () => {
+    const stored = { categoryIds: [], collectionId: 4, productIds: null, goods: '' }
+    const words: GoodsWords = { categories: [], collections: [{ id: 4, word: 'festive shirts' }] }
+    expect(withCoverage(stored, words, (id) => (id === 4 ? [3, 8] : []))).toMatchObject({ productIds: [3, 8], goods: 'festive shirts' })
+    expect(withCoverage({ ...stored, collectionId: null, productIds: [5] }, words, () => [3])).toMatchObject({ productIds: [5], goods: 'eligible items' })
+  })
+})
+
+describe('what the items covered are called', () => {
+  const shirts = (id: number, word: string | null) => ({ id, word, shirts: true, others: false })
+  const none = { categoryIds: [], collectionId: null, productIds: null }
+  /** The shop with only shirts: T-shirts are hidden, so nothing of theirs is sold. */
+  const onlyShirts: GoodsWords = {
+    categories: [shirts(OXFORD, 'Oxford shirts'), shirts(LINEN, 'linen shirts'), shirts(CUBAN, 'Cuban collar shirts'), { id: TSHIRTS, word: null, shirts: false, others: false }],
+    collections: [{ id: 4, word: 'festive shirts' }, { id: 5, word: null }, { id: 6, word: 'the Office Edit' }],
+  }
+  const withTshirts: GoodsWords = { ...onlyShirts, categories: [...onlyShirts.categories.slice(0, 3), { id: TSHIRTS, word: 'T-shirts', shirts: false, others: true }] }
+
+  it('is the word for everything: shirts while the shop shows only shirts, items otherwise', () => {
+    expect(goodsWord(none, onlyShirts)).toBe('shirts')
+    expect(goodsWord(none, withTshirts)).toBe('items')
+    expect(goodsWord(none, { categories: [], collections: [] })).toBe('items')
+  })
+  it('is the name of the one category or collection, as written in a sentence', () => {
+    expect(goodsWord({ ...none, categoryIds: [LINEN] }, onlyShirts)).toBe('linen shirts')
+    expect(goodsWord({ ...none, collectionId: 4 }, onlyShirts)).toBe('festive shirts')
+    // A name that is not a word for items, so that they can be counted: "Any 2 items from the Office Edit for ₹1,799".
+    expect(goodsWord({ ...none, collectionId: 6 }, onlyShirts)).toBe('items from the Office Edit')
+  })
+  it('names nothing that is hidden from the shop, or gone', () => {
+    expect(goodsWord({ ...none, categoryIds: [TSHIRTS] }, onlyShirts)).toBe('eligible items')
+    expect(goodsWord({ ...none, collectionId: 5 }, onlyShirts)).toBe('eligible items')
+    expect(goodsWord({ ...none, collectionId: 99 }, onlyShirts)).toBe('eligible items')
+  })
+  it('promises no more than is covered for several categories and chosen products', () => {
+    expect(goodsWord({ ...none, categoryIds: [OXFORD, LINEN] }, onlyShirts)).toBe('eligible items')
+    expect(goodsWord({ ...none, productIds: [1, 2] }, onlyShirts)).toBe('eligible items')
+    // All the shirts there are, and only shirts: "shirts" is what they are, T-shirts or not.
+    expect(goodsWord({ ...none, categoryIds: [OXFORD, LINEN, CUBAN] }, onlyShirts)).toBe('shirts')
+    expect(goodsWord({ ...none, categoryIds: [OXFORD, LINEN, CUBAN] }, withTshirts)).toBe('shirts')
+    // Everything the shop sells, category by category.
+    expect(goodsWord({ ...none, categoryIds: [OXFORD, LINEN, CUBAN, TSHIRTS] }, withTshirts)).toBe('items')
+  })
+  it('says when a word typed no longer names what is covered', () => {
+    expect(wordFits('shirts', { ...none, categoryIds: [LINEN] }, onlyShirts)).toBe(false)
+    expect(wordFits('Linen shirts', { ...none, categoryIds: [LINEN] }, onlyShirts)).toBe(true)
+    expect(wordFits('linen shirts', { ...none, categoryIds: [LINEN, OXFORD] }, onlyShirts)).toBe(false)
+    expect(wordFits('shirts', none, onlyShirts)).toBe(true)
+    expect(wordFits('shirts', none, withTshirts)).toBe(false)
+    // A category of shirts added since, which the offer does not cover.
+    const added: GoodsWords = { ...onlyShirts, categories: [...onlyShirts.categories, shirts(9, 'corduroy shirts')] }
+    expect(wordFits('shirts', { ...none, categoryIds: [OXFORD, LINEN, CUBAN] }, onlyShirts)).toBe(true)
+    expect(wordFits('shirts', { ...none, categoryIds: [OXFORD, LINEN, CUBAN] }, added)).toBe(false)
+    // A collection by its name, with or without its items; not by another's.
+    expect(wordFits('the Office Edit', { ...none, collectionId: 6 }, onlyShirts)).toBe(true)
+    expect(wordFits('items from the Office Edit', { ...none, collectionId: 6 }, onlyShirts)).toBe(true)
+    expect(wordFits('items from the Office Edit', { ...none, collectionId: 4 }, onlyShirts)).toBe(false)
+    // The owner's own words, and none.
+    expect(wordFits('office shirts', { ...none, categoryIds: [LINEN] }, onlyShirts)).toBe(true)
+    expect(wordFits('', { ...none, categoryIds: [LINEN] }, onlyShirts)).toBe(true)
+  })
+  it('takes "items" where everything in the shop is covered, and "eligible items" anywhere', () => {
+    expect(wordFits('items', none, onlyShirts)).toBe(true)
+    expect(wordFits('items', { ...none, categoryIds: [OXFORD, LINEN, CUBAN] }, onlyShirts)).toBe(true)
+    // Every shirt there is, but not the T-shirts.
+    expect(wordFits('items', { ...none, categoryIds: [OXFORD, LINEN, CUBAN] }, withTshirts)).toBe(false)
+    expect(wordFits('items', { ...none, categoryIds: [LINEN] }, onlyShirts)).toBe(false)
+    expect(wordFits('items', { ...none, productIds: [3] }, onlyShirts)).toBe(false)
+    expect(wordFits('items', { ...none, collectionId: 6 }, onlyShirts)).toBe(false)
+    for (const covered of [none, { ...none, categoryIds: [LINEN] }, { ...none, collectionId: 6 }]) expect(wordFits('eligible items', covered, withTshirts)).toBe(true)
   })
 })
 
@@ -119,8 +213,31 @@ describe('what a discount saves', () => {
     expect(savingOf(three, [line(1, 1_000, 2)]).amount).toBe(0)
     expect(savingOf(three, [line(1, 1_000, 2), line(2, 1_000, 1, LINEN)]).amount).toBe(rupees(300))
   })
+  it('gives the lowest priced of every full group free, the dearest grouped first, and shares it inside the group', () => {
+    const twoGetOne = terms({ rule: { type: 'getfree', buy: 2, free: 1 } })
+    // 1,199 + 1,049 + 999, then 899 + 849: one full group, whose lowest is ₹999.
+    const saving = savingOf(twoGetOne, [line(1, 899), line(2, 1_199), line(3, 849), line(4, 1_049), line(5, 999)])
+    expect(saving.amount).toBe(rupees(999))
+    expect([...saving.byLine.keys()].sort()).toEqual([2, 4, 5])
+    expect(total(saving.byLine)).toBe(rupees(999))
+    // Each pays the same part of its price, 2,248 of 3,247, with the paise left over off the dearest.
+    expect([saving.byLine.get(2), saving.byLine.get(4), saving.byLine.get(5)]).toEqual([36_890, 32_274, 30_736])
+    // Two groups: the lowest of each.
+    expect(savingOf(twoGetOne, [line(1, 999, 6)]).amount).toBe(rupees(999) * 2)
+    expect(savingOf(twoGetOne, [line(1, 1_199, 3), line(2, 899, 3, LINEN)]).amount).toBe(rupees(1_199 + 899))
+    expect(savingOf(twoGetOne, [line(1, 999, 2)]).amount).toBe(0)
+    // Sale items and T-shirts fill no group.
+    expect(savingOf(twoGetOne, [line(1, 999, 2), line(2, 899, 1, OXFORD, true), line(3, 699, 1, TSHIRTS)]).amount).toBe(0)
+  })
+  it('gives several free: buy 3, get 2', () => {
+    const threeGetTwo = terms({ rule: { type: 'getfree', buy: 3, free: 2 } })
+    expect(savingOf(threeGetTwo, [line(1, 1_199, 3), line(2, 999), line(3, 849)]).amount).toBe(rupees(999 + 849))
+    expect(savingOf(threeGetTwo, [line(1, 1_199, 4)]).amount).toBe(0)
+  })
   it('adds up across lines whatever the bag', () => {
     const rules: Discount['rule'][] = [
+      { type: 'getfree', buy: 2, free: 1 },
+      { type: 'getfree', buy: 1, free: 3 },
       { type: 'percent', percent: 15, cap: null },
       { type: 'amount', amount: rupees(333) },
       { type: 'bundle', quantity: 3, price: rupees(1_999) },
@@ -195,6 +312,95 @@ describe('the one discount an order gets', () => {
   })
 })
 
+describe('what an order saves, with its delivery', () => {
+  /** Standard delivery at ₹79, free from ₹999. */
+  const delivered: OrderTerms = { deliveryFee: (goods) => (goods >= rupees(999) ? 0 : rupees(79)) }
+  const FREE = terms({ id: 5, goods: 'items', categoryIds: [], minimumGoods: rupees(799), rule: { type: 'delivery' } })
+  const code = (over: Partial<Discount> & Pick<Discount, 'rule'>): Discount => terms({ id: 6, kind: 'code', code: 'FREEDEL', goods: 'items', categoryIds: [], ...over })
+
+  it('is the standard fee for free delivery, on orders that meet its minimum', () => {
+    expect(onOrder(FREE, [line(1, 849)], delivered)).toMatchObject({ amount: 0, delivery: rupees(79), total: rupees(79) })
+    expect(onOrder(FREE, [line(1, 699)], delivered).total).toBe(0)
+    // Free already, delivered express, or not delivered at all.
+    expect(onOrder(FREE, [line(1, 999)], delivered).total).toBe(0)
+    expect(onOrder(FREE, [line(1, 849)], { ...delivered, express: true }).total).toBe(0)
+    expect(onOrder(FREE, [line(1, 849)]).total).toBe(0)
+    expect(onOrder(FREE, [], delivered).total).toBe(0)
+  })
+  it('counts the fee a saving on the goods brings back', () => {
+    // ₹1,049 less ₹105 is ₹944: under the threshold, so ₹79 is charged that was not.
+    const tenPercent = code({ rule: { type: 'percent', percent: 10, cap: null } })
+    expect(onOrder(tenPercent, [line(1, 1_049)], delivered)).toMatchObject({ amount: rupees(105), delivery: 0, total: rupees(26) })
+    // ₹20 off ₹999 would cost the customer ₹59 more: it does not apply, and says so.
+    const small = code({ rule: { type: 'amount', amount: rupees(20) }, minimumGoods: rupees(500) })
+    const decision = decide([line(1, 999)], [], { code: 'FREEDEL', standing: standing(small) }, NOW, delivered)
+    expect(decision.applied).toBeNull()
+    expect(decision.code).toEqual({ code: 'FREEDEL', applied: false, refused: false, message: 'FREEDEL does not reduce the total of this order, so it was not used.' })
+  })
+  it('is compared with other discounts by what it saves on this order', () => {
+    const fiveOff = code({ rule: { type: 'percent', percent: 5, cap: null } })
+    // 5% of ₹849 is ₹43; its delivery costs ₹79.
+    const free = decide([line(1, 849)], [FREE], { code: 'FREEDEL', standing: standing(fiveOff) }, NOW, delivered)
+    expect(free.applied).toMatchObject({ kind: 'offer', label: 'Free delivery on orders of ₹799 or more', amount: 0, delivery: rupees(79), saves: rupees(79) })
+    expect(free.applied!.byLine.size).toBe(0)
+    expect(free.code?.message).toBe('Free delivery on orders of ₹799 or more saves you more, so FREEDEL was not used.')
+    const twenty = code({ rule: { type: 'percent', percent: 20, cap: null } })
+    expect(decide([line(1, 849)], [FREE], { code: 'FREEDEL', standing: standing(twenty) }, NOW, delivered).applied).toMatchObject({ kind: 'code', amount: rupees(170), delivery: 0 })
+  })
+  it.each<[string, DiscountLine[], Discount[], OrderTerms, string]>([
+    ['free already', [line(1, 1_199)], [], delivered, 'Delivery on this order is already free, so FREEDEL was not used.'],
+    ['express', [line(1, 849)], [], { ...delivered, express: true }, 'FREEDEL makes standard delivery free, so it is not included with express delivery.'],
+    ['an offer that saves more', [line(1, 849), line(2, 849)], [terms({ rule: { type: 'bundle', quantity: 2, price: rupees(899) } })], delivered, 'Any 2 shirts for ₹899 saves you more, so FREEDEL was not used.'],
+  ])('says why a code for free delivery takes nothing off: %s', (_, bag, offers, way, expected) => {
+    const decision = decide(bag, offers, { code: 'FREEDEL', standing: standing(code({ rule: { type: 'delivery' } })) }, NOW, way)
+    expect(decision.code).toEqual({ code: 'FREEDEL', applied: false, refused: false, message: expected })
+    expect(voiceProblems(expected)).toEqual([])
+  })
+  it('refuses a code for free delivery only for what it asks for, never for the items', () => {
+    const conditional = standing(code({ rule: { type: 'delivery' }, minimumGoods: rupees(799) }))
+    expect(refusal(conditional, [line(1, 849, 1, OXFORD, true)], NOW)).toBeNull()
+    expect(refusal(conditional, [line(1, 699)], NOW)).toBe('This code applies to orders of ₹799 or more. Add items worth ₹100 to use it.')
+  })
+  it('says how much more brings free delivery by an offer', () => {
+    expect(freeDeliveryShort([FREE], [line(1, 699)], NOW, 0, delivered)).toBe(rupees(100))
+    expect(freeDeliveryShort([FREE], [line(1, 849)], NOW, 0, delivered)).toBeNull()
+    expect(freeDeliveryShort([FREE], [line(1, 699)], NOW, rupees(100), delivered)).toBeNull()
+    // It is said once, in that line: not as an offer to reach as well.
+    expect(nextOffer([FREE], [line(1, 699)], NOW, 0, delivered)).toBeNull()
+  })
+})
+
+describe('a discount for paying online', () => {
+  const ONLINE = terms({ id: 3, goods: 'items', categoryIds: [], onlineOnly: true, rule: { type: 'percent', percent: 5, cap: null } })
+  const PAIR = [line(1, 999), line(2, 1_199, 1, LINEN)]
+
+  it('applies to an order paid online and not in cash, where the next best takes its place', () => {
+    expect(decide(PAIR, [ONLINE], null, NOW).applied).toMatchObject({ amount: rupees(110), onlineOnly: true, label: '5% off your order when you pay online' })
+    expect(decide(PAIR, [ONLINE], null, NOW, { inCash: true }).applied).toBeNull()
+    const twenty = { ...ONLINE, rule: { type: 'percent' as const, percent: 20, cap: null } }
+    expect(decide(PAIR, [ANY_TWO, twenty], null, NOW).applied?.id).toBe(3)
+    expect(decide(PAIR, [ANY_TWO, twenty], null, NOW, { inCash: true }).applied?.id).toBe(1)
+  })
+  it('says a code’s condition while it applies, and why it does not with cash on delivery', () => {
+    const entered = { code: 'ONLINE5', standing: standing({ ...ONLINE, kind: 'code', code: 'ONLINE5' }) }
+    expect(decide(PAIR, [], entered, NOW).code).toEqual({ code: 'ONLINE5', applied: true, refused: false, message: 'This code applies only when you pay online.' })
+    expect(decide(PAIR, [], entered, NOW, { inCash: true }).code).toEqual({ code: 'ONLINE5', applied: false, refused: false, message: 'ONLINE5 applies only when you pay online, so it is not included with cash on delivery.' })
+  })
+  it('is told at checkout as cash on delivery leaves it out', () => {
+    const told = (over: Partial<Discount>) => leftOutInCash(decide(PAIR, [{ ...ONLINE, ...over }], null, NOW).applied)
+    expect(told({})).toBe('5% off your order applies only when you pay online, so it is not included with cash on delivery.')
+    expect(told({ rule: { type: 'percent', percent: 5, cap: rupees(100) } })).toBe('5% off your order, up to ₹100, applies only when you pay online, so it is not included with cash on delivery.')
+    expect(leftOutInCash({ code: 'ONLINE5', label: '5% off your order when you pay online', onlineOnly: true })).toBe('Code ONLINE5 applies only when you pay online, so it is not included with cash on delivery.')
+    expect(leftOutInCash(decide(PAIR, [ANY_TWO], null, NOW).applied)).toBeNull()
+    expect(leftOutInCash(null)).toBeNull()
+  })
+  it('is told in the bag with its condition, and not while cash is the only way to pay', () => {
+    const three = { ...ONLINE, goods: 'shirts', rule: { type: 'multibuy' as const, quantity: 3, percent: 10 } }
+    expect(nextOffer([three], [line(1, 999, 2)], NOW)).toBe('Add 1 more to get 10% off your shirts when you pay online.')
+    expect(nextOffer([three], [line(1, 999, 2)], NOW, 0, { inCash: true })).toBeNull()
+  })
+})
+
 describe('why a code takes nothing off', () => {
   const BAG = [line(1, 999)]
   const ends = new Date('2027-01-04T00:00:00+05:30')
@@ -212,6 +418,8 @@ describe('why a code takes nothing off', () => {
     ['below its minimum', standing({ ...WELCOME, firstOrderOnly: false, minimumGoods: rupees(1_999) }), BAG, NOW, 'This code applies to orders of ₹1,999 or more. Add items worth ₹1,000 to use it.'],
     ['too few items', standing(terms({ kind: 'code', code: 'THREE', rule: { type: 'multibuy', quantity: 3, percent: 10 } })), BAG, NOW, 'This code applies to 3 or more shirts. Add 2 more to use it.'],
     ['too few for a price', standing(terms({ kind: 'code', code: 'PAIR', rule: { type: 'bundle', quantity: 2, price: rupees(1_799) } })), BAG, NOW, 'This code applies to any 2 shirts. Add 1 more to use it.'],
+    ['too few for one free', standing(terms({ kind: 'code', code: 'THIRD', rule: { type: 'getfree', buy: 2, free: 1 } })), BAG, NOW, 'This code applies to 3 or more shirts. Add 2 more to use it.'],
+    ['other products', standing(terms({ kind: 'code', code: 'CHOSEN', goods: 'eligible items', categoryIds: [], productIds: [77], rule: { type: 'percent', percent: 15, cap: null } })), BAG, NOW, 'This code does not apply to the items in your bag.'],
     ['nothing to save', standing(terms({ kind: 'code', code: 'PAIR', rule: { type: 'bundle', quantity: 2, price: rupees(1_799) } })), [line(1, 699, 2)], NOW, 'This code does not reduce the price of the items in your bag.'],
   ])('%s', (_, given, bag, now, expected) => {
     const message = refusal(given, bag, now)
@@ -231,6 +439,17 @@ describe('a discount in words', () => {
     [{ rule: { type: 'amount', amount: rupees(200) }, minimumGoods: rupees(1_999) }, '₹200 off shirts on orders of ₹1,999 or more'],
     [{ rule: { type: 'percent', percent: 10, cap: null }, categoryIds: [], firstOrderOnly: true, minimumGoods: rupees(999) }, '10% off your first order of ₹999 or more'],
     [{ rule: { type: 'percent', percent: 10, cap: null }, categoryIds: [] }, '10% off your order'],
+    [{ rule: { type: 'percent', percent: 10, cap: null }, goods: 'eligible items', categoryIds: [], productIds: [1, 2] }, '10% off eligible items'],
+    [{ rule: { type: 'getfree', buy: 2, free: 1 } }, 'Buy 2 shirts, get 1 free'],
+    [{ rule: { type: 'getfree', buy: 3, free: 2 }, minimumGoods: rupees(1_999) }, 'Buy 3 shirts, get 2 free on orders of ₹1,999 or more'],
+    [{ rule: { type: 'getfree', buy: 1, free: 1 } }, 'Buy 1, get 1 free on shirts'],
+    [{ rule: { type: 'getfree', buy: 1, free: 1 }, firstOrderOnly: true }, 'Buy 1, get 1 free on shirts, on your first order'],
+    [{ rule: { type: 'delivery' }, categoryIds: [] }, 'Free delivery'],
+    [{ rule: { type: 'delivery' }, categoryIds: [], minimumGoods: rupees(799) }, 'Free delivery on orders of ₹799 or more'],
+    [{ rule: { type: 'delivery' }, categoryIds: [], firstOrderOnly: true }, 'Free delivery on your first order'],
+    [{ rule: { type: 'percent', percent: 5, cap: null }, categoryIds: [], onlineOnly: true }, '5% off your order when you pay online'],
+    [{ rule: { type: 'percent', percent: 5, cap: rupees(200) }, categoryIds: [], onlineOnly: true }, '5% off your order, up to ₹200, when you pay online'],
+    [{ rule: { type: 'bundle', quantity: 2, price: rupees(1_799) }, onlineOnly: true }, 'Any 2 shirts for ₹1,799 when you pay online'],
   ])('%#', (over, label) => {
     expect(discountLabel(terms(over))).toBe(label)
     expect(voiceProblems(label)).toEqual([])
@@ -259,11 +478,61 @@ describe('offers told before they apply', () => {
     expect(nextOffer([over], [line(1, 999)], NOW, rupees(250))).toBeNull()
   })
   it('appears on the pages of products that can bring the saving', () => {
-    expect(offersFor([ANY_TWO], { unitPrice: rupees(999), categoryId: OXFORD, onSale: false }, NOW)).toEqual(['Any 2 shirts for ₹1,799'])
-    expect(offersFor([ANY_TWO], { unitPrice: rupees(699), categoryId: CUBAN, onSale: false }, NOW)).toEqual([])
-    expect(offersFor([ANY_TWO], { unitPrice: rupees(999), categoryId: OXFORD, onSale: true }, NOW)).toEqual([])
-    expect(offersFor([ANY_TWO], { unitPrice: rupees(1_199), categoryId: TSHIRTS, onSale: false }, NOW)).toEqual([])
-    expect(offersFor([{ ...ANY_TWO, startsAt: new Date('2027-01-01') }], { unitPrice: rupees(999), categoryId: OXFORD, onSale: false }, NOW)).toEqual([])
+    expect(offersFor([ANY_TWO], { unitPrice: rupees(999), productId: 1, categoryId: OXFORD, onSale: false }, NOW)).toEqual(['Any 2 shirts for ₹1,799'])
+    expect(offersFor([ANY_TWO], { unitPrice: rupees(699), productId: 1, categoryId: CUBAN, onSale: false }, NOW)).toEqual([])
+    expect(offersFor([ANY_TWO], { unitPrice: rupees(999), productId: 1, categoryId: OXFORD, onSale: true }, NOW)).toEqual([])
+    expect(offersFor([ANY_TWO], { unitPrice: rupees(1_199), productId: 1, categoryId: TSHIRTS, onSale: false }, NOW)).toEqual([])
+    expect(offersFor([{ ...ANY_TWO, startsAt: new Date('2027-01-01') }], { unitPrice: rupees(999), productId: 1, categoryId: OXFORD, onSale: false }, NOW)).toEqual([])
+  })
+})
+
+describe('the bag’s line for one more free', () => {
+  const twoGetOne = terms({ rule: { type: 'getfree', buy: 2, free: 1 } })
+  it.each<[DiscountLine[], number, string | null]>([
+    [[line(1, 999, 2)], 0, 'Add 1 more to use the offer: buy 2 shirts, get 1 free.'],
+    [[line(1, 999)], 0, 'Add 2 more to use the offer: buy 2 shirts, get 1 free.'],
+    [[line(1, 999, 5)], 999, 'Add 1 more to use the offer again: buy 2 shirts, get 1 free.'],
+    [[line(1, 999, 3)], 999, null],
+  ])('%#', (bag, saved, expected) => {
+    expect(nextOffer([twoGetOne], bag, NOW, rupees(saved))).toBe(expected)
+    if (expected) expect(voiceProblems(expected)).toEqual([])
+  })
+})
+
+describe('codes shown in the shop', () => {
+  const FESTIVE = terms({ id: 10, kind: 'code', code: 'FESTIVE15', goods: 'items', categoryIds: [], minimumGoods: rupees(1_999), rule: { type: 'percent', percent: 15, cap: null } })
+  const LINEN10 = terms({ id: 11, kind: 'code', code: 'LINEN10', goods: 'linen shirts', categoryIds: [LINEN], rule: { type: 'percent', percent: 10, cap: null } })
+  const shown = [standing(LINEN10), standing(FESTIVE), standing(WELCOME)]
+  const oxford = { unitPrice: rupees(1_049), productId: 1, categoryId: OXFORD, onSale: false }
+
+  it('are told on the pages of the products they cover, in one line', () => {
+    const told = codesOnProduct(shown, oxford, NOW)
+    expect(told.map((one) => one.code)).toEqual(['WELCOME10', 'FESTIVE15'])
+    expect(told.map(shownCodeLine)).toEqual(['Code WELCOME10: 10% off your first order, up to ₹200', 'Code FESTIVE15: 15% off orders of ₹1,999 or more'])
+    expect(shownCodeLine({ code: 'PAIR', label: 'Any 2 shirts for ₹1,799' })).toBe('Code PAIR: any 2 shirts for ₹1,799')
+    expect(codesOnProduct(shown, { ...oxford, categoryId: LINEN }, NOW).map((one) => one.code)).toEqual(['WELCOME10', 'FESTIVE15', 'LINEN10'])
+    expect(codesOnProduct(shown, { ...oxford, onSale: true }, NOW)).toEqual([])
+  })
+  it.each<[string, Partial<CodeStanding>]>([
+    ['switched off', { active: false }],
+    ['used up', { uses: 5, totalLimit: 5 }],
+    ['used by this customer', { customerUses: 1, customerLimit: 1 }],
+    ['ended', { discount: { ...FESTIVE, endsAt: NOW } }],
+    ['not begun', { discount: { ...FESTIVE, startsAt: new Date('2027-01-01') } }],
+    ['for a first order, after one', { discount: { ...FESTIVE, firstOrderOnly: true }, hasOrdered: true }],
+  ])('are told nowhere once they cannot be used: %s', (_, over) => {
+    const codes = [standing(FESTIVE, over)]
+    expect(codesOnProduct(codes, oxford, NOW)).toEqual([])
+    expect(codesInBag(codes, [line(1, 1_999)], NOW, { code: null, saves: 0 })).toEqual([])
+  })
+  it('are listed in the bag while they would save more than it saves now, or will once it holds what they ask for', () => {
+    const now = { code: null, saves: 0 }
+    expect(codesInBag(shown, [line(1, 1_049)], NOW, now)).toEqual([{ code: 'WELCOME10', label: '10% off your first order, up to ₹200' }, { code: 'FESTIVE15', label: '15% off orders of ₹1,999 or more' }])
+    // 15% of ₹1,999 is ₹300: less than the ₹399 the offer saves already.
+    expect(codesInBag(shown, [line(1, 999), line(2, 1_199, 1, LINEN)], NOW, { code: null, saves: rupees(399) })).toEqual([])
+    // The code entered is shown above them.
+    expect(codesInBag(shown, [line(1, 1_049)], NOW, { code: 'WELCOME10', saves: rupees(105) }).map((one) => one.code)).toEqual(['FESTIVE15'])
+    expect(codesInBag(shown, [], NOW, now)).toEqual([])
   })
 })
 

@@ -390,6 +390,7 @@ const POLICIES_ADDED_LATER = {
   exchangesOn: true,
   exchangeHandover: 'pickup',
   saleReturns: 'policy',
+  percentOffShown: false,
   returnReasons: STARTING_RETURN_REASONS,
   customerCancelOn: false,
 } as const
@@ -429,6 +430,8 @@ export const policiesSettingsSchema = z.preprocess(
     exchangeHandover: z.enum(EXCHANGE_HANDOVERS, { error: 'Choose how the new size is delivered.' }),
     /** Items with a Sale price: returned like any other, exchanged only, or not returned (unless the fault is ours). */
     saleReturns: z.enum(SALE_RETURNS, { error: 'Choose how Sale items can be returned.' }),
+    /** "14% off" beside a Sale price and its was price (src/ui/Price). */
+    percentOffShown: onOff('the percentage off is shown'),
     /** The reasons customers choose from, in order (src/lib/return-terms.ts). */
     returnReasons: z
       .array(z.object({ words: line('the reason', 60), on: z.boolean(), fault: z.boolean() }))

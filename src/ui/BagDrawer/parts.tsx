@@ -170,7 +170,7 @@ export function UnavailableLines({ cart, editor, id, headingLevel = 2, className
 
 export interface BagDelivery {
   label: string
-  /** A remote PIN code, so the bag shows the totals with its delivery fee (`cart.remoteTotals`). */
+  /** A remote PIN code, so the bag shows the totals with its delivery fee (`cart.remote`). */
   remote: boolean
 }
 

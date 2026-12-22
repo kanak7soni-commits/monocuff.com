@@ -135,6 +135,7 @@ export const TOLD = {
     customerCancelOn: onOff('Customers can cancel online'),
     exchangeHandover: choice('Delivery of the new size', { pickup: 'At the pickup', after: 'Sent afterwards' }),
     saleReturns: choice('Returns of Sale items', { policy: 'Like other items', exchange: 'Exchange only', none: 'Not returnable' }),
+    percentOffShown: onOff('Percentage off beside sale prices'),
     returnReasons: list('Reasons for a return', (row) => String(row.words), { on: onOff('offered'), fault: onOff('our fault') }),
     freeDeliveryFrom: money('Free standard delivery from'),
     standardFee: money('Standard delivery fee'),

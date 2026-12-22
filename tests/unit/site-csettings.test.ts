@@ -114,7 +114,7 @@ describe('the payment limits and totals follow the Policies settings', () => {
     expect(t).toMatchObject({ upiAvailable: false, codAvailable: true })
     expect(usableMethods(rules, t, true)).toEqual(['card', 'netbanking', 'cod'])
     expect(usableMethods(rules, t, false)).toEqual(['card', 'netbanking'])
-    const stored = { subtotal: 68_500_00, discount: 0, deliveryMethod: 'standard' as const, deliveryFee: 0, codFee: 0, feeGstRate: 18, deliveryFeeTax: 0, codFeeTax: 0, taxTotal: 7_339_29, total: 68_500_00, lines: [{ quantity: 1 }] }
+    const stored = { subtotal: 68_500_00, discount: 0, deliveryMethod: 'standard' as const, deliveryFee: 0, deliveryDiscount: 0, codFee: 0, feeGstRate: 18, deliveryFeeTax: 0, codFeeTax: 0, taxTotal: 7_339_29, total: 68_500_00, lines: [{ quantity: 1 }] }
     expect(orderTotals(stored, rules)).toMatchObject({ upiAvailable: false, codAvailable: true })
   })
 
@@ -348,7 +348,7 @@ const STARTING_FEES = { freeDeliveryFrom: 999_00, standardFee: 79_00, expressOn:
 
 /** The order limits, stock messages and checkout's choices, as the shop did without them. */
 /** Returns as they always were: free, exchanged at the pickup, Sale items like any other. */
-const STARTING_RETURNS = { returnFee: 0, exchangesOn: true, exchangeHandover: 'pickup', saleReturns: 'policy', returnReasons: STARTING_RETURN_REASONS }
+const STARTING_RETURNS = { returnFee: 0, exchangesOn: true, exchangeHandover: 'pickup', saleReturns: 'policy', percentOffShown: false, returnReasons: STARTING_RETURN_REASONS }
 
 const STARTING_ORDERS = {
   remoteFee: null,

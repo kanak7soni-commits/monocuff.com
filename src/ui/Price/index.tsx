@@ -1,4 +1,5 @@
 import type { Paise } from '@/lib/money'
+import { PercentOff } from './PercentOff'
 import { priceParts } from './price'
 import styles from './Price.module.css'
 
@@ -17,7 +18,8 @@ export interface PriceProps {
 /**
  * Every amount in the shop: the shop font with proportional lining figures. A sale reads
  * "₹47,950 was ₹68,500", the sale price in red and the earlier price struck through in muted,
- * and a screen reader hears "Sale price ₹47,950, was ₹68,500".
+ * and a screen reader hears "Sale price ₹47,950, was ₹68,500". While the owner shows it (Settings,
+ * Policies), "30% off" follows in red, in the shop's pages alone (`ShopChoicesProvider`).
  */
 export function Price({ amount, was, size = 'md', className }: PriceProps) {
   const parts = priceParts(amount, was)
@@ -25,7 +27,7 @@ export function Price({ amount, was, size = 'md', className }: PriceProps) {
     .filter(Boolean)
     .join(' ')
 
-  if (!parts.onSale) {
+  if (!parts.onSale || was == null) {
     return (
       <span className={classes}>
         <span className={styles.now}>{parts.now}</span>
@@ -41,6 +43,7 @@ export function Price({ amount, was, size = 'md', className }: PriceProps) {
       <span className={styles.was}>
         was <s className={styles.struck}>{parts.was}</s>
       </span>
+      <PercentOff amount={amount} was={was} />
     </span>
   )
 }

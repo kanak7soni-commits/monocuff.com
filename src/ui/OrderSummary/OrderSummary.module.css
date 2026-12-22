@@ -145,6 +145,12 @@
   color: var(--ink-muted);
 }
 
+/* Under Delivery: the code or offer that makes it free. */
+.why {
+  display: block;
+  font-size: var(--fs-small);
+}
+
 .amount.amount {
   font-size: inherit;
 }

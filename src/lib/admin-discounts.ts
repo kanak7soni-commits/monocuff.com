@@ -8,13 +8,16 @@
 import { z } from 'zod'
 import { MAX_PRICE, parseRupees, rupeesForField } from './admin-products'
 import { formatDayMonth, formatFullDate, formatTime, istParts } from './dates'
-import { CODE_PATTERN, coversItem, hasEnded, hasStarted, normaliseCode, savingOf, type Discount, type DiscountLine, type DiscountRule } from './discounts'
+import { CODE_PATTERN, coversItem, goodsWord, hasEnded, hasStarted, itemsNeeded, normaliseCode, onOrder, type Covered, type Coverage, type Discount, type DiscountLine, type DiscountRule, type GoodsWords } from './discounts'
 import { withoutSeparators, type Paise } from './money'
+import { PICKED_PRODUCTS_MAX } from './site/catalogue'
 
 /* ───────────────────────── What the form holds ───────────────────────── */
 
 export type DiscountKind = Discount['kind']
 export type DiscountType = DiscountRule['type']
+/** Which items a discount covers. */
+export type DiscountCovers = 'all' | 'categories' | 'collection' | 'products'
 
 /** A discount as its editor holds it: text as typed, until it is saved. */
 export interface DiscountFormValue {
@@ -31,15 +34,23 @@ export interface DiscountFormValue {
   quantity: string
   /** What those items cost together, in rupees (`bundle`). */
   price: string
-  /** What the offer calls the items: "shirts". */
+  /** How many items are paid for, and how many are then free (`getfree`). */
+  buy: string
+  free: string
+  /** What customers read the items called: "shirts". Blank to follow what is covered (`goodsWord`). */
   goods: string
   minimumGoods: string
+  onlineOnly: boolean
   firstOrderOnly: boolean
   totalLimit: string
   customerLimit: string
-  everyCategory: boolean
+  covers: DiscountCovers
   categoryIds: number[]
+  collectionId: number | null
+  productIds: number[]
   includesSale: boolean
+  /** A code that customers see in the shop. */
+  shown: boolean
   /** "2026-12-24", or blank to start at once. */
   startDate: string
   /** "18:00", or blank for the start of the day. */
@@ -50,8 +61,15 @@ export interface DiscountFormValue {
   endTime: string
 }
 
-/** What a discount is stored as, besides its number, version and switch. */
-export type DiscountTerms = Omit<Discount, 'id' | 'categoryIds'> & { categoryIds: number[]; totalLimit: number | null; customerLimit: number | null }
+/** What a discount is stored as, besides its number, version and switch: `goods` as typed, blank when it follows what is covered, and a collection by its number. */
+export type DiscountTerms = Omit<Discount, 'id' | 'categoryIds' | 'productIds'> & {
+  categoryIds: number[]
+  collectionId: number | null
+  productIds: number[] | null
+  shown: boolean
+  totalLimit: number | null
+  customerLimit: number | null
+}
 
 export const NEW_DISCOUNT: DiscountFormValue = {
   kind: 'code',
@@ -62,14 +80,20 @@ export const NEW_DISCOUNT: DiscountFormValue = {
   amount: '',
   quantity: '2',
   price: '',
-  goods: 'shirts',
+  buy: '2',
+  free: '1',
+  goods: '',
   minimumGoods: '',
+  onlineOnly: false,
   firstOrderOnly: false,
   totalLimit: '',
   customerLimit: '',
-  everyCategory: true,
+  covers: 'all',
   categoryIds: [],
+  collectionId: null,
+  productIds: [],
   includesSale: false,
+  shown: false,
   startDate: '',
   startTime: '',
   endDate: '',
@@ -81,13 +105,36 @@ export const DISCOUNT_TYPES: readonly { value: DiscountType; label: string; exam
   { value: 'percent', label: 'Percentage off', example: 'For example, 10% off your first order, up to ₹200.' },
   { value: 'amount', label: 'Amount off', example: 'For example, ₹200 off orders of ₹1,999 or more.' },
   { value: 'bundle', label: 'Items for a set price', example: 'For example, any 2 shirts for ₹1,799.' },
+  { value: 'getfree', label: 'Buy some, get some free', example: 'For example, buy 2 shirts, get 1 free.' },
   { value: 'multibuy', label: 'Percentage off several items', example: 'For example, 10% off 3 or more shirts.' },
+  { value: 'delivery', label: 'Free delivery', example: 'For example, free delivery on orders of ₹799 or more. Standard delivery only.' },
 ]
 
-/** The label names the items covered, unless the discount is taken off the whole order. */
-export function namesItems(value: Pick<DiscountFormValue, 'type' | 'everyCategory'>): boolean {
-  return value.type === 'bundle' || value.type === 'multibuy' || !value.everyCategory
+/** Which items a discount can cover, in the order the editor offers them. */
+export const COVERS: readonly { value: DiscountCovers; label: string }[] = [
+  { value: 'all', label: 'All items' },
+  { value: 'categories', label: 'Specific categories' },
+  { value: 'collection', label: 'A hand-picked collection' },
+  { value: 'products', label: 'Specific products' },
+]
+
+/** Whether the wording names the items covered: not when the discount is taken off the whole order, or its delivery. */
+export function namesItems(value: Pick<DiscountFormValue, 'type' | 'covers'>): boolean {
+  if (value.type === 'delivery') return false
+  return value.type === 'bundle' || value.type === 'multibuy' || value.type === 'getfree' || value.covers !== 'all'
 }
+
+/** What the form's choice covers: only the list that was chosen counts, and free delivery is for the whole order. */
+export function coveredBy(value: Pick<DiscountFormValue, 'type' | 'covers' | 'categoryIds' | 'collectionId' | 'productIds'>): { categoryIds: number[]; collectionId: number | null; productIds: number[] | null } {
+  const covers = value.type === 'delivery' ? 'all' : value.covers
+  return {
+    categoryIds: covers === 'categories' ? [...new Set(value.categoryIds)].sort((a, b) => a - b) : [],
+    collectionId: covers === 'collection' ? value.collectionId : null,
+    productIds: covers === 'products' ? [...new Set(value.productIds)] : null,
+  }
+}
+
+const coversOf = (covered: Covered): DiscountCovers => (covered.collectionId !== null ? 'collection' : covered.productIds !== null ? 'products' : covered.categoryIds.length ? 'categories' : 'all')
 
 /* ───────────────────────── Dates ───────────────────────── */
 
@@ -158,20 +205,27 @@ const text = z.string().max(200).catch('')
 const shape = z.object({
   kind: z.enum(['code', 'offer']),
   code: text,
-  type: z.enum(['percent', 'amount', 'bundle', 'multibuy']),
+  type: z.enum(['percent', 'amount', 'bundle', 'getfree', 'multibuy', 'delivery']),
   percent: text,
   cap: text,
   amount: text,
   quantity: text,
   price: text,
+  buy: text,
+  free: text,
   goods: text,
   minimumGoods: text,
+  onlineOnly: z.boolean().catch(false),
   firstOrderOnly: z.boolean().catch(false),
   totalLimit: text,
   customerLimit: text,
-  everyCategory: z.boolean().catch(true),
+  // Without it (a page left open while the shop was updated) nobody knows what was meant: the form is refused.
+  covers: z.enum(['all', 'categories', 'collection', 'products']),
   categoryIds: z.array(z.number().int().positive()).max(200).catch([]),
+  collectionId: z.number().int().positive().nullable().catch(null),
+  productIds: z.array(z.number().int().positive()).max(PICKED_PRODUCTS_MAX).catch([]),
   includesSale: z.boolean().catch(false),
+  shown: z.boolean().catch(false),
   startDate: text,
   startTime: text,
   endDate: text,
@@ -239,6 +293,14 @@ export function readDiscount(input: unknown): { ok: true; terms: DiscountTerms }
     const amount = rupees(v.amount)
     if (amount === null) errors.amount = 'Enter a whole number of rupees, for example 200.'
     else rule = { type: 'amount', amount }
+  } else if (v.type === 'getfree') {
+    const buy = whole(v.buy, 1, MAX_ITEMS)
+    const free = whole(v.free, 1, MAX_ITEMS)
+    if (buy === null) errors.buy = `Enter a number of items from 1 to ${MAX_ITEMS}.`
+    if (free === null) errors.free = `Enter a number of items from 1 to ${MAX_ITEMS}.`
+    if (buy !== null && free !== null) rule = { type: 'getfree', buy, free }
+  } else if (v.type === 'delivery') {
+    rule = { type: 'delivery' }
   } else {
     if (quantity === null) errors.quantity = `Enter a number of items from 2 to ${MAX_ITEMS}.`
     if (v.type === 'bundle') {
@@ -256,13 +318,17 @@ export function readDiscount(input: unknown): { ok: true; terms: DiscountTerms }
   // An amount off every order could leave nothing to pay, which no payment method accepts.
   else if (rule?.type === 'amount' && minimumGoods <= rule.amount) errors.minimumGoods = 'Enter a minimum order value above the amount off, so that every order has an amount to pay.'
 
-  const goods = v.goods.trim().replace(/\s+/g, ' ')
-  if (namesItems(v)) {
-    if (!GOODS.test(goods)) errors.goods = 'Enter what the items are called, for example shirts. Up to 30 letters.'
-    else if (/^\p{Lu}\p{Ll}/u.test(goods)) errors.goods = `Use lower case, as in a sentence: ${goods.charAt(0).toLowerCase()}${goods.slice(1)}.`
+  // Blank follows what is covered; words typed for a wording that names no items are not kept.
+  const goods = namesItems(v) ? v.goods.trim().replace(/\s+/g, ' ') : ''
+  if (goods && !GOODS.test(goods)) errors.goods = 'Use letters only, up to 30, for example linen shirts, or leave this field blank.'
+  else if (/^\p{Lu}\p{Ll}/u.test(goods)) errors.goods = `Use lower case, as in a sentence: ${goods.charAt(0).toLowerCase()}${goods.slice(1)}.`
+
+  const covered = coveredBy(v)
+  if (v.type !== 'delivery') {
+    if (v.covers === 'categories' && !covered.categoryIds.length) errors.categoryIds = 'Choose at least one category.'
+    if (v.covers === 'collection' && covered.collectionId === null) errors.collectionId = 'Choose a collection.'
+    if (v.covers === 'products' && !covered.productIds?.length) errors.productIds = 'Choose at least one product.'
   }
-  const categoryIds = v.everyCategory ? [] : [...new Set(v.categoryIds)].sort((a, b) => a - b)
-  if (!v.everyCategory && categoryIds.length === 0) errors.categoryIds = 'Choose at least one category.'
 
   const totalLimit = isCode && v.totalLimit.trim() ? whole(v.totalLimit, 1, 1_000_000) : null
   if (isCode && v.totalLimit.trim() && totalLimit === null) errors.totalLimit = 'Enter a whole number, for example 500, or leave this field blank.'
@@ -279,21 +345,26 @@ export function readDiscount(input: unknown): { ok: true; terms: DiscountTerms }
       kind: v.kind,
       code,
       rule,
-      goods: namesItems(v) ? goods : 'items',
+      goods,
       minimumGoods: minimumGoods ?? 0,
+      onlineOnly: v.onlineOnly,
       firstOrderOnly: isCode && v.firstOrderOnly,
       totalLimit,
       customerLimit,
-      categoryIds,
-      includesSale: v.includesSale,
+      ...covered,
+      includesSale: v.type !== 'delivery' && v.includesSale,
+      shown: isCode && v.shown,
       startsAt,
       endsAt,
     },
   }
 }
 
-/** A stored discount as its editor holds it. */
-export function discountToForm(discount: DiscountTerms): DiscountFormValue {
+/**
+ * A stored discount as its editor holds it. A word that is what the items covered are called anyway is
+ * left blank, so that it changes with them.
+ */
+export function discountToForm(discount: DiscountTerms, words: GoodsWords): DiscountFormValue {
   const { rule } = discount
   const start = dateFields(discount.startsAt, false)
   const end = dateFields(discount.endsAt, true)
@@ -307,14 +378,20 @@ export function discountToForm(discount: DiscountTerms): DiscountFormValue {
     amount: rule.type === 'amount' ? rupeesForField(rule.amount) : '',
     quantity: rule.type === 'bundle' || rule.type === 'multibuy' ? String(rule.quantity) : NEW_DISCOUNT.quantity,
     price: rule.type === 'bundle' ? rupeesForField(rule.price) : '',
-    goods: discount.goods,
+    buy: rule.type === 'getfree' ? String(rule.buy) : NEW_DISCOUNT.buy,
+    free: rule.type === 'getfree' ? String(rule.free) : NEW_DISCOUNT.free,
+    goods: discount.goods === goodsWord(discount, words) ? '' : discount.goods,
     minimumGoods: discount.minimumGoods ? rupeesForField(discount.minimumGoods) : '',
+    onlineOnly: discount.onlineOnly,
     firstOrderOnly: discount.firstOrderOnly,
     totalLimit: discount.totalLimit === null ? '' : String(discount.totalLimit),
     customerLimit: discount.customerLimit === null ? '' : String(discount.customerLimit),
-    everyCategory: discount.categoryIds.length === 0,
+    covers: coversOf(discount),
     categoryIds: [...discount.categoryIds],
+    collectionId: discount.collectionId,
+    productIds: [...(discount.productIds ?? [])],
     includesSale: discount.includesSale,
+    shown: discount.shown,
     startDate: start.date,
     startTime: start.time,
     endDate: end.date,
@@ -324,8 +401,9 @@ export function discountToForm(discount: DiscountTerms): DiscountFormValue {
 
 /* ───────────────────────── What it does, beside the form ───────────────────────── */
 
-/** A product on sale now, as the editor's example reads it. */
+/** A product in the shop now, as the editor's example reads it. */
 export interface DiscountProduct {
+  productId: number
   name: string
   price: Paise
   categoryId: number
@@ -333,24 +411,32 @@ export interface DiscountProduct {
 }
 
 export interface DiscountEffect {
-  /** How many of the products on sale it covers. */
+  /** How many of the products in the shop it covers. */
   covered: number
-  /** Items on Sale in its categories that it leaves out. */
+  /** Items on Sale among those it names that it leaves out. */
   saleLeftOut: number
-  /** An order it applies to, with the dearest product it covers; null when it saves nothing on any. */
-  example: { quantity: number; product: string; goods: Paise; pays: Paise; saves: Paise } | null
+  /** An order it applies to, with the dearest product it saves on; null when it saves nothing on any. `full` is what it costs without the discount, `pays` with it. For free delivery both hold the delivery. */
+  example: { quantity: number; product: string; full: Paise; pays: Paise; saves: Paise } | null
 }
 
-/** What a discount does to the products on sale now: how many it covers, and one order worked out. */
-export function discountEffect(discount: Pick<Discount, 'rule' | 'minimumGoods' | 'categoryIds' | 'includesSale'>, products: readonly DiscountProduct[]): DiscountEffect {
+/** What a discount does to the products in the shop now: how many it covers, and one order worked out. `deliveryFee` is the shop's own for standard delivery. */
+export function discountEffect(
+  discount: Pick<Discount, 'rule' | 'minimumGoods'> & Coverage,
+  products: readonly DiscountProduct[],
+  deliveryFee: (goods: Paise) => Paise,
+): DiscountEffect {
   const covered = products.filter((product) => coversItem(discount, product))
   const saleLeftOut = products.filter((product) => product.onSale && !coversItem(discount, product) && coversItem({ ...discount, includesSale: true }, product)).length
-  const dearest = covered.reduce<DiscountProduct | null>((top, product) => (!top || product.price > top.price ? product : top), null)
-  if (!dearest) return { covered: 0, saleLeftOut, example: null }
-  const few = discount.rule.type === 'bundle' || discount.rule.type === 'multibuy' ? discount.rule.quantity : 1
-  const quantity = Math.max(few, Math.ceil(discount.minimumGoods / dearest.price))
-  const line: DiscountLine = { key: 0, unitPrice: dearest.price, quantity, categoryId: dearest.categoryId, onSale: dearest.onSale }
-  const saves = savingOf(discount, [line]).amount
-  const goods = dearest.price * quantity
-  return { covered: covered.length, saleLeftOut, example: saves > 0 ? { quantity, product: dearest.name, goods, pays: goods - saves, saves } : null }
+  const free = discount.rule.type === 'delivery'
+  const dearestFirst = [...(free ? products : covered)].sort((a, b) => b.price - a.price)
+  for (const product of dearestFirst) {
+    const quantity = Math.max(1, itemsNeeded(discount.rule), Math.ceil(discount.minimumGoods / product.price))
+    const line: DiscountLine = { key: 0, unitPrice: product.price, quantity, productId: product.productId, categoryId: product.categoryId, onSale: product.onSale }
+    const saves = onOrder({ ...discount, onlineOnly: false }, [line], free ? { deliveryFee } : {}).total
+    if (saves <= 0) continue
+    const goods = product.price * quantity
+    const full = free ? goods + saves : goods
+    return { covered: covered.length, saleLeftOut, example: { quantity, product: product.name, full, pays: full - saves, saves } }
+  }
+  return { covered: covered.length, saleLeftOut, example: null }
 }

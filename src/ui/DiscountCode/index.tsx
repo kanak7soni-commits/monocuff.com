@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, useTransition, type FormEvent } from 'react'
 import { enterCodeAction, removeCodeAction } from '@/app/actions/bag'
-import type { CodeOutcome } from '@/lib/discounts'
+import type { CodeOutcome, ShownCode } from '@/lib/discounts'
 import type { CartView } from '@/server/cart'
 import { Button } from '@/ui/Button'
 import { Field } from '@/ui/Field'
@@ -17,10 +17,11 @@ const FAILED = 'Something went wrong. Please try again.'
 /**
  * The discount code in the bag, its drawer and checkout (STITCHFORD.md §6): "Add a discount code"
  * opens a field; a code the bag holds is shown with what became of it ("Applied", or why it takes
- * nothing off yet) and Remove. `onCart` takes the bag an action returns; where the page draws the bag
- * itself (checkout), the action's refresh is enough. Focus follows what changed.
+ * nothing off yet) and Remove. Under it, the codes the shop shows that suit the bag (`codes`), each with
+ * Apply. `onCart` takes the bag an action returns; where the page draws the bag itself (checkout), the
+ * action's refresh is enough. Focus follows what changed.
  */
-export function DiscountCode({ id, code, onCart }: { id: string; code: CodeOutcome | null; onCart?: (cart: CartView) => void }) {
+export function DiscountCode({ id, code, codes = [], onCart }: { id: string; code: CodeOutcome | null; codes?: readonly ShownCode[]; onCart?: (cart: CartView) => void }) {
   const [open, setOpen] = useState(false)
   const [typed, setTyped] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -45,14 +46,19 @@ export function DiscountCode({ id, code, onCart }: { id: string; code: CodeOutco
 
   function apply(event: FormEvent) {
     event.preventDefault()
+    enter(typed, true)
+  }
+
+  /** Keeps a code with the bag: one typed, or one of those listed. */
+  function enter(entered: string, fromField: boolean) {
     if (pending) return
     setError(null)
     start(async () => {
       try {
-        const result = await enterCodeAction(typed)
+        const result = await enterCodeAction(entered)
         if (!result.ok) {
           setError(result.message)
-          setFocus('input')
+          if (fromField) setFocus('input')
           return
         }
         setTyped('')
@@ -143,6 +149,25 @@ export function DiscountCode({ id, code, onCart }: { id: string; code: CodeOutco
           Add a discount code
         </button>
       )}
+      {codes.length ? (
+        <ul className={styles.codes} aria-label="Discount codes for this order">
+          {codes.map((shown) => (
+            <li key={shown.code} className={styles.entered}>
+              <p className={styles.code}>
+                <span>
+                  <span className={styles.name}>{shown.code}</span>
+                  <span className={styles.message}>
+                    <Typeset text={shown.label} />
+                  </span>
+                </span>
+              </p>
+              <button type="button" className={styles.textButton} aria-label={`Apply code ${shown.code}`} aria-disabled={pending || undefined} onClick={() => enter(shown.code, false)}>
+                Apply
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
       {error && !(open && !code) ? (
         <p role="alert" className={styles.error}>
           <Icon name="alert" size={16} strokeWidth={1.4} />

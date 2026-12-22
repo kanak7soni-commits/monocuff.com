@@ -507,11 +507,14 @@ Track an order read the order at request time and show the new state on their ne
 ## Discounts (discounts.ts, src/lib/admin-discounts.ts)
 
 Shop, Discounts (STITCHFORD.md §6): codes customers enter in the bag, and offers applied
-automatically. What a discount takes off is worked out in one place, `src/lib/discounts.ts`; who may
+automatically. What a discount takes off is worked out in one place, `src/lib/discounts.ts`; what an
+order comes to with it, for the way it is delivered and paid, in `src/lib/bag-pricing.ts`; who may
 use a code is `src/server/discounts.ts`; the office only writes the terms.
 
 - `readDiscount(value)` turns the form (`DiscountFormValue`, plain strings) into terms or a sentence
   for each field: a code is 3 to 20 letters and numbers, a percentage 1 to 90, a set of items 2 to 10.
+  The types are a percentage, an amount, a price for several items, a percentage off several items,
+  buy some and get some free, and free standard delivery.
   An amount off needs a minimum order value above the amount, so an order always leaves something to
   pay. Dates are days in India: a discount that ends on 31 December lasts until midnight.
 - `discountState` is what the list shows: Active, Scheduled, Paused, Ended, or Fully redeemed.
@@ -521,7 +524,18 @@ use a code is `src/server/discounts.ts`; the office only writes the terms.
   amount either way. `kind` never changes after a discount is added.
 - `discountEffect` works one order out beside the form ("2 × The Linen Shirt: ₹1,799 instead of
   ₹2,398, a saving of ₹599"), with the same rules the bag uses.
-- A category a discount names cannot be removed (`discountsOfCategory`, src/server/admin/site/categories.ts).
+- A discount covers every item, categories, one hand-picked collection or chosen products (one way at a
+  time, a rule of the table too). The rules get plain product ids (`withCoverage`); a product removed or
+  archived simply leaves them. A category or collection a discount names cannot be removed
+  (`discountsOfCategory`, `discountsOfCollection`), and the refusal says which discount.
+- `goods`, what the items are called, is empty until staff type something: `goodsWord` then follows what
+  is covered. `wordFits` tells the editor when a typed word names something else in the shop.
+- `shown` lists a code on the pages of the products it covers and in the bag, only while this customer can
+  use it (`shownCodes`, `codesOnProduct`, `codesInBag`): asked at request time, never in a cached page.
+- `onlineOnly` keeps a discount to UPI, cards and net banking. An order moved to cash on delivery on its
+  payment page is priced again without it (`src/server/order-in-cash.ts`).
+- Free delivery is kept on the order as `delivery_discount`, the fee that was not charged; `delivery_fee`
+  is what was, so papers, GST and refunds need nothing more.
 
 ## Reviews (reviews.ts, src/lib/reviews.ts)
 

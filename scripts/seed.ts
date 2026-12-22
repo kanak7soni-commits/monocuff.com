@@ -610,8 +610,8 @@ async function seedCustomers(variantIndex: Map<string, { id: number; productId: 
 async function seedDiscounts() {
   const shirts = await db.select({ id: s.categories.id }).from(s.categories).where(sql`${s.categories.slug} <> 't-shirts'`).orderBy(s.categories.id)
   await db.insert(s.discounts).values([
-    { kind: 'offer', rule: { type: 'bundle', quantity: 2, price: rupees(1_799) }, goods: 'shirts', categoryIds: shirts.map((c) => c.id) },
-    { kind: 'code', code: 'WELCOME10', rule: { type: 'percent', percent: 10, cap: rupees(200) }, goods: 'items', firstOrderOnly: true, customerLimit: 1 },
+    { kind: 'offer', rule: { type: 'bundle', quantity: 2, price: rupees(1_799) }, goods: '', categoryIds: shirts.map((c) => c.id) },
+    { kind: 'code', code: 'WELCOME10', rule: { type: 'percent', percent: 10, cap: rupees(200) }, goods: '', firstOrderOnly: true, customerLimit: 1 },
   ])
 }
 

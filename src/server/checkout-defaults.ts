@@ -1,11 +1,13 @@
 import 'server-only'
 
-import { and, desc, eq, inArray, isNull } from 'drizzle-orm'
-import { totals, type Totals } from '@/lib/pricing'
+import { and, desc, eq, isNull } from 'drizzle-orm'
+import { bagFigures, type DiscountWords } from '@/lib/bag-pricing'
+import type { Totals } from '@/lib/pricing'
 import type { ShopRules } from '@/lib/shop-rules'
 import type { CartView } from './cart'
 import { db } from './db/client'
-import { addresses, orders, products, users } from './db/schema'
+import { addresses, orders, users } from './db/schema'
+import { discountChoices, pricingLines, shownCodes } from './discounts'
 import { getViewer } from './session'
 
 /**
@@ -135,10 +137,14 @@ export async function getCheckoutDefaults(): Promise<CheckoutDefaults> {
   }
 }
 
-/** The bag priced one way: paid online (UPI, card or net banking) or in cash on delivery, which adds its fee. */
+/** The bag priced one way of delivery: paid online (UPI, card or net banking) or in cash on delivery, which adds its fee and leaves out a discount for paying online. */
 export interface PaymentTotals {
   online: Totals
   cod: Totals
+  /** What the summary says of the discount, paid each way. */
+  words: { online: DiscountWords; cod: DiscountWords }
+  /** Said beside cash on delivery once it is chosen, when the bag's discount is only for paying online; null otherwise. */
+  leftOutInCash: string | null
 }
 
 /** The bag's totals at checkout, for each delivery method offered and each way to pay. */
@@ -151,25 +157,21 @@ export interface CheckoutTotals {
 }
 
 /**
- * The bag's totals for each delivery method and way to pay, worked out by `totals()` exactly as the
- * order will be, so checkout shows the real figure (the delivery fee, or free delivery; the cash on
- * delivery fee once it is chosen; the GST inside them) and the payment choices that figure allows.
+ * The bag's totals for each delivery method and way to pay, worked out by `bagFigures()` exactly as the
+ * order will be, so checkout shows the real figure (the discount that applies that way; the delivery
+ * fee, or free delivery; the cash on delivery fee once it is chosen; the GST inside them) and the
+ * payment choices that figure allows.
  */
-export async function getDeliveryTotals(cart: Pick<CartView, 'lines'>, rules: ShopRules): Promise<CheckoutTotals> {
-  const ids = [...new Set(cart.lines.map((l) => l.productId))]
-  const gstRules = ids.length
-    ? await db.select({ id: products.id, gstRule: products.gstRule }).from(products).where(inArray(products.id, ids))
-    : []
-  const ruleById = new Map(gstRules.map((r) => [r.id, r.gstRule]))
-  const priced = cart.lines.map((l) => ({
-    unitPrice: l.unitPrice,
-    quantity: l.quantity,
-    gstRule: ruleById.get(l.productId) ?? ({ kind: 'apparel' } as const),
-    discount: l.discount,
-  }))
-  const both = (delivery: 'standard' | 'express', remote = false): PaymentTotals => ({
-    online: totals(priced, rules, { delivery, remote }),
-    cod: totals(priced, rules, { delivery, remote, payment: 'cod' }),
-  })
+export async function getDeliveryTotals(cart: Pick<CartView, 'lines'> & Partial<Pick<CartView, 'code'>>, rules: ShopRules): Promise<CheckoutTotals> {
+  const viewer = await getViewer()
+  const customer = { userId: viewer?.userId ?? null, sessionId: viewer?.sessionId ?? null, mobile: null }
+  const [lines, choices, shown] = await Promise.all([pricingLines(cart.lines), discountChoices(cart.code?.code ?? null, customer), shownCodes(customer)])
+  const now = new Date()
+  const both = (delivery: 'standard' | 'express', remote = false): PaymentTotals => {
+    const paid = (payment: 'upi' | 'cod') => bagFigures(lines, { ...choices, shown }, rules, { delivery, remote, payment, now })
+    const [online, cod] = [paid('upi'), paid('cod')]
+    const wordsOf = ({ discount, code, codes, nextOffer }: DiscountWords): DiscountWords => ({ discount, code, codes, nextOffer })
+    return { online: online.totals, cod: cod.totals, words: { online: wordsOf(online), cod: wordsOf(cod) }, leftOutInCash: online.leftOutInCash }
+  }
   return { standard: both('standard'), remote: rules.remoteFee === null ? null : both('standard', true), express: rules.expressOn ? both('express') : null }
 }

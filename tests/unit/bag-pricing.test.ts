@@ -1,0 +1,118 @@
+/** A bag priced whole (src/lib/bag-pricing.ts): the discount it gets the way it is delivered and paid for, its totals with it, and what is said of both. */
+
+import { describe, expect, it } from 'vitest'
+import { bagFigures, orderTerms, priceBag, type BagPricingLine, type DiscountChoices } from '@/lib/bag-pricing'
+import type { CodeStanding, Discount } from '@/lib/discounts'
+import { rupees } from '@/lib/money'
+import { STARTING_RULES, type ShopRules } from '@/lib/shop-rules'
+
+const NOW = new Date('2026-12-21T12:00:00+05:30')
+const shirt = (key: number, price: number, quantity = 1): BagPricingLine => ({ key, unitPrice: rupees(price), quantity, productId: key, categoryId: 1, onSale: false, gstRule: { kind: 'apparel' } })
+
+const offer = (id: number, rule: Discount['rule'], over: Partial<Discount> = {}): Discount => ({
+  id,
+  kind: 'offer',
+  code: null,
+  rule,
+  goods: 'shirts',
+  minimumGoods: 0,
+  firstOrderOnly: false,
+  onlineOnly: false,
+  categoryIds: [],
+  productIds: null,
+  includesSale: false,
+  startsAt: null,
+  endsAt: null,
+  ...over,
+})
+const percent = (id: number, off: number, over: Partial<Discount> = {}) => offer(id, { type: 'percent', percent: off, cap: null }, over)
+const code = (typed: string, discount: Discount): CodeStanding => ({ discount: { ...discount, kind: 'code', code: typed }, active: true, uses: 0, totalLimit: null, customerUses: 0, customerLimit: null, hasOrdered: false })
+const choices = (offers: Discount[], standing: CodeStanding | null = null): DiscountChoices => ({ offers, entered: standing ? { code: standing.discount.code!, standing } : null })
+const online = percent(1, 5, { onlineOnly: true })
+const freeDelivery = (minimum = 0) => offer(2, { type: 'delivery' }, { minimumGoods: rupees(minimum) })
+
+describe('what a discount knows of the order', () => {
+  it('is what its delivery would cost once the goods come to less', () => {
+    const terms = orderTerms(STARTING_RULES)
+    expect([rupees(998), rupees(999)].map(terms.deliveryFee!)).toEqual([rupees(79), 0])
+    expect(orderTerms(STARTING_RULES, { delivery: 'express' })).toMatchObject({ express: true })
+    expect(orderTerms(STARTING_RULES, { delivery: 'express' }).deliveryFee!(rupees(5_000))).toBe(rupees(149))
+    const remote: ShopRules = { ...STARTING_RULES, remoteFee: rupees(199) }
+    // A remote PIN code has a fee of its own below the same threshold.
+    expect([rupees(998), rupees(999)].map(orderTerms(remote, { remote: true }).deliveryFee!)).toEqual([rupees(199), 0])
+  })
+
+  it('is whether it is paid in cash: as chosen, and online until then, unless cash is all the shop takes', () => {
+    for (const payment of ['upi', 'card', 'netbanking', 'bank'] as const) expect(orderTerms(STARTING_RULES, { payment }).inCash, payment).toBe(false)
+    for (const payment of ['cod', 'cash'] as const) expect(orderTerms(STARTING_RULES, { payment }).inCash, payment).toBe(true)
+    expect(orderTerms(STARTING_RULES).inCash).toBe(false)
+    expect(orderTerms({ ...STARTING_RULES, payMethods: ['cod'] }).inCash).toBe(true)
+  })
+})
+
+describe('a bag priced', () => {
+  it('gives each line its share, and the totals of all of them', () => {
+    const { applied, lines, totals } = priceBag([shirt(1, 1_199), shirt(2, 1_099)], choices([percent(1, 15)]), STARTING_RULES, { now: NOW })
+    expect(applied).toMatchObject({ amount: rupees(345), saves: rupees(345) })
+    expect(lines.map((line) => line.discount)).toEqual([180_01, 164_99])
+    expect(totals).toMatchObject({ subtotal: rupees(2_298), discount: rupees(345), deliveryFee: 0, total: rupees(1_953) })
+  })
+
+  it('leaves out a discount that would cost more in delivery than it takes off', () => {
+    // ₹50 off ₹999 leaves ₹949, below the free delivery threshold: ₹79 of delivery comes back.
+    const { applied, totals } = priceBag([shirt(1, 999)], choices([percent(1, 5)]), STARTING_RULES, { now: NOW })
+    expect(applied).toBeNull()
+    expect(totals).toMatchObject({ discount: 0, deliveryFee: 0, total: rupees(999) })
+    // ₹100 off is worth more than the fee, and is given with it.
+    expect(priceBag([shirt(1, 999)], choices([percent(1, 10)]), STARTING_RULES, { now: NOW })).toMatchObject({ applied: { amount: rupees(100), saves: rupees(21) }, totals: { deliveryFee: rupees(79), total: rupees(978) } })
+  })
+
+  it('weighs free delivery by the fee it takes away', () => {
+    const small = priceBag([shirt(1, 849)], choices([percent(1, 5), freeDelivery(799)]), STARTING_RULES, { now: NOW })
+    expect(small).toMatchObject({ applied: { delivery: rupees(79), amount: 0 }, totals: { deliveryFee: 0, deliveryDiscount: rupees(79), discount: 0, total: rupees(849) } })
+    // A tenth of the shirt is ₹85: more than the fee.
+    expect(priceBag([shirt(1, 849)], choices([percent(1, 10), freeDelivery(799)]), STARTING_RULES, { now: NOW })).toMatchObject({ applied: { delivery: 0, amount: rupees(85) }, totals: { deliveryFee: rupees(79) } })
+    // Express delivery is paid for: the code says that it is for standard delivery.
+    const express = priceBag([shirt(1, 849)], choices([], code('FREEDEL', freeDelivery())), STARTING_RULES, { delivery: 'express', now: NOW })
+    expect(express).toMatchObject({ applied: null, code: { applied: false, refused: false, message: 'FREEDEL makes standard delivery free, so it is not included with express delivery.' }, totals: { deliveryFee: rupees(149), deliveryDiscount: 0 } })
+  })
+
+  it('gives a discount for paying online only to an order paid online', () => {
+    const paid = (payment: 'upi' | 'cod') => priceBag([shirt(1, 1_199)], choices([online]), STARTING_RULES, { payment, now: NOW }).totals
+    expect(paid('upi')).toMatchObject({ discount: rupees(60), codFee: 0, total: rupees(1_139) })
+    expect(paid('cod')).toMatchObject({ discount: 0, codFee: rupees(49), total: rupees(1_248) })
+  })
+})
+
+describe('what the bag says', () => {
+  const figures = (lines: BagPricingLine[], given: Partial<DiscountChoices & { shown: CodeStanding[] }>, rules: ShopRules = STARTING_RULES, options = {}) =>
+    bagFigures(lines, { offers: [], entered: null, shown: [], ...given }, rules, { now: NOW, ...options })
+
+  it('names the discount as its row does, with what it takes off the goods', () => {
+    expect(figures([shirt(1, 1_199)], { offers: [online] })).toMatchObject({
+      discount: { code: null, label: '5% off your order when you pay online', amount: rupees(60) },
+      leftOutInCash: '5% off your order applies only when you pay online, so it is not included with cash on delivery.',
+    })
+    // Free delivery takes nothing off the goods: it is said under Delivery.
+    expect(figures([shirt(1, 849)], { entered: { code: 'FREEDEL', standing: code('FREEDEL', freeDelivery()) } })).toMatchObject({ discount: { code: 'FREEDEL', label: 'Code FREEDEL', amount: 0 }, leftOutInCash: null })
+  })
+
+  it('tells the nearer way to free delivery: the offer’s, or the shop’s own', () => {
+    // ₹799 by the offer, ₹999 by the shop.
+    expect(figures([shirt(1, 699)], { offers: [freeDelivery(799)] }).totals.freeDeliveryShortfall).toBe(rupees(100))
+    expect(figures([shirt(1, 699)], { offers: [freeDelivery(1_499)] }).totals.freeDeliveryShortfall).toBe(rupees(300))
+    expect(figures([shirt(1, 699)], {}).totals.freeDeliveryShortfall).toBe(rupees(300))
+    // Nothing more once delivery is free.
+    expect(figures([shirt(1, 849)], { offers: [freeDelivery(799)] }).totals.freeDeliveryShortfall).toBe(0)
+  })
+
+  it('offers the codes shown in the shop that save more than the bag saves now, without the one entered', () => {
+    const [ten, five] = [code('TEN', percent(3, 10)), code('FIVE', percent(4, 5))]
+    expect(figures([shirt(1, 1_199)], { shown: [ten, five] }).codes.map((one) => one.code)).toEqual(['TEN', 'FIVE'])
+    expect(figures([shirt(1, 1_199)], { shown: [ten, five], entered: { code: 'FIVE', standing: five } }).codes.map((one) => one.code)).toEqual(['TEN'])
+    expect(figures([shirt(1, 1_199)], { shown: [ten, five], entered: { code: 'TEN', standing: ten } }).codes).toEqual([])
+    // Paid in cash, a code for paying online is not among them.
+    const upi = code('UPI5', percent(5, 5, { onlineOnly: true }))
+    expect(figures([shirt(1, 1_199)], { shown: [upi] }, STARTING_RULES, { payment: 'cod' }).codes).toEqual([])
+  })
+})

@@ -8,14 +8,14 @@ import { discountToForm, NEW_DISCOUNT, type DiscountFormValue } from '@/lib/admi
 import { rupees } from '@/lib/money'
 import { invoiceRows, orderFees } from '@/lib/tax-invoice'
 import { signInStaff } from '@/server/admin/auth'
-import { addDiscount, getDiscountDetail, listDiscounts } from '@/server/admin/discounts'
+import { addDiscount, discountOptions, getDiscountDetail, listDiscounts } from '@/server/admin/discounts'
 import type { StaffRole } from '@/server/admin/permissions'
 import { getReturnDetail } from '@/server/admin/returns'
 import { removeCategory } from '@/server/admin/site/categories'
 import { addToBag, getCart, setLineQuantity } from '@/server/cart'
 import { db } from '@/server/db/client'
 import { categories, discounts, orderLines, orders, outbox, products, rateLimitHits, returnLines, returns, shipments, staff, staffActions, users, variants } from '@/server/db/schema'
-import { getOfferLines } from '@/server/discounts'
+import { getProductOffers } from '@/server/discounts'
 import { applyPaymentOutcome, placeOrder } from '@/server/orders'
 import { getPaymentPage } from '@/server/payment-page'
 import { getReturnable, requestReturn } from '@/server/returns'
@@ -188,9 +188,10 @@ describe('the bag', () => {
   })
 
   it('tells an offer on the product pages it covers', async () => {
-    expect(await getOfferLines((await item('the-oxford-shirt')).productId)).toEqual(['Any 2 shirts for ₹1,799'])
-    expect(await getOfferLines((await item('the-chambray-shirt')).productId)).toEqual([])
-    expect(await getOfferLines((await item('the-crew-neck-t-shirt')).productId)).toEqual([])
+    const told = async (slug: string) => (await getProductOffers((await item(slug)).productId)).offers
+    expect(await told('the-oxford-shirt')).toEqual(['Any 2 shirts for ₹1,799'])
+    expect(await told('the-chambray-shirt')).toEqual([])
+    expect(await told('the-crew-neck-t-shirt')).toEqual([])
   })
 })
 
@@ -371,7 +372,7 @@ describe('the office', () => {
     const add = (over: Partial<DiscountFormValue>) => as('owner', () => addDiscountAction(null, sent({ value: form(over) })))
     expect(await add({ code: 'WELCOME10' })).toMatchObject({ ok: false, fieldErrors: { code: 'WELCOME10 is already in use. Enter another code, or edit the existing one.' } })
     expect(await add({ code: 'LASTYEAR', endDate: '2025-12-31' })).toMatchObject({ ok: false, fieldErrors: { endDate: 'Enter an end date in the future.' } })
-    expect(await add({ code: 'NOWHERE', everyCategory: false, categoryIds: [99_999] })).toMatchObject({ ok: false, fieldErrors: { categoryIds: expect.any(String) } })
+    expect(await add({ code: 'NOWHERE', covers: 'categories', categoryIds: [99_999] })).toMatchObject({ ok: false, fieldErrors: { categoryIds: expect.any(String) } })
     expect(await as('owner', () => addDiscountAction(null, new FormData()))).toMatchObject({ ok: false })
   })
 
@@ -388,9 +389,10 @@ describe('the office', () => {
   it('saves new terms once, and refuses a save over someone else’s', async () => {
     const id = await newCode({ code: 'AUTUMN5', percent: '5' })
     const { discount } = (await getDiscountDetail(id))!
-    const value = { ...discountToForm(discount), percent: '20' }
+    const stored = discountToForm(discount, (await discountOptions()).words)
+    const value = { ...stored, percent: '20' }
     const save = (version: number, next: DiscountFormValue) => as('owner', () => updateDiscountAction(null, sent({ id: String(id), version: String(version), value: next })))
-    expect(await save(1, discountToForm(discount))).toMatchObject({ ok: true, version: 1, message: 'No changes to save.' })
+    expect(await save(1, stored)).toMatchObject({ ok: true, version: 1, message: 'No changes to save.' })
     expect(await save(1, value)).toMatchObject({ ok: true, version: 2, message: 'AUTUMN5 saved.' })
     expect(await save(1, { ...value, percent: '30' })).toMatchObject({ ok: false, conflict: true, message: expect.stringContaining('Priya') })
     const [entry] = await db.select().from(staffActions).where(and(eq(staffActions.entity, 'discount'), eq(staffActions.entityId, String(id)))).orderBy(desc(staffActions.id)).limit(1)
@@ -422,7 +424,7 @@ describe('the office', () => {
 
   it('keeps a category while a discount names it', async () => {
     const [category] = await db.insert(categories).values({ side: 'men', slug: 'kurta-shirts', name: 'Kurta shirts', sort: 90 }).returning()
-    const id = await newCode({ code: 'KURTA10', everyCategory: false, categoryIds: [category!.id], goods: 'kurta shirts' })
+    const id = await newCode({ code: 'KURTA10', covers: 'categories', categoryIds: [category!.id] })
     const [priya] = await db.select().from(staff).where(eq(staff.email, EMAIL.owner))
     const remove = () => as('owner', () => removeCategory({ id: priya!.id, role: 'owner' }, category!.id, category!.version))
     expect(await remove()).toMatchObject({ ok: false, message: 'Kurta shirts cannot be removed while the discount KURTA10 applies to it. Change the discount’s categories in Discounts first.' })

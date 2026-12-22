@@ -76,6 +76,7 @@ export function orderTotals(
     discount: Paise
     deliveryMethod: 'standard' | 'express'
     deliveryFee: Paise
+    deliveryDiscount: Paise
     codFee: Paise
     feeGstRate: number
     deliveryFeeTax: Paise
@@ -95,6 +96,7 @@ export function orderTotals(
     goods: order.subtotal - order.discount,
     delivery: order.deliveryMethod,
     deliveryFee: order.deliveryFee,
+    deliveryDiscount: order.deliveryDiscount,
     codFee: order.codFee,
     feeGstRate: order.feeGstRate,
     deliveryFeeTax: order.deliveryFeeTax,

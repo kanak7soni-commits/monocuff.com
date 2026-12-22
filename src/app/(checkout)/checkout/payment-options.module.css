@@ -23,6 +23,17 @@
   color: var(--ink-muted);
 }
 
+/* Under the choices, once one of them costs the order its discount. */
+.leftOut {
+  margin: var(--s-3) 0 0;
+  font-size: var(--fs-ui);
+  line-height: 1.5;
+}
+
+.leftOut:empty {
+  margin: 0;
+}
+
 .secure {
   display: flex;
   align-items: flex-start;

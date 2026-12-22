@@ -8,12 +8,14 @@ import { MAX_INSTRUCTIONS } from '@/lib/order-limits'
 import { deliveryOptions, dispatchDate, expressOffered, isRemote, pinListed } from '@/lib/delivery'
 import { formatWeekdayDate } from '@/lib/dates'
 import { orderNumberFor } from '@/lib/ids'
-import { orderSeller, sellerSnapshot } from '@/lib/invoice'
+import { sellerSnapshot } from '@/lib/invoice'
 import { formatINR } from '@/lib/money'
-import { orderTotals, paidInCash } from '@/lib/order-summary'
+import { orderTotals } from '@/lib/order-summary'
+import { priceBag } from '@/lib/bag-pricing'
+import type { AppliedDiscount } from '@/lib/discounts'
 import { codAtPin, PAY_METHOD_LABELS, withoutCash, type PayMethod } from '@/lib/pay-methods'
 import { clothingRatesOn } from '@/lib/gst'
-import { priceLine, totals, type Totals } from '@/lib/pricing'
+import { priceLine, type Totals } from '@/lib/pricing'
 import { REFUND_DUE } from '@/lib/refunds'
 import { limitedReturnsIn } from '@/lib/return-terms'
 import { shopRules, type ShopRules } from '@/lib/shop-rules'
@@ -43,7 +45,7 @@ import {
   type PaymentEvent,
 } from './db/schema'
 import { codBlocked } from './cod-blocks'
-import { codeRefusedNow, discountFor, type DiscountCustomer } from './discounts'
+import { codeRefusedNow, discountChoices, pricingLines, type DiscountCustomer } from './discounts'
 import { isTestPayments } from './env'
 import { sendOrderConfirmation } from './messages'
 import { noticeNewOrder, noticeRefundDue } from './office-notices'
@@ -52,6 +54,7 @@ import { categoryShown, variantOffered } from './off-shop'
 import { lookupPinCode } from './pincode'
 import { sendsOnWhatsapp } from './senders/updates'
 import { getViewer, requireViewer } from './session'
+import { orderInCash, type OrderInCash } from './order-in-cash'
 import { notTakingOrders } from './shop-status'
 import { getSettings } from './site'
 import { sidesIn } from './back-in-stock'
@@ -323,27 +326,16 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
   const options = deliveryOptions(pinInfo.pin, pinInfo.state.code, now, rules)
   const chosen = options.find((o) => o.method === input.deliveryMethod) ?? options[0]!
   const remote = isRemote(pinInfo.pin, rules)
-  const productRows = await db
-    .select({ id: products.id, gstRule: products.gstRule, hsn: products.hsn, categoryId: products.categoryId, priorPrice: products.priorPrice })
-    .from(products)
-    .where(inArray(products.id, cart.lines.map((l) => l.productId)))
-  const productById = new Map(productRows.map((p) => [p.id, p]))
-  // The discount is judged again now that the mobile number is known: a code for a first order, or
-  // for one use, may not be for this customer.
+  const pricing = await pricingLines(cart.lines)
+  if (pricing.length !== cart.lines.length) return { ok: false, message: BAG_CHANGED }
+  const hsnOf = new Map(pricing.map((line) => [line.key, line.hsn]))
+  // The discount is judged again now that the mobile number, the delivery and the way to pay are known:
+  // a code for a first order, or for one use, may not be for this customer, and one for paying online
+  // does not apply to cash on delivery. The fees and their GST are fixed here, with the order
+  // (STITCHFORD.md §5): cash on delivery adds its fee.
   const customer: DiscountCustomer = { ...viewer, mobile }
-  const discountLines = cart.lines.map((l) => {
-    const p = productById.get(l.productId)!
-    return { key: l.id, unitPrice: l.unitPrice, quantity: l.quantity, categoryId: p.categoryId, onSale: p.priorPrice !== null }
-  })
-  const { applied: discount, code } = await discountFor(discountLines, cart.code?.code ?? null, customer, now)
-  const pricedInput = cart.lines.map((l) => ({
-    unitPrice: l.unitPrice,
-    quantity: l.quantity,
-    gstRule: productById.get(l.productId)!.gstRule,
-    discount: discount?.byLine.get(l.id) ?? 0,
-  }))
-  // The fees and their GST are fixed here, with the order (STITCHFORD.md §5): cash on delivery adds its fee.
-  const t = totals(pricedInput, rules, { delivery: chosen.method, remote, payment: input.payment.method, placeOfSupplyStateCode: pinInfo.state.code, now })
+  const pricedAs = { delivery: chosen.method, remote, payment: input.payment.method, placeOfSupplyStateCode: pinInfo.state.code, now }
+  const { applied: discount, code, lines: pricedInput, totals: t } = priceBag(pricing, await discountChoices(cart.code?.code ?? null, customer), rules, pricedAs)
   // The GST rates on clothing the day it is placed, kept with its lines (Settings, Contact and legal).
   const clothing = clothingRatesOn(rules.clothingGst, now)
 
@@ -361,9 +353,11 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
     const stricter = returnsRefusal({ lines: cart.lines, fee: settings.policies.returnFee }, { lines: input.expected.lines, fee: input.expected.returnFee })
     if (stricter) return { ok: false, message: stricter, changed: { total: t.total, lines: true } }
   }
-  // A code the bag applied that is not for this customer leaves the bag, with the reason and the
-  // new total: nobody pays more than they were shown.
-  if (cart.code?.applied && code?.refused) {
+  // A code shown as applied that is not for this customer leaves the bag, with the reason and the new
+  // total: nobody pays more than they were shown. The bag itself may not have applied it, when only
+  // the delivery or payment chosen at checkout made it the larger saving.
+  const shownApplied = cart.code?.applied || (cart.code?.refused === false && input.expected !== undefined && input.expected.total !== t.total)
+  if (shownApplied && code?.refused) {
     await dropCode(cart.id)
     return codeRefusedResult(code.message ?? '', t.total)
   }
@@ -415,7 +409,7 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
 
     // The code's row stays locked until this order is written, so its last use is taken once.
     if (discount?.code) {
-      const refused = await codeRefusedNow(tx, discount.code, customer, discountLines, now)
+      const refused = await codeRefusedNow(tx, discount.code, customer, pricing, now)
       if (refused) throw new CodeRefused(refused)
     }
 
@@ -476,9 +470,7 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
         codFeeTax: t.codFeeTax,
         subtotal: t.subtotal,
         discount: t.discount,
-        discountId: discount?.id ?? null,
-        discountCode: discount?.code ?? null,
-        discountLabel: discount?.label ?? null,
+        ...discountColumns(discount, t),
         taxTotal: t.tax,
         cgst: t.split!.cgst,
         sgst: t.split!.sgst,
@@ -502,7 +494,6 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
     if (!order) throw new Error('Order insert failed')
     await tx.insert(orderLines).values(
       cart.lines.map((l, index) => {
-        const p = productById.get(l.productId)!
         const priced = priceLine(pricedInput[index]!, clothing)
         return {
           orderId: order.id,
@@ -522,7 +513,7 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
           gstRate: priced.gstRate,
           taxable: priced.taxable,
           tax: priced.tax,
-          hsn: p.hsn,
+          hsn: hsnOf.get(l.id)!,
           noReturns: l.noReturns ?? false,
           exchangeOnly: l.exchangeOnly ?? false,
         }
@@ -582,18 +573,7 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
     throw error
   })
   /** The total of the bag as it is after one of the refusals below, delivered and paid for as asked. */
-  const totalNow = async (bag: CartView): Promise<number> => {
-    const rows = await db.select({ id: products.id, gstRule: products.gstRule }).from(products).where(inArray(products.id, bag.lines.map((l) => l.productId)))
-    const rule = new Map(rows.map((r) => [r.id, r.gstRule]))
-    return totals(
-      bag.lines.flatMap((l) => {
-        const gstRule = rule.get(l.productId)
-        return gstRule ? [{ unitPrice: l.unitPrice, quantity: l.quantity, gstRule, discount: l.discount }] : []
-      }),
-      rules,
-      { delivery: chosen.method, remote, payment: choice.method, placeOfSupplyStateCode: pinInfo.state.code, now },
-    ).total
-  }
+  const totalNow = async (bag: CartView): Promise<number> => priceBag(await pricingLines(bag.lines), await discountChoices(bag.code?.code ?? null, customer), rules, pricedAs).totals.total
   if (!result.ok) {
     if ('codeRefused' in result && result.codeRefused) {
       await dropCode(cart.id)
@@ -621,7 +601,7 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
       name: input.address.fullName,
       orderNumber: result.order.number,
       total: t.total,
-      discount: discount ? { label: discount.label, amount: discount.amount } : null,
+      discount: discount?.amount ? { label: discount.label, amount: discount.amount } : null,
       deliveryFee: t.deliveryFee,
       codFee: t.codFee,
       arrives: formatWeekdayDate(chosen.arrives),
@@ -737,7 +717,7 @@ export async function confirmOrdered(confirmed: typeof orders.$inferSelect, cash
     name: confirmed.shippingAddress.fullName,
     orderNumber: confirmed.number,
     total: confirmed.total,
-    discount: confirmed.discountLabel ? { label: confirmed.discountLabel, amount: confirmed.discount } : null,
+    discount: confirmed.discountLabel && confirmed.discount ? { label: confirmed.discountLabel, amount: confirmed.discount } : null,
     deliveryFee: confirmed.deliveryFee,
     codFee: confirmed.codFee,
     arrives: formatWeekdayDate(new Date(`${confirmed.estimatedDelivery}T12:00:00+05:30`)),
@@ -768,11 +748,10 @@ export async function retryPayment(orderNumber: string, raw: unknown, expectedTo
   const settings = await getSettings()
   const rules = shopRules(settings)
   if (await codBlocked([order.mobile, order.email, ...(await accountContacts(order.userId))])) rules.payMethods = withoutCash(rules.payMethods)
-  const unpaid = orderTotals(order, rules)
-  const refusal = methodRefusal(choice.method, unpaid, order.shippingAddress.pin, rules)
+  const inCash = choice.method === 'cod' ? await orderInCash(order, rules) : null
+  const refusal = methodRefusal(choice.method, inCash?.totals ?? orderTotals(order, rules), order.shippingAddress.pin, rules)
   if (refusal) return { ok: false, message: refusal, fieldErrors: { payment: refusal } }
-  // Its GST is split by the seller's state kept with the order, as its other rows were.
-  if (choice.method === 'cod') return payInCash(order, paidInCash(unpaid, { ...rules, sellerStateCode: orderSeller(order).stateCode }, order.placeOfSupply), expectedTotal)
+  if (inCash) return payInCash(order, inCash, rules, expectedTotal)
   if (choice.method === 'upi' && choice.flow === 'collect' && !isUpiId(choice.upiId ?? '')) return { ok: false, message: 'Enter a UPI ID, for example name@okicici.', fieldErrors: { 'payment.upiId': 'Enter a UPI ID, for example name@okicici.' } }
   const paymentChoice: PaymentChoice =
     choice.method === 'upi' ? (choice.flow === 'collect' ? { method: 'upi', flow: 'collect', upiId: choice.upiId!.trim() } : { method: 'upi', flow: 'qr' }) : choice
@@ -811,26 +790,39 @@ export async function retryPayment(orderNumber: string, raw: unknown, expectedTo
   return { ok: true, orderNumber: order.number, paymentId: payment.id, next: started.next }
 }
 
-/** Confirms an order waiting for its payment as cash on delivery: its open payment attempts are withdrawn, the fee is added, and its bag is emptied. */
-async function payInCash(order: OrderView, t: Totals, expectedTotal: unknown): Promise<PlaceOrderResult> {
+/**
+ * Confirms an order waiting for its payment as cash on delivery: its open payment attempts are
+ * withdrawn, the fee is added, a discount that was only for paying online gives way to the one it then
+ * gets (./order-in-cash.ts), and its bag is emptied.
+ */
+async function payInCash(order: OrderView, inCash: OrderInCash, rules: ShopRules, expectedTotal: unknown): Promise<PlaceOrderResult> {
+  const { totals: t, repriced } = inCash
   if (expectedTotal !== t.total) return { ok: false, message: totalChangedRefusal(t.total).text, changed: { total: t.total } }
   const now = new Date()
-  const payment = await retryingTransaction(async (tx) => {
+  const code = repriced?.discount?.code ?? null
+  const result = await retryingTransaction(async (tx) => {
     const [current] = await tx.select({ status: orders.status }).from(orders).where(eq(orders.id, order.id)).for('update')
     if (current?.status !== 'pending_payment') return null
+    // A code the order takes up only now is held until it is written, as when an order is placed.
+    const refused = code && repriced ? await codeRefusedNow(tx, code, repriced.customer, repriced.pricing, now) : null
+    if (refused) throw new CodeRefused(refused)
     await withdrawOpenPayments(tx, order.id)
     const [created] = await tx
       .insert(payments)
       .values({ orderId: order.id, provider: paymentProvider().id, method: 'cod', amount: t.total, status: 'created', events: [{ at: now.toISOString(), type: 'created' }] })
       .returning({ id: payments.id })
-    await tx
+    const [confirmed] = await tx
       .update(orders)
       .set({
         status: 'confirmed',
         paymentStatus: 'cash_on_delivery',
         paymentMethod: 'cod',
+        deliveryFee: t.deliveryFee,
         codFee: t.codFee,
+        feeGstRate: t.feeGstRate,
+        deliveryFeeTax: t.deliveryFeeTax,
         codFeeTax: t.codFeeTax,
+        ...(repriced ? { discount: t.discount, ...discountColumns(repriced.discount, t) } : {}),
         taxTotal: t.tax,
         cgst: t.split!.cgst,
         sgst: t.split!.sgst,
@@ -840,11 +832,31 @@ async function payInCash(order: OrderView, t: Totals, expectedTotal: unknown): P
         paymentDueBy: null,
       })
       .where(eq(orders.id, order.id))
-    return created ?? null
+      .returning()
+    for (const { id, ...line } of repriced?.lines ?? []) await tx.update(orderLines).set(line).where(eq(orderLines.id, id))
+    return created && confirmed ? { payment: created, confirmed } : null
+  }).catch((error: unknown) => {
+    if (error instanceof CodeRefused) return error
+    throw error
   })
-  if (!payment) return { ok: false, message: 'This order can no longer be paid for. Please review your bag and place a new order.' }
-  await confirmOrdered({ ...order, codFee: t.codFee, total: t.total }, true)
-  return { ok: true, orderNumber: order.number, paymentId: payment.id, next: { kind: 'complete' } }
+  if (result instanceof CodeRefused) {
+    await dropCode(repriced?.cartId ?? null)
+    return codeRefusedResult(result.message, (await orderInCash(order, rules)).totals.total)
+  }
+  if (!result) return { ok: false, message: 'This order can no longer be paid for. Please review your bag and place a new order.' }
+  await confirmOrdered({ ...result.confirmed, whatsappUpdates: order.whatsappUpdates }, true)
+  return { ok: true, orderNumber: order.number, paymentId: result.payment.id, next: { kind: 'complete' } }
+}
+
+/** What an order keeps of its discount beside the amount off its goods: which one, its words then, and the delivery it made free. */
+function discountColumns(discount: AppliedDiscount | null, t: Pick<Totals, 'deliveryDiscount'>) {
+  return {
+    discountId: discount?.id ?? null,
+    discountCode: discount?.code ?? null,
+    discountLabel: discount?.label ?? null,
+    deliveryDiscount: t.deliveryDiscount,
+    discountOnlineOnly: discount?.onlineOnly ?? false,
+  }
 }
 
 /** Only one payment attempt is open at a time: an earlier one (a UPI request still waiting in the app, say) is withdrawn, so approving it later cannot pay for the order twice (see applyPaymentOutcome). */

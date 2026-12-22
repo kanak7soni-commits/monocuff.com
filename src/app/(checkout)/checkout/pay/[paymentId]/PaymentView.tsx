@@ -64,7 +64,9 @@ export function PaymentView({ view, testMode, netbankingBanks }: PaymentViewProp
     upiId: view.upiId ?? '',
     bank: netbankingBanks[0] ?? '',
   })
-  const chosen = effectiveMethod(choice, usableMethods(view.rules, view.order.totals, view.codAtPin))
+  // The methods this order can use now: an unsuccessful online payment can become cash on delivery, and a way since turned off is not tried again.
+  const usable = usableMethods(view.rules, { upiAvailable: view.order.totals.upiAvailable, codAvailable: view.codTotals.codAvailable }, view.codAtPin)
+  const chosen = effectiveMethod(choice, usable)
   const [retryError, setRetryError] = useState<{ message: string; field?: string } | null>(null)
   const [retrying, startRetry] = useTransition()
   const [testing, startTest] = useTransition()
@@ -212,8 +214,6 @@ export function PaymentView({ view, testMode, netbankingBanks }: PaymentViewProp
       {view.help.whatsappHref ? <a href={view.help.whatsappHref}>Chat with us on WhatsApp</a> : <a href={view.help.phoneHref}>Call {view.help.phone}</a>}
     </p>
   )
-  // The methods this order can use now: an unsuccessful online payment can become cash on delivery, and a way since turned off is not tried again.
-  const usable = usableMethods(view.rules, view.order.totals, view.codAtPin)
   const canTryAgain = usable.includes(view.method)
   // While the shop is not taking orders this payment may finish, but another cannot be started: its message says so.
   const again = view.notTaking ? (
@@ -463,8 +463,9 @@ export function PaymentView({ view, testMode, netbankingBanks }: PaymentViewProp
     )
   }
 
-  // The order as it would be with the method being chosen: cash on delivery adds its fee.
-  const totals = choosing && orderPayable && !view.notTaking && chosen === 'cod' ? view.codTotals : view.order.totals
+  // The order as it would be with the method being chosen: cash on delivery adds its fee, and leaves out a discount for paying online.
+  const inCash = choosing && orderPayable && !view.notTaking && chosen === 'cod'
+  const totals = inCash ? view.codTotals : view.order.totals
 
   return (
     <div className={styles.page}>
@@ -509,7 +510,7 @@ export function PaymentView({ view, testMode, netbankingBanks }: PaymentViewProp
             id="payment-summary"
             lines={view.order.lines}
             totals={totals}
-            discountLabel={view.order.discountLabel}
+            discountLabel={inCash ? view.codDiscountLabel : view.order.discountLabel}
             deliveryLabel={view.order.deliveryLabel}
           />
         </aside>
@@ -632,6 +633,7 @@ function ChooseAnother({
         }}
         totals={view.order.totals}
         codTotals={view.codTotals}
+        codLeavesOut={view.codLeavesOut}
         codAtPin={view.codAtPin}
         netbankingBanks={netbankingBanks}
         errors={errors}

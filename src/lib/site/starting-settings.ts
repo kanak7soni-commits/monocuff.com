@@ -86,6 +86,7 @@ export const startingSettings: SiteSettings = {
     exchangesOn: true,
     exchangeHandover: 'pickup',
     saleReturns: 'policy',
+    percentOffShown: false,
     returnReasons: STARTING_RETURN_REASONS,
     customerCancelOn: false,
     promises: {

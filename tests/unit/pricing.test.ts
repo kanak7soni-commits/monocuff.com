@@ -174,6 +174,23 @@ describe('totals: the discount', () => {
   })
 })
 
+describe('totals: free delivery by a discount', () => {
+  it('takes the standard fee away, remote or not, with its GST, and says what was taken', () => {
+    const free = totals([shirt(849)], STARTING_RULES, { freeDelivery: true, payment: 'cod' })
+    expect(free).toMatchObject({ subtotal: rupees(849), discount: 0, goods: rupees(849), deliveryFee: 0, deliveryFeeTax: 0, deliveryDiscount: rupees(79), codFee: rupees(49), freeDeliveryShortfall: 0, total: rupees(898) })
+    // What is left is taxed as it would be without a delivery fee at all.
+    expect(free.tax).toBe(totals([shirt(849)], { ...STARTING_RULES, standardFee: 0 }, { payment: 'cod' }).tax)
+    const rules = { ...STARTING_RULES, remoteFee: rupees(199) }
+    expect(totals([shirt(849)], rules, { freeDelivery: true, remote: true })).toMatchObject({ deliveryFee: 0, deliveryDiscount: rupees(199), total: rupees(849) })
+  })
+
+  it('takes nothing where standard delivery is free already, and leaves express as it is', () => {
+    expect(totals([shirt(1_199)], STARTING_RULES, { freeDelivery: true })).toMatchObject({ deliveryFee: 0, deliveryDiscount: 0 })
+    expect(totals([shirt(849)], STARTING_RULES, { freeDelivery: true, delivery: 'express' })).toMatchObject({ deliveryFee: rupees(149), deliveryDiscount: 0 })
+    expect(totals([], STARTING_RULES, { freeDelivery: true })).toMatchObject({ deliveryDiscount: 0, total: 0 })
+  })
+})
+
 describe('deliveryFeeFor', () => {
   it('is the express fee for express, and free from the threshold for standard', () => {
     expect(deliveryFeeFor('express', 0, STARTING_RULES)).toBe(rupees(149))
