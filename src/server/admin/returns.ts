@@ -840,7 +840,7 @@ export async function refundReturn(actor: Actor, raw: unknown, now = new Date())
     .where(eq(returns.number, String(typed.number ?? '').trim()))
     .limit(1)
   const saved = ref?.refundAccount
-  if (saved && typed.method === 'saved' && typed.account !== undefined && typed.account !== accountMark(saved)) {
+  if (saved && typed.method === 'saved' && typed.account !== accountMark(saved)) {
     return refused('The customer has changed the account for this refund since you opened this page. If you have not made the transfer, reload the page to see the new account. If you have, choose UPI ID or Bank account and enter the account you paid.')
   }
   const parsed = refundReturnSchema.safeParse(typed.method === 'saved' && saved ? { ...typed, method: saved.kind, ...saved } : raw)

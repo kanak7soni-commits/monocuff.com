@@ -32,7 +32,7 @@ import {
   sendBackRefused,
   sendNewSize,
 } from '@/server/admin/return-changes'
-import { getReturnDetail, listReturns, markExchanged, markPickedUp, markReceived, refundReturn, returnQueueCounts } from '@/server/admin/returns'
+import { accountMark, getReturnDetail, listReturns, markExchanged, markPickedUp, markReceived, refundReturn, returnQueueCounts } from '@/server/admin/returns'
 import { readDocument, saveDocument } from '@/server/admin/site/documents'
 import { addToBag, getCart } from '@/server/cart'
 import { db } from '@/server/db/client'
@@ -257,7 +257,7 @@ describe('changing a return', () => {
     expect(await progress()).not.toContain(formatDayMonth(new Date(`${booked}T12:00:00+05:30`)))
     expect((await getReturnDetail(number))!.history[0]).toMatchObject({ action: 'return.picked_up', detail: { collectedOn: day(-1) } })
 
-    // A return collected before the day was kept has the day staff marked it (migration 0036), and one still to be collected none.
+    // A return collected before the day was kept has the day staff marked it (the migration returns_ways), and one still to be collected none.
     const other = await delivered([{ id: (await linen('M')).id }])
     const waiting = await returned(other)
     await db.update(returns).set({ collectedOn: null })
@@ -379,7 +379,7 @@ describe('changing a return', () => {
     expect(JSON.stringify(history)).not.toContain('meera@okaxis')
     await customerSends(neha, { number, carrier: 'DTDC', awb: 'D1234567' })
     await markReceived(neha, { number, lines: [{ id: (await linesOf(number))[0]!.id, restock: true }] })
-    const pay = { number, amount: '1199', method: 'saved', reference: 'UTR770011', courierPaid: 'on', courierReference: 'UTR770012' }
+    const pay = { number, amount: '1199', method: 'saved', account: accountMark((await retOf(number)).refundAccount!), reference: 'UTR770011', courierPaid: 'on', courierReference: 'UTR770012' }
     expect(await refundReturn(arjun, { ...pay, courierAmount: '9000' })).toMatchObject({ ok: false, fieldErrors: { courierAmount: expect.stringMatching(/^The most the shop pays back is ₹/) } })
     expect(await refundReturn(arjun, { ...pay, courierAmount: '120' })).toMatchObject({ ok: true })
     const ret = await retOf(number)
