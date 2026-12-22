@@ -1,17 +1,25 @@
 'use client'
 
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { differs, keptEntry, keptKey, readKept } from '@/lib/site/kept-words'
+import { differs, keptEntry, keptKey, readKept, type DocumentPart, type Kept } from '@/lib/site/kept-words'
 import { whenPhrase } from '@/lib/site/versions'
 import { Button } from '@/ui/Button'
 import { Notice } from '@/ui/Notice'
 import styles from './DraftBar.module.css'
 import type { DocumentState } from './useDocumentState'
 
-export interface KeptWordsProps<T> {
+export interface KeptWordsProps<T, P> {
   /** What is being written ("page-12", "home.men"): each has its own words. */
   id: string
   doc: DocumentState<T>
+  /**
+   * For a screen that edits one part of a document whose other parts have screens of their own (a
+   * collection's words). Only this part is kept, and put back into the document as it is by then.
+   * The same object at every render (a constant, or useMemo).
+   */
+  part?: DocumentPart<T, P>
+  /** Said when the document has been saved since the words were typed. */
+  savedAgain?: string
 }
 
 /** Storage can be full, or off in a private window: the editor then works as it does without it. */
@@ -38,21 +46,28 @@ const NEVER = () => () => {}
  * words, and words discarded here, are forgotten. While words are on offer nothing is written over
  * them, whatever is typed. Put it above the editor's form, for those who can change it.
  */
-export function KeptWords<T>({ id, doc }: KeptWordsProps<T>) {
+export function KeptWords<T, P = T>({ id, doc, part, savedAgain = 'It has been saved again since, so check them before you save.' }: KeptWordsProps<T, P>) {
   const key = keptKey(id)
+  const as = part ? 'part' : 'value'
   const entry = useSyncExternalStore(NEVER, () => read(key), () => null)
   // Once the offer is answered, or typing begins with none, the entry is this visit's own.
   const [own, setOwn] = useState(false)
-  const found = own ? null : readKept<T>(entry)
-  const [held, setHeld] = useState<ReturnType<typeof readKept<T>>>(null)
-  const offer = own ? null : (held ?? (found && differs(found, doc.value) ? found : null))
+  const found = own ? null : readKept<T | P>(entry, as)
+  const [held, setHeld] = useState<Kept<T | P> | null>(null)
+  const offer = own ? null : (held ?? (found && differs(found, part ? part.of(doc.value) : doc.value) ? found : null))
   if (!own && offer && !held) setHeld(offer)
   if (!own && !offer && doc.edited) setOwn(true)
+
+  // An entry that cannot be offered (too old, or a whole document where only this part is kept) goes.
+  const useless = !own && entry !== null && !found
+  useEffect(() => {
+    if (useless) store(key, null)
+  }, [key, useless])
 
   const { value, version, edited } = doc
   useEffect(() => {
     if (!own || !edited) return
-    const write = () => store(key, keptEntry(value, version))
+    const write = () => store(key, keptEntry(part ? part.of(value) : value, version, as))
     // A moment after the last key, and at once when the tab closes or the screen is left.
     let done = false
     const timer = setTimeout(() => {
@@ -65,7 +80,7 @@ export function KeptWords<T>({ id, doc }: KeptWordsProps<T>) {
       window.removeEventListener('pagehide', write)
       if (!done) write()
     }
-  }, [key, own, edited, value, version])
+  }, [key, as, part, own, edited, value, version])
 
   // Saved, or another version brought back: nothing unsaved is left to keep.
   const wasEdited = useRef(false)
@@ -79,7 +94,7 @@ export function KeptWords<T>({ id, doc }: KeptWordsProps<T>) {
     <Notice tone="info" title="You have unsaved changes on this screen.">
       <p>
         They were typed {whenPhrase(offer.at)} and are kept in this browser only.
-        {offer.version < version ? ' It has been saved again since, so check them before you save.' : ''}
+        {offer.version < version ? ` ${savedAgain}` : ''}
         {edited ? ' Restoring them replaces what you have typed now.' : ''}
       </p>
       <div className={styles.conflictActions}>
@@ -87,7 +102,7 @@ export function KeptWords<T>({ id, doc }: KeptWordsProps<T>) {
           type="button"
           variant="secondary"
           onClick={() => {
-            doc.setValue(offer.value)
+            doc.setValue((current) => (part ? part.into(current, offer.value as P) : (offer.value as T)))
             setOwn(true)
           }}
         >

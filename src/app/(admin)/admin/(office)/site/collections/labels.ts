@@ -15,6 +15,9 @@ export function collectionLabel(collection: Pick<OfficeCollection, 'name' | 'sid
   return collection.side === 'men' ? collection.name : `${collection.name} (hidden)`
 }
 
+/** Said beside words kept in the browser: the collections share one draft, so any of them may have been saved since. */
+export const COLLECTIONS_SAVED_AGAIN = 'The collections have been saved again since, so check your changes before you save.'
+
 function labelForKey(key: string, collections: readonly OfficeCollection[]): string {
   const found = collections.find((c) => c.key === key)
   return found ? collectionLabel(found) : key

@@ -2,10 +2,12 @@ import 'server-only'
 
 import { and, asc, eq, inArray, sql } from 'drizzle-orm'
 import { collectionKey, withEmptyWords } from '@/content/collections'
+import { collectionPart, SHARED_PART } from '@/lib/site/collection-parts'
 import type { CollectionsDocument, HomeDocument } from '@/lib/site/content'
 import { factValues, withFacts } from '@/lib/site/facts'
 import { homeKey } from '@/lib/site/home'
 import { homeWithDefaults } from '@/lib/site/home-defaults'
+import type { DocumentPart } from '@/lib/site/kept-words'
 import { isProductShown, isStoryShown } from '@/lib/site/shown'
 import type { CollectionKind } from '@/lib/listing'
 import { scopeOf, type ShopState, type Side } from '@/lib/sides'
@@ -246,14 +248,9 @@ export function collectionsChanged(a: CollectionsDocument, b: CollectionsDocumen
   const changed = new Set<string>()
   const keys = new Set([a, b].flatMap((doc) => [...[doc.introductions, doc.search, doc.pictures, doc.sorts].flatMap((part) => Object.keys(part ?? {})), ...doc.lookRows.map((r) => `${r.side}/${r.slug}`)]))
   // Compared by value, never as JSON text: the database keeps an object's keys in its own order.
-  const same = (x: unknown, y: unknown) => changedPaths(x ?? null, y ?? null).length === 0
-  const rowOf = (doc: CollectionsDocument, key: string) => doc.lookRows.find((r) => `${r.side}/${r.slug}` === key) ?? null
-  const partsOf = (doc: CollectionsDocument, key: string) => [doc.introductions[key], doc.search?.[key], doc.pictures?.[key], doc.sorts?.[key], rowOf(doc, key)]
-  for (const key of keys) {
-    const other = partsOf(b, key)
-    if (partsOf(a, key).some((part, index) => !same(part, other[index]))) changed.add(key)
-  }
-  if (!same(a.empty, b.empty) || !same(a.filtersLeftOut ?? [], b.filtersLeftOut ?? [])) changed.add('shared')
+  const same = <P>(part: DocumentPart<CollectionsDocument, P>) => changedPaths(part.of(a), part.of(b)).length === 0
+  for (const key of keys) if (!same(collectionPart(key))) changed.add(key)
+  if (!same(SHARED_PART)) changed.add('shared')
   return changed
 }
 

@@ -316,8 +316,12 @@ product, with the details kept by Preview changes when `?changes=1`, into the sh
 
 **Words not saved** (src/lib/site/kept-words.ts, `KeptWords` in src/ui/admin/DraftBar): every editor with
 drafts keeps what is typed in the browser (localStorage, 14 days, one entry for each screen) until it is
-saved, and offers it back the next time the screen is opened there. A preview may be framed by the site
-itself and by nothing else (next.config.ts), for its Phone width.
+saved, and offers it back the next time the screen is opened there. A screen that edits one part of a
+document others edit too (one collection's words, or what every collection shares) keeps that part
+alone (`collectionPart` and `SHARED_PART`, src/lib/site/collection-parts.ts) and puts it back into the
+document as it is by then, so nothing saved for another collection in the meantime is undone; an
+entry kept as a whole document there is dropped. A preview may be framed by the site itself and by
+nothing else (next.config.ts), for its Phone width.
 
 ## Worked example: the announcement, end to end
 
@@ -806,8 +810,9 @@ The editors are fed by src/server/admin/site/home-editors.ts: `loadHomeEditor(si
 `loadCollectionsSharedEditor()`, `officeCollections()`, `journalBandChoices()`; a value stored
 before a field existed is opened with what the shop shows in its place (`homeWithDefaults`
 in src/lib/site/home-defaults.ts, `collectionsWithDefaults`), so saving it changes nothing on the shop.
-`collectionsChanged(a, b)` says which collections a draft changes (compared by value: the database
-keeps an object's keys in its own order, so never compare stored documents as JSON text).
+`collectionsChanged(a, b)` says which collections a draft changes, part by part
+(src/lib/site/collection-parts.ts; compared by value: the database keeps an object's keys in its own
+order, so never compare stored documents as JSON text).
 Shared pieces: `Part`, `OneSideDisclosure`, `ChalkChoice`, `HeadlinePreview`,
 `JournalPicks` (site/home/parts.tsx); `CropPicker` (src/ui/admin).
 

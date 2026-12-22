@@ -10,7 +10,8 @@ import { linkTo } from './office'
  * with chosen products; Shop by category, the featured fabric and the journal as the owner words them;
  * a journal
  * story published in the office leading the home page's journal band at once; a collection's
- * introduction and its shop-the-look row changed and followed by /men/denim-shirts; no gifting
+ * introduction and its shop-the-look row changed and followed by /men/denim-shirts; the unsaved words
+ * of one collection restored without undoing what was published for another; no gifting
  * band on the home page and no gifts in its editor (STITCHFORD.md §8); an assistant reads the editors
  * but cannot change them. Every test puts back what it changed through
  * the office (the "Starting content" version restored and published), so the shop's cache follows
@@ -552,6 +553,48 @@ test('a collection’s introduction and shop-the-look row: changed, previewed an
   await check.goto('/men/denim-shirts')
   await expect(check.getByRole('heading', { name: 'Denim and chambray', exact: true }).first()).toBeVisible()
   await check.close()
+})
+
+test('unsaved words of one collection restored alone: what was published for another collection since then stays', async ({ page, browser }) => {
+  const published = async () => (await db<{ value: { introductions: Record<string, string> } }[]>`select published as value from site_documents where key = 'collections'`)[0]!.value
+  const intro = page.getByRole('textbox', { name: /^Introduction/ })
+  const offer = page.getByText('You have unsaved changes on this screen.')
+  const denim = 'Denim shirts, with words typed and left without saving.'
+  const linen = 'Linen shirts, with words published while those of the denim shirts waited.'
+  await keepOfficeOffShop(page)
+  // The browser's own question before the screen is left.
+  page.on('dialog', (dialog) => void dialog.accept())
+  try {
+    await signIn(page, 'manager', '/admin/site/collections/men/denim-shirts')
+    await intro.fill(denim)
+    await expect(page.getByText(/^Unsaved changes\./)).toBeVisible()
+
+    await page.goto('/admin/site/collections/men/linen-shirts')
+    await intro.fill(linen)
+    await expect(offer).toHaveCount(0)
+    await page.getByRole('button', { name: 'Publish', exact: true }).click()
+    await expect(toast(page, 'Collections published.')).toBeVisible()
+
+    await page.goto('/admin/site/collections/men/denim-shirts')
+    await expect(offer).toBeVisible()
+    await expect(page.getByText(/The collections have been saved again since, so check your changes before you save\.$/)).toBeVisible()
+    await page.getByRole('button', { name: 'Restore changes' }).click()
+    await expect(intro).toHaveValue(denim)
+    await page.getByRole('button', { name: 'Publish', exact: true }).click()
+    await expect(toast(page, 'Collections published.')).toBeVisible()
+    expect((await published()).introductions).toMatchObject({ 'men/denim-shirts': denim, 'men/linen-shirts': linen })
+
+    // Words kept as this screen kept them before, with every collection's in them, are dropped.
+    const before = JSON.stringify({ value: { ...(await published()), introductions: {} }, version: 1, at: new Date().toISOString() })
+    await page.goto('/admin/site/collections/men/linen-shirts')
+    await page.evaluate((entry) => localStorage.setItem('office-words:collection-men-linen-shirts', entry), before)
+    await page.reload()
+    await expect.poll(() => page.evaluate(() => localStorage.getItem('office-words:collection-men-linen-shirts'))).toBeNull()
+    await expect(offer).toHaveCount(0)
+    await expect(intro).toHaveValue(linen)
+  } finally {
+    await restoreStarting(browser, '/admin/site/collections/men/denim-shirts')
+  }
 })
 
 test('no gifting band: the home page shows none, and its editors offer no gifts or gifting band (STITCHFORD.md §8)', async ({ page }) => {

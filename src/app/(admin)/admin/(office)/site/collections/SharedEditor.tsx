@@ -3,6 +3,7 @@
 import { useId, useMemo, useState, type FormEvent } from 'react'
 import { discardDocumentDraftAction, restoreDocumentAction, saveDocumentAction, unscheduleDocumentAction } from '@/app/actions/admin/site/documents'
 import { emptySentence, withEmptyWords, type EmptySentence } from '@/content/collections'
+import { SHARED_PART } from '@/lib/site/collection-parts'
 import { collectionsDocumentSchema, type CollectionsDocument } from '@/lib/site/content'
 import { checkCopy } from '@/lib/site/copy-checks'
 import { collectionsFields } from '@/lib/site/copy-fields'
@@ -24,7 +25,7 @@ import { TextInput } from '@/ui/TextInput'
 import { toast } from '@/ui/Toast'
 import { Part } from '../home/parts'
 import { useShiftingErrors } from '../pages/editor-parts'
-import { FILTER_NAMES, problemsElsewhere } from './labels'
+import { COLLECTIONS_SAVED_AGAIN, FILTER_NAMES, problemsElsewhere } from './labels'
 import styles from '../home/editor.module.css'
 
 const KEY = 'collections'
@@ -146,7 +147,7 @@ export function SharedEditor(props: SharedEditorProps) {
 
   return (
     <>
-      {readOnly ? null : <KeptWords id="collections-shared" doc={doc} />}
+      {readOnly ? null : <KeptWords id="collections-shared" doc={doc} part={SHARED_PART} savedAgain={COLLECTIONS_SAVED_AGAIN} />}
       <form id={FORM} onSubmit={onSubmit} noValidate className={styles.form}>
         <input type="hidden" name="key" value={KEY} />
         <input type="hidden" name="version" value={doc.version} />
