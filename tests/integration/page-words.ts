@@ -4,6 +4,8 @@ import { isValidElement, type ReactNode } from 'react'
 interface Said {
   title?: string
   intro?: ReactNode
+  /** Whether the customer is told of it, in a sentence (ReceiveReturnDialog). */
+  told?: string
   /** A dialog's fields. */
   fields?: readonly { label: string; hint?: string }[]
   /** A list of facts (KeyValue). */
@@ -25,6 +27,7 @@ export function wordsOf(node: ReactNode): string {
   const lines = [
     props.title,
     wordsOf(props.intro),
+    props.told,
     ...(props.fields ?? []).flatMap((f) => [f.label, f.hint]),
     ...(props.items ?? []).flatMap((i) => [i.label, wordsOf(i.value), wordsOf(i.hint)]),
     wordsOf(props.children),

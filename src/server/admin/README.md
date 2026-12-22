@@ -414,7 +414,9 @@ Track an order read the order at request time and show the new state on their ne
   (`customerReach`, src/server/customer-reach.ts: an order taken without an email address while nothing
   is sent to mobile numbers), "This order has no email address. Please tell the customer by phone.", with
   what to give them there: the tracking number, the delivery code. A sentence written by hand would let
-  staff believe that a customer has been told of a cancellation or a new date when nobody has.
+  staff believe that a customer has been told of a cancellation or a new date when nobody has. A return
+  and a refund do the same with `returnReach`, `returnToldAfter` and `tellByPhone`, as their messages go
+  by email and SMS, never on WhatsApp.
 - **Items before dispatch** (src/lib/order-changes.ts): the items that stay keep the share of the
   discount they were given and the fees stay as charged, so what leaves is refunded at what was
   paid for it. These steps end with the first dispatch (`shipments` has a row); after it, an order is

@@ -4,9 +4,11 @@ import { notFound } from 'next/navigation'
 import { Suspense } from 'react'
 import { formatWeekdayDate } from '@/lib/dates'
 import { returnAddress } from '@/lib/site/parcels'
+import { customerTold } from '@/lib/updates'
 import { can } from '@/server/admin/permissions'
 import { getBookable } from '@/server/admin/return-changes'
 import { requireStaff } from '@/server/admin/session'
+import { returnReach } from '@/server/customer-reach'
 import { getSettings } from '@/server/site'
 import { PageHeader } from '@/ui/admin/PageHeader'
 import { Notice } from '@/ui/Notice'
@@ -74,6 +76,7 @@ async function BookReturn({ params }: { params: Params }) {
             exchangeOnly: l.exchangeOnly,
             sizes: l.sizes,
           }))}
+          told={customerTold(returnReach(found.order, settings), [], ['the return number'])}
           reasons={found.reasons}
           terms={found.terms}
           firstPickup={found.firstPickup}

@@ -64,10 +64,12 @@ export interface BookReturnFormProps {
   replaces: string | null
   /** Where the customer sends the parcel, to tell them on the telephone. */
   returnTo: string
+  /** Whether a message reaches the customer, in a sentence. */
+  told: string
 }
 
 /** The items, why each comes back and what is given for it, then how the parcel reaches us. */
-export function BookReturnForm({ number, lines, reasons, terms, pickupDates, firstPickup, closedOn, mayExcept, customer, hasAddress, replaces, returnTo }: BookReturnFormProps) {
+export function BookReturnForm({ number, lines, reasons, terms, pickupDates, firstPickup, closedOn, mayExcept, customer, hasAddress, replaces, returnTo, told }: BookReturnFormProps) {
   const id = useId()
   const router = useRouter()
   const [chosen, setChosen] = useState<Record<number, Chosen>>({})
@@ -246,7 +248,7 @@ export function BookReturnForm({ number, lines, reasons, terms, pickupDates, fir
         <Button type="submit" loading={form.pending} loadingLabel="Booking return">
           Book return
         </Button>
-        <p className={styles.note}>A message is queued for the customer.</p>
+        <p className={styles.note}>{told}</p>
       </div>
     </OfficeForm>
   )

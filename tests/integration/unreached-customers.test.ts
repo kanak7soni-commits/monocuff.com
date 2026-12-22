@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { execSync } from 'node:child_process'
 import { eq } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { istDateValue } from '@/lib/admin-orders'
 
 /*
  * An order no message can reach: taken by phone without an email address, while the shop sends emails and
@@ -18,7 +19,7 @@ async function shopWithEmails() {
   vi.stubEnv('MESSAGE_PROVIDER', 'resend')
   vi.stubEnv('RESEND_API_KEY', 're_test_key')
   vi.stubEnv('RESEND_API_URL', 'http://127.0.0.1:9')
-  const [setup, office, { wordsOf }, { db }, schema, { createOrder }, changes, parcels, orders, together, items, parts, steps, account, words, { listOrdersForUser }, { trackOrder }, { deliveryCodeWords }] = await Promise.all([
+  const [setup, office, { wordsOf }, { db }, schema, { createOrder }, changes, parcels, orders, together, items, parts, steps, account, words, { listOrdersForUser }, { trackOrder }, { deliveryCodeWords }, returnSteps, returnChanges, returnParts, site] = await Promise.all([
     import('./setup'),
     import('./office-orders'),
     import('./page-words'),
@@ -37,8 +38,12 @@ async function shopWithEmails() {
     import('@/server/orders'),
     import('@/server/track'),
     import('@/ui/ParcelWords'),
+    import('@/server/admin/returns'),
+    import('@/server/admin/return-changes'),
+    import('@/app/(admin)/admin/(office)/returns/[number]/parts'),
+    import('@/server/site'),
   ])
-  return { ...setup, office, wordsOf, db, schema, createOrder, ...changes, ...parcels, ...orders, ...together, ...items, ...parts, ...steps, ...account, ...words, listOrdersForUser, trackOrder, deliveryCodeWords }
+  return { ...setup, office, wordsOf, db, schema, createOrder, ...changes, ...parcels, ...orders, ...together, ...items, ...parts, ...steps, ...account, ...words, listOrdersForUser, trackOrder, deliveryCodeWords, returns: { ...returnSteps, ...returnChanges, ...returnParts }, site }
 }
 
 let shop: Awaited<ReturnType<typeof shopWithEmails>>
@@ -100,6 +105,26 @@ async function page(number: string): Promise<string> {
   const itemSteps = detail.lines.map(async (line) => ItemSteps({ ...props, line, sizes: await otherSizes(items.get(line.variantId!)!), reach }))
   const parts = [OrderActions(props), DeliverySteps(props), ...itemSteps, DeliverySection(props), PaymentSection(props), CustomerSection(props)]
   return (await Promise.all(parts)).map(wordsOf).join('')
+}
+
+/** A return's steps as a manager reads them, with their dialogs. */
+async function returnPage(number: string): Promise<string> {
+  const { returns: { getReturnDetail, ReturnActions, PickupActions }, site, wordsOf } = shop
+  const [detail, settings, messages] = [(await getReturnDetail(number))!, await site.getSettings(), await site.getMessageSettings()]
+  const props = { detail, settings, now: new Date() }
+  return [ReturnActions({ ...props, role: 'manager', messages }), PickupActions(props)].map(wordsOf).join('')
+}
+
+/** An order taken by phone, of three of a shirt in size M, delivered. */
+async function deliveredByPhone(email = '') {
+  const { office, db, schema, markDelivered } = shop
+  const [m, l] = [await office.variant('the-poplin-shirt', 'White', 'M'), await office.variant('the-poplin-shirt', 'White', 'L')]
+  await office.setStock(l.id, 20)
+  const { number, order } = await byPhone([{ variantId: m.id, quantity: 3 }], email)
+  await office.packAndShip(number, office.nextAwb())
+  expect(await markDelivered(await office.actor('assistant'), { number })).toMatchObject({ ok: true })
+  const [line] = await db.select().from(schema.orderLines).where(eq(schema.orderLines.orderId, order.id))
+  return { number, item: { orderLineId: line!.id, quantity: 1, reason: 'Too big' } }
 }
 
 describe('an order without an email address, while only emails are sent', () => {
@@ -211,6 +236,60 @@ describe('an order without an email address, while only emails are sent', () => 
     expect(await code(other.number)).toContain('We will also send it by email on the day of delivery.')
   })
 
+  it('has its returns told by phone, from the booking to the refund', async () => {
+    const { office, returns: { bookReturn, cancelReturn, changePickup, changeReturnItem, customerSends, getBookable, getReturnDetail, markPickedUp, markReceived, refundReturn, sendBackRefused, sendNewSize } } = shop
+    const [manager, neha] = [await office.actor('manager'), await office.actor('assistant')]
+    const { number, item } = await deliveredByPhone()
+    const give = (what: string) => `This order has no email address. Please give the customer ${what} by phone.`
+    const { firstPickup, pickupDates } = (await getBookable(number))!
+    const book = async (over: Record<string, unknown>) => {
+      const booked = await bookReturn(neha, { number, lines: [{ ...item, outcome: 'refund' }], sentBy: 'pickup', pickupDate: firstPickup, ...over })
+      if (!booked.ok) throw new Error(booked.message)
+      return { rt: booked.returnNumber!, message: booked.message!, line: (await getReturnDetail(booked.returnNumber!))!.lines[0]!.id }
+    }
+
+    // Collected at the door, and refunded.
+    const { rt, message, line } = await book({})
+    expect(message).toBe(`Return ${rt} booked. ${give('the return number and the pickup date')}`)
+    const first = await returnPage(rt)
+    expect(first).toContain(`The pickup is cancelled. ${BY_PHONE} A new return can be requested within the return window.`)
+    expect(first).toContain('This order has no email address. If the day or the address changes, please tell the customer by phone.')
+    expect(first).toContain(`There is no pickup. ${give('the address for the parcel')}`)
+    expect(first).not.toMatch(PROMISED)
+    expect(await changeReturnItem(neha, { number: rt, lineId: line, outcome: 'L' })).toEqual({ ok: true, message: `Item changed to an exchange for size L. ${BY_PHONE}` })
+    expect(await changeReturnItem(neha, { number: rt, lineId: line, outcome: 'refund' })).toEqual({ ok: true, message: `Item changed to a refund. ${BY_PHONE}` })
+    expect(await customerSends(neha, { number: rt })).toEqual({ ok: true, message: `Saved. ${give('the address for the parcel')}` })
+    const { landmark, stateCode: _code, stateName: _name, ...address } = (await getReturnDetail(rt))!.ret.pickupAddress
+    expect(await changePickup(neha, { number: rt, ...address, landmark: landmark ?? '', pickupDate: pickupDates[1] })).toEqual({ ok: true, message: `Pickup saved. ${BY_PHONE}` })
+    expect(await markPickedUp(neha, { number: rt })).toEqual({ ok: true, message: `Return ${rt} marked as picked up. ${BY_PHONE}` })
+    // Mark as received.
+    expect(await returnPage(rt)).toContain(BY_PHONE)
+    expect(await markReceived(neha, { number: rt, lines: [{ id: line, restock: true }] })).toEqual({ ok: true, message: expect.stringMatching(new RegExp(`^Return ${rt} marked as received, 1 item returned to stock\\. ${BY_PHONE} Next, refund ₹[\\d,]+\\.$`)) })
+    const received = await returnPage(rt)
+    expect(received).toContain(`The refund is processed immediately, and the return is marked as refunded. ${BY_PHONE}`)
+    expect(received).not.toMatch(PROMISED)
+    const amount = String((await getReturnDetail(rt))!.ret.refundAmount / 100)
+    expect(await refundReturn(manager, { number: rt, amount, method: 'upi', upiId: 'meera@okaxis', reference: 'UTR445566' })).toMatchObject({ ok: true, message: expect.stringMatching(new RegExp(`refunded on order ${number}\\. ${BY_PHONE}$`)) })
+
+    // Sent by the customer's own courier: one item in another size, then one that is not accepted.
+    const exchange = await book({ lines: [{ ...item, outcome: 'L' }], sentBy: 'customer', carrier: 'India Post' })
+    expect(exchange.message).toBe(`Return ${exchange.rt} booked. ${give('the return number')}`)
+    expect(await markReceived(neha, { number: exchange.rt, lines: [{ id: exchange.line, restock: true }] })).toMatchObject({ ok: true })
+    expect(await returnPage(exchange.rt)).toContain(`The stock is deducted. ${give('the tracking details')}`)
+    const parcel = () => ({ carrier: 'Delhivery', awb: office.nextAwb() })
+    expect(await sendNewSize(neha, { number: exchange.rt, ...parcel(), sentOn: istDateValue(new Date()) })).toEqual({ ok: true, message: `New size dispatched with Delhivery. ${give('the tracking details')}` })
+    const worn = await book({ sentBy: 'customer' })
+    expect(worn.message).toBe(`Return ${worn.rt} booked. ${give('the return number and the address for the parcel')}`)
+    expect(await markReceived(neha, { number: worn.rt, lines: [{ id: worn.line, accepted: false, refusal: 'The collar is marked', restock: false }] })).toMatchObject({ ok: true, message: expect.stringContaining(BY_PHONE) })
+    expect(await returnPage(worn.rt)).not.toMatch(PROMISED)
+    expect(await sendBackRefused(neha, { number: worn.rt, ...parcel() })).toEqual({ ok: true, message: `Items sent back with Delhivery. ${give('the tracking details')}` })
+
+    // Cancelled before the courier came.
+    const other = await deliveredByPhone()
+    const called = await bookReturn(neha, { number: other.number, lines: [{ ...other.item, outcome: 'refund' }], sentBy: 'pickup', pickupDate: firstPickup })
+    expect(await cancelReturn(manager, { number: (called as { returnNumber: string }).returnNumber, reason: 'customer' })).toEqual({ ok: true, message: expect.stringMatching(new RegExp(`and its pickup cancelled\\. ${BY_PHONE}$`)) })
+  })
+
   it('sold and handed over at a stall has its invoice printed', async () => {
     const m = await shop.office.variant('the-poplin-shirt', 'White', 'M')
     const { number, message } = await byPhone([{ variantId: m.id, quantity: 1 }], '', { source: 'stall', handedOver: true, address: {} })
@@ -234,6 +313,23 @@ describe('an order with an email address, while only emails are sent', () => {
     expect(await page(number)).toContain('In the customer’s dispatch message, for the courier to verify on delivery.')
     expect(await addTrackingEvent(neha, { number, kind: 'out_for_delivery' })).toMatchObject({ ok: true, message: expect.stringContaining(' A message is queued for the customer, with the delivery code.') })
     expect(await page(number)).not.toContain('no email address')
+  })
+
+  it('has the messages of its return promised, and no more than are sent', async () => {
+    const { office, returns: { bookReturn, getBookable, getReturnDetail, markPickedUp, markReceived, refundReturn } } = shop
+    const { number, item } = await deliveredByPhone(office.contact().email)
+    const neha = await office.actor('assistant')
+    const booked = await bookReturn(neha, { number, lines: [{ ...item, outcome: 'refund' }], sentBy: 'pickup', pickupDate: (await getBookable(number))!.firstPickup })
+    const rt = (booked as { returnNumber: string }).returnNumber
+    expect(booked).toMatchObject({ ok: true, message: `Return ${rt} booked. A message is queued for the customer.` })
+    expect(await returnPage(rt)).toContain('The pickup is cancelled. A message is queued for the customer. A new return can be requested within the return window.')
+    expect(await markPickedUp(neha, { number: rt })).toEqual({ ok: true, message: `Return ${rt} marked as picked up. A message is queued for the customer.` })
+    const { lines: [line] } = (await getReturnDetail(rt))!
+    expect(await markReceived(neha, { number: rt, lines: [{ id: line!.id, restock: true }] })).toEqual({ ok: true, message: expect.stringMatching(/returned to stock\. Next, refund ₹[\d,]+\.$/) })
+    expect(await returnPage(rt)).toContain('A message is queued for the customer, with the amount, where it will be paid and when to expect it.')
+    const amount = String((await getReturnDetail(rt))!.ret.refundAmount / 100)
+    expect(await refundReturn(await office.actor('manager'), { number: rt, amount, method: 'upi', upiId: 'meera@okaxis', reference: 'UTR445577' })).toMatchObject({ ok: true, message: expect.stringMatching(new RegExp(`refunded on order ${number}\\.$`)) })
+    expect(await returnPage(rt)).not.toContain('no email address')
   })
 
   it('names in them only where its updates go: a corrected mobile number is the one for delivery', async () => {

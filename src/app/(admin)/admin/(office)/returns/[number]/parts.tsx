@@ -32,10 +32,12 @@ import { formatINR } from '@/lib/money'
 import { accountInFull, feesInWords, maskedAccount } from '@/lib/refunds'
 import { isMessageOn, type MessageSettings } from '@/lib/site/messages'
 import type { SiteSettings } from '@/lib/site/settings'
+import { customerTold, isReached, type Reach } from '@/lib/updates'
 import { can, type StaffRole } from '@/server/admin/permissions'
 import { pickupSeen } from '@/server/admin/return-changes'
 import { accountMark, type ReturnDetail } from '@/server/admin/returns'
 import { formatMobile } from '@/server/auth'
+import { returnReach } from '@/server/customer-reach'
 import { staffPickupDates } from '@/server/returns'
 import { ActionButton } from '@/ui/admin/ActionButton'
 import { ConfirmDialog, type ConfirmField } from '@/ui/admin/ConfirmDialog'
@@ -56,9 +58,17 @@ function parcelFields(settings: SiteSettings): ConfirmField[] {
   ]
 }
 
+/** Whether the customer is told once the parcel is checked: `on`, whether one that arrives complete is confirmed (Messages, Wording); one that does not always is. */
+function receivedTold(reach: Reach, on: boolean): string {
+  if (on) return customerTold(reach)
+  if (isReached(reach)) return 'A message is queued for the customer only when an item is missing or not accepted.'
+  return 'This order has no email address. If an item is missing or not accepted, please tell the customer by phone.'
+}
+
 /** The return's steps, by its state: the next one as the primary button. */
 export function ReturnActions({ detail, role, settings, messages, now }: { detail: ReturnDetail; role: StaffRole; settings: SiteSettings; messages: MessageSettings; now: Date }) {
   const { ret, order, money, lines } = detail
+  const reach = returnReach(order, settings)
   const facts = { ...ret, lines }
   const step = nextReturnStep(facts)
   const n = ret.number
@@ -97,14 +107,14 @@ export function ReturnActions({ detail, role, settings, messages, now }: { detai
             {exchanges.length && ret.exchangeAt === 'pickup'
               ? ` ${exchanges.map((l) => `Size ${l.exchangeSize}`).join(' and ')}, delivered at pickup, ${exchanges.length === 1 ? 'is' : 'are'} deducted from stock.`
               : ''}
-            {isMessageOn(messages, completes ? 'exchange-completed' : 'return-picked-up') ? ' A message is queued for the customer.' : ''}
+            {isMessageOn(messages, completes ? 'exchange-completed' : 'return-picked-up') ? ` ${customerTold(reach)}` : ''}
           </p>
         </ConfirmDialog>
       ) : null}
       {step === 'receive' ? (
         <ReceiveReturnDialog
           number={n}
-          told={isMessageOn(messages, ret.refundAmount > 0 ? 'return-received' : 'exchange-received')}
+          told={receivedTold(reach, isMessageOn(messages, ret.refundAmount > 0 ? 'return-received' : 'exchange-received'))}
           action={markReceivedAction}
           lines={lines.map((l) => ({
             id: l.id,
@@ -131,7 +141,7 @@ export function ReturnActions({ detail, role, settings, messages, now }: { detai
               .filter((l) => l.accepted !== false)
               .map((l) => `${l.name}, size ${l.exchangeSize}`)
               .join('; ')}
-            . The stock is deducted, and a message with the tracking details is queued for the customer.
+            . The stock is deducted. {customerTold(reach, ['the tracking details'], ['the tracking details'])}
           </p>
         </ConfirmDialog>
       ) : null}
@@ -144,7 +154,7 @@ export function ReturnActions({ detail, role, settings, messages, now }: { detai
               variant={refundFirst}
               {...order.refundsBack}
               cashOnDelivery={order.paymentMethod === 'cod'}
-              intro={`This refund was recorded ${inSentence(formatStamp(waiting.createdAt, now))} and has not been paid. Once it is paid, the return is marked as refunded, and a message is queued for the customer with the amount and when to expect it.`}
+              intro={`This refund was recorded ${inSentence(formatStamp(waiting.createdAt, now))} and has not been paid. Once it is paid, the return is marked as refunded. ${customerTold(reach, ['the amount', 'when to expect it'])}`}
             />
           ) : money.refundable > 0 ? (
             <RefundDialog
@@ -166,7 +176,7 @@ export function ReturnActions({ detail, role, settings, messages, now }: { detai
               }
               paidBy={order.paymentMethod}
               {...order.refundsBack}
-              intro="The refund is processed immediately. The return is marked as refunded, and one message is queued for the customer with the amount, where it will be paid and when to expect it."
+              intro={`The refund is processed immediately, and the return is marked as refunded. ${customerTold(reach, ['the amount', 'where it will be paid', 'when to expect it'])}`}
               forReturn={{
                 fees: feeWords && money.refundable > amount ? { words: feeWords, amount: order.fees.delivery + order.fees.cod, due: fault } : null,
                 courierCharge: ret.courierPaidAt || !reimbursed ? null : courierCharge,
@@ -210,7 +220,9 @@ export function ReturnActions({ detail, role, settings, messages, now }: { detai
             action={sendBackRefusedAction}
             fields={parcelFields(settings)}
           >
-            <p>{notAccepted}. A message with the tracking details is queued for the customer.</p>
+            <p>
+              {notAccepted}. {customerTold(reach, ['the tracking details'], ['the tracking details'])}
+            </p>
           </ConfirmDialog>
           {can(role, 'returns.cancel') ? (
             <ConfirmDialog
@@ -261,7 +273,10 @@ export function ReturnActions({ detail, role, settings, messages, now }: { detai
             { name: 'note', label: 'Note', kind: 'textarea', optional: true, hint: 'Visible to staff only.', maxLength: 500 },
           ]}
         >
-          <p>{ret.sentBy === 'pickup' ? 'The pickup is cancelled and a' : 'A'} message is queued for the customer. They can request a new return within the return window.</p>
+          <p>
+            {ret.sentBy === 'pickup' ? 'The pickup is cancelled. ' : ''}
+            {customerTold(reach)} A new return can be requested within the return window.
+          </p>
         </ConfirmDialog>
       ) : null}
     </>
@@ -272,6 +287,7 @@ export function ReturnActions({ detail, role, settings, messages, now }: { detai
 export function PickupActions({ detail, settings, now }: { detail: ReturnDetail; settings: SiteSettings; now: Date }) {
   const { ret } = detail
   const customer = ret.sentBy === 'customer'
+  const reach = returnReach(detail.order, settings)
   const address = ret.pickupAddress
   const offered = staffPickupDates(settings, now)
   const days = [...new Set([...(ret.pickupDate ? [ret.pickupDate] : []), ...offered.pickupDates])].sort()
@@ -297,7 +313,9 @@ export function PickupActions({ detail, settings, now }: { detail: ReturnDetail;
           { name: 'pin', label: 'PIN code', inputMode: 'numeric', defaultValue: address.pin, maxLength: 6 },
         ]}
       >
-        <p>A message is queued for the customer when the day or the address changes. The courier and AWB are for staff.</p>
+        <p>
+          {isReached(reach) ? 'A message is queued for the customer when the day or the address changes.' : 'This order has no email address. If the day or the address changes, please tell the customer by phone.'} The courier and AWB are for staff.
+        </p>
       </ConfirmDialog>
       <ConfirmDialog
         trigger={{ label: customer ? 'Change parcel details' : 'The customer sends it', variant: 'text' }}
@@ -312,7 +330,7 @@ export function PickupActions({ detail, settings, now }: { detail: ReturnDetail;
         ]}
       >
         <p>
-          {customer ? 'A message is queued for the customer to confirm the details.' : 'There is no pickup. A message is queued for the customer with the address to send the parcel to, or to confirm the courier if it has been sent.'}
+          {customer ? customerTold(reach) : `There is no pickup. ${isReached(reach) ? 'A message is queued for the customer, with the address for the parcel, or to confirm the courier if it has been sent.' : customerTold(reach, [], ['the address for the parcel'])}`}
           {detail.lines.some((l) => l.exchangeSize) && !customer ? ' The new size is sent once the parcel has been received.' : ''}
         </p>
       </ConfirmDialog>

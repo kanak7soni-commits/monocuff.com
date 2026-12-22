@@ -227,11 +227,11 @@ export async function sendReturnPickedUp(input: ByEmailAndSms & say.PickedUp, vi
 /**
  * The return has been received. When everything is as it should be, the refund follows the check.
  * When fewer items came than were booked, or some are not accepted, the message says which and why,
- * and that they are sent back.
+ * and that they are sent back. Answers whether this message is sent.
  */
-export async function sendReturnReceived(input: ByEmailAndSms & say.Received, via: MessageWriter = db) {
+export async function sendReturnReceived(input: ByEmailAndSms & say.Received, via: MessageWriter = db): Promise<boolean> {
   const s = await getSettings()
-  await write(s, say.returnReceived(s, input), input, via)
+  return write(s, say.returnReceived(s, input), input, via)
 }
 
 /** The outcome of one item changed by staff: a refund instead of an exchange, or another size. */

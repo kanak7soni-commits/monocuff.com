@@ -10,7 +10,7 @@ import { arrivalDate, arrivalLabel } from '@/lib/order-summary'
 import { dispatchScan } from '@/lib/parcels'
 import { whenPhrase } from '@/lib/site/versions'
 import { customerTold, isReached } from '@/lib/updates'
-import { customerReach } from '../customer-reach'
+import { customerReach, returnReach } from '../customer-reach'
 import { db, type Tx } from '../db/client'
 import { orders, staff, staffActions, users, type TrackingEvent } from '../db/schema'
 import type { OrderRecipient } from '../messages'
@@ -20,8 +20,8 @@ import type { Actor } from './refunds'
 import { refusalFor } from './session'
 
 /*
- * What every step of an order shares (orders.ts, order-parcels.ts, order-changes.ts, new-order.ts,
- * courier-money.ts): the permission check, the lock, who the customer's message goes to and what the
+ * What every step of an order or a return shares (orders.ts, order-parcels.ts, order-changes.ts, new-order.ts,
+ * courier-money.ts, returns.ts, return-changes.ts): the permission check, the lock, who the customer's message goes to and what the
  * office answers of it, and the dates staff type.
  */
 
@@ -111,6 +111,17 @@ export async function recipientOf(order: OrderRow, tx: Tx | typeof db = db): Pro
 /** The end of a step's answer: its message is queued, or none can reach this customer and staff are to tell them by phone (`customerTold`, src/lib/updates.ts). */
 export async function toldAfter(to: OrderRecipient, message?: readonly string[], byPhone?: readonly string[]): Promise<string> {
   return customerTold(customerReach(to, await getSettings()), message, byPhone)
+}
+
+/** The same after a step of a return, whose messages go by email and SMS, never on WhatsApp. */
+export async function returnToldAfter(order: Pick<OrderRow, 'email'>, message?: readonly string[], byPhone?: readonly string[]): Promise<string> {
+  return customerTold(returnReach(order, await getSettings()), message, byPhone)
+}
+
+/** For a step of a return, or a refund, whose answer does not speak of its message: what staff are to do when none can reach the customer, after a space. */
+export async function tellByPhone(order: Pick<OrderRow, 'email'>): Promise<string> {
+  const reach = returnReach(order, await getSettings())
+  return isReached(reach) ? '' : ` ${customerTold(reach)}`
 }
 
 /** The same after a step whose message staff may leave out (`tell`): blank for one left out, unless none could reach the customer anyway. */

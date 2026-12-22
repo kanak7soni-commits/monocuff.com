@@ -49,6 +49,7 @@ import { getSettings } from '../site'
 import { recordAction } from './audit'
 import { checkDestination } from './order-address'
 import { can } from './permissions'
+import { returnToldAfter } from './order-step'
 import type { Actor } from './refunds'
 import { allExchanged, denied, linesOf, lockReturn, recount, refundsPaid, refundsTo, returnIs, returnNumber, takeNewSizes } from './returns'
 import { transact } from './tx'
@@ -64,6 +65,11 @@ import { transact } from './tx'
 type ReturnRow = typeof returns.$inferSelect
 
 const NOT_FOUND = 'This return could not be found. Please reload the page.'
+
+/** What staff give by phone to a customer no message can reach. */
+const TRACKING = 'the tracking details'
+const PARCEL_ADDRESS = 'the address for the parcel'
+
 const check = (fieldErrors: Record<string, string>): AdminResult => ({ ok: false, message: 'Please check the details.', fieldErrors })
 
 /** Who the return's messages go to, and whether the customer reads "return" or "exchange". */
@@ -133,6 +139,8 @@ export interface BookableReturn {
     number: string
     customer: string
     city: string
+    /** Blank for an order taken without one. */
+    email: string
     /** False for an order handed over at a stall: a pickup or a new size needs an address first. */
     hasAddress: boolean
     /** For a replacement, sent free of charge: the order it was sent for, on which any refund is issued. */
@@ -186,7 +194,7 @@ export async function getBookable(number: string, now = new Date()): Promise<Boo
     }),
   )
   return {
-    order: { number: order.number, customer: order.shippingAddress.fullName, city: order.shippingAddress.city, hasAddress: hasAddress(order), replaces: found.replaces },
+    order: { number: order.number, customer: order.shippingAddress.fullName, city: order.shippingAddress.city, email: order.email, hasAddress: hasAddress(order), replaces: found.replaces },
     deliveredOn: found.delivered,
     closesOn: found.closesOn,
     open: found.closesOn > now,
@@ -323,7 +331,8 @@ export async function bookReturn(actor: Actor, raw: unknown, now = new Date()): 
       },
       tx,
     )
-    return { ok: true, returnNumber: number, message: `Return ${number} booked. A message to the customer has been queued.` }
+    const byPhone = ['the return number', ...(input.sentBy === 'pickup' ? ['the pickup date'] : input.carrier ? [] : [PARCEL_ADDRESS])]
+    return { ok: true, returnNumber: number, message: `Return ${number} booked. ${await returnToldAfter(order, [], byPhone)}` }
   })
 }
 
@@ -386,7 +395,7 @@ export async function changeReturnItem(actor: Actor, raw: unknown): Promise<Admi
       },
       tx,
     )
-    return { ok: true, message: `Item changed to ${size ? `an exchange for size ${size}` : 'a refund'}. A message to the customer has been queued.` }
+    return { ok: true, message: `Item changed to ${size ? `an exchange for size ${size}` : 'a refund'}. ${await returnToldAfter(order)}` }
   })
 }
 
@@ -484,7 +493,7 @@ export async function changePickup(actor: Actor, raw: unknown, now = new Date())
       const place = [address.fullName, address.line1, address.line2, `${address.city} ${address.pin}`].join(', ')
       await sendPickupChanged(recipient(ret, order, await linesOf(tx, ret.id)), { pickup: dayWords(input.pickupDate), address: place, booked: ret.sentBy === 'customer' }, tx)
     }
-    return { ok: true, message: `Pickup saved.${told ? ' A message to the customer has been queued.' : ''}` }
+    return { ok: true, message: `Pickup saved.${told ? ` ${await returnToldAfter(order)}` : ''}` }
   })
 }
 
@@ -516,7 +525,7 @@ export async function customerSends(actor: Actor, raw: unknown): Promise<AdminRe
     const lines = await linesOf(tx, ret.id)
     const courierCharge = courierChargeOf(order.returnCourierCap, lines.map(({ line }) => line), policies)
     await sendCustomerSends(recipient(ret, order, lines), { parcel: carrier ? { carrier, awb } : null, courierCharge }, tx)
-    return { ok: true, message: 'Saved. A message to the customer has been queued.' }
+    return { ok: true, message: `Saved. ${await returnToldAfter(order, [], carrier ? [] : [PARCEL_ADDRESS])}` }
   })
 }
 
@@ -557,7 +566,7 @@ export async function sendNewSize(actor: Actor, raw: unknown, now = new Date()):
     await tx.update(returns).set({ ...sent, ...(done ? { status: 'exchanged' as const } : {}) }).where(eq(returns.id, ret.id))
     await recordAction(tx, actor, 'return.new_size_sent', 'return', ret.number, { order: order.number, sizes, carrier: input.carrier, awb })
     await sendReturnParcel(recipient(ret, order, lines), { what: 'new-size', sizes, parcel: { ...parcelCourier({ carrier: input.carrier, awb }, delivery), carrier: input.carrier } }, tx)
-    return { ok: true, message: `New size dispatched with ${courierInSentence(input.carrier)}. A message to the customer has been queued with the tracking details.` }
+    return { ok: true, message: `New size dispatched with ${courierInSentence(input.carrier)}. ${await returnToldAfter(order, [TRACKING], [TRACKING])}` }
   })
 }
 
@@ -593,7 +602,7 @@ export async function sendBackRefused(actor: Actor, raw: unknown, now = new Date
     await recordAction(tx, actor, 'return.sent_back', 'return', ret.number, { order: order.number, carrier: input.carrier, awb })
     const items = piecesInSentence(lines.filter(({ line }) => line.accepted === false).map(({ ordered }) => ordered.name))
     await sendReturnParcel(recipient(ret, order, lines), { what: 'sent-back', items, parcel: { ...parcelCourier({ carrier: input.carrier, awb }, delivery), carrier: input.carrier } }, tx)
-    return { ok: true, message: `Items sent back with ${courierInSentence(input.carrier)}. A message to the customer has been queued with the tracking details.` }
+    return { ok: true, message: `Items sent back with ${courierInSentence(input.carrier)}. ${await returnToldAfter(order, [TRACKING], [TRACKING])}` }
   })
 }
 

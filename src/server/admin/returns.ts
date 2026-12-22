@@ -40,7 +40,7 @@ import { deliveredOn, paidForReturned, parcelToSend, returnWindowOf } from '../r
 import { getSettings } from '../site'
 import { moveStock, restockReturned } from '../stock-movements'
 import { listActions, recordAction, type AuditEntry } from './audit'
-import { fieldProblem } from './order-step'
+import { fieldProblem, returnToldAfter, tellByPhone } from './order-step'
 import { can, type Permission } from './permissions'
 import { amountField, listRefunds, paymentRefundDue, paymentTook, recordAndPay, referenceField, refundRouteFields, refundsBack, type Actor, type RefundView } from './refunds'
 import { refusalFor } from './session'
@@ -610,7 +610,7 @@ export async function markPickedUp(actor: Actor, raw: unknown, now = new Date())
     )
     return {
       ok: true,
-      message: `Return ${ret.number} marked as picked up.${handed.length ? ` ${countLabel(handed.length, 'exchange item')} deducted from stock.` : ''}${told ? ' A message to the customer has been queued.' : ''}`,
+      message: `Return ${ret.number} marked as picked up.${handed.length ? ` ${countLabel(handed.length, 'exchange item')} deducted from stock.` : ''}${told ? ` ${await returnToldAfter(order)}` : ''}`,
     }
   })
 }
@@ -736,7 +736,7 @@ export async function markReceived(actor: Actor, raw: unknown, now = new Date())
     })
     const current = await linesOf(tx, ret.id)
     const facts = { ...after, lines: current.map(({ line }) => line) }
-    await sendReturnReceived(
+    const told = await sendReturnReceived(
       {
         email: order.email,
         mobile: order.mobile,
@@ -753,7 +753,7 @@ export async function markReceived(actor: Actor, raw: unknown, now = new Date())
     if (after.refundAmount > 0) await noticeRefundDue({ amount: after.refundAmount, orderNumber: order.number, returnNumber: ret.number, why: `Return ${ret.number} has been received.` }, tx)
     return {
       ok: true,
-      message: `Return ${ret.number} marked as received, ${pieces ? `${countLabel(pieces, 'item')} returned to stock` : 'no items returned to stock'}.${NEXT[nextReturnStep(facts) ?? 'exchange']?.(after.refundAmount) ?? ''}`,
+      message: `Return ${ret.number} marked as received, ${pieces ? `${countLabel(pieces, 'item')} returned to stock` : 'no items returned to stock'}.${told ? await tellByPhone(order) : ''}${NEXT[nextReturnStep(facts) ?? 'exchange']?.(after.refundAmount) ?? ''}`,
     }
   })
 }
@@ -1022,6 +1022,6 @@ export async function cancelReturn(actor: Actor, raw: unknown, now = new Date())
       },
       tx,
     )
-    return { ok: true, message: `Return ${ret.number}${ret.sentBy === 'pickup' ? ' and its pickup' : ''} cancelled. A message to the customer has been queued.` }
+    return { ok: true, message: `Return ${ret.number}${ret.sentBy === 'pickup' ? ' and its pickup' : ''} cancelled. ${await returnToldAfter(order)}` }
   })
 }

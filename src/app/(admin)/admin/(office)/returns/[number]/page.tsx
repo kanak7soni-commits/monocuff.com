@@ -17,6 +17,7 @@ import { maskedAccount, refundRouteForStaff, refundSpeed, refundWindow } from '@
 import { courierChargePhrase, itemChoices, sentenceCase } from '@/lib/return-terms'
 import { addressee, parcelAddress } from '@/lib/site/parcels'
 import { offersWhatsapp } from '@/lib/site/settings'
+import { customerTold } from '@/lib/updates'
 import { whatsappChat } from '@/lib/whatsapp'
 import { messagesAbout } from '@/server/admin/messages'
 import { can } from '@/server/admin/permissions'
@@ -24,6 +25,7 @@ import { canChangeItem, sizesInStock } from '@/server/admin/return-changes'
 import { getReturnDetail, type ReturnLineView } from '@/server/admin/returns'
 import { requireStaff } from '@/server/admin/session'
 import { formatMobile } from '@/server/auth'
+import { returnReach } from '@/server/customer-reach'
 import { getMessageSettings, getSettings } from '@/server/site'
 import { AdminSection } from '@/ui/admin/AdminSection'
 import { ConfirmDialog } from '@/ui/admin/ConfirmDialog'
@@ -262,7 +264,7 @@ async function ReturnOffice({ params }: { params: Params }) {
                               fields={[{ name: 'outcome', label: 'Outcome', kind: 'select', options: changes.get(l.id)! }]}
                             >
                               <p>
-                                {lineTitle(l)}. A message is queued for the customer.
+                                {lineTitle(l)}. {customerTold(returnReach(order, settings))}
                                 {ret.status === 'refunded' ? ' The refund already paid stays as it is. If this item is changed to a refund, only its own amount is still due.' : ''}
                               </p>
                             </ConfirmDialog>

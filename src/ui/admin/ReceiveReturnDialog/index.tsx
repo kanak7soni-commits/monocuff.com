@@ -26,8 +26,8 @@ export interface ReceiveLine {
 export interface ReceiveReturnDialogProps {
   number: string
   lines: readonly ReceiveLine[]
-  /** Whether a return that arrives complete is confirmed to the customer (Messages, Wording); one that does not always is. */
-  told?: boolean
+  /** Whether the customer is told of it, in a sentence ("A message is queued for the customer."). */
+  told: string
   action: ConfirmAction
   trigger?: { label: string; variant?: 'primary' | 'secondary' | 'text' }
 }
@@ -38,7 +38,7 @@ export interface ReceiveReturnDialogProps {
  * customer reads, and a note of its condition. The form sends `lines` ("12,13") and, for each,
  * `received-12`, `restock-12`, `refused-12`, `refusal-12` and `note-12`.
  */
-export function ReceiveReturnDialog({ number, lines, told = true, action, trigger = { label: 'Mark as received', variant: 'primary' } }: ReceiveReturnDialogProps) {
+export function ReceiveReturnDialog({ number, lines, told, action, trigger = { label: 'Mark as received', variant: 'primary' } }: ReceiveReturnDialogProps) {
   const names = lines.flatMap((l) => [`received-${l.id}`, `restock-${l.id}`, `refused-${l.id}`, `refusal-${l.id}`, `note-${l.id}`])
   return (
     <FormDialog
@@ -49,7 +49,7 @@ export function ReceiveReturnDialog({ number, lines, told = true, action, trigge
       hidden={{ number, lines: lines.map((l) => l.id).join(',') }}
       action={action}
       fieldNames={names}
-      intro={<p>Check each item before you save. Only the items accepted are refunded or exchanged. {told ? 'A message is queued for the customer to confirm the return.' : 'A message is queued for the customer only when an item is missing or not accepted.'}</p>}
+      intro={<p>Check each item before you save. Only the items accepted are refunded or exchanged. {told}</p>}
     >
       {({ errors, pending }) => (
         <ul className={styles.lines}>

@@ -33,6 +33,7 @@ import { noticeRefundDue } from '../office-notices'
 import { REFUND_DUE, paymentProvider } from '../orders'
 import { getSettings } from '../site'
 import { recordAction, THE_CUSTOMER } from './audit'
+import { tellByPhone } from './order-step'
 import { can, type StaffRole } from './permissions'
 import { refusalFor } from './session'
 import { Refusal, transact } from './tx'
@@ -425,7 +426,7 @@ async function payThroughProvider(actor: Actor, refundId: string, now: Date): Pr
     const settled = await settle(tx, actor, locked, order, providerRef, now)
     if (!settled.ok) throw new Refusal(settled)
     await sendRefundIssued(settled.notice, tx)
-    return { ok: true, message: `${formatINR(locked.amount)} refunded on order ${order.number}.${isTestPayments ? ' Payments are in test mode, so no money was sent.' : ''}`, refundId: locked.id }
+    return { ok: true, message: `${formatINR(locked.amount)} refunded on order ${order.number}.${isTestPayments ? ' Payments are in test mode, so no money was sent.' : ''}${await tellByPhone(order)}`, refundId: locked.id }
   })
 }
 
@@ -464,7 +465,7 @@ export async function recordAndPay(
     // Nothing is kept when the transfer's details are missing.
     if (!settled.ok) throw new Refusal(settled)
     await sendRefundIssued(settled.notice, tx)
-    return { ok: true, message: `${formatINR(input.amount)} refunded on order ${order.number}.`, refundId: made.refund.id }
+    return { ok: true, message: `${formatINR(input.amount)} refunded on order ${order.number}.${await tellByPhone(order)}`, refundId: made.refund.id }
   })
   if (!recorded.ok || !('viaProvider' in recorded)) return recorded
   const paid = await payThroughProvider(actor, recorded.viaProvider.id, now)
@@ -552,7 +553,7 @@ export async function payRefund(actor: Actor, raw: unknown, now = new Date()): P
     const settled = await settle(tx, actor, refund, order, reference, now)
     if (!settled.ok) throw new Refusal(settled)
     await sendRefundIssued(settled.notice, tx)
-    return { ok: true, message: `${formatINR(refund.amount)} refunded on order ${order.number}.` }
+    return { ok: true, message: `${formatINR(refund.amount)} refunded on order ${order.number}.${await tellByPhone(order)}` }
   })
 }
 

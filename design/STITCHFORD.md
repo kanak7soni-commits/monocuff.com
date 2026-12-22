@@ -847,8 +847,9 @@ rules below are the ones a builder must keep; the screens' own words say the res
 - **Two people at one order.** A form opened before someone else changed the order saves nothing. It
   says who changed it and when, and opens the latest version.
 - **When no message can reach a customer** (an order without an email address while only emails are
-  sent), every step in the office asks staff to tell them by phone, and at dispatch to give them the
-  tracking number and the delivery code. Otherwise it says that a message is queued.
+  sent), every step of an order, a return or a refund asks staff to tell them by phone, and to give them
+  there what the message would hold: the tracking number and the delivery code at dispatch, the return
+  number and the pickup date of a return. Otherwise it says that a message is queued.
 - **What the customer reads of the payment.** The order's page states what was really paid, whatever the
   order comes to since, and each refund: that it will be made, or the day it was, and why for a cancelled
   item or a return.
