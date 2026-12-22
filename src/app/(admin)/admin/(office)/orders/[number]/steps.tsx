@@ -38,7 +38,7 @@ import { COLLECTED_AS, hasInvoice, hrefForOrders, OFFICE_PAYMENTS } from '@/lib/
 import { itemSeen, itemsSeen } from '@/lib/order-changes'
 import { arrivalLabel } from '@/lib/order-summary'
 import { isDispatched } from '@/lib/order-status'
-import { ATTEMPT_REASONS, dateToPutBack, deliveryStays, removableScan } from '@/lib/parcels'
+import { ATTEMPT_REASONS, dateToPutBack, deliveryStays, removableScan, stateAfter } from '@/lib/parcels'
 import { listed } from '@/lib/pay-methods'
 import { rupeesInput } from '@/lib/refunds'
 import { isMessageOn } from '@/lib/site/messages'
@@ -361,6 +361,8 @@ export async function DeliverySteps({ detail, role, now }: { detail: OrderDetail
         now,
       )
     : null
+  // Where its parcel is again once Delivered is undone.
+  const comingBack = delivered && stateAfter(shipment.events.filter((e) => e.label !== 'Delivered')).parcel === 'coming_back'
   const today = istDateValue(now)
   // A courier since switched off in Settings is still the one this parcel is with.
   const options = [...new Set([...(shipment ? [shipment.carrier] : []), ...carriers(couriers)])]
@@ -495,7 +497,7 @@ export async function DeliverySteps({ detail, role, now }: { detail: OrderDetail
         fields={[reason(), ...notify(reach)]}
       >
         <p>
-          The order is marked as on its way again{order.paymentMethod === 'cod' ? ', and its payment as still to be collected' : ''}. This can be done within a day of marking it as delivered.
+          The order is marked as {comingBack ? 'being returned to us' : 'on its way'} again{order.paymentMethod === 'cod' ? ', and its payment as still to be collected' : ''}. This can be done within a day of marking it as delivered.
           {isReached(reach) ? '' : ` ${customerTold(reach)}`}
         </p>
       </ConfirmDialog>

@@ -473,9 +473,9 @@ Track an order read the order at request time and show the new state on their ne
   numbers anything. A replacement has none. An order moved back or changed before it is dispatched keeps its
   number and date, and the invoice follows the change. Once it has gone with a parcel it stays as the
   customer received it, even when that parcel comes back or is lost: another state, billing name or GSTIN is
-  refused, and a corrected delivery name or address leaves the first as the billing address. A refund paid on an invoiced order issues a credit
-  note in a series of its own (`creditRefund`, `creditCancelled`; the rows are worked out in
-  src/lib/credit-note.ts and kept in `credit_notes`), printed at
+  refused, and a corrected delivery name or address leaves the first as the billing address. A refund paid
+  on an invoiced order issues a credit note in a series of its own (`creditRefund`, `creditCancelled`; the
+  rows are worked out in src/lib/credit-note.ts and kept in `credit_notes`), printed at
   `/admin/orders/<number>/credit-notes/<id>` and listed on both order pages; from then on the order's items
   and state can no longer be changed.
   How much a refund takes off is `creditForRefund`'s to say, whichever refund is paid first: for a return,
