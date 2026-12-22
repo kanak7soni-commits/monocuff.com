@@ -16,7 +16,7 @@ import { isReplacement, needsReference, OFFICE_PAYMENTS, type OfficePayment } fr
 import { arrivalLabel, paidBy } from '@/lib/order-summary'
 import { priceLine } from '@/lib/pricing'
 import { parseRupees } from '@/lib/refunds'
-import { limitedReturnsIn } from '@/lib/return-terms'
+import { limitedReturnsIn, promisedReturns } from '@/lib/return-terms'
 import { shopRules } from '@/lib/shop-rules'
 import { stateByCode } from '@/lib/states'
 import { isReached } from '@/lib/updates'
@@ -266,8 +266,7 @@ export async function createOrder(actor: Actor, raw: unknown, now = new Date()):
         total: t.total,
         placeOfSupply: shipping.stateCode,
         seller,
-        returnDays: settings.policies.returnDays,
-        returnFee: settings.policies.returnFee,
+        ...promisedReturns(settings.policies),
         shippingAddress: shipping,
         whatsappUpdates: input.whatsappUpdates && sendsOnWhatsapp(settings),
         estimatedDelivery: arrives,
@@ -337,7 +336,7 @@ export async function createOrder(actor: Actor, raw: unknown, now = new Date()):
     })
     if (first) await recordAction(tx, actor, 'order.replacement_sent', 'order', first.number, { number })
 
-    const returns = { limited: limitedReturnsIn(lines), fee: order.returnFee }
+    const returns = { limited: limitedReturnsIn(lines), fee: order.returnFee, courierCap: order.returnCourierCap }
     const to = await recipientOf(order, tx)
     if (handedOver && input.payment !== 'cod') {
       const [invoiced] = await tx.select().from(orders).where(eq(orders.id, order.id))

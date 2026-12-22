@@ -9,7 +9,8 @@ import { formatDayMonth, formatWeekdayDate } from '@/lib/dates'
 import { pageMetadata } from '@/lib/metadata'
 import { sizeLabel } from '@/lib/size-chart'
 import { isOrderNumber } from '@/lib/ids'
-import { returnsPhrase, returnTerms, sentenceCase } from '@/lib/return-terms'
+import { returnsSentence, returnTerms, sendingSentences } from '@/lib/return-terms'
+import { addressee, parcelAddress } from '@/lib/site/parcels'
 import { derivedSettings, type Promises } from '@/lib/site/settings'
 import { listAccountReturns, type AccountReturn, type PaidWith } from '@/server/account'
 import { formatMobile } from '@/server/auth'
@@ -20,6 +21,7 @@ import { getSettings, getSizeCharts } from '@/server/site'
 import { Breadcrumbs } from '@/ui/Breadcrumbs'
 import { Button } from '@/ui/Button'
 import { Skeleton } from '@/ui/Skeleton'
+import { Typeset } from '@/ui/Typeset'
 import { helpHref, isSwatchImage, requireAccount, shortName } from '../../../shared'
 import { ReturnRequest, type RefundRoute, type ReturnLineOption } from './ReturnRequest'
 import styles from './return.module.css'
@@ -30,10 +32,12 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   const { number } = await params
   const valid = isOrderNumber(number)
   const { store, policies } = await getSettings()
+  const terms = returnTerms(policies)
+  const outcome = terms.exchanges ? 'a refund or an exchange' : 'a reason'
   return pageMetadata({
     store,
     title: valid ? `Return items from order ${number}` : 'Return items',
-    description: `Choose the items you would like to return, ${policies.exchangesOn ? 'a refund or an exchange' : 'a reason'}, and a pickup date. ${sentenceCase(returnsPhrase(returnTerms(policies)))}, with doorstep pickup.`,
+    description: `Choose the items you would like to return${terms.by === 'pickup' ? `, ${outcome}, and a pickup date` : ` and ${outcome}`}. ${returnsSentence(terms)}`,
     path: valid ? `/account/orders/${number}/return` : '/account',
     noIndex: true,
   })
@@ -41,8 +45,8 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
 
 /**
  * Return items (ReturnRequest board): choose the pieces and how many, a reason for each, a refund
- * or another size, and a doorstep pickup date; then the return number and pickup are confirmed in
- * place. Before delivery, after the order's return window and when everything is already on its way back,
+ * or another size, and a doorstep pickup date, or read where to send the parcel when the order was
+ * sold so; then the return number and what follows are confirmed in place. Before delivery, after the order's return window and when everything is already on its way back,
  * the page says so and offers what can be done instead.
  */
 export default function ReturnPage({ params }: { params: Params }) {
@@ -91,7 +95,8 @@ async function ReturnContent({ params }: { params: Params }) {
               ? <>Order <span className="unbroken">{order.number}</span> was cancelled, so no return is required.</>
               : (
                   <>
-                    Order <span className="unbroken">{order.number}</span> has not been delivered yet. You can return {info.terms.exchanges ? 'or exchange ' : ''}items within {info.terms.days} days of delivery, with {info.terms.fee ? '' : 'free '}doorstep pickup.
+                    Order <span className="unbroken">{order.number}</span> has not been delivered yet. You can return {info.terms.exchanges ? 'or exchange ' : ''}items within {info.terms.days} days of delivery
+                    {info.terms.by === 'pickup' ? `, with ${info.terms.fee ? '' : 'free '}doorstep pickup.` : <>. <Typeset text={sendingSentences(info.terms)} /></>}
                   </>
                 )}
           </p>
@@ -165,6 +170,8 @@ async function ReturnContent({ params }: { params: Params }) {
           landmark: a.landmark ?? null,
           mobile,
         }}
+        sendTo={{ name: addressee(settings), ...parcelAddress(settings.contact) }}
+        careEmail={settings.contact.clientServices.email}
         refund={refundRoute(paid, mobile, promises)}
         contact={{ mobile, byMobile: reach.mobile, email: reach.email ? order.email : null }}
         pickupHours={promises.pickupHours}

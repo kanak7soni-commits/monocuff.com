@@ -343,7 +343,7 @@
   grid-column: 2;
 }
 
-/* ───────────── 2. Pickup ───────────── */
+/* ───────────── 2. Pickup, or the customer's own parcel ───────────── */
 
 .address {
   display: flex;
@@ -420,6 +420,14 @@
 
 .date:has(.dateInput:checked) .dateHours {
   color: var(--inverse-body);
+}
+
+.sending {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+  font-size: var(--fs-body);
+  line-height: 1.6;
 }
 
 .packing {

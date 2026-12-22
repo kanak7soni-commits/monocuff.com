@@ -369,6 +369,7 @@ Track an order read the order at request time and show the new state on their ne
 | Send back to the customer | `sendBackRefused` (courier, AWB) | `returns.process` | received → closed or exchanged when nothing else is due; a refunded return stays refunded | | `return-sent-back` |
 | The customer does not want them back | `closeReturn` with the reason `not_wanted` | `returns.cancel` | as Send back, without a parcel | | |
 | Refund return | `refundReturn` (amount, the order's fees, a courier charge reimbursed) | `refunds.issue` | → refunded | | `return-refunded` |
+| Reimburse the courier charge | `reimburseCourier` (amount, UTR; of a return already refunded, or with nothing to refund) | `refunds.issue` | | | none: it shows on the return in the account |
 | Close without a refund | `closeReturn` (reason; once no parcel is left to send) | `returns.cancel` | received → closed, or refunded again for what was refunded before | | |
 | Mark as exchanged | `markExchanged` | `returns.process` | received → exchanged | | |
 | Cancel return | `cancelReturn` | `returns.cancel` | before pickup → cancelled | | `return-cancelled` |
@@ -449,7 +450,9 @@ Track an order read the order at request time and show the new state on their ne
   fee if it has one; its dialog has a tick to refund the delivery and cash on delivery fees too,
   ticked to start with when a reason marked Our fault (Settings, Policies; kept on
   `return_lines.our_fault`) is among the items, and a tick for the customer's own courier charge, up to
-  the limit in Policies, kept on the return as an expense and never as part of the refund.
+  the limit the order was placed with (`courierChargeOf`, src/lib/return-terms.ts; all of it when the fault is
+  ours), kept on the return as an expense and never as part of the refund. The charge can also be recorded by
+  itself, for an exchange or a receipt that comes after the refund.
   Cancelling refunds everything taken,
   the fees included. `original` goes through the payment provider (the refund's
   id is the idempotency key): the refund is first saved as pending in its own transaction, the
@@ -591,7 +594,7 @@ itself, and is guarded:
   and counted apart; a checkout never paid for has no `placed_at`. `overviewWork(limit?)` gives the
   first few of each list of work waiting and how many there are: complaints to answer, orders to pack (oldest first),
   packed orders waiting for the courier, unpaid checkouts (still open first), refunds owed
-  (`listRefundsOwed`), returns to pick up and to receive (earliest pickup first), low stock (1 to `officeLowStock()`, Settings, Policies;
+  (`listRefundsOwed`), returns to pick up (earliest pickup first) and to receive (picked up, or sent by the customer), low stock (1 to `officeLowStock()`, Settings, Policies;
   products in the shop), sold-out sizes with Notify me requests waiting, and drafts of the site
   that nobody has published or scheduled (`draftsWaiting`, site/waiting.ts); deliveries running late
   (`isRunningLate`, src/lib/order-status.ts: from the day after the delivery date), returns to complete (received, or
@@ -670,7 +673,7 @@ staff would have chosen there. Changing a filter returns to page 1 (`hrefWith`).
 | List | Parameters |
 |---|---|
 | `/admin/orders` | `q` (number, name, mobile, email, AWB, product, colour or SKU, city or PIN code), `status` (an order status), `payment` (a payment status, `refund_due` or `with_courier`), `method` (a way to pay), `delivery` (`standard`, `express`), `courier` (its name), `source` (`shop`, `phone`, `whatsapp`, `stall`, `replacement`), `view` (`on_hold`, `coming_back`, `late`), `orders` (numbers separated by commas), `from`, `to` (`YYYY-MM-DD`, day placed in India), `sort` `placed` \| `arrives` \| `total`, `dir` `asc` \| `desc`, `page` |
-| `/admin/returns` | `q`, `status` (a return status, or `to_complete`), `from`, `to`, `sort` `requested` \| `pickup` \| `received` \| `amount`, `dir`, `page` |
+| `/admin/returns` | `q`, `status` (a return status, or `awaiting_parcel`, `to_receive`, `to_complete`), `from`, `to`, `sort` `requested` \| `pickup` \| `received` \| `amount`, `dir`, `page` |
 | `/admin/stock` | `q`, `state` `low` \| `sold_out` \| `waiting`, `side`, `product` (slug), `all=1` (drafts and archived too), `sort` `product` \| `stock` \| `waiting`, `dir`, `page` |
 | `/admin/stock/movements` | `q` (product, colour or SKU), `reason`, `by` (a staff id), `page` |
 | `/admin/customers` | `q` (name, mobile, email, order number), `kind` `account` \| `guest`, `orders`, `spent`, `last`, `newsletter` (values in src/lib/admin-customers.ts), `sort` `joined` \| `name` \| `orders` \| `spent` \| `last`, `dir`, `page` |

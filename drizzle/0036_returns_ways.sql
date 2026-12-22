@@ -1,3 +1,4 @@
+ALTER TABLE "orders" ADD COLUMN "return_courier_cap" integer;--> statement-breakpoint
 ALTER TABLE "returns" ADD COLUMN "collected_on" date;--> statement-breakpoint
 -- The day each return already collected left the customer: the day staff marked it as picked up, in India.
 UPDATE "returns" SET "collected_on" = ("marked"."at" AT TIME ZONE 'Asia/Kolkata')::date

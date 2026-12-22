@@ -5,7 +5,7 @@ import type { JournalStory } from '@/content/types'
 import { editorialImage, storyHeroSizes } from '@/lib/images'
 import { formatINR, sum } from '@/lib/money'
 import { cardImageSizes, lowStockOf, stockLine } from '@/lib/product-display'
-import { returnsPhrase, returnTerms, sentenceCase } from '@/lib/return-terms'
+import { returnsSentence, returnTerms } from '@/lib/return-terms'
 import { articleJsonLd, breadcrumbJsonLd } from '@/lib/structured-data'
 import { listProducts } from '@/server/catalog'
 import { getCardStock, getLookPieces } from '@/server/editorial'
@@ -81,7 +81,7 @@ export async function StoryArticle({ story, next }: StoryArticleProps) {
   const cardSizes = (index: number) => (form.className ? (index === 0 ? plan.firstSizes : plan.sizes) : builtSizes)
   const shopWords = pieces.length ? (
     <>
-      <p className={styles.shopNote}><Typeset text={`${sentenceCase(returnsPhrase(returnTerms(settings.policies)))}, with doorstep pickup. Prices include GST.`} /></p>
+      <p className={styles.shopNote}><Typeset text={`${returnsSentence(returnTerms(settings.policies))} Prices include GST.`} /></p>
       {pieces.length > 1 ? (
         <ShopTheLook
           pieces={pieces}

@@ -4,6 +4,7 @@ import { and, asc, count, desc, eq, gte, ilike, inArray, lt, or, sql, type SQL }
 import { z } from 'zod'
 import {
   canCancelReturn,
+  courierToReimburse,
   daysBetween,
   isReturnNumber,
   istDateValue,
@@ -23,11 +24,11 @@ import {
 } from '@/lib/admin-orders'
 import { countLabel } from '@/lib/admin-format'
 import { dateParam, oneOf, pageWindow, param, sortParam, type SearchParamsRecord, type SortState } from '@/lib/admin-query'
-import { invalid, refused, type AdminResult } from '@/lib/admin-result'
+import { invalid, refused, type AdminFailure, type AdminResult } from '@/lib/admin-result'
 import { addDays, formatWeekdayDate } from '@/lib/dates'
 import { formatINR, type Paise } from '@/lib/money'
 import { refundDestination, refundSummary, type OrderFees, type RefundSummary } from '@/lib/refunds'
-import { isOurFault, returnFeeFor } from '@/lib/return-terms'
+import { courierChargeOf, isOurFault, returnFeeFor, type CourierCharge } from '@/lib/return-terms'
 import { inSentence } from '@/ui/ShopTheLook/words'
 import { db, type Tx } from '../db/client'
 import { orderLines, orderNotes, orders, payments, refunds, returnLines, returns, shipments, staff as staffTable, variants } from '../db/schema'
@@ -74,8 +75,12 @@ type ReturnStatus = ReturnRow['status']
 export const RETURN_PAGE_SIZE = 50
 export const RETURN_SORTS = ['requested', 'pickup', 'amount', 'received'] as const
 export type ReturnSort = (typeof RETURN_SORTS)[number]
-/** What the list can be narrowed to: a status, or `to_complete` for every return that has reached us and has a refund or a parcel to the customer left to do. */
-export const RETURN_STATUSES = [...returns.status.enumValues, 'to_complete'] as const
+/**
+ * What the list can be narrowed to: a status, `awaiting_parcel` for one the customer sends (so
+ * `pickup_scheduled` holds only the courier's), `to_receive` for those and every return picked up, or
+ * `to_complete` for every return that has reached us and has a refund or a parcel to the customer left to do.
+ */
+export const RETURN_STATUSES = [...returns.status.enumValues, 'awaiting_parcel', 'to_receive', 'to_complete'] as const
 
 export interface ReturnFilter {
   /** Return or order number, customer name, mobile or email. */
@@ -121,6 +126,19 @@ export interface ReturnListRow {
 
 /** Returns that have reached us and are not completed: received, or refunded with a parcel to the customer still to be sent. */
 const toComplete = or(eq(returns.status, 'received'), and(eq(returns.status, 'refunded'), parcelToSend))!
+/** Returns the courier is booked to collect. */
+const toPickUp = and(inArray(returns.status, ['requested', 'pickup_scheduled']), eq(returns.sentBy, 'pickup'))!
+/** Returns whose parcel the customer sends, until it is received. */
+const awaitingParcel = and(inArray(returns.status, ['requested', 'pickup_scheduled']), eq(returns.sentBy, 'customer'))!
+/** Returns on their way to us. */
+const toReceive = or(eq(returns.status, 'picked_up'), awaitingParcel)!
+
+const ofStatus = (status: NonNullable<ReturnFilter['status']>): SQL => {
+  if (status === 'to_complete') return toComplete
+  if (status === 'to_receive') return toReceive
+  if (status === 'awaiting_parcel') return awaitingParcel
+  return status === 'pickup_scheduled' ? and(eq(returns.status, status), eq(returns.sentBy, 'pickup'))! : eq(returns.status, status)
+}
 
 /** The conditions of a filter, for a query on `returns` joined to its order: the list and its download share them. */
 export function listConditions(filter: ReturnFilter): SQL | undefined {
@@ -141,7 +159,7 @@ export function listConditions(filter: ReturnFilter): SQL | undefined {
     if (digits.length >= 4 && /^[\d\s+()-]+$/.test(q)) match.push(ilike(orders.mobile, likePattern(digits.length > 10 ? digits.slice(-10) : digits)))
     where.push(or(...match)!)
   }
-  if (filter.status) where.push(filter.status === 'to_complete' ? toComplete : eq(returns.status, filter.status))
+  if (filter.status) where.push(ofStatus(filter.status))
   const from = istDayStart(filter.from)
   const to = istDayStart(filter.to)
   if (from) where.push(gte(returns.createdAt, from))
@@ -205,13 +223,10 @@ export async function listReturns(filter: ReturnFilter = {}): Promise<{ rows: Re
 }
 
 /** How many returns wait at each step, for the shortcuts above the list. */
-export async function returnQueueCounts(): Promise<Record<'toPickUp' | 'pickedUp' | 'toClose', number>> {
-  const [rows, [complete]] = await Promise.all([
-    db.select({ status: returns.status, n: count() }).from(returns).where(inArray(returns.status, ['requested', 'pickup_scheduled', 'picked_up'])).groupBy(returns.status),
-    db.select({ n: count() }).from(returns).where(toComplete),
-  ])
-  const of = (status: ReturnStatus) => rows.find((r) => r.status === status)?.n ?? 0
-  return { toPickUp: of('requested') + of('pickup_scheduled'), pickedUp: of('picked_up'), toClose: complete?.n ?? 0 }
+export async function returnQueueCounts(): Promise<Record<'toPickUp' | 'toReceive' | 'toClose', number>> {
+  const waiting = async (where: SQL) => (await db.select({ n: count() }).from(returns).where(where))[0]?.n ?? 0
+  const [pickUp, receive, close] = await Promise.all([waiting(toPickUp), waiting(toReceive), waiting(toComplete)])
+  return { toPickUp: pickUp, toReceive: receive, toClose: close }
 }
 
 /* ───────────────────────── One return ───────────────────────── */
@@ -275,6 +290,8 @@ export interface ReturnDetail {
     promised: string
     delivered: Date | null
   }
+  /** What is repaid of the courier's charge when the customer sends the parcel. */
+  courierCharge: CourierCharge
   lines: ReturnLineView[]
   /** The refunds recorded for this return. */
   refunds: RefundView[]
@@ -303,7 +320,7 @@ export async function getReturnDetail(number: string): Promise<ReturnDetail | nu
   if (!isReturnNumber(number)) return null
   const [ret] = await db.select().from(returns).where(eq(returns.number, number)).limit(1)
   if (!ret) return null
-  const [[order], lineRows, paymentRows, allRefunds, history, [shipment], notes, [booker]] = await Promise.all([
+  const [[order], lineRows, paymentRows, allRefunds, history, [shipment], notes, [booker], { policies }] = await Promise.all([
     db.select().from(orders).where(eq(orders.id, ret.orderId)).limit(1),
     db
       .select({ line: returnLines, ordered: orderLines })
@@ -322,6 +339,7 @@ export async function getReturnDetail(number: string): Promise<ReturnDetail | nu
       .where(eq(orderNotes.returnId, ret.id))
       .orderBy(desc(orderNotes.createdAt), desc(orderNotes.id)),
     ret.bookedBy ? db.select({ name: staffTable.name }).from(staffTable).where(eq(staffTable.id, ret.bookedBy)) : [],
+    getSettings(),
   ])
   if (!order) return null
 
@@ -353,6 +371,7 @@ export async function getReturnDetail(number: string): Promise<ReturnDetail | nu
       promised: order.estimatedDelivery,
       delivered,
     },
+    courierCharge: courierChargeOf(order.returnCourierCap, lineRows.map(({ line }) => line), policies),
     lines: lineRows.map(({ line, ordered }) => {
       const got = received.find((r) => r.id === line.id)
       return {
@@ -397,6 +416,12 @@ export async function getReturnDetail(number: string): Promise<ReturnDetail | nu
     bookedBy: booker?.name ?? null,
     history,
   }
+}
+
+/** What is repaid of the courier's charge for a stored return, read with its items. */
+async function courierChargeFor(returnId: string, order: Pick<typeof orders.$inferSelect, 'returnCourierCap'>, tx: Tx | typeof db = db): Promise<CourierCharge> {
+  const lines = await tx.select({ ourFault: returnLines.ourFault, reason: returnLines.reason, accepted: returnLines.accepted }).from(returnLines).where(eq(returnLines.returnId, returnId))
+  return courierChargeOf(order.returnCourierCap, lines, (await getSettings()).policies)
 }
 
 /**
@@ -744,6 +769,32 @@ const NEXT: Partial<Record<ReturnStep, (refund: Paise) => string>> = {
 
 const ticked = z.union([z.boolean(), z.literal('on').transform(() => true)]).default(false)
 
+/** The customer's own courier charge as staff record it, once they have transferred it. */
+const courierPaidFields = [['courierAmount', amountField], ['courierReference', referenceField]] as const
+
+function checkCourierPaid(value: { courierAmount?: string; courierReference?: string }, ctx: z.RefinementCtx) {
+  for (const [name, field] of courierPaidFields) {
+    const checked = field.safeParse(value[name] ?? '')
+    if (!checked.success) ctx.addIssue({ code: 'custom', path: [name], message: checked.error.issues[0]!.message })
+    else if (!checked.data) ctx.addIssue({ code: 'custom', path: [name], message: 'Make the transfer first, then enter its reference (UTR).' })
+  }
+}
+
+/** Why an amount is more than the shop repays, or null. */
+function overCourierCharge(amount: Paise, { cap, fault }: CourierCharge): AdminFailure | null {
+  if (fault || amount <= cap) return null
+  const message = cap > 0 ? `The most the shop pays back is ${formatINR(cap)}, as the customer was told.` : 'The customer was told that the courier charge is their own.'
+  return { ok: false, message: 'Please check the details.', fieldErrors: { courierAmount: message } }
+}
+
+const COURIER_PAID_ALREADY = 'The courier charge has already been reimbursed for this return.'
+
+/** Record it on the return, in the refund's transaction or its own. */
+async function recordCourierPaid(tx: Tx, actor: Actor, ret: { id: string; number: string }, paid: { amount: Paise; reference: string }, now: Date): Promise<void> {
+  await tx.update(returns).set({ courierPaid: paid.amount, courierPaidReference: paid.reference, courierPaidAt: now }).where(eq(returns.id, ret.id))
+  await recordAction(tx, actor, 'return.courier_paid', 'return', ret.number, { amount: paid.amount, reference: paid.reference })
+}
+
 const refundReturnSchema = z
   .object({
     number: returnNumber,
@@ -759,12 +810,7 @@ const refundReturnSchema = z
   })
   .and(refundRouteFields)
   .superRefine((value, ctx) => {
-    if (!value.courierPaid) return
-    for (const [name, field] of [['courierAmount', amountField], ['courierReference', referenceField]] as const) {
-      const checked = field.safeParse(value[name] ?? '')
-      if (!checked.success) ctx.addIssue({ code: 'custom', path: [name], message: checked.error.issues[0]!.message })
-      else if (!checked.data) ctx.addIssue({ code: 'custom', path: [name], message: 'Make the transfer first, then enter its reference (UTR).' })
-    }
+    if (value.courierPaid) checkCourierPaid(value, ctx)
   })
 
 /**
@@ -791,16 +837,10 @@ export async function refundReturn(actor: Actor, raw: unknown, now = new Date())
   if (!parsed.success) return invalid(parsed.error)
   const input = parsed.data
   if (!ref) return refused('This return could not be found. Please reload the page.')
-  const { policies } = await getSettings()
-  const courier = input.courierPaid ? { amount: amountField.parse(input.courierAmount), reference: input.courierReference! } : null
-  if (courier && courier.amount > policies.promises.selfShipCap) {
-    return {
-      ok: false,
-      message: 'Please check the details.',
-      fieldErrors: { courierAmount: `The most the shop pays back is ${formatINR(policies.promises.selfShipCap)} (Settings, Policies).` },
-    }
-  }
   const [order] = await db.select().from(orders).where(eq(orders.number, ref.orderNumber))
+  const courier = input.courierPaid ? { amount: amountField.parse(input.courierAmount), reference: input.courierReference! } : null
+  const over = courier && overCourierCharge(courier.amount, await courierChargeFor(ref.id, order!))
+  if (over) return over
   const before = await listRefunds(order!.id)
   const fees: OrderFees = input.fees
     ? {
@@ -849,7 +889,7 @@ export async function refundReturn(actor: Actor, raw: unknown, now = new Date())
         if (input.amount < ret.refundAmount && !input.lowerBecause) {
           return { field: 'lowerBecause', message: 'Enter why the amount is lower. The customer reads this.' }
         }
-        if (courier && ret.courierPaidAt) return { field: 'courierAmount', message: 'The courier charge has already been reimbursed for this return.' }
+        if (courier && ret.courierPaidAt) return { field: 'courierAmount', message: COURIER_PAID_ALREADY }
         // Another return of the order may have given the fees back since this one was opened.
         if (fees.delivery + fees.cod > 0) {
           const [given] = await tx
@@ -861,13 +901,38 @@ export async function refundReturn(actor: Actor, raw: unknown, now = new Date())
         return null
       },
       alsoRecord: async (tx) => {
-        if (!courier) return
-        await tx.update(returns).set({ courierPaid: courier.amount, courierPaidReference: courier.reference, courierPaidAt: now }).where(eq(returns.id, ref.id))
-        await recordAction(tx, actor, 'return.courier_paid', 'return', ref.number, { amount: courier.amount, reference: courier.reference })
+        if (courier) await recordCourierPaid(tx, actor, ref, courier, now)
       },
     },
     now,
   )
+}
+
+const reimburseSchema = z
+  .object({ number: returnNumber, courierAmount: z.string().trim().optional(), courierReference: z.string().trim().optional() })
+  .superRefine(checkCourierPaid)
+
+/**
+ * Record the courier charge paid back to a customer who sent the parcel, when there is no refund to
+ * record it with: an exchange, or a receipt that came after the refund. No message is sent, and the
+ * customer sees it in their account. Needs refunds.issue (owners and managers).
+ */
+export async function reimburseCourier(actor: Actor, raw: unknown, now = new Date()): Promise<AdminResult> {
+  const no = denied(actor, 'refunds.issue')
+  if (no) return no
+  const parsed = reimburseSchema.safeParse(raw)
+  if (!parsed.success) return invalid(parsed.error)
+  const paid = { amount: amountField.parse(parsed.data.courierAmount), reference: parsed.data.courierReference! }
+  return transact(async (tx): Promise<AdminResult> => {
+    const found = await lockReturn(tx, parsed.data.number)
+    if (!found) return refused('This return could not be found. Please reload the page.')
+    const { ret, order } = found
+    if (!courierToReimburse(ret)) return refused(ret.courierPaidAt ? COURIER_PAID_ALREADY : `The courier charge for return ${ret.number} cannot be recorded here. Please reload the page.`)
+    const over = overCourierCharge(paid.amount, await courierChargeFor(ret.id, order, tx))
+    if (over) return over
+    await recordCourierPaid(tx, actor, ret, paid, now)
+    return { ok: true, message: `Courier charge of ${formatINR(paid.amount)} recorded for return ${ret.number}.` }
+  })
 }
 
 /* ───────────────────────── Mark exchanged ───────────────────────── */

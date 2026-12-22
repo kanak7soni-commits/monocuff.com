@@ -148,7 +148,7 @@ export function buildJournalStories(): JournalStory[] {
     { type: 'h2', text: 'Size exchanges', id: 'exchanges', offered: 'exchanges' },
     {
       type: 'p',
-      text: 'If your shirt does not fit, you can exchange it for another size free of charge, with doorstep pickup. See [Returns & exchanges](/help/returns) for details.',
+      text: 'If your shirt does not fit, you can exchange it for another size. See [Returns & exchanges](/help/returns) for details.',
       offered: 'exchanges',
     },
   ]

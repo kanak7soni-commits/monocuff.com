@@ -149,14 +149,15 @@ export async function getReturnable(orderNumber: string, now = new Date()) {
     order,
     open: !!closes && closes > now && !returnsThroughCare(order),
     closesOn: closes,
-    /** The days and fee promised with the order; exchanges as offered now. */
+    /** The days, the fee and the way back promised with the order; exchanges as offered now. */
     terms,
-    /** When the new size of an exchange arrives (Settings, Policies). */
-    exchangeAt: policies.exchangeHandover,
+    /** When the new size of an exchange arrives (Settings, Policies): without a pickup there is no visit at which to hand it over. */
+    exchangeAt: terms.by === 'customer' ? ('after' as const) : policies.exchangeHandover,
     /** The reasons offered now (Settings, Policies). */
     reasons: policies.returnReasons.filter((r) => r.on),
     lines,
-    pickupDates: pickupDates(delivery, now),
+    /** The days the courier can collect on; none when the customer sends the parcel. */
+    pickupDates: terms.by === 'customer' ? [] : pickupDates(delivery, now),
   }
 }
 
@@ -179,13 +180,15 @@ const requestSchema = z.object({
       }),
     )
     .min(1, 'Choose at least one item to return.'),
-  pickupDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  /** Left out when the customer sends the parcel. */
+  pickupDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullish(),
   // Refunds are made to the original payment method (STITCHFORD.md §5): there is no store credit to spend, so
   // a request for it is refused. The column keeps 'credit' for returns stored before.
   refundTo: z.literal('original', { error: 'Refunds are made to your original payment method.' }),
 })
 
-export type ReturnResult = { ok: true; returnNumber: string; pickup: string } | { ok: false; message: string }
+/** `pickup` is null when the customer sends the parcel. */
+export type ReturnResult = { ok: true; returnNumber: string; pickup: string | null } | { ok: false; message: string }
 
 const GONE = 'One of the items can no longer be returned. Please reload the page and try again.'
 
@@ -196,7 +199,8 @@ export async function requestReturn(raw: unknown, now = new Date()): Promise<Ret
   const info = await getReturnable(input.orderNumber, now)
   if (!info) return { ok: false, message: 'We could not find this order. Please reload the page and try again.' }
   if (!info.open) return { ok: false, message: `The ${info.terms.days}-day return window for this order has closed. If an item has a manufacturing defect, please contact customer care.` }
-  if (!info.pickupDates.includes(input.pickupDate)) return { ok: false, message: 'This pickup date is no longer available. Please reload the page and choose another date.' }
+  const pickupDate = info.terms.by === 'pickup' ? (input.pickupDate ?? '') : null
+  if (pickupDate !== null && !info.pickupDates.includes(pickupDate)) return { ok: false, message: 'This pickup date is no longer available. Please reload the page and choose another date.' }
 
   const chosen: ReturnItem[] = []
   for (const line of input.lines) {
@@ -214,18 +218,20 @@ export async function requestReturn(raw: unknown, now = new Date()): Promise<Ret
 
   const number = await db.transaction((tx) =>
     insertReturn(tx, info.order, chosen, {
-      pickupDate: input.pickupDate,
+      pickupDate,
       pickupAddress: info.order.shippingAddress,
+      sentBy: info.terms.by,
       exchangeAt: info.exchangeAt,
     }),
   )
   if (!number) return { ok: false, message: GONE }
-  const pickup = formatWeekdayDate(new Date(`${input.pickupDate}T12:00:00+05:30`))
+  const pickup = pickupDate && formatWeekdayDate(new Date(`${pickupDate}T12:00:00+05:30`))
   await sendReturnScheduled({
     mobile: info.order.mobile,
     email: info.order.email,
     returnNumber: number,
     pickup,
+    courierCharge: { cap: info.terms.courierCap, fault: chosen.some((l) => l.reason.fault) },
     newSizes: chosen.flatMap((l) => l.exchangeSize ?? []),
     exchangeOnly: chosen.every((l) => l.exchangeSize),
     exchangeAt: info.exchangeAt,

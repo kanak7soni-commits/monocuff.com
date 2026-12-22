@@ -113,7 +113,7 @@ function Slip({ paper: { order, lines, replaces }, settings }: { paper: OrderPap
       </div>
       <footer className={styles.foot}>
         <h2 className={styles.label}>{settings.policies.exchangesOn ? 'Returns and exchanges' : 'Returns'}</h2>
-        <p>{returnHelp(settings, { orderNumber: order.number, hasAccount: Boolean(order.userId) && !returnsThroughCare(order), returns: { limited: limitedReturnsIn(lines), fee: order.returnFee } })}</p>
+        <p>{returnHelp(settings, { orderNumber: order.number, hasAccount: Boolean(order.userId) && !returnsThroughCare(order), returns: { limited: limitedReturnsIn(lines), fee: order.returnFee, courierCap: order.returnCourierCap } })}</p>
         <p className={styles.small}>
           Customer care {care.phone}, {care.email}.
         </p>

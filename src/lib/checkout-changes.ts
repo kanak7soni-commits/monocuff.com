@@ -8,6 +8,7 @@
 import { inSentence, pieceList } from '@/ui/ShopTheLook/words'
 import { formatINR, type Paise } from './money'
 import type { ItemReturns } from './return-terms'
+import type { ReturnWay } from './site/settings'
 
 const PLACE_AGAIN = 'You have not been charged. Please review your order and place it again.'
 
@@ -50,11 +51,12 @@ const strictness = (item: ItemReturns | undefined) => (item?.noReturns ? 2 : ite
  * The refusal on Pay when the terms of returning something are less favourable than checkout showed
  * (changed in the office meanwhile, or by a sale that began): "The Striped Oxford can no longer be
  * returned or exchanged, unless faulty, delivered late or not what you ordered. …", "… can now only be
- * exchanged for another size, …", "A fee of ₹99 now applies to returns. …". Null when they are as shown.
+ * exchanged for another size, …", "A fee of ₹99 now applies to returns. …", "Doorstep pickup is no longer
+ * available for returns. …". Null when they are as shown.
  */
 export function returnsRefusal(
-  now: { lines: readonly (ItemReturns & { variantId: number; name: string })[]; fee: Paise },
-  shown: { lines: readonly (ItemReturns & { variantId: number })[]; fee?: Paise },
+  now: { lines: readonly (ItemReturns & { variantId: number; name: string })[]; fee: Paise; by: ReturnWay },
+  shown: { lines: readonly (ItemReturns & { variantId: number })[]; fee?: Paise; by?: ReturnWay },
 ): string | null {
   const stricter = now.lines.filter((item) => strictness(item) > strictness(shown.lines.find((line) => line.variantId === item.variantId)))
   const saying = (what: string, items: typeof stricter) => {
@@ -63,10 +65,13 @@ export function returnsRefusal(
   }
   // The fee is taken from a refund, so it matters while something in the bag can be returned for one.
   const fee = shown.fee !== undefined && now.fee > shown.fee && now.lines.some((item) => !strictness(item)) ? [`A fee of ${formatINR(now.fee)} now applies to returns.`] : []
+  // The way back matters while something in the bag can be sent back at all.
+  const sent = shown.by === 'pickup' && now.by === 'customer' && now.lines.some((item) => strictness(item) < 2) ? ['Doorstep pickup is no longer available for returns, which customers now send to us by tracked courier.'] : []
   const changes = [
     ...saying('can no longer be returned or exchanged', stricter.filter((item) => item.noReturns)),
     ...saying('can now only be exchanged for another size', stricter.filter((item) => !item.noReturns)),
     ...fee,
+    ...sent,
   ]
   return changes.length ? [...changes, PLACE_AGAIN].join(' ') : null
 }

@@ -78,7 +78,7 @@ export const standIn = {
   pickupHours: 'between 10 am and 6 pm',
 
   emailReply: 'within one working day',
-  /** Courier charge reimbursed when doorstep pickup is not available. Paise. */
+  /** The most repaid of the courier charge for a return the customer sends (all of it when the fault is ours). */
   selfShipCap: formatINR(STAND_IN_AMOUNTS.selfShipCap),
   /** A damaged, faulty or incorrect item is reported within this many hours of delivery. */
   damageReportHours: 48,

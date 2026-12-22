@@ -7,6 +7,7 @@ import {
   markPickedUpAction,
   markReceivedAction,
   refundReturnAction,
+  reimburseCourierAction,
   sendBackRefusedAction,
   sendNewSizeAction,
 } from '@/app/actions/admin/returns'
@@ -14,6 +15,7 @@ import { formatStamp } from '@/lib/admin-format'
 import {
   canCancelReturn,
   carriers,
+  courierToReimburse,
   inSentence,
   istDateValue,
   itemsToSendBack,
@@ -71,6 +73,8 @@ export function ReturnActions({ detail, role, settings, messages, now }: { detai
   const refundFirst = step === 'refund' ? 'primary' : 'secondary'
   const feeWords = feesInWords(order.fees)
   const fault = lines.some((l) => l.ourFault && !l.exchangeSize && l.accepted !== false)
+  const { courierCharge } = detail
+  const reimbursed = courierCharge.fault || courierCharge.cap > 0
   const notAccepted = lines
     .filter((l) => l.accepted === false)
     .map((l) => lineTitle(l))
@@ -164,7 +168,7 @@ export function ReturnActions({ detail, role, settings, messages, now }: { detai
               intro="The refund is processed immediately. The return is marked as refunded, and one message is queued for the customer with the amount, where it will be paid and when to expect it."
               forReturn={{
                 fees: feeWords && money.refundable > amount ? { words: feeWords, amount: order.fees.delivery + order.fees.cod, due: fault } : null,
-                courierCap: ret.courierPaidAt ? null : settings.policies.promises.selfShipCap,
+                courierCharge: ret.courierPaidAt || !reimbursed ? null : courierCharge,
                 sentByCustomer: ret.sentBy === 'customer',
                 savedAccount: ret.refundAccount ? maskedAccount(ret.refundAccount) : null,
               }}
@@ -173,6 +177,25 @@ export function ReturnActions({ detail, role, settings, messages, now }: { detai
         ) : (
           <p className={styles.muted}>A manager or owner can issue this refund.</p>
         )
+      ) : null}
+      {courierToReimburse(ret) && reimbursed && can(role, 'refunds.issue') ? (
+        <ConfirmDialog
+          trigger={{ label: 'Reimburse the courier charge', variant: 'secondary' }}
+          title="Reimburse the courier charge"
+          confirmLabel="Record courier charge"
+          pendingLabel="Saving"
+          hidden={{ number: n }}
+          action={reimburseCourierAction}
+          fields={[
+            { name: 'courierAmount', label: 'Courier charge', inputMode: 'decimal', hint: `In rupees, as on the courier’s receipt${courierCharge.fault ? '' : `. The maximum is ${formatINR(courierCharge.cap)}`}.` },
+            { name: 'courierReference', label: 'Transfer reference (UTR)', hint: 'From your bank or UPI app, after the transfer.', maxLength: 64 },
+          ]}
+        >
+          <p>
+            Make the transfer first, to a UPI ID or bank account in the customer’s name. {courierCharge.fault ? 'The full charge is reimbursed, as the fault is ours. ' : ''}
+            {order.userId ? 'The customer sees the amount in their account. No message is sent.' : 'No message is sent.'}
+          </p>
+        </ConfirmDialog>
       ) : null}
       {itemsToSendBack(facts) ? (
         <>

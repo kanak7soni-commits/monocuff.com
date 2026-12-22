@@ -158,6 +158,8 @@ const OFFER_LINES: Record<(typeof OTHER_OFFERS)[number], string> = {
   exchanges: 'Shown only while exchanges are offered',
   returnFee: 'Shown only while there is a return fee',
   returnLimits: 'Shown only while some items cannot be returned',
+  pickup: 'Shown only while returns are collected by doorstep pickup',
+  customerSends: 'Shown only while customers send their returns',
 }
 
 /** "Shown only while customers can pay by UPI", for a part that follows a choice in Settings; null for the rest. */

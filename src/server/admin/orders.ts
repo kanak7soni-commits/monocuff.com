@@ -832,6 +832,7 @@ export async function markDelivered(actor: Actor, raw: unknown, now = new Date()
         returns: {
           limited: limitedReturnsIn(await tx.select({ noReturns: orderLines.noReturns, exchangeOnly: orderLines.exchangeOnly }).from(orderLines).where(eq(orderLines.orderId, order.id))),
           fee: order.returnFee,
+          courierCap: order.returnCourierCap,
         },
       },
       tx,

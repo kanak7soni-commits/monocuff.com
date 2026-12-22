@@ -46,7 +46,7 @@ const RELATED = [
 ]
 
 /**
- * /admin/settings/policies: the return window, what a return costs, exchanges, Sale items and the reasons for a return, the delivery and cash on delivery
+ * /admin/settings/policies: the return window, how items come back and what a return costs, exchanges, Sale items and the reasons for a return, the delivery and cash on delivery
  * fees, free delivery, express, the payment methods and their limits, the limits of an order, stock
  * messages, checkout's optional parts and every service promise the site states. Under
  * each value, the pages whose words state it. Owners and managers change it; everyone in the office

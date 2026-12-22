@@ -7,7 +7,7 @@ import { cropStyle } from '@/lib/images'
 import { addToBagAction } from '@/app/actions/bag'
 import { lookStockAction } from '@/app/actions/editorial'
 import { formatINR, sum } from '@/lib/money'
-import { returnsPhrase, sentenceCase } from '@/lib/return-terms'
+import { returnsSentence } from '@/lib/return-terms'
 import { startingSize } from '@/lib/sizes'
 import { useBag } from '@/ui/BagDrawer'
 import { useBagPromises } from '@/ui/BagDrawer/parts'
@@ -194,7 +194,7 @@ export function ShopTheLook({ pieces, title, label, appearance = 'text', fallbac
               <Button fullWidth loading={busy} loadingLabel="Adding to your bag" onClick={addAll} disabled={stock.status !== 'ready'}>
                 {addAllLabel(pending, pieces.length)}
               </Button>
-              <p className={styles.promise}><Typeset text={`${sentenceCase(returnsPhrase(returns, ''))}, with doorstep pickup. Prices include GST.`} /></p>
+              <p className={styles.promise}><Typeset text={`${returnsSentence(returns)} Prices include GST.`} /></p>
             </div>
           ) : null
         }

@@ -7,7 +7,7 @@ import { onlineCancellation } from '@/lib/cancel-online'
 import { courierInSentence, usualCourier } from '@/lib/courier'
 import { formatDayMonth, formatWeekdayDate } from '@/lib/dates'
 import { pageMetadata } from '@/lib/metadata'
-import { exceptClause, limitedOrderSentence, limitedReturnsIn, returnsAndExchangesPhrase, returnsPhrase, sentenceCase } from '@/lib/return-terms'
+import { exceptClause, limitedOrderSentence, limitedReturnsIn, pickupClause, returnsAndExchangesPhrase, returnsPhrase, sendingSentences, sentenceCase } from '@/lib/return-terms'
 import { DELIVERY_DELAYED, deliveryRow, isInTransit, NOT_DELIVERED, notDeliveredNote, statusName } from '@/lib/order-status'
 import { customerHasInvoice, handedOverAtStall, isReplacement } from '@/lib/office-orders'
 import { cancelledRefund, orderMoney } from '@/lib/order-payment'
@@ -374,11 +374,13 @@ function ReturnsBlock({ view }: { view: AccountOrder }) {
   const limited = limitedReturnsIn(view.lines)
   const terms = view.returnTerms
   const request = terms.exchanges ? 'a return or exchange' : 'a return'
+  // Who pays the courier, when the customer sends the parcel; the promise itself says that it is collected.
+  const sending = terms.by === 'customer' && (!limited?.all || limited.exchange) ? ` ${sendingSentences(terms)}` : ''
   if (!view.deliveredAt) {
     return (
       <p className={styles.body}>
         <Typeset
-          text={`${limited?.all ? limitedOrderSentence(limited) : `${sentenceCase(returnsPhrase(terms, `within ${terms.days} days of delivery`))}, with doorstep pickup${exceptClause(limited)}.`} Once your order arrives, you can request ${request} here.`}
+          text={`${limited?.all ? limitedOrderSentence(limited) : `${sentenceCase(returnsPhrase(terms, `within ${terms.days} days of delivery`))}${pickupClause(terms)}${exceptClause(limited)}.`}${sending} Once your order arrives, you can request ${request} here.`}
         />
       </p>
     )
@@ -391,8 +393,8 @@ function ReturnsBlock({ view }: { view: AccountOrder }) {
           <Typeset
             text={
               limited?.all
-                ? `${limitedOrderSentence(limited)} Please request ${limited.exchange ? request : 'a return'} by ${closes}.`
-                : `${sentenceCase(returnsAndExchangesPhrase(terms, `until ${closes}`))}, with doorstep pickup${exceptClause(limited)}.`
+                ? `${limitedOrderSentence(limited)}${sending} Please request ${limited.exchange ? request : 'a return'} by ${closes}.`
+                : `${sentenceCase(returnsAndExchangesPhrase(terms, `until ${closes}`))}${pickupClause(terms)}${exceptClause(limited)}.${sending}`
             }
           />
         </p>

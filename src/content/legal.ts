@@ -150,7 +150,7 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
       },
       {
         type: 'p',
-        text: 'You may also exchange an item, free of charge, for the same item in another size.',
+        text: 'You may also exchange an item for the same item in another size, and delivery of the new size is free of charge.',
         offered: 'exchanges',
       },
       {
@@ -160,7 +160,13 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
       },
       {
         type: 'p',
-        text: `Where doorstep pickup is not available for your PIN code, you may return the item by tracked courier to ${f.returnAddress}. We will reimburse the courier charge, up to ${f.selfShipCap}, separately from your refund, to a UPI ID or bank account in your name.`,
+        text: `Where doorstep pickup is not available for your PIN code, you may return the item by tracked courier to ${f.returnAddress}. ${f.courierCharge}`,
+        offered: 'pickup',
+      },
+      {
+        type: 'p',
+        text: `Please request the return in your account, or from customer care if you checked out as a guest, and send the item by tracked courier to ${f.returnAddress}, with your return number inside the parcel. ${f.courierCharge}`,
+        offered: 'customerSends',
       },
 
       { type: 'h2', text: 'Refunds', id: 'refunds' },
@@ -181,7 +187,17 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
       { type: 'h2', text: 'Faulty, damaged or incorrect items', id: 'faults' },
       {
         type: 'p',
-        text: `If an item arrives damaged or faulty, is not as described, or is not what you ordered, please notify us within ${f.damageReportHours} hours of delivery. We will collect it and either replace it or refund you in full, including any delivery charge and cash on delivery fee. If a manufacturing defect appears within ${f.faultMonths} months of delivery, we will replace the item or refund you. This does not cover normal wear and tear, accidental damage or damage caused by not following the care label. Your rights under the Consumer Protection Act, 2019 are not affected.`,
+        text: `If an item arrives damaged or faulty, is not as described, or is not what you ordered, please notify us within ${f.damageReportHours} hours of delivery. We will collect it and either replace it or refund you in full, including any delivery charge and cash on delivery fee.`,
+        offered: 'pickup',
+      },
+      {
+        type: 'p',
+        text: `If an item arrives damaged or faulty, is not as described, or is not what you ordered, please notify us within ${f.damageReportHours} hours of delivery. We will either replace it or refund you in full, including any delivery charge and cash on delivery fee. If you send the item back to us, we will reimburse the courier charge in full.`,
+        offered: 'customerSends',
+      },
+      {
+        type: 'p',
+        text: `If a manufacturing defect appears within ${f.faultMonths} months of delivery, we will replace the item or refund you. This does not cover normal wear and tear, accidental damage or damage caused by not following the care label. Your rights under the Consumer Protection Act, 2019 are not affected.`,
       },
 
       { type: 'h2', text: 'Product information', id: 'products' },

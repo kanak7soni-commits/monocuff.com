@@ -33,8 +33,8 @@ import { readPublishedPages, readPublishedStories, readStoredDocument, readStore
  * tagged, so pages that use it stay in the static shell, and every change made in the office
  * expires the right tags at once (src/server/admin/site). Values are what is published, checked
  * against their schemas (a bad value falls back to the starting content, ./stored.ts), with their
- * facts ({{returnDays}}) filled in from the live settings, and WhatsApp left out while it is not
- * offered (src/lib/site/facts.ts wordsOnShop).
+ * facts ({{returnDays}}) filled in from the live settings, and WhatsApp and doorstep pickup left out
+ * while they are not offered (src/lib/site/facts.ts wordsOnShop).
  *
  * Tags (src/lib/site/documents.ts):
  *   SETTINGS_TAG 'site:settings'      every settings group, and so every fact; also on every read that fills in facts
@@ -178,8 +178,8 @@ async function systemsOnShop(): Promise<SizeSystem[]> {
  * §4.6): the products of a side that is off and of the categories hidden in Catalogue, Categories,
  * with their own photographs; the links and buttons to addresses that do not answer now (a link's
  * words stay); and the parts that show only with a hidden category, with something Settings has turned
- * off (a way to pay, the delivery code, Notify me, exchanges) or with items sold on other return terms
- * when there are none. Read inside the cached reads of the pages and stories, which carry every tag it
+ * off (a way to pay, the delivery code, Notify me, exchanges, doorstep pickup) or with items sold on
+ * other return terms when there are none. Read inside the cached reads of the pages and stories, which carry every tag it
  * follows, and by the office's previews, so a draft reads as the shop would show it.
  */
 export async function offShop(scope: ShopScope, { policies, delivery }: Pick<SiteSettings, 'policies' | 'delivery'>): Promise<OffShop> {
@@ -220,6 +220,7 @@ export async function offShop(scope: ShopScope, { policies, delivery }: Pick<Sit
     ...(policies.exchangesOn ? (['exchanges'] as const) : []),
     ...(policies.returnFee > 0 ? (['returnFee'] as const) : []),
     ...(limited.length ? (['returnLimits'] as const) : []),
+    policies.returnsBy === 'pickup' ? 'pickup' : 'customerSends',
   ]
   return {
     categoryShown: (slug) => open.has(slug),

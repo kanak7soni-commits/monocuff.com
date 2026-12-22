@@ -352,7 +352,7 @@ export const promisesSchema = z.object({
   pickupHours: line('the pickup hours', 60),
   /** "within one working day" */
   emailReply: line('the email reply time', 60),
-  /** Courier charge reimbursed for a self-shipped return, in paise. */
+  /** The most repaid of a courier's charge when the customer sends the return, in paise (₹0: none of it). All of it is repaid when the fault is ours. */
   selfShipCap: paise('the courier charge reimbursed', 10_000),
   damageReportHours: count('the hours to report damage', 1, 720),
   /** A fault in the making within this many months of delivery: the item is replaced or refunded. */
@@ -398,6 +398,7 @@ const POLICIES_ADDED_LATER = {
   guestOn: true,
   reviewsOn: true,
   returnFee: 0,
+  returnsBy: 'pickup',
   exchangesOn: true,
   exchangeHandover: 'pickup',
   saleReturns: 'policy',
@@ -419,6 +420,10 @@ const pinList = (max = 300) =>
     .max(max, `Enter up to ${max} PIN codes.`)
     .refine((values) => new Set(values).size === values.length, 'Enter each PIN code only once.')
 
+/** How a return reaches the shop: the courier collects it at the customer's door, or the customer sends the parcel by a courier of their own. */
+export const RETURN_WAYS = ['pickup', 'customer'] as const
+export type ReturnWay = (typeof RETURN_WAYS)[number]
+
 /** How the new size of an exchange reaches the customer. */
 export const EXCHANGE_HANDOVERS = ['pickup', 'after'] as const
 export type ExchangeHandover = (typeof EXCHANGE_HANDOVERS)[number]
@@ -434,6 +439,8 @@ export const policiesSettingsSchema = z.preprocess(
     returnDays: count('the days to return', 7, 365),
     /** Taken from the refund of a return (₹0: returns are free); never for an exchange, nor when the fault is ours, as the law asks. */
     returnFee: paise('the return fee', 1_000),
+    /** How the items of an order placed from now on come back (an order keeps what it was promised: `promisedReturns`, src/lib/return-terms.ts). Staff can choose either way for one return. */
+    returnsBy: z.enum(RETURN_WAYS, { error: 'Choose how items are returned.' }),
     /** An item can be exchanged for another size, free of charge. */
     exchangesOn: onOff('exchanges are offered'),
     /** The courier hands over the new size when collecting the old item, or it is sent once that has been collected or received. */

@@ -1,5 +1,5 @@
 {
-  "id": "ff9ec270-1419-4d25-a056-88842b58fc64",
+  "id": "db33d9f8-927d-41fe-9fbc-553dccee7543",
   "prevId": "8b390db8-f1f0-42eb-aac4-5bcc6877c489",
   "version": "7",
   "dialect": "postgresql",
@@ -3049,6 +3049,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": 0
+        },
+        "return_courier_cap": {
+          "name": "return_courier_cap",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         },
         "invoice_number": {
           "name": "invoice_number",

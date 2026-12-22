@@ -1,4 +1,4 @@
-import { createElement as h } from 'react'
+import { createElement as h, type ComponentProps } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 import { recipientLabel, templateLabel } from '@/lib/admin-messages'
@@ -8,6 +8,7 @@ import {
   canCancelOrder,
   canCancelReturn,
   canMarkDelivered,
+  courierToReimburse,
   daysBetween,
   inSentence,
   itemsOfRefund,
@@ -114,6 +115,16 @@ describe('the order of an order’s steps', () => {
     expect(nextReturnStep({ ...refund, status: 'received', refundAmount: 0, lines: [{ ...line, accepted: true, receivedQuantity: 0 }] })).toBe('close')
     expect(canCancelReturn('pickup_scheduled')).toBe(true)
     expect(canCancelReturn('picked_up')).toBe(false)
+  })
+
+  it('lets staff reimburse the customer’s courier by itself once the parcel is here and no refund is due', () => {
+    const sent = { status: 'received' as ReturnFacts['status'], sentBy: 'customer' as const, refundAmount: 0, courierPaidAt: null }
+    for (const status of ['received', 'refunded', 'exchanged', 'closed'] as const) expect(courierToReimburse({ ...sent, status }), status).toBe(true)
+    for (const status of ['requested', 'pickup_scheduled', 'cancelled'] as const) expect(courierToReimburse({ ...sent, status }), status).toBe(false)
+    // While a refund is due it is recorded with that; it is paid once, and never for a pickup.
+    expect(courierToReimburse({ ...sent, refundAmount: 799_00 })).toBe(false)
+    expect(courierToReimburse({ ...sent, courierPaidAt: new Date() })).toBe(false)
+    expect(courierToReimburse({ ...sent, sentBy: 'pickup' })).toBe(false)
   })
 
   it('knows which items each refund of a return is for', () => {
@@ -277,7 +288,7 @@ describe('a return and the order’s fees', () => {
     expect(maskedAccount({ kind: 'bank', accountName: 'Ananya Rao', accountNumber: '50100123459012', ifsc: 'HDFC0000123' })).toBe('Bank account •••• 9012, HDFC0000123')
   })
 
-  it('shows the customer the note for the reasons chosen on the return page', async () => {
+  it('shows the customer the note for the reasons chosen on the return page, and where to send the parcel', async () => {
     const { ReturnRequest } = await import('@/app/(shop)/account/orders/[number]/return/ReturnRequest')
     const line = {
       orderLineId: 1,
@@ -297,27 +308,40 @@ describe('a return and the order’s fees', () => {
       exchangeNote: 'No other size of this item is in stock in this colour.',
       note: null,
     }
-    const html = renderToStaticMarkup(
-      h(ReturnRequest, {
-        orderNumber: 'SF-0420',
-        lines: [line],
-        reasons: STARTING_RETURN_REASONS,
-        pickupDates: [{ value: '2026-12-14', label: 'Monday 14 December' }],
-        address: { fullName: 'Meera Iyer', lines: ['22 Hill Road'], landmark: null, mobile: '99002 10001' },
-        refund: { destination: 'your card ending 1111', detail: 'Card ending 1111.', timing: 'within 5 to 7 working days of the item reaching us' },
-        contact: { mobile: '99002 10001', byMobile: 'by SMS', email: null },
-        pickupHours: 'between 10 am and 6 pm',
-        checkDays: 2,
-        terms: returnTerms(startingSettings.policies),
-        exchangeAt: 'pickup',
-        carrier: 'Delhivery',
-        helpHref: '/help/returns',
-        helpLabel: 'Chat with us on WhatsApp',
-        fees: { delivery: 79_00, cod: 0 },
-      }),
-    )
+    const terms = returnTerms(startingSettings.policies)
+    const page = (change: Partial<ComponentProps<typeof ReturnRequest>> = {}) =>
+      renderToStaticMarkup(
+        h(ReturnRequest, {
+          orderNumber: 'SF-0420',
+          lines: [line],
+          reasons: STARTING_RETURN_REASONS,
+          pickupDates: [{ value: '2026-12-14', label: 'Monday 14 December' }],
+          address: { fullName: 'Meera Iyer', lines: ['22 Hill Road'], landmark: null, mobile: '99002 10001' },
+          sendTo: { name: 'Stitchford (Stitchford Clothing Private Limited)', address: 'Gala 6, Bhiwandi, Maharashtra 421302', phone: '98200 11223' },
+          careEmail: 'care@stitchford.com',
+          refund: { destination: 'your card ending 1111', detail: 'Card ending 1111.', timing: 'within 5 to 7 working days of the item reaching us' },
+          contact: { mobile: '99002 10001', byMobile: 'by SMS', email: null },
+          pickupHours: 'between 10 am and 6 pm',
+          checkDays: 2,
+          terms,
+          exchangeAt: 'pickup',
+          carrier: 'Delhivery',
+          helpHref: '/help/returns',
+          helpLabel: 'Chat with us on WhatsApp',
+          fees: { delivery: 79_00, cod: 0 },
+          ...change,
+        }),
+      )
     // The only item starts chosen, before a reason is given.
+    const html = page()
     expect(html).toContain('The ₹79 delivery charge is not refunded on a return, unless an item is damaged, faulty, not as described or not what you ordered.')
+    expect(html).toContain('Monday 14 December')
+    expect(html).not.toContain('Gala 6, Bhiwandi')
+    // A parcel the customer sends has an address and a courier charge, and no date to choose.
+    const sent = page({ terms: { ...terms, by: 'customer', courierCap: 300_00 }, pickupDates: [], exchangeAt: 'after' })
+    expect(sent).toContain('Gala 6, Bhiwandi, Maharashtra 421302')
+    expect(sent.replace(/<[^>]+>/g, '')).toContain('Please email a photograph of the courier receipt to care@stitchford.com, and we will reimburse the courier charge, up to ₹300.')
+    expect(sent).not.toMatch(/pickup|Hill Road/i)
   })
 })
 

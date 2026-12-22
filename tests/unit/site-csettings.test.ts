@@ -347,8 +347,8 @@ describe('contact and menus documents stored before the atelier and the services
 const STARTING_FEES = { freeDeliveryFrom: 999_00, standardFee: 79_00, expressOn: false, codFee: 49_00 }
 
 /** The order limits, stock messages and checkout's choices, as the shop did without them. */
-/** Returns as they always were: free, exchanged at the pickup, Sale items like any other. */
-const STARTING_RETURNS = { returnFee: 0, exchangesOn: true, exchangeHandover: 'pickup', saleReturns: 'policy', returnReasons: STARTING_RETURN_REASONS }
+/** Returns as they always were: free, collected at the door, exchanged at the pickup, Sale items like any other. */
+const STARTING_RETURNS = { returnFee: 0, returnsBy: 'pickup', exchangesOn: true, exchangeHandover: 'pickup', saleReturns: 'policy', returnReasons: STARTING_RETURN_REASONS }
 
 const STARTING_ORDERS = {
   remoteFee: null,

@@ -9,6 +9,7 @@ import { pinListed } from '@/lib/delivery'
 import { formerContactsAfter } from '@/lib/former-contacts'
 import { NEWSLETTER_OFF } from '@/lib/site/settings'
 import type { RefundPayee } from '@/lib/refunds'
+import { courierChargeOf, type CourierCharge } from '@/lib/return-terms'
 import { stateByCode } from '@/lib/states'
 import { normaliseMobile } from './auth'
 import { db } from './db/client'
@@ -381,6 +382,9 @@ export interface AccountReturn {
   collectedOn: string | null
   /** Sent by the customer with their own courier, rather than collected. */
   sentBy: 'pickup' | 'customer'
+  /** What is repaid of the courier's charge for a parcel the customer sends, and what has been (null before it is). */
+  courierCharge: CourierCharge
+  courierPaid: number | null
   /** The parcel it comes back in, once known. */
   parcel: ParcelCourier
   /** The new size of an exchange: handed over at the pickup, or sent on its own, with its parcel once it is. */
@@ -427,14 +431,14 @@ export async function listAccountReturns(): Promise<AccountReturn[]> {
   const user = await getSignedInUser()
   if (!user) return []
   const rows = await db
-    .select({ ret: returns, orderNumber: orders.number })
+    .select({ ret: returns, orderNumber: orders.number, courierCap: orders.returnCourierCap })
     .from(returns)
     .innerJoin(orders, eq(orders.id, returns.orderId))
     .where(eq(orders.userId, user.id))
     .orderBy(desc(returns.createdAt))
   if (!rows.length) return []
   const ids = rows.map((r) => r.ret.id)
-  const [lineRows, paid, { delivery }, refunded] = await Promise.all([
+  const [lineRows, paid, { delivery, policies }, refunded] = await Promise.all([
     db
       .select({ line: returnLines, name: orderLines.name })
       .from(returnLines)
@@ -450,7 +454,7 @@ export async function listAccountReturns(): Promise<AccountReturn[]> {
       .orderBy(asc(refunds.processedAt)),
   ])
   const parcel = (carrier: string | null, awb: string | null) => parcelCourier(carrier ? { carrier, awb } : null, delivery)
-  return rows.map(({ ret, orderNumber }) => {
+  return rows.map(({ ret, orderNumber, courierCap }) => {
     const lines = lineRows.filter((l) => l.line.returnId === ret.id)
     const facts = { ...ret, lines: lines.map((l) => l.line) }
     const paidBack = refunded.filter((r) => r.returnId === ret.id)
@@ -473,6 +477,8 @@ export async function listAccountReturns(): Promise<AccountReturn[]> {
       pickupDate: ret.pickupDate,
       collectedOn: ret.collectedOn,
       sentBy: ret.sentBy,
+      courierCharge: courierChargeOf(courierCap, facts.lines, policies),
+      courierPaid: ret.courierPaidAt ? ret.courierPaid : null,
       parcel: parcel(ret.carrier, ret.awb),
       exchangeAt: ret.exchangeAt,
       newSize: ret.exchangeSentOn ? { sentOn: ret.exchangeSentOn, parcel: parcel(ret.exchangeCarrier, ret.exchangeAwb) } : null,

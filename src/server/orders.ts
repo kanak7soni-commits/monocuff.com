@@ -15,11 +15,12 @@ import { codAtPin, PAY_METHOD_LABELS, withoutCash, type PayMethod } from '@/lib/
 import { clothingRatesOn } from '@/lib/gst'
 import { priceLine, totals, type Totals } from '@/lib/pricing'
 import { REFUND_DUE } from '@/lib/refunds'
-import { limitedReturnsIn } from '@/lib/return-terms'
+import { limitedReturnsIn, promisedReturns } from '@/lib/return-terms'
 import { shopRules, type ShopRules } from '@/lib/shop-rules'
 import { stateByCode } from '@/lib/states'
 import { unavailableRefusal } from '@/lib/no-longer-available'
 import { sellableSides } from '@/lib/sides'
+import { RETURN_WAYS } from '@/lib/site/settings'
 import { ONE_SIZE } from '@/lib/sizes'
 import { istDay } from '@/lib/working-days'
 import { inSentence } from '@/ui/ShopTheLook/words'
@@ -172,11 +173,11 @@ export const checkoutSchema = z.object({
   payment: paymentSchema,
   /**
    * What the page showed: each line (variant and quantity, and whether it is sold as not returnable
-   * or for exchange only), the total and the fee of a return in paise, and the delivery date. When a
-   * piece shown has become unavailable since (spec/SIDES.md §13.3), the bag's lines have changed, or
-   * the total worked out now differs, the date is later or the return terms are stricter (a fee,
-   * limit, price or holiday changed in the office meanwhile), nothing is reserved or charged and the
-   * page says what changed instead, so the shopper gets only what they agreed to.
+   * or for exchange only), the total and the fee of a return in paise, how items come back, and the
+   * delivery date. When a piece shown has become unavailable since (spec/SIDES.md §13.3), the bag's
+   * lines have changed, or the total worked out now differs, the date is later or the return terms are
+   * stricter (a fee, limit, price or holiday changed in the office meanwhile), nothing is reserved or
+   * charged and the page says what changed instead, so the shopper gets only what they agreed to.
    */
   expected: z
     .object({
@@ -187,6 +188,7 @@ export const checkoutSchema = z.object({
       total: z.number().int().nonnegative(),
       arrives: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
       returnFee: z.number().int().nonnegative().optional(),
+      returnsBy: z.enum(RETURN_WAYS).optional(),
     })
     .optional(),
 })
@@ -358,7 +360,7 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
     // back on sale: the page is drawn again with the bag as it is.
     if (!sameLineSet(input.expected.lines, cart.lines)) return { ok: false, message: BAG_CHANGED, changed: { total: t.total, lines: true } }
     // Return terms made stricter in the office while checkout was open: the page is drawn again with what applies now.
-    const stricter = returnsRefusal({ lines: cart.lines, fee: settings.policies.returnFee }, { lines: input.expected.lines, fee: input.expected.returnFee })
+    const stricter = returnsRefusal({ lines: cart.lines, fee: settings.policies.returnFee, by: settings.policies.returnsBy }, { lines: input.expected.lines, fee: input.expected.returnFee, by: input.expected.returnsBy })
     if (stricter) return { ok: false, message: stricter, changed: { total: t.total, lines: true } }
   }
   // A code the bag applied that is not for this customer leaves the bag, with the reason and the
@@ -486,8 +488,7 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
         total: t.total,
         placeOfSupply: pinInfo.state.code,
         seller: sellerSnapshot(settings.contact),
-        returnDays: settings.policies.returnDays,
-        returnFee: settings.policies.returnFee,
+        ...promisedReturns(settings.policies),
         shippingAddress: shipping,
         billingAddress: billing,
         gstin: input.gstin || null,
@@ -626,7 +627,7 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
       codFee: t.codFee,
       arrives: formatWeekdayDate(chosen.arrives),
       cashOnDelivery: true,
-      returns: { limited: limitedReturnsIn(cart.lines), fee: result.order.returnFee },
+      returns: { limited: limitedReturnsIn(cart.lines), fee: result.order.returnFee, courierCap: result.order.returnCourierCap },
     })
     await noticeNewOrder(result.order)
     return { ok: true, orderNumber: result.order.number, paymentId: result.payment.id, next: { kind: 'complete' } }
@@ -742,7 +743,7 @@ export async function confirmOrdered(confirmed: typeof orders.$inferSelect, cash
     codFee: confirmed.codFee,
     arrives: formatWeekdayDate(new Date(`${confirmed.estimatedDelivery}T12:00:00+05:30`)),
     cashOnDelivery,
-    returns: { limited: limitedReturnsIn(ordered), fee: confirmed.returnFee },
+    returns: { limited: limitedReturnsIn(ordered), fee: confirmed.returnFee, courierCap: confirmed.returnCourierCap },
   }, via)
   await noticeNewOrder(cashOnDelivery ? { ...confirmed, paymentMethod: 'cod' } : confirmed, via)
 }

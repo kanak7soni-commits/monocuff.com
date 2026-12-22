@@ -2,6 +2,7 @@ import { formatDayMonth, formatWeekdayDate } from '@/lib/dates'
 import { piecesInSentence } from '@/lib/order-summary'
 import { refundDestination as accountDestination } from '@/lib/refunds'
 import { courierInSentence, type ParcelCourier } from '@/lib/courier'
+import { courierChargeSentence } from '@/lib/return-terms'
 import { returnAddress } from '@/lib/site/parcels'
 import type { AccountReturn } from '@/server/account'
 import { getSettings } from '@/server/site'
@@ -19,8 +20,9 @@ interface Promised {
   refundWindow: string
   returnCheckDays: number
   storeName: string
-  /** Where customers send a return themselves (src/lib/site/parcels.ts). */
+  /** Where customers send a return themselves (src/lib/site/parcels.ts), and the courier's receipt. */
   returnTo: string
+  careEmail: string
 }
 
 /** The step that is the latest update, by status: the pickup (booked or made), the return received, the refund. */
@@ -55,7 +57,7 @@ function steps(ret: AccountReturn, p: Promised): Step[] {
   const collectedOn = dayOf(ret.collectedOn)
   const first: Omit<Step, 'state'> =
     ret.sentBy === 'customer'
-      ? { label: 'Return booked', when: collected ? null : 'Send the parcel by courier' }
+      ? { label: 'Return booked', when: collected ? null : ret.parcel.carrier ? 'Your parcel is on its way to us' : 'Send the parcel by courier' }
       : collected
         ? { label: 'Picked up', when: collectedOn ? formatDayMonth(collectedOn) : null }
         : { label: 'Pickup booked', when: pickup ? `${formatWeekdayDate(pickup)}, ${p.pickupHours}` : null }
@@ -154,6 +156,17 @@ function NewSize({ ret }: { ret: AccountReturn }) {
   return <> We will dispatch {sizes} once {ret.sentBy === 'customer' ? 'we have received your parcel' : 'the courier has collected your parcel'}.</>
 }
 
+/** The customer's own courier, paid back apart from the refund. */
+function CourierPaid({ ret }: { ret: AccountReturn }) {
+  if (ret.courierPaid === null) return null
+  return (
+    <>
+      {' '}
+      We have reimbursed your courier charge of <Amount value={ret.courierPaid} />.
+    </>
+  )
+}
+
 /** Items not accepted, each with the reason given to the customer, and the parcel they are sent back in. */
 function Refused({ ret }: { ret: AccountReturn }) {
   const refused = refusedLines(ret)
@@ -245,6 +258,7 @@ function Summary({ ret, p }: { ret: AccountReturn; p: Promised }) {
         <>
           We have refunded <Amount value={refundNow} /> for {what}. It will reach {to}{' '}
           {ret.refundExpectedBy ? `by ${formatDayMonth(dayOf(ret.refundExpectedBy)!)}` : `within ${p.refundWindow}`}.{before}
+          <CourierPaid ret={ret} />
           <Refused ret={ret} />
           <NewSize ret={ret} />
         </>
@@ -264,6 +278,7 @@ function Summary({ ret, p }: { ret: AccountReturn; p: Promised }) {
           ) : (
             <>We have received your parcel.</>
           )}
+          <CourierPaid ret={ret} />
           <Refused ret={ret} />
           <NewSize ret={ret} />
         </>
@@ -280,6 +295,7 @@ function Summary({ ret, p }: { ret: AccountReturn; p: Promised }) {
       return (
         <>
           We have received {what}.<NewSize ret={ret} />
+          <CourierPaid ret={ret} />
           <Refused ret={ret} />
         </>
       )
@@ -288,7 +304,17 @@ function Summary({ ret, p }: { ret: AccountReturn; p: Promised }) {
         <>
           {ret.sentBy === 'customer' ? (
             <>
-              Please send {what} by tracked courier to {p.returnTo}, with return number <span className="unbroken">{ret.number}</span> inside the parcel.
+              {ret.parcel.carrier ? (
+                <>
+                  Your parcel is on its way to us
+                  <Parcel parcel={ret.parcel} />.
+                </>
+              ) : (
+                <>
+                  Please send {what} by tracked courier to {p.returnTo}, with return number <span className="unbroken">{ret.number}</span> inside the parcel.
+                </>
+              )}{' '}
+              <Typeset text={courierChargeSentence(ret.courierCharge, p.careEmail)} />
             </>
           ) : (
             <>
@@ -313,7 +339,7 @@ export async function ReturnProgress({ ret, headingLevel = 2 }: { ret: AccountRe
   const id = `return-${ret.number}`
   const Heading = `h${headingLevel}` as const
   const settings = await getSettings()
-  const p: Promised = { ...settings.policies.promises, storeName: settings.store.name, returnTo: returnAddress(settings) }
+  const p: Promised = { ...settings.policies.promises, storeName: settings.store.name, returnTo: returnAddress(settings), careEmail: settings.contact.clientServices.email }
   const list = steps(ret, p)
   return (
     <section aria-labelledby={id} className={styles.refund}>

@@ -761,6 +761,12 @@ export const orders = pgTable(
     /** What a return of the order costs, taken from its refund, as the shop said when it was placed (0: free; never charged when the fault is ours). */
     returnFee: integer('return_fee').notNull().default(0),
     /**
+     * How its items come back, as the shop said when it was placed: null while the courier collects
+     * returns (as for every order placed before this was kept); an amount when the customer sends the
+     * parcel, the most the shop repays of the courier's charge (0: none; all of it when the fault is ours).
+     */
+    returnCourierCap: integer('return_courier_cap'),
+    /**
      * The GST invoice's number and date, given once when the order is packed (src/server/invoices.ts
      * `issueInvoice`, which alone writes them) and never changed: the next number of its financial year.
      */

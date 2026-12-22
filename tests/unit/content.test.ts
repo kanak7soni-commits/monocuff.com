@@ -172,7 +172,9 @@ describe('content pages', () => {
 
   it('answers between 8 and 12 questions on the FAQs page to start with, and two more once returns have a fee or limits', () => {
     const faqs = getContentPage('/help/faqs')!
-    const count = faqs.blocks.reduce((n, b) => n + (b.type === 'faq' ? b.items.filter((item) => item.offered !== 'returnFee' && item.offered !== 'returnLimits').length : 0), 0)
+    // A question answered in two ways, for returns collected and for those customers send, counts once.
+    const later: readonly unknown[] = ['returnFee', 'returnLimits', 'customerSends']
+    const count = faqs.blocks.reduce((n, b) => n + (b.type === 'faq' ? b.items.filter((item) => !later.includes(item.offered)).length : 0), 0)
     expect(count).toBeGreaterThanOrEqual(8)
     expect(count).toBeLessThanOrEqual(12)
   })
@@ -190,9 +192,9 @@ describe('content pages', () => {
     expect(text('/legal/terms')).not.toMatch(/by phone or on WhatsApp|save a card|tokenised/)
     // Checkout has a GSTIN field: the business's name goes in the billing address.
     for (const href of ['/legal/terms', '/legal/privacy', '/help/faqs']) expect(text(href), href).not.toMatch(/business name at checkout|GSTIN and business name/)
-    // A cash on delivery refund's details are asked for by phone before the pickup, and a second
+    // A cash on delivery refund's details are asked for by phone, and a second
     // return of an exchanged item is arranged by customer care.
-    expect(text('/help/returns')).toContain('We will call you for the details before the pickup')
+    expect(text('/help/returns')).toContain('We will call you for the details')
     expect(text('/help/returns')).not.toMatch(/return or exchange it within/)
     // The grievance page (E-Commerce Rules 2020, rule 7(1)(f), and their amendment of 2026): a
     // reference number to follow a complaint by, and a copy of the complaint as recorded.

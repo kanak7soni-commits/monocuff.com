@@ -17,11 +17,12 @@ import { formatINR } from '@/lib/money'
 import { listed, payByPhrase } from '@/lib/pay-methods'
 import { couriersOn, usualCourier } from '@/lib/courier'
 import { cashOnDeliveryPhrase, deliveryChargesPhrase, expressChargePhrase, freeDeliveryPhrase } from '@/lib/product-display'
-import { returnCostSentence, returnsAndExchangesPhrase, returnsPhrase, returnTerms, sentenceCase } from '@/lib/return-terms'
+import { courierChargePolicy, returnCostSentence, returnsAndExchangesPhrase, returnsPhrase, returnTerms, sentenceCase } from '@/lib/return-terms'
 import { dispatchPhrase, weekdaysPhrase } from '@/lib/working-days'
 import { store } from '@/theme/store'
 import { menusOnShop } from './menus'
 import { returnAddress } from './parcels'
+import { withoutPickup } from './pickup'
 import { offersWhatsapp, sellerStateName, telHref, whatsappHref, whatsappNumber, type SettingsGroup, type SiteSettings } from './settings'
 import { withoutWhatsapp } from './whatsapp'
 import { startingSettings } from './starting-settings'
@@ -44,6 +45,8 @@ export interface FactDefinition {
   express?: boolean
   /** About WhatsApp, offered in the facts menu only while the shop offers it (Settings, Contact and legal); words that state it are then left out of the shop (./whatsapp.ts). */
   whatsapp?: boolean
+  /** The same for doorstep pickup, while customers send their returns themselves (Settings, Policies; ./pickup.ts). */
+  pickup?: boolean
   /** Its setting may be left empty: offered in the facts menu only once it has a value. */
   whenSet?: boolean
   /**
@@ -87,25 +90,35 @@ function returnPolicySentences(s: SiteSettings): string {
   return `You can return an item${terms.exchanges ? ', or exchange it for another size,' : ''} within ${terms.days} days of delivery. ${returnCostSentence(terms)}`
 }
 
-const exchangeDelivery = (s: SiteSettings) =>
-  s.policies.exchangeHandover === 'pickup' ? 'the courier will deliver the new size when collecting the original item' : 'we will send the new size once the original item has been collected'
+function exchangeDelivery({ policies }: SiteSettings): string {
+  if (policies.returnsBy === 'customer') return 'we will send the new size once we have received the original item'
+  return policies.exchangeHandover === 'pickup' ? 'the courier will deliver the new size when collecting the original item' : 'we will send the new size once the original item has been collected'
+}
+
+/** To complete "If an item does not fit, you can …". A customer who sends the item pays the courier first, so an exchange is then not called free. */
+function fitPromise({ policies }: SiteSettings): string {
+  if (!policies.exchangesOn) return 'return it'
+  return `exchange it for another size${policies.returnsBy === 'pickup' ? ' free of charge' : ''}`
+}
 
 /** The answer to "What if an item does not fit?". */
 function fitHelp(s: SiteSettings): string {
-  const { returnDays, exchangesOn } = s.policies
-  return exchangesOn
-    ? `You can exchange it for another size free of charge within ${returnDays} days of delivery. Request the exchange in [Orders & returns](/account), and ${exchangeDelivery(s)}. If your size is sold out, we will refund you instead.`
-    : `You can return it within ${returnDays} days of delivery. Request the return in [Orders & returns](/account), and place a new order for the size you need.`
+  const { returnDays, exchangesOn, returnsBy } = s.policies
+  const promise = `You can ${fitPromise(s)} within ${returnDays} days of delivery.`
+  if (!exchangesOn) return `${promise} Request the return in [Orders & returns](/account), and place a new order for the size you need.`
+  const how = returnsBy === 'pickup' ? `Request the exchange in [Orders & returns](/account), and ${exchangeDelivery(s)}.` : `Request the exchange in [Orders & returns](/account) and send us the item by tracked courier. ${sentenceCase(exchangeDelivery(s))}.`
+  return `${promise} ${how} If your size is sold out, we will refund you instead.`
 }
 
 /** How Sale items can be returned (Settings, Policies): a sentence for the help page, and words for the Sale page's introduction. */
 function saleReturns(s: SiteSettings): { sentence: string; phrase: string } {
-  const { returnDays, saleReturns: rule } = s.policies
-  if (rule === 'policy') return { sentence: 'The same conditions apply to sale items.', phrase: `${returnsPhrase(returnTerms(s.policies))} and doorstep pickup` }
+  const { returnDays, returnsBy, saleReturns: rule } = s.policies
+  const pickup = returnsBy === 'pickup'
+  if (rule === 'policy') return { sentence: 'The same conditions apply to sale items.', phrase: `${returnsPhrase(returnTerms(s.policies))}${pickup ? ' and doorstep pickup' : ''}` }
   if (rule === 'exchange') {
     return {
       sentence: 'Sale items can be exchanged for another size, but not returned for a refund, unless they are faulty, delivered late or not what you ordered.',
-      phrase: `free size exchanges within ${returnDays} days`,
+      phrase: `${pickup ? 'free ' : ''}size exchanges within ${returnDays} days`,
     }
   }
   return { sentence: 'Sale items cannot be returned or exchanged, unless they are faulty, delivered late or not what you ordered.', phrase: 'delivery across India' }
@@ -175,10 +188,11 @@ export const FACTS = [
     compute: (s) => sentenceCase(returnsAndExchangesPhrase(returnTerms(s.policies), `within ${s.policies.returnDays}\u00a0days of delivery`, 'size exchanges')),
   },
   { name: 'returnPolicy', label: 'Return policy in brief', description: 'Sentences that say how long customers have, whether they can exchange, and what it costs.', group: 'Policies', compute: returnPolicySentences },
-  { name: 'fitPromise', label: 'If an item does not fit', description: 'To complete “If an item does not fit, you can …”, for example “exchange it for another size free of charge”, or “return it” while exchanges are not offered.', group: 'Policies', compute: (s) => (s.policies.exchangesOn ? 'exchange it for another size free of charge' : 'return it') },
+  { name: 'fitPromise', label: 'If an item does not fit', description: 'To complete “If an item does not fit, you can …”, for example “exchange it for another size free of charge”, or “return it” while exchanges are not offered.', group: 'Policies', compute: fitPromise },
   { name: 'fitHelp', label: 'What to do if an item does not fit', description: 'Sentences that explain how to exchange an item, or how to return it while exchanges are not offered.', group: 'Policies', link: true, compute: fitHelp },
   { name: 'exchangeDelivery', label: 'Delivery of an exchange', description: 'A sentence that says when the new size is delivered: at the pickup, or sent afterwards.', group: 'Policies', compute: (s) => `${sentenceCase(exchangeDelivery(s))}.` },
-  { name: 'doorstepPickup', label: 'Pickup wording', description: '“free doorstep pickup”, or “doorstep pickup” when there is a return fee.', group: 'Policies', compute: (s) => (s.policies.returnFee > 0 ? 'doorstep pickup' : 'free doorstep pickup') },
+  { name: 'doorstepPickup', label: 'Pickup wording', description: '“free doorstep pickup”, or “doorstep pickup” when there is a return fee.', group: 'Policies', pickup: true, compute: (s) => (s.policies.returnFee > 0 ? 'doorstep pickup' : 'free doorstep pickup') },
+  { name: 'courierCharge', label: 'Courier charge for returns', description: 'Sentences that say what you reimburse when a customer sends a return by courier, and that you reimburse the full charge when the fault is yours.', group: 'Policies', compute: (s) => courierChargePolicy(s.policies.promises.selfShipCap) },
   { name: 'returnFee', label: 'Return fee', description: 'The fee taken from the refund of a return, for example ₹99. It is not charged for a faulty, incorrect or late item.', group: 'Policies', compute: (s) => formatINR(s.policies.returnFee) },
   { name: 'saleReturns', label: 'Returns of Sale items', description: 'A sentence that says how Sale items can be returned.', group: 'Policies', compute: (s) => saleReturns(s).sentence },
   { name: 'saleReturnsPhrase', label: 'Returns of Sale items, within a sentence', description: 'To complete “Shop at sale prices, with …”, for example “free returns within 15 days and doorstep pickup”.', group: 'Policies', compute: (s) => saleReturns(s).phrase },
@@ -237,7 +251,7 @@ export const FACTS = [
   { name: 'whatsappReply', label: 'WhatsApp reply time', description: 'How soon we reply on WhatsApp, for example within one hour during opening hours.', group: 'Service promises', whatsapp: true, compute: (s) => s.policies.promises.whatsappReply },
   { name: 'emailReply', label: 'Email reply time', description: 'How soon we reply to emails, for example within one working day.', group: 'Service promises', compute: (s) => s.policies.promises.emailReply },
 
-  { name: 'pickupHours', label: 'Pickup hours', description: 'When the courier collects returns, for example between 10 am and 6 pm.', group: 'Service promises', compute: (s) => s.policies.promises.pickupHours },
+  { name: 'pickupHours', label: 'Pickup hours', description: 'When the courier collects returns, for example between 10 am and 6 pm.', group: 'Service promises', pickup: true, compute: (s) => s.policies.promises.pickupHours },
   { name: 'selfShipCap', label: 'Courier charge reimbursed', description: 'The maximum amount we reimburse when a customer sends a return by courier, for example ₹500.', group: 'Service promises', compute: (s) => formatINR(s.policies.promises.selfShipCap) },
   { name: 'damageReportHours', label: 'Hours to report damage', description: 'The number of hours after delivery within which a damaged, faulty or incorrect item can be reported.', group: 'Service promises', compute: (s) => String(s.policies.promises.damageReportHours) },
   { name: 'faultMonths', label: 'Months defects are covered', description: 'The number of months after delivery during which an item with a manufacturing defect is replaced or refunded.', group: 'Service promises', compute: (s) => String(s.policies.promises.faultMonths) },
@@ -375,14 +389,23 @@ export const GROUPS_WITH_FACTS: readonly SettingsGroup[] = ['announcement', 'men
 /** The store details that may hold facts: the title and description for search engines, which no fact is worked out from. */
 export const STORE_PATHS_WITH_FACTS = ['description', 'titleLine', 'oneSide'] as const
 
-/**
- * Stored words as the shop shows them: their facts filled in from the settings, and WhatsApp left
- * out while the shop does not offer it (./whatsapp.ts). Every read of the shop and every preview
- * in the office goes through it.
- */
+/** The services that the shop's words leave out while it does not offer them. */
+export interface WordsOffered {
+  whatsapp: boolean
+  pickup: boolean
+}
+
+const wordsOffered = (settings: SiteSettings): WordsOffered => ({ whatsapp: offersWhatsapp(settings), pickup: settings.policies.returnsBy === 'pickup' })
+
+/** Stored words with their facts filled in, and without the services that are not offered (./whatsapp.ts, ./pickup.ts). */
+export function wordsFilled<T>(value: T, values: FactValues, offered: WordsOffered): T {
+  const filled = resolveFacts(offered.pickup ? value : withoutPickup(value), values)
+  return offered.whatsapp ? filled : withoutWhatsapp(filled, values.phoneHref)
+}
+
+/** Stored words as the shop shows them, from its settings. Every read of the shop and every preview in the office goes through it. */
 export function wordsOnShop<T>(value: T, settings: SiteSettings, values: FactValues = factValues(settings)): T {
-  const filled = resolveFacts(value, values)
-  return offersWhatsapp(settings) ? filled : withoutWhatsapp(filled, values.phoneHref)
+  return wordsFilled(value, values, wordsOffered(settings))
 }
 
 /** The settings as the shop uses them: the facts in the announcement, the menus, the standard wording and the store's words for search engines filled in, and the links kept hidden left out. */
@@ -405,14 +428,15 @@ export interface FactOption {
   link: boolean
   /**
    * Offered in the facts menu. An express fact is not while express delivery is switched off, nor a
-   * WhatsApp one while WhatsApp is not offered; each keeps its value all the same, so words already
-   * written with it still read. A fact whose setting is empty (the CIN) is not until it has a value.
+   * WhatsApp or pickup one while the shop does not offer that; each keeps its value all the same, so
+   * words already written with it still read. A fact whose setting is empty (the CIN) is not until it
+   * has a value.
    */
   offered: boolean
 }
 
-/** The facts menu's list, with each fact's value from `values`; the express and WhatsApp facts are offered only while the shop offers them. */
-export function factOptions(values: FactValues, { expressOn = true, whatsappOn = true }: { expressOn?: boolean; whatsappOn?: boolean } = {}): FactOption[] {
+/** The facts menu's list, with each fact's value from `values`; the express, WhatsApp and pickup facts are offered only while the shop offers them. */
+export function factOptions(values: FactValues, { expressOn = true, whatsappOn = true, pickupOn = true }: { expressOn?: boolean; whatsappOn?: boolean; pickupOn?: boolean } = {}): FactOption[] {
   return (FACTS as readonly FactDefinition[]).map((f) => ({
     name: f.name as FactName,
     label: f.label,
@@ -420,6 +444,6 @@ export function factOptions(values: FactValues, { expressOn = true, whatsappOn =
     group: f.group,
     value: values[f.name as FactName],
     link: Boolean(f.link),
-    offered: (expressOn || !f.express) && (whatsappOn || !f.whatsapp) && (!f.whenSet || values[f.name as FactName] !== ''),
+    offered: (expressOn || !f.express) && (whatsappOn || !f.whatsapp) && (pickupOn || !f.pickup) && (!f.whenSet || values[f.name as FactName] !== ''),
   }))
 }

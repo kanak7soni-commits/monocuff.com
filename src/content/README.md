@@ -61,11 +61,14 @@ privacy and cookie policies, About and the journal carry the settings SIDES.md �
 so (`offered: 'upi' | 'card' | 'netbanking' | 'cod'`) and shows only while it is offered; a sentence that
 lists them all uses `f.paymentMethods` ("You can pay by …"). What concerns orders already placed (refunds for
 cash on delivery) carries no condition. `offered` works in the same way for `'exchanges'`, `'returnFee'` (while a
-return has a fee) and `'returnLimits'` (while an item in the shop cannot be returned, or only exchanged).
+return has a fee), `'returnLimits'` (while an item in the shop cannot be returned, or only exchanged), `'pickup'`
+(while returns are collected by doorstep pickup) and `'customerSends'` (while customers send their returns).
 
 **Returns.** Never write "free returns" or "returns and exchanges" by hand: `f.returnsPromise`, `f.returnsPhrase`,
-`f.returnsAndExchanges`, `f.returnPolicy`, `f.saleReturns` and `f.doorstepPickup` follow the fee, the days, and
-whether exchanges are offered.
+`f.returnsAndExchanges`, `f.returnPolicy`, `f.saleReturns` and `f.doorstepPickup` follow the fee, the days,
+whether exchanges are offered and how items are returned. ", with doorstep pickup" may be written by hand after them:
+while customers send their returns, the shop leaves it out, as it leaves out any other sentence about doorstep pickup
+(src/lib/site/pickup.ts). What a customer pays the courier, and what is reimbursed, is `f.courierCharge`.
 
 Every page has `title` (the H1, and the document title before " | Stitchford"), `description` (meta, at most 160 characters), an optional `intro` (standfirst), optional `updated` (legal pages: show "Last updated 18 December 2026" with `formatFullDate` from `@/lib/dates`) and optional `actions` (buttons after the intro: the first is the one filled button on the page).
 
@@ -101,7 +104,7 @@ These are standard terms written so that the site reads as finished. Each one is
 **Stand-ins in `facts.ts` (`standIn`)**
 - Returned items are checked within 2 working days, and refunds reach the customer within 5 to 7 working days, counted from the day we receive the item (from the ReturnRequest board).
 - Refunds by payment method, counted from the day we receive the item: UPI and refunds paid to a UPI ID within 3 working days; cards, net banking and refunds paid to a bank account within 5 to 7 working days (`fastRefundWindow` and `refundWindow`). Confirm both with the payment gateway.
-- Courier charges for a self-shipped return are reimbursed up to ₹500 when doorstep pickup is not available; the return goes to the address for parcels and returns, which is the registered office until another is entered in Settings, Contact and legal ({{returnAddress}}).
+- Courier charges for a return the customer sends are reimbursed up to ₹500, and in full when the fault is ours; the return goes to the address for parcels and returns, which is the registered office until another is entered in Settings, Contact and legal ({{returnAddress}}).
 - Damaged, faulty or incorrect items must be reported within 48 hours of delivery.
 - Manufacturing defects that appear within 12 months of delivery are replaced or refunded (Stitchford repairs nothing, STITCHFORD.md §8).
 - The courier attempts delivery 3 times before the parcel is returned to us.

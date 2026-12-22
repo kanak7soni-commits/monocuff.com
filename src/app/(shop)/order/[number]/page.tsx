@@ -18,7 +18,7 @@ import {
   paidBy,
   REPLACED_BY_NEW_ORDER,
 } from '@/lib/order-summary'
-import { limitedItemsSentence, limitedOrderSentence, limitedReturnsIn, returnsAndExchangesPhrase, sentenceCase } from '@/lib/return-terms'
+import { doesNotFitSentence, limitedItemsSentence, limitedOrderSentence, limitedReturnsIn, returnsAndExchangesPhrase, sentenceCase } from '@/lib/return-terms'
 import { cardImageSizes, lowStockOf, stockLine, type LowStock } from '@/lib/product-display'
 import { signInHref } from '@/lib/sign-in'
 import { isOrderNumber } from '@/lib/ids'
@@ -224,15 +224,12 @@ async function Confirmation({ order }: { order: OrderView }) {
           },
     )
   }
-  const outcome = terms.exchanges ? 'an exchange or a refund' : 'a return'
   steps.push({
     title: limited?.all ? (limited.exchange ? 'Exchanges' : 'If an item is faulty') : sentenceCase(returnsAndExchangesPhrase(terms)),
     body: `${
       limited?.all
         ? `${limitedOrderSentence(limited)} ${signedIn ? `Request a return${limited.exchange ? ' or exchange' : ''} from your account` : 'Please contact customer care'} within ${terms.days} days of delivery.`
-        : signedIn
-          ? `If an item does not fit, request ${outcome} from your account and choose a date for doorstep pickup.`
-          : `If an item does not fit, contact customer care to arrange ${outcome}, with doorstep pickup.`
+        : doesNotFitSentence(terms, signedIn)
     }${limited && !limited.all ? ` ${limitedItemsSentence(limited)}` : ''}`,
   })
 

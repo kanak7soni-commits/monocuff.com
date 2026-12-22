@@ -10,7 +10,7 @@ import { Button } from '@/ui/Button'
 import { CancelOnline } from '@/ui/CancelOnline'
 import { Field } from '@/ui/Field'
 import { Icon } from '@/ui/Icon'
-import { exceptClause, limitedOrderSentence, returnsPhrase, sentenceCase } from '@/lib/return-terms'
+import { exceptClause, limitedOrderSentence, pickupClause, returnsPhrase, sendingSentences, sentenceCase } from '@/lib/return-terms'
 import { lineDetail } from '@/ui/OrderSummary'
 import { CourierLine, deliveryCodeWords } from '@/ui/ParcelWords'
 import { Selvedge } from '@/ui/Selvedge'
@@ -168,7 +168,7 @@ function Form({ phone, phoneHref, whatsappHref, onFound }: TrackFormProps & { on
             ) : null}
             {order.status === 'delivered' ? (
               <p className={styles.muted}>
-                <Typeset text={order.limitedReturns?.all ? limitedOrderSentence(order.limitedReturns) : `${sentenceCase(returnsPhrase(order.returnTerms, `within ${order.returnTerms.days} days of delivery`))}, with doorstep pickup${exceptClause(order.limitedReturns)}.`} /> To arrange a return, sign in to your account or{' '}
+                <Typeset text={order.limitedReturns?.all ? limitedOrderSentence(order.limitedReturns) : `${sentenceCase(returnsPhrase(order.returnTerms, `within ${order.returnTerms.days} days of delivery`))}${pickupClause(order.returnTerms)}${exceptClause(order.limitedReturns)}. ${sendingSentences(order.returnTerms)}`.trim()} /> To arrange a return, sign in to your account or{' '}
                 {whatsappHref ? <a href={whatsappHref}>chat with us on WhatsApp</a> : <a href={phoneHref}>call {phone}</a>}.
               </p>
             ) : null}

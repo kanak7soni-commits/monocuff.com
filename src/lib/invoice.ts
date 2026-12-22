@@ -3,7 +3,7 @@
 import type { SellerSnapshot } from '@/server/db/schema'
 import { istParts } from './dates'
 import type { Paise } from './money'
-import type { ReturnTerms } from './return-terms'
+import { promisedWay, type ReturnTerms } from './return-terms'
 import { sellerStateCode, type ContactSettings, type PoliciesSettings } from './site/settings'
 import { startingSettings } from './site/starting-settings'
 
@@ -21,11 +21,12 @@ export function sellerSnapshot(contact: Pick<ContactSettings, 'legalName' | 'reg
 }
 
 /*
- * What an order keeps from the settings it was sold under (orders.seller, orders.return_days), so a
- * new GSTIN, registered office or return window applies to new orders only. An order placed before
- * these were kept was sold under the starting content (src/theme/store.ts, which the shop read until
- * the settings moved to the office), so it keeps those, whatever the settings say now: its invoice
- * never pairs a later GSTIN with the tax split it was charged, and its return window never moves.
+ * What an order keeps from the settings it was sold under (orders.seller, and its return days, fee and
+ * way back: `promisedReturns` in ./return-terms.ts), so a new GSTIN, registered office or return policy
+ * applies to new orders only. An order placed before these were kept was sold under the starting
+ * content (src/theme/store.ts, which the shop read until the settings moved to the office), so it
+ * keeps those, whatever the settings say now: its invoice never pairs a later GSTIN with the tax
+ * split it was charged, and its return window never moves.
  */
 
 /** The seller an order's invoice names: the one kept with the order, else the starting content's. */
@@ -38,9 +39,9 @@ export function orderReturnDays(order: { returnDays?: number | null }): number {
   return order.returnDays ?? startingSettings.policies.returnDays
 }
 
-/** The return promise an order was sold with: its days and fee, and whether exchanges are offered now. */
-export function orderReturnTerms(order: { returnDays?: number | null; returnFee: Paise }, policies: Pick<PoliciesSettings, 'exchangesOn'>): ReturnTerms {
-  return { days: orderReturnDays(order), fee: order.returnFee, exchanges: policies.exchangesOn }
+/** The return promise an order was sold with: its days, its fee and how its items come back; exchanges as offered now. */
+export function orderReturnTerms(order: { returnDays?: number | null; returnFee: Paise; returnCourierCap?: Paise | null }, policies: Pick<PoliciesSettings, 'exchangesOn' | 'promises'>): ReturnTerms {
+  return { days: orderReturnDays(order), fee: order.returnFee, exchanges: policies.exchangesOn, ...promisedWay(order.returnCourierCap, policies) }
 }
 
 /**

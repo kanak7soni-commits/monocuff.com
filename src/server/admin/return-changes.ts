@@ -26,7 +26,7 @@ import { orderReturnTerms } from '@/lib/invoice'
 import { formatINR } from '@/lib/money'
 import { piecesInSentence } from '@/lib/order-summary'
 import { maskedAccount } from '@/lib/refunds'
-import { isOurFault, itemChoices, type ReturnReason, type ReturnTerms } from '@/lib/return-terms'
+import { courierChargeOf, isOurFault, itemChoices, type ReturnReason, type ReturnTerms } from '@/lib/return-terms'
 import { normaliseMobile } from '../auth'
 import { db, type Tx } from '../db/client'
 import { orderLines, orderNotes, orders, refunds, returnLines, returns, shipments, variants } from '../db/schema'
@@ -290,6 +290,7 @@ export async function bookReturn(actor: Actor, raw: unknown, now = new Date()): 
         returnNumber: number,
         pickup: input.sentBy === 'pickup' ? dayWords(input.pickupDate!) : null,
         parcel: input.sentBy === 'customer' && input.carrier ? { carrier: input.carrier, awb: input.awb } : null,
+        courierCharge: { cap: terms.courierCap, fault: items.some((l) => l.reason.fault) },
         newSizes: items.flatMap((l) => l.exchangeSize ?? []),
         exchangeOnly: items.every((l) => l.exchangeSize),
         exchangeAt,
@@ -462,6 +463,7 @@ export async function customerSends(actor: Actor, raw: unknown): Promise<AdminRe
   if (!parsed.success) return invalid(parsed.error)
   const { number, carrier, awb } = parsed.data
   if (awb && !carrier) return check({ carrier: 'Enter the courier’s name.' })
+  const { policies } = await getSettings()
   return transact(async (tx): Promise<AdminResult> => {
     const found = await lockReturn(tx, number)
     if (!found) return refused(NOT_FOUND)
@@ -470,7 +472,9 @@ export async function customerSends(actor: Actor, raw: unknown): Promise<AdminRe
     if (ret.sentBy === 'customer' && carrier === ret.carrier && awb === ret.awb) return refused('Nothing has been changed.')
     await tx.update(returns).set({ sentBy: 'customer', status: 'pickup_scheduled', pickupDate: null, carrier, awb, exchangeAt: 'after' }).where(eq(returns.id, ret.id))
     await recordAction(tx, actor, 'return.sent_by_customer', 'return', ret.number, { order: order.number, carrier, awb })
-    await sendCustomerSends(recipient(ret, order, await linesOf(tx, ret.id)), carrier ? { carrier, awb } : null, tx)
+    const lines = await linesOf(tx, ret.id)
+    const courierCharge = courierChargeOf(order.returnCourierCap, lines.map(({ line }) => line), policies)
+    await sendCustomerSends(recipient(ret, order, lines), { parcel: carrier ? { carrier, awb } : null, courierCharge }, tx)
     return { ok: true, message: 'Saved. A message to the customer has been queued.' }
   })
 }

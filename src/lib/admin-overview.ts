@@ -130,8 +130,8 @@ export const OVERVIEW_LINKS = {
   toPickUp: '/admin/returns?status=pickup_scheduled&sort=pickup&dir=asc',
   /** Returns requested without a pickup scheduled yet. */
   requested: '/admin/returns?status=requested&sort=requested&dir=asc',
-  /** Returns collected and on their way back, earliest pickup first. */
-  toReceive: '/admin/returns?status=picked_up&sort=pickup&dir=asc',
+  /** Returns on their way back, collected or sent by the customer, the first requested at the top. */
+  toReceive: '/admin/returns?status=to_receive&sort=requested&dir=asc',
   /** Returns received and not completed, or refunded with a parcel still to be sent, the first received at the top. */
   toClose: '/admin/returns?status=to_complete&sort=received&dir=asc',
   /** Orders past their delivery date and not delivered, the longest late first. */

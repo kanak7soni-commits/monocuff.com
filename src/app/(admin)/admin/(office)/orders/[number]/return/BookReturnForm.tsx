@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation'
 import { useId, useState } from 'react'
 import { bookReturnAction } from '@/app/actions/admin/returns'
 import { formatINR } from '@/lib/money'
-import { itemChoices, itemReturnsNote, returnFeeFor, type ReturnReason, type ReturnTerms } from '@/lib/return-terms'
+import { courierChargePhrase, itemChoices, itemReturnsNote, returnFeeFor, type ReturnReason, type ReturnTerms } from '@/lib/return-terms'
 import { AdminSection } from '@/ui/admin/AdminSection'
 import { FormAlert, useAdminForm } from '@/ui/admin/AdminForm'
 import { EMPTY_ADDRESS, OfficeAddress, type AddressValue } from '@/ui/admin/OfficeAddress'
@@ -17,6 +17,7 @@ import { Select } from '@/ui/Select'
 import { TextInput } from '@/ui/TextInput'
 import { Textarea } from '@/ui/Textarea'
 import { toast } from '@/ui/Toast'
+import { Typeset } from '@/ui/Typeset'
 import styles from './book-return.module.css'
 
 export interface BookableItem {
@@ -67,7 +68,8 @@ export function BookReturnForm({ number, lines, reasons, terms, pickupDates, clo
   const id = useId()
   const router = useRouter()
   const [chosen, setChosen] = useState<Record<number, Chosen>>({})
-  const [sentBy, setSentBy] = useState<'pickup' | 'customer'>(hasAddress ? 'pickup' : 'customer')
+  // It starts with what the order promised; staff can choose either.
+  const [sentBy, setSentBy] = useState<'pickup' | 'customer'>(hasAddress ? terms.by : 'customer')
   const [address, setAddress] = useState<AddressValue>({ ...EMPTY_ADDRESS, fullName: customer })
   const form = useAdminForm(bookReturnAction, {
     onSuccess: (result) => {
@@ -207,7 +209,7 @@ export function BookReturnForm({ number, lines, reasons, terms, pickupDates, clo
                 </Field>
               ) : null}
             </RadioCard>
-            <RadioCard name="sentBy" value="customer" checked={sentBy === 'customer'} onChange={() => setSentBy('customer')} title="Sent by the customer" description={`With their own courier, to ${returnTo}.`}>
+            <RadioCard name="sentBy" value="customer" checked={sentBy === 'customer'} onChange={() => setSentBy('customer')} title="Sent by the customer" description={<Typeset text={`With their own courier, to ${returnTo}. The courier charge is ${courierChargePhrase({ cap: terms.courierCap, fault: rows.some((l) => faultOf(chosen[l.id]!.reason)) }, 'the customer')}.`} />}>
               {sentBy === 'customer' ? (
                 <div className={styles.stack}>
                   <Field id={`${id}-carrier`} label="Customer’s courier" optional hint="Leave blank if the parcel has not been sent yet." error={e.carrier}>

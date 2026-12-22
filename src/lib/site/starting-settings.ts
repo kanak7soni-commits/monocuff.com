@@ -84,6 +84,7 @@ export const startingSettings: SiteSettings = {
     guestOn: true,
     reviewsOn: true,
     returnFee: 0,
+    returnsBy: 'pickup',
     exchangesOn: true,
     exchangeHandover: 'pickup',
     saleReturns: 'policy',

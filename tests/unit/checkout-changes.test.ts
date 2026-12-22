@@ -28,8 +28,8 @@ describe('what checkout showed against the order', () => {
   it('says return terms that have become stricter, and nothing when they are as shown or better', () => {
     const again = 'You have not been charged. Please review your order and place it again.'
     const [oxford, denim] = [{ variantId: 1, name: 'The Oxford Shirt' }, { variantId: 2, name: 'The Denim Shirt' }]
-    const shown = { lines: [{ variantId: 1 }, { variantId: 2 }], fee: 0 }
-    const now = (lines: Parameters<typeof returnsRefusal>[0]['lines'], fee = 0) => returnsRefusal({ lines, fee }, shown)
+    const shown = { lines: [{ variantId: 1 }, { variantId: 2 }], fee: 0, by: 'pickup' as const }
+    const now = (lines: Parameters<typeof returnsRefusal>[0]['lines'], fee = 0, by: 'pickup' | 'customer' = 'pickup') => returnsRefusal({ lines, fee, by }, shown)
     expect(now([oxford, denim])).toBeNull()
     expect(now([{ ...oxford, noReturns: true }, denim])).toBe(`The Oxford Shirt can no longer be returned or exchanged, unless faulty, delivered late or not what you ordered. ${again}`)
     expect(now([{ ...oxford, noReturns: true }, { ...denim, noReturns: true }], 99_00)).toBe(`The Oxford Shirt and the Denim Shirt can no longer be returned or exchanged, unless faulty, delivered late or not what you ordered. ${again}`)
@@ -37,8 +37,11 @@ describe('what checkout showed against the order', () => {
       `The Oxford Shirt can no longer be returned or exchanged, unless faulty, delivered late or not what you ordered. The Denim Shirt can now only be exchanged for another size, unless faulty, delivered late or not what you ordered. ${again}`,
     )
     expect(now([oxford, denim], 99_00)).toBe(`A fee of ₹99 now applies to returns. ${again}`)
-    // As shown already, better than shown, and a page from before the fee was shown.
-    expect(returnsRefusal({ lines: [{ ...oxford, exchangeOnly: true }], fee: 0 }, { lines: [{ variantId: 1, noReturns: true }], fee: 99_00 })).toBeNull()
-    expect(returnsRefusal({ lines: [oxford], fee: 99_00 }, { lines: [{ variantId: 1 }] })).toBeNull()
+    expect(now([oxford, denim], 0, 'customer')).toBe(`Doorstep pickup is no longer available for returns, which customers now send to us by tracked courier. ${again}`)
+    // As shown already, better than shown, and a page from before the fee and the way back were shown.
+    expect(returnsRefusal({ lines: [{ ...oxford, exchangeOnly: true }], fee: 0, by: 'pickup' }, { lines: [{ variantId: 1, noReturns: true }], fee: 99_00, by: 'customer' })).toBeNull()
+    expect(returnsRefusal({ lines: [oxford], fee: 99_00, by: 'customer' }, { lines: [{ variantId: 1 }] })).toBeNull()
+    // Nothing in the bag could be sent back.
+    expect(returnsRefusal({ lines: [{ ...oxford, noReturns: true }], fee: 0, by: 'customer' }, { lines: [{ variantId: 1, noReturns: true }], fee: 0, by: 'pickup' })).toBeNull()
   })
 })

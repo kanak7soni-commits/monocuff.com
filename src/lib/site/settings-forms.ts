@@ -220,7 +220,7 @@ export const POLICY_COUNTS = ['returnDays', 'expressCutoffHour', 'holdMinutes', 
 /** The policies kept as a choice of on or off. */
 export const POLICY_SWITCHES = ['expressOn', 'lowStockShown', 'notifyOn', 'deliveryNotesOn', 'newsletterTickOn', 'gstinOn', 'guestOn', 'reviewsOn', 'exchangesOn', 'customerCancelOn'] as const
 /** A choice of one of several, stored as its own word. */
-export const POLICY_CHOICES = ['exchangeHandover', 'saleReturns'] as const
+export const POLICY_CHOICES = ['returnsBy', 'exchangeHandover', 'saleReturns'] as const
 
 /** A switch as its field holds it: "on" or "off". */
 export function switchText(on: boolean): 'on' | 'off' {
@@ -252,7 +252,8 @@ export function payMethodsFrom(value: string): PayMethodSetting[] {
 
 export function policiesToForm(p: PoliciesSettings): FlatForm {
   const form: FlatForm = {
-    'promises.selfShipCap': rupeesText(p.promises.selfShipCap),
+    // Nothing is repaid while it is blank.
+    'promises.selfShipCap': p.promises.selfShipCap === 0 ? '' : rupeesText(p.promises.selfShipCap),
   }
   for (const name of POLICY_AMOUNTS) form[name] = rupeesText(p[name])
   for (const name of POLICY_OPTIONAL_AMOUNTS) form[name] = p[name] === null ? '' : rupeesText(p[name])
@@ -270,7 +271,7 @@ export function policiesToForm(p: PoliciesSettings): FlatForm {
 
 export function policiesFromForm(form: Readonly<Record<string, unknown>>): unknown {
   const t = (name: string) => text(form, name)
-  const promises: Record<string, unknown> = { selfShipCap: paiseFrom(t('promises.selfShipCap')) }
+  const promises: Record<string, unknown> = { selfShipCap: paiseFrom(t('promises.selfShipCap')) ?? 0 }
   for (const name of PROMISE_COUNTS) promises[name] = wholeNumber(t(`promises.${name}`))
   for (const name of PROMISE_WORDS) promises[name] = t(`promises.${name}`)
   const value: Record<string, unknown> = { promises, payMethods: payMethodsFrom(t('payMethods')), codExcludedPins: listFrom(t('codExcludedPins')) }

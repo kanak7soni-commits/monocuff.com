@@ -213,6 +213,12 @@ export function nextReturnStep(ret: ReturnFacts): ReturnStep | null {
   }
 }
 
+/** The customer sent the parcel, and their courier charge can be paid back by itself. While a refund is due it is recorded with that instead. */
+export function courierToReimburse(ret: Pick<ReturnFacts, 'status' | 'sentBy' | 'refundAmount'> & { courierPaidAt: Date | null }): boolean {
+  const received = ret.status === 'received' ? ret.refundAmount === 0 : ret.status === 'refunded' || ret.status === 'exchanged' || ret.status === 'closed'
+  return ret.sentBy === 'customer' && ret.courierPaidAt === null && received
+}
+
 /**
  * The items one refund of a return is for: those marked with it, or, for its only or latest refund and
  * for the one still due (null), those not marked with any. Never an item exchanged, not accepted or

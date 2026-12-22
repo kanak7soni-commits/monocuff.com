@@ -8,10 +8,9 @@ import { formatWeekdayDate } from '@/lib/dates'
 import { announcementStage } from '@/lib/site/announcement'
 import { checkCopy } from '@/lib/site/copy-checks'
 import { announcementFields } from '@/lib/site/copy-fields'
-import { resolveFacts, type FactOption, type FactValues } from '@/lib/site/facts'
+import { wordsFilled, type FactName, type FactOption, type FactValues } from '@/lib/site/facts'
 import type { AnnouncementSettings } from '@/lib/site/settings'
 import type { HistoryRow } from '@/lib/site/versions'
-import { withoutWhatsapp } from '@/lib/site/whatsapp'
 import type { LinkChoice } from '@/lib/site/links'
 import type { SiteResult } from '@/server/admin/site/engine'
 import { FormAlert, useAdminForm } from '@/ui/admin/AdminForm'
@@ -84,9 +83,9 @@ export function AnnouncementEditor({ value: stored, version, state, facts, linkC
   const notes = useMemo(() => checkCopy(announcementFields(value), { facts: values }).notes, [value, values])
   const set = (next: Partial<AnnouncementSettings>) => setValue((current) => ({ ...current, ...next }))
 
-  // As the shop shows it: facts filled in, and WhatsApp left out while the shop does not offer it.
-  const words = resolveFacts({ text: value.text, shortText: value.shortText, link: value.link }, values)
-  const bar = facts.some((f) => f.name === 'whatsappHref' && !f.offered) ? withoutWhatsapp(words, values.phoneHref) : words
+  // As the shop shows it: facts filled in, and the services the shop does not offer left out.
+  const offered = (name: FactName) => facts.some((f) => f.name === name && f.offered)
+  const bar = wordsFilled({ text: value.text, shortText: value.shortText, link: value.link }, values, { whatsapp: offered('whatsappHref'), pickup: offered('doorstepPickup') })
   const shown = { text: bar.text, shortText: bar.shortText || bar.text, label: bar.link.href ? bar.link.label : '' }
   const waiting = Boolean(value.text) && !bar.text
   const days = value.on ? daysLine(value, new Date(now)) : null
@@ -98,7 +97,7 @@ export function AnnouncementEditor({ value: stored, version, state, facts, linkC
           Preview
         </h2>
         {value.on && waiting ? (
-          <p className={styles.off}>This announcement is about WhatsApp, which the shop does not currently offer. No bar appears above the header.</p>
+          <p className={styles.off}>This announcement is about a service the shop does not currently offer. No bar appears above the header.</p>
         ) : value.on ? (
           <div className={styles.previewGrid}>
             <figure className={styles.previewFigure}>

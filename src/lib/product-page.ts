@@ -12,7 +12,7 @@ import { formatINR } from './money'
 import { deliveryFeeFor } from './pricing'
 import { offeredMethods } from './pay-methods'
 import { cashOnDeliveryPhrase, deliveryChargesPhrase, expressChargePhrase } from './product-display'
-import { itemReturnsSentence, returnsPhrase, returnTerms, sentenceCase, type ItemReturns } from './return-terms'
+import { itemReturnsSentence, returnsSentence, returnTerms, sendingSentences, type ItemReturns } from './return-terms'
 import { shopRules } from './shop-rules'
 import type { SiteSettings } from './site/settings'
 import { indianSize, type BodyCharts } from './size-chart'
@@ -222,8 +222,8 @@ export function sizesDeclaration(system: SizeSystem, sizes: readonly string[], c
 
 /**
  * "Delivery & returns", as on the Product board: what delivery costs (free from the threshold, the
- * standard fee below it) and how long it takes, express while it is offered, free returns with the
- * refund window, and whether cash on delivery is offered at this price, with its fee. The delivery
+ * standard fee below it) and how long it takes, express while it is offered, the return promise (with
+ * who pays the courier, when customers send the parcel) and the refund window, and whether cash on delivery is offered at this price, with its fee. The delivery
  * charge and cash on delivery are worded as the help pages word them (src/lib/product-display.ts).
  * Every figure is the store's live settings (Settings, Policies and Delivery); whether one piece can
  * be paid in cash follows what its delivery costs (`deliveryFeeFor`), as at checkout.
@@ -232,6 +232,7 @@ export function deliveryParagraphs(price: number, garment: string, settings: Pic
   const { policies, delivery } = settings
   const days = delivery.standardDays
   const piece = garment === 'Garment' ? 'the item' : `the ${nameInSentence(garment)}`
+  const terms = returnTerms(policies)
   const deliveryFee = deliveryFeeFor('standard', price, shopRules(settings))
   const express = policies.expressOn
     ? ` Express next-day delivery is available in ${delivery.expressCities} for ${expressChargePhrase(policies)} when you order by ${hourLabel(policies.expressCutoffHour)}.`
@@ -241,7 +242,7 @@ export function deliveryParagraphs(price: number, garment: string, settings: Pic
   const cash = !offeredMethods(policies).includes('cod') ? [] : [tooMuch ? `Cash on delivery is not available on orders above ${formatINR(policies.codMaxOrder)}.` : `${cashOnDeliveryPhrase(policies)}.`]
   return [
     `Standard delivery is ${deliveryChargesPhrase(policies)}. Orders are dispatched ${dispatchPhrase(delivery)}. Delivery to most PIN codes takes ${days.metro} to ${days.rest} working days from dispatch.${express}`,
-    `${itemReturnsSentence(item) ?? `${sentenceCase(returnsPhrase(returnTerms(policies)))}, with doorstep pickup.`} Refunds are made to your original payment method within ${policies.promises.refundWindow} after we receive ${piece}.`,
+    `${itemReturnsSentence(item) ?? [returnsSentence(terms), sendingSentences(terms)].filter(Boolean).join(' ')} Refunds are made to your original payment method within ${policies.promises.refundWindow} after we receive ${piece}.`,
     ...cash,
   ]
 }

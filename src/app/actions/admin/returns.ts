@@ -15,7 +15,7 @@ import {
   sendNewSize,
   type BookReturnInput,
 } from '@/server/admin/return-changes'
-import { cancelReturn, markExchanged, markPickedUp, markReceived, refundReturn, type ReceiveInput } from '@/server/admin/returns'
+import { cancelReturn, markExchanged, markPickedUp, markReceived, refundReturn, reimburseCourier, type ReceiveInput } from '@/server/admin/returns'
 import { authorizeStaff, type StaffViewer } from '@/server/admin/session'
 
 /*
@@ -156,6 +156,11 @@ export async function addReturnNoteAction(_previous: AdminResult | null, form: F
 /** Refund a received return (refunds.issue: owners and managers). */
 export async function refundReturnAction(_previous: AdminResult | null, form: FormData): Promise<AdminResult> {
   return run('refunds.issue', form, (staff, data) => refundReturn(staff, fieldsOf(data)))
+}
+
+/** Reimburse the courier charge of a parcel the customer sent (refunds.issue: owners and managers). */
+export async function reimburseCourierAction(_previous: AdminResult | null, form: FormData): Promise<AdminResult> {
+  return run('refunds.issue', form, (staff, data) => reimburseCourier(staff, fieldsOf(data)))
 }
 
 /** Mark exchanged: close a received exchange (returns.process). */

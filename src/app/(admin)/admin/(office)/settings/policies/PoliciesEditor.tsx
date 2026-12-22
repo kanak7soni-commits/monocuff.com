@@ -37,6 +37,10 @@ const SHOWN = [
   { value: 'on', label: 'Shown' },
 ]
 
+const RETURN_WAYS = [
+  { value: 'pickup', label: 'Doorstep pickup' },
+  { value: 'customer', label: 'The customer sends the parcel' },
+]
 const HANDOVERS = [
   { value: 'pickup', label: 'At the pickup' },
   { value: 'after', label: 'Sent afterwards' },
@@ -111,20 +115,34 @@ export function PoliciesEditor(props: PoliciesEditorProps) {
       <Section
         id="policies-returns"
         title="Returns and refunds"
-        description="Shown on product pages, at checkout, in order confirmations and on the help pages. A new return window, return fee or choice for Sale items applies to orders placed after you save."
+        description="Shown on product pages, at checkout, in order confirmations and on the help pages. Orders already placed keep the return window, the return fee, the way to return items and the choice for Sale items they were placed with."
       >
         <SettingField name="returnDays" label="Days to return" kind="number" unit="days" hint="Counted from delivery. Enter 7 to 365 days." />
+        <ChoiceField
+          name="returnsBy"
+          label="How items are returned"
+          hint="For orders placed after you save. When the customer sends the parcel, doorstep pickup does not appear anywhere in the shop. Staff can arrange either for a single return."
+          options={RETURN_WAYS}
+        />
+        <SettingField name="promises.pickupHours" label="Pickup hours" hint="For example between 10 am and 6 pm." maxLength={60} />
+        <SettingField
+          name="promises.selfShipCap"
+          label="Courier charge reimbursed"
+          kind="rupees"
+          optional
+          hint="The most you repay when a customer sends a return, by UPI or bank transfer and separately from the refund. Leave blank if the customer pays the courier. For a faulty, incorrect or late item, the full charge is always reimbursed."
+        />
         <SettingField
           name="returnFee"
           label="Return fee"
           kind="rupees"
-          hint="Taken from the refund. Enter ₹0 for free returns. Exchanges are always free, and so is returning a faulty, incorrect or late item, as the law requires. Up to ₹1,000."
+          hint="Taken from the refund. Enter ₹0 for no fee. There is never a fee for an exchange, or for returning a faulty, incorrect or late item, as the law requires. Up to ₹1,000."
         />
         <ChoiceField name="exchangesOn" label="Exchanges" hint="For another size of the same item." options={OFFERED} />
         <ChoiceField
           name="exchangeHandover"
           label="Delivery of the new size"
-          hint="By the courier who collects the old item, or as a parcel of its own once the old item has been collected."
+          hint="By the courier who collects the old item, or as a parcel of its own once the old item has been collected. When the customer sends the parcel, the new size is always sent afterwards."
           options={HANDOVERS}
         />
         <ChoiceField
@@ -137,8 +155,6 @@ export function PoliciesEditor(props: PoliciesEditorProps) {
         <SettingField name="promises.returnCheckDays" label="Days to check a return" kind="number" unit="working days" />
         <SettingField name="promises.refundWindow" label="Refund time to cards and banks" hint="End with working days, for example 5 to 7 working days. Refund dates use the last number." maxLength={40} />
         <SettingField name="promises.fastRefundWindow" label="Refund time to UPI" hint="For example 3 working days." maxLength={40} />
-        <SettingField name="promises.pickupHours" label="Pickup hours" hint="For example between 10 am and 6 pm." maxLength={60} />
-        <SettingField name="promises.selfShipCap" label="Courier charge reimbursed" kind="rupees" hint="The most we repay when a customer sends a return because doorstep pickup is not available. Paid by UPI or bank transfer, separately from the refund." />
         <SettingField name="promises.damageReportHours" label="Hours to report damage" kind="number" unit="hours" hint="Counted from delivery." />
         <SettingField name="promises.faultMonths" label="Months defects are covered" kind="number" unit="months" hint="Counted from delivery." />
       </Section>

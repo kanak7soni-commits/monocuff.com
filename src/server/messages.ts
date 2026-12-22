@@ -247,9 +247,9 @@ export async function sendPickupChanged(to: ReturnRecipient, input: { pickup: st
 }
 
 /** The customer sends the parcel: where to, or with which courier it is on its way. */
-export async function sendCustomerSends(to: ReturnRecipient, parcel: { carrier: string; awb: string | null } | null, via: MessageWriter = db) {
+export async function sendCustomerSends(to: ReturnRecipient, input: say.CustomerSends, via: MessageWriter = db) {
   const s = await getSettings()
-  await write(s, say.customerSends(s, to, parcel), to, via)
+  await write(s, say.customerSends(s, to, input), to, via)
 }
 
 /** The new size of an exchange, or items not accepted, dispatched to the customer. */

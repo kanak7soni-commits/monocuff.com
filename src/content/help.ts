@@ -207,14 +207,25 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
           'Sign in and open [Orders & returns](/account). Choose the order and the item you would like to return.',
           'Give a reason for the return.',
           { text: 'Choose a refund or an exchange for another size.', offered: 'exchanges' },
-          `Choose a pickup date from the next three working days. Pickups take place ${f.pickupHours}.`,
-          'Pack the item in its original bag with all tags attached. The courier will check the tags at pickup.',
+          { text: `Choose a pickup date from the next three working days. Pickups take place ${f.pickupHours}.`, offered: 'pickup' },
+          { text: 'Pack the item in its original bag with all tags attached. The courier will check the tags at pickup.', offered: 'pickup' },
+          { text: 'Pack the item in its original bag with all tags attached, with your return number inside the parcel.', offered: 'customerSends' },
+          { text: `Send the parcel by tracked courier to ${f.returnAddress}.`, offered: 'customerSends' },
         ],
       },
       {
         type: 'p',
         text: 'We will confirm the pickup by email. If you checked out as a guest, please call or message customer care with your order number, and we will arrange the pickup for you.',
+        offered: 'pickup',
       },
+      {
+        type: 'p',
+        text: 'We will email you your return number. If you checked out as a guest, please call or message customer care with your order number, and we will book the return for you.',
+        offered: 'customerSends',
+      },
+
+      { type: 'h2', text: 'The courier charge', id: 'courier-charge', offered: 'customerSends' },
+      { type: 'p', text: `${f.courierCharge}`, offered: 'customerSends' },
 
       { type: 'h2', text: 'Return conditions', id: 'conditions' },
       {
@@ -234,7 +245,7 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
       { type: 'h2', text: 'Exchanges', id: 'exchanges', offered: 'exchanges' },
       {
         type: 'p',
-        text: `Exchanges for another size are free. When you request the return, choose an exchange and the size you would like. ${f.exchangeDelivery} If the new size does not fit, please call or message customer care within ${f.returnDays} days of the original delivery, and we will arrange its return.`,
+        text: `You can exchange an item for another size, and delivery of the new size is free. When you request the return, choose an exchange and the size you would like. ${f.exchangeDelivery} If the new size does not fit, please call or message customer care within ${f.returnDays} days of the original delivery, and we will arrange its return.`,
         offered: 'exchanges',
       },
       {
@@ -258,7 +269,7 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
           ['Net banking', 'The bank account you paid from', `Within ${f.refundWindow}, depending on your bank`],
           [
             'Cash on delivery',
-            'A UPI ID or bank account in your name. We will call you for the details before the pickup.',
+            'A UPI ID or bank account in your name. We will call you for the details.',
             `Within ${f.fastRefundWindow} to a UPI ID, or ${f.refundWindow} to a bank account`,
           ],
         ],
@@ -273,16 +284,23 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
         offered: 'returnFee',
       },
 
-      { type: 'h2', text: 'If pickup is not available', id: 'self-ship' },
+      { type: 'h2', text: 'If pickup is not available', id: 'self-ship', offered: 'pickup' },
       {
         type: 'p',
-        text: `Doorstep pickup is available for most PIN codes. If it is not available for yours, we will notify you after you request the return. You can then send the item by tracked courier to ${f.returnAddress}, with your order number inside the parcel. Email us a photograph of the courier receipt, and we will reimburse the courier charge, up to ${f.selfShipCap}, separately from your refund, to a UPI ID or bank account in your name.`,
+        text: `Doorstep pickup is available for most PIN codes. If it is not available for yours, we will notify you after you request the return. You can then send the item by tracked courier to ${f.returnAddress}, with your return number inside the parcel. ${f.courierCharge}`,
+        offered: 'pickup',
       },
 
       { type: 'h2', text: 'Faulty, damaged or incorrect items', id: 'faulty' },
       {
         type: 'p',
         text: `If an item arrives damaged or faulty, is not as described or is not what you ordered, please contact us within ${f.damageReportHours} hours of delivery, with a photograph if possible. We will collect it free of charge and send a replacement, or refund you in full, including any delivery charge and cash on delivery fee.`,
+        offered: 'pickup',
+      },
+      {
+        type: 'p',
+        text: `If an item arrives damaged or faulty, is not as described or is not what you ordered, please contact us within ${f.damageReportHours} hours of delivery, with a photograph if possible. We will send a replacement, or refund you in full, including any delivery charge and cash on delivery fee. If you send the item back to us, we will reimburse the courier charge in full.`,
+        offered: 'customerSends',
       },
       {
         type: 'p',
@@ -390,6 +408,12 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
           {
             question: 'How do I return an item?',
             answer: `Request a return in [Orders & returns](/account) within ${f.returnDays} days of delivery, and choose a date for ${f.doorstepPickup}. Refunds are made to your original payment method once we receive the item, within ${f.fastRefundWindow} for UPI and ${f.refundWindow} for cards and net banking. See [Returns & exchanges](/help/returns) for details.`,
+            offered: 'pickup',
+          },
+          {
+            question: 'How do I return an item?',
+            answer: `Request a return in [Orders & returns](/account) within ${f.returnDays} days of delivery, then send us the item by tracked courier with your return number inside the parcel. Refunds are made to your original payment method once we receive the item, within ${f.fastRefundWindow} for UPI and ${f.refundWindow} for cards and net banking. See [Returns & exchanges](/help/returns) for details.`,
+            offered: 'customerSends',
           },
           {
             question: 'Is there a fee for returns?',
