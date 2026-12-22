@@ -17,6 +17,7 @@
 
 .title {
   font-size: var(--fs-h2);
+  font-weight: var(--fw-heading);
   line-height: 1.1;
 }
 

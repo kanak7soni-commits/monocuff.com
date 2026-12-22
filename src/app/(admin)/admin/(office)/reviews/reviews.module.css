@@ -1,5 +1,10 @@
 /* Catalogue, Reviews: the list's excerpts and one review as customers will read it. */
 
+/* The sentence under a screen's title, clear of what follows it. */
+.standing {
+  margin-bottom: var(--s-5);
+}
+
 .review {
   display: grid;
   gap: 2px;

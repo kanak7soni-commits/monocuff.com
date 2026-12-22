@@ -66,7 +66,7 @@ async function Screen({ params }: { params: Promise<{ id: string }> }) {
         shopHref={review.status === 'published' && review.productActive ? `/products/${review.productSlug}#reviews` : null}
         noLastChange
       />
-      <p className={styles.note}>{standing(review)}</p>
+      <p className={`${styles.note} ${own.standing}`}>{standing(review)}</p>
       <div className={own.layout}>
         <div className={styles.fields}>
           <section aria-label="Review" className={own.words}>

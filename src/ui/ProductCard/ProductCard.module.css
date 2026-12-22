@@ -180,7 +180,7 @@
 }
 
 .rating > span:first-child {
-  color: var(--thread);
+  color: var(--thread-text);
 }
 
 .reviewCount {

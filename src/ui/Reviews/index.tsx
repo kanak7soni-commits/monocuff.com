@@ -26,7 +26,7 @@ export function Reviews({ slug, rating, count, reviews }: ReviewsProps) {
         </h2>
         <p className={styles.average}>
           <span className="visually-hidden">{ratingSentence(rating, count)}</span>
-          <span aria-hidden="true" className={`${styles.figure} num`}>
+          <span aria-hidden="true" className={styles.figure}>
             {ratingText(rating)}
           </span>
           <span aria-hidden="true" className={styles.averageText}>
@@ -51,7 +51,7 @@ export function RatingLink({ rating, count, className }: { rating: number; count
       <span className="visually-hidden">{ratingSentence(rating, count)}</span>
       <Stars tenths={rating} />
       <span aria-hidden="true">
-        <span className="num">{ratingText(rating)}</span>{' '}
+        {ratingText(rating)}{' '}
         <span className={styles.linkCount}>
           (<span className="num">{count.toLocaleString('en-IN')}</span>)
         </span>

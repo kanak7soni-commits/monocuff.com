@@ -53,7 +53,7 @@ async function ReviewsList({ searchParams }: { searchParams: Promise<SearchParam
 
   return (
     <>
-      <p className={styles.note}>
+      <p className={`${styles.note} ${own.standing}`}>
         Reviews appear on the website once they are published. Please publish every genuine review, whether or not it is favourable.
         {can(staff.role, 'reviews.moderate') ? null : ' You can view reviews. Only managers and owners can publish them.'}
       </p>

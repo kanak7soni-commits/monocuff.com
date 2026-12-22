@@ -135,7 +135,7 @@ export function ProductCard({
             <Star filled={1} size={13} />
             <span className="visually-hidden">{ratingSentence(product.rating, product.reviewCount)}</span>
             <span aria-hidden="true">
-              <span className="num">{ratingText(product.rating)}</span>{' '}
+              {ratingText(product.rating)}{' '}
               <span className={styles.reviewCount}>
                 (<span className="num">{product.reviewCount.toLocaleString('en-IN')}</span>)
               </span>

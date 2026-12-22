@@ -10,6 +10,7 @@
 
 .title {
   font-size: var(--fs-h1);
+  font-weight: var(--fw-heading);
   line-height: var(--lh-heading);
 }
 
@@ -66,6 +67,13 @@
   border: 0;
 }
 
+/* On touch screens each choice keeps a target of 44 px to itself. */
+@media (pointer: coarse) {
+  .fits {
+    gap: 22px;
+  }
+}
+
 .legend {
   margin-bottom: var(--s-2);
   padding: 0;
@@ -91,7 +99,7 @@
   place-items: center;
   width: var(--target-min);
   height: var(--target-min);
-  color: var(--thread);
+  color: var(--thread-text);
   cursor: pointer;
 }
 
@@ -142,6 +150,7 @@
 
 .sentTitle {
   font-size: var(--fs-h3);
+  font-weight: var(--fw-name);
 }
 
 @media (max-width: 767.98px) {

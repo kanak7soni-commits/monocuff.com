@@ -14,7 +14,7 @@
 
 .choices {
   display: grid;
-  gap: 0;
+  gap: var(--s-3);
   min-width: 0;
   margin: 0;
   padding: 0;
@@ -22,7 +22,7 @@
 }
 
 .choices legend {
-  margin-bottom: var(--s-2);
+  margin-bottom: var(--s-3);
   padding: 0;
   font-size: var(--fs-ui);
   font-weight: 600;
@@ -48,7 +48,7 @@
 
 .categories {
   display: grid;
-  gap: 0 var(--s-4);
+  gap: var(--s-3) var(--s-4);
   padding-left: var(--s-5);
 }
 
@@ -80,6 +80,14 @@
 .outcome dd {
   margin: 0;
   line-height: 1.5;
+}
+
+/* On touch screens each choice keeps a target of 44 px to itself. */
+@media (pointer: coarse) {
+  .choices,
+  .categories {
+    row-gap: 22px;
+  }
 }
 
 @media (min-width: 768px) {

@@ -186,7 +186,9 @@
     display: inline;
   }
 
+  /* From the top, so that two fields stay level when only one has a hint, or a longer one. */
   .pair {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
   }
 }
