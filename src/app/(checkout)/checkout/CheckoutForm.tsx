@@ -27,6 +27,7 @@ import { RadioCard, RadioCardGroup } from '@/ui/RadioCard'
 import { SignInLink } from '@/ui/SignInDrawer/SignInLink'
 import { TextInput } from '@/ui/TextInput'
 import { Typeset } from '@/ui/Typeset'
+import { useWhenHidden } from '@/ui/useWhenHidden'
 import { AddressFields, EMPTY_ADDRESS, PIN_FORMAT_ERROR, usePinLookup, type AddressValue } from './AddressFields'
 import { markOrderPlaced } from './EmptyBag'
 import {
@@ -169,6 +170,13 @@ export function CheckoutForm({
   const [summaryOpen, setSummaryOpen] = useState(false)
   const [placing, startPlacing] = useTransition()
   const errorRef = useRef<HTMLDivElement>(null)
+
+  // Kept between visits: the address and choices, for the next order. Not what was wrong with the last one.
+  useWhenHidden(() => {
+    setErrors({})
+    setFormError(null)
+    setFocusTarget(null)
+  })
 
   const delivery = usePinLookup(initialPin)
   const billingLookup = usePinLookup(null)

@@ -3,6 +3,7 @@ import { Suspense } from 'react'
 import { requireStaff } from '@/server/admin/session'
 import { blankStory, loadNewStoryEditor } from '@/server/admin/site/written'
 import { Skeleton } from '@/ui/Skeleton'
+import { FreshVisit } from '@/ui/useWhenHidden'
 import { SiteScreenHeader } from '../../../_shell/SiteScreen'
 import { StoryEditor } from '../StoryEditor'
 
@@ -28,23 +29,25 @@ async function Screen() {
   const { context, stories, state } = await loadNewStoryEditor()
   const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })
   return (
-    <StoryEditor
-      id={null}
-      slug={null}
-      value={blankStory(today, stories[0]?.slug ?? '')}
-      version={0}
-      state="New story. Not visible to customers until it is published."
-      hasDraft={false}
-      isPublished={false}
-      facts={context.facts}
-      paths={context.paths}
-      products={{}}
-      stories={stories}
-      history={[]}
-      linkedFrom={[]}
-      shopState={state}
-      readOnly={null}
-      canUpload
-    />
+    <FreshVisit>
+      <StoryEditor
+        id={null}
+        slug={null}
+        value={blankStory(today, stories[0]?.slug ?? '')}
+        version={0}
+        state="New story. Not visible to customers until it is published."
+        hasDraft={false}
+        isPublished={false}
+        facts={context.facts}
+        paths={context.paths}
+        products={{}}
+        stories={stories}
+        history={[]}
+        linkedFrom={[]}
+        shopState={state}
+        readOnly={null}
+        canUpload
+      />
+    </FreshVisit>
   )
 }

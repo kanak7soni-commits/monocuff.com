@@ -10,6 +10,7 @@ import { Field } from '@/ui/Field'
 import { Icon } from '@/ui/Icon'
 import { Select } from '@/ui/Select'
 import { TextInput } from '@/ui/TextInput'
+import { useWhenHidden } from '@/ui/useWhenHidden'
 import styles from '../forms.module.css'
 
 export interface SavedAddressView {
@@ -67,6 +68,19 @@ export function AddressBook({
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
   const addRef = useRef<HTMLButtonElement>(null)
+
+  // The page is kept between visits: it takes up addresses saved elsewhere since (at checkout, say).
+  const [fromServer, setFromServer] = useState(initial)
+  if (initial !== fromServer) {
+    setFromServer(initial)
+    setAddresses(initial)
+    if (fromServer.length === 0 && initial.length > 0 && editing === 'new') setEditing(null)
+  }
+  useWhenHidden(() => {
+    setStatus('')
+    setError(null)
+    setConfirming(null)
+  })
 
   function focusLater(selector: string) {
     requestAnimationFrame(() => document.querySelector<HTMLElement>(selector)?.focus())

@@ -55,7 +55,8 @@ async function buyer(mobile: string, name: string, number: string, slug: string)
     insert into orders ${db({ ...order, number, user_id: user!.id, shipping_address: db.json({ ...order.shipping_address, fullName: name, city: 'Bengaluru' }), billing_address: order.billing_address ? db.json(order.billing_address) : null, seller: order.seller ? db.json(order.seller) : null })} returning id`
   const [product] = await db<{ id: number; name: string }[]>`select id, name from products where slug = ${slug}`
   const [like] = await db`select * from order_lines where order_id = ${from} order by id limit 1`
-  const { id: _line, ...line } = like!
+  const line = { ...like! }
+  delete line.id
   const [bought] = await db<{ id: number }[]>`
     insert into order_lines ${db({ ...line, order_id: placed!.id, product_id: product!.id, product_slug: slug, name: product!.name })} returning id`
   return { user: user!.id, line: bought!.id, product: product!.id }

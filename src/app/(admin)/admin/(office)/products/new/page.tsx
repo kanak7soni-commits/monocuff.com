@@ -4,6 +4,7 @@ import { productFormOptions } from '@/server/admin/products'
 import { requireStaff } from '@/server/admin/session'
 import { PageHeader } from '@/ui/admin/PageHeader'
 import { Skeleton } from '@/ui/Skeleton'
+import { FreshVisit } from '@/ui/useWhenHidden'
 import { blankValues } from '../form-values'
 import { ProductDetailsForm } from '../ProductDetailsForm'
 
@@ -31,5 +32,9 @@ export default function NewProductPage() {
 async function NewProductForm() {
   await requireStaff('products.create', '/admin/products/new')
   const options = await productFormOptions()
-  return <ProductDetailsForm mode="new" initial={blankValues()} options={options} />
+  return (
+    <FreshVisit>
+      <ProductDetailsForm mode="new" initial={blankValues()} options={options} />
+    </FreshVisit>
+  )
 }

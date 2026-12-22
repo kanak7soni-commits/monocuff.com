@@ -15,14 +15,20 @@ import { Star } from '@/ui/Stars'
 import { Textarea } from '@/ui/Textarea'
 import { TextInput } from '@/ui/TextInput'
 import { Typeset } from '@/ui/Typeset'
+import { useFreshVisit } from '@/ui/useWhenHidden'
 import styles from './review.module.css'
 
 type Errors = Partial<Record<keyof ReviewInput, string>>
 
 const FAILED = 'Something went wrong. Please try again.'
 
-/** The review's fields. Sent, the page thanks the customer in place and leads back to the order. */
+/** The review's fields. Sent, the page thanks the customer in place and leads back to the order; the next visit opens the review as it now is. */
 export function ReviewEditor({ form }: { form: ReviewForm }) {
+  const { visit, finish } = useFreshVisit()
+  return <Editor key={visit} form={form} onSent={finish} />
+}
+
+function Editor({ form, onSent }: { form: ReviewForm; onSent: () => void }) {
   const { existing } = form
   const [rating, setRating] = useState<Rating | null>((existing?.rating as Rating | undefined) ?? null)
   const [title, setTitle] = useState(existing?.title ?? '')
@@ -49,6 +55,7 @@ export function ReviewEditor({ form }: { form: ReviewForm }) {
       const result = await submitReviewAction(form.orderNumber, form.orderLineId, { rating, title, body, fit })
       if (result.ok) {
         setSent({ title: 'Your review has been received', text: result.message })
+        onSent()
         return
       }
       setErrors(result.fieldErrors ?? {})
@@ -68,8 +75,10 @@ export function ReviewEditor({ form }: { form: ReviewForm }) {
     setMessage(null)
     try {
       const result = await removeReviewAction(form.orderNumber, form.orderLineId)
-      if (result.ok) setSent({ title: 'Your review has been removed', text: result.message })
-      else setMessage(result.message)
+      if (result.ok) {
+        setSent({ title: 'Your review has been removed', text: result.message })
+        onSent()
+      } else setMessage(result.message)
     } catch {
       setMessage(FAILED)
     } finally {

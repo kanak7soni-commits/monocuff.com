@@ -8,6 +8,7 @@ import { Field } from '@/ui/Field'
 import { Icon } from '@/ui/Icon'
 import { Switch } from '@/ui/Switch'
 import { TextInput } from '@/ui/TextInput'
+import { useWhenHidden } from '@/ui/useWhenHidden'
 import styles from '../forms.module.css'
 
 export interface DetailsValue {
@@ -43,6 +44,21 @@ export function DetailsForm({ initial, mobile, words }: { initial: DetailsValue;
   const [busy, setBusy] = useState<{ whatsappUpdates: boolean; newsletter: boolean }>({ whatsappUpdates: false, newsletter: false })
   const nameRef = useRef<HTMLInputElement>(null)
   const emailRef = useRef<HTMLInputElement>(null)
+
+  // The page is kept between visits: it takes up what was changed elsewhere since (the newsletter in
+  // the footer, a name given at checkout), and leaves words typed here and not saved yet.
+  const [fromServer, setFromServer] = useState(initial)
+  if (initial !== fromServer) {
+    setFromServer(initial)
+    setSaved(initial)
+    if (name === saved.name) setName(initial.name)
+    if (email === saved.email) setEmail(initial.email)
+  }
+  useWhenHidden(() => {
+    setStatus(null)
+    setConsentStatus('')
+    setConsentError(null)
+  })
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()

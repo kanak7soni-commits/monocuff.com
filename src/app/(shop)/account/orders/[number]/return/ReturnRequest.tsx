@@ -14,6 +14,7 @@ import { QuantityStepper } from '@/ui/QuantityStepper'
 import { RadioCard, RadioCardGroup } from '@/ui/RadioCard'
 import { Select } from '@/ui/Select'
 import { Textarea } from '@/ui/Textarea'
+import { useFreshVisit } from '@/ui/useWhenHidden'
 import styles from './return.module.css'
 
 export interface ReturnLineOption {
@@ -129,7 +130,13 @@ function itemCount(n: number): string {
   return n === 0 ? 'No items' : n === 1 ? '1 item' : `${n} items`
 }
 
+/** The return of an order's items. Once a pickup is booked and the page left, the next visit can book another. */
 export function ReturnRequest(props: ReturnRequestProps) {
+  const { visit, finish } = useFreshVisit()
+  return <ReturnForm key={visit} {...props} onBooked={finish} />
+}
+
+function ReturnForm({ onBooked, ...props }: ReturnRequestProps & { onBooked: () => void }) {
   const { lines, refund, pickupDates } = props
   const uid = useId()
   // With one item left to return (the customer followed "Return the Oxford Shirt"), it starts chosen.
@@ -138,7 +145,9 @@ export function ReturnRequest(props: ReturnRequestProps) {
     const only = returnable.length === 1 ? returnable[0]! : null
     return only ? { [only.orderLineId]: { quantity: only.available, reason: '', comment: '', resolution: 'refund', exchangeSize: null } } : {}
   })
-  const [pickup, setPickup] = useState(pickupDates[0]?.value ?? '')
+  // A day chosen on an earlier visit that has since passed gives way to the first one offered.
+  const [day, setPickup] = useState<string | null>(null)
+  const pickup = pickupDates.some((d) => d.value === day) ? day! : (pickupDates[0]?.value ?? '')
   const [lineErrors, setLineErrors] = useState<Record<string, string>>({})
   const [noneChosen, setNoneChosen] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
@@ -294,6 +303,7 @@ export function ReturnRequest(props: ReturnRequestProps) {
       })
       if (result.ok) {
         setDone({ returnNumber: result.returnNumber, pickup: result.pickup, rows })
+        onBooked()
       } else {
         setFormError(result.message)
       }

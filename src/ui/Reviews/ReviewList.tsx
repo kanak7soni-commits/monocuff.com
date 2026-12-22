@@ -21,6 +21,14 @@ export function ReviewList({ slug, first }: { slug: string; first: ReviewPage })
   const shown = [...first.reviews, ...(older?.reviews ?? [])]
   const more = older ? older.more : first.more
 
+  // A review published or withdrawn since moves the newest ones on: the older ones are asked for again.
+  const newest = first.reviews.map((review) => review.id).join()
+  const [listed, setListed] = useState(newest)
+  if (newest !== listed) {
+    setListed(newest)
+    setOlder(null)
+  }
+
   useEffect(() => {
     if (focus !== null) list.current?.querySelector<HTMLElement>(`[data-review="${focus}"]`)?.focus()
   }, [focus])

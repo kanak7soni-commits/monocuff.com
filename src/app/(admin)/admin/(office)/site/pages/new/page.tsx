@@ -5,6 +5,7 @@ import { CONTENT_SECTIONS } from '@/lib/site/content'
 import { requireStaff } from '@/server/admin/session'
 import { blankPage, loadNewPageEditor } from '@/server/admin/site/written'
 import { Skeleton } from '@/ui/Skeleton'
+import { FreshVisit } from '@/ui/useWhenHidden'
 import { SiteScreenHeader } from '../../../_shell/SiteScreen'
 import { PageEditor } from '../PageEditor'
 
@@ -32,23 +33,25 @@ async function Screen({ searchParams }: { searchParams: Promise<Record<string, s
   const section: ContentSection = typeof asked === 'string' && (CONTENT_SECTIONS as readonly string[]).includes(asked) ? (asked as ContentSection) : 'help'
   const { context } = await loadNewPageEditor()
   return (
-    <PageEditor
-      id={null}
-      href={null}
-      section={section}
-      fixed={false}
-      value={blankPage()}
-      version={0}
-      state="New page. Not visible to customers until it is published."
-      hasDraft={false}
-      isPublished={false}
-      facts={context.facts}
-      paths={context.paths}
-      products={{}}
-      history={[]}
-      linkedFrom={[]}
-      readOnly={null}
-      canUpload
-    />
+    <FreshVisit>
+      <PageEditor
+        id={null}
+        href={null}
+        section={section}
+        fixed={false}
+        value={blankPage()}
+        version={0}
+        state="New page. Not visible to customers until it is published."
+        hasDraft={false}
+        isPublished={false}
+        facts={context.facts}
+        paths={context.paths}
+        products={{}}
+        history={[]}
+        linkedFrom={[]}
+        readOnly={null}
+        canUpload
+      />
+    </FreshVisit>
   )
 }

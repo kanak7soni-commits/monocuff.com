@@ -3,6 +3,7 @@ import { Suspense } from 'react'
 import { requireStaff } from '@/server/admin/session'
 import { fabricFormValue, listOfficeFabrics } from '@/server/admin/site/fabrics'
 import { Skeleton } from '@/ui/Skeleton'
+import { FreshVisit } from '@/ui/useWhenHidden'
 import { SiteScreenHeader } from '../../_shell/SiteScreen'
 import { FabricEditor } from '../FabricEditor'
 
@@ -23,5 +24,9 @@ export default function NewFabricScreen() {
 async function Screen() {
   await requireStaff('content.edit', '/admin/fabrics/new')
   const taken = (await listOfficeFabrics()).map((f) => f.slug)
-  return <FabricEditor id={null} slug={null} value={fabricFormValue(null)} version={0} taken={taken} canUpload readOnly={null} />
+  return (
+    <FreshVisit>
+      <FabricEditor id={null} slug={null} value={fabricFormValue(null)} version={0} taken={taken} canUpload readOnly={null} />
+    </FreshVisit>
+  )
 }

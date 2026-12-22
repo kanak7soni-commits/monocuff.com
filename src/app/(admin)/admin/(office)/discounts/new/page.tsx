@@ -4,6 +4,7 @@ import { NEW_DISCOUNT } from '@/lib/admin-discounts'
 import { discountOptions } from '@/server/admin/discounts'
 import { requireStaff } from '@/server/admin/session'
 import { Skeleton } from '@/ui/Skeleton'
+import { FreshVisit } from '@/ui/useWhenHidden'
 import { SiteScreenHeader } from '../../_shell/SiteScreen'
 import { DiscountEditor } from '../DiscountEditor'
 
@@ -23,5 +24,10 @@ export default function NewDiscountScreen() {
 
 async function Screen() {
   await requireStaff('discounts.edit', '/admin/discounts/new')
-  return <DiscountEditor id={null} value={NEW_DISCOUNT} version={0} options={await discountOptions()} readOnly={null} />
+  const options = await discountOptions()
+  return (
+    <FreshVisit>
+      <DiscountEditor id={null} value={NEW_DISCOUNT} version={0} options={options} readOnly={null} />
+    </FreshVisit>
+  )
 }

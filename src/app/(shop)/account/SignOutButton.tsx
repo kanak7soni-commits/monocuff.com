@@ -1,12 +1,14 @@
 'use client'
 
-import { useRouter } from 'next/navigation'
 import { useTransition } from 'react'
 import { signOutAction } from '@/app/actions/auth'
 
-/** "Sign out": ends the session on the server, then leaves the account for the shop. */
+/**
+ * "Sign out": ends the session on the server, then opens the shop's home page anew. A full load, not a
+ * move within the shop: the router keeps visited pages in the document, and on a shared computer the
+ * next customer must find nothing of the last one's (a checkout's address, a mobile number).
+ */
 export function SignOutButton({ className }: { className?: string }) {
-  const router = useRouter()
   const [pending, startTransition] = useTransition()
   return (
     <button
@@ -17,7 +19,7 @@ export function SignOutButton({ className }: { className?: string }) {
         if (pending) return
         startTransition(async () => {
           await signOutAction()
-          router.replace('/')
+          window.location.replace('/')
         })
       }}
     >

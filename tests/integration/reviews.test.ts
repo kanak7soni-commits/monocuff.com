@@ -54,15 +54,13 @@ async function buyer(name: string, status: 'delivered' | 'shipped' = 'delivered'
     .returning()
   const [sample] = await db.select().from(orders).where(eq(orders.number, 'SF-0322'))
   const [like] = await db.select().from(orderLines).where(eq(orderLines.orderId, sample!.id)).orderBy(asc(orderLines.id))
-  const { id: _order, number: _number, ...order } = sample!
   const [placed] = await db
     .insert(orders)
-    .values({ ...order, number, userId: user!.id, status, shippingAddress: { ...order.shippingAddress, fullName: name, city: 'Bengaluru' } })
+    .values({ ...sample!, id: undefined, number, userId: user!.id, status, shippingAddress: { ...sample!.shippingAddress, fullName: name, city: 'Bengaluru' } })
     .returning()
-  const { id: _line, orderId: _orderId, ...line } = like!
   const [bought] = await db
     .insert(orderLines)
-    .values({ ...line, orderId: placed!.id, productId, productSlug: SLUG, name: 'The Linen Shirt' })
+    .values({ ...like!, id: undefined, orderId: placed!.id, productId, productSlug: SLUG, name: 'The Linen Shirt' })
     .returning()
   const browser = newBrowser()
   await asBrowser(browser, () => signInAs(user!.id))

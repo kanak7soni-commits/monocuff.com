@@ -3,6 +3,7 @@ import { Suspense } from 'react'
 import { requireStaff } from '@/server/admin/session'
 import { listOfficeCategories } from '@/server/admin/site/categories'
 import { Skeleton } from '@/ui/Skeleton'
+import { FreshVisit } from '@/ui/useWhenHidden'
 import { SiteScreenHeader } from '../../_shell/SiteScreen'
 import { NewCategoryForm } from '../CategoryForm'
 
@@ -23,5 +24,9 @@ export default function NewCategoryScreen() {
 async function Screen() {
   await requireStaff('content.edit', '/admin/categories/new')
   const rows = await listOfficeCategories()
-  return <NewCategoryForm taken={rows.map((r) => r.slug)} />
+  return (
+    <FreshVisit>
+      <NewCategoryForm taken={rows.map((r) => r.slug)} />
+    </FreshVisit>
+  )
 }

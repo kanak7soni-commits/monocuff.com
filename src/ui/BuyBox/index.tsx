@@ -12,6 +12,7 @@ import { ColourPicker } from '@/ui/ColourPicker'
 import { Icon } from '@/ui/Icon'
 import { SizeGuideDrawer, type SizeHelp } from '@/ui/SizeGuideDrawer'
 import { SizePicker, type SizeOption, type SizePickerHandle } from '@/ui/SizePicker'
+import { useWhenHidden } from '@/ui/useWhenHidden'
 import { WishlistButton } from '@/ui/WishlistButton'
 import { ProductChoiceProvider, useProductChoice, type ProductChoice } from './context'
 import styles from './BuyBox.module.css'
@@ -101,6 +102,11 @@ function BuyBoxBody({ product, stock, inWishlist = false, help, className, choic
   const [error, setError] = useState<string | null>(null)
   const [refusal, setRefusal] = useState<string | null>(null)
   const [adding, setAdding] = useState(false)
+  // The colour and size chosen are kept for the next visit; what was wrong with a press is not.
+  useWhenHidden(() => {
+    setError(null)
+    setRefusal(null)
+  })
 
   const colour = product.colours.find((c) => c.id === colourId) ?? product.colours[0]
   const stockOf = (variantId: number) => (stock ? Math.max(0, stock[variantId] ?? 0) : UNKNOWN_STOCK)

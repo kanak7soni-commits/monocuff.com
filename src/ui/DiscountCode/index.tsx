@@ -9,6 +9,7 @@ import { Field } from '@/ui/Field'
 import { Icon } from '@/ui/Icon'
 import { TextInput } from '@/ui/TextInput'
 import { Typeset } from '@/ui/Typeset'
+import { useWhenHidden } from '@/ui/useWhenHidden'
 import styles from './DiscountCode.module.css'
 
 const FAILED = 'Something went wrong. Please try again.'
@@ -32,9 +33,15 @@ export function DiscountCode({ id, code, onCart }: { id: string; code: CodeOutco
     const target = root.current?.querySelector<HTMLElement>(`[data-focus="${focus}"]`)
     if (!target) return
     target.focus()
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- the focus asked for is given once
     setFocus(null)
   }, [focus, code, open])
+
+  // A code tried and refused is forgotten with the visit.
+  useWhenHidden(() => {
+    setOpen(false)
+    setTyped('')
+    setError(null)
+  })
 
   function apply(event: FormEvent) {
     event.preventDefault()

@@ -30,10 +30,11 @@ The router keeps up to three recently visited pages in the document, hidden (Rea
 brings back their state. Keep that in mind: a dialog left open is closed when its page is hidden
 (ConfirmDialog does this), forms holding secrets are wrapped in `ResetWhenHidden`, and nothing may
 rely on CSS that looks at the whole document (`:has()` on the frame) to know which page is shown.
-For anything else that must happen when a page is hidden, use `useWhenHidden(callback)` (from
-`@/ui/admin/ResetWhenHidden`) rather than an effect's clean-up: React's development check runs
-every clean-up once as a component first appears, which would otherwise clear a form typed into
-before the page was interactive.
+A screen that adds something wraps its form in `FreshVisit` (`@/ui/useWhenHidden`), so the next
+"Add product" opens an empty form and not the product just added. For anything else that must happen
+when a page is hidden, use `useWhenHidden(callback)` (same place) rather than an effect's clean-up:
+React's development check runs every clean-up once as a component first appears, which would
+otherwise clear a form typed into before the page was interactive.
 Sign out is a plain form POST to `/admin/sign-out` (a route handler) and a full page load, so no
 office page stays in memory for the next person at a shared computer.
 

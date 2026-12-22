@@ -16,6 +16,7 @@ import { NoLongerAvailable, type UnavailableRow } from '@/ui/NoLongerAvailable'
 import { lineDetail } from '@/ui/OrderSummary'
 import { readRememberedPin } from '@/ui/PinCheck'
 import { useOnlySide } from '@/ui/SideSwitch/side'
+import { useWhenHidden } from '@/ui/useWhenHidden'
 import styles from './BagDrawer.module.css'
 
 /*
@@ -67,6 +68,11 @@ export function useBagEditor(cart: CartView | null, setCart: (cart: CartView) =>
   const [error, setError] = useState<string | null>(null)
   const [undoPending, startUndo] = useTransition()
   const noticeRef = useRef<HTMLDivElement>(null)
+  // Said once, on this visit to the bag.
+  useWhenHidden(() => {
+    setNotice(null)
+    setError(null)
+  })
 
   function focusNotice() {
     // The row that held focus has gone; keep keyboard and screen reader users in place.

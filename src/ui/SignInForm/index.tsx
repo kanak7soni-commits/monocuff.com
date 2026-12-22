@@ -9,6 +9,7 @@ import { Button } from '@/ui/Button'
 import { Field } from '@/ui/Field'
 import { Icon } from '@/ui/Icon'
 import { TextInput } from '@/ui/TextInput'
+import { useFreshVisit } from '@/ui/useWhenHidden'
 import styles from './SignInForm.module.css'
 
 export type SignInStep = 'mobile' | 'code' | 'email'
@@ -47,9 +48,15 @@ const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
  * Sign in or create an account (the SignIn board): a mobile number and a 6-digit code sent by
  * SMS, with email and password as the alternative. Each step is its own form, so Enter submits
  * it; errors from the server sit by the field they concern and are announced; focus moves to the
- * field that needs attention. A first sign-in with a mobile number creates the account.
+ * field that needs attention. A first sign-in with a mobile number creates the account. Once signed
+ * in, nothing typed (a mobile number, a password) stays in the page it was typed in.
  */
-export function SignInForm({ next, onSuccess, variant = 'page', onStepChange, className }: SignInFormProps) {
+export function SignInForm(props: SignInFormProps) {
+  const { visit, finish } = useFreshVisit()
+  return <Steps key={visit} {...props} onSignedIn={finish} />
+}
+
+function Steps({ next, onSuccess, variant = 'page', onStepChange, className, onSignedIn }: SignInFormProps & { onSignedIn: () => void }) {
   const router = useRouter()
   const id = useId()
   const brand = useBrand()
@@ -137,6 +144,7 @@ export function SignInForm({ next, onSuccess, variant = 'page', onStepChange, cl
   }
 
   function succeed(result: SignInSuccess) {
+    onSignedIn()
     startTransition(() => {
       router.refresh()
       const target = next ? safeReturnPath(next) : variant === 'page' ? returnPathFromLocation() : null

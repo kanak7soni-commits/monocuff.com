@@ -17,6 +17,7 @@ import { NotifyMe } from '@/ui/NotifyMe'
 import { Price } from '@/ui/Price'
 import { SignInLink } from '@/ui/SignInDrawer/SignInLink'
 import { Typeset } from '@/ui/Typeset'
+import { useWhenHidden } from '@/ui/useWhenHidden'
 import styles from './wishlist.module.css'
 
 /** A saved piece, as the wishlist shows it (the shape of `getWishlistView()`'s pieces). */
@@ -95,6 +96,11 @@ export function WishlistView({ pieces, unavailable = [], signedIn, shopHref }: W
   const [removed, setRemoved] = useState<number[]>([])
   const [notice, setNotice] = useState<Notice | null>(null)
   const noticeRef = useRef<HTMLParagraphElement>(null)
+  // What was taken away here is gone from `pieces` by the next visit; kept, it would hide a piece saved again since.
+  useWhenHidden(() => {
+    setRemoved([])
+    setNotice(null)
+  })
   const shown = pieces.filter((p) => !removed.includes(p.productId))
   const unavailableShown = unavailable.filter((p) => !removed.includes(p.productId))
   const unavailableRows: UnavailableRow[] = unavailableShown.map((p) => ({ key: p.productId, name: p.name, fabricLine: p.fabricLine, detail: p.colourName, image: p.image }))

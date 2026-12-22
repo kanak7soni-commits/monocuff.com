@@ -13,6 +13,7 @@ import { lineDetail } from '@/ui/OrderSummary'
 import { Selvedge } from '@/ui/Selvedge'
 import { TextInput } from '@/ui/TextInput'
 import { TrackingTimeline } from '@/ui/TrackingTimeline'
+import { useFreshVisit } from '@/ui/useWhenHidden'
 import styles from './track.module.css'
 
 const NUMBER_ERROR = `Enter the order number from your confirmation email, for example ${EXAMPLE_ORDER_NUMBER}.`
@@ -24,9 +25,21 @@ function swatch(src: string) {
 
 /**
  * The order number and mobile number, then the order's progress in place: the delivery headline,
- * carrier and AWB, the tracking steps and the items. "Track another order" goes back to the form.
+ * carrier and AWB, the tracking steps and the items. "Track another order" goes back to the form, and so
+ * does leaving the page: an order's progress is looked up again, never shown as it once was.
  */
-export function TrackForm({ phone, phoneHref, whatsappHref }: { phone: string; phoneHref: string; whatsappHref: string }) {
+export function TrackForm(props: TrackFormProps) {
+  const { visit, finish } = useFreshVisit()
+  return <Form key={visit} {...props} onFound={finish} />
+}
+
+interface TrackFormProps {
+  phone: string
+  phoneHref: string
+  whatsappHref: string
+}
+
+function Form({ phone, phoneHref, whatsappHref, onFound }: TrackFormProps & { onFound: () => void }) {
   const [number, setNumber] = useState('')
   const [mobile, setMobile] = useState('')
   const [errors, setErrors] = useState<{ number?: string; mobile?: string }>({})
@@ -63,6 +76,7 @@ export function TrackForm({ phone, phoneHref, whatsappHref }: { phone: string; p
       const result = await trackOrderAction(number, mobile)
       if (result.ok) {
         setOrder(result.order)
+        onFound()
       } else {
         setErrors(result.fieldErrors ?? {})
         setFormError(result.fieldErrors ? null : result.message)

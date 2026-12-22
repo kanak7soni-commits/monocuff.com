@@ -4,6 +4,7 @@ import { startTransition as notUrgent, useEffect, useMemo, useRef, useState, use
 import type { AdminResult } from '@/lib/admin-result'
 import { Icon } from '@/ui/Icon'
 import { toast } from '@/ui/Toast'
+import { useFinished } from '@/ui/useWhenHidden'
 import styles from './AdminForm.module.css'
 
 /** Said when a refusal's fields have all been changed since the form was sent. */
@@ -52,6 +53,7 @@ export function useAdminForm<Result extends AdminResult<object>>(action: AdminFo
   // Whether a field of this form shows one of the refusal's problems (then the message is not repeated).
   const [shownByField, setShownByField] = useState(false)
   const [pending, startTransition] = useTransition()
+  const finished = useFinished()
   // Each sending is numbered, and the fields changed since it are noted at once (by name): what the
   // server judged is no longer what those fields hold, so their problems are not shown. A field
   // changed while the form is on its way counts too: the refusal that comes back after it does not
@@ -149,6 +151,7 @@ export function useAdminForm<Result extends AdminResult<object>>(action: AdminFo
         setEdited({ sending: number, names: changed })
         setShownByField(shown)
         if (next.ok) {
+          finished()
           if (options.resetOnSuccess) formRef.current?.reset()
           if (options.onSuccess) options.onSuccess(next as Extract<Result, { ok: true }>)
           else if (next.message) toast({ message: next.message })
