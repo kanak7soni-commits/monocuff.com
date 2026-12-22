@@ -13,6 +13,7 @@ import {
   fabricOf,
   filterCount,
   isRefinedView,
+  isSoldOut,
   itemCount,
   listingHref,
   listingSearch,
@@ -306,6 +307,27 @@ describe('running a view', () => {
     expect(ids({ kind: 'sale', ownOrder: true })).toEqual([1, 2, 3])
     expect(sortLabel('recommended', { kind: 'sale', ownOrder: true })).toBe('Recommended')
     expect(sortOptionsFor({ kind: 'new-in', ownOrder: true }).map((o) => o.value)).toEqual(['recommended', 'new', 'price-asc', 'price-desc'])
+  })
+
+  it('shows what is sold out last in every order, when the collection has it so, and in its place again with new stock', () => {
+    const none = (id: number, over: Partial<ListingItem> = {}) => item({ id, variants: [{ colour: 'sky', size: 'S', stock: 0 }, { colour: 'sky', size: 'M', stock: 0 }], ...over })
+    const range = [none(1, { price: 500_00, isNew: true, firstOffered: 9 }), item({ id: 2, price: 900_00 }), none(3, { price: 2_000_00 }), item({ id: 4, price: 700_00, isNew: true, firstOffered: 2 })]
+    const ids = (query: Partial<ListingQuery> = {}, soldOutLast = true, from = range) => runListing(from, q(query), { kind: 'category', soldOutLast }).matches.map((i) => i.id)
+    expect(ids()).toEqual([2, 4, 1, 3])
+    expect(ids({ sort: 'price-asc' })).toEqual([4, 2, 1, 3])
+    expect(ids({ sort: 'price-desc' })).toEqual([2, 4, 3, 1])
+    expect(ids({ sort: 'new' })).toEqual([4, 2, 1, 3])
+    expect(runListing(range, EMPTY_QUERY, { kind: 'category', soldOutLast: true, opensWith: 'price-asc' }).matches.map((i) => i.id)).toEqual([4, 2, 1, 3])
+    expect(ids({}, true, [item({ id: 1 }), ...range.slice(1)])).toEqual([1, 2, 4, 3])
+    // Turned off, the order says nothing of the stock.
+    expect(ids({}, false)).toEqual([1, 2, 3, 4])
+  })
+
+  it('counts an item as sold out as its card does: every size at 0, in the colours chosen', () => {
+    const shirt = item({ id: 1, colours: [{ slug: 'white', name: 'White', hex: '#F4F2EC' }, { slug: 'olive', name: 'Olive', hex: '#6B6B45' }], variants: [{ colour: 'white', size: 'S', stock: 0 }, { colour: 'olive', size: 'S', stock: 6 }] })
+    for (const query of [q(), q({ colours: ['white'] }), q({ colours: ['olive'] })]) expect(isSoldOut(shirt, query)).toBe(cardStockLine(shirt, query, STARTING_LOW_STOCK) === 'Sold out')
+    expect(isSoldOut(shirt, q({ colours: ['white'] }))).toBe(true)
+    expect(isSoldOut(shirt)).toBe(false)
   })
 
   it('filters All products by category, in the categories’ order, and no other collection', () => {

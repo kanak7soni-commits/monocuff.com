@@ -12,7 +12,7 @@ import { DataTable } from '@/ui/admin/DataTable'
 import { Price } from '@/ui/Price'
 import { MoveButtons } from '../../_catalogue/MoveButtons'
 import { badgeTick } from '../../products/badge-tick'
-import { opensWithNote } from './opens-with'
+import { opensWithNote, SOLD_OUT_LAST_NOTE } from './opens-with'
 import styles from '../../_catalogue/catalogue.module.css'
 
 export interface CollectionProductsProps {
@@ -22,6 +22,7 @@ export interface CollectionProductsProps {
   order: CollectionOrder
   /** The order the owner has it open in, in place of this one. */
   opensWith?: OpeningSort
+  soldOutLast: boolean
   /** The same products, in the same order. */
   products: readonly PickedProduct[]
   canEdit: boolean
@@ -38,7 +39,7 @@ function note({ kind, ownOrder }: CollectionOrder, name: string): string {
 }
 
 /** The products of a collection in the order customers see first, each moved First, Up, Down or to a position, and saved at once. New in is also left here, one product at a time. */
-export function CollectionProducts({ slug, name, order, opensWith, products, canEdit, canRemove }: CollectionProductsProps) {
+export function CollectionProducts({ slug, name, order, opensWith, soldOutLast, products, canEdit, canRemove }: CollectionProductsProps) {
   const removes = order.kind === 'new-in' && canRemove
   return (
     <AdminSection
@@ -46,6 +47,7 @@ export function CollectionProducts({ slug, name, order, opensWith, products, can
       description={
         <>
           {opensWith ? opensWithNote(opensWith) : note(order, name)}
+          {soldOutLast ? ` ${SOLD_OUT_LAST_NOTE}` : null}
           {removes ? (
             <>
               {' '}

@@ -37,6 +37,7 @@ const inkCoat = {
     { name: 'Olive', hex: '#5B5E45' },
     { name: 'Tobacco', hex: '#9A7A55' },
   ],
+  soldOut: false,
   rating: null,
   reviewCount: 0,
 }

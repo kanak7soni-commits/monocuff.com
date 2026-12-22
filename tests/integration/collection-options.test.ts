@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { and, desc, eq } from 'drizzle-orm'
+import { and, desc, eq, sql } from 'drizzle-orm'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { asBrowser, newBrowser } from './setup'
 import { generateMetadata } from '@/app/(shop)/[side]/[category]/page'
@@ -7,7 +7,9 @@ import { updateCategoryAction } from '@/app/actions/admin/site/categories'
 import { renameCollectionAction } from '@/app/actions/admin/site/collections'
 import { saveDocumentAction } from '@/app/actions/admin/site/documents'
 import { putWordBackAction } from '@/app/actions/admin/site/word-history'
-import { lookRowFor } from '@/content/collections'
+import { lookRowFor, showsSoldOutLast } from '@/content/collections'
+import { EMPTY_QUERY, type ListingSort } from '@/lib/listing'
+import { MEN_ONLY } from '@/lib/sides'
 import type { CollectionsDocument } from '@/lib/site/content'
 import { signInStaff } from '@/server/admin/auth'
 import { getOfficeCategory } from '@/server/admin/site/categories'
@@ -16,11 +18,15 @@ import { readDocument } from '@/server/admin/site/documents'
 import { collectionsChanged, loadCollectionsOverview } from '@/server/admin/site/home-editors'
 import { db } from '@/server/db/client'
 import { categories, rateLimitHits, staffActions } from '@/server/db/schema'
+import { listProducts, searchProducts } from '@/server/catalog'
+import { getListingPage } from '@/server/listing'
+import { getYouMayAlsoLike } from '@/server/related'
 import { getDocument } from '@/server/site'
+import { homePicks } from '@/server/site/home'
 
 /*
  * What a collection's page gained in Site, Collections (its picture, search words, opening order and
- * the Shop the look controls, the shop's filters) and the History of names and words, against a
+ * the Shop the look controls, the shop's filters, sold-out items last) and the History of names and words, against a
  * real database.
  */
 
@@ -90,15 +96,73 @@ describe('the opening order, the filters and Shop the look', () => {
   })
 })
 
+describe('sold-out items', () => {
+  type Row = { slug: string }
+  const slugs = (rows: readonly Row[]) => rows.map((row) => row.slug)
+  /** What the shop shows first in each of its own lists, as a customer opens them. */
+  async function lists() {
+    const soldOutLast = showsSoldOutLast(await getDocument('collections'))
+    const page = async (kind: 'category' | 'all' | 'new-in', slug: string, sort: ListingSort = 'recommended') => slugs((await getListingPage({ side: 'men', kind, slug, soldOutLast }, { ...EMPTY_QUERY, sort })).matches)
+    return {
+      oxford: await page('category', 'oxford-shirts'),
+      cheapest: await page('category', 'oxford-shirts', 'price-asc'),
+      all: await page('all', 'all'),
+      newIn: await page('new-in', 'new-in'),
+      search: slugs(await searchProducts('shirt', 100)),
+      fabric: slugs(await listProducts({ fabric: 'oxford-cotton' })),
+      home: slugs((await homePicks('men', { ...(await getDocument('home.men')), newIn: { shown: true, count: 3 } }, MEN_ONLY)).newIn),
+    }
+  }
+
+  it('are last in every list the shop orders itself, and in place again with stock or once the owner turns it off', async () => {
+    const before = await lists()
+    // The first of New in, sold out in every size.
+    const first = before.newIn[0]!
+    const stock = (await db.execute(sql`select v.id, v.stock from variants v join products p on p.id = v.product_id where p.slug in (${first}, 'the-oxford-shirt')`)) as unknown as { id: number; stock: number }[]
+    const sellOut = () => db.execute(sql`update variants v set stock = 0 from products p where p.id = v.product_id and p.slug in (${first}, 'the-oxford-shirt')`)
+    const last = (list: string[]) => [...list.filter((slug) => slug !== first && slug !== 'the-oxford-shirt'), ...list.filter((slug) => slug === first || slug === 'the-oxford-shirt')]
+    try {
+      await sellOut()
+      const now = await lists()
+      for (const key of ['oxford', 'cheapest', 'all', 'newIn', 'search', 'fabric'] as const) expect(now[key], key).toEqual(last(before[key]))
+      // A row that fills itself starts with what can be bought.
+      expect(now.home).toEqual(now.newIn.slice(0, 3))
+      expect(slugs((await getYouMayAlsoLike('the-linen-shirt')).items)).not.toContain('the-oxford-shirt')
+      // Products chosen by hand keep the owner's order.
+      expect(slugs(await listProducts({ slugs: [first, 'the-denim-shirt'] }))).toEqual([first, 'the-denim-shirt'])
+
+      // One size back in stock is enough.
+      await db.execute(sql`update variants set stock = 1 where id = ${stock[0]!.id}`)
+      expect(new Set(slugs((await listProducts({ slugs: [first, 'the-oxford-shirt'] })).filter((card) => card.soldOut))).size).toBe(first === 'the-oxford-shirt' ? 0 : 1)
+      await sellOut()
+
+      expect(await publish((words) => ({ ...words, soldOutLast: false }))).toMatchObject({ ok: true })
+      expect(await lists()).toEqual(before)
+      const { published } = await readDocument('collections')
+      expect([...collectionsChanged(published, { ...published, soldOutLast: undefined })]).toEqual(['shared'])
+      expect(await publish((words) => ({ ...words, soldOutLast: undefined }))).toMatchObject({ ok: true })
+      expect((await lists()).oxford).toEqual(last(before.oxford))
+    } finally {
+      for (const { id, stock: pieces } of stock) await db.execute(sql`update variants set stock = ${pieces} where id = ${id}`)
+      await publish((words) => ({ ...words, soldOutLast: undefined }))
+    }
+    expect(await lists()).toEqual(before)
+  })
+})
+
 describe('the History of names and words', () => {
   const entries = (entity: 'category' | 'collection') => db.select().from(staffActions).where(and(eq(staffActions.entity, entity), eq(staffActions.action, `${entity}.updated`))).orderBy(desc(staffActions.id))
 
   it('puts a category’s earlier name back, with its menu link, and leaves its other words', async () => {
     const [{ id } = { id: 0 }] = await db.select({ id: categories.id }).from(categories).where(eq(categories.slug, 'linen-shirts'))
     const save = (name: string, inSentence: string) => getOfficeCategory(id).then((row) => act(updateCategoryAction, { id: String(id), version: String(row!.version), name, inSentence, description: row!.description ?? '', searchWords: 'summer', itemName: '' }))
+    const before = Date.now()
     expect(await save('Nehru jackets', 'Nehru jackets')).toMatchObject({ ok: true })
     expect((await metadata('linen-shirts')).title).toBe('Men’s Nehru jackets')
     const [entry] = await entries('category')
+    // The menus' own screen says when they changed in the shop, and who changed them.
+    expect((await readDocument('settings.menus')).info).toMatchObject({ publishedAt: expect.any(Date), publishedBy: 'Priya Nair' })
+    expect((await readDocument('settings.menus')).info.publishedAt!.getTime()).toBeGreaterThanOrEqual(before)
     expect(entry!.detail).toMatchObject({ changed: { name: { from: 'Linen shirts', to: 'Nehru jackets' }, inSentence: { from: null, to: 'Nehru jackets' } } })
     const back = (field: string) => act(putWordBackAction, { entity: 'category', entityId: String(id), entry: String(entry!.id), field })
     expect(await back('name')).toMatchObject({ ok: true })
