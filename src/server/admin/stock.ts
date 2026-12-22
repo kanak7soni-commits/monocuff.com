@@ -1,12 +1,12 @@
 import 'server-only'
 
-import { and, asc, count, desc, eq, gt, ilike, lte, or, sql, type SQL } from 'drizzle-orm'
+import { and, asc, count, desc, eq, gt, ilike, inArray, lte, or, sql, type SQL } from 'drizzle-orm'
 import { pageWindow, type SortState } from '@/lib/admin-query'
 import { refused, type AdminResult } from '@/lib/admin-result'
-import { ledgerReason, stockDelta, variantTitle, type StockAdjustInput } from '@/lib/admin-products'
+import { ledgerReason, shortShelfLine, stockDelta, variantTitle, type StockAdjustInput, type ToPack } from '@/lib/admin-products'
 import type { SizeSystem } from '@/lib/sizes'
-import { db } from '../db/client'
-import { categories, notifyRequests, orders, productColours, products, returns, staff, stockMovements, variants, type StockReason } from '../db/schema'
+import { db, type Tx } from '../db/client'
+import { categories, notifyRequests, orderLines, orders, productColours, products, returns, staff, stockMovements, variants, type StockReason } from '../db/schema'
 import { notifyBackInStock } from '../back-in-stock'
 import { categoryShown } from '../off-shop'
 import { moveStock } from '../stock-movements'
@@ -68,6 +68,33 @@ export interface StockRow {
   stock: number
   /** Notify me requests waiting for this size. */
   waiting: number
+  /** Pieces sold and still on the shelf (their orders are not packed yet): not part of `stock`. */
+  toPack: ToPack
+}
+
+const NOTHING_TO_PACK: ToPack = { quantity: 0, orders: [] }
+
+/**
+ * The pieces of each size that are sold and still to be packed: in orders confirmed, or held while
+ * their payment is awaited. Stock fell when each order was placed, but the pieces leave the shelf
+ * only when it is packed, so a count of the shelf finds them there. Sizes with none are left out.
+ */
+export async function piecesToPack(reader: Tx | typeof db, variantIds: readonly number[]): Promise<Map<number, ToPack>> {
+  const out = new Map<number, ToPack>()
+  if (!variantIds.length) return out
+  const rows = await reader
+    .select({ variantId: orderLines.variantId, number: orders.number, quantity: orderLines.quantity })
+    .from(orderLines)
+    .innerJoin(orders, eq(orders.id, orderLines.orderId))
+    .where(and(inArray(orders.status, ['pending_payment', 'confirmed']), inArray(orderLines.variantId, [...variantIds])))
+    .orderBy(asc(orders.createdAt), asc(orders.number))
+  for (const row of rows) {
+    const entry = out.get(row.variantId!) ?? { quantity: 0, orders: [] }
+    entry.quantity += row.quantity
+    if (!entry.orders.includes(row.number)) entry.orders.push(row.number)
+    out.set(row.variantId!, entry)
+  }
+  return out
 }
 
 /*
@@ -139,7 +166,11 @@ export async function listStock(filter: StockFilter): Promise<{ rows: StockRow[]
       .innerJoin(productColours, eq(productColours.id, variants.colourId))
       .where(where),
   ])
-  return { rows, total: totals?.total ?? 0 }
+  const toPack = await piecesToPack(
+    db,
+    rows.map((r) => r.variantId),
+  )
+  return { rows: rows.map((r) => ({ ...r, toPack: toPack.get(r.variantId) ?? NOTHING_TO_PACK })), total: totals?.total ?? 0 }
 }
 
 /** How many sizes are low, sold out, and waited for, among products on sale: for the filter's labels. */
@@ -203,7 +234,7 @@ export async function getStockVariant(variantId: number): Promise<StockVariant |
     .where(eq(variants.id, variantId))
   if (!row) return null
   const limit = 100
-  const [movements, [total]] = await Promise.all([
+  const [movements, [total], toPack] = await Promise.all([
     db
       .select({
         id: stockMovements.id,
@@ -224,15 +255,17 @@ export async function getStockVariant(variantId: number): Promise<StockVariant |
       .orderBy(desc(stockMovements.createdAt), desc(stockMovements.id))
       .limit(limit),
     db.select({ total: count() }).from(stockMovements).where(eq(stockMovements.variantId, variantId)),
+    piecesToPack(db, [variantId]),
   ])
   const waitingSince = row.waitingSince ? new Date(row.waitingSince) : null
-  return { ...row, waitingSince, movements, moreMovements: Math.max(0, (total?.total ?? 0) - movements.length) }
+  return { ...row, waitingSince, toPack: toPack.get(variantId) ?? NOTHING_TO_PACK, movements, moreMovements: Math.max(0, (total?.total ?? 0) - movements.length) }
 }
 
 /**
  * A stock change made by hand: pieces received, damaged or lost, or the number counted on the
- * shelf. Written to the ledger with the staff member and the note; refuses to go below zero, and
- * refuses a count when the stock has changed since the form was opened (an order came in). A size
+ * shelf, less the pieces sold and still to be packed (piecesToPack). Written to the ledger with the
+ * staff member and the note; refuses to go below zero, and refuses a count when the stock or those
+ * pieces have changed since the form was opened (an order came in, or was packed). A size
  * left in stock sends its waiting Notify me requests their message (a size back from none, or one
  * whose requests were left waiting when an unpaid order's pieces went back). Needs stock.adjust.
  */
@@ -262,9 +295,19 @@ export async function adjustStock(staffMember: Staff, input: StockAdjustInput): 
         fieldErrors: { quantity: `The stock is now ${variant.stock}. Enter the new quantity counted.` },
       }
     }
-    const delta = stockDelta(input.reason, input.quantity, variant.stock)
+    const toPack = input.reason === 'count' ? ((await piecesToPack(tx, [variant.id])).get(variant.id) ?? NOTHING_TO_PACK) : NOTHING_TO_PACK
+    if (input.reason === 'count' && input.toPack != null && input.toPack !== toPack.quantity) {
+      return {
+        ok: false as const,
+        message: 'Orders were packed before your count was saved. Please count again.',
+        fieldErrors: { quantity: `${toPack.quantity} sold and not yet packed now. Enter the new quantity on the shelf.` },
+      }
+    }
+    const short = input.reason === 'count' ? shortShelfLine(input.quantity, toPack) : null
+    const delta = stockDelta(input.reason, input.quantity, variant.stock, toPack.quantity)
     if (delta === 0) {
-      return { ok: false as const, message: 'Please check the quantity.', fieldErrors: { quantity: `The stock is already ${variant.stock}.` } }
+      const why = short ? `. ${short}` : toPack.quantity ? `: ${input.quantity} counted, less ${toPack.quantity} sold and not yet packed.` : '.'
+      return { ok: false as const, message: 'Please check the quantity.', fieldErrors: { quantity: `The stock is already ${variant.stock}${why}` } }
     }
     const moved = await moveStock(tx, {
       variantId: variant.id,
@@ -292,6 +335,7 @@ export async function adjustStock(staffMember: Staff, input: StockAdjustInput): 
       delta,
       from: moved.before,
       to: moved.after,
+      ...(toPack.quantity ? { counted: input.quantity, toPack: toPack.quantity } : {}),
       ...(input.note ? { note: input.note } : {}),
       ...(notified ? { notified } : {}),
     })
@@ -300,7 +344,7 @@ export async function adjustStock(staffMember: Staff, input: StockAdjustInput): 
       ok: true as const,
       stock: moved.after,
       notified,
-      message: `Stock updated. ${title}, now has ${moved.after} in stock.${customers}`,
+      message: `Stock updated. ${title}, now has ${moved.after} in stock.${short ? ` ${short}` : ''}${customers}`,
     }
   })
 }

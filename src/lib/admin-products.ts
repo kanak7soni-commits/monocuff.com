@@ -650,7 +650,7 @@ export const STOCK_REASON_LABELS: Record<string, string> = {
 export const ADJUST_REASONS = [
   { value: 'received', label: 'Received', quantityLabel: 'Quantity received', hint: 'Added to the current stock.' },
   { value: 'damaged', label: 'Damaged or lost', quantityLabel: 'Quantity damaged or lost', hint: 'Removed from the current stock.' },
-  { value: 'count', label: 'Stock count', quantityLabel: 'Quantity counted', hint: 'Replaces the current stock.' },
+  { value: 'count', label: 'Stock count', quantityLabel: 'Quantity on the shelf', hint: 'Count every item on the shelf, including any sold and not yet packed.' },
 ] as const
 export type AdjustReason = (typeof ADJUST_REASONS)[number]['value']
 
@@ -671,6 +671,11 @@ export const stockAdjustSchema = z
       .union([z.literal(''), z.coerce.number().int().min(0)])
       .optional()
       .transform((v) => (typeof v === 'number' ? v : null)),
+    /** The pieces sold and not yet packed the form showed, for a count: refused if some have been packed since. */
+    toPack: z
+      .union([z.literal(''), z.coerce.number().int().min(0)])
+      .optional()
+      .transform((v) => (typeof v === 'number' ? v : null)),
     note: z
       .string()
       .trim()
@@ -682,13 +687,42 @@ export const stockAdjustSchema = z
     if (value.reason !== 'count' && value.quantity < 1) ctx.addIssue({ code: 'custom', path: ['quantity'], message: 'Enter a quantity of 1 or more.' })
     if (value.quantity > MAX_STOCK) ctx.addIssue({ code: 'custom', path: ['quantity'], message: 'Enter a quantity of 9,999 or less.' })
   })
-export type StockAdjustInput = z.output<typeof stockAdjustSchema>
+export type StockAdjustInput = Omit<z.output<typeof stockAdjustSchema>, 'toPack'> & { toPack?: number | null }
 
-/** The change in stock an adjustment makes, from the stock now. */
-export function stockDelta(reason: AdjustReason, quantity: number, current: number): number {
+/**
+ * The change in stock an adjustment makes, from the stock now. Stock is what can still be sold: it
+ * falls when an order is placed, while the piece stays on the shelf until it is packed. So a count
+ * of the shelf sets the stock to the number counted less the pieces sold and still to be packed.
+ */
+export function stockDelta(reason: AdjustReason, quantity: number, current: number, toPack = 0): number {
   if (reason === 'received') return quantity
   if (reason === 'damaged') return -quantity
-  return quantity - current
+  return Math.max(0, quantity - toPack) - current
+}
+
+/** Pieces of a size sold and still on the shelf: how many, and the orders they are for, oldest first. */
+export interface ToPack {
+  quantity: number
+  orders: string[]
+}
+
+/** "SF-0421", "SF-0421 and SF-0424", "SF-0421, SF-0424 and 5 more orders". */
+export function orderNumbers(orders: readonly string[]): string {
+  if (orders.length <= 3) return orders.length < 2 ? orders.join('') : `${orders.slice(0, -1).join(', ')} and ${orders.at(-1)}`
+  return `${orders.slice(0, 2).join(', ')} and ${orders.length - 2} more orders`
+}
+
+/** "3 sold and not yet packed (SF-0421 and SF-0424)"; null when there are none. */
+export function toPackLine(toPack: ToPack): string | null {
+  return toPack.quantity > 0 ? `${toPack.quantity.toLocaleString('en-IN')} sold and not yet packed (${orderNumbers(toPack.orders)})` : null
+}
+
+/** What a count finds when fewer pieces are on the shelf than are sold: some orders cannot be packed. Null otherwise. */
+export function shortShelfLine(counted: number, toPack: ToPack): string | null {
+  const missing = toPack.quantity - counted
+  if (missing <= 0) return null
+  const orders = toPack.orders.length === 1 ? `order ${toPack.orders[0]}` : `orders ${orderNumbers(toPack.orders)}`
+  return `${missing.toLocaleString('en-IN')} of the items sold and not yet packed ${missing === 1 ? 'was' : 'were'} not counted. Please check ${orders}.`
 }
 
 /** The ledger reason an adjustment is written with. */

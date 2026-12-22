@@ -3,7 +3,7 @@ import Link from 'next/link'
 import { Suspense } from 'react'
 import { countLabel } from '@/lib/admin-format'
 import { hrefWith, oneOf, pageParam, param, sortParam, type SearchParamsRecord } from '@/lib/admin-query'
-import { variantTitle } from '@/lib/admin-products'
+import { toPackLine, variantTitle } from '@/lib/admin-products'
 import { can } from '@/server/admin/permissions'
 import { requireStaff } from '@/server/admin/session'
 import { listStock, STOCK_PAGE_SIZE, STOCK_SORTS, STOCK_STATES, stockCounts, type StockRow, type StockState } from '@/server/admin/stock'
@@ -116,10 +116,13 @@ async function StockList({ searchParams }: { searchParams: Promise<SearchParamsR
             sort: 'stock',
             align: 'end',
             cell: (r) => (
-              <span className={styles.stock}>
-                <span className="num">{r.stock.toLocaleString('en-IN')}</span>
-                {stockStatus(r.stock) === 'in_stock' ? null : <StatusChip kind="stock" status={stockStatus(r.stock)} />}
-              </span>
+              <>
+                <span className={styles.stock}>
+                  <span className="num">{r.stock.toLocaleString('en-IN')}</span>
+                  {stockStatus(r.stock) === 'in_stock' ? null : <StatusChip kind="stock" status={stockStatus(r.stock)} />}
+                </span>
+                {r.toPack.quantity ? <span className={styles.toPack}>{toPackLine(r.toPack)}</span> : null}
+              </>
             ),
           },
           {
@@ -158,6 +161,7 @@ async function StockList({ searchParams }: { searchParams: Promise<SearchParamsR
                     <StockAdjust
                       variantId={r.variantId}
                       stock={r.stock}
+                      toPack={r.toPack}
                       waiting={r.waiting}
                       inShop={r.productStatus === 'active'}
                       title={variantTitle(r.productName, r.size, r.colours > 1 ? r.colourName : null)}

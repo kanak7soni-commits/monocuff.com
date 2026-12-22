@@ -652,6 +652,48 @@ describe('stock adjustments', () => {
     expect(all.reduce((sum, x) => sum + x.delta, 0)).toBe(2)
   })
 
+  it('counts the shelf: pieces sold and still to be packed are on it, and are not put back on sale', async () => {
+    const neha = await actor('assistant')
+    const [size] = await db
+      .select({ id: variants.id, stock: variants.stock })
+      .from(variants)
+      .innerJoin(products, eq(products.id, variants.productId))
+      .where(and(eq(products.slug, 'the-linen-shirt'), sql`${variants.stock} >= 4`))
+      .orderBy(asc(variants.id))
+      .limit(1)
+    const start = size!.stock
+    const buy = async (quantity: number) => {
+      const placed = await asBrowser(newBrowser(), async () => {
+        const added = await addToBag(size!.id, quantity)
+        if (!added.ok) throw new Error(added.message)
+        return placeOrder(checkoutDetails())
+      })
+      if (!placed.ok) throw new Error(placed.message)
+      return placed.orderNumber
+    }
+    // One order confirmed, one waiting for its payment: three pieces sold, all still on the shelf.
+    const confirmed = await buy(2)
+    await db.update(orders).set({ status: 'confirmed', paymentStatus: 'paid', paymentDueBy: null }).where(eq(orders.number, confirmed))
+    const unpaid = await buy(1)
+    const shown = await getStockVariant(size!.id)
+    expect(shown).toMatchObject({ stock: start - 3, toPack: { quantity: 3, orders: [confirmed, unpaid] } })
+    expect((await listStock({ product: 'the-linen-shirt' })).rows.find((r) => r.variantId === size!.id)!.toPack).toEqual({ quantity: 3, orders: [confirmed, unpaid] })
+
+    // Nothing is missing: the shelf holds the stock and the three sold pieces, and the count changes nothing.
+    const count = (quantity: number, expected: number, toPack: number) => adjustStock(neha, { variantId: size!.id, reason: 'count', quantity, expected, toPack, note: null })
+    expect(await count(start, start - 3, 3)).toMatchObject({ ok: false, fieldErrors: { quantity: `The stock is already ${start - 3}: ${start} counted, less 3 sold and not yet packed.` } })
+    // Two more than expected on the shelf: two more for sale, not five.
+    expect(await count(start + 2, start - 3, 3)).toMatchObject({ ok: true, stock: start - 1 })
+    // Fewer than are sold: nothing is for sale, and staff are told that an order cannot be packed.
+    expect(await count(1, start - 1, 3)).toMatchObject({ ok: true, stock: 0, message: expect.stringContaining('2 of the items sold and not yet packed were not counted. Please check orders ') })
+
+    // Packed while the count was being typed: the shelf changed, so it is counted again.
+    await db.update(orders).set({ status: 'packed' }).where(eq(orders.number, confirmed))
+    expect(await count(6, 0, 3)).toMatchObject({ ok: false, message: 'Orders were packed before your count was saved. Please count again.' })
+    expect(await count(6, 0, 1)).toMatchObject({ ok: true, stock: 5 })
+    await db.update(orders).set({ status: 'cancelled' }).where(eq(orders.number, unpaid))
+  })
+
   it('refuses taking more than there is, a count when the stock moved meanwhile, and a change of nothing', async () => {
     const neha = await actor('assistant')
     const s = await variantOf('the-pinstripe-shirt', 'Navy pinstripe', 'XL')

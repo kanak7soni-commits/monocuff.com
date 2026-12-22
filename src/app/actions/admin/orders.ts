@@ -67,6 +67,17 @@ export async function markDeliveredAction(_previous: AdminResult | null, form: F
 
 /** Cancel order (orders.cancel: owners and managers). Puts its items back into stock. */
 export async function cancelOrderAction(_previous: AdminResult | null, form: FormData): Promise<AdminResult> {
+  // The dialog lists the order's lines (`lines`, "12,13") and sends `restock-12` for each one ticked.
+  const lines = form.get('lines')
+  if (typeof lines === 'string') {
+    form.set(
+      'restock',
+      lines
+        .split(',')
+        .filter((id) => form.get(`restock-${id}`) === 'on')
+        .join(','),
+    )
+  }
   return run('orders.cancel', form, (staff, input) => cancelOrder(staff, input), { stock: true })
 }
 

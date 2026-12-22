@@ -239,6 +239,13 @@
   position: relative;
 }
 
+/* Under the figure: sold pieces still on the shelf, with their orders. */
+.toPack {
+  display: block;
+  font-size: var(--fs-small);
+  color: var(--ink-muted);
+}
+
 /* On touch screens the count (one or two figures) keeps its look but gains a 44 px target, from its right edge. */
 @media (pointer: coarse) {
   .stockCell .stockLink::after {

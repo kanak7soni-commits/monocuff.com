@@ -472,7 +472,9 @@ describe('cancelling an order', () => {
     expect(await stockOf(pinstripe.id)).toBe(1)
     const arjun = await actor('manager')
 
-    const result = await cancelOrder(arjun, { number: order.number, reason: 'unavailable', note: 'A pulled thread found while packing' })
+    const { lines } = (await getOrderDetail(order.number))!
+    // Staff tick the items that are on the shelf: here both, the customer having been told one is not.
+    const result = await cancelOrder(arjun, { number: order.number, reason: 'unavailable', note: 'A pulled thread found while packing', restock: lines.map((l) => l.id).join(',') })
     expect(result).toMatchObject({ ok: true, restocked: 2, refund: order.total })
     expect(await stockOf(pinstripe.id)).toBe(3)
     const movements = await db.select().from(stockMovements).where(eq(stockMovements.orderId, order.id)).orderBy(asc(stockMovements.id))
@@ -514,6 +516,31 @@ describe('cancelling an order', () => {
     expect((await listRefundsOwed()).some((r) => r.orderNumber === order.number)).toBe(false)
     // Newest first; the cancellation and its refund were written in one transaction.
     expect(await auditOf(order.number)).toEqual(['refund.processed', 'order.cancelled', 'refund.issued'])
+  })
+
+  it('keeps an item that is unavailable out of stock, and tells nobody that it is back', async () => {
+    const pinstripe = await variant('the-pinstripe-shirt', 'Navy pinstripe', 'L')
+    const oxford = await variant('the-oxford-shirt', 'Sky', 'L')
+    await setStock(pinstripe.id, 1)
+    await setStock(oxford.id, 3)
+    const order = await place([{ id: pinstripe.id }, { id: oxford.id }])
+    await db.insert(notifyRequests).values({ variantId: pinstripe.id, contact: 'waiting.for.l@example.in' })
+    const { lines } = (await getOrderDetail(order.number))!
+    const line = (name: string) => lines.find((l) => l.name === name)!.id
+    // As the dialog sends it: both lines, with only the Oxford Shirt ticked.
+    const arjun = await office('manager')
+    const result = await asBrowser(arjun, () =>
+      cancelOrderAction(null, form({ number: order.number, reason: 'unavailable', lines: lines.map((l) => l.id).join(','), [`restock-${line('The Oxford Shirt')}`]: 'on' })),
+    )
+    expect(result).toMatchObject({ ok: true, restocked: 1, notified: 0, message: expect.stringContaining(`Order ${order.number} cancelled and 1 item returned to stock.`) })
+    expect(await stockOf(pinstripe.id)).toBe(0)
+    expect(await stockOf(oxford.id)).toBe(3)
+    expect(await sent('waiting.for.l@example.in', 'back-in-stock')).toHaveLength(0)
+
+    // Without the dialog's ticks, the reason decides.
+    const other = await place([{ id: oxford.id }])
+    expect(await cancelOrder(await actor('manager'), { number: other.number, reason: 'unavailable' })).toMatchObject({ ok: true, restocked: 0, message: expect.stringContaining('cancelled, with nothing returned to stock.') })
+    expect(await stockOf(oxford.id)).toBe(2)
   })
 
   it('cancels an unpaid cash order without a refund, and refuses once the courier has it', async () => {

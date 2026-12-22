@@ -4,7 +4,6 @@ import { addNoteAction, addTrackingAction, cancelOrderAction, issueRefundAction,
 import { countLabel, formatStamp } from '@/lib/admin-format'
 import { templateLabel, CHANNEL_LABELS, recipientLabel } from '@/lib/admin-messages'
 import {
-  CANCEL_REASONS,
   carriers,
   REFUND_REASONS,
   TRACKING_KINDS,
@@ -14,6 +13,7 @@ import {
   daysBetween,
   inSentence,
   istDateValue,
+  lineTitle,
   nextOrderStep,
   refundBackTo,
   refundReasonsFor,
@@ -33,6 +33,7 @@ import type { AddressSnapshot, PaymentEvent } from '@/server/db/schema'
 import { getSettings } from '@/server/site'
 import { ActionButton } from '@/ui/admin/ActionButton'
 import { AdminSection } from '@/ui/admin/AdminSection'
+import { CancelOrderDialog } from '@/ui/admin/CancelOrderDialog'
 import { ConfirmDialog } from '@/ui/admin/ConfirmDialog'
 import { DataTable } from '@/ui/admin/DataTable'
 import { KeyValue } from '@/ui/admin/KeyValue'
@@ -98,7 +99,6 @@ export async function OrderActions({ detail, role, now }: { detail: OrderDetail;
   const step = nextOrderStep(order.status)
   const today = istDateValue(now)
   const arrives = daysBetween(today, order.estimatedDelivery) >= 0 ? order.estimatedDelivery : today
-  const lines = detail.lines.reduce((t, l) => t + l.quantity, 0)
   const pay = paidWith(detail)
 
   return (
@@ -167,21 +167,8 @@ export async function OrderActions({ detail, role, now }: { detail: OrderDetail;
       ) : null}
 
       {can(role, 'orders.cancel') && canCancelOrder(order.status) ? (
-        <ConfirmDialog
-          trigger={{ label: 'Cancel order', variant: 'secondary' }}
-          title={`Cancel order ${n}?`}
-          confirmLabel={`Cancel order ${n}`}
-          pendingLabel="Cancelling order"
-          cancelLabel="Keep order"
-          hidden={{ number: n }}
-          action={cancelOrderAction}
-          fields={[
-            { name: 'reason', label: 'Reason', kind: 'select', options: CANCEL_REASONS },
-            { name: 'note', label: 'Note', kind: 'textarea', optional: true, hint: 'Visible to staff only.', maxLength: 500 },
-          ]}
-        >
+        <CancelOrderDialog number={n} action={cancelOrderAction} lines={detail.lines.map((l) => ({ id: l.id, title: lineTitle(l), quantity: l.quantity }))}>
           <p>
-            {countLabel(lines, 'item')} will be returned to stock.{' '}
             {money.refundable > 0 ? (
               <>
                 A refund of <Amount value={money.refundable} />
@@ -192,7 +179,7 @@ export async function OrderActions({ detail, role, now }: { detail: OrderDetail;
             )}
           </p>
           <p>The customer is notified of the reason by email and on their mobile. This cannot be undone.</p>
-        </ConfirmDialog>
+        </CancelOrderDialog>
       ) : null}
 
       {can(role, 'refunds.issue') && money.refundable > 0 && order.status !== 'pending_payment' ? (

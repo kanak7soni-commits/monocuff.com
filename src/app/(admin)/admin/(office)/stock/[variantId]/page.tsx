@@ -76,6 +76,24 @@ async function StockVariant({ params }: { params: Params }) {
               { label: 'Colour', value: variant.colourName },
               { label: 'Size', value: variant.size },
               {
+                label: 'Sold and not yet packed',
+                value: variant.toPack.quantity ? <span className="num">{variant.toPack.quantity.toLocaleString('en-IN')}</span> : null,
+                hint: variant.toPack.quantity ? (
+                  <>
+                    On the shelf, and no longer for sale. Orders:{' '}
+                    {variant.toPack.orders.map((number, index) => (
+                      <span key={number}>
+                        {index ? ', ' : ''}
+                        <Link href={`/admin/orders/${number}`} prefetch={false}>
+                          {number}
+                        </Link>
+                      </span>
+                    ))}
+                    .
+                  </>
+                ) : undefined,
+              },
+              {
                 label: 'Notify me requests',
                 value: variant.waiting ? countLabel(variant.waiting, 'customer waiting', 'customers waiting') : null,
                 hint: variant.waitingSince ? `First request: ${formatDay(variant.waitingSince, now)}. Customers are notified when the size is back in stock.` : undefined,
@@ -84,7 +102,7 @@ async function StockVariant({ params }: { params: Params }) {
           />
           {can(staff.role, 'stock.adjust') ? (
             <AdminSection title="Adjust stock">
-              <StockAdjust variant="open" variantId={variant.variantId} stock={variant.stock} waiting={variant.waiting} inShop={variant.productStatus === 'active'} title={title} />
+              <StockAdjust variant="open" variantId={variant.variantId} stock={variant.stock} toPack={variant.toPack} waiting={variant.waiting} inShop={variant.productStatus === 'active'} title={title} />
             </AdminSection>
           ) : null}
         </div>

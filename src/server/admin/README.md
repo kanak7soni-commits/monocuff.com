@@ -248,7 +248,7 @@ Track an order read the order at request time and show the new state on their ne
 | Mark as shipped | `shipOrder` (carrier, AWB, delivery date) | `orders.fulfil` | packed → shipped; shipment, 4-digit delivery code, first scans | | `order-dispatched`: AWB, /track, GST invoice (and its link with an account); code to the mobile only |
 | Add tracking update | `addTrackingEvent` (in transit at a place, or out for delivery; new date) | `orders.fulfil` | shipped ⇄ out_for_delivery | | `out-for-delivery` (code again), `delivery-date-changed` |
 | Mark as delivered | `markDelivered` (date and time) | `orders.fulfil` | → delivered; cash on delivery captured | | `order-delivered` with the last day to return |
-| Cancel order | `cancelOrder` (reason, note) | `orders.cancel` | confirmed or packed → cancelled | `order_cancelled`, Notify me | `order-cancelled`; a paid order leaves a pending refund |
+| Cancel order | `cancelOrder` (reason, note, `restock`: the lines that go back into stock) | `orders.cancel` | confirmed or packed → cancelled | `order_cancelled`, Notify me | `order-cancelled`; a paid order leaves a pending refund |
 | Issue refund | `issueRefund` (amount in rupees, method, payee, reference) | `refunds.issue` | payment status follows | | `refund-issued` with amount, where, and the day by |
 | Pay a refund due | `payRefund` | `refunds.issue` | pending → processed | | `refund-issued` |
 | Add note | `addOrderNote` | `orders.note` | | | |

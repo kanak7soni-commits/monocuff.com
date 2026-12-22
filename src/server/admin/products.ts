@@ -12,6 +12,7 @@ import {
   type PriceInput,
   type ProductDetailsInput,
   type ProductStatus,
+  type ToPack,
 } from '@/lib/admin-products'
 import { formatINR, type Paise } from '@/lib/money'
 import type { GstRule } from '@/lib/gst'
@@ -37,7 +38,7 @@ import { getSizeCharts } from '../site'
 import { auditLabel, recordAction, type AuditEntry } from './audit'
 import { can, type Permission } from './permissions'
 import { refusalFor, type StaffViewer } from './session'
-import { notifyBackInStock } from './stock'
+import { notifyBackInStock, piecesToPack } from './stock'
 
 /*
  * The office's products (ADMIN.md, screen 5): the list, a product's page, adding a product, its
@@ -203,6 +204,8 @@ export interface OfficeVariant {
   sort: number
   /** Notify me requests still waiting for this size. */
   waiting: number
+  /** Pieces sold and still on the shelf, for the count (./stock.ts). */
+  toPack: ToPack
 }
 
 export interface OfficeColour {
@@ -298,6 +301,10 @@ export async function getOfficeProduct(slug: string): Promise<OfficeProduct | nu
     wasPublished(p.id),
     recordedPrices(db, p.id),
   ])
+  const toPack = await piecesToPack(
+    db,
+    variantRows.map((v) => v.id),
+  )
   const sizes: string[] = []
   for (const v of variantRows) if (!sizes.includes(v.size)) sizes.push(v.size)
   const stock = variantRows.reduce((sum, v) => sum + Math.max(0, v.stock), 0)
@@ -329,7 +336,7 @@ export async function getOfficeProduct(slug: string): Promise<OfficeProduct | nu
     updatedAt: p.updatedAt,
     colours: colourRows.map((c) => ({ id: c.id, name: c.name, hex: c.hex, sort: c.sort })),
     sizes,
-    variants: variantRows,
+    variants: variantRows.map((v) => ({ ...v, toPack: toPack.get(v.id) ?? { quantity: 0, orders: [] } })),
     images: imageRows.map((i) => ({ id: i.id, src: i.src, width: i.width, height: i.height, alt: i.alt, caption: i.caption, role: i.role, colourId: i.colourId, credit: i.credit, sort: i.sort })),
     stockTotal: stock,
     everPublished: p.status !== 'draft' || sold.length > 0 || published,

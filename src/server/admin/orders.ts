@@ -709,6 +709,12 @@ const cancelSchema = z.object({
   number: orderNumber,
   reason: z.enum(CANCEL_REASONS.map((r) => r.value) as [CancelReason, ...CancelReason[]], { message: 'Choose a reason.' }),
   note: z.string().trim().max(500, 'Use 500 characters or fewer.').optional(),
+  /** The order's lines whose items go back into stock ("12,13"); left out, all of them unless the reason is that an item is unavailable. */
+  restock: z
+    .string()
+    .regex(/^(\d{1,9}(,\d{1,9})*)?$/, 'Please reload the page.')
+    .transform((ids) => ids.split(',').filter(Boolean).map(Number))
+    .optional(),
 })
 
 export interface CancelOutcome {
@@ -721,8 +727,9 @@ export interface CancelOutcome {
 }
 
 /**
- * Cancel an order before the courier has it. Its pieces go back into stock (sizes that come back
- * send their Notify me messages), open payment attempts are closed, and money taken is recorded as
+ * Cancel an order before the courier has it. The items staff tick go back into stock (sizes that
+ * come back send their Notify me messages); one that cannot be sold, damaged or not on the shelf,
+ * stays out, so the shop does not sell it again. Open payment attempts are closed, and money taken is recorded as
  * a refund to pay, back the way the customer paid. The customer is told why, and about the
  * refund. Needs orders.cancel (owners and managers).
  */
@@ -742,12 +749,12 @@ export async function cancelOrder(actor: Actor, raw: unknown): Promise<AdminResu
       return refused(`${orderIs(order)}, so it can no longer be cancelled. Once it is delivered, the customer can return it.`)
     }
 
-    // Every piece back on the shelf, sizes in variant order (as the order engine takes them).
+    // The items back on sale, sizes in variant order (as the order engine takes them).
     const lines = await tx.select().from(orderLines).where(eq(orderLines.orderId, order.id)).orderBy(asc(orderLines.variantId))
     let restocked = 0
     const back: number[] = []
     for (const line of lines) {
-      if (!line.variantId) continue
+      if (!line.variantId || !(input.restock ? input.restock.includes(line.id) : input.reason !== 'unavailable')) continue
       const moved = await moveStock(tx, {
         variantId: line.variantId,
         delta: line.quantity,
@@ -797,13 +804,13 @@ export async function cancelOrder(actor: Actor, raw: unknown): Promise<AdminResu
       ...(notified ? { notified } : {}),
     })
     await sendOrderCancelled({ ...(await recipientOf(order, tx)), reason: input.reason, refund: refund ? { amount: refund, destination: destination! } : null }, tx)
-    const items = countLabel(restocked, 'item')
+    const items = restocked ? ` and ${countLabel(restocked, 'item')} returned to stock` : ', with nothing returned to stock'
     return {
       ok: true,
       restocked,
       refund,
       notified,
-      message: `Order ${order.number} cancelled and ${items} returned to stock.${refund ? ` A refund of ${formatINR(refund)} is due. Pay it under Payment and refunds.` : ''} The customer has been notified.`,
+      message: `Order ${order.number} cancelled${items}.${refund ? ` A refund of ${formatINR(refund)} is due. Pay it under Payment and refunds.` : ''} The customer has been notified.`,
     }
   })
 }

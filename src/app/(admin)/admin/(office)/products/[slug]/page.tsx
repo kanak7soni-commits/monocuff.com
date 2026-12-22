@@ -4,7 +4,7 @@ import { notFound } from 'next/navigation'
 import { Suspense } from 'react'
 import { setStatusAction } from '@/app/actions/admin/products'
 import { countLabel, formatStamp } from '@/lib/admin-format'
-import { SIZE_SYSTEMS, variantTitle } from '@/lib/admin-products'
+import { SIZE_SYSTEMS, toPackLine, variantTitle } from '@/lib/admin-products'
 import { asSizeSystem } from '@/lib/sizes'
 import { gstRatePercent } from '@/lib/gst'
 import { formatINR } from '@/lib/money'
@@ -326,13 +326,16 @@ function VariantsTable({ product, mayEdit, mayAdjust }: { product: OfficeProduct
           header: 'Stock',
           align: 'end',
           cell: (v) => (
-            <span className={styles.stockCell}>
-              <Link href={`/admin/stock/${v.id}`} prefetch={false} className={styles.stockLink}>
-                <span className="num">{v.stock.toLocaleString('en-IN')}</span>
-                <span className="visually-hidden"> in stock, history of {title(v)}</span>
-              </Link>
-              {stockStatus(v.stock) === 'in_stock' ? null : <StatusChip kind="stock" status={stockStatus(v.stock)} />}
-            </span>
+            <>
+              <span className={styles.stockCell}>
+                <Link href={`/admin/stock/${v.id}`} prefetch={false} className={styles.stockLink}>
+                  <span className="num">{v.stock.toLocaleString('en-IN')}</span>
+                  <span className="visually-hidden"> in stock, history of {title(v)}</span>
+                </Link>
+                {stockStatus(v.stock) === 'in_stock' ? null : <StatusChip kind="stock" status={stockStatus(v.stock)} />}
+              </span>
+              {v.toPack.quantity ? <span className={styles.toPack}>{toPackLine(v.toPack)}</span> : null}
+            </>
           ),
         },
         { key: 'waiting', header: 'Notify me requests', align: 'end', cell: (v) => (v.waiting ? <strong>{countLabel(v.waiting, 'request')}</strong> : <span className={styles.muted}>None</span>) },
@@ -342,7 +345,7 @@ function VariantsTable({ product, mayEdit, mayAdjust }: { product: OfficeProduct
                 key: 'adjust',
                 header: 'Adjust',
                 width: '13rem',
-                cell: (v: OfficeVariant) => <StockAdjust variantId={v.id} stock={v.stock} waiting={v.waiting} inShop={product.status === 'active'} title={title(v)} />,
+                cell: (v: OfficeVariant) => <StockAdjust variantId={v.id} stock={v.stock} toPack={v.toPack} waiting={v.waiting} inShop={product.status === 'active'} title={title(v)} />,
               },
             ]
           : []),

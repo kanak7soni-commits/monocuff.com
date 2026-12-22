@@ -109,6 +109,11 @@ describe('stock adjustments', () => {
     expect(stockDelta('damaged', 2, 5)).toBe(-2)
     expect(stockDelta('count', 2, 5)).toBe(-3)
     expect(stockDelta('count', 7, 5)).toBe(2)
+    // Pieces sold and not yet packed are on the shelf too, and are never put back on sale.
+    expect(stockDelta('count', 10, 7, 3)).toBe(0)
+    expect(stockDelta('count', 12, 7, 3)).toBe(2)
+    expect(stockDelta('count', 2, 7, 3)).toBe(-7)
+    expect(stockDelta('received', 3, 5, 3)).toBe(3)
     expect(ledgerReason('count')).toBe('correction')
     expect(ledgerReason('received')).toBe('received')
   })

@@ -64,6 +64,13 @@
   font-weight: 600;
 }
 
+/* Under the figure: sold pieces still on the shelf, with their orders. */
+.toPack {
+  display: block;
+  font-size: var(--fs-small);
+  color: var(--ink-muted);
+}
+
 /* The size's history page. */
 .facts {
   margin-bottom: var(--s-6);
