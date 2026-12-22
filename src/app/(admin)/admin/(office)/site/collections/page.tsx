@@ -62,7 +62,7 @@ async function Collections() {
         ) : null}
       </div>
 
-      {/* The shop sells men's shirts only, so its collections are the men's (/men/…). */}
+      {/* The shop sells men's clothing only, so its collections are the men's (/men/…). */}
       <AdminSection title="All collections">
         <DataTable<OfficeCollection>
           caption="Collections"

@@ -145,7 +145,7 @@ async function makeReturn(): Promise<{ order: Made; number: string }> {
     insert into returns (number, order_id, status, resolution, refund_to, refund_amount, pickup_date, pickup_address)
     select ${number}, ${order.id}, 'pickup_scheduled', 'refund', 'original', ${line.price}, ${istDate(new Date(Date.now() + 86_400_000))}, shipping_address from orders where id = ${order.id}
     returning id`
-  await db`insert into return_lines (return_id, order_line_id, quantity, reason, comment) values (${ret!.id}, ${line.lineId}, 1, 'Too big', 'A size too large.')`
+  await db`insert into return_lines (return_id, order_line_id, quantity, reason, comment, paid) values (${ret!.id}, ${line.lineId}, 1, 'Too big', 'A size too large.', ${line.price})`
   return { order, number }
 }
 

@@ -27,7 +27,7 @@ describe('package scripts', () => {
   })
 
   it('build the shop for its browser tests as it sells: men only, with no side stored for the build', () => {
-    // The shop sells men's shirts only (STITCHFORD.md §3), so the second job that built it with a side
+    // The shop sells men's clothing only (STITCHFORD.md §3), so the second job that built it with a side
     // turned off is gone, and no script may bring that state back.
     expect(pkg.scripts['test:e2e:sides-build']).toBeUndefined()
     expect(Object.values(pkg.scripts).join('\n')).not.toMatch(/E2E_SIDES_STORED/)

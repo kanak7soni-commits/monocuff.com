@@ -6,7 +6,7 @@ https://claude.ai/artifact/LNoQvaKi2GaGtkRGj9id7L (29 boards across four pages: 
 **Brand:** *Stitchford*, an Indian shop for men's clothing, in Indian rupees (design/STITCHFORD.md). The boards were drawn for *Tenter*, a stand-in luxury label; the build wears Stitchford's brand (`design/brand/`, STITCHFORD.md §2): its palette, Albert Sans as the house voice, the drawn wordmark and icon, and its own details. Where this file and the boards differ on colour, type or motif, this file (and STITCHFORD.md) wins. Every name, price, policy, address and date is stand-in content to replace (see §16).
 
 **Scope:**
-- A luxury clothing store for women and men, with a Women / Men switch while both are open; either can be turned off (SIDES.md). **Stitchford sells men's shirts only** (design/STITCHFORD.md §3): the switch, the closed-side page and every Women choice are gone, and the shop reads as the one-side state below, for good.
+- A luxury clothing store for women and men, with a Women / Men switch while both are open; either can be turned off (SIDES.md). **Stitchford sells men's clothing only** (design/STITCHFORD.md §3): the switch, the closed-side page and every Women choice are gone, and the shop reads as the one-side state below, for good.
 - The same pages can be re-skinned for other kinds of store (see §15).
 
 **What changed in this edition:**

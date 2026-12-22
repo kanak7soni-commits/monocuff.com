@@ -19,7 +19,7 @@ import { readShopSides } from '@/server/sides-paths'
 /*
  * The men-only shop at the lowest layer (design/STITCHFORD.md §3), against the seeded shirts and the
  * rows a database from the two-sided shop may still hold (tests/integration/older-rows.ts: a
- * women's category, cloth, piece and story): the catalogue reads, search with the side words, the
+ * women's category, fabric, product and story): the catalogue reads, search with the side words, the
  * rails, the editors' picks, the proxy's lists with their sides and the static-params reads. The
  * women's rows stay readable for after-sales and stored content, and are never listed, sold,
  * searched, linked or offered.
@@ -42,7 +42,7 @@ describe('the scope', () => {
 })
 
 describe('the catalogue reads', () => {
-  it('list, find and count the shirts only; a women’s piece kept in the database is never on sale', async () => {
+  it('list, find and count the shirts only; a women’s product kept in the database is never sold', async () => {
     expect((await listProducts({ limit: 50 })).map((p) => p.slug).sort()).toEqual(SHIRTS)
     expect(await listProducts({ side: 'women' })).toEqual([])
     expect(await searchProducts('dress')).toEqual([])

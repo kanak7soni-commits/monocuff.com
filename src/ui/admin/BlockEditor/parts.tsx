@@ -251,7 +251,7 @@ export function SideOptions({ id, when, onWhen, whenError, wordings = [], what }
     option.onChange(next.women || next.men ? next : undefined)
   }
 
-  // The shop sells men's shirts only (STITCHFORD.md §3) and its starting content carries no
+  // The shop sells men's clothing only (STITCHFORD.md §3) and its starting content carries no
   // condition and no one-side words, so new content has no use for them. The disclosure is
   // offered only where content stored before has one (or a problem), to read, change or clear it:
   // with one side open, a condition or a one-side version decides what the shop shows.

@@ -6,9 +6,8 @@ import { expectProfessionalCopy } from './helpers'
 
 /*
  * The site shell: header, navigation, search dialog, phone menu, bag drawer and full-page bag,
- * footer newsletter and the 404 page. The shop sells men's shirts only, so the header carries no
- * Women / Men switch. Runs in both projects (desktop 1440 px
- * and phone 390 px); steps that only exist at one size check the project first.
+ * footer newsletter and the 404 page. The shop sells men's clothing only, so the header carries no
+ * Women / Men switch. Runs in both projects (desktop 1440 px and phone 390 px); steps that only exist at one size check the project first.
  */
 
 const db = postgres(process.env.TEST_DATABASE_URL ?? 'postgres://tenter:tenter@127.0.0.1:5432/tenter_test', { max: 1 })

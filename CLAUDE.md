@@ -6,7 +6,7 @@ A men's shirt shop for India (prices in ₹, GST included), made from the Tenter
 
 ## Stack and commands
 
-- Next.js 16.4 (App Router, Turbopack, **Cache Components on**), React 19.3, TypeScript 5.9 strict, PostgreSQL 16 with Drizzle ORM, Zod, CSS Modules. No Tailwind, no UI kits, no CSS-in-JS.
+- Next.js 16.5 (App Router, Turbopack, **Cache Components on**), React 19.3, TypeScript 5.9 strict, PostgreSQL 16 with Drizzle ORM, Zod, CSS Modules. No Tailwind, no UI kits, no CSS-in-JS.
 - Local database: `postgres://tenter:tenter@127.0.0.1:5432/tenter` (tests use `tenter_test`). If Postgres is not running: `su postgres -c "/usr/lib/postgresql/16/bin/pg_ctl -D /var/lib/postgresql/tenter-data -l /var/lib/postgresql/tenter.log -o '-p 5432 -k /tmp' start"`.
 - `npm run dev` · `npm run build` · `npm run typecheck` · `npm run lint` · `npm test` (unit) · `npm run test:integration` (database flows) · `npm run test:e2e` (Playwright, Chromium pre-installed at `/opt/pw-browsers`; Playwright is pinned to 1.63.0 to match it).
 - `npm run db:migrate` · `npm run db:seed` (resets and loads the stand-in catalogue and two customers) · `npm run db:generate` after editing `src/server/db/schema.ts`.

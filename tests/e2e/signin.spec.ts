@@ -219,7 +219,7 @@ test.describe('the sign-in page', () => {
   test('email and password: missing details and a wrong password are explained', async ({ page }) => {
     await page.goto('/sign-in')
     await page.getByRole('button', { name: 'Use email and password instead' }).click()
-    const email = page.getByLabel('Email address', { exact: true })
+    const email = page.locator('main').getByLabel('Email address', { exact: true })
     await expect(email).toBeFocused()
     await expect(email).toHaveAttribute('autocomplete', 'email')
     await expect(page.getByLabel('Password')).toHaveAttribute('autocomplete', 'current-password')

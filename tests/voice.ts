@@ -18,8 +18,8 @@ export const NOT_OFFERED =
 
 /**
  * The shop Stitchford was made from (Tenter) and what it sold: coats, knitwear, gloves and their
- * cloths and places. Stitchford sells men's shirts in cotton and linen, made in India (STITCHFORD.md §1,
- * §4), so none of these belongs in a customer's words.
+ * fabrics and places. Stitchford sells men's shirts, and T-shirts once the owner shows them, in cotton and
+ * linen, made in India (STITCHFORD.md §1, §4), so none of these belongs in a customer's words.
  */
 export const OLD_SHOP =
   /\b(tenter|(over)?coats?|trench|knitwear|knits?|jumpers?|cardigans?|gloves?|loden|flannel|cashmere|merino|lambswool|wool|tweed|pinafores?|guimar(ã|a)es|biella)\b/i
