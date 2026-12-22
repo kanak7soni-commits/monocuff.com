@@ -263,10 +263,10 @@ test.describe('product page', () => {
     const gallery = await page.getByRole('region', { name: 'Images of the Oxford Shirt' }).boundingBox()
     const name = await page.getByRole('heading', { level: 1, name: /^The Oxford Shirt/ }).boundingBox()
     expect(gallery && name).toBeTruthy()
-    // Side by side, and the name and price are on the first screen.
+    // Side by side, and the name and price are on the first screen, with Add to bag beside the sizes or in the bar at its foot.
     expect(name!.x).toBeGreaterThan(gallery!.x + gallery!.width - 1)
     expect(name!.y).toBeLessThan(400)
-    await expect(mainAdd(page)).toBeInViewport()
+    await expect(page.getByRole('main').getByRole('button', { name: 'Add to bag', exact: true }).filter({ visible: true }).last()).toBeInViewport()
     // One photograph at a time, with thumbnails; the drawing is named as a drawing.
     await expect(page.getByRole('group', { name: 'Images' }).getByRole('button', { name: 'Technical drawing' })).toBeVisible()
     await axe(page)

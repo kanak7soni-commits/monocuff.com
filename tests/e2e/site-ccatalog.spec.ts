@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { expect, test, type Browser, type Page } from '@playwright/test'
 import postgres from 'postgres'
+import { interactive } from './helpers'
 
 /*
  * The catalogue lists, the appearance and the newsletter in the browser, at 1440 px (desktop) and
@@ -66,12 +67,12 @@ test.afterAll(async ({ browser }) => {
     await signIn(page, 'manager', '/admin/fabrics')
     if (oxford && oxford.usedFor !== 'Oxford shirts') {
       await page.goto(`/admin/fabrics/${oxford.id}`)
-      await page.getByRole('textbox', { name: 'Used for', exact: true }).fill('Oxford shirts')
+      await fill(page, 'Used for', 'Oxford shirts')
       await save(page, 'Oxford cotton saved.')
     }
     if (formal && formal.name !== 'Formal shirts') {
       await page.goto(`/admin/categories/${formal.id}`)
-      await page.getByRole('textbox', { name: 'Name', exact: true }).fill('Formal shirts')
+      await fill(page, 'Name', 'Formal shirts')
       await save(page, 'Formal shirts saved.')
     }
     await context.close()
@@ -100,6 +101,13 @@ async function signIn(page: Page, who: keyof typeof EMAIL, path: string) {
 
 function toast(page: Page, text: string | RegExp) {
   return page.getByRole('region', { name: 'Notifications' }).getByText(text)
+}
+
+/** Types into a field of a screen opened by its address, once the screen listens: words typed before that are not a change. */
+async function fill(page: Page, name: string, value: string) {
+  const field = page.getByRole('textbox', { name, exact: true })
+  await interactive(field)
+  await field.fill(value)
 }
 
 /**
@@ -281,14 +289,14 @@ test('a fabric’s words and a category’s name: changed and seen on the first 
   await page.getByRole('link', { name: 'Oxford cotton', exact: true }).first().click()
   await expect(page.getByRole('heading', { level: 1, name: 'Oxford cotton' })).toBeVisible()
   const fabricScreen = page.url()
-  await page.getByRole('textbox', { name: 'Used for', exact: true }).fill(usedFor)
+  await fill(page, 'Used for', usedFor)
   await save(page, 'Oxford cotton saved.')
 
   await page.goto('/admin/categories')
   await page.getByRole('link', { name: 'Formal shirts', exact: true }).first().click()
   await expect(page.getByRole('heading', { level: 1, name: 'Formal shirts' })).toBeVisible()
   const categoryScreen = page.url()
-  await page.getByRole('textbox', { name: 'Name', exact: true }).fill(renamed)
+  await fill(page, 'Name', renamed)
   await save(page, `${renamed} saved.`)
 
   const shop = await browser.newPage({ viewport: page.viewportSize() ?? undefined })
@@ -303,10 +311,10 @@ test('a fabric’s words and a category’s name: changed and seen on the first 
 
   // Put back.
   await page.goto(fabricScreen)
-  await page.getByRole('textbox', { name: 'Used for', exact: true }).fill('Oxford shirts')
+  await fill(page, 'Used for', 'Oxford shirts')
   await save(page, 'Oxford cotton saved.')
   await page.goto(categoryScreen)
-  await page.getByRole('textbox', { name: 'Name', exact: true }).fill('Formal shirts')
+  await fill(page, 'Name', 'Formal shirts')
   await save(page, 'Formal shirts saved.')
 })
 
