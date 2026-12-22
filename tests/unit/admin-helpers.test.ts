@@ -219,11 +219,12 @@ describe('the office’s pages', () => {
     const misplaced = pages.filter((p) => !p.startsWith('(office)/') && !p.startsWith('(bare)/') && !p.startsWith('(print)/') && !p.startsWith('(preview)/preview/') && p !== 'sign-out/route.ts')
     expect(misplaced).toEqual([])
     expect(pages.filter((p) => p.startsWith('(bare)/')).sort()).toEqual(['(bare)/password/page.tsx', '(bare)/recover/page.tsx', '(bare)/sign-in/page.tsx'])
-    // The office's GST tax invoice, credit notes and a replacement's delivery note, the packing slips, labels and picking list, printed without the header and navigation.
+    // The office's GST tax invoice (one or several orders'), credit notes and a replacement's delivery note, the packing slips, labels and picking list, printed without the header and navigation.
     expect(pages.filter((p) => p.startsWith('(print)/')).sort()).toEqual([
       '(print)/orders/[number]/credit-notes/[id]/page.tsx',
       '(print)/orders/[number]/delivery-note/page.tsx',
       '(print)/orders/[number]/invoice/page.tsx',
+      '(print)/orders/invoices/page.tsx',
       '(print)/orders/labels/page.tsx',
       '(print)/orders/packing-slips/page.tsx',
       '(print)/orders/picking-list/page.tsx',

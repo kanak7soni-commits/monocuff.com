@@ -111,6 +111,7 @@ export const TOLD = {
     'invoice.pan': text('PAN'),
     'invoice.signatory': text('Authorised signatory'),
     'invoice.note': text('Note on invoices'),
+    packingNote: text('Note on packing slips'),
     'clothingGst.from': day('GST on clothing: in force from'),
     'clothingGst.limit': money('GST on clothing: price limit'),
     'clothingGst.lowRate': percent('GST on clothing: up to the limit'),

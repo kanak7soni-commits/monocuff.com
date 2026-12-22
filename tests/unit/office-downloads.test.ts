@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { gstCreditNotesCsv, gstInvoicesCsv, gstTotals, monthLabel, monthWindow, recentMonths, returnsCsv, type GstCreditRow, type GstRow } from '@/lib/office-downloads'
 import { customerHasInvoice, hasInvoice, hrefForOrders, numbersFrom } from '@/lib/office-orders'
-import { pickingRows, type PickInput } from '@/lib/office-papers'
+import { noInvoiceReason, pickingRows, type PickInput } from '@/lib/office-papers'
 import { isRunningLate } from '@/lib/order-status'
 import { workingDaysLeft } from '@/lib/working-days'
 
@@ -54,6 +54,15 @@ describe('the picking list', () => {
     const rows = pickingRows([line('SF-0420', 'L', 3), line('SF-0420', 'M', 2, 2), line('SF-0421', 'M', 2)])
     expect(rows.map((r) => [r.sizeLabel, r.quantity])).toEqual([['M', 3], ['L', 1]])
     expect(rows[0]!.orders).toEqual([{ number: 'SF-0420', quantity: 2 }, { number: 'SF-0421', quantity: 1 }])
+  })
+})
+
+describe('an order without an invoice', () => {
+  it('is named with the reason', () => {
+    expect(noInvoiceReason('confirmed')).toBe('notPacked')
+    expect(noInvoiceReason('cancelled')).toBe('cancelled')
+    expect(noInvoiceReason('pending_payment')).toBe('unpaid')
+    expect(noInvoiceReason(null)).toBe('notFound')
   })
 })
 

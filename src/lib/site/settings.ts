@@ -269,6 +269,8 @@ const contactFields = z.object({
       note: optionalLine('the note', 200),
     })
     .default({ prefix: store.orderPrefix, pan: '', signatory: '', note: '' }),
+  /** Printed on every packing slip, above how to return the items; empty for none, as in documents saved before it was asked for. */
+  packingNote: optionalLine('the note', 200),
   /** GST on clothing (src/lib/gst.ts): the rates now, and the next change once it is entered ahead. */
   clothingGst: z.object({ ...clothingRates, next: z.object(clothingRates).nullable() }).default(STARTING_CLOTHING_GST),
 })

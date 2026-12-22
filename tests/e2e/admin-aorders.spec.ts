@@ -609,6 +609,20 @@ test.describe('more that staff do with orders', () => {
     await expect(priya.getByText('The Oxford Shirt').first()).toBeVisible()
     await open(priya, `/admin/orders/labels?orders=${both.map((o) => o.number).join(',')}`)
     await expect(priya.getByText('Carter Road, Bandra West')).toHaveCount(2)
+    // The label's size is remembered in this browser.
+    await priya.getByLabel('Label size').selectOption({ label: 'One to a label, 100 × 150 mm' })
+    await priya.reload()
+    await expect(priya.getByLabel('Label size')).toHaveValue('roll')
+    await check(priya)
+    await noSidewaysScroll(priya)
+
+    await open(priya, '/admin/orders')
+    await tick()
+    await main(priya).getByRole('link', { name: 'GST invoices' }).click()
+    await expect(priya.getByRole('heading', { level: 1, name: 'Tax invoice' })).toHaveCount(2)
+    await expect(priya.getByText('Original for recipient')).toHaveCount(2)
+    await check(priya)
+    await noSidewaysScroll(priya)
 
     await open(priya, '/admin/orders')
     await tick()

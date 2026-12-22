@@ -71,11 +71,19 @@ export function ContactEditor({ savedGstin, testMode, counter, ...props }: Conta
         <SettingField name="maker.address" label="Manufacturer’s address" hint="Include the city, state and PIN code." maxLength={300} optional wide />
       </Section>
 
-      <Section id="contact-invoice" title="Invoice" description="Each order is given its GST invoice when it is packed. These apply to invoices issued after you save.">
+      <Section id="contact-invoice" title="Invoices and packing slips" description="Each order is given its GST invoice when it is packed. The first four apply to invoices issued after you save.">
         <SettingField name="invoice.prefix" label="Invoice number prefix" hint="1 to 3 letters or digits." maxLength={3} after={<InvoiceExample counter={counter} />} />
         <SettingField name="invoice.pan" label="PAN" hint="10 characters, as in the GSTIN. Shown on invoices." maxLength={12} optional />
-        <SettingField name="invoice.signatory" label="Authorised signatory" hint="The name of the person who signs for the company." maxLength={80} optional />
-        <SettingField name="invoice.note" label="Note" hint="One line at the foot of every invoice, up to 200 characters." maxLength={200} optional wide />
+        <SettingField name="invoice.signatory" label="Authorised signatory" hint="The name of the person who signs for the company. It is printed below a line to sign on. Leave blank for invoices that need no signature." maxLength={80} optional />
+        <SettingField name="invoice.note" label="Note on invoices" hint="One line at the foot of every invoice, up to 200 characters." maxLength={200} optional wide />
+        <SettingField
+          name="packingNote"
+          label="Note on packing slips"
+          hint="Printed on the slip in every parcel, above how to return the items. Up to 200 characters."
+          maxLength={200}
+          optional
+          wide
+        />
       </Section>
 
       <Section

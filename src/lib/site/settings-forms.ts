@@ -165,6 +165,7 @@ export function contactToForm(c: ContactSettings): FlatForm {
     'invoice.pan': c.invoice.pan,
     'invoice.signatory': c.invoice.signatory,
     'invoice.note': c.invoice.note,
+    packingNote: c.packingNote,
     ...ratesToForm('clothingGst', gst),
     ...ratesToForm('clothingGst.next', gst.next),
   }
@@ -198,6 +199,7 @@ export function contactFromForm(form: Readonly<Record<string, unknown>>): unknow
     whatsapp: { on: switchFrom(t('whatsapp.on')), phone: t('whatsapp.phone') },
     grievanceOfficer: { name: t('grievanceOfficer.name'), email: t('grievanceOfficer.email'), phone: t('grievanceOfficer.phone') },
     invoice: { prefix: t('invoice.prefix'), pan: t('invoice.pan'), signatory: t('invoice.signatory'), note: t('invoice.note') },
+    packingNote: t('packingNote'),
     clothingGst: {
       ...ratesFromForm(form, 'clothingGst'),
       // The next change: none while its four fields are empty.

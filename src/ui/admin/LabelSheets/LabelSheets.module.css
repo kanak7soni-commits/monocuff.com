@@ -1,0 +1,26 @@
+.size {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  font-size: var(--fs-ui);
+}
+
+.size label {
+  flex: none;
+}
+
+.size > span {
+  width: 17rem;
+}
+
+@media (max-width: 767.98px) {
+  .size {
+    display: grid;
+    gap: var(--s-1);
+    width: 100%;
+  }
+
+  .size > span {
+    width: 100%;
+  }
+}
