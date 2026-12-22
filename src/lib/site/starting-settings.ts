@@ -51,6 +51,7 @@ export const startingSettings: SiteSettings = {
     whatsapp: { on: true, phone: '' },
     grievanceOfficer: { ...store.grievanceOfficer },
     invoice: { prefix: store.orderPrefix, pan: '', signatory: '', note: '' },
+    packingNote: '',
     clothingGst: STARTING_CLOTHING_GST,
   },
   policies: {
@@ -67,6 +68,7 @@ export const startingSettings: SiteSettings = {
     codMaxOrder: p.codMaxOrder,
     codMinOrder: 0,
     codExcludedPins: [],
+    codCheck: 'none',
     codFee: p.codFee,
     holdMinutes: 15,
     minOrder: 0,

@@ -59,6 +59,8 @@ export const store = {
     session: 'stitchford_session',
     side: 'stitchford_side',
     pin: 'stitchford_pin',
+    /** The size address labels print at, on the computer they are printed from (staff only). */
+    labelSize: 'stitchford_label_size',
     /** The office's own sign-in (staff only; never set for customers). */
     staff: 'stitchford_staff',
   },

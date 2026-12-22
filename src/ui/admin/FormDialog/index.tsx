@@ -37,6 +37,8 @@ export interface FormDialogProps {
   children: (props: FormDialogFieldsProps) => ReactNode
   /** The names of the fields, in order, so focus can go to the first one with a problem. */
   fieldNames: readonly string[]
+  /** As the dialog is opened, when the caller keeps something of the last time. */
+  onOpen?: () => void
   /** After the action succeeds and the dialog has closed. By default its `message` is shown as a toast. */
   onDone?: (result: Extract<AdminResult, { ok: true }>) => void
 }
@@ -57,6 +59,7 @@ export function FormDialog({
   intro,
   children,
   fieldNames,
+  onOpen,
   onDone,
 }: FormDialogProps) {
   const [open, setOpen] = useState(false)
@@ -70,6 +73,7 @@ export function FormDialog({
         fullWidth={trigger.fullWidth}
         aria-haspopup="dialog"
         onClick={() => {
+          onOpen?.()
           setGeneration((n) => n + 1)
           setOpen(true)
         }}

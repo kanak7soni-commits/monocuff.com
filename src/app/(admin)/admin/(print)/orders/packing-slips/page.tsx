@@ -12,6 +12,7 @@ import { returnHelp } from '@/server/messages'
 import { getSettings } from '@/server/site'
 import { Selvedge } from '@/ui/Selvedge'
 import { Skeleton } from '@/ui/Skeleton'
+import { Typeset } from '@/ui/Typeset'
 import { Wordmark } from '@/ui/Wordmark'
 import { LeftOut, NothingToPrint, PaperBar, PostalAddress } from '../../_papers'
 import styles from '../../_papers/papers.module.css'
@@ -112,6 +113,11 @@ function Slip({ paper: { order, lines, replaces }, settings }: { paper: OrderPap
         </table>
       </div>
       <footer className={styles.foot}>
+        {settings.contact.packingNote ? (
+          <p className={styles.slipNote}>
+            <Typeset text={settings.contact.packingNote} />
+          </p>
+        ) : null}
         <h2 className={styles.label}>{settings.policies.exchangesOn ? 'Returns and exchanges' : 'Returns'}</h2>
         <p>{returnHelp(settings, { orderNumber: order.number, hasAccount: Boolean(order.userId) && !returnsThroughCare(order), returns: { limited: limitedReturnsIn(lines), fee: order.returnFee } })}</p>
         <p className={styles.small}>

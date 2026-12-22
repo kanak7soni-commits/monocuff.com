@@ -39,6 +39,8 @@ export function OrderTicks({ orders, canFulfil, canDownload, children }: OrderTi
   const toPack = ticked.filter((o) => o.ready && o.status === 'confirmed').map((o) => o.number)
   const toDispatch = ticked.filter((o) => o.ready && o.status === 'packed').map((o) => o.number)
   const toPrint = ticked.filter((o) => o.status !== 'pending_payment' && o.status !== 'cancelled').map((o) => o.number)
+  // A cancelled order has no parcel, but keeps the invoice it had.
+  const toInvoice = ticked.filter((o) => o.status !== 'pending_payment').map((o) => o.number)
   const all = orders.length > 0 && ticked.length === orders.length
 
   function toggle(number: string) {
@@ -103,6 +105,11 @@ export function OrderTicks({ orders, canFulfil, canDownload, children }: OrderTi
                   Address labels
                 </Button>
               </>
+            ) : null}
+            {toInvoice.length ? (
+              <Button variant="secondary" href={hrefForOrders('/admin/orders/invoices', toInvoice)}>
+                GST invoices
+              </Button>
             ) : null}
             {canDownload ? (
               <a href={hrefForOrders('/admin/orders/export', numbers)} download className={styles.download}>

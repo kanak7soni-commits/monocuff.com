@@ -1,6 +1,6 @@
 import 'server-only'
 
-import { and, asc, desc, eq, inArray, isNull, ne, or } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray, isNotNull, isNull, ne, or } from 'drizzle-orm'
 import { z } from 'zod'
 import { itemsOfRefund, itemsToSendBack, newSizesToSend, type ReturnStatus } from '@/lib/admin-orders'
 import type { PaymentMethod } from '@/lib/order-summary'
@@ -11,12 +11,14 @@ import { NEWSLETTER_OFF } from '@/lib/site/settings'
 import type { RefundPayee } from '@/lib/refunds'
 import { stateByCode } from '@/lib/states'
 import { normaliseMobile } from './auth'
+import { guestOrdersOf } from './customer-data'
 import { db } from './db/client'
 import { addresses, newsletterSubscribers, orderLines, orders, payments, refunds, returnLines, returns, users } from './db/schema'
 import { lookupPinCode } from './pincode'
 import { sendsOnWhatsapp, whatsappUnavailable } from './senders/updates'
 import { getSignedInUser } from './session'
 import { getSettings } from './site'
+import { normaliseOrderNumber, NUMBER_PROBLEM, searchLimit } from './track'
 
 /**
  * The signed-in customer's own records: details and communication choices, saved addresses,
@@ -28,7 +30,7 @@ export const MAX_ADDRESSES = 10
 
 type Failure = { ok: false; message: string; fieldErrors?: Record<string, string> }
 
-const NOT_SIGNED_IN: Failure = { ok: false, message: 'Please sign in again to make changes to your account.' }
+const NOT_SIGNED_IN = { ok: false, message: 'Please sign in again to make changes to your account.' } as const satisfies Failure
 
 function fieldErrorsOf(issues: readonly { path: readonly PropertyKey[]; message: string }[]): Record<string, string> {
   const out: Record<string, string> = {}
@@ -231,6 +233,31 @@ export async function ordersInAnotherAccount(): Promise<{ placedWith: SignsInWit
     .orderBy(desc(orders.createdAt))
     .limit(1)
   return other ? { placedWith: user.mobile && other.mobile === user.mobile ? 'mobile' : 'email', signsInWith: other.theirMobile ? 'mobile' : 'email' } : null
+}
+
+export type AddOrderResult = { ok: true; number: string } | { ok: false; message: string; fieldErrors?: { number: string } }
+
+/** The one answer when an order is not added, whatever the reason, so that nobody learns from it which orders exist or whose they are. */
+export const ORDER_NOT_ADDED = 'We could not add this order. Please check that the order number is correct, and that the order was placed without signing in, with the mobile number or email address you sign in with.'
+
+/**
+ * Adds an order placed without signing in to the customer's account, by its number, as when it was placed
+ * in another browser: only one that is theirs already by the shop's rule (`guestOrdersOf`), its mobile
+ * number or email address being one a code sent to them has confirmed. Tries are limited as in Track an order.
+ */
+export async function addOrder(rawNumber: unknown, now = new Date()): Promise<AddOrderResult> {
+  const user = await getSignedInUser()
+  if (!user) return NOT_SIGNED_IN
+  const number = normaliseOrderNumber(rawNumber)
+  if (!number) return { ok: false, message: NUMBER_PROBLEM, fieldErrors: { number: NUMBER_PROBLEM } }
+  const limited = await searchLimit({ bucket: 'track:account', key: user.id }, await getSettings(), now)
+  if (limited) return { ok: false, message: limited }
+  const [joined] = await db
+    .update(orders)
+    .set({ userId: user.id })
+    .where(and(eq(orders.number, number), isNotNull(orders.placedAt), guestOrdersOf(user)))
+    .returning({ number: orders.number })
+  return joined ? { ok: true, number: joined.number } : { ok: false, message: ORDER_NOT_ADDED }
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i

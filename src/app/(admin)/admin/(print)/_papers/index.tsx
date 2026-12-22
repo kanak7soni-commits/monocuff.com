@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import type { ReactNode } from 'react'
 import { PrintButton } from '@/app/(print)/invoice/[number]/PrintButton'
 import { streetLines, townAndState } from '@/lib/address'
 import { countLabel } from '@/lib/admin-format'
@@ -9,7 +10,19 @@ import { Notice } from '@/ui/Notice'
 import styles from './papers.module.css'
 
 /** What stands above a printed paper on screen: the way back and Print. Neither is printed. */
-export function PaperBar({ numbers, what, printable }: { numbers: readonly string[]; /** "3 packing slips" */ what: string; printable: boolean }) {
+export function PaperBar({
+  numbers,
+  what,
+  printable,
+  choice,
+}: {
+  numbers: readonly string[]
+  /** "3 packing slips" */
+  what: string
+  printable: boolean
+  /** What can be chosen of the paper, beside Print. */
+  choice?: ReactNode
+}) {
   const one = numbers.length === 1 ? numbers[0] : null
   return (
     <div className={styles.bar}>
@@ -17,6 +30,7 @@ export function PaperBar({ numbers, what, printable }: { numbers: readonly strin
         {one ? `Back to order ${one}` : 'Back to orders'}
       </Link>
       <p className={styles.what}>{what}</p>
+      {choice}
       {printable ? <PrintButton /> : null}
     </div>
   )

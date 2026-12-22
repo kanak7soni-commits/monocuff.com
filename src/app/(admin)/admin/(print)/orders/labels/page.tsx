@@ -8,6 +8,7 @@ import { isReplacement, numbersFrom } from '@/lib/office-orders'
 import { orderPapers, type OrderPaper } from '@/server/admin/order-papers'
 import { requireStaff } from '@/server/admin/session'
 import { getSettings } from '@/server/site'
+import { LabelSheets, LabelSize } from '@/ui/admin/LabelSheets'
 import { Skeleton } from '@/ui/Skeleton'
 import { LeftOut, NothingToPrint, PaperBar, PostalAddress } from '../../_papers'
 import styles from '../../_papers/papers.module.css'
@@ -16,7 +17,8 @@ export const metadata: Metadata = { title: 'Address labels' }
 
 /**
  * /admin/orders/labels?orders=SF-0419,SF-0421: an address label for each parcel, four to a sheet of
- * A4 (A6 each): where it goes, the cash to collect, the order, and where it returns to.
+ * A4 (A6 each) or one to a 100 × 150 mm label, as chosen beside Print (LabelSize): where it goes, the
+ * cash to collect, the order, and where it returns to.
  */
 export default function LabelsPage({ searchParams }: { searchParams: Promise<SearchParamsRecord> }) {
   return (
@@ -35,15 +37,15 @@ async function Labels({ searchParams }: { searchParams: Promise<SearchParamsReco
   const leftOut = numbers.filter((n) => !papers.some((p) => p.order.number === n))
   return (
     <>
-      <PaperBar numbers={numbers} what={papers.length ? `${countLabel(papers.length, 'label')}, four to an A4 sheet` : ''} printable={papers.length > 0} />
+      <PaperBar numbers={numbers} what={papers.length ? countLabel(papers.length, 'label') : ''} printable={papers.length > 0} choice={papers.length ? <LabelSize /> : null} />
       <LeftOut numbers={leftOut} why="A label is available for a confirmed order with a delivery address." />
       {papers.length ? <h1 className="visually-hidden">Address labels</h1> : null}
       {papers.length ? (
-        <div className={styles.labels}>
+        <LabelSheets className={styles.labels}>
           {papers.map((paper) => (
             <Label key={paper.order.id} paper={paper} phone={settings.contact.clientServices.phone} />
           ))}
-        </div>
+        </LabelSheets>
       ) : (
         <NothingToPrint title="No address labels">Tick the orders on the Orders list, then choose Address labels.</NothingToPrint>
       )}
@@ -51,11 +53,16 @@ async function Labels({ searchParams }: { searchParams: Promise<SearchParamsReco
   )
 }
 
+/** Past so many letters (a usual label has under 250) a label prints smaller, so that nothing is cut off. */
+const LONG_LABEL = 320
+
 function Label({ paper: { order, lines, shipment }, phone }: { paper: OrderPaper; phone: string }) {
   const seller = orderSeller(order)
   const collect = order.paymentMethod === 'cod' && order.status !== 'delivered' && order.total > 0
+  const { fullName, line1, line2, landmark, city } = order.shippingAddress
+  const long = [fullName, line1, line2, landmark, city, order.deliveryInstructions, seller.legalName, seller.registeredOffice].join(' ').length > LONG_LABEL
   return (
-    <article className={styles.parcel} aria-label={`Address label for order ${order.number}`}>
+    <article className={styles.parcel} data-long={long || undefined} aria-label={`Address label for order ${order.number}`}>
       <div>
         <h2 className={styles.label}>Deliver to</h2>
         <PostalAddress address={order.shippingAddress} mobile={order.shippingAddress.mobile || order.mobile} large />

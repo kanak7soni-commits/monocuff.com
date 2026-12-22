@@ -1,6 +1,6 @@
 import 'server-only'
 
-import { and, asc, desc, eq, inArray, ne, not, or, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray, isNotNull, ne, not, or, sql } from 'drizzle-orm'
 import { revalidateTag } from 'next/cache'
 import { z } from 'zod'
 import { laterArrivalLine, laterArrivalRefusal, returnsRefusal, sameLineSet, totalChangedRefusal } from '@/lib/checkout-changes'
@@ -13,6 +13,7 @@ import { formatINR } from '@/lib/money'
 import { orderTotals } from '@/lib/order-summary'
 import { priceBag } from '@/lib/bag-pricing'
 import type { AppliedDiscount } from '@/lib/discounts'
+import { CONFIRM_FIRST } from '@/lib/office-orders'
 import { codAtPin, PAY_METHOD_LABELS, withoutCash, type PayMethod } from '@/lib/pay-methods'
 import { clothingRatesOn } from '@/lib/gst'
 import { priceLine, type Totals } from '@/lib/pricing'
@@ -253,6 +254,22 @@ export async function nextOrderNumber(tx: Tx): Promise<string> {
   return orderNumberFor(row.n)
 }
 
+/**
+ * Whether an order paid in cash on delivery waits on hold until staff have confirmed it with the
+ * customer (Settings, Policies): every one, or the first with this mobile number or account that was
+ * not cancelled. What the order is given for it; orders taken in the office are never held for this.
+ */
+async function heldToConfirm(tx: Tx, check: ShopRules['codCheck'], customer: { userId: string | null; mobile: string }, now: Date): Promise<{ heldAt?: Date; holdReason?: string }> {
+  const held = { heldAt: now, holdReason: CONFIRM_FIRST }
+  if (check !== 'first') return check === 'all' ? held : {}
+  const [earlier] = await tx
+    .select({ id: orders.id })
+    .from(orders)
+    .where(and(isNotNull(orders.placedAt), ne(orders.status, 'cancelled'), or(eq(orders.mobile, customer.mobile), customer.userId ? eq(orders.userId, customer.userId) : undefined)))
+    .limit(1)
+  return earlier ? {} : held
+}
+
 /** An account's mobile number and email address, for a choice made about the customer (./cod-blocks.ts). */
 async function accountContacts(userId: string | null): Promise<(string | null)[]> {
   if (!userId) return []
@@ -489,6 +506,7 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
         dispatchBy: istDay(dispatchDate(now, rules, chosen.method)),
         paymentDueBy: isCod ? null : new Date(now.getTime() + rules.holdMinutes * 60_000),
         placedAt: isCod ? now : null,
+        ...(isCod ? await heldToConfirm(tx, rules.codCheck, { userId: viewer.userId, mobile }, now) : {}),
       })
       .returning()
     if (!order) throw new Error('Order insert failed')
@@ -830,6 +848,7 @@ async function payInCash(order: OrderView, inCash: OrderInCash, rules: ShopRules
         total: t.total,
         placedAt: now,
         paymentDueBy: null,
+        ...(await heldToConfirm(tx, rules.codCheck, order, now)),
       })
       .where(eq(orders.id, order.id))
       .returning()

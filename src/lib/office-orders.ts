@@ -82,6 +82,14 @@ export function returnsThroughCare(order: { source: OrderSource; shippingAddress
   return isReplacement(order) || !order.shippingAddress.line1
 }
 
+/** Why an order paid in cash on delivery waits on hold when the shop confirms them first (Settings, Policies): releasing it is the confirmation. */
+export const CONFIRM_FIRST = 'Confirm the order with the customer'
+
+/** Whether an order waits for staff to confirm it with the customer. */
+export function awaitsConfirming(order: { heldAt: Date | null; holdReason: string | null }): boolean {
+  return order.heldAt !== null && order.holdReason === CONFIRM_FIRST
+}
+
 /** The provider kept with a payment staff recorded themselves (UPI, bank transfer, cash): no gateway took it, and none can send it back. */
 export const OFFICE_PROVIDER = 'office'
 

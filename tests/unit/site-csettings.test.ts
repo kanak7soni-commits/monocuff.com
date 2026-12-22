@@ -379,6 +379,7 @@ const STARTING_PAY = {
   ],
   codMinOrder: 0,
   codExcludedPins: [],
+  codCheck: 'none',
   holdMinutes: 15,
 }
 

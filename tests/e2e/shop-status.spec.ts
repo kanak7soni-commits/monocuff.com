@@ -311,6 +311,12 @@ test.describe('Delivery', () => {
     await openOffice(page, DELIVERY)
     const couriers = main(page).getByRole('group', { name: 'Couriers' })
     await couriers.getByLabel(/^Tracking address/).first().fill('https://www.delhivery.com/track/package/{number}')
+    // "Try it" opens the address as typed, before it is saved.
+    await page.context().route('https://www.delhivery.com/**', (route) => route.fulfill({ contentType: 'text/html', body: '<title>Parcel</title>' }))
+    await couriers.getByLabel('Tracking number to try').first().fill('77312045881')
+    const [parcel] = await Promise.all([page.waitForEvent('popup'), couriers.getByRole('button', { name: /^Try it/ }).first().click()])
+    await expect(parcel).toHaveURL('https://www.delhivery.com/track/package/77312045881')
+    await parcel.close()
     await page.getByRole('combobox', { name: 'Delivery code' }).selectOption({ label: 'Not used' })
     await save(page, 'Delivery settings')
 

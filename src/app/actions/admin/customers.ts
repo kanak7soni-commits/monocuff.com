@@ -3,7 +3,7 @@
 import { refresh } from 'next/cache'
 import { redirect } from 'next/navigation'
 import type { AdminResult } from '@/lib/admin-result'
-import { addCustomerNote, editCustomer, eraseByStaff, setCustomerCod, withdrawConsent } from '@/server/admin/customer-changes'
+import { addCustomerNote, addOrderToCustomer, editCustomer, eraseByStaff, findOrderToAdd, type OrderToAdd, setCustomerCod, withdrawConsent } from '@/server/admin/customer-changes'
 import type { Permission } from '@/server/admin/permissions'
 import { clearSampleData } from '@/server/admin/sample-data'
 import { authorizeStaff, type StaffViewer } from '@/server/admin/session'
@@ -45,6 +45,23 @@ export async function withdrawConsentAction(_previous: AdminResult | null, form:
 /** Add an internal note on the customer (orders.note). */
 export async function addCustomerNoteAction(_previous: AdminResult | null, form: FormData): Promise<AdminResult> {
   return run('orders.note', form, addCustomerNote)
+}
+
+/** The order to add to an account, to check before it is added (customers.edit). */
+export async function findOrderToAddAction(customer: string, number: string): Promise<AdminResult<{ order: OrderToAdd }>> {
+  const access = await authorizeStaff('customers.edit')
+  if (!access.ok) return access
+  try {
+    return await findOrderToAdd(access.staff, { customer, number })
+  } catch (error) {
+    console.error('[admin/customers] an order could not be looked up', error)
+    return { ok: false, message: 'The order could not be looked up. Please try again.' }
+  }
+}
+
+/** Add an order to this account (customers.edit). */
+export async function addOrderToCustomerAction(_previous: AdminResult | null, form: FormData): Promise<AdminResult> {
+  return run('customers.edit', form, addOrderToCustomer)
 }
 
 /** Close the account and erase the data (customers.edit). The page is gone after it, so it leads back to the list. */

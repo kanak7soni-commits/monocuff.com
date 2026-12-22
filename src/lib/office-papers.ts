@@ -1,7 +1,26 @@
 /**
- * The picking list: everything in the orders waiting to be packed, gathered by product and size, so
- * the shelves are walked once. Pure; src/server/admin/order-papers.ts reads the orders.
+ * What the office's printed papers work out and say: the picking list, and why an order has no GST
+ * invoice to print. Pure; src/server/admin/order-papers.ts reads the orders.
  */
+
+import type { OrderStatus } from './order-status'
+
+/** Why an order asked for on the GST invoices page has none, each with its sentence. */
+export const NO_INVOICE = {
+  notPacked: 'A GST invoice is issued when an order is marked as packed.',
+  cancelled: 'A cancelled order has a GST invoice only if it was packed before it was cancelled.',
+  unpaid: 'A GST invoice is issued once an order is paid for and packed.',
+  notFound: 'No order has this number.',
+} as const
+export type NoInvoice = keyof typeof NO_INVOICE
+
+/** The reason for an order in this state (null: there is no such order). */
+export function noInvoiceReason(status: OrderStatus | null): NoInvoice {
+  if (!status) return 'notFound'
+  return status === 'cancelled' ? 'cancelled' : status === 'pending_payment' ? 'unpaid' : 'notPacked'
+}
+
+/* ───────────────────────── The picking list ───────────────────────── */
 
 export interface PickInput {
   orderNumber: string
@@ -16,6 +35,7 @@ export interface PickInput {
   quantity: number
 }
 
+/** Everything in the orders waiting to be packed, gathered by product and size, so the shelves are walked once. */
 export interface PickRow {
   key: string
   name: string

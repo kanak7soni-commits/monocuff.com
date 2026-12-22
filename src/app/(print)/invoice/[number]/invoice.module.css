@@ -28,6 +28,11 @@
   line-height: 1.5;
 }
 
+/* Several invoices on one page, each on a sheet of its own. */
+.sheet + .sheet {
+  margin-top: var(--s-6);
+}
+
 .selvedge {
   display: block;
 }
@@ -59,6 +64,16 @@
   font-weight: var(--fw-name);
   letter-spacing: var(--tracking-h3);
   line-height: 1.1;
+}
+
+.title:has(+ .copyMark) {
+  margin-bottom: var(--s-1);
+}
+
+.copyMark {
+  margin-bottom: var(--s-3);
+  font-size: var(--fs-small);
+  color: var(--ink-muted);
 }
 
 .address {
@@ -231,6 +246,24 @@
   color: var(--ink);
 }
 
+/* Room to sign above the name, on the right as on any printed invoice. */
+.signature {
+  width: min(100%, 300px);
+  margin-left: auto;
+  padding: 0 var(--s-4) var(--s-5);
+}
+
+.signHere {
+  margin-top: 56px;
+  padding-top: var(--s-2);
+  border-top: 1px solid var(--ink);
+  font-weight: 500;
+}
+
+.signature .small {
+  margin-top: 0;
+}
+
 .footer {
   display: grid;
   gap: var(--s-1);
@@ -270,6 +303,11 @@
     margin-inline: 40px;
   }
 
+  .signature {
+    width: 340px;
+    padding-inline: 0 40px;
+  }
+
   .head {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: var(--s-6);
@@ -301,6 +339,11 @@
   .sheet {
     background: none;
     font-size: 10pt;
+  }
+
+  .sheet + .sheet {
+    margin-top: 0;
+    break-before: page;
   }
 
   .selvedge {
@@ -342,7 +385,28 @@
   }
 
   .foot,
+  .signature,
   .footer {
     break-inside: avoid;
+  }
+
+  /* Close enough together that an order of a few items keeps to one page. */
+  .foot:has(+ .signature) {
+    padding-bottom: 3mm;
+  }
+
+  .signature {
+    width: 70mm;
+    padding-inline: 0;
+    padding-bottom: 3mm;
+  }
+
+  .signHere {
+    margin-top: 11mm;
+  }
+
+  .footer {
+    padding-top: 3mm;
+    padding-bottom: 0;
   }
 }

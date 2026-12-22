@@ -51,6 +51,9 @@ export function withoutCash(offered: readonly PayMethod[]): PayMethod[] {
   return others.length ? others : [...offered]
 }
 
+/** What the customer reads of a cash on delivery order that is confirmed with them before packing (Settings, Policies). */
+export const COD_CHECK_NOTE = 'We may call you to confirm the order before it is dispatched.'
+
 /** "a", "a or b", "a, b or c". */
 export function listed(words: readonly string[], last: 'and' | 'or'): string {
   return words.length < 2 ? (words[0] ?? '') : `${words.slice(0, -1).join(', ')} ${last} ${words.at(-1)}`

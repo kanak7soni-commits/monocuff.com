@@ -3,10 +3,12 @@
 import { refresh, revalidateTag } from 'next/cache'
 import { isOrderNumber } from '@/lib/ids'
 import {
+  addOrder,
   deleteAddress,
   saveAddress,
   setDefaultAddress,
   updateDetails,
+  type AddOrderResult,
   type AddressesResult,
   type DetailsResult,
 } from '@/server/account'
@@ -37,6 +39,13 @@ export async function deleteAddressAction(id: string): Promise<AddressesResult> 
 
 export async function setDefaultAddressAction(id: string): Promise<AddressesResult> {
   const result = await setDefaultAddress(id)
+  if (result.ok) refresh()
+  return result
+}
+
+/** Add an order placed without signing in, by its number. */
+export async function addOrderAction(number: string): Promise<AddOrderResult> {
+  const result = await addOrder(number)
   if (result.ok) refresh()
   return result
 }

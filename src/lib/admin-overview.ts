@@ -120,6 +120,8 @@ export const OVERVIEW_LINKS = {
   toPack: '/admin/orders?status=confirmed&sort=placed&dir=asc',
   /** Packed orders waiting for the courier, oldest first. */
   toShip: '/admin/orders?status=packed&sort=placed&dir=asc',
+  /** Orders on hold, those waiting longest first. */
+  onHold: '/admin/orders?view=on_hold&sort=placed&dir=asc',
   /** Parcels returning to the shop, and those back and waiting to be sent again or cancelled, oldest first. */
   comingBack: '/admin/orders?view=coming_back&sort=placed&dir=asc',
   /** Checkouts waiting for their payment, oldest first. */

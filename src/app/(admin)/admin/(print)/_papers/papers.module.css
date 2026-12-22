@@ -182,6 +182,10 @@
   overflow-wrap: anywhere;
 }
 
+.slipNote {
+  margin-bottom: var(--s-3);
+}
+
 .small {
   font-size: var(--fs-small);
   color: var(--ink-muted);
@@ -260,6 +264,12 @@
   margin: 0;
 }
 
+/* A label printer's roll: 100 × 150 mm, about 4 × 6 inches. */
+@page roll {
+  size: 100mm 150mm;
+  margin: 0;
+}
+
 @media print {
   .bar,
   .leftOut {
@@ -316,11 +326,50 @@
     overflow: hidden;
   }
 
+  /* The longest addresses and instructions still fit: smaller, and closer together. */
+  .parcel[data-long] {
+    gap: 2.5mm;
+    font-size: 8pt;
+    line-height: 1.35;
+  }
+
+  .parcel[data-long] .address {
+    font-size: 9pt;
+    line-height: 1.35;
+  }
+
+  .parcel[data-long] .label,
+  .parcel[data-long] .parcelFacts,
+  .parcel[data-long] .from {
+    font-size: 8pt;
+  }
+
+  .parcel[data-long] .label {
+    margin-bottom: 0.5mm;
+  }
+
   .parcel:nth-child(4n) {
     break-after: page;
   }
 
   .parcel:last-child {
+    break-after: auto;
+  }
+
+  .labels[data-size='roll'] {
+    page: roll;
+  }
+
+  .labels[data-size='roll'] .parcel {
+    float: none;
+    width: 100mm;
+    height: 150mm;
+    padding: 5mm;
+    outline: 0;
+    break-after: page;
+  }
+
+  .labels[data-size='roll'] .parcel:last-child {
     break-after: auto;
   }
 }

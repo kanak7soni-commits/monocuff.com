@@ -2,14 +2,15 @@ import { execSync } from 'node:child_process'
 import { and, count, desc, eq, sql } from 'drizzle-orm'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { asBrowser, jar, newBrowser } from './setup'
-import { getAccountDetails, updateDetails } from '@/server/account'
+import { addOrder, getAccountDetails, ORDER_NOT_ADDED, updateDetails } from '@/server/account'
 import { listMessages } from '@/server/admin/messages'
 import { sendCode, sendEmailCode, verifyCode, verifyEmailCode } from '@/server/auth'
 import { addToBag } from '@/server/cart'
 import { db } from '@/server/db/client'
-import { orders, otpChallenges, outbox, products, users, variants } from '@/server/db/schema'
+import { orders, otpChallenges, outbox, products, rateLimitHits, users, variants } from '@/server/db/schema'
 import { listOrdersForUser, placeOrder } from '@/server/orders'
 import { getSignedInUser, signInAs } from '@/server/session'
+import { TRACK_LIMIT } from '@/server/track'
 
 /*
  * Signing in with a code sent by email (src/server/auth.ts): what a confirmed address opens, and
@@ -175,6 +176,34 @@ describe('orders placed as a guest in this browser', () => {
     const farah = await getSignedInUser()
     expect((await listOrdersForUser(farah!.id)).map((o) => o.number)).toEqual([own])
     expect(await db.select({ userId: orders.userId }).from(orders).where(eq(orders.number, other))).toEqual([{ userId: null }])
+  })
+})
+
+describe('an order placed as a guest in another browser', () => {
+  it('is added by its number when it has a contact that signs in, and any other answer is the same', async () => {
+    const own = await order({ email: 'leela.das@example.in', mobile: '98110 55001' })
+    const typed = await order({ email: 'office@example.in', mobile: '98110 55002' })
+    jar.clear()
+    expect(await addOrder(own)).toMatchObject({ ok: false, message: expect.stringContaining('sign in') })
+    await signInByEmail('leela.das@example.in')
+    const leela = (await getSignedInUser())!
+    expect(await listOrdersForUser(leela.id)).toEqual([])
+    // The number was only typed: no code has confirmed it for this account.
+    for (const number of [typed, 'SF-9999']) expect(await addOrder(number)).toEqual({ ok: false, message: ORDER_NOT_ADDED })
+    expect(await addOrder('x')).toMatchObject({ ok: false, fieldErrors: { number: expect.any(String) } })
+    expect(await addOrder(own.toLowerCase().replace('-', ' '))).toEqual({ ok: true, number: own })
+    expect((await listOrdersForUser(leela.id)).map((o) => o.number)).toEqual([own])
+    // Again, or from somebody else: the same answer.
+    expect(await addOrder(own)).toEqual({ ok: false, message: ORDER_NOT_ADDED })
+    expect((await getSignedInUser())?.name).toBeNull()
+  })
+
+  it('is looked for as often as Track an order allows', async () => {
+    jar.clear()
+    await signInByEmail('leela.das@example.in')
+    await db.delete(rateLimitHits)
+    for (let n = 0; n < TRACK_LIMIT; n++) expect(await addOrder('SF-9998')).toEqual({ ok: false, message: ORDER_NOT_ADDED })
+    expect(await addOrder('SF-9998')).toMatchObject({ ok: false, message: expect.stringContaining('limit of 10 order searches') })
   })
 })
 

@@ -66,6 +66,8 @@ export function historyDetail(entity: string, action: string, detail: Record<str
     }
     case 'customer.consent_withdrawn':
       return detail.which === 'whatsapp' ? 'Order updates on WhatsApp.' : 'Newsletter.'
+    case 'customer.order_added':
+      return `Order ${detail.number}.`
     case 'order.exported':
       return count === null ? null : `${countLabel(count, 'order')}.`
     case 'return.exported':

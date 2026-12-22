@@ -57,7 +57,7 @@ export interface PaymentPageView {
   hostedPageUrl: string | null
   payee: string
   /** The ways to pay and their limits now (Settings, Policies), for choosing another payment method. */
-  rules: Pick<ShopRules, 'payMethods' | 'upiMaxPerTransaction' | 'codMaxOrder' | 'codMinOrder' | 'codFee'>
+  rules: Pick<ShopRules, 'payMethods' | 'upiMaxPerTransaction' | 'codMaxOrder' | 'codMinOrder' | 'codFee' | 'codCheck'>
   /** Whether cash on delivery is available at the order's PIN code, and the order's totals if it is paid that way (with its fee, and without a discount for paying online). */
   codAtPin: boolean
   codTotals: Totals
@@ -140,6 +140,7 @@ export async function getPaymentPage(paymentId: string, now = new Date()): Promi
       codMaxOrder: rules.codMaxOrder,
       codMinOrder: rules.codMinOrder,
       codFee: rules.codFee,
+      codCheck: rules.codCheck,
     },
     codAtPin: codAtPin(order.shippingAddress.pin, rules.codExcludedPins),
     codTotals: inCash.totals,

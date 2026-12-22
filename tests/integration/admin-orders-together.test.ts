@@ -13,7 +13,7 @@ import { GET as downloadGst } from '@/app/(admin)/admin/(office)/orders/gst/expo
 import { GET as downloadReturns } from '@/app/(admin)/admin/(office)/returns/export/route'
 import { gstForMonth } from '@/server/admin/gst'
 import { exportOrders } from '@/server/admin/order-export'
-import { orderPapers, pickingList } from '@/server/admin/order-papers'
+import { orderInvoices, orderPapers, pickingList } from '@/server/admin/order-papers'
 import { holdOrder } from '@/server/admin/order-changes'
 import { markReturnedToUs, recordAttempt } from '@/server/admin/order-parcels'
 import { dispatchMany, markManyPacked, ordersToDispatch } from '@/server/admin/orders-together'
@@ -190,6 +190,29 @@ describe('papers', () => {
     expect(papers.map((p) => p.order.number)).toEqual([b.number, a.number])
     expect(papers[1]!.lines[0]).toMatchObject({ sku: m.sku, quantity: 2 })
     expect(leftOut).toEqual([unpaid.number])
+  })
+
+  it('gives the GST invoices of several orders in the order asked, a delivery note for a replacement, and says why others have none', async () => {
+    const m = await size('the-poplin-shirt', 'White', 'M')
+    const [a, b, early, unpaid, unused] = [await place(m.id), await place(m.id, 'card'), await place(m.id), await place(m.id, 'unpaid'), await place(m.id)]
+    const neha = await actor()
+    for (const o of [a, b]) expect(await markPacked(neha, { number: o.number })).toMatchObject({ ok: true })
+    // One that left before invoices were numbered gets its number when it is opened.
+    await db.update(orders).set({ invoiceNumber: null, invoicedAt: null }).where(eq(orders.id, b.id))
+    expect(await cancelOrder(await actor('manager'), { number: unused.number, reason: 'customer' })).toMatchObject({ ok: true })
+    await db.update(orders).set({ source: 'replacement', replacesOrderId: a.id }).where(eq(orders.id, early.id))
+    const { papers, leftOut } = await orderInvoices([b.number, early.number, unpaid.number, unused.number, 'SF-9999', a.number])
+    expect(papers.map((p) => [p.order.number, p.replaces])).toEqual([[b.number, null], [early.number, a.number], [a.number, null]])
+    expect(papers[0]!.order.invoiceNumber).toMatch(/^SF\/\d{4}-\d{2}\/\d{4}$/)
+    expect(papers[0]!.payments).toHaveLength(1)
+    expect(papers[2]!.lines[0]).toMatchObject({ name: 'The Poplin Shirt', quantity: 1 })
+    expect(leftOut).toEqual([
+      { number: unpaid.number, status: 'pending_payment' },
+      { number: unused.number, status: 'cancelled' },
+      { number: 'SF-9999', status: null },
+    ])
+    await db.update(orders).set({ source: 'shop', replacesOrderId: null }).where(eq(orders.id, early.id))
+    expect((await orderInvoices([early.number])).leftOut).toEqual([{ number: early.number, status: 'confirmed' }])
   })
 })
 

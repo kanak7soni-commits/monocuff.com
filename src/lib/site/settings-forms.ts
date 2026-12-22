@@ -165,6 +165,7 @@ export function contactToForm(c: ContactSettings): FlatForm {
     'invoice.pan': c.invoice.pan,
     'invoice.signatory': c.invoice.signatory,
     'invoice.note': c.invoice.note,
+    packingNote: c.packingNote,
     ...ratesToForm('clothingGst', gst),
     ...ratesToForm('clothingGst.next', gst.next),
   }
@@ -198,6 +199,7 @@ export function contactFromForm(form: Readonly<Record<string, unknown>>): unknow
     whatsapp: { on: switchFrom(t('whatsapp.on')), phone: t('whatsapp.phone') },
     grievanceOfficer: { name: t('grievanceOfficer.name'), email: t('grievanceOfficer.email'), phone: t('grievanceOfficer.phone') },
     invoice: { prefix: t('invoice.prefix'), pan: t('invoice.pan'), signatory: t('invoice.signatory'), note: t('invoice.note') },
+    packingNote: t('packingNote'),
     clothingGst: {
       ...ratesFromForm(form, 'clothingGst'),
       // The next change: none while its four fields are empty.
@@ -217,7 +219,7 @@ export const POLICY_COUNTS = ['returnDays', 'expressCutoffHour', 'holdMinutes', 
 /** The policies kept as a choice of on or off. */
 export const POLICY_SWITCHES = ['expressOn', 'lowStockShown', 'notifyOn', 'deliveryNotesOn', 'newsletterTickOn', 'gstinOn', 'guestOn', 'reviewsOn', 'percentOffShown', 'exchangesOn', 'customerCancelOn'] as const
 /** A choice of one of several, stored as its own word. */
-export const POLICY_CHOICES = ['exchangeHandover', 'saleReturns'] as const
+export const POLICY_CHOICES = ['exchangeHandover', 'saleReturns', 'codCheck'] as const
 
 /** A switch as its field holds it: "on" or "off". */
 export function switchText(on: boolean): 'on' | 'off' {

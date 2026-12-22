@@ -41,6 +41,8 @@ const WINDOW_SECONDS = 60 * 60
 export const NOT_FOUND_MESSAGE =
   'We could not find an order with this order number and mobile number. Please check both and try again.'
 
+export const NUMBER_PROBLEM = `Enter the order number from your confirmation email, for example ${EXAMPLE_ORDER_NUMBER}.`
+
 /** As typed: the store's prefix (SF, fixed in code: src/server/site/README.md), then the number, with or without the hyphen. */
 const TYPED_ORDER_NUMBER = new RegExp(`^(?:${ORDER_PREFIX})?-?(\\d{1,6})$`)
 
@@ -104,6 +106,26 @@ export type TrackResult =
   | { ok: true; order: TrackedOrder }
   | { ok: false; message: string; fieldErrors?: { number?: string; mobile?: string }; limited?: boolean }
 
+/**
+ * Counts one search for an order by its number, by whom (a browser session, or an account adding an
+ * order: ./account.ts) and by network address. The refusal once either is used up, else null.
+ */
+export async function searchLimit(who: { bucket: string; key: string }, settings: Pick<SiteSettings, 'contact'>, now: Date): Promise<string | null> {
+  const allowed = await takeRate(
+    [
+      { ...who, max: TRACK_LIMIT, windowSeconds: WINDOW_SECONDS },
+      { bucket: 'track:address', key: await clientAddress(), max: TRACK_ADDRESS_LIMIT, windowSeconds: WINDOW_SECONDS },
+    ],
+    now,
+  )
+  if (allowed.ok) return null
+  const minutes = Math.max(1, Math.ceil(allowed.retryInSeconds / 60))
+  const wait = `Please try again in ${minutes} ${minutes === 1 ? 'minute' : 'minutes'}, or call customer care on ${settings.contact.clientServices.phone}.`
+  return allowed.bucket === who.bucket
+    ? `You have reached the limit of ${TRACK_LIMIT} order searches in an hour. ${wait}`
+    : `Too many order searches have been made from your network in the last hour. ${wait}`
+}
+
 type Lookup = { ok: true; order: typeof orders.$inferSelect; settings: SiteSettings } | Extract<TrackResult, { ok: false }>
 
 /** The order an order number and its mobile number name, within the limits on looking orders up. */
@@ -115,32 +137,15 @@ export async function findTrackedOrder(rawNumber: unknown, rawMobile: unknown, n
       ok: false,
       message: 'Some details are missing or incorrect.',
       fieldErrors: {
-        ...(number ? {} : { number: `Enter the order number from your confirmation email, for example ${EXAMPLE_ORDER_NUMBER}.` }),
+        ...(number ? {} : { number: NUMBER_PROBLEM }),
         ...(mobile ? {} : { mobile: 'Enter the 10-digit mobile number used at checkout, for example 98200 41873.' }),
       },
     }
   }
 
-  const [viewer, address, settings] = await Promise.all([requireViewer(), clientAddress(), getSettings()])
-  const allowed = await takeRate(
-    [
-      { bucket: 'track:session', key: viewer.sessionId, max: TRACK_LIMIT, windowSeconds: WINDOW_SECONDS },
-      { bucket: 'track:address', key: address, max: TRACK_ADDRESS_LIMIT, windowSeconds: WINDOW_SECONDS },
-    ],
-    now,
-  )
-  if (!allowed.ok) {
-    const minutes = Math.max(1, Math.ceil(allowed.retryInSeconds / 60))
-    const wait = `Please try again in ${minutes} ${minutes === 1 ? 'minute' : 'minutes'}, or call customer care on ${settings.contact.clientServices.phone}.`
-    return {
-      ok: false,
-      limited: true,
-      message:
-        allowed.bucket === 'track:session'
-          ? `You have reached the limit of ${TRACK_LIMIT} order searches in an hour. ${wait}`
-          : `Too many order searches have been made from your network in the last hour. ${wait}`,
-    }
-  }
+  const [viewer, settings] = await Promise.all([requireViewer(), getSettings()])
+  const limited = await searchLimit({ bucket: 'track:session', key: viewer.sessionId }, settings, now)
+  if (limited) return { ok: false, limited: true, message: limited }
 
   const [order] = await db
     .select()

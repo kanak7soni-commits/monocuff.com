@@ -7,19 +7,23 @@ import { checkPinAction } from '@/app/actions/checkout'
 import { notifyMeAction } from '@/app/actions/subscriptions'
 import { addDays, formatWeekdayDate, istNoon, istParts } from '@/lib/dates'
 import { dispatchDate } from '@/lib/delivery'
+import { CONFIRM_FIRST } from '@/lib/office-orders'
 import type { DeliverySettings, PoliciesSettings } from '@/lib/site/settings'
 import { deliveryToForm, policiesToForm } from '@/lib/site/settings-forms'
 import { addWorkingDays, istDay } from '@/lib/working-days'
 import { getAccountDetails, updateDetails } from '@/server/account'
 import { signInStaff } from '@/server/admin/auth'
-import { addTrackingEvent, shipOrder } from '@/server/admin/orders'
+import { releaseHold } from '@/server/admin/order-changes'
+import { addTrackingEvent, markPacked, shipOrder } from '@/server/admin/orders'
+import { overviewWork } from '@/server/admin/overview'
 import { stockCounts } from '@/server/admin/stock'
 import { readDocument } from '@/server/admin/site/documents'
 import { addToBag, enterCode, getCart, setLineQuantity } from '@/server/cart'
 import { getDeliveryTotals } from '@/server/checkout-defaults'
 import { db } from '@/server/db/client'
 import { discounts, newsletterSubscribers, orders, outbox, products, rateLimitHits, shipments, staff, users, variants } from '@/server/db/schema'
-import { getOrderForViewer, placeOrder } from '@/server/orders'
+import { applyPaymentOutcome, getOrderForViewer, placeOrder, retryPayment } from '@/server/orders'
+import { getPaymentPage } from '@/server/payment-page'
 import { signInAs } from '@/server/session'
 import { getPage, getShopRules } from '@/server/site'
 import { loadStartingContent } from '@/server/site/load'
@@ -133,6 +137,69 @@ describe('working days', () => {
     await bagOf()
     const total2 = (await getDeliveryTotals(await getCart(), await getShopRules())).standard.cod.total
     expect(await placeOrder(checkout({ expected: { ...expected, total: total2, arrives: now.standardDay } }))).toMatchObject({ ok: true })
+  })
+})
+
+describe('cash on delivery confirmed before packing', () => {
+  async function cash(mobile: string) {
+    jar.clear()
+    await bagOf()
+    const placed = await placeOrder(checkout({ mobile }))
+    if (!placed.ok) throw new Error(placed.message)
+    return (await db.select().from(orders).where(eq(orders.number, placed.orderNumber)))[0]!
+  }
+  const waiting = { status: 'confirmed', holdReason: CONFIRM_FIRST, heldAt: expect.any(Date) }
+  const free = { status: 'confirmed', holdReason: null, heldAt: null }
+  const neha = async () => (await db.select({ id: staff.id, role: staff.role }).from(staff).where(eq(staff.email, 'neha@stitchford.com')))[0]!
+
+  it('is off to start with; holds every order, or a customer’s first, once it is on, and releasing one is the confirmation', async () => {
+    expect(await cash('99000 70001')).toMatchObject(free)
+    await setPolicies({ codCheck: 'first' })
+    expect(await cash('99000 70001')).toMatchObject(free)
+    const first = await cash('99000 70002')
+    expect(first).toMatchObject(waiting)
+    expect(await markPacked(await neha(), { number: first.number })).toMatchObject({ ok: false, message: expect.stringContaining('on hold (Confirm the order with the customer)') })
+    const { onHold, toPack } = await overviewWork(100)
+    expect(onHold.rows.find((o) => o.number === first.number)).toMatchObject({ holdReason: CONFIRM_FIRST })
+    expect(toPack.rows.map((o) => o.number)).not.toContain(first.number)
+    expect(await releaseHold(await neha(), { number: first.number })).toMatchObject({ ok: true })
+    expect(await markPacked(await neha(), { number: first.number })).toMatchObject({ ok: true })
+    expect(await cash('99000 70002')).toMatchObject(free)
+    // One that was cancelled does not count.
+    await db.update(orders).set({ status: 'cancelled' }).where(eq(orders.mobile, '+919900070002'))
+    expect(await cash('99000 70002')).toMatchObject(waiting)
+    await setPolicies({ codCheck: 'all' })
+    expect(await cash('99000 70001')).toMatchObject(waiting)
+  })
+
+  it('holds one paid in cash after an online payment failed, by the account as well as the number, and none paid online', async () => {
+    await setPolicies({ codCheck: 'first' })
+    const online = async (mobile: string) => {
+      await bagOf()
+      const placed = await placeOrder(checkout({ mobile, payment: { method: 'card' } }))
+      if (!placed.ok) throw new Error(placed.message)
+      return placed
+    }
+    const paid = await online('99000 70003')
+    await applyPaymentOutcome(paid.paymentId!, { kind: 'captured' })
+    expect(await getOrderForViewer(paid.orderNumber)).toMatchObject(free)
+    jar.clear()
+    const failed = await online('99000 70004')
+    await applyPaymentOutcome(failed.paymentId!, { kind: 'failed', reason: 'Declined' })
+    const page = (await getPaymentPage(failed.paymentId!))!
+    expect(page.rules.codCheck).toBe('first')
+    expect(await retryPayment(failed.orderNumber, { method: 'cod' }, page.codTotals.total)).toMatchObject({ ok: true })
+    expect(await getOrderForViewer(failed.orderNumber)).toMatchObject(waiting)
+    // The same account with another number: not its first.
+    jar.clear()
+    const [user] = await db.insert(users).values({ mobile: '+919900070005' }).returning()
+    await signInAs(user!.id)
+    await bagOf()
+    expect(await placeOrder(checkout({ mobile: '99000 70005' }))).toMatchObject({ ok: true })
+    await bagOf()
+    const second = await placeOrder(checkout({ mobile: '99000 70006' }))
+    if (!second.ok) throw new Error(second.message)
+    expect(await getOrderForViewer(second.orderNumber)).toMatchObject(free)
   })
 })
 

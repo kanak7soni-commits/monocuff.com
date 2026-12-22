@@ -172,6 +172,7 @@ export interface OrderListRow {
   /** A refund to pay, or a payment marked refund due that refunds do not cover yet. */
   refundOwed: boolean
   held: boolean
+  holdReason: string | null
   source: OrderSource
   parcel: ParcelState | null
   /** Its updates go on WhatsApp: asked for on the order, or in the customer's account (`recipientOf` in order-step.ts). */
@@ -304,6 +305,7 @@ export async function listOrders(filter: OrderFilter = {}): Promise<{ rows: Orde
         items: sql<number>`(select coalesce(sum(ol.quantity), 0) from order_lines ol where ol.order_id = "orders"."id")::int`,
         refundOwed: sql<boolean>`${refundOwedCondition()}`,
         held: sql<boolean>`${onHold}`,
+        holdReason: orders.holdReason,
         source: orders.source,
         parcel: sql<ParcelState | null>`(select s.state from shipments s where s.order_id = "orders"."id" limit 1)`,
         whatsapp: sql<boolean>`(${orders.whatsappUpdates} or exists (select 1 from users u where u.id = "orders"."user_id" and u.marketing_whatsapp_consent_at is not null))`,
@@ -335,6 +337,7 @@ export async function listOrders(filter: OrderFilter = {}): Promise<{ rows: Orde
       items: Number(r.items),
       refundOwed: Boolean(r.refundOwed),
       held: Boolean(r.held),
+      holdReason: r.holdReason,
       source: r.source,
       parcel: r.parcel,
       whatsapp: r.whatsapp,

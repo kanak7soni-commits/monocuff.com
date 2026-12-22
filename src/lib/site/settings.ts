@@ -269,6 +269,8 @@ const contactFields = z.object({
       note: optionalLine('the note', 200),
     })
     .default({ prefix: store.orderPrefix, pan: '', signatory: '', note: '' }),
+  /** Printed on every packing slip, above how to return the items; empty for none, as in documents saved before it was asked for. */
+  packingNote: optionalLine('the note', 200),
   /** GST on clothing (src/lib/gst.ts): the rates now, and the next change once it is entered ahead. */
   clothingGst: z.object({ ...clothingRates, next: z.object(clothingRates).nullable() }).default(STARTING_CLOTHING_GST),
 })
@@ -370,6 +372,7 @@ const POLICIES_ADDED_LATER = {
   payMethods: ALL_PAY_METHODS,
   codMinOrder: 0,
   codExcludedPins: [] as string[],
+  codCheck: 'none',
   holdMinutes: 15,
   remoteFee: null,
   expressFreeFrom: null,
@@ -412,6 +415,9 @@ const pinList = (max = 300) =>
 /** How the new size of an exchange reaches the customer. */
 export const EXCHANGE_HANDOVERS = ['pickup', 'after'] as const
 export type ExchangeHandover = (typeof EXCHANGE_HANDOVERS)[number]
+
+/** Which cash on delivery orders are confirmed with the customer before packing: none, a customer's first, or all. */
+export const COD_CHECKS = ['none', 'first', 'all'] as const
 
 /** How Sale items can be returned. */
 export const SALE_RETURNS = ['policy', 'exchange', 'none'] as const
@@ -463,6 +469,8 @@ export const policiesSettingsSchema = z.preprocess(
     codMinOrder: paise('the minimum cash on delivery order', 5_00_000),
     /** PIN codes, or their first digits, where cash on delivery is not offered. */
     codExcludedPins: pinList(),
+    /** Which orders paid in cash on delivery wait on hold until staff have confirmed them with the customer. */
+    codCheck: z.enum(COD_CHECKS, { error: 'Choose which orders are confirmed before packing.' }),
     /** Added to an order paid in cash on delivery. */
     codFee: paise('the cash on delivery fee', 1_000),
     /** How long an order waiting for its payment keeps its items. */

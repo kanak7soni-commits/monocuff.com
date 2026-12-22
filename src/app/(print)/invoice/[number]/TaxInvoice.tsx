@@ -92,6 +92,30 @@ export type InvoiceOrder = Pick<
  * customer's page (/invoice/SF-0396) and the office's copy (/admin/orders/SF-0396/invoice).
  *
  * With `credit` it is that credit note instead: the same sheet, for what it takes off the invoice.
+ */
+export function TaxInvoice({ order, credit, back }: { order: InvoiceOrder; credit?: CreditNote; back: string }) {
+  return (
+    <>
+      <div className={styles.toolbar}>
+        <Link href={back} className={styles.back}>
+          Back to order {order.number}
+        </Link>
+        <noscript>
+          <style>{'[data-print-button]{display:none}'}</style>
+          <p className={styles.noscript}>
+            Use your browser&rsquo;s Print command to print this {credit ? 'credit note' : 'invoice'} or save it as a PDF.
+          </p>
+        </noscript>
+        <PrintButton />
+      </div>
+      <InvoiceSheet order={order} credit={credit} />
+    </>
+  )
+}
+
+/**
+ * The document itself, one sheet: alone under its bar (TaxInvoice), or one of several on the office's
+ * GST invoices page (/admin/orders/invoices), so an order's invoice is the same wherever it is printed.
  *
  * The seller (legal name, registered office, GSTIN and its state) is the one kept with the order
  * when it was placed, so a GSTIN changed later in the office never rewrites an invoice; an order
@@ -100,7 +124,7 @@ export type InvoiceOrder = Pick<
  * are the invoice's own (src/server/invoices.ts). The store's name and the ways to reach customer
  * care are the live settings.
  */
-export async function TaxInvoice({ order, credit, back }: { order: InvoiceOrder; credit?: CreditNote; back: string }) {
+export async function InvoiceSheet({ order, credit }: { order: InvoiceOrder; credit?: CreditNote }) {
   const settings = await getSettings()
   const { contact } = settings
   const placed = order.placedAt ?? order.createdAt
@@ -118,6 +142,8 @@ export async function TaxInvoice({ order, credit, back }: { order: InvoiceOrder;
   // Free delivery takes nothing off the goods: the fee is not charged, so it is not on the invoice.
   const discount = credit || !order.discount ? null : orderDiscountLabel(order)
   const what = credit ? 'credit note' : 'invoice'
+  // Several can stand on one page.
+  const id = credit?.number ?? order.number
   const payment = credit
     ? `Reason: ${refundReasonLabel(credit.reason).toLowerCase()}.`
     : order.status === 'cancelled'
@@ -130,238 +156,230 @@ export async function TaxInvoice({ order, credit, back }: { order: InvoiceOrder;
   const money = (amount: number) => <span className="price">{formatInvoiceAmount(amount)}</span>
 
   return (
-    <>
-      <div className={styles.toolbar}>
-        <Link href={back} className={styles.back}>
-          Back to order {order.number}
-        </Link>
-        <noscript>
-          <style>{'[data-print-button]{display:none}'}</style>
-          <p className={styles.noscript}>Use your browser&rsquo;s Print command to print this {what} or save it as a PDF.</p>
-        </noscript>
-        <PrintButton />
-      </div>
-
-      <article className={styles.sheet} aria-labelledby="invoice-title">
-        <Selvedge className={styles.selvedge} />
-        <header className={styles.head}>
-          <div className={styles.seller}>
-            <p className={styles.wordmark}>
-              <Wordmark brand={brandOf(settings)} named />
-            </p>
-            <p className={styles.address}>
-              <strong>{sold.legalName}</strong>
-              <br />
-              {sold.registeredOffice}
-              <br />
-              GSTIN {sold.gstin}
-              <br />
-              {details.pan ? (
-                <>
-                  PAN {details.pan}
-                  <br />
-                </>
-              ) : null}
-              {sold.cin ? (
-                <>
-                  CIN {sold.cin}
-                  <br />
-                </>
-              ) : null}
-              State {seller?.name}, code <span className="num">{sold.stateCode}</span>
-            </p>
-          </div>
-          <div className={styles.meta}>
-            <h1 id="invoice-title" className={styles.title}>
-              {credit ? 'Credit note' : 'Tax invoice'}
-            </h1>
-            <dl className={styles.metaList}>
+    <article className={styles.sheet} aria-labelledby={`${id}-title`}>
+      <Selvedge className={styles.selvedge} />
+      <header className={styles.head}>
+        <div className={styles.seller}>
+          <p className={styles.wordmark}>
+            <Wordmark brand={brandOf(settings)} named />
+          </p>
+          <p className={styles.address}>
+            <strong>{sold.legalName}</strong>
+            <br />
+            {sold.registeredOffice}
+            <br />
+            GSTIN {sold.gstin}
+            <br />
+            {details.pan ? (
+              <>
+                PAN {details.pan}
+                <br />
+              </>
+            ) : null}
+            {sold.cin ? (
+              <>
+                CIN {sold.cin}
+                <br />
+              </>
+            ) : null}
+            State {seller?.name}, code <span className="num">{sold.stateCode}</span>
+          </p>
+        </div>
+        <div className={styles.meta}>
+          <h1 id={`${id}-title`} className={styles.title}>
+            {credit ? 'Credit note' : 'Tax invoice'}
+          </h1>
+          {/* The customer's copy is marked so (CGST Rules, rule 48). */}
+          {credit ? null : <p className={styles.copyMark}>Original for recipient</p>}
+          <dl className={styles.metaList}>
+            <div>
+              <dt>{credit ? 'Credit note number' : 'Invoice number'}</dt>
+              <dd>{credit?.number ?? order.invoiceNumber}</dd>
+            </div>
+            <div>
+              <dt>{credit ? 'Credit note date' : 'Invoice date'}</dt>
+              <dd>{formatFullDate(issued)}</dd>
+            </div>
+            {credit ? (
               <div>
-                <dt>{credit ? 'Credit note number' : 'Invoice number'}</dt>
-                <dd>{credit?.number ?? order.invoiceNumber}</dd>
-              </div>
-              <div>
-                <dt>{credit ? 'Credit note date' : 'Invoice date'}</dt>
-                <dd>{formatFullDate(issued)}</dd>
-              </div>
-              {credit ? (
-                <div>
-                  <dt>Against tax invoice</dt>
-                  <dd>
-                    {order.invoiceNumber}
-                    {order.invoicedAt ? `, ${formatFullDate(order.invoicedAt)}` : null}
-                  </dd>
-                </div>
-              ) : null}
-              <div>
-                <dt>Order number</dt>
-                <dd>{order.number}</dd>
-              </div>
-              <div>
-                <dt>Place of supply</dt>
+                <dt>Against tax invoice</dt>
                 <dd>
-                  {supply?.name ?? order.shippingAddress.stateName}, code <span className="num">{order.placeOfSupply}</span>
+                  {order.invoiceNumber}
+                  {order.invoicedAt ? `, ${formatFullDate(order.invoicedAt)}` : null}
                 </dd>
               </div>
-              <div>
-                <dt>Tax payable on reverse charge</dt>
-                <dd>No</dd>
-              </div>
-            </dl>
-          </div>
-        </header>
-
-        <section className={styles.parties} aria-label="Customer">
-          <div>
-            <h2 className={styles.label}>Billed to</h2>
-            <Address a={billing} gstin={order.gstin} />
-          </div>
-          <div>
-            <h2 className={styles.label}>Delivery address</h2>
-            <Address a={order.shippingAddress} />
-            <p className={styles.small}>
-              Mobile <span className="num">{formatMobile(order.mobile)}</span>
-              {order.email ? (
-                <>
-                  <br />
-                  {order.email}
-                </>
-              ) : null}
-            </p>
-          </div>
-        </section>
-
-        <div className={styles.tableWrap} role="region" aria-labelledby="items-caption" tabIndex={0}>
-          <table className={styles.table}>
-            <caption id="items-caption" className="visually-hidden">
-              Items, taxable value and GST
-            </caption>
-            <thead>
-              <tr>
-                <th scope="col" className={styles.left}>
-                  Description
-                </th>
-                <th scope="col" className={styles.left}>
-                  HSN/SAC
-                </th>
-                <th scope="col">Qty</th>
-                <th scope="col">Unit value</th>
-                {discount ? <th scope="col">Discount</th> : null}
-                <th scope="col">Taxable value</th>
-                {interState ? (
-                  <th scope="col">IGST</th>
-                ) : (
-                  <>
-                    <th scope="col">CGST</th>
-                    <th scope="col">SGST</th>
-                  </>
-                )}
-                <th scope="col">Total</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((row, i) => (
-                <tr key={`${row.code}-${i}`}>
-                  <th scope="row" className={styles.left}>
-                    <span className={styles.itemName}>{row.description}</span>
-                    {row.detail ? <span className={styles.itemDetail}>{row.detail}</span> : null}
-                  </th>
-                  <td className={`${styles.left} num`}>{row.code}</td>
-                  {/* A credit note for part of the price, with no item returned, counts no pieces. */}
-                  <td className="num">{row.quantity || null}</td>
-                  <td>{row.quantity ? money(row.unitTaxable) : null}</td>
-                  {discount ? <td>{money(row.discount)}</td> : null}
-                  <td>{money(row.taxable)}</td>
-                  {interState ? (
-                    <td>
-                      {money(row.igst)}
-                      <span className={styles.rate}>{row.rate}%</span>
-                    </td>
-                  ) : (
-                    <>
-                      <td>
-                        {money(row.cgst)}
-                        <span className={styles.rate}>{halfRate(row.rate)}</span>
-                      </td>
-                      <td>
-                        {money(row.sgst)}
-                        <span className={styles.rate}>{halfRate(row.rate)}</span>
-                      </td>
-                    </>
-                  )}
-                  <td>{money(row.total)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-
-        <div className={styles.foot}>
-          <div className={styles.words}>
-            <h2 className={styles.label}>Amount in words</h2>
-            <p>{amountInWords(totals.total)}</p>
-            <p className={styles.small}>
-              {payment} {credit ? 'Amounts' : 'Prices'} include GST.
-            </p>
-            {discount ? (
-              <p className={styles.small}>
-                Discount: <Typeset text={discount} />. The discount column is before GST.
-              </p>
             ) : null}
-          </div>
-          <dl className={styles.totals}>
             <div>
-              <dt>Taxable value</dt>
-              <dd>{money(totals.taxable)}</dd>
+              <dt>Order number</dt>
+              <dd>{order.number}</dd>
             </div>
-            {interState ? (
-              <div>
-                <dt>IGST</dt>
-                <dd>{money(totals.igst)}</dd>
-              </div>
-            ) : (
-              <>
-                <div>
-                  <dt>CGST</dt>
-                  <dd>{money(totals.cgst)}</dd>
-                </div>
-                <div>
-                  <dt>SGST</dt>
-                  <dd>{money(totals.sgst)}</dd>
-                </div>
-              </>
-            )}
-            {order.deliveryFee || credit ? null : (
-              <div>
-                <dt>Delivery</dt>
-                <dd>Free</dd>
-              </div>
-            )}
-            <div className={styles.grand}>
-              <dt>Total</dt>
-              <dd>{money(totals.total)}</dd>
+            <div>
+              <dt>Place of supply</dt>
+              <dd>
+                {supply?.name ?? order.shippingAddress.stateName}, code <span className="num">{order.placeOfSupply}</span>
+              </dd>
+            </div>
+            <div>
+              <dt>Tax payable on reverse charge</dt>
+              <dd>No</dd>
             </div>
           </dl>
         </div>
+      </header>
 
-        <footer className={styles.footer}>
-          {details.note ? (
-            <p>
-              <Typeset text={details.note} />
-            </p>
-          ) : null}
-          {details.signatory ? (
-            <p>
-              For {sold.legalName}: {details.signatory}, authorised signatory.
-            </p>
-          ) : null}
-          <p>This is a computer-generated {what} and needs no signature.</p>
-          <p>
-            {sold.legalName}, {sold.registeredOffice}. Customer care {contact.clientServices.phone}, {contact.clientServices.email}. Grievance
-            Officer: {contact.grievanceOfficer.name}, {contact.grievanceOfficer.email}.
+      <section className={styles.parties} aria-label="Customer">
+        <div>
+          <h2 className={styles.label}>Billed to</h2>
+          <Address a={billing} gstin={order.gstin} />
+        </div>
+        <div>
+          <h2 className={styles.label}>Delivery address</h2>
+          <Address a={order.shippingAddress} />
+          <p className={styles.small}>
+            Mobile <span className="num">{formatMobile(order.mobile)}</span>
+            {order.email ? (
+              <>
+                <br />
+                {order.email}
+              </>
+            ) : null}
           </p>
-        </footer>
-      </article>
-    </>
+        </div>
+      </section>
+
+      <div className={styles.tableWrap} role="region" aria-labelledby={`${id}-items`} tabIndex={0}>
+        <table className={styles.table}>
+          <caption id={`${id}-items`} className="visually-hidden">
+            Items, taxable value and GST
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col" className={styles.left}>
+                Description
+              </th>
+              <th scope="col" className={styles.left}>
+                HSN/SAC
+              </th>
+              <th scope="col">Qty</th>
+              <th scope="col">Unit value</th>
+              {discount ? <th scope="col">Discount</th> : null}
+              <th scope="col">Taxable value</th>
+              {interState ? (
+                <th scope="col">IGST</th>
+              ) : (
+                <>
+                  <th scope="col">CGST</th>
+                  <th scope="col">SGST</th>
+                </>
+              )}
+              <th scope="col">Total</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row, i) => (
+              <tr key={`${row.code}-${i}`}>
+                <th scope="row" className={styles.left}>
+                  <span className={styles.itemName}>{row.description}</span>
+                  {row.detail ? <span className={styles.itemDetail}>{row.detail}</span> : null}
+                </th>
+                <td className={`${styles.left} num`}>{row.code}</td>
+                {/* A credit note for part of the price, with no item returned, counts no pieces. */}
+                <td className="num">{row.quantity || null}</td>
+                <td>{row.quantity ? money(row.unitTaxable) : null}</td>
+                {discount ? <td>{money(row.discount)}</td> : null}
+                <td>{money(row.taxable)}</td>
+                {interState ? (
+                  <td>
+                    {money(row.igst)}
+                    <span className={styles.rate}>{row.rate}%</span>
+                  </td>
+                ) : (
+                  <>
+                    <td>
+                      {money(row.cgst)}
+                      <span className={styles.rate}>{halfRate(row.rate)}</span>
+                    </td>
+                    <td>
+                      {money(row.sgst)}
+                      <span className={styles.rate}>{halfRate(row.rate)}</span>
+                    </td>
+                  </>
+                )}
+                <td>{money(row.total)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <div className={styles.foot}>
+        <div className={styles.words}>
+          <h2 className={styles.label}>Amount in words</h2>
+          <p>{amountInWords(totals.total)}</p>
+          <p className={styles.small}>
+            {payment} {credit ? 'Amounts' : 'Prices'} include GST.
+          </p>
+          {discount ? (
+            <p className={styles.small}>
+              Discount: <Typeset text={discount} />. The discount column is before GST.
+            </p>
+          ) : null}
+        </div>
+        <dl className={styles.totals}>
+          <div>
+            <dt>Taxable value</dt>
+            <dd>{money(totals.taxable)}</dd>
+          </div>
+          {interState ? (
+            <div>
+              <dt>IGST</dt>
+              <dd>{money(totals.igst)}</dd>
+            </div>
+          ) : (
+            <>
+              <div>
+                <dt>CGST</dt>
+                <dd>{money(totals.cgst)}</dd>
+              </div>
+              <div>
+                <dt>SGST</dt>
+                <dd>{money(totals.sgst)}</dd>
+              </div>
+            </>
+          )}
+          {order.deliveryFee || credit ? null : (
+            <div>
+              <dt>Delivery</dt>
+              <dd>Free</dd>
+            </div>
+          )}
+          <div className={styles.grand}>
+            <dt>Total</dt>
+            <dd>{money(totals.total)}</dd>
+          </div>
+        </dl>
+      </div>
+
+      {details.signatory ? (
+        <div className={styles.signature}>
+          <p>For {sold.legalName}</p>
+          <p className={styles.signHere}>{details.signatory}</p>
+          <p className={styles.small}>Authorised signatory</p>
+        </div>
+      ) : null}
+
+      <footer className={styles.footer}>
+        {details.note ? (
+          <p>
+            <Typeset text={details.note} />
+          </p>
+        ) : null}
+        {details.signatory ? null : <p>This is a computer-generated {what} and needs no signature.</p>}
+        <p>
+          {sold.legalName}, {sold.registeredOffice}. Customer care {contact.clientServices.phone}, {contact.clientServices.email}. Grievance
+          Officer: {contact.grievanceOfficer.name}, {contact.grievanceOfficer.email}.
+        </p>
+      </footer>
+    </article>
   )
 }

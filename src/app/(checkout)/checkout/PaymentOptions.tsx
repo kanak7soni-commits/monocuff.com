@@ -2,7 +2,7 @@
 
 import { Fragment, type ReactNode } from 'react'
 import { formatINR } from '@/lib/money'
-import type { PayMethod } from '@/lib/pay-methods'
+import { COD_CHECK_NOTE, type PayMethod } from '@/lib/pay-methods'
 import type { Totals } from '@/lib/pricing'
 import type { ShopRules } from '@/lib/shop-rules'
 import { Button } from '@/ui/Button'
@@ -27,7 +27,7 @@ export interface PaymentState {
 }
 
 /** The ways to pay, their limits and the cash on delivery fee (Settings, Policies), as the server gives them (`shopRules`). */
-export type PaymentRules = Pick<ShopRules, 'payMethods' | 'upiMaxPerTransaction' | 'codMaxOrder' | 'codMinOrder' | 'codFee'>
+export type PaymentRules = Pick<ShopRules, 'payMethods' | 'upiMaxPerTransaction' | 'codMaxOrder' | 'codMinOrder' | 'codFee' | 'codCheck'>
 
 /**
  * The methods this order can use, in the owner's order: those offered, UPI and cash on delivery within
@@ -238,8 +238,8 @@ export function PaymentOptions({
         }
       >
         <p className={styles.note}>
-          Please keep <Price amount={codTotals.total} size="sm" className={styles.inlinePrice} /> ready for the courier.
-          Your order will be confirmed as soon as you place it.
+          Please keep <Price amount={codTotals.total} size="sm" className={styles.inlinePrice} /> ready for the courier.{' '}
+          {rules.codCheck === 'none' ? 'Your order will be confirmed as soon as you place it.' : COD_CHECK_NOTE}
         </p>
       </RadioCard>
     ),
