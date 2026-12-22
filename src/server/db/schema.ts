@@ -797,6 +797,8 @@ export const orders = pgTable(
     index('orders_payment_status_created_idx').on(t.paymentStatus, t.createdAt),
     index('orders_email_idx').on(t.email),
     index('orders_mobile_idx').on(t.mobile),
+    // Whose order it is, however the address was typed (src/server/customer-data.ts, session.ts).
+    index('orders_email_lower_idx').on(sql`lower(${t.email})`),
     // The GST download, by the month invoiced.
     index('orders_invoiced_idx').on(t.invoicedAt),
     index('orders_discount_idx').on(t.discountId).where(sql`${t.discountId} is not null`),

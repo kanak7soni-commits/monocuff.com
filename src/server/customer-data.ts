@@ -41,13 +41,14 @@ type Reader = Pick<Tx, 'select' | 'selectDistinct'>
  * when they were placed. An address that was only typed may be someone else's, so it brings no order with
  * it; an order of an erased customer is nobody's. `which` narrows the orders, as `o`.
  *
- * By number and by address apart: with "or" between them every order is compared with every account.
+ * By number and by address apart, and only the accounts that had other contacts read for them: otherwise
+ * every order is compared with every account, which takes seconds with a few thousand of each.
  */
 export const guestOrdersOfAccounts = (which: SQL = sql`true`) => sql`(
   with contacts as (
     select id, mobile as contact, 'infinity'::timestamptz as until from users where mobile is not null
     union all select id, lower(email), 'infinity' from users where email is not null and email_verified_at is not null
-    union all select u.id, f.contact, f.until from users u cross join lateral jsonb_to_recordset(u.former_contacts) as f(contact text, until timestamptz, "signedIn" boolean) where f."signedIn"
+    union all select u.id, f.contact, f.until from users u cross join lateral jsonb_to_recordset(u.former_contacts) as f(contact text, until timestamptz, "signedIn" boolean) where u.former_contacts <> '[]' and f."signedIn"
   ), guest as (
     select o.id, o.mobile, lower(o.email) as email, o.created_at from orders o where o.user_id is null and o.customer_erased_at is null and ${which}
   )
@@ -253,15 +254,21 @@ const KEPT_HOURS = 48
  */
 export async function forgetErasedOrders(): Promise<void> {
   const recent = sql`now() - make_interval(hours => ${KEPT_HOURS}::int)`
-  const about = sql`m.recipient in (${orders.mobile}, ${orders.email}, lower(${orders.email}))
-    and concat_ws(' ', m.subject, m.body) ~ ('\\m(' || concat_ws('|', ${orders.number}, (select string_agg(r.number, '|') from returns r where r.order_id = ${orders.id})) || ')\\M')`
-  const left = sql`(exists (select 1 from outbox m where ${about}) or exists (select 1 from returns r where r.order_id = ${orders.id} and r.refund_account is not null))`
-  const settled = sql`not exists (select 1 from outbox m where m.created_at > ${recent} and ${about}) and not exists (select 1 from returns r where r.order_id = ${orders.id} and r.updated_at > ${recent})`
-  const erased = await db.select({ id: orders.id }).from(orders).where(and(isNotNull(orders.customerErasedAt), left, settled))
-  for (const { id } of erased) {
+  const about = sql`m.recipient in (o.mobile, o.email, lower(o.email))
+    and concat_ws(' ', m.subject, m.body) ~ ('\\m(' || concat_ws('|', o.number, (select string_agg(r.number, '|') from returns r where r.order_id = o.id)) || ')\\M')`
+  // The erased orders first, being few: asked of every order in one step, this is a slow question.
+  const toForget = (which: SQL) => sql`
+    with o as materialized (select id, number, mobile, email from orders where customer_erased_at is not null and ${which})
+    select o.id, o.number, o.mobile, o.email from o
+    where (exists (select 1 from outbox m where ${about}) or exists (select 1 from returns r where r.order_id = o.id and r.refund_account is not null))
+      and not exists (select 1 from outbox m where m.created_at > ${recent} and ${about})
+      and not exists (select 1 from returns r where r.order_id = o.id and r.updated_at > ${recent})`
+  const found = async (via: Pick<Tx, 'execute'>, which: SQL) => (await via.execute(toForget(which))) as unknown as { id: string; number: string; mobile: string; email: string }[]
+  for (const { id } of await found(db, sql`true`)) {
     await db.transaction(async (tx) => {
-      // Under the order's lock, as every step on it is: nothing opens it again meanwhile.
-      const [order] = await tx.select({ number: orders.number, mobile: orders.mobile, email: orders.email }).from(orders).where(and(eq(orders.id, id), settled)).for('update')
+      // Asked again under the order's lock, as every step on it is: nothing opens it, or writes about it, meanwhile.
+      await tx.select({ id: orders.id }).from(orders).where(eq(orders.id, id)).for('update')
+      const [order] = await found(tx, sql`id = ${id}`)
       const theirs = order && { orderIds: [id], contacts: [], shared: [order.mobile, order.email.toLowerCase()], references: [order.number, ...(await returnNumbers(tx, [id]))] }
       if (!theirs || (await stillNeeded(tx, theirs))) return
       await tx.delete(outbox).where(messagesOf(theirs))

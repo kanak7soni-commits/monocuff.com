@@ -573,20 +573,31 @@ itself, and is guarded:
 - **Customers** (`customers.ts`, `customers.view`): `listCustomers({ q, kind, orders, spent, last,
   newsletter, sort, page })` lists accounts and guests in one list: a guest is everyone who ordered
   signed out with one mobile number, and is addressed by its digits (`/admin/customers/919820041873`,
-  `guestRef`, src/lib/admin-customers.ts) until an account has that number. `exportCustomers` is the
+  `guestRef`, src/lib/admin-customers.ts) until an account has that number. An order number finds its
+  customer, placed signed in or not. `exportCustomers` is the
   same list as a download. `getCustomer(id)` gives contact details, consents with their dates, saved
   addresses, how they sign in, orders (those placed signed out with the same mobile number or
   confirmed email address apart), returns, notes, and what they spent and were refunded.
+- **Whose order, whose data** (src/server/customer-data.ts, used by the list, a customer's page, their data file,
+  erasing and the unused accounts, so that they agree). An order placed signed out is an account's
+  when it carries what signed the account in at the time (`guestOrdersOfAccounts`). `customerPerson`
+  gives a customer's orders and contacts: a number or address of theirs is their own when they sign in
+  with it, or when nobody else has it (`contacts`); of one that somebody else has too (`shared`) only
+  the messages and complaints that name one of their orders or returns are theirs. `users.former_contacts`
+  keeps the numbers and addresses an account had before, written wherever they change (`changedContacts`,
+  src/lib/former-contacts.ts).
 - **Changes to a customer** (`customer-changes.ts`, `customers.edit`): name, mobile and email. What a
   customer signs in with (`users.mobile`, or `users.email` once `email_verified_at` is set) can be
   changed but not removed, and belongs to one account; changing it signs them out everywhere, and the
   old and the new one are told. No cash on delivery (`cod_blocks`, by account and contact; src/server/cod-blocks.ts tells
   checkout), withdrawing a consent, notes (`orders.note`; shown on their orders too).
   `customerFile` is a copy of their data as one page. **Erasing** has one way, src/server/customer-data.ts:
-  `customerPerson` (everything that is theirs), `stillNeeded` (an order, return, refund or complaint
+  `customerPerson` (everything that is theirs), `stillNeeded` (an order, return, refund, parcel or complaint
   still open: nothing is erased yet), `eraseCustomer`. Orders, invoices and answered complaints stay.
+  An erased order can still be returned or refunded: what is written to the customer about it, and an account
+  saved for its refund, go 48 hours after nothing about it is open (`forgetErasedOrders`, with the scheduled job).
 - **Unused accounts** (src/server/unused-accounts.ts, run by `/api/cron/expire-orders`): accounts with
-  no sign-in, visit or order for the years in Settings, Policies are sent a notice, and erased by the
+  no sign-in, visit or order (placed signed in or not) for the years in Settings, Policies are sent a notice, and erased by the
   same steps 48 hours after `outbox.sent_at` of that notice. A notice never sent closes nothing. The
   Customers page says how many accounts are due.
 - **Sample data** (`sample-data.ts`, `settings.edit`): Settings, Store details offers to clear the

@@ -1,10 +1,14 @@
 import { execSync } from 'node:child_process'
 import { eq, inArray, sql } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { actor, contact, deliver, nextAwb, packAndShip, place, sent, variant } from './office-orders'
+import { actor, contact, deliver, nextAwb, orderOf, packAndShip, place, sent, variant } from './office-orders'
+import { guestRef } from '@/lib/admin-customers'
+import { eraseByStaff } from '@/server/admin/customer-changes'
+import { bookReturn, saveRefundAccount } from '@/server/admin/return-changes'
+import { markReceived, refundReturn } from '@/server/admin/returns'
 import { clearSampleData, sampleData } from '@/server/admin/sample-data'
 import { db } from '@/server/db/client'
-import { creditNotes, documentCounters, orders, outbox, products, returns, reviews, sessions, staffActions, users } from '@/server/db/schema'
+import { creditNotes, documentCounters, orderLines, orders, outbox, products, returnLines, returns, reviews, sessions, staffActions, users } from '@/server/db/schema'
 import { signInAs } from '@/server/session'
 import { closeUnusedAccounts, countUnusedAccounts } from '@/server/unused-accounts'
 import { asBrowser, newBrowser } from './setup'
@@ -136,5 +140,53 @@ describe('accounts not used for years', () => {
     expect(await exists(waiting.id)).toBe(false)
     expect((await db.select().from(orders).where(inArray(orders.id, [order.id])))[0]).toMatchObject({ userId: null, number: order.number })
     expect(await db.select().from(sessions).where(eq(sessions.userId, waiting.id))).toHaveLength(0)
+  })
+})
+
+describe('what is written about the order of an erased customer', () => {
+  it('goes 48 hours after nothing about it is open, and nothing else does', async () => {
+    const owner = await actor('owner')
+    const order = await place([{ id: oxford }])
+    await packAndShip(order.number, nextAwb())
+    await deliver(order.number)
+    expect(await eraseByStaff(owner, { customer: guestRef(order.mobile) })).toMatchObject({ ok: true })
+    // Somebody else gives the same email address for an order of their own.
+    const other = await place([{ id: oxford }])
+    await db.update(outbox).set({ recipient: order.email }).where(eq(outbox.recipient, other.email))
+    const written = async () => {
+      const rows = await db.select().from(outbox).where(inArray(outbox.recipient, [order.email, order.mobile]))
+      expect(rows.filter((m) => m.body.includes(other.number)).length).toBeGreaterThan(0)
+      return [...new Set(rows.filter((m) => !m.body.includes(other.number)).map((m) => m.template))].sort()
+    }
+    expect(await written()).toEqual(['account-closed'])
+
+    // Still within its return window, the order comes back.
+    const [line] = await db.select().from(orderLines).where(eq(orderLines.orderId, order.id))
+    const booked = await bookReturn(owner, { number: order.number, lines: [{ orderLineId: line!.id, quantity: 1, reason: 'Too big', outcome: 'refund' }], sentBy: 'customer' })
+    if (!booked.ok) throw new Error(booked.message)
+    const number = booked.returnNumber!
+    const retOf = async () => (await db.select().from(returns).where(eq(returns.number, number)))[0]!
+    expect(await saveRefundAccount(owner, { number, method: 'upi', upiId: 'meera@okicici' })).toMatchObject({ ok: true })
+    const twoDaysPass = async () => {
+      await db.update(outbox).set({ createdAt: sql`${outbox.createdAt} - interval '49 hours'` }).where(inArray(outbox.recipient, [order.email, order.mobile]))
+      await db.update(returns).set({ updatedAt: sql`${returns.updatedAt} - interval '49 hours'` }).where(eq(returns.number, number))
+      await closeUnusedAccounts()
+    }
+    await twoDaysPass()
+    expect(await written()).toEqual(['account-closed', 'return-scheduled'])
+
+    const ret = await retOf()
+    const [sentBack] = await db.select().from(returnLines).where(eq(returnLines.returnId, ret.id))
+    expect(await markReceived(owner, { number, lines: [{ id: sentBack!.id, restock: true }] })).toMatchObject({ ok: true })
+    expect(await refundReturn(owner, { number, amount: String(sentBack!.paid / 100), method: 'original' })).toMatchObject({ ok: true })
+    await closeUnusedAccounts()
+    expect(await written()).toEqual(['account-closed', 'return-received', 'return-refunded', 'return-scheduled'])
+    expect((await retOf()).refundAccount).toMatchObject({ upiId: 'meera@okicici' })
+
+    await twoDaysPass()
+    expect(await written()).toEqual(['account-closed'])
+    // The order, its return and refund stay, as the law asks.
+    expect(await retOf()).toMatchObject({ status: 'refunded', refundAccount: null })
+    expect(await orderOf(order.number)).toMatchObject({ email: order.email, mobile: order.mobile })
   })
 })
