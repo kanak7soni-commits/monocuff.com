@@ -18,7 +18,7 @@ export function AdminNavSkeleton({ count = 6 }: { count?: number }) {
         <ul className={styles.list}>{bars(count, styles.link!)}</ul>
       </div>
       <div className={styles.column}>
-        <ul className={styles.columnList}>{bars(count * 3, styles.link!)}</ul>
+        <ul className={styles.columnList}>{bars(count + 4, styles.link!)}</ul>
       </div>
     </div>
   )

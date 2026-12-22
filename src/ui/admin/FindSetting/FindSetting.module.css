@@ -1,0 +1,258 @@
+/* ───────── In the header: a field-like button from 1080 px, the icon alone below ───────── */
+
+.trigger {
+  display: flex;
+  flex: none;
+}
+
+.button {
+  display: grid;
+  place-items: center;
+  width: var(--target-min);
+  height: var(--target-min);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+}
+
+.button:hover {
+  color: var(--thread-text);
+}
+
+.buttonLabel,
+.closeLabel {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+@media (min-width: 1080px) {
+  .button {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 220px;
+    height: 38px;
+    padding: 0 12px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--ink-muted);
+    font-size: var(--fs-ui);
+    text-align: left;
+  }
+
+  .button:hover {
+    border-color: var(--ink);
+    color: var(--ink);
+  }
+
+  .buttonIcon {
+    width: 16px;
+    height: 16px;
+    color: var(--ink);
+  }
+
+  .buttonLabel {
+    position: static;
+    width: auto;
+    height: auto;
+    margin: 0;
+    overflow: visible;
+    clip: auto;
+  }
+}
+
+@media (min-width: 1080px) and (pointer: coarse) {
+  .button {
+    height: var(--target-min);
+  }
+}
+
+/* ───────── The search ───────── */
+
+.dialog {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+.dialog::backdrop {
+  background: transparent;
+}
+
+.dialog[open] {
+  display: block;
+  background: var(--scrim);
+}
+
+/* Phones: the whole screen, so the page never shows between the results and the keyboard. */
+.panel {
+  position: absolute;
+  inset: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--surface);
+  box-shadow: var(--shadow-overlay);
+}
+
+.bar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--s-2);
+  align-items: center;
+  padding: var(--s-3) var(--s-4);
+  border-bottom: 1px solid var(--hairline);
+}
+
+.form {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: var(--control-h);
+  padding: 0 14px;
+  border: 1px solid var(--ink);
+  background: var(--surface);
+}
+
+.form:focus-within {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.formIcon {
+  flex: none;
+}
+
+.input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--font-shop-stack);
+  font-size: var(--fs-body);
+  outline: none;
+  appearance: none;
+}
+
+.close {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s-2);
+  min-width: var(--target-min);
+  height: var(--target-min);
+  padding: 0 var(--s-3);
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--ink);
+  font-size: var(--fs-ui);
+}
+
+.close:hover {
+  border-color: var(--ink);
+}
+
+.body {
+  padding: var(--s-3) var(--s-4) var(--s-6);
+}
+
+.note {
+  margin: var(--s-2) 0 0;
+  color: var(--ink-muted);
+  font-size: var(--fs-ui);
+  overflow-wrap: anywhere;
+}
+
+.results {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.results > li + li {
+  border-top: 1px solid var(--hairline);
+}
+
+.result {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  min-height: 52px;
+  padding: var(--s-2) 0;
+  text-decoration: none;
+}
+
+.result:hover .name {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.name {
+  font-size: var(--fs-body);
+}
+
+.where {
+  color: var(--ink-muted);
+  font-size: var(--fs-small);
+}
+
+@media (min-width: 768px) {
+  .panel {
+    inset: 0 auto auto 50%;
+    width: 720px;
+    max-height: calc(100dvh - var(--s-8));
+    transform: translateX(-50%);
+  }
+
+  .bar {
+    padding: var(--s-4) var(--s-5);
+  }
+
+  .closeLabel {
+    position: static;
+    width: auto;
+    height: auto;
+    margin: 0;
+    overflow: visible;
+    clip: auto;
+  }
+
+  .body {
+    padding: var(--s-3) var(--s-5) var(--s-5);
+  }
+
+  .result {
+    flex-direction: row;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--s-5);
+    min-height: var(--target-min);
+    padding: 11px 0;
+  }
+
+  .where {
+    text-align: right;
+  }
+}

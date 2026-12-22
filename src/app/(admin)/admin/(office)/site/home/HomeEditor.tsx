@@ -294,7 +294,7 @@ export function HomeEditor(props: HomeEditorProps) {
           <fieldset disabled={Boolean(readOnly)} className={styles.fields}>
             <legend className="visually-hidden">Home page</legend>
 
-            <Part id={`${uid}hero`} title="Main photograph" hint="On tablets and computers, shown beside the headline in portrait (4 : 5). On phones, shown above the headline and nearly square. The photographer’s name always appears below the photograph.">
+            <Part id="home-photograph" title="Main photograph" hint="On tablets and computers, shown beside the headline in portrait (4 : 5). On phones, shown above the headline and nearly square. The photographer’s name always appears below the photograph.">
               <PhotoPicker
                 legend="Photograph on tablets and computers"
                 value={value.hero.src ? value.hero : null}
@@ -363,7 +363,7 @@ export function HomeEditor(props: HomeEditorProps) {
               {value.look.length > 1 ? <HomeWordField word="look" label="Link text under the photograph" hint="Opens the products in Shop the look. The number of items is added after it." tools={sectionTools} /> : null}
             </Part>
 
-            <Part id={`${uid}headline`} title="Headline and paragraph" hint="Shown beside the photograph on tablets and computers, and below it on phones.">
+            <Part id="home-headline" title="Headline and paragraph" hint="Shown beside the photograph on tablets and computers, and below it on phones.">
               <WordsField
                 id={`${uid}label`}
                 name="label"
@@ -409,7 +409,7 @@ export function HomeEditor(props: HomeEditorProps) {
               </OneSideDisclosure>
             </Part>
 
-            <Part id={`${uid}new-in`} title="New in">
+            <Part id="home-new-in" title="New in">
               <Switch
                 checked={newIn.shown}
                 onChange={(shown) => set({ newIn: { ...newIn, shown } })}
@@ -462,7 +462,7 @@ export function HomeEditor(props: HomeEditorProps) {
               ) : null}
             </Part>
 
-            <Part id={`${uid}sections`} title="Sections" hint="Everything below the headline and New in, in the order customers see it. Open a section to edit it.">
+            <Part id="home-sections" title="Sections" hint="Everything below the headline and New in, in the order customers see it. Open a section to edit it.">
               <SectionsList
                 sections={sections}
                 onChange={setSections}
@@ -475,7 +475,7 @@ export function HomeEditor(props: HomeEditorProps) {
               />
             </Part>
 
-            <Part id={`${uid}search`} title="Search engine listing">
+            <Part id="home-search" title="Search engine listing">
               <p className={styles.note}>
                 The home page’s title and description in search results and shared links are set in <EditorLink href="/admin/settings/store">Settings, Store details</EditorLink>.
               </p>
