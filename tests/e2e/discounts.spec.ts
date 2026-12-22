@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright'
-import { expect, test, type Browser, type Locator, type Page } from './base'
+import { expect, test, tick, type Browser, type Locator, type Page } from './base'
 import postgres from 'postgres'
 import { closeDb, expectNoOverflow, expectProfessionalCopy, restorePolicies, setPolicies } from './helpers'
 
@@ -205,11 +205,11 @@ test.describe('in the office', () => {
       async (form) => {
         await form.getByLabel('Code', { exact: true }).fill(code)
         await expect(form.getByText('Customers see this code only where you announce it.')).toBeVisible()
-        await form.getByRole('checkbox', { name: 'Show this code in the shop' }).check({ force: true })
+        await tick(form.getByRole('checkbox', { name: 'Show this code in the shop' }))
         await expect(form.getByText('Customers see this code only where you announce it.')).toHaveCount(0)
         await form.getByLabel('Percentage off').fill('25')
-        await form.getByRole('radio', { name: 'Specific categories' }).check({ force: true })
-        await form.getByRole('checkbox', { name: 'Linen shirts' }).check({ force: true })
+        await tick(form.getByRole('radio', { name: 'Specific categories' }))
+        await tick(form.getByRole('checkbox', { name: 'Linen shirts' }))
         // The items are called what is covered, until another word is typed.
         await expect(form.getByLabel(/^What the items are called/)).toHaveAttribute('placeholder', 'linen shirts')
         await expect(form.getByRole('region', { name: 'What customers see' })).toContainText(line)
@@ -229,7 +229,7 @@ test.describe('in the office', () => {
     await check(page)
 
     // Hidden again: customers can still enter it.
-    await main(manager).getByRole('checkbox', { name: 'Show this code in the shop' }).uncheck({ force: true })
+    await tick(main(manager).getByRole('checkbox', { name: 'Show this code in the shop' }), false)
     await saveChanges(manager)
     await page.goto('/products/the-linen-shirt')
     await expect(main(page).getByText('Any 2 shirts for ₹1,799', { exact: true })).toBeAttached()
@@ -249,12 +249,12 @@ test.describe('in the office', () => {
     await addDiscount(
       manager,
       async (form) => {
-        await form.getByRole('radio', { name: 'Automatic offer' }).check({ force: true })
+        await tick(form.getByRole('radio', { name: 'Automatic offer' }))
         await form.getByLabel('Type').selectOption('getfree')
         await form.getByLabel('Items to buy').fill('2')
         await form.getByLabel('Items free').fill('1')
-        await form.getByRole('radio', { name: 'Specific categories' }).check({ force: true })
-        await form.getByRole('checkbox', { name: 'Linen shirts' }).check({ force: true })
+        await tick(form.getByRole('radio', { name: 'Specific categories' }))
+        await tick(form.getByRole('checkbox', { name: 'Linen shirts' }))
         await expect(form.getByRole('region', { name: 'What customers see' })).toContainText('Buy 2 linen shirts, get 1 free')
       },
       'Buy 2 linen shirts, get 1 free',
@@ -278,7 +278,7 @@ test.describe('in the office', () => {
     await addDiscount(
       manager,
       async (form) => {
-        await form.getByRole('radio', { name: 'Automatic offer' }).check({ force: true })
+        await tick(form.getByRole('radio', { name: 'Automatic offer' }))
         await form.getByLabel('Type').selectOption('delivery')
         await form.getByLabel(/^Minimum order value/).fill('799')
         await expect(form.getByRole('region', { name: 'What customers see' })).toContainText('Free delivery on orders of ₹799 or more')
@@ -302,9 +302,9 @@ test.describe('in the office', () => {
     await addDiscount(
       manager,
       async (form) => {
-        await form.getByRole('radio', { name: 'Automatic offer' }).check({ force: true })
+        await tick(form.getByRole('radio', { name: 'Automatic offer' }))
         await form.getByLabel('Percentage off').fill('5')
-        await form.getByRole('checkbox', { name: 'Online payment only' }).check({ force: true })
+        await tick(form.getByRole('checkbox', { name: 'Online payment only' }))
         await expect(form.getByRole('region', { name: 'What customers see' })).toContainText('5% off your order when you pay online')
       },
       '5% off your order when you pay online',
@@ -320,7 +320,7 @@ test.describe('in the office', () => {
     // Without the discount, and with the cash on delivery fee.
     await expect(main(page).getByText(/^Please keep ₹1,248 ready for the courier\./)).toBeVisible()
     await check(page)
-    await main(page).getByRole('radio', { name: 'Net banking' }).check({ force: true })
+    await tick(main(page).getByRole('radio', { name: 'Net banking' }))
     await expect(left).toHaveCount(0)
     await expect(placeButton(page)).toHaveText('Pay ₹1,139')
     await removeDiscount(manager)

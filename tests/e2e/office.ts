@@ -1,4 +1,5 @@
 import { expect, type Browser, type Locator, type Page } from '@playwright/test'
+import { tick } from './base'
 import postgres from 'postgres'
 
 /*
@@ -118,7 +119,7 @@ export async function fillCheckout(page: Page, pin: string, place: RegExp) {
 
 /** Places the order open at checkout in cash, and gives its number. */
 export async function placeInCash(page: Page): Promise<string> {
-  await main(page).getByRole('radio', { name: 'Cash on delivery' }).check({ force: true })
+  await tick(main(page).getByRole('radio', { name: 'Cash on delivery' }))
   await page.getByRole('button', { name: 'Place order' }).click()
   await page.waitForURL(/\/order\/SF-\d+$/)
   await expect(page.getByRole('heading', { level: 1, name: 'Thank you, Meera' })).toBeVisible()

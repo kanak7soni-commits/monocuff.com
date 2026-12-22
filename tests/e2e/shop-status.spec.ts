@@ -1,4 +1,4 @@
-import { expect, test, type BrowserContext, type Page } from './base'
+import { expect, test, tick, type BrowserContext, type Page } from './base'
 import { addToBag, db, fillCheckout, main, openCheckout, openOffice, placeInCash, putBack, save, SHOPPER } from './office'
 import { forgetSignInCodeLimits, latestCode, latestMessage } from './helpers'
 
@@ -53,7 +53,7 @@ test.describe('Shop status', () => {
     await openCheckout(shopper)
 
     await openOffice(page, SCREENS['settings.status'])
-    await main(page).getByRole('radio', { name: 'Not taking orders' }).check({ force: true })
+    await tick(main(page).getByRole('radio', { name: 'Not taking orders' }))
     const message = page.getByLabel('Message', { exact: true })
     await expect(message).toHaveValue(/^We are not currently accepting new orders/)
     await message.fill('We are counting our stock and will take orders again on Monday.')
@@ -70,7 +70,7 @@ test.describe('Shop status', () => {
     await expect(shopper.getByRole('button', { name: /^(Pay ₹|Place order)/ })).toHaveCount(0)
 
     await openOffice(page, SCREENS['settings.status'])
-    await main(page).getByRole('radio', { name: 'Open' }).check({ force: true })
+    await tick(main(page).getByRole('radio', { name: 'Open' }))
     await save(page, 'Shop status')
     await openCheckout(shopper)
     await expect(shopper.getByRole('button', { name: /^(Pay ₹|Place order)/ })).toBeVisible()
@@ -78,7 +78,7 @@ test.describe('Shop status', () => {
 
   test('closed: every page answers with the message, orders can still be tracked and staff see the shop', async ({ page }) => {
     await openOffice(page, SCREENS['settings.status'])
-    await main(page).getByRole('radio', { name: 'Closed' }).check({ force: true })
+    await tick(main(page).getByRole('radio', { name: 'Closed' }))
     // A heading of the owner's above the standard message: the field asks whether the two still agree.
     const suits = page.getByText('This is the standard message. Please check that it suits your heading.')
     await expect(suits).toHaveCount(0)
@@ -116,7 +116,7 @@ test.describe('Shop status', () => {
 
   test('a planned closing: the shop stays open until then, and Overview says when it closes and opens', async ({ page }) => {
     await openOffice(page, SCREENS['settings.status'])
-    await main(page).getByRole('radio', { name: 'Closed' }).check({ force: true })
+    await tick(main(page).getByRole('radio', { name: 'Closed' }))
     // Days from now, in Indian time.
     const day = (days: number) => new Date(Date.now() + days * 86_400_000 + 330 * 60_000).toISOString().slice(0, 10)
     await main(page).getByLabel('From').fill(`${day(4)}T21:00`)
@@ -403,7 +403,7 @@ test('Overview: the items of an unpaid order are released, and the customer’s 
   await addToBag(shopper, 'the-oxford-shirt', 'M')
   await openCheckout(shopper)
   await fillCheckout(shopper, '400050', /Mumbai/)
-  await shopper.getByRole('radio', { name: 'UPI' }).check({ force: true })
+  await tick(shopper.getByRole('radio', { name: 'UPI' }))
   await main(shopper).getByLabel('UPI ID').fill('meera@okhdfcbank')
   await shopper.getByRole('button', { name: /^Pay ₹/ }).click()
   await shopper.waitForURL(/\/checkout\/pay\//)
@@ -455,7 +455,7 @@ test('an exchange suggests the next size: smaller when it was too big, larger wh
   const reason = form.getByRole('combobox', { name: 'Reason for return' })
   await expect(async () => {
     await reason.selectOption('Too big')
-    await form.getByRole('radio', { name: /^Exchange for another size/ }).check({ force: true })
+    await tick(form.getByRole('radio', { name: /^Exchange for another size/ }))
     await expect(form.getByLabel('New size')).toHaveValue('S', { timeout: 1000 })
   }).toPass({ timeout: 30_000 })
   await reason.selectOption('Too small')

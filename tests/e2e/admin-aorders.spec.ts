@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright'
-import { expect, test, type Browser, type Locator, type Page } from './base'
+import { expect, test, tick, type Browser, type Locator, type Page } from './base'
 import postgres from 'postgres'
 import { readFileSync } from 'node:fs'
 import { expectProfessionalCopy, forgetSignInCodeLimits, latestCode, latestMessage } from './helpers'
@@ -553,7 +553,7 @@ test.describe('more that staff do with orders', () => {
     await expect(main(arjun).getByText('Not yet paid to the shop by the courier.', { exact: false })).toBeVisible()
 
     await open(arjun, '/admin/orders/cash')
-    await main(arjun).getByRole('checkbox', { name: `Order ${order.number}` }).check({ force: true })
+    await tick(main(arjun).getByRole('checkbox', { name: `Order ${order.number}` }))
     const reference = `N${Date.now()}`
     await step(arjun, 'Record the courier’s payment', 'Record the payment from Delhivery', /^Record ₹/, (dialog) => dialog.getByLabel('Payment reference (UTR)').fill(reference))
     await expect(main(arjun).getByText(reference).first()).toBeVisible()
@@ -586,17 +586,17 @@ test.describe('more that staff do with orders', () => {
     const both = [await makeOrder(), await makeOrder({ cod: true })]
     const priya = await office(browser, 'owner', viewport)
     await open(priya, '/admin/orders')
-    const tick = async () => {
-      for (const order of both) await main(priya).getByRole('checkbox', { name: `Tick order ${order.number}` }).check({ force: true })
+    const tickBoth = async () => {
+      for (const order of both) await tick(main(priya).getByRole('checkbox', { name: `Tick order ${order.number}` }))
       await expect(main(priya).getByText('2 orders ticked')).toBeVisible()
     }
-    await tick()
+    await tickBoth()
     await check(priya)
     await noSidewaysScroll(priya)
     await main(priya).getByRole('button', { name: 'Mark as packed' }).click()
     await expect(priya.getByRole('status').filter({ hasText: '2 orders marked as packed.' })).toBeVisible()
 
-    await tick()
+    await tickBoth()
     const download = priya.waitForEvent('download')
     await main(priya).getByRole('link', { name: 'Download', exact: true }).click()
     const file = await download
@@ -617,7 +617,7 @@ test.describe('more that staff do with orders', () => {
     await noSidewaysScroll(priya)
 
     await open(priya, '/admin/orders')
-    await tick()
+    await tickBoth()
     await main(priya).getByRole('link', { name: 'GST invoices' }).click()
     await expect(priya.getByRole('heading', { level: 1, name: 'Tax invoice' })).toHaveCount(2)
     await expect(priya.getByText('Original for recipient')).toHaveCount(2)
@@ -625,7 +625,7 @@ test.describe('more that staff do with orders', () => {
     await noSidewaysScroll(priya)
 
     await open(priya, '/admin/orders')
-    await tick()
+    await tickBoth()
     await main(priya).getByRole('link', { name: 'Mark as dispatched' }).click()
     await expect(priya.getByRole('heading', { level: 1, name: 'Dispatch orders' })).toBeVisible()
     await check(priya)

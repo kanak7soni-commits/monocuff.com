@@ -1,4 +1,4 @@
-import { expect, test, type Page } from './base'
+import { expect, test, tick, type Page } from './base'
 import postgres from 'postgres'
 import { closeDb, forgetSignInCodeLimits, latestCode } from './helpers'
 
@@ -76,7 +76,7 @@ test('the account: a second return, an address added elsewhere, a saved message 
 
   // One shirt goes back; on the next visit the other can.
   await follow(page, `/account/orders/${person.order}/return`)
-  await main(page).getByRole('checkbox', { name: 'The Linen Shirt' }).check({ force: true })
+  await tick(main(page).getByRole('checkbox', { name: 'The Linen Shirt' }))
   await main(page).getByRole('combobox', { name: 'Reason for return' }).selectOption('Too big')
   await main(page).getByRole('button', { name: 'Request pickup' }).click()
   await expect(main(page).getByRole('status').filter({ hasText: 'Your pickup is booked' })).toBeVisible()
@@ -163,8 +163,8 @@ test('the office opens an empty form after something was added', async ({ page }
   await expect(field).toHaveValue('Half a name')
 
   await field.fill(name)
-  await main(page).getByRole('checkbox', { name: 'Show in the shop' }).uncheck({ force: true })
-  await main(page).getByRole('checkbox', { name: 'Add to the menu' }).uncheck({ force: true })
+  await tick(main(page).getByRole('checkbox', { name: 'Show in the shop' }), false)
+  await tick(main(page).getByRole('checkbox', { name: 'Add to the menu' }), false)
   await main(page).getByRole('button', { name: 'Add category' }).click()
   await page.waitForURL((url) => /\/admin\/categories\/\d+$/.test(url.pathname))
   await follow(page, '/admin/categories')

@@ -1,7 +1,7 @@
 import { mkdtemp, readdir, rm, rmdir, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { expect, test, type Browser, type Locator, type Page } from './base'
+import { expect, test, tick, type Browser, type Locator, type Page } from './base'
 import postgres from 'postgres'
 import { linkTo } from './office'
 import sharp from 'sharp'
@@ -261,7 +261,7 @@ test('a journal story: written with an uploaded photograph and a product, previe
     await page.getByRole('group', { name: 'Shop the story' }).getByRole('button', { name: 'Add products' }).click()
     const products = page.getByRole('dialog', { name: 'Add products' })
     await products.getByLabel('Search products').fill('Oxford Shirt')
-    await products.getByRole('checkbox', { name: /^The Oxford Shirt/ }).check({ force: true })
+    await tick(products.getByRole('checkbox', { name: /^The Oxford Shirt/ }))
     await products.getByRole('button', { name: 'Add 1 product' }).click()
     await expect(page.getByRole('dialog')).toHaveCount(0)
     await expect(page.getByRole('group', { name: 'Shop the story' }).getByRole('listitem').filter({ hasText: 'The Oxford Shirt' })).toHaveCount(1)

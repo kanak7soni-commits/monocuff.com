@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises'
-import { expect, test, type Browser, type Page } from './base'
+import { expect, test, tick, type Browser, type Page } from './base'
 import { db, main, openOffice, putBack, save, toast } from './office'
 import { closeDb, expectNoOverflow, expectProfessionalCopy, interactive, restorePolicies, setPolicies } from './helpers'
 
@@ -99,7 +99,7 @@ test('a collection picked by hand: named, filled in order, shown with its menu l
   await expect(drawer.getByRole('button', { name: 'Add products' })).toBeDisabled()
   for (const name of ['The Poplin Shirt', 'The Oxford Shirt']) {
     await drawer.getByLabel('Search products').fill(name)
-    await drawer.getByRole('checkbox', { name: new RegExp(`^${name}`) }).check({ force: true })
+    await tick(drawer.getByRole('checkbox', { name: new RegExp(`^${name}`) }))
   }
   await expect(drawer.getByText('You can add 198 more products.')).toBeVisible()
   await drawer.getByRole('button', { name: 'Add 2 products' }).click()
@@ -239,7 +239,7 @@ test('a collection’s opening order and the shop’s filters, published and res
   await page.getByRole('button', { name: 'Publish', exact: true }).click()
   await expect(toast(page, /published/i).first()).toBeVisible()
   await openOffice(page, '/admin/site/collections/shared')
-  await page.getByRole('checkbox', { name: /^Colour/ }).uncheck({ force: true })
+  await tick(page.getByRole('checkbox', { name: /^Colour/ }), false)
   await page.getByRole('button', { name: 'Publish', exact: true }).click()
   await expect(toast(page, /published/i).first()).toBeVisible()
 
@@ -428,7 +428,7 @@ test('one sale on two products ticked in the list, seen in the shop, and ended',
   const phone = testInfo.project.name === 'phone'
   const names = phone ? ['The Linen Shirt', 'The Cuban Collar Shirt'] : ['The Oxford Shirt', 'The Poplin Shirt']
   await openOffice(page, '/admin/products')
-  for (const name of names) await page.getByRole('checkbox', { name: `Choose ${name}` }).check({ force: true })
+  for (const name of names) await tick(page.getByRole('checkbox', { name: `Choose ${name}` }))
   const bar = page.getByRole('region', { name: 'Change the chosen products' })
   await expect(bar.getByText('2 products chosen')).toBeVisible()
   await expectNoOverflow(page, 'Products with two chosen')

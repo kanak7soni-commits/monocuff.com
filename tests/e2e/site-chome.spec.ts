@@ -1,4 +1,4 @@
-import { expect, test, type Browser, type Locator, type Page } from './base'
+import { expect, test, tick, type Browser, type Locator, type Page } from './base'
 import postgres from 'postgres'
 import { linkTo } from './office'
 
@@ -142,7 +142,7 @@ async function pickProduct(page: Page, picker: Locator, name: string) {
   await dialog.getByRole('searchbox', { name: 'Search products' }).fill(name)
   const several = await dialog.getByRole('button', { name: 'Add products' }).count()
   if (several) {
-    await dialog.getByRole('checkbox', { name: new RegExp(`^${name}`) }).first().check({ force: true })
+    await tick(dialog.getByRole('checkbox', { name: new RegExp(`^${name}`) }).first())
     await dialog.getByRole('button', { name: 'Add 1 product' }).click()
   } else await dialog.getByRole('listitem').getByRole('button', { name: new RegExp(`^${name}`) }).first().click()
   await expect(dialog).toBeHidden()

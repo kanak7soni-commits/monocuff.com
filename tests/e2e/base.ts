@@ -1,4 +1,4 @@
-import { test as playwright, type Page } from '@playwright/test'
+import { test as playwright, type Locator, type Page } from '@playwright/test'
 
 /*
  * What every spec imports in place of @playwright/test: the same tools, and visits that wait for the
@@ -14,6 +14,17 @@ export { expect, type APIRequestContext, type Browser, type BrowserContext, type
 async function formsReady(page: Page) {
   if (!/^\/admin(\/|$)/.test(new URL(page.url()).pathname)) return
   await page.waitForFunction(() => !document.querySelector('[inert]'))
+}
+
+/**
+ * Ticks a box or picks a radio, or clears a box (`on` false). Its label lies over the box, so that the whole row can
+ * be pressed; Playwright takes that for something in the way, and has to be told to press all the same (`force`).
+ * It then no longer sees a bar fixed to the foot of the screen either, which would take the press instead: the
+ * box is brought to the middle of the window first.
+ */
+export async function tick(box: Locator, on = true) {
+  await box.evaluate((element) => element.scrollIntoView({ block: 'center', behavior: 'instant' }))
+  await box.setChecked(on, { force: true })
 }
 
 export const test = playwright.extend<object, { visitsWait: void }>({

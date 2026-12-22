@@ -1,7 +1,7 @@
 import { mkdtemp, readdir, rm, rmdir, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { expect, test, type Browser, type Locator, type Page } from './base'
+import { expect, test, tick, type Browser, type Locator, type Page } from './base'
 import sharp from 'sharp'
 import { db, linkTo, openOffice, putBack, toast } from './office'
 
@@ -388,7 +388,7 @@ test('the menus as a draft: previewed in the shop’s own header, published, and
 test('the journal: hidden from the shop with every link to it, then shown again', async ({ page, browser }) => {
   test.slow()
   await openOffice(page, '/admin/site/journal/intro', 'manager')
-  await page.getByRole('checkbox', { name: 'Show the journal' }).uncheck({ force: true })
+  await tick(page.getByRole('checkbox', { name: 'Show the journal' }), false)
   await publish(page)
   const shop = await shopper(browser, page)
   expect((await shop.goto('/journal'))?.status()).toBe(404)
@@ -400,7 +400,7 @@ test('the journal: hidden from the shop with every link to it, then shown again'
   await expect(page.getByText('The journal is hidden from the shop.')).toBeVisible()
 
   await openOffice(page, '/admin/site/journal/intro', 'manager')
-  await page.getByRole('checkbox', { name: 'Show the journal' }).check({ force: true })
+  await tick(page.getByRole('checkbox', { name: 'Show the journal' }))
   await publish(page)
   expect((await shop.goto('/journal'))?.status()).toBe(200)
   await shop.goto('/')
@@ -552,11 +552,11 @@ test('the terms: published with Last updated set to today, and put back', async 
   const [terms] = await db<{ id: number; date: string }[]>`select id, published->>'updated' as date from content_pages where href = '/legal/terms'`
   await openOffice(page, `/admin/site/pages/${terms!.id}`, 'manager')
   const date = page.getByRole('textbox', { name: /^Last updated/ })
-  const tick = page.getByRole('checkbox', { name: 'Set Last updated to today' })
-  await expect(tick).toHaveCount(0)
+  const setToday = page.getByRole('checkbox', { name: 'Set Last updated to today' })
+  await expect(setToday).toHaveCount(0)
   await date.fill('2026-10-01')
   await page.getByRole('textbox', { name: /^Introduction/ }).fill('The terms of every order placed with us.')
-  await expect(tick).toBeChecked()
+  await expect(setToday).toBeChecked()
   await publish(page)
   await expect(date).not.toHaveValue('2026-10-01')
   const now = new Date()
@@ -568,7 +568,7 @@ test('the terms: published with Last updated set to today, and put back', async 
 
   // The original terms come back with their own date, unless the tick, offered for any date before today, sets it to today.
   await restoreStarting(page)
-  if (terms!.date < new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(now)) await tick.uncheck()
+  if (terms!.date < new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(now)) await tick(setToday, false)
   await publish(page)
   await expect(page.getByText('Unpublished changes', { exact: true })).toHaveCount(0)
   const [after] = await db<{ date: string }[]>`select published->>'updated' as date from content_pages where id = ${terms!.id}`

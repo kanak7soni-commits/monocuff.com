@@ -1,4 +1,4 @@
-import { expect, test, type Browser, type Page } from './base'
+import { expect, test, tick, type Browser, type Page } from './base'
 import { db, main, openOffice, toast } from './office'
 import { closeDb, expectNoOverflow, expectProfessionalCopy } from './helpers'
 
@@ -25,7 +25,7 @@ const visitor = (browser: Browser, page: Page) => browser.newPage({ viewport: pa
 /** Ticks the products in the list and chooses a change for them; those with a page of their own open it, the others ask in a dialog. */
 async function choose(page: Page, names: readonly string[], change: string, list = '/admin/products') {
   await openOffice(page, list)
-  for (const name of names) await page.getByRole('checkbox', { name: `Choose ${name}` }).check({ force: true })
+  for (const name of names) await tick(page.getByRole('checkbox', { name: `Choose ${name}` }))
   const bar = page.getByRole('region', { name: 'Change the chosen products' })
   await bar.getByLabel('Change to make').selectOption({ label: change })
   await bar.getByRole('button', { name: 'Continue' }).click()
@@ -42,8 +42,8 @@ test('two prices raised together by an amount, each checked before it is saved, 
   const change = async (direction: 'Raise the prices' | 'Lower the prices', becomes: Record<string, string>) => {
     await choose(page, names, 'Change price')
     await expect(page.getByRole('heading', { level: 1, name: 'Change price' })).toBeVisible()
-    await page.getByRole('radio', { name: direction }).check({ force: true })
-    await page.getByRole('radio', { name: /^An amount/ }).check({ force: true })
+    await tick(page.getByRole('radio', { name: direction }))
+    await tick(page.getByRole('radio', { name: /^An amount/ }))
     await page.getByRole('textbox', { name: 'Amount' }).fill('100')
     for (const [name, price] of Object.entries(becomes)) await expect(page.getByRole('row').filter({ hasText: name })).toContainText(price)
     await expect(page.getByRole('row').filter({ hasText: 'The Chambray Shirt' })).toContainText('Its sale price stays ₹899, was ₹1,049. The new price applies once the sale ends.')
@@ -71,7 +71,7 @@ test('two prices raised together by an amount, each checked before it is saved, 
 
 test('a price that would end below a running sale is refused by name, before and without saving', async ({ page }) => {
   await choose(page, ['The Chambray Shirt'], 'Change price')
-  await page.getByRole('radio', { name: 'Lower the prices' }).check({ force: true })
+  await tick(page.getByRole('radio', { name: 'Lower the prices' }))
   await page.getByRole('textbox', { name: 'Percentage' }).fill('20')
   await expect(page.getByRole('row').filter({ hasText: 'The Chambray Shirt' })).toContainText('Not changed. It is on sale at ₹899, and its price must stay higher than that.')
   await expect(page.getByRole('button', { name: 'Change price' })).toBeDisabled()

@@ -1,7 +1,7 @@
 import { readdir, rm, rmdir } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import AxeBuilder from '@axe-core/playwright'
-import { expect, test, type Page } from './base'
+import { expect, test, tick, type Page } from './base'
 import postgres from 'postgres'
 import sharp from 'sharp'
 
@@ -291,7 +291,7 @@ test.describe('what the product page says', () => {
       const picker = page.getByRole('dialog', { name: 'Add products' })
       for (const name of ['The Denim Shirt', 'The Linen Shirt']) {
         await picker.getByLabel('Search products').fill(name)
-        await picker.getByRole('checkbox', { name: new RegExp(`^${name}`) }).check({ force: true })
+        await tick(picker.getByRole('checkbox', { name: new RegExp(`^${name}`) }))
       }
       await axe(page)
       await picker.getByRole('button', { name: 'Add 2 products' }).click()
