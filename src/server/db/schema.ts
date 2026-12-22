@@ -22,6 +22,7 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core'
+import type { DiscountRule } from '@/lib/discounts'
 import type { GstRule } from '@/lib/gst'
 import type { PaymentMethod } from '@/lib/order-summary'
 import type { SizeSystem } from '@/lib/sizes'
@@ -345,6 +346,54 @@ export const addresses = pgTable('addresses', {
   createdAt: createdAt(),
 })
 
+/* ───────────────────────── Discounts ───────────────────────── */
+
+export const discountKindEnum = pgEnum('discount_kind', ['code', 'offer'])
+
+/**
+ * Discount codes and offers (STITCHFORD.md §6): their terms, as src/lib/discounts.ts reads them. The
+ * office's Discounts section writes them. How often one was used is never stored: it is counted from
+ * the orders placed with it, so an order that is cancelled, or never paid for, gives its use back.
+ */
+export const discounts = pgTable(
+  'discounts',
+  {
+    id: serial('id').primaryKey(),
+    kind: discountKindEnum('kind').notNull(),
+    /** What the customer enters, in capitals and figures; null for an offer, which applies by itself. */
+    code: text('code').unique(),
+    rule: jsonb('rule').$type<DiscountRule>().notNull(),
+    /** What its label calls the items it covers, a plural inside a sentence: "shirts", "linen shirts". */
+    goods: text('goods').notNull(),
+    minimumGoods: integer('minimum_goods').notNull().default(0),
+    firstOrderOnly: boolean('first_order_only').notNull().default(false),
+    /** The most orders that can use a code, in all and for one customer; null for no limit. */
+    totalLimit: integer('total_limit'),
+    customerLimit: integer('customer_limit'),
+    /** The categories it covers; empty: every category. */
+    categoryIds: integer('category_ids').array().notNull().default([]),
+    includesSale: boolean('includes_sale').notNull().default(false),
+    startsAt: timestamp('starts_at', { withTimezone: true }),
+    /** The moment it stops: midnight after its last day, for one that ends with a day. */
+    endsAt: timestamp('ends_at', { withTimezone: true }),
+    /** Off: paused in the office. */
+    active: boolean('active').notNull().default(true),
+    /** The version a form was opened at is checked on saving (no silent overwrite). */
+    version: integer('version').notNull().default(1),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    check('discounts_code_or_offer', sql`(${t.kind} = 'code') = (${t.code} is not null)`),
+    check('discounts_code_written', sql`${t.code} ~ '^[A-Z0-9]{3,20}$'`),
+    check('discounts_ends_after_start', sql`${t.startsAt} is null or ${t.endsAt} is null or ${t.endsAt} > ${t.startsAt}`),
+    check('discounts_minimum_not_negative', sql`${t.minimumGoods} >= 0`),
+    check('discounts_limits_positive', sql`(${t.totalLimit} is null or ${t.totalLimit} > 0) and (${t.customerLimit} is null or ${t.customerLimit} > 0)`),
+    // Who and how often are asked of a code only: an offer applies to every bag that meets its terms.
+    check('discounts_limits_on_codes', sql`${t.kind} = 'code' or (${t.totalLimit} is null and ${t.customerLimit} is null and not ${t.firstOrderOnly})`),
+  ],
+)
+
 /* ───────────────────────── Bag and wishlist ───────────────────────── */
 
 export const carts = pgTable('carts', {
@@ -355,6 +404,8 @@ export const carts = pgTable('carts', {
   userId: uuid('user_id')
     .unique()
     .references(() => users.id, { onDelete: 'cascade' }),
+  /** The discount code entered, in capitals. It is judged again whenever the bag is read. */
+  discountCode: text('discount_code'),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 })
@@ -494,7 +545,17 @@ export const orders = pgTable(
     feeGstRate: integer('fee_gst_rate').notNull(),
     deliveryFeeTax: integer('delivery_fee_tax').notNull(),
     codFeeTax: integer('cod_fee_tax').notNull().default(0),
+    /** The goods at their prices, before the discount. */
     subtotal: integer('subtotal').notNull(),
+    /**
+     * Taken off the goods by one code or offer (STITCHFORD.md §6), and shared between the lines
+     * (`order_lines.discount`). What it was called then stays with the order: `discount_code` for a
+     * code, and its terms in words ("Any 2 shirts for ₹1,799"). `discount_id` counts its uses.
+     */
+    discount: integer('discount').notNull().default(0),
+    discountId: integer('discount_id').references(() => discounts.id, { onDelete: 'set null' }),
+    discountCode: text('discount_code'),
+    discountLabel: text('discount_label'),
     taxTotal: integer('tax_total').notNull(),
     cgst: integer('cgst').notNull().default(0),
     sgst: integer('sgst').notNull().default(0),
@@ -527,6 +588,8 @@ export const orders = pgTable(
     index('orders_payment_status_created_idx').on(t.paymentStatus, t.createdAt),
     index('orders_email_idx').on(t.email),
     index('orders_mobile_idx').on(t.mobile),
+    index('orders_discount_idx').on(t.discountId).where(sql`${t.discountId} is not null`),
+    check('orders_discount_within_goods', sql`${t.discount} >= 0 and ${t.discount} <= ${t.subtotal}`),
   ],
 )
 
@@ -547,14 +610,23 @@ export const orderLines = pgTable(
     sizeLabel: text('size_label').notNull(),
     imageSrc: text('image_src').notNull(),
     imageAlt: text('image_alt').notNull(),
+    /** The price of one before any discount. */
     unitPrice: integer('unit_price').notNull(),
     quantity: integer('quantity').notNull(),
+    /**
+     * The whole line's share of the order's discount. The line's rate, taxable value and GST are
+     * worked out after it, and what each unit cost follows from it (`unitPrices`, src/lib/discounts.ts).
+     */
+    discount: integer('discount').notNull().default(0),
     gstRate: integer('gst_rate').notNull(),
     taxable: integer('taxable').notNull(),
     tax: integer('tax').notNull(),
     hsn: text('hsn').notNull(),
   },
-  (t) => [index('order_lines_order_idx').on(t.orderId)],
+  (t) => [
+    index('order_lines_order_idx').on(t.orderId),
+    check('order_lines_discount_within_line', sql`${t.discount} >= 0 and ${t.discount} <= ${t.unitPrice} * ${t.quantity}`),
+  ],
 )
 
 export const paymentAttemptStatusEnum = pgEnum('payment_attempt_status', [
@@ -665,6 +737,8 @@ export const returnLines = pgTable(
       .notNull()
       .references(() => orderLines.id, { onDelete: 'cascade' }),
     quantity: integer('quantity').notNull(),
+    /** What was paid for these units, after the order's discount: refunded unless they are exchanged. */
+    paid: integer('paid').notNull(),
     reason: text('reason').notNull(),
     comment: text('comment'),
     exchangeSize: text('exchange_size'),
@@ -774,7 +848,8 @@ export const staffSessions = pgTable(
 /**
  * What an audit entry is about. `document`, `page`, `story` and `media` are the site's words and
  * photographs (src/server/admin/site); `category`, `fabric` and `subscriber` are for the catalogue
- * lists and the newsletter (their entity ids: the category's id, the fabric's slug, the subscriber's id).
+ * lists and the newsletter (their entity ids: the category's id, the fabric's slug, the subscriber's id);
+ * `discount` for codes and offers (the discount's id).
  */
 export type AuditEntity =
   | 'order'
@@ -789,6 +864,7 @@ export type AuditEntity =
   | 'media'
   | 'category'
   | 'fabric'
+  | 'discount'
   | 'subscriber'
   /** The shop as a whole: which sides are open (entity id `settings.sides`, spec/SIDES.md §20.6). */
   | 'site'

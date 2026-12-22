@@ -124,6 +124,8 @@ async function mergeIntoUser(tx: Tx, sessionId: string, userId: string) {
             set: { quantity: sql`least(${cartLines.quantity} + excluded.quantity, 5)` },
           })
       }
+      // The code entered last is the one to keep, as the bag in this browser is.
+      if (anonCart.discountCode) await tx.update(carts).set({ discountCode: anonCart.discountCode }).where(eq(carts.id, userCart.id))
       await tx.delete(carts).where(eq(carts.id, anonCart.id))
     }
   }

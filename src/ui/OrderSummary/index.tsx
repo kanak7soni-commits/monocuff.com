@@ -33,6 +33,8 @@ export interface OrderSummaryProps<L extends SummaryLine = SummaryLine> {
   lines: L[]
   /** From totals() in src/lib/pricing: the single source of every figure shown. */
   totals: Totals
+  /** What the discount's row says ("Any 2 shirts for ₹1,799", "Code WELCOME10"); the row shows only when `totals` hold a discount. Default "Discount". */
+  discountLabel?: string | null
   /** "Delivery, arrives Thursday 29 October". Default "Delivery". */
   deliveryLabel?: string
   /**
@@ -46,6 +48,8 @@ export interface OrderSummaryProps<L extends SummaryLine = SummaryLine> {
    * goods are below the threshold, in a polite live region (the bag, its drawer and checkout).
    */
   freeDeliveryProgress?: boolean
+  /** What one or two more items would save ("Add 1 more to get any 2 shirts for ₹1,799."), in the same kind of live region; null or empty when nothing would. Leave out where the bag is not open to change. */
+  offerProgress?: string | null
   /** Under the totals, inside the panel. */
   footer?: ReactNode
   /** One more line under "Includes GST of ₹…", such as "Paid in full by UPI" on the confirmation. */
@@ -71,10 +75,9 @@ export function itemCountLabel(count: number): string {
 }
 
 /**
- * The order summary (internally "the docket"): item rows, a perforation, then Subtotal, Delivery
- * (Free, or its fee), the cash on delivery fee when there is one, the Total and "Includes GST of
- * ₹…" (the fees' GST included). Poplin,
- * no shadow and no order number. Safe in Server Components (no hooks); in a Client Component
+ * The order summary (internally "the docket"): item rows, a perforation, then Subtotal, the discount
+ * when there is one, Delivery (Free, or its fee), the cash on delivery fee when there is one, the
+ * Total and "Includes GST of ₹…" (the fees' GST included). Poplin, no shadow and no order number. Safe in Server Components (no hooks); in a Client Component
  * it can take `renderLine` for editable bag rows.
  */
 export function OrderSummary<L extends SummaryLine>({
@@ -82,10 +85,12 @@ export function OrderSummary<L extends SummaryLine>({
   headingLevel = 2,
   lines,
   totals,
+  discountLabel,
   deliveryLabel = 'Delivery',
   editable = false,
   renderLine,
   freeDeliveryProgress = false,
+  offerProgress,
   footer,
   note,
   id,
@@ -122,6 +127,16 @@ export function OrderSummary<L extends SummaryLine>({
             <Price amount={totals.subtotal} size="sm" className={styles.amount} />
           </dd>
         </div>
+        {totals.discount > 0 ? (
+          <div className={styles.row}>
+            <dt>
+              <Typeset text={discountLabel || 'Discount'} />
+            </dt>
+            <dd>
+              <Price amount={-totals.discount} size="sm" className={styles.amount} />
+            </dd>
+          </div>
+        ) : null}
         <div className={`${styles.row} ${styles.muted}`}>
           <dt>{deliveryLabel}</dt>
           <dd>
@@ -160,6 +175,11 @@ export function OrderSummary<L extends SummaryLine>({
           ) : null}
         </p>
       ) : null}
+      {offerProgress === undefined ? null : (
+        <p className={styles.progress} aria-live="polite" aria-atomic="true">
+          {offerProgress ? <Typeset text={offerProgress} /> : null}
+        </p>
+      )}
       <p className={styles.notes}>
         <span>
           Includes GST of <Price amount={wholeRupees(totals.tax)} size="sm" className={styles.inline} />

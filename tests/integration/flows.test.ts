@@ -134,17 +134,18 @@ describe('checkout and payment', () => {
   })
 
   it('applies the UPI and cash-on-delivery limits and validates the address', async () => {
-    // The limits are the store's settings (Settings, Policies): set low here, so two shirts go over both.
+    // The limits are the store's settings (Settings, Policies): set low here, so two shirts go over
+    // both. They are checked against what is paid: ₹1,799 for any 2 shirts (STITCHFORD.md §6).
     const [policies] = await db.select({ published: siteDocuments.published }).from(siteDocuments).where(eq(siteDocuments.key, 'settings.policies'))
-    const lowered = { ...(policies!.published as Record<string, unknown>), upiMaxPerTransaction: 2_000_00, codMaxOrder: 2_000_00 }
+    const lowered = { ...(policies!.published as Record<string, unknown>), upiMaxPerTransaction: 1_500_00, codMaxOrder: 1_500_00 }
     await db.update(siteDocuments).set({ published: lowered }).where(eq(siteDocuments.key, 'settings.policies'))
     try {
       const linen = await variantId('the-linen-shirt', 'S')
-      await addToBag(linen.id, 2) // ₹2,398
+      await addToBag(linen.id, 2) // ₹2,398, ₹1,799 with the offer
       const upi = await placeOrder(checkout({ method: 'upi', flow: 'qr' }))
-      expect(upi).toMatchObject({ ok: false, message: 'UPI is available on orders up to ₹2,000. Please choose another payment method.' })
+      expect(upi).toMatchObject({ ok: false, message: 'UPI is available on orders up to ₹1,500. Please choose another payment method.' })
       const cod = await placeOrder(checkout({ method: 'cod' }))
-      expect(cod).toMatchObject({ ok: false, message: 'Cash on delivery is not available on orders above ₹2,000. Please choose another payment method.' })
+      expect(cod).toMatchObject({ ok: false, message: 'Cash on delivery is not available on orders above ₹1,500. Please choose another payment method.' })
     } finally {
       await db.update(siteDocuments).set({ published: policies!.published }).where(eq(siteDocuments.key, 'settings.policies'))
     }

@@ -5,6 +5,7 @@ import { getProductSlugs } from './catalog'
 import { db } from './db/client'
 import { outbox } from './db/schema'
 import type { CancelReason } from '@/lib/admin-orders'
+import { labelInSentence } from '@/lib/discounts'
 import { amountInWords, type SellerSnapshot } from '@/lib/invoice'
 import { absoluteUrl } from '@/lib/metadata'
 import { formatINR, type Paise } from '@/lib/money'
@@ -79,8 +80,10 @@ export async function sendOrderConfirmation(input: {
   whatsapp: boolean
   name: string
   orderNumber: string
-  /** The order's total and the fees inside it, as stored when it was placed. */
+  /** The order's total, its discount and the fees inside it, as stored when it was placed. */
   total: Paise
+  /** The discount in words and what it took off: "Any 2 shirts for ₹1,799"; none for most orders. */
+  discount?: { label: string; amount: Paise } | null
   deliveryFee: Paise
   codFee: Paise
   arrives: string
@@ -93,7 +96,8 @@ export async function sendOrderConfirmation(input: {
   const fees = feesPhrase(input)
   const confirmed = `Your ${s.store.name} order ${input.orderNumber} is confirmed and will arrive on ${input.arrives}.`
   const total = input.cashOnDelivery ? `Please keep ${amount} ready in cash for the courier (${fees}).` : `The total is ${amount}, ${fees}.`
-  const text = `Thank you, ${first}. ${confirmed} ${total} We will send your tracking number as soon as ${s.delivery.carrier} collects your parcel.`
+  const saved = input.discount ? ` You saved ${formatINR(input.discount.amount)} with ${labelInSentence(input.discount.label)}.` : ''
+  const text = `Thank you, ${first}. ${confirmed} ${total}${saved} We will send your tracking number as soon as ${s.delivery.carrier} collects your parcel.`
   await queue('email', input.email, 'order-confirmed', emailOf(s, text, sizeHelp(s)), `Your order ${input.orderNumber} is confirmed`)
   await queue(input.whatsapp ? 'whatsapp' : 'sms', input.mobile, 'order-confirmed', text)
 }
@@ -190,7 +194,7 @@ function rowTax(row: InvoiceRow, interState: boolean): string {
 export function invoiceText(invoice: InvoiceForMessage): string {
   const rows = invoice.rows.map(
     (row) =>
-      `${row.description}${row.detail ? `, ${row.detail}` : ''}. ${row.codeKind} ${row.code}, quantity ${row.quantity}. Taxable value ${formatInvoiceAmount(row.taxable)}; ${rowTax(row, invoice.interState)}; total ${formatInvoiceAmount(row.total)}.`,
+      `${row.description}${row.detail ? `, ${row.detail}` : ''}. ${row.codeKind} ${row.code}, quantity ${row.quantity}.${row.discount ? ` Discount before GST ${formatInvoiceAmount(row.discount)}.` : ''} Taxable value ${formatInvoiceAmount(row.taxable)}; ${rowTax(row, invoice.interState)}; total ${formatInvoiceAmount(row.total)}.`,
   )
   const tax = invoice.interState
     ? `IGST ${formatInvoiceAmount(invoice.totals.igst)}`

@@ -47,6 +47,9 @@ const EXPECTED: Record<Permission, StaffRole[]> = {
   'orders.cancel': managers,
   'refunds.issue': managers,
   'returns.cancel': managers,
+  // Discount codes and offers (STITCHFORD.md §6): everyone sees them, managers and owners change them
+  'discounts.view': everyone,
+  'discounts.edit': managers,
   'products.edit': managers,
   'products.price': managers,
   'products.publish': managers,
@@ -78,7 +81,7 @@ describe('the permission table', () => {
   it('gives an assistant fulfilment and stock, never money, prices, products or staff', () => {
     const assistant = permissionsFor('assistant')
     expect(assistant).toEqual(expect.arrayContaining(['orders.fulfil', 'returns.process', 'stock.adjust', 'orders.note']))
-    for (const forbidden of ['orders.cancel', 'refunds.issue', 'products.price', 'products.publish', 'products.create', 'products.edit', 'staff.manage'] as const) {
+    for (const forbidden of ['orders.cancel', 'refunds.issue', 'products.price', 'products.publish', 'products.create', 'products.edit', 'discounts.edit', 'staff.manage'] as const) {
       expect(assistant).not.toContain(forbidden)
     }
   })
@@ -130,7 +133,7 @@ describe('the navigation', () => {
   it('lists the sections in order, in their groups, with Staff for owners only and Newsletter for managers and owners', () => {
     const shape = (role: StaffRole) => groupsFor(role).map((g) => `${g.label}: ${g.sections.map((s) => s.label).join(', ')}`)
     expect(shape('owner')).toEqual([
-      'Shop: Overview, Orders, Returns, Customers, Newsletter, Messages',
+      'Shop: Overview, Orders, Returns, Customers, Discounts, Newsletter, Messages',
       'Catalogue: Products, Stock, Categories, Fabrics, Size guide',
       'Site: Home page, Collections, Pages, Journal, Menus and footer, Announcement, Photographs',
       'Settings: Store details, Contact and legal, Policies, Delivery, Appearance, Staff',

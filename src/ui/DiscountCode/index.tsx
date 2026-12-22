@@ -1,0 +1,147 @@
+'use client'
+
+import { useEffect, useRef, useState, useTransition, type FormEvent } from 'react'
+import { enterCodeAction, removeCodeAction } from '@/app/actions/bag'
+import type { CodeOutcome } from '@/lib/discounts'
+import type { CartView } from '@/server/cart'
+import { Button } from '@/ui/Button'
+import { Field } from '@/ui/Field'
+import { Icon } from '@/ui/Icon'
+import { TextInput } from '@/ui/TextInput'
+import { Typeset } from '@/ui/Typeset'
+import styles from './DiscountCode.module.css'
+
+const FAILED = 'Something went wrong. Please try again.'
+
+/**
+ * The discount code in the bag, its drawer and checkout (STITCHFORD.md §6): "Add a discount code"
+ * opens a field; a code the bag holds is shown with what became of it ("Applied", or why it takes
+ * nothing off yet) and Remove. `onCart` takes the bag an action returns; where the page draws the bag
+ * itself (checkout), the action's refresh is enough. Focus follows what changed.
+ */
+export function DiscountCode({ id, code, onCart }: { id: string; code: CodeOutcome | null; onCart?: (cart: CartView) => void }) {
+  const [open, setOpen] = useState(false)
+  const [typed, setTyped] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const [pending, start] = useTransition()
+  const [focus, setFocus] = useState<'input' | 'code' | 'add' | null>(null)
+  const root = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!focus) return
+    const target = root.current?.querySelector<HTMLElement>(`[data-focus="${focus}"]`)
+    if (!target) return
+    target.focus()
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the focus asked for is given once
+    setFocus(null)
+  }, [focus, code, open])
+
+  function apply(event: FormEvent) {
+    event.preventDefault()
+    if (pending) return
+    setError(null)
+    start(async () => {
+      try {
+        const result = await enterCodeAction(typed)
+        if (!result.ok) {
+          setError(result.message)
+          setFocus('input')
+          return
+        }
+        setTyped('')
+        setOpen(false)
+        setFocus('code')
+        onCart?.(result.cart)
+      } catch {
+        setError(FAILED)
+      }
+    })
+  }
+
+  function remove() {
+    if (pending) return
+    setError(null)
+    start(async () => {
+      try {
+        const result = await removeCodeAction()
+        if (!result.ok) {
+          setError(result.message)
+          return
+        }
+        setFocus('add')
+        onCart?.(result.cart)
+      } catch {
+        setError(FAILED)
+      }
+    })
+  }
+
+  return (
+    <div ref={root} className={styles.discount} aria-busy={pending || undefined}>
+      {code ? (
+        <div className={styles.entered}>
+          <p tabIndex={-1} data-focus="code" className={styles.code}>
+            <Icon name={code.applied ? 'check-circle' : 'info'} size={16} strokeWidth={1.4} className={code.applied ? styles.applied : undefined} />
+            <span>
+              <span className={styles.name}>{code.code}</span>
+              {code.applied ? ' applied' : null}
+              {code.message ? (
+                <span className={styles.message}>
+                  <Typeset text={code.message} />
+                </span>
+              ) : null}
+            </span>
+          </p>
+          <button type="button" className={styles.textButton} aria-label={`Remove code ${code.code}`} aria-disabled={pending || undefined} onClick={remove}>
+            Remove
+          </button>
+        </div>
+      ) : open ? (
+        <form noValidate onSubmit={apply}>
+          <Field id={`${id}-code`} label="Discount code" error={error ?? undefined}>
+            {(control) => (
+              <span className={styles.row}>
+                <TextInput
+                  {...control}
+                  data-focus="input"
+                  value={typed}
+                  maxLength={40}
+                  autoComplete="off"
+                  autoCapitalize="characters"
+                  spellCheck={false}
+                  enterKeyHint="done"
+                  className={styles.input}
+                  onChange={(event) => {
+                    setTyped(event.target.value)
+                    setError(null)
+                  }}
+                />
+                <Button type="submit" variant="secondary" loading={pending} loadingLabel="Applying" className={styles.apply}>
+                  Apply
+                </Button>
+              </span>
+            )}
+          </Field>
+        </form>
+      ) : (
+        <button
+          type="button"
+          data-focus="add"
+          className={styles.textButton}
+          onClick={() => {
+            setOpen(true)
+            setFocus('input')
+          }}
+        >
+          Add a discount code
+        </button>
+      )}
+      {error && !(open && !code) ? (
+        <p role="alert" className={styles.error}>
+          <Icon name="alert" size={16} strokeWidth={1.4} />
+          {error}
+        </p>
+      ) : null}
+    </div>
+  )
+}

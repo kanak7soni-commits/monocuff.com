@@ -3,6 +3,7 @@ import 'server-only'
 import { and, eq, gt, inArray, ne, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { addDays, formatWeekdayDate, istNoon, istParts } from '@/lib/dates'
+import { paidForUnits, type DiscountedLine } from '@/lib/discounts'
 import { returnNumberFor } from '@/lib/ids'
 import { orderReturnDays } from '@/lib/invoice'
 import { RETURN_REASONS } from '@/lib/refunds'
@@ -42,12 +43,27 @@ export interface ReturnableLine {
   sizeLabel: string
   imageSrc: string
   imageAlt: string
-  unitPrice: number
+  /** What was paid for the whole line, after the order's discount. */
+  paid: number
   /** How many of this line can still be returned. */
   quantity: number
+  /** What is refunded for one of them, for two, and so on up to `quantity`: what was paid for those units. */
+  refunds: number[]
   /** Set when the line is already part of a return. */
   inReturn: { number: string; status: string } | null
 }
+
+/**
+ * What was paid for `count` more units of an order line, when `before` of them are already in live
+ * returns worth `paid`: every return of a line together refunds exactly what was paid for it,
+ * whatever order they come in and whichever are cancelled between.
+ */
+function refundFor(line: DiscountedLine, count: number, before: { quantity: number; paid: number }): number {
+  return Math.max(0, paidForUnits(line, before.quantity + count) - before.paid)
+}
+
+const inReturns = (rows: readonly { orderLineId: number; quantity: number; paid: number }[], orderLineId: number) =>
+  rows.filter((r) => r.orderLineId === orderLineId).reduce((t, r) => ({ quantity: t.quantity + r.quantity, paid: t.paid + r.paid }), { quantity: 0, paid: 0 })
 
 export async function getReturnable(orderNumber: string, now = new Date()) {
   const order = await getOrderForViewer(orderNumber)
@@ -61,6 +77,8 @@ export async function getReturnable(orderNumber: string, now = new Date()) {
   const lines: ReturnableLine[] = order.lines.map((l) => {
     const returned = existing.filter((r) => r.orderLineId === l.id)
     const ret = returned[0] ? live.find((r) => r.id === returned[0]!.returnId) : undefined
+    const before = inReturns(existing, l.id)
+    const quantity = l.quantity - before.quantity
     return {
       orderLineId: l.id,
       name: l.name,
@@ -70,8 +88,9 @@ export async function getReturnable(orderNumber: string, now = new Date()) {
       sizeLabel: l.sizeLabel,
       imageSrc: l.imageSrc,
       imageAlt: l.imageAlt,
-      unitPrice: l.unitPrice,
-      quantity: l.quantity - returned.reduce((n, r) => n + r.quantity, 0),
+      paid: l.unitPrice * l.quantity - l.discount,
+      quantity,
+      refunds: Array.from({ length: Math.max(0, quantity) }, (_, i) => refundFor(l, i + 1, before)),
       inReturn: ret ? { number: ret.number, status: ret.status } : null,
     }
   })
@@ -134,10 +153,6 @@ export async function requestReturn(raw: unknown, now = new Date()): Promise<Ret
       }
     }
   }
-  const refundAmount = input.lines
-    .filter((l) => l.resolution === 'refund')
-    .reduce((t, l) => t + info.lines.find((x) => x.orderLineId === l.orderLineId)!.unitPrice * l.quantity, 0)
-
   const number = await db.transaction(async (tx) => {
     // One return request for an order at a time. A second sent at the same moment (a double click,
     // another tab) waits here, then finds the items already in this one and is refused, so the
@@ -149,15 +164,19 @@ export async function requestReturn(raw: unknown, now = new Date()): Promise<Ret
       .where(and(eq(returns.orderId, info.order.id), ne(returns.status, 'cancelled')))
     const taken = live.length
       ? await tx
-          .select({ orderLineId: returnLines.orderLineId, quantity: returnLines.quantity })
+          .select({ orderLineId: returnLines.orderLineId, quantity: returnLines.quantity, paid: returnLines.paid })
           .from(returnLines)
           .where(inArray(returnLines.returnId, live.map((r) => r.id)))
       : []
+    // What was paid for each item sent back, after the order's discount: refunded unless it is exchanged.
+    const paid = new Map<number, number>()
     for (const line of input.lines) {
       const bought = info.order.lines.find((l) => l.id === line.orderLineId)
-      const already = taken.filter((t) => t.orderLineId === line.orderLineId).reduce((n, t) => n + t.quantity, 0)
-      if (!bought || line.quantity > bought.quantity - already) return null
+      const before = inReturns(taken, line.orderLineId)
+      if (!bought || line.quantity > bought.quantity - before.quantity) return null
+      paid.set(line.orderLineId, refundFor(bought, line.quantity, before))
     }
+    const refundAmount = input.lines.reduce((t, l) => (l.resolution === 'refund' ? t + paid.get(l.orderLineId)! : t), 0)
 
     const [{ n }] = (await tx.execute(sql`select nextval('return_number_seq')::int as n`)) as unknown as [{ n: number }]
     const returnNumber = returnNumberFor(n)
@@ -179,6 +198,7 @@ export async function requestReturn(raw: unknown, now = new Date()): Promise<Ret
         returnId: ret!.id,
         orderLineId: l.orderLineId,
         quantity: l.quantity,
+        paid: paid.get(l.orderLineId)!,
         reason: l.reason,
         comment: l.comment || null,
         exchangeSize: l.resolution === 'exchange' ? l.exchangeSize : null,

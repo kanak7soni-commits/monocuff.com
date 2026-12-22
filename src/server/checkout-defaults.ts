@@ -163,6 +163,7 @@ export async function getDeliveryTotals(cart: Pick<CartView, 'lines'>, rules: Sh
     unitPrice: l.unitPrice,
     quantity: l.quantity,
     gstRule: ruleById.get(l.productId) ?? ({ kind: 'apparel' } as const),
+    discount: l.discount,
   }))
   const both = (delivery: 'standard' | 'express'): PaymentTotals => ({
     online: totals(priced, rules, { delivery }),

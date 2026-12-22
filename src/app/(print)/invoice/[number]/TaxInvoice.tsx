@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { formatFullDate } from '@/lib/dates'
 import { amountInWords, invoiceNumber, isInterState, orderSeller } from '@/lib/invoice'
-import { paymentMethodName } from '@/lib/order-summary'
+import { orderDiscountLabel, paymentMethodName } from '@/lib/order-summary'
 import { stateByCode } from '@/lib/states'
 import { formatInvoiceAmount, halfRate, invoiceRows, orderFees } from '@/lib/tax-invoice'
 import { formatMobile } from '@/server/auth'
@@ -9,6 +9,7 @@ import type { AddressSnapshot } from '@/server/db/schema'
 import type { OrderView } from '@/server/orders'
 import { getSettings } from '@/server/site'
 import { Selvedge } from '@/ui/Selvedge'
+import { Typeset } from '@/ui/Typeset'
 import { Wordmark } from '@/ui/Wordmark'
 import { PrintButton } from './PrintButton'
 import styles from './invoice.module.css'
@@ -65,9 +66,11 @@ export type InvoiceOrder = Pick<
   | 'sgst'
   | 'igst'
   | 'total'
+  | 'discountCode'
+  | 'discountLabel'
   | 'seller'
 > & {
-  lines: readonly Pick<OrderView['lines'][number], 'name' | 'fabricLine' | 'colourName' | 'sizeLabel' | 'hsn' | 'quantity' | 'unitPrice' | 'taxable' | 'tax' | 'gstRate'>[]
+  lines: readonly Pick<OrderView['lines'][number], 'name' | 'fabricLine' | 'colourName' | 'sizeLabel' | 'hsn' | 'quantity' | 'unitPrice' | 'discount' | 'taxable' | 'tax' | 'gstRate'>[]
   payments: readonly Pick<OrderView['payments'][number], 'status' | 'providerRef'>[]
 }
 
@@ -98,6 +101,7 @@ export async function TaxInvoice({ order, back }: { order: InvoiceOrder; back: s
       hsn: l.hsn,
       quantity: l.quantity,
       unitPrice: l.unitPrice,
+      discount: l.discount,
       taxable: l.taxable,
       tax: l.tax,
       gstRate: l.gstRate,
@@ -106,6 +110,7 @@ export async function TaxInvoice({ order, back }: { order: InvoiceOrder; back: s
     interState,
     cgst: order.cgst,
   })
+  const discount = orderDiscountLabel(order)
   const money = (amount: number) => <span className="price">{formatInvoiceAmount(amount)}</span>
 
   return (
@@ -200,6 +205,7 @@ export async function TaxInvoice({ order, back }: { order: InvoiceOrder; back: s
                 </th>
                 <th scope="col">Qty</th>
                 <th scope="col">Unit value</th>
+                {discount ? <th scope="col">Discount</th> : null}
                 <th scope="col">Taxable value</th>
                 {interState ? (
                   <th scope="col">IGST</th>
@@ -222,6 +228,7 @@ export async function TaxInvoice({ order, back }: { order: InvoiceOrder; back: s
                   <td className={`${styles.left} num`}>{row.code}</td>
                   <td className="num">{row.quantity}</td>
                   <td>{money(row.unitTaxable)}</td>
+                  {discount ? <td>{money(row.discount)}</td> : null}
                   <td>{money(row.taxable)}</td>
                   {interState ? (
                     <td>
@@ -259,6 +266,11 @@ export async function TaxInvoice({ order, back }: { order: InvoiceOrder; back: s
                 : `Paid by ${paymentMethodName(order.paymentMethod)} on ${formatFullDate(placed)}${paid?.providerRef ? `, payment reference ${paid.providerRef}` : ''}.`}{' '}
               Prices include GST.
             </p>
+            {discount ? (
+              <p className={styles.small}>
+                Discount: <Typeset text={discount} />. The discount column is before GST.
+              </p>
+            ) : null}
           </div>
           <dl className={styles.totals}>
             <div>

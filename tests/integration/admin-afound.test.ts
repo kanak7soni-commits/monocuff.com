@@ -596,7 +596,7 @@ describe('the stock ledger', () => {
       .insert(returns)
       .values({ number: 'RT-9001', orderId: order!.id, status: 'picked_up', resolution: 'refund', refundAmount: bought!.unitPrice, pickupAddress: order!.shippingAddress })
       .returning()
-    const [line] = await db.insert(returnLines).values({ returnId: ret!.id, orderLineId: bought!.id, quantity: 1, reason: 'Too big' }).returning()
+    const [line] = await db.insert(returnLines).values({ returnId: ret!.id, orderLineId: bought!.id, quantity: 1, paid: bought!.unitPrice, reason: 'Too big' }).returning()
     const neha = await staffId(NEHA)
     const stockBefore = await stockOf(size.id)
     const restocked = await db.transaction((tx) => restockReturned(tx, ret!.id, [{ returnLineId: line!.id, note: 'As new, tags on' }], neha))

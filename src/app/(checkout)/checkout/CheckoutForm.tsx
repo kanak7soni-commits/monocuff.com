@@ -16,6 +16,7 @@ import { notIncludedNote, unavailableRefusal } from '@/lib/no-longer-available'
 import { totalChangedRefusal } from '@/lib/checkout-changes'
 import { Button } from '@/ui/Button'
 import { Checkbox } from '@/ui/Checkbox'
+import { DiscountCode } from '@/ui/DiscountCode'
 import { Field } from '@/ui/Field'
 import { Icon } from '@/ui/Icon'
 import { Notice } from '@/ui/Notice'
@@ -25,6 +26,7 @@ import { PIN_STORAGE_KEY, readRememberedPin } from '@/ui/PinCheck'
 import { RadioCard, RadioCardGroup } from '@/ui/RadioCard'
 import { SignInLink } from '@/ui/SignInDrawer/SignInLink'
 import { TextInput } from '@/ui/TextInput'
+import { Typeset } from '@/ui/Typeset'
 import { AddressFields, EMPTY_ADDRESS, PIN_FORMAT_ERROR, usePinLookup, type AddressValue } from './AddressFields'
 import { markOrderPlaced } from './EmptyBag'
 import {
@@ -160,6 +162,8 @@ export function CheckoutForm({
     unavailable?: { names: string[]; total: number | null }
     /** The total changed since the page was drawn (a fee or price changed in the office): the total now. */
     totalNow?: number
+    /** Why the discount code no longer counts, said before the new total. */
+    reason?: string
   } | null>(null)
   const [focusTarget, setFocusTarget] = useState<{ id: string } | null>(null)
   const [summaryOpen, setSummaryOpen] = useState(false)
@@ -321,7 +325,7 @@ export function CheckoutForm({
         } else if (result.changed && !result.changed.lines) {
           // Nothing was reserved or charged; the page shows the new total on Pay (the action refreshed it).
           setErrors({})
-          setFormError({ message: result.message, fields: [], toBag: false, totalNow: result.changed.total })
+          setFormError({ message: result.message, fields: [], toBag: false, totalNow: result.changed.total, reason: result.changed.reason })
           setFocusTarget({ id: 'co-form-error' })
         } else {
           setErrors({})
@@ -350,7 +354,16 @@ export function CheckoutForm({
     )
 
   const summary = (id: string) => (
-    <OrderSummary id={id} lines={cart.lines} totals={totals} deliveryLabel={deliveryLabel} freeDeliveryProgress />
+    <OrderSummary
+      id={id}
+      lines={cart.lines}
+      totals={totals}
+      discountLabel={cart.discount?.label}
+      deliveryLabel={deliveryLabel}
+      freeDeliveryProgress
+      offerProgress={cart.nextOffer}
+      footer={<DiscountCode id={id} code={cart.code} />}
+    />
   )
 
   // Pieces in the bag whose side is turned off are left out of the order and the summary; a quiet note
@@ -636,7 +649,7 @@ export function CheckoutForm({
                     ) : formError.unavailable ? (
                       <UnavailableRefusal names={formError.unavailable.names} total={formError.unavailable.total} />
                     ) : formError.totalNow !== undefined ? (
-                      <TotalChangedRefusal total={formError.totalNow} />
+                      <TotalChangedRefusal total={formError.totalNow} reason={formError.reason} />
                     ) : (
                       <>
                         {formError.message}
@@ -706,11 +719,16 @@ function UnavailableRefusal({ names, total }: { names: string[]; total: number |
   )
 }
 
-/** "Your total is now ₹20,000. You have not been charged. Please review your order and place it again." */
-function TotalChangedRefusal({ total }: { total: number }) {
+/** "This code is for a first order only. Your total is now ₹20,000. You have not been charged. Please review your order and place it again." */
+function TotalChangedRefusal({ total, reason }: { total: number; reason?: string }) {
   const words = totalChangedRefusal(total)
   return (
     <>
+      {reason ? (
+        <>
+          <Typeset text={reason} />{' '}
+        </>
+      ) : null}
       {words.lead}
       <Price amount={words.total} />
       {words.tail}

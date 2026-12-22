@@ -6,12 +6,11 @@ import { z } from 'zod'
 import { sameLineSet, totalChangedRefusal } from '@/lib/checkout-changes'
 import { deliveryOptions, expressOffered } from '@/lib/delivery'
 import { formatWeekdayDate } from '@/lib/dates'
-import { inclusiveBreakdown } from '@/lib/gst'
 import { orderNumberFor } from '@/lib/ids'
 import { sellerSnapshot } from '@/lib/invoice'
 import { formatINR } from '@/lib/money'
 import { REPLACED_BY_NEW_ORDER } from '@/lib/order-summary'
-import { totals } from '@/lib/pricing'
+import { priceLine, totals } from '@/lib/pricing'
 import { shopRules, type ShopRules } from '@/lib/shop-rules'
 import { sizeLabel } from '@/lib/sizes'
 import { stateByCode } from '@/lib/states'
@@ -19,7 +18,7 @@ import { unavailableRefusal } from '@/lib/no-longer-available'
 import { sellableSides } from '@/lib/sides'
 import { inSentence } from '@/ui/ShopTheLook/words'
 import { formatMobile, normaliseMobile } from './auth'
-import { emptyCart, getCart, type CartView } from './cart'
+import { dropCode, emptyCart, getCart, type CartView } from './cart'
 import { db, type Tx } from './db/client'
 import {
   addresses,
@@ -37,6 +36,7 @@ import {
   type AddressSnapshot,
   type PaymentEvent,
 } from './db/schema'
+import { codeRefusedNow, discountFor, type DiscountCustomer } from './discounts'
 import { isTestPayments } from './env'
 import { sendOrderConfirmation } from './messages'
 import { categoryShown } from './off-shop'
@@ -61,6 +61,9 @@ class BecameUnavailable extends Error {
     super('An item is no longer available')
   }
 }
+
+/** Raised inside the order transaction when the discount code can no longer be used: its last use went to another order, say. */
+class CodeRefused extends Error {}
 
 /** Another request changed the bag (or placed the order) while this one waited for it. */
 const BAG_CHANGED = 'Your bag has changed. Please review it and place your order again.'
@@ -174,14 +177,20 @@ export type PlaceOrderResult =
       unavailable?: { names: string[]; total: number | null }
       /**
        * The bag's lines (`lines: true`) or the total changed since checkout was shown: `total` is the
-       * total now. Nothing was reserved or charged.
+       * total now, and `reason` why, when a discount code is no longer used. Nothing was reserved or
+       * charged.
        */
-      changed?: { total: number; lines?: true }
+      changed?: { total: number; lines?: true; reason?: string }
     }
 
 /** The refusal when pieces shown at checkout are no longer available. */
 function unavailableResult(names: string[], total: number | null): PlaceOrderResult {
   return { ok: false, message: unavailableRefusal(names, total).text, unavailable: { names, total } }
+}
+
+/** The refusal when the discount code shown at checkout cannot be used after all, with the total without it. */
+function codeRefusedResult(reason: string, total: number): PlaceOrderResult {
+  return { ok: false, message: `${reason} ${totalChangedRefusal(total).text}`, changed: { total, reason } }
 }
 
 function snapshot(a: z.infer<typeof addressSchema>, mobile: string): AddressSnapshot {
@@ -254,11 +263,24 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
   const options = deliveryOptions(pinInfo.pin, pinInfo.state.code, now, rules)
   const chosen = options.find((o) => o.method === input.deliveryMethod) ?? options[0]!
   const productRows = await db
-    .select({ id: products.id, gstRule: products.gstRule, hsn: products.hsn, sizeSystem: products.sizeSystem })
+    .select({ id: products.id, gstRule: products.gstRule, hsn: products.hsn, sizeSystem: products.sizeSystem, categoryId: products.categoryId, priorPrice: products.priorPrice })
     .from(products)
     .where(inArray(products.id, cart.lines.map((l) => l.productId)))
   const productById = new Map(productRows.map((p) => [p.id, p]))
-  const pricedInput = cart.lines.map((l) => ({ unitPrice: l.unitPrice, quantity: l.quantity, gstRule: productById.get(l.productId)!.gstRule }))
+  // The discount is judged again now that the mobile number is known: a code for a first order, or
+  // for one use, may not be for this customer.
+  const customer: DiscountCustomer = { ...viewer, mobile }
+  const discountLines = cart.lines.map((l) => {
+    const p = productById.get(l.productId)!
+    return { key: l.id, unitPrice: l.unitPrice, quantity: l.quantity, categoryId: p.categoryId, onSale: p.priorPrice !== null }
+  })
+  const { applied: discount, code } = await discountFor(discountLines, cart.code?.code ?? null, customer, now)
+  const pricedInput = cart.lines.map((l) => ({
+    unitPrice: l.unitPrice,
+    quantity: l.quantity,
+    gstRule: productById.get(l.productId)!.gstRule,
+    discount: discount?.byLine.get(l.id) ?? 0,
+  }))
   // The fees and their GST are fixed here, with the order (STITCHFORD.md §5): cash on delivery adds its fee.
   const t = totals(pricedInput, rules, { delivery: chosen.method, payment: input.payment.method, placeOfSupplyStateCode: pinInfo.state.code })
 
@@ -272,10 +294,16 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
     // The bag changed in another tab (a size swapped at the same price, a quantity), or a piece is
     // back on sale: the page is drawn again with the bag as it is.
     if (!sameLineSet(input.expected.lines, cart.lines)) return { ok: false, message: BAG_CHANGED, changed: { total: t.total, lines: true } }
-    // What the shopper agreed to is what is charged: a fee or price changed in the office while
-    // checkout was open is shown before anything is reserved or charged.
-    if (input.expected.total !== t.total) return { ok: false, message: totalChangedRefusal(t.total).text, changed: { total: t.total } }
   }
+  // A code the bag applied that is not for this customer leaves the bag, with the reason and the
+  // new total: nobody pays more than they were shown.
+  if (cart.code?.applied && code?.refused) {
+    await dropCode(cart.id)
+    return codeRefusedResult(code.message ?? '', t.total)
+  }
+  // What the shopper agreed to is what is charged: a fee or price changed in the office while
+  // checkout was open is shown before anything is reserved or charged.
+  if (input.expected && input.expected.total !== t.total) return { ok: false, message: totalChangedRefusal(t.total).text, changed: { total: t.total } }
 
   const choice = input.payment
   if (choice.method === 'upi' && !t.upiAvailable) {
@@ -316,6 +344,12 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
     // open when the shopper went back to choose another payment method, say), so the same items are
     // never held, or paid for, twice.
     await releaseUnpaidOrdersOf(viewer, tx)
+
+    // The code's row stays locked until this order is written, so its last use is taken once.
+    if (discount?.code) {
+      const refused = await codeRefusedNow(tx, discount.code, customer, discountLines, now)
+      if (refused) throw new CodeRefused(refused)
+    }
 
     // A piece taken out of the shop in the office (archived, or back to draft) after it went in the
     // bag is no longer for sale: the confirmation says it "leaves the shop at once". A piece whose
@@ -373,6 +407,10 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
         deliveryFeeTax: t.deliveryFeeTax,
         codFeeTax: t.codFeeTax,
         subtotal: t.subtotal,
+        discount: t.discount,
+        discountId: discount?.id ?? null,
+        discountCode: discount?.code ?? null,
+        discountLabel: discount?.label ?? null,
         taxTotal: t.tax,
         cgst: t.split!.cgst,
         sgst: t.split!.sgst,
@@ -392,9 +430,9 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
       .returning()
     if (!order) throw new Error('Order insert failed')
     await tx.insert(orderLines).values(
-      cart.lines.map((l) => {
+      cart.lines.map((l, index) => {
         const p = productById.get(l.productId)!
-        const b = inclusiveBreakdown(p.gstRule, l.unitPrice, l.quantity)
+        const priced = priceLine(pricedInput[index]!)
         return {
           orderId: order.id,
           variantId: l.variantId,
@@ -409,9 +447,10 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
           imageAlt: l.image.alt,
           unitPrice: l.unitPrice,
           quantity: l.quantity,
-          gstRate: b.ratePercent,
-          taxable: b.taxable,
-          tax: b.tax,
+          discount: priced.discount,
+          gstRate: priced.gstRate,
+          taxable: priced.taxable,
+          tax: priced.tax,
           hsn: p.hsn,
         }
       }),
@@ -469,26 +508,35 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
   }).catch((error: unknown) => {
     if (error instanceof StockShortage) return { ok: false as const, message: error.message }
     if (error instanceof BecameUnavailable) return { ok: false as const, message: '', becameUnavailable: error.variantIds as number[] | undefined }
+    if (error instanceof CodeRefused) return { ok: false as const, message: error.message, codeRefused: true }
     throw error
   })
+  /** The total of the bag as it is after one of the refusals below, delivered and paid for as asked. */
+  const totalNow = async (bag: CartView): Promise<number> => {
+    const rows = await db.select({ id: products.id, gstRule: products.gstRule }).from(products).where(inArray(products.id, bag.lines.map((l) => l.productId)))
+    const rule = new Map(rows.map((r) => [r.id, r.gstRule]))
+    return totals(
+      bag.lines.flatMap((l) => {
+        const gstRule = rule.get(l.productId)
+        return gstRule ? [{ unitPrice: l.unitPrice, quantity: l.quantity, gstRule, discount: l.discount }] : []
+      }),
+      rules,
+      { delivery: chosen.method, payment: choice.method, placeOfSupplyStateCode: pinInfo.state.code },
+    ).total
+  }
   if (!result.ok) {
+    if ('codeRefused' in result && result.codeRefused) {
+      await dropCode(cart.id)
+      const total = await totalNow(await getCart())
+      return codeRefusedResult(result.message, total)
+    }
     if ('becameUnavailable' in result && result.becameUnavailable) {
       // The rare race between the check above and the transaction: the bag as it is now.
       const gone = result.becameUnavailable
       const now = await getCart()
       const names = cart.lines.filter((l) => gone.includes(l.variantId)).map((l) => l.name)
       if (!now.lines.length) return unavailableResult([], null)
-      const rows = await db.select({ id: products.id, gstRule: products.gstRule }).from(products).where(inArray(products.id, now.lines.map((l) => l.productId)))
-      const rule = new Map(rows.map((r) => [r.id, r.gstRule]))
-      const repriced = totals(
-        now.lines.flatMap((l) => {
-          const gstRule = rule.get(l.productId)
-          return gstRule ? [{ unitPrice: l.unitPrice, quantity: l.quantity, gstRule }] : []
-        }),
-        rules,
-        { delivery: chosen.method, payment: choice.method, placeOfSupplyStateCode: pinInfo.state.code },
-      )
-      return unavailableResult(names, repriced.total)
+      return unavailableResult(names, await totalNow(now))
     }
     return result
   }
@@ -503,6 +551,7 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
       name: input.address.fullName,
       orderNumber: result.order.number,
       total: t.total,
+      discount: discount ? { label: discount.label, amount: discount.amount } : null,
       deliveryFee: t.deliveryFee,
       codFee: t.codFee,
       arrives: formatWeekdayDate(chosen.arrives),
@@ -616,6 +665,7 @@ export async function applyPaymentOutcome(paymentId: string, outcome: PaymentOut
     name: confirmed.shippingAddress.fullName,
     orderNumber: confirmed.number,
     total: confirmed.total,
+    discount: confirmed.discountLabel ? { label: confirmed.discountLabel, amount: confirmed.discount } : null,
     deliveryFee: confirmed.deliveryFee,
     codFee: confirmed.codFee,
     arrives: formatWeekdayDate(new Date(`${confirmed.estimatedDelivery}T12:00:00+05:30`)),

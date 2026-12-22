@@ -25,6 +25,7 @@ import { derivedSettings, type SiteSettings } from '@/lib/site/settings'
 import { slugParams } from '@/lib/static-params'
 import { breadcrumbJsonLd, productJsonLd } from '@/lib/structured-data'
 import { getAllProductSlugs, getProduct, getStock, type ProductCardData, type ProductData } from '@/server/catalog'
+import { getOfferLines } from '@/server/discounts'
 import { getCardStock } from '@/server/editorial'
 import { getCompleteTheLook, getImageColours, getYouMayAlsoLike } from '@/server/related'
 import { getSavedPin } from '@/server/shopper'
@@ -103,10 +104,11 @@ export default async function ProductPage({ params }: { params: Params }) {
   const help: SizeHelp = { whatsappHref, charts }
   const delivery = pinCheckDelivery(settings)
 
-  const [look, alsoLike, imageColours] = await Promise.all([
+  const [look, alsoLike, imageColours, offers] = await Promise.all([
     getCompleteTheLook(product.slug),
     getYouMayAlsoLike(product.slug),
     getImageColours(product.id),
+    getOfferLines(product.id),
   ])
   // The short-row rule (SIDES.md §7.1): a rail never leaves an empty column. Complete the look
   // follows it in every shop, both sides open or one (three pieces on a phone: the first across both
@@ -194,6 +196,16 @@ export default async function ProductPage({ params }: { params: Params }) {
                 <Price amount={product.price} was={product.priorPrice} size="lg" className={styles.price} />
                 <span className={styles.small}>Inclusive of all taxes</span>
               </p>
+              {offers.length ? (
+                <div className={styles.offers}>
+                  {offers.map((offer) => (
+                    <p key={offer} className={styles.offer}>
+                      <Typeset text={offer} />
+                    </p>
+                  ))}
+                  <p className={styles.small}>Applied automatically in your bag.</p>
+                </div>
+              ) : null}
             </div>
 
             <Suspense fallback={<BuyBox product={box} stock={null} help={help} />}>

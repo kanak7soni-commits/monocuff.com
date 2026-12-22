@@ -9,6 +9,7 @@ import type { Paise } from '@/lib/money'
 import type { CartView } from '@/server/cart'
 import { BagNotice, CheckoutActions, EmptyBag, UnavailableLines, useBagEditor, useDeliveryLabel } from '@/ui/BagDrawer'
 import { BagLine, inSentence } from '@/ui/BagLine'
+import { DiscountCode } from '@/ui/DiscountCode'
 import { Icon } from '@/ui/Icon'
 import { OrderSummary } from '@/ui/OrderSummary'
 import { Price } from '@/ui/Price'
@@ -77,7 +78,16 @@ export function BagView({ initialCart, wishlist }: { initialCart: CartView; wish
 
       {hasItems ? (
         <div className={styles.secondary}>
-          <OrderSummary id="bag-page-summary" lines={[]} totals={cart.totals} deliveryLabel={deliveryLabel} freeDeliveryProgress />
+          <OrderSummary
+            id="bag-page-summary"
+            lines={[]}
+            totals={cart.totals}
+            discountLabel={cart.discount?.label}
+            deliveryLabel={deliveryLabel}
+            freeDeliveryProgress
+            offerProgress={cart.nextOffer}
+            footer={<DiscountCode id="bag-page" code={cart.code} onCart={setCart} />}
+          />
           <div className={styles.checkout}>
             <CheckoutActions totals={cart.totals} />
           </div>

@@ -25,7 +25,10 @@ export interface ReturnLineOption {
   colourName: string
   size: string
   sizeLabel: string
-  unitPrice: number
+  /** What was paid for the whole line, after the order's discount. */
+  paid: number
+  /** What is refunded for one unit, for two, and so on up to `available`. */
+  refunds: number[]
   /** How many can still be returned. */
   available: number
   /** How many were ordered. */
@@ -112,6 +115,11 @@ function sizeList(line: ReturnLineOption): string {
 }
 
 /** "the Oxford Shirt", "the Oxford Shirt and the Linen Shirt" */
+/** What is refunded for this many of a line. */
+function refundOf(line: Pick<ReturnLineOption, 'refunds'>, count: number): number {
+  return line.refunds[count - 1] ?? 0
+}
+
 function names(list: string[]): string {
   const lowered = list.map((n) => `the ${n}`)
   return lowered.length <= 1 ? (lowered[0] ?? '') : `${lowered.slice(0, -1).join(', ')} and ${lowered.at(-1)}`
@@ -151,7 +159,7 @@ export function ReturnRequest(props: ReturnRequestProps) {
   // reason puts the fault with us (damaged, not as described, the wrong item): then they are refunded too.
   const feesNote = returnFeesNote(props.fees, refunds.map((r) => r.choice.reason))
   const exchanges = rows.filter((r) => r.choice.resolution === 'exchange')
-  const refundTotal = refunds.reduce((t, r) => t + r.line.unitPrice * r.choice.quantity, 0)
+  const refundTotal = refunds.reduce((t, r) => t + refundOf(r.line, r.choice.quantity), 0)
   const pickupLabel = done?.pickup ?? pickupDates.find((d) => d.value === pickup)?.label ?? ''
   const allExchange = rows.length > 0 && exchanges.length === rows.length
   const count = rows.reduce((n, r) => n + r.choice.quantity, 0)
@@ -187,7 +195,7 @@ export function ReturnRequest(props: ReturnRequestProps) {
                     </span>
                   ) : null}
                 </div>
-                <span className={`price ${styles.itemPrice}`}>{formatINR(line.unitPrice * line.ordered)}</span>
+                <span className={`price ${styles.itemPrice}`}>{formatINR(line.paid)}</span>
               </div>
             </li>
           ))}
@@ -362,7 +370,7 @@ export function ReturnRequest(props: ReturnRequestProps) {
                         </span>
                       ) : null}
                     </div>
-                    <span className={`price ${styles.itemPrice}`}>{formatINR(line.unitPrice * Math.max(1, choice?.quantity ?? line.available))}</span>
+                    <span className={`price ${styles.itemPrice}`}>{formatINR(line.available > 0 ? refundOf(line, choice?.quantity ?? line.available) : line.paid)}</span>
                   </div>
 
                   {choice ? (
@@ -420,7 +428,7 @@ export function ReturnRequest(props: ReturnRequestProps) {
                           title="Refund"
                           description={
                             <>
-                              <span className="price">{formatINR(line.unitPrice * choice.quantity)}</span> to {refund.destination}
+                              <span className="price">{formatINR(refundOf(line, choice.quantity))}</span> to {refund.destination}
                             </>
                           }
                         />
@@ -586,7 +594,7 @@ export function ReturnRequest(props: ReturnRequestProps) {
                       <span className={styles.small}>Exchange for size {sizeName(line, choice.exchangeSize)}</span>
                     ) : null}
                   </span>
-                  <span className={`price ${styles.summaryPrice}`}>{formatINR(line.unitPrice * choice.quantity)}</span>
+                  <span className={`price ${styles.summaryPrice}`}>{formatINR(refundOf(line, choice.quantity))}</span>
                 </li>
               ))}
             </ul>

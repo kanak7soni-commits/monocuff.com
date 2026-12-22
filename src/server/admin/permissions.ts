@@ -28,6 +28,9 @@ const OWNERS: readonly StaffRole[] = ['owner']
  * - `returns.process`: Mark picked up, Mark received (restock or not, with a condition note),
  *   Mark exchanged.
  * - `returns.cancel`: cancel a return (owners and managers: it ends a customer's request).
+ * - `discounts.view`: open Discounts and see each code and offer, its uses and its orders.
+ * - `discounts.edit`: add, change, pause and remove discount codes and offers (owners and managers:
+ *   they change what customers pay, as prices do).
  * - `products.edit`: a product's words, images, colours and sizes (not its price or status).
  *   Owners and managers: the product page is what customers buy from and carries legal details.
  * - `products.price`: price and sale price.
@@ -58,6 +61,8 @@ export const PERMISSIONS = {
   'returns.process': EVERYONE,
   'returns.cancel': MANAGERS,
   'customers.view': EVERYONE,
+  'discounts.view': EVERYONE,
+  'discounts.edit': MANAGERS,
   'stock.view': EVERYONE,
   'stock.adjust': EVERYONE,
   'products.view': EVERYONE,
@@ -121,8 +126,8 @@ export const ROLE_LABELS: Record<StaffRole, string> = {
 /** What each role can do, in a sentence, for the staff screen's role choice. */
 export const ROLE_DESCRIPTIONS: Record<StaffRole, string> = {
   owner: 'Full access, including staff accounts and all settings.',
-  manager: 'Cancels orders, issues refunds, manages products and prices, and edits site content, policies and fees. Cannot manage staff accounts or change other settings.',
-  assistant: 'Packs and dispatches orders, processes returns and adjusts stock. Can view site content and settings but not change them. Cannot cancel orders, issue refunds, or change products and prices.',
+  manager: 'Cancels orders, issues refunds, manages products, prices and discounts, and edits site content, policies and fees. Cannot manage staff accounts or change other settings.',
+  assistant: 'Packs and dispatches orders, processes returns and adjusts stock. Can view site content and settings but not change them. Cannot cancel orders, issue refunds, or change products, prices and discounts.',
 }
 
 /**
@@ -161,6 +166,7 @@ export const ADMIN_SECTIONS = [
   { key: 'orders', group: 'shop', label: 'Orders', href: '/admin/orders', permission: 'orders.view' },
   { key: 'returns', group: 'shop', label: 'Returns', href: '/admin/returns', permission: 'returns.view' },
   { key: 'customers', group: 'shop', label: 'Customers', href: '/admin/customers', permission: 'customers.view' },
+  { key: 'discounts', group: 'shop', label: 'Discounts', href: '/admin/discounts', permission: 'discounts.view', description: 'Discount codes, and offers that apply automatically.' },
   { key: 'newsletter', group: 'shop', label: 'Newsletter', href: '/admin/newsletter', permission: 'newsletter.manage', description: 'Subscribers from the footer, checkout and customer accounts.' },
   { key: 'messages', group: 'shop', label: 'Messages', href: '/admin/messages', permission: 'messages.view' },
   { key: 'products', group: 'catalogue', label: 'Products', href: '/admin/products', permission: 'products.view' },
@@ -213,7 +219,8 @@ export function sectionForPath(pathname: string): AdminSectionKey | null {
 /**
  * The permission needed to open an office page, for the proxy's redirect before anything renders:
  * the section's view permission ("/admin/staff/…" needs staff.manage), with the pages that only
- * make something new needing the right to make it ("/admin/products/new" needs products.create), and
+ * make something new needing the right to make it ("/admin/products/new" needs products.create, "/admin/discounts/new"
+ * discounts.edit), and
  * a product's details page the right to edit them ("/admin/products/the-oxford-shirt/details", products.edit).
  * Null for pages every signed-in staff member may open (sign-in, password, no access). Pages and
  * actions check again for themselves.
@@ -221,6 +228,7 @@ export function sectionForPath(pathname: string): AdminSectionKey | null {
 export function permissionForPath(pathname: string): Permission | null {
   const path = pathname.replace(/\/+$/, '') || '/'
   if (path === '/admin/products/new') return 'products.create'
+  if (path === '/admin/discounts/new') return 'discounts.edit'
   // The Site and Settings overviews, and staff-only previews of drafts (/admin/preview/…).
   if (path === '/admin/site' || path === '/admin/settings' || path === '/admin/preview' || path.startsWith('/admin/preview/')) return 'content.view'
   // A product's words are edited on their own page (/admin/products/the-oxford-shirt/details).

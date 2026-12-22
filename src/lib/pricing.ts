@@ -5,7 +5,9 @@
  * figures this gave when it was placed (src/lib/order-summary.ts reads them back).
  *
  * The order of the sum:
- *   goods (the lines at their prices) less the discount = the goods after discount;
+ *   goods (the lines at their prices) less the discount = the goods after discount. An order gets one
+ *     discount (src/lib/discounts.ts decides which), shared between its lines and their units in
+ *     whole paise; each unit's GST is worked out on what it costs after its share;
  *   delivery: standard is free when the goods after discount reach the free-delivery threshold and
  *     costs the standard fee below it; express costs the express fee;
  *   the cash on delivery fee, only when the payment method is cash on delivery;
@@ -21,7 +23,8 @@
  * while the total paid by UPI (which never carries the cash on delivery fee) is at most its limit.
  */
 
-import { inclusiveBreakdown, splitTax, type GstRule, type TaxSplit } from './gst'
+import { unitPrices } from './discounts'
+import { splitTax, unitsBreakdown, type GstRule, type TaxSplit } from './gst'
 import type { Paise } from './money'
 import type { PaymentMethod } from './order-summary'
 import type { ShopRules } from './shop-rules'
@@ -38,12 +41,17 @@ export interface PricedLineInput {
   unitPrice: Paise
   quantity: number
   gstRule: GstRule
+  /** The line's share of the order's discount, for all its units (`AppliedDiscount.byLine`); none when left out. */
+  discount?: Paise
 }
 
 export interface PricedLine {
   unitPrice: Paise
   quantity: number
+  /** The line at its price, before its discount. */
   lineTotal: Paise
+  discount: Paise
+  /** The rate, value before tax and GST of the line after its discount: they add up to what is paid for it. */
   gstRate: number
   taxable: Paise
   tax: Paise
@@ -60,7 +68,7 @@ export interface Totals {
   itemCount: number
   /** The goods at their prices (GST inclusive), before any discount. */
   subtotal: Paise
-  /** Taken off the goods. Always 0 until discounts are built (STITCHFORD.md §6). */
+  /** Taken off the goods: the lines' shares added up; 0 when no discount applies. */
   discount: Paise
   /** The goods after the discount: what free delivery and the payment limits compare. */
   goods: Paise
@@ -99,15 +107,12 @@ export interface TotalsOptions {
 }
 
 export function priceLine(input: PricedLineInput): PricedLine {
-  const b = inclusiveBreakdown(input.gstRule, input.unitPrice, input.quantity)
-  return {
-    unitPrice: input.unitPrice,
-    quantity: input.quantity,
-    lineTotal: input.unitPrice * input.quantity,
-    gstRate: b.ratePercent,
-    taxable: b.taxable,
-    tax: b.tax,
-  }
+  const { unitPrice, quantity, discount = 0 } = input
+  if (!Number.isInteger(quantity) || quantity < 1) throw new Error('Quantity must be a positive whole number')
+  const lineTotal = unitPrice * quantity
+  if (!Number.isInteger(discount) || discount < 0 || discount > lineTotal) throw new Error(`A line of ${lineTotal} cannot be discounted by ${discount}`)
+  const b = unitsBreakdown(input.gstRule, unitPrices({ unitPrice, quantity, discount }))
+  return { unitPrice, quantity, lineTotal, discount, gstRate: b.ratePercent, taxable: b.taxable, tax: b.tax }
 }
 
 /** The GST rate of the fees: the highest rate among the lines (5% for shirts; 18% once a line is taxed at 18%). */
@@ -135,10 +140,7 @@ export function totals(lines: readonly PricedLineInput[], rules: PricingRules, o
   const priced = lines.map(priceLine)
   const itemCount = lines.reduce((n, l) => n + l.quantity, 0)
   const subtotal = priced.reduce((t, l) => t + l.lineTotal, 0)
-  // Discounts (STITCHFORD.md §6) come in here: allocated down to the lines in whole paise, each line's
-  // GST worked out on its discounted value. Free delivery and the payment limits already compare
-  // the goods after it.
-  const discount: Paise = 0
+  const discount = priced.reduce((t, l) => t + l.discount, 0)
   const goods = subtotal - discount
   const delivery = options.delivery ?? 'standard'
   const deliveryFee = itemCount > 0 ? deliveryFeeFor(delivery, goods, rules) : 0

@@ -20,7 +20,7 @@ import {
 } from '@/lib/admin-orders'
 import { isInterState, orderSeller } from '@/lib/invoice'
 import { formatINR } from '@/lib/money'
-import { arrivalLabel, paymentChoice, paymentMethodDetail } from '@/lib/order-summary'
+import { arrivalLabel, orderDiscountLabel, paymentChoice, paymentMethodDetail } from '@/lib/order-summary'
 import { deliveryHeadline, isDispatched, timelineFor } from '@/lib/order-status'
 import { refundRouteForStaff } from '@/lib/refunds'
 import { stateByCode } from '@/lib/states'
@@ -43,6 +43,7 @@ import { Chip, StatusChip } from '@/ui/admin/StatusChip'
 import { Timeline, TrackingTimeline } from '@/ui/admin/Timeline'
 import { Button } from '@/ui/Button'
 import { Notice } from '@/ui/Notice'
+import { Typeset } from '@/ui/Typeset'
 import styles from './order.module.css'
 
 type Line = OrderDetail['lines'][number]
@@ -274,7 +275,10 @@ export async function ItemsSection({ detail }: { detail: OrderDetail }) {
             ),
           },
           { key: 'taxable', header: 'Taxable value', align: 'end', phone: 'hide', cell: (l) => <Amount value={l.taxable} /> },
-          { key: 'total', header: 'Total', align: 'end', cell: (l) => <Amount value={l.unitPrice * l.quantity} /> },
+          ...(order.discount
+            ? [{ key: 'discount', header: 'Discount', align: 'end' as const, phone: 'hide' as const, cell: (l: Line) => (l.discount ? <Amount value={-l.discount} /> : 'None') }]
+            : []),
+          { key: 'total', header: 'Total', align: 'end', cell: (l) => <Amount value={l.unitPrice * l.quantity - l.discount} /> },
         ]}
       />
       <dl className={styles.totals}>
@@ -284,6 +288,21 @@ export async function ItemsSection({ detail }: { detail: OrderDetail }) {
             <Amount value={order.subtotal} />
           </dd>
         </div>
+        {order.discount ? (
+          <div>
+            <dt>
+              <Typeset text={orderDiscountLabel(order) ?? 'Discount'} />
+            </dt>
+            <dd>
+              <Amount value={-order.discount} />
+              {order.discountCode && order.discountLabel ? (
+                <span className={styles.muted}>
+                  <Typeset text={order.discountLabel} />
+                </span>
+              ) : null}
+            </dd>
+          </div>
+        ) : null}
         <div>
           <dt>{order.deliveryMethod === 'express' ? 'Express delivery' : 'Delivery'}</dt>
           <dd>

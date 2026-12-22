@@ -4,11 +4,12 @@ import type { Paise } from '@/lib/money'
 import {
   arrivalLabel,
   deliveryRowLabel,
+  orderDiscountLabel,
+  type OrderSummaryRow,
   orderSummaryRows,
   orderTotals,
-  paymentMethodDetail,
-  type OrderSummaryRow,
   type PaymentMethod,
+  paymentMethodDetail,
 } from '@/lib/order-summary'
 import type { Totals } from '@/lib/pricing'
 import { encodeQr, qrSvgPath } from '@/lib/qr'
@@ -67,6 +68,8 @@ export interface PaymentPageView {
     deliveryLabel: string
     lines: OrderSummaryRow[]
     totals: Totals
+    /** What the discount's row says, when the order has one. */
+    discountLabel: string | null
   }
 }
 
@@ -127,6 +130,7 @@ export async function getPaymentPage(paymentId: string, now = new Date()): Promi
       deliveryLabel: deliveryRowLabel(order.deliveryMethod, arrives),
       lines: orderSummaryRows(order.lines, { link: false }),
       totals: orderTotals({ ...order, lines: order.lines }, rules),
+      discountLabel: orderDiscountLabel(order),
     },
   }
 }

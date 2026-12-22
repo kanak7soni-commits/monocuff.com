@@ -34,10 +34,22 @@ export interface GstBreakdown {
 /** Splits a GST-inclusive line into taxable value and tax, rounding to the paisa per unit. */
 export function inclusiveBreakdown(rule: GstRule, unitPriceInclusive: Paise, quantity: number): GstBreakdown {
   if (!Number.isInteger(quantity) || quantity < 1) throw new Error('Quantity must be a positive whole number')
-  const ratePercent = gstRatePercent(rule, unitPriceInclusive)
-  const unitTaxable = Math.round((unitPriceInclusive * 100) / (100 + ratePercent))
-  const unitTax = unitPriceInclusive - unitTaxable
-  return { ratePercent, taxable: unitTaxable * quantity, tax: unitTax * quantity }
+  return unitsBreakdown(rule, Array.from({ length: quantity }, () => unitPriceInclusive))
+}
+
+/**
+ * The same for a line whose units were sold at these prices: a discount shared between them can leave
+ * a paisa's difference (src/lib/discounts.ts). A line has one rate, by what a unit of it cost on
+ * average, because the invoice taxes the line as one row: a discount that brings a piece to ₹2,500
+ * or less before tax brings its rate to 5% (the value of a supply is its price less a discount given
+ * with it, CGST Act s.15(3)(a)).
+ */
+export function unitsBreakdown(rule: GstRule, unitPricesInclusive: readonly Paise[]): GstBreakdown {
+  if (!unitPricesInclusive.length) throw new Error('Quantity must be a positive whole number')
+  const total = unitPricesInclusive.reduce((t, price) => t + price, 0)
+  const ratePercent = gstRatePercent(rule, Math.floor(total / unitPricesInclusive.length))
+  const taxable = unitPricesInclusive.reduce((t, price) => t + Math.round((price * 100) / (100 + ratePercent)), 0)
+  return { ratePercent, taxable, tax: total - taxable }
 }
 
 export interface TaxSplit {

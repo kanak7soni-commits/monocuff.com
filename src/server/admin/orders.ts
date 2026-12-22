@@ -449,6 +449,7 @@ function invoiceFor(order: OrderRow, lines: readonly (typeof orderLines.$inferSe
       hsn: l.hsn,
       quantity: l.quantity,
       unitPrice: l.unitPrice,
+      discount: l.discount,
       taxable: l.taxable,
       tax: l.tax,
       gstRate: l.gstRate,

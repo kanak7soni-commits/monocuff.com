@@ -5,6 +5,7 @@
  */
 
 import { formatWeekdayDate } from './dates'
+import { discountRowLabel } from './discounts'
 import { formatINR, type Paise } from './money'
 import type { Totals } from './pricing'
 import type { ShopRules } from './shop-rules'
@@ -51,14 +52,20 @@ export function orderSummaryRows(lines: readonly StoredOrderLine[], options: { l
   }))
 }
 
+/** What an order's discount row is called: "Any 2 shirts for ₹1,799", "Code WELCOME10"; null without a discount. */
+export function orderDiscountLabel(order: { discountCode: string | null; discountLabel: string | null }): string | null {
+  return order.discountLabel ? discountRowLabel({ code: order.discountCode, label: order.discountLabel }) : null
+}
+
 /**
- * The order's stored totals in the shape OrderSummary reads: the goods, the fees and the GST inside
- * them as totals() gave them when the order was placed (never worked out again). Which ways to pay
+ * The order's stored totals in the shape OrderSummary reads: the goods, the discount, the fees and the
+ * GST inside them as totals() gave them when the order was placed (never worked out again). Which ways to pay
  * its total still allows (a payment tried again) follow the store's limits now.
  */
 export function orderTotals(
   order: {
     subtotal: Paise
+    discount: Paise
     deliveryMethod: 'standard' | 'express'
     deliveryFee: Paise
     codFee: Paise
@@ -76,8 +83,8 @@ export function orderTotals(
   return {
     itemCount: order.lines.reduce((n, l) => n + l.quantity, 0),
     subtotal: order.subtotal,
-    discount: 0,
-    goods: order.subtotal,
+    discount: order.discount,
+    goods: order.subtotal - order.discount,
     delivery: order.deliveryMethod,
     deliveryFee: order.deliveryFee,
     codFee: order.codFee,

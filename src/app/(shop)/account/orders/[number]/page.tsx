@@ -7,7 +7,7 @@ import { formatDayMonth, formatWeekdayDate } from '@/lib/dates'
 import { pageMetadata } from '@/lib/metadata'
 import { invoiceNumber } from '@/lib/invoice'
 import { DELIVERY_DELAYED, isDispatched, isInTransit, statusName } from '@/lib/order-status'
-import { arrivalLabel, deliveryRowLabel, orderTotals, paymentMethodDetail, paymentMethodName, piecesInSentence } from '@/lib/order-summary'
+import { arrivalLabel, deliveryRowLabel, orderDiscountLabel, orderTotals, paymentMethodDetail, paymentMethodName, piecesInSentence } from '@/lib/order-summary'
 import { isOrderNumber } from '@/lib/ids'
 import { listAccountReturns } from '@/server/account'
 import { formatMobile } from '@/server/auth'
@@ -149,6 +149,7 @@ async function OrderContent({ params }: { params: Params }) {
         <OrderSummary
           lines={view.lines.map((l) => ({ ...l, href: l.href ?? undefined }))}
           totals={orderTotals(order, shopRules(settings))}
+          discountLabel={orderDiscountLabel(order)}
           deliveryLabel={
             order.status === 'delivered' || order.status === 'cancelled' || view.headline === DELIVERY_DELAYED
               ? order.deliveryMethod === 'express'

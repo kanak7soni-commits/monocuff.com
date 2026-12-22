@@ -91,6 +91,8 @@ needs content.view.
 | `settings.policies` | yes | yes | no | Policies: the money rules (free delivery, the delivery and cash on delivery fees, express on or off, the payment limits), the return window and the service promises; restoring its versions (STITCHFORD.md §5) |
 | `settings.edit` | yes | no | no | Store details, contact and legal, delivery, appearance; restoring their versions |
 | `newsletter.manage` | yes | yes | no | Newsletter subscribers (see, export, remove) |
+| `discounts.view` | yes | yes | yes | The Discounts section: codes, offers, their dates and the orders that used them |
+| `discounts.edit` | yes | yes | no | Add, change, pause, resume and remove discount codes and offers |
 
 Hiding a button is a courtesy; the check is always on the server.
 
@@ -287,6 +289,25 @@ Track an order read the order at request time and show the new state on their ne
   searchable).
 - **The GST invoice**: `/admin/orders/<number>/invoice` (the `(print)` group) renders the shop's
   `TaxInvoice` for staff once the order has shipped.
+
+## Discounts (discounts.ts, src/lib/admin-discounts.ts)
+
+Shop, Discounts (STITCHFORD.md §6): codes customers enter in the bag, and offers applied
+automatically. What a discount takes off is worked out in one place, `src/lib/discounts.ts`; who may
+use a code is `src/server/discounts.ts`; the office only writes the terms.
+
+- `readDiscount(value)` turns the form (`DiscountFormValue`, plain strings) into terms or a sentence
+  for each field: a code is 3 to 20 letters and numbers, a percentage 1 to 90, a set of items 2 to 10.
+  An amount off needs a minimum order value above the amount, so an order always leaves something to
+  pay. Dates are days in India: a discount that ends on 31 December lasts until midnight.
+- `discountState` is what the list shows: Active, Scheduled, Paused, Ended, or Fully redeemed.
+- `addDiscount`, `updateDiscount` (with the version it was read at), `setDiscountActive`,
+  `removeDiscount`: each writes its audit entry and expires the `discounts` tag, so the shop follows
+  at once. A discount an order used is never removed, only paused: the order keeps its label and
+  amount either way. `kind` never changes after a discount is added.
+- `discountEffect` works one order out beside the form ("2 × The Linen Shirt: ₹1,799 instead of
+  ₹2,398, a saving of ₹599"), with the same rules the bag uses.
+- A category a discount names cannot be removed (`discountsOfCategory`, src/server/admin/site/categories.ts).
 
 ## The site: settings, pages, journal, photographs (src/server/admin/site)
 

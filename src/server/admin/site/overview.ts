@@ -21,6 +21,7 @@ interface Source {
 
 /** The audit entries that count as a change made on each screen. */
 export const SECTION_SOURCES: Partial<Record<AdminSectionKey, readonly Source[]>> = {
+  discounts: [{ entity: 'discount' }],
   newsletter: [{ entity: 'subscriber' }],
   categories: [{ entity: 'category' }],
   fabrics: [{ entity: 'fabric' }],

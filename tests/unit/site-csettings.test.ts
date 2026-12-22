@@ -113,7 +113,7 @@ describe('the payment limits and totals follow the Policies settings', () => {
     expect(t).toMatchObject({ upiAvailable: false, codAvailable: true })
     expect(methodAvailability(t, true)).toEqual({ upi: false, card: true, netbanking: true, cod: true })
     expect(methodAvailability(t, false).cod).toBe(false)
-    const stored = { subtotal: 68_500_00, deliveryMethod: 'standard' as const, deliveryFee: 0, codFee: 0, feeGstRate: 18, deliveryFeeTax: 0, codFeeTax: 0, taxTotal: 7_339_29, total: 68_500_00, lines: [{ quantity: 1 }] }
+    const stored = { subtotal: 68_500_00, discount: 0, deliveryMethod: 'standard' as const, deliveryFee: 0, codFee: 0, feeGstRate: 18, deliveryFeeTax: 0, codFeeTax: 0, taxTotal: 7_339_29, total: 68_500_00, lines: [{ quantity: 1 }] }
     expect(orderTotals(stored, rules)).toMatchObject({ upiAvailable: false, codAvailable: true })
   })
 

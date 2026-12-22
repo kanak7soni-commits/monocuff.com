@@ -456,6 +456,7 @@ export function PaymentView({ view, testMode, netbankingBanks }: PaymentViewProp
             id="payment-summary"
             lines={view.order.lines}
             totals={view.order.totals}
+            discountLabel={view.order.discountLabel}
             deliveryLabel={view.order.deliveryLabel}
           />
         </aside>

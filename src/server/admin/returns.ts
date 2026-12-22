@@ -180,7 +180,8 @@ export interface ReturnLineView {
   sizeLabel: string
   imageSrc: string
   imageAlt: string
-  unitPrice: Paise
+  /** What was paid for these units, after the order's discount. */
+  paid: Paise
   quantity: number
   reason: string
   comment: string | null
@@ -276,7 +277,7 @@ export async function getReturnDetail(number: string): Promise<ReturnDetail | nu
         sizeLabel: ordered.sizeLabel,
         imageSrc: ordered.imageSrc,
         imageAlt: ordered.imageAlt,
-        unitPrice: ordered.unitPrice,
+        paid: line.paid,
         quantity: line.quantity,
         reason: line.reason,
         comment: line.comment,

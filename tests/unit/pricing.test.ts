@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { rupees } from '@/lib/money'
-import { deliveryFeeFor, feeBreakdown, feeGstRate, totals, type PricedLineInput } from '@/lib/pricing'
+import { deliveryFeeFor, feeBreakdown, feeGstRate, priceLine, totals, type PricedLineInput } from '@/lib/pricing'
 import { STARTING_RULES, type ShopRules } from '@/lib/shop-rules'
 
 const apparel = { kind: 'apparel' } as const
@@ -113,6 +113,64 @@ describe('totals: GST on the fees', () => {
     const inter = totals([shirt(699)], STARTING_RULES, { payment: 'cod', placeOfSupplyStateCode: '07' })
     expect(inter.split).toEqual({ cgst: 0, sgst: 0, igst: 39_38 })
     expect(totals([shirt(699)], STARTING_RULES).split).toBeNull()
+  })
+})
+
+describe('totals: the discount', () => {
+  it('takes each line’s share off the goods, and works out its GST on what is left', () => {
+    // Any 2 shirts for ₹1,799 on two at ₹1,049: ₹299 off, ₹899.50 each.
+    const t = totals([{ ...shirt(1_049, 2), discount: rupees(299) }], STARTING_RULES)
+    expect(t).toMatchObject({ itemCount: 2, subtotal: rupees(2_098), discount: rupees(299), goods: rupees(1_799), deliveryFee: 0, total: rupees(1_799) })
+    // ₹899.50 at 5% is ₹856.67 before tax: twice that, and ₹85.66 of GST.
+    expect(t.tax).toBe(85_66)
+    expect(priceLine({ ...shirt(1_049, 2), discount: rupees(299) })).toEqual({
+      unitPrice: rupees(1_049),
+      quantity: 2,
+      lineTotal: rupees(2_098),
+      discount: rupees(299),
+      gstRate: 5,
+      taxable: 1_713_34,
+      tax: 85_66,
+    })
+    // Lines of different prices, each with its own share.
+    const two = totals([{ ...shirt(1_149), discount: 172_00 }, { ...shirt(849), discount: 127_00 }], STARTING_RULES)
+    expect(two).toMatchObject({ subtotal: rupees(1_998), discount: rupees(299), goods: rupees(1_699) })
+  })
+
+  it('makes a line’s value before tax and its GST add up to what is paid for it, whatever the share', () => {
+    for (const discount of [0, 1, 2, 3, 99, 100_01, 314_70, 999_99, 3_147_00]) {
+      const line = priceLine({ ...shirt(1_049, 3), discount })
+      expect(line.taxable + line.tax, `${discount} paise off`).toBe(rupees(3_147) - discount)
+      expect(line.tax).toBeGreaterThanOrEqual(0)
+    }
+  })
+
+  it('compares free delivery and the payment limits with the goods after it', () => {
+    // ₹1,049 less ₹100 is under ₹999: delivery is charged, and ₹50 more makes it free.
+    const t = totals([{ ...shirt(1_049), discount: rupees(100) }], STARTING_RULES)
+    expect(t).toMatchObject({ goods: rupees(949), deliveryFee: rupees(79), freeDeliveryShortfall: rupees(50), total: rupees(1_028) })
+    // ₹3,147 less ₹200 is within the ₹3,000 limit of cash on delivery.
+    expect(totals([shirt(1_049, 3)], STARTING_RULES).codAvailable).toBe(false)
+    expect(totals([{ ...shirt(1_049, 3), discount: rupees(200) }], STARTING_RULES).codAvailable).toBe(true)
+    const rules = { ...STARTING_RULES, upiMaxPerTransaction: rupees(3_000) }
+    expect(totals([shirt(1_049, 3)], rules).upiAvailable).toBe(false)
+    expect(totals([{ ...shirt(1_049, 3), discount: rupees(200) }], rules).upiAvailable).toBe(true)
+  })
+
+  it('taxes a piece by what it costs after it: ₹2,700 less ₹100 is ₹2,600, taxed at 5%', () => {
+    expect(priceLine(shirt(2_700)).gstRate).toBe(18)
+    const line = priceLine({ ...shirt(2_700), discount: rupees(100) })
+    expect(line).toMatchObject({ gstRate: 5, taxable: 2_476_19, tax: 123_81 })
+    // The fees follow the goods' rate after the discount too.
+    expect(totals([{ ...shirt(2_700), discount: rupees(100) }], STARTING_RULES, { payment: 'cod' }).feeGstRate).toBe(5)
+  })
+
+  it('refuses a share that is not whole paise or is more than the line', () => {
+    expect(() => priceLine({ ...shirt(1_049), discount: rupees(1_050) })).toThrow('cannot be discounted')
+    expect(() => priceLine({ ...shirt(1_049), discount: -1 })).toThrow('cannot be discounted')
+    expect(() => priceLine({ ...shirt(1_049), discount: 0.5 })).toThrow('cannot be discounted')
+    // Free of charge is allowed.
+    expect(priceLine({ ...shirt(1_049), discount: rupees(1_049) })).toMatchObject({ taxable: 0, tax: 0 })
   })
 })
 

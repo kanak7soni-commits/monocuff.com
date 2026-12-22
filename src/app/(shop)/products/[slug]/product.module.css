@@ -108,6 +108,19 @@
   color: var(--ink-muted);
 }
 
+/* The offers that cover this item, in the thread's colour under its price. */
+.offers {
+  display: grid;
+  gap: 2px;
+}
+
+.offer {
+  font-size: var(--fs-ui);
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--thread-text);
+}
+
 .muted {
   color: var(--ink-muted);
 }

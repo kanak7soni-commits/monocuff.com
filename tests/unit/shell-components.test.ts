@@ -50,6 +50,7 @@ const inkCoatLine = {
   stock: 6,
   unitPrice: 68_500_00,
   lineTotal: 1_37_000_00,
+  discount: 0,
   image: { src: '/images/products/oxford-shirt/1-full-length.jpg', width: 1600, height: 2400, alt: 'The Oxford Shirt' },
 }
 

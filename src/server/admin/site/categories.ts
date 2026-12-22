@@ -22,6 +22,7 @@ import { categories, products, variants } from '../../db/schema'
 import { recordOffering } from '../../price-history'
 import { readStoredSettings } from '../../site/stored'
 import { recordAction } from '../audit'
+import { discountsOfCategory } from '../discounts'
 import { can } from '../permissions'
 import { refusalFor } from '../session'
 import { expireSiteContent } from '../shop-cache'
@@ -413,6 +414,9 @@ export async function removeCategory(actor: Actor, id: number, version: number):
     // Again inside the transaction: a product may have been given this category meanwhile.
     const [{ used: now } = { used: 0 }] = await tx.select({ used: count() }).from(products).where(eq(products.categoryId, id))
     if (now > 0) return refused(inUse(row.name, now))
+    // A discount for chosen categories names this one: its terms are changed first, by whoever sets discounts.
+    const [discount, more] = await discountsOfCategory(id, tx)
+    if (discount) return refused(`${row.name} cannot be removed while the discount ${discount.name}${more ? ' and others apply' : ' applies'} to it. Change the discount’s categories in Discounts first.`)
     await tx.delete(categories).where(eq(categories.id, id))
     await recordAction(tx, actor, 'category.removed', 'category', id, { side: row.side, slug: row.slug, name: row.name })
     return { ok: true, version: row.version + 1, message: `${row.name} removed.` }

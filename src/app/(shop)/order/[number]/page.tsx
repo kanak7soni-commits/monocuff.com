@@ -12,6 +12,7 @@ import {
   arrivalLabel,
   deliveryRowLabel,
   itemNames,
+  orderDiscountLabel,
   orderSummaryRows,
   orderTotals,
   paymentMethodName,
@@ -331,6 +332,7 @@ async function Confirmation({ order }: { order: OrderView }) {
           <OrderSummary
             lines={lines}
             totals={orderTotals(order, rules)}
+            discountLabel={orderDiscountLabel(order)}
             deliveryLabel={deliveryRowLabel(order.deliveryMethod, arrives)}
             note={isCod ? 'Payable in cash on delivery' : `Paid in full by ${paymentMethodName(order.paymentMethod)}`}
           />

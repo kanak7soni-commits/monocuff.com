@@ -44,7 +44,7 @@ describe('order summary helpers', () => {
 
   it('uses the stored totals as they are', () => {
     const t = orderTotals(
-      { subtotal: 137_000_00, deliveryMethod: 'express', deliveryFee: 750_00, codFee: 0, feeGstRate: 18, deliveryFeeTax: 114_41, codFeeTax: 0, taxTotal: 20_898_00, total: 137_750_00, lines: [line] },
+      { subtotal: 137_000_00, discount: 0, deliveryMethod: 'express', deliveryFee: 750_00, codFee: 0, feeGstRate: 18, deliveryFeeTax: 114_41, codFeeTax: 0, taxTotal: 20_898_00, total: 137_750_00, lines: [line] },
       STARTING_RULES,
     )
     expect(t).toMatchObject({ itemCount: 2, subtotal: 137_000_00, delivery: 'express', deliveryFee: 750_00, deliveryFeeTax: 114_41, tax: 20_898_00, total: 137_750_00, freeDeliveryShortfall: 0 })
@@ -56,7 +56,7 @@ describe('order summary helpers', () => {
   it('reads a cash on delivery order’s fees as stored, and judges the ways to pay without the cash fee', () => {
     const one = { ...line, quantity: 1 }
     const t = orderTotals(
-      { subtotal: 699_00, deliveryMethod: 'standard', deliveryFee: 79_00, codFee: 49_00, feeGstRate: 5, deliveryFeeTax: 3_76, codFeeTax: 2_33, taxTotal: 39_38, total: 827_00, lines: [one] },
+      { subtotal: 699_00, discount: 0, deliveryMethod: 'standard', deliveryFee: 79_00, codFee: 49_00, feeGstRate: 5, deliveryFeeTax: 3_76, codFeeTax: 2_33, taxTotal: 39_38, total: 827_00, lines: [one] },
       { ...STARTING_RULES, upiMaxPerTransaction: 778_00, codMaxOrder: 778_00 },
     )
     expect(t).toMatchObject({ deliveryFee: 79_00, codFee: 49_00, codFeeTax: 2_33, total: 827_00, upiAvailable: true, codAvailable: true })

@@ -22,9 +22,11 @@ export interface InvoiceLineInput {
   detail?: string
   hsn: string
   quantity: number
-  /** GST-inclusive price of one piece. */
+  /** GST-inclusive price of one piece, before any discount. */
   unitPrice: Paise
-  /** Value before tax for the whole line. */
+  /** The line's share of the order's discount, GST inclusive (STITCHFORD.md §6). */
+  discount?: Paise
+  /** Value before tax for the whole line, after its discount. */
   taxable: Paise
   tax: Paise
   gstRate: number
@@ -37,8 +39,10 @@ export interface InvoiceRow {
   code: string
   codeKind: 'HSN' | 'SAC'
   quantity: number
-  /** Value before tax of one piece. */
+  /** Value before tax of one piece, before any discount. */
   unitTaxable: Paise
+  /** Taken off before tax, so unit value × quantity less this is the taxable value; 0 without a discount. */
+  discount: Paise
   taxable: Paise
   rate: number
   cgst: Paise
@@ -49,6 +53,8 @@ export interface InvoiceRow {
 }
 
 export interface InvoiceTotals {
+  /** The rows' discounts, before tax. */
+  discount: Paise
   taxable: Paise
   cgst: Paise
   sgst: Paise
@@ -110,6 +116,9 @@ export function invoiceRows(input: InvoiceInput): { rows: InvoiceRow[]; totals: 
       code: l.hsn,
       codeKind: 'HSN' as const,
       quantity: l.quantity,
+      // What one was worth before the discount and tax, at the line's rate.
+      unitTaxable: l.discount ? Math.round((l.unitPrice * 100) / (100 + l.gstRate)) : Math.round(l.taxable / l.quantity),
+      discounted: Boolean(l.discount),
       taxable: l.taxable,
       tax: l.tax,
       rate: l.gstRate,
@@ -120,6 +129,8 @@ export function invoiceRows(input: InvoiceInput): { rows: InvoiceRow[]; totals: 
       code: DELIVERY_SAC,
       codeKind: 'SAC' as const,
       quantity: 1,
+      unitTaxable: f.taxable,
+      discounted: false,
       taxable: f.taxable,
       tax: f.tax,
       rate: f.rate,
@@ -149,7 +160,8 @@ export function invoiceRows(input: InvoiceInput): { rows: InvoiceRow[]; totals: 
       code: i.code,
       codeKind: i.codeKind,
       quantity: i.quantity,
-      unitTaxable: Math.round(i.taxable / i.quantity),
+      unitTaxable: i.unitTaxable,
+      discount: i.discounted ? i.unitTaxable * i.quantity - i.taxable : 0,
       taxable: i.taxable,
       rate: i.rate,
       cgst,
@@ -158,8 +170,9 @@ export function invoiceRows(input: InvoiceInput): { rows: InvoiceRow[]; totals: 
       total: i.taxable + i.tax,
     }
   })
-  const sum = (key: 'taxable' | 'cgst' | 'sgst' | 'igst' | 'total') => rows.reduce((t, r) => t + r[key], 0)
+  const sum = (key: 'discount' | 'taxable' | 'cgst' | 'sgst' | 'igst' | 'total') => rows.reduce((t, r) => t + r[key], 0)
   const totals: InvoiceTotals = {
+    discount: sum('discount'),
     taxable: sum('taxable'),
     cgst: sum('cgst'),
     sgst: sum('sgst'),

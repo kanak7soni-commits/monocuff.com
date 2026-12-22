@@ -156,7 +156,7 @@ async function ReturnOffice({ params }: { params: Params }) {
                     ) : (
                       <span className={styles.itemText}>
                         <span>Refund</span>
-                        <Amount value={l.unitPrice * l.quantity} />
+                        <Amount value={l.paid} />
                       </span>
                     ),
                 },

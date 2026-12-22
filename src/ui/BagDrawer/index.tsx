@@ -17,6 +17,7 @@ import { getCartAction } from '@/app/actions/bag'
 import type { CartView } from '@/server/cart'
 import type { Side } from '@/theme/store'
 import { BagLine } from '@/ui/BagLine'
+import { DiscountCode } from '@/ui/DiscountCode'
 import { Drawer } from '@/ui/Drawer'
 import { Icon } from '@/ui/Icon'
 import { OrderSummary } from '@/ui/OrderSummary'
@@ -194,10 +195,13 @@ function DrawerContents({ cart, setCart, side }: { cart: CartView | null; setCar
             headingLevel={3}
             lines={cart.lines}
             totals={cart.totals}
+            discountLabel={cart.discount?.label}
             deliveryLabel={deliveryLabel}
             freeDeliveryProgress
+            offerProgress={cart.nextOffer}
             editable
             renderLine={(line) => <BagLine line={line} onChange={editor.onLineChange} />}
+            footer={<DiscountCode id="bag-drawer" code={cart.code} onCart={setCart} />}
           />
         </>
       ) : (
