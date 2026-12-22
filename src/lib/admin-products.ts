@@ -27,6 +27,10 @@ export function productReturns(details: { noReturns?: boolean; exchangeOnly?: bo
   return details.noReturns ? 'none' : details.exchangeOnly ? 'exchange' : 'policy'
 }
 
+/** The choice as a product keeps it: nothing for the standard policy. */
+export function returnsKept(returns: ProductReturns): { noReturns: true | undefined; exchangeOnly: true | undefined } {
+  return { noReturns: returns === 'none' || undefined, exchangeOnly: returns === 'exchange' || undefined }
+}
 
 /* ───────────────────────── Money ───────────────────────── */
 
@@ -138,7 +142,7 @@ export function slugify(name: string): string {
 export const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 
 /** Addresses a product cannot take: pages of the office's own under /admin/products. */
-export const RESERVED_SLUGS: readonly string[] = ['new', 'sale', 'spreadsheet']
+export const RESERVED_SLUGS: readonly string[] = ['new', 'sale', 'price', 'spreadsheet']
 
 /** Paragraphs typed in one box, separated by an empty line. */
 export function paragraphs(text: string): string[] {
@@ -289,7 +293,7 @@ export const PRODUCT_LABELS = ['New season', 'Bestseller'] as const
 export const LABEL_LENGTH = 16
 
 /** A badge in the owner's words: "Limited edition"; null for none. Sale, Low stock and Sold out are the shop's own. */
-const labelField = z
+export const labelField = z
   .string()
   .trim()
   .max(LABEL_LENGTH, `Keep the badge to ${LABEL_LENGTH} characters.`)

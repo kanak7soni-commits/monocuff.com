@@ -19,6 +19,7 @@ import { BulkActions, PickBox, type BulkChoice } from './BulkActions'
 import { DownloadProducts } from './DownloadProducts'
 import styles from './products.module.css'
 import { notOnSaleLine } from '@/lib/admin-sides'
+import { listPickedCollections } from '@/server/admin/site/picked-collections'
 import { officeLowStock } from '@/server/admin/stock'
 import { getShopScope } from '@/server/site/sides'
 
@@ -30,6 +31,11 @@ const stockChoices = (low: number) =>
     { value: 'sold_out', label: 'Has sizes out of stock' },
     { value: 'low', label: `Low stock (${low} or fewer in total)` },
   ] as const
+
+const NEW_IN_CHOICES = [
+  { value: 'in', label: 'In New in' },
+  { value: 'out', label: 'Not in New in' },
+] as const
 
 /**
  * /admin/products (ADMIN.md, screen 5): the catalogue as a table, with its side and category,
@@ -76,20 +82,24 @@ async function ProductsList({ searchParams }: { searchParams: Promise<SearchPara
   const q = param(params, 'q')
   const status = oneOf(params, 'status', ['draft', 'active', 'archived'] as const)
   const stock = oneOf(params, 'stock', ['sold_out', 'low'] as const)
+  const newIn = oneOf(params, 'new-in', ['in', 'out'] as const)
   const categoryParam = Number(param(params, 'category'))
   const sort = sortParam(params, PRODUCT_SORTS, { key: 'name', dir: 'asc' })
   const page = pageParam(params)
   const options = await productFormOptions()
   const categoryId = options.categories.some((c) => c.id === categoryParam) ? categoryParam : undefined
-  const [{ rows, total }, scope, low] = await Promise.all([listOfficeProducts({ q, status, stock, categoryId, sort, page }), getShopScope(), officeLowStock()])
-  const active = [q, status, stock, categoryId].filter(Boolean).length
+  const [{ rows, total }, scope, low, picked] = await Promise.all([listOfficeProducts({ q, status, stock, newIn, categoryId, sort, page }), getShopScope(), officeLowStock(), can(staff.role, 'content.edit') ? listPickedCollections() : []])
+  const active = [q, status, stock, newIn, categoryId].filter(Boolean).length
   const now = new Date()
   const choices: BulkChoice[] = [
-    ...(can(staff.role, 'products.price') ? (['sale'] as const) : []),
-    ...(can(staff.role, 'products.edit') ? (['new-in', 'not-new-in', 'category'] as const) : []),
+    ...(can(staff.role, 'products.price') ? (['price', 'sale'] as const) : []),
+    ...(can(staff.role, 'products.edit') ? (['new-in', 'not-new-in'] as const) : []),
+    ...(picked.length ? (['collection'] as const) : []),
+    ...(can(staff.role, 'products.edit') ? (['category', 'badge', 'returns'] as const) : []),
     ...(can(staff.role, 'products.publish') ? (['publish', 'draft', 'archive'] as const) : []),
   ]
-  const categoryChoices = options.categories.map((c) => ({ value: String(c.id), label: c.hidden ? `${c.name} (hidden)` : c.name }))
+  const hiddenToo = ({ name, hidden }: { name: string; hidden: boolean }) => (hidden ? `${name} (hidden)` : name)
+  const categoryChoices = options.categories.map((c) => ({ value: String(c.id), label: hiddenToo(c) }))
 
   return (
     <>
@@ -103,8 +113,15 @@ async function ProductsList({ searchParams }: { searchParams: Promise<SearchPara
         />
         <FilterSelect name="status" label="Status" options={statusOptions('product')} defaultValue={status} />
         <FilterSelect name="stock" label="Stock" options={stockChoices(low)} defaultValue={stock} allLabel="Any" />
+        <FilterSelect name="new-in" label="New in" options={NEW_IN_CHOICES} defaultValue={newIn} />
       </FiltersBar>
-      <BulkActions products={rows.map(({ slug, name }) => ({ slug, name }))} choices={choices} categories={categoryChoices}>
+      <BulkActions
+        products={rows.map(({ slug, name, isNew, label }) => ({ slug, name, isNew, badge: label }))}
+        choices={choices}
+        categories={categoryChoices}
+        collections={picked.map((c) => ({ value: c.slug, label: hiddenToo(c) }))}
+        badges={options.labels}
+      >
       <DataTable<ProductListRow>
         caption="Products"
         rows={rows}
@@ -174,7 +191,7 @@ async function ProductsList({ searchParams }: { searchParams: Promise<SearchPara
         }
       />
       </BulkActions>
-      {total ? <DownloadProducts label={active ? 'Download these products as CSV' : 'Download all products as CSV'} filters={{ q, category: categoryId, status, stock }} /> : null}
+      {total ? <DownloadProducts label={active ? 'Download these products as CSV' : 'Download all products as CSV'} filters={{ q, category: categoryId, status, stock, 'new-in': newIn }} /> : null}
       <Pagination page={page} pageSize={PRODUCTS_PAGE_SIZE} total={total} path={PATH} params={params} noun={['product', 'products']} />
     </>
   )

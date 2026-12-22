@@ -5,7 +5,7 @@ import { getStaff } from '@/server/admin/session'
 import { productSheet } from '@/server/admin/spreadsheet'
 
 /**
- * GET /admin/products/spreadsheet/file (?q, category, status, stock as on the list): every size of
+ * GET /admin/products/spreadsheet/file (?q, category, status, stock, new-in as on the list): every size of
  * the products listed as a CSV file, to read, or to change and upload again. Everyone in the office
  * sees prices and stock, so everyone may download it. Never cached.
  */
@@ -20,6 +20,7 @@ export async function GET(request: Request): Promise<Response> {
     categoryId: category && /^\d{1,9}$/.test(category) ? Number(category) : undefined,
     status: oneOf(params, 'status', ['draft', 'active', 'archived'] as const),
     stock: oneOf(params, 'stock', ['sold_out', 'low'] as const),
+    newIn: oneOf(params, 'new-in', ['in', 'out'] as const),
   })
   return new Response(`\uFEFF${productsCsv(rows)}`, {
     headers: {

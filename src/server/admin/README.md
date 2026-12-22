@@ -241,7 +241,7 @@ export async function markPackedAction(_previous: AdminResult | null, form: Form
   measurements, under its own name, address and style code; no stock, sale price or badge, its
   photographs only when ticked) and `deleteProduct` (only one never published or ordered, and not
   while a page of the site shows it; its history stays). Drafts can be archived too.
-  `/admin/products/new` and `/admin/products/sale` are reserved: no product can take those addresses.
+  `/admin/products/new`, `sale`, `price` and `spreadsheet` are reserved (`RESERVED_SLUGS`): no product can take those addresses.
   A field added to the details needs its words in `src/lib/product-history.ts` (the type check and
   tests/unit/product-history.test.ts ask for them).
 - **What a product can say of its own** (`ProductDetails`, all optional): `facts` (more lines of
@@ -268,10 +268,20 @@ export async function markPackedAction(_previous: AdminResult | null, form: Form
   rule and the record hold), and a cached read that shows a price takes `priceLife()` instead of
   `cacheLife()`, so it expires at the next boundary. Read prices in a new place the same way.
 - **Several products at once** (`bulk.ts`, `BulkActions.tsx`): `changeProducts` runs the same function as
-  each product's own page, one transaction a product, and answers with what was changed and, by name,
-  what was not and why (`ProductOutcome`, `NotChanged.tsx`). A product given another category, here or
-  in its details, goes through `recordCategoryChange` (products.ts): its record of prices follows, and
-  once it is back in the shop the customers waiting for a size in stock are told.
+  each product's own page, one transaction a product, and answers with what was changed, what was so
+  `already` and, by name, what was not and why (`ProductOutcome`, `NotChanged.tsx`): its status, its
+  category, New in (and with it the badge that said so), its badge, how it is returned. Each has its
+  line in the product's history with what the field held and holds (`was`, `now`). A product given
+  another category, here or in its details, goes through `recordCategoryChange` (products.ts): its
+  record of prices follows, and once it is back in the shop the customers waiting for a size in stock
+  are told. Add to a collection is `addToPickedCollection` (site/picked-collections.ts): placed last, up
+  to `PICKED_PRODUCTS_MAX`.
+- **Change price** (`/admin/products/price`, `changePrices` in `bulk.ts`, src/lib/price-change.ts): the
+  regular price of each product raised or lowered by a percentage or an amount, to the nearest rupee or
+  to the nearest price ending in 9. It goes through `updateProductPrice`, so what the product's page
+  refuses is refused here; a sale price, running or set to start, stays, and `price-words.ts` says what
+  follows from the new price (the sale, its "was" price, the rate of GST). The form sends back what it
+  showed of each price (`seen`): one changed since is refused, never changed twice.
 - **Spreadsheet** (`spreadsheet.ts`, src/lib/product-sheet.ts, `/admin/products/spreadsheet`): the
   download has one row a size and follows the list's filters; the upload changes prices and stock only.
   `planSheet` works out every change and names the rows to check; `applySheet` makes the plan staff saw

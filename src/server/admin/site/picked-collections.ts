@@ -1,7 +1,7 @@
 import 'server-only'
 
-import { and, asc, eq, inArray, sql } from 'drizzle-orm'
-import { refused } from '@/lib/admin-result'
+import { and, asc, eq, inArray, max, sql } from 'drizzle-orm'
+import { refused, type AdminFailure, type ProductOutcome } from '@/lib/admin-result'
 import { categoryAddressProblem, menusWithout, newCollectionSchema, PICKED_PRODUCTS_MAX } from '@/lib/site/catalogue'
 import { checkCopy } from '@/lib/site/copy-checks'
 import { collectionsFields } from '@/lib/site/copy-fields'
@@ -131,6 +131,44 @@ export async function setPickedProducts(actor: Actor, slug: string, chosen: read
     await tx.update(collections).set({ updatedAt: new Date(), updatedBy: actor.id }).where(eq(collections.id, row.id))
     await recordAction(tx, actor, 'collection.products_changed', 'collection', path(slug), { name: row.name, added: slugs.filter((s) => !now.includes(s)), removed: now.filter((s) => !slugs.includes(s)), products: ids.length })
     return { ok: true, version: row.version, message: `Products of ${row.name} saved.` }
+  })
+  if (result.ok) expireCollections()
+  return result
+}
+
+/**
+ * Adds products at the end of a hand-picked collection (Catalogue, Products, Add to a collection),
+ * each reported by name: added, in it already, or refused once it holds the most it can. The
+ * collection's history keeps one line for them all, each product's its own.
+ */
+export async function addToPickedCollection(actor: Actor, slug: string, chosen: readonly string[]): Promise<AdminFailure | { ok: true; name: string; outcomes: ProductOutcome[] }> {
+  const denied = permitted(actor)
+  if (denied) return denied
+  const slugs = [...new Set(chosen)]
+  const result = await db.transaction(async (tx) => {
+    const row = await lockCollection(tx, slug)
+    if (!row?.picked) return refused(GONE_MESSAGE)
+    const now = await pickedSlugs(slug, tx)
+    const rows = await tx.select({ id: products.id, slug: products.slug, name: products.name }).from(products).where(inArray(products.slug, slugs))
+    const adding: typeof rows = []
+    const outcomes = slugs.map((s): ProductOutcome => {
+      const product = rows.find((p) => p.slug === s)
+      if (!product) return { slug: s, name: s, ok: false, message: 'It could not be found.' }
+      const { name } = product
+      if (now.includes(s)) return { slug: s, name, ok: true, already: true, message: `${name} is already in ${row.name}.` }
+      if (now.length + adding.length >= PICKED_PRODUCTS_MAX) return { slug: s, name, ok: false, message: `${row.name} holds ${PICKED_PRODUCTS_MAX} products, the most a collection can. Remove one of them first.` }
+      adding.push(product)
+      return { slug: s, name, ok: true, message: `${name} added to ${row.name}.` }
+    })
+    if (adding.length) {
+      const [held] = await tx.select({ last: max(collectionProducts.sort) }).from(collectionProducts).where(eq(collectionProducts.collectionId, row.id))
+      const next = (held?.last ?? -1) + 1
+      await tx.insert(collectionProducts).values(adding.map(({ id }, index) => ({ collectionId: row.id, productId: id, sort: next + index })))
+      await tx.update(collections).set({ updatedAt: new Date(), updatedBy: actor.id }).where(eq(collections.id, row.id))
+      await recordAction(tx, actor, 'collection.products_changed', 'collection', path(slug), { name: row.name, added: adding.map((p) => p.slug), removed: [], products: now.length + adding.length })
+      for (const product of adding) await recordAction(tx, actor, 'product.added_to_collection', 'product', product.slug, { productId: product.id, collection: row.name })
+    }
+    return { ok: true as const, name: row.name, outcomes }
   })
   if (result.ok) expireCollections()
   return result

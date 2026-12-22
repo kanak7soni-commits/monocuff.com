@@ -21,6 +21,8 @@ export interface PickedProduct {
   price: Paise
   /** The "was" price shown with it; null while no reduction is announced. */
   priorPrice?: Paise | null
+  /** The badge on its card, in the owner's words. */
+  badge?: string | null
   side: 'women' | 'men' | 'unisex'
   /** The main photograph, for the list (null when it has none). */
   image: { src: string; width: number; height: number; alt: string } | null
@@ -30,7 +32,7 @@ export interface PickedProduct {
   hiddenWith: string | null
 }
 
-async function withImages(rows: { id: number; slug: string; name: string; fabricLine: string; price: number; priorPrice: number | null; side: 'women' | 'men' | 'unisex'; status: string; category: string; categoryHidden: boolean }[]): Promise<PickedProduct[]> {
+async function withImages(rows: { id: number; slug: string; name: string; fabricLine: string; price: number; priorPrice: number | null; label: string | null; side: 'women' | 'men' | 'unisex'; status: string; category: string; categoryHidden: boolean }[]): Promise<PickedProduct[]> {
   if (!rows.length) return []
   const images = await db
     .select({ productId: productImages.productId, src: productImages.src, width: productImages.width, height: productImages.height, alt: productImages.alt })
@@ -47,6 +49,7 @@ async function withImages(rows: { id: number; slug: string; name: string; fabric
       fabricLine: r.fabricLine,
       price: r.price as Paise,
       priorPrice: r.priorPrice as Paise | null,
+      badge: r.label,
       side: r.side,
       image: image ? { src: image.src, width: image.width, height: image.height, alt: image.alt } : null,
       inShop: r.status === 'active',
@@ -55,7 +58,7 @@ async function withImages(rows: { id: number; slug: string; name: string; fabric
   })
 }
 
-const columns = { id: products.id, slug: products.slug, name: products.name, fabricLine: products.fabricLine, price: products.price, priorPrice: products.priorPrice, side: products.side, status: products.status, category: categories.name, categoryHidden: categories.hidden }
+const columns = { id: products.id, slug: products.slug, name: products.name, fabricLine: products.fabricLine, price: products.price, priorPrice: products.priorPrice, label: products.label, side: products.side, status: products.status, category: categories.name, categoryHidden: categories.hidden }
 
 /** Products found at a time. */
 const FOUND = 20

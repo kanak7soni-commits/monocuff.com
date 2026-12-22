@@ -104,6 +104,7 @@ const LABELS: Record<string, string> = {
   'product.address_changed': 'Web address changed',
   'product.deleted': 'Product deleted',
   'product.updated': 'Details changed',
+  'product.added_to_collection': 'Added to a collection',
   'product.sale_scheduled': 'Sale scheduled',
   'product.sale_ended': 'Sale ended',
   'product.sale_cancelled': 'Scheduled sale cancelled',
