@@ -239,26 +239,27 @@ export async function getProduct(slug: string, scope?: ShopScope): Promise<Produ
 }
 
 /**
- * The after-sales read (SIDES.md §2.5, §15): an active product whatever the sides open and the
+ * The after-sales read (SIDES.md §2.5, §15): a product whatever its status, the sides open and the
  * categories shown, for what a customer bought (exchange sizes on a return request, invoices and
- * the office). Null only for a product archived, made a draft again or removed.
+ * the office). Archiving a product or hiding its category never stops an exchange while another
+ * size is in stock. Null only when there is no such product.
  */
 export async function getProductForOrder(slug: string): Promise<ProductData | null> {
-  return productIn(slug, ...keyOf(withHidden(BOTH_OPEN)))
+  return productIn(slug, ...keyOf(withHidden(BOTH_OPEN)), true)
 }
 
-async function productIn(slug: string, ...key: ScopeKey): Promise<ProductData | null> {
+async function productIn(slug: string, state: ShopState, hiddenToo: boolean, anyStatus = false): Promise<ProductData | null> {
   'use cache'
   cacheLife('hours')
   cacheTag('catalog', `product:${slug}`)
 
-  const scope = scopeForState(...key)
+  const scope = scopeForState(state, hiddenToo)
   const [row] = await db
     .select({ product: products, category: categories, fabric: fabrics })
     .from(products)
     .innerJoin(categories, eq(categories.id, products.categoryId))
     .leftJoin(fabrics, eq(fabrics.id, products.fabricId))
-    .where(and(eq(products.slug, slug), sellableWhere(scope)))
+    .where(and(eq(products.slug, slug), anyStatus ? undefined : sellableWhere(scope)))
     .limit(1)
   if (!row) return null
   const p = row.product

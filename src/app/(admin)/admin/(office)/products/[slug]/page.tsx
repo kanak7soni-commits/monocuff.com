@@ -279,6 +279,7 @@ function StatusPanel({ product, mayPublish, closed, places }: { product: OfficeP
               action={setStatusAction}
             >
               <p>{product.status === 'active' ? 'It will no longer be visible to customers. You can publish it again at any time.' : 'It will remain hidden from customers until you publish it.'}</p>
+              {product.status === 'active' ? <p>{AFTER_SHOP}</p> : null}
               <ShownIn places={places} />
             </ConfirmDialog>
           ) : null}
@@ -292,6 +293,7 @@ function StatusPanel({ product, mayPublish, closed, places }: { product: OfficeP
               action={setStatusAction}
             >
               <p>It will no longer be visible to customers. Its orders, returns and history are kept.</p>
+              <p>{AFTER_SHOP}</p>
               <ShownIn places={places} />
             </ConfirmDialog>
           ) : null}
@@ -302,6 +304,9 @@ function StatusPanel({ product, mayPublish, closed, places }: { product: OfficeP
     </div>
   )
 }
+
+/** What taking a product out of the shop means for customers who bought it or are about to. */
+const AFTER_SHOP = 'Customers who bought it can still return it, or exchange it while another size is in stock. If it is in a customer’s bag, checkout asks them to remove it.'
 
 /** Where the site shows the product or links to it, said before it leaves the shop. */
 function ShownIn({ places }: { places: readonly Place[] }) {

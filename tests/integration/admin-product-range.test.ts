@@ -20,7 +20,7 @@ import { addColour, addSize, getOfficeProduct } from '@/server/admin/products'
 import { readDocument } from '@/server/admin/site/documents'
 import { whereProductShown } from '@/server/admin/site/usage'
 import { addToBag, getCart } from '@/server/cart'
-import { getCategories, getProduct, searchProducts } from '@/server/catalog'
+import { getCategories, getProduct, getProductForOrder, searchProducts } from '@/server/catalog'
 import { db } from '@/server/db/client'
 import { categories, orderLines, orders, productColours, productImages, products, rateLimitHits, staff, variants } from '@/server/db/schema'
 import { countSearchResults } from '@/server/listing'
@@ -335,6 +335,28 @@ describe('a product that leaves the shop', () => {
       expect(await save(wrong.value, wrong.version)).toMatchObject({ ok: false, fieldErrors: { [`lookRows.${at}.productSlugs.0`]: 'This product is not in the shop. Choose a product from the list.' } })
     } finally {
       expect(await status(slug, 'active')).toMatchObject({ ok: true })
+    }
+  })
+
+  it('keeps its exchange sizes for the customers who bought it, archived or in a hidden category', async () => {
+    const bought = await variantOf('the-linen-shirt', 'White', 'M')
+    const exchangeable = async () => {
+      const product = await getProductForOrder('the-linen-shirt')
+      return product?.variants.filter((v) => v.colourId === bought.colourId).map((v) => v.size)
+    }
+    const sizes = await exchangeable()
+    expect(sizes!.length).toBeGreaterThan(1)
+    expect(await status('the-linen-shirt', 'archived')).toMatchObject({ ok: true })
+    try {
+      expect(await getProduct('the-linen-shirt')).toBeNull()
+      expect(await exchangeable()).toEqual(sizes)
+      expect(await status('the-linen-shirt', 'draft')).toMatchObject({ ok: true })
+      await db.update(categories).set({ hidden: true }).where(eq(categories.slug, 'linen-shirts'))
+      expect(await exchangeable()).toEqual(sizes)
+      expect(await getProductForOrder('no-such-shirt')).toBeNull()
+    } finally {
+      await db.update(categories).set({ hidden: false }).where(eq(categories.slug, 'linen-shirts'))
+      expect(await status('the-linen-shirt', 'active')).toMatchObject({ ok: true })
     }
   })
 

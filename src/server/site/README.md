@@ -830,7 +830,7 @@ from `unavailable`; totals and the payment limits from `lines` only), the wishli
 of a look or a story (`getVariantStock`), Notify me, `notifyBackInStock`, `placeOrder` (the
 in-transaction guard reads the sides in the transaction) and `messagesReadyToSend`. Each cached read
 takes the scope's state as part of its key. Reads that are deliberately not filtered:
-`getProductForOrder` (after-sales: returns, exchanges, invoices), `getAllProductSlugs`,
+`getProductForOrder` (after-sales: returns, exchanges, invoices; whatever the product's status), `getAllProductSlugs`,
 `getCollectionParams({ everySide: true })`, `listStories({ everySide: true })` and
 `listFabrics(BOTH_OPEN)` (`generateStaticParams`). tests/integration/sides-catalogue.test.ts and
 sides-customers.test.ts insert a women's category, fabric, product and story
