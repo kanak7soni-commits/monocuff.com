@@ -37,6 +37,7 @@
   gap: 16px;
   max-width: 920px;
   padding-block: clamp(32px, 20px + 3vw, 64px) clamp(40px, 28px + 3vw, 72px);
+  overflow-wrap: anywhere;
 }
 
 .title {
@@ -44,7 +45,6 @@
   font-weight: var(--fw-heading);
   line-height: var(--lh-heading);
   letter-spacing: var(--tracking-h1);
-  overflow-wrap: anywhere;
 }
 
 .intro {

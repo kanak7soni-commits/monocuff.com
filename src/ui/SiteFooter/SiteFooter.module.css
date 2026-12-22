@@ -4,6 +4,7 @@
   background-image: var(--texture-grain);
   background-size: 256px 256px;
   color: var(--inverse-text);
+  overflow-wrap: anywhere;
 }
 
 .footer a {

@@ -15,6 +15,7 @@
   gap: 16px;
   max-width: 920px;
   padding-bottom: clamp(32px, 20px + 3vw, 56px);
+  overflow-wrap: anywhere;
 }
 
 .kicker {
@@ -109,6 +110,7 @@
   flex-direction: column;
   list-style: none;
   padding: 0;
+  overflow-wrap: anywhere;
 }
 
 .sectionList a,
