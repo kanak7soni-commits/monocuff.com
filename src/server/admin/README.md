@@ -409,6 +409,9 @@ Track an order read the order at request time and show the new state on their ne
   the colours and wordmark or logo of the settings and the owner's line at the foot
   (src/server/email-look.ts); the sender's name and the address for replies are the owner's too
   (`messageSender`), the address they come from the hosting's (`emailFrom`).
+- **The words of the messages** are the owner's: Messages, Wording (`/admin/messages/wording`, a page for each
+  message and one for the sender and closing words; `content.view` to read, `content.edit` to change). How
+  they are kept and checked is in src/server/site/README.md, "The words of the messages".
 - **Refunds** (`refunds.ts`, sums in src/lib/refunds.ts): recorded against one payment, never more
   than that payment took less its refunds, nor than the order's paid less refunded, nor (a return)
   than the items sent back for a refund. A return refunds the items accepted, less the order's return

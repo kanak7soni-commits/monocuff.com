@@ -19,6 +19,9 @@ export interface EmailLook {
   footer: readonly string[]
 }
 
+/** How the tax invoice in an email opens (src/server/message-details.ts): its lines are set apart from the message. */
+export const INVOICE_OPENS = 'GST tax invoice'
+
 /** Mail programs do not load the shop's own faces: the sans serif each has. */
 const FACE = "'Helvetica Neue',Helvetica,Arial,sans-serif"
 
@@ -34,8 +37,8 @@ export function emailHtml({ subject, text, look }: { subject: string; text: stri
     .filter(Boolean)
     .map((paragraph) => {
       const lines = paragraph.split('\n')
-      if (lines.length === 1) return `<p style="margin:0 0 18px;${type(16, 26, colours.ink)}">${words(paragraph)}</p>`
-      // A block of lines, such as the tax invoice: smaller, between hairlines, its first line in bold.
+      if (lines.length === 1 || !paragraph.startsWith(INVOICE_OPENS)) return `<p style="margin:0 0 18px;${type(16, 26, colours.ink)}">${lines.map(words).join('<br>')}</p>`
+      // The tax invoice: smaller, between hairlines, its first line in bold.
       const [title, ...rest] = lines
       const row = (line: string, bold: boolean) => `<p style="margin:0 0 8px;${type(13, 20, bold ? colours.ink : colours.muted)}${bold ? 'font-weight:600;' : ''}">${words(line)}</p>`
       return `<div style="margin:0 0 20px;padding:18px 0 10px;border-top:1px solid ${colours.hairline};border-bottom:1px solid ${colours.hairline};">${row(title!, true)}${rest.map((line) => row(line, false)).join('')}</div>`
