@@ -356,9 +356,12 @@ export function matchesQuery(item: ListingItem, query: ListingQuery): boolean {
 /** How much of its "was" price a reduction takes off, from 0 (none) to 1. */
 const reductionOf = (item: Pick<ListingItem, 'price' | 'priorPrice'>) => (isOnSale(item) ? 1 - item.price / item.priorPrice! : 0)
 
+/** What an item's place in any order is worked out from. */
+export type SortedItem = Pick<ListingItem, 'id' | 'price' | 'priorPrice' | 'isNew' | 'sort' | 'firstOffered'>
+
 /** The items in one of the orders customers choose, or with the largest reduction first (Sale's own opening order). */
-export function sortItems(items: readonly ListingItem[], sort: ListingSort | 'reduction'): ListingItem[] {
-  const byOrder = (a: ListingItem, b: ListingItem) => a.sort - b.sort || a.id - b.id
+export function sortItems<Item extends SortedItem>(items: readonly Item[], sort: ListingSort | 'reduction'): Item[] {
+  const byOrder = (a: Item, b: Item) => a.sort - b.sort || a.id - b.id
   const sorted = [...items]
   switch (sort) {
     case 'price-asc':

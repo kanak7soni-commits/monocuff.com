@@ -912,7 +912,9 @@ old name (below).
 **The order of products**: one order for a product, `products.sort`, which every category, All products
 and search read; a new product or a copy starts first. New in is newest first and Sale largest
 reduction first until the owner moves a product there; its own order is then kept in
-`collection_products` (a product that joins later comes first) until Use the automatic order.
+`collection_products` (a product that joins later comes first) until Use the automatic order. Moving
+a product shares out the places of the products shown now: the ones that are not, unpublished or in a
+hidden category, keep theirs in every collection and come back to them.
 
 **Hand-picked collections** (`collections.picked`, src/server/admin/site/picked-collections.ts): an
 address, a name, an introduction and products chosen in order (`collection_products`). `getCategories()`

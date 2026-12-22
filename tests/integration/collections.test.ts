@@ -3,7 +3,9 @@ import { and, asc, eq, sql } from 'drizzle-orm'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { asBrowser, newBrowser, type Browser } from './setup'
 import { moveProductAction, renameCollectionAction, restoreAutomaticOrderAction, setCollectionHiddenAction } from '@/app/actions/admin/site/collections'
-import { addCategoryAction, addCategoryLinkAction } from '@/app/actions/admin/site/categories'
+import { addCategoryAction, addCategoryLinkAction, setCategoryHiddenAction } from '@/app/actions/admin/site/categories'
+import { setSaleAction } from '@/app/actions/admin/bulk'
+import { setStatusAction } from '@/app/actions/admin/products'
 import sitemap from '@/app/sitemap'
 import { collectionTitle } from '@/content/collections'
 import type { AdminResult } from '@/lib/admin-result'
@@ -57,7 +59,7 @@ beforeEach(() => {
   cache.tags = []
 })
 
-function act<T>(action: (previous: unknown, form: FormData) => Promise<T>, fields: Record<string, string>, role: 'owner' | 'assistant' = 'owner'): Promise<T> {
+function act<T>(action: (previous: null, form: FormData) => Promise<T>, fields: Record<string, string>, role: 'owner' | 'assistant' = 'owner'): Promise<T> {
   const form = new FormData()
   for (const [name, value] of Object.entries(fields)) form.set(name, value)
   return asBrowser(office[role]!, () => action(null, form))
@@ -127,6 +129,82 @@ describe('the order of a collection’s products', () => {
 
     expect(await act(restoreAutomaticOrderAction, { slug: 'new-in' })).toMatchObject({ ok: true })
     expect(await onShop('new-in')).toEqual(automatic)
+  })
+
+  describe('while some of them are not shown', () => {
+    const TEES = ['the-crew-neck-t-shirt', 'the-heavyweight-t-shirt', 'the-striped-t-shirt']
+    const showTees = async (shown: boolean) => {
+      const [{ id } = { id: 0 }] = await db.select({ id: categories.id }).from(categories).where(eq(categories.slug, 't-shirts'))
+      expect(await act(setCategoryHiddenAction, { id: String(id), hidden: String(!shown) })).toMatchObject({ ok: true })
+    }
+    const shirtsOf = (slugs: readonly string[]) => slugs.filter((slug) => !TEES.includes(slug))
+    /** Puts New in or Sale in this order. */
+    const arrange = async (slug: string, products: readonly string[]) => {
+      for (const product of [...products].reverse()) expect(await move(slug, product, 'first')).toMatchObject({ ok: true })
+      expect(await onShop(slug)).toEqual(products)
+    }
+
+    it('puts products shown for the first time first, whatever was moved before', async () => {
+      const [first, second] = await order('new-in')
+      expect(await move('new-in', second!, 'up')).toMatchObject({ ok: true })
+      await showTees(true)
+      expect((await onShop('new-in'))!.slice(0, 5)).toEqual([...TEES, second, first])
+    })
+
+    it('keeps the places of a hidden category’s products in New in, which come back to them', async () => {
+      const [a, b, c, ...rest] = shirtsOf(await order('new-in'))
+      const own = [a!, b!, ...TEES, c!, ...rest]
+      await arrange('new-in', own)
+      await showTees(false)
+      expect(await onShop('new-in')).toEqual([a, b, c, ...rest])
+      expect(await move('new-in', c!, 'up')).toMatchObject({ ok: true, message: expect.stringMatching(`moved to position 2 of ${own.length - TEES.length}.`) })
+      expect(await move('new-in', a!, 'down')).toMatchObject({ ok: true })
+      expect(await onShop('new-in')).toEqual([c, a, b, ...rest])
+      await showTees(true)
+      expect(await onShop('new-in')).toEqual([c, a, ...TEES, b, ...rest])
+    })
+
+    it('keeps the place of an unpublished product, and lets go of one taken out of New in', async () => {
+      const own = await order('new-in')
+      const [a, b, c, ...rest] = own
+      const status = (product: string, to: string) => act(setStatusAction, { product, status: to })
+      expect(await status(b!, 'draft')).toMatchObject({ ok: true })
+      expect(await move('new-in', c!, 'first')).toMatchObject({ ok: true })
+      expect(await status(b!, 'active')).toMatchObject({ ok: true })
+      expect(await onShop('new-in')).toEqual([c, b, a, ...rest])
+
+      // Taken out and put in again it is a later arrival, which starts first.
+      await db.update(products).set({ isNew: false }).where(eq(products.slug, a!))
+      expect(await move('new-in', b!, 'first')).toMatchObject({ ok: true })
+      await db.update(products).set({ isNew: true }).where(eq(products.slug, a!))
+      expect(await onShop('new-in')).toEqual([a, b, c, ...rest])
+    })
+
+    it('keeps the place they had in the automatic order when the first product is moved', async () => {
+      expect(await act(restoreAutomaticOrderAction, { slug: 'new-in' })).toMatchObject({ ok: true })
+      // Shown again last, the T-shirts are the newest: one shirt arrives after them.
+      const shirts = shirtsOf(await order('new-in'))
+      expect(await order('new-in')).toEqual([...TEES, ...shirts])
+      await db.execute(sql`update product_prices set starts_at = now() where id = (select min(id) from product_prices where product_id = (select id from products where slug = ${shirts[0]!}))`)
+      expect(await order('new-in')).toEqual([shirts[0], ...TEES, ...shirts.slice(1)])
+      await showTees(false)
+      expect(await move('new-in', shirts[1]!, 'first')).toMatchObject({ ok: true })
+      await showTees(true)
+      expect(await onShop('new-in')).toEqual([shirts[1], ...TEES, shirts[0], ...shirts.slice(2)])
+      expect(await act(restoreAutomaticOrderAction, { slug: 'new-in' })).toMatchObject({ ok: true })
+    })
+
+    it('keeps them in Sale too', async () => {
+      expect(await act(setSaleAction, { products: ['the-oxford-shirt', 'the-linen-shirt', TEES[0]!].join(','), kind: 'percent', percent: '20' })).toMatchObject({ ok: true })
+      const [a, b, ...rest] = shirtsOf(await order('sale'))
+      const own = [a!, TEES[0]!, b!, ...rest]
+      await arrange('sale', own)
+      await showTees(false)
+      expect(await move('sale', b!, 'first')).toMatchObject({ ok: true })
+      await showTees(true)
+      expect(await onShop('sale')).toEqual([b, TEES[0], a, ...rest])
+      await showTees(false)
+    })
   })
 })
 
