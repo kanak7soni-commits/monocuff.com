@@ -38,11 +38,11 @@ async function OfficeInvoice({ params }: { params: Params }) {
   if (!isDispatched(detail.order.status)) {
     return (
       <div className={styles.notReady}>
-        <h1>No invoice yet</h1>
+        <h1>Invoice not available</h1>
         <p>
           {detail.order.status === 'cancelled'
-            ? `Order ${detail.order.number} was cancelled, so no tax invoice was issued for it.`
-            : `The GST tax invoice for order ${detail.order.number} is issued when it is marked shipped.`}
+            ? `Order ${detail.order.number} was cancelled, so no tax invoice was issued.`
+            : `The GST tax invoice for order ${detail.order.number} is issued when the order is marked as shipped.`}
         </p>
         <Link href={back}>Back to order {detail.order.number}</Link>
       </div>

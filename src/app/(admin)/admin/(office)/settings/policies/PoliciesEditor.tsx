@@ -39,41 +39,41 @@ export function PoliciesEditor(props: PoliciesEditorProps) {
       <Section
         id="policies-returns"
         title="Returns and refunds"
-        description="Product pages, the bag, checkout, order confirmations, accounts and the help pages state these. A new return window applies to orders placed after you save; orders already placed keep theirs."
+        description="Shown on product pages, in the bag, at checkout, in order confirmations, in accounts and on the help pages. A new return period applies to orders placed after you save; existing orders keep theirs."
       >
-        <SettingField name="returnDays" label="Days to return" kind="number" unit="days" hint="From delivery. 7 to 365. The store’s description (Settings, Store details) gives the days in its own words." />
+        <SettingField name="returnDays" label="Days to return" kind="number" unit="days" hint="Counted from delivery, 7 to 365. If you change this, update the description in Settings, Store details as well." />
         <SettingField name="promises.returnCheckDays" label="Days to check a return" kind="number" unit="working days" />
-        <SettingField name="promises.refundWindow" label="Refund time to cards and banks" hint="Ending with working days, for example 5 to 7 working days. Refunds are dated by its last number." maxLength={40} />
+        <SettingField name="promises.refundWindow" label="Refund time to cards and banks" hint="End with working days, for example 5 to 7 working days. Refund dates use the last number." maxLength={40} />
         <SettingField name="promises.fastRefundWindow" label="Refund time to UPI" hint="For example 3 working days." maxLength={40} />
-        <SettingField name="promises.pickupHours" label="Pickup hours" hint="As a phrase: between 10 am and 6 pm." maxLength={60} />
-        <SettingField name="promises.selfShipCap" label="Courier charge repaid" kind="rupees" hint="At most, for a return sent by the customer where doorstep pickup is not available. Paid back by UPI or bank transfer, apart from the refund: a refund on an order is never more than was paid for it." />
-        <SettingField name="promises.damageReportHours" label="Hours to report damage" kind="number" unit="hours" hint="From delivery." />
-        <SettingField name="promises.faultMonths" label="Months faults are covered" kind="number" unit="months" hint="From delivery." />
+        <SettingField name="promises.pickupHours" label="Pickup hours" hint="For example between 10 am and 6 pm." maxLength={60} />
+        <SettingField name="promises.selfShipCap" label="Courier charge reimbursed" kind="rupees" hint="Maximum, for a return sent by the customer where doorstep pickup is not available. Paid by UPI or bank transfer, separately from the refund, which never exceeds the amount paid for the order." />
+        <SettingField name="promises.damageReportHours" label="Hours to report damage" kind="number" unit="hours" hint="Counted from delivery." />
+        <SettingField name="promises.faultMonths" label="Months defects are covered" kind="number" unit="months" hint="Counted from delivery." />
       </Section>
 
       <Section
         id="policies-delivery"
         title="Delivery"
-        description="The bag, checkout, product pages, the PIN code check and the delivery page state these, and every new order is charged by them; orders already placed keep their fees. Where express goes is in Settings, Delivery."
+        description="Shown in the bag, at checkout, on product pages, in the PIN code check and on the delivery page. Changes apply to new orders; existing orders keep their fees. Express PIN codes are in Settings, Delivery."
       >
         <SettingField
           name="freeDeliveryFrom"
           label="Free standard delivery from"
           kind="rupees"
-          hint="The shirts in an order, after any discount. ₹0 here or as the fee makes standard delivery free on every order, and the delivery promise then reads “Free delivery across India”. The store’s description (Settings, Store details) gives the amount in its own words."
+          hint="The value of the items, after any discount. Enter ₹0 here or as the fee for free standard delivery on every order, shown as “Free delivery across India”. If you change this, update the description in Settings, Store details as well."
         />
-        <SettingField name="standardFee" label="Standard delivery fee" kind="rupees" hint="Below that amount. Including GST, at the shirts’ rate. Up to ₹1,000." />
+        <SettingField name="standardFee" label="Standard delivery fee" kind="rupees" hint="Charged below that amount. Includes GST at the items’ rate. Up to ₹1,000." />
         <ChoiceField
           name="expressOn"
           label="Express delivery"
-          hint="Next-day delivery to the express PIN codes. While it is not offered, nothing on the shop offers or promises it."
+          hint="Next-day delivery to the express PIN codes. If not offered, it does not appear anywhere in the shop."
           options={EXPRESS}
         />
-        <SettingField name="expressFee" label="Express delivery fee" kind="rupees" hint="Including GST. Charged only while express is offered." />
+        <SettingField name="expressFee" label="Express delivery fee" kind="rupees" hint="Includes GST. Charged only while express delivery is offered." />
         <ChoiceField
           name="expressCutoffHour"
-          label="Express orders by"
-          hint="Express orders placed before this time (IST) go out the same day. Standard orders go out the next working day."
+          label="Express cut-off time"
+          hint="Express orders placed before this time (IST) are dispatched the same day. Standard orders are dispatched on the next working day."
           options={HOURS}
         />
         <SettingField name="promises.deliveryAttempts" label="Delivery attempts" kind="number" unit="attempts" />
@@ -81,23 +81,23 @@ export function PoliciesEditor(props: PoliciesEditorProps) {
 
       <Section
         id="policies-paying"
-        title="Paying"
-        description="The bag, checkout and the payment pages offer each way to pay only within these limits, and placing an order checks the same ones."
+        title="Payment"
+        description="Each payment method is available only within these limits, in the bag, at checkout and on the payment pages."
       >
-        <SettingField name="upiMaxPerTransaction" label="Largest payment by UPI" kind="rupees" />
-        <SettingField name="codMaxOrder" label="Largest order paid in cash on delivery" kind="rupees" hint="The shirts and delivery, without the cash on delivery fee." />
-        <SettingField name="codFee" label="Cash on delivery fee" kind="rupees" hint="Added to an order paid in cash. Including GST, at the shirts’ rate. Up to ₹1,000." />
+        <SettingField name="upiMaxPerTransaction" label="Maximum UPI payment" kind="rupees" />
+        <SettingField name="codMaxOrder" label="Maximum cash on delivery order" kind="rupees" hint="Items and delivery, excluding the cash on delivery fee." />
+        <SettingField name="codFee" label="Cash on delivery fee" kind="rupees" hint="Added to cash on delivery orders. Includes GST at the items’ rate. Up to ₹1,000." />
       </Section>
 
 
-      <Section id="policies-service" title="Customer care" description="The footer, the contact and help pages state these.">
-        <SettingField name="promises.whatsappReply" label="WhatsApp reply time" hint="As a phrase: within the hour during opening times." maxLength={80} wide />
-        <SettingField name="promises.emailReply" label="Email reply time" hint="As a phrase: within one working day." maxLength={60} wide />
+      <Section id="policies-service" title="Customer care" description="Shown in the footer and on the contact and help pages.">
+        <SettingField name="promises.whatsappReply" label="WhatsApp reply time" hint="For example within one hour during opening hours." maxLength={80} wide />
+        <SettingField name="promises.emailReply" label="Email reply time" hint="For example within one working day." maxLength={60} wide />
         <SettingField name="promises.accessibilityReplyDays" label="Days to reply about accessibility" kind="number" unit="working days" />
       </Section>
 
-      <Section id="policies-accounts" title="Accounts" description="The privacy policy states this.">
-        <SettingField name="promises.inactiveAccountYears" label="Years before an unused account is deleted" kind="number" unit="years" />
+      <Section id="policies-accounts" title="Accounts" description="Shown in the privacy policy.">
+        <SettingField name="promises.inactiveAccountYears" label="Years before an inactive account is deleted" kind="number" unit="years" />
       </Section>
     </SettingsForm>
   )

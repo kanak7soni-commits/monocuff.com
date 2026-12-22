@@ -100,17 +100,17 @@ describe('the size charts', () => {
 
     const tight = charts()
     tight.shirts[1]!.chestCm = 102
-    expect(problems(tight)['shirts.1.chestCm']).toBe('The shirt’s chest for size M must be larger than the largest chest it fits, or it will not button.')
+    expect(problems(tight)['shirts.1.chestCm']).toBe('The shirt’s chest for size M must be larger than the largest chest it fits.')
 
     const twice = charts()
     twice.shirts[1]!.size = 'S'
-    expect(problems(twice)['shirts.1.size']).toBe('Size S is in the chart twice. Give each size its own name.')
+    expect(problems(twice)['shirts.1.size']).toBe('Size S is already in the chart. Each size must be different.')
   })
 
   it('check ranges run from the smaller measurement to the larger, and start higher than the size before', () => {
     const backwards = charts()
     backwards.shirts[1]!.fitsChestCm = [102, 97]
-    expect(problems(backwards)['shirts.1.fitsChestCm.1']).toBe('The chest for size M must run from the smaller measurement to the larger.')
+    expect(problems(backwards)['shirts.1.fitsChestCm.1']).toBe('For size M, “Fits chest to” must be larger than “Fits chest from”.')
 
     const overlap = charts()
     overlap.shirts[2]!.fitsChestCm = [96, 108]
@@ -126,7 +126,7 @@ describe('the size charts', () => {
     expect(out['shirts.1.chestIn']).toBe('Enter the Indian size as a whole number.')
 
     const empty = { ...charts(), shirts: [] }
-    expect(problems(empty).shirts).toBe('Keep at least one size in the shirt chart.')
+    expect(problems(empty).shirts).toBe('The shirt chart must have at least one size.')
   })
 
   it('keep the cells as typed in the editor and turn them back into the charts exactly', () => {
@@ -168,15 +168,15 @@ describe('the size charts', () => {
   it('refuse a measurement named twice, after one of the chart’s own columns, without a name or too large', () => {
     const base = charts()
     const twice = { ...base, extra: { shirts: [{ label: 'Collar', unit: 'cm' as const }, { label: 'collar', unit: 'in' as const }] }, shirts: base.shirts.map((row) => ({ ...row, more: [40, 16] })) }
-    expect(problems(twice)['extra.shirts.1.label']).toBe('collar is in this chart twice. Give each measurement its own name.')
+    expect(problems(twice)['extra.shirts.1.label']).toBe('collar is already in this chart. Each measurement must be different.')
     const own = { ...base, extra: { shirts: [{ label: 'Sleeve', unit: 'cm' as const }] }, shirts: base.shirts.map((row) => ({ ...row, more: [62] })) }
     expect(problems(own)['extra.shirts.0.label']).toBe('Sleeve is already a column of this chart. Choose another name.')
     const nameless = { ...base, extra: { shirts: [{ label: ' ', unit: 'cm' as const }] }, shirts: base.shirts.map((row) => ({ ...row, more: [40] })) }
-    expect(problems(nameless)['extra.shirts.0.label']).toBe('Name the measurement, for example Collar.')
+    expect(problems(nameless)['extra.shirts.0.label']).toBe('Enter a name, for example Collar.')
     const huge = { ...base, extra: { shirts: [{ label: 'Collar', unit: 'in' as const }] }, shirts: base.shirts.map((row) => ({ ...row, more: [400] })) }
-    expect(problems(huge)['shirts.0.more.0']).toBe('Enter collar for size S of 120 in at most.')
+    expect(problems(huge)['shirts.0.more.0']).toBe('Collar for size S must be 120 in or less.')
     const four = { ...base, extra: { shirts: ['A', 'B', 'C', 'D'].map((label) => ({ label, unit: 'cm' as const })) } }
-    expect(problems(four)['extra.shirts']).toBe('Add 3 measurements at most to a chart.')
+    expect(problems(four)['extra.shirts']).toBe('A chart can have up to 3 additional measurements.')
   })
 
   it('remove a measurement with its cells, the later ones moving up, and put it back with Undo', () => {
@@ -216,13 +216,13 @@ describe('a category’s address', () => {
 
   it('is refused in plain words: its form, New in and Sale, and an address a category already has', () => {
     expect(categoryAddressProblem('resort-shirts', 'men', ['oxford-shirts'])).toBeNull()
-    expect(categoryAddressProblem('', 'men', [])).toBe('Enter the address.')
-    expect(categoryAddressProblem('e', 'men', [])).toBe('Make the address at least 2 characters long.')
-    expect(categoryAddressProblem('Evening_Wear', 'men', [])).toBe('Write the address in lower-case letters, numbers and hyphens, for example resort-shirts.')
-    expect(categoryAddressProblem('-evening', 'men', [])).toMatch(/^Write the address/)
-    expect(categoryAddressProblem('x'.repeat(41), 'men', [])).toBe('Keep the address to 40 characters.')
-    expect(categoryAddressProblem('new-in', 'men', [])).toBe('/men/new-in is reserved for New in. Choose another address.')
-    expect(categoryAddressProblem('sale', 'men', [])).toBe('/men/sale is reserved for Sale. Choose another address.')
+    expect(categoryAddressProblem('', 'men', [])).toBe('Enter the web address.')
+    expect(categoryAddressProblem('e', 'men', [])).toBe('Use at least 2 characters for the web address.')
+    expect(categoryAddressProblem('Evening_Wear', 'men', [])).toBe('Use lower-case letters, numbers and hyphens for the web address, for example resort-shirts.')
+    expect(categoryAddressProblem('-evening', 'men', [])).toMatch(/^Use lower-case letters/)
+    expect(categoryAddressProblem('x'.repeat(41), 'men', [])).toBe('Keep the web address to 40 characters.')
+    expect(categoryAddressProblem('new-in', 'men', [])).toBe('/men/new-in is reserved for New in. Choose another web address.')
+    expect(categoryAddressProblem('sale', 'men', [])).toBe('/men/sale is reserved for Sale. Choose another web address.')
     expect(categoryAddressProblem('linen-shirts', 'men', ['linen-shirts'])).toBe('There is already a category at /men/linen-shirts.')
     expect(categoryPath('men', 'linen-shirts')).toBe('/men/linen-shirts')
     // A category stored as 'unisex' (none is made now) has no page of its own.
@@ -300,7 +300,7 @@ describe('a fabric', () => {
     const short = fabricSchema.safeParse({ ...linen, description: 'Linen.', swatch: { src: '', alt: '' } })
     const paths = short.error?.issues.map((i) => i.path.join('.'))
     expect(paths).toEqual(expect.arrayContaining(['description', 'swatch.src', 'swatch.alt']))
-    expect(short.error?.issues.find((i) => i.path.join('.') === 'description')?.message).toBe('Describe the fabric in a sentence or two.')
+    expect(short.error?.issues.find((i) => i.path.join('.') === 'description')?.message).toBe('Enter a description of at least 20 characters.')
   })
 
   it('reads in the wording for the sides open: as stored with both, the one-side words with one (SIDES.md §9)', () => {
@@ -314,7 +314,7 @@ describe('a fabric', () => {
   it('has an address refused in plain words, and a swatch description that defaults as the shop always said', () => {
     expect(fabricAddressProblem('cotton-seersucker', ['oxford-cotton'])).toBeNull()
     expect(fabricAddressProblem('oxford-cotton', ['oxford-cotton'])).toBe('There is already a fabric at /fabrics/oxford-cotton.')
-    expect(fabricAddressProblem('Cotton Seersucker', [])).toMatch(/^Write the address in lower-case letters/)
+    expect(fabricAddressProblem('Cotton Seersucker', [])).toMatch(/^Use lower-case letters/)
     expect(swatchAlt({ name: 'Oxford cotton' })).toBe('Oxford cotton, close up')
     expect(swatchAlt({ name: 'Oxford cotton', swatchAlt: 'Oxford cotton, its basket weave close up' })).toBe('Oxford cotton, its basket weave close up')
   })
@@ -369,8 +369,8 @@ describe('the dye book', () => {
   it('names each colour and says where it shows in the shop’s words, never a variable', () => {
     expect(colourName('oxford-deep')).toBe('Oxford deep')
     expect(colourName('madras-green')).toBe('Madras green')
-    expect(colourName('inv-muted')).toBe('Muted text on dark')
-    expect(rolesOf(book, 'ink')).toEqual(expect.arrayContaining(['Text, icons and filled buttons', 'The shade behind drawers and dialogs']))
+    expect(colourName('inv-muted')).toBe('Secondary text on dark')
+    expect(rolesOf(book, 'ink')).toEqual(expect.arrayContaining(['Text, icons and filled buttons', 'The overlay behind side drawers and dialogs']))
     expect(rolesOf(book, 'oxford')).toContain('Page background')
     for (const key of NAMED_COLOURS) {
       const roles = rolesOf(book, key)
@@ -394,9 +394,9 @@ describe('the contrast check of a palette (DESIGN.md §4.3)', () => {
     const faint = appearance({ graphite: '#9aa0b0' })
     const out = appearanceProblems(faint, book)
     expect(Object.keys(out)).toEqual(['colours.graphite'])
-    expect(out['colours.graphite']).toMatch(/^Muted text on the page background is too faint to read: \d(\.\d)? to 1, it needs 4\.5 to 1\.$/)
+    expect(out['colours.graphite']).toMatch(/^Secondary text on the page background is too faint to read\. Contrast: \d(\.\d)? to 1 \(minimum 4\.5 to 1\)\.$/)
     const report = contrastReport(faint, book).filter((pair) => !pair.ok)
-    expect(report.map((pair) => pair.label)).toEqual(expect.arrayContaining(['Muted text on the page background', 'Muted text on panels and drawers']))
+    expect(report.map((pair) => pair.label)).toEqual(expect.arrayContaining(['Secondary text on the page background', 'Secondary text on panels and side drawers']))
   })
 
   it('names the pair beside both colours when both were changed, and beside the colour in front when neither was', () => {
@@ -407,9 +407,9 @@ describe('the contrast check of a palette (DESIGN.md §4.3)', () => {
 
   it('says edges are too faint to see, plural labels with "are", and rounds the ratio down', () => {
     const edge = CONTRAST_PAIRS.find((pair) => pair.edge)!
-    expect(contrastMessage({ pair: edge, ratio: 2.87 })).toBe('The edges of fields and size buttons on the page background are too faint to see: 2.8 to 1, they need 3 to 1.')
+    expect(contrastMessage({ pair: edge, ratio: 2.87 })).toBe('Borders of fields and size buttons on the page background are too faint to see. Contrast: 2.8 to 1 (minimum 3 to 1).')
     const sale = CONTRAST_PAIRS.find((pair) => pair.label === 'Sale prices on the page background')!
-    expect(contrastMessage({ pair: sale, ratio: 4.49 })).toBe('Sale prices on the page background are too faint to read: 4.4 to 1, they need 4.5 to 1.')
+    expect(contrastMessage({ pair: sale, ratio: 4.49 })).toBe('Sale prices on the page background are too faint to read. Contrast: 4.4 to 1 (minimum 4.5 to 1).')
     expect(ratioWords(3)).toBe('3')
     expect(ratioWords(4.999)).toBe('4.9')
   })
@@ -445,7 +445,7 @@ describe('the house typeface', () => {
   it('is Albert Sans or one of the four serifs of the Reskin board, each loaded by next/font, only the face in use preloaded', () => {
     expect(HOUSE_FACES.map((face) => face.label)).toEqual(['Albert Sans', 'Baskervville', 'Brygada 1918', 'Bona Nova', 'Castoro'])
     expect(STARTING_HOUSE_FACE).toBe('albert-sans')
-    expect(appearanceSettingsSchema.safeParse(appearance({}, { houseFace: 'garamond' as never })).error?.issues[0]?.message).toBe('Choose one of the house typefaces.')
+    expect(appearanceSettingsSchema.safeParse(appearance({}, { houseFace: 'garamond' as never })).error?.issues[0]?.message).toBe('Choose a heading typeface.')
     const starting = readFileSync(join(root, 'src', 'theme', 'fonts.ts'), 'utf8')
     const others = readFileSync(join(root, 'src', 'theme', 'house-faces.ts'), 'utf8')
     expect(starting).toContain('Albert_Sans(')
@@ -493,9 +493,9 @@ describe('the newsletter list as a CSV file', () => {
       { email: '=cmd@example.in', consentAt: new Date('2026-10-01T05:00:00Z'), source: 'checkout', unsubscribedAt: new Date('2026-10-20T05:00:00Z') },
     ])
     expect(file.split('\r\n')).toEqual([
-      'Email address,Signed up,Where,Left',
-      'meera@example.in,2026-11-01,The footer,',
-      "'=cmd@example.in,2026-10-01,At checkout,2026-10-20",
+      'Email address,Signed up,Source,Unsubscribed',
+      'meera@example.in,2026-11-01,Footer,',
+      "'=cmd@example.in,2026-10-01,Checkout,2026-10-20",
       '',
     ])
     expect(csvFile([['a', 'b']])).toBe('a,b\r\n')
@@ -503,7 +503,7 @@ describe('the newsletter list as a CSV file', () => {
   })
 
   it('says where people signed up in words, and keeps no removed address in the audit log', () => {
-    expect(subscriberSource('account')).toBe('Their account')
+    expect(subscriberSource('account')).toBe('Account')
     expect(subscriberSource('event')).toBe('Event')
     expect(maskedEmail('priya.nair@example.in')).toBe('pr•••@example.in')
   })

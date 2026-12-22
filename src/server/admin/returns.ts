@@ -319,7 +319,7 @@ async function exchangeStockFor(
 
 /* ───────────────────────── Shared pieces of the steps ───────────────────────── */
 
-const returnNumber = z.string().trim().refine(isReturnNumber, 'We could not find that return.')
+const returnNumber = z.string().trim().refine(isReturnNumber, 'This return could not be found. Please reload the page.')
 
 function denied(actor: Actor, permission: Permission): AdminResult | null {
   return can(actor.role, permission) ? null : refused(refusalFor(permission))
@@ -373,10 +373,10 @@ export async function markPickedUp(actor: Actor, raw: unknown): Promise<AdminRes
 
   return transact(async (tx): Promise<AdminResult> => {
     const found = await lockReturn(tx, parsed.data.number)
-    if (!found) return refused('We could not find that return.')
+    if (!found) return refused('This return could not be found. Please reload the page.')
     const { ret, order } = found
-    if (ret.status === 'picked_up') return refused(`Return ${ret.number} is already picked up.`)
-    if (ret.status !== 'requested' && ret.status !== 'pickup_scheduled') return refused(`${returnIs(ret)}, so it cannot be marked picked up.`)
+    if (ret.status === 'picked_up') return refused(`Return ${ret.number} is already marked as picked up.`)
+    if (ret.status !== 'requested' && ret.status !== 'pickup_scheduled') return refused(`${returnIs(ret)}, so it cannot be marked as picked up.`)
 
     const lines = await linesOf(tx, ret.id)
     const sizes = await exchangeStockFor(lines.map(({ line, ordered }) => ({ id: line.id, ordered, exchangeSize: line.exchangeSize })), tx)
@@ -387,7 +387,7 @@ export async function markPickedUp(actor: Actor, raw: unknown): Promise<AdminRes
       const size = sizes.get(line.id)
       const named = lineTitle({ name: ordered.name, colourName: ordered.colourName, size: line.exchangeSize! })
       const title = inSentence(named)
-      if (!size) throw new Refusal(refused(`We no longer sell ${title}, so the exchange cannot be handed over. Call the customer to offer a refund instead.`))
+      if (!size) throw new Refusal(refused(`${named} is no longer available, so the exchange cannot be completed. Please contact the customer to offer a refund instead.`))
       const moved = await moveStock(tx, {
         variantId: size.variantId,
         delta: -line.quantity,
@@ -400,7 +400,7 @@ export async function markPickedUp(actor: Actor, raw: unknown): Promise<AdminRes
       if (!moved.ok) {
         throw new Refusal(
           refused(
-            `${moved.stock === 0 ? `${named} is sold out` : `Only ${moved.stock} of ${title} ${moved.stock === 1 ? 'is' : 'are'} in stock`}, so the exchange cannot be handed over. Adjust the stock if pieces have arrived, or call the customer to offer a refund.`,
+            `${moved.stock === 0 ? `${named} is out of stock` : `Only ${moved.stock} of ${title} ${moved.stock === 1 ? 'is' : 'are'} in stock`}, so the exchange cannot be completed. Adjust the stock if more items have arrived, or contact the customer to offer a refund.`,
           ),
         )
       }
@@ -423,7 +423,7 @@ export async function markPickedUp(actor: Actor, raw: unknown): Promise<AdminRes
     )
     return {
       ok: true,
-      message: `Return ${ret.number} marked picked up.${handed.length ? ` ${countLabel(handed.length, 'exchange size')} taken from stock.` : ''} The customer has been told.`,
+      message: `Return ${ret.number} marked as picked up.${handed.length ? ` ${countLabel(handed.length, 'exchange item')} deducted from stock.` : ''} The customer has been notified.`,
     }
   })
 }
@@ -440,12 +440,12 @@ const receiveSchema = z.object({
         note: z
           .string()
           .trim()
-          .max(200, 'Keep the condition to 200 characters.')
+          .max(200, 'Use 200 characters or fewer.')
           .optional()
           .transform((v) => v || null),
       }),
     )
-    .min(1, 'Say what came back.'),
+    .min(1, 'Confirm the items received.'),
 })
 
 export type ReceiveInput = z.input<typeof receiveSchema>
@@ -464,11 +464,11 @@ export async function markReceived(actor: Actor, raw: unknown): Promise<AdminRes
 
   return transact(async (tx): Promise<AdminResult> => {
     const found = await lockReturn(tx, input.number)
-    if (!found) return refused('We could not find that return.')
+    if (!found) return refused('This return could not be found. Please reload the page.')
     const { ret, order } = found
-    if (ret.status === 'received') return refused(`Return ${ret.number} is already marked received.`)
-    if (ret.status === 'requested' || ret.status === 'pickup_scheduled') return refused(`Return ${ret.number} has not been picked up yet. Mark it picked up first.`)
-    if (ret.status !== 'picked_up') return refused(`${returnIs(ret)}, so it cannot be marked received.`)
+    if (ret.status === 'received') return refused(`Return ${ret.number} is already marked as received.`)
+    if (ret.status === 'requested' || ret.status === 'pickup_scheduled') return refused(`Return ${ret.number} has not been picked up yet. Mark it as picked up first.`)
+    if (ret.status !== 'picked_up') return refused(`${returnIs(ret)}, so it cannot be marked as received.`)
 
     const lines = await linesOf(tx, ret.id)
     const ids = new Set(lines.map(({ line }) => line.id))
@@ -508,10 +508,10 @@ export async function markReceived(actor: Actor, raw: unknown): Promise<AdminRes
       },
       tx,
     )
-    const next = ret.refundAmount > 0 ? ` Refund ${formatINR(ret.refundAmount)} next.` : ' Mark it exchanged to close it.'
+    const next = ret.refundAmount > 0 ? ` Next, refund ${formatINR(ret.refundAmount)}.` : ' Next, mark it as exchanged.'
     return {
       ok: true,
-      message: `Return ${ret.number} marked received, ${pieces ? `${countLabel(pieces, 'item')} back in stock` : 'nothing put back into stock'}.${next}`,
+      message: `Return ${ret.number} marked as received, ${pieces ? `${countLabel(pieces, 'item')} returned to stock` : 'no items returned to stock'}.${next}`,
     }
   })
 }
@@ -521,7 +521,7 @@ export async function markReceived(actor: Actor, raw: unknown): Promise<AdminRes
 const refundReturnSchema = z
   .object({
     number: returnNumber,
-    note: z.string().trim().max(500, 'Keep the note to 500 characters.').optional(),
+    note: z.string().trim().max(500, 'Use 500 characters or fewer.').optional(),
   })
   .and(refundRouteFields)
 
@@ -544,7 +544,7 @@ export async function refundReturn(actor: Actor, raw: unknown, now = new Date())
     .innerJoin(orders, eq(orders.id, returns.orderId))
     .where(eq(returns.number, input.number))
     .limit(1)
-  if (!ref) return refused('We could not find that return.')
+  if (!ref) return refused('This return could not be found. Please reload the page.')
 
   return recordAndPay(
     actor,
@@ -562,11 +562,11 @@ export async function refundReturn(actor: Actor, raw: unknown, now = new Date())
       // Under the order's lock: the return must still be waiting for its refund, and the amount within its items' value.
       lockReturn: async (tx) => {
         const [ret] = await tx.select().from(returns).where(eq(returns.id, ref.id)).for('update')
-        if (!ret) return 'We could not find that return.'
+        if (!ret) return 'This return could not be found. Please reload the page.'
         if (ret.status === 'refunded') return `Return ${ret.number} has already been refunded.`
         if (ret.status !== 'received') {
           return ret.status === 'picked_up' || ret.status === 'requested' || ret.status === 'pickup_scheduled'
-            ? `Return ${ret.number} has not been received and checked yet. Mark it received first.`
+            ? `Return ${ret.number} has not been received and checked yet. Mark it as received first.`
             : `${returnIs(ret)}, so it cannot be refunded.`
         }
         // A refund the payment provider did not answer is paid as it is, never recorded again.
@@ -575,9 +575,9 @@ export async function refundReturn(actor: Actor, raw: unknown, now = new Date())
           .from(refunds)
           .where(and(eq(refunds.returnId, ret.id), eq(refunds.status, 'pending')))
           .limit(1)
-        if (waiting) return `${formatINR(waiting.amount)} for return ${ret.number} is already recorded as a refund to pay. Pay it back from this page instead.`
+        if (waiting) return `A refund of ${formatINR(waiting.amount)} is already due for return ${ret.number}. Pay that refund on this page instead.`
         if (input.amount > ret.refundAmount) {
-          return { field: 'amount', message: `At most ${formatINR(ret.refundAmount)} can be refunded for this return: the value of the items sent back for a refund.` }
+          return { field: 'amount', message: `The maximum refund for this return is ${formatINR(ret.refundAmount)}, the value of the items returned for a refund.` }
         }
         return null
       },
@@ -599,14 +599,14 @@ export async function markExchanged(actor: Actor, raw: unknown): Promise<AdminRe
   if (!parsed.success) return invalid(parsed.error)
   return transact(async (tx): Promise<AdminResult> => {
     const found = await lockReturn(tx, parsed.data.number)
-    if (!found) return refused('We could not find that return.')
+    if (!found) return refused('This return could not be found. Please reload the page.')
     const { ret, order } = found
-    if (ret.status === 'exchanged') return refused(`Return ${ret.number} is already marked exchanged.`)
-    if (ret.status !== 'received') return refused(`${returnIs(ret)}. Mark it received before closing the exchange.`)
-    if (ret.refundAmount > 0) return refused(`Return ${ret.number} has ${formatINR(ret.refundAmount)} to refund. Refund it instead.`)
+    if (ret.status === 'exchanged') return refused(`Return ${ret.number} is already marked as exchanged.`)
+    if (ret.status !== 'received') return refused(`${returnIs(ret)}. Mark it as received before completing the exchange.`)
+    if (ret.refundAmount > 0) return refused(`Return ${ret.number} has a refund of ${formatINR(ret.refundAmount)} due. Issue the refund instead.`)
     await tx.update(returns).set({ status: 'exchanged' }).where(eq(returns.id, ret.id))
     await recordAction(tx, actor, 'return.exchanged', 'return', ret.number, { order: order.number })
-    return { ok: true, message: `Return ${ret.number} marked exchanged.` }
+    return { ok: true, message: `Return ${ret.number} marked as exchanged.` }
   })
 }
 
@@ -615,9 +615,9 @@ export async function markExchanged(actor: Actor, raw: unknown): Promise<AdminRe
 const cancelSchema = z.object({
   number: returnNumber,
   reason: z.enum(RETURN_CANCEL_REASONS.map((r) => r.value) as [ReturnCancelReason, ...ReturnCancelReason[]], {
-    message: 'Choose why the return is cancelled.',
+    message: 'Choose a reason.',
   }),
-  note: z.string().trim().max(500, 'Keep the note to 500 characters.').optional(),
+  note: z.string().trim().max(500, 'Use 500 characters or fewer.').optional(),
 })
 
 /**
@@ -633,10 +633,10 @@ export async function cancelReturn(actor: Actor, raw: unknown, now = new Date())
 
   return transact(async (tx): Promise<AdminResult> => {
     const found = await lockReturn(tx, input.number)
-    if (!found) return refused('We could not find that return.')
+    if (!found) return refused('This return could not be found. Please reload the page.')
     const { ret, order } = found
     if (ret.status === 'cancelled') return refused(`Return ${ret.number} is already cancelled.`)
-    if (!canCancelReturn(ret.status)) return refused(`${returnIs(ret)}: the courier has it, so it can no longer be cancelled.`)
+    if (!canCancelReturn(ret.status)) return refused(`${returnIs(ret)}, so it can no longer be cancelled.`)
     await tx.update(returns).set({ status: 'cancelled' }).where(eq(returns.id, ret.id))
     await recordAction(tx, actor, 'return.cancelled', 'return', ret.number, {
       order: order.number,
@@ -659,6 +659,6 @@ export async function cancelReturn(actor: Actor, raw: unknown, now = new Date())
       },
       tx,
     )
-    return { ok: true, message: `Return ${ret.number} cancelled. The customer has been told the courier will not call.` }
+    return { ok: true, message: `Return ${ret.number} cancelled. The pickup is cancelled and the customer has been notified.` }
   })
 }

@@ -48,8 +48,8 @@ export function UploadPhoto({ onUploaded, submitLabel = 'Upload photograph' }: {
     const local: Record<string, string> = {}
     if (!file) local.file = 'Choose a photograph to upload.'
     else if (!(IMAGE_TYPES as readonly string[]).includes(file.type)) local.file = 'Choose a JPEG, PNG or WebP photograph.'
-    else if (file.size > IMAGE_MAX_BYTES) local.file = `That file is ${megabytes(file.size)}. Export the photograph at 15 MB or less and try again.`
-    if (!name.trim()) local.name = 'Write a name for the photograph.'
+    else if (file.size > IMAGE_MAX_BYTES) local.file = `The file is ${megabytes(file.size)}. Choose a photograph of 15 MB or less.`
+    if (!name.trim()) local.name = 'Enter a name for the photograph.'
     if (Object.keys(local).length) {
       setErrors(local)
       setProblem(null)
@@ -64,7 +64,7 @@ export function UploadPhoto({ onUploaded, submitLabel = 'Upload photograph' }: {
     setPending(true)
     try {
       const response = await fetch(PHOTO_UPLOAD_PATH, { method: 'POST', body: data, credentials: 'same-origin' })
-      const answer = (await response.json().catch(() => ({ ok: false, message: 'The upload did not go through. Please try again.' }))) as UploadAnswer
+      const answer = (await response.json().catch(() => ({ ok: false, message: 'The photograph could not be uploaded. Please try again.' }))) as UploadAnswer
       if (answer.ok) {
         setErrors({})
         setProblem(null)
@@ -80,7 +80,7 @@ export function UploadPhoto({ onUploaded, submitLabel = 'Upload photograph' }: {
         focusFirst(found)
       }
     } catch {
-      setProblem('The upload did not go through. Please check your connection and try again.')
+      setProblem('The photograph could not be uploaded. Please check your connection and try again.')
     } finally {
       setPending(false)
     }
@@ -88,10 +88,10 @@ export function UploadPhoto({ onUploaded, submitLabel = 'Upload photograph' }: {
 
   return (
     <div ref={box} className={styles.upload}>
-      <Field id={`${id}-file`} label="Photograph" hint="A JPEG, PNG or WebP photograph up to 15 MB, at least 1,000 pixels wide. It is made 2,000 pixels wide for the shop." error={errors.file}>
+      <Field id={`${id}-file`} label="Photograph" hint="A JPEG, PNG or WebP photograph up to 15 MB, at least 1,000 pixels wide. It is resized to 2,000 pixels wide." error={errors.file}>
         {(p) => <input {...p} ref={fileRef} data-upload="file" type="file" accept={IMAGE_TYPES.join(',')} className={styles.file} />}
       </Field>
-      <Field id={`${id}-name`} label="Name" hint="What staff find it by, for example Oxford shirt cuff, October." error={errors.name}>
+      <Field id={`${id}-name`} label="Name" hint="Used to find it in the library, for example Oxford shirt cuff, October." error={errors.name}>
         {(p) => (
           <TextInput
             {...p}
@@ -105,10 +105,10 @@ export function UploadPhoto({ onUploaded, submitLabel = 'Upload photograph' }: {
           />
         )}
       </Field>
-      <Field id={`${id}-alt`} label="Description" hint="What the photograph shows, for customers who cannot see it. Offered each time it is chosen." error={errors.alt}>
+      <Field id={`${id}-alt`} label="Description" hint="What the photograph shows, for customers who cannot see it. Filled in whenever the photograph is used." error={errors.alt}>
         {(p) => <Textarea {...p} data-upload="alt" value={alt} maxLength={300} rows={3} onChange={(e) => setAlt(e.target.value)} />}
       </Field>
-      <Field id={`${id}-credit`} label="Photograph by" optional hint="Shown under the photograph on the home pages. The Credits page is edited in Site, Pages." error={errors.credit}>
+      <Field id={`${id}-credit`} label="Photograph by" optional hint="Shown under the photograph on the home page. Edit the Credits page in Site, Pages." error={errors.credit}>
         {(p) => (
           <TextInput
             {...p}

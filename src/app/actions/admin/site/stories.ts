@@ -28,7 +28,7 @@ export async function saveStoryAction(_previous: unknown, form: FormData): Promi
   try {
     value = JSON.parse(String(form.get('value') ?? ''))
   } catch {
-    return refused('The form did not arrive whole. Please try again.')
+    return refused('The form was not submitted completely. Please try again.')
   }
   const publish = wantsPublish(form)
   const rawId = form.get('id')
@@ -39,8 +39,8 @@ export async function saveStoryAction(_previous: unknown, form: FormData): Promi
     const published = await publishStory(access.staff, created.id, created.version)
     return done(
       published.ok
-        ? { ...published, id: created.id, slug: created.slug, message: 'The story is added and on the journal now.' }
-        : { ...created, message: `The story is added as a draft, but it is not on the journal yet: ${published.message}` },
+        ? { ...published, id: created.id, slug: created.slug, message: 'Story added and published.' }
+        : { ...created, message: `The story was saved as a draft but could not be published. ${published.message}` },
     )
   }
 

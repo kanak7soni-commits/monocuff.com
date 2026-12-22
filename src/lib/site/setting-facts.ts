@@ -2,7 +2,7 @@
  * Which facts follow a setting: change the return window and {{returnDays}} changes; change the
  * express cities or the days to them and {{expressCities}}, {{standardDaysMetro}} and
  * {{standardTimes}} change. The office's settings screens list, under each value, the stored pages,
- * stories and documents whose words use one of those facts ("Pages that state this"), so an owner
+ * stories and documents whose words use one of those facts ("Pages that use this value"), so an owner
  * sees what a change will reach before saving it.
  *
  * Worked out rather than listed: each setting is changed a little (a number also to 0) and the

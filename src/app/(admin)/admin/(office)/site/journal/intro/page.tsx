@@ -8,7 +8,7 @@ import { Skeleton } from '@/ui/Skeleton'
 import { SiteScreenHeader } from '../../../_shell/SiteScreen'
 import { JournalIndexEditor } from './JournalIndexEditor'
 
-export const metadata: Metadata = { title: 'The journal’s page' }
+export const metadata: Metadata = { title: 'Journal page' }
 
 /**
  * /admin/site/journal/intro: the journal page's own words (the journal.index document): its title,
@@ -17,7 +17,7 @@ export const metadata: Metadata = { title: 'The journal’s page' }
 export default function JournalIntroScreen() {
   return (
     <>
-      <SiteScreenHeader section="site-journal" title="The journal’s page" trail={[{ label: 'Journal', href: '/admin/site/journal' }, { label: 'The journal’s page' }]} shopHref="/journal" />
+      <SiteScreenHeader section="site-journal" title="Journal page" trail={[{ label: 'Journal', href: '/admin/site/journal' }, { label: 'Journal page' }]} shopHref="/journal" />
       <Suspense fallback={<Skeleton lines={10} />}>
         <Editor />
       </Suspense>
@@ -37,7 +37,7 @@ async function Editor() {
       hasDraft={document.info.hasDraft}
       facts={context.facts}
       history={historyRows(history, document.info.version)}
-      readOnly={canEdit ? null : 'You can read the journal’s page but not change it. Managers and owners can.'}
+      readOnly={canEdit ? null : 'You can view the journal page. Only managers and owners can edit it.'}
     />
   )
 }

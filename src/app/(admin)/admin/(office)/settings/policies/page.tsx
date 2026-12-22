@@ -9,7 +9,7 @@ import { PoliciesEditor } from './PoliciesEditor'
 
 export const metadata: Metadata = { title: 'Policies' }
 
-/** Every value of the screen, for "Pages that state this". */
+/** Every value of the screen, for "Pages that use this value". */
 const STATED = [
   ...POLICY_AMOUNTS,
   ...POLICY_COUNTS,

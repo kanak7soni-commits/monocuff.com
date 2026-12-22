@@ -36,7 +36,7 @@ export async function recordAction(
 export interface AuditEntry {
   id: number
   action: string
-  /** "Shipped", "Price changed": the action in words for the audit trail. */
+  /** "Marked as shipped", "Price changed": the action in words for the audit trail. */
   label: string
   entity: AuditEntity
   entityId: string
@@ -47,19 +47,19 @@ export interface AuditEntry {
 
 /** What an action is called in the audit trail. Unknown actions are written out from their name. */
 const LABELS: Record<string, string> = {
-  'order.packed': 'Marked packed',
-  'order.shipped': 'Shipped',
+  'order.packed': 'Marked as packed',
+  'order.shipped': 'Marked as shipped',
   'order.tracking_added': 'Tracking update added',
   'order.out_for_delivery': 'Out for delivery',
-  'order.delivered': 'Marked delivered',
+  'order.delivered': 'Marked as delivered',
   'order.cancelled': 'Cancelled',
   'order.note_added': 'Note added',
   'refund.issued': 'Refund recorded',
-  'refund.processed': 'Refund processed',
-  'return.picked_up': 'Marked picked up',
-  'return.received': 'Marked received',
+  'refund.processed': 'Refund paid',
+  'return.picked_up': 'Marked as picked up',
+  'return.received': 'Marked as received',
   'return.refunded': 'Refunded',
-  'return.exchanged': 'Marked exchanged',
+  'return.exchanged': 'Marked as exchanged',
   'return.cancelled': 'Return cancelled',
   'product.created': 'Product added',
   'product.updated': 'Details changed',
@@ -88,28 +88,28 @@ const LABELS: Record<string, string> = {
   'document.saved': 'Saved and published',
   'document.draft_saved': 'Draft saved',
   'document.published': 'Published',
-  'document.draft_discarded': 'Draft discarded',
+  'document.draft_discarded': 'Changes discarded',
   'document.restored': 'Earlier version restored',
   'page.created': 'Page added',
   'page.draft_saved': 'Draft saved',
   'page.published': 'Published',
-  'page.unpublished': 'Taken off the shop',
-  'page.draft_discarded': 'Draft discarded',
+  'page.unpublished': 'Unpublished',
+  'page.draft_discarded': 'Changes discarded',
   'page.restored': 'Earlier version restored',
   'page.removed': 'Page removed',
-  'page.moved': 'Order changed',
+  'page.moved': 'Pages reordered',
   'story.created': 'Story added',
   'story.draft_saved': 'Draft saved',
   'story.published': 'Published',
-  'story.unpublished': 'Taken off the journal',
-  'story.draft_discarded': 'Draft discarded',
+  'story.unpublished': 'Unpublished',
+  'story.draft_discarded': 'Changes discarded',
   'story.restored': 'Earlier version restored',
   'story.removed': 'Story removed',
   'media.uploaded': 'Photograph uploaded',
   'category.created': 'Category added',
   'category.updated': 'Category changed',
-  'category.hidden': 'Category hidden from the shop',
-  'category.shown': 'Category shown on the shop',
+  'category.hidden': 'Category hidden',
+  'category.shown': 'Category made visible',
   'category.moved': 'Categories reordered',
   'category.removed': 'Category removed',
   'fabric.created': 'Fabric added',
@@ -120,8 +120,8 @@ const LABELS: Record<string, string> = {
   'subscriber.exported': 'Subscribers exported',
   'media.changed': 'Photograph details changed',
   'media.removed': 'Photograph removed from the library',
-  'sides.turned_off': 'Side turned off',
-  'sides.turned_on': 'Side turned on',
+  'sides.turned_off': 'Shop section hidden',
+  'sides.turned_on': 'Shop section made visible',
 }
 
 export function auditLabel(action: string): string {

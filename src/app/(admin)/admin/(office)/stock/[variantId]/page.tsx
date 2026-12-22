@@ -63,7 +63,7 @@ async function StockVariant({ params }: { params: Params }) {
         description={
           <>
             <span className="num">{variant.stock.toLocaleString('en-IN')}</span> in stock.{' '}
-            <Link href={`/admin/products/${variant.productSlug}`}>Open the product</Link>
+            <Link href={`/admin/products/${variant.productSlug}`}>View product</Link>
           </>
         }
       />
@@ -76,9 +76,9 @@ async function StockVariant({ params }: { params: Params }) {
               { label: 'Colour', value: variant.colourName },
               { label: 'Size', value: variant.size },
               {
-                label: 'Notify me',
+                label: 'Notify me requests',
                 value: variant.waiting ? countLabel(variant.waiting, 'customer waiting', 'customers waiting') : null,
-                hint: variant.waitingSince ? `The first asked ${formatDay(variant.waitingSince, now)}. They are told when the size is back in stock.` : undefined,
+                hint: variant.waitingSince ? `First request: ${formatDay(variant.waitingSince, now)}. Customers are notified when the size is back in stock.` : undefined,
               },
             ]}
           />
@@ -110,7 +110,7 @@ async function StockVariant({ params }: { params: Params }) {
               { key: 'after', header: 'Stock after', align: 'end', cell: (m) => <span className="num">{m.stockAfter.toLocaleString('en-IN')}</span> },
               {
                 key: 'why',
-                header: 'Why',
+                header: 'Reason',
                 cell: (m) => (
                   <>
                     {STOCK_REASON_LABELS[m.reason] ?? m.reason}
@@ -129,7 +129,7 @@ async function StockVariant({ params }: { params: Params }) {
                   </>
                 ),
               },
-              { key: 'by', header: 'By', cell: (m) => m.staff ?? (m.orderNumber ? 'The shop' : <span className={styles.muted}>None recorded</span>) },
+              { key: 'by', header: 'By', cell: (m) => m.staff ?? (m.orderNumber ? 'Online order' : <span className={styles.muted}>Not recorded</span>) },
               { key: 'note', header: 'Note', cell: (m) => m.note ?? <span className={styles.muted}>None</span> },
             ]}
             empty="No changes yet."

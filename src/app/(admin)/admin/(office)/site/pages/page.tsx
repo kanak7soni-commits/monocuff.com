@@ -21,15 +21,15 @@ const PATH = '/admin/site/pages'
 
 /** What each part of the site holds, under its heading. */
 const SECTION_LINES = {
-  help: 'Delivery, returns, sizes and how to reach us. Their addresses start /help/.',
-  legal: 'Terms, privacy, cookies and the other legal pages. Their addresses start /legal/.',
-  house: 'More about the shop, and the two fixed pages: About and Credits. Their addresses start /about/, except those two.',
+  help: 'Delivery, returns, sizes and contact pages. Web addresses start with /help/.',
+  legal: 'Terms, privacy, cookies and other legal pages. Web addresses start with /legal/.',
+  house: 'Pages about the company. Web addresses start with /about/, except for the fixed pages About and Credits.',
 } as const
 
 /** Where a page stands, in words, with its chip's tone. */
 function pageState(row: { status: 'draft' | 'published'; hasDraft: boolean }): { label: string; tone: 'positive' | 'attention' | 'neutral' } {
-  if (row.status === 'published') return row.hasDraft ? { label: 'On the shop, draft waiting', tone: 'attention' } : { label: 'On the shop', tone: 'positive' }
-  return { label: 'Not on the shop', tone: 'neutral' }
+  if (row.status === 'published') return row.hasDraft ? { label: 'Unpublished changes', tone: 'attention' } : { label: 'Published', tone: 'positive' }
+  return { label: 'Draft', tone: 'neutral' }
 }
 
 /**
@@ -59,13 +59,12 @@ async function PagesList() {
     <>
       <div className={styles.lead}>
         <p className={styles.note}>
-          The footer lists these pages in the order set in <Link href="/admin/site/menus">Menus and footer</Link>. A page added here can be linked from there, from a button or from another
-          page’s words.
-          {canEdit ? null : ' You can see the pages but not change them. Managers and owners can.'}
+          To show a new page in the footer, add a link to it in <Link href="/admin/site/menus">Menus and footer</Link>. You can also link to it from a button or from another page.
+          {canEdit ? null : ' You can view the pages. Only managers and owners can edit them.'}
         </p>
         {canEdit ? (
           <Button href={`${PATH}/new`} icon={<Icon name="plus" size={16} />}>
-            Add a page
+            Add page
           </Button>
         ) : null}
       </div>
@@ -77,7 +76,7 @@ async function PagesList() {
               caption={`${SECTION_PATHS[section].label} pages`}
               rows={pages}
               rowKey={(row) => row.id}
-              empty={<p className={styles.note}>No pages here yet.</p>}
+              empty={<p className={styles.note}>No pages yet.</p>}
               isMuted={(row) => row.status !== 'published'}
               columns={[
                 {
@@ -91,10 +90,10 @@ async function PagesList() {
                     </Link>
                   ),
                 },
-                { key: 'href', header: 'Address', width: '22%', cell: (row) => <span className={styles.address}>{row.href}</span> },
+                { key: 'href', header: 'Web address', width: '22%', cell: (row) => <span className={styles.address}>{row.href}</span> },
                 {
                   key: 'state',
-                  header: 'On the shop',
+                  header: 'Status',
                   width: '24%',
                   cell: (row) => {
                     const state = pageState(row)
@@ -106,7 +105,7 @@ async function PagesList() {
                     )
                   },
                 },
-                { key: 'changed', header: 'Last change', cell: (row) => `${formatStamp(row.updatedAt, now)}${row.updatedBy ? `, ${row.updatedBy}` : ', loaded with the shop'}` },
+                { key: 'changed', header: 'Last change', cell: (row) => `${formatStamp(row.updatedAt, now)}${row.updatedBy ? `, ${row.updatedBy}` : ', initial setup'}` },
               ]}
             />
           </AdminSection>

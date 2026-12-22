@@ -180,13 +180,13 @@ export function buildJournalStories(): JournalStory[] {
   const careBlocks: Block[] = [
     {
       type: 'p',
-      text: 'Cotton and linen shirts are easy to care for at home. The care label on each of our shirts gives six instructions: machine wash at 30 °C, do not bleach, do not tumble dry, line dry in shade, iron at medium heat and do not dry clean. This guide explains how to follow them, with advice on storage and stain removal.',
+      text: 'Cotton and linen shirts are easy to care for at home. The care label on each of our shirts gives six instructions: machine wash at 30\u00a0°C, do not bleach, do not tumble dry, line dry in shade, iron at medium heat and do not dry clean. This guide explains how to follow them, with advice on storage and stain removal.',
     },
 
     { type: 'h2', text: 'Washing', id: 'washing' },
     {
       type: 'p',
-      text: 'Wash your shirts at 30 °C. A good detergent works well at this temperature, while hotter water can shrink cotton and linen and fade their colours. Choose a cotton programme with a gentle spin, and leave about a third of the drum empty so that the shirts can move freely and crease less.',
+      text: 'Wash your shirts at 30\u00a0°C. A good detergent works well at this temperature, while hotter water can shrink cotton and linen and fade their colours. Choose a cotton programme with a gentle spin, and leave about a third of the drum empty so that the shirts can move freely and crease less.',
     },
     {
       type: 'p',
@@ -198,7 +198,7 @@ export function buildJournalStories(): JournalStory[] {
     },
     {
       type: 'p',
-      text: 'Do not use bleach, even on white shirts, because it weakens cotton and linen fibres. To keep white shirts bright, wash them soon after wearing, at 30 °C and with other whites.',
+      text: 'Do not use bleach, even on white shirts, because it weakens cotton and linen fibres. To keep white shirts bright, wash them soon after wearing, at 30\u00a0°C and with other whites.',
     },
 
     { type: 'h2', text: 'Drying', id: 'drying' },
@@ -265,7 +265,7 @@ export function buildJournalStories(): JournalStory[] {
     },
     {
       type: 'p',
-      text: 'If a stain remains, wash the shirt again at 30 °C, and avoid bleach and hot water. The care instructions for every shirt are also listed on its product page, under Fabric & care.',
+      text: 'If a stain remains, wash the shirt again at 30\u00a0°C, and avoid bleach and hot water. The care instructions for every shirt are also listed on its product page, under Fabric & care.',
     },
   ]
 
@@ -335,7 +335,7 @@ export function buildJournalStories(): JournalStory[] {
     },
     {
       type: 'p',
-      text: 'Choose Oxford cotton for everyday wear, smart-casual offices and travel. [The Oxford Shirt](/products/the-oxford-shirt) has a classic button-down collar and a chest pocket, while [the Striped Oxford](/products/the-striped-oxford) has fine woven stripes and a clean, pocket-free front. Machine wash at 30 °C with similar colours and dry on a hanger in the shade, and the shirt will need only light ironing.',
+      text: 'Choose Oxford cotton for everyday wear, smart-casual offices and travel. [The Oxford Shirt](/products/the-oxford-shirt) has a classic button-down collar and a chest pocket, while [the Striped Oxford](/products/the-striped-oxford) has fine woven stripes and a clean, pocket-free front. Machine wash at 30\u00a0°C with similar colours and dry on a hanger in the shade, and the shirt will need only light ironing.',
     },
 
     { type: 'h2', text: 'Cotton poplin', id: 'poplin' },
@@ -349,7 +349,7 @@ export function buildJournalStories(): JournalStory[] {
     },
     {
       type: 'p',
-      text: 'Choose poplin for the office and special occasions, with a tie or open at the neck. [The Poplin Shirt](/products/the-poplin-shirt) and [the Pinstripe Shirt](/products/the-pinstripe-shirt) both have a spread collar and a curved hem that stays tucked in. For warm weekends, [the Cuban Collar Shirt](/products/the-cuban-collar-shirt) offers the same lightweight fabric in a relaxed, half-sleeve style. Machine wash at 30 °C and iron at medium heat while slightly damp.',
+      text: 'Choose poplin for the office and special occasions, with a tie or open at the neck. [The Poplin Shirt](/products/the-poplin-shirt) and [the Pinstripe Shirt](/products/the-pinstripe-shirt) both have a spread collar and a curved hem that stays tucked in. For warm weekends, [the Cuban Collar Shirt](/products/the-cuban-collar-shirt) offers the same lightweight fabric in a relaxed, half-sleeve style. Machine wash at 30\u00a0°C and iron at medium heat while slightly damp.',
     },
 
     { type: 'h2', text: 'Cotton-linen', id: 'cotton-linen' },
@@ -363,13 +363,13 @@ export function buildJournalStories(): JournalStory[] {
     },
     {
       type: 'p',
-      text: 'Choose cotton-linen for hot and humid weather, holidays and outdoor occasions. [The Linen Shirt](/products/the-linen-shirt) has a spread collar and a chest pocket, while [the Band-Collar Linen Shirt](/products/the-band-collar-linen) has a neat band collar and an open neckline. Machine wash at 30 °C, dry in the shade to protect the colour, and iron while damp for a crisper finish.',
+      text: 'Choose cotton-linen for hot and humid weather, holidays and outdoor occasions. [The Linen Shirt](/products/the-linen-shirt) has a spread collar and a chest pocket, while [the Band-Collar Linen Shirt](/products/the-band-collar-linen) has a neat band collar and an open neckline. Machine wash at 30\u00a0°C, dry in the shade to protect the colour, and iron while damp for a crisper finish.',
     },
 
     { type: 'h2', text: 'Denim and chambray', id: 'denim-and-chambray' },
     {
       type: 'p',
-      text: 'For a casual look, we also offer shirts in denim and chambray. Our [denim](/fabrics/denim) is a lightweight cotton twill with a paler reverse. Its colour softens naturally with wear and washing, most noticeably at the collar, cuffs and seams. [Chambray](/fabrics/chambray) has the look of denim in a plain weave. It is lighter, softer and cooler to wear, and its colour fades more gently. Machine wash both at 30 °C. Always turn denim inside out, and wash it separately for the first few washes.',
+      text: 'For a casual look, we also offer shirts in denim and chambray. Our [denim](/fabrics/denim) is a lightweight cotton twill with a paler reverse. Its colour softens naturally with wear and washing, most noticeably at the collar, cuffs and seams. [Chambray](/fabrics/chambray) has the look of denim in a plain weave. It is lighter, softer and cooler to wear, and its colour fades more gently. Machine wash both at 30\u00a0°C. Always turn denim inside out, and wash it separately for the first few washes.',
     },
 
     { type: 'h2', text: 'Which fabric to choose', id: 'choosing' },

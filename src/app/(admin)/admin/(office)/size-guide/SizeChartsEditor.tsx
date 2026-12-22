@@ -65,7 +65,7 @@ export function SizeChartsEditor({ value: stored, version, history, readOnly }: 
     onSuccess: (result) => {
       doc.saved(result)
       setTouched(new Set())
-      toast({ message: result.message ?? 'Saved.' })
+      toast({ message: result.message ?? 'Size guide saved.' })
     },
   })
   const failed = form.result && !form.result.ok ? form.result : null
@@ -106,7 +106,7 @@ export function SizeChartsEditor({ value: stored, version, history, readOnly }: 
   }
   const add = (chart: ChartDefinition) => {
     setRows(chart, [...editor.rows[chart.key], blankRow(chart, editor.extra[chart.key])])
-    setAnnounce(`A new size added at the end of ${chart.title.toLowerCase()}.`)
+    setAnnounce(`New size added to the end of ${chart.title.toLowerCase()}.`)
     requestAnimationFrame(() => document.getElementById(`${formId}-${chart.key}-${editor.rows[chart.key].length}-size`)?.focus())
   }
   const setMeasurement = (chart: ChartDefinition, index: number, change: Partial<ExtraColumn>) =>
@@ -114,7 +114,7 @@ export function SizeChartsEditor({ value: stored, version, history, readOnly }: 
   const addColumn = (chart: ChartDefinition) => {
     const at = editor.extra[chart.key].length
     setValue((v) => addMeasurement(v, chart.key))
-    setAnnounce(`A measurement added to ${chart.title.toLowerCase()}. Name it, then enter it for each size.`)
+    setAnnounce(`Measurement added to ${chart.title.toLowerCase()}. Enter its name, then a value for each size.`)
     requestAnimationFrame(() => document.getElementById(`${formId}-${chart.key}-measure-${at}`)?.focus())
   }
   const removeColumn = (chart: ChartDefinition, index: number) => {
@@ -161,7 +161,7 @@ export function SizeChartsEditor({ value: stored, version, history, readOnly }: 
                         ))}
                         {readOnly ? null : (
                           <th scope="col">
-                            <span className="visually-hidden">Change the row</span>
+                            <span className="visually-hidden">Row actions</span>
                           </th>
                         )}
                       </tr>
@@ -233,20 +233,20 @@ export function SizeChartsEditor({ value: stored, version, history, readOnly }: 
                 {added.length || !readOnly ? (
                   <div className={styles.measures} role="group" aria-labelledby={`${formId}-${chart.key}-measures`}>
                     <h3 id={`${formId}-${chart.key}-measures`} className={styles.measuresTitle}>
-                      Measurements of your own
+                      Additional measurements
                     </h3>
                     <p className={styles.note}>
-                      Up to {EXTRA_MEASUREMENTS_MAX} more, such as the collar or a half sleeve, each a column after the chart’s own on the size guide page and in the size guide on product pages.
+                      Up to {EXTRA_MEASUREMENTS_MAX}, such as collar or half sleeve. Each is added as the last column on the size guide page and in the size guide on product pages.
                     </p>
                     {added.map((column, index) => {
                       const base = `extra.${chart.key}.${index}`
                       const name = column.label.trim() || `Measurement ${index + 1}`
                       return (
                         <div key={index} className={styles.measure}>
-                          <Field id={`${formId}-${chart.key}-measure-${index}`} label={`Measurement ${index + 1}`} hint="Its name, for example Collar. Up to 24 characters." error={form.errors[`${base}.label`] ?? (touched.has(`${base}.label`) ? live[`${base}.label`] : undefined)}>
+                          <Field id={`${formId}-${chart.key}-measure-${index}`} label={`Measurement ${index + 1}`} hint="For example Collar. Up to 24 characters." error={form.errors[`${base}.label`] ?? (touched.has(`${base}.label`) ? live[`${base}.label`] : undefined)}>
                             {(p) => <TextInput {...p} value={column.label} maxLength={24} autoComplete="off" onChange={(e) => setMeasurement(chart, index, { label: e.target.value })} onBlur={leave(`${base}.label`)} />}
                           </Field>
-                          <Field id={`${formId}-${chart.key}-unit-${index}`} label="Measured in" error={form.errors[`${base}.unit`]}>
+                          <Field id={`${formId}-${chart.key}-unit-${index}`} label="Unit" error={form.errors[`${base}.unit`]}>
                             {(p) => (
                               <Select {...p} value={column.unit} onChange={(e) => setMeasurement(chart, index, { unit: e.target.value === 'in' ? 'in' : 'cm' })}>
                                 <option value="cm">Centimetres</option>
@@ -277,12 +277,12 @@ export function SizeChartsEditor({ value: stored, version, history, readOnly }: 
         {failed?.conflict ? <ConflictNotice message={failed.message} /> : <FormAlert form={form} summary />}
       </form>
 
-      <DraftBar form={`${formId}-form`} version={doc.version} state="What you see is on the shop. Saving changes the size guide page and the size guide on product pages at once." drafts={false} pending={form.pending} readOnly={readOnly} />
+      <DraftBar form={`${formId}-form`} version={doc.version} state="Changes to the size guide page and product pages are published when you save." drafts={false} pending={form.pending} readOnly={readOnly} />
 
       <div className={styles.history}>
         <VersionHistory
           versions={history}
-          outcome="The size guide page and the size guide on product pages show it at once."
+          outcome="The size guide page and the size guide on product pages are updated immediately."
           restore={
             readOnly
               ? undefined

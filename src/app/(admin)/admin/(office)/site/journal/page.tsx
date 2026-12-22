@@ -25,14 +25,14 @@ export const metadata: Metadata = { title: 'Journal' }
 const PATH = '/admin/site/journal'
 
 function storyState(row: OfficeStoryRow): { label: string; tone: 'positive' | 'attention' | 'neutral' } {
-  if (row.status === 'published') return row.hasDraft ? { label: 'On the journal, draft waiting', tone: 'attention' } : { label: 'On the journal', tone: 'positive' }
-  return { label: 'Not on the journal', tone: 'neutral' }
+  if (row.status === 'published') return row.hasDraft ? { label: 'Unpublished changes', tone: 'attention' } : { label: 'Published', tone: 'positive' }
+  return { label: 'Draft', tone: 'neutral' }
 }
 
 /**
  * /admin/site/journal: the journal's stories, newest first (the order the journal shows them),
  * with where each stands, its date and who changed it last; the journal's own page (its title and
- * introduction); and, for managers and owners, Add a story.
+ * introduction); and, for managers and owners, Add story.
  */
 export default function JournalScreen() {
   return (
@@ -54,12 +54,12 @@ async function Stories() {
     <>
       <div className={styles.lead}>
         <p className={styles.note}>
-          The journal shows its stories newest first, by their date. The home page shows the newest four unless chosen in Home pages.
-          {canEdit ? null : ' You can see the journal but not change it. Managers and owners can.'}
+          Stories are listed by date, newest first. The home page shows the newest four unless you choose others in Site, Home page.
+          {canEdit ? null : ' You can view the journal. Only managers and owners can edit it.'}
         </p>
         {canEdit ? (
           <Button href={`${PATH}/new`} icon={<Icon name="plus" size={16} />}>
-            Add a story
+            Add story
           </Button>
         ) : null}
       </div>
@@ -84,10 +84,10 @@ async function Stories() {
               ),
             },
             { key: 'date', header: 'Date', cell: (row) => contentDate(row.date) },
-            { key: 'journal', header: 'Kind of story', cell: (row) => row.category ?? '' },
+            { key: 'journal', header: 'Category', cell: (row) => row.category ?? '' },
             {
               key: 'state',
-              header: 'On the journal',
+              header: 'Status',
               cell: (row) => {
                 const state = storyState(row)
                 // A story stored for women stays editable, off the journal: the shop sells men only.
@@ -95,20 +95,20 @@ async function Stories() {
                 return <Chip tone={state.tone}>{state.label}</Chip>
               },
             },
-            { key: 'changed', header: 'Last change', cell: (row) => `${formatStamp(row.updatedAt, now)}${row.updatedBy ? `, ${row.updatedBy}` : ', loaded with the shop'}` },
+            { key: 'changed', header: 'Last change', cell: (row) => `${formatStamp(row.updatedAt, now)}${row.updatedBy ? `, ${row.updatedBy}` : ', initial setup'}` },
           ]}
         />
       </AdminSection>
 
       <AdminSection
-        title="The journal’s page"
-        description="The title and introduction at the top of /journal, and its description for search engines."
-        actions={<Link href={`${PATH}/intro`}>{canEdit ? 'Change the journal’s page' : 'Read the journal’s page'}</Link>}
+        title="Journal page"
+        description="The title, introduction and search engine description of /journal."
+        actions={<Link href={`${PATH}/intro`}>{canEdit ? 'Edit journal page' : 'View journal page'}</Link>}
       >
         <p>
           <strong>{withFacts(index.value.title, facts)}</strong>. {withFacts(index.value.intro, facts)}
         </p>
-        {index.info.hasDraft ? <p className={styles.note}>A draft is waiting to be published.</p> : null}
+        {index.info.hasDraft ? <p className={styles.note}>This page has unpublished changes.</p> : null}
       </AdminSection>
     </>
   )

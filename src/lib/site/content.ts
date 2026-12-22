@@ -19,8 +19,8 @@ import { chalkProblem } from './home'
  * always; none ticked is refused.
  */
 export const shownWhenSchema = z
-  .array(z.enum(SHOP_STATES, { error: 'Choose when it shows.' }))
-  .min(1, 'Tick at least one: Women and men, Women only or Men only.')
+  .array(z.enum(SHOP_STATES, { error: 'Choose when this is shown.' }))
+  .min(1, 'Choose at least one: Women and men, Women only or Men only.')
   .optional()
   .transform((when): ShopState[] | undefined => normaliseShownWhen(when))
 
@@ -38,7 +38,7 @@ export function oneSideSchema(what: string, max: number, { singleLine = false }:
   const version = z
     .string()
     .trim()
-    .max(max, `Keep ${what} for one side to ${max.toLocaleString('en-IN')} characters.`)
+    .max(max, `Keep the replacement text for ${what} to ${max.toLocaleString('en-IN')} characters.`)
     .refine((value) => !singleLine || !/[\r\n]/.test(value), `Keep ${what} on one line.`)
     .optional()
   return z
@@ -84,12 +84,12 @@ export const framedPhotoSchema = z.object({
 /* ───────────────────────── Blocks ───────────────────────── */
 
 const anchor = z
-  .string({ error: 'Give the heading an anchor.' })
+  .string({ error: 'Enter the heading link.' })
   .trim()
-  .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'Write the anchor in lower-case letters, numbers and hyphens, for example refunds.')
-  .max(60, 'Keep the anchor to 60 characters.')
+  .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'Use lower-case letters, numbers and hyphens for the heading link, for example refunds.')
+  .max(60, 'Keep the heading link to 60 characters.')
 
-const items = <T extends z.ZodTypeAny>(item: T, what: string, max: number) => z.array(item).min(1, `Add at least one ${what}.`).max(max, `Keep it to ${max} ${what}s.`)
+const items = <T extends z.ZodTypeAny>(item: T, what: string, max: number) => z.array(item).min(1, `Add at least one ${what}.`).max(max, `Add up to ${max} ${what}s.`)
 
 /** A point of a list: a string, or `{ text, oneSide, shownWhen, category }` when it has a condition or one-side wording (stored as a string otherwise). */
 const listItemSchema = z
@@ -125,9 +125,9 @@ export const blockSchema = z.discriminatedUnion('type', [
   z
     .object({
       type: z.literal('table'),
-      caption: line('the table’s caption', 120),
-      head: z.array(line('the column’s heading', 40)).min(2, 'A table needs at least two columns.').max(8, 'Keep a table to 8 columns.'),
-      rows: z.array(tableRowSchema).min(1, 'Add at least one row.').max(80, 'Keep a table to 80 rows.'),
+      caption: line('the caption', 120),
+      head: z.array(line('the column heading', 40)).min(2, 'A table needs at least two columns.').max(8, 'A table can have up to 8 columns.'),
+      rows: z.array(tableRowSchema).min(1, 'Add at least one row.').max(80, 'A table can have up to 80 rows.'),
       numeric: z.array(z.boolean()).optional(),
       ...when,
     })
@@ -136,25 +136,25 @@ export const blockSchema = z.discriminatedUnion('type', [
         const cells = cellsOf(row)
         if (cells.length !== table.head.length) ctx.addIssue({ code: 'custom', path: ['rows', index], message: `Row ${index + 1} has ${cells.length} cells; the table has ${table.head.length} columns.` })
       })
-      if (table.numeric && table.numeric.length !== table.head.length) ctx.addIssue({ code: 'custom', path: ['numeric'], message: 'Mark each column as words or figures.' })
+      if (table.numeric && table.numeric.length !== table.head.length) ctx.addIssue({ code: 'custom', path: ['numeric'], message: 'Set each column to text or numbers.' })
     }),
   z.object({ type: z.literal('note'), text: prose('the note', 400), oneSide: oneSideSchema('the note', 400), ...when }),
   z.object({ type: z.literal('dl'), items: items(z.object({ term: line('the term', 40), text: prose('the description', 300) }), 'term', 20), ...when }),
   z.object({ type: z.literal('faq'), items: items(z.object({ question: line('the question', 160), answer: prose('the answer', 1200) }), 'question', 20), ...when }),
   z.object({ type: z.literal('image'), layout: z.enum(['full', 'wide', 'aside']).optional(), ...figureSchema.shape, ...when }),
   z.object({ type: z.literal('gallery'), images: z.array(figureSchema.extend(when)).min(2, 'A gallery has two or three photographs.').max(3, 'A gallery has two or three photographs.'), ...when }),
-  z.object({ type: z.literal('quote'), text: prose('the quotation', 300), cite: optionalProse('who said it', 100), oneSide: oneSideSchema('the quotation', 300), ...when }),
+  z.object({ type: z.literal('quote'), text: prose('the quotation', 300), cite: optionalProse('the attribution', 100), oneSide: oneSideSchema('the quotation', 300), ...when }),
   z.object({ type: z.literal('product'), slug: productSlugSchema, ...when }),
   z.object({ type: z.literal('sizeChart'), chart: z.enum(['shirts', 'tShirts']), unit: z.enum(['cm', 'in']).optional(), ...when }),
 ])
 
-export const blocksSchema = z.array(blockSchema).min(1, 'Add at least one section of text.').max(120, 'Keep a page to 120 sections.')
+export const blocksSchema = z.array(blockSchema).min(1, 'Add at least one section.').max(120, 'A page can have up to 120 sections.')
 
 /** What each kind of section is called in the office. */
 export const BLOCK_LABELS: Record<Block['type'], string> = {
   p: 'Paragraph',
   h2: 'Heading',
-  h3: 'Smaller heading',
+  h3: 'Subheading',
   list: 'List',
   table: 'Table',
   note: 'Note',
@@ -193,7 +193,7 @@ export const pageDocumentSchema = z.object({
   /** Legal pages: "Last updated 26 October 2026". */
   updated: isoDateSchema.optional(),
   /** Buttons after the introduction; the first is the page's one filled button. */
-  actions: z.array(linkSchema).max(2, 'A page has two buttons at most.').optional(),
+  actions: z.array(linkSchema).max(2, 'A page can have up to two buttons.').optional(),
   blocks: blocksSchema,
 })
 export type PageDocument = z.output<typeof pageDocumentSchema>
@@ -225,7 +225,7 @@ const EARLIER_CATEGORIES: Readonly<Record<string, (typeof JOURNAL_CATEGORIES)[nu
 
 const storyCategorySchema = z.preprocess(
   (value) => (typeof value === 'string' && Object.hasOwn(EARLIER_CATEGORIES, value) ? EARLIER_CATEGORIES[value] : value),
-  z.enum(JOURNAL_CATEGORIES, { error: 'Choose the story’s kind.' }),
+  z.enum(JOURNAL_CATEGORIES, { error: 'Choose a category for the story.' }),
 )
 export const JOURNAL_THEMES = ['slate', 'sage', 'rust'] as const
 
@@ -233,7 +233,7 @@ export const storyDocumentSchema = z.object({
   title: line('the title', 100),
   description: line('the description for search engines', 300, { min: 50 }),
   /** The italic line under the title. */
-  standfirst: line('the standfirst', 300),
+  standfirst: line('the summary', 300),
   category: storyCategorySchema,
   /** Which journal it belongs to: Women, Men or both. */
   side: z.enum(['women', 'men', 'both'], { error: 'Choose Women, Men or both.' }),
@@ -247,9 +247,9 @@ export const storyDocumentSchema = z.object({
   theme: z.enum(JOURNAL_THEMES).optional(),
   blocks: blocksSchema,
   /** "Shop the story", in order. */
-  productSlugs: z.array(productSlugSchema).max(6, 'Choose 6 products at most.'),
+  productSlugs: z.array(productSlugSchema).max(6, 'Choose up to 6 products.'),
   /** The story offered as "Read next" (its address). */
-  readNext: addressPart('the story offered as Read next'),
+  readNext: addressPart('the Read next story'),
 })
 export type StoryDocument = z.output<typeof storyDocumentSchema>
 
@@ -284,7 +284,7 @@ function onlyOnce(message: string) {
 }
 
 const shirts = (max: number) =>
-  z.array(productSlugSchema).max(max, `Choose ${max} shirts at most.`).superRefine(onlyOnce('This shirt is in the list already.'))
+  z.array(productSlugSchema).max(max, `Choose up to ${max} products.`).superRefine(onlyOnce('This product is already in the list.'))
 
 /** A link that may be left empty (both its words and address blank): kept only when written. */
 const optionalLinkSchema = z.preprocess((value) => {
@@ -320,18 +320,18 @@ export const homeDocumentSchema = z
     /** The phone's photograph. */
     phoneHero: framedPhotoSchema,
     /** The italic line under the photograph. */
-    heroTitle: line('the line under the photograph', 100),
+    heroTitle: line('the photograph caption', 100),
     /** The pieces worn in the photograph, in order (none: the caption stands alone). */
     look: shirts(4),
     /**
-     * The neck label above the headline: one short fact, "Made in India" (DESIGN.md §7). Left out (a
+     * The label above the headline: one short fact, "Made in India" (DESIGN.md §7). Left out (a
      * value stored before it was editable), the label names the season, as it used to.
      */
-    label: line('the neck label', 30).optional(),
+    label: line('the label above the headline', 30).optional(),
     headline: z.object({
       text: line('the headline', 60),
       /** The one word with the tailor's chalk mark: a word of the headline, as written there. */
-      chalk: line('the marked word', 30),
+      chalk: line('the underlined word', 30),
     }),
     intro: prose('the paragraph', 600),
     /** The paragraph while the shop sells this side only (spec/SIDES.md §5). */
@@ -352,8 +352,8 @@ export const homeDocumentSchema = z
     /** The journal stories the band shows (their addresses), in order; none: the newest four. */
     journal: z
       .array(addressPart('the story'))
-      .max(4, 'Choose 4 stories at most.')
-      .superRefine(onlyOnce('This story is in the list already.')),
+      .max(4, 'Choose up to 4 stories.')
+      .superRefine(onlyOnce('This story is already in the list.')),
   })
   .superRefine((home, ctx) => {
     const problem = chalkProblem(home.headline.text, home.headline.chalk)
@@ -363,14 +363,14 @@ export type HomeDocument = z.output<typeof homeDocumentSchema>
 
 /** A row of the services band: the service's name and a line about it. */
 const serviceRowSchema = z.object({
-  name: line('the service’s name', 40),
-  text: prose('the line about it', 160),
+  name: line('the heading', 40),
+  text: prose('the text', 160),
 })
 
 /** A fact of the making band: a short heading and a sentence or two. */
 const makingFactSchema = z.object({
-  title: line('the fact’s heading', 40),
-  text: prose('the fact', 200),
+  title: line('the heading', 40),
+  text: prose('the text', 200),
 })
 
 /**
@@ -389,8 +389,8 @@ export const homeBandsSchema = z.object({
    */
   making: z
     .object({
-      title: line('the band’s title', 60),
-      facts: z.array(makingFactSchema).min(1, 'Add at least one fact.').max(3, 'Keep it to three facts.'),
+      title: line('the title', 60),
+      facts: z.array(makingFactSchema).min(1, 'Add at least one point.').max(3, 'Add up to three points.'),
     })
     .optional(),
   /**
@@ -401,9 +401,9 @@ export const homeBandsSchema = z.object({
    */
   services: z
     .object({
-      title: line('the band’s title', 40),
-      sentence: prose('the sentence', 240),
-      whatsappLink: line('the WhatsApp link’s words', 48),
+      title: line('the title', 40),
+      sentence: prose('the text', 240),
+      whatsappLink: line('the WhatsApp link text', 48),
       delivery: serviceRowSchema,
       returns: serviceRowSchema.optional(),
     })
@@ -425,16 +425,16 @@ export const lookRowSchema = z.object({
   side: z.enum(['women', 'men']),
   /** The collection that shows it (a category's address, new-in or sale). */
   slug: addressPart('the collection'),
-  eyebrow: line('the small line above the title', 40),
+  eyebrow: line('the label above the title', 40),
   title: line('the title', 60),
   caption: line('the caption', 160),
-  productSlugs: shirts(4).refine((list) => list.length > 0, 'Choose at least one shirt.'),
+  productSlugs: shirts(4).refine((list) => list.length > 0, 'Choose at least one product.'),
   image: framedPhotoSchema.omit({ position: true }),
 })
 
 const emptySentenceSchema = z.object({
-  before: line('the words before the name', 60),
-  after: line('the words after the name', 80),
+  before: line('the text before the category name', 60),
+  after: line('the text after the category name', 80),
 })
 
 /** What an empty collection says (spec/SIDES.md §6 for the one-side words). */
@@ -442,9 +442,9 @@ export const emptyWordsSchema = z.object({
   title: line('the heading', 60),
   category: z.object({ women: emptySentenceSchema, men: emptySentenceSchema }),
   categoryOneSide: z.object({ women: emptySentenceSchema, men: emptySentenceSchema }),
-  newIn: line('the line for New in', 160),
-  saleTitle: line('the heading for the Sale', 60),
-  sale: line('the line for the Sale', 160),
+  newIn: line('the New in message', 160),
+  saleTitle: line('the Sale heading', 60),
+  sale: line('the Sale message', 160),
 })
 
 /*
@@ -458,11 +458,11 @@ export const collectionsDocumentSchema = z.object({
   /** Full-width "shop the look" rows inside a collection's grid, one per collection at most. */
   lookRows: z
     .array(lookRowSchema)
-    .max(40, 'Keep it to 40 rows.')
+    .max(40, 'Add up to 40 Shop the look sections.')
     .superRefine((rows, ctx) => {
       rows.forEach((row, index) => {
         if (rows.findIndex((other) => other.side === row.side && other.slug === row.slug) !== index) {
-          ctx.addIssue({ code: 'custom', path: [index, 'slug'], message: 'This collection has a shop-the-look row already.' })
+          ctx.addIssue({ code: 'custom', path: [index, 'slug'], message: 'This collection already has a Shop the look section.' })
         }
       })
     }),

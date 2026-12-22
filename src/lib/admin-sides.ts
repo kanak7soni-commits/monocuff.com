@@ -8,28 +8,28 @@
 
 import { sideName, sidePossessive, type Side } from './sides'
 
-/** Under a product's status while its side is off: "Not on sale while Women is off". */
+/** Under a product's status while its side is off: "Not on sale while Women is hidden". */
 export function notOnSaleLine(closed: Side): string {
-  return `Not on sale while ${sideName(closed)} is off`
+  return `Not on sale while ${sideName(closed)} is hidden`
 }
 
 /** The product editor's banner while its side is off. */
 export function productBanner(closed: Side): string {
   const S = sideName(closed)
-  return `${S} is off, so this product is not on sale. Changes are saved and show when ${S} is on again.`
+  return `${S} is hidden, so this product is not on sale. Saved changes will appear when ${S} is visible again.`
 }
 
-/** In place of "View on the shop" while the side is off. */
+/** In place of "View in shop" while the side is off. */
 export function notOnShopLine(closed: Side): string {
-  return `Not on the shop while ${sideName(closed)} is off`
+  return `Not in the shop while ${sideName(closed)} is hidden`
 }
 
 /** A document of the closed side (a story) in its list. */
-export const OFF_FOR_CUSTOMERS = 'Off: customers do not see this'
+export const OFF_FOR_CUSTOMERS = 'Hidden: customers cannot see this'
 
-/** A fabric hidden with the side: "Hidden: all its products are women’s, and Women is off." */
+/** A fabric hidden with the side: "Hidden: all its products are women’s, and Women is hidden." */
 export function hiddenFabricLine(closed: Side): string {
-  return `Hidden: all its products are ${sidePossessive(closed)}, and ${sideName(closed)} is off.`
+  return `Hidden: all its products are ${sidePossessive(closed)}, and ${sideName(closed)} is hidden.`
 }
 
 /** Notify me counts of a closed side's sizes: "waiting for Women". */
@@ -39,5 +39,5 @@ export function waitingForLine(closed: Side): string {
 
 /** Publishing a draft of a closed side's product. */
 export function publishWhileOffLine(closed: Side): string {
-  return `It goes on sale when ${sideName(closed)} is turned on.`
+  return `It will go on sale when ${sideName(closed)} is visible.`
 }

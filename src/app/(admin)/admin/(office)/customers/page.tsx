@@ -26,7 +26,7 @@ const PATH = '/admin/customers'
 export default function CustomersPage({ searchParams }: { searchParams: Promise<SearchParamsRecord> }) {
   return (
     <>
-      <PageHeader title="Customers" description="Everyone with an account, newest first. Customers change their own details in their account." />
+      <PageHeader title="Customers" description="Customers with an account, newest first. Customers update their own details." />
       <Suspense fallback={<Skeleton lines={10} />}>
         <CustomersList searchParams={searchParams} />
       </Suspense>
@@ -92,15 +92,15 @@ async function CustomersList({ searchParams }: { searchParams: Promise<SearchPar
             header: 'Last order',
             sort: 'last',
             firstDir: 'desc',
-            cell: (c) => (c.lastOrderAt ? <Stamp at={c.lastOrderAt} now={now} /> : <span className={styles.muted}>None yet</span>),
+            cell: (c) => (c.lastOrderAt ? <Stamp at={c.lastOrderAt} now={now} /> : <span className={styles.muted}>None</span>),
           },
           { key: 'joined', header: 'Joined', sort: 'joined', firstDir: 'desc', phone: 'hide', cell: (c) => <Stamp at={c.joinedAt} now={now} /> },
         ]}
         empty={
           q ? (
             <>
-              No account matches “{q}”. Customers who checked out as guests have no account:{' '}
-              <Link href={hrefWith('/admin/orders', {}, { q })}>search orders for “{q}”</Link>.
+              No customers match “{q}”. Guest customers do not have an account.{' '}
+              <Link href={hrefWith('/admin/orders', {}, { q })}>Search orders for “{q}”</Link>
             </>
           ) : (
             'No customers yet.'
@@ -110,7 +110,7 @@ async function CustomersList({ searchParams }: { searchParams: Promise<SearchPar
       <Pagination page={page} pageSize={CUSTOMER_PAGE_SIZE} total={total} path={PATH} params={params} noun={['customer', 'customers']} />
       {q && total > 0 ? (
         <p className={styles.guests}>
-          Guests have no account. <Link href={hrefWith('/admin/orders', {}, { q })}>Search orders for “{q}”</Link> to find their orders too.
+          Guest customers do not have an account. <Link href={hrefWith('/admin/orders', {}, { q })}>Search orders for “{q}”</Link> to find their orders.
         </p>
       ) : null}
     </>

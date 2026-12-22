@@ -206,7 +206,7 @@ describe('the overview’s figures', () => {
     ])
     expect(figures.days.at(-1)!.start.toISOString()).toBe('2031-03-09T18:30:00.000Z')
 
-    // "See today’s orders" opens the Orders screen for the same day in India.
+    // "View today’s orders" opens the Orders screen for the same day in India.
     const listed = await listOrders({ from: '2031-03-10', to: '2031-03-10' })
     const numbers = listed.rows.map((o) => o.number)
     expect(numbers).toEqual(expect.arrayContaining([earlyMonday.number, later.number]))
@@ -481,7 +481,7 @@ describe('staff accounts', () => {
     })
     const away = await makeStaff('assistant', { active: false })
     expect(await addStaff(owner, { name: 'Someone', email: away.email, role: 'assistant' })).toMatchObject({
-      fieldErrors: { email: `This email address belongs to ${away.name}, who is deactivated. Reactivate them instead.` },
+      fieldErrors: { email: `This email address belongs to ${away.name}, who is deactivated. Reactivate the account instead.` },
     })
     const bad = await addStaff(owner, { name: 'R', email: 'not-an-address', role: 'director' })
     expect(bad).toMatchObject({ ok: false, fieldErrors: { name: expect.any(String), email: expect.any(String), role: 'Choose a role.' } })
@@ -502,8 +502,8 @@ describe('staff accounts', () => {
 
   it('never lets an owner change their own role, deactivate themselves or reset their own password', async () => {
     const owner = await actor('owner')
-    expect(await changeStaffRole(owner, { id: owner.id, role: 'manager' })).toEqual({ ok: false, message: 'You cannot change your own role. Another owner can.' })
-    expect(await deactivateStaff(owner, { id: owner.id })).toEqual({ ok: false, message: 'You cannot deactivate your own account. Another owner can.' })
+    expect(await changeStaffRole(owner, { id: owner.id, role: 'manager' })).toEqual({ ok: false, message: 'You cannot change your own role. Please ask another owner.' })
+    expect(await deactivateStaff(owner, { id: owner.id })).toEqual({ ok: false, message: 'You cannot deactivate your own account. Please ask another owner.' })
     expect(await resetStaffPassword(owner, { id: owner.id })).toEqual({ ok: false, message: 'To change your own password, use Change password.' })
     const [me] = await db.select().from(staff).where(eq(staff.id, owner.id))
     expect(me).toMatchObject({ role: 'owner', active: true })
@@ -554,7 +554,7 @@ describe('staff accounts', () => {
     const [entry] = await db.select().from(staffActions).where(and(eq(staffActions.action, 'staff.deactivated'), eq(staffActions.entityId, member.id)))
     expect(entry).toMatchObject({ staffId: owner.id, detail: { sessionsEnded: 2 } })
     expect(await deactivateStaff(owner, { id: member.id })).toEqual({ ok: false, message: `${member.name} is already deactivated.` })
-    expect(await resetStaffPassword(owner, { id: member.id })).toMatchObject({ ok: false, message: expect.stringMatching(/Reactivate them instead/) })
+    expect(await resetStaffPassword(owner, { id: member.id })).toMatchObject({ ok: false, message: expect.stringMatching(/Reactivate the account instead/) })
   })
 
   it('reactivates with a new temporary password: the old one no longer works', async () => {
@@ -595,7 +595,7 @@ describe('staff accounts', () => {
     const member = await makeStaff('manager')
     // Five wrong passwords lock the address: even the right one is refused.
     for (let i = 0; i < 5; i += 1) await asBrowser(newBrowser(), () => signInStaff(member.email, 'not the password at all'))
-    expect(await asBrowser(newBrowser(), () => signInStaff(member.email, PASSWORD))).toMatchObject({ ok: false, message: expect.stringMatching(/^Too many attempts/) })
+    expect(await asBrowser(newBrowser(), () => signInStaff(member.email, PASSWORD))).toMatchObject({ ok: false, message: expect.stringMatching(/^Too many sign-in attempts/) })
 
     const reset = await resetStaffPassword(owner, { id: member.id })
     const temporary = (reset as { password: string }).password
@@ -613,15 +613,15 @@ describe('staff accounts', () => {
     expect(await resetStaffPassword(manager, { id: member.id })).toMatchObject({ ok: false })
     expect(await asBrowser(newBrowser(), () => signInStaff(member.email, (back as { password: string }).password))).toMatchObject({
       ok: false,
-      message: expect.stringMatching(/^Too many attempts/),
+      message: expect.stringMatching(/^Too many sign-in attempts/),
     })
   })
 
   it('refuses a malformed or unknown staff member', async () => {
     const owner = await actor('owner')
     expect(await deactivateStaff(owner, { id: 'nobody' })).toMatchObject({ ok: false, fieldErrors: { id: 'Choose a staff member.' } })
-    expect(await deactivateStaff(owner, { id: '00000000-0000-4000-8000-000000000000' })).toEqual({ ok: false, message: 'We could not find that staff member.' })
-    expect(await changeStaffRole(owner, { id: '00000000-0000-4000-8000-000000000000', role: 'manager' })).toEqual({ ok: false, message: 'We could not find that staff member.' })
+    expect(await deactivateStaff(owner, { id: '00000000-0000-4000-8000-000000000000' })).toEqual({ ok: false, message: 'This staff member could not be found. Please reload the page.' })
+    expect(await changeStaffRole(owner, { id: '00000000-0000-4000-8000-000000000000', role: 'manager' })).toEqual({ ok: false, message: 'This staff member could not be found. Please reload the page.' })
   })
 
   it('lists staff for owners, and shows one with what they did and what was done to the account', async () => {

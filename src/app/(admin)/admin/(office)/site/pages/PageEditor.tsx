@@ -37,14 +37,14 @@ const LABELS: Record<string, string> = {
   'introOneSide.women': 'Introduction, women only',
   'introOneSide.men': 'Introduction, men only',
   updated: 'Last updated',
-  slug: 'Address',
-  section: 'Part of the site',
+  slug: 'Web address',
+  section: 'Page type',
 }
 
 const labelFor = (path: string) => {
   if (LABELS[path]) return LABELS[path]
   const action = /^actions\.(\d+)\.(label|href)$/.exec(path)
-  if (action) return `Button ${Number(action[1]) + 1}, ${action[2] === 'label' ? 'its words' : 'its address'}`
+  if (action) return `Button ${Number(action[1]) + 1}, ${action[2] === 'label' ? 'text' : 'address'}`
   return path
 }
 
@@ -68,7 +68,7 @@ export interface PageEditorProps {
   fixed: boolean
   value: PageDocument
   version: number
-  /** The state line for the DraftBar ("Draft saved at 3:40 pm by Arjun Shah, not yet on the shop."). */
+  /** The state line for the DraftBar ("Draft saved at 3:40 pm by Arjun Shah, not yet published."). */
   state: string
   hasDraft: boolean
   isPublished: boolean
@@ -87,7 +87,7 @@ export interface PageEditorProps {
  * A written page's editor (Site, Pages): its address, title, description for search engines (with
  * its count against 160 characters, facts filled in), introduction, "Last updated", the buttons
  * after the introduction (the first filled, the second outlined) and the sections (BlockEditor),
- * each with "Wording for one side" where SIDES.md gives it. Save draft, Preview, Publish and
+ * each with "Replacement text" where SIDES.md gives it. Save draft, Preview, Publish and
  * Discard draft in the DraftBar; versions with Restore; taking the page off the shop or removing it
  * last, refused (and said so before anyone tries) while anything links to it.
  */
@@ -155,12 +155,12 @@ export function PageEditor(props: PageEditorProps) {
 
         <ToolsContext.Provider value={tools}>
           <fieldset disabled={Boolean(readOnly)} className={styles.fields}>
-            <legend className="visually-hidden">The page</legend>
+            <legend className="visually-hidden">Page</legend>
 
             <div className={styles.group}>
               {adding ? (
                 <>
-                  <Field id={`${uid}section`} label="Part of the site" hint="Where the page belongs: its address starts with the part’s." error={errors.section}>
+                  <Field id={`${uid}section`} label="Page type" hint="Sets the start of the page’s web address." error={errors.section}>
                     {(p) => (
                       <Select {...p} name="section" value={section} onChange={(e) => setSection(e.target.value as ContentSection)}>
                         {CONTENT_SECTIONS.map((s) => (
@@ -171,7 +171,7 @@ export function PageEditor(props: PageEditorProps) {
                       </Select>
                     )}
                   </Field>
-                  <Field id={`${uid}slug`} label="Address" hint="Worked out from the title. It cannot change once the page is added, so links to it keep working." error={errors.slug}>
+                  <Field id={`${uid}slug`} label="Web address" hint="Created from the title. It cannot be changed after the page is added." error={errors.slug}>
                     {(p) => (
                       <span className={styles.slugRow}>
                         <span className={styles.prefix} aria-hidden="true">
@@ -183,7 +183,7 @@ export function PageEditor(props: PageEditorProps) {
                           maxLength={60}
                           autoCapitalize="none"
                           spellCheck={false}
-                          aria-label={`Address, after ${prefix}`}
+                          aria-label={`Web address, after ${prefix}`}
                           onChange={(e) => {
                             setSlugTyped(true)
                             setSlug(e.target.value.toLowerCase().replace(/\s+/g, '-'))
@@ -195,15 +195,15 @@ export function PageEditor(props: PageEditorProps) {
                 </>
               ) : (
                 <p className={styles.addressLine}>
-                  <span>Address</span>
+                  <span>Web address</span>
                   <span className={styles.addressValue}>{href}</span>
-                  <span className={styles.note}>{fixed ? 'One of the shop’s fixed pages: it can be edited, but not taken off the shop, removed or moved.' : 'Fixed once the page was added, so links to it keep working.'}</span>
+                  <span className={styles.note}>{fixed ? 'This is a fixed page. It can be edited, but not unpublished, removed or moved.' : 'Cannot be changed.'}</span>
                 </p>
               )}
             </div>
 
             <div className={styles.group}>
-              <WordsField id={`${uid}title`} name="title" label="Title" hint="The heading at the top of the page and the browser tab’s title." value={value.title} onChange={(title) => set({ title })} error={errors.title} max={80} serif />
+              <WordsField id={`${uid}title`} name="title" label="Title" hint="Shown as the page heading and in the browser tab." value={value.title} onChange={(title) => set({ title })} error={errors.title} max={80} serif />
             </div>
 
             <div className={styles.group}>
@@ -211,7 +211,7 @@ export function PageEditor(props: PageEditorProps) {
                 id={`${uid}description`}
                 name="description"
                 label="Description for search engines"
-                hint="One or two plain sentences that search engines and link previews show under the title."
+                hint="One or two sentences, shown in search results and shared links."
                 value={value.description}
                 onChange={(description) => set({ description })}
                 error={errors.description}
@@ -219,7 +219,7 @@ export function PageEditor(props: PageEditorProps) {
                 rows={3}
               />
               <p className={descriptionLength > META_MAX ? styles.countOver : styles.count} aria-live="polite">
-                <span className="num">{descriptionLength}</span> of <span className="num">{META_MAX}</span> characters with the facts filled in
+                <span className="num">{descriptionLength}</span> of <span className="num">{META_MAX}</span> characters, including inserted facts
                 {descriptionLength > META_MAX ? `: ${descriptionLength - META_MAX} too many.` : '.'}
               </p>
               <SideOptions
@@ -244,7 +244,7 @@ export function PageEditor(props: PageEditorProps) {
                 id={`${uid}intro`}
                 name="intro"
                 label="Introduction"
-                hint="The larger words under the title."
+                hint="Shown in larger text under the title."
                 value={value.intro ?? ''}
                 onChange={(intro) => set({ intro })}
                 error={errors.intro}
@@ -278,7 +278,7 @@ export function PageEditor(props: PageEditorProps) {
                   id={`${uid}updated`}
                   label="Last updated"
                   optional
-                  hint="Shown under the introduction, as on the legal pages: Last updated 26 October 2026. Leave empty to leave it out."
+                  hint="Shown under the introduction, for example Last updated 26 October 2026. Leave empty to hide it."
                   error={errors.updated}
                 >
                   {(p) => <TextInput {...p} name="updated" type="date" value={value.updated ?? ''} onChange={(e) => set({ updated: (e.target.value || undefined) as PageDocument['updated'] })} />}
@@ -294,7 +294,7 @@ export function PageEditor(props: PageEditorProps) {
             <div className={styles.group}>
               <RepeatList<{ label: string; href: string }>
                 legend="Buttons after the introduction"
-                hint="Two at most. The first is the page’s one filled button; the second is outlined."
+                hint="Up to two. The first is filled and the second is outlined."
                 items={value.actions ?? []}
                 onChange={(actions, order) => {
                   reorder('actions', order)
@@ -302,10 +302,10 @@ export function PageEditor(props: PageEditorProps) {
                 }}
                 itemLabel={(action, i) => action.label || `Button ${i + 1}`}
                 newItem={readOnly ? undefined : () => ({ label: '', href: '' })}
-                addLabel="Add a button"
+                addLabel="Add button"
                 max={2}
                 movable={!readOnly}
-                empty="No buttons: the words follow the introduction."
+                empty="No buttons added."
                 error={errors.actions}
                 render={(action, i, update) => (
                   <LinkField
@@ -316,7 +316,7 @@ export function PageEditor(props: PageEditorProps) {
                     paths={paths}
                     facts={facts}
                     labelMax={60}
-                    labelHint="Say where it goes, for example Read our returns policy."
+                    labelHint="For example Read our returns policy."
                     errors={{ label: errors[`actions.${i}.label`], href: errors[`actions.${i}.href`] }}
                   />
                 )}
@@ -327,7 +327,7 @@ export function PageEditor(props: PageEditorProps) {
 
         <BlockEditor
           legend="Sections"
-          hint="The page’s words, headings, tables, questions and photographs, in order. Open a section to change it."
+          hint="Text, headings, tables, questions and photographs, in order. Open a section to edit it."
           blocks={value.blocks as Block[]}
           onChange={(blocks, order) => {
             reorder('blocks', order)
@@ -350,7 +350,7 @@ export function PageEditor(props: PageEditorProps) {
       <DraftBar
         form={FORM}
         version={doc.version}
-        state={adding ? 'A new page: not on the shop until you publish it.' : props.state}
+        state={adding ? 'New page. Not visible to customers until it is published.' : props.state}
         drafts
         hasDraft={props.hasDraft}
         previewHref={id ? `/admin/preview/pages/${id}` : undefined}
@@ -378,7 +378,7 @@ export function PageEditor(props: PageEditorProps) {
         <div className={styles.history}>
           <VersionHistory
             versions={history}
-            outcome="It becomes the draft, to check and publish."
+            outcome="The restored version is saved as a draft."
             restore={
               readOnly
                 ? undefined

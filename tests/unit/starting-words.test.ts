@@ -92,7 +92,7 @@ describe('the starting words of the shop’s pages, settings, catalogue and mess
   it('cover every source the guard reads', () => {
     for (const name of Object.keys(PAGES)) expect(WORDS.some((w) => w.where.startsWith(`${name}.`)), name).toBe(true)
     // A sample from the message templates, so a change to the parser cannot silently check nothing.
-    expect(WORDS.some((w) => w.where.startsWith('messages:') && w.text.startsWith('If a shirt does not fit, you can exchange it'))).toBe(true)
+    expect(WORDS.some((w) => w.where.startsWith('messages:') && w.text.startsWith('If an item does not fit, you can exchange it'))).toBe(true)
     expect(WORDS.some((w) => w.where.startsWith('catalogue.products.') && /Oxford cotton/.test(w.text))).toBe(true)
     expect(WORDS.length).toBeGreaterThan(1000)
   })

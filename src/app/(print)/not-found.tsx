@@ -8,7 +8,7 @@ import styles from './print.module.css'
 
 export const metadata: Metadata = {
   title: 'Invoice not found',
-  description: 'The link may be out of date, or the invoice belongs to another account.',
+  description: 'This invoice is not available, or it belongs to another account.',
 }
 
 /**
@@ -26,10 +26,10 @@ export default async function PrintNotFound() {
         <Link href="/" className={styles.wordmark} aria-label={`${store.name}, home`}>
           <Wordmark wordmark={store.wordmark} />
         </Link>
-        <h1 className={styles.missingTitle}>We can&rsquo;t find that invoice</h1>
+        <h1 className={styles.missingTitle}>Invoice not found</h1>
         <p>
-          A GST invoice opens only for the account that placed the order. Please check that you are signed in to that account, or find the
-          invoice with the order in Orders &amp; returns.
+          A GST invoice can be viewed only from the account that placed the order. Please sign in to that account, or find the invoice with
+          your order in Orders &amp; returns.
         </p>
         <ul className={styles.missingLinks}>
           <li>

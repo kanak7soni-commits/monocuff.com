@@ -28,7 +28,7 @@ function excerpt(text: string, length = 110): string {
 
 /**
  * /admin/site/collections: every collection of the shop (its categories, New in and Sale) with
- * its introduction and its shop-the-look row, each opening its editor; and the words every
+ * its introduction and its Shop the look section, each opening its editor; and the words every
  * collection shares (what an empty collection says).
  * One document holds them all, so one draft: the list says which collections it changes.
  */
@@ -47,24 +47,23 @@ async function Collections() {
   await requireStaff('content.view', PATH)
   const [{ document, collections, waiting }, facts] = await Promise.all([loadCollectionsOverview(), currentFacts()])
   const words = document.value
-  const named = waiting.map((key) => (key === 'shared' ? 'the empty collections’ words' : (collections.find((c) => c.key === key)?.name ?? key)))
+  const named = waiting.map((key) => (key === 'shared' ? 'Empty collections' : (collections.find((c) => c.key === key)?.name ?? key)))
   const empty = emptyWordsOf(words)
   return (
     <>
       <div className={styles.lead}>
         <p className={styles.note}>
-          Open a collection to change the words beside its heading and its shop-the-look row. Changes are kept as one draft for every collection: preview it, then
-          publish.
+          Open a collection to edit its introduction and Shop the look section. All collections share one draft, so publishing one publishes them all.
         </p>
         {document.info.hasDraft ? (
-          <Notice tone="info" title="A draft is waiting.">
-            {draftLine(document.info)} It changes {named.length ? named.join(', ') : 'nothing on the shop yet'}. Open one of them to preview and publish.
+          <Notice tone="info" title="Unpublished changes">
+            {draftLine(document.info)} {named.length ? `Changed: ${named.join(', ')}.` : 'The draft matches the published version.'} Open a collection to preview and publish.
           </Notice>
         ) : null}
       </div>
 
       {/* The shop sells men's shirts only, so its collections are the men's (/men/…). */}
-      <AdminSection title="The shop’s collections">
+      <AdminSection title="All collections">
         <DataTable<OfficeCollection>
           caption="Collections"
           rows={collections.filter((c) => c.side === 'men')}
@@ -87,13 +86,13 @@ async function Collections() {
             },
             {
               key: 'intro',
-              header: 'Beside the heading',
+              header: 'Introduction',
               width: '38%',
               cell: (c) => {
                 const own = words.introductions[c.key]
                 if (own) return <span className={styles.excerpt}>{excerpt(withFacts(own, facts))}</span>
                 const fallback = collectionIntroduction(c.side, c.kind, c.slug, c.description, words)
-                return <span className={styles.muted}>{fallback ? `The category’s description: ${excerpt(fallback, 80)}` : 'Nothing'}</span>
+                return <span className={styles.muted}>{fallback ? `Category description: ${excerpt(fallback, 80)}` : 'None'}</span>
               },
             },
             {
@@ -106,23 +105,23 @@ async function Collections() {
             },
             {
               key: 'state',
-              header: 'Where it stands',
+              header: 'Status',
               cell: (c) =>
-                c.hidden ? <Chip tone="neutral">Category hidden</Chip> : waiting.includes(c.key) ? <Chip tone="attention">Draft waiting</Chip> : <Chip tone="positive">On the shop</Chip>,
+                c.hidden ? <Chip tone="neutral">Hidden</Chip> : waiting.includes(c.key) ? <Chip tone="attention">Unpublished changes</Chip> : <Chip tone="positive">Published</Chip>,
             },
           ]}
         />
       </AdminSection>
 
       <AdminSection
-        title="Across every collection"
-        description="What a collection says when it has nothing in it."
-        actions={<Link href={`${PATH}/shared`}>Change the empty collections’ words</Link>}
+        title="Empty collections"
+        description="The message shown when a collection has no products."
+        actions={<Link href={`${PATH}/shared`}>Edit messages</Link>}
       >
         <p>
           <strong>{withFacts(empty.title, facts)}</strong>. {withFacts(empty.newIn, facts)}
         </p>
-        {waiting.includes('shared') ? <p className={styles.note}>Changes to these are waiting in the draft.</p> : null}
+        {waiting.includes('shared') ? <p className={styles.note}>These messages have unpublished changes.</p> : null}
       </AdminSection>
     </>
   )

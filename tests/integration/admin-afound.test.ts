@@ -152,7 +152,7 @@ describe('signing in', () => {
     ]) {
       expect(await signInStaff(email, password)).toEqual({ ok: false, message: STAFF_SIGN_IN_FAILED })
     }
-    expect(STAFF_SIGN_IN_FAILED).toBe('The email or password is not right.')
+    expect(STAFF_SIGN_IN_FAILED).toBe('Incorrect email address or password.')
     expect(jar.has(STAFF_COOKIE)).toBe(false)
   })
 
@@ -195,7 +195,7 @@ describe('limits on signing in', () => {
     for (let i = 0; i < 5; i++) expect((await signInStaff(ARJUN, `wrong-password-${i}`)).ok).toBe(false)
     const locked = await signInStaff(ARJUN, PASSWORD)
     expect(locked).toMatchObject({ ok: false })
-    expect(!locked.ok && locked.message).toMatch(/^Too many attempts to sign in\. Please try again in (1[0-5]|[1-9]) minutes?\.$/)
+    expect(!locked.ok && locked.message).toMatch(/^Too many sign-in attempts\. Please try again in (1[0-5]|[1-9]) minutes?\.$/)
     // Another address is not affected.
     expect((await signInStaff(NEHA, PASSWORD)).ok).toBe(true)
     // Fifteen minutes later the address can sign in again.
@@ -207,7 +207,7 @@ describe('limits on signing in', () => {
     const results = await Promise.all(Array.from({ length: 12 }, (_, i) => asBrowser(newBrowser(), () => signInStaff(ARJUN, `wrong-password-${i}`))))
     const messages = results.map((r) => (r.ok ? 'ok' : r.message))
     expect(messages.filter((m) => m === STAFF_SIGN_IN_FAILED)).toHaveLength(5)
-    expect(messages.filter((m) => m.startsWith('Too many attempts'))).toHaveLength(7)
+    expect(messages.filter((m) => m.startsWith('Too many sign-in attempts'))).toHaveLength(7)
   })
 
   it('count an attempt that waited behind a later one, so the order they reach the limit in does not matter', async () => {
@@ -225,7 +225,7 @@ describe('limits on signing in', () => {
       expect(result).toEqual({ ok: false, message: STAFF_SIGN_IN_FAILED })
     }
     const refused = await asBrowser(newBrowser(office), () => signInStaff(PRIYA, PASSWORD))
-    expect(!refused.ok && refused.message).toMatch(/^Too many attempts/)
+    expect(!refused.ok && refused.message).toMatch(/^Too many sign-in attempts/)
     // Another network address is not affected.
     expect((await asBrowser(newBrowser({ 'x-real-ip': '198.51.100.4' }), () => signInStaff(PRIYA, PASSWORD))).ok).toBe(true)
   })
@@ -405,7 +405,7 @@ describe('changing a password', () => {
     const member = await makeStaff('assistant')
     const { browser } = await signedIn(member.email)
     const change = (current: string, next: string) => asBrowser(browser, () => changeOwnPassword(current, next))
-    expect(await change('not-my-password', 'a-brand-new-password')).toMatchObject({ fieldErrors: { current: 'Your current password is not right.' } })
+    expect(await change('not-my-password', 'a-brand-new-password')).toMatchObject({ fieldErrors: { current: 'Incorrect current password.' } })
     expect(await change(PASSWORD, 'short')).toMatchObject({ fieldErrors: { next: 'Use at least 12 characters.' } })
     expect(await change(PASSWORD, PASSWORD)).toMatchObject({ fieldErrors: { next: 'Choose a password different from your current one.' } })
     expect(await changeOwnPassword(PASSWORD, 'a-brand-new-password')).toEqual({ ok: false, message: 'You have been signed out. Please sign in again.' })

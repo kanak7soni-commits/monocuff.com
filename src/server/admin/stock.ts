@@ -258,7 +258,7 @@ export async function adjustStock(staffMember: Staff, input: StockAdjustInput): 
     if (input.reason === 'count' && input.expected != null && input.expected !== variant.stock) {
       return {
         ok: false as const,
-        message: 'The stock changed while you were counting. Please count again.',
+        message: 'The stock changed before your count was saved. Please count again.',
         fieldErrors: { quantity: `The stock is now ${variant.stock}. Enter the new quantity counted.` },
       }
     }

@@ -124,7 +124,7 @@ export async function uploadPhotograph(actor: Actor, bytes: Uint8Array, details:
     expireSiteContent([MEDIA_TAG])
     return {
       ok: true,
-      message: `${details.name} is in the library.`,
+      message: `${details.name} added to the library.`,
       photo: { kind: 'uploaded', id: photo.id, src: photo.url, width: photo.width, height: photo.height, name: photo.name, alt: photo.alt, credit: photo.credit },
     }
   } catch (error) {
@@ -141,14 +141,14 @@ export async function updatePhotograph(actor: Actor, id: number, details: MediaD
   if (!can(actor.role, 'content.edit')) return refused(refusalFor('content.edit'))
   const result = await db.transaction(async (tx) => {
     const [row] = await tx.select().from(media).where(eq(media.id, id)).for('update')
-    if (!row) return refused('We could not find that photograph. It may have been removed: go back to Photographs.')
+    if (!row) return refused('This photograph could not be found. It may have been removed. Please go back to Photographs.')
     await tx.update(media).set({ name: details.name, alt: details.alt, credit: details.credit, updatedAt: new Date() }).where(eq(media.id, id))
     await recordAction(tx, actor, 'media.changed', 'media', id, {
       ...(row.name !== details.name ? { name: { from: row.name, to: details.name } } : {}),
       ...(row.alt !== details.alt ? { alt: true } : {}),
       ...(row.credit !== details.credit ? { credit: { from: row.credit, to: details.credit } } : {}),
     })
-    return { ok: true as const, message: 'The photograph’s details are saved.' }
+    return { ok: true as const, message: 'Photograph details saved.' }
   })
   if (result.ok) expireSiteContent([MEDIA_TAG])
   return result
@@ -162,14 +162,14 @@ export async function updatePhotograph(actor: Actor, id: number, details: MediaD
 export async function removePhotograph(actor: Actor, id: number): Promise<AdminResult> {
   if (!can(actor.role, 'content.edit')) return refused(refusalFor('content.edit'))
   const [row] = await db.select().from(media).where(eq(media.id, id))
-  if (!row) return refused('We could not find that photograph. It may have been removed already.')
+  if (!row) return refused('This photograph could not be found. It may already have been removed.')
   const usedIn = (await photographUsage()).get(row.url) ?? []
-  if (usedIn.length) return refused(`${row.name} is used in ${placesSentence(usedIn)}. Choose another photograph there first.`)
+  if (usedIn.length) return refused(`${row.name} is used in ${placesSentence(usedIn)}. Replace it there before removing it.`)
   const result = await db.transaction(async (tx) => {
     const deleted = await tx.delete(media).where(eq(media.id, id)).returning({ id: media.id })
-    if (!deleted.length) return refused('We could not find that photograph. It may have been removed already.')
+    if (!deleted.length) return refused('This photograph could not be found. It may already have been removed.')
     await recordAction(tx, actor, 'media.removed', 'media', id, { name: row.name, src: row.url })
-    return { ok: true as const, message: `${row.name} is removed from the library.` }
+    return { ok: true as const, message: `${row.name} removed from the library.` }
   })
   if (result.ok) expireSiteContent([MEDIA_TAG])
   return result

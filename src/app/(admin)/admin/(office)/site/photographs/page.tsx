@@ -51,11 +51,11 @@ async function Library({ searchParams }: { searchParams: Promise<SearchParamsRec
   return (
     <>
       {canEdit ? (
-        <AdminSection title="Upload a photograph" description="It is added to the library for every editor. Choose it from a page, story or home page afterwards, or upload straight from there.">
+        <AdminSection title="Upload photograph" description="Adds the photograph to the library, where it can be used on any page, story or home page. You can also upload from those editors.">
           <UploadSection />
         </AdminSection>
       ) : null}
-      <AdminSection title="The library" description={canEdit ? undefined : 'You can see the photographs but not change them. Managers and owners can.'}>
+      <AdminSection title="Library" description={canEdit ? undefined : 'You can view the photographs. Only managers and owners can edit them.'}>
         <FiltersBar action={PATH} label="Find photographs" active={[q, kind].filter(Boolean).length}>
           <FilterSearch name="q" label="Search" hint="Name, description or photographer" defaultValue={q || undefined} />
           <FilterSelect
@@ -63,8 +63,8 @@ async function Library({ searchParams }: { searchParams: Promise<SearchParamsRec
             label="Photographs"
             allLabel="All photographs"
             options={[
-              { value: 'uploaded', label: 'Uploaded here' },
-              { value: 'built-in', label: 'Came with the shop' },
+              { value: 'uploaded', label: 'Uploaded' },
+              { value: 'built-in', label: 'Included with the shop' },
             ]}
             defaultValue={kind}
           />
@@ -75,12 +75,12 @@ async function Library({ searchParams }: { searchParams: Promise<SearchParamsRec
         </p>
         {photos.length === 0 ? (
           <p className={styles.empty}>
-            No photographs match. <Link href={PATH}>Show every photograph</Link>
+            No photographs found. <Link href={PATH}>Clear search</Link>
           </p>
         ) : (
           <ul className={styles.grid}>
             {photos.map((photo, index) => {
-              const used = photo.usedIn.length ? `Used in ${placesSentence(photo.usedIn)}.` : 'Not used anywhere yet.'
+              const used = photo.usedIn.length ? `Used in ${placesSentence(photo.usedIn)}.` : 'Not in use.'
               return (
                 <li key={photo.src} className={styles.card}>
                   <div className={styles.frame}>
@@ -90,7 +90,7 @@ async function Library({ searchParams }: { searchParams: Promise<SearchParamsRec
                   <p className={styles.meta}>
                     {photo.kind === 'uploaded'
                       ? `Uploaded ${photo.createdAt ? formatStamp(photo.createdAt, now) : ''}${photo.uploadedBy ? ` by ${photo.uploadedBy}` : ''}.`
-                      : 'Came with the shop. It cannot be changed or removed.'}
+                      : 'Included with the shop. Cannot be edited or removed.'}
                   </p>
                   <p className={styles.meta}>{used}</p>
                 </li>

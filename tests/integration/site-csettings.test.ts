@@ -28,7 +28,7 @@ import { loadStartingContent } from '@/server/site/load'
  * The store settings, live everywhere, and their office screens (Settings: Store details, Contact
  * and legal, Policies, Delivery; Site: Menus and footer) against a real database: who may save each
  * screen, the checks before saving (problems under the field that shows them), the conflict refusal,
- * restoring a version, the audit entry and the cache tags, "Pages that state this", and that the shop
+ * restoring a version, the audit entry and the cache tags, "Pages that use this value", and that the shop
  * follows a change at once: order placement checks the limits the customer was shown (cash on
  * delivery, UPI), the express fee, a new GSTIN for new orders only, the return
  * window promised with an order, and the store's name in messages.
@@ -153,7 +153,7 @@ describe('who may change the settings', () => {
     expect(await saveSettings('assistant', 'policies', { standardFee: '99' })).toMatchObject({ ok: false, message: 'Only managers and owners can do this.' })
     expect((await getSettings()).policies.standardFee).toBe(89_00)
     // A fee out of range is refused beside its field, in plain words.
-    expect(await saveSettings('manager', 'policies', { codFee: '1,500' })).toMatchObject({ ok: false, fieldErrors: { codFee: 'Enter the cash on delivery fee of ₹1,000 at most.' } })
+    expect(await saveSettings('manager', 'policies', { codFee: '1,500' })).toMatchObject({ ok: false, fieldErrors: { codFee: 'Enter no more than ₹1,000 for the cash on delivery fee.' } })
     // So is a fee or threshold cleared: it once saved the starting amount nobody typed.
     expect(await saveSettings('manager', 'policies', { standardFee: '', codFee: '', freeDeliveryFrom: '' })).toMatchObject({
       ok: false,
@@ -205,7 +205,7 @@ describe('the checks before saving', () => {
     expect(delivery.ok).toBe(false)
     if (!delivery.ok) {
       // A problem with one prefix comes back under the list's own field.
-      expect(delivery.fieldErrors!.expressPrefixes).toBe('List each prefix once.')
+      expect(delivery.fieldErrors!.expressPrefixes).toBe('Enter each PIN code prefix only once.')
       expect(delivery.fieldErrors!['standardDays.metro']).toMatch(/days to the express cities/)
     }
     const overlap = await saveSettings('owner', 'delivery', { remotePrefixes: '18, 560' })
@@ -363,7 +363,7 @@ describe('two people, versions and the history', () => {
   })
 })
 
-describe('Pages that state this', () => {
+describe('Pages that use this value', () => {
   it('lists the stored pages whose words state a value, through its facts', async () => {
     const stated = await whereSettingsStated('policies', ['returnDays', 'expressFee', 'codMaxOrder', 'promises.faultMonths'])
     expect(stated.returnDays!.facts.map((f) => f.name)).toEqual(['returnDays'])
@@ -391,7 +391,7 @@ describe('Pages that state this', () => {
     expect(refused).toMatchObject({ ok: false })
     if (refused.ok) return
     expect(refused.fieldErrors?.[`blocks.${document.blocks.length}.text`]).toBe(
-      '“expressFee” and “expressCutoff” are about express delivery, which is switched off in Settings, Policies. Leave them out while express is not offered.',
+      '“expressFee” and “expressCutoff” are about express delivery, which is turned off in Settings, Policies. Please remove them.',
     )
     // Once express is on, the same words are saved, and the switch lists their page.
     expect((await saveSettings('owner', 'policies', { expressOn: 'on' })).ok).toBe(true)

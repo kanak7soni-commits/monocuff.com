@@ -6,7 +6,7 @@ import { cache, Suspense } from 'react'
 import { formatDayMonth, formatWeekdayDate } from '@/lib/dates'
 import { pageMetadata } from '@/lib/metadata'
 import { invoiceNumber } from '@/lib/invoice'
-import { isDispatched, isInTransit, statusName } from '@/lib/order-status'
+import { DELIVERY_DELAYED, isDispatched, isInTransit, statusName } from '@/lib/order-status'
 import { arrivalLabel, deliveryRowLabel, orderTotals, paymentMethodDetail, paymentMethodName, piecesInSentence } from '@/lib/order-summary'
 import { isOrderNumber } from '@/lib/ids'
 import { listAccountReturns } from '@/server/account'
@@ -150,7 +150,7 @@ async function OrderContent({ params }: { params: Params }) {
           lines={view.lines.map((l) => ({ ...l, href: l.href ?? undefined }))}
           totals={orderTotals(order, shopRules(settings))}
           deliveryLabel={
-            order.status === 'delivered' || order.status === 'cancelled' || view.headline === 'Delivery delayed'
+            order.status === 'delivered' || order.status === 'cancelled' || view.headline === DELIVERY_DELAYED
               ? order.deliveryMethod === 'express'
                 ? 'Express delivery'
                 : 'Delivery'
@@ -284,7 +284,7 @@ async function StatusPanel({ view, mobile }: { view: AccountOrder; mobile: strin
               {statusName(view.status)}. We will send your tracking number as soon as {settings.delivery.carrier} collects your parcel.
             </p>
           )}
-          {view.headline === 'Delivery delayed' ? (
+          {view.headline === DELIVERY_DELAYED ? (
             <p className={shared.muted}>We are sorry for the delay. Your order was expected on {arrivalLabel(view.estimatedDelivery)}.</p>
           ) : null}
         </div>

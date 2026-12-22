@@ -83,15 +83,15 @@ async function CustomerOffice({ params }: { params: Params }) {
       <div className={detail.grid}>
         <div className={detail.main}>
           <AdminSection title="Orders" description={ordersLine(customer)}>
-            <OrdersTable rows={customer.orders} now={now} caption={`Orders ${name} placed`} empty="No orders yet." />
+            <OrdersTable rows={customer.orders} now={now} caption={`Orders placed by ${name}`} empty="No orders yet." />
           </AdminSection>
 
           {customer.guestOrders.length ? (
             <AdminSection
-              title="Orders placed as a guest"
-              description="Placed without signing in, with the same email address or mobile number. Probably theirs: check the name and address."
+              title="Guest orders"
+              description="Orders placed without signing in, with the same email address or mobile number. Check the name and address to confirm."
             >
-              <OrdersTable rows={customer.guestOrders} now={now} caption="Orders placed as a guest with the same email address or mobile number" empty="None." />
+              <OrdersTable rows={customer.guestOrders} now={now} caption="Guest orders with the same email address or mobile number" empty="None." />
             </AdminSection>
           ) : null}
 
@@ -125,7 +125,7 @@ async function CustomerOffice({ params }: { params: Params }) {
             />
           </AdminSection>
 
-          <AdminSection title="Consents" description="What the customer chose to receive, and when. Order confirmations and delivery updates are always sent.">
+          <AdminSection title="Consents" description="What the customer has agreed to receive. Order confirmations and delivery updates are always sent.">
             <KeyValue layout="stacked" items={consentItems(customer)} />
           </AdminSection>
 
@@ -157,16 +157,16 @@ function MessagesLink({ to, label }: { to: string; label: string }) {
 }
 
 function signInWays(customer: CustomerDetail): string {
-  if (customer.mobile && customer.hasPassword) return 'A code sent to their mobile, or their email address and password'
-  if (customer.hasPassword) return 'Their email address and password'
-  return customer.mobile ? 'A code sent to their mobile' : 'Nothing yet'
+  if (customer.mobile && customer.hasPassword) return 'Mobile code, or email address and password'
+  if (customer.hasPassword) return 'Email address and password'
+  return customer.mobile ? 'Mobile code' : 'Not set up'
 }
 
 function ordersLine(customer: CustomerDetail) {
-  if (!customer.totals.orders) return 'Orders placed while signed in to this account.'
+  if (!customer.totals.orders) return 'Orders placed while signed in.'
   return (
     <>
-      Spent <span className="price">{formatPaise(customer.totals.spent)}</span> on orders not cancelled
+      Total spent <span className="price">{formatPaise(customer.totals.spent)}</span>, excluding cancelled orders
       {customer.totals.refunded ? (
         <>
           ; <span className="price">{formatPaise(customer.totals.refunded)}</span> refunded
@@ -190,7 +190,7 @@ function consentItems(customer: CustomerDetail) {
       hint: whatsappUpdates ? `Since ${formatFullDate(whatsappUpdates.since)}` : undefined,
     },
     {
-      label: 'The newsletter by email',
+      label: 'Newsletter',
       value: <span className={detail.chipLine}>{newsletter.subscribed ? <Chip tone="positive">Subscribed</Chip> : <Chip tone="neutral">Not subscribed</Chip>}</span>,
       hint: newsletter.subscribed
         ? `Since ${formatFullDate(newsletter.since)}, ${newsletterSource(newsletter.source)}`

@@ -120,7 +120,7 @@ const referenceField = z
   .string()
   .trim()
   .max(64, 'Enter a reference of up to 64 characters.')
-  .regex(/^[\w./-]*$/, 'Enter the reference as the bank or payment provider gave it: letters, digits, dashes and slashes.')
+  .regex(/^[\w./-]*$/, 'Enter the reference as issued, using letters, digits, hyphens and slashes.')
   .optional()
   .transform((value) => value || undefined)
 
@@ -131,7 +131,7 @@ const referenceField = z
 export const refundRouteFields = z
   .object({
     amount: amountField,
-    method: z.enum(['original', 'upi', 'bank'], { message: 'Choose where the refund goes.' }),
+    method: z.enum(['original', 'upi', 'bank'], { message: 'Choose a refund method.' }),
     upiId: z.string().trim().max(320).optional(),
     accountName: z.string().trim().max(120).optional(),
     accountNumber: z
@@ -161,7 +161,7 @@ export const refundRouteFields = z
       ctx.addIssue({
         code: 'custom',
         path: ['reference'],
-        message: 'Make the transfer first, then enter its reference (the UTR), so the refund can be traced.',
+        message: 'Make the transfer first, then enter its reference (UTR).',
       })
     }
   })
@@ -236,8 +236,8 @@ async function settle(
       fieldErrors: {
         reference:
           refund.method === 'original'
-            ? 'Make the refund in the payment provider’s dashboard, then enter the reference it gives.'
-            : 'Enter the reference of the transfer (the UTR).',
+            ? 'Make the refund in the payment provider’s dashboard, then enter its reference.'
+            : 'Enter the transfer reference (UTR).',
       },
     }
   }
@@ -321,30 +321,30 @@ export type RecordedRefund = { ok: true; refund: RefundRow } | { ok: false; mess
 export async function recordRefund(tx: Tx, actor: Actor, order: typeof orders.$inferSelect, input: NewRefund): Promise<RecordedRefund> {
   const state = await refundState(tx, order.id)
   const { summary } = state
-  if (summary.paid <= 0) return refused(`Nothing has been paid for order ${order.number}, so there is nothing to refund.`)
-  if (summary.refundable <= 0) return refused(`Nothing is left to refund on order ${order.number}: ${paidAndRefunded(summary)}.`)
+  if (summary.paid <= 0) return refused(`No payment has been received for order ${order.number}, so no refund can be issued.`)
+  if (summary.refundable <= 0) return refused(`No refundable amount remains on order ${order.number}: ${paidAndRefunded(summary)}.`)
   if (input.amount > summary.refundable) {
     return {
       ok: false,
       message: 'Please check the details.',
-      fieldErrors: { amount: `At most ${formatINR(summary.refundable)} can be refunded: ${paidAndRefunded(summary)}.` },
+      fieldErrors: { amount: `The maximum refund is ${formatINR(summary.refundable)}: ${paidAndRefunded(summary)}.` },
     }
   }
   const payment = paymentToRefund(state, input.paymentId)
-  if (!payment) return refused('That payment took no money, so it cannot be refunded.')
+  if (!payment) return refused('No money was received with this payment, so it cannot be refunded.')
   const left = summary.payments.find((p) => p.id === payment.id)?.refundable ?? 0
   if (input.amount > left) {
     return {
       ok: false,
       message: 'Please check the details.',
-      fieldErrors: { amount: `At most ${formatINR(left)} can be refunded against this payment.` },
+      fieldErrors: { amount: `The maximum refund for this payment is ${formatINR(left)}.` },
     }
   }
   if (input.method === 'original' && payment.method === 'cod') {
     return {
       ok: false,
       message: 'Please check the details.',
-      fieldErrors: { method: 'Cash cannot be refunded the way it was paid. Refund it to a UPI ID or a bank account in the customer’s name.' },
+      fieldErrors: { method: 'Cash payments cannot be refunded to the original payment method. Choose a UPI ID or bank account in the customer’s name.' },
     }
   }
   const [refund] = await tx
@@ -375,7 +375,7 @@ export async function recordRefund(tx: Tx, actor: Actor, order: typeof orders.$i
 /** What a refund paid (or left to pay) hands back: its id, and `pending` when it is waiting to be paid. */
 export type RefundOutcome = AdminResult<{ refundId?: string; pending?: boolean }>
 
-const PROVIDER_DID_NOT_ANSWER = 'The payment provider did not answer just now'
+const PROVIDER_DID_NOT_ANSWER = 'The payment provider did not respond'
 
 /**
  * Asks the payment provider to pay a refund that is already recorded as to pay, outside any
@@ -386,22 +386,22 @@ const PROVIDER_DID_NOT_ANSWER = 'The payment provider did not answer just now'
  */
 async function payThroughProvider(actor: Actor, refundId: string, now: Date): Promise<RefundOutcome> {
   const [refund] = await db.select().from(refunds).where(eq(refunds.id, refundId))
-  if (!refund) return refused('We could not find that refund.')
+  if (!refund) return refused('This refund could not be found. Please reload the page.')
   const payment = await paymentOf(db, refund)
   const provider = paymentProvider()
-  if (!payment || !provider.refund) return refused('We could not find the payment to refund.')
+  if (!payment || !provider.refund) return refused('The payment for this refund could not be found.')
   let providerRef: string
   try {
     providerRef = (await provider.refund({ refundId: refund.id, paymentId: payment.id, paymentRef: payment.providerRef, amount: refund.amount })).providerRef
   } catch (error) {
     console.error(`[refunds] ${refund.id}: the payment provider refused the refund`, error)
-    return { ok: false, message: `${PROVIDER_DID_NOT_ANSWER}. ${formatINR(refund.amount)} is kept as a refund to pay; please try again in a few minutes.` }
+    return { ok: false, message: `${PROVIDER_DID_NOT_ANSWER}. The refund of ${formatINR(refund.amount)} is still due. Please try again in a few minutes.` }
   }
   return transact(async (tx): Promise<RefundOutcome> => {
     // The order first, then the refund, as everywhere else.
     const [order] = await tx.select().from(orders).where(eq(orders.id, refund.orderId)).for('update')
     const [locked] = await tx.select().from(refunds).where(eq(refunds.id, refund.id)).for('update')
-    if (!order || !locked) return refused('We could not find that refund.')
+    if (!order || !locked) return refused('This refund could not be found. Please reload the page.')
     if (locked.status !== 'pending') return refused('This refund has already been paid.')
     const settled = await settle(tx, actor, locked, order, providerRef, now)
     if (!settled.ok) throw new Refusal(settled)
@@ -430,7 +430,7 @@ export async function recordAndPay(
 ): Promise<RefundOutcome> {
   const recorded = await transact(async (tx): Promise<RefundOutcome | { ok: true; viaProvider: RefundRow }> => {
     const [order] = await tx.select().from(orders).where(eq(orders.number, number)).for('update')
-    if (!order) return refused('We could not find that order.')
+    if (!order) return refused('This order could not be found. Please reload the page.')
     if (options.lockReturn) {
       const problem = await options.lockReturn(tx)
       if (typeof problem === 'string') return refused(problem)
@@ -453,20 +453,20 @@ export async function recordAndPay(
     ok: true,
     pending: true,
     refundId: recorded.viaProvider.id,
-    message: `${formatINR(recorded.viaProvider.amount)} recorded as a refund to pay on order ${number}: the payment provider did not answer. Pay it back from the order in a few minutes.`,
+    message: `A refund of ${formatINR(recorded.viaProvider.amount)} is due on order ${number}. The payment provider did not respond. Please pay it from the order in a few minutes.`,
   }
 }
 
 const issueSchema = z
   .object({
-    number: z.string().trim().refine(isOrderNumber, 'We could not find that order.'),
+    number: z.string().trim().refine(isOrderNumber, 'This order could not be found. Please reload the page.'),
     paymentId: z
       .string()
       .uuid()
       .optional()
       .or(z.literal('').transform(() => undefined)),
-    reason: z.enum(REFUND_REASONS.map((r) => r.value) as [string, ...string[]], { message: 'Choose why the refund is given.' }),
-    note: z.string().trim().max(500, 'Keep the note to 500 characters.').optional(),
+    reason: z.enum(REFUND_REASONS.map((r) => r.value) as [string, ...string[]], { message: 'Choose a reason.' }),
+    note: z.string().trim().max(500, 'Use 500 characters or fewer.').optional(),
   })
   .and(refundRouteFields)
 
@@ -497,7 +497,7 @@ export async function issueRefund(actor: Actor, raw: unknown, now = new Date()):
   )
 }
 
-const paySchema = z.object({ refundId: z.string().uuid('We could not find that refund.'), reference: referenceField })
+const paySchema = z.object({ refundId: z.string().uuid('This refund could not be found. Please reload the page.'), reference: referenceField })
 
 /**
  * Pays a refund recorded as to pay (a cancelled order's, or one the provider did not answer): back
@@ -510,14 +510,14 @@ export async function payRefund(actor: Actor, raw: unknown, now = new Date()): P
   if (!parsed.success) return invalid(parsed.error)
   const { refundId, reference } = parsed.data
   const [found] = await db.select().from(refunds).where(eq(refunds.id, refundId))
-  if (!found) return refused('We could not find that refund.')
+  if (!found) return refused('This refund could not be found. Please reload the page.')
   if (found.status !== 'pending') return refused('This refund has already been paid.')
   if (providerPays(found, await paymentOf(db, found), reference)) return payThroughProvider(actor, found.id, now)
   return transact(async (tx): Promise<AdminResult> => {
     // The order first, then the refund, as everywhere else.
     const [order] = await tx.select().from(orders).where(eq(orders.id, found.orderId)).for('update')
     const [refund] = await tx.select().from(refunds).where(eq(refunds.id, refundId)).for('update')
-    if (!order || !refund) return refused('We could not find that refund.')
+    if (!order || !refund) return refused('This refund could not be found. Please reload the page.')
     if (refund.status !== 'pending') return refused('This refund has already been paid.')
     const settled = await settle(tx, actor, refund, order, reference, now)
     if (!settled.ok) return settled
@@ -534,7 +534,7 @@ export interface RefundView {
   method: RefundMethod
   payee: RefundPayee | null
   reason: string
-  /** "The order was cancelled" */
+  /** "Order cancelled" */
   reasonLabel: string
   status: 'pending' | 'processed'
   providerRef: string | null

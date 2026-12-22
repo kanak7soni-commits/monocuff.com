@@ -88,83 +88,82 @@ describe('the stored home pages and collection words', () => {
     expect(homeFields(page.data!).some((f) => f.path.startsWith('gifts'))).toBe(false)
   })
 
-  it('keep Our services in the bands, with what Stitchford offers: delivery, returns and help with size (STITCHFORD.md §8)', () => {
+  it('keep the services band, with what Stitchford offers: delivery, returns and size assistance (STITCHFORD.md §8)', () => {
     // The amounts and days follow Settings, Policies as facts. The fitting link and the alterations
     // and repairs rows are gone with the services they offered.
     expect(services).toStrictEqual({
-      title: 'Delivery and returns',
-      sentence: 'If you are between two sizes, ask us before you order and we will help you choose.',
+      title: 'Shop with confidence',
+      sentence: 'Unsure of your size? Our customer care team will help you choose.',
       whatsappLink: 'Chat with us on WhatsApp',
       // Delivery is free from ₹999 (STITCHFORD.md §5), said in the row, in the shop face.
-      delivery: { name: 'Delivery', text: 'Standard delivery is free on orders of ₹999 or more, and ₹79 below that. Orders leave us on the next working day.' },
-      returns: { name: 'Returns and exchanges', text: 'Free returns within 15\u00a0days of delivery, collected from your door. Exchanging for another size is free too.' },
+      delivery: { name: 'Delivery', text: 'Standard delivery is free on orders of ₹999 or more, and ₹79 below that. Orders are dispatched on the next working day.' },
+      returns: { name: 'Returns and exchanges', text: 'Free returns and size exchanges within 15\u00a0days of delivery, with doorstep pickup.' },
     })
     const stored = startingDocument('home.bands').services!
     expect(stored.returns?.text).toContain('within {{returnDays}}\u00a0days')
     // The delivery rule words itself from the money rules: "free on every order" once delivery costs nothing.
     expect(stored.delivery.text).toContain('{{deliveryCharges}}')
     const dearer = factValues({ ...startingSettings, policies: { ...startingSettings.policies, freeDeliveryFrom: 1_499_00, standardFee: 99_00, returnDays: 21 } })
-    expect(resolveFacts(stored, dearer).delivery.text).toBe('Standard delivery is free on orders of ₹1,499 or more, and ₹99 below that. Orders leave us on the next working day.')
+    expect(resolveFacts(stored, dearer).delivery.text).toBe('Standard delivery is free on orders of ₹1,499 or more, and ₹99 below that. Orders are dispatched on the next working day.')
     expect(resolveFacts(stored, dearer).returns?.text).toContain('within 21\u00a0days')
     for (const change of [{ standardFee: 0 }, { freeDeliveryFrom: 0 }]) {
       const free = factValues({ ...startingSettings, policies: { ...startingSettings.policies, ...change } })
-      expect(resolveFacts(stored, free).delivery.text).toBe('Standard delivery is free on every order. Orders leave us on the next working day.')
+      expect(resolveFacts(stored, free).delivery.text).toBe('Standard delivery is free on every order. Orders are dispatched on the next working day.')
     }
     // Every word of it is checked before saving: the title and the rows' names are in the house face;
-    // the rows' lines, help with size and the link in the shop face, so the lines can state amounts.
+    // the rows' lines, size assistance and the link in the shop face, so the lines can state amounts.
     const fields = homeBandsFields(startingDocument('home.bands')).filter((f) => f.path.startsWith('services.'))
     expect(fields.map((f) => f.path)).toEqual(['services.title', 'services.sentence', 'services.whatsappLink', 'services.delivery.name', 'services.delivery.text', 'services.returns.name', 'services.returns.text'])
     expect(fields.filter((f) => f.face === 'serif').map((f) => f.path)).toEqual(['services.title', 'services.delivery.name', 'services.returns.name'])
     const amount = { ...stored, title: 'Delivery from {{deliveryFee}}' }
-    expect(problemsByField(checkCopy(homeBandsFields({ ...startingDocument('home.bands'), services: amount }), { facts: startingFacts }))['services.title']).toMatch(/house typeface/)
+    expect(problemsByField(checkCopy(homeBandsFields({ ...startingDocument('home.bands'), services: amount }), { facts: startingFacts }))['services.title']).toMatch(/Prices cannot be used in this field/)
     // A value stored before the returns row was editable still parses, and the office fills the row in.
     const older = homeBandsSchema.parse({ services: { title: 'Our services', sentence: stored.sentence, whatsappLink: stored.whatsappLink, delivery: stored.delivery } })
     expect(older.services?.returns).toBeUndefined()
     expect(older.making).toBeUndefined()
   })
 
-  it('keep the making band in the bands: three plain facts true of every shirt, none of the brand package’s unconfirmed ones (DESIGN.md §7, §16)', () => {
+  it('keep the quality band: three reasons true of the whole catalogue, none of the brand package’s unconfirmed facts (DESIGN.md §7, §16)', () => {
     expect(startingDocument('home.bands').making).toStrictEqual(MAKING_BAND)
-    expect(MAKING_BAND.facts.map((f) => f.title)).toEqual(['Cotton and linen only', 'One size chart', 'Made in India'])
+    expect(MAKING_BAND.facts.map((f) => f.title)).toEqual(['Comfortable fabrics', 'Consistent sizing', 'Made in India'])
     expect(JSON.stringify(MAKING_BAND)).not.toMatch(/two-ply|single-needle|thread|green|Bengaluru|washed before cutting/i)
-    // "No synthetic fibres in the cloth": every shirt's cloth is cotton, or linen and cotton. The
-    // buttons, thread and interlining are not declared, so nothing is said of them.
-    expect(MAKING_BAND.facts[0]!.text).toBe('Every shirt is woven cotton, or linen and cotton together. No synthetic fibres in the cloth.')
+    // Every product's fabric is cotton, or a blend of linen and cotton, and comes in the sizes stated.
+    expect(MAKING_BAND.facts[0]!.text).toBe('Breathable cotton and cotton-linen, chosen for the Indian climate.')
+    expect(MAKING_BAND.facts[1]!.text).toContain('S to 3XL')
     for (const product of PRODUCTS) expect(product.details.composition, product.slug).toMatch(/^(100% cotton|\d+% linen, \d+% cotton), /)
     // Every word is in the house face: no amounts.
     const fields = homeBandsFields(startingDocument('home.bands')).filter((f) => f.path.startsWith('making.'))
     expect(fields.length).toBe(7)
     expect(fields.every((f) => f.face === 'serif')).toBe(true)
     // One to three facts.
-    expect(homeBandsSchema.safeParse({ making: { ...MAKING_BAND, facts: [] } }).error?.issues[0]?.message).toBe('Add at least one fact.')
-    expect(homeBandsSchema.safeParse({ making: { ...MAKING_BAND, facts: [...MAKING_BAND.facts, MAKING_BAND.facts[0]] } }).error?.issues[0]?.message).toBe('Keep it to three facts.')
+    expect(homeBandsSchema.safeParse({ making: { ...MAKING_BAND, facts: [] } }).error?.issues[0]?.message).toBe('Add at least one point.')
+    expect(homeBandsSchema.safeParse({ making: { ...MAKING_BAND, facts: [...MAKING_BAND.facts, MAKING_BAND.facts[0]] } }).error?.issues[0]?.message).toBe('Add up to three points.')
     expect(homeBandsSchema.safeParse({ making: { ...MAKING_BAND, facts: [MAKING_BAND.facts[0]] } }).success).toBe(true)
   })
 
   it('carry Stitchford’s starting values (STITCHFORD.md §3, §8): the brand mock’s words, a dormant women’s page with the same neutral words, no gifts and no atelier', () => {
     expect(campaigns.men.title).toBe('Men’s shirts')
-    // The brand's mock: the neck label, "We only make shirts." with the stitch under one word, and
-    // the drawn cuff, the same drawing cropped two ways (design/brand/mock-desktop.png, mock-phone.png).
+    // The approved lines (design/brand/voice.md): the label, the headline with one word underlined, and
+    // one photograph cropped two ways (STITCHFORD.md §2.7).
     expect(campaigns.men.label).toBe('Made in India')
-    expect(campaigns.men.headline).toEqual({ text: 'We only make shirts.', chalk: 'only' })
-    expect(campaigns.men.hero.src).toBe('/images/drawings/shirt-cuff.svg')
+    expect(campaigns.men.headline).toEqual({ text: 'Shirts for every occasion', chalk: 'every' })
+    expect(campaigns.men.hero.src).toBe('/images/editorial/man-in-a-dark-green-shirt.jpg')
     expect(campaigns.men.phoneHero.src).toBe(campaigns.men.hero.src)
-    // The drawing's button is sewn in madras green, which production does not sew yet (STITCHFORD.md
-    // §2.6): its caption names no shirt on sale and links to none.
+    // The photograph is a stand-in and shows no product of the shop's: its caption says what it shows,
+    // names nothing on sale and links to nothing.
     expect(campaigns.men.look).toEqual([])
-    expect(campaigns.men.heroTitle).toBe('A shirt cuff, closed with one button.')
+    expect(campaigns.men.heroTitle).toBe('A dark green shirt, worn untucked with jeans.')
     for (const product of PRODUCTS) expect(campaigns.men.heroTitle).not.toContain(product.name)
     expect(campaigns.men.fabric).toBe('oxford-cotton')
     // The paragraph states facts a buyer can check, and none the shop cannot: no city of making.
     expect(campaigns.men.intro).toMatch(/S to 3XL/)
-    expect(campaigns.men.intro).toMatch(/made in India/)
+    expect(campaigns.men.intro).toMatch(/made in India/i)
     expect(campaigns.men.intro).not.toMatch(/Bengaluru|collar sizes|cut and sewn in/)
     expect(campaigns.men).not.toHaveProperty('gifts')
     expect(startingDocument('home.men')).not.toHaveProperty('gifts')
     expect(Object.keys(startingDocument('home.bands'))).toEqual(['making', 'services'])
-    expect(campaigns.men.primary).toEqual({ label: 'Shop Oxford shirts', href: '/men/oxford-shirts' })
-    // Help with size before anything else (STITCHFORD.md §2.5).
-    expect(campaigns.men.secondary).toEqual({ label: 'Find your size', href: '/help/size-guide' })
+    expect(campaigns.men.primary).toEqual({ label: 'Shop new arrivals', href: '/men/new-in' })
+    expect(campaigns.men.secondary).toEqual({ label: 'Size guide', href: '/help/size-guide' })
     expect(campaigns.women).toStrictEqual(campaigns.men)
     expect(startingDocument('home.women')).toStrictEqual(startingDocument('home.men'))
     expect(startingDocument('home.men').description).toContain('within {{returnDays}} days')
@@ -196,18 +195,18 @@ describe('the stored home pages and collection words', () => {
     const home = startingDocument('home.women')
     const twice = homeDocumentSchema.safeParse({ ...home, look: ['the-oxford-shirt', 'the-oxford-shirt'] })
     expect(twice.success).toBe(false)
-    expect(twice.error?.issues[0]).toMatchObject({ path: ['look', 1], message: 'This shirt is in the list already.' })
-    expect(homeDocumentSchema.safeParse({ ...home, journal: ['a-story', 'a-story'] }).error?.issues[0]?.message).toBe('This story is in the list already.')
+    expect(twice.error?.issues[0]).toMatchObject({ path: ['look', 1], message: 'This product is already in the list.' })
+    expect(homeDocumentSchema.safeParse({ ...home, journal: ['a-story', 'a-story'] }).error?.issues[0]?.message).toBe('This story is already in the list.')
     expect(homeDocumentSchema.safeParse({ ...home, journal: ['a1', 'b1', 'c1', 'd1', 'e1'] }).success).toBe(false)
     const collections = startingDocument('collections')
     const second = collectionsDocumentSchema.safeParse({ ...collections, lookRows: [...collections.lookRows, collections.lookRows[0]] })
-    expect(second.error?.issues[0]).toMatchObject({ path: ['lookRows', 1, 'slug'], message: 'This collection has a shop-the-look row already.' })
+    expect(second.error?.issues[0]).toMatchObject({ path: ['lookRows', 1, 'slug'], message: 'This collection already has a Shop the look section.' })
   })
 
   it('check the journal band’s stories against the journal, by name', () => {
     const home = { ...startingDocument('home.women'), journal: ['caring-for-cotton-and-linen', 'not-a-story'] }
     const report = checkCopy(homeFields(homeDocumentSchema.parse(home)), { facts: startingFacts, sitePaths: { paths: ['/journal/caring-for-cotton-and-linen'] } })
-    expect(report.problems.filter((p) => p.path.startsWith('journal'))).toEqual([{ path: 'journal.1', message: 'That story is not on the journal. Choose one of the stories listed.' }])
+    expect(report.problems.filter((p) => p.path.startsWith('journal'))).toEqual([{ path: 'journal.1', message: 'This story is not published. Choose a story from the list.' }])
   })
 })
 
@@ -217,9 +216,9 @@ describe('the chalk-marked word', () => {
     expect(headlineWords('Linen, washed: “softly”. Men’s hand-rolled hems')).toEqual(['Linen', 'washed', 'softly', 'Men’s', 'hand-rolled', 'hems'])
     expect(headlineWords('The shirt, the shirt')).toEqual(['The', 'shirt', 'the'])
     expect(chalkProblem('Shirts for summer and travel', 'travel')).toBeNull()
-    expect(chalkProblem('Shirts for summer and travel', 'Travel')).toMatch(/from the headline’s words/)
-    expect(chalkProblem('Shirts for summer and travel', 'trav')).toMatch(/from the headline’s words/)
-    expect(chalkProblem('Shirts for summer and travel', '')).toBe('Choose the word the running stitch goes under.')
+    expect(chalkProblem('Shirts for summer and travel', 'Travel')).toMatch(/must match a word in the headline/)
+    expect(chalkProblem('Shirts for summer and travel', 'trav')).toMatch(/must match a word in the headline/)
+    expect(chalkProblem('Shirts for summer and travel', '')).toBe('Choose a word to underline.')
   })
 
   it('is refused by the schema when it is not a word of the headline', () => {
@@ -280,9 +279,9 @@ describe('picks and their stand-ins (spec/SIDES.md §5.4)', () => {
     expect(addressShown('https://example.com', shown)).toBe(true)
   })
 
-  it('keeps one filled button: "Shop new in" stands in for a button whose page is not shown', () => {
+  it('keeps one filled button: "Shop new arrivals" stands in for a button whose page is not shown', () => {
     expect(primaryLink({ label: 'Shop Oxford shirts', href: '/women/oxford-shirts' }, 'women', shown)).toEqual({ label: 'Shop Oxford shirts', href: '/women/oxford-shirts', standIn: false })
-    expect(primaryLink({ label: 'Shop the Linen Shirt', href: '/products/the-linen-shirt' }, 'men', shown)).toEqual({ label: 'Shop new in', href: '/men/new-in', standIn: true })
+    expect(primaryLink({ label: 'Shop the Linen Shirt', href: '/products/the-linen-shirt' }, 'men', shown)).toEqual({ label: 'Shop new arrivals', href: '/men/new-in', standIn: true })
   })
 
   it('takes the second link’s words for the state, and leaves it out when its page is not shown', () => {
@@ -385,13 +384,13 @@ describe('a collection’s editor', () => {
     const notes = checkCopy([{ path: 'introductions.women/oxford-shirts', text: 'Click here for shirts!', kind: 'text', face: 'shop' }, { path: 'lookRows.0.caption', text: 'Worn together!', kind: 'text', face: 'shop' }], { facts: startingFacts }).notes
     expect(notes.length).toBeGreaterThan(0)
     for (const note of notes) expect(collectionFieldLabel(note.path)).not.toMatch(/introductions\.|lookRows\./)
-    expect(collectionFieldLabel('introductions.women/oxford-shirts')).toBe('Words beside the heading')
+    expect(collectionFieldLabel('introductions.women/oxford-shirts')).toBe('Introduction')
     expect(collectionFieldLabel('lookRows.0.caption')).toBe('Caption')
-    expect(collectionFieldLabel('lookRows.1.productSlugs.2')).toBe('The shirts')
+    expect(collectionFieldLabel('lookRows.1.productSlugs.2')).toBe('Products')
     expect(collectionFieldLabel('lookRows.0.image.alt')).toBe('Description of the photograph')
     expect(collectionFieldLabel('lookRows.0')).toBe('Shop the look')
     // A label already written for staff (another collection's problem) stays as it is.
-    expect(collectionFieldLabel('The shop-the-look row of Linen shirts (Men)')).toBe('The shop-the-look row of Linen shirts (Men)')
+    expect(collectionFieldLabel('Shop the look: Linen shirts')).toBe('Shop the look: Linen shirts')
   })
 })
 

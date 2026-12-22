@@ -72,18 +72,17 @@ async function expectInternalLinksResolve(page: Page) {
 test('the home page shows the real catalogue, and every link in it resolves', async ({ page }) => {
   await page.goto('/', { waitUntil: 'networkidle' })
   const main = page.locator('main')
-  // The brand's mock: the neck label, "We only make shirts." and the links (design/brand/mock-desktop.png).
-  await expect(main.getByRole('heading', { level: 1 })).toHaveText('We only make shirts.')
+  // The approved lines (design/brand/voice.md): the label, the headline and the two links.
+  await expect(main.getByRole('heading', { level: 1 })).toHaveText('Shirts for every occasion')
   await expect(page).toHaveTitle('Men’s shirts | Stitchford')
   await expect(main.getByText('Made in India', { exact: true }).first()).toBeVisible()
-  await expect(main.getByRole('link', { name: 'Shop Oxford shirts' })).toHaveAttribute('href', '/men/oxford-shirts')
-  // Help with size before anything else (STITCHFORD.md §2.5).
-  await expect(main.getByRole('link', { name: 'Find your size' })).toHaveAttribute('href', '/help/size-guide')
+  await expect(main.getByRole('link', { name: 'Shop new arrivals', exact: true })).toHaveAttribute('href', '/men/new-in')
+  await expect(main.getByRole('link', { name: 'Size guide', exact: true })).toHaveAttribute('href', '/help/size-guide')
   const [storyFabric] = await db<{ name: string; slug: string; origin: string; count: number }[]>`
     select f.name, f.slug, f.origin, count(p.id)::int as count from fabrics f join products p on p.fabric_id = f.id and p.status = 'active'
     where f.slug = 'oxford-cotton' group by f.name, f.slug, f.origin`
-  // In the mock's order: New in, Shop by category, the fabric story, the making band, Our services and the journal.
-  const order = ['New in', 'Shop by category', storyFabric!.name, 'How our shirts are made', 'Delivery and returns', 'From the journal']
+  // In the mock's order: New in, Shop by category, the featured fabric, the quality band, the services band and the journal.
+  const order = ['New in', 'Shop by category', storyFabric!.name, 'Why choose Stitchford', 'Shop with confidence', 'From the journal']
   const tops: number[] = []
   for (const name of order) {
     const heading = main.getByRole('heading', { level: 2, name, exact: true })
@@ -120,37 +119,37 @@ test('the home page shows the real catalogue, and every link in it resolves', as
     expect(newBox.y).toBeLessThan(picture.y + picture.height)
   }
 
-  // The fabric story: one cloth, its own words and facts from the catalogue, and its shirts one link away.
+  // The featured fabric: its own words and facts from the catalogue, and its products one link away.
   const [fabricCount] = await db<{ count: number }[]>`select count(*)::int as count from fabrics`
   const fabric = main.getByRole('region', { name: storyFabric!.name, exact: true })
   await expect(fabric.getByRole('img')).toHaveAttribute('alt', /\S/)
   // Under the swatch, never on it: the generated swatch says it is an illustration.
   await expect(fabric.locator('figcaption')).toHaveText(`${storyFabric!.name}, close up. Image for illustration purposes only.`)
   await expect(fabric.getByText(storyFabric!.origin, { exact: true })).toBeVisible()
-  await expect(fabric.getByRole('link', { name: `Shop shirts in ${storyFabric!.name} (${storyFabric!.count})` })).toHaveAttribute('href', `/fabrics/${storyFabric!.slug}`)
+  await expect(fabric.getByRole('link', { name: `Shop ${storyFabric!.name} (${storyFabric!.count})` })).toHaveAttribute('href', `/fabrics/${storyFabric!.slug}`)
   await expect(fabric.getByRole('link', { name: `All fabrics (${fabricCount!.count})` })).toHaveAttribute('href', '/fabrics')
 
-  // The making band: three plain facts on the dark ground, with the lay plan of a shirt's pieces on its marker paper.
-  const making = main.getByRole('region', { name: 'How our shirts are made' })
-  await expect(making.getByRole('heading', { level: 3 })).toHaveText(['Cotton and linen only', 'One size chart', 'Made in India'])
-  await expect(making.getByRole('img', { name: /^Drawing of a shirt’s pattern pieces laid out on cloth for cutting/ })).toBeVisible()
+  // The quality band: three reasons on the dark ground, with the lay plan of a shirt's pieces on its marker paper.
+  const making = main.getByRole('region', { name: 'Why choose Stitchford' })
+  await expect(making.getByRole('heading', { level: 3 })).toHaveText(['Comfortable fabrics', 'Consistent sizing', 'Made in India'])
+  await expect(making.getByRole('img', { name: /^Drawing of a shirt’s pattern pieces laid out on fabric for cutting/ })).toBeVisible()
 
-  // The picture: the brand's drawn cuff (STITCHFORD.md §2.7), whole beside the headline and cropped
-  // around the cuff on phones. A drawing, so its caption says what it shows and no more; its button's
-  // green thread is not sewn on the shirts yet (§2.6), so it names and links no shirt on sale.
-  const hero = main.getByRole('img', { name: 'Drawing of the cuff of a sky blue Oxford shirt, closed with a single white button' })
+  // The photograph (STITCHFORD.md §2.7), whole beside the headline and cropped from its top edge on
+  // phones. It shows no product of the shop's, so its caption says what it shows, credits the
+  // photographer, and names and links nothing on sale.
+  const hero = main.getByRole('img', { name: /^A bearded man in a dark green shirt with white buttons/ })
   await expect(hero).toBeVisible()
-  await expect(hero).toHaveAttribute('src', '/images/drawings/shirt-cuff.svg')
+  await expect(hero).toHaveAttribute('src', /man-in-a-dark-green-shirt\.jpg/)
   const heroCaption = main.locator('figcaption').first()
-  await expect(heroCaption).toHaveText('A shirt cuff, closed with one button.')
+  await expect(heroCaption).toHaveText('A dark green shirt, worn untucked with jeans. Photograph by Thirdman.')
   await expect(heroCaption.getByRole('link')).toHaveCount(0)
   await expect(heroCaption.getByRole('button')).toHaveCount(0)
 
-  // Our services: delivery and returns as the settings have them, and help with size, at every width.
-  const services = main.getByRole('region', { name: 'Delivery and returns' })
+  // The services band: delivery and returns as the settings have them, and size assistance, at every width.
+  const services = main.getByRole('region', { name: 'Shop with confidence' })
   await expect(services.getByRole('link', { name: /^Delivery Standard delivery is free on orders of ₹999 or more, and ₹79 below that\./ })).toHaveAttribute('href', '/help/delivery')
-  await expect(services.getByRole('link', { name: /^Returns and exchanges Free returns within 15\sdays of delivery/ })).toHaveAttribute('href', '/help/returns')
-  await expect(services.getByText(/^If you are between two sizes, ask us before you order/)).toBeVisible()
+  await expect(services.getByRole('link', { name: /^Returns and exchanges Free returns and size exchanges within 15\sdays of delivery/ })).toHaveAttribute('href', '/help/returns')
+  await expect(services.getByText('Unsure of your size? Our customer care team will help you choose.')).toBeVisible()
   await expect(services.getByRole('link', { name: 'Chat with us on WhatsApp' })).toHaveAttribute('href', /^https:\/\/wa\.me\//)
 
   // Structured data for the site.

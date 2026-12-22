@@ -9,18 +9,18 @@ import { z } from 'zod'
 
 /** One line, trimmed: a title, a label, a name. `what` names it in messages ("the title"). */
 export function line(what: string, max: number, { min = 1 }: { min?: number } = {}) {
-  const missing = `Write ${what}.`
+  const missing = `Enter ${what}.`
   return z
     .string({ error: missing })
     .trim()
-    .min(min, min > 1 ? `Write ${what} in at least ${min} characters.` : missing)
+    .min(min, min > 1 ? `Use at least ${min} characters for ${what}.` : missing)
     .max(max, `Keep ${what} to ${max} characters.`)
     .refine((value) => !/[\r\n]/.test(value), `Keep ${what} on one line.`)
 }
 
 /** Running text, trimmed (a paragraph, an answer, a caption). Links are written [label](address). */
 export function prose(what: string, max: number, { min = 1 }: { min?: number } = {}) {
-  const missing = `Write ${what}.`
+  const missing = `Enter ${what}.`
   return z
     .string({ error: missing })
     .trim()
@@ -43,8 +43,8 @@ export function count(what: string, min: number, max: number) {
   return z
     .number({ error: `Enter ${what} as a number.` })
     .int(`Enter ${what} as a whole number.`)
-    .min(min, `Enter ${what} of at least ${min}.`)
-    .max(max, `Enter ${what} of ${max.toLocaleString('en-IN')} at most.`)
+    .min(min, `Enter at least ${min} for ${what}.`)
+    .max(max, `Enter no more than ${max.toLocaleString('en-IN')} for ${what}.`)
 }
 
 /** An amount of money in paise (entered in rupees in the office). */
@@ -52,8 +52,8 @@ export function paise(what: string, maxRupees: number) {
   return z
     .number({ error: `Enter ${what} in rupees.` })
     .int(`Enter ${what} in whole rupees.`)
-    .min(0, `Enter ${what} of ₹0 or more.`)
-    .max(maxRupees * 100, `Enter ${what} of ₹${maxRupees.toLocaleString('en-IN')} at most.`)
+    .min(0, `Enter ₹0 or more for ${what}.`)
+    .max(maxRupees * 100, `Enter no more than ₹${maxRupees.toLocaleString('en-IN')} for ${what}.`)
 }
 
 /** Addresses the shop links to: a page of this site, a full web address, a telephone number or an email address. */
@@ -79,7 +79,7 @@ export function linkKind(href: string): LinkKind | null {
   return null
 }
 
-export const HREF_PROBLEM = 'Use an address on this site, such as /help/returns, or one that starts with https://, tel: or mailto:.'
+export const HREF_PROBLEM = 'Enter an address in the shop, such as /help/returns, or one that starts with https://, tel: or mailto:.'
 
 /**
  * Whether an address can be a link once its facts are filled in: without facts, one of LINK_KINDS;
@@ -98,15 +98,15 @@ export function hrefShapeAllowed(href: string): boolean {
 
 /** An address, checked for its kind (the office also checks that a site address exists, see links.ts). */
 export const hrefSchema = z
-  .string({ error: 'Enter the address the link opens.' })
+  .string({ error: 'Enter the link address.' })
   .trim()
-  .min(1, 'Enter the address the link opens.')
-  .max(300, 'Keep the address to 300 characters.')
+  .min(1, 'Enter the link address.')
+  .max(300, 'Keep the link address to 300 characters.')
   .refine(hrefShapeAllowed, HREF_PROBLEM)
 
 /** A link shown as words: a menu item, a button. */
 export const linkSchema = z.object({
-  label: line('the link’s words', 60),
+  label: line('the link text', 60),
   href: hrefSchema,
 })
 export type SiteLink = z.output<typeof linkSchema>
@@ -119,14 +119,14 @@ export function addressPart(what = 'the address') {
     .trim()
     .min(2, `Enter ${what}.`)
     .max(80, `Keep ${what} to 80 characters.`)
-    .regex(ADDRESS_PART, `Write ${what} in lower-case letters, numbers and hyphens, for example winter-city-break.`)
+    .regex(ADDRESS_PART, `Use lower-case letters, numbers and hyphens for ${what}, for example winter-city-break.`)
 }
 
 /** An ISO calendar date ("2026-10-26"). */
 export const isoDateSchema = z
   .string({ error: 'Enter the date.' })
   .regex(/^\d{4}-\d{2}-\d{2}$/, 'Enter the date as a day, month and year.')
-  .refine((value) => !Number.isNaN(Date.parse(`${value}T00:00:00Z`)), 'Enter a real date.')
+  .refine((value) => !Number.isNaN(Date.parse(`${value}T00:00:00Z`)), 'Enter a valid date.')
 
 /**
  * Where a photograph can be: this site's own files (a built-in photograph, "/images/editorial/…", or
@@ -164,9 +164,9 @@ export const altSchema = z
 export function altProblem(alt: string): string | null {
   const text = alt.trim()
   if (!text) return 'Describe what the photograph shows, for example: The Oxford Shirt in sky, laid flat, seen from the front.'
-  if (/\.(jpe?g|png|webp|gif|heic)$/i.test(text) || /^(img|dsc|pxl|photo|image)[\s_-]*\d+/i.test(text)) return 'Describe what the photograph shows rather than its file name.'
-  if (/^(an? )?(image|photo|photograph|picture)( of)?\.?$/i.test(text)) return 'Say what is in the photograph: who or what, the colour and the view.'
-  if (text.length < 15) return 'Describe the photograph in a little more detail: who or what, the colour and the view.'
+  if (/\.(jpe?g|png|webp|gif|heic)$/i.test(text) || /^(img|dsc|pxl|photo|image)[\s_-]*\d+/i.test(text)) return 'Enter a description of the photograph, not its file name.'
+  if (/^(an? )?(image|photo|photograph|picture)( of)?\.?$/i.test(text)) return 'Describe the subject, its colour and the view.'
+  if (text.length < 15) return 'Add more detail, such as the subject, its colour and the view.'
   if (text.length > 300) return 'Keep the description to 300 characters.'
   return null
 }
@@ -175,7 +175,7 @@ export function altProblem(alt: string): string | null {
 export const cropSchema = z
   .string()
   .trim()
-  .regex(/^\d{1,3}% \d{1,3}%$/, 'Choose where the photograph is cropped.')
+  .regex(/^\d{1,3}% \d{1,3}%$/, 'Choose a crop position for the photograph.')
   .optional()
 
 /** A catalogue product's address ("the-oxford-shirt"); the office checks it exists. */

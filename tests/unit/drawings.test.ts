@@ -1,20 +1,18 @@
 /**
  * The drawings the shop serves as files (src/lib/drawings, written by scripts/drawings/write.ts): the
- * home page's cuff (STITCHFORD.md §2.7) and the size guide's shirt with the tape (§2.6). Each file is
- * what the code draws in tokens.css's starting colours, so a change to either shows here until the
- * script is run again, and each is recorded in images.json with its size.
+ * size guide's shirt with the tape (STITCHFORD.md §2.6). Each file is what the code draws in
+ * tokens.css's starting colours, so a change to either shows here until the script is run again, and
+ * each is recorded in images.json with its size.
  */
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import images from '@/data/images.json'
 import { drawingFiles } from '@/lib/drawings'
-import { CUFF_ALT } from '@/lib/drawings/cuff'
 import { FLAT_DOTS, FLAT_FILE_MARGIN, FLAT_OUTLINE, MEASURES, MEASURING_SHIRT_ALT, TAPE, tapeTicks } from '@/lib/drawings/shirt-flat'
 import { outlines } from '@/lib/drawings/outline'
 import { dyeBookFrom } from '@/lib/site/appearance'
 import { store } from '@/theme/store'
-import { COMPLIMENTARY, EXCLAMATION, HYPE, NOT_OFFERED, OLD_SHOP } from '../voice'
 
 const root = join(__dirname, '..', '..')
 const book = dyeBookFrom(readFileSync(join(root, 'src', 'theme', 'tokens.css'), 'utf8'))
@@ -28,29 +26,6 @@ describe('the drawing files', () => {
     expect(drawing.svg).toContain(`viewBox="0 0 ${drawing.width} ${drawing.height}"`)
     // Each carries its own title, for anyone who opens the file itself.
     expect(drawing.svg).toMatch(/<title id="title">[^<]{20,}<\/title>/)
-  })
-})
-
-describe('the hero: the cuff', () => {
-  const cuff = files.find((d) => d.src === '/images/drawings/shirt-cuff.svg')!
-
-  it('is a 4 : 5 drawing in ink on marker paper, the cloth sky and the button poplin', () => {
-    expect(cuff.width / cuff.height).toBe(4 / 5)
-    for (const colour of [book.colours.ink, book.colours['marker-paper'], book.colours.sky, book.colours.poplin]) expect(cuff.svg).toContain(colour)
-  })
-
-  it('touches the brand green in one place only: the cross-stitch through the cuff button', () => {
-    const green = book.colours['madras-green']
-    expect(cuff.svg.split(green).length - 1).toBe(1)
-    expect(cuff.svg).toMatch(new RegExp(`<path d="M[^"]+" stroke="${green}" stroke-width="9"/>`))
-    // No other colour of the palette's grounds or warnings.
-    for (const other of [book.colours['bengal-red'], book.colours['madras-green-deep']]) expect(cuff.svg).not.toContain(other)
-  })
-
-  it('is described by what it shows, without naming the green thread production does not sew yet (STITCHFORD.md §2.6)', () => {
-    expect(CUFF_ALT).toMatch(/^Drawing of the cuff of a sky blue Oxford shirt/)
-    expect(CUFF_ALT).not.toMatch(/green|thread|stitch/i)
-    for (const rule of [EXCLAMATION, COMPLIMENTARY, NOT_OFFERED, HYPE, OLD_SHOP]) expect(rule.test(CUFF_ALT), String(rule)).toBe(false)
   })
 })
 

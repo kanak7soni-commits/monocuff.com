@@ -109,7 +109,7 @@ export function FactsMenu({ facts, target, serif = false, links = false, onInser
         }} icon={<Icon name="plus" size={16} />} aria-haspopup="dialog" aria-controls={open ? `${id}-list` : undefined}>
         {label}
       </Button>
-      <Drawer open={open} onClose={() => setOpen(false)} title="Insert a fact" subtitle="The shop shows each fact’s value at the time, so the words follow the store’s settings." side="bottom" width={520}>
+      <Drawer open={open} onClose={() => setOpen(false)} title="Insert a fact" subtitle="Facts are details from your settings, such as fees and delivery times. They update automatically wherever they are used." side="bottom" width={520}>
         <div className={styles.search}>
           <label htmlFor={`${id}-q`} className={styles.searchLabel}>
             Find a fact
@@ -122,7 +122,7 @@ export function FactsMenu({ facts, target, serif = false, links = false, onInser
             placeholder="For example return, express or telephone"
             autoComplete="off"
           />
-          {serif ? <p className={styles.note}>Amounts are not offered here: this is set in the house typeface, and amounts never are.</p> : null}
+          {serif ? <p className={styles.note}>Facts with prices are not listed because prices cannot be used in this field.</p> : null}
         </div>
         <div id={`${id}-list`} aria-live="polite" className={styles.count}>
           {shown.length === offered.length ? `${offered.length} facts` : `${shown.length} of ${offered.length} facts`}
@@ -150,7 +150,7 @@ export function FactsMenu({ facts, target, serif = false, links = false, onInser
             </section>
           )
         })}
-        {shown.length === 0 ? <p className={styles.note}>No fact matches. Try another word, such as days, fee or address.</p> : null}
+        {shown.length === 0 ? <p className={styles.note}>No facts found. Try another word, such as days, fee or address.</p> : null}
       </Drawer>
     </>
   )

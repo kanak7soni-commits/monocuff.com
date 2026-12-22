@@ -1,6 +1,6 @@
 /**
  * The office reads facts and links in plain words (own-4): under a field whose words hold a fact
- * ({{returnDays}}) or a link ([Orders & returns](/account)), the line "On the shop: …" gives
+ * ({{returnDays}}) or a link ([Orders & returns](/account)), the line "Shown as: …" gives
  * them as customers read them; an address written as a fact names the fact and its value.
  */
 import { describe, expect, it } from 'vitest'
@@ -19,14 +19,14 @@ describe('words that hold a fact or a link', () => {
 
   it('fills the facts in, with no braces or code names left', () => {
     const line = onTheShop('About {{name}}', startingFacts)
-    expect(line).toBe(`On the shop: About ${startingFacts.name}`)
+    expect(line).toBe(`Shown as: About ${startingFacts.name}`)
     const season = onTheShop('Our {{season}} shirts are made in India.', startingFacts)
-    expect(season).toBe(`On the shop: Our ${startingFacts.season} shirts are made in India.`)
+    expect(season).toBe(`Shown as: Our ${startingFacts.season} shirts are made in India.`)
     expect(season).not.toMatch(/\{\{|\}\}|season/)
   })
 
   it('gives a link as its words, without the address or the brackets', () => {
-    expect(onTheShop('Sign in and open [Orders & returns](/account).', startingFacts)).toBe('On the shop: Sign in and open Orders & returns.')
+    expect(onTheShop('Sign in and open [Orders & returns](/account).', startingFacts)).toBe('Shown as: Sign in and open Orders & returns.')
     // A fact written as a link (the telephone) reads as the number.
     expect(onTheShop('Call us on {{phoneLink}}.', startingFacts)).not.toMatch(/\[|\]\(|tel:/)
   })
@@ -54,7 +54,7 @@ describe('an address written as a fact', () => {
   })
 
   it('fills in an address that holds a fact among other words', () => {
-    expect(addressReading('{{whatsappHref}}?text=Hello', facts)).toBe(`On the shop: ${startingFacts.whatsappHref}?text=Hello`)
+    expect(addressReading('{{whatsappHref}}?text=Hello', facts)).toBe(`Shown as: ${startingFacts.whatsappHref}?text=Hello`)
   })
 
   it('says nothing under an ordinary address', () => {

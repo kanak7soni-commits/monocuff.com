@@ -22,15 +22,15 @@ const NO_FACTS = {} as FactValues
 
 const LABELS: Record<string, string> = {
   name: 'Name',
-  slug: 'Address',
-  origin: 'Woven in',
+  slug: 'Web address',
+  origin: 'Origin',
   weight: 'Weight',
   description: 'Description',
-  usedFor: 'What we make from it',
+  usedFor: 'Used for',
   'swatch.src': 'Swatch photograph',
   'swatch.alt': 'Swatch description',
-  'oneSide.usedFor.men': 'What we make from it, shown instead',
-  'oneSide.description.men': 'Description, shown instead',
+  'oneSide.usedFor.men': 'Used for (alternative)',
+  'oneSide.description.men': 'Description (alternative)',
 }
 
 export interface FabricEditorProps {
@@ -63,7 +63,7 @@ export function FabricEditor({ id, slug: storedSlug, value: stored, version, tak
   const form = useAdminForm<SiteResult<{ id?: number; path?: string }>>(adding ? addFabricAction : updateFabricAction, {
     onSuccess: (result) => {
       doc.saved(result)
-      toast({ message: result.message ?? 'Saved.' })
+      toast({ message: result.message ?? 'Fabric saved.' })
       if (adding && result.id) router.replace(`/admin/fabrics/${result.id}`)
     },
   })
@@ -90,17 +90,17 @@ export function FabricEditor({ id, slug: storedSlug, value: stored, version, tak
         <input type="hidden" name="version" value={doc.version} />
         <input type="hidden" name="value" value={JSON.stringify(sent)} />
         <fieldset disabled={Boolean(readOnly)} className={styles.fields}>
-          <legend className="visually-hidden">The fabric</legend>
+          <legend className="visually-hidden">Fabric</legend>
 
           <div className={styles.pair}>
-            <Field id={`${formId}-name`} label="Name" hint="As customers read it: Oxford cotton, Cotton linen. Up to 40 characters." error={errors.name}>
+            <Field id={`${formId}-name`} label="Name" hint="The name customers see, for example Oxford cotton. Up to 40 characters." error={errors.name}>
               {(p) => <TextInput {...p} name="name" value={value.name} maxLength={40} autoComplete="off" onChange={(e) => set('name', e.target.value)} />}
             </Field>
             {adding ? (
               <Field
                 id={`${formId}-slug`}
-                label="Address"
-                hint="Worked out from the name; you can change it now. Once added it stays as it is, because pages and search engines link to it."
+                label="Web address"
+                hint="Created from the name. It cannot be changed after the fabric is added."
                 error={errors.slug ?? liveProblem ?? undefined}
               >
                 {(p) => (
@@ -122,26 +122,26 @@ export function FabricEditor({ id, slug: storedSlug, value: stored, version, tak
               </Field>
             ) : (
               <div className={styles.addressLine}>
-                <span className={styles.muted}>Address</span>
+                <span className={styles.muted}>Web address</span>
                 <span className={styles.address}>/fabrics/{storedSlug}</span>
-                <span className={styles.muted}>The address stays as it is: pages and search engines link to it.</span>
+                <span className={styles.muted}>The web address cannot be changed.</span>
               </div>
             )}
           </div>
 
           <div className={styles.group}>
             <div className={styles.pair}>
-              <Field id={`${formId}-origin`} label="Woven in" hint="Where the mill is, for example Ahmedabad, Gujarat. Up to 60 characters." error={errors.origin}>
+              <Field id={`${formId}-origin`} label="Origin" hint="Where the fabric is woven, for example Ahmedabad, Gujarat. Up to 60 characters." error={errors.origin}>
                 {(p) => <TextInput {...p} name="origin" value={value.origin} maxLength={60} onChange={(e) => set('origin', e.target.value)} />}
               </Field>
               <Field id={`${formId}-weight`} label="Weight" optional hint="For example 140 g per square metre. Up to 40 characters." error={errors.weight}>
                 {(p) => <TextInput {...p} name="weight" value={value.weight ?? ''} maxLength={40} onChange={(e) => set('weight', e.target.value || null)} />}
               </Field>
             </div>
-            <Field id={`${formId}-description`} label="Description" hint="What it is like and how it is made, in a sentence or two, set in the house typeface on its page. Facts over adjectives. Up to 400 characters." error={errors.description}>
+            <Field id={`${formId}-description`} label="Description" hint="One or two sentences on how the fabric feels and how it is made, shown on its page. Up to 400 characters." error={errors.description}>
               {(p) => <Textarea {...p} name="description" value={value.description} maxLength={400} rows={4} onChange={(e) => set('description', e.target.value)} />}
             </Field>
-            <Field id={`${formId}-usedfor`} label="What we make from it" hint="Under its swatch and on its page, once a shirt made in it is on sale, for example Oxford shirts. Up to 60 characters." error={errors.usedFor}>
+            <Field id={`${formId}-usedfor`} label="Used for" hint="Shown with the swatch and on the fabric’s page while a product in this fabric is on sale, for example Oxford shirts. Up to 60 characters." error={errors.usedFor}>
               {(p) => <TextInput {...p} name="usedFor" value={value.usedFor} maxLength={60} onChange={(e) => set('usedFor', e.target.value)} />}
             </Field>
           </div>
@@ -155,17 +155,17 @@ export function FabricEditor({ id, slug: storedSlug, value: stored, version, tak
               canUpload={canUpload && !readOnly}
               name="swatch"
             />
-            <p className={styles.groupText}>Shown square, close up, on /fabrics, the fabric’s page, Shop by fabric and search, and behind each colour on its products’ pages.</p>
+            <p className={styles.groupText}>A square close-up, shown on the Fabrics page, the fabric’s page, Shop by fabric, search and as the colour swatches on product pages.</p>
           </div>
 
           {oneSideOpen ? (
             <div className={styles.group}>
-              <h2 className={styles.groupTitle}>Words shown instead</h2>
-              <p className={styles.groupText}>The shop shows these in place of the words above. Empty both boxes to use the words above.</p>
-              <Field id={`${formId}-uf-men`} label="What we make from it, shown instead" optional error={errors['oneSide.usedFor.men']}>
+              <h2 className={styles.groupTitle}>Alternative text</h2>
+              <p className={styles.groupText}>Shown in the shop in place of the text above. Clear both fields to use the text above.</p>
+              <Field id={`${formId}-uf-men`} label="Used for (alternative)" optional error={errors['oneSide.usedFor.men']}>
                 {(p) => <TextInput {...p} name="oneSide.usedFor.men" value={value.oneSide.usedFor?.men ?? ''} maxLength={60} onChange={(e) => setOneSide('usedFor', 'men', e.target.value)} />}
               </Field>
-              <Field id={`${formId}-d-men`} label="Description, shown instead" optional error={errors['oneSide.description.men']}>
+              <Field id={`${formId}-d-men`} label="Description (alternative)" optional error={errors['oneSide.description.men']}>
                 {(p) => <Textarea {...p} name="oneSide.description.men" value={value.oneSide.description?.men ?? ''} maxLength={400} rows={3} onChange={(e) => setOneSide('description', 'men', e.target.value)} />}
               </Field>
             </div>
@@ -181,7 +181,7 @@ export function FabricEditor({ id, slug: storedSlug, value: stored, version, tak
           </div>
         ) : null}
       </form>
-      {adding ? null : <DraftBar form={`${formId}-form`} version={doc.version} state="Saving changes the shop at once." drafts={false} pending={form.pending} readOnly={readOnly} />}
+      {adding ? null : <DraftBar form={`${formId}-form`} version={doc.version} state="Changes are published when you save." drafts={false} pending={form.pending} readOnly={readOnly} />}
     </>
   )
 }

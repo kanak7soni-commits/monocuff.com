@@ -100,14 +100,14 @@ export const FACTS = [
 
   // Policies: the money rules (STITCHFORD.md §5) and the return window
   { name: 'returnDays', label: 'Days to return', description: 'The number of days after delivery within which an item can be returned or exchanged.', group: 'Policies', compute: (s) => String(s.policies.returnDays) },
-  { name: 'freeDeliveryFrom', label: 'Free delivery from', description: 'The order value from which standard delivery is free, after any discount, for example ₹999.', group: 'Policies', amount: true, compute: (s) => formatINR(s.policies.freeDeliveryFrom) },
+  { name: 'freeDeliveryFrom', label: 'Free standard delivery from', description: 'The order value from which standard delivery is free, after any discount, for example ₹999.', group: 'Policies', amount: true, compute: (s) => formatINR(s.policies.freeDeliveryFrom) },
   { name: 'deliveryFee', label: 'Standard delivery fee', description: 'The fee for standard delivery on orders below the free delivery amount, for example ₹79.', group: 'Policies', amount: true, compute: (s) => formatINR(s.policies.standardFee) },
   { name: 'freeDeliveryPromise', label: 'Free delivery wording', description: 'A phrase to start a sentence, for example “Free delivery on orders of ₹999 or more”, or “Free delivery across India” when standard delivery is free on every order.', group: 'Policies', amount: true, compute: (s) => freeDeliveryPhrase(s.policies) },
   { name: 'deliveryCharges', label: 'Delivery charges wording', description: 'A phrase to complete “Standard delivery is …”, for example “free on orders of ₹999 or more, and ₹79 below that”, or “free on every order” when there is no delivery fee.', group: 'Policies', amount: true, compute: (s) => deliveryChargesPhrase(s.policies) },
   { name: 'expressFee', label: 'Express delivery fee', description: 'The fee for next-day express delivery, when it is offered.', group: 'Policies', amount: true, express: true, compute: (s) => formatINR(s.policies.expressFee) },
   { name: 'expressCutoff', label: 'Express cut-off time', description: 'Express orders placed before this time are dispatched the same day, for example 1 pm.', group: 'Policies', express: true, compute: (s) => hourLabel(s.policies.expressCutoffHour) },
-  { name: 'upiMax', label: 'UPI limit', description: 'The maximum payment accepted by UPI, for example ₹1,00,000.', group: 'Policies', amount: true, compute: (s) => formatINR(s.policies.upiMaxPerTransaction) },
-  { name: 'codMax', label: 'Cash on delivery limit', description: 'The maximum order value for cash on delivery, for example ₹3,000. It includes delivery, but not the cash on delivery fee.', group: 'Policies', amount: true, compute: (s) => formatINR(s.policies.codMaxOrder) },
+  { name: 'upiMax', label: 'Maximum UPI payment', description: 'The maximum payment accepted by UPI, for example ₹1,00,000.', group: 'Policies', amount: true, compute: (s) => formatINR(s.policies.upiMaxPerTransaction) },
+  { name: 'codMax', label: 'Maximum cash on delivery order', description: 'The maximum order value for cash on delivery, for example ₹3,000. It includes delivery, but not the cash on delivery fee.', group: 'Policies', amount: true, compute: (s) => formatINR(s.policies.codMaxOrder) },
   { name: 'codFee', label: 'Cash on delivery fee', description: 'The fee added to cash on delivery orders, for example ₹49.', group: 'Policies', amount: true, compute: (s) => formatINR(s.policies.codFee) },
   {
     name: 'cashOnDelivery',

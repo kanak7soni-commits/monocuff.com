@@ -67,14 +67,14 @@ const KINDS: StatusKind[] = ['order', 'payment', 'attempt', 'return', 'stock', '
 async function demoCancelAction(_previous: AdminResult | null, form: FormData): Promise<AdminResult> {
   'use server'
   const note = String(form.get('note') ?? '').trim()
-  if (!note) return { ok: false, message: 'Please check the details.', fieldErrors: { note: 'Say why the order is cancelled.' } }
+  if (!note) return { ok: false, message: 'Please check the details.', fieldErrors: { note: 'Enter a reason for cancelling the order.' } }
   return { ok: true, message: `Order ${String(form.get('number'))} cancelled.` }
 }
 
 /** A stand-in for a site editor's action (restore, discard): says what it did. */
 async function demoSiteAction(_previous: unknown, form: FormData): Promise<AdminResult> {
   'use server'
-  return { ok: true, message: form.get('revision') ? `Version ${String(form.get('revision'))} restored as the draft.` : 'Draft discarded.' }
+  return { ok: true, message: form.get('revision') ? `Version ${String(form.get('revision'))} restored as the draft.` : 'Changes discarded.' }
 }
 
 /** /styleguide/admin: the office's components, for development only (as the commerce style guide). */
@@ -106,12 +106,12 @@ export default function AdminStyleguidePage({ searchParams }: { searchParams: Pr
               cancelLabel="Keep the order"
               hidden={{ number: orderNumberFor(421) }}
               fields={[
-                { name: 'reason', label: 'Reason', kind: 'select', options: [{ value: 'customer', label: 'The customer asked' }, { value: 'stock', label: 'Out of stock' }] },
-                { name: 'note', label: 'Note for the order', kind: 'textarea', hint: 'Seen by staff only.', maxLength: 200 },
+                { name: 'reason', label: 'Reason', kind: 'select', options: [{ value: 'customer', label: 'Customer request' }, { value: 'stock', label: 'Out of stock' }] },
+                { name: 'note', label: 'Note for the order', kind: 'textarea', hint: 'Visible to staff only.', maxLength: 200 },
               ]}
               action={demoCancelAction}
             >
-              <p>The 1 item goes back into stock. The customer is refunded ₹68,500 and told by email and SMS.</p>
+              <p>1 item will be returned to stock. The customer is refunded ₹68,500 and notified by email and SMS.</p>
             </ConfirmDialog>
             <Button>Mark packed</Button>
           </>

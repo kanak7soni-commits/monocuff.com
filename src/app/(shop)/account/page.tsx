@@ -5,7 +5,7 @@ import { connection } from 'next/server'
 import { Suspense } from 'react'
 import { formatDayMonth } from '@/lib/dates'
 import { pageMetadata } from '@/lib/metadata'
-import { isDispatched, isInProgress, isInTransit, statusName } from '@/lib/order-status'
+import { DELIVERY_DELAYED, isDispatched, isInProgress, isInTransit, statusName } from '@/lib/order-status'
 import { arrivalLabel } from '@/lib/order-summary'
 import { listAccountReturns } from '@/server/account'
 import { formatMobile } from '@/server/auth'
@@ -120,7 +120,7 @@ async function FeaturedOrder({ order, mobile }: { order: AccountOrder; mobile: s
               `${statusName(order.status)}. We will send your tracking number as soon as ${settings.delivery.carrier} collects your parcel.`
             )}
           </p>
-          {order.headline === 'Delivery delayed' ? (
+          {order.headline === DELIVERY_DELAYED ? (
             <p className={shared.muted}>
               We are sorry for the delay. Your order was expected on {arrivalLabel(order.estimatedDelivery)}. For an update, please{' '}
               <a href={helpHref(whatsappHref, order.number)}>chat with us on WhatsApp</a>.

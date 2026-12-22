@@ -25,7 +25,7 @@ import styles from './menus.module.css'
 const FORM = 'menus-form'
 /** Said once per section rather than under every link's address. */
 const ADDRESSES =
-  'Each address is a page of this site, such as /help/returns, or a full address starting https://, tel: or mailto:. An address written as a fact, such as the WhatsApp address, follows Settings, Contact and legal, and says under it what it is now.'
+  'Link to a page of the shop, such as /help/returns, or to a full address starting https://, tel: or mailto:. An address inserted as a fact, such as the WhatsApp address, follows Settings, Contact and legal; its current value is shown below it.'
 const KEY = 'settings.menus'
 
 type Link = { label: string; href: string }
@@ -44,18 +44,18 @@ export interface MenusEditorProps {
   notOffered?: readonly string[]
 }
 
-/** What staff call each part of the form, for the house-style notes ("Menu, link 3: words"). */
+/** What staff call each part of the form, for the house-style notes ("Menu, link 3: text"). */
 function labelFor(path: string): string {
   const parts = path.split('.')
   const n = (i: number) => Number(parts[i]) + 1
-  const what = parts.at(-1) === 'href' ? 'address' : parts.at(-1) === 'label' ? 'words' : ''
+  const what = parts.at(-1) === 'href' ? 'address' : parts.at(-1) === 'label' ? 'text' : ''
   if (parts[0] === 'nav') return `Menu, link ${n(2)}${what ? `: ${what}` : ''}`
   if (parts[0] === 'menuLinks') return `Phone menu, link ${n(1)}${what ? `: ${what}` : ''}`
   if (parts[0] === 'popularSearches') return `Popular search ${n(1)}`
-  if (path === 'footer.newsletter.title') return 'Newsletter’s name'
-  if (path === 'footer.newsletter.text') return 'Line about the newsletter'
-  if (path === 'footer.acceptedPaymentsSentence') return 'Sentence about payment'
-  if (path === 'footer.regionLine') return 'Region line'
+  if (path === 'footer.newsletter.title') return 'Newsletter heading'
+  if (path === 'footer.newsletter.text') return 'Newsletter text'
+  if (path === 'footer.acceptedPaymentsSentence') return 'Payment methods text'
+  if (path === 'footer.regionLine') return 'Region text'
   if (parts[0] === 'footer' && parts[1] === 'columns') return parts[3] === 'links' ? `Footer column ${n(2)}, link ${n(4)}${what ? `: ${what}` : ''}` : `Footer column ${n(2)}: heading`
   return path
 }
@@ -94,7 +94,7 @@ export function MenusEditor({ value: stored, version, state, facts, paths, histo
   const navList = (side: 'men') => (
     <RepeatList<SiteNavItem>
       legend="Menu"
-      hint="The row under the header on computers, and the list of the phone menu (Journal is left out there). Up to 12 links, each up to 32 characters."
+      hint="Shown under the header on computers and in the phone menu (without Journal). Up to 12 links of up to 32 characters each."
       items={value.nav[side]}
       onChange={(items, order) => {
         update((v) => ({ ...v, nav: { ...v.nav, [side]: items } }))
@@ -102,7 +102,7 @@ export function MenusEditor({ value: stored, version, state, facts, paths, histo
       }}
       itemLabel={(item, i) => item.label || `Link ${i + 1}`}
       newItem={() => ({ label: '', href: '' })}
-      addLabel="Add a link"
+      addLabel="Add link"
       min={1}
       max={12}
       error={errors[`nav.${side}`]}
@@ -120,7 +120,7 @@ export function MenusEditor({ value: stored, version, state, facts, paths, histo
             errors={{ label: errors[`nav.${side}.${i}.label`], href: errors[`nav.${side}.${i}.href`] }}
           />
           <Checkbox
-            label="Show in the sale colour"
+            label="Use the sale colour"
             checked={item.emphasis === 'sale'}
             disabled={disabled}
             onChange={(event) => change(event.currentTarget.checked ? { ...item, emphasis: 'sale' } : { label: item.label, href: item.href })}
@@ -141,7 +141,7 @@ export function MenusEditor({ value: stored, version, state, facts, paths, histo
       }}
       itemLabel={(item, i) => withFacts(item.label, values) || `Link ${i + 1}`}
       newItem={() => ({ label: '', href: '' })}
-      addLabel="Add a link"
+      addLabel="Add link"
       min={1}
       max={max}
       error={errors[path]}
@@ -180,17 +180,17 @@ export function MenusEditor({ value: stored, version, state, facts, paths, histo
               Navigation
             </h2>
             <p className={styles.text}>
-              The order here is the order on the shop. Links to a collection show its number of items in the phone menu. {ADDRESSES}
+              Links appear in the shop in this order. In the phone menu, collection links also show the number of items. {ADDRESSES}
             </p>
             <div className={styles.columns}>{navList('men')}</div>
           </section>
 
           <section aria-labelledby="menus-phone" className={styles.section}>
             <h2 id="menus-phone" className={styles.title}>
-              The phone menu
+              Phone menu
             </h2>
             <p className={styles.text}>{ADDRESSES}</p>
-            {linkList('menuLinks', 'Phone menu links', 'Under the categories in the phone menu, after Sign in, Wishlist and Track an order. Up to 10 links.', 10, 48)}
+            {linkList('menuLinks', 'Phone menu links', 'Shown after Sign in, Wishlist and Track an order. Up to 10 links.', 10, 48)}
           </section>
 
           <section aria-labelledby="menus-search" className={styles.section}>
@@ -199,7 +199,7 @@ export function MenusEditor({ value: stored, version, state, facts, paths, histo
             </h2>
             <RepeatList<{ label: string; query: string }>
               legend="Popular searches"
-              hint="Offered in the search dialog before anything is typed, and when a search finds nothing. Up to 8."
+              hint="Suggested when search opens and when a search has no results. Up to 8."
               items={value.popularSearches}
               onChange={(items, order) => {
                 update((v) => ({ ...v, popularSearches: items }))
@@ -207,19 +207,19 @@ export function MenusEditor({ value: stored, version, state, facts, paths, histo
               }}
               itemLabel={(item, i) => item.label || `Search ${i + 1}`}
               newItem={() => ({ label: '', query: '' })}
-              addLabel="Add a search"
+              addLabel="Add search"
               max={8}
-              empty="No searches are offered."
+              empty="No popular searches yet."
               error={errors.popularSearches}
               render={(item, i, change) => (
                 <div className={styles.pair}>
-                  <Field id={`search-${i}-label`} label="Shown as" hint="Up to 32 characters." error={errors[`popularSearches.${i}.label`]}>
+                  <Field id={`search-${i}-label`} label="Label" hint="Up to 32 characters." error={errors[`popularSearches.${i}.label`]}>
                     {(p) => <TextInput {...p} name={`popularSearches.${i}.label`} value={item.label} maxLength={32} onChange={(e) => change({ ...item, label: e.target.value })} />}
                   </Field>
                   <Field
                     id={`search-${i}-query`}
-                    label="Words searched for"
-                    hint={notOffered.includes(item.query.trim()) ? 'Not offered at present: it finds nothing in the shop as it is. Up to 40 characters.' : 'Up to 40 characters.'}
+                    label="Search term"
+                    hint={notOffered.includes(item.query.trim()) ? 'Not currently shown because it has no results. Up to 40 characters.' : 'Up to 40 characters.'}
                     error={errors[`popularSearches.${i}.query`]}
                   >
                     {(p) => <TextInput {...p} name={`popularSearches.${i}.query`} value={item.query} maxLength={40} onChange={(e) => change({ ...item, query: e.target.value })} />}
@@ -235,7 +235,7 @@ export function MenusEditor({ value: stored, version, state, facts, paths, histo
             </h2>
             <div className={styles.pair}>
               <div className={styles.group}>
-                <Field id="footer-newsletter-title" label="Newsletter’s name" hint="Its heading in the footer, and the sign-up at checkout and in accounts. Up to 48 characters." error={errors['footer.newsletter.title']}>
+                <Field id="footer-newsletter-title" label="Newsletter heading" hint="Shown in the footer, at checkout and in customer accounts. Up to 48 characters." error={errors['footer.newsletter.title']}>
                   {(p) => (
                     <TextInput
                       {...p}
@@ -248,7 +248,7 @@ export function MenusEditor({ value: stored, version, state, facts, paths, histo
                 </Field>
               </div>
               <div className={styles.group}>
-                <Field id="footer-newsletter-text" label="Line about the newsletter" hint={hintWithReading('Up to 120 characters.', onTheShop(value.footer.newsletter.text, values))} error={errors['footer.newsletter.text']}>
+                <Field id="footer-newsletter-text" label="Newsletter text" hint={hintWithReading('Up to 120 characters.', onTheShop(value.footer.newsletter.text, values))} error={errors['footer.newsletter.text']}>
                   {(p) => (
                     <TextInput
                       {...p}
@@ -265,7 +265,7 @@ export function MenusEditor({ value: stored, version, state, facts, paths, histo
 
             <RepeatList<Column>
               legend="Footer columns"
-              hint={`Columns of links side by side on tablets and computers; on phones each opens from its heading. Up to 4 columns of 10 links. ${ADDRESSES}`}
+              hint={`Up to 4 columns of 10 links. On phones, each column opens from its heading. ${ADDRESSES}`}
               items={value.footer.columns}
               onChange={(items, order) => {
                 update((v) => ({ ...v, footer: { ...v.footer, columns: items } }))
@@ -273,7 +273,7 @@ export function MenusEditor({ value: stored, version, state, facts, paths, histo
               }}
               itemLabel={(column, c) => column.title || `Column ${c + 1}`}
               newItem={() => ({ title: '', links: [{ label: '', href: '' }] })}
-              addLabel="Add a column"
+              addLabel="Add column"
               min={1}
               max={4}
               error={errors['footer.columns']}
@@ -293,7 +293,7 @@ export function MenusEditor({ value: stored, version, state, facts, paths, histo
                       }}
                       itemLabel={(link, i) => withFacts(link.label, values) || `Link ${i + 1}`}
                       newItem={() => ({ label: '', href: '' })}
-                      addLabel="Add a link"
+                      addLabel="Add link"
                       min={1}
                       max={10}
                       error={under.links}
@@ -317,20 +317,20 @@ export function MenusEditor({ value: stored, version, state, facts, paths, histo
             />
 
             <RepeatList<string>
-              legend="Payment marks"
-              hint="The small marks at the foot of the footer, in order. Up to 10, each up to 20 characters."
+              legend="Payment methods"
+              hint="Shown at the bottom of the footer, in order. Up to 10, each up to 20 characters."
               items={value.footer.acceptedPayments}
               onChange={(items, order) => {
                 update((v) => ({ ...v, footer: { ...v.footer, acceptedPayments: items } }))
                 reordered('footer.acceptedPayments', order)
               }}
-              itemLabel={(mark, i) => mark || `Mark ${i + 1}`}
+              itemLabel={(mark, i) => mark || `Payment method ${i + 1}`}
               newItem={() => ''}
-              addLabel="Add a mark"
+              addLabel="Add payment method"
               max={10}
               error={errors['footer.acceptedPayments']}
               render={(mark, i, change) => (
-                <Field id={`footer-payment-${i}`} label={`Mark ${i + 1}`} error={errors[`footer.acceptedPayments.${i}`]}>
+                <Field id={`footer-payment-${i}`} label={`Payment method ${i + 1}`} error={errors[`footer.acceptedPayments.${i}`]}>
                   {(p) => <TextInput {...p} name={`footer.acceptedPayments.${i}`} value={mark} maxLength={20} onChange={(e) => change(e.target.value)} />}
                 </Field>
               )}
@@ -339,8 +339,8 @@ export function MenusEditor({ value: stored, version, state, facts, paths, histo
             <div className={styles.group}>
               <Field
                 id="footer-payments-sentence"
-                label="Sentence about payment"
-                hint="Read out in place of the marks, and shown on phones. Name every mark. Up to 160 characters."
+                label="Payment methods text"
+                hint="Shown on phones and read by screen readers. Name every payment method above. Up to 160 characters."
                 error={errors['footer.acceptedPaymentsSentence']}
               >
                 {(p) => (
@@ -355,7 +355,7 @@ export function MenusEditor({ value: stored, version, state, facts, paths, histo
               </Field>
             </div>
             <div className={styles.group}>
-              <Field id="footer-region" label="Region line" hint={hintWithReading('In the footer and the phone menu. Up to 100 characters.', onTheShop(value.footer.regionLine, values))} error={errors['footer.regionLine']}>
+              <Field id="footer-region" label="Region text" hint={hintWithReading('Shown in the footer and the phone menu. Up to 100 characters.', onTheShop(value.footer.regionLine, values))} error={errors['footer.regionLine']}>
                 {(p) => (
                   <TextInput
                     {...p}
@@ -379,7 +379,7 @@ export function MenusEditor({ value: stored, version, state, facts, paths, histo
       <div className={styles.history}>
         <VersionHistory
           versions={history}
-          outcome="It goes on the shop at once: the header, the phone menu, search and the footer."
+          outcome="The restored version is published immediately to the header, phone menu, search and footer."
           restore={
             readOnly
               ? undefined

@@ -98,7 +98,7 @@ async function restoreStarting(browser: Browser, path: string, options: { publis
   await expect(toast(page, /Version 1 restored|version 1 restored/)).toBeVisible()
   if (options.publish) {
     await page.getByRole('button', { name: 'Publish', exact: true }).click()
-    await expect(toast(page, /on the (shop|journal) now/)).toBeVisible()
+    await expect(toast(page, / published\./)).toBeVisible()
   }
   await context.close()
 }
@@ -125,25 +125,25 @@ test('a help page: added and published, opened on the shop, linked from the foot
   await signIn(page, 'manager', '/admin/site/pages')
   await expect(page.getByRole('heading', { level: 1, name: 'Pages' })).toBeVisible()
   await expect(page.getByRole('table', { name: 'Help pages' }).getByRole('link', { name: 'Returns & exchanges' })).toBeVisible()
-  await page.getByRole('link', { name: 'Add a page' }).click()
+  await page.getByRole('link', { name: 'Add page' }).click()
   await expect(page).toHaveURL(/\/admin\/site\/pages\/new$/)
-  await expect(page.getByRole('heading', { level: 1, name: 'Add a page' })).toBeVisible()
-  await expect(page.getByLabel('Part of the site')).toHaveValue('help')
+  await expect(page.getByRole('heading', { level: 1, name: 'Add page' })).toBeVisible()
+  await expect(page.getByLabel('Page type')).toHaveValue('help')
 
   // The address follows the title until staff type their own.
   await page.getByLabel('Title', { exact: true }).fill('Shirt care')
-  await expect(page.getByLabel('Address, after /help/')).toHaveValue('shirt-care')
-  await page.getByLabel('Address, after /help/').fill(slug)
+  await expect(page.getByLabel('Web address, after /help/')).toHaveValue('shirt-care')
+  await page.getByLabel('Web address, after /help/').fill(slug)
   await page.getByLabel('Description for search engines', { exact: true }).fill('How to wash, dry and iron a cotton or linen shirt so that it keeps its size and colour, and what the symbols on its label mean.')
-  await expect(page.getByText(/^127 of 160 characters with the facts filled in\.$/)).toBeVisible()
+  await expect(page.getByText(/^127 of 160 characters, including inserted facts\.$/)).toBeVisible()
   await page.getByRole('textbox', { name: 'Introduction (optional)', exact: true }).fill('Return any shirt unworn within {{returnDays}} days of delivery.')
 
   // The blank page's first section: an empty paragraph, open and ready for its words.
-  await expect(section(page, 1).getByRole('button', { name: /^Paragraph Not filled in yet/ })).toHaveAttribute('aria-expanded', 'true')
-  await section(page, 1).getByLabel('Words', { exact: true }).fill('At 30 °C with similar colours. [Read the size guide](/help/size-guide) to see how each shirt is measured.')
+  await expect(section(page, 1).getByRole('button', { name: /^Paragraph Empty/ })).toHaveAttribute('aria-expanded', 'true')
+  await section(page, 1).getByLabel('Text', { exact: true }).fill('At 30 °C with similar colours. [Read the size guide](/help/size-guide) to see how each shirt is measured.')
   await expectNoOverflow(page)
   await page.getByRole('button', { name: 'Publish', exact: true }).click()
-  await expect(toast(page, `${href} is added and on the shop now.`)).toBeVisible()
+  await expect(toast(page, `Page ${href} added and published.`)).toBeVisible()
   await expect(page).toHaveURL(/\/admin\/site\/pages\/\d+$/)
   const editorUrl = page.url()
   await expect(page.getByRole('heading', { level: 1, name: 'Shirt care' })).toBeVisible()
@@ -159,13 +159,13 @@ test('a help page: added and published, opened on the shop, linked from the foot
   // Linked from the footer's first column, through Menus and footer.
   await page.goto('/admin/site/menus')
   const column = page.getByRole('group', { name: 'Links under Customer care' })
-  await column.getByRole('button', { name: 'Add a link' }).click()
+  await column.getByRole('button', { name: 'Add link' }).click()
   // The column's six starting links (no Gift cards since STITCHFORD.md §5), then this one.
   const link = column.getByRole('group', { name: 'Link 7' })
-  await link.getByLabel('Words').fill('Shirt care')
-  await link.getByLabel('Address').fill(href)
-  await page.getByRole('button', { name: 'Save', exact: true }).click()
-  await expect(toast(page, /saved and on the shop now/)).toBeVisible()
+  await link.getByLabel('Link text').fill('Shirt care')
+  await link.getByLabel('Link address').fill(href)
+  await page.getByRole('button', { name: 'Save changes', exact: true }).click()
+  await expect(toast(page, / published\./)).toBeVisible()
 
   await shop.goto('/help/delivery')
   // The footer is in the page (twice on phones: its columns open from their headings there).
@@ -178,35 +178,35 @@ test('a help page: added and published, opened on the shop, linked from the foot
 
   // While the footer links to it, the page cannot be taken off the shop: the editor says where it is linked from.
   await page.goto(editorUrl)
-  const takeOff = page.getByRole('region', { name: 'Take the page off the shop' })
-  await expect(takeOff.getByText('Linked from elsewhere.')).toBeVisible()
+  const takeOff = page.getByRole('region', { name: /remove this page$/i })
+  await expect(takeOff.getByText('This page is linked from other places.')).toBeVisible()
   await expect(takeOff.getByRole('link', { name: 'Menus and footer' })).toHaveAttribute('href', '/admin/site/menus')
-  await expect(takeOff.getByRole('button', { name: 'Take off the shop' })).toHaveCount(0)
+  await expect(takeOff.getByRole('button', { name: 'Unpublish' })).toHaveCount(0)
 
   // Unlinked again: the footer is as it was.
   await takeOff.getByRole('link', { name: 'Menus and footer' }).click()
   await expect(page).toHaveURL(/\/admin\/site\/menus$/)
   await page.getByRole('group', { name: 'Links under Customer care' }).getByRole('button', { name: 'Remove Shirt care' }).click()
-  await page.getByRole('button', { name: 'Save', exact: true }).click()
-  await expect(toast(page, /saved and on the shop now/)).toBeVisible()
+  await page.getByRole('button', { name: 'Save changes', exact: true }).click()
+  await expect(toast(page, / published\./)).toBeVisible()
   await shop.goto('/help/delivery')
   await expect(shop.locator(`footer a[href="${href}"]`)).toHaveCount(0)
 
   // Taken off the shop: 404 at once, its words kept as a draft.
   await page.goto(editorUrl)
-  await takeOff.getByRole('button', { name: 'Take off the shop' }).click()
-  const offDialog = page.getByRole('dialog', { name: `Take ${href} off the shop?` })
-  await offDialog.getByRole('button', { name: 'Take it off the shop' }).click()
-  await expect(toast(page, `${href} is off the shop. Its words are kept as a draft.`)).toBeVisible()
+  await takeOff.getByRole('button', { name: 'Unpublish' }).click()
+  const offDialog = page.getByRole('dialog', { name: `Unpublish ${href}?` })
+  await offDialog.getByRole('button', { name: 'Unpublish page' }).click()
+  await expect(toast(page, `Page ${href} unpublished. Its content is kept as a draft.`)).toBeVisible()
   const gone = await shop.goto(href)
   expect(gone?.status()).toBe(404)
 
   // Removed for good: back to the list, and still 404.
-  await expect(takeOff.getByRole('button', { name: 'Take off the shop' })).toHaveCount(0)
-  await takeOff.getByRole('button', { name: 'Remove the page' }).click()
-  await page.getByRole('dialog', { name: `Remove ${href}?` }).getByRole('button', { name: 'Remove the page' }).click()
+  await expect(takeOff.getByRole('button', { name: 'Unpublish' })).toHaveCount(0)
+  await takeOff.getByRole('button', { name: 'Remove page' }).click()
+  await page.getByRole('dialog', { name: `Remove ${href}?` }).getByRole('button', { name: 'Remove page' }).click()
   await expect(page).toHaveURL(/\/admin\/site\/pages$/)
-  await expect(toast(page, `${href} is removed.`)).toBeVisible()
+  await expect(toast(page, `Page ${href} removed.`)).toBeVisible()
   await expect(page.getByRole('link', { name: 'Shirt care', exact: true })).toHaveCount(0)
   expect((await shop.goto(href))?.status()).toBe(404)
   await shop.close()
@@ -225,25 +225,25 @@ test('a journal story: written with an uploaded photograph and a product, previe
   try {
     await signIn(page, 'manager', '/admin/site/journal')
     await expect(page.getByRole('heading', { level: 1, name: 'Journal' })).toBeVisible()
-    await page.getByRole('link', { name: 'Add a story' }).click()
+    await page.getByRole('link', { name: 'Add story' }).click()
     await expect(page).toHaveURL(/\/admin\/site\/journal\/new$/)
 
     await page.getByLabel('Title', { exact: true }).fill(title)
-    await page.getByLabel('Address, after /journal/').fill(slug)
-    await page.getByLabel('Standfirst').fill('A shirt worn for ten summers comes back to us for its collar.')
+    await page.getByLabel('Web address, after /journal/').fill(slug)
+    await page.getByLabel('Summary', { exact: true }).fill('A shirt worn for ten summers comes back to us for its collar.')
     await page.getByLabel('Description for search engines', { exact: true }).fill('How we mend a cotton shirt worn for ten summers: the collar turned, the cuffs mended and the buttons sewn on again.')
-    await page.getByLabel('Kind of story').selectOption('Care')
+    await page.getByLabel('Category', { exact: true }).selectOption('Care')
     await page.getByLabel('Written by').fill('Meera Iyer')
 
     // The photograph at the top, uploaded in place.
-    const hero = page.getByRole('group', { name: 'Photograph at the top' })
-    await hero.getByRole('button', { name: 'Choose a photograph' }).click()
-    const drawer = page.getByRole('dialog', { name: 'Choose a photograph' })
-    await drawer.getByRole('button', { name: 'Upload a photograph' }).click()
+    const hero = page.getByRole('group', { name: 'Main photograph', exact: true })
+    await hero.getByRole('button', { name: 'Choose photograph' }).click()
+    const drawer = page.getByRole('dialog', { name: 'Choose photograph' })
+    await drawer.getByRole('button', { name: 'Upload photograph' }).click()
     await drawer.getByLabel('Photograph', { exact: true }).setInputFiles(file)
     await drawer.getByLabel('Name').fill(photoName)
     await drawer.getByLabel('Description').fill(alt)
-    await drawer.getByRole('button', { name: 'Upload and choose' }).click()
+    await drawer.getByRole('button', { name: 'Upload and use' }).click()
     // The panel closes (it is called Change photograph now a photograph is chosen), and the description waits beside it.
     await expect(page.getByRole('dialog')).toHaveCount(0)
     await expect(hero.getByRole('textbox', { name: 'Description', exact: true })).toBeFocused()
@@ -252,19 +252,19 @@ test('a journal story: written with an uploaded photograph and a product, previe
     uploadedFiles.push(media!.url)
 
     // The words, and a piece to shop.
-    await expect(section(page, 1).getByRole('button', { name: /^Paragraph Not filled in yet/ })).toHaveAttribute('aria-expanded', 'true')
-    await section(page, 1).getByLabel('Words', { exact: true }).fill('The collar goes first. We unpick it, turn it so the worn edge sits inside, and sew it on again with the same thread.')
-    await expect(page.getByText(/^On the journal: 2-minute read, worked out from the words and photographs/)).toBeVisible()
-    await page.getByRole('group', { name: 'Shop the story' }).getByRole('button', { name: 'Add a product' }).click()
-    const products = page.getByRole('dialog', { name: 'Add a product' })
-    await products.getByLabel('Find a product').fill('Oxford Shirt')
+    await expect(section(page, 1).getByRole('button', { name: /^Paragraph Empty/ })).toHaveAttribute('aria-expanded', 'true')
+    await section(page, 1).getByLabel('Text', { exact: true }).fill('The collar goes first. We unpick it, turn it so the worn edge sits inside, and sew it on again with the same thread.')
+    await expect(page.getByText(/^Reading time: 2-minute read, calculated automatically/)).toBeVisible()
+    await page.getByRole('group', { name: 'Shop the story' }).getByRole('button', { name: 'Add product' }).click()
+    const products = page.getByRole('dialog', { name: 'Add product' })
+    await products.getByLabel('Search products').fill('Oxford Shirt')
     await products.getByRole('button', { name: /The Oxford Shirt/ }).click()
     await expect(page.getByRole('dialog')).toHaveCount(0)
     await expect(page.getByRole('group', { name: 'Shop the story' }).getByRole('listitem').filter({ hasText: 'The Oxford Shirt' })).toHaveCount(1)
     await expectNoOverflow(page)
 
     await page.getByRole('button', { name: 'Save draft' }).click()
-    await expect(toast(page, 'The story is added as a draft. Publish it to put it on the journal.')).toBeVisible()
+    await expect(toast(page, 'Story added as a draft. Publish it to show it in the journal.')).toBeVisible()
     await expect(page).toHaveURL(/\/admin\/site\/journal\/\d+$/)
     const editorUrl = page.url()
     const id = editorUrl.split('/').at(-1)
@@ -276,7 +276,7 @@ test('a journal story: written with an uploaded photograph and a product, previe
     const preview = await page.context().newPage()
     await preview.setViewportSize(page.viewportSize() ?? { width: 1440, height: 900 })
     await preview.goto(`/admin/preview/stories/${id}`)
-    await expect(preview.getByRole('region', { name: 'Preview' }).getByText(`This is the draft of ${title}`)).toBeVisible()
+    await expect(preview.getByRole('region', { name: 'Preview' }).getByText(`You are viewing the draft of ${title}`)).toBeVisible()
     await expect(preview.getByRole('heading', { level: 1, name: title })).toBeVisible()
     await expect(preview.getByRole('img', { name: alt })).toBeVisible()
     await expect(preview.getByRole('heading', { name: 'Shop the story' })).toBeVisible()
@@ -286,7 +286,7 @@ test('a journal story: written with an uploaded photograph and a product, previe
 
     // Published: first on the journal (it is the newest) and on its own page.
     await page.getByRole('button', { name: 'Publish', exact: true }).click()
-    await expect(toast(page, 'The story is saved and on the journal now.')).toBeVisible()
+    await expect(toast(page, 'Story published.')).toBeVisible()
     expect((await shop.goto('/journal'))?.status()).toBe(200)
     await shop.getByRole('link', { name: new RegExp(title) }).first().click()
     await expect(shop).toHaveURL(new RegExp(`/journal/${slug}$`))
@@ -299,15 +299,15 @@ test('a journal story: written with an uploaded photograph and a product, previe
 
     // Taken off the journal (404 at once) and removed.
     await page.goto(editorUrl)
-    const takeOff = page.getByRole('region', { name: 'Take the story off the journal' })
-    await takeOff.getByRole('button', { name: 'Take off the journal' }).click()
-    await page.getByRole('dialog', { name: `Take /journal/${slug} off the journal?` }).getByRole('button', { name: 'Take it off the journal' }).click()
-    await expect(toast(page, 'The story is off the journal. Its words are kept as a draft.')).toBeVisible()
+    const takeOff = page.getByRole('region', { name: /remove this story$/i })
+    await takeOff.getByRole('button', { name: 'Unpublish' }).click()
+    await page.getByRole('dialog', { name: `Unpublish /journal/${slug}?` }).getByRole('button', { name: 'Unpublish story' }).click()
+    await expect(toast(page, 'Story unpublished. Its content is kept as a draft.')).toBeVisible()
     expect((await shop.goto(`/journal/${slug}`))?.status()).toBe(404)
     await shop.goto('/journal')
     await expect(shop.getByRole('link', { name: new RegExp(title) })).toHaveCount(0)
-    await takeOff.getByRole('button', { name: 'Remove the story' }).click()
-    await page.getByRole('dialog', { name: `Remove /journal/${slug}?` }).getByRole('button', { name: 'Remove the story' }).click()
+    await takeOff.getByRole('button', { name: 'Remove story' }).click()
+    await page.getByRole('dialog', { name: `Remove /journal/${slug}?` }).getByRole('button', { name: 'Remove story' }).click()
     await expect(page).toHaveURL(/\/admin\/site\/journal$/)
     await shop.close()
   } finally {
@@ -323,13 +323,13 @@ test('the returns page’s words take a fact from the facts menu, and the shop s
   await signIn(page, 'manager', '/admin/site/pages')
   await page.getByRole('link', { name: 'Returns & exchanges' }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Returns & exchanges' })).toBeVisible()
-  await expect(page.getByRole('link', { name: /View on the shop/ })).toHaveAttribute('href', '/help/returns')
+  await expect(page.getByRole('link', { name: /View in shop/ })).toHaveAttribute('href', '/help/returns')
 
   // A paragraph added at the end, its fact chosen from the menu (never typed).
-  await page.getByRole('button', { name: 'Add a section', exact: true }).click()
-  await page.getByRole('group', { name: 'Choose the kind of section' }).getByRole('button', { name: /^Paragraph/ }).click()
+  await page.getByRole('button', { name: 'Add section', exact: true }).click()
+  await page.getByRole('group', { name: 'Choose a section type' }).getByRole('button', { name: /^Paragraph/ }).click()
   const added = section(page, 'last')
-  const words = added.getByLabel('Words', { exact: true })
+  const words = added.getByLabel('Text', { exact: true })
   await expect(words).toBeFocused()
   await words.fill('Couriers collect returns ')
   await added.getByRole('button', { name: 'Insert a fact' }).click()
@@ -342,7 +342,7 @@ test('the returns page’s words take a fact from the facts menu, and the shop s
   await expect(added.getByRole('button', { name: new RegExp(`^Paragraph Couriers collect returns ${pickup}\\.`) })).toBeVisible()
 
   await page.getByRole('button', { name: 'Publish', exact: true }).click()
-  await expect(toast(page, '/help/returns is saved and on the shop now.')).toBeVisible()
+  await expect(toast(page, 'Page /help/returns published.')).toBeVisible()
   const shop = await browser.newPage()
   await shop.goto('/help/returns')
   await expect(shop.getByText(`Couriers collect returns ${pickup}.`, { exact: true })).toBeVisible()
@@ -351,14 +351,14 @@ test('the returns page’s words take a fact from the facts menu, and the shop s
   // Put back: the starting words restored as the draft, then published.
   await (await startingVersion(page)).getByRole('button', { name: 'Restore' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Restore version 1' }).click()
-  await expect(toast(page, 'Version 1 restored as the draft. Publish it to put it on the shop.')).toBeVisible()
+  await expect(toast(page, 'Version 1 restored as a draft. Publish it to update the shop.')).toBeVisible()
   await expect(page.getByText(/Couriers collect returns/)).toHaveCount(0)
-  await expect(page.getByText('On the shop, draft waiting')).toBeVisible()
+  await expect(page.getByText('Unpublished changes', { exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Publish', exact: true }).click()
   // The first Publish's toast can still be showing, with the same words: the shop is visited once no
   // draft is left waiting, so after this Publish, not while it is still being saved.
-  await expect(page.getByText('On the shop, draft waiting')).toHaveCount(0)
-  await expect(toast(page, '/help/returns is saved and on the shop now.')).toBeVisible()
+  await expect(page.getByText('Unpublished changes', { exact: true })).toHaveCount(0)
+  await expect(toast(page, 'Page /help/returns published.')).toBeVisible()
   await shop.goto('/help/returns')
   await expect(shop.getByText(/Couriers collect returns/)).toHaveCount(0)
   await shop.close()
@@ -378,7 +378,7 @@ test('a page and a story changed in the office show their new words on the shop�
     await signIn(page, 'manager', `/admin/site/pages/${terms!.id}`)
     await page.getByRole('textbox', { name: /^Introduction/ }).fill(intro)
     await page.getByRole('button', { name: 'Publish', exact: true }).click()
-    await expect(toast(page, '/legal/terms is saved and on the shop now.')).toBeVisible()
+    await expect(toast(page, 'Page /legal/terms published.')).toBeVisible()
     const shop = await browser.newPage()
     await shop.goto('/legal/terms')
     await expect(shop.getByText(intro)).toBeVisible()
@@ -386,7 +386,7 @@ test('a page and a story changed in the office show their new words on the shop�
     await page.goto(`/admin/site/journal/${story!.id}`)
     await page.getByRole('textbox', { name: 'Title', exact: true }).fill(title)
     await page.getByRole('button', { name: 'Publish', exact: true }).click()
-    await expect(toast(page, 'The story is saved and on the journal now.')).toBeVisible()
+    await expect(toast(page, 'Story published.')).toBeVisible()
     await shop.goto('/journal/caring-for-cotton-and-linen')
     await expect(shop.getByRole('heading', { level: 1 })).toHaveText(title)
     await shop.close()
@@ -412,7 +412,7 @@ test('the journal’s introduction: changed on its own screen, published, and sh
     await expect(field).not.toHaveValue(intro)
     await field.fill(intro)
     await page.getByRole('button', { name: 'Publish', exact: true }).click()
-    await expect(toast(page, /on the (shop|journal) now/)).toBeVisible()
+    await expect(toast(page, / published\./)).toBeVisible()
     const shop = await browser.newPage({ viewport: page.viewportSize() ?? undefined })
     await shop.goto('/journal')
     await expect(shop.getByText(intro)).toBeVisible()
@@ -430,16 +430,16 @@ test('the journal’s introduction: changed on its own screen, published, and sh
 test('an assistant reads the pages and stories but cannot change them', async ({ page }) => {
   await signIn(page, 'assistant', '/admin/site/pages')
   await expect(page.getByRole('heading', { level: 1, name: 'Pages' })).toBeVisible()
-  await expect(page.getByRole('link', { name: 'Add a page' })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: 'Add page' })).toHaveCount(0)
   await page.getByRole('link', { name: 'Returns & exchanges' }).click()
-  await expect(page.getByText('You can read this page but not change it. Managers and owners can.')).toBeVisible()
+  await expect(page.getByText('You can view this page. Only managers and owners can edit it.')).toBeVisible()
   await expect(page.getByLabel('Title', { exact: true })).toBeDisabled()
   await expect(page.getByRole('button', { name: 'Publish', exact: true })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Save draft' })).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'Add a section', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Add section', exact: true })).toHaveCount(0)
   await expect(page.getByRole('button', { name: /^Move .* up$/ })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Restore' })).toHaveCount(0)
-  await expect(page.getByRole('region', { name: 'Take the page off the shop' })).toHaveCount(0)
+  await expect(page.getByRole('region', { name: /remove this page$/i })).toHaveCount(0)
   // A section still opens, to read.
   await section(page, 1).getByRole('button', { name: /^Heading/ }).click()
   await expect(section(page, 1).getByLabel('Heading', { exact: true })).toBeDisabled()
@@ -449,15 +449,15 @@ test('an assistant reads the pages and stories but cannot change them', async ({
   await expect(page).toHaveURL(/\/admin\/no-access/)
 
   await page.goto('/admin/site/journal')
-  await expect(page.getByRole('link', { name: 'Add a story' })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: 'Add story' })).toHaveCount(0)
   const [story] = await db<{ id: number }[]>`select id from journal_stories order by story_date desc limit 1`
   await page.goto(`/admin/site/journal/${story!.id}`)
-  await expect(page.getByText('You can read this story but not change it. Managers and owners can.')).toBeVisible()
+  await expect(page.getByText('You can view this story. Only managers and owners can edit it.')).toBeVisible()
   await expect(page.getByLabel('Title', { exact: true })).toBeDisabled()
   await expect(page.getByRole('button', { name: 'Publish', exact: true })).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'Add a product' })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Add product' })).toBeDisabled()
   await expect(page.getByRole('button', { name: 'Change photograph' }).first()).toBeDisabled()
-  await expect(page.getByRole('button', { name: 'Add a section', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Add section', exact: true })).toHaveCount(0)
 })
 
 test('moving between page editors leaves each field its own label and the bar on its own page', async ({ page }) => {
@@ -486,14 +486,14 @@ test('a section added from the menu takes the keyboard to its first field or cho
   // Nothing is saved: the new story is left as it is.
   await signIn(page, 'manager', '/admin/site/journal/new')
   const expected: [RegExp, (focused: Locator) => Promise<void>][] = [
-    [/^Photograph\b(?! side)/, (focused) => expect(focused).toHaveAccessibleName('Choose a photograph')],
+    [/^Photograph\b(?! side)/, (focused) => expect(focused).toHaveAccessibleName('Choose photograph')],
     // A gallery's first photograph cannot move up: its chooser takes the focus, not that button.
-    [/^Photographs side by side/, (focused) => expect(focused).toHaveAccessibleName('Choose a photograph')],
-    [/^Product/, (focused) => expect(focused).toHaveAccessibleName('Add a product')],
+    [/^Photographs side by side/, (focused) => expect(focused).toHaveAccessibleName('Choose photograph')],
+    [/^Product/, (focused) => expect(focused).toHaveAccessibleName('Add product')],
     [/^Table/, (focused) => expect(focused).toHaveAccessibleName('Caption')],
   ]
   for (const [kind, check] of expected) {
-    const add = page.getByRole('button', { name: 'Add a section', exact: true })
+    const add = page.getByRole('button', { name: 'Add section', exact: true })
     await add.focus()
     await page.keyboard.press('Enter')
     await page.getByRole('button', { name: kind }).first().focus()

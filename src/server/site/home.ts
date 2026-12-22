@@ -49,7 +49,7 @@ export interface HomePicks {
   look: string[]
   /** The product beside Shop by category: the editor's, its stand-in, or none (the index then takes the full width). */
   feature: { slug: string; position?: string; standIn: boolean } | null
-  /** The page's one filled button: the editor's, or "Shop new in" when its address is not shown. */
+  /** The page's one filled button: the editor's, or "Shop new arrivals" when its address is not shown. */
   primary: HomeLink & { standIn: boolean }
   /** The second link in the words for this state, or none when its address is not shown. */
   secondary: HomeLink | null

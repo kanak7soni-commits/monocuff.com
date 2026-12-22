@@ -35,11 +35,11 @@ async function Editor() {
     <AnnouncementEditor
       value={document.value}
       version={document.info.version}
-      state={document.info.hasDraft ? draftLine(document.info) : canEdit ? 'What you see here is on the shop. Saving puts your changes there at once.' : 'What you see here is on the shop.'}
+      state={document.info.hasDraft ? draftLine(document.info) : canEdit ? 'Changes appear in the shop as soon as you save.' : 'This is the current announcement.'}
       facts={context.facts}
       paths={context.paths}
       history={historyRows(history, document.info.version)}
-      readOnly={canEdit ? null : 'You can see the announcement but not change it. Managers and owners can.'}
+      readOnly={canEdit ? null : 'You can view the announcement. Only managers and owners can edit it.'}
     />
   )
 }

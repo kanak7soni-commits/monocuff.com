@@ -17,7 +17,7 @@ export async function adjustStockAction(_previous: AdminResult | null, form: For
   const access = await authorizeStaff('stock.adjust')
   if (!access.ok) return { ok: false, message: access.message }
   const parsed = stockAdjustSchema.safeParse(Object.fromEntries(form))
-  if (!parsed.success) return invalid(parsed.error, 'Please check the adjustment.')
+  if (!parsed.success) return invalid(parsed.error, 'Please check the highlighted fields.')
   const result = await adjustStock(access.staff, parsed.data)
   if (result.ok) {
     revalidateStock()

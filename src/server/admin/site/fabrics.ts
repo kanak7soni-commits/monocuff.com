@@ -117,14 +117,14 @@ async function check<S extends typeof fabricSchema | typeof newFabricSchema>(sch
   const fieldErrors: Record<string, string> = {}
   if (!parsed.success) {
     for (const issue of parsed.error.issues) fieldErrors[issue.path.map(String).join('.') || 'name'] ??= issue.message
-    return { ok: false, message: Object.keys(fieldErrors).length === 1 ? 'Please check the highlighted entry. Nothing has been saved yet.' : `Please check the ${Object.keys(fieldErrors).length} highlighted entries. Nothing has been saved yet.`, fieldErrors }
+    return { ok: false, message: Object.keys(fieldErrors).length === 1 ? 'Please check the highlighted field. Your changes have not been saved.' : `Please check the ${Object.keys(fieldErrors).length} highlighted fields. Your changes have not been saved.`, fieldErrors }
   }
   const value = parsed.data as FabricValue
-  for (const field of fabricFields(value)) if (field.kind === 'text' && /[{}]/.test(field.text)) fieldErrors[field.path] = 'Leave out the curly brackets: a fabric’s words are shown as written.'
+  for (const field of fabricFields(value)) if (field.kind === 'text' && /[{}]/.test(field.text)) fieldErrors[field.path] = 'Curly brackets cannot be used in this field.'
   const report = checkCopy(fabricFields(value), { facts: factValues(await readStoredSettings()) })
   for (const problem of report.problems) fieldErrors[problem.path] ??= problem.message
   if (Object.keys(fieldErrors).length) {
-    return { ok: false, message: Object.keys(fieldErrors).length === 1 ? 'Please check the highlighted entry. Nothing has been saved yet.' : `Please check the ${Object.keys(fieldErrors).length} highlighted entries. Nothing has been saved yet.`, fieldErrors, notes: report.notes }
+    return { ok: false, message: Object.keys(fieldErrors).length === 1 ? 'Please check the highlighted field. Your changes have not been saved.' : `Please check the ${Object.keys(fieldErrors).length} highlighted fields. Your changes have not been saved.`, fieldErrors, notes: report.notes }
   }
   return { ok: true, value: parsed.data as ReturnType<S['parse']>, notes: report.notes }
 }
@@ -157,14 +157,14 @@ export async function addFabric(actor: Actor, input: unknown): Promise<SiteResul
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext('catalogue.fabrics'))`)
     const taken = (await tx.select({ slug: fabrics.slug }).from(fabrics)).map((r) => r.slug)
     const problem = fabricAddressProblem(slug, taken)
-    if (problem) return { ok: false, message: 'Please check the highlighted entry. Nothing has been saved yet.', fieldErrors: { slug: problem } }
+    if (problem) return { ok: false, message: 'Please check the highlighted field. Your changes have not been saved.', fieldErrors: { slug: problem } }
     const [{ last } = { last: 0 }] = await tx.select({ last: sql<number>`coalesce(max(${fabrics.sort}), 0)::int` }).from(fabrics)
     const [row] = await tx
       .insert(fabrics)
       .values({ slug, ...columns(value), sort: last + 1, version: 1, updatedAt: new Date(), updatedBy: actor.id })
       .returning({ id: fabrics.id })
     await recordAction(tx, actor, 'fabric.created', 'fabric', slug, { name: value.name })
-    return { ok: true, version: 1, id: row!.id, path: `/fabrics/${slug}`, notes: verdict.notes, message: `${value.name} added. Its page is on the shop at /fabrics/${slug}.` }
+    return { ok: true, version: 1, id: row!.id, path: `/fabrics/${slug}`, notes: verdict.notes, message: `${value.name} added. Its page is now visible at /fabrics/${slug}.` }
   })
   if (result.ok) expire()
   return result
@@ -204,10 +204,10 @@ export async function updateFabric(actor: Actor, id: number, input: unknown, ver
     })
     const next = columns(value)
     const changed = changedPaths(before, next)
-    if (!changed.length) return { ok: true, version: row.version, notes: verdict.notes, message: 'Nothing has changed.' }
+    if (!changed.length) return { ok: true, version: row.version, notes: verdict.notes, message: 'No changes to save.' }
     await tx.update(fabrics).set({ ...next, version: row.version + 1, updatedAt: new Date(), updatedBy: actor.id }).where(eq(fabrics.id, id))
     await recordAction(tx, actor, 'fabric.updated', 'fabric', row.slug, { name: value.name, changed })
-    return { ok: true, version: row.version + 1, notes: verdict.notes, message: `${value.name} saved. The shop shows it now.` }
+    return { ok: true, version: row.version + 1, notes: verdict.notes, message: `${value.name} saved.` }
   })
   if (result.ok) expire()
   return result
@@ -259,11 +259,11 @@ export async function removeFabric(actor: Actor, id: number, version: number): P
     if (made.length) {
       const names = made.slice(0, 3).map((p) => p.name)
       const more = made.length > 3 ? ` and ${made.length - 3} more` : ''
-      return refused(`${row.name} cannot be removed while ${made.length === 1 ? 'a product is' : `${made.length} products are`} made in it: ${names.join(', ')}${more}. Choose another fabric for ${made.length === 1 ? 'it' : 'them'} in Products first.`)
+      return refused(`${row.name} cannot be removed while ${made.length === 1 ? '1 product uses' : `${made.length} products use`} it: ${names.join(', ')}${more}. Choose another fabric for ${made.length === 1 ? 'it' : 'them'} in Products first.`)
     }
     await tx.delete(fabrics).where(eq(fabrics.id, id))
     await recordAction(tx, actor, 'fabric.removed', 'fabric', row.slug, { name: row.name })
-    return { ok: true, version: row.version + 1, message: `${row.name} removed. Its page at /fabrics/${row.slug} is off the shop.` }
+    return { ok: true, version: row.version + 1, message: `${row.name} removed. Its page at /fabrics/${row.slug} is no longer available.` }
   })
   if (result.ok) expire()
   return result

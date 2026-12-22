@@ -86,8 +86,8 @@ function hrefProblem(href: string, ctx: CopyContext): string | null {
 function photoProblem(src: string, size: CopyField['photo']): string | null {
   if (!src) return 'Choose a photograph.'
   if (isBuiltInImage(src)) return null
-  if (src.startsWith('/images/')) return 'That photograph is not in the library. Pick a photograph from the library.'
-  if (!size?.width || !size?.height) return 'Choose the photograph again from the library, so the shop knows its size.'
+  if (src.startsWith('/images/')) return 'This photograph is not in the library. Choose another from the library.'
+  if (!size?.width || !size?.height) return 'Choose the photograph again from the library, so that its size is recorded.'
   return null
 }
 
@@ -135,20 +135,20 @@ const MONTHS = 'January|February|March|April|May|June|July|August|September|Octo
 /** House-style notes for one string of words. */
 function styleNotes(text: string): string[] {
   const notes: string[] = []
-  if (/!(\s|$)/.test(text)) notes.push('Leave out exclamation marks: the house voice is calm.')
-  if (/\[[A-Z][A-Z ]{2,}\](?!\()/.test(text)) notes.push('Words in capitals between square brackets look like something still to be filled in.')
-  if (/·/.test(text)) notes.push('Write a phrase rather than words joined with a dot.')
+  if (/!(\s|$)/.test(text)) notes.push('Avoid exclamation marks.')
+  if (/\[[A-Z][A-Z ]{2,}\](?!\()/.test(text)) notes.push('Text in capitals and square brackets looks unfinished. Please replace it.')
+  if (/·/.test(text)) notes.push('Use a comma or a full phrase instead of a dot between words.')
   const screen = /\b(click|tap) here\b|\bselected\b|\btoggle\b|\bplaceholder\b|\bchoose one\b(?! of)/i.exec(text)
-  if (screen) notes.push(`“${screen[0]}” describes the screen. Say what the reader gets instead, for example “Read our returns policy”.`)
+  if (screen) notes.push(`Avoid “${screen[0]}”. Describe what the customer will find, for example “Read our returns policy”.`)
   for (const [pattern, word] of GLOSSARY) {
     const found = pattern.exec(text)
-    if (found) notes.push(`The shop says “${word}” rather than “${found[0]}”.`)
+    if (found) notes.push(`Use “${word}” instead of “${found[0]}”.`)
   }
   const american = AMERICAN.exec(text)
-  if (american) notes.push(`“${american[0]}” is American spelling: write “${BRITISH[american[0].toLowerCase()] ?? american[0]}”.`)
-  if (/[A-Za-z]'[a-z]/.test(text)) notes.push('Use a curly apostrophe (’) in place of a straight one.')
-  if (/\b\d{1,2}(am|pm)\b/i.test(text)) notes.push('Write times with a space, as in 10 am.')
-  if (new RegExp(`\\b(${MONTHS}) \\d{1,2}\\b(?!,? \\d{4})`).test(text)) notes.push('Write dates as 29 October.')
+  if (american) notes.push(`“${american[0]}” is American spelling. Use “${BRITISH[american[0].toLowerCase()] ?? american[0]}”.`)
+  if (/[A-Za-z]'[a-z]/.test(text)) notes.push('Use a curly apostrophe (’) instead of a straight one.')
+  if (/\b\d{1,2}(am|pm)\b/i.test(text)) notes.push('Write times with a space, for example 10 am.')
+  if (new RegExp(`\\b(${MONTHS}) \\d{1,2}\\b(?!,? \\d{4})`).test(text)) notes.push('Write dates with the day first, for example 29 October.')
   return notes
 }
 
@@ -181,7 +181,7 @@ export function checkCopy(fields: readonly CopyField[], ctx: CopyContext): CopyR
     if (express.length) {
       problem(
         field.path,
-        `${express.map((name) => `“${name}”`).join(' and ')} ${express.length === 1 ? 'is about' : 'are about'} express delivery, which is switched off in Settings, Policies. Leave ${express.length === 1 ? 'it' : 'them'} out while express is not offered.`,
+        `${express.map((name) => `“${name}”`).join(' and ')} ${express.length === 1 ? 'is about' : 'are about'} express delivery, which is turned off in Settings, Policies. Please remove ${express.length === 1 ? 'it' : 'them'}.`,
       )
       continue
     }
@@ -206,21 +206,21 @@ export function checkCopy(fields: readonly CopyField[], ctx: CopyContext): CopyR
         break
       }
       case 'product': {
-        if (ctx.productSlugs && !ctx.productSlugs.has(text.trim())) problem(field.path, 'That product is not in the shop. Pick a product from the list.')
+        if (ctx.productSlugs && !ctx.productSlugs.has(text.trim())) problem(field.path, 'This product is not in the shop. Choose a product from the list.')
         break
       }
       case 'story': {
-        if (ctx.sitePaths && !isKnownSitePath(`/journal/${text.trim()}`, ctx.sitePaths)) problem(field.path, 'That story is not on the journal. Choose one of the stories listed.')
+        if (ctx.sitePaths && !isKnownSitePath(`/journal/${text.trim()}`, ctx.sitePaths)) problem(field.path, 'This story is not published. Choose a story from the list.')
         break
       }
       case 'meta':
       case 'text': {
         if (field.kind === 'meta' && text.length > META_MAX) {
-          problem(field.path, `Keep the description for search engines to ${META_MAX} characters with its facts filled in (it has ${text.length}).`)
+          problem(field.path, `Keep the description for search engines to ${META_MAX} characters, including the values of any facts (currently ${text.length}).`)
         }
         if (field.face === 'serif') {
           const amountFact = raw.match(/\{\{\s*([a-zA-Z][a-zA-Z0-9]*)\s*\}\}/g)?.some((token) => factDefinition(token.replace(/[{}\s]/g, ''))?.amount)
-          if (amountFact || AMOUNT.test(text)) problem(field.path, 'This is set in the house typeface, and amounts never are. Leave the amount out here, or give it in the text below.')
+          if (amountFact || AMOUNT.test(text)) problem(field.path, 'Prices cannot be used in this field. Remove the amount, or include it in the text below.')
         }
         if (field.links) {
           const written = linksIn(raw).map((link) => ({ link, message: addressFactsProblem(link.href) }))
@@ -228,7 +228,7 @@ export function checkCopy(fields: readonly CopyField[], ctx: CopyContext): CopyR
           const found = [...written, ...checked].find((entry) => entry.message)
           if (found?.message) problem(field.path, `The link “${found.link.text}”: ${found.message.charAt(0).toLowerCase()}${found.message.slice(1)}`)
         } else if (/\[[^\]]+\]\([^)]*\)/.test(text)) {
-          notes.push({ path: field.path, message: 'Links cannot be used here, so the square brackets will show as written.' })
+          notes.push({ path: field.path, message: 'Links cannot be used in this field. The square brackets will be shown as text.' })
         }
         for (const message of styleNotes(text)) notes.push({ path: field.path, message })
         break

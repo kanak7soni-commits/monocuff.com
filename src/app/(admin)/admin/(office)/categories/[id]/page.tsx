@@ -55,17 +55,17 @@ async function Screen({ params }: { params: Promise<{ id: string }> }) {
         title={category.name}
         trail={[{ label: 'Categories', href: '/admin/categories' }, { label: category.name }]}
         shopHref={onShop ? category.path : null}
-        status={category.hidden ? <Chip tone="neutral">Hidden</Chip> : <Chip tone="positive">On the shop</Chip>}
+        status={category.hidden ? <Chip tone="neutral">Hidden</Chip> : <Chip tone="positive">Visible</Chip>}
         noLastChange
       />
 
       <AdminSection title="Name and description">
         <div className={styles.addressLine}>
-          <span className={styles.muted}>Address</span>
+          <span className={styles.muted}>Web address</span>
           <span className={styles.address}>{category.path}</span>
         </div>
         <p className={`${styles.note} ${styles.addressNote}`}>
-          The address stays as it is: menus, pages and search engines link to it. The words beside the collection’s heading, and its shop-the-look row, are written in{' '}
+          The web address cannot be changed. The collection’s introduction and its Shop the look section are edited in{' '}
           <Link href="/admin/site/collections">Site, Collections</Link>.
         </p>
         <CategoryDetailsForm
@@ -73,26 +73,26 @@ async function Screen({ params }: { params: Promise<{ id: string }> }) {
           id={category.id}
           value={{ name: category.name, description: category.description }}
           version={category.version}
-          readOnly={canEdit ? null : 'You can see this category but not change it. Managers and owners can.'}
+          readOnly={canEdit ? null : 'You can view this category. Only managers and owners can edit it.'}
         />
       </AdminSection>
 
-      <AdminSection title="Show or hide">
+      <AdminSection title="Visibility">
         <div className={styles.stack}>
           {category.hidden ? (
             <p className={styles.note} data-testid="hidden-category-note">
-              Hidden from the shop. Customers cannot see its page at {category.path}, its links or {published === 0 ? 'any product you publish in it' : published === 1 ? 'its product' : `its ${published} published products`}. Prepare it here for as long as you
-              need, then show it: everything goes on the shop together.
+              Hidden from the shop. Customers cannot see its page at {category.path}, its links or {published === 0 ? 'any product published in it' : published === 1 ? 'its product' : `its ${published} published products`}. Everything becomes visible together
+              when you show it.
             </p>
           ) : (
             <p className={styles.note}>
-              On the shop at <a href={category.path!} target="_blank" rel="noopener" className={styles.inlineLink}>{category.path}<span className="visually-hidden"> (opens in a new tab)</span></a>
+              Visible to customers at <a href={category.path!} target="_blank" rel="noopener" className={styles.inlineLink}>{category.path}<span className="visually-hidden"> (opens in a new tab)</span></a>
               {menus.length ? `, linked from ${menus.join(', ').replace(/, ([^,]*)$/, ' and $1')}` : ', not linked from the menus'}.
             </p>
           )}
           {links.length ? (
             <p className={styles.note} data-testid="category-links">
-              Also linked from <PlaceLinks places={links} />. {category.hidden ? `${links.length === 1 ? 'That link is' : 'Those links are'} left out of the shop while the category is hidden.` : ''}
+              Also linked from <PlaceLinks places={links} />. {category.hidden ? `${links.length === 1 ? 'That link is' : 'Those links are'} not shown while the category is hidden.` : ''}
             </p>
           ) : null}
           <div className={styles.buttons}>
@@ -107,9 +107,9 @@ async function Screen({ params }: { params: Promise<{ id: string }> }) {
       <AdminSection title="Products">
         <p className={styles.note}>
           {category.products === 0
-            ? `No product is in ${category.name} yet. To add one, choose ${category.name} as its category.`
-            : `${countLabel(category.products, 'product')} ${category.products === 1 ? 'is' : 'are'} in ${category.name}, ${published === category.products ? (published === 1 ? 'and it is published' : 'all published') : `${published} published`}${category.hidden && published ? `. ${published === 1 ? 'It goes' : 'They go'} on sale when you show ${category.name}` : ''}.`}{' '}
-          <Link href={category.products === 0 ? '/admin/products/new' : productsHref}>{category.products === 0 ? 'Add a product' : `Open ${category.products === 1 ? 'it' : `the ${category.products}`} in Products`}</Link>
+            ? `No products in ${category.name} yet. To add one, choose ${category.name} as the product’s category.`
+            : `${countLabel(category.products, 'product')} in ${category.name}, ${published === category.products ? (published === 1 ? 'published' : 'all published') : `${published} published`}${category.hidden && published ? `. ${published === 1 ? 'It goes' : 'They go'} on sale when you show ${category.name}` : ''}.`}{' '}
+          <Link href={category.products === 0 ? '/admin/products/new' : productsHref}>{category.products === 0 ? 'Add product' : `View ${category.products === 1 ? 'it' : 'them'} in Products`}</Link>
         </p>
       </AdminSection>
 
@@ -117,11 +117,11 @@ async function Screen({ params }: { params: Promise<{ id: string }> }) {
         <AdminSection title="Remove">
           {category.products > 0 ? (
             <p className={styles.note}>
-              {category.name} cannot be removed while {countLabel(category.products, 'product')} {category.products === 1 ? 'is' : 'are'} in it. <Link href={productsHref}>Move {category.products === 1 ? 'it' : 'them'} to another category</Link> first, or hide it instead.
+              {category.name} cannot be removed while {countLabel(category.products, 'product')} {category.products === 1 ? 'is' : 'are'} in it. <Link href={productsHref}>Move {category.products === 1 ? 'it' : 'them'} to another category</Link> first, or hide the category instead.
             </p>
           ) : links.length ? (
             <p className={styles.note}>
-              {category.name} cannot be removed while {placesSentence(links)} {links.length === 1 ? 'links' : 'link'} to it. Change {links.length === 1 ? 'that link' : 'those links'} first, or hide it instead.
+              {category.name} cannot be removed while {placesSentence(links)} {links.length === 1 ? 'links' : 'link'} to it. Change {links.length === 1 ? 'that link' : 'those links'} first, or hide the category instead.
             </p>
           ) : (
             <CategoryRemoved id={category.id} name={category.name} version={category.version} path={category.path} menus={menus} />
@@ -131,9 +131,9 @@ async function Screen({ params }: { params: Promise<{ id: string }> }) {
 
       <div className={styles.history}>
         <Timeline
-          heading="Changes"
+          heading="History"
           entries={history.map((entry) => ({ id: entry.id, at: entry.createdAt, title: entry.label, by: entry.staff.name }))}
-          empty="Not changed in the office yet."
+          empty="No changes yet."
         />
       </div>
     </>

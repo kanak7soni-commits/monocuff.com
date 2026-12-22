@@ -65,7 +65,7 @@ async function Photograph({ params }: { params: Promise<{ id: string }> }) {
                     ))}
                   </ul>
                 ) : (
-                  'Not used anywhere yet.'
+                  'Not in use.'
                 ),
               },
             ]}
@@ -77,9 +77,9 @@ async function Photograph({ params }: { params: Promise<{ id: string }> }) {
           <AdminSection title="Details">
             <PhotographDetailsForm id={photo.id} name={photo.name} alt={photo.alt} credit={photo.credit} />
           </AdminSection>
-          <AdminSection title="Remove from the library">
+          <AdminSection title="Remove photograph">
             {photo.usedIn.length ? (
-              <p className={styles.meta}>It cannot be removed while it is used in {placesSentence(photo.usedIn)}. Choose another photograph there first.</p>
+              <p className={styles.meta}>This photograph cannot be removed while it is used in {placesSentence(photo.usedIn)}. Choose another photograph there first.</p>
             ) : (
               <RemovePhotograph id={photo.id} name={photo.name} />
             )}
@@ -87,8 +87,8 @@ async function Photograph({ params }: { params: Promise<{ id: string }> }) {
         </>
       ) : (
         <AdminSection title="Details">
-          <KeyValue items={[{ label: 'Description offered', value: photo.alt }]} />
-          <p className={styles.meta}>Managers and owners can change the details or remove the photograph.</p>
+          <KeyValue items={[{ label: 'Description', value: photo.alt }]} />
+          <p className={styles.meta}>Only managers and owners can edit or remove photographs.</p>
         </AdminSection>
       )}
     </>

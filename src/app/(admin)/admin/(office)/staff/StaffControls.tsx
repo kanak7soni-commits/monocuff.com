@@ -25,20 +25,20 @@ export function AddStaffButton({ roles }: { roles: readonly RoleOption[] }) {
   return (
     <PasswordDialog
       trigger={{ label: 'Add staff member', variant: 'primary' }}
-      title="Add a staff member"
+      title="Add staff member"
       doneTitle="Staff member added"
       confirmLabel="Add staff member"
-      pendingLabel="Adding the staff member"
+      pendingLabel="Adding staff member"
       action={addStaffAction}
       fieldNames={['name', 'email', 'role']}
-      intro={<p>They sign in with their email address and a temporary password, shown to you once here, then choose their own.</p>}
+      intro={<p>They sign in with their email address and a temporary password, which is shown to you once, and then set their own.</p>}
     >
       {({ errors, pending }) => (
         <>
           <Field id={`${id}-name`} label="Full name" error={errors.name}>
             {(props) => <TextInput {...props} name="name" autoComplete="off" maxLength={80} disabled={pending} data-autofocus />}
           </Field>
-          <Field id={`${id}-email`} label="Email address" hint="Their work address. It is how they sign in." error={errors.email}>
+          <Field id={`${id}-email`} label="Email address" hint="Work email address, used to sign in." error={errors.email}>
             {(props) => <TextInput {...props} name="email" type="email" inputMode="email" autoComplete="off" spellCheck={false} maxLength={254} disabled={pending} />}
           </Field>
           <RadioCardGroup legend="Role" error={errors.role}>
@@ -86,7 +86,7 @@ function devices(n: number): string {
  */
 export function StaffMemberActions({ id, name, role, active, sessions, roles, lastOwner }: StaffMemberActionsProps) {
   const first = name.split(/\s+/)[0] ?? name
-  const signedOut = sessions ? ` ${first} is signed in on ${devices(sessions)} now, and is signed out at once.` : ''
+  const signedOut = sessions ? ` ${first} is signed in on ${devices(sessions)} and will be signed out immediately.` : ''
 
   return (
     <div className={styles.actions}>
@@ -96,7 +96,7 @@ export function StaffMemberActions({ id, name, role, active, sessions, roles, la
           trigger={{ label: 'Change role' }}
           title={`Change ${name}’s role?`}
           confirmLabel="Change role"
-          pendingLabel="Changing the role"
+          pendingLabel="Changing role"
           hidden={{ id }}
           action={changeStaffRoleAction}
           fields={[
@@ -112,13 +112,13 @@ export function StaffMemberActions({ id, name, role, active, sessions, roles, la
             },
           ]}
         >
-          <p>The change applies at once, on every device {first} is signed in on.</p>
+          <p>The change applies immediately on every device {first} is signed in on.</p>
           <dl className={styles.roles}>
             {roles.map((r) => (
               <div key={r.value} className={styles.roleRow}>
                 <dt>
                   {r.label}
-                  {r.value === role ? <span className={styles.current}> (now)</span> : null}
+                  {r.value === role ? <span className={styles.current}> (current)</span> : null}
                 </dt>
                 <dd>{r.description}</dd>
               </div>
@@ -133,12 +133,12 @@ export function StaffMemberActions({ id, name, role, active, sessions, roles, la
           title={`Reset ${name}’s password?`}
           doneTitle="Password reset"
           confirmLabel="Reset password"
-          pendingLabel="Resetting the password"
+          pendingLabel="Resetting password"
           hidden={{ id }}
           action={resetStaffPasswordAction}
           intro={
             <p>
-              {first} is given a temporary password, shown to you once here, and chooses their own on signing in.{signedOut} Their current password stops
+              A temporary password is shown to you once, and {first} must set a new one when signing in.{signedOut} The current password will stop
               working.
             </p>
           }
@@ -155,8 +155,8 @@ export function StaffMemberActions({ id, name, role, active, sessions, roles, la
           action={deactivateStaffAction}
         >
           <p>
-            {first} can no longer sign in to the office.{signedOut} What they did stays in the history. You can reactivate them later with a new temporary
-            password.
+            {first} will no longer be able to sign in to the office.{signedOut} Their activity stays in the history. You can reactivate the account later with a
+            new temporary password.
           </p>
         </ConfirmDialog>
       ) : null}
@@ -164,14 +164,14 @@ export function StaffMemberActions({ id, name, role, active, sessions, roles, la
         key="reactivate"
         trigger={{ label: 'Reactivate', variant: 'primary', hidden: active }}
         title={`Reactivate ${name}?`}
-        doneTitle="Reactivated"
+        doneTitle="Staff member reactivated"
         confirmLabel={`Reactivate ${name}`}
         pendingLabel="Reactivating"
         hidden={{ id }}
         action={reactivateStaffAction}
         intro={
           <p>
-            {first} can sign in again as {roleWithArticle(role)}, with a temporary password shown to you once here. Their old password no longer works.
+            {first} can sign in again as {roleWithArticle(role)}, with a temporary password that is shown to you once. The old password no longer works.
           </p>
         }
       />

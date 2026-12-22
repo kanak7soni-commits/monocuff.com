@@ -85,7 +85,7 @@ async function lastAudit(key: string) {
 const save = (role: StaffRole, key: string, value: unknown, version: number, intent: 'draft' | 'publish') =>
   as(role, () => saveDocumentAction(null, form({ key, version, value: JSON.stringify(value), intent })))
 
-describe('Site, Home pages: a home page through the actions', () => {
+describe('Site, Home page: a home page through the actions', () => {
   it('refuses an assistant; keeps a manager’s change as a draft off the shop; publishes it; audits and expires the page', async () => {
     const start = startingDocument('home.men')
     const changed: HomeDocument = { ...start, headline: { text: 'Shirts for the heat and for work', chalk: 'heat' }, intro: 'Our {{season}} shirts, sewn in Bengaluru.' }
@@ -98,7 +98,7 @@ describe('Site, Home pages: a home page through the actions', () => {
     expect(draft).toMatchObject({ ok: true, version: v + 1 })
     expect(draft.message).toMatch(/draft saved/)
     expect(tagsExpired()).toEqual([])
-    expect((await getDocument('home.men')).headline.text).toBe('We only make shirts.')
+    expect((await getDocument('home.men')).headline.text).toBe('Shirts for every occasion')
     expect((await lastAudit('home.men'))?.action).toBe('document.draft_saved')
 
     const published = await as('manager', () => publishDocumentAction(null, form({ key: 'home.men', version: v + 1 })))
@@ -126,7 +126,7 @@ describe('Site, Home pages: a home page through the actions', () => {
     expect(discarded).toMatchObject({ ok: true })
     const after = await readDocument('home.men')
     expect(after.info.hasDraft).toBe(false)
-    expect(after.value.heroTitle).toBe('A shirt cuff, closed with one button.')
+    expect(after.value.heroTitle).toBe('A dark green shirt, worn untucked with jeans.')
     const kept = await db.select({ state: contentRevisions.state }).from(contentRevisions).where(and(eq(contentRevisions.kind, 'document'), eq(contentRevisions.ref, 'home.men')))
     expect(kept.map((r) => r.state)).toContain('draft')
   })
@@ -139,14 +139,14 @@ describe('Site, Home pages: a home page through the actions', () => {
     const v = await versionOf('home.men')
     const restored = await as('manager', () => restoreDocumentAction(null, form({ key: 'home.men', version: v, revision: first!.id })))
     expect(restored).toMatchObject({ ok: true, version: v + 1 })
-    expect(restored.message).toMatch(/restored as the draft/)
+    expect(restored.message).toMatch(/restored as a draft/)
     const document = await readDocument('home.men')
     expect(document.info.hasDraft).toBe(true)
-    expect((document.value as HomeDocument).headline.text).toBe('We only make shirts.')
+    expect((document.value as HomeDocument).headline.text).toBe('Shirts for every occasion')
     // Still the published change on the shop until it is published.
     expect((await getDocument('home.men')).headline.text).toBe('Shirts for the heat and for work')
     expect(await as('owner', () => publishDocumentAction(null, form({ key: 'home.men', version: v + 1 })))).toMatchObject({ ok: true })
-    expect((await getDocument('home.men')).headline.text).toBe('We only make shirts.')
+    expect((await getDocument('home.men')).headline.text).toBe('Shirts for every occasion')
   })
 
   it('refuses a product or a story that does not exist, and a chalk word not in the headline, each by its field', async () => {
@@ -159,7 +159,7 @@ describe('Site, Home pages: a home page through the actions', () => {
     const again = await save('manager', 'home.men', { ...start, look: ['the-chambray-shirt', 'the-missing-shirt'], journal: ['caring-for-cotton-and-linen', 'no-such-story'] }, v, 'publish')
     expect(again.ok).toBe(false)
     if (again.ok) return
-    expect(again.fieldErrors).toMatchObject({ 'look.1': 'That product is not in the shop. Pick a product from the list.', 'journal.1': 'That story is not on the journal. Choose one of the stories listed.' })
+    expect(again.fieldErrors).toMatchObject({ 'look.1': 'This product is not in the shop. Choose a product from the list.', 'journal.1': 'This story is not published. Choose a story from the list.' })
     expect(await versionOf('home.men')).toBe(v)
   })
 
@@ -174,7 +174,7 @@ describe('Site, Home pages: a home page through the actions', () => {
   })
 })
 
-describe('Site, Home pages: the bands both pages share', () => {
+describe('Site, Home page: the bands both pages share', () => {
   it('saves a value stored with the gifting and atelier bands without them, and the shop never shows them (STITCHFORD.md §8)', async () => {
     const v = await versionOf('home.bands')
     const bands = startingDocument('home.bands')
@@ -208,9 +208,9 @@ describe('Site, Home pages: the bands both pages share', () => {
     const amount = await save('manager', 'home.bands', { ...bands, making: { ...making, facts: [{ title: 'From ₹699', text: 'Shirts from {{deliveryFee}}.' }] }, services: { ...services, title: 'Delivery from ₹79' } }, v, 'publish')
     expect(amount).toMatchObject({ ok: false })
     if (!amount.ok) {
-      expect(amount.fieldErrors?.['services.title']).toMatch(/house typeface/)
-      expect(amount.fieldErrors?.['making.facts.0.title']).toMatch(/house typeface/)
-      expect(amount.fieldErrors?.['making.facts.0.text']).toMatch(/house typeface/)
+      expect(amount.fieldErrors?.['services.title']).toMatch(/Prices cannot be used in this field/)
+      expect(amount.fieldErrors?.['making.facts.0.title']).toMatch(/Prices cannot be used in this field/)
+      expect(amount.fieldErrors?.['making.facts.0.text']).toMatch(/Prices cannot be used in this field/)
     }
 
     expect(await save('manager', 'home.bands', { ...bands, making, services }, v, 'publish')).toMatchObject({ ok: true })
@@ -254,13 +254,13 @@ describe('Site, Home pages: the bands both pages share', () => {
 describe('the shop’s read of the home page: picks shown, and stand-ins for those that are not', () => {
   it('shows the starting picks', async () => {
     const picks = await homePicks('men', await getDocument('home.men'), MEN_ONLY)
-    // The drawn cuff stands for no shirt on sale, so nothing is linked under it.
+    // The photograph shows no product on sale, so nothing is linked under it.
     expect(picks.look).toEqual([])
     expect(picks).not.toHaveProperty('gifts')
     expect(picks.feature).toEqual({ slug: 'the-linen-shirt', position: '50% 30%', standIn: false })
-    expect(picks.primary).toEqual({ label: 'Shop Oxford shirts', href: '/men/oxford-shirts', standIn: false })
-    expect(picks.secondary).toEqual({ label: 'Find your size', href: '/help/size-guide' })
-    expect(picks.intro).toContain('Every shirt is made in India')
+    expect(picks.primary).toEqual({ label: 'Shop new arrivals', href: '/men/new-in', standIn: false })
+    expect(picks.secondary).toEqual({ label: 'Size guide', href: '/help/size-guide' })
+    expect(picks.intro).toContain('Made in India, in sizes S to 3XL.')
     // No stories chosen: the newest for men or for everyone leads, then the next three.
     expect([picks.journal.lead?.slug, ...picks.journal.rows.map((s) => s.slug)]).toEqual(['how-a-shirt-should-fit', 'caring-for-cotton-and-linen', 'oxford-poplin-or-linen'])
   })
@@ -282,7 +282,7 @@ describe('the shop’s read of the home page: picks shown, and stand-ins for tho
       const picks = await homePicks('men', home, MEN_ONLY)
       // The look leaves out the archived piece; the button stands in.
       expect(picks.look).toEqual(['the-pinstripe-shirt'])
-      expect(picks.primary).toEqual({ label: 'Shop new in', href: '/men/new-in', standIn: true })
+      expect(picks.primary).toEqual({ label: 'Shop new arrivals', href: '/men/new-in', standIn: true })
       // The second link's story is off the journal: the button stands alone.
       expect(picks.secondary).toBeNull()
       // The newest piece shown in the first category with one, cropped at the centre.
@@ -365,13 +365,13 @@ describe('Site, Collections: the collection words through the actions', () => {
     const result = await save('manager', 'collections', { ...words, lookRows: [{ ...row, productSlugs: ['the-missing-shirt'] }, row] }, v, 'draft')
     expect(result.ok).toBe(false)
     if (result.ok) return
-    expect(result.fieldErrors?.['lookRows.1.slug']).toBe('This collection has a shop-the-look row already.')
+    expect(result.fieldErrors?.['lookRows.1.slug']).toBe('This collection already has a Shop the look section.')
     const missing = await save('manager', 'collections', { ...words, lookRows: [{ ...row, productSlugs: ['the-missing-shirt'] }] }, v, 'draft')
     if (missing.ok) throw new Error('saved a piece not in the shop')
-    expect(missing.fieldErrors?.['lookRows.0.productSlugs.0']).toBe('That product is not in the shop. Pick a product from the list.')
+    expect(missing.fieldErrors?.['lookRows.0.productSlugs.0']).toBe('This product is not in the shop. Choose a product from the list.')
     const none = await save('manager', 'collections', { ...words, lookRows: [{ ...row, productSlugs: [] }] }, v, 'draft')
     if (none.ok) throw new Error('saved a row without pieces')
-    expect(none.fieldErrors?.['lookRows.0.productSlugs']).toBe('Choose at least one shirt.')
+    expect(none.fieldErrors?.['lookRows.0.productSlugs']).toBe('Choose at least one product.')
   })
 
   it('changes the empty-collection words the shop shows, and restores the starting words', async () => {

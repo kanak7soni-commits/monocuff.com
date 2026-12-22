@@ -33,7 +33,7 @@ async function run<Extra extends object = object>(form: FormData, step: Step<Ext
     result = await step(access.staff, fieldsOf(form))
   } catch (error) {
     console.error('[admin/staff] a change failed', error instanceof Error ? error.message : 'unknown error')
-    return { ok: false, message: 'That did not go through. Nothing was changed; please try again.' }
+    return { ok: false, message: 'Your changes could not be saved. Please try again.' }
   }
   if (result.ok) refresh()
   return result

@@ -33,10 +33,10 @@ import styles from './home.module.css'
 /*
  * The home page (the brand's mocks, design/brand/mock-desktop.png and mock-phone.png, with
  * DESIGN.md §7), shared by the shop's page and the staff preview of a draft
- * (/admin/preview/home/[side]). In order: the picture beside the headline, with its neck label, the
- * paragraph and links, and New in beside them from 1080 px (below them before); Shop by category;
- * the fabric story; the making band; Our services (delivery, returns and help with size); and the
- * journal's guides. The words, pictures and picks are the home documents (Site, Home pages: home.men,
+ * (/admin/preview/home/[side]). In order: the photograph beside the headline, with the label above it,
+ * the paragraph and links, and New in beside them from 1080 px (below them before); Shop by category;
+ * the featured fabric; the quality band; the services band (delivery, returns and size assistance);
+ * and the journal's guides. The words, pictures and picks are the home documents (Site, Home pages: home.men,
  * home.bands), facts filled in; everything else is catalogue content: categories and their counts,
  * new arrivals, the fabric's swatch and words, the prices. Every read is cached, so the shop's page is
  * prerendered with the static shell. The viewer's own state (wishlist hearts, the bag) is filled in
@@ -44,11 +44,10 @@ import styles from './home.module.css'
  *
  * Bands follow how much they hold (spec/SIDES.md §5): New in with fewer than three, the journal's
  * lead across the band when no row is left beside it, the look with pieces left out, the stand-ins
- * of §5.4 for a pick that is no longer shown, and no fabric story while no fabric has a shirt on
+ * of §5.4 for a pick that is no longer shown, and no featured fabric while no fabric has a product on
  * sale. Stitchford has no gifting season, no atelier and no fittings, alterations or repairs
- * (STITCHFORD.md §8): no band offers them. The hero's starting picture is the brand's drawn cuff
- * (src/lib/drawings/cuff.ts), and the making band's marker paper carries the lay plan of a shirt's
- * pieces (src/ui/LayPlan).
+ * (STITCHFORD.md §8): no band offers them. The quality band's marker paper carries the lay plan of a
+ * shirt's pieces (src/ui/LayPlan).
  */
 
 const items = (n: number) => (n === 1 ? '1 item' : `${n} items`)
@@ -235,12 +234,12 @@ export async function HomeView({ side, home, bands, settings }: HomeViewProps) {
         </div>
       </section>
 
-      {/* ───────── The fabric story ───────── */}
+      {/* ───────── The featured fabric ───────── */}
       {fabric ? (
         <section aria-labelledby="home-fabric" className={`page-width ${styles.section} ${styles.fabricStory}`}>
           <FabricSwatch fabric={fabric} caption={fabricCaption} />
           <div className={styles.fabricWords}>
-            <p className={styles.eyebrow}>The fabric</p>
+            <p className={styles.eyebrow}>Featured fabric</p>
             <h2 id="home-fabric" className={styles.h2}>
               {fabric.name}
             </h2>
@@ -258,14 +257,14 @@ export async function HomeView({ side, home, bands, settings }: HomeViewProps) {
               ) : null}
               {fabric.usedFor ? (
                 <div>
-                  <dt>Made into</dt>
+                  <dt>Used for</dt>
                   <dd>{fabric.usedFor}</dd>
                 </div>
               ) : null}
             </dl>
             <p className={styles.fabricLinks}>
               <Link href={`/fabrics/${fabric.slug}`} className={styles.textLink}>
-                Shop shirts in {nameInSentence(fabric.name)} ({fabric.count})
+                Shop {nameInSentence(fabric.name)} ({fabric.count})
               </Link>
               <Link href="/fabrics" className={styles.textLink}>
                 All fabrics ({fabrics.length})
@@ -275,7 +274,7 @@ export async function HomeView({ side, home, bands, settings }: HomeViewProps) {
         </section>
       ) : null}
 
-      {/* ───────── The making band (DESIGN.md §7) ───────── */}
+      {/* ───────── The quality band (DESIGN.md §7) ───────── */}
       <section aria-labelledby="home-making" className={`inverse ${styles.making}`}>
         <div className={`page-width ${styles.makingInner}`}>
           <div className={styles.makingWords}>
@@ -298,7 +297,7 @@ export async function HomeView({ side, home, bands, settings }: HomeViewProps) {
         </div>
       </section>
 
-      {/* ───────── Our services: delivery, returns and help with size ───────── */}
+      {/* ───────── The services band: delivery, returns and size assistance ───────── */}
       <section aria-labelledby="home-services" className={`page-width ${styles.section} ${styles.services}`}>
         <h2 id="home-services" className={styles.h2}>
           {services.title}
@@ -317,7 +316,7 @@ export async function HomeView({ side, home, bands, settings }: HomeViewProps) {
           ))}
           <li className={styles.serviceHelp}>
             <span className={styles.serviceText}>
-              <span className={styles.serviceName}>Help with size</span>
+              <span className={styles.serviceName}>Size assistance</span>
               <span className={styles.serviceDetail}>{services.sentence}</span>
             </span>
             <a href={whatsappHref} className={styles.textLink}>
@@ -366,7 +365,7 @@ export async function HomeView({ side, home, bands, settings }: HomeViewProps) {
   )
 }
 
-/** The headline, with the running stitch under its marked word (the first place it stands whole). */
+/** The headline, with the running stitch under its underlined word (the first place it stands whole). */
 function Headline({ text, chalk }: { text: string; chalk: string }) {
   const parts = splitHeadline(text, chalk)
   if (!parts) return <>{text}</>
@@ -379,15 +378,15 @@ function Headline({ text, chalk }: { text: string; chalk: string }) {
   )
 }
 
-/** The phone's frame for the picture (home.module.css): 390 wide by 230 high, about 1.7 : 1 (design/brand/imagery.md). */
-const PHONE_HERO_FRAME = 390 / 230
+/** The phone's frame for the picture (home.module.css): a little taller than it is wide (design/brand/imagery.md). */
+const PHONE_HERO_FRAME = 1 / 1.08
 
 /**
  * The picture beside the headline: a 4 : 5 frame from 768 px, in the first column, and, on phones, a
- * wide crop across the page under the header (art direction with <picture>). Only the frame that fits
- * is fetched. A portrait picture in the phone's wide frame is cropped top and bottom, so it is fetched
- * wide enough for the part that shows to stay sharp. A drawing (SVG) is served as it is, with no set
- * of widths, so its address stands for the set.
+ * nearly square crop across the page under the header (art direction with <picture>). Only the frame
+ * that fits is fetched. A portrait picture in the phone's frame is cropped top or bottom, so it is
+ * fetched wide enough for the part that shows to stay sharp. A drawing (SVG) is served as it is, with
+ * no set of widths, so its address stands for the set.
  */
 function HeroPicture({ home }: { home: HomeDocument }) {
   const wide = editorialImage(home.hero)
@@ -423,7 +422,7 @@ function HeroPicture({ home }: { home: HomeDocument }) {
 }
 
 /**
- * The fabric story's swatch: the catalogue's picture of the cloth, square, with what it shows, and
+ * The featured fabric's swatch: the catalogue's picture of the fabric, square, with what it shows, and
  * under it its caption (swatchCaption: a generated swatch says it is an illustration).
  */
 function FabricSwatch({ fabric, caption }: { fabric: { name: string; swatchImage: string; swatchWidth?: number | null; swatchHeight?: number | null; swatchAlt?: string | null }; caption: string | null }) {

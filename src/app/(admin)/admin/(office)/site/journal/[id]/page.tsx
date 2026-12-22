@@ -43,7 +43,7 @@ async function Screen({ params }: { params: Promise<{ id: string }> }) {
         title={title}
         trail={[{ label: 'Journal', href: '/admin/site/journal' }, { label: title }]}
         shopHref={onShop ? `/journal/${story.slug}` : null}
-        status={<Chip tone={onShop ? (story.info.hasDraft ? 'attention' : 'positive') : 'neutral'}>{onShop ? (story.info.hasDraft ? 'On the journal, draft waiting' : 'On the journal') : 'Not on the journal'}</Chip>}
+        status={<Chip tone={onShop ? (story.info.hasDraft ? 'attention' : 'positive') : 'neutral'}>{onShop ? (story.info.hasDraft ? 'Unpublished changes' : 'Published') : 'Draft'}</Chip>}
         noLastChange
       />
       <StoryEditor
@@ -62,7 +62,7 @@ async function Screen({ params }: { params: Promise<{ id: string }> }) {
         history={historyRows(history, story.info.version)}
         linkedFrom={linkedFrom}
         shopState={state}
-        readOnly={canEdit ? null : 'You can read this story but not change it. Managers and owners can.'}
+        readOnly={canEdit ? null : 'You can view this story. Only managers and owners can edit it.'}
         canUpload={canEdit}
       />
     </>

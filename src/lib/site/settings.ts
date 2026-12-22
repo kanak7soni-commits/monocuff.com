@@ -21,36 +21,36 @@ import { count, hexSchema, hrefSchema, line, linkSchema, paise, prose } from './
  * women's or only men's clothing. A version left empty keeps the main words.
  */
 function oneSideWording(what: string, max: number) {
-  const version = (side: string) =>
+  const version = () =>
     z
       .string()
       .trim()
-      .max(max, `Keep ${what} for ${side} to ${max} characters.`)
-      .refine((value) => !/[\r\n]/.test(value), `Keep ${what} for ${side} on one line.`)
+      .max(max, `Keep the replacement text for ${what} to ${max} characters.`)
+      .refine((value) => !/[\r\n]/.test(value), `Keep the replacement text for ${what} on one line.`)
       .optional()
-  return z.object({ women: version('women only'), men: version('men only') }).optional()
+  return z.object({ women: version(), men: version() }).optional()
 }
 
 export const storeSettingsSchema = z.object({
   /** As customers read it ("About …", the browser tab, messages). */
-  name: line('the store’s name', 40),
+  name: line('the store name', 40),
   /** The name as the header and footer write it: drawn while it is the word the store's drawing spells (src/theme/logo.ts), otherwise set as text. */
   wordmark: line('the wordmark', 24),
   /** For search engines and link previews when a page has none of its own. */
   description: line('the description for search engines', 160, { min: 50 }),
   /** The browser tab on a page without a title of its own reads the name, a colon and these words. */
-  titleLine: line('the words after the name', 80).default(store.titleLine),
+  titleLine: line('the title after the store name', 80).default(store.titleLine),
   /** The description and the title's words while one side of the shop is closed (SIDES.md §12.4). */
   oneSide: z
     .object({
       description: oneSideWording('the description', 160),
-      titleLine: oneSideWording('the words after the name', 80),
+      titleLine: oneSideWording('the title after the store name', 80),
     })
     .default({}),
   /** The season named on the home pages, New in and the collections ("Winter 2026"). */
   season: line('the season', 30),
   /** The office's name, in its header and the browser tab. */
-  officeName: line('the office’s name', 40),
+  officeName: line('the office name', 40),
 })
 export type StoreSettings = z.output<typeof storeSettingsSchema>
 
@@ -86,7 +86,7 @@ export const GSTIN = /^(\d{2})[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/
  * and is saved again without them. Returns sent by courier go to the registered office.
  */
 export const contactSettingsSchema = z.object({
-  legalName: line('the company’s legal name', 120),
+  legalName: line('the legal name', 120),
   registeredOffice: line('the registered office', 200),
   gstin: z
     .string({ error: 'Enter the GSTIN.' })
@@ -151,9 +151,9 @@ const workingDays = (what: string, example: string) =>
 export const promisesSchema = z.object({
   returnCheckDays: count('the days to check a return', 1, 30),
   /** "5 to 7 working days": refunds are dated by its last number (src/lib/refunds.ts windowDays). */
-  refundWindow: workingDays('the refund time', '5 to 7 working days'),
+  refundWindow: workingDays('the refund time to cards and banks', '5 to 7 working days'),
   /** "3 working days" */
-  fastRefundWindow: workingDays('the refund time for UPI', '3 working days'),
+  fastRefundWindow: workingDays('the refund time to UPI', '3 working days'),
   /** "within the hour during opening times" */
   whatsappReply: line('the WhatsApp reply time', 80),
   /** "between 10 am and 6 pm" */
@@ -164,10 +164,10 @@ export const promisesSchema = z.object({
   selfShipCap: paise('the courier charge reimbursed', 10_000),
   damageReportHours: count('the hours to report damage', 1, 720),
   /** A fault in the making within this many months of delivery: the item is replaced or refunded. */
-  faultMonths: count('the months faults are covered', 1, 120),
+  faultMonths: count('the months defects are covered', 1, 120),
   deliveryAttempts: count('the delivery attempts', 1, 10),
   accessibilityReplyDays: count('the days to reply about accessibility', 1, 30),
-  inactiveAccountYears: count('the years before an unused account is deleted', 1, 10),
+  inactiveAccountYears: count('the years before an inactive account is deleted', 1, 10),
 })
 export type Promises = z.output<typeof promisesSchema>
 
@@ -206,10 +206,10 @@ export const policiesSettingsSchema = z.preprocess(
     expressOn: z.boolean({ error: 'Choose whether express delivery is offered.' }),
     expressFee: paise('the express delivery fee', 10_000),
     /** Express orders placed before this hour (24-hour clock, IST) go out the same day. */
-    expressCutoffHour: count('the express cut-off hour', 8, 20),
-    upiMaxPerTransaction: paise('the UPI limit', 5_00_000),
+    expressCutoffHour: count('the express cut-off time', 8, 20),
+    upiMaxPerTransaction: paise('the maximum UPI payment', 5_00_000),
     /** Cash on delivery for orders up to this: the goods after any discount and the delivery, not its own fee. */
-    codMaxOrder: paise('the cash on delivery limit', 5_00_000),
+    codMaxOrder: paise('the maximum cash on delivery order', 5_00_000),
     /** Added to an order paid in cash on delivery. */
     codFee: paise('the cash on delivery fee', 1_000),
     promises: promisesSchema,
@@ -221,10 +221,10 @@ export type PoliciesSettings = z.output<typeof policiesSettingsSchema>
 
 const prefixes = (what: string, min: number) =>
   z
-    .array(z.string().trim().regex(/^\d{2,6}$/, 'Write each PIN code prefix as 2 to 6 digits.'))
-    .min(min, `List at least ${min} PIN code prefix for ${what}.`)
-    .max(80, `List 80 prefixes at most for ${what}.`)
-    .refine((values) => new Set(values).size === values.length, 'List each prefix once.')
+    .array(z.string().trim().regex(/^\d{2,6}$/, 'Enter each PIN code prefix as 2 to 6 digits.'))
+    .min(min, `Enter at least ${min} PIN code prefix for ${what}.`)
+    .max(80, `Enter up to 80 PIN code prefixes for ${what}.`)
+    .refine((values) => new Set(values).size === values.length, 'Enter each PIN code prefix only once.')
 
 export const deliverySettingsSchema = z
   .object({
@@ -241,7 +241,7 @@ export const deliverySettingsSchema = z
     }),
     /** Prefixes treated as remote (North East, Jammu and Kashmir, Ladakh, the islands). */
     remotePrefixes: prefixes('remote areas', 0),
-    carrier: line('the courier’s name', 40),
+    carrier: line('the courier', 40),
   })
   .superRefine((value, ctx) => {
     const both = value.expressPrefixes.filter((p) => value.remotePrefixes.includes(p))
@@ -255,11 +255,11 @@ export const announcementSettingsSchema = z.object({
   /** Shown above the header on every page; off hides the bar. */
   on: z.boolean({ error: 'Choose whether the announcement is shown.' }),
   /** From 768 px, with the link after it. */
-  text: prose('the announcement', 140, { min: 10 }).refine((v) => !/[\r\n]/.test(v), 'Keep the announcement on one line.'),
+  text: prose('the full text', 140, { min: 10 }).refine((v) => !/[\r\n]/.test(v), 'Keep the full text on one line.'),
   /** Phones: one short line, without the link. */
-  shortText: prose('the short line for phones', 60, { min: 10 }).refine((v) => !/[\r\n]/.test(v), 'Keep the short line on one line.'),
+  shortText: prose('the short text for phones', 60, { min: 10 }).refine((v) => !/[\r\n]/.test(v), 'Keep the short text for phones on one line.'),
   link: z.object({
-    label: line('the link’s words', 32),
+    label: line('the link text', 32),
     href: hrefSchema,
   }),
 })
@@ -270,7 +270,7 @@ export type AnnouncementSettings = z.output<typeof announcementSettingsSchema>
 /** A link in a menu: the nav row's items are short (32 characters); the phone menu's and the footer's links may be longer. */
 const navItem = (labelMax: number) =>
   z.object({
-    label: line('the link’s words', labelMax),
+    label: line('the link text', labelMax),
     href: hrefSchema,
     /** The Sale item, in the sale colour. */
     emphasis: z.literal('sale').optional(),
@@ -297,22 +297,22 @@ export const menusSettingsSchema = z.object({
   menuLinks: navList('the phone menu', 10, 48),
   /** Offered in the search dialog and when a search finds nothing. */
   popularSearches: z
-    .array(z.object({ label: line('the search’s name', 32), query: line('the words searched for', 40) }))
-    .max(8, 'Offer 8 searches at most.'),
+    .array(z.object({ label: line('the label', 32), query: line('the search term', 40) }))
+    .max(8, 'Add up to 8 popular searches.'),
   footer: z.object({
     newsletter: z.object({
-      title: line('the newsletter’s name', 48),
-      text: line('the line about the newsletter', 120),
+      title: line('the newsletter heading', 48),
+      text: line('the newsletter text', 120),
     }),
     columns: z
-      .array(z.object({ title: line('the column’s heading', 32), links: navList('a footer column', 10, 48) }))
-      .min(1, 'Keep at least one footer column.')
-      .max(4, 'Keep the footer to 4 columns.'),
+      .array(z.object({ title: line('the column heading', 32), links: navList('a footer column', 10, 48) }))
+      .min(1, 'Add at least one footer column.')
+      .max(4, 'Add up to 4 footer columns.'),
     /** The payment marks, in order: UPI, RuPay, Visa, Mastercard, Amex, Net banking. */
-    acceptedPayments: z.array(line('the payment method', 20)).max(10, 'Show 10 payment marks at most.'),
-    acceptedPaymentsSentence: line('the sentence about payment', 160),
+    acceptedPayments: z.array(line('the payment method', 20)).max(10, 'Add up to 10 payment methods.'),
+    acceptedPaymentsSentence: line('the payment methods text', 160),
     /** "We deliver across India. Prices are in ₹ and include GST." */
-    regionLine: line('the region line', 100),
+    regionLine: line('the region text', 100),
   }),
 })
 export type MenusSettings = z.output<typeof menusSettingsSchema>
@@ -352,7 +352,7 @@ export const appearanceSettingsSchema = z.object({
   /** Each named colour as #rrggbb. A colour left out keeps tokens.css's value. */
   colours: z.partialRecord(z.enum(NAMED_COLOURS), hexSchema),
   /** The house typeface, a key of HOUSE_FACES in src/theme/faces.ts. */
-  houseFace: z.enum(HOUSE_FACE_KEYS, { error: 'Choose one of the house typefaces.' }),
+  houseFace: z.enum(HOUSE_FACE_KEYS, { error: 'Choose a heading typeface.' }),
   /** The wordmark's letter spacing in em (0.34 in tokens.css). Null keeps tokens.css's. */
   wordmarkTracking: z.number().min(0, 'Choose a letter spacing of 0 or more.').max(0.6, 'Choose a letter spacing of 0.6 at most.').nullable(),
 })

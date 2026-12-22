@@ -49,7 +49,7 @@ export interface LinkFieldProps {
 }
 
 const ADDRESS_HINT =
-  'A page of this site, such as /help/returns, or a full address starting https://, tel: or mailto:. An address written as a fact, such as the WhatsApp address, follows Settings, Contact and legal.'
+  'A page of the shop, such as /help/returns, or a full address starting https://, tel: or mailto:.'
 
 /**
  * A link's words and address. The address suggests the pages of the site as it is typed (a
@@ -76,11 +76,11 @@ export function LinkField({ legend, name, value, onChange, defaultValue, paths, 
       <legend className={styles.legend}>{legend}</legend>
       <div className={addressOnly ? undefined : styles.pair}>
         {addressOnly ? null : (
-          <Field id={`${id}-label`} label="Words" hint={hintWithReading(labelHint, labelReading)} error={errors?.label}>
+          <Field id={`${id}-label`} label="Link text" hint={hintWithReading(labelHint, labelReading)} error={errors?.label}>
             {(p) => <TextInput {...p} name={name ? `${name}.label` : undefined} value={current.label} maxLength={labelMax} onChange={(e) => set({ ...current, label: e.target.value })} />}
           </Field>
         )}
-        <Field id={`${id}-href`} label="Address" hint={hintWithReading(addressHint, hrefReading)} error={hrefProblem ?? undefined}>
+        <Field id={`${id}-href`} label="Link address" hint={hintWithReading(addressHint, hrefReading)} error={hrefProblem ?? undefined}>
           {(p) => (
             <TextInput
               {...p}

@@ -134,11 +134,11 @@ function expire(): void {
 async function checkWords(value: { name: string; description: string | null }): Promise<SiteFailure | { ok: true; notes: ReturnType<typeof checkCopy>['notes'] }> {
   const fieldErrors: Record<string, string> = {}
   for (const field of ['name', 'description'] as const) {
-    if (/[{}]/.test(value[field] ?? '')) fieldErrors[field] = 'Leave out the curly brackets: a category’s words are shown as written.'
+    if (/[{}]/.test(value[field] ?? '')) fieldErrors[field] = 'Curly brackets cannot be used in this field.'
   }
   const report = checkCopy(categoryFields(value), { facts: factValues(await readStoredSettings()) })
   for (const problem of report.problems) fieldErrors[problem.path] ??= problem.message
-  if (Object.keys(fieldErrors).length) return { ok: false, message: 'Please check the highlighted entries. Nothing has been saved yet.', fieldErrors, notes: report.notes }
+  if (Object.keys(fieldErrors).length) return { ok: false, message: 'Please check the highlighted fields. Your changes have not been saved.', fieldErrors, notes: report.notes }
   return { ok: true, notes: report.notes }
 }
 
@@ -192,7 +192,7 @@ export async function addCategory(actor: Actor, input: unknown): Promise<SiteRes
   const denied = permitted(actor)
   if (denied) return denied
   const parsed = newCategorySchema.safeParse(input)
-  if (!parsed.success) return { ok: false, message: 'Please check the highlighted entries. Nothing has been saved yet.', fieldErrors: problemsOf(parsed.error.issues) }
+  if (!parsed.success) return { ok: false, message: 'Please check the highlighted fields. Your changes have not been saved.', fieldErrors: problemsOf(parsed.error.issues) }
   const value = parsed.data
   const words = await checkWords(value)
   if (!words.ok) return words
@@ -202,7 +202,7 @@ export async function addCategory(actor: Actor, input: unknown): Promise<SiteRes
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext('catalogue.categories'))`)
     const taken = (await tx.select({ slug: categories.slug }).from(categories).where(eq(categories.side, value.side))).map((r) => r.slug)
     const problem = categoryAddressProblem(value.slug, value.side, taken)
-    if (problem) return { ok: false, message: 'Please check the highlighted entry. Nothing has been saved yet.', fieldErrors: { slug: problem } }
+    if (problem) return { ok: false, message: 'Please check the highlighted field. Your changes have not been saved.', fieldErrors: { slug: problem } }
     const [{ last } = { last: 0 }] = await tx.select({ last: sql<number>`coalesce(max(${categories.sort}), 0)::int` }).from(categories)
     const [row] = await tx
       .insert(categories)
@@ -216,7 +216,7 @@ export async function addCategory(actor: Actor, input: unknown): Promise<SiteRes
       id: row!.id,
       path,
       notes: words.notes,
-      message: value.hidden ? `${value.name} added, hidden from the shop until you show it.` : `${value.name} added. Its page is on the shop at ${path}.`,
+      message: value.hidden ? `${value.name} added. The category is hidden until you show it.` : `${value.name} added. Its page is now visible at ${path}.`,
     }
   })
   if (!result.ok) return result
@@ -232,7 +232,7 @@ export async function addCategory(actor: Actor, input: unknown): Promise<SiteRes
     return {
       ...result,
       message: menu.ok
-        ? `${result.message} It is in the menu${value.hidden ? ', where it shows once the category is shown' : ''}.`
+        ? `${result.message} ${value.hidden ? 'Its menu link will appear when you show the category.' : 'It has been added to the menu.'}`
         : `${result.message} It could not be added to the menu: ${menu.message} Add it in Site, Menus and footer.`,
     }
   }
@@ -247,7 +247,7 @@ export async function updateCategory(actor: Actor, id: number, input: unknown, v
   const denied = permitted(actor)
   if (denied) return denied
   const parsed = categoryDetailsSchema.safeParse(input)
-  if (!parsed.success) return { ok: false, message: 'Please check the highlighted entries. Nothing has been saved yet.', fieldErrors: problemsOf(parsed.error.issues) }
+  if (!parsed.success) return { ok: false, message: 'Please check the highlighted fields. Your changes have not been saved.', fieldErrors: problemsOf(parsed.error.issues) }
   const value = parsed.data
   const words = await checkWords(value)
   if (!words.ok) return words
@@ -260,11 +260,11 @@ export async function updateCategory(actor: Actor, id: number, input: unknown, v
     const changed: Record<string, { from: string | null; to: string | null }> = {}
     if (row.name !== value.name) changed.name = { from: row.name, to: value.name }
     if ((row.description ?? null) !== value.description) changed.description = { from: row.description, to: value.description }
-    if (!Object.keys(changed).length) return { ok: true, version: row.version, notes: words.notes, message: 'Nothing has changed.' }
+    if (!Object.keys(changed).length) return { ok: true, version: row.version, notes: words.notes, message: 'No changes to save.' }
     const next = row.version + 1
     await tx.update(categories).set({ name: value.name, description: value.description, version: next, updatedAt: new Date(), updatedBy: actor.id }).where(eq(categories.id, id))
     await recordAction(tx, actor, 'category.updated', 'category', id, { side: row.side, slug: row.slug, changed })
-    return { ok: true, version: next, notes: words.notes, message: `${value.name} saved. The shop shows it now.`, before: { name: row.name, side: row.side, slug: row.slug } }
+    return { ok: true, version: next, notes: words.notes, message: `${value.name} saved.`, before: { name: row.name, side: row.side, slug: row.slug } }
   })
   if (!result.ok || !('before' in result) || !result.before) return result
   expire()
@@ -277,8 +277,8 @@ export async function updateCategory(actor: Actor, id: number, input: unknown, v
     const menu = await changeMenus(actor, (menus) =>
       menus.nav[side].some(follows) ? { ...menus, nav: { ...menus.nav, [side]: menus.nav[side].map((l) => (follows(l) ? { ...l, label: value.name } : l)) } } : null,
     )
-    if (menu.ok && menu.changed) return { ...done, message: `${done.message} The menu’s link reads “${value.name}” too.` }
-    if (!menu.ok) return { ...done, message: `${done.message} The menu still reads “${before.name}”: ${menu.message}` }
+    if (menu.ok && menu.changed) return { ...done, message: `${done.message} The menu link was also renamed.` }
+    if (!menu.ok) return { ...done, message: `${done.message} The menu link is still named “${before.name}”: ${menu.message}` }
   }
   return done
 }
@@ -307,7 +307,7 @@ export async function setCategoryHidden(actor: Actor, id: number, hidden: boolea
     await tx.select({ id: products.id }).from(products).where(eq(products.categoryId, id)).orderBy(asc(products.id)).for('update')
     const row = await lockCategory(tx, id)
     if (!row) return refused(GONE_MESSAGE)
-    if (row.hidden === hidden) return { ok: true, version: row.version, message: hidden ? `${row.name} is already hidden.` : `${row.name} is already on the shop.` }
+    if (row.hidden === hidden) return { ok: true, version: row.version, message: hidden ? `${row.name} is already hidden.` : `${row.name} is already visible.` }
     await tx.update(categories).set({ hidden, updatedAt: new Date(), updatedBy: actor.id }).where(eq(categories.id, id))
 
     // Read again under the category's lock: a product may have joined it since the first read.
@@ -335,9 +335,9 @@ export async function setCategoryHidden(actor: Actor, id: number, hidden: boolea
       ok: true,
       version: row.version,
       message: hidden
-        ? `${row.name}: hidden from the shop. ${capital(listed(['its page', ...parts, 'its links']))} are no longer visible to customers.`
-        : `${row.name}: now on the shop${path ? ` at ${path}` : ''}, with ${listed([...parts, 'its menu links'])}.${
-            notified ? ` ${notified === 1 ? 'One customer who asked was' : `${notified} customers who asked were`} told that a size is in stock.` : ''
+        ? `${row.name} hidden from the shop. ${capital(listed(['its page', ...parts, 'its links']))} are no longer visible to customers.`
+        : `${row.name} shown in the shop${path ? ` at ${path}` : ''}, with ${listed([...parts, 'its menu links'])}.${
+            notified ? ` ${notified === 1 ? '1 customer was' : `${notified} customers were`} notified that a size is in stock.` : ''
           }`,
     }
   })
@@ -426,8 +426,8 @@ export async function removeCategory(actor: Actor, id: number, version: number):
       const next = menusWithoutLink(menus, path)
       return JSON.stringify(next) === JSON.stringify(menus) ? null : next
     })
-    if (!menu.ok) return { ...result, message: `${result.message} Its menu links could not be taken out: ${menu.message} Change them in Site, Menus and footer.` }
-    if (menu.changed) return { ...result, message: `${result.message} Its menu links have gone with it.` }
+    if (!menu.ok) return { ...result, message: `${result.message} Its menu links could not be removed: ${menu.message} Remove them in Site, Menus and footer.` }
+    if (menu.changed) return { ...result, message: `${result.message} Its menu links were also removed.` }
   }
   return result
 }

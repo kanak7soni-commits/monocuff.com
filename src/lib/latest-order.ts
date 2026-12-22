@@ -4,7 +4,7 @@
  */
 
 import { formatDayMonth, formatFullDate, istParts } from './dates'
-import { deliveryHeadline, statusSentence, type OrderStatus } from './order-status'
+import { DELIVERY_DELAYED, deliveryHeadline, statusSentence, type OrderStatus } from './order-status'
 
 export interface LatestOrderInput {
   number: string
@@ -44,7 +44,7 @@ export function latestOrderNote(order: LatestOrderInput, now: Date = new Date())
   const state = { status: order.status, estimatedDelivery: order.estimatedDelivery, deliveredAt: order.deliveredAt }
   const headline = deliveryHeadline(state, now)
   // "Delivery delayed" alone says too little: give the date it was expected, as the account does.
-  const progress = headline === 'Delivery delayed' ? statusSentence(state, now) : `${headline}.`
+  const progress = headline === DELIVERY_DELAYED ? statusSentence(state, now) : `${headline}.`
 
   return {
     number: order.number,

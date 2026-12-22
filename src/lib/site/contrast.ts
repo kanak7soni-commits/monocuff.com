@@ -38,24 +38,24 @@ export const CONTRAST_PAIRS: readonly ContrastPair[] = [
   ...(
     [
       ['--ink', 'Text', false],
-      ['--ink-muted', 'Muted text', false],
-      ['--thread-text', 'Alerts and link hovers', true],
+      ['--ink-muted', 'Secondary text', false],
+      ['--thread-text', 'Alerts and links on hover', true],
       ['--negative', 'Error messages', true],
       ['--sale', 'Sale prices', true],
       ['--positive', '“In stock” and “Delivered”', true],
-      ['--chalk', 'The running stitch', false],
+      ['--chalk', 'The line under an underlined word', false],
     ] as const
   ).flatMap(([text, label, plural]): ContrastPair[] => [
     { text, ground: '--ground', min: 4.5, label: `${label} on the page background`, ...(plural ? { plural: true as const } : {}) },
-    { text, ground: '--surface', min: 4.5, label: `${label} on panels and drawers`, ...(plural ? { plural: true as const } : {}) },
+    { text, ground: '--surface', min: 4.5, label: `${label} on panels and side drawers`, ...(plural ? { plural: true as const } : {}) },
   ]),
-  { text: '--ink', ground: '--tag', min: 4.5, label: 'Text on neck labels and cuff tickets' },
-  { text: '--ink-muted', ground: '--tag', min: 4.5, label: 'Muted text on neck labels and cuff tickets' },
-  { text: '--surface', ground: '--ink', min: 4.5, label: 'Words on filled buttons' },
-  { text: '--inverse-text', ground: '--inverse', min: 4.5, label: 'Headings on the footer', plural: true },
-  { text: '--inverse-muted', ground: '--inverse', min: 4.5, label: 'Muted text on the footer' },
-  { text: '--inverse-small', ground: '--inverse', min: 4.5, label: 'Small print on the footer' },
-  { text: '--line', ground: '--ground', min: 3, label: 'The edges of fields and size buttons on the page background', plural: true, edge: true },
+  { text: '--ink', ground: '--tag', min: 4.5, label: 'Text on labels and badges' },
+  { text: '--ink-muted', ground: '--tag', min: 4.5, label: 'Secondary text on labels and badges' },
+  { text: '--surface', ground: '--ink', min: 4.5, label: 'Text on filled buttons' },
+  { text: '--inverse-text', ground: '--inverse', min: 4.5, label: 'Footer headings', plural: true },
+  { text: '--inverse-muted', ground: '--inverse', min: 4.5, label: 'Secondary text in the footer' },
+  { text: '--inverse-small', ground: '--inverse', min: 4.5, label: 'Small print in the footer' },
+  { text: '--line', ground: '--ground', min: 3, label: 'Borders of fields and size buttons on the page background', plural: true, edge: true },
 ]
 
 export interface ContrastFailure {
@@ -74,12 +74,12 @@ export function ratioWords(ratio: number): string {
 }
 
 /**
- * "Muted text on the page background is too faint to read: 3.9 to 1, it needs 4.5 to 1." (edges:
- * "…are too faint to see: 2.8 to 1, they need 3 to 1.")
+ * "Secondary text on the page background is too faint to read. Contrast: 3.9 to 1 (minimum 4.5 to 1)." (edges:
+ * "…are too faint to see. Contrast: 2.8 to 1 (minimum 3 to 1).")
  */
 export function contrastMessage({ pair, ratio }: ContrastFailure): string {
-  const [is, it] = pair.plural ? ['are', 'they need'] : ['is', 'it needs']
-  return `${pair.label} ${is} too faint to ${pair.edge ? 'see' : 'read'}: ${ratioWords(ratio)} to 1, ${it} ${pair.min} to 1.`
+  const is = pair.plural ? 'are' : 'is'
+  return `${pair.label} ${is} too faint to ${pair.edge ? 'see' : 'read'}. Contrast: ${ratioWords(ratio)} to 1 (minimum ${pair.min} to 1).`
 }
 
 /**

@@ -24,7 +24,7 @@ import { placesSentence, whereLinked, whereStoryChosen } from './usage'
  * offers it as "Read next" or a home page's journal band shows it. Every write needs content.edit.
  */
 
-const NOT_FOUND = 'We could not find that story. It may have been removed: go back to Journal.'
+const NOT_FOUND = 'This story could not be found. It may have been removed. Please go back to Journal.'
 
 export interface OfficeStoryRow {
   id: number
@@ -105,25 +105,25 @@ const check = (input: unknown) => checkForSave(storyDocumentSchema, input, { cop
 export async function createStory(actor: Actor, input: { slug: string; document: unknown }): Promise<SiteResult<{ id: number; slug: string }>> {
   const no = denied(actor)
   if (no) return refused(no)
-  const slug = addressPart('the story’s address').safeParse(input.slug)
+  const slug = addressPart('the web address').safeParse(input.slug)
   if (!slug.success) return { ok: false, message: 'Please check the details.', fieldErrors: { slug: slug.error.issues[0]!.message } }
   const verdict = await check(input.document)
   if (!verdict.ok) return verdict
   return db
     .transaction(async (tx): Promise<SiteResult<{ id: number; slug: string }>> => {
       const [taken] = await tx.select({ id: journalStories.id }).from(journalStories).where(eq(journalStories.slug, slug.data))
-      if (taken) return { ok: false, message: 'Please check the details.', fieldErrors: { slug: `There is already a story at /journal/${slug.data}. Choose another address.` } }
+      if (taken) return { ok: false, message: 'Please check the details.', fieldErrors: { slug: `The web address /journal/${slug.data} is already in use. Please choose another.` } }
       const [row] = await tx
         .insert(journalStories)
         .values({ slug: slug.data, published: null, draft: verdict.value, status: 'draft', version: 1, storyDate: verdict.value.date, createdBy: actor.id, updatedBy: actor.id })
         .returning({ id: journalStories.id })
       await addRevision(tx, { kind: 'story', ref: String(row!.id), version: 1, snapshot: verdict.value, state: 'draft', staffId: actor.id })
       await recordAction(tx, actor, 'story.created', 'story', slug.data, { id: row!.id })
-      return { ok: true, id: row!.id, slug: slug.data, version: 1, notes: verdict.notes, message: `The story is added as a draft. Publish it to put it on the journal.` }
+      return { ok: true, id: row!.id, slug: slug.data, version: 1, notes: verdict.notes, message: `Story added as a draft. Publish it to show it in the journal.` }
     })
     .catch((error: unknown) => {
       if ((error as { code?: string })?.code === '23505' || (error as { cause?: { code?: string } })?.cause?.code === '23505') {
-        return { ok: false as const, message: 'Please check the details.', fieldErrors: { slug: `There is already a story at /journal/${slug.data}. Choose another address.` } }
+        return { ok: false as const, message: 'Please check the details.', fieldErrors: { slug: `The web address /journal/${slug.data} is already in use. Please choose another.` } }
       }
       throw error
     })
@@ -156,7 +156,7 @@ export async function saveStory(actor: Actor, id: number, input: unknown, versio
       .where(eq(journalStories.id, id))
     await addRevision(tx, { kind: 'story', ref: String(id), version: next, snapshot: verdict.value, state: publish ? 'published' : 'draft', staffId: actor.id })
     await recordAction(tx, actor, publish ? 'story.published' : 'story.draft_saved', 'story', row.slug, { id, version: next, changed: changedPaths(row.draft ?? row.published, verdict.value) })
-    return { ok: true, version: next, notes: verdict.notes, message: publish ? 'The story is saved and on the journal now.' : 'Draft saved. The journal is unchanged until you publish.' }
+    return { ok: true, version: next, notes: verdict.notes, message: publish ? 'Story published.' : 'Story draft saved. Publish it to update the journal.' }
   })
   if (result.ok && publish) expire(slug, opened)
   return result
@@ -169,7 +169,7 @@ export async function publishStory(actor: Actor, id: number, version: number): P
   const [current] = await db.select({ draft: journalStories.draft, published: journalStories.published }).from(journalStories).where(eq(journalStories.id, id))
   if (!current) return refused(NOT_FOUND)
   const verdict = await check(current.draft ?? current.published)
-  if (!verdict.ok) return { ...verdict, message: 'The story needs changes before it can be published. Nothing has been published.' }
+  if (!verdict.ok) return { ...verdict, message: 'The story could not be published. Please correct the highlighted fields.' }
   let slug = ''
   let opened = false
   const result = await db.transaction(async (tx): Promise<SiteResult> => {
@@ -178,7 +178,7 @@ export async function publishStory(actor: Actor, id: number, version: number): P
     slug = row.slug
     const conflict = await conflictFor(tx, row, version)
     if (conflict) return conflict
-    if (row.draft == null && row.status === 'published') return refused('There is no draft to publish: what you see is already on the journal.')
+    if (row.draft == null && row.status === 'published') return refused('There are no unpublished changes to publish.')
     opened = row.status !== 'published'
     const next = row.version + 1
     const now = new Date()
@@ -188,7 +188,7 @@ export async function publishStory(actor: Actor, id: number, version: number): P
       .where(eq(journalStories.id, id))
     await addRevision(tx, { kind: 'story', ref: String(id), version: next, snapshot: verdict.value, state: 'published', staffId: actor.id })
     await recordAction(tx, actor, 'story.published', 'story', row.slug, { id, version: next, changed: changedPaths(row.published, verdict.value) })
-    return { ok: true, version: next, notes: verdict.notes, message: 'The story is published. It is on the journal now.' }
+    return { ok: true, version: next, notes: verdict.notes, message: 'Story published.' }
   })
   if (result.ok) expire(slug, opened)
   return result
@@ -202,19 +202,19 @@ export async function discardStoryDraft(actor: Actor, id: number, version: numbe
     if (!row) return refused(GONE_MESSAGE)
     const conflict = await conflictFor(tx, row, version)
     if (conflict) return conflict
-    if (row.draft == null) return refused('There is no draft to discard.')
-    if (row.published == null) return refused('This story has never been published, so its draft is all there is. Remove the story instead.')
+    if (row.draft == null) return refused('There are no unpublished changes to discard.')
+    if (row.published == null) return refused('This story has never been published, so its draft cannot be discarded. Remove the story instead.')
     const next = row.version + 1
     await tx.update(journalStories).set({ draft: null, version: next, updatedAt: new Date(), updatedBy: actor.id }).where(eq(journalStories.id, id))
     await recordAction(tx, actor, 'story.draft_discarded', 'story', row.slug, { id, version: next })
-    return { ok: true, version: next, message: 'Draft discarded. The journal is unchanged; the draft is kept in the history.' }
+    return { ok: true, version: next, message: 'Story changes discarded. The journal has not changed, and the draft remains in the version history.' }
   })
 }
 
 async function closingProblem(row: { id: number; slug: string }, what: 'unpublished' | 'removed'): Promise<string | null> {
   const [linked, chosen] = await Promise.all([whereLinked(`/journal/${row.slug}`, { kind: 'story', ref: String(row.id) }), whereStoryChosen(row.slug, row.id)])
   const places = [...linked, ...chosen]
-  if (places.length) return `This story cannot be ${what} while ${placesSentence(places)} ${places.length === 1 ? 'links to it or offers it' : 'link to it or offer it'}. Change those first.`
+  if (places.length) return `This story cannot be ${what} while ${placesSentence(places)} ${places.length === 1 ? 'links to it or features it' : 'link to it or feature it'}. Update those first.`
   return null
 }
 
@@ -224,7 +224,7 @@ export async function unpublishStory(actor: Actor, id: number, version: number):
   if (no) return refused(no)
   const [current] = await db.select().from(journalStories).where(eq(journalStories.id, id))
   if (!current) return refused(NOT_FOUND)
-  if (current.status !== 'published') return refused('This story is not on the journal.')
+  if (current.status !== 'published') return refused('This story is not published.')
   const problem = await closingProblem(current, 'unpublished')
   if (problem) return refused(problem)
   const result = await db.transaction(async (tx): Promise<SiteResult> => {
@@ -235,7 +235,7 @@ export async function unpublishStory(actor: Actor, id: number, version: number):
     const next = row.version + 1
     await tx.update(journalStories).set({ status: 'draft', draft: row.draft ?? row.published, version: next, updatedAt: new Date(), updatedBy: actor.id }).where(eq(journalStories.id, id))
     await recordAction(tx, actor, 'story.unpublished', 'story', row.slug, { id, version: next })
-    return { ok: true, version: next, message: 'The story is off the journal. Its words are kept as a draft.' }
+    return { ok: true, version: next, message: 'Story unpublished. Its content is kept as a draft.' }
   })
   if (result.ok) expire(current.slug, true)
   return result
@@ -256,7 +256,7 @@ export async function removeStory(actor: Actor, id: number, version: number): Pr
     if (conflict) return conflict
     await tx.delete(journalStories).where(eq(journalStories.id, id))
     await recordAction(tx, actor, 'story.removed', 'story', row.slug, { id, title: readableTitle(row.draft ?? row.published, await currentFacts()) })
-    return { ok: true, version: row.version, message: 'The story is removed.' }
+    return { ok: true, version: row.version, message: 'Story removed.' }
   })
   if (result.ok) expire(current.slug, true)
   return result
@@ -267,9 +267,9 @@ export async function restoreStory(actor: Actor, id: number, revisionId: number,
   const no = denied(actor)
   if (no) return refused(no)
   const revision = await revisionById('story', String(id), revisionId)
-  if (!revision) return refused('We could not find that version. Please reload the page.')
+  if (!revision) return refused('This version could not be found. Please reload the page.')
   const verdict = await check(revision.snapshot)
-  if (!verdict.ok) return { ...verdict, message: 'That version cannot be restored as it is: it no longer passes the checks (for example a product it shows is no longer in the shop).' }
+  if (!verdict.ok) return { ...verdict, message: 'This version cannot be restored because it no longer passes the checks. For example, a product it shows may no longer be in the shop.' }
   return db.transaction(async (tx): Promise<SiteResult> => {
     const row = await lockStory(tx, id)
     if (!row) return refused(GONE_MESSAGE)
@@ -279,6 +279,6 @@ export async function restoreStory(actor: Actor, id: number, revisionId: number,
     await tx.update(journalStories).set({ draft: verdict.value, version: next, updatedAt: new Date(), updatedBy: actor.id }).where(eq(journalStories.id, id))
     await addRevision(tx, { kind: 'story', ref: String(id), version: next, snapshot: verdict.value, state: 'draft', staffId: actor.id, note: restoredNote(revision) })
     await recordAction(tx, actor, 'story.restored', 'story', row.slug, { id, version: next, from: revision.version })
-    return { ok: true, version: next, notes: verdict.notes, message: `Version ${revision.version} restored as the draft. Publish it to put it on the journal.` }
+    return { ok: true, version: next, notes: verdict.notes, message: `Version ${revision.version} restored as a draft. Publish it to update the journal.` }
   })
 }

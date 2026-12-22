@@ -30,7 +30,7 @@ async function run(permission: Permission, form: FormData, step: Step, options: 
     result = await step(access.staff, form)
   } catch (error) {
     console.error('[admin/returns] a step failed', error)
-    return { ok: false, message: 'That did not go through. Nothing was changed; please try again.' }
+    return { ok: false, message: 'Your changes could not be saved. Please try again.' }
   }
   if (result.ok) {
     if (options.stock) revalidateTag('stock', 'max')

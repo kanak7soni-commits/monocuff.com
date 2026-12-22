@@ -11,21 +11,21 @@ import { BandsEditor } from './BandsEditor'
 import { HomeEditor } from './HomeEditor'
 
 /*
- * The editors of Site, Home pages: /admin/site/home/men (the home page: the shop sells men only)
+ * The editors of Site, Home page: /admin/site/home/men (the home page: the shop sells men only)
  * and /bands. Each says what it
  * changes on the shop and links to it (SiteScreenHeader); the editor reads the document, its
  * versions, the facts, the site's addresses, the products and stories its picks name at request
  * time, inside Suspense. Everyone in the office can read them; managers and owners change them.
  */
 
-const READ_ONLY = 'You can see the home pages but not change them. Managers and owners can.'
+const READ_ONLY = 'You can view the home page. Only managers and owners can edit it.'
 
-export const HOME_TITLES: Record<Side, string> = { women: 'Second home page', men: 'Home page' }
+export const HOME_TITLES: Record<Side, string> = { women: 'Second home page', men: 'Main content' }
 
 export function HomeScreen({ side }: { side: Side }) {
   return (
     <>
-      <SiteScreenHeader section="site-home" title={HOME_TITLES[side]} trail={[{ label: 'Home pages', href: '/admin/site/home' }, { label: HOME_TITLES[side] }]} shopHref="/" />
+      <SiteScreenHeader section="site-home" title={HOME_TITLES[side]} trail={[{ label: 'Home page', href: '/admin/site/home' }, { label: HOME_TITLES[side] }]} shopHref="/" />
       <Suspense fallback={<Skeleton lines={14} />}>
         <SideEditor side={side} />
       </Suspense>
@@ -62,7 +62,7 @@ async function SideEditor({ side }: { side: Side }) {
 export function BandsScreen() {
   return (
     <>
-      <SiteScreenHeader section="site-home" title="Our services" trail={[{ label: 'Home pages', href: '/admin/site/home' }, { label: 'Our services' }]} shopHref="/#home-services" />
+      <SiteScreenHeader section="site-home" title="Why choose us and services" trail={[{ label: 'Home page', href: '/admin/site/home' }, { label: 'Why choose us and services' }]} shopHref="/#home-services" />
       <Suspense fallback={<Skeleton lines={14} />}>
         <Bands />
       </Suspense>

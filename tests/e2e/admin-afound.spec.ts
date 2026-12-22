@@ -22,7 +22,7 @@ const GROUPS = {
   Shop: ['Overview', 'Orders', 'Returns', 'Customers', 'Newsletter', 'Messages'],
   // The shop sells men's shirts only: there is no Women and Men screen.
   Catalogue: ['Products', 'Stock', 'Categories', 'Fabrics', 'Size guide'],
-  Site: ['Home pages', 'Collections', 'Pages', 'Journal', 'Menus and footer', 'Announcement', 'Photographs'],
+  Site: ['Home page', 'Collections', 'Pages', 'Journal', 'Menus and footer', 'Announcement', 'Photographs'],
   Settings: ['Store details', 'Contact and legal', 'Policies', 'Delivery', 'Appearance', 'Staff'],
 } as const
 /** What each role does not see: staff accounts are the owner's, the newsletter the owner's and managers'. */
@@ -87,7 +87,7 @@ test.describe('signing in to the office', () => {
     await page.goto('/admin/sign-in')
     await fillSignIn(page, STAFF.manager.email, 'not-the-password')
     const password = page.getByLabel('Password', { exact: true })
-    await expect(page.getByRole('main').getByRole('alert')).toHaveText('The email or password is not right.')
+    await expect(page.getByRole('main').getByRole('alert')).toHaveText('Incorrect email address or password.')
     await expect(password).toBeFocused()
     await expect(password).toHaveAttribute('aria-invalid', 'true')
     await expect(password).toHaveAttribute('aria-describedby', /error/)
@@ -96,7 +96,7 @@ test.describe('signing in to the office', () => {
 
     // An address that is not a staff account gets the same words.
     await fillSignIn(page, 'someone@example.in', PASSWORD)
-    await expect(page.getByRole('main').getByRole('alert')).toHaveText('The email or password is not right.')
+    await expect(page.getByRole('main').getByRole('alert')).toHaveText('Incorrect email address or password.')
   })
 
   test('an empty form is explained beside each field', async ({ page }) => {
@@ -157,7 +157,7 @@ test.describe('signing in to the office', () => {
     await page.goto('/admin/orders')
     await fillSignIn(page, email, 'kq7m-x3pt-9wnc-h2fd')
     await expect(page).toHaveURL('/admin/password?next=%2Fadmin%2Forders')
-    await expect(page.getByRole('heading', { level: 1, name: 'Choose your password' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: 'Set a new password' })).toBeVisible()
     await expect(office(page)).toHaveCount(0)
     // Every other page sends them back here until they have.
     await page.goto('/admin/stock')
@@ -172,7 +172,7 @@ test.describe('signing in to the office', () => {
     await page.getByLabel('Temporary password').fill('kq7m-x3pt-9wnc-h2fd')
     await page.getByLabel('New password').fill('a quiet morning in the cutting room')
     await page.getByRole('button', { name: 'Save new password' }).click()
-    await expect(page.getByRole('main').getByRole('status')).toContainText('Your new password is saved.')
+    await expect(page.getByRole('main').getByRole('status')).toContainText('Password changed.')
     await page.getByRole('link', { name: 'Continue to the office' }).click()
     await expect(page).toHaveURL('/admin/stock')
     await expect(page.getByRole('heading', { level: 1, name: 'Stock' })).toBeVisible()
@@ -217,9 +217,9 @@ test.describe('the office for each role', () => {
     await signIn(page, 'manager')
     await page.goto('/admin/staff')
     await expect(page).toHaveURL('/admin/no-access?section=staff')
-    await expect(page.getByRole('heading', { level: 1, name: 'Not available to your role' })).toBeVisible()
-    await expect(page.getByText('Staff is not part of the manager role. If you need it for your work, ask an owner.')).toBeVisible()
-    await page.getByRole('link', { name: 'Go to the overview' }).click()
+    await expect(page.getByRole('heading', { level: 1, name: 'Access restricted' })).toBeVisible()
+    await expect(page.getByText('Staff is not included in the manager role. Contact an owner to request access.')).toBeVisible()
+    await page.getByRole('link', { name: 'Go to overview' }).click()
     await expect(page).toHaveURL('/admin')
   })
 
@@ -237,7 +237,7 @@ test.describe('the office for each role', () => {
     await signIn(page, 'assistant')
     await page.goto('/admin/products/new')
     await expect(page).toHaveURL('/admin/no-access')
-    await expect(page.getByText('That page is not part of the assistant role. If you need it for your work, ask an owner.')).toBeVisible()
+    await expect(page.getByText('This page is not included in the assistant role. Contact an owner to request access.')).toBeVisible()
   })
 
   test('an address the office does not have gets the office’s own page, with a 404', async ({ page }) => {
@@ -246,25 +246,25 @@ test.describe('the office for each role', () => {
     for (const path of ['/admin/ordrs', '/admin/stock/12/oops', '/admin/sides']) {
       const response = await page.goto(path)
       expect(response!.status(), path).toBe(404)
-      await expect(page.getByRole('heading', { level: 1, name: 'We can’t find that' })).toBeVisible()
+      await expect(page.getByRole('heading', { level: 1, name: 'Page not found' })).toBeVisible()
       // Inside the office, not the shop: the navigation of the role (on phones, its groups), and no Bag.
       await expect(office(page).getByRole('link', { name: isPhone(page) ? 'Shop' : 'Orders', exact: true })).toBeVisible()
       await expect(page.getByRole('link', { name: /^Bag/ })).toHaveCount(0)
       await expect(page).toHaveTitle('Stitchford office')
     }
-    await page.getByRole('link', { name: 'Go to the overview' }).click()
+    await page.getByRole('link', { name: 'Go to overview' }).click()
     await expect(page).toHaveURL('/admin')
   })
 
-  test('Change password and View the shop can be reached at every width', async ({ page }) => {
+  test('Change password and View shop can be reached at every width', async ({ page }) => {
     await signIn(page, 'assistant', '/admin/orders')
-    await expect(page.getByRole('link', { name: 'View the shop (opens in a new tab)' })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'View shop (opens in a new tab)' })).toBeVisible()
     const change = page.getByRole('link', { name: 'Change password' })
     await expect(change).toBeVisible()
     expect((await change.boundingBox())!.height).toBeGreaterThanOrEqual(44)
     await change.click()
     await expect(page).toHaveURL('/admin/password')
-    await expect(page.getByRole('heading', { level: 1, name: 'Change your password' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: 'Change password' })).toBeVisible()
   })
 
   test('a password typed on the password page is cleared once the page is left', async ({ page }) => {
@@ -335,7 +335,7 @@ test.describe('the office’s shared components', () => {
     }
 
     await dialog.getByRole('button', { name: 'Cancel order SF-0421' }).click()
-    await expect(dialog.getByText('Say why the order is cancelled.')).toBeVisible()
+    await expect(dialog.getByText('Enter a reason for cancelling the order.')).toBeVisible()
     await expect(dialog.getByLabel('Note for the order')).toBeFocused()
     await expect(dialog.getByLabel('Note for the order')).toHaveAttribute('aria-invalid', 'true')
 
@@ -345,7 +345,7 @@ test.describe('the office’s shared components', () => {
 
     // Opened again, it starts afresh; confirmed, it closes and says what was done.
     await trigger.click()
-    await expect(dialog.getByText('Say why the order is cancelled.')).toHaveCount(0)
+    await expect(dialog.getByText('Enter a reason for cancelling the order.')).toHaveCount(0)
     await dialog.getByLabel('Note for the order').fill('The customer called to cancel.')
     await dialog.getByRole('button', { name: 'Cancel order SF-0421' }).click()
     await expect(dialog).toBeHidden()

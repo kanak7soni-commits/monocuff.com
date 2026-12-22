@@ -25,9 +25,9 @@ export interface VersionHistoryProps {
      */
     onRestored?: (result: Extract<AdminResult, { ok: true }> & { value?: unknown; version?: number }) => void
   }
-  /** What restoring does here, in a sentence: "It goes on the shop at once." or "It becomes the draft, to check and publish." */
+  /** What restoring does here, in a sentence: "The restored version is published immediately." or "The restored version is saved as a draft." */
   outcome: string
-  /** The heading ("Versions"). */
+  /** The heading ("Version history"). */
   title?: string
   /** How many are shown before "Show all versions" (10). */
   initial?: number
@@ -38,7 +38,7 @@ export interface VersionHistoryProps {
  * draft, when and by whom. Restore brings an older one back as a new version, after asking (nothing
  * is lost: the version it replaces stays in the list). Long histories show the latest ten first.
  */
-export function VersionHistory({ versions, restore, outcome, title = 'Versions', initial = 10 }: VersionHistoryProps) {
+export function VersionHistory({ versions, restore, outcome, title = 'Version history', initial = 10 }: VersionHistoryProps) {
   const [all, setAll] = useState(false)
   // Made for this list: the office keeps the editor it left mounted but hidden, so a fixed id would be on the page twice.
   const titleId = useId()
@@ -48,7 +48,7 @@ export function VersionHistory({ versions, restore, outcome, title = 'Versions',
       <h2 id={titleId} className={styles.title}>
         {title}
       </h2>
-      <p className={styles.intro}>Every saved version is kept. {restore ? `Restoring one keeps the version it replaces too. ${outcome}` : null}</p>
+      <p className={styles.intro}>Every saved version is kept. {restore ? `You can restore any of them. ${outcome}` : null}</p>
       {versions.length === 0 ? <p className={styles.intro}>No versions saved yet.</p> : null}
       <ol className={styles.list}>
         {shown.map((row) => (
@@ -58,7 +58,7 @@ export function VersionHistory({ versions, restore, outcome, title = 'Versions',
                 Version <span className="num">{row.version}</span>
               </span>
               <span className={styles.label}>{row.label}</span>
-              {row.current ? <span className={styles.current}>Open now</span> : null}
+              {row.current ? <span className={styles.current}>Current version</span> : null}
             </div>
             <p className={styles.meta}>
               {row.when}, {row.by}
@@ -69,7 +69,7 @@ export function VersionHistory({ versions, restore, outcome, title = 'Versions',
                   title={`Restore version ${row.version}?`}
                   confirmLabel={`Restore version ${row.version}`}
                   pendingLabel="Restoring"
-                  cancelLabel="Keep what is there"
+                  cancelLabel="Cancel"
                   trigger={{ label: 'Restore', variant: 'text', hiddenText: ` version ${row.version}` }}
                   hidden={{ ...restore.hidden, revision: String(row.id) }}
                   action={restore.action}
@@ -79,7 +79,7 @@ export function VersionHistory({ versions, restore, outcome, title = 'Versions',
                   }}
                 >
                   <p>
-                    {row.sentence}, comes back as a new version. {outcome} What is there now stays in the list.
+                    {row.sentence}, will be restored as a new version. {outcome} The current version stays in the history.
                   </p>
                 </ConfirmDialog>
               </div>
@@ -89,7 +89,7 @@ export function VersionHistory({ versions, restore, outcome, title = 'Versions',
       </ol>
       {versions.length > initial ? (
         <Button type="button" variant="text" onClick={() => setAll((v) => !v)} aria-expanded={all}>
-          {all ? 'Show the latest versions only' : `Show all ${versions.length} versions`}
+          {all ? 'Show latest versions only' : `Show all ${versions.length} versions`}
         </Button>
       ) : null}
     </section>

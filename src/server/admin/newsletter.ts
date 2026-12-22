@@ -84,7 +84,7 @@ export async function removeSubscriber(actor: { id: string; role: 'owner' | 'man
   const address = email.trim().toLowerCase()
   return db.transaction(async (tx) => {
     const [row] = await tx.delete(newsletterSubscribers).where(eq(newsletterSubscribers.email, address)).returning()
-    if (!row) return refused('That address is no longer on the list. Someone may have removed it already.')
+    if (!row) return refused('This address is no longer on the list. It may already have been removed.')
     await recordAction(tx, actor, 'subscriber.removed', 'subscriber', maskedEmail(row.email), { source: row.source, signedUp: row.consentAt.toISOString(), left: row.unsubscribedAt?.toISOString() ?? null })
     return { ok: true, message: `${row.email} removed from the newsletter list.` }
   })

@@ -104,9 +104,9 @@ async function ReturnOffice({ params }: { params: Params }) {
         <div className={styles.main}>
           <AdminSection title="Items" description={countLabel(detail.lines.reduce((t, l) => t + l.quantity, 0), 'item')}>
             {exchanges.length && (ret.status === 'requested' || ret.status === 'pickup_scheduled') ? (
-              <Notice tone="info" title="At pickup.">
-                The courier hands over {exchanges.map((l) => `size ${l.exchangeSize}`).join(' and ')} at the same visit. It leaves stock when you mark the return
-                picked up.
+              <Notice tone="info" title="Exchange at pickup.">
+                The courier delivers {exchanges.map((l) => `size ${l.exchangeSize}`).join(' and ')} when collecting the return. Stock is deducted when you mark the
+                return as picked up.
               </Notice>
             ) : null}
             <DataTable<ReturnLineView>
@@ -144,13 +144,13 @@ async function ReturnOffice({ params }: { params: Params }) {
                 },
                 {
                   key: 'for',
-                  header: 'For',
+                  header: 'Outcome',
                   cell: (l) =>
                     l.exchangeSize ? (
                       <span className={styles.itemText}>
                         <span>Exchange for size {l.exchangeSize}</span>
                         {l.exchangeStock !== null && (ret.status === 'requested' || ret.status === 'pickup_scheduled') ? (
-                          <span className={styles.muted}>{l.exchangeStock > 0 ? `${l.exchangeStock} in stock` : 'Sold out'}</span>
+                          <span className={styles.muted}>{l.exchangeStock > 0 ? `${l.exchangeStock} in stock` : 'Out of stock'}</span>
                         ) : null}
                       </span>
                     ) : (
@@ -166,7 +166,7 @@ async function ReturnOffice({ params }: { params: Params }) {
                   cell: (l) =>
                     l.received ? (
                       <span className={styles.itemText}>
-                        <span>{l.received.restocked ? 'Back in stock' : 'Not restocked'}</span>
+                        <span>{l.received.restocked ? 'Returned to stock' : 'Not returned to stock'}</span>
                         {l.received.note ? <span className={styles.muted}>{l.received.note}</span> : null}
                       </span>
                     ) : (
@@ -180,20 +180,20 @@ async function ReturnOffice({ params }: { params: Params }) {
           {ret.refundAmount > 0 || detail.refunds.length ? (
             <AdminSection title="Refund">
               {feesToo ? (
-                <Notice tone="info" title="Refund the fees as well.">
-                  Returned as {feesToo.reasons.map((r) => `“${r}”`).join(' and ')}. Once you have checked the item, refund {feesToo.words} with Issue refund
+                <Notice tone="info" title="Refund the fees separately.">
+                  Return reason: {feesToo.reasons.map((r) => `“${r}”`).join(' and ')}. After checking the item, refund {feesToo.words} with Issue refund
                   on order{' '}
                   <Link href={`/admin/orders/${order.number}`}>
                     <span className="num">{order.number}</span>
                   </Link>
-                  : the return&rsquo;s own refund covers only the items.
+                  . The refund for this return covers the items only.
                 </Notice>
               ) : null}
               <KeyValue
                 items={[
-                  { label: 'To refund', value: ret.refundAmount ? <Amount value={ret.refundAmount} /> : 'Nothing: every item is exchanged' },
+                  { label: 'Refund amount', value: ret.refundAmount ? <Amount value={ret.refundAmount} /> : 'None, exchange only' },
                   {
-                    label: 'Goes to',
+                    label: 'Refund to',
                     value: ret.refundAmount ? capitalise(order.refundsTo) : null,
                   },
                   { label: 'Expected by', value: ret.refundExpectedBy ? pickupDay(ret.refundExpectedBy) : null, hint: ret.status === 'refunded' ? undefined : `Within ${refundWindow(refundSpeed('original', order.paymentMethod), promises)} of the refund` },
@@ -217,7 +217,7 @@ async function ReturnOffice({ params }: { params: Params }) {
             </AdminSection>
           ) : null}
 
-          <AdminSection title="History" description="Every change made in the office, newest first.">
+          <AdminSection title="History" description="Changes made by staff, newest first.">
             <Timeline
               entries={detail.history.map((entry) => ({
                 id: entry.id,
@@ -256,7 +256,7 @@ async function ReturnOffice({ params }: { params: Params }) {
                   ),
                 },
               ]}
-              empty="Not booked"
+              empty="Not scheduled"
             />
           </AdminSection>
           <AdminSection title="Order">
@@ -295,19 +295,19 @@ function ReturnActions({ detail, role }: { detail: ReturnDetail; role: StaffRole
     <>
       {step === 'pick_up' ? (
         <ConfirmDialog
-          trigger={{ label: 'Mark picked up', variant: 'primary' }}
-          title={`Mark return ${n} picked up?`}
-          confirmLabel={`Mark return ${n} picked up`}
-          pendingLabel="Marking picked up"
+          trigger={{ label: 'Mark as picked up', variant: 'primary' }}
+          title={`Mark return ${n} as picked up?`}
+          confirmLabel={`Mark return ${n} as picked up`}
+          pendingLabel="Saving"
           hidden={{ number: n }}
           action={markPickedUpAction}
         >
           <p>
-            Only once the courier has collected it.
+            Confirm only after the courier has collected the return.
             {handOver.length
-              ? ` ${handOver.map((l) => `Size ${l.exchangeSize}`).join(' and ')}, handed over at the same visit, ${handOver.length === 1 ? 'leaves' : 'leave'} stock.`
+              ? ` ${handOver.map((l) => `Size ${l.exchangeSize}`).join(' and ')}, delivered at pickup, ${handOver.length === 1 ? 'is' : 'are'} deducted from stock.`
               : ''}{' '}
-            The customer is told by email and SMS.
+            The customer is notified by email and SMS.
           </p>
         </ConfirmDialog>
       ) : null}
@@ -328,10 +328,10 @@ function ReturnActions({ detail, role }: { detail: ReturnDetail; role: StaffRole
         can(role, 'refunds.issue') ? (
           waiting ? (
             <ConfirmDialog
-              trigger={{ label: `Pay ${formatINR(waiting.amount)} back`, variant: 'primary' }}
-              title={`Pay ${formatINR(waiting.amount)} back?`}
-              confirmLabel={`Pay ${formatINR(waiting.amount)} back`}
-              pendingLabel="Paying the refund"
+              trigger={{ label: `Pay refund of ${formatINR(waiting.amount)}`, variant: 'primary' }}
+              title="Pay this refund?"
+              confirmLabel={`Pay refund of ${formatINR(waiting.amount)}`}
+              pendingLabel="Paying refund"
               hidden={{ refundId: waiting.id }}
               action={payRefundAction}
               fields={[
@@ -339,52 +339,52 @@ function ReturnActions({ detail, role }: { detail: ReturnDetail; role: StaffRole
                   name: 'reference',
                   label: 'Refund reference',
                   optional: true,
-                  hint: 'Only if you have already made this refund in the payment provider’s dashboard. It is then recorded as paid, and the provider is not asked again.',
+                  hint: 'Enter only if you have already made this refund in the payment provider’s dashboard. It will be recorded as paid.',
                   autoComplete: 'off',
                   maxLength: 64,
                 },
               ]}
             >
               <p>
-                This refund was recorded {inSentence(formatStamp(waiting.createdAt, new Date()))}, but the payment provider did not answer. The money goes back to{' '}
-                {order.refundsTo} through the payment provider; the return is then marked refunded and the customer told how much and when to expect it.
+                This refund was recorded {inSentence(formatStamp(waiting.createdAt, new Date()))}, but the payment provider did not respond. The refund will be paid to{' '}
+                {order.refundsTo} through the payment provider. The return is then marked as refunded, and the customer is notified of the amount and when to expect it.
               </p>
             </ConfirmDialog>
           ) : (
             <RefundDialog
-              title="Refund the return"
+              title="Refund return"
               confirmLabel={`Refund return ${n}`}
               trigger={{ label: `Refund ${formatINR(Math.min(ret.refundAmount, money.refundable))}`, variant: 'primary' }}
               hidden={{ number: n }}
               action={refundReturnAction}
               amount={Math.min(ret.refundAmount, money.refundable)}
               max={Math.min(ret.refundAmount, money.refundable)}
-              maxNote="The value of the items sent back for a refund. The delivery and cash on delivery fees are not part of it: when an item was faulty or not what was ordered, refund them as well with Issue refund on the order. Refund less if something came back damaged, and say why in the note."
+              maxNote="This is the value of the items returned for a refund, excluding delivery and cash on delivery fees. If an item was faulty or incorrect, also refund the fees with Issue refund on the order. If an item was returned damaged, refund less and give the reason in the note."
               paidBy={order.paymentMethod}
               original={`${capitalise(order.refundsTo)}, through the payment provider`}
-              intro="The money is sent at once. The return is marked refunded and the customer is told how much, where it goes and when to expect it."
+              intro="The refund is processed immediately. The return is marked as refunded, and the customer is notified of the amount, where it will be paid and when to expect it."
             />
           )
         ) : (
-          <p className={styles.muted}>A manager or owner refunds it.</p>
+          <p className={styles.muted}>A manager or owner can issue this refund.</p>
         )
       ) : null}
-      {step === 'exchange' ? <ActionButton label="Mark exchanged" pendingLabel="Marking exchanged" action={markExchangedAction} hidden={{ number: n }} /> : null}
+      {step === 'exchange' ? <ActionButton label="Mark as exchanged" pendingLabel="Marking as exchanged" action={markExchangedAction} hidden={{ number: n }} /> : null}
       {can(role, 'returns.cancel') && canCancelReturn(ret.status) ? (
         <ConfirmDialog
           trigger={{ label: 'Cancel return', variant: 'secondary' }}
           title={`Cancel return ${n}?`}
           confirmLabel={`Cancel return ${n}`}
-          pendingLabel="Cancelling the return"
-          cancelLabel="Keep the return"
+          pendingLabel="Cancelling return"
+          cancelLabel="Keep return"
           hidden={{ number: n }}
           action={cancelReturnAction}
           fields={[
             { name: 'reason', label: 'Reason', kind: 'select', options: RETURN_CANCEL_REASONS },
-            { name: 'note', label: 'Note', kind: 'textarea', optional: true, hint: 'Seen by staff only.', maxLength: 500 },
+            { name: 'note', label: 'Note', kind: 'textarea', optional: true, hint: 'Visible to staff only.', maxLength: 500 },
           ]}
         >
-          <p>The pickup is called off and the customer is told the courier will not call. They can return the items again within the return window.</p>
+          <p>The pickup is cancelled and the customer is notified. They can return the items again within the return window.</p>
         </ConfirmDialog>
       ) : null}
     </>

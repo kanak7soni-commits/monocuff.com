@@ -35,7 +35,7 @@ const pointLabel = (item: ListItem, index: number) => plainText(item.text).slice
 /**
  * The form for one section, by its kind: its words with Add link and the facts menu, a table's
  * columns and rows, photographs through PhotoPicker with their place on the page, a product through
- * ProductPicker, the size chart; then "When the shop sells one side". Every field is named by its
+ * ProductPicker, the size chart; then "Visibility". Every field is named by its
  * path, so a problem the server returns sits beside it and receives focus.
  */
 export function SectionForm({ block, index, blocks, update, errors, id, anchorFollows, onAnchorTyped }: SectionFormProps) {
@@ -62,8 +62,8 @@ export function SectionForm({ block, index, blocks, update, errors, id, anchorFo
           <WordsField
             id={`${id}-text`}
             name={`${path}.text`}
-            label={block.type === 'p' ? 'Words' : 'The note'}
-            hint={block.type === 'note' ? 'A short notice, set apart from the words around it.' : undefined}
+            label={block.type === 'p' ? 'Text' : 'Note'}
+            hint={block.type === 'note' ? 'A short notice, set apart from the text around it.' : undefined}
             value={block.text}
             onChange={(text) => update({ ...block, text })}
             error={err('text')}
@@ -86,7 +86,7 @@ export function SectionForm({ block, index, blocks, update, errors, id, anchorFo
             id={`${id}-text`}
             name={`${path}.text`}
             label="Heading"
-            hint={block.type === 'h2' ? 'Listed under On this page when the page has three headings or more.' : undefined}
+            hint={block.type === 'h2' ? 'Listed under On this page when the page has at least three headings.' : undefined}
             value={block.text}
             onChange={(text) => update({ ...block, text, ...(anchorFollows ? { id: text.trim() ? anchorFor(text, taken) : '' } : {}) } as Block)}
             error={err('text')}
@@ -95,12 +95,12 @@ export function SectionForm({ block, index, blocks, update, errors, id, anchorFo
           />
           <Field
             id={`${id}-anchor`}
-            label="Heading’s address"
+            label="Heading link"
             optional={block.type === 'h3'}
             hint={
               anchorFollows
-                ? `Worked out from the heading. A link can go straight to it: ${shopPath}.`
-                : `A link can go straight to this heading: ${shopPath}. Links may use it already, so change it only if you must. Lower-case letters, numbers and hyphens.`
+                ? `Created from the heading. Links directly to it: ${shopPath}.`
+                : `Links directly to this heading: ${shopPath}. Changing it breaks existing links. Lower-case letters, numbers and hyphens.`
             }
             error={err('id')}
           >
@@ -131,8 +131,8 @@ export function SectionForm({ block, index, blocks, update, errors, id, anchorFo
           <WordsField
             id={`${id}-text`}
             name={`${path}.text`}
-            label="The quotation"
-            hint="Each sentence is set on a line of its own."
+            label="Quotation"
+            hint="Each sentence starts on a new line."
             value={block.text}
             onChange={(text) => update({ ...block, text })}
             error={err('text')}
@@ -144,7 +144,7 @@ export function SectionForm({ block, index, blocks, update, errors, id, anchorFo
           <WordsField
             id={`${id}-cite`}
             name={`${path}.cite`}
-            label="Who said it"
+            label="Attribution"
             hint="Name and role, for example Meera Iyer, who writes our guides."
             value={block.cite ?? ''}
             onChange={(cite) => update({ ...block, cite: cite || undefined })}
@@ -162,8 +162,8 @@ export function SectionForm({ block, index, blocks, update, errors, id, anchorFo
         <>
           <Checkbox
             id={`${id}-ordered`}
-            label="Numbered"
-            hint="For steps in order; bullets otherwise."
+            label="Numbered list"
+            hint="Use for steps. Otherwise the list has bullets."
             checked={Boolean(block.ordered)}
             disabled={tools.readOnly}
             onChange={(e) => update({ ...block, ordered: e.target.checked || undefined })}
@@ -174,7 +174,7 @@ export function SectionForm({ block, index, blocks, update, errors, id, anchorFo
             onChange={(next) => update({ ...block, items: next.map(storedListItem) })}
             itemLabel={pointLabel}
             newItem={tools.readOnly ? undefined : () => ({ text: '' })}
-            addLabel="Add a point"
+            addLabel="Add point"
             min={1}
             max={30}
             movable={!tools.readOnly}
@@ -227,7 +227,7 @@ export function SectionForm({ block, index, blocks, update, errors, id, anchorFo
             id={`${id}-caption`}
             name={`${path}.caption`}
             label="Caption"
-            hint="Says what the table shows, for example Delivery times in working days. Read out before the table."
+            hint="What the table shows, for example Delivery times in working days. Read by screen readers before the table."
             value={block.caption}
             onChange={(caption) => update({ ...block, caption })}
             error={err('caption')}
@@ -236,12 +236,12 @@ export function SectionForm({ block, index, blocks, update, errors, id, anchorFo
           <TableColumns block={block} update={update} id={id} path={path} errors={errors} />
           <RepeatList<TableRow>
             legend="Rows"
-            hint="The first cell of each row is its heading."
+            hint="The first cell of each row is the row heading."
             items={block.rows.map(asTableRow)}
             onChange={(next) => update({ ...block, rows: next.map(storedTableRow) })}
             itemLabel={(row, r) => plainText(row.cells[0] ?? '').slice(0, 40) || `Row ${r + 1}`}
             newItem={tools.readOnly ? undefined : () => ({ cells: block.head.map(() => '') })}
-            addLabel="Add a row"
+            addLabel="Add row"
             min={1}
             max={80}
             movable={!tools.readOnly}
@@ -286,12 +286,12 @@ export function SectionForm({ block, index, blocks, update, errors, id, anchorFo
         <>
           <RepeatList<{ term: string; text: string }>
             legend="Terms and descriptions"
-            hint="For example Telephone, then the number and the hours."
+            hint="For example Telephone, with the number and opening hours."
             items={block.items}
             onChange={(next) => update({ ...block, items: next })}
             itemLabel={(item, i) => item.term || `Term ${i + 1}`}
             newItem={tools.readOnly ? undefined : () => ({ term: '', text: '' })}
-            addLabel="Add a term"
+            addLabel="Add term"
             min={1}
             max={20}
             movable={!tools.readOnly}
@@ -331,12 +331,12 @@ export function SectionForm({ block, index, blocks, update, errors, id, anchorFo
         <>
           <RepeatList<{ question: string; answer: string }>
             legend="Questions"
-            hint="Each opens to show its answer. Search engines can show them too."
+            hint="Customers open a question to read its answer. Search engines may also show them."
             items={block.items}
             onChange={(next) => update({ ...block, items: next })}
             itemLabel={(item, i) => item.question.slice(0, 40) || `Question ${i + 1}`}
             newItem={tools.readOnly ? undefined : () => ({ question: '', answer: '' })}
-            addLabel="Add a question"
+            addLabel="Add question"
             min={1}
             max={20}
             movable={!tools.readOnly}
@@ -375,7 +375,7 @@ export function SectionForm({ block, index, blocks, update, errors, id, anchorFo
       return (
         <>
           <FigureFields figure={block} onChange={(figure) => update({ ...block, ...figure })} id={id} path={path} errors={errors} />
-          <Field id={`${id}-layout`} label="Place on the page" hint={IMAGE_LAYOUTS.find((l) => l.value === (block.layout ?? 'wide'))?.hint}>
+          <Field id={`${id}-layout`} label="Position on the page" hint={IMAGE_LAYOUTS.find((l) => l.value === (block.layout ?? 'wide'))?.hint}>
             {(p) => (
               <Select
                 {...p}
@@ -400,12 +400,12 @@ export function SectionForm({ block, index, blocks, update, errors, id, anchorFo
         <>
           <RepeatList<Figure & { shownWhen?: Block['shownWhen'] }>
             legend="Photographs"
-            hint="Two or three, side by side, each with its own caption."
+            hint="Two or three photographs side by side, each with a caption."
             items={block.images}
             onChange={(images) => update({ ...block, images })}
             itemLabel={(figure, i) => figure.title || `Photograph ${i + 1}`}
             newItem={tools.readOnly ? undefined : () => ({ src: '', alt: '' })}
-            addLabel="Add a photograph"
+            addLabel="Add photograph"
             min={2}
             max={3}
             movable={!tools.readOnly}
@@ -436,7 +436,7 @@ export function SectionForm({ block, index, blocks, update, errors, id, anchorFo
         <>
           <ProductPicker
             legend="Product"
-            hint={story ? 'Shown beside the words, with its price and a link to it.' : 'Shown with its photograph, price and a link to it.'}
+            hint={story ? 'Shown beside the text, with its price and a link.' : 'Shown with its photograph, price and a link.'}
             value={picked}
             onChange={(products) => {
               const chosen = products[0]
@@ -455,7 +455,7 @@ export function SectionForm({ block, index, blocks, update, errors, id, anchorFo
     case 'sizeChart':
       return (
         <>
-          <Field id={`${id}-chart`} label="Size chart" hint="Drawn from Catalogue, Size guide, so it always matches the drawer on product pages.">
+          <Field id={`${id}-chart`} label="Size chart" hint="Uses the measurements in Catalogue, Size guide.">
             {(p) => (
               <Select
                 {...p}
@@ -471,7 +471,7 @@ export function SectionForm({ block, index, blocks, update, errors, id, anchorFo
               </Select>
             )}
           </Field>
-          <Field id={`${id}-unit`} label="Measurements in" hint="A chart shows one at a time; add a second chart for the other.">
+          <Field id={`${id}-unit`} label="Measurements in" hint="To show both units, add a second chart.">
             {(p) => (
               <Select {...p} name={`${path}.unit`} value={block.unit ?? 'cm'} onChange={(e) => update({ ...block, unit: e.target.value as 'cm' | 'in' })}>
                 <option value="cm">Centimetres</option>
@@ -543,7 +543,7 @@ function wordingsFor(block: Block, path: string, errors: Readonly<Record<string,
   }
 }
 
-/** A table's columns: each heading, whether it holds figures, moved or removed; Add a column. */
+/** A table's columns: each heading, whether it holds figures, moved or removed; Add column. */
 function TableColumns({
   block,
   update,
@@ -562,7 +562,7 @@ function TableColumns({
   return (
     <fieldset className={styles.columns}>
       <legend className={styles.statesLegend}>Columns</legend>
-      <p className={styles.hint}>Two to eight. Tick Figures for a column of numbers (sizes, days, measurements): they line up on the right.</p>
+      <p className={styles.hint}>Two to eight. Tick Numbers for columns such as sizes or days, to align them on the right.</p>
       {errors.head || errors.numeric ? (
         <p className={styles.error} role="alert">
           <Icon name="alert" size={16} />
@@ -582,7 +582,7 @@ function TableColumns({
               <div className={styles.columnTools}>
                 <Checkbox
                   id={`${id}-numeric-${c}`}
-                  label="Figures"
+                  label="Numbers"
                   checked={Boolean(block.numeric?.[c])}
                   disabled={tools.readOnly}
                   onChange={(e) => update({ ...block, numeric: block.head.map((_, k) => (k === c ? e.target.checked : Boolean(block.numeric?.[k]))) })}
@@ -607,7 +607,7 @@ function TableColumns({
       </ol>
       {tools.readOnly || count >= 8 ? null : (
         <Button type="button" variant="secondary" onClick={() => update(addColumn(block))} icon={<Icon name="plus" size={16} />}>
-          Add a column
+          Add column
         </Button>
       )}
     </fieldset>
@@ -645,7 +645,7 @@ function FigureFields({
         id={`${id}-title`}
         name={`${path}.title`}
         label="Title"
-        hint="Set in italic before the caption, for example The Oxford Shirt."
+        hint="Shown in italics before the caption, for example The Oxford Shirt."
         value={figure.title ?? ''}
         onChange={(title) => onChange({ title: title || undefined })}
         error={errors.title}
@@ -657,7 +657,7 @@ function FigureFields({
         id={`${id}-caption`}
         name={`${path}.caption`}
         label="Caption"
-        hint="What the photograph shows; where a model wears it, their height and size."
+        hint="What the photograph shows, with the model’s height and size if there is one."
         value={figure.caption ?? ''}
         onChange={(caption) => onChange({ caption: caption || undefined })}
         error={errors.caption}

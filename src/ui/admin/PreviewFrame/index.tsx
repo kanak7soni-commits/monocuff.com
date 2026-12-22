@@ -12,7 +12,7 @@ export interface PreviewFrameProps {
   what: string
   /** The editor to go back to ("/admin/site/pages/3"). */
   backHref: string
-  /** The page on the shop now, when it is there ("/help/delivery"). */
+  /** View published page, when it is there ("/help/delivery"). */
   shopHref?: string | null
   /**
    * Nothing is waiting to be published: what is shown is what the shop shows ("Delivery"). The band
@@ -63,16 +63,16 @@ export function PreviewBand({ what, backHref, shopHref, current = false, hidden 
       <p className={styles.mark}>Preview</p>
       <p className={styles.text}>
         {hidden
-          ? `This is ${what}, as customers will see it once its category is shown on the shop. It is hidden now.`
-          : current ? `This is ${what}. It has no draft waiting, so customers see the same on the shop.` : `This is ${what}, as customers will see it once it is published. It is not on the shop yet.`}
+          ? `You are viewing ${what}. Customers cannot see it while its category is hidden.`
+          : current ? `You are viewing ${what}, as customers see it now. There are no unpublished changes.` : `You are viewing ${what}. Customers cannot see it until it is published.`}
       </p>
       <p className={styles.links}>
         <Link href={backHref} className={styles.link}>
-          Back to the editor
+          Back to editor
         </Link>
         {shopHref ? (
           <a href={shopHref} target="_blank" rel="noopener" className={styles.link}>
-            The page on the shop now<span className="visually-hidden"> (opens in a new tab)</span>
+            View published page<span className="visually-hidden"> (opens in a new tab)</span>
           </a>
         ) : null}
       </p>

@@ -81,15 +81,15 @@ export function StockAdjust({ variantId, stock, title, waiting, inShop = true, v
   const preview =
     after == null || delta === 0
       ? reason === 'count'
-        ? `The stock is ${pieces(stock)} now.`
+        ? `Current stock: ${pieces(stock)}.`
         : null
       : after < 0
         ? stock <= 0
-          ? 'There are none in stock to take away.'
-          : `There ${stock === 1 ? 'is' : 'are'} only ${pieces(stock)} in stock.`
-        : `Stock goes from ${stock.toLocaleString('en-IN')} to ${after.toLocaleString('en-IN')}.${
+          ? 'This size is out of stock.'
+          : `Only ${pieces(stock)} in stock.`
+        : `Stock will change from ${stock.toLocaleString('en-IN')} to ${after.toLocaleString('en-IN')}.${
             after > 0 && waiting > 0
-              ? ` ${waiting === 1 ? 'The customer who asked' : `The ${waiting} customers who asked`} will be told it is back${inShop ? '' : ' once the product is published'}.`
+              ? ` ${waiting === 1 ? '1 customer' : `${waiting} customers`} will be notified${inShop ? '' : ' once the product is published'}.`
               : ''
           }`
 
@@ -97,7 +97,7 @@ export function StockAdjust({ variantId, stock, title, waiting, inShop = true, v
     <form onSubmit={form.onSubmit} noValidate className={styles.form} aria-label={`Adjust the stock of ${title}`}>
       <input type="hidden" name="variantId" value={variantId} />
       <input type="hidden" name="expected" value={stock} />
-      <Field id={`${id}-reason`} label="Why" error={form.errors.reason}>
+      <Field id={`${id}-reason`} label="Reason" error={form.errors.reason}>
         {(field) => (
           <Select {...field} name="reason" value={reason} onChange={(e) => setReason(e.currentTarget.value as AdjustReason)} disabled={form.pending}>
             {ADJUST_REASONS.map((r) => (
@@ -124,7 +124,7 @@ export function StockAdjust({ variantId, stock, title, waiting, inShop = true, v
           />
         )}
       </Field>
-      <Field id={`${id}-note`} label="Note" optional hint="The delivery note number, or what was damaged." error={form.errors.note}>
+      <Field id={`${id}-note`} label="Note" optional hint="For example a delivery note number, or what was damaged." error={form.errors.note}>
         {(field) => <TextInput {...field} name="note" maxLength={300} autoComplete="off" disabled={form.pending} />}
       </Field>
       <FormAlert form={form} />

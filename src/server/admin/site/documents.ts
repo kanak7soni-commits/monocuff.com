@@ -98,13 +98,13 @@ function invalidation(key: DocumentKey): { tags: string[]; lists: PathList[] } {
 function documentRefusal(key: DocumentKey, value: unknown): SiteFailure | null {
   if (key !== 'settings.appearance') return null
   const book = getDyeBook()
-  if (!book) return refused('The starting colours could not be read, so this palette cannot be checked. Nothing has been saved. Please try again later.')
+  if (!book) return refused('The default colours could not be loaded, so these colours cannot be checked. Your changes have not been saved. Please try again later.')
   const problems = appearanceProblems(value as AppearanceSettings, book)
   const messages = [...new Set(Object.values(problems))]
   if (!messages.length) return null
   return {
     ok: false,
-    message: messages.length === 1 ? `${messages[0]} Nothing has been saved yet.` : `${messages.length} pairs of colours are too faint to read. Nothing has been saved yet.`,
+    message: messages.length === 1 ? `${messages[0]} Your changes have not been saved.` : `${messages.length} colour pairs are too faint to read. Your changes have not been saved.`,
     fieldErrors: problems,
   }
 }
@@ -113,7 +113,7 @@ function permitted(actor: Actor, key: DocumentKey): string | null {
   const needed = DOCUMENTS[key].edit
   if (!can(actor.role, needed)) return refusalFor(needed)
   // The shop sells men only (STITCHFORD.md §3): the sides are pinned, never saved or restored here.
-  if (key === 'settings.sides') return 'The shop sells men’s shirts only, so this setting is fixed. Nothing has been saved.'
+  if (key === 'settings.sides') return 'The shop sells men’s clothing only, so this setting cannot be changed.'
   return null
 }
 
@@ -150,7 +150,7 @@ export async function saveDocument<K extends DocumentKey>(actor: Actor, key: K, 
       ok: true,
       version: next,
       notes: verdict.notes,
-      message: live ? `${definition.label}: saved and on the shop now.` : `${definition.label}: draft saved. It is not on the shop until you publish it.`,
+      message: live ? `${definition.label} ${definition.drafts ? 'published' : 'saved'}.` : `${definition.label} draft saved. Publish it to update the shop.`,
     }
   })
   if (result.ok && live) {
@@ -169,10 +169,10 @@ export async function publishDocument(actor: Actor, key: DocumentKey, version: n
     const row = await lockRow(tx, key)
     const conflict = await conflictFor(tx, row, version)
     if (conflict) return conflict
-    if (row.draft == null) return refused('There is no draft to publish: what you see is already on the shop.')
+    if (row.draft == null) return refused('There are no unpublished changes to publish.')
     // Checked again: the facts, the pages linked to and the products may have changed since the draft was saved.
     const verdict = await checkForSave(definition.schema, row.draft, { copy: definition.copy, factsAllowed: definition.facts })
-    if (!verdict.ok) return { ...verdict, message: 'The draft needs changes before it can be published. Nothing has been published.' }
+    if (!verdict.ok) return { ...verdict, message: 'The draft could not be published. Please correct the highlighted fields.' }
     const next = row.version + 1
     const now = new Date()
     await tx
@@ -181,7 +181,7 @@ export async function publishDocument(actor: Actor, key: DocumentKey, version: n
       .where(eq(siteDocuments.key, key))
     await addRevision(tx, { kind: 'document', ref: key, version: next, snapshot: verdict.value, state: 'published', staffId: actor.id })
     await recordAction(tx, actor, 'document.published', 'document', key, { version: next, changed: changedPaths(row.published, verdict.value) })
-    return { ok: true, version: next, notes: verdict.notes, message: `${definition.label}: published. It is on the shop now.` }
+    return { ok: true, version: next, notes: verdict.notes, message: `${definition.label} published.` }
   })
   if (result.ok) {
     const { tags, lists } = invalidation(key)
@@ -199,11 +199,11 @@ export async function discardDocumentDraft(actor: Actor, key: DocumentKey, versi
     const row = await lockRow(tx, key)
     const conflict = await conflictFor(tx, row, version)
     if (conflict) return conflict
-    if (row.draft == null) return refused('There is no draft to discard.')
+    if (row.draft == null) return refused('There are no unpublished changes to discard.')
     const next = row.version + 1
     await tx.update(siteDocuments).set({ draft: null, version: next, updatedAt: new Date(), updatedBy: actor.id }).where(eq(siteDocuments.key, key))
     await recordAction(tx, actor, 'document.draft_discarded', 'document', key, { version: next })
-    return { ok: true, version: next, message: `${definition.label}: draft discarded. The shop is unchanged; the draft is kept in the history.` }
+    return { ok: true, version: next, message: `${definition.label} changes discarded. The shop has not changed, and the draft remains in the version history.` }
   })
 }
 
@@ -223,13 +223,13 @@ export async function restoreDocument(actor: Actor, key: DocumentKey, revisionId
   if (denied) return refused(denied)
   const definition = documentDefinition(key)
   const revision = await revisionById('document', key, revisionId)
-  if (!revision) return refused('We could not find that version. Please reload the page.')
+  if (!revision) return refused('This version could not be found. Please reload the page.')
   const verdict = await checkForSave(definition.schema, revision.snapshot, { copy: definition.copy, factsAllowed: definition.facts })
   if (!verdict.ok) {
-    return { ...verdict, message: 'That version cannot be restored as it is: it no longer passes the checks (for example a page it links to has gone). Open it, correct it and save instead.' }
+    return { ...verdict, message: 'This version cannot be restored because it no longer passes the checks. For example, a page it links to may have been removed.' }
   }
   const refusal = documentRefusal(key, verdict.value)
-  if (refusal) return { ...refusal, message: `That version cannot be restored: ${refusal.message.replace(/ Nothing has been saved yet\.$/, '')} Nothing has changed on the shop.` }
+  if (refusal) return { ...refusal, message: `This version cannot be restored. ${refusal.message.replace(/ Your changes have not been saved\.$/, '')} The shop has not changed.` }
   const live = !definition.drafts
   const note = restoredNote(revision)
   const result = await db.transaction(async (tx): Promise<SiteResult<{ value?: unknown }>> => {
@@ -249,7 +249,7 @@ export async function restoreDocument(actor: Actor, key: DocumentKey, revisionId
       version: next,
       value: verdict.value,
       notes: verdict.notes,
-      message: live ? `${definition.label}: version ${revision.version} restored. It is on the shop now.` : `${definition.label}: version ${revision.version} restored as the draft. Publish it to put it on the shop.`,
+      message: live ? `${definition.label}: version ${revision.version} restored.` : `${definition.label}: version ${revision.version} restored as a draft. Publish it to update the shop.`,
     }
   })
   if (result.ok && live) {

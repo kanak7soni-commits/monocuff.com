@@ -39,15 +39,15 @@ export function dyeBookFrom(css: string): DyeBook {
   return { colours, roles, wordmarkTracking: tracking ? Number(tracking[1]) : 0.34 }
 }
 
-/** What staff call a named colour: "Oxford deep", "Madras green", "Field edges on dark". */
+/** What staff call a named colour: "Oxford deep", "Madras green", "Field borders on dark". */
 export function colourName(key: NamedColour): string {
   const dark: Partial<Record<NamedColour, string>> = {
     'inv-text': 'Headings on dark',
     'inv-body': 'Body text on dark',
-    'inv-muted': 'Muted text on dark',
+    'inv-muted': 'Secondary text on dark',
     'inv-small': 'Small print on dark',
-    'inv-line': 'Field edges on dark',
-    'inv-hairline': 'Hairlines on dark',
+    'inv-line': 'Field borders on dark',
+    'inv-hairline': 'Divider lines on dark',
   }
   const words = dark[key] ?? key.replace(/-/g, ' ')
   return words.charAt(0).toUpperCase() + words.slice(1)
@@ -56,35 +56,35 @@ export function colourName(key: NamedColour): string {
 /** Each role in the words of the shop: where the colour shows. Roles not listed here are internal. */
 export const ROLE_WORDS: Record<string, string> = {
   '--ground': 'Page background',
-  '--surface': 'Panels, drawers and fields',
-  '--surface-sunk': 'Behind photographs while they load, and recessed panels',
-  '--tag': 'Neck labels and cuff tickets',
+  '--surface': 'Panels, side drawers and fields',
+  '--surface-sunk': 'Loading photographs and shaded panels',
+  '--tag': 'Labels and badges',
   '--ink': 'Text, icons and filled buttons',
-  '--ink-muted': 'Muted text and captions',
-  '--line': 'Edges of fields, sizes and swatches',
-  '--hairline': 'Hairlines between parts of a page',
-  '--thread': 'The thread in the edge at the top of every page and drawer',
-  '--thread-text': 'Alerts and link hovers',
+  '--ink-muted': 'Secondary text and captions',
+  '--line': 'Borders of fields, sizes and swatches',
+  '--hairline': 'Divider lines between sections',
+  '--thread': 'The stripe at the top of every page and side drawer',
+  '--thread-text': 'Alerts, and links on hover',
   '--positive': '“In stock” and “Delivered”',
   '--negative': 'Error messages',
   '--sale': 'Sale prices and the Sale link',
-  '--chalk': 'The running stitch under a word',
-  '--chalk-inverse': 'The running stitch on dark grounds',
-  '--pattern-paper': 'Marker paper behind drawings',
-  '--inverse': 'The footer and dark bands',
-  '--inverse-text': 'Headings on the footer',
-  '--inverse-body': 'Text on the footer',
-  '--inverse-muted': 'Muted text on the footer',
-  '--inverse-small': 'Small print on the footer',
-  '--inverse-line': 'Edges of fields on the footer',
-  '--inverse-thread': 'The thread on dark grounds',
-  '--inverse-hairline': 'Hairlines on the footer',
-  '--focus': 'The focus ring',
-  '--focus-inverse': 'The focus ring on dark grounds',
-  '--c-scrim': 'The shade behind drawers and dialogs',
+  '--chalk': 'The line under an underlined word',
+  '--chalk-inverse': 'The line under an underlined word on dark backgrounds',
+  '--pattern-paper': 'Background of drawings',
+  '--inverse': 'Footer and dark sections',
+  '--inverse-text': 'Footer headings',
+  '--inverse-body': 'Footer text',
+  '--inverse-muted': 'Secondary text in the footer',
+  '--inverse-small': 'Small print in the footer',
+  '--inverse-line': 'Borders of fields in the footer',
+  '--inverse-thread': 'The stripe on dark backgrounds',
+  '--inverse-hairline': 'Divider lines in the footer',
+  '--focus': 'Keyboard focus outline',
+  '--focus-inverse': 'Keyboard focus outline on dark backgrounds',
+  '--c-scrim': 'The overlay behind side drawers and dialogs',
 }
 
-/** Where each named colour shows, in words, in the order of ROLE_WORDS: "Text, icons and filled buttons; The focus ring". */
+/** Where each named colour shows, in words, in the order of ROLE_WORDS: "Text, icons and filled buttons; Keyboard focus outline". */
 export function rolesOf(book: DyeBook, key: NamedColour): string[] {
   const out = Object.keys(ROLE_WORDS).filter((role) => book.roles[role] === key).map((role) => ROLE_WORDS[role]!)
   // The scrim and shadows are made from ink (color-mix in tokens.css).
@@ -161,7 +161,7 @@ export function themeColourOf(appearance: Pick<AppearanceSettings, 'colours'>, b
   return paletteOf(appearance, book)[book.roles['--ground'] ?? 'oxford']
 }
 
-/** The starting appearance: every colour, the face and the spacing as tokens.css and src/theme/faces.ts give them ("Restore the starting colours"). */
+/** The starting appearance: every colour, the face and the spacing as tokens.css and src/theme/faces.ts give them ("Restore default colours"). */
 export function startingAppearance(book: DyeBook): AppearanceSettings {
   return { colours: { ...book.colours }, houseFace: STARTING_HOUSE_FACE, wordmarkTracking: book.wordmarkTracking }
 }

@@ -64,9 +64,9 @@ function toast(page: Page, text: string | RegExp) {
 async function save(page: Page, label: string) {
   const unsaved = page.getByText(/Changes not saved yet/)
   await expect(unsaved).toBeVisible()
-  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await page.getByRole('button', { name: 'Save changes', exact: true }).click()
   await expect(unsaved).toHaveCount(0)
-  await expect(toast(page, `${label}: saved and on the shop now.`).last()).toBeVisible()
+  await expect(toast(page, `${label} saved.`).last()).toBeVisible()
 }
 
 /** Restores the starting version of the screen open in `page`. */
@@ -107,7 +107,7 @@ async function addToBag(page: Page, slug: string, size: string) {
 test('the cash-on-delivery limit: lowered in Policies, and checkout refuses it on a ₹1,199 shirt', async ({ page, browser }) => {
   await signIn(page, 'owner', '/admin/settings/policies')
   await expect(page.getByRole('heading', { level: 1, name: 'Policies' })).toBeVisible()
-  const cod = page.getByLabel('Largest order paid in cash on delivery')
+  const cod = page.getByLabel('Maximum cash on delivery order')
   await expect(cod).toHaveValue('3,000')
   await cod.fill('1,000')
   await save(page, 'Policies')
@@ -136,10 +136,10 @@ test('customer care’s telephone: changed in Contact and legal, followed by the
   const phone = page.getByLabel('Telephone', { exact: true }).first()
   await expect(phone).toHaveValue('+91 22 6900 0418')
   // The contact page states the number: it is listed under the field before saving.
-  await page.getByText(/Pages that state this/).first().click()
+  await page.getByText(/Pages that use this value/).first().click()
   await expect(page.getByRole('link', { name: /Contact us/ }).first()).toBeVisible()
   await phone.fill('+91 22 4000 1234')
-  await save(page, 'Contact and legal')
+  await save(page, 'Contact and legal details')
 
   const shop = await browser.newPage({ viewport: page.viewportSize() ?? undefined })
   await shop.goto('/')
@@ -171,10 +171,10 @@ test('a link added to the menu shows in the header and the phone menu at once', 
   await signIn(page, 'manager', '/admin/site/menus')
   await expect(page.getByRole('heading', { level: 1, name: 'Menus and footer' })).toBeVisible()
   const menu = page.getByRole('group', { name: 'Menu', exact: true })
-  await menu.getByRole('button', { name: 'Add a link' }).click()
+  await menu.getByRole('button', { name: 'Add link' }).click()
   const added = menu.getByRole('group', { name: 'Link 10' })
-  await added.getByLabel('Words').fill('Credits')
-  await added.getByLabel('Address').fill('/credits')
+  await added.getByLabel('Link text').fill('Credits')
+  await added.getByLabel('Link address').fill('/credits')
   await save(page, 'Menus and footer')
 
   // The static shell itself has it: the navigation's placeholder, sent before anything streams.
@@ -290,25 +290,25 @@ test('an assistant sees the money rules without changing them', async ({ page })
   // Owners and managers change the money rules; assistants see them (STITCHFORD.md §5).
   await signIn(page, 'assistant', '/admin/settings/policies')
   await expect(page.getByRole('heading', { level: 1, name: 'Policies' })).toBeVisible()
-  await expect(page.getByText('You can see these settings but not change them. Only managers and owners can.')).toBeVisible()
+  await expect(page.getByText('You can view these settings. Only managers and owners can change them.')).toBeVisible()
   await expect(page.getByLabel('Standard delivery fee')).toBeDisabled()
   await expect(page.getByLabel('Cash on delivery fee')).toBeDisabled()
   await expect(page.getByLabel('Free standard delivery from')).toHaveValue('999')
-  await expect(page.getByRole('button', { name: 'Save', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Save changes', exact: true })).toHaveCount(0)
 })
 
 test('a manager changes the policies, and sees the store’s other settings without changing them', async ({ page }) => {
   // The money rules are owners' and managers' (STITCHFORD.md §5).
   await signIn(page, 'manager', '/admin/settings/policies')
   await expect(page.getByRole('heading', { level: 1, name: 'Policies' })).toBeVisible()
-  await expect(page.getByText('You can see these settings but not change them.', { exact: false })).toHaveCount(0)
+  await expect(page.getByText('You can view these settings.', { exact: false })).toHaveCount(0)
   await expect(page.getByLabel('Days to return')).toBeEnabled()
   await expect(page.getByLabel('Standard delivery fee')).toBeEnabled()
   await expect(page.getByLabel('Cash on delivery fee')).toBeEnabled()
-  await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Save changes', exact: true })).toBeVisible()
   for (const path of ['/admin/settings/store', '/admin/settings/contact', '/admin/settings/delivery']) {
     await page.goto(path)
-    await expect(page.getByText('You can see these settings but not change them. Only owners can.')).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Save', exact: true })).toHaveCount(0)
+    await expect(page.getByText('You can view these settings. Only owners can change them.')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Save changes', exact: true })).toHaveCount(0)
   }
 })

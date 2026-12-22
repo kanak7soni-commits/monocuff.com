@@ -11,9 +11,9 @@ import { z } from 'zod'
 import { inchesToCm, sizeCharts as startingCharts, toHalfInch } from '@/content/size-charts'
 import type { Block, SizeChartKey } from '@/content/types'
 
-const size = z.string({ error: 'Name the size.' }).trim().min(1, 'Name the size.').max(8, 'Keep a size to 8 characters.')
+const size = z.string({ error: 'Enter a size.' }).trim().min(1, 'Enter a size.').max(8, 'Use up to 8 characters for a size.')
 const measure = (what: string, min: number, max: number) =>
-  z.number({ error: `Enter the ${what} as a number.` }).min(min, `Enter a ${what} of at least ${min}.`).max(max, `Enter a ${what} of ${max} at most.`)
+  z.number({ error: `Enter the ${what} as a number.` }).min(min, `The ${what} must be at least ${min}.`).max(max, `The ${what} must be ${max} or less.`)
 const whole = (what: string, min: number, max: number) => measure(what, min, max).int(`Enter the ${what} as a whole number.`)
 
 /** A column that must grow from each size to the next: where its cell is, its value, and what it is called ("Bust", "Chest in inches"). */
@@ -35,7 +35,7 @@ function inOrder<Row extends { size: string }>(columns: readonly Growing<Row>[])
   return (rows: Row[], ctx: z.RefinementCtx) => {
     const seen = new Set<string>()
     rows.forEach((row, index) => {
-      if (seen.has(row.size)) ctx.addIssue({ code: 'custom', path: [index, 'size'], message: `Size ${row.size} is in the chart twice. Give each size its own name.` })
+      if (seen.has(row.size)) ctx.addIssue({ code: 'custom', path: [index, 'size'], message: `Size ${row.size} is already in the chart. Each size must be different.` })
       seen.add(row.size)
       if (index === 0) return
       const before = rows[index - 1]!
@@ -55,7 +55,7 @@ function inOrder<Row extends { size: string }>(columns: readonly Growing<Row>[])
 /** A measurement staff added, one number for each size, in the order of the chart's `extra` columns. */
 const more = z.array(z.number({ error: 'Enter a number, for example 81 or 81.5.' }).positive('Enter a measurement larger than 0.')).max(3).optional()
 
-const rows = <T extends z.ZodTypeAny>(row: T, what: string) => z.array(row).min(1, `Keep at least one size in ${what}.`).max(12, `Keep ${what} to 12 sizes.`)
+const rows = <T extends z.ZodTypeAny>(row: T, what: string) => z.array(row).min(1, `${what} must have at least one size.`).max(12, `${what} can have up to 12 sizes.`)
 
 /**
  * One size of a chart, every measurement in centimetres: the Indian size (the chest in inches the
@@ -76,13 +76,13 @@ const rowFields = (garment: 'shirt' | 'T-shirt') =>
 type ChartRow = z.output<ReturnType<typeof rowFields>>
 
 const chestRunsUp = (row: ChartRow, ctx: z.RefinementCtx) => {
-  if (row.fitsChestCm[0] >= row.fitsChestCm[1]) ctx.addIssue({ code: 'custom', path: ['fitsChestCm', 1], message: `The chest for size ${row.size} must run from the smaller measurement to the larger.` })
+  if (row.fitsChestCm[0] >= row.fitsChestCm[1]) ctx.addIssue({ code: 'custom', path: ['fitsChestCm', 1], message: `For size ${row.size}, “Fits chest to” must be larger than “Fits chest from”.` })
 }
 
 /** A shirt buttons, so its chest is larger than any chest it is said to fit. */
 export const shirtRowSchema = rowFields('shirt').superRefine((row, ctx) => {
   chestRunsUp(row, ctx)
-  if (row.chestCm <= row.fitsChestCm[1]) ctx.addIssue({ code: 'custom', path: ['chestCm'], message: `The shirt’s chest for size ${row.size} must be larger than the largest chest it fits, or it will not button.` })
+  if (row.chestCm <= row.fitsChestCm[1]) ctx.addIssue({ code: 'custom', path: ['chestCm'], message: `The shirt’s chest for size ${row.size} must be larger than the largest chest it fits.` })
 })
 
 /** A T-shirt is knitted and stretches, so a close fit may measure less than the largest chest it fits, though never less than the smallest. */
@@ -100,11 +100,11 @@ export const EXTRA_MEASUREMENTS_MAX = 3
 /** A measurement staff added to a chart: its name ("Collar") and whether it is in centimetres or inches. */
 export const extraColumnSchema = z.object({
   label: z
-    .string({ error: 'Name the measurement, for example Collar.' })
+    .string({ error: 'Enter a name, for example Collar.' })
     .trim()
-    .min(1, 'Name the measurement, for example Collar.')
-    .max(24, 'Keep the name to 24 characters.')
-    .refine((value) => !/[\r\n()]/.test(value), 'Write the name without brackets or line breaks: the unit is added for you.'),
+    .min(1, 'Enter a name, for example Collar.')
+    .max(24, 'Use up to 24 characters for the name.')
+    .refine((value) => !/[\r\n()]/.test(value), 'The name cannot contain brackets or line breaks. The unit is added automatically.'),
   unit: z.enum(['cm', 'in'], { error: 'Choose centimetres or inches.' }),
 })
 export type ExtraColumn = z.output<typeof extraColumnSchema>
@@ -129,20 +129,20 @@ function checkExtraColumns(charts: { [K in SizeChartKey]: { size: string; more?:
     columns.forEach((column, index) => {
       const name = column.label.toLowerCase()
       if (OWN_COLUMNS[key].includes(name)) ctx.addIssue({ code: 'custom', path: ['extra', key, index, 'label'], message: `${column.label} is already a column of this chart. Choose another name.` })
-      else if (seen.has(name)) ctx.addIssue({ code: 'custom', path: ['extra', key, index, 'label'], message: `${column.label} is in this chart twice. Give each measurement its own name.` })
+      else if (seen.has(name)) ctx.addIssue({ code: 'custom', path: ['extra', key, index, 'label'], message: `${column.label} is already in this chart. Each measurement must be different.` })
       seen.add(name)
     })
     charts[key].forEach((row, at) => {
       columns.forEach((column, index) => {
         const value = row.more?.[index]
         if (value === undefined) ctx.addIssue({ code: 'custom', path: [key, at, 'more', index], message: `Enter ${column.label.toLowerCase()} for size ${row.size}.` })
-        else if (value > EXTRA_MAX[column.unit]) ctx.addIssue({ code: 'custom', path: [key, at, 'more', index], message: `Enter ${column.label.toLowerCase()} for size ${row.size} of ${EXTRA_MAX[column.unit]} ${column.unit} at most.` })
+        else if (value > EXTRA_MAX[column.unit]) ctx.addIssue({ code: 'custom', path: [key, at, 'more', index], message: `${column.label} for size ${row.size} must be ${EXTRA_MAX[column.unit]} ${column.unit} or less.` })
       })
     })
   }
 }
 
-const extraColumns = z.array(extraColumnSchema).max(EXTRA_MEASUREMENTS_MAX, `Add ${EXTRA_MEASUREMENTS_MAX} measurements at most to a chart.`).optional()
+const extraColumns = z.array(extraColumnSchema).max(EXTRA_MEASUREMENTS_MAX, `A chart can have up to ${EXTRA_MEASUREMENTS_MAX} additional measurements.`).optional()
 
 /** The Indian size, the chest a size fits and the garment's own chest all grow with the size. */
 const growing = (garment: 'shirt' | 'T-shirt') =>
@@ -161,8 +161,8 @@ const growing = (garment: 'shirt' | 'T-shirt') =>
  */
 export const sizeChartsSchema = z
   .object({
-    shirts: rows(shirtRowSchema, 'the shirt chart').superRefine(growing('shirt')),
-    tShirts: rows(tShirtRowSchema, 'the T-shirt chart').superRefine(growing('T-shirt')).default(() => structuredClone(startingCharts.tShirts)),
+    shirts: rows(shirtRowSchema, 'The shirt chart').superRefine(growing('shirt')),
+    tShirts: rows(tShirtRowSchema, 'The T-shirt chart').superRefine(growing('T-shirt')).default(() => structuredClone(startingCharts.tShirts)),
     /** The measurements staff added to each chart, as columns after its own. */
     extra: z.object({ shirts: extraColumns, tShirts: extraColumns }).optional(),
   })

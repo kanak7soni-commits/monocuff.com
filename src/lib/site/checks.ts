@@ -30,7 +30,7 @@ export function factProblems(value: unknown, { allowed }: { allowed: boolean }):
   for (const { path, text } of stringsIn(value)) {
     const names = factsIn(text)
     if (names.length && !allowed) {
-      problems.push({ path, message: 'Facts cannot be used here. Write the words themselves.' })
+      problems.push({ path, message: 'Facts cannot be used in this field. Enter the text itself.' })
       continue
     }
     const unknown = names.filter((name) => !isFactName(name))

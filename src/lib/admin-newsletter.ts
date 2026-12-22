@@ -6,15 +6,15 @@
 
 import { istDateValue } from './admin-orders'
 
-/** Where a subscriber signed up, as the office says it ("The footer", "At checkout"). Unknown sources read as stored. */
+/** Where a subscriber signed up, as the office says it ("Footer", "Checkout"). Unknown sources read as stored. */
 export function subscriberSource(source: string): string {
   switch (source) {
     case 'footer':
-      return 'The footer'
+      return 'Footer'
     case 'checkout':
-      return 'At checkout'
+      return 'Checkout'
     case 'account':
-      return 'Their account'
+      return 'Account'
     default:
       return source.charAt(0).toUpperCase() + source.slice(1)
   }
@@ -46,7 +46,7 @@ export interface SubscriberRow {
 /** The subscribers as a CSV file: email address, the day they signed up (India) and where. Those who have left are listed with the day they left. */
 export function subscribersCsv(rows: readonly SubscriberRow[]): string {
   return csvFile([
-    ['Email address', 'Signed up', 'Where', 'Left'],
+    ['Email address', 'Signed up', 'Source', 'Unsubscribed'],
     ...rows.map((row) => [row.email, istDateValue(row.consentAt), subscriberSource(row.source), row.unsubscribedAt ? istDateValue(row.unsubscribedAt) : '']),
   ])
 }

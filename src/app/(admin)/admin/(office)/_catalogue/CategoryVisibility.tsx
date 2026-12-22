@@ -17,7 +17,7 @@ export interface CategoryVisibilityProps {
 }
 
 /**
- * The one switch for a whole section of the shop (STITCHFORD.md §4.6): "Show on the shop" or "Hide
+ * The one switch for a whole section of the shop (STITCHFORD.md §4.6): "Show in the shop" or "Hide
  * from the shop", each asked first, with what customers will see or no longer see: the category's
  * page, its links and its products, by name. Used in the list of categories and on a category's page.
  */
@@ -28,21 +28,21 @@ export function CategoryVisibility({ category, compact = false }: CategoryVisibi
   if (category.hidden) {
     return (
       <ConfirmDialog
-        title={`Show ${name} on the shop?`}
+        title={`Show ${name} in the shop?`}
         confirmLabel={`Show ${name}`}
         pendingLabel="Showing the category"
-        trigger={{ label: compact ? 'Show' : 'Show on the shop', variant: 'secondary', hiddenText: compact ? ` ${name} on the shop` : undefined }}
+        trigger={{ label: compact ? 'Show' : 'Show in the shop', variant: 'secondary', hiddenText: compact ? ` ${name} in the shop` : undefined }}
         hidden={{ id, hidden: 'false' }}
         action={setCategoryHiddenAction}
       >
         <p>
-          Customers will see it at once: the page at {path}, its links in the menus, Shop by category and search{published.length ? `, and its ${products}: ${productNames(published)}.` : '.'}
+          Customers will see the page at {path}, its links in the menus, Shop by category and search{published.length ? `, and its ${products}: ${productNames(published)}.` : '.'}
         </p>
         {published.length ? (
-          <p>Customers who asked to be notified about a size that is in stock will receive their message now.</p>
+          <p>Customers who asked to be notified about a size that is in stock will be notified now.</p>
         ) : (
           <p>
-            <strong>No product in {name} is published yet, so its page will be empty.</strong> To have products on it from the start, publish them first: they go on sale when you show {name}.
+            <strong>{name} has no published products, so its page will be empty.</strong> Publish products first, and they go on sale when you show {name}.
           </p>
         )}
       </ConfirmDialog>
@@ -59,9 +59,9 @@ export function CategoryVisibility({ category, compact = false }: CategoryVisibi
     >
       <p>
         Customers will no longer see the page at {path}, its links in the menus, Shop by category and search
-        {published.length ? `, or its ${products}: ${productNames(published)}. ${published.length === 1 ? 'It also leaves' : 'They also leave'} New in, Sale and every page that shows ${published.length === 1 ? 'it' : 'them'}.` : '.'}
+        {published.length ? `, or its ${products}: ${productNames(published)}. ${published.length === 1 ? 'It is' : 'They are'} also removed from New in, Sale and all other pages.` : '.'}
       </p>
-      <p>Nothing is deleted, and you can show {name} again at any time. Orders already placed are not affected.</p>
+      <p>Nothing is deleted, and you can show {name} again at any time. Existing orders are not affected.</p>
     </ConfirmDialog>
   )
 }

@@ -28,13 +28,13 @@ const KEY = 'collections'
 type Empty = NonNullable<CollectionsDocument['empty']>
 
 const LABELS: Record<string, string> = {
-  'empty.title': 'The heading of an empty collection',
-  'empty.newIn': 'New in, when it is empty',
-  'empty.saleTitle': 'The Sale’s heading between sales',
-  'empty.sale': 'The Sale’s line between sales',
+  'empty.title': 'Heading',
+  'empty.newIn': 'New in message',
+  'empty.saleTitle': 'Sale heading',
+  'empty.sale': 'Sale message',
 }
 
-const labelFor = (path: string) => LABELS[path] ?? (path.startsWith('empty.category') ? 'An empty category’s sentence' : path)
+const labelFor = (path: string) => LABELS[path] ?? (path.startsWith('empty.category') ? 'Category message' : path)
 
 /**
  * A sentence around a category's name ("We have no" linen shirts "in the shop yet."): the words
@@ -46,18 +46,18 @@ function SentenceField({ legend, sample, value, onChange, errors }: { legend: st
     <fieldset className={styles.sentence}>
       <legend className={styles.chalkLegend}>{legend}</legend>
       <div className={styles.sentenceRow}>
-        <Field id={`${id}-before`} label="Words before the name" error={errors.before}>
+        <Field id={`${id}-before`} label="Text before the category name" error={errors.before}>
           {(p) => <TextInput {...p} value={value.before} maxLength={60} onChange={(e) => onChange({ ...value, before: e.target.value })} />}
         </Field>
         <span className={styles.sentenceName} aria-hidden="true">
           {sample.toLowerCase().replace(' & ', ' or ')}
         </span>
-        <Field id={`${id}-after`} label="Words after the name" error={errors.after}>
+        <Field id={`${id}-after`} label="Text after the category name" error={errors.after}>
           {(p) => <TextInput {...p} value={value.after} maxLength={80} onChange={(e) => onChange({ ...value, after: e.target.value })} />}
         </Field>
       </div>
       <p className={styles.shows} aria-live="polite">
-        Reads: {emptySentence(value, sample)}
+        Preview: {emptySentence(value, sample)}
       </p>
     </fieldset>
   )
@@ -139,11 +139,11 @@ export function SharedEditor(props: SharedEditorProps) {
           <fieldset disabled={Boolean(readOnly)} className={styles.fields}>
             <legend className="visually-hidden">Empty collections</legend>
 
-            <Part id={`${uid}empty`} title="When a collection has nothing in it" hint="A new category before its shirts arrive, New in between arrivals, the Sale between sales. The page shows these words, then the other categories.">
-              <WordsField id={`${uid}empty-title`} name="empty.title" label="Heading" hint="For a category or New in. In the house typeface: no amounts." value={empty.title} onChange={(title) => setEmpty({ title })} error={errors['empty.title']} max={60} serif />
+            <Part id={`${uid}empty`} title="Empty collection messages" hint="Shown when a category, New in or Sale has no products, followed by links to other categories.">
+              <WordsField id={`${uid}empty-title`} name="empty.title" label="Heading" hint="Used for categories and New in. Prices cannot be used in this field." value={empty.title} onChange={(title) => setEmpty({ title })} error={errors['empty.title']} max={60} serif />
               <div className={styles.group}>
                 <SentenceField
-                  legend="An empty category"
+                  legend="Category message"
                   sample={sample}
                   value={empty.categoryOneSide.men}
                   onChange={(next) => setEmpty({ category: { ...empty.category, men: next }, categoryOneSide: { ...empty.categoryOneSide, men: next } })}
@@ -153,17 +153,17 @@ export function SharedEditor(props: SharedEditorProps) {
                   }}
                 />
               </div>
-              <WordsField id={`${uid}empty-new`} name="empty.newIn" label="New in, when it is empty" value={empty.newIn} onChange={(newIn) => setEmpty({ newIn })} error={errors['empty.newIn']} max={160} />
+              <WordsField id={`${uid}empty-new`} name="empty.newIn" label="New in message" value={empty.newIn} onChange={(newIn) => setEmpty({ newIn })} error={errors['empty.newIn']} max={160} />
               <div className={styles.pair}>
-                <WordsField id={`${uid}empty-sale-title`} name="empty.saleTitle" label="The Sale’s heading between sales" hint="In the house typeface: no amounts." value={empty.saleTitle} onChange={(saleTitle) => setEmpty({ saleTitle })} error={errors['empty.saleTitle']} max={60} serif />
-                <WordsField id={`${uid}empty-sale`} name="empty.sale" label="The Sale’s line between sales" value={empty.sale} onChange={(sale) => setEmpty({ sale })} error={errors['empty.sale']} max={160} />
+                <WordsField id={`${uid}empty-sale-title`} name="empty.saleTitle" label="Sale heading" hint="Shown when no products are on sale. Prices cannot be used in this field." value={empty.saleTitle} onChange={(saleTitle) => setEmpty({ saleTitle })} error={errors['empty.saleTitle']} max={60} serif />
+                <WordsField id={`${uid}empty-sale`} name="empty.sale" label="Sale message" value={empty.sale} onChange={(sale) => setEmpty({ sale })} error={errors['empty.sale']} max={160} />
               </div>
             </Part>
           </fieldset>
         </ToolsContext.Provider>
         {failed?.conflict ? <ConflictNotice message={failed.message} /> : <FormAlert form={form} summary />}
         <CopyNotes notes={notes} problems={elsewhere} labelFor={(path) => (path.includes('.') ? labelFor(path) : path)} />
-        {props.waiting.length ? <p className={styles.note}>The draft also holds changes to {props.waiting.map((w) => w.label).join(', ')}. Publishing puts them on the shop too.</p> : null}
+        {props.waiting.length ? <p className={styles.note}>The draft also includes changes to {props.waiting.map((w) => w.label).join(', ')}. These will be published too.</p> : null}
       </form>
 
       <DraftBar
@@ -182,8 +182,8 @@ export function SharedEditor(props: SharedEditorProps) {
       <div className={styles.history}>
         <VersionHistory
           versions={props.history}
-          title="Versions of the collection words"
-          outcome="It becomes the draft for every collection, to check and publish."
+          title="Version history for all collections"
+          outcome="The restored version is saved as a draft for all collections."
           restore={
             readOnly
               ? undefined

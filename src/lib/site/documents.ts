@@ -26,7 +26,7 @@ export interface DocumentDefinition<Schema extends z.ZodTypeAny = z.ZodTypeAny> 
   label: string
   /** What it changes on the shop, in one line, under the screen's title. */
   changes: string
-  /** Where to see it on the shop ("View on the shop"). */
+  /** Where to see it on the shop ("View in shop"). */
   shopHref: string
   /** Keeps a draft until published (otherwise saving publishes). */
   drafts: boolean
@@ -53,29 +53,29 @@ const settings = <G extends SettingsGroup>(group: G, definition: Omit<DocumentDe
 export const DOCUMENTS = {
   'settings.store': settings('store', {
     label: 'Store details',
-    changes: 'The store’s name and wordmark, the season, and the description search engines show.',
+    changes: 'The store’s name and wordmark, the season, and the description for search engines.',
     shopHref: '/',
     edit: 'settings.edit',
     officeHref: '/admin/settings/store',
   }),
   'settings.contact': settings('contact', {
-    label: 'Contact and legal',
-    changes: 'The telephone, email and opening hours, the company’s legal details and the Grievance Officer, wherever the site states them.',
+    label: 'Contact and legal details',
+    changes: 'The telephone, email and opening hours, the company’s legal details and the Grievance Officer.',
     shopHref: '/help/contact',
     edit: 'settings.edit',
     officeHref: '/admin/settings/contact',
   }),
   'settings.policies': settings('policies', {
     label: 'Policies',
-    changes: 'The return window, delivery and cash on delivery fees, free delivery, express, payment limits and every service promise, wherever the site states them.',
+    changes: 'The return period, delivery and cash on delivery fees, free and express delivery, payment limits and service promises.',
     shopHref: '/help/returns',
     // The money rules are owners' and managers' to change (STITCHFORD.md §5).
     edit: 'settings.policies',
     officeHref: '/admin/settings/policies',
   }),
   'settings.delivery': settings('delivery', {
-    label: 'Delivery',
-    changes: 'Where express delivery goes, standard delivery times, remote areas and the courier.',
+    label: 'Delivery settings',
+    changes: 'Express delivery areas, standard delivery times, remote areas and the courier.',
     shopHref: '/help/delivery',
     edit: 'settings.edit',
     officeHref: '/admin/settings/delivery',
@@ -83,7 +83,7 @@ export const DOCUMENTS = {
   'settings.announcement': {
     ...settings('announcement', {
       label: 'Announcement',
-      changes: 'The line above the header on every page of the shop.',
+      changes: 'The message above the header on every page of the shop.',
       shopHref: '/',
       edit: 'content.edit',
       officeHref: '/admin/site/announcement',
@@ -94,7 +94,7 @@ export const DOCUMENTS = {
   'settings.menus': {
     ...settings('menus', {
       label: 'Menus and footer',
-      changes: 'The menu, the phone menu, popular searches and the footer’s columns and lines.',
+      changes: 'The main menu, phone menu, popular searches and footer.',
       shopHref: '/',
       edit: 'content.edit',
       officeHref: '/admin/site/menus',
@@ -104,7 +104,7 @@ export const DOCUMENTS = {
   },
   'settings.appearance': settings('appearance', {
     label: 'Appearance',
-    changes: 'The shop’s colours, its house typeface and the wordmark’s letter spacing.',
+    changes: 'The shop’s colours, heading typeface and wordmark letter spacing.',
     shopHref: '/',
     edit: 'settings.edit',
     officeHref: '/admin/settings/appearance',
@@ -112,16 +112,16 @@ export const DOCUMENTS = {
   // Pinned to men (STITCHFORD.md §3): kept because every read of the shop's scope reads it, with no
   // screen of its own; nothing in the office saves or restores it.
   'settings.sides': settings('sides', {
-    label: 'Shop side',
-    changes: 'The side of the shop that is open: men, as the shop sells men’s shirts only.',
+    label: 'Department',
+    changes: 'The department shown in the shop: men’s clothing.',
     shopHref: '/',
     edit: 'settings.edit',
     officeHref: '/admin',
   }),
   // Dormant (STITCHFORD.md §3): kept, neutral, so stored content still parses; the shop never shows it.
   'home.women': {
-    label: 'Second home page (not shown)',
-    changes: 'Kept from before the shop sold men only. The shop does not show it.',
+    label: 'Second home page (not in use)',
+    changes: 'Kept from an earlier version of the shop. Customers cannot see it.',
     shopHref: '/',
     drafts: true,
     facts: true,
@@ -132,7 +132,7 @@ export const DOCUMENTS = {
   },
   'home.men': {
     label: 'Home page',
-    changes: 'The photograph, headline, paragraph and look at the top of the home page.',
+    changes: 'The main photograph, headline, text and Shop the look products on the home page.',
     shopHref: '/',
     drafts: true,
     facts: true,
@@ -142,8 +142,8 @@ export const DOCUMENTS = {
     officeHref: '/admin/site/home',
   },
   'home.bands': {
-    label: 'Our services',
-    changes: 'Our services, at the foot of the home page.',
+    label: 'Why choose us and services',
+    changes: 'The Why choose us and services sections of the home page.',
     shopHref: '/',
     drafts: true,
     facts: true,
@@ -154,7 +154,7 @@ export const DOCUMENTS = {
   },
   collections: {
     label: 'Collections',
-    changes: 'The introductions beside collection headings, the shop-the-look rows and what an empty collection says.',
+    changes: 'Collection introductions, Shop the look sections and the message shown for an empty collection.',
     shopHref: '/men/oxford-shirts',
     drafts: true,
     facts: true,

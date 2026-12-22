@@ -40,13 +40,13 @@ export function suggestedCategoryAddress(name: string): string {
  */
 export function categoryAddressProblem(address: string, side: CategorySide, taken: readonly string[]): string | null {
   const value = address.trim()
-  if (!value) return 'Enter the address.'
-  if (value.length < 2) return 'Make the address at least 2 characters long.'
-  if (value.length > CATEGORY_ADDRESS_MAX) return `Keep the address to ${CATEGORY_ADDRESS_MAX} characters.`
-  if (!ADDRESS_PART.test(value)) return 'Write the address in lower-case letters, numbers and hyphens, for example resort-shirts.'
+  if (!value) return 'Enter the web address.'
+  if (value.length < 2) return 'Use at least 2 characters for the web address.'
+  if (value.length > CATEGORY_ADDRESS_MAX) return `Keep the web address to ${CATEGORY_ADDRESS_MAX} characters.`
+  if (!ADDRESS_PART.test(value)) return 'Use lower-case letters, numbers and hyphens for the web address, for example resort-shirts.'
   const prefix = side === 'unisex' ? '' : `/${side}/`
   if (RESERVED_CATEGORY_ADDRESSES.includes(value)) {
-    return `${prefix}${value} is reserved for ${value === 'sale' ? 'Sale' : 'New in'}. Choose another address.`
+    return `${prefix}${value} is reserved for ${value === 'sale' ? 'Sale' : 'New in'}. Choose another web address.`
   }
   if (taken.includes(value)) return `There is already a category at ${prefix}${value}.`
   return null
@@ -60,7 +60,7 @@ export function categoryPath(side: CategorySide, slug: string): string | null {
 /** What can change once a category exists (its address cannot). */
 export const categoryDetailsSchema = z.object({
   /** In the menus and as the collection's heading. */
-  name: line('the category’s name', 32),
+  name: line('the category name', 32),
   /** A sentence about it, used where its collection has no introduction of its own. */
   description: z
     .string()
@@ -74,7 +74,7 @@ export type CategoryDetails = z.output<typeof categoryDetailsSchema>
 export const newCategorySchema = categoryDetailsSchema.extend({
   /** Always 'men': the shop sells men's clothing, so nothing can add a category to another side. */
   side: z.literal('men', { error: 'The shop sells men’s clothing, so every category is for men.' }),
-  slug: z.string({ error: 'Enter the address.' }).trim().toLowerCase(),
+  slug: z.string({ error: 'Enter the web address.' }).trim().toLowerCase(),
   /** Add a link to the menu (Site, Menus and footer) as it is added. */
   addToMenu: z.boolean(),
   /** Show it on the shop at once, or keep it hidden while it is prepared. */
@@ -132,23 +132,23 @@ export function announcementWithout(announcement: AnnouncementSettings, hiddenPa
 
 /** "Wording for one side" for one field: the words shown instead while the shop sells only women or only men (SIDES.md §12.2). */
 function oneSideVersion(what: string, max: number) {
-  const version = (side: string) =>
+  const version = () =>
     z
       .string()
       .trim()
-      .max(max, `Keep ${what} for ${side} to ${max} characters.`)
+      .max(max, `Keep the replacement text for ${what} to ${max} characters.`)
       .optional()
       .transform((value) => value || undefined)
   return z
-    .object({ women: version('women only'), men: version('men only') })
+    .object({ women: version(), men: version() })
     .optional()
     .transform((value) => (value && (value.women || value.men) ? value : undefined))
 }
 
 export const fabricSchema = z.object({
-  name: line('the fabric’s name', 40),
+  name: line('the fabric name', 40),
   /** "Ahmedabad, Gujarat": where it is woven. */
-  origin: line('where it is woven', 60),
+  origin: line('the origin', 60),
   /** "620 g per metre" */
   weight: z
     .string()
@@ -158,12 +158,12 @@ export const fabricSchema = z.object({
     .transform((value) => value || null),
   /** What it is like, set in the house face on its page. */
   description: z
-    .string({ error: 'Describe the fabric.' })
+    .string({ error: 'Enter a description.' })
     .trim()
-    .min(20, 'Describe the fabric in a sentence or two.')
+    .min(20, 'Enter a description of at least 20 characters.')
     .max(400, 'Keep the description to 400 characters.'),
   /** What it is used for: "Oxford shirts", "Cuban collar and formal shirts". Shown once a piece in it is on sale. */
-  usedFor: line('what the fabric is used for', 60),
+  usedFor: line('the “Used for” text', 60),
   swatch: z.object({
     src: photoSrcSchema,
     width: z.number().int().positive().nullable().optional(),
@@ -188,16 +188,16 @@ export type FabricInput = z.input<typeof fabricSchema>
 export type FabricValue = z.output<typeof fabricSchema>
 
 export const newFabricSchema = fabricSchema.extend({
-  slug: z.string({ error: 'Enter the address.' }).trim().toLowerCase(),
+  slug: z.string({ error: 'Enter the web address.' }).trim().toLowerCase(),
 })
 
 /** Why an address cannot be a new fabric's ("/fabrics/<address>"), or null. */
 export function fabricAddressProblem(address: string, taken: readonly string[]): string | null {
   const value = address.trim()
-  if (!value) return 'Enter the address.'
-  if (value.length < 2) return 'Make the address at least 2 characters long.'
-  if (value.length > CATEGORY_ADDRESS_MAX) return `Keep the address to ${CATEGORY_ADDRESS_MAX} characters.`
-  if (!ADDRESS_PART.test(value)) return 'Write the address in lower-case letters, numbers and hyphens, for example cotton-seersucker.'
+  if (!value) return 'Enter the web address.'
+  if (value.length < 2) return 'Use at least 2 characters for the web address.'
+  if (value.length > CATEGORY_ADDRESS_MAX) return `Keep the web address to ${CATEGORY_ADDRESS_MAX} characters.`
+  if (!ADDRESS_PART.test(value)) return 'Use lower-case letters, numbers and hyphens for the web address, for example cotton-seersucker.'
   if (taken.includes(value)) return `There is already a fabric at /fabrics/${value}.`
   return null
 }

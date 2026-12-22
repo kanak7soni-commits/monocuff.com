@@ -165,14 +165,14 @@ describe('refunds', () => {
     expect(maskAccount('1234 5678 9012')).toBe('•••• 9012')
     expect(refundBackTo({ method: 'card', cardLast4: '1111' })).toBe('the card ending 1111')
     expect(refundBackTo({ method: 'cod' })).toBe('a UPI ID or bank account in the customer’s name')
-    expect(refundReasonLabel('returned')).toBe('Items were returned')
-    expect(refundReasonLabel('something new')).toBe('Another reason')
+    expect(refundReasonLabel('returned')).toBe('Items returned')
+    expect(refundReasonLabel('something new')).toBe('Other reason')
   })
 })
 
 describe('why a refund is given', () => {
   it('offers late express delivery only for an order sent by express, and a cancellation only once it is cancelled', () => {
-    // Express is off to start with (STITCHFORD.md §5), yet every order once offered "Express delivery arrived late".
+    // Express is off to start with (STITCHFORD.md §5), yet every order once offered "Late express delivery".
     const offered = (status: string, deliveryMethod: string) => refundReasonsFor({ status, deliveryMethod }).map((r) => r.value)
     expect(offered('delivered', 'standard')).toEqual(['goodwill', 'faulty', 'wrong_item', 'duplicate_payment', 'other'])
     expect(offered('delivered', 'express')).toEqual(['goodwill', 'late_express', 'faulty', 'wrong_item', 'duplicate_payment', 'other'])
@@ -198,8 +198,8 @@ describe('a return and the order’s fees', () => {
     expect(returnFeesNote(both, ['Too big', 'Changed my mind'])).toBe(returnFeesNote(both, []))
     expect(returnFeesNote({ delivery: 79_00, cod: 0 }, ['Too small'])).toBe('The ₹79 delivery charge is not refunded on a return, unless an item is faulty or not what you ordered.')
     expect(returnFeesNote({ delivery: 0, cod: 49_00 }, [''])).toBe('The ₹49 cash on delivery fee is not refunded on a return, unless an item is faulty or not what you ordered.')
-    expect(returnFeesNote(both, ['Too big', 'Arrived damaged'])).toBe('We refund the ₹79 delivery charge and the ₹49 cash on delivery fee as well, once we have checked the item.')
-    expect(returnFeesNote({ delivery: 79_00, cod: 0 }, ['Wrong item sent', 'Not as described'])).toBe('We refund the ₹79 delivery charge as well, once we have checked the items.')
+    expect(returnFeesNote(both, ['Too big', 'Arrived damaged'])).toBe('We will also refund the ₹79 delivery charge and the ₹49 cash on delivery fee once we have checked the item.')
+    expect(returnFeesNote({ delivery: 79_00, cod: 0 }, ['Wrong item sent', 'Not as described'])).toBe('We will also refund the ₹79 delivery charge once we have checked the items.')
     // An order that paid no fees has nothing to say.
     expect(returnFeesNote({ delivery: 0, cod: 0 }, ['Arrived damaged'])).toBeNull()
   })
@@ -258,19 +258,19 @@ describe('a return and the order’s fees', () => {
 describe('the office’s words', () => {
   it('writes the audit trail in words', () => {
     expect(auditDetail('order.shipped', { carrier: 'Delhivery', awb: '77312045881', arrives: '2026-10-31' })).toBe('Delhivery, AWB 77312045881. Arrives Saturday 31 October.')
-    expect(auditDetail('order.cancelled', { reason: 'customer', restocked: 2, refund: 68_500_00 })).toBe('The customer asked. 2 items back in stock. ₹68,500 to refund.')
+    expect(auditDetail('order.cancelled', { reason: 'customer', restocked: 2, refund: 68_500_00 })).toBe('Customer request. 2 items returned to stock. Refund of ₹68,500 due.')
     expect(auditDetail('refund.issued', { amount: 12_800_00, method: 'bank', payee: { account: '•••• 9012', ifsc: 'HDFC0000123' }, reason: 'goodwill' })).toBe(
-      '₹12,800 to bank account •••• 9012, HDFC0000123. A gesture of goodwill.',
+      '₹12,800 to bank account •••• 9012, HDFC0000123. Goodwill gesture.',
     )
-    expect(auditDetail('return.received', { lines: [{ name: 'The Denim Shirt', restocked: false, note: 'Pulled thread' }] })).toBe('The Denim Shirt: not restocked. Pulled thread.')
-    expect(auditDetail('return.picked_up', { handedOver: ['M'] })).toBe('Size M handed over.')
+    expect(auditDetail('return.received', { lines: [{ name: 'The Denim Shirt', restocked: false, note: 'Pulled thread' }] })).toBe('The Denim Shirt: not returned to stock. Pulled thread.')
+    expect(auditDetail('return.picked_up', { handedOver: ['M'] })).toBe('Size M delivered at pickup.')
     expect(auditDetail('order.packed', {})).toBeNull()
     expect(inSentence('Today, 10:12 am')).toBe('today, 10:12 am')
     expect(inSentence('21 October, 6 pm')).toBe('21 October, 6 pm')
   })
 
   it('names messages and recipients', () => {
-    expect(templateLabel('order-dispatched')).toBe('Order on its way')
+    expect(templateLabel('order-dispatched')).toBe('Order dispatched')
     expect(templateLabel('some-new-message')).toBe('Some new message')
     expect(recipientLabel('+919820041873')).toBe('+91 98200 41873')
     expect(recipientLabel('ananya.rao@gmail.com')).toBe('ananya.rao@gmail.com')

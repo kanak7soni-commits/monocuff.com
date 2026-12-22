@@ -11,11 +11,11 @@ import styles from './DraftBar.module.css'
  */
 export function ConflictNotice({ message }: { message: string }) {
   return (
-    <Notice tone="error" title="Not saved.">
-      <p>{message} What you typed is still in the form until you do: copy anything you want to keep.</p>
+    <Notice tone="error" title="Your changes were not saved.">
+      <p>{message} Copy any text you want to keep first.</p>
       <div className={styles.conflictActions}>
         <Button type="button" variant="secondary" onClick={() => window.location.reload()}>
-          Open the latest version
+          Open latest version
         </Button>
       </div>
     </Notice>

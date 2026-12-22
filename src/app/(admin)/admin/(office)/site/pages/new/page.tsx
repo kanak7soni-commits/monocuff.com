@@ -8,7 +8,7 @@ import { Skeleton } from '@/ui/Skeleton'
 import { SiteScreenHeader } from '../../../_shell/SiteScreen'
 import { PageEditor } from '../PageEditor'
 
-export const metadata: Metadata = { title: 'Add a page' }
+export const metadata: Metadata = { title: 'Add page' }
 
 /**
  * /admin/site/pages/new (?section=help|legal|house): adds a page to Help, Legal or About. The
@@ -18,7 +18,7 @@ export const metadata: Metadata = { title: 'Add a page' }
 export default function NewPageScreen({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   return (
     <>
-      <SiteScreenHeader section="site-pages" title="Add a page" trail={[{ label: 'Pages', href: '/admin/site/pages' }, { label: 'Add a page' }]} shopHref={null} noLastChange />
+      <SiteScreenHeader section="site-pages" title="Add page" trail={[{ label: 'Pages', href: '/admin/site/pages' }, { label: 'Add page' }]} shopHref={null} noLastChange />
       <Suspense fallback={<Skeleton lines={16} />}>
         <Screen searchParams={searchParams} />
       </Suspense>
@@ -39,7 +39,7 @@ async function Screen({ searchParams }: { searchParams: Promise<Record<string, s
       fixed={false}
       value={blankPage()}
       version={0}
-      state="A new page: not on the shop until you publish it."
+      state="New page. Not visible to customers until it is published."
       hasDraft={false}
       isPublished={false}
       facts={context.facts}

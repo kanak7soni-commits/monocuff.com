@@ -44,7 +44,7 @@ async function Screen({ params }: { params: Promise<{ id: string }> }) {
         title={title}
         trail={[{ label: 'Pages', href: '/admin/site/pages' }, { label: title }]}
         shopHref={onShop ? page.href : null}
-        status={<Chip tone={onShop ? (page.info.hasDraft ? 'attention' : 'positive') : 'neutral'}>{onShop ? (page.info.hasDraft ? 'On the shop, draft waiting' : 'On the shop') : 'Not on the shop'}</Chip>}
+        status={<Chip tone={onShop ? (page.info.hasDraft ? 'attention' : 'positive') : 'neutral'}>{onShop ? (page.info.hasDraft ? 'Unpublished changes' : 'Published') : 'Draft'}</Chip>}
         noLastChange
       />
       <PageEditor
@@ -63,7 +63,7 @@ async function Screen({ params }: { params: Promise<{ id: string }> }) {
         products={products}
         history={historyRows(history, page.info.version)}
         linkedFrom={linkedFrom}
-        readOnly={canEdit ? null : 'You can read this page but not change it. Managers and owners can.'}
+        readOnly={canEdit ? null : 'You can view this page. Only managers and owners can edit it.'}
         canUpload={canEdit}
       />
     </>

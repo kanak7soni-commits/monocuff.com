@@ -30,7 +30,7 @@ export interface RepeatListProps<T> {
   min?: number
   /** At most this many rows (Add is not offered at it). */
   max?: number
-  /** Said when the list is empty: "No searches are offered." */
+  /** Said when the list is empty: "No popular searches yet." */
   empty?: string
   /** A problem with the list as a whole ("Keep the menu to 12 links."). */
   error?: string
@@ -106,12 +106,12 @@ export function RepeatList<T>({ legend, hint, items, onChange, render, itemLabel
     setSaid(`${name} removed.`)
     onChange(removeItem(items, index), order)
     toast({
-      message: `${name} removed. It goes from the shop when you save.`,
+      message: `${name} removed. Save to update the shop.`,
       action: {
         label: 'Undo',
         onClick: () => {
           setKeys(beforeKeys)
-          setSaid(`${name} put back.`)
+          setSaid(`${name} restored.`)
           onChange(before, before.map((_, i) => i))
         },
       },
@@ -144,7 +144,7 @@ export function RepeatList<T>({ legend, hint, items, onChange, render, itemLabel
           <span>{error}</span>
         </p>
       ) : null}
-      {items.length === 0 ? <p className={styles.empty}>{empty ?? 'Nothing here yet.'}</p> : null}
+      {items.length === 0 ? <p className={styles.empty}>{empty ?? 'None added yet.'}</p> : null}
       <ol ref={listRef} className={styles.rows}>
         {items.map((item, index) => {
           const key = rowKeys[index]!
@@ -189,7 +189,7 @@ export function RepeatList<T>({ legend, hint, items, onChange, render, itemLabel
           </Button>
         ) : (
           <p className={styles.full}>
-            {max === Infinity ? null : `This list holds ${max} at most. Remove one to add another.`}
+            {max === Infinity ? null : `You can add up to ${max}. Remove one to add another.`}
           </p>
         )
       ) : null}

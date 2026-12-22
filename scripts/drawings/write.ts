@@ -1,8 +1,7 @@
 /**
- * Writes the drawings the shop serves as files (src/lib/drawings: the home page's cuff and the size
- * guide's shirt with the tape) into public/images/drawings, in the named colours of
- * src/theme/tokens.css, and records each one's size in src/data/images.json with the store as its
- * credit, keeping every other entry. Run it after changing a drawing or the starting colours:
+ * Writes the drawings the shop serves as files (src/lib/drawings: the size guide's shirt with the
+ * tape) into public/images/drawings, in the named colours of src/theme/tokens.css, and records each
+ * one's size in src/data/images.json with the store as its credit, keeping every other entry. Run it after changing a drawing or the starting colours:
  *
  *   npx tsx scripts/drawings/write.ts
  *

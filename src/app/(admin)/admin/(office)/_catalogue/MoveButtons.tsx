@@ -37,9 +37,9 @@ export function MoveButtons({ name, first, last, action, hidden }: MoveButtonsPr
       try {
         result = await action(null, form)
       } catch {
-        result = { ok: false, message: 'That did not go through. Please check your connection and try again.' }
+        result = { ok: false, message: 'Your changes could not be saved. Please check your connection and try again.' }
       }
-      if (result.ok) toast({ message: result.message ?? 'Order saved.' })
+      if (result.ok) toast({ message: result.message ?? 'Position saved.' })
       else setError(result.message)
     })
 

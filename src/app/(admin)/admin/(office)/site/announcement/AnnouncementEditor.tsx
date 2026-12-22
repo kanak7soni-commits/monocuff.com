@@ -26,10 +26,10 @@ const FORM = 'announcement-form'
 const KEY = 'settings.announcement'
 
 const LABELS: Record<string, string> = {
-  text: 'Long line',
-  shortText: 'Short line for phones',
-  'link.label': 'Link’s words',
-  'link.href': 'Link’s address',
+  text: 'Full text',
+  shortText: 'Short text for phones',
+  'link.label': 'Link text',
+  'link.href': 'Link address',
 }
 
 export interface AnnouncementEditorProps {
@@ -75,7 +75,7 @@ export function AnnouncementEditor({ value: stored, version, state, facts, paths
     <>
       <section className={styles.preview} aria-labelledby="announcement-preview">
         <h2 id="announcement-preview" className={styles.previewTitle}>
-          How it looks on the shop
+          Preview
         </h2>
         {value.on ? (
           <div className={styles.previewGrid}>
@@ -92,7 +92,7 @@ export function AnnouncementEditor({ value: stored, version, state, facts, paths
             </figure>
           </div>
         ) : (
-          <p className={styles.off}>The announcement is off: the shop shows no line above the header.</p>
+          <p className={styles.off}>The announcement is hidden. No bar appears above the header.</p>
         )}
       </section>
 
@@ -100,27 +100,27 @@ export function AnnouncementEditor({ value: stored, version, state, facts, paths
         <input type="hidden" name="version" value={doc.version} />
         <input type="hidden" name="on" value={value.on ? 'on' : ''} />
         <fieldset disabled={Boolean(readOnly)} className={styles.fields}>
-          <legend className="visually-hidden">The announcement</legend>
+          <legend className="visually-hidden">Announcement</legend>
           <Switch
             checked={value.on}
             onChange={(on) => {
               set({ on })
               edited()
             }}
-            label="Show the announcement"
-            description="Off takes the line away from every page. The words below are kept for next time."
+            label="Show the announcement bar"
+            description="Appears at the top of every page. The text is kept while the bar is hidden."
             disabled={Boolean(readOnly)}
           />
 
           <div className={styles.group}>
-            <Field id="announcement-text" label="Long line" hint="Tablets and computers, with the link after it. Up to 140 characters." error={form.errors.text}>
+            <Field id="announcement-text" label="Full text" hint="Shown on tablets and computers, followed by the link. Up to 140 characters." error={form.errors.text}>
               {(p) => <TextInput {...p} name="text" value={value.text} maxLength={140} onChange={(e) => set({ text: e.target.value })} />}
             </Field>
             {readOnly ? null : <FactsMenu facts={facts} target="announcement-text" />}
           </div>
 
           <div className={styles.group}>
-            <Field id="announcement-short" label="Short line for phones" hint="One short line, without the link. Up to 60 characters." error={form.errors.shortText}>
+            <Field id="announcement-short" label="Short text for phones" hint="Shown on phones, without the link. Up to 60 characters." error={form.errors.shortText}>
               {(p) => <TextInput {...p} name="shortText" value={value.shortText} maxLength={60} onChange={(e) => set({ shortText: e.target.value })} />}
             </Field>
             {readOnly ? null : <FactsMenu facts={facts} target="announcement-short" />}
@@ -128,17 +128,17 @@ export function AnnouncementEditor({ value: stored, version, state, facts, paths
 
           <div className={styles.group}>
             <LinkField
-              legend="Link after the long line"
+              legend="Link after the full text"
               name="link"
               value={value.link}
               onChange={(link) => set({ link })}
               paths={paths}
               facts={facts}
               labelMax={32}
-              labelHint="Say where it goes, for example Find your size. Up to 32 characters."
+              labelHint="For example Find your size. Up to 32 characters."
               errors={{ label: form.errors['link.label'], href: form.errors['link.href'] }}
             />
-            {isSitePath(value.link.href) || !value.link.href ? null : <p className={styles.note}>This link leaves the shop or starts a call or an email.</p>}
+            {isSitePath(value.link.href) || !value.link.href ? null : <p className={styles.note}>This link opens another website, a phone call or an email.</p>}
           </div>
         </fieldset>
 
@@ -151,7 +151,7 @@ export function AnnouncementEditor({ value: stored, version, state, facts, paths
       <div className={styles.history}>
         <VersionHistory
           versions={history}
-          outcome="It goes on the shop at once."
+          outcome="The restored version is published immediately."
           restore={
             readOnly
               ? undefined

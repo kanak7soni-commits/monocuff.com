@@ -101,19 +101,19 @@ async function StaffMemberOffice({ params }: { params: Params }) {
 
       {member.isSelf ? (
         <p className={styles.note}>
-          This is your own account. Another owner can change your role or deactivate it. To change your password, use{' '}
+          This is your own account. Only another owner can change your role or deactivate it. To change your password, use{' '}
           <Link href={ADMIN_PASSWORD}>Change password</Link>.
         </p>
       ) : lastOwner ? (
         <p className={styles.note}>
-          {member.name} is the only active owner, so their role cannot be changed and the account cannot be deactivated. Make someone else an owner
+          {member.name} is the only active owner, so their role cannot be changed and the account cannot be deactivated. Assign another owner
           first.
         </p>
       ) : null}
 
       <div className={styles.grid}>
         <div className={styles.main}>
-          <AdminSection title="What they did" description="Their changes in the office, newest first.">
+          <AdminSection title="Activity" description="Changes made in the office, newest first.">
             <Timeline
               now={now}
               entries={member.activity.map((entry) => ({
@@ -126,7 +126,7 @@ async function StaffMemberOffice({ params }: { params: Params }) {
             />
           </AdminSection>
         </div>
-        <aside className={styles.side} aria-label="The account">
+        <aside className={styles.side} aria-label="Account details">
           <AdminSection title="Account">
             <KeyValue
               layout="stacked"
@@ -134,13 +134,13 @@ async function StaffMemberOffice({ params }: { params: Params }) {
                 { label: 'Email', value: <a href={`mailto:${member.email}`}>{member.email}</a> },
                 { label: 'Role', value: ROLE_LABELS[member.role], hint: ROLE_DESCRIPTIONS[member.role] },
                 {
-                  label: 'Signed in now',
-                  value: member.active ? (member.sessions ? `On ${devices(member.sessions)}` : 'Not signed in') : 'Deactivated: cannot sign in',
+                  label: 'Signed in',
+                  value: member.active ? (member.sessions ? `On ${devices(member.sessions)}` : 'Not signed in') : 'Account deactivated',
                 },
                 {
                   label: 'Password',
-                  value: member.mustChangePassword ? 'Temporary' : 'Chosen by them',
-                  hint: member.mustChangePassword ? 'They choose their own when they next sign in.' : undefined,
+                  value: member.mustChangePassword ? 'Temporary' : 'Set by the staff member',
+                  hint: member.mustChangePassword ? 'Must be changed at the next sign-in.' : undefined,
                 },
               ]}
             />

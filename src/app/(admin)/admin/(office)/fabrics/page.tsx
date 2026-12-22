@@ -50,16 +50,16 @@ async function FabricsList() {
     <>
       <div className={styles.lead}>
         <p className={styles.note}>
-          A product’s fabric is chosen in <Link href="/admin/products">Products</Link>. A fabric with nothing on sale keeps its page, without its count and what we make from it.
-          {canEdit ? null : ' You can see the fabrics but not change them. Managers and owners can.'}
+          A product’s fabric is chosen in <Link href="/admin/products">Products</Link>. A fabric with no products on sale keeps its page, without the product count and the “Used for” line.
+          {canEdit ? null : ' You can view fabrics. Only managers and owners can edit them.'}
         </p>
         {canEdit ? (
           <Button href={`${PATH}/new`} icon={<Icon name="plus" size={16} />}>
-            Add a fabric
+            Add fabric
           </Button>
         ) : null}
       </div>
-      <AdminSection title="Fabrics" description={`${countLabel(rows.length, 'fabric')} on /fabrics, in this order.`}>
+      <AdminSection title="Fabrics" description={`${countLabel(rows.length, 'fabric')}, shown in this order in the shop.`}>
         <DataTable<OfficeFabric>
           caption="Fabrics"
           rows={rows}
@@ -83,7 +83,7 @@ async function FabricsList() {
                 )
               },
             },
-            { key: 'address', header: 'Address', width: '24%', cell: (row) => <span className={styles.address}>/fabrics/{row.slug}</span> },
+            { key: 'address', header: 'Web address', width: '24%', cell: (row) => <span className={styles.address}>/fabrics/{row.slug}</span> },
             {
               key: 'items',
               header: 'Items on sale',
@@ -97,7 +97,7 @@ async function FabricsList() {
               ? [
                   {
                     key: 'order',
-                    header: 'Order',
+                    header: 'Position',
                     cell: (row: OfficeFabric) => {
                       const index = rows.indexOf(row)
                       return <MoveButtons name={row.name} first={index === 0} last={index === rows.length - 1} action={moveFabricAction} hidden={{ id: String(row.id) }} />

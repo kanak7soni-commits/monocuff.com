@@ -263,7 +263,7 @@ function UploadForm({ slug, colours, hasMain }: { slug: string; colours: { id: n
     probe.onload = () => {
       setPreview((current) => (current?.url === url ? { ...current, width: probe.naturalWidth, height: probe.naturalHeight, shown: true } : current))
       if (probe.naturalWidth < IMAGE_MIN_WIDTH) {
-        setFileProblem(`The photograph is ${probe.naturalWidth.toLocaleString('en-IN')} pixels wide. Please choose one at least ${IMAGE_MIN_WIDTH.toLocaleString('en-IN')} pixels wide.`)
+        setFileProblem(`The photograph is ${probe.naturalWidth.toLocaleString('en-IN')} pixels wide. Please upload one at least ${IMAGE_MIN_WIDTH.toLocaleString('en-IN')} pixels wide.`)
       }
     }
     // A file the browser cannot show is not a photograph the shop can use either.
@@ -288,7 +288,7 @@ function UploadForm({ slug, colours, hasMain }: { slug: string; colours: { id: n
       encType="multipart/form-data"
     >
       <h3 id={`${id}-heading`} className={styles.subheading}>
-        Upload a photograph
+        Upload photograph
       </h3>
       {!hasMain ? <p className={styles.preview}>Add a main photograph to publish this product. It appears on product cards and first on the product page.</p> : null}
       <Field

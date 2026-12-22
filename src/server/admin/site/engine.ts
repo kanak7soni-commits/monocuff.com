@@ -165,7 +165,7 @@ export async function checkForSave<Schema extends z.ZodType>(
   const count = Object.keys(result.problems).length
   return {
     ok: false,
-    message: count === 1 ? 'Please check the highlighted entry. Nothing has been saved yet.' : `Please check the ${count} highlighted entries. Nothing has been saved yet.`,
+    message: count === 1 ? 'Please check the highlighted field. Your changes have not been saved.' : `Please check the ${count} highlighted fields. Your changes have not been saved.`,
     fieldErrors: result.problems,
     notes: result.notes,
   }

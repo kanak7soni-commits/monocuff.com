@@ -35,15 +35,15 @@ async function Editor() {
   return (
     <>
       <p className={styles.note}>
-        The chart on <a href="/help/size-guide" target="_blank" rel="noopener">the size guide page<span className="visually-hidden"> (opens in a new tab)</span></a> and in the size guide on every product page,
-        with its size finder. The words around the chart are written in <Link href="/admin/site/pages">Site, Pages</Link> (Size guide). The chart keeps its own columns, because the size finder and the line
-        under the size buttons read them; add measurements of your own, such as the collar, under it. A new product starts with the chart’s sizes, in its order, and the size filter on the shop lists sizes in that order.
+        These charts appear on <a href="/help/size-guide" target="_blank" rel="noopener">the size guide page<span className="visually-hidden"> (opens in a new tab)</span></a> and in the size guide on every product page,
+        where the size finder also uses them. Edit the text around the charts in <Link href="/admin/site/pages">Site, Pages</Link> (Size guide). The standard columns are fixed; you can add measurements, such as collar,
+        below each chart. New products start with the chart’s sizes, and the shop’s size filter lists sizes in the same order.
       </p>
       <SizeChartsEditor
         value={document.value}
         version={document.info.version}
         history={historyRows(history, document.info.version)}
-        readOnly={canEdit ? null : 'You can see the size charts but not change them. Managers and owners can.'}
+        readOnly={canEdit ? null : 'You can view the size charts. Only managers and owners can edit them.'}
       />
     </>
   )

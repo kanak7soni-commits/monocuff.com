@@ -74,9 +74,9 @@ needs content.view.
 | Permission | owner | manager | assistant | Covers |
 |---|---|---|---|---|
 | `overview.view`, `orders.view`, `returns.view`, `customers.view`, `stock.view`, `products.view`, `messages.view` | yes | yes | yes | Open and read the section |
-| `orders.fulfil` | yes | yes | yes | Mark packed, Ship, Add tracking event, Mark delivered |
+| `orders.fulfil` | yes | yes | yes | Mark as packed, Mark as shipped, Add tracking update, Mark as delivered |
 | `orders.note` | yes | yes | yes | Internal notes |
-| `returns.process` | yes | yes | yes | Mark picked up, Mark received (restock or not), Mark exchanged |
+| `returns.process` | yes | yes | yes | Mark as picked up, Mark as received (restock or not), Mark as exchanged |
 | `stock.adjust` | yes | yes | yes | Stock adjustments with a reason |
 | `orders.cancel` | yes | yes | no | Cancel before shipping |
 | `refunds.issue` | yes | yes | no | Record a refund (order, return, or a payment marked refund due) |
@@ -87,7 +87,7 @@ needs content.view.
 | `products.create` | yes | yes | no | New products |
 | `staff.manage` | yes | no | no | Add, change role, deactivate, reset password |
 | `content.view` | yes | yes | yes | Every Site and Settings screen, Categories, Fabrics, Size guide, previews of drafts |
-| `content.edit` | yes | yes | no | Home pages, collections, pages, journal, menus and footer, announcement, categories, fabrics, size charts, photographs; restoring their versions |
+| `content.edit` | yes | yes | no | Home page, collections, pages, journal, menus and footer, announcement, categories, fabrics, size charts, photographs; restoring their versions |
 | `settings.policies` | yes | yes | no | Policies: the money rules (free delivery, the delivery and cash on delivery fees, express on or off, the payment limits), the return window and the service promises; restoring its versions (STITCHFORD.md §5) |
 | `settings.edit` | yes | no | no | Store details, contact and legal, delivery, appearance; restoring their versions |
 | `newsletter.manage` | yes | yes | no | Newsletter subscribers (see, export, remove) |
@@ -120,7 +120,7 @@ or password is not right.") for an unknown address, a wrong password or a deacti
 with a decoy hash so the timing does not tell them apart. Limits (src/server/rate-limit.ts): five
 attempts per email address and twenty per network address in fifteen minutes, counted before the
 password is checked; the fifth wrong password locks the address for fifteen minutes from the
-first, even for the right password ("Too many attempts to sign in. Please try again in 12
+first, even for the right password ("Too many sign-in attempts. Please try again in 12
 minutes."). A successful sign-in clears that email address's count. `changeOwnPassword(current, new)`:
 at least 12 characters, ends the staff member's other sessions. Actions:
 `staffSignInAction`, `staffSessionAction`, `changePasswordAction` (src/app/actions/admin/auth.ts);
@@ -134,11 +134,11 @@ import 'server-only'
 export async function markPacked(staff: StaffViewer, number: string): Promise<AdminResult> {
   return db.transaction(async (tx) => {
     const [order] = await tx.select().from(orders).where(eq(orders.number, number)).for('update')
-    if (!order) return refused('We could not find that order.')
+    if (!order) return refused('This order could not be found. Please reload the page.')
     if (order.status !== 'confirmed') return refused(`Order ${number} is ${statusChip('order', order.status).label.toLowerCase()}, so it cannot be packed.`)
     await tx.update(orders).set({ status: 'packed' }).where(eq(orders.id, order.id))
     await recordAction(tx, staff, 'order.packed', 'order', number)
-    return { ok: true, message: `Order ${number} marked packed.` }
+    return { ok: true, message: `Order ${number} marked as packed.` }
   })
 }
 
@@ -166,7 +166,7 @@ export async function markPackedAction(_previous: AdminResult | null, form: Form
   `staff.role_changed`; it throws otherwise); `entityId` is what staff recognise (order or return
   number, product slug, variant id, staff id); `detail` holds what changed (`{ from, to }`, amount,
   AWB), never a password, full card or bank account number. `listActions({ entity, entityId })`
-  or `listActions({ staffId })` reads the trail with `label` in words ("Marked packed") for
+  or `listActions({ staffId })` reads the trail with `label` in words ("Marked as packed") for
   `Timeline`. Add a label for each new action in `LABELS` (audit.ts).
 - **Stock** (src/server/stock-movements.ts): never update `variants.stock` directly.
   `moveStock(tx, { variantId, delta, reason, staffId, orderId?, returnId?, note? })` changes
@@ -244,18 +244,18 @@ Track an order read the order at request time and show the new state on their ne
 
 | Step | Function | Permission | Status | Stock | Message |
 |---|---|---|---|---|---|
-| Mark packed | `markPacked` | `orders.fulfil` | confirmed → packed | | |
-| Mark shipped | `shipOrder` (carrier, AWB, delivery date) | `orders.fulfil` | packed → shipped; shipment, 4-digit delivery code, first scans | | `order-dispatched`: AWB, /track, GST invoice (and its link with an account); code to the mobile only |
+| Mark as packed | `markPacked` | `orders.fulfil` | confirmed → packed | | |
+| Mark as shipped | `shipOrder` (carrier, AWB, delivery date) | `orders.fulfil` | packed → shipped; shipment, 4-digit delivery code, first scans | | `order-dispatched`: AWB, /track, GST invoice (and its link with an account); code to the mobile only |
 | Add tracking update | `addTrackingEvent` (in transit at a place, or out for delivery; new date) | `orders.fulfil` | shipped ⇄ out_for_delivery | | `out-for-delivery` (code again), `delivery-date-changed` |
-| Mark delivered | `markDelivered` (date and time) | `orders.fulfil` | → delivered; cash on delivery captured | | `order-delivered` with the last day to return |
+| Mark as delivered | `markDelivered` (date and time) | `orders.fulfil` | → delivered; cash on delivery captured | | `order-delivered` with the last day to return |
 | Cancel order | `cancelOrder` (reason, note) | `orders.cancel` | confirmed or packed → cancelled | `order_cancelled`, Notify me | `order-cancelled`; a paid order leaves a pending refund |
 | Issue refund | `issueRefund` (amount in rupees, method, payee, reference) | `refunds.issue` | payment status follows | | `refund-issued` with amount, where, and the day by |
-| Pay a refund to pay | `payRefund` | `refunds.issue` | pending → processed | | `refund-issued` |
+| Pay a refund due | `payRefund` | `refunds.issue` | pending → processed | | `refund-issued` |
 | Add note | `addOrderNote` | `orders.note` | | | |
-| Mark picked up | `markPickedUp` | `returns.process` | → picked_up | `exchange` (sizes handed over) | `return-picked-up` |
-| Mark received | `markReceived` (per line: restock, condition) | `returns.process` | → received | `returned`, Notify me | `return-received` |
-| Refund the return | `refundReturn` | `refunds.issue` | → refunded | | `return-refunded` |
-| Mark exchanged | `markExchanged` | `returns.process` | received → exchanged | | |
+| Mark as picked up | `markPickedUp` | `returns.process` | → picked_up | `exchange` (sizes handed over) | `return-picked-up` |
+| Mark as received | `markReceived` (per line: restock, condition) | `returns.process` | → received | `returned`, Notify me | `return-received` |
+| Refund return | `refundReturn` | `refunds.issue` | → refunded | | `return-refunded` |
+| Mark as exchanged | `markExchanged` | `returns.process` | received → exchanged | | |
 | Cancel return | `cancelReturn` | `returns.cancel` | before pickup → cancelled | | `return-cancelled` |
 
 - **Refunds** (`refunds.ts`, sums in src/lib/refunds.ts): recorded against one payment, never more

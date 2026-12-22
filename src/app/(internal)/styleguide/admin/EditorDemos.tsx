@@ -29,7 +29,7 @@ const HISTORY: HistoryRow[] = [
   { id: 4, version: 4, label: 'Published', when: 'Today, 3:40 pm', by: 'Priya Nair', sentence: 'Version 4, published today at 3:40 pm by Priya Nair', current: true },
   { id: 3, version: 3, label: 'Draft', when: 'Today, 11:05 am', by: 'Arjun Shah', sentence: 'Version 3, a draft saved today at 11:05 am by Arjun Shah', current: false },
   { id: 2, version: 2, label: 'Published', when: 'Tuesday 27 October, 9:12 am', by: 'Arjun Shah', sentence: 'Version 2, published on Tuesday 27 October at 9:12 am by Arjun Shah', current: false },
-  { id: 1, version: 1, label: 'Published: Starting content', when: '21 October, 6:00 pm', by: 'Loaded with the shop', sentence: 'Version 1, published on 21 October at 6 pm when the shop was loaded', current: false },
+  { id: 1, version: 1, label: 'Published: Starting content', when: '21 October, 6:00 pm', by: 'Initial setup', sentence: 'Version 1, published on 21 October at 6 pm when the shop was loaded', current: false },
 ]
 
 const PRODUCTS: PickedProduct[] = [
@@ -72,11 +72,11 @@ export function EditorDemos({ demoAction }: { demoAction: DemoAction }) {
 
       <AdminSection title="FactsMenu and CopyNotes" description="Insert a fact at the cursor; house-style notes as staff type (they never stop saving).">
         <div className={styles.editorStack}>
-          <Field id="demo-line" label="Long line" hint="Try Insert a fact.">
+          <Field id="demo-line" label="Full text" hint="Try Insert a fact.">
             {(p) => <TextInput {...p} value={line} onChange={(e) => setLine(e.target.value)} />}
           </Field>
           <FactsMenu facts={FACTS} target="demo-line" />
-          <CopyNotes notes={notes} labelFor={(path) => (path === 'link.href' ? 'Link’s address' : 'Long line')} problems={[{ path: 'link.href', message: 'There is no page at /help/fitings.' }]} />
+          <CopyNotes notes={notes} labelFor={(path) => (path === 'link.href' ? 'Link address' : 'Full text')} problems={[{ path: 'link.href', message: 'There is no page at /help/fitings.' }]} />
         </div>
       </AdminSection>
 
@@ -85,14 +85,14 @@ export function EditorDemos({ demoAction }: { demoAction: DemoAction }) {
       </AdminSection>
 
       <AdminSection title="ProductPicker" description="An ordered list of products from the shop; a product no longer in the shop is marked.">
-        <ProductPicker legend="The look" hint="The shirts worn in the photograph, in order. Up to 4." value={products} onChange={(next) => setProducts(next)} min={1} max={4} />
+        <ProductPicker legend="Shop the look" hint="Up to four products worn in the photograph, in order." value={products} onChange={(next) => setProducts(next)} min={1} max={4} />
       </AdminSection>
 
       <AdminSection title="VersionHistory" description="Every version kept; Restore asks first and keeps the version it replaces.">
-        <VersionHistory versions={HISTORY} outcome="It becomes the draft, to check and publish." restore={{ action: demoAction, hidden: { key: 'home.women', version: '4' } }} />
+        <VersionHistory versions={HISTORY} outcome="The restored version is saved as a draft." restore={{ action: demoAction, hidden: { key: 'home.women', version: '4' } }} />
       </AdminSection>
 
-      <AdminSection title="DraftBar" description="The foot of an editor: the state in words and the one primary action. With drafts (below) and without (Save).">
+      <AdminSection title="DraftBar" description="The foot of an editor: the state in words and the one primary action. With drafts (below) and without (Save changes).">
         <form id="demo-draft-form" onSubmit={(e) => e.preventDefault()} className={styles.editorStack}>
           <Field id="demo-draft-title" label="Headline">
             {(p) => <TextInput {...p} name="headline" defaultValue="Layered for the cold" />}
@@ -101,14 +101,14 @@ export function EditorDemos({ demoAction }: { demoAction: DemoAction }) {
         <DraftBar
           form="demo-draft-form"
           version={4}
-          state="Draft saved at 3:40 pm by Arjun Shah, not yet on the shop."
+          state="Draft saved at 3:40 pm by Arjun Shah, not yet published."
           drafts
           hasDraft
           previewHref="/styleguide/admin"
           pending={false}
           discard={{ action: demoAction, hidden: { key: 'home.women', version: '4' } }}
         />
-        <DraftBar form="demo-draft-form" version={4} state="What you see here is on the shop." drafts={false} pending={false} readOnly="You can see the announcement but not change it. Managers and owners can." />
+        <DraftBar form="demo-draft-form" version={4} state="This is the current announcement." drafts={false} pending={false} readOnly="You can view the announcement. Only managers and owners can edit it." />
       </AdminSection>
     </>
   )

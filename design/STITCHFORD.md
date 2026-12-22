@@ -44,8 +44,8 @@ are listed in DESIGN.md §16 and must be replaced before launch.
 The package is in `design/brand/` (README there): the logo files, `palette.json`, `type.md`,
 `voice.md`, `motifs.md`, `imagery.md` and the home page as built at 1440 and 390 px. DESIGN.md
 describes how the build uses it. The palette, the two typefaces and the page's layout are those of
-the design chosen for monocuff; the wordmark, the icon, the neck label and the voice were made new
-for the name Stitchford.
+the design chosen when the shop was first built; the wordmark, the icon, the neck label and the
+voice were made new for the name Stitchford.
 
 - The store's name is written **Stitchford**, with a capital, in running text; `stitchford` only in
   addresses and technical names (stitchford.com, `stitchford_session`).

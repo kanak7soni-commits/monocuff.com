@@ -52,20 +52,20 @@ async function restoreStarting(browser: Browser) {
   const page = await context.newPage()
   await db`delete from rate_limit_hits where bucket like 'staff-%'`
   await signIn(page, 'owner', PATH)
-  await expect(page.getByRole('heading', { level: 2, name: /^Versions/ })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 2, name: /^Version history/ })).toBeVisible()
   const showAll = page.getByRole('button', { name: /^Show all \d+ versions$/ })
   if (await showAll.count()) await showAll.click()
   await page.getByRole('listitem').filter({ hasText: 'Starting content' }).getByRole('button', { name: 'Restore' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Restore version 1' }).click()
-  await expect(toast(page, /version 1 restored as the draft/)).toBeVisible()
+  await expect(toast(page, /version 1 restored as a draft/)).toBeVisible()
   await page.getByRole('button', { name: 'Publish', exact: true }).click()
-  await expect(toast(page, /saved and on the shop now\./)).toBeVisible()
+  await expect(toast(page, /published\./)).toBeVisible()
   await context.close()
 }
 
-/** Our services as a visitor reads it: delivery, returns and help with size, at every width. */
+/** The services band as a visitor reads it: delivery, returns and size assistance, at every width. */
 function servicesBand(page: Page) {
-  return page.getByRole('region', { name: 'Delivery and returns', exact: true })
+  return page.getByRole('region', { name: 'Shop with confidence', exact: true })
 }
 
 /** Words that offer what Stitchford does not (STITCHFORD.md §8). */
@@ -84,23 +84,23 @@ test('the home page offers no fitting, alteration, repair, atelier, gifting band
 test('Our services and the making band: every word changed in the office and on the home page at once', async ({ page, browser }) => {
   await keepOfficeOffShop(page)
   try {
-    // The shop as it reads to start with: delivery and returns as the settings have them, and help with size.
+    // The shop as it reads to start with: delivery and returns as the settings have them, and size assistance.
     const shop = await browser.newPage({ viewport: page.viewportSize() ?? undefined })
     await shop.goto('/')
     const band = servicesBand(shop)
-    await expect(band.getByRole('heading', { level: 2, name: 'Delivery and returns' })).toBeVisible()
+    await expect(band.getByRole('heading', { level: 2, name: 'Shop with confidence' })).toBeVisible()
     await expect(band.getByRole('link', { name: /^Delivery / })).toContainText('Standard delivery is free on orders of ₹999 or more, and ₹79 below that.')
     await expect(band.getByRole('link', { name: /^Delivery / })).toHaveAttribute('href', '/help/delivery')
-    await expect(band.getByRole('link', { name: /^Returns and exchanges/ })).toContainText('Free returns within 15\u00a0days of delivery, collected from your door.')
+    await expect(band.getByRole('link', { name: /^Returns and exchanges/ })).toContainText('Free returns and size exchanges within 15\u00a0days of delivery, with doorstep pickup.')
     await expect(band.getByRole('link', { name: /^Returns and exchanges/ })).toHaveAttribute('href', '/help/returns')
-    await expect(band).toContainText('If you are between two sizes, ask us before you order and we will help you choose.')
+    await expect(band).toContainText('Unsure of your size? Our customer care team will help you choose.')
     await expect(band.getByRole('link', { name: 'Chat with us on WhatsApp' })).toHaveAttribute('href', /^https:\/\/wa\.me\//)
     await expect(band.getByRole('link', { name: 'Book a fitting' })).toHaveCount(0)
-    const making = shop.getByRole('region', { name: 'How our shirts are made' })
-    await expect(making.getByRole('heading', { level: 3 }).first()).toHaveText('Cotton and linen only')
+    const making = shop.getByRole('region', { name: 'Why choose Stitchford' })
+    await expect(making.getByRole('heading', { level: 3 }).first()).toHaveText('Comfortable fabrics')
 
     await signIn(page, 'manager', PATH)
-    const part = page.getByRole('region', { name: 'Our services' })
+    const part = page.getByRole('region', { name: 'Services' })
     await expect(part).toBeVisible()
     // Only its own words: no gifting or atelier band, no fitting link, no alterations or repairs rows.
     await expect(page.getByRole('region', { name: /gifting|atelier/i })).toHaveCount(0)
@@ -111,20 +111,20 @@ test('Our services and the making band: every word changed in the office and on 
     const title = part.getByRole('textbox', { name: 'Title', exact: true })
     await title.fill('Delivery from ₹79')
     await page.getByRole('button', { name: 'Publish', exact: true }).click()
-    await expect(part.getByText(/This is set in the house typeface, and amounts never are/).first()).toBeVisible()
-    await title.fill('Delivery and returns')
+    await expect(part.getByText(/Prices cannot be used in this field/).first()).toBeVisible()
+    await title.fill('Shop with confidence')
 
-    const delivery = part.getByRole('group', { name: 'The delivery row' })
-    await delivery.getByRole('textbox', { name: 'Name' }).fill('Delivery to your door')
-    await delivery.getByRole('textbox', { name: 'Line' }).fill('Standard delivery is {{deliveryCharges}}.')
-    const returns = part.getByRole('group', { name: 'The returns row' })
-    await returns.getByRole('textbox', { name: 'Name' }).fill('Returns from your door')
-    await returns.getByRole('textbox', { name: 'Line' }).fill('We collect a return from your door within {{returnDays}} days.')
-    await part.getByRole('textbox', { name: 'Help with size' }).fill('Ask us about your size before you order.')
-    await part.getByRole('textbox', { name: 'The WhatsApp link’s words' }).fill('Write to us on WhatsApp')
-    await page.getByRole('region', { name: 'The making band' }).getByRole('group', { name: 'The first fact' }).getByRole('textbox', { name: 'Heading' }).fill('Woven cotton and linen')
+    const delivery = part.getByRole('group', { name: 'Delivery' })
+    await delivery.getByRole('textbox', { name: 'Heading' }).fill('Delivery to your door')
+    await delivery.getByRole('textbox', { name: 'Text' }).fill('Standard delivery is {{deliveryCharges}}.')
+    const returns = part.getByRole('group', { name: 'Returns' })
+    await returns.getByRole('textbox', { name: 'Heading' }).fill('Returns from your door')
+    await returns.getByRole('textbox', { name: 'Text' }).fill('We collect a return from your door within {{returnDays}} days.')
+    await part.getByRole('textbox', { name: 'Size assistance' }).fill('Ask us about your size before you order.')
+    await part.getByRole('textbox', { name: 'WhatsApp link text' }).fill('Write to us on WhatsApp')
+    await page.getByRole('region', { name: 'Why choose us' }).getByRole('group', { name: 'Point 1' }).getByRole('textbox', { name: 'Heading' }).fill('Woven cotton and linen')
     await page.getByRole('button', { name: 'Publish', exact: true }).click()
-    await expect(toast(page, /Our services: saved and on the shop now\./)).toBeVisible()
+    await expect(toast(page, /Why choose us and services published\./)).toBeVisible()
 
     // The home page, at once, with the amounts and days filled in from the policies.
     await shop.goto('/')
@@ -135,7 +135,7 @@ test('Our services and the making band: every word changed in the office and on 
     await expect(after.getByRole('link', { name: /^Returns from your door/ })).toHaveAttribute('href', '/help/returns')
     await expect(after).toContainText('Ask us about your size before you order.')
     await expect(after.getByRole('link', { name: 'Write to us on WhatsApp' })).toHaveAttribute('href', /^https:\/\/wa\.me\//)
-    await expect(shop.getByRole('region', { name: 'How our shirts are made' }).getByRole('heading', { level: 3 }).first()).toHaveText('Woven cotton and linen')
+    await expect(shop.getByRole('region', { name: 'Why choose Stitchford' }).getByRole('heading', { level: 3 }).first()).toHaveText('Woven cotton and linen')
     const overflow = await shop.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
     expect(overflow).toBeLessThanOrEqual(0)
     await shop.close()
@@ -147,6 +147,6 @@ test('Our services and the making band: every word changed in the office and on 
   const check = await browser.newPage({ viewport: page.viewportSize() ?? undefined })
   await check.goto('/')
   await expect(servicesBand(check).getByRole('link', { name: /^Delivery / })).toContainText('Standard delivery is free on orders of ₹999 or more')
-  await expect(check.getByRole('region', { name: 'How our shirts are made' }).getByRole('heading', { level: 3 }).first()).toHaveText('Cotton and linen only')
+  await expect(check.getByRole('region', { name: 'Why choose Stitchford' }).getByRole('heading', { level: 3 }).first()).toHaveText('Comfortable fabrics')
   await check.close()
 })

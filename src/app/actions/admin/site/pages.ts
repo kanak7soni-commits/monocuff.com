@@ -33,7 +33,7 @@ export async function savePageAction(_previous: unknown, form: FormData): Promis
   const access = await authorizeStaff('content.edit')
   if (!access.ok) return refused(access.message)
   const parsed = parseValue(form)
-  if (!parsed.ok) return refused('The form did not arrive whole. Please try again.')
+  if (!parsed.ok) return refused('The form was not submitted completely. Please try again.')
   const publish = wantsPublish(form)
   const rawId = form.get('id')
 
@@ -44,8 +44,8 @@ export async function savePageAction(_previous: unknown, form: FormData): Promis
     // Added either way, so the editor moves to it; say so when publishing it did not follow.
     return done(
       published.ok
-        ? { ...published, id: created.id, href: created.href, message: `${created.href} is added and on the shop now.` }
-        : { ...created, message: `The page is added as a draft, but it is not on the shop yet: ${published.message}` },
+        ? { ...published, id: created.id, href: created.href, message: `Page ${created.href} added and published.` }
+        : { ...created, message: `The page was saved as a draft but could not be published. ${published.message}` },
     )
   }
 

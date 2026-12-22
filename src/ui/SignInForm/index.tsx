@@ -38,7 +38,7 @@ type FocusTarget = 'mobile' | 'code' | 'email' | 'password'
 type Message = { tone: 'status' | 'alert'; text: string }
 
 /** When the shop cannot be reached, with the store's name now. */
-const offline = (storeName: string) => `We could not reach ${storeName} just now. Please check your connection and try again.`
+const offline = (storeName: string) => `We could not connect to ${storeName}. Please check your internet connection and try again.`
 
 /** Enough of an email address to be worth asking the server about: something@something.something. */
 const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/

@@ -94,8 +94,8 @@ function missedBy(control: Locator, dx: number, dy: number) {
 
 test('a save keeps focus on the button pressed, and each Restore names its version and asks in a sentence', async ({ page }) => {
   await signIn(page, 'manager', '/admin/site/announcement')
-  const longLine = page.getByLabel('Long line')
-  const save = page.getByRole('button', { name: 'Save', exact: true })
+  const longLine = page.getByLabel('Full text')
+  const save = page.getByRole('button', { name: 'Save changes', exact: true })
   try {
     for (const words of ['Free size exchanges on every shirt this winter.', 'New linen shirts arrive every week this winter.']) {
       await longLine.fill(words)
@@ -119,8 +119,8 @@ test('a save keeps focus on the button pressed, and each Restore names its versi
     // The question reads as a sentence: no brackets, nothing capitalised in the middle.
     await (await startingVersion(page)).getByRole('button', { name: /^Restore version 1$/ }).click()
     const dialog = page.getByRole('dialog')
-    const question = dialog.getByText(/comes back as a new version\./)
-    await expect(question).toHaveText(/^Version 1, published (today|yesterday|on \d{1,2} [A-Z][a-z]+) at \d{1,2}(:\d{2})? (am|pm) when the shop was loaded, comes back as a new version\./)
+    const question = dialog.getByText(/will be restored as a new version\./)
+    await expect(question).toHaveText(/^Version 1, published (today|yesterday|on \d{1,2} [A-Z][a-z]+) at \d{1,2}(:\d{2})? (am|pm) during initial setup, will be restored as a new version\./)
     await expect(question).not.toHaveText(/[()]|Today|Yesterday/)
     await dialog.getByRole('button', { name: 'Restore version 1' }).click()
     await expect(toast(page, /version 1 restored/)).toBeVisible()
@@ -132,7 +132,7 @@ test('a save keeps focus on the button pressed, and each Restore names its versi
 
 test('leaving a screen with changes not saved, by a link in the office, asks first; with nothing changed it does not', async ({ page }) => {
   await signIn(page, 'manager', '/admin/site/announcement')
-  const longLine = page.getByLabel('Long line')
+  const longLine = page.getByLabel('Full text')
   const ask = page.getByRole('dialog', { name: 'Leave without saving?' })
 
   // Nothing changed: the link simply goes.
@@ -145,9 +145,9 @@ test('leaving a screen with changes not saved, by a link in the office, asks fir
   await longLine.fill('Words that are never saved.')
   await office(page).getByRole('link', { name: 'Pages', exact: true }).click()
   await expect(ask).toBeVisible()
-  await expect(ask).toContainText('The changes on this screen are not saved yet. Leaving now loses them.')
+  await expect(ask).toContainText('Your unsaved changes on this page will be lost.')
   // Stay keeps the screen and what was typed.
-  await ask.getByRole('button', { name: 'Stay' }).click()
+  await ask.getByRole('button', { name: 'Stay on this page' }).click()
   await expect(ask).toBeHidden()
   await expect(page).toHaveURL(/\/admin\/site\/announcement$/)
   await expect(longLine).toHaveValue('Words that are never saved.')
@@ -172,7 +172,7 @@ test('leaving a screen with changes not saved, by a link in the office, asks fir
   await details.getByLabel('Name', { exact: true }).fill('The Pinstripe Shirt, renamed')
   await office(page).getByRole('link', { name: 'Stock', exact: true }).click()
   await expect(ask).toBeVisible()
-  await ask.getByRole('button', { name: 'Stay' }).click()
+  await ask.getByRole('button', { name: 'Stay on this page' }).click()
   await expect(page).toHaveURL(/\/admin\/products\/the-pinstripe-shirt\/details$/)
   await expect(details.getByLabel('Name', { exact: true })).toHaveValue('The Pinstripe Shirt, renamed')
   await office(page).getByRole('link', { name: 'Stock', exact: true }).click()
@@ -184,12 +184,12 @@ test('leaving a screen with changes not saved, by a link in the office, asks fir
 
 test('a field’s problem clears once the field is changed, and a refused fabric moves focus to the faulty field', async ({ page }) => {
   await signIn(page, 'manager', '/admin/size-guide')
-  const chest = page.getByRole('textbox', { name: 'The shirt’s chest all round, in centimetres, size M' })
+  const chest = page.getByRole('textbox', { name: 'Shirt chest, all round, in centimetres, size M' })
   await expect(chest).toHaveValue(/^\d+$/)
   const stored = await chest.inputValue()
   const [before] = await db<{ version: number }[]>`select version from site_documents where key = 'size-charts'`
   await chest.fill('one hundred')
-  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await page.getByRole('button', { name: 'Save changes', exact: true }).click()
   await expect(page.getByText('Enter the shirt’s chest as a number.')).toBeVisible()
   await expect(chest).toBeFocused()
   await expect(chest).toHaveAttribute('aria-invalid', 'true')
@@ -205,11 +205,11 @@ test('a field’s problem clears once the field is changed, and a refused fabric
   // fact is refused on Save, and corrected, its problem goes before any save.
   await page.goto('/admin/site/menus')
   await expect(page.getByRole('heading', { level: 1, name: 'Menus and footer' })).toBeVisible()
-  const address = page.getByRole('group', { name: 'Link 1' }).first().getByLabel('Address', { exact: true })
+  const address = page.getByRole('group', { name: 'Link 1' }).first().getByLabel('Link address', { exact: true })
   const [menus] = await db<{ version: number }[]>`select version from site_documents where key = 'settings.menus'`
   const was = await address.inputValue()
   await address.fill('/{{season}}')
-  const save = page.getByRole('button', { name: 'Save', exact: true })
+  const save = page.getByRole('button', { name: 'Save changes', exact: true })
   await save.click()
   // The field's own check says the same as the server when the field is left, so wait for the
   // server's answer (Saving back to Save) before correcting it.
@@ -232,7 +232,7 @@ test('a field’s problem clears once the field is changed, and a refused fabric
   await expect(page.getByRole('heading', { level: 1, name: 'Denim' })).toBeVisible()
   const name = page.getByRole('textbox', { name: 'Name', exact: true })
   await name.fill('')
-  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await page.getByRole('button', { name: 'Save changes', exact: true }).click()
   await expect(name).toBeFocused()
   await expect(name).toHaveAttribute('aria-invalid', 'true')
   await expect(page.getByRole('alert').first()).toBeVisible()
@@ -246,7 +246,7 @@ test('a field’s problem clears once the field is changed, and a refused fabric
 test('a field corrected while its save is on its way gets no problem from the answer, and focus stays in it', async ({ page }) => {
   await signIn(page, 'manager', '/admin/site/menus')
   await expect(page.getByRole('heading', { level: 1, name: 'Menus and footer' })).toBeVisible()
-  const address = page.getByRole('group', { name: 'Link 1' }).first().getByLabel('Address', { exact: true })
+  const address = page.getByRole('group', { name: 'Link 1' }).first().getByLabel('Link address', { exact: true })
   const [menus] = await db<{ version: number }[]>`select version from site_documents where key = 'settings.menus'`
   const was = await address.inputValue()
   // The save is held on its way until the field has been corrected.
@@ -260,7 +260,7 @@ test('a field corrected while its save is on its way gets no problem from the an
   })
   try {
     await address.fill('/{{season}}')
-    const save = page.getByRole('button', { name: 'Save', exact: true })
+    const save = page.getByRole('button', { name: 'Save changes', exact: true })
     await save.click()
     const saving = page.getByRole('button', { name: 'Saving', exact: true })
     await expect(saving).toHaveAttribute('aria-disabled', 'true')
@@ -271,7 +271,7 @@ test('a field corrected while its save is on its way gets no problem from the an
     // focus stays where the person is, and the line by the button says nothing was saved.
     await expect(saving).toHaveCount(0)
     await expect(save).toBeVisible()
-    await expect(page.getByRole('alert').filter({ hasText: 'Nothing has been saved yet. Please try again.' })).toBeVisible()
+    await expect(page.getByRole('alert').filter({ hasText: 'Your changes have not been saved. Please try again.' })).toBeVisible()
     await expect(address).not.toHaveAttribute('aria-invalid', 'true')
     await expect(page.getByText(/“Season” cannot be part of an address/)).toHaveCount(0)
     await expect(address).toBeFocused()
@@ -290,22 +290,22 @@ test('facts and links in the menus read in plain words beside the fields that ho
   const whatsapp = page.getByText('WhatsApp address: https://wa.me/912269000418', { exact: true })
   await expect(whatsapp.first()).toBeAttached()
   // Words holding a fact read as the shop shows them.
-  await expect(page.getByText('On the shop: About Stitchford', { exact: true })).toBeAttached()
+  await expect(page.getByText('Shown as: About Stitchford', { exact: true })).toBeAttached()
 
   // Typed now, read at once.
-  const newsletter = page.getByRole('textbox', { name: 'Line about the newsletter' })
+  const newsletter = page.getByRole('textbox', { name: 'Newsletter text' })
   await newsletter.fill('A letter from {{name}} each month, with [our fabrics](/fabrics).')
-  await expect(newsletter).toHaveAccessibleDescription(/On the shop: A letter from .+ each month, with our fabrics\./)
+  await expect(newsletter).toHaveAccessibleDescription(/Shown as: A letter from .+ each month, with our fabrics\./)
   await expect(newsletter).not.toHaveAccessibleDescription(/\{\{|\]\(/)
 })
 
 test('a screen an assistant can read but not change says so: the journal, the pages and the photographs', async ({ page }) => {
   await signIn(page, 'assistant', '/admin/site/journal')
-  await expect(page.getByText('You can see the journal but not change it. Managers and owners can.', { exact: false })).toBeVisible()
+  await expect(page.getByText('You can view the journal. Only managers and owners can edit it.', { exact: false })).toBeVisible()
   await page.goto('/admin/site/pages')
-  await expect(page.getByText('You can see the pages but not change them. Managers and owners can.', { exact: false })).toBeVisible()
+  await expect(page.getByText('You can view the pages. Only managers and owners can edit them.', { exact: false })).toBeVisible()
   await page.goto('/admin/site/photographs')
-  await expect(page.getByText('You can see the photographs but not change them. Managers and owners can.', { exact: false })).toBeVisible()
+  await expect(page.getByText('You can view the photographs. Only managers and owners can edit them.', { exact: false })).toBeVisible()
 
   // A manager, who can, is not told so.
   await page.context().clearCookies()
@@ -337,8 +337,8 @@ test('on a phone, filters and a product’s choices read in full, and the small 
   for (const count of await counts.all()) {
     for (const [dx, dy] of [[0, -18], [0, 18], [-15, 0]] as const) expect(await missedBy(count, dx, dy), `${await count.textContent()} ${dx},${dy}`).toBe('')
   }
-  // The sections' text links (Open in Stock, Edit details) keep their look but are 44 px tall to a finger.
-  for (const link of [page.getByRole('link', { name: 'Open in Stock' }), page.getByRole('link', { name: 'Edit details of The Pinstripe Shirt' })]) {
+  // The sections' text links (View stock, Edit details) keep their look but are 44 px tall to a finger.
+  for (const link of [page.getByRole('link', { name: 'View stock' }), page.getByRole('link', { name: 'Edit details of The Pinstripe Shirt' })]) {
     await expect(link).toBeVisible()
     for (const [dx, dy] of [[0, -18], [0, 18]] as const) expect(await missedBy(link, dx, dy), `${await link.textContent()} ${dx},${dy}`).toBe('')
   }

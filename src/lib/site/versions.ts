@@ -2,7 +2,7 @@
  * How the office describes versions in words (CONTENT.md, Safe editing): who saved what and when,
  * whether a draft is waiting, and the refusal when someone else saved first. Pure: pass `now`.
  *
- *   draftLine(…)     "Draft saved at 3:40 pm by Arjun Shah, not yet on the shop."
+ *   draftLine(…)     "Draft saved at 3:40 pm by Arjun Shah, not yet published."
  *   changedLine(…)   "Last changed today at 3:40 pm by Priya Nair."
  *   conflictMessage  "Priya Nair saved this at 3:40 pm. Open the latest version to see their changes."
  */
@@ -46,7 +46,7 @@ export function conflictMessage(by: string | null, at: Date, now: Date = new Dat
 export const STARTING_CONTENT_NOTE = 'Starting content'
 
 /** The refusal when the thing being changed was removed by someone else. */
-export const GONE_MESSAGE = 'This was removed by someone else. Go back to the list to see what is there now.'
+export const GONE_MESSAGE = 'This was removed by another member of staff. Please go back to the list.'
 
 export interface VersionState {
   /** A draft is waiting to be published. */
@@ -60,23 +60,23 @@ export interface VersionState {
 }
 
 /**
- * The line beside the editor's buttons: "Draft saved at 3:40 pm by Arjun Shah, not yet on the
- * shop.", "On the shop. Published today at 9 am by Priya Nair.", "Not on the shop yet."
+ * The line beside the editor's buttons: "Draft saved at 3:40 pm by Arjun Shah, not yet
+ * published.", "Published today at 9 am by Priya Nair.", "Not published yet."
  */
 export function draftLine(state: VersionState, now: Date = new Date()): string {
   if (state.hasDraft) {
     const by = state.updatedBy ? ` by ${state.updatedBy}` : ''
-    return `Draft saved ${whenPhrase(state.updatedAt, now)}${by}, not yet on the shop.`
+    return `Draft saved ${whenPhrase(state.updatedAt, now)}${by}, not yet published.`
   }
-  if (!state.isPublished) return 'Not on the shop yet.'
-  if (!state.publishedAt) return 'On the shop.'
+  if (!state.isPublished) return 'Not published yet.'
+  if (!state.publishedAt) return 'Published.'
   const by = state.publishedBy ? ` by ${state.publishedBy}` : ''
-  return `On the shop. Published ${whenStandalone(state.publishedAt, now)}${by}.`
+  return `Published ${whenStandalone(state.publishedAt, now)}${by}.`
 }
 
 /** "Last changed today at 3:40 pm by Priya Nair.", or the starting content's line. */
 export function changedLine(at: Date | null, by: string | null, now: Date = new Date()): string {
-  if (!at || !by) return 'Not changed in the office yet.'
+  if (!at || !by) return 'Not changed yet.'
   return `Last changed ${whenStandalone(at, now)} by ${by}.`
 }
 
@@ -88,7 +88,7 @@ export function revisionLabel(revision: { state: RevisionState; note: string | n
   return revision.note ? `${state}: ${revision.note}` : state
 }
 
-/** The note on a restored version: "Restored from the version of 29 October, 3:40 pm". */
+/** The note on a restored version: "Restored from version 3, saved 29 October at 3:40 pm". */
 export function restoredNote(from: { createdAt: Date; version: number }): string {
   return `Restored from version ${from.version}, saved ${formatDayMonth(from.createdAt)} at ${formatTime(from.createdAt)}`
 }
@@ -102,11 +102,11 @@ export interface HistoryRow {
   label: string
   /** "Today, 3:40 pm" */
   when: string
-  /** Who saved it; "Loaded with the shop" for the starting content. */
+  /** Who saved it; "Initial setup" for the starting content. */
   by: string
   /**
    * The version in a sentence, for the question before restoring it: "Version 2, published today at
-   * 10:46 am by Priya Nair", "Version 1, published yesterday at 10:34 pm when the shop was loaded".
+   * 10:46 am by Priya Nair", "Version 1, published yesterday at 10:34 pm during initial setup".
    */
   sentence: string
   /** It is what the editor holds now: it has no Restore. */
@@ -116,7 +116,7 @@ export interface HistoryRow {
 /** A kept version in a sentence (HistoryRow.sentence). */
 export function versionSentence(revision: { version: number; state: RevisionState; note: string | null; createdAt: Date; staffName: string | null }, now: Date = new Date()): string {
   const what = revision.state === 'published' ? 'published' : 'a draft saved'
-  const who = revision.staffName ? `by ${revision.staffName}` : 'when the shop was loaded'
+  const who = revision.staffName ? `by ${revision.staffName}` : 'during initial setup'
   return `Version ${revision.version}, ${what} ${whenStandalone(revision.createdAt, now)} ${who}`
 }
 
@@ -131,7 +131,7 @@ export function historyRows(
     version: r.version,
     label: revisionLabel(r),
     when: formatStamp(r.createdAt, now),
-    by: r.staffName ?? 'Loaded with the shop',
+    by: r.staffName ?? 'Initial setup',
     sentence: versionSentence(r, now),
     current: r.version === currentVersion,
   }))

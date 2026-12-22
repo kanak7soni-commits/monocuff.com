@@ -6,7 +6,7 @@ import { Skeleton } from '@/ui/Skeleton'
 import { SiteScreenHeader } from '../../../_shell/SiteScreen'
 import { StoryEditor } from '../StoryEditor'
 
-export const metadata: Metadata = { title: 'Add a story' }
+export const metadata: Metadata = { title: 'Add story' }
 
 /**
  * /admin/site/journal/new: writes a new journal story in the same editor as every story; the first
@@ -15,7 +15,7 @@ export const metadata: Metadata = { title: 'Add a story' }
 export default function NewStoryScreen() {
   return (
     <>
-      <SiteScreenHeader section="site-journal" title="Add a story" trail={[{ label: 'Journal', href: '/admin/site/journal' }, { label: 'Add a story' }]} shopHref={null} noLastChange />
+      <SiteScreenHeader section="site-journal" title="Add story" trail={[{ label: 'Journal', href: '/admin/site/journal' }, { label: 'Add story' }]} shopHref={null} noLastChange />
       <Suspense fallback={<Skeleton lines={16} />}>
         <Screen />
       </Suspense>
@@ -33,7 +33,7 @@ async function Screen() {
       slug={null}
       value={blankStory(today, stories[0]?.slug ?? '')}
       version={0}
-      state="A new story: not on the journal until you publish it."
+      state="New story. Not visible to customers until it is published."
       hasDraft={false}
       isPublished={false}
       facts={context.facts}

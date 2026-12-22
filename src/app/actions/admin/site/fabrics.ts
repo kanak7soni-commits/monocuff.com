@@ -26,7 +26,7 @@ export async function addFabricAction(_previous: unknown, form: FormData): Promi
   const access = await authorizeStaff('content.edit')
   if (!access.ok) return refused(access.message)
   const value = valueOf(form)
-  if (!value) return refused('The form did not arrive whole. Please try again.')
+  if (!value) return refused('The form was not submitted completely. Please try again.')
   return done(await addFabric(access.staff, value))
 }
 
@@ -38,7 +38,7 @@ export async function updateFabricAction(_previous: unknown, form: FormData): Pr
   const access = await authorizeStaff('content.edit')
   if (!access.ok) return refused(access.message)
   const value = valueOf(form)
-  if (!value) return refused('The form did not arrive whole. Please try again.')
+  if (!value) return refused('The form was not submitted completely. Please try again.')
   return done(await updateFabric(access.staff, id.data, value, at.data))
 }
 

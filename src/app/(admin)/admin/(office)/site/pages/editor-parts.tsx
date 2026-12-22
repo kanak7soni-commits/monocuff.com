@@ -67,11 +67,11 @@ export function TakeOff({ what, href, where, isPublished, linkedFrom, hidden, un
   return (
     <section className={styles.danger} aria-labelledby={titleId}>
       <h2 id={titleId} className={styles.dangerTitle}>
-        Take the {thing} off {where}
+        {isPublished ? 'Unpublish or remove' : 'Remove'} this {thing}
       </h2>
       {linkedFrom.length ? (
-        <Notice tone="info" title={what === 'page' ? 'Linked from elsewhere.' : 'Linked or offered elsewhere.'}>
-          <p>Change these first, so nobody follows a link to a missing {thing}:</p>
+        <Notice tone="info" title={what === 'page' ? 'This page is linked from other places.' : 'This story is linked or featured in other places.'}>
+          <p>Remove these links before you unpublish or remove the {thing}:</p>
           <ul className={styles.places}>
             {linkedFrom.map((place) => (
               <li key={`${place.officeHref}-${place.label}`}>
@@ -84,40 +84,40 @@ export function TakeOff({ what, href, where, isPublished, linkedFrom, hidden, un
         <>
           <p className={styles.note}>
             {isPublished
-              ? `Taking it off ${where} keeps its words as a draft, to publish again later; ${href} then shows Page not found. Removing it deletes it and its versions for good.`
-              : `It is not on ${where} now. Removing it deletes it and its versions for good.`}
+              ? `Unpublishing hides the ${thing} from ${where} and keeps it as a draft; ${href} then shows Page not found. Removing it permanently deletes the ${thing} and its versions.`
+              : `This ${thing} is not published. Removing it permanently deletes the ${thing} and its versions.`}
           </p>
           <div className={styles.dangerActions}>
             {isPublished ? (
               <ConfirmDialog
-                title={`Take ${href} off ${where}?`}
-                confirmLabel={`Take it off ${where}`}
-                pendingLabel={`Taking it off ${where}`}
-                cancelLabel={`Keep it on ${where}`}
-                trigger={{ label: `Take off ${where}`, variant: 'secondary' }}
+                title={`Unpublish ${href}?`}
+                confirmLabel={`Unpublish ${thing}`}
+                pendingLabel={`Unpublishing the ${thing}`}
+                cancelLabel="Cancel"
+                trigger={{ label: `Unpublish`, variant: 'secondary' }}
                 hidden={hidden}
                 action={unpublish}
               >
-                <p>Customers who open {href} will see Page not found. Its words are kept as a draft, to publish again whenever you like.</p>
+                <p>Customers who open {href} will see Page not found. The {thing} is kept as a draft, so you can publish it again.</p>
               </ConfirmDialog>
             ) : null}
             <ConfirmDialog
               title={`Remove ${href}?`}
-              confirmLabel={`Remove the ${thing}`}
+              confirmLabel={`Remove ${thing}`}
               pendingLabel={`Removing the ${thing}`}
-              cancelLabel={`Keep the ${thing}`}
-              trigger={{ label: `Remove the ${thing}`, variant: 'text' }}
+              cancelLabel="Cancel"
+              trigger={{ label: `Remove ${thing}`, variant: 'text' }}
               hidden={hidden}
               action={remove}
               onDone={(result) => {
-                toast({ message: result.message ?? `The ${thing} is removed.` })
+                toast({ message: result.message ?? `${what === 'page' ? 'Page' : 'Story'} removed.` })
                 router.replace(listHref)
               }}
             >
               <p>
                 {isPublished
-                  ? `It goes from ${where} at once, and ${href} shows Page not found. Its words and versions go too, and this cannot be undone. To keep them, take it off ${where} instead.`
-                  : `It is not on ${where} now. Its words and versions go too, and this cannot be undone.`}
+                  ? `The ${thing} and all its versions will be deleted, and ${href} will show Page not found. This cannot be undone. To keep the ${thing} as a draft, unpublish it instead.`
+                  : `The ${thing} and all its versions will be deleted. This cannot be undone.`}
               </p>
             </ConfirmDialog>
           </div>

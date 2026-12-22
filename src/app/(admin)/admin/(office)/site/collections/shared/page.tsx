@@ -42,7 +42,7 @@ async function Editor() {
       facts={context.facts}
       paths={context.paths}
       history={historyRows(history, document.info.version)}
-      readOnly={canEdit ? null : 'You can see the collection words but not change them. Managers and owners can.'}
+      readOnly={canEdit ? null : 'You can view these messages. Only managers and owners can edit them.'}
       canUpload={canEdit}
     />
   )

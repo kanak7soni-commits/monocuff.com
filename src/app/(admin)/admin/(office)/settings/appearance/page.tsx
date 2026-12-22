@@ -33,8 +33,8 @@ async function Editor() {
   const book = getDyeBook()
   if (!book) {
     return (
-      <Notice tone="error" title="The starting colours could not be read.">
-        The appearance cannot be shown or changed until they can. The shop keeps its starting colours meanwhile.
+      <Notice tone="error" title="The default colours could not be loaded.">
+        Appearance settings are unavailable until this is resolved. The shop continues to use its default colours.
       </Notice>
     )
   }
@@ -47,7 +47,7 @@ async function Editor() {
       book={book}
       wordmark={settings.store.wordmark}
       history={historyRows(history, document.info.version)}
-      readOnly={canEdit ? null : 'You can see the appearance but not change it. Only owners can.'}
+      readOnly={canEdit ? null : 'You can view these settings. Only owners can change them.'}
     />
   )
 }

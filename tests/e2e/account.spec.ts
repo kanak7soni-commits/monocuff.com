@@ -546,7 +546,7 @@ test.describe('Track an order', () => {
     // The right pair, typed as customers do.
     await number.fill('sf 0396')
     await form.getByRole('button', { name: 'Track order' }).click()
-    const result = form.getByRole('region', { name: /^Running late$|^Arrives |^Out for delivery|^Delivered/ })
+    const result = form.getByRole('region', { name: /^Delivery delayed$|^Arrives |^Out for delivery|^Delivered/ })
     await expect(result).toBeVisible()
     await expect(result.getByRole('heading', { level: 2 })).toBeFocused()
     await expect(result).toContainText('Order SF-0396, placed Wednesday 21 October')

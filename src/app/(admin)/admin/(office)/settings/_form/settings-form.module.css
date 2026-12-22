@@ -77,7 +77,7 @@
   color: var(--thread-text);
 }
 
-/* "Pages that state this": a quiet disclosure under the field, its links opening the editors. */
+/* "Pages that use this value": a quiet disclosure under the field, its links opening the editors. */
 .stated {
   font-size: var(--fs-small);
 }

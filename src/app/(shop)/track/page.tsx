@@ -11,7 +11,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const settings = await getSettings()
   return pageMetadata({
     title: 'Track an order',
-    description: 'Follow your order with its order number and the mobile number you gave at checkout, without signing in.',
+    description: 'Track your order with your order number and the mobile number used at checkout. You do not need to sign in.',
     path: '/track',
     siteName: settings.store.name,
   })
@@ -36,18 +36,18 @@ export default async function TrackPage() {
         <div className={styles.main}>
           <noscript>
             <p className={styles.noscript}>
-              Tracking an order needs JavaScript. Please turn it on in your browser and reload this page, or call customer care on{' '}
+              To track an order, please enable JavaScript in your browser and reload this page, or call customer care on{' '}
               {cs.phone}.
             </p>
           </noscript>
           <TrackForm phone={cs.phone} phoneHref={phoneHref} whatsappHref={whatsappHref} />
         </div>
-        <aside className={styles.aside} aria-label="More ways to follow an order">
+        <aside className={styles.aside} aria-label="More ways to track an order">
           <section aria-labelledby="h-account" className={styles.note}>
             <h2 id="h-account" className={styles.noteTitle}>
               Have an account?
             </h2>
-            <p className={styles.noteText}>Sign in to see all your orders, follow returns and refunds, and download GST invoices.</p>
+            <p className={styles.noteText}>Sign in to view all your orders, track returns and refunds, and download GST invoices.</p>
             <SignInLink next="/account" className={styles.noteLink} />
           </section>
           <section aria-labelledby="h-help" className={styles.note}>
@@ -55,7 +55,8 @@ export default async function TrackPage() {
               Cannot find your order number?
             </h2>
             <p className={styles.noteText}>
-              It begins with {ORDER_PREFIX} and is in your order confirmation email. We can also find it for you, {cs.hours}.
+              Your order number begins with {ORDER_PREFIX} and is in your order confirmation email. Our customer care team can also find it for
+              you, {cs.hours}.
             </p>
             <p className={styles.noteText}>
               <a href={whatsappHref}>Chat with us on WhatsApp</a> or call{' '}

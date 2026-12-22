@@ -86,14 +86,14 @@ describe('the rules for staff accounts', () => {
   const ravi: StaffSnapshot = { id: 'r', name: 'Ravi Menon', role: 'owner', active: true }
 
   it('never lets an owner change their own role, deactivate themselves or reset their own password here', () => {
-    expect(staffChangeProblem('p', priya, { kind: 'role', to: 'manager' }, ['p', 'r'])).toBe('You cannot change your own role. Another owner can.')
-    expect(staffChangeProblem('p', priya, { kind: 'deactivate' }, ['p', 'r'])).toBe('You cannot deactivate your own account. Another owner can.')
+    expect(staffChangeProblem('p', priya, { kind: 'role', to: 'manager' }, ['p', 'r'])).toBe('You cannot change your own role. Please ask another owner.')
+    expect(staffChangeProblem('p', priya, { kind: 'deactivate' }, ['p', 'r'])).toBe('You cannot deactivate your own account. Please ask another owner.')
     expect(staffChangeProblem('p', priya, { kind: 'reset' }, ['p'])).toBe('To change your own password, use Change password.')
   })
 
   it('never demotes or deactivates the last active owner', () => {
-    expect(staffChangeProblem('x', priya, { kind: 'role', to: 'assistant' }, ['p'])).toBe('Priya Nair is the only active owner. Make someone else an owner first.')
-    expect(staffChangeProblem('x', priya, { kind: 'deactivate' }, ['p'])).toBe('Priya Nair is the only active owner. Make someone else an owner first.')
+    expect(staffChangeProblem('x', priya, { kind: 'role', to: 'assistant' }, ['p'])).toBe('Priya Nair is the only active owner. Assign another owner first.')
+    expect(staffChangeProblem('x', priya, { kind: 'deactivate' }, ['p'])).toBe('Priya Nair is the only active owner. Assign another owner first.')
     // With another active owner, either change is allowed.
     expect(staffChangeProblem('p', ravi, { kind: 'role', to: 'manager' }, ['p', 'r'])).toBeNull()
     expect(staffChangeProblem('p', ravi, { kind: 'deactivate' }, ['p', 'r'])).toBeNull()
@@ -107,7 +107,7 @@ describe('the rules for staff accounts', () => {
     const away = { ...arjun, active: false }
     expect(staffChangeProblem('p', away, { kind: 'deactivate' }, ['p'])).toBe('Arjun Shah is already deactivated.')
     expect(staffChangeProblem('p', away, { kind: 'reactivate' }, ['p'])).toBeNull()
-    expect(staffChangeProblem('p', away, { kind: 'reset' }, ['p'])).toMatch(/^Arjun Shah is deactivated\. Reactivate them instead/)
+    expect(staffChangeProblem('p', away, { kind: 'reset' }, ['p'])).toMatch(/^Arjun Shah is deactivated\. Reactivate the account instead/)
   })
 
   it('writes staff changes in words for the audit trail, never a password', () => {
@@ -115,7 +115,7 @@ describe('the rules for staff accounts', () => {
     expect(staffAuditDetail('staff.role_changed', { from: 'manager', to: 'owner' })).toBe('From manager to owner.')
     expect(staffAuditDetail('staff.deactivated', { sessionsEnded: 2 })).toBe('Signed out of 2 devices.')
     expect(staffAuditDetail('staff.deactivated', { sessionsEnded: 0 })).toBeNull()
-    expect(staffAuditDetail('staff.password_reset', { sessionsEnded: 1 })).toBe('Given a temporary password. Signed out of 1 device.')
+    expect(staffAuditDetail('staff.password_reset', { sessionsEnded: 1 })).toBe('Temporary password issued. Signed out of 1 device.')
     expect(staffAuditDetail('staff.signed_in', {})).toBeNull()
     expect(roleWithArticle('owner')).toBe('an owner')
   })

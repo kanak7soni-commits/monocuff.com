@@ -19,7 +19,7 @@ import styles from './staff.module.css'
 export const metadata: Metadata = { title: 'Staff' }
 
 const PATH = '/admin/staff'
-const DESCRIPTION = 'Who can sign in to the office, and what each role can do.'
+const DESCRIPTION = 'Staff accounts, roles and permissions.'
 
 /**
  * /admin/staff (owners only): every staff account, active ones first, with Add staff member (a
@@ -84,14 +84,14 @@ async function StaffOffice() {
           {
             key: 'last',
             header: 'Last signed in',
-            cell: (s) => (s.lastSignInAt ? <Stamp at={s.lastSignInAt} now={now} /> : <span className={styles.muted}>Not yet</span>),
+            cell: (s) => (s.lastSignInAt ? <Stamp at={s.lastSignInAt} now={now} /> : <span className={styles.muted}>Never</span>),
           },
           { key: 'added', header: 'Added', phone: 'hide', cell: (s) => formatDay(s.createdAt, now) },
         ]}
         empty="No staff accounts."
       />
 
-      <AdminSection title="What each role can do" className={styles.rolesSection}>
+      <AdminSection title="Roles and permissions" className={styles.rolesSection}>
         <KeyValue items={ROLE_OPTIONS.map((r) => ({ label: r.label, value: r.description }))} />
       </AdminSection>
     </>

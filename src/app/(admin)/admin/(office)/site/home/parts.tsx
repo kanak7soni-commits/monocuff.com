@@ -15,7 +15,7 @@ import styles from './editor.module.css'
 /*
  * The pieces the home pages' and collections' editors share (Site, Home pages; Site, Collections):
  * a part of the page with its heading, the quiet line for a band edited elsewhere, the
- * "While the shop sells men only" disclosure, the chalk-marked word, the journal band's stories
+ * "While the shop sells men’s clothing only" disclosure, the chalk-marked word, the journal band's stories
  * and a search result's likeness.
  */
 
@@ -55,7 +55,7 @@ export function Between({ name, children }: { name: string; children: ReactNode 
 }
 
 /**
- * "While the shop sells men only": words or a link used instead of the main ones while the shop
+ * "While the shop sells men’s clothing only": words or a link used instead of the main ones while the shop
  * sells only this side. The shop sells men's shirts only and starts with no such words, so it is
  * offered only where words stored before are there (or a problem), to read, change or clear them:
  * with one side open, they are what the shop shows. Opens itself when shown.
@@ -65,13 +65,13 @@ export function OneSideDisclosure({ side, what, written, problem, children }: { 
   const [open, setOpen] = useState(written || Boolean(problem))
   if (problem && !open) setOpen(true)
   if (!written && !problem) return null
-  const only = side === 'men' ? 'men only' : 'women only'
+  const only = side === 'men' ? 'men’s clothing only' : 'women’s clothing only'
   return (
     <div className={styles.oneSide}>
       <button type="button" className={styles.disclosure} aria-expanded={open} aria-controls={`${id}-body`} onClick={() => setOpen(!open)}>
         <Icon name="chevron-down" size={16} className={open ? styles.chevronOpen : styles.chevron} />
         <span className={styles.disclosureName}>While the shop sells {only}</span>
-        <span className={styles.disclosureLine}>{written ? `Own ${what} while the shop sells ${only}.` : `The same ${what} whatever the shop sells.`}</span>
+        <span className={styles.disclosureLine}>{written ? `Replacement ${what} added.` : `Uses the main ${what}.`}</span>
       </button>
       {open ? (
         <div id={`${id}-body`} className={styles.oneSideBody}>
@@ -83,19 +83,19 @@ export function OneSideDisclosure({ side, what, written, problem, children }: { 
 }
 
 /**
- * The word of the headline with the running stitch under it: one of the headline's words, chosen as a
+ * The underlined word of the headline: one of the headline's words, chosen as a
  * radio button (arrow keys move between them), with the headline drawn as the shop marks it.
  */
 export function ChalkChoice({ text, value, onChange, error, disabled }: { text: string; value: string; onChange: (word: string) => void; error?: string; disabled?: boolean }) {
   const id = useId()
   const words = headlineWords(text)
   const missing = value && !words.includes(value)
-  const problem = error ?? (missing ? `“${value}” is no longer in the headline. Choose the word to mark again.` : !value ? 'Choose the word the running stitch goes under.' : undefined)
+  const problem = error ?? (missing ? `“${value}” is no longer in the headline. Choose another word to underline.` : !value ? 'Choose a word to underline.' : undefined)
   return (
     <fieldset className={styles.chalk} aria-describedby={problem ? `${id}-problem` : `${id}-hint`}>
-      <legend className={styles.chalkLegend}>The word with the running stitch</legend>
+      <legend className={styles.chalkLegend}>Underlined word</legend>
       <p id={`${id}-hint`} className={styles.note}>
-        The running stitch goes under one word of the headline.
+        Choose a word of the headline to underline.
       </p>
       <div className={styles.words}>
         {words.map((word) => (
@@ -132,16 +132,16 @@ export function HeadlinePreview({ text, chalk }: { text: string; chalk: string }
   )
 }
 
-/** "“A” leads, then “B”, “C” and “D”." */
+/** "Shown now: “A”, then “B”, “C” and “D”." */
 function bandSentence(lead: StoryChoice | null, rows: readonly StoryChoice[]): string {
-  if (!lead) return 'The band is left out: there is no story on the journal.'
+  if (!lead) return 'This section is hidden because no stories are published.'
   const quoted = rows.map((s) => `“${s.title}”`)
-  const rest = quoted.length === 0 ? ', across the band' : `, then ${quoted.length === 1 ? quoted[0] : `${quoted.slice(0, -1).join(', ')} and ${quoted.at(-1)}`}`
-  return `On the shop now: “${lead.title}” leads${rest}.`
+  const rest = quoted.length === 0 ? ', at full width' : `, then ${quoted.length === 1 ? quoted[0] : `${quoted.slice(0, -1).join(', ')} and ${quoted.at(-1)}`}`
+  return `Shown now: “${lead.title}”${rest}.`
 }
 
 /**
- * Which stories the journal band shows: "The newest four" (the newest story for this side, or for
+ * Which stories the journal band shows: "Newest four stories" (the newest story for this side, or for
  * both, leads) or chosen stories, up to four, in order. The stories offered are those on the journal
  * now; the line under the choice says what the band will show, worked out as the shop does.
  */
@@ -168,19 +168,19 @@ export function JournalPicks({ side, value, onChange, stories, errors, disabled 
   return (
     <div className={styles.group}>
       <fieldset className={styles.choices}>
-        <legend className={styles.chalkLegend}>Stories in the band</legend>
+        <legend className={styles.chalkLegend}>Stories to show</legend>
         <label className={styles.choice}>
           <input type="radio" name={`${id}-mode`} checked={!choosing} disabled={disabled} onChange={() => choose(false)} />
           <span className={styles.choiceText}>
-            <span>The newest four</span>
-            <span className={styles.choiceHint}>The newest story leads, then the next three. New stories take their place as they are published.</span>
+            <span>Newest four stories</span>
+            <span className={styles.choiceHint}>The newest story is the main one. The section updates as new stories are published.</span>
           </span>
         </label>
         <label className={styles.choice}>
           <input type="radio" name={`${id}-mode`} checked={choosing} disabled={disabled || stories.length === 0} onChange={() => choose(true)} />
           <span className={styles.choiceText}>
-            <span>Choose the stories</span>
-            <span className={styles.choiceHint}>Up to four, in order: the first leads. A story taken off the journal is skipped, and the newest stories fill the band to four.</span>
+            <span>Choose stories</span>
+            <span className={styles.choiceHint}>Up to four, in order, with the main story first. Unpublished stories are replaced by the newest ones.</span>
           </span>
         </label>
       </fieldset>
@@ -191,15 +191,15 @@ export function JournalPicks({ side, value, onChange, stories, errors, disabled 
           onChange={onChange}
           itemLabel={(slug, index) => (slug ? titleOf(slug) : `Story ${index + 1}`)}
           newItem={() => stories.find((s) => !value.includes(s.slug))?.slug ?? ''}
-          addLabel="Add a story"
+          addLabel="Add story"
           max={Math.min(JOURNAL_BAND_SIZE, stories.length)}
           min={1}
           error={listError}
           render={(slug, index, update) => (
-            <Field id={`${id}-story-${index}`} label={index === 0 ? 'Leads the band' : `Story ${index + 1}`} error={errors[`journal.${index}`]}>
+            <Field id={`${id}-story-${index}`} label={index === 0 ? 'Main story' : `Story ${index + 1}`} error={errors[`journal.${index}`]}>
               {(p) => (
                 <Select {...p} value={slug} onChange={(e) => update(e.target.value)}>
-                  {stories.some((s) => s.slug === slug) ? null : <option value={slug}>{slug ? `${slug} (not on the journal)` : 'Choose a story'}</option>}
+                  {stories.some((s) => s.slug === slug) ? null : <option value={slug}>{slug ? `${slug} (not published)` : 'Choose story'}</option>}
                   {stories.map((s) => (
                     <option key={s.slug} value={s.slug} disabled={s.slug !== slug && value.includes(s.slug)}>
                       {s.title}

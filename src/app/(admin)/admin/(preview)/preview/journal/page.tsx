@@ -26,7 +26,7 @@ async function Preview() {
   const index = resolveFacts(document.value, factValues(settings))
   const current = !document.info.hasDraft
   return (
-    <PreviewFrame what={current ? 'the journal' : 'the draft of the journal’s page'} current={current} backHref="/admin/site/journal/intro" shopHref="/journal">
+    <PreviewFrame what={current ? 'the journal' : 'the draft of the journal page'} current={current} backHref="/admin/site/journal/intro" shopHref="/journal">
       <JournalIndexView index={index} stories={stories} />
     </PreviewFrame>
   )

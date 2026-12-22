@@ -23,7 +23,7 @@ const PATH = '/admin/returns'
 export default function ReturnsPage({ searchParams }: { searchParams: Promise<SearchParamsRecord> }) {
   return (
     <>
-      <PageHeader title="Returns" description="Returns and exchanges booked by customers, newest first." />
+      <PageHeader title="Returns" description="Returns and exchanges requested by customers, newest first." />
       <Suspense fallback={<Skeleton lines={10} />}>
         <ReturnsList searchParams={searchParams} />
       </Suspense>
@@ -48,9 +48,9 @@ async function ReturnsList({ searchParams }: { searchParams: Promise<SearchParam
   return (
     <>
       <QueueLinks
-        label="Returns waiting"
+        label="Returns by status"
         links={[
-          { label: 'Pickup booked', href: only('pickup_scheduled'), count: queues.toPickUp, current: status === 'pickup_scheduled' && active === 1 },
+          { label: 'Pickup scheduled', href: only('pickup_scheduled'), count: queues.toPickUp, current: status === 'pickup_scheduled' && active === 1 },
           { label: 'Picked up', href: only('picked_up'), count: queues.pickedUp, current: status === 'picked_up' && active === 1 },
           { label: 'Received', href: only('received'), count: queues.received, current: status === 'received' && active === 1 },
         ]}
@@ -99,19 +99,19 @@ async function ReturnsList({ searchParams }: { searchParams: Promise<SearchParam
               </span>
             ),
           },
-          { key: 'for', header: 'For', cell: (r) => (r.resolution === 'exchange' ? 'Exchange' : 'Refund') },
+          { key: 'for', header: 'Outcome', cell: (r) => (r.resolution === 'exchange' ? 'Exchange' : 'Refund') },
           { key: 'items', header: 'Items', align: 'end', width: '5rem', cell: (r) => <span className="num">{r.items}</span> },
           {
             key: 'pickup',
             header: 'Pickup',
             sort: 'pickup',
             firstDir: 'asc',
-            cell: (r) => (r.pickupDate ? formatDay(new Date(`${r.pickupDate}T12:00:00+05:30`), now) : 'Not booked'),
+            cell: (r) => (r.pickupDate ? formatDay(new Date(`${r.pickupDate}T12:00:00+05:30`), now) : 'Not scheduled'),
           },
           { key: 'requested', header: 'Requested', sort: 'requested', firstDir: 'desc', cell: (r) => formatStamp(r.createdAt, now) },
           {
             key: 'amount',
-            header: 'To refund',
+            header: 'Refund amount',
             sort: 'amount',
             firstDir: 'desc',
             align: 'end',

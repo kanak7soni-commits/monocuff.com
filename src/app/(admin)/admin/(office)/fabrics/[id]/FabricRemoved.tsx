@@ -22,8 +22,8 @@ export function FabricRemoved({ id, name, slug, version }: { id: number; name: s
       }}
     >
       <p>
-        Its page at /fabrics/{slug} will answer “not found”, and it leaves /fabrics, Shop by fabric, the menus and search. Its swatch photograph stays in the library. This cannot be undone: to bring it back
-        you would add it again.
+        The page at /fabrics/{slug} will no longer be available, and the fabric is removed from the Fabrics page, Shop by fabric, the menus and search. Its swatch photograph stays in the library. This cannot be
+        undone.
       </p>
     </ConfirmDialog>
   )

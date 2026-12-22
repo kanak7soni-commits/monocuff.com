@@ -32,11 +32,11 @@ describe('order status wording', () => {
     expect(isInTransit('packed')).toBe(false)
   })
 
-  it('dates the delivery, says today when it is today, and owns up when it is late', () => {
+  it('dates the delivery, says today when it is today, and says so when it is delayed', () => {
     const shipped = { status: 'shipped' as const, estimatedDelivery: '2026-10-27' }
     expect(deliveryHeadline(shipped, monday)).toBe('Arrives Tuesday 27 October')
     expect(deliveryHeadline(shipped, ist('2026-10-27T21:00:00'))).toBe('Arrives today')
-    expect(deliveryHeadline(shipped, ist('2026-10-28T09:00:00'))).toBe('Running late')
+    expect(deliveryHeadline(shipped, ist('2026-10-28T09:00:00'))).toBe('Delivery delayed')
     expect(deliveryHeadline({ status: 'out_for_delivery', estimatedDelivery: '2026-10-29' }, monday)).toBe('Arrives today')
     expect(deliveryHeadline({ status: 'delivered', estimatedDelivery: '2026-10-06', deliveredAt: ist('2026-10-06T13:22:00') })).toBe(
       'Delivered on Tuesday 6 October',
@@ -48,7 +48,7 @@ describe('order status wording', () => {
     expect(statusSentence({ status: 'confirmed', estimatedDelivery: '2026-10-29' }, monday)).toBe('Confirmed. Arrives Thursday 29 October.')
     expect(statusSentence({ status: 'shipped', estimatedDelivery: '2026-10-26' }, monday)).toBe('On its way. Arrives today.')
     expect(statusSentence({ status: 'shipped', estimatedDelivery: '2026-10-23' }, monday)).toBe(
-      'On its way. We expected to deliver it on Friday 23 October.',
+      'On its way. Delivery was expected on Friday 23 October and has been delayed.',
     )
     expect(statusSentence({ status: 'delivered', estimatedDelivery: '2026-10-06', deliveredAt: ist('2026-10-06T13:00:00') })).toBe(
       'Delivered on Tuesday 6 October.',

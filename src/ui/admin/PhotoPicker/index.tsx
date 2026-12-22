@@ -60,7 +60,7 @@ export function PhotoPicker({ legend, value, onChange, errors, canUpload, option
     if (!open || mode !== 'library') return
     const timer = window.setTimeout(() => {
       startSearch(async () => {
-        const answer = await pickerPhotographsAction(q).catch(() => ({ ok: false as const, message: 'The library could not be read. Please try again.' }))
+        const answer = await pickerPhotographsAction(q).catch(() => ({ ok: false as const, message: 'The library could not be loaded. Please try again.' }))
         if (answer.ok) {
           setPhotos(answer.photos)
           setProblem(null)
@@ -74,7 +74,7 @@ export function PhotoPicker({ legend, value, onChange, errors, canUpload, option
     const keepAlt = value && value.src === photo.src ? value.alt : photo.alt
     onChange({ src: photo.src, width: photo.width, height: photo.height, alt: keepAlt })
     setOpen(false)
-    toast({ message: message ?? `${photo.name} chosen. Check its description below.` })
+    toast({ message: message ?? `${photo.name} added. Check its description below.` })
     // Once the panel has closed and handed focus back to its button, on to the description.
     focusAlt.current = true
     window.setTimeout(toDescription, 700)
@@ -109,7 +109,7 @@ export function PhotoPicker({ legend, value, onChange, errors, canUpload, option
                 // The panel hands focus back here as it closes (twice: the browser, then the panel); move on after both.
                 if (focusAlt.current) window.setTimeout(toDescription, 0)
               }} aria-describedby={errors?.src ? `${id}-src-error` : undefined} aria-haspopup="dialog">
-              {value?.src ? 'Change photograph' : 'Choose a photograph'}
+              {value?.src ? 'Change photograph' : 'Choose photograph'}
             </Button>
             {optional && value?.src ? (
               <Button type="button" variant="text" onClick={() => onChange(null)}>
@@ -120,7 +120,7 @@ export function PhotoPicker({ legend, value, onChange, errors, canUpload, option
         </div>
       </div>
       {value?.src ? (
-        <Field id={`${id}-alt`} label="Description" hint="What this photograph shows, for customers who cannot see it: who or what, the colour and the view." error={errors?.alt}>
+        <Field id={`${id}-alt`} label="Description" hint="Describe the photograph for customers who cannot see it: the subject, the colour and the view." error={errors?.alt}>
           {(p) => <Textarea {...p} ref={altRef} name={name ? `${name}.alt` : undefined} value={value.alt} rows={2} maxLength={300} onChange={(e) => onChange({ ...value, alt: e.target.value })} />}
         </Field>
       ) : null}
@@ -132,22 +132,22 @@ export function PhotoPicker({ legend, value, onChange, errors, canUpload, option
         </>
       ) : null}
 
-      <Drawer open={open} onClose={() => setOpen(false)} title={value?.src ? 'Change photograph' : 'Choose a photograph'} subtitle={legend} side="bottom" width={720}>
+      <Drawer open={open} onClose={() => setOpen(false)} title={value?.src ? 'Change photograph' : 'Choose photograph'} subtitle={legend} side="bottom" width={720}>
         {canUpload ? (
-          <div className={styles.modes} role="group" aria-label="Where the photograph comes from">
+          <div className={styles.modes} role="group" aria-label="Photograph source">
             <button type="button" className={styles.mode} aria-pressed={mode === 'library'} onClick={() => setMode('library')}>
               From the library
             </button>
             <button type="button" className={styles.mode} aria-pressed={mode === 'upload'} onClick={() => setMode('upload')}>
-              Upload a photograph
+              Upload photograph
             </button>
           </div>
         ) : null}
         {mode === 'upload' && canUpload ? (
-          <UploadPhoto submitLabel="Upload and choose" onUploaded={(photo, message) => choose(photo, `${message} It is chosen here. Check its description below.`)} />
+          <UploadPhoto submitLabel="Upload and use" onUploaded={(photo, message) => choose(photo, `${message} Check its description below.`)} />
         ) : (
           <>
-            <Field id={`${id}-q`} label="Find a photograph" hint="By its name, description or who took it.">
+            <Field id={`${id}-q`} label="Search photographs" hint="By name, description or photographer.">
               {(p) => (
                 <TextInput
                   {...p}
@@ -162,7 +162,7 @@ export function PhotoPicker({ legend, value, onChange, errors, canUpload, option
               )}
             </Field>
             <p className={styles.count} aria-live="polite">
-              {searching && !photos ? 'Looking in the library.' : photos ? (photos.length === 1 ? '1 photograph' : `${photos.length === 60 ? 'The first 60' : photos.length} photographs`) : ''}
+              {searching && !photos ? 'Searching.' : photos ? (photos.length === 1 ? '1 photograph' : `${photos.length === 60 ? 'The first 60' : photos.length} photographs`) : ''}
             </p>
             {problem ? (
               <p role="alert" className={styles.problem}>
@@ -177,7 +177,7 @@ export function PhotoPicker({ legend, value, onChange, errors, canUpload, option
                       <Image src={photo.src} alt="" width={photo.width} height={photo.height} sizes="(min-width: 768px) 160px, 44vw" quality={60} className={styles.tileImage} />
                     </span>
                     <span className={styles.tileName}>{photo.name}</span>
-                    <span className={styles.tileMeta}>{photo.kind === 'uploaded' ? 'Uploaded' : 'Comes with the shop'}</span>
+                    <span className={styles.tileMeta}>{photo.kind === 'uploaded' ? 'Uploaded' : 'Included with the shop'}</span>
                   </button>
                 </li>
               ))}

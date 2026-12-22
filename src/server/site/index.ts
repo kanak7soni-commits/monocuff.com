@@ -1,6 +1,6 @@
 import 'server-only'
 
-import { desc } from 'drizzle-orm'
+import { and, desc, eq, inArray, or } from 'drizzle-orm'
 import { cacheLife, cacheTag } from 'next/cache'
 import { pageFor, pageOnShop, storyFor, storyOnShop, type OffShop } from '@/content/text'
 import type { ContentPage, ContentSection, JournalStory } from '@/content/types'
@@ -13,9 +13,8 @@ import { isStorySideOpen, linkIsOpen, scopeOf, type ShopScope } from '@/lib/side
 import { istParts } from '@/lib/dates'
 import { shopRules, type ShopRules } from '@/lib/shop-rules'
 import type { SizeCharts } from '@/lib/site/size-charts'
-import { and, eq, inArray, or, sql } from 'drizzle-orm'
 import { db } from '../db/client'
-import { categories, fabrics, media, productImages, products } from '../db/schema'
+import { categories, media, productImages, products } from '../db/schema'
 import { readFabricPlaces } from '../fabric-places'
 import { readCollectionSlugs } from '../listing-paths'
 import { readOffShopPaths } from '../off-shop'

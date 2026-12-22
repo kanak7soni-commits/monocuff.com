@@ -47,25 +47,25 @@ async function CategoriesList() {
     <>
       <div className={styles.lead}>
         <p className={styles.note}>
-          The order here is the order of Shop by category and the menu’s category panel. The links in the menu itself are set in <Link href="/admin/site/menus">Menus and footer</Link>, and the words beside
-          each collection’s heading in <Link href="/admin/site/collections">Collections</Link>.
-          {canEdit ? null : ' You can see the categories but not change them. Managers and owners can.'}
+          Shop by category and the menu’s category panel follow this order. Edit menu links in <Link href="/admin/site/menus">Menus and footer</Link>, and collection introductions in{' '}
+          <Link href="/admin/site/collections">Collections</Link>.
+          {canEdit ? null : ' You can view categories. Only managers and owners can edit them.'}
         </p>
         {canEdit ? (
           <Button href={`${PATH}/new`} icon={<Icon name="plus" size={16} />}>
-            Add a category
+            Add category
           </Button>
         ) : null}
       </div>
       <AdminSection
         title="Categories"
-        description="Each category is a page of the shop with its own products. Hide one to take the whole section off the shop, its products included, and show it again whenever you are ready to sell it."
+        description="Each category has its own page in the shop. Hiding a category also hides its products, and you can show it again at any time."
       >
         <DataTable<OfficeCategory>
           caption="Categories"
           rows={rows}
           rowKey={(row) => row.id}
-          empty={<p className={styles.note}>No categories here yet.</p>}
+          empty={<p className={styles.note}>No categories yet.</p>}
           isMuted={(row) => row.hidden}
           columns={[
             {
@@ -79,12 +79,12 @@ async function CategoriesList() {
                 </Link>
               ),
             },
-            { key: 'path', header: 'Address', width: '20%', cell: (row) => <span className={styles.address}>{row.path}</span> },
+            { key: 'path', header: 'Web address', width: '20%', cell: (row) => <span className={styles.address}>{row.path}</span> },
             {
               key: 'state',
-              header: 'On the shop',
+              header: 'Visibility',
               width: '16%',
-              cell: (row) => (row.hidden ? <Chip tone="neutral">Hidden</Chip> : <Chip tone="positive">On the shop</Chip>),
+              cell: (row) => (row.hidden ? <Chip tone="neutral">Hidden</Chip> : <Chip tone="positive">Visible</Chip>),
             },
             { key: 'items', header: 'Published products', width: '14%', cell: (row) => countLabel(row.published.length, 'product') },
             ...(canEdit
@@ -92,7 +92,7 @@ async function CategoriesList() {
                   { key: 'visibility', header: 'Show or hide', cell: (row: OfficeCategory) => <CategoryVisibility category={row} compact /> },
                   {
                     key: 'order',
-                    header: 'Order',
+                    header: 'Position',
                     cell: (row: OfficeCategory) => {
                       const index = rows.indexOf(row)
                       return <MoveButtons name={row.name} first={index === 0} last={index === rows.length - 1} action={moveCategoryAction} hidden={{ id: String(row.id) }} />

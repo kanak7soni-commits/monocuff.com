@@ -44,11 +44,11 @@ export function addressReading(href: string, facts: readonly FactOption[]): stri
   const fact = single ? facts.find((f) => f.name === single[1]) : undefined
   if (fact) return `${fact.label}: ${plainText(fact.value)}`
   const values = Object.fromEntries(facts.map((f) => [f.name, f.value])) as FactValues
-  return `On the shop: ${withFacts(value, values)}`
+  return `Shown as: ${withFacts(value, values)}`
 }
 
-/** The line under a field of words: "On the shop: …", or null when the words read as typed. */
+/** The line under a field of words: "Shown as: …", or null when the words read as typed. */
 export function onTheShop(text: string, values: FactValues): string | null {
   const reading = shopReading(text, values)
-  return reading ? `On the shop: ${reading}` : null
+  return reading ? `Shown as: ${reading}` : null
 }

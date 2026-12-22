@@ -70,25 +70,25 @@ function partLabel(path: string): string {
     const at = parts.indexOf(name)
     return at >= 0 && /^\d+$/.test(parts[at + 1] ?? '') ? Number(parts[at + 1]) + 1 : null
   }
-  if (path === '') return 'The section'
+  if (path === '') return 'Section'
   if (parts[0] === 'items') return `${parts[2] === 'question' ? 'Question' : parts[2] === 'answer' ? 'Answer' : parts[2] === 'term' ? 'Term' : 'Point'} ${number('items')}${side}`
   if (parts[0] === 'rows') return `Row ${number('rows')}`
   if (parts[0] === 'head') return `Column ${number('head')} heading`
   if (parts[0] === 'images') return `Photograph ${number('images')}`
   const names: Record<string, string> = {
-    text: 'Words',
-    oneSide: 'Words for one side',
-    id: 'Heading’s address',
+    text: 'Text',
+    oneSide: 'Replacement text',
+    id: 'Heading link',
     caption: 'Caption',
     title: 'Title',
-    titleOneSide: 'Title for one side',
-    captionOneSide: 'Caption for one side',
+    titleOneSide: 'Replacement title',
+    captionOneSide: 'Replacement caption',
     alt: 'Description of the photograph',
     src: 'Photograph',
-    cite: 'Who said it',
+    cite: 'Attribution',
     slug: 'Product',
   }
-  return `${names[parts[0]!] ?? 'The section'}${side}`
+  return `${names[parts[0]!] ?? 'Section'}${side}`
 }
 
 /**
@@ -96,7 +96,7 @@ function partLabel(path: string): string {
  * each listed by its kind and first words, opened to edit with its own form, moved up or down,
  * removed (with Undo for a few seconds), and added from a plain menu at the end or below the
  * section being edited. Every form has Add link ([words](address) with the site's pages
- * suggested), the facts menu, "When the shop sells one side", and live checks: what would stop
+ * suggested), the facts menu, "Visibility", and live checks: what would stop
  * saving and the house-style notes, under the section they are about. Sections with a problem the
  * server found open themselves. Keyboard and screen-reader friendly: every button names its section,
  * focus stays with the section that moved, and every change is announced.
@@ -213,7 +213,7 @@ export function BlockEditor({
     )
     setKeys(moveItem(rowKeys, index, to))
     focusNext.current = { key: rowKeys[index]!, act: by < 0 ? 'up' : 'down' }
-    setSaid(`${label(blocks[index]!, index)} moved to place ${to + 1} of ${blocks.length}.`)
+    setSaid(`${label(blocks[index]!, index)} moved to position ${to + 1} of ${blocks.length}.`)
     onChange(moveItem(blocks, index, to), order)
   }
 
@@ -232,7 +232,7 @@ export function BlockEditor({
     setSaid(`${removedName} removed.`)
     onChange(removeItem(blocks, index), order)
     toast({
-      message: `${removedName} removed. It goes from the shop when you publish.`,
+      message: `${removedName} removed. Publish to update the shop.`,
       action: {
         label: 'Undo',
         onClick: () => {
@@ -241,7 +241,7 @@ export function BlockEditor({
           if (now.keys.includes(removedKey)) return
           const at = Math.min(index, now.blocks.length)
           setKeys(insertItem(now.keys, removedKey, at))
-          setSaid(`${removedName} put back.`)
+          setSaid(`${removedName} restored.`)
           onChange(
             insertItem(now.blocks, removed, at),
             insertItem(
@@ -286,7 +286,7 @@ export function BlockEditor({
             <span>{errors[name]}</span>
           </p>
         ) : null}
-        {blocks.length === 0 ? <p className={styles.hint}>No sections yet. Add the first below.</p> : null}
+        {blocks.length === 0 ? <p className={styles.hint}>No sections yet.</p> : null}
         <ol ref={listRef} className={styles.sections}>
           {blocks.map((block, index) => {
             const key = rowKeys[index]!
@@ -314,15 +314,15 @@ export function BlockEditor({
                   </span>
                   <button type="button" data-act="toggle" className={styles.toggle} aria-expanded={open} aria-controls={bodyId} onClick={() => setOpen(key, !open)}>
                     <span className={styles.kind}>{BLOCK_LABELS[block.type]}</span>
-                    <span className={excerpt ? styles.excerpt : `${styles.excerpt} ${styles.empty}`}>{excerpt || 'Not filled in yet'}</span>
+                    <span className={excerpt ? styles.excerpt : `${styles.excerpt} ${styles.empty}`}>{excerpt || 'Empty'}</span>
                     {whenLine ? <span className={styles.when}>{whenLine}</span> : null}
                     {flagged ? (
                       <span className={styles.flag}>
                         <Icon name="alert" size={16} />
-                        Needs a change
+                        Needs attention
                       </span>
                     ) : null}
-                    <span className="visually-hidden">{open ? ', open' : ', closed: press to edit'}</span>
+                    <span className="visually-hidden">{open ? ', open' : ', closed'}</span>
                   </button>
                   {readOnly ? null : (
                     <span className={styles.controls}>
@@ -375,7 +375,7 @@ export function BlockEditor({
                     </fieldset>
                     {live.length ? (
                       <div className={styles.live}>
-                        <p className={styles.liveTitle}>To change before publishing:</p>
+                        <p className={styles.liveTitle}>Correct before publishing:</p>
                         <ul className={styles.liveList}>
                           {live.map((problem, i) => (
                             <li key={`${problem.path}-${i}`}>
@@ -386,14 +386,14 @@ export function BlockEditor({
                       </div>
                     ) : null}
                     <CopyNotes notes={notes} labelFor={partLabel} />
-                    {readOnly ? null : <AddMenu label="Add a section below" kinds={kinds} onAdd={(type) => add(type, index + 1)} />}
+                    {readOnly ? null : <AddMenu label="Add section below" kinds={kinds} onAdd={(type) => add(type, index + 1)} />}
                   </div>
                 ) : null}
               </li>
             )
           })}
         </ol>
-        {readOnly ? null : <AddMenu label="Add a section" kinds={kinds} onAdd={(type) => add(type, blocks.length)} end disabled={blocks.length >= 120} />}
+        {readOnly ? null : <AddMenu label="Add section" kinds={kinds} onAdd={(type) => add(type, blocks.length)} end disabled={blocks.length >= 120} />}
         <p className="visually-hidden" aria-live="polite">
           {said}
         </p>
@@ -424,7 +424,7 @@ function AddMenu({ label, kinds, onAdd, end = false, disabled = false }: { label
     buttonRef.current?.focus()
   }
 
-  if (disabled) return <p className={styles.hint}>A page holds 120 sections at most.</p>
+  if (disabled) return <p className={styles.hint}>A page can have up to 120 sections.</p>
 
   return (
     <div className={end ? `${styles.add} ${styles.addEnd}` : styles.add} onKeyDown={onKeyDown}>
@@ -441,7 +441,7 @@ function AddMenu({ label, kinds, onAdd, end = false, disabled = false }: { label
         {label}
       </Button>
       {open ? (
-        <div id={`${id}-kinds`} role="group" aria-label="Choose the kind of section" className={styles.kindsPanel}>
+        <div id={`${id}-kinds`} role="group" aria-label="Choose a section type" className={styles.kindsPanel}>
           <ul ref={listRef} className={styles.kinds}>
             {kinds.map((kind) => (
               <li key={kind.type}>

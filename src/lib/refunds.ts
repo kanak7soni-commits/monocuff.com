@@ -183,7 +183,7 @@ export function refundDestination(input: RefundDestinationInput): string {
 export function refundRouteForStaff(method: RefundMethod, payee: RefundPayee | null | undefined): string {
   if (method === 'upi') return payee?.kind === 'upi' ? `UPI ID ${payee.upiId}` : 'UPI ID'
   if (method === 'bank') return payee?.kind === 'bank' ? `Bank account ${maskAccount(payee.accountNumber)}, ${payee.ifsc}` : 'Bank account'
-  return 'Original payment'
+  return 'Original payment method'
 }
 
 /* ───────────────────────── Returns and the order's fees ───────────────────────── */

@@ -98,14 +98,14 @@ test('the announcement: changed in the office, seen on the shop at once, turned 
 
   await signIn(page, 'manager', '/admin/site/announcement')
   await expect(page.getByRole('heading', { level: 1, name: 'Announcement' })).toBeVisible()
-  await expect(page.getByText('The line above the header on every page of the shop.')).toBeVisible()
-  await expect(page.getByRole('link', { name: /View on the shop/ })).toHaveAttribute('href', '/')
+  await expect(page.getByText('The announcement bar at the top of every page.')).toBeVisible()
+  await expect(page.getByRole('link', { name: /View in shop/ })).toHaveAttribute('href', '/')
 
-  await page.getByLabel('Long line').fill(changed.text)
-  await page.getByLabel('Short line for phones').fill(changed.shortText)
-  await expect(page.getByText('Changes not saved yet.', { exact: false })).toBeVisible()
-  await page.getByRole('button', { name: 'Save', exact: true }).click()
-  await expect(toast(page, 'Announcement: saved and on the shop now.')).toBeVisible()
+  await page.getByLabel('Full text').fill(changed.text)
+  await page.getByLabel('Short text for phones').fill(changed.shortText)
+  await expect(page.getByText('Unsaved changes.', { exact: false })).toBeVisible()
+  await page.getByRole('button', { name: 'Save changes', exact: true }).click()
+  await expect(toast(page, 'Announcement saved.')).toBeVisible()
   await expect(page.getByText(/Last changed today at .* by Arjun Shah\./)).toBeVisible()
 
   const shop = await browser.newPage({ viewport: page.viewportSize() ?? undefined })
@@ -113,29 +113,29 @@ test('the announcement: changed in the office, seen on the shop at once, turned 
   await expect(shopLine(shop, isPhone, changed)).toBeVisible()
 
   // Off: no line above the header at all.
-  const openNow = page.getByRole('listitem').filter({ hasText: 'Open now' })
+  const openNow = page.getByRole('listitem').filter({ hasText: 'Current version' })
   const before = (await openNow.textContent()) ?? ''
   await page.getByRole('switch', { name: 'Show the announcement' }).click()
-  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await page.getByRole('button', { name: 'Save changes', exact: true }).click()
   await expect(openNow).not.toHaveText(before)
   await expect(page.getByText(/Changes not saved yet/)).toHaveCount(0)
-  await expect(page.getByText('The announcement is off')).toBeVisible()
+  await expect(page.getByText('The announcement is hidden')).toBeVisible()
   await shop.goto('/help/delivery')
   await expect(shop.locator('header').getByText(changed.shortText)).toHaveCount(0)
   await expect(shop.locator('header').getByText(changed.text)).toHaveCount(0)
 
   // A fact that does not exist is refused beside its field, and nothing is saved.
   await page.getByRole('switch', { name: 'Show the announcement' }).click()
-  await page.getByLabel('Long line').fill('Returns within {{returnDay}} days of delivery.')
-  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await page.getByLabel('Full text').fill('Returns within {{returnDay}} days of delivery.')
+  await page.getByRole('button', { name: 'Save changes', exact: true }).click()
   await expect(page.getByRole('alert').filter({ hasText: '“returnDay” is not a fact' })).toBeVisible()
-  await expect(page.getByLabel('Long line')).toBeFocused()
+  await expect(page.getByLabel('Full text')).toBeFocused()
 
   // Back to the starting words from the history.
   await (await startingVersion(page)).getByRole('button', { name: 'Restore' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Restore version 1' }).click()
-  await expect(toast(page, /version 1 restored\. It is on the shop now\./)).toBeVisible()
-  await expect(page.getByLabel('Long line')).toHaveValue(STARTING.text)
+  await expect(toast(page, /version 1 restored\./)).toBeVisible()
+  await expect(page.getByLabel('Full text')).toHaveValue(STARTING.text)
   await shop.goto('/')
   await expect(shopLine(shop, isPhone, STARTING_SHOWN)).toBeVisible()
 
@@ -151,16 +151,16 @@ test('two editors: the second save over a newer version is refused, saying who s
   await signIn(priya, 'owner', '/admin/site/announcement')
   await signIn(arjun, 'manager', '/admin/site/announcement')
 
-  await priya.getByLabel('Short line for phones').fill('Free size exchanges on every order')
-  await priya.getByRole('button', { name: 'Save', exact: true }).click()
-  await expect(toast(priya, 'Announcement: saved and on the shop now.')).toBeVisible()
+  await priya.getByLabel('Short text for phones').fill('Free size exchanges on every order')
+  await priya.getByRole('button', { name: 'Save changes', exact: true }).click()
+  await expect(toast(priya, 'Announcement saved.')).toBeVisible()
 
-  await arjun.getByLabel('Short line for phones').fill('Find your size in a minute')
-  await arjun.getByRole('button', { name: 'Save', exact: true }).click()
+  await arjun.getByLabel('Short text for phones').fill('Find your size in a minute')
+  await arjun.getByRole('button', { name: 'Save changes', exact: true }).click()
   await expect(arjun.getByText(/Priya Nair saved this at .*\. Open the latest version to see their changes\./)).toBeVisible()
-  await expect(arjun.getByLabel('Short line for phones')).toHaveValue('Find your size in a minute')
-  await arjun.getByRole('button', { name: 'Open the latest version' }).click()
-  await expect(arjun.getByLabel('Short line for phones')).toHaveValue('Free size exchanges on every order')
+  await expect(arjun.getByLabel('Short text for phones')).toHaveValue('Find your size in a minute')
+  await arjun.getByRole('button', { name: 'Open latest version' }).click()
+  await expect(arjun.getByLabel('Short text for phones')).toHaveValue('Free size exchanges on every order')
 
   await (await startingVersion(priya)).getByRole('button', { name: 'Restore' }).click()
   await priya.getByRole('dialog').getByRole('button', { name: 'Restore version 1' }).click()
@@ -182,7 +182,7 @@ test('photographs: uploaded to the library, chosen in the photograph picker, and
     await page.getByLabel('Name').fill(name)
     await page.getByLabel('Description').fill('The cuff of a sky blue Oxford shirt, its button done up, on a table by the window.')
     await page.getByRole('button', { name: 'Upload photograph' }).click()
-    await expect(toast(page, `${name} is in the library.`)).toBeVisible()
+    await expect(toast(page, `${name} added to the library.`)).toBeVisible()
     await expect(page.getByRole('link', { name })).toBeVisible()
     const [row] = await db<{ url: string; width: number }[]>`select url, width from media where name = ${name}`
     expect(row?.width).toBe(2000)
@@ -198,7 +198,7 @@ test('photographs: uploaded to the library, chosen in the photograph picker, and
     const picker = page.getByRole('group', { name: 'Hero photograph' })
     await picker.getByRole('button', { name: 'Change photograph' }).click()
     const panel = page.getByRole('dialog', { name: 'Change photograph' })
-    await panel.getByLabel('Find a photograph').fill('cuff close-up')
+    await panel.getByLabel('Search photographs').fill('cuff close-up')
     await panel.getByRole('button', { name: new RegExp(name) }).click()
     await expect(panel).toBeHidden()
     await expect(picker.getByLabel('Description')).toBeFocused()
@@ -209,9 +209,9 @@ test('photographs: uploaded to the library, chosen in the photograph picker, and
     await page.getByRole('link', { name }).click()
     await expect(page).toHaveURL(/\/admin\/site\/photographs\/\d+$/)
     await expect(page.getByRole('heading', { level: 1, name })).toBeVisible()
-    await expect(page.getByText('Not used anywhere yet.').filter({ visible: true })).toHaveCount(1)
-    await page.getByRole('button', { name: 'Remove from the library' }).click()
-    await page.getByRole('dialog').getByRole('button', { name: 'Remove from the library' }).click()
+    await expect(page.getByText('Not in use.').filter({ visible: true })).toHaveCount(1)
+    await page.getByRole('button', { name: 'Remove photograph' }).click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Remove photograph' }).click()
     await expect(page).toHaveURL(/\/admin\/site\/photographs$/)
     await expect(page.getByRole('link', { name })).toHaveCount(0)
   } finally {
@@ -229,7 +229,7 @@ test('the navigation is grouped, and each role sees what it may open', async ({ 
     await expect(nav.getByRole('link', { name: 'Site', exact: true })).toHaveAttribute('aria-current', 'page')
     await expect(nav.getByRole('link', { name: 'Announcement' })).toBeVisible()
   } else {
-    for (const label of ['Overview', 'Orders', 'Products', 'Categories', 'Size guide', 'Home pages', 'Announcement', 'Photographs', 'Store details', 'Appearance']) {
+    for (const label of ['Overview', 'Orders', 'Products', 'Categories', 'Size guide', 'Home page', 'Announcement', 'Photographs', 'Store details', 'Appearance']) {
       await expect(nav.getByRole('link', { name: label, exact: true })).toBeVisible()
     }
   }
@@ -238,9 +238,9 @@ test('the navigation is grouped, and each role sees what it may open', async ({ 
 
   // An assistant reads the announcement but cannot change it.
   await page.goto('/admin/site/announcement')
-  await expect(page.getByText('You can see the announcement but not change it. Managers and owners can.')).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Save', exact: true })).toHaveCount(0)
-  await expect(page.getByLabel('Long line')).toBeDisabled()
+  await expect(page.getByText('You can view the announcement. Only managers and owners can edit it.')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Save changes', exact: true })).toHaveCount(0)
+  await expect(page.getByLabel('Full text')).toBeDisabled()
   await expect(page.getByRole('button', { name: 'Restore' })).toHaveCount(0)
 
   // Settings are open to every role to read; the newsletter is not.
@@ -282,7 +282,7 @@ test('a staff-only preview shows a page’s draft in the shop’s frame, marked 
 
     await signIn(page, 'assistant', `/admin/preview/pages/${delivery!.id}`)
     const band = page.getByRole('region', { name: 'Preview' })
-    await expect(band.getByText('This is the draft of Delivery and collection, as customers will see it once it is published. It is not on the shop yet.')).toBeVisible()
+    await expect(band.getByText('You are viewing the draft of Delivery and collection. Customers cannot see it until it is published.')).toBeVisible()
     await expect(page.getByRole('heading', { level: 1, name: 'Delivery and collection' })).toBeVisible()
     await expect(page.getByText('A draft line staff are still writing.')).toBeVisible()
     // Facts are filled in from the settings now.

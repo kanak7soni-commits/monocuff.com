@@ -283,9 +283,9 @@ describe('who may do what', () => {
     }
 
     // The assistant packs through the action, and the audit names her.
-    expect(await asBrowser(neha, () => markPackedAction(null, form({ number: order.number })))).toEqual({ ok: true, message: `Order ${order.number} marked packed.` })
+    expect(await asBrowser(neha, () => markPackedAction(null, form({ number: order.number })))).toEqual({ ok: true, message: `Order ${order.number} marked as packed.` })
     const [entry] = await listActions({ entity: 'order', entityId: order.number })
-    expect(entry).toMatchObject({ action: 'order.packed', label: 'Marked packed', staff: { name: 'Neha Kulkarni' } })
+    expect(entry).toMatchObject({ action: 'order.packed', label: 'Marked as packed', staff: { name: 'Neha Kulkarni' } })
   })
 })
 
@@ -301,9 +301,9 @@ describe('packing, sending and delivering an order', () => {
     // Not before it is packed; packed once.
     expect(await shipOrder(neha, { number: order.number, carrier: 'Delhivery', awb: '77312045999', arrives: in3Days() })).toEqual({
       ok: false,
-      message: `Order ${order.number} has not been packed yet. Mark it packed first.`,
+      message: `Order ${order.number} has not been packed yet. Mark it as packed first.`,
     })
-    expect(await markPacked(neha, { number: order.number })).toEqual({ ok: true, message: `Order ${order.number} marked packed.` })
+    expect(await markPacked(neha, { number: order.number })).toEqual({ ok: true, message: `Order ${order.number} marked as packed.` })
     expect(await markPacked(neha, { number: order.number })).toEqual({ ok: false, message: `Order ${order.number} is already packed.` })
     expect(await markDelivered(neha, { number: order.number })).toMatchObject({ ok: false })
     // The customer sees it packed, done, on Track an order (not as a step still to come).
@@ -358,20 +358,20 @@ describe('packing, sending and delivering an order', () => {
     await markPacked(neha, { number: other.number })
     expect(await shipOrder(neha, { number: other.number, carrier: 'Delhivery', awb: '77312045999', arrives: in3Days() })).toMatchObject({
       ok: false,
-      fieldErrors: { awb: `This AWB is already on order ${order.number}. Check the label.` },
+      fieldErrors: { awb: `This AWB is already used for order ${order.number}. Please check the label.` },
     })
 
     // In transit at a place; then out for delivery, which sends the code again.
     const inTransit = await addTrackingEvent(neha, { number: order.number, kind: 'in_transit', place: 'Bhiwandi sorting centre' })
-    expect(inTransit).toEqual({ ok: true, message: `In transit added to order ${order.number}.` })
+    expect(inTransit).toEqual({ ok: true, message: `Tracking update “In transit” added to order ${order.number}.` })
     expect(await addTrackingEvent(neha, { number: order.number, kind: 'in_transit', place: '' })).toMatchObject({
       ok: false,
-      fieldErrors: { place: 'Enter where the parcel is, for example Bhiwandi sorting centre.' },
+      fieldErrors: { place: 'Enter the parcel’s location, for example Bhiwandi sorting centre.' },
     })
     const future = istDateTimeValue(new Date(Date.now() + 2 * 3_600_000))
     expect(await addTrackingEvent(neha, { number: order.number, kind: 'out_for_delivery', at: future })).toMatchObject({
       ok: false,
-      fieldErrors: { at: 'That time has not come yet. Enter when it happened.' },
+      fieldErrors: { at: 'The time cannot be in the future.' },
     })
     expect(await addTrackingEvent(neha, { number: order.number, kind: 'out_for_delivery' })).toMatchObject({ ok: true })
     expect((await orderOf(order.number)).status).toBe('out_for_delivery')
@@ -397,7 +397,7 @@ describe('packing, sending and delivering an order', () => {
       'Out for delivery',
       'Delivered',
     ])
-    expect(await markDelivered(neha, { number: order.number })).toEqual({ ok: false, message: `Order ${order.number} is already marked delivered.` })
+    expect(await markDelivered(neha, { number: order.number })).toEqual({ ok: false, message: `Order ${order.number} is already marked as delivered.` })
 
     expect(await auditOf(order.number)).toEqual(['order.delivered', 'order.out_for_delivery', 'order.tracking_added', 'order.shipped', 'order.packed'])
   })
@@ -497,7 +497,7 @@ describe('cancelling an order', () => {
     expect(await cancelOrder(arjun, { number: order.number, reason: 'customer' })).toEqual({ ok: false, message: `Order ${order.number} is already cancelled.` })
     expect(await issueRefund(arjun, { number: order.number, amount: '100', reason: 'goodwill', method: 'original' })).toMatchObject({
       ok: false,
-      message: expect.stringMatching(/^Nothing is left to refund on order/),
+      message: expect.stringMatching(/^No refundable amount remains on order/),
     })
 
     // Paying it: back to the card, the order refunded, the customer told how much and by when.
@@ -572,7 +572,7 @@ describe('refunds', () => {
 
     expect(await issueRefund(arjun, { number: order.number, amount: String(rupees + 1), reason: 'goodwill', method: 'original' })).toMatchObject({
       ok: false,
-      fieldErrors: { amount: expect.stringMatching(/^At most ₹[\d,]+ can be refunded: ₹[\d,]+ was paid\.$/) },
+      fieldErrors: { amount: expect.stringMatching(/^The maximum refund is ₹[\d,]+: ₹[\d,]+ was paid\.$/) },
     })
     expect(await issueRefund(arjun, { number: order.number, amount: 'a lot', reason: 'goodwill', method: 'original' })).toMatchObject({
       ok: false,
@@ -596,7 +596,7 @@ describe('refunds', () => {
     const priya = await actor('owner')
     expect(await issueRefund(priya, { number: order.number, amount: '700', reason: 'goodwill', method: 'original' })).toMatchObject({
       ok: false,
-      fieldErrors: { method: 'Cash cannot be refunded the way it was paid. Refund it to a UPI ID or a bank account in the customer’s name.' },
+      fieldErrors: { method: 'Cash payments cannot be refunded to the original payment method. Choose a UPI ID or bank account in the customer’s name.' },
     })
     expect(await issueRefund(priya, { number: order.number, amount: '700', reason: 'goodwill', method: 'upi', upiId: 'not a upi' })).toMatchObject({
       ok: false,
@@ -676,7 +676,7 @@ describe('refunds', () => {
     })
     try {
       const first = await issueRefund(arjun, { number: order.number, amount: '500', reason: 'goodwill', method: 'original' })
-      expect(first).toMatchObject({ ok: true, pending: true, message: expect.stringContaining('recorded as a refund to pay') })
+      expect(first).toMatchObject({ ok: true, pending: true, message: expect.stringContaining('The payment provider did not respond. Please pay it from the order') })
       const [pending] = await db.select().from(refunds).where(eq(refunds.orderId, order.id))
       expect(pending).toMatchObject({ amount: 500_00, status: 'pending' })
       expect(asked).toEqual([pending!.id])
@@ -684,7 +684,7 @@ describe('refunds', () => {
       expect((await listRefundsOwed()).some((r) => r.refundId === pending!.id)).toBe(true)
 
       // Paying it again asks the provider with the same refund, so it can never pay twice.
-      expect(await payRefund(arjun, { refundId: pending!.id })).toMatchObject({ ok: false, message: expect.stringContaining('kept as a refund to pay') })
+      expect(await payRefund(arjun, { refundId: pending!.id })).toMatchObject({ ok: false, message: expect.stringContaining('is still due. Please try again') })
       expect(asked).toEqual([pending!.id, pending!.id])
     } finally {
       spy.mockRestore()
@@ -722,7 +722,7 @@ describe('refunds', () => {
     // Pressing Refund again does not record the same money twice.
     expect(await refundReturn(arjun, { number: returnNumber, amount, method: 'original' })).toMatchObject({
       ok: false,
-      message: expect.stringContaining('is already recorded as a refund to pay'),
+      message: expect.stringContaining('is already due for return'),
     })
     const recorded = await db.select().from(refunds).where(eq(refunds.returnId, ret!.id))
     expect(recorded).toHaveLength(1)
@@ -783,11 +783,11 @@ describe('returns', () => {
     const [line] = await db.select().from(returnLines).innerJoin(returns, eq(returns.id, returnLines.returnId)).where(eq(returns.number, returnNumber))
     expect(await markReceived(neha, { number: returnNumber, lines: [{ id: line!.return_lines.id, restock: true }] })).toEqual({
       ok: false,
-      message: `Return ${returnNumber} has not been picked up yet. Mark it picked up first.`,
+      message: `Return ${returnNumber} has not been picked up yet. Mark it as picked up first.`,
     })
     expect(await refundReturn(arjun, { number: returnNumber, amount: '100', method: 'original' })).toEqual({
       ok: false,
-      message: `Return ${returnNumber} has not been received and checked yet. Mark it received first.`,
+      message: `Return ${returnNumber} has not been received and checked yet. Mark it as received first.`,
     })
 
     expect(await markPickedUp(neha, { number: returnNumber })).toMatchObject({ ok: true })
@@ -800,7 +800,7 @@ describe('returns', () => {
     const received = await asBrowser(officeNeha, () =>
       markReceivedAction(null, form({ number: returnNumber, lines: String(id), [`restock-${id}`]: 'on', [`note-${id}`]: 'As new, tags attached' })),
     )
-    expect(received).toMatchObject({ ok: true, message: `Return ${returnNumber} marked received, 1 item back in stock. Refund ₹1,199 next.` })
+    expect(received).toMatchObject({ ok: true, message: `Return ${returnNumber} marked as received, 1 item returned to stock. Next, refund ₹1,199.` })
     expect(await stockOf(linen.id)).toBe(1)
     const [movement] = await db.select().from(stockMovements).where(and(eq(stockMovements.variantId, linen.id), eq(stockMovements.reason, 'returned'))).orderBy(desc(stockMovements.id))
     expect(movement).toMatchObject({ delta: 1, note: 'As new, tags attached', staffId: neha.id })
@@ -813,7 +813,7 @@ describe('returns', () => {
     // Never more than the items returned are worth.
     expect(await refundReturn(arjun, { number: returnNumber, amount: '20000', method: 'original' })).toMatchObject({
       ok: false,
-      fieldErrors: { amount: 'At most ₹1,199 can be refunded for this return: the value of the items sent back for a refund.' },
+      fieldErrors: { amount: 'The maximum refund for this return is ₹1,199, the value of the items returned for a refund.' },
     })
     expect(await refundReturn(arjun, { number: returnNumber, amount: '1199', method: 'original' })).toMatchObject({ ok: true })
     const [ret] = await db.select().from(returns).where(eq(returns.number, returnNumber))
@@ -849,7 +849,7 @@ describe('returns', () => {
     // The fee is not part of the return's refund.
     expect(await refundReturn(arjun, { number: returnNumber, amount: '778', method: 'original' })).toMatchObject({
       ok: false,
-      fieldErrors: { amount: 'At most ₹699 can be refunded for this return: the value of the items sent back for a refund.' },
+      fieldErrors: { amount: 'The maximum refund for this return is ₹699, the value of the items returned for a refund.' },
     })
     expect(await refundReturn(arjun, { number: returnNumber, amount: '699', method: 'original' })).toMatchObject({ ok: true })
     // What is left on the order is the delivery fee, refunded only if a manager chooses to.
@@ -890,7 +890,7 @@ describe('returns', () => {
     const payee = { method: 'upi', upiId: 'meera@okaxis' }
     expect(await refundReturn(arjun, { number: returnNumber, amount: '827', reference: 'UTR551001', ...payee })).toMatchObject({
       ok: false,
-      fieldErrors: { amount: 'At most ₹699 can be refunded for this return: the value of the items sent back for a refund.' },
+      fieldErrors: { amount: 'The maximum refund for this return is ₹699, the value of the items returned for a refund.' },
     })
     expect(await refundReturn(arjun, { number: returnNumber, amount: '699', reference: 'UTR551001', ...payee })).toMatchObject({ ok: true })
     expect((await getReturnDetail(returnNumber))!.money.refundable).toBe(128_00)
@@ -910,7 +910,7 @@ describe('returns', () => {
     // The size sold out before the courier came: nothing changes.
     await setStock(wanted.id, 0)
     const refused = await markPickedUp(neha, { number: returnNumber })
-    expect(refused).toMatchObject({ ok: false, message: expect.stringMatching(/^The Pinstripe Shirt in Navy pinstripe, size M is sold out, so the exchange cannot be handed over\./) })
+    expect(refused).toMatchObject({ ok: false, message: expect.stringMatching(/^The Pinstripe Shirt in Navy pinstripe, size M is out of stock, so the exchange cannot be completed\./) })
     expect((await db.select().from(returns).where(eq(returns.number, returnNumber)))[0]!.status).toBe('pickup_scheduled')
 
     await setStock(wanted.id, 2)
@@ -925,7 +925,7 @@ describe('returns', () => {
     expect(await markReceived(neha, { number: returnNumber, lines: [{ id: line!.id, restock: false, note: 'Pulled thread at the cuff' }] })).toMatchObject({ ok: true })
     expect(await stockOf(bought.id)).toBe(stockBefore)
     expect(await refundReturn(await actor('owner'), { number: returnNumber, amount: '100', method: 'original' })).toMatchObject({ ok: false })
-    expect(await markExchanged(neha, { number: returnNumber })).toEqual({ ok: true, message: `Return ${returnNumber} marked exchanged.` })
+    expect(await markExchanged(neha, { number: returnNumber })).toEqual({ ok: true, message: `Return ${returnNumber} marked as exchanged.` })
     expect((await getReturnDetail(returnNumber))!.lines[0]!.received).toEqual({ restocked: false, note: 'Pulled thread at the cuff' })
   })
 
@@ -940,7 +940,7 @@ describe('returns', () => {
     await markPickedUp(await actor('assistant'), { number: second.returnNumber })
     expect(await cancelReturn(await actor('owner'), { number: second.returnNumber, reason: 'customer' })).toEqual({
       ok: false,
-      message: `Return ${second.returnNumber} is picked up: the courier has it, so it can no longer be cancelled.`,
+      message: `Return ${second.returnNumber} is picked up, so it can no longer be cancelled.`,
     })
   })
 
@@ -963,7 +963,7 @@ describe('notes, lists and the outbox', () => {
   it('keeps internal notes on the order, with who wrote them', async () => {
     const order = await place([{ id: (await variant('the-poplin-shirt', 'White', 'XL')).id }])
     const neha = await office('assistant')
-    expect(await asBrowser(neha, () => addNoteAction(null, form({ number: order.number, body: '   ' })))).toMatchObject({ ok: false, fieldErrors: { body: 'Write the note first.' } })
+    expect(await asBrowser(neha, () => addNoteAction(null, form({ number: order.number, body: '   ' })))).toMatchObject({ ok: false, fieldErrors: { body: 'Enter a note.' } })
     expect(await asBrowser(neha, () => addNoteAction(null, form({ number: order.number, body: 'Gift: the customer asked for no prices in the box.' })))).toEqual({ ok: true, message: 'Note added.' })
     const detail = await getOrderDetail(order.number)
     expect(detail!.notes).toEqual([expect.objectContaining({ body: 'Gift: the customer asked for no prices in the box.', staffName: 'Neha Kulkarni' })])

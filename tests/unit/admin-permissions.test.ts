@@ -107,18 +107,18 @@ describe('the permission table', () => {
     const intro = GROUP_INTROS.settings!
     expect(can('manager', 'settings.policies')).toBe(true)
     expect(can('manager', 'settings.edit')).toBe(false)
-    expect(intro).toMatch(/Owners can change them all/)
+    expect(intro).toMatch(/Owners can change all settings/)
     expect(intro).toMatch(/managers can change Policies/)
     expect(intro).not.toMatch(/Only owners/)
     expect(PERMISSIONS['content.view']).toEqual(everyone)
-    expect(intro).toMatch(/everyone can see them/)
+    expect(intro).toMatch(/all staff can view them/)
   })
 
   it('tells an assistant on Policies, and a manager on the other settings, who can change them', () => {
     // Assistants see the money rules but only managers and owners change them (STITCHFORD.md §5).
     expect(can('assistant', 'settings.policies')).toBe(false)
-    expect(settingsReadOnlyLine('settings.policies')).toBe('You can see these settings but not change them. Only managers and owners can.')
-    expect(settingsReadOnlyLine('settings.edit')).toBe('You can see these settings but not change them. Only owners can.')
+    expect(settingsReadOnlyLine('settings.policies')).toBe('You can view these settings. Only managers and owners can change them.')
+    expect(settingsReadOnlyLine('settings.edit')).toBe('You can view these settings. Only owners can change them.')
   })
 
   it('names each role', () => {
@@ -132,7 +132,7 @@ describe('the navigation', () => {
     expect(shape('owner')).toEqual([
       'Shop: Overview, Orders, Returns, Customers, Newsletter, Messages',
       'Catalogue: Products, Stock, Categories, Fabrics, Size guide',
-      'Site: Home pages, Collections, Pages, Journal, Menus and footer, Announcement, Photographs',
+      'Site: Home page, Collections, Pages, Journal, Menus and footer, Announcement, Photographs',
       'Settings: Store details, Contact and legal, Policies, Delivery, Appearance, Staff',
     ])
     expect(ADMIN_SECTIONS.map((s) => s.label)).toEqual(groupsFor('owner').flatMap((g) => g.sections.map((s) => s.label)))

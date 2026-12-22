@@ -69,19 +69,19 @@ export function JournalIndexEditor({ value: stored, version, state, hasDraft, fa
         <input type="hidden" name="value" value={JSON.stringify(value)} />
         <ToolsContext.Provider value={tools}>
           <fieldset disabled={Boolean(readOnly)} className={styles.fields}>
-            <legend className="visually-hidden">The journal’s page</legend>
+            <legend className="visually-hidden">Journal page</legend>
             <div className={styles.group}>
               <WordsField id={`${uid}title`} name="title" label="Title" hint="The heading at the top of the journal." value={value.title} onChange={(title) => set({ title })} error={form.errors.title} max={60} serif />
             </div>
             <div className={styles.group}>
-              <WordsField id={`${uid}intro`} name="intro" label="Introduction" hint="One line under the title, in the house typeface." value={value.intro} onChange={(intro) => set({ intro })} error={form.errors.intro} multiline rows={2} max={200} serif />
+              <WordsField id={`${uid}intro`} name="intro" label="Introduction" hint="One line under the title. Prices cannot be used in this field." value={value.intro} onChange={(intro) => set({ intro })} error={form.errors.intro} multiline rows={2} max={200} serif />
             </div>
             <div className={styles.group}>
               <WordsField
                 id={`${uid}description`}
                 name="description"
                 label="Description for search engines"
-                hint="One or two plain sentences that search engines and link previews show."
+                hint="One or two sentences, shown in search results and shared links."
                 value={value.description}
                 onChange={(description) => set({ description })}
                 error={form.errors.description}
@@ -89,7 +89,7 @@ export function JournalIndexEditor({ value: stored, version, state, hasDraft, fa
                 rows={3}
               />
               <p className={length > META_MAX ? styles.countOver : styles.count} aria-live="polite">
-                <span className="num">{length}</span> of <span className="num">{META_MAX}</span> characters with the facts filled in{length > META_MAX ? `: ${length - META_MAX} too many.` : '.'}
+                <span className="num">{length}</span> of <span className="num">{META_MAX}</span> characters, including inserted facts{length > META_MAX ? `: ${length - META_MAX} too many.` : '.'}
               </p>
             </div>
           </fieldset>
@@ -114,7 +114,7 @@ export function JournalIndexEditor({ value: stored, version, state, hasDraft, fa
       <div className={styles.history}>
         <VersionHistory
           versions={history}
-          outcome="It becomes the draft, to check and publish."
+          outcome="The restored version is saved as a draft."
           restore={
             readOnly
               ? undefined

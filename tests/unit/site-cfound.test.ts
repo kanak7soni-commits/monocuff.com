@@ -82,8 +82,8 @@ describe('the schemas', () => {
     const bad = announcementSettingsSchema.safeParse({ on: true, text: 'x'.repeat(200), shortText: 'Short', link: { label: '', href: 'javascript:alert(1)' } })
     expect(bad.success).toBe(false)
     const messages = bad.success ? [] : bad.error.issues.map((i) => i.message)
-    expect(messages).toContain('Keep the announcement to 140 characters.')
-    expect(messages.some((m) => /address on this site/.test(m))).toBe(true)
+    expect(messages).toContain('Keep the full text to 140 characters.')
+    expect(messages.some((m) => /address in the shop/.test(m))).toBe(true)
     expect(messages.join(' ')).not.toMatch(/string|undefined|regex|schema/i)
   })
 
@@ -114,13 +114,13 @@ describe('the schemas', () => {
     for (const src of ['https://other.example/photo.jpg', 'http://abc.public.blob.vercel-storage.com/x.jpg', '//other.example/x.jpg', '/uploads/../.env', '/images\\x.jpg', 'javascript:alert(1)']) {
       expect(isPhotoAddress(src), src).toBe(false)
     }
-    // The library offers photographs and the shop's own drawings (the home page's cuff), so a picture
-    // changed for a photograph can be changed back; never a product's technical drawing or the
-    // drawing shown for a product without a photograph.
+    // The library offers photographs and the shop's own drawings (the size guide's shirt with the
+    // tape), so a picture changed for a photograph can be changed back; never a product's technical
+    // drawing or the drawing shown for a product without a photograph.
     const library = builtInPhotos()
     expect(library.some((p) => p.src.startsWith('/images/products/') && (p.src.endsWith('.svg') || p.src.includes('/placeholders/')))).toBe(false)
     expect(library.some((p) => p.src === '/images/products/the-oxford-shirt/flat.svg')).toBe(false)
-    expect(library.find((p) => p.src === '/images/drawings/shirt-cuff.svg')).toMatchObject({ name: 'Shirt cuff', width: 1600, height: 2000 })
+    expect(library.find((p) => p.src === '/images/drawings/measuring-a-shirt.svg')).toMatchObject({ name: 'Measuring a shirt' })
     // A photograph starts from the description images.json keeps with it.
     expect(library.find((p) => p.src === '/images/editorial/folded-shirts-on-shelves.jpg')?.alt).toMatch(/^Folded shirts stacked on wooden shelves/)
     expect(library.some((p) => p.src === '/images/editorial/linen-shirts-on-wooden-hangers.jpg')).toBe(true)
@@ -161,7 +161,7 @@ describe('the starting content, stored with facts', () => {
       expect(journal).toEqual([])
       expect(home).toStrictEqual(campaigns[side])
     }
-    // The making band and Our services: the gifting band and the atelier band are gone (STITCHFORD.md §8).
+    // Why choose us and services: the gifting band and the atelier band are gone (STITCHFORD.md §8).
     expect(resolveFacts(startingDocument('home.bands'), startingFacts)).toStrictEqual({ making: MAKING_BAND, services })
     expect(resolveFacts(startingDocument('collections'), startingFacts)).toStrictEqual(collectionWordsWith(startingFacts))
   })
@@ -223,11 +223,14 @@ describe('the starting content, stored with facts', () => {
   it('keeps the size guide’s tables as they were, drawn from the size charts', () => {
     const guide = contentPages.find((p) => p.href === '/help/size-guide')!
     const charts = guide.blocks.filter((b) => b.type === 'sizeChart')
-    expect(charts.map((b) => `${b.chart}/${b.unit ?? ''}`)).toEqual(['shirts/cm', 'shirts/in'])
+    expect(charts.map((b) => `${b.chart}/${b.unit ?? ''}`)).toEqual(['shirts/cm', 'shirts/in', 'tShirts/cm', 'tShirts/in'])
     const shirts = sizeChartTable(sizeCharts, 'shirts', 'cm')
     expect(shirts.caption).toBe('Shirt sizes, measurements in centimetres')
     expect(shirts.rows[1]).toEqual(['M', '40', '98–102', '107', '74', '44.5', '63.5'])
     expect(sizeChartTable(sizeCharts, 'shirts', 'in').rows[0]).toEqual(['S', '38', '36.5–38', '40', '28.5', '17', '24.5'])
+    const tShirts = sizeChartTable(sizeCharts, 'tShirts', 'cm')
+    expect(tShirts.caption).toBe('T-shirt sizes, measurements in centimetres')
+    expect(tShirts.rows[1]).toEqual(['M', '40', '98–102', '107', '71', '46', '21'])
   })
 })
 
@@ -298,7 +301,7 @@ describe('facts', () => {
   })
 
   it('are refused where they cannot be used, or when they do not exist', () => {
-    expect(factProblems({ name: 'Shop {{name}}' }, { allowed: false })).toEqual([{ path: 'name', message: 'Facts cannot be used here. Write the words themselves.' }])
+    expect(factProblems({ name: 'Shop {{name}}' }, { allowed: false })).toEqual([{ path: 'name', message: 'Facts cannot be used in this field. Enter the text itself.' }])
     expect(factProblems({ lines: ['ok', 'within {{retrunDays}} days'] }, { allowed: true })[0]).toEqual({
       path: 'lines.1',
       message: '“retrunDays” is not a fact. Choose facts from the facts menu.',
@@ -323,10 +326,10 @@ describe('the copy checks', () => {
     // The facts menu hid the express facts while express was off, but words typed with them were accepted.
     const words = field('Express next-day delivery for {{expressFee}} when you order by {{expressCutoff}}.')
     expect(checkCopy([words], { ...ctx, expressOn: false }).problems).toEqual([
-      { path: 'f', message: '“expressFee” and “expressCutoff” are about express delivery, which is switched off in Settings, Policies. Leave them out while express is not offered.' },
+      { path: 'f', message: '“expressFee” and “expressCutoff” are about express delivery, which is turned off in Settings, Policies. Please remove them.' },
     ])
     expect(checkCopy([field('Order by {{expressCutoff}}')], { ...ctx, expressOn: false }).problems[0]?.message).toBe(
-      '“expressCutoff” is about express delivery, which is switched off in Settings, Policies. Leave it out while express is not offered.',
+      '“expressCutoff” is about express delivery, which is turned off in Settings, Policies. Please remove it.',
     )
     expect(checkCopy([words], { ...ctx, expressOn: true }).problems).toEqual([])
     // Facts that are not about express are judged as before.
@@ -409,7 +412,7 @@ describe('the copy checks', () => {
     const report = checkCopy([field('Click here to shop now! [SALE] Oxford · Linen. Free shipping on your favorite color.')], ctx)
     expect(report.problems).toEqual([])
     const notes = report.notes.map((n) => n.message).join(' ')
-    for (const word of ['exclamation', 'square brackets', 'phrase', 'describes the screen', 'Delivery', 'American spelling']) expect(notes).toContain(word)
+    for (const word of ['exclamation', 'square brackets', 'phrase', 'Avoid “Click here”', 'Delivery', 'American spelling']) expect(notes).toContain(word)
   })
 
   it('check the starting pages and stories without a problem', () => {
@@ -453,7 +456,7 @@ describe('the contrast check', () => {
     const failures = contrastFailures(roleColours(tokens, { '--c-graphite': '#9aa0b0' }))
     expect(failures.length).toBeGreaterThan(0)
     // The wording staff read on Settings, Appearance (the ratio rounded down, so a pair just short never reads as passing).
-    expect(contrastMessage(failures[0]!)).toMatch(/^Muted text on the page background is too faint to read: \d(\.\d)? to 1, it needs 4\.5 to 1\.$/)
+    expect(contrastMessage(failures[0]!)).toMatch(/^Secondary text on the page background is too faint to read\. Contrast: \d(\.\d)? to 1 \(minimum 4\.5 to 1\)\.$/)
   })
 })
 
@@ -470,13 +473,13 @@ describe('versions in words', () => {
   it('describe a draft and the version on the shop', () => {
     const at = new Date('2026-10-30T15:40:00+05:30')
     expect(draftLine({ hasDraft: true, isPublished: true, updatedAt: at, updatedBy: 'Arjun Shah', publishedAt: null, publishedBy: null }, now)).toBe(
-      'Draft saved at 3:40 pm by Arjun Shah, not yet on the shop.',
+      'Draft saved at 3:40 pm by Arjun Shah, not yet published.',
     )
     expect(draftLine({ hasDraft: false, isPublished: true, updatedAt: at, updatedBy: 'Arjun Shah', publishedAt: at, publishedBy: 'Arjun Shah' }, now)).toBe(
-      'On the shop. Published today at 3:40 pm by Arjun Shah.',
+      'Published today at 3:40 pm by Arjun Shah.',
     )
-    expect(draftLine({ hasDraft: false, isPublished: false, updatedAt: at, updatedBy: null, publishedAt: null, publishedBy: null }, now)).toBe('Not on the shop yet.')
-    expect(changedLine(null, null, now)).toBe('Not changed in the office yet.')
+    expect(draftLine({ hasDraft: false, isPublished: false, updatedAt: at, updatedBy: null, publishedAt: null, publishedBy: null }, now)).toBe('Not published yet.')
+    expect(changedLine(null, null, now)).toBe('Not changed yet.')
     expect(changedLine(at, 'Priya Nair', now)).toBe('Last changed today at 3:40 pm by Priya Nair.')
   })
 })
@@ -531,7 +534,7 @@ describe('the editors’ helpers', () => {
     expect(addressProblem('/help/returns#refunds', paths)).toBeNull()
     expect(addressProblem('/bag', paths)).toBeNull()
     expect(addressProblem('/help/retruns', paths)).toBe('There is no page at /help/retruns. Check the address, or choose a page from the list.')
-    expect(addressProblem('javascript:alert(1)', paths)).toMatch(/Use an address on this site/)
+    expect(addressProblem('javascript:alert(1)', paths)).toMatch(/Enter an address in the shop/)
     expect(addressProblem('{{whatsappHref}}', paths)).toBeNull()
     expect(addressProblem('tel:+912269000418', paths)).toBeNull()
   })
@@ -547,7 +550,7 @@ describe('the editors’ helpers', () => {
       now,
     )
     expect(rows[0]).toEqual({ id: 9, version: 3, label: 'Published', when: 'Today, 3:30 pm', by: 'Priya Nair', sentence: 'Version 3, published today at 3:30 pm by Priya Nair', current: true })
-    expect(rows[1]).toMatchObject({ label: 'Published: Starting content', by: 'Loaded with the shop', sentence: 'Version 1, published on 21 October at 6 pm when the shop was loaded', current: false })
+    expect(rows[1]).toMatchObject({ label: 'Published: Starting content', by: 'Initial setup', sentence: 'Version 1, published on 21 October at 6 pm during initial setup', current: false })
   })
 })
 

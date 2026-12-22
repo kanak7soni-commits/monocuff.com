@@ -8,7 +8,7 @@ import { ContactEditor } from './ContactEditor'
 
 export const metadata: Metadata = { title: 'Contact and legal' }
 
-/** Every value whose words the site states (through facts), for "Pages that state this". */
+/** Every value whose words the site states (through facts), for "Pages that use this value". */
 const STATED = [
   'clientServices.phone',
   'clientServices.email',

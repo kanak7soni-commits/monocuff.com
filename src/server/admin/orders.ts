@@ -335,7 +335,7 @@ export async function getOrderDetail(number: string): Promise<OrderDetail | null
 
 /* ───────────────────────── Shared pieces of the steps ───────────────────────── */
 
-const orderNumber = z.string().trim().refine(isOrderNumber, 'We could not find that order.')
+const orderNumber = z.string().trim().refine(isOrderNumber, 'This order could not be found. Please reload the page.')
 
 /** The permission check every step starts with, as a refusal to return. */
 function denied(actor: Actor, permission: Permission): AdminResult | null {
@@ -369,7 +369,7 @@ function stampFrom(raw: string | undefined, now: Date, notBefore: Date | null, f
   if (!at) return { ok: false, result: { ok: false, message: 'Please check the details.', fieldErrors: { [field]: 'Enter the date and time, for example 29 October at 2:15 pm.' } } }
   // A few minutes' grace for a clock that runs a little fast.
   if (at.getTime() > now.getTime() + 5 * 60_000) {
-    return { ok: false, result: { ok: false, message: 'Please check the details.', fieldErrors: { [field]: 'That time has not come yet. Enter when it happened.' } } }
+    return { ok: false, result: { ok: false, message: 'Please check the details.', fieldErrors: { [field]: 'The time cannot be in the future.' } } }
   }
   if (notBefore && at.getTime() < notBefore.getTime() - 60_000) {
     return {
@@ -412,13 +412,13 @@ export async function markPacked(actor: Actor, raw: unknown): Promise<AdminResul
   if (!parsed.success) return invalid(parsed.error)
   return transact(async (tx): Promise<AdminResult> => {
     const order = await lockOrder(tx, parsed.data.number)
-    if (!order) return refused('We could not find that order.')
+    if (!order) return refused('This order could not be found. Please reload the page.')
     if (order.status === 'packed') return refused(`Order ${order.number} is already packed.`)
     if (order.status !== 'confirmed') return refused(`${orderIs(order)}, so it cannot be packed.`)
     // updated_at says when it was packed, for the customer's tracking (timelineFor's packedAt).
     await tx.update(orders).set({ status: 'packed', updatedAt: new Date() }).where(eq(orders.id, order.id))
     await recordAction(tx, actor, 'order.packed', 'order', order.number)
-    return { ok: true, message: `Order ${order.number} marked packed.` }
+    return { ok: true, message: `Order ${order.number} marked as packed.` }
   })
 }
 
@@ -492,9 +492,9 @@ export async function shipOrder(actor: Actor, raw: unknown, now = new Date()): P
 
   return transact(async (tx): Promise<AdminResult> => {
     const order = await lockOrder(tx, input.number)
-    if (!order) return refused('We could not find that order.')
-    if (order.status === 'confirmed') return refused(`Order ${order.number} has not been packed yet. Mark it packed first.`)
-    if (order.status !== 'packed') return refused(`${orderIs(order)}, so it cannot be marked shipped.`)
+    if (!order) return refused('This order could not be found. Please reload the page.')
+    if (order.status === 'confirmed') return refused(`Order ${order.number} has not been packed yet. Mark it as packed first.`)
+    if (order.status !== 'packed') return refused(`${orderIs(order)}, so it cannot be marked as shipped.`)
     const [existing] = await tx.select({ id: shipments.id }).from(shipments).where(eq(shipments.orderId, order.id)).limit(1)
     if (existing) return refused(`Order ${order.number} already has a shipment.`)
     const [taken] = await tx
@@ -503,7 +503,7 @@ export async function shipOrder(actor: Actor, raw: unknown, now = new Date()): P
       .innerJoin(orders, eq(orders.id, shipments.orderId))
       .where(and(eq(shipments.awb, input.awb), ne(shipments.orderId, order.id)))
       .limit(1)
-    if (taken) return { ok: false, message: 'Please check the details.', fieldErrors: { awb: `This AWB is already on order ${taken.number}. Check the label.` } }
+    if (taken) return { ok: false, message: 'Please check the details.', fieldErrors: { awb: `This AWB is already used for order ${taken.number}. Please check the label.` } }
 
     const [packed] = (await listActionsWithin(tx, order.number, 'order.packed')).slice(-1)
     const deliveryCode = String(randomInt(1000, 10_000))
@@ -516,7 +516,7 @@ export async function shipOrder(actor: Actor, raw: unknown, now = new Date()): P
     } catch (error) {
       // Another order was shipped with this AWB a moment ago (shipments_carrier_awb_unique).
       if (isUniqueViolation(error)) {
-        throw new Refusal({ ok: false, message: 'Please check the details.', fieldErrors: { awb: 'This AWB has just been used for another order. Check the label.' } })
+        throw new Refusal({ ok: false, message: 'Please check the details.', fieldErrors: { awb: 'This AWB is already used for another order. Please check the label.' } })
       }
       throw error
     }
@@ -545,7 +545,7 @@ export async function shipOrder(actor: Actor, raw: unknown, now = new Date()): P
     const later = daysBetween(order.estimatedDelivery, input.arrives)
     return {
       ok: true,
-      message: `Order ${order.number} marked shipped with ${input.carrier}, AWB ${input.awb}. The customer has been sent the tracking number, the delivery code and the GST invoice${later > 0 ? ', and told it arrives later than first said' : ''}.`,
+      message: `Order ${order.number} marked as shipped with ${input.carrier}, AWB ${input.awb}. The customer has been sent the tracking number, delivery code and GST invoice${later > 0 ? ', and notified of the later delivery date' : ''}.`,
     }
   })
 }
@@ -565,8 +565,8 @@ async function listActionsWithin(tx: Tx, number: string, action: string): Promis
 const trackingSchema = z
   .object({
     number: orderNumber,
-    kind: z.enum(TRACKING_KINDS.map((k) => k.value) as ['in_transit', 'out_for_delivery'], { message: 'Choose what the update is.' }),
-    place: z.string().trim().max(80, 'Keep the place to 80 characters.').optional(),
+    kind: z.enum(TRACKING_KINDS.map((k) => k.value) as ['in_transit', 'out_for_delivery'], { message: 'Choose a status.' }),
+    place: z.string().trim().max(80, 'Use 80 characters or fewer.').optional(),
     at: z.string().trim().optional(),
     arrives: z
       .string()
@@ -577,7 +577,7 @@ const trackingSchema = z
   })
   .superRefine((value, ctx) => {
     if (value.kind === 'in_transit' && (value.place ?? '').length < 2) {
-      ctx.addIssue({ code: 'custom', path: ['place'], message: 'Enter where the parcel is, for example Bhiwandi sorting centre.' })
+      ctx.addIssue({ code: 'custom', path: ['place'], message: 'Enter the parcel’s location, for example Bhiwandi sorting centre.' })
     }
   })
 
@@ -599,7 +599,7 @@ export async function addTrackingEvent(actor: Actor, raw: unknown, now = new Dat
 
   return transact(async (tx): Promise<AdminResult> => {
     const order = await lockOrder(tx, input.number)
-    if (!order) return refused('We could not find that order.')
+    if (!order) return refused('This order could not be found. Please reload the page.')
     const [shipment] = await tx.select().from(shipments).where(eq(shipments.orderId, order.id)).limit(1)
     if (!canMarkDelivered(order.status) || !shipment) return refused(`${orderIs(order)}, so tracking updates cannot be added.`)
     const stamp = stampFrom(input.at, now, shippedAt(shipment), 'at')
@@ -637,7 +637,7 @@ export async function addTrackingEvent(actor: Actor, raw: unknown, now = new Dat
     const told = [input.kind === 'out_for_delivery' ? 'the delivery code' : null, moved ? 'the new delivery date' : null].filter(Boolean)
     return {
       ok: true,
-      message: `${event.label} added to order ${order.number}.${told.length ? ` The customer has been sent ${told.join(' and ')}.` : ''}`,
+      message: `Tracking update “${event.label}” added to order ${order.number}.${told.length ? ` The customer has been sent ${told.join(' and ')}.` : ''}`,
     }
   })
 }
@@ -658,10 +658,10 @@ export async function markDelivered(actor: Actor, raw: unknown, now = new Date()
 
   return transact(async (tx): Promise<AdminResult> => {
     const order = await lockOrder(tx, parsed.data.number)
-    if (!order) return refused('We could not find that order.')
-    if (order.status === 'delivered') return refused(`Order ${order.number} is already marked delivered.`)
+    if (!order) return refused('This order could not be found. Please reload the page.')
+    if (order.status === 'delivered') return refused(`Order ${order.number} is already marked as delivered.`)
     const [shipment] = await tx.select().from(shipments).where(eq(shipments.orderId, order.id)).limit(1)
-    if (!canMarkDelivered(order.status) || !shipment) return refused(`${orderIs(order)}, so it cannot be marked delivered.`)
+    if (!canMarkDelivered(order.status) || !shipment) return refused(`${orderIs(order)}, so it cannot be marked as delivered.`)
     const stamp = stampFrom(parsed.data.at, now, shippedAt(shipment), 'at')
     if (!stamp.ok) return stamp.result
     const at = stamp.at
@@ -698,7 +698,7 @@ export async function markDelivered(actor: Actor, raw: unknown, now = new Date()
     )
     return {
       ok: true,
-      message: `Order ${order.number} marked delivered${cash ? `, and ${formatINR(order.total)} collected in cash` : ''}. The customer has been told.`,
+      message: `Order ${order.number} marked as delivered${cash ? `, and ${formatINR(order.total)} collected in cash` : ''}. The customer has been notified.`,
     }
   })
 }
@@ -707,8 +707,8 @@ export async function markDelivered(actor: Actor, raw: unknown, now = new Date()
 
 const cancelSchema = z.object({
   number: orderNumber,
-  reason: z.enum(CANCEL_REASONS.map((r) => r.value) as [CancelReason, ...CancelReason[]], { message: 'Choose why the order is cancelled.' }),
-  note: z.string().trim().max(500, 'Keep the note to 500 characters.').optional(),
+  reason: z.enum(CANCEL_REASONS.map((r) => r.value) as [CancelReason, ...CancelReason[]], { message: 'Choose a reason.' }),
+  note: z.string().trim().max(500, 'Use 500 characters or fewer.').optional(),
 })
 
 export interface CancelOutcome {
@@ -735,9 +735,9 @@ export async function cancelOrder(actor: Actor, raw: unknown): Promise<AdminResu
 
   return transact(async (tx): Promise<AdminResult<Partial<CancelOutcome>>> => {
     const order = await lockOrder(tx, input.number)
-    if (!order) return refused('We could not find that order.')
+    if (!order) return refused('This order could not be found. Please reload the page.')
     if (order.status === 'cancelled') return refused(`Order ${order.number} is already cancelled.`)
-    if (order.status === 'pending_payment') return refused(`Order ${order.number} is waiting for payment. It is released on its own when the time to pay runs out.`)
+    if (order.status === 'pending_payment') return refused(`Order ${order.number} is awaiting payment. It is cancelled automatically if payment is not received in time.`)
     if (!canCancelOrder(order.status)) {
       return refused(`${orderIs(order)}, so it can no longer be cancelled. Once it is delivered, the customer can return it.`)
     }
@@ -803,7 +803,7 @@ export async function cancelOrder(actor: Actor, raw: unknown): Promise<AdminResu
       restocked,
       refund,
       notified,
-      message: `Order ${order.number} cancelled and ${items} put back into stock.${refund ? ` ${formatINR(refund)} is waiting to be refunded: pay it from Refunds on this page.` : ''} The customer has been told.`,
+      message: `Order ${order.number} cancelled and ${items} returned to stock.${refund ? ` A refund of ${formatINR(refund)} is due. Pay it under Payment and refunds.` : ''} The customer has been notified.`,
     }
   })
 }
@@ -812,7 +812,7 @@ export async function cancelOrder(actor: Actor, raw: unknown): Promise<AdminResu
 
 const noteSchema = z.object({
   number: orderNumber,
-  body: z.string().trim().min(1, 'Write the note first.').max(1000, 'Keep the note to 1,000 characters.'),
+  body: z.string().trim().min(1, 'Enter a note.').max(1000, 'Use 1,000 characters or fewer.'),
 })
 
 /** Add note: an internal note on the order, never shown to the customer. Needs orders.note. */
@@ -823,7 +823,7 @@ export async function addOrderNote(actor: Actor, raw: unknown): Promise<AdminRes
   if (!parsed.success) return invalid(parsed.error)
   return transact(async (tx): Promise<AdminResult> => {
     const [order] = await tx.select({ id: orders.id, number: orders.number }).from(orders).where(eq(orders.number, parsed.data.number))
-    if (!order) return refused('We could not find that order.')
+    if (!order) return refused('This order could not be found. Please reload the page.')
     const [note] = await tx.insert(orderNotes).values({ orderId: order.id, staffId: actor.id, body: parsed.data.body }).returning({ id: orderNotes.id })
     await recordAction(tx, actor, 'order.note_added', 'order', order.number, { note: note!.id })
     return { ok: true, message: 'Note added.' }

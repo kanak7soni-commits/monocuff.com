@@ -17,7 +17,7 @@ import { TextInput } from '@/ui/TextInput'
 import { toast } from '@/ui/Toast'
 import styles from '../_catalogue/catalogue.module.css'
 
-const LABELS: Record<string, string> = { name: 'Name', description: 'Description', slug: 'Address' }
+const LABELS: Record<string, string> = { name: 'Name', description: 'Description', slug: 'Web address' }
 /** A category's words hold no facts; the house-style notes need none. */
 const NO_FACTS = {} as FactValues
 
@@ -55,15 +55,15 @@ export function NewCategoryForm({ taken }: NewCategoryFormProps) {
   return (
     <form onSubmit={form.onSubmit} noValidate className={styles.form}>
       <fieldset className={styles.fields}>
-        <legend className="visually-hidden">The new category</legend>
+        <legend className="visually-hidden">New category</legend>
         <div className={styles.group}>
-          <Field id={`${id}-name`} label="Name" hint="In the menu, Shop by category and as the collection’s heading, for example Linen shirts. Up to 32 characters." error={form.errors.name}>
+          <Field id={`${id}-name`} label="Name" hint="Shown in the menu, Shop by category and as the collection heading, for example Linen shirts. Up to 32 characters." error={form.errors.name}>
             {(p) => <TextInput {...p} name="name" value={name} maxLength={32} autoComplete="off" onChange={(e) => setName(e.target.value)} />}
           </Field>
           <Field
             id={`${id}-slug`}
-            label="Address"
-            hint={`Worked out from the name; you can change it now. Once the category is added the address stays as it is, because menus, pages and search engines link to it. Lower-case letters, numbers and hyphens, up to ${CATEGORY_ADDRESS_MAX} characters.`}
+            label="Web address"
+            hint={`Created from the name. It cannot be changed after the category is added. Lower-case letters, numbers and hyphens, up to ${CATEGORY_ADDRESS_MAX} characters.`}
             error={form.errors.slug ?? liveProblem ?? undefined}
           >
             {(p) => (
@@ -83,15 +83,15 @@ export function NewCategoryForm({ taken }: NewCategoryFormProps) {
               />
             )}
           </Field>
-          <Field id={`${id}-description`} label="Description" optional hint="One sentence, shown beside the collection’s heading until Site, Collections gives it an introduction of its own. Up to 200 characters." error={form.errors.description}>
+          <Field id={`${id}-description`} label="Description" optional hint="One sentence, shown beside the collection heading unless an introduction is added in Site, Collections. Up to 200 characters." error={form.errors.description}>
             {(p) => <TextInput {...p} name="description" value={description} maxLength={200} onChange={(e) => setDescription(e.target.value)} />}
           </Field>
         </div>
 
         <div className={styles.group}>
-          <h2 className={styles.groupTitle}>On the shop</h2>
-          <Checkbox name="shown" defaultChecked label="Show it on the shop now" hint="Leave this clear to prepare it first: its page and menu link stay off the shop until you show it." />
-          <Checkbox name="addToMenu" defaultChecked label="Add to the menu" hint="A link with its name, after the other categories. You can move or reword it in Menus and footer." />
+          <h2 className={styles.groupTitle}>Visibility</h2>
+          <Checkbox name="shown" defaultChecked label="Show in the shop" hint="If this is not ticked, the category, its products and its menu link stay hidden until you show it." />
+          <Checkbox name="addToMenu" defaultChecked label="Add to the menu" hint="Adds a link after the other categories. Move or rename it in Menus and footer." />
         </div>
       </fieldset>
       <FormAlert form={form} summary />
@@ -120,7 +120,7 @@ export function CategoryDetailsForm({ id: categoryId, value: stored, version, re
   const form = useAdminForm<SiteResult>(updateCategoryAction, {
     onSuccess: (result) => {
       doc.saved(result)
-      toast({ message: result.message ?? 'Saved.' })
+      toast({ message: result.message ?? 'Category saved.' })
     },
   })
   const failed = form.result && !form.result.ok ? form.result : null
@@ -133,17 +133,17 @@ export function CategoryDetailsForm({ id: categoryId, value: stored, version, re
         <input type="hidden" name="version" value={doc.version} />
         <fieldset disabled={Boolean(readOnly)} className={styles.fields}>
           <legend className="visually-hidden">Name and description</legend>
-          <Field id={`${id}-name`} label="Name" hint="In the menus and as the collection’s heading. Up to 32 characters." error={form.errors.name}>
+          <Field id={`${id}-name`} label="Name" hint="Shown in the menus and as the collection heading. Up to 32 characters." error={form.errors.name}>
             {(p) => <TextInput {...p} name="name" value={value.name} maxLength={32} autoComplete="off" onChange={(e) => setValue((v) => ({ ...v, name: e.target.value }))} />}
           </Field>
-          <Field id={`${id}-description`} label="Description" optional hint="One sentence, shown beside the collection’s heading where Site, Collections gives it no introduction of its own. Up to 200 characters." error={form.errors.description}>
+          <Field id={`${id}-description`} label="Description" optional hint="One sentence, shown beside the collection heading unless an introduction is added in Site, Collections. Up to 200 characters." error={form.errors.description}>
             {(p) => <TextInput {...p} name="description" value={value.description} maxLength={200} onChange={(e) => setValue((v) => ({ ...v, description: e.target.value }))} />}
           </Field>
         </fieldset>
         {failed?.conflict ? <ConflictNotice message={failed.message} /> : <FormAlert form={form} summary />}
         <CopyNotes notes={notes} labelFor={(path) => LABELS[path] ?? path} />
       </form>
-      <DraftBar form={`${id}-form`} version={doc.version} state="Saving changes the shop at once." drafts={false} pending={form.pending} readOnly={readOnly} />
+      <DraftBar form={`${id}-form`} version={doc.version} state="Changes are published when you save." drafts={false} pending={form.pending} readOnly={readOnly} />
     </>
   )
 }

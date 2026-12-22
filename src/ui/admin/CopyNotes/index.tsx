@@ -31,7 +31,7 @@ export function CopyNotes({ notes, problems = [], labelFor = fallbackLabel, clas
   return (
     <div className={[styles.notes, className].filter(Boolean).join(' ')}>
       {problems.length ? (
-        <Notice tone="error" title={problems.length === 1 ? 'One thing to change before saving.' : `${problems.length} things to change before saving.`}>
+        <Notice tone="error" title={problems.length === 1 ? '1 correction needed before saving.' : `${problems.length} corrections needed before saving.`}>
           <ul className={styles.list}>
             {problems.map((p, i) => (
               <li key={`${p.path}-${i}`}>
@@ -43,8 +43,8 @@ export function CopyNotes({ notes, problems = [], labelFor = fallbackLabel, clas
       ) : null}
       {notes.length ? (
         <div aria-live="polite">
-          <Notice tone="info" title={notes.length === 1 ? 'A note on the house style.' : `${notes.length} notes on the house style.`}>
-            <p className={styles.lead}>These do not stop saving. Change the words if the note is right, or keep them as they are.</p>
+          <Notice tone="info" title={notes.length === 1 ? '1 writing suggestion.' : `${notes.length} writing suggestions.`}>
+            <p className={styles.lead}>You can still save without making these changes.</p>
             <ul className={styles.list}>
               {notes.map((n, i) => (
                 <li key={`${n.path}-${i}`}>

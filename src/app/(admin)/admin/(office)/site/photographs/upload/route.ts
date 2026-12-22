@@ -8,7 +8,7 @@ import { fromThisSite, readBody } from '@/server/admin/uploads'
 
 /**
  * POST /admin/site/photographs/upload: uploads a photograph to the library (Site, Photographs, and
- * the photograph picker's "Upload a photograph"), as a multipart form sent with fetch: `file`,
+ * the photograph picker's "Upload photograph"), as a multipart form sent with fetch: `file`,
  * `name`, `alt` and `credit`. A route handler rather than a Server Action, because a photograph can
  * be up to 15 MB; src/proxy.ts leaves this address out so the body is not held twice, and the staff
  * session and role are checked here (content.edit).
@@ -18,7 +18,7 @@ import { fromThisSite, readBody } from '@/server/admin/uploads'
  */
 
 const BODY_LIMIT = IMAGE_MAX_BYTES + 256 * 1024
-const TOO_LARGE = 'That file is larger than 15 MB. Export the photograph at a smaller size and try again.'
+const TOO_LARGE = 'The file is larger than 15 MB. Please upload a smaller photograph.'
 
 function answer(result: AdminResult<object>, status = 200) {
   return NextResponse.json(result, { status, headers: { 'Cache-Control': 'no-store' } })
@@ -34,7 +34,7 @@ export async function POST(request: NextRequest) {
   try {
     form = await new Response(body, { headers: { 'Content-Type': request.headers.get('content-type') ?? '' } }).formData()
   } catch {
-    return answer({ ok: false, message: 'The upload did not arrive whole. Please try again.' }, 400)
+    return answer({ ok: false, message: 'The photograph was not uploaded completely. Please try again.' }, 400)
   }
   const file = form.get('file')
   const details = mediaDetailsSchema.safeParse({ name: form.get('name') ?? '', alt: form.get('alt') ?? '', credit: form.get('credit') ?? undefined })

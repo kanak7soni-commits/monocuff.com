@@ -59,7 +59,7 @@ export interface CollectionEditorProps {
 
 /**
  * One collection's words (Site, Collections, a collection): the introduction beside its heading,
- * its shop-the-look row (eyebrow, title, caption, pieces, photograph), with what it says when it
+ * its Shop the look section (eyebrow, title, caption, pieces, photograph), with what it says when it
  * has nothing in it. The collection words are one document
  * kept as one draft, so the editor holds it whole and shows this collection's part; Preview shows
  * this collection's page with the draft.
@@ -114,18 +114,18 @@ export function CollectionEditor(props: CollectionEditorProps) {
   const removeRow = () => {
     const removed = row
     edit((current) => ({ ...current, lookRows: current.lookRows.filter((_, i) => i !== rowIndex) }))
-    if (removed) toast({ message: 'Shop-the-look row removed. Nothing is saved until you save the draft or publish.', action: { label: 'Undo', onClick: () => edit((current) => ({ ...current, lookRows: [...current.lookRows, removed] })) } })
+    if (removed) toast({ message: 'Shop the look removed. Save the draft or publish to keep this change.', action: { label: 'Undo', onClick: () => edit((current) => ({ ...current, lookRows: [...current.lookRows, removed] })) } })
   }
 
   const empty = emptyCollection(collection, resolveFacts(value, values), MEN_ONLY)
   const piecesShown = row ? shownPicks(row.productSlugs, shown).map((slug) => productFor(known, slug).name) : []
   // The introduction is left out on phones (the heading and its count stand alone there), so say so
   // before someone checks the shop on a phone and looks for it.
-  const where = 'Beside the heading on tablets and computers; phones show the heading alone.'
+  const where = 'Shown beside the heading on tablets and computers, not on phones.'
   const introHint =
     collection.kind === 'category' && collection.description
-      ? `${where} Leave it empty to show the category’s own description from Catalogue, Categories: “${collection.description}”`
-      : `${where} Leave it empty for none.`
+      ? `${where} Leave empty to use the category description: “${collection.description}”`
+      : `${where} Leave empty for no introduction.`
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     const submitter = (event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null
@@ -143,7 +143,7 @@ export function CollectionEditor(props: CollectionEditorProps) {
         <input type="hidden" name="value" value={JSON.stringify(value)} />
         {collection.hidden ? (
           <p className={styles.note}>
-            This category is hidden from the shop in <EditorLink href="/admin/categories">Catalogue, Categories</EditorLink>. Its words are kept and show once it is shown again; it can be previewed then.
+            This category is hidden from customers. You can edit its text now, and preview it once the category is visible in <EditorLink href="/admin/categories">Catalogue, Categories</EditorLink>.
           </p>
         ) : null}
         <ToolsContext.Provider value={tools}>
@@ -151,20 +151,20 @@ export function CollectionEditor(props: CollectionEditorProps) {
             <legend className="visually-hidden">{collectionLabel(collection)}</legend>
 
             <Part id={`${uid}intro`} title="Introduction">
-              <WordsField id={`${uid}intro-text`} name={`introductions.${key}`} label="Words beside the heading" hint={introHint} value={intro} onChange={setIntro} error={errors[`introductions.${key}`]} multiline rows={4} max={400} links optional />
+              <WordsField id={`${uid}intro-text`} name={`introductions.${key}`} label="Introduction" hint={introHint} value={intro} onChange={setIntro} error={errors[`introductions.${key}`]} multiline rows={4} max={400} links optional />
             </Part>
 
-            <Part id={`${uid}look`} title="Shop the look" hint="A photograph across the grid after the first full row of products, with the shirts in it, their prices and Shop the look.">
+            <Part id={`${uid}look`} title="Shop the look" hint="A photograph shown after the first row of products, with the products in it and their prices.">
               {row ? (
                 <>
                   <div className={styles.pair}>
-                    <WordsField id={`${uid}eyebrow`} name={`${at}.eyebrow`} label="Small line above the title" hint="For example the season, as a fact." value={row.eyebrow} onChange={(eyebrow) => setRow({ eyebrow })} error={errors[`${at}.eyebrow`]} max={40} />
-                    <WordsField id={`${uid}look-title`} name={`${at}.title`} label="Title" hint="In the house typeface: no amounts." value={row.title} onChange={(title) => setRow({ title })} error={errors[`${at}.title`]} max={60} serif />
+                    <WordsField id={`${uid}eyebrow`} name={`${at}.eyebrow`} label="Label above the title" hint="For example the season, inserted as a fact." value={row.eyebrow} onChange={(eyebrow) => setRow({ eyebrow })} error={errors[`${at}.eyebrow`]} max={40} />
+                    <WordsField id={`${uid}look-title`} name={`${at}.title`} label="Title" hint="Prices cannot be used in this field." value={row.title} onChange={(title) => setRow({ title })} error={errors[`${at}.title`]} max={60} serif />
                   </div>
-                  <WordsField id={`${uid}caption`} name={`${at}.caption`} label="Caption" hint="What the photograph shows. The model’s height and size follow it when the shirts were worn in one size." value={row.caption} onChange={(caption) => setRow({ caption })} error={errors[`${at}.caption`]} max={160} />
+                  <WordsField id={`${uid}caption`} name={`${at}.caption`} label="Caption" hint="What the photograph shows. The model’s height and size are added when all the products were worn in one size." value={row.caption} onChange={(caption) => setRow({ caption })} error={errors[`${at}.caption`]} max={160} />
                   <ProductPicker
-                    legend="The shirts"
-                    hint="The shirts in the photograph, in order, up to four. A shirt no longer on sale leaves the row; with none left the row is not shown."
+                    legend="Products"
+                    hint="Up to four products from the photograph, in order. Unpublished products are left out, and the section is hidden if none remain."
                     value={row.productSlugs.map((slug) => productFor(known, slug))}
                     onChange={(list, order) => {
                       reorder(`${at}.productSlugs`, order)
@@ -177,7 +177,7 @@ export function CollectionEditor(props: CollectionEditorProps) {
                   />
                   {row.productSlugs.length ? (
                     <p className={styles.shows} aria-live="polite">
-                      {piecesShown.length ? `On the shop now: ${pieceList(piecesShown)}.` : 'None of these shirts is on sale now, so the row is not shown.'}
+                      {piecesShown.length ? `Shown now: ${pieceList(piecesShown)}.` : 'None of these products is published, so this section is hidden.'}
                     </p>
                   ) : null}
                   <PhotoPicker
@@ -191,18 +191,18 @@ export function CollectionEditor(props: CollectionEditorProps) {
                   {readOnly ? null : (
                     <div>
                       <Button type="button" variant="text" onClick={removeRow} icon={<Icon name="close" size={16} />}>
-                        Remove the shop-the-look row
+                        Remove Shop the look
                       </Button>
                     </div>
                   )}
                 </>
               ) : (
                 <>
-                  <p className={styles.note}>This collection has no shop-the-look row.</p>
+                  <p className={styles.note}>This collection does not have a Shop the look section.</p>
                   {readOnly ? null : (
                     <div>
                       <Button type="button" variant="secondary" onClick={addRow} icon={<Icon name="plus" size={16} />}>
-                        Add a shop-the-look row
+                        Add Shop the look
                       </Button>
                     </div>
                   )}
@@ -210,11 +210,11 @@ export function CollectionEditor(props: CollectionEditorProps) {
               )}
             </Part>
 
-            <Part id={`${uid}empty`} title="When it has nothing in it" hint="What the page says while no item is on sale in it.">
+            <Part id={`${uid}empty`} title="Empty collection message" hint="Shown when the collection has no products.">
               <p className={styles.preview}>{empty.title}</p>
               <p>{empty.text}</p>
               <p className={styles.note}>
-                These words are shared by every collection: <EditorLink href="/admin/site/collections/shared">Empty collections</EditorLink>.
+                This message is shared by all collections. Edit it in <EditorLink href="/admin/site/collections/shared">Empty collections</EditorLink>.
               </p>
             </Part>
           </fieldset>
@@ -223,7 +223,7 @@ export function CollectionEditor(props: CollectionEditorProps) {
         <CopyNotes notes={notes} problems={elsewhere} labelFor={collectionFieldLabel} />
         {props.waiting.length ? (
           <p className={styles.note}>
-            The draft also holds changes to {props.waiting.map((w) => w.label).join(', ')}. Publishing puts them on the shop too.
+            The draft also includes changes to {props.waiting.map((w) => w.label).join(', ')}. These will be published too.
           </p>
         ) : null}
       </form>
@@ -245,8 +245,8 @@ export function CollectionEditor(props: CollectionEditorProps) {
       <div className={styles.history}>
         <VersionHistory
           versions={props.history}
-          title="Versions of the collection words"
-          outcome="It becomes the draft for every collection, to check and publish."
+          title="Version history for all collections"
+          outcome="The restored version is saved as a draft for all collections."
           restore={
             readOnly
               ? undefined

@@ -36,21 +36,21 @@ export function staffChangeProblem(actorId: string, target: StaffSnapshot, chang
   const lastOwner = target.active && target.role === 'owner' && activeOwners.filter((id) => id !== target.id).length === 0
   switch (change.kind) {
     case 'role':
-      if (self) return 'You cannot change your own role. Another owner can.'
+      if (self) return 'You cannot change your own role. Please ask another owner.'
       if (target.role === change.to) return `${target.name} is already ${roleWithArticle(change.to)}.`
-      if (lastOwner && change.to !== 'owner') return `${target.name} is the only active owner. Make someone else an owner first.`
+      if (lastOwner && change.to !== 'owner') return `${target.name} is the only active owner. Assign another owner first.`
       return null
     case 'deactivate':
-      if (self) return 'You cannot deactivate your own account. Another owner can.'
+      if (self) return 'You cannot deactivate your own account. Please ask another owner.'
       if (!target.active) return `${target.name} is already deactivated.`
-      if (lastOwner) return `${target.name} is the only active owner. Make someone else an owner first.`
+      if (lastOwner) return `${target.name} is the only active owner. Assign another owner first.`
       return null
     case 'reactivate':
       if (target.active) return `${target.name} is already active.`
       return null
     case 'reset':
       if (self) return 'To change your own password, use Change password.'
-      if (!target.active) return `${target.name} is deactivated. Reactivate them instead: that gives a temporary password too.`
+      if (!target.active) return `${target.name} is deactivated. Reactivate the account instead, which also creates a temporary password.`
       return null
   }
 }
@@ -74,9 +74,9 @@ export function staffAuditDetail(action: string, detail: Record<string, unknown>
     case 'staff.deactivated':
       return ended
     case 'staff.reactivated':
-      return 'Given a temporary password.'
+      return 'Temporary password issued.'
     case 'staff.password_reset':
-      return ['Given a temporary password.', ended].filter(Boolean).join(' ')
+      return ['Temporary password issued.', ended].filter(Boolean).join(' ')
     default:
       return null
   }

@@ -51,8 +51,8 @@ function down(y: number): string {
 /**
  * Where a photograph is cropped when a frame on the shop is another shape: the whole photograph
  * with the point kept in view marked on it (pressing the photograph moves the point there), the
- * frames the shop shows it in, each cropped as it will be, and two sliders for the keyboard ("From
- * left to right", "From top to bottom") with their values in words. Stored as a CSS position
+ * frames the shop shows it in, each cropped as it will be, and two sliders for the keyboard ("Horizontal
+ * position", "Vertical position") with their values in words. Stored as a CSS position
  * ("50% 60%"), which the shop gives the photograph.
  */
 export function CropPicker({ legend, photo, value, onChange, frames, fallback = '50% 50%', error }: CropPickerProps) {
@@ -79,7 +79,7 @@ export function CropPicker({ legend, photo, value, onChange, frames, fallback = 
     <fieldset className={styles.crop} aria-describedby={`${id}-hint`}>
       <legend className={styles.legend}>{legend}</legend>
       <p id={`${id}-hint`} className={styles.hint}>
-        Where the photograph is cut when a frame is another shape. Press the photograph on the part to keep in view, or use the sliders.
+        Set the part to keep in view when the photograph is cropped. Press the photograph or use the sliders.
       </p>
       <div className={styles.layout}>
         <div className={styles.whole}>
@@ -88,7 +88,7 @@ export function CropPicker({ legend, photo, value, onChange, frames, fallback = 
             <Image src={photo.src} width={width} height={height} alt="" sizes="240px" quality={60} className={styles.wholeImage} draggable={false} />
             <span className={styles.marker} style={{ left: `${x}%`, top: `${y}%` }} />
           </div>
-          <p className={styles.caption}>The whole photograph</p>
+          <p className={styles.caption}>Full photograph</p>
         </div>
         <div className={styles.frames}>
           {frames.map((frame) => (
@@ -103,7 +103,7 @@ export function CropPicker({ legend, photo, value, onChange, frames, fallback = 
       </div>
       <div className={styles.sliders}>
         <label className={styles.slider} htmlFor={`${id}-x`}>
-          <span className={styles.sliderLabel}>From left to right</span>
+          <span className={styles.sliderLabel}>Horizontal position</span>
           <input
             id={`${id}-x`}
             type="range"
@@ -120,7 +120,7 @@ export function CropPicker({ legend, photo, value, onChange, frames, fallback = 
           </span>
         </label>
         <label className={styles.slider} htmlFor={`${id}-y`}>
-          <span className={styles.sliderLabel}>From top to bottom</span>
+          <span className={styles.sliderLabel}>Vertical position</span>
           <input
             id={`${id}-y`}
             type="range"
@@ -137,7 +137,7 @@ export function CropPicker({ legend, photo, value, onChange, frames, fallback = 
           </span>
         </label>
         <Button type="button" variant="text" onClick={() => onChange('50% 50%')} disabled={x === 50 && y === 50}>
-          Keep the centre in view
+          Reset to centre
         </Button>
       </div>
       {error ? (

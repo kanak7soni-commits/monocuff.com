@@ -59,6 +59,9 @@ export interface DeliveryState {
   deliveredAt?: Date | null
 }
 
+/** The headline of an order still on its way after its delivery date. The pages add the date it was expected. */
+export const DELIVERY_DELAYED = 'Delivery delayed'
+
 /**
  * The headline for an order's delivery: "Arrives Tuesday 27 October", "Arrives today",
  * "Delivered on Tuesday 6 October", "Cancelled". An order still on its way after its delivery date
@@ -73,7 +76,7 @@ export function deliveryHeadline(order: DeliveryState, now: Date = new Date()): 
   if (order.status === 'pending_payment') return 'Awaiting payment'
   const arrives = arrivalDate(order.estimatedDelivery)
   if (sameIstDay(arrives, now)) return 'Arrives today'
-  if (arrives.getTime() < now.getTime()) return 'Delivery delayed'
+  if (arrives.getTime() < now.getTime()) return DELIVERY_DELAYED
   return `Arrives ${formatWeekdayDate(arrives)}`
 }
 
@@ -85,7 +88,7 @@ export function deliveryHeadline(order: DeliveryState, now: Date = new Date()): 
 export function statusSentence(order: DeliveryState, now: Date = new Date()): string {
   const headline = deliveryHeadline(order, now)
   if (order.status === 'delivered' || order.status === 'cancelled' || order.status === 'pending_payment') return `${headline}.`
-  if (headline === 'Delivery delayed') {
+  if (headline === DELIVERY_DELAYED) {
     return `${statusName(order.status)}. Delivery was expected on ${formatWeekdayDate(arrivalDate(order.estimatedDelivery))} and has been delayed.`
   }
   return `${statusName(order.status)}. ${headline}.`

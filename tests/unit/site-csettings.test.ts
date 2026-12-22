@@ -380,12 +380,12 @@ describe('the money rules in a Policies document (STITCHFORD.md §5)', () => {
 
   it('refuse a fee or threshold out of range, in plain words', () => {
     const problem = (change: Record<string, unknown>) => policiesSettingsSchema.safeParse({ ...current, ...change }).error?.issues[0]?.message
-    expect(problem({ standardFee: 1_001_00 })).toBe('Enter the standard delivery fee of ₹1,000 at most.')
-    expect(problem({ codFee: -1 })).toBe('Enter the cash on delivery fee of ₹0 or more.')
-    expect(problem({ freeDeliveryFrom: 1_00_001_00 })).toBe('Enter the order value for free delivery of ₹1,00,000 at most.')
+    expect(problem({ standardFee: 1_001_00 })).toBe('Enter no more than ₹1,000 for the standard delivery fee.')
+    expect(problem({ codFee: -1 })).toBe('Enter ₹0 or more for the cash on delivery fee.')
+    expect(problem({ freeDeliveryFrom: 1_00_001_00 })).toBe('Enter no more than ₹1,00,000 for the order value for free delivery.')
     expect(problem({ expressOn: 'yes' })).toBe('Choose whether express delivery is offered.')
-    expect(problem({ codMaxOrder: 5_00_001_00 })).toBe('Enter the cash on delivery limit of ₹5,00,000 at most.')
-    expect(problem({ returnDays: 6 })).toBe('Enter the days to return of at least 7.')
+    expect(problem({ codMaxOrder: 5_00_001_00 })).toBe('Enter no more than ₹5,00,000 for the maximum cash on delivery order.')
+    expect(problem({ returnDays: 6 })).toBe('Enter at least 7 for the days to return.')
   })
 })
 
@@ -427,14 +427,14 @@ describe('the settings forms', () => {
   })
 
   it('puts a problem with one item of a list under the list’s field', () => {
-    expect(errorsByField({ 'expressPrefixes.2': 'Write each PIN code prefix as 2 to 6 digits.', 'expressPrefixes.4': 'Other', returnDays: 'Enter the days.' })).toEqual({
-      expressPrefixes: 'Write each PIN code prefix as 2 to 6 digits.',
+    expect(errorsByField({ 'expressPrefixes.2': 'Enter each PIN code prefix as 2 to 6 digits.', 'expressPrefixes.4': 'Other', returnDays: 'Enter the days.' })).toEqual({
+      expressPrefixes: 'Enter each PIN code prefix as 2 to 6 digits.',
       returnDays: 'Enter the days.',
     })
   })
 })
 
-describe('which facts follow a setting (Pages that state this)', () => {
+describe('which facts follow a setting (Pages that use this value)', () => {
   it('finds the facts a value changes, phrases included', () => {
     expect(factsFollowing('policies', 'returnDays')).toEqual(['returnDays'])
     expect(factsFollowing('policies', 'expressCutoffHour')).toEqual(['expressCutoff'])
@@ -452,7 +452,7 @@ describe('which facts follow a setting (Pages that state this)', () => {
   })
 
   it('works out the facts for every value of every settings screen, a number set to 0 included, without failing', () => {
-    // "Pages that state this" tries each number at 0 too (the free-delivery phrases change only there).
+    // "Pages that use this value" tries each number at 0 too (the free-delivery phrases change only there).
     const paths = (value: unknown, prefix = ''): string[] =>
       value && typeof value === 'object' && !Array.isArray(value)
         ? Object.entries(value).flatMap(([key, inner]) => paths(inner, prefix ? `${prefix}.${key}` : key))

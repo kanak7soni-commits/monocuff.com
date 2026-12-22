@@ -24,19 +24,19 @@ const PATH = '/admin/stock'
 const VIEWS: { state: StockState | null; label: string }[] = [
   { state: null, label: 'All sizes' },
   { state: 'low', label: 'Low stock' },
-  { state: 'sold_out', label: 'Sold out' },
+  { state: 'sold_out', label: 'Out of stock' },
   { state: 'waiting', label: 'With Notify me requests' },
 ]
 
 /**
  * /admin/stock (ADMIN.md, screen 6): every size of the products in the shop with its stock and
- * the Notify me requests waiting for it; views for low stock (3 or fewer), sold out and sizes
+ * the Notify me requests waiting for it; views for low stock (3 or fewer), out of stock and sizes
  * customers are waiting for; an adjustment in place on each row; each size's history one link away.
  */
 export default function StockPage({ searchParams }: { searchParams: Promise<SearchParamsRecord> }) {
   return (
     <>
-      <PageHeader title="Stock" description="Every size in the shop. Adjust a size when a delivery arrives, after a count, or when a shirt is damaged." />
+      <PageHeader title="Stock" description="Stock for every size. Adjust the quantity when a delivery arrives, after a stock count or when an item is damaged." />
       <Suspense fallback={<Skeleton lines={10} />}>
         <StockList searchParams={searchParams} />
       </Suspense>
@@ -78,12 +78,12 @@ async function StockList({ searchParams }: { searchParams: Promise<SearchParamsR
 
       <FiltersBar action={PATH} label="Filter stock" keep={{ state, sort: param(params, 'sort'), dir: param(params, 'dir'), product }} active={active}>
         <FilterSearch name="q" label="Search" hint="Product, colour or SKU" defaultValue={q} />
-        <FilterSelect name="all" label="Products" options={[{ value: '1', label: 'Also drafts and archived' }]} defaultValue={all ? '1' : undefined} allLabel="In the shop" />
+        <FilterSelect name="all" label="Products" options={[{ value: '1', label: 'Including drafts and archived' }]} defaultValue={all ? '1' : undefined} allLabel="Published" />
       </FiltersBar>
 
       {product ? (
         <p className={styles.scope}>
-          Showing one product’s sizes. <Link href={hrefWith(PATH, params, { product: null })}>Show every product</Link>
+          Showing sizes of one product. <Link href={hrefWith(PATH, params, { product: null })}>Show all products</Link>
         </p>
       ) : null}
 
@@ -124,7 +124,7 @@ async function StockList({ searchParams }: { searchParams: Promise<SearchParamsR
           },
           {
             key: 'waiting',
-            header: 'Notify me',
+            header: 'Notify me requests',
             sort: 'waiting',
             firstDir: 'desc',
             align: 'end',
@@ -169,7 +169,7 @@ async function StockList({ searchParams }: { searchParams: Promise<SearchParamsR
         ]}
         empty={
           <>
-            {state === 'waiting' ? 'No customers are waiting for a size.' : state === 'sold_out' ? 'No size is sold out.' : state === 'low' ? 'No size is low.' : 'No sizes match these filters.'}{' '}
+            {state === 'waiting' ? 'No Notify me requests.' : state === 'sold_out' ? 'No sizes are out of stock.' : state === 'low' ? 'No sizes are low in stock.' : 'No sizes match these filters.'}{' '}
             {active || product ? <Link href={hrefWith(PATH, {}, { state })}>Clear filters</Link> : null}
           </>
         }
@@ -181,7 +181,7 @@ async function StockList({ searchParams }: { searchParams: Promise<SearchParamsR
 
 function captionFor(state: StockState | undefined): string {
   if (state === 'low') return 'Sizes with low stock'
-  if (state === 'sold_out') return 'Sizes sold out'
+  if (state === 'sold_out') return 'Sizes out of stock'
   if (state === 'waiting') return 'Sizes with Notify me requests'
   return 'Stock by size'
 }

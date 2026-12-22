@@ -123,12 +123,12 @@ describe('statuses', () => {
   it('names every status in words, with a tone', () => {
     expect(statusChip('order', 'confirmed')).toEqual({ label: 'To pack', tone: 'attention' })
     expect(statusChip('payment', 'refund_due')).toEqual({ label: 'Refund due', tone: 'negative' })
-    expect(statusChip('stock', 'sold_out')).toEqual({ label: 'Sold out', tone: 'negative' })
-    expect(statusChip('return', 'pickup_scheduled')).toEqual({ label: 'Pickup booked', tone: 'attention' })
+    expect(statusChip('stock', 'sold_out')).toEqual({ label: 'Out of stock', tone: 'negative' })
+    expect(statusChip('return', 'pickup_scheduled')).toEqual({ label: 'Pickup scheduled', tone: 'attention' })
     expect(statusChip('order', 'something_new')).toEqual({ label: 'Something new', tone: 'neutral' })
     expect(statusOptions('product')).toEqual([
       { value: 'draft', label: 'Draft' },
-      { value: 'active', label: 'Active' },
+      { value: 'active', label: 'Published' },
       { value: 'archived', label: 'Archived' },
     ])
   })

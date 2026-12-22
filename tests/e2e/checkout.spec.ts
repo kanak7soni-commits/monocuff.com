@@ -322,7 +322,7 @@ test.describe('checkout', () => {
   test.describe('with the limits lowered in the office', () => {
     // UPI to ₹2,000 and cash on delivery to ₹1,000, so one or two shirts reach them.
     test.beforeAll(async ({ browser }) => {
-      await setPolicies(browser, { 'Largest payment by UPI': '2,000', 'Largest order paid in cash on delivery': '1,000' })
+      await setPolicies(browser, { 'Maximum UPI payment': '2,000', 'Maximum cash on delivery order': '1,000' })
     })
     test.afterAll(async ({ browser }) => {
       await restorePolicies(browser)

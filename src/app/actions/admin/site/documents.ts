@@ -30,7 +30,7 @@ export async function saveDocumentAction(_previous: unknown, form: FormData): Pr
   try {
     value = JSON.parse(String(form.get('value') ?? ''))
   } catch {
-    return refused('The form did not arrive whole. Please try again.')
+    return refused('The form was not submitted completely. Please try again.')
   }
   return done(await saveDocument(access.staff, key.data, value, at.data, { publish: wantsPublish(form) }))
 }

@@ -90,7 +90,7 @@ export function LeaveGuard({ active }: { active: boolean }) {
       title="Leave without saving?"
       confirmLabel="Leave without saving"
       pendingLabel="Leaving"
-      cancelLabel="Stay"
+      cancelLabel="Stay on this page"
       open={destination !== null}
       onClose={() => setLeavingTo(null)}
       action={leaveAction}
@@ -100,7 +100,7 @@ export function LeaveGuard({ active }: { active: boolean }) {
         router.push(destination)
       }}
     >
-      <p>The changes on this screen are not saved yet. Leaving now loses them.</p>
+      <p>Your unsaved changes on this page will be lost.</p>
     </ConfirmDialog>
   )
 }

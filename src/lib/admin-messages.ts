@@ -15,12 +15,12 @@ export const CHANNEL_LABELS: Record<MessageChannel, string> = {
 export const MESSAGE_TEMPLATES = [
   { value: 'sign-in-code', label: 'Sign-in code' },
   { value: 'order-confirmed', label: 'Order confirmed' },
-  { value: 'order-dispatched', label: 'Order on its way' },
+  { value: 'order-dispatched', label: 'Order dispatched' },
   { value: 'delivery-date-changed', label: 'New delivery date' },
   { value: 'out-for-delivery', label: 'Out for delivery' },
   { value: 'order-delivered', label: 'Order delivered' },
   { value: 'order-cancelled', label: 'Order cancelled' },
-  { value: 'refund-issued', label: 'Refund on its way' },
+  { value: 'refund-issued', label: 'Refund issued' },
   { value: 'return-scheduled', label: 'Return booked' },
   { value: 'return-picked-up', label: 'Return picked up' },
   { value: 'return-received', label: 'Return received' },
@@ -30,7 +30,7 @@ export const MESSAGE_TEMPLATES = [
   { value: 'back-in-stock', label: 'Back in stock' },
 ] as const
 
-/** "Order on its way" for "order-dispatched"; an unknown template is written out from its name. */
+/** "Order dispatched" for "order-dispatched"; an unknown template is written out from its name. */
 export function templateLabel(template: string): string {
   const known = MESSAGE_TEMPLATES.find((t) => t.value === template)
   if (known) return known.label

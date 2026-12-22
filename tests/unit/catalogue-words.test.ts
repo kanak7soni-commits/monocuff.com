@@ -82,7 +82,7 @@ describe('the collections’ and fabrics’ words', () => {
     for (const f of FABRICS) {
       expect(sentences(f.description).length, f.slug).toBeGreaterThanOrEqual(2)
       expect(sentences(f.description).length, f.slug).toBeLessThanOrEqual(3)
-      expect(f.description, f.slug).toMatch(/Machine wash[^.]* at 30 °C/)
+      expect(f.description, f.slug).toMatch(/Machine wash[^.]* at 30\s°C/)
     }
   })
 

@@ -22,22 +22,21 @@ import styles from './editor.module.css'
 const KEY = 'home.bands'
 
 const LABELS: Record<string, string> = {
-  'making.title': 'The making band: its title',
-  'services.title': 'Our services: its title',
-  'services.sentence': 'Our services: help with size',
-  'services.whatsappLink': 'Our services: the WhatsApp link',
-  'services.delivery.name': 'Our services: the delivery row’s name',
-  'services.delivery.text': 'Our services: the delivery row’s line',
-  'services.returns.name': 'Our services: the returns row’s name',
-  'services.returns.text': 'Our services: the returns row’s line',
+  'making.title': 'Why choose us: title',
+  'services.title': 'Services: title',
+  'services.sentence': 'Services: size assistance',
+  'services.whatsappLink': 'Services: WhatsApp link',
+  'services.delivery.name': 'Services: delivery heading',
+  'services.delivery.text': 'Services: delivery text',
+  'services.returns.name': 'Services: returns heading',
+  'services.returns.text': 'Services: returns text',
 }
 
-const ORDINALS = ['first', 'second', 'third']
 
 function labelFor(path: string): string {
   if (LABELS[path]) return LABELS[path]
   const fact = /^making\.facts\.(\d)\.(title|text)$/.exec(path)
-  if (fact) return `The making band: the ${ORDINALS[Number(fact[1])] ?? 'next'} fact’s ${fact[2] === 'title' ? 'heading' : 'words'}`
+  if (fact) return `Why choose us: point ${Number(fact[1]) + 1}, ${fact[2] === 'title' ? 'heading' : 'text'}`
   return path
 }
 
@@ -57,8 +56,8 @@ export interface BandsEditorProps {
 }
 
 /**
- * The bands both home pages share (Site, Home pages, Our services): the making band (its title and
- * up to three facts) and Our services (its title, the delivery and returns rows, which open Delivery
+ * The bands both home pages share (Site, Home pages, Our services): Why choose us (its title and
+ * up to three facts) and the services (its title, the delivery and returns rows, which open Delivery
  * and Returns & exchanges, the help with size and the WhatsApp link's words). Stitchford has no gifting
  * season, no atelier and no fittings, alterations or repairs (STITCHFORD.md §8), so the gifting band,
  * the atelier band, the fitting link and the alterations and repairs rows are no longer edited here.
@@ -111,26 +110,26 @@ export function BandsEditor({ value: stored, version, state, hasDraft, facts, pa
         <input type="hidden" name="value" value={JSON.stringify(value)} />
         <ToolsContext.Provider value={tools}>
           <fieldset disabled={Boolean(readOnly)} className={styles.fields}>
-            <legend className="visually-hidden">The making band and Our services</legend>
+            <legend className="visually-hidden">Why choose us and services</legend>
 
             {making ? (
               <Part
                 id={`${uid}making-band`}
-                title="The making band"
-                hint="On the dark green band after the fabric story: a title and up to three plain facts about how the shirts are made, every word in the house typeface (no amounts). State only what is true of every shirt. Beside them, the marker paper shows the drawing of a shirt’s pieces laid out for cutting."
+                title="Why choose us"
+                hint="A title and up to three points on the dark green section, shown beside a drawing of a shirt pattern. Each point must be true of every product. Prices cannot be used in these fields."
               >
                 <WordsField id={`${uid}making-title`} name="making.title" label="Title" value={making.title} onChange={(title) => setMaking({ title })} error={errors['making.title']} max={60} serif />
                 {making.facts.map((fact, index) => (
                   <fieldset key={index} className={styles.sentence}>
-                    <legend className={styles.chalkLegend}>The {ORDINALS[index]} fact</legend>
+                    <legend className={styles.chalkLegend}>Point {index + 1}</legend>
                     <div className={styles.pair}>
                       <WordsField id={`${uid}making-${index}-title`} name={`making.facts.${index}.title`} label="Heading" value={fact.title} onChange={(title) => setFact(index, { title })} error={errors[`making.facts.${index}.title`]} max={40} serif />
-                      <WordsField id={`${uid}making-${index}-text`} name={`making.facts.${index}.text`} label="Words" value={fact.text} onChange={(text) => setFact(index, { text })} error={errors[`making.facts.${index}.text`]} multiline rows={2} max={200} serif />
+                      <WordsField id={`${uid}making-${index}-text`} name={`making.facts.${index}.text`} label="Text" value={fact.text} onChange={(text) => setFact(index, { text })} error={errors[`making.facts.${index}.text`]} multiline rows={2} max={200} serif />
                     </div>
                     {making.facts.length > 1 && !readOnly ? (
                       <div>
                         <Button type="button" variant="text" onClick={() => setMaking({ facts: making.facts.filter((_, i) => i !== index) })}>
-                          Remove the {ORDINALS[index]} fact
+                          Remove point {index + 1}
                         </Button>
                       </div>
                     ) : null}
@@ -139,7 +138,7 @@ export function BandsEditor({ value: stored, version, state, hasDraft, facts, pa
                 {making.facts.length < 3 && !readOnly ? (
                   <div>
                     <Button type="button" variant="secondary" onClick={() => setMaking({ facts: [...making.facts, { ...NEW_FACT }] })}>
-                      Add a fact
+                      Add point
                     </Button>
                   </div>
                 ) : null}
@@ -154,29 +153,29 @@ export function BandsEditor({ value: stored, version, state, hasDraft, facts, pa
             {band ? (
               <Part
                 id={`${uid}services-band`}
-                title="Our services"
-                hint="Near the foot of the home page: three columns from 768 px, rows on phones. Write the amounts and days as facts, so they follow Settings, Policies: {{deliveryCharges}} words the delivery rule itself, and reads right when delivery is free."
+                title="Services"
+                hint="Delivery, returns and size assistance, near the foot of the home page. Insert amounts and days as facts so that they follow Settings, Policies; {{deliveryCharges}} states the full delivery charge."
               >
-                <WordsField id={`${uid}services-title`} name="services.title" label="Title" hint="Above the columns. In the house typeface: no amounts." value={band.title} onChange={(title) => services({ title })} error={errors['services.title']} max={40} serif />
+                <WordsField id={`${uid}services-title`} name="services.title" label="Title" hint="Prices cannot be used in this field." value={band.title} onChange={(title) => services({ title })} error={errors['services.title']} max={40} serif />
                 <fieldset className={styles.sentence}>
-                  <legend className={styles.chalkLegend}>The delivery row</legend>
+                  <legend className={styles.chalkLegend}>Delivery</legend>
                   <div className={styles.pair}>
-                    <WordsField id={`${uid}services-delivery-name`} name="services.delivery.name" label="Name" hint="Opens Delivery (/help/delivery). In the house typeface: no amounts." value={band.delivery.name} onChange={(name) => services({ delivery: { ...band.delivery, name } })} error={errors['services.delivery.name']} max={40} serif />
-                    <WordsField id={`${uid}services-delivery-text`} name="services.delivery.text" label="Line" hint="In muted type under the name." value={band.delivery.text} onChange={(text) => services({ delivery: { ...band.delivery, text } })} error={errors['services.delivery.text']} multiline rows={2} max={160} />
+                    <WordsField id={`${uid}services-delivery-name`} name="services.delivery.name" label="Heading" hint="Links to /help/delivery. Prices cannot be used in this field." value={band.delivery.name} onChange={(name) => services({ delivery: { ...band.delivery, name } })} error={errors['services.delivery.name']} max={40} serif />
+                    <WordsField id={`${uid}services-delivery-text`} name="services.delivery.text" label="Text" hint="Shown under the heading." value={band.delivery.text} onChange={(text) => services({ delivery: { ...band.delivery, text } })} error={errors['services.delivery.text']} multiline rows={2} max={160} />
                   </div>
                 </fieldset>
                 <fieldset className={styles.sentence}>
-                  <legend className={styles.chalkLegend}>The returns row</legend>
+                  <legend className={styles.chalkLegend}>Returns</legend>
                   <div className={styles.pair}>
-                    <WordsField id={`${uid}services-returns-name`} name="services.returns.name" label="Name" hint="Opens Returns & exchanges (/help/returns). In the house typeface: no amounts." value={returnsRow.name} onChange={(name) => services({ returns: { ...returnsRow, name } })} error={errors['services.returns.name']} max={40} serif />
-                    <WordsField id={`${uid}services-returns-text`} name="services.returns.text" label="Line" hint="In muted type under the name." value={returnsRow.text} onChange={(text) => services({ returns: { ...returnsRow, text } })} error={errors['services.returns.text']} multiline rows={2} max={160} />
+                    <WordsField id={`${uid}services-returns-name`} name="services.returns.name" label="Heading" hint="Links to /help/returns. Prices cannot be used in this field." value={returnsRow.name} onChange={(name) => services({ returns: { ...returnsRow, name } })} error={errors['services.returns.name']} max={40} serif />
+                    <WordsField id={`${uid}services-returns-text`} name="services.returns.text" label="Text" hint="Shown under the heading." value={returnsRow.text} onChange={(text) => services({ returns: { ...returnsRow, text } })} error={errors['services.returns.text']} multiline rows={2} max={160} />
                   </div>
                 </fieldset>
                 <WordsField
                   id={`${uid}services-sentence`}
                   name="services.sentence"
-                  label="Help with size"
-                  hint="The third column, under Help with size."
+                  label="Size assistance"
+                  hint="Shown in the third column."
                   value={band.sentence}
                   onChange={(sentence) => services({ sentence })}
                   error={errors['services.sentence']}
@@ -184,7 +183,7 @@ export function BandsEditor({ value: stored, version, state, hasDraft, facts, pa
                   rows={3}
                   max={240}
                 />
-                <WordsField id={`${uid}services-whatsapp`} name="services.whatsappLink" label="The WhatsApp link’s words" hint="Under help with size. Opens a chat on the number in Settings, Contact and legal." value={band.whatsappLink} onChange={(whatsappLink) => services({ whatsappLink })} error={errors['services.whatsappLink']} max={48} />
+                <WordsField id={`${uid}services-whatsapp`} name="services.whatsappLink" label="WhatsApp link text" hint="Opens a chat with the number in Settings, Contact and legal." value={band.whatsappLink} onChange={(whatsappLink) => services({ whatsappLink })} error={errors['services.whatsappLink']} max={48} />
               </Part>
             ) : null}
           </fieldset>
@@ -209,7 +208,7 @@ export function BandsEditor({ value: stored, version, state, hasDraft, facts, pa
       <div className={styles.history}>
         <VersionHistory
           versions={history}
-          outcome="It becomes the draft, to check and publish."
+          outcome="The restored version is saved as a draft."
           restore={
             readOnly
               ? undefined

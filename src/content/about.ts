@@ -91,6 +91,13 @@ export function housePagesWith(f: FactValues): ContentPage[] {
 
       { type: 'h2', text: 'Fit and sizing', id: 'sizes' },
       {
+        type: 'image',
+        layout: 'aside',
+        src: '/images/editorial/man-in-a-teal-shirt.jpg',
+        alt: 'A man in a loose teal shirt with a chest pocket, worn untucked over matching trousers, standing against a pale wall with his arms folded',
+        caption: 'A teal shirt, worn untucked.',
+      },
+      {
         type: 'p',
         text: 'Most of our shirts have a regular fit with a curved hem, and can be worn tucked in or untucked. Our Cuban collar shirts have a relaxed, boxy fit with a straight hem, and are designed to be worn untucked.',
       },

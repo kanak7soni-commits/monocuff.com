@@ -65,7 +65,7 @@ export interface SettingsFormProps {
   history: readonly HistoryRow[]
   /** Why this person cannot change it, or null. */
   readOnly: string | null
-  /** For each field, the stored words that state it ("Pages that state this"). */
+  /** For each field, the stored words that state it ("Pages that use this value"). */
   stated?: Record<string, StatedIn>
   /** Turns a restored version (the document) back into fields. */
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- each screen passes its own group's converter
@@ -93,7 +93,7 @@ export function SettingsForm({ group, documentKey, fields, version, state, histo
         <input type="hidden" name="group" value={group} />
         <input type="hidden" name="version" value={doc.version} />
         <fieldset disabled={Boolean(readOnly)} className={styles.fieldset}>
-          <legend className="visually-hidden">The settings</legend>
+          <legend className="visually-hidden">Settings</legend>
           {children}
         </fieldset>
         {failed?.conflict ? <ConflictNotice message={failed.message} /> : <FormAlert form={form} summary />}
@@ -104,7 +104,7 @@ export function SettingsForm({ group, documentKey, fields, version, state, histo
       <div className={styles.history}>
         <VersionHistory
           versions={history}
-          outcome="It goes on the shop at once, and every page, message and total that states or follows these settings uses it."
+          outcome="The restored settings apply immediately to every page, message and order total that uses them."
           restore={
             readOnly
               ? undefined
@@ -221,7 +221,7 @@ export function ChoiceField({ name, label, hint, options }: { name: string; labe
 }
 
 /**
- * "Pages that state this": the stored pages, stories and documents whose words use a fact that
+ * "Pages that use this value": the stored pages, stories and documents whose words use a fact that
  * follows the value, each linked to its editor. Nothing when no stored words state it.
  */
 export function StatedLine({ stated }: { stated?: StatedIn }) {
@@ -230,9 +230,9 @@ export function StatedLine({ stated }: { stated?: StatedIn }) {
   return (
     <details className={styles.stated}>
       <summary className={styles.statedSummary}>
-        Pages that state this ({stated.places.length})
+        Pages that use this value ({stated.places.length})
       </summary>
-      <p className={styles.statedText}>Their words follow it, through {stated.facts.length === 1 ? 'the fact' : 'the facts'} {facts}:</p>
+      <p className={styles.statedText}>These pages update automatically through {stated.facts.length === 1 ? 'the fact' : 'the facts'} {facts}:</p>
       <ul className={styles.statedList}>
         {stated.places.map((place) => (
           <li key={place.officeHref + place.label}>

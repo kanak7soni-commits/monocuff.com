@@ -31,29 +31,29 @@ import styles from '../pages/pages.module.css'
 const LABELS: Record<string, string> = {
   title: 'Title',
   description: 'Description for search engines',
-  standfirst: 'Standfirst',
-  category: 'Kind of story',
+  standfirst: 'Summary',
+  category: 'Category',
   author: 'Written by',
   photographer: 'Photographs by',
   date: 'Date',
-  'hero.src': 'Photograph at the top',
-  'hero.alt': 'Description of the photograph at the top',
-  'hero.title': 'Title of the photograph at the top',
-  'hero.caption': 'Caption of the photograph at the top',
-  'hero.titleOneSide.men': 'Title of the photograph at the top, shown instead',
-  'hero.captionOneSide.men': 'Caption of the photograph at the top, shown instead',
-  'teaser.src': 'Photograph on the journal’s cards',
-  'teaser.alt': 'Description of the card’s photograph',
+  'hero.src': 'Main photograph',
+  'hero.alt': 'Main photograph description',
+  'hero.title': 'Main photograph title',
+  'hero.caption': 'Main photograph caption',
+  'hero.titleOneSide.men': 'Main photograph replacement title',
+  'hero.captionOneSide.men': 'Main photograph replacement caption',
+  'teaser.src': 'Card photograph',
+  'teaser.alt': 'Card photograph description',
   readNext: 'Read next',
-  slug: 'Address',
+  slug: 'Web address',
 }
 
 const labelFor = (path: string) => LABELS[path] ?? (path.startsWith('productSlugs') ? 'Shop the story' : path)
 
 const THEME_LABELS: Record<(typeof JOURNAL_THEMES)[number], string> = {
-  slate: 'Slate: a cool grey',
-  sage: 'Sage: a soft green',
-  rust: 'Rust: a warm brown',
+  slate: 'Slate (cool grey)',
+  sage: 'Sage (soft green)',
+  rust: 'Rust (warm brown)',
 }
 
 /** The story as sent: the card's photograph left out when none is chosen. */
@@ -154,11 +154,11 @@ export function StoryEditor(props: StoryEditorProps) {
 
         <ToolsContext.Provider value={tools}>
           <fieldset disabled={Boolean(readOnly)} className={styles.fields}>
-            <legend className="visually-hidden">The story</legend>
+            <legend className="visually-hidden">Story</legend>
 
             <div className={styles.group}>
               {adding ? (
-                <Field id={`${uid}slug`} label="Address" hint="Worked out from the title. It cannot change once the story is added, so links to it keep working." error={errors.slug}>
+                <Field id={`${uid}slug`} label="Web address" hint="Created from the title. It cannot be changed after the story is added." error={errors.slug}>
                   {(p) => (
                     <span className={styles.slugRow}>
                       <span className={styles.prefix} aria-hidden="true">
@@ -170,7 +170,7 @@ export function StoryEditor(props: StoryEditorProps) {
                         maxLength={60}
                         autoCapitalize="none"
                         spellCheck={false}
-                        aria-label="Address, after /journal/"
+                        aria-label="Web address, after /journal/"
                         onChange={(e) => {
                           setSlugTyped(true)
                           setSlug(e.target.value.toLowerCase().replace(/\s+/g, '-'))
@@ -181,16 +181,16 @@ export function StoryEditor(props: StoryEditorProps) {
                 </Field>
               ) : (
                 <p className={styles.addressLine}>
-                  <span>Address</span>
+                  <span>Web address</span>
                   <span className={styles.addressValue}>/journal/{storedSlug}</span>
-                  <span className={styles.note}>Fixed once the story was added, so links to it keep working.</span>
+                  <span className={styles.note}>Cannot be changed.</span>
                 </p>
               )}
             </div>
 
             <div className={styles.group}>
-              <WordsField id={`${uid}title`} name="title" label="Title" hint="Set large in the house typeface, where amounts never go." value={value.title} onChange={(title) => set({ title })} error={errors.title} max={100} serif />
-              <WordsField id={`${uid}standfirst`} name="standfirst" label="Standfirst" hint="The line in italic under the title, and on the journal’s cards." value={value.standfirst} onChange={(standfirst) => set({ standfirst })} error={errors.standfirst} multiline rows={2} max={300} serif />
+              <WordsField id={`${uid}title`} name="title" label="Title" hint="Prices cannot be used in this field." value={value.title} onChange={(title) => set({ title })} error={errors.title} max={100} serif />
+              <WordsField id={`${uid}standfirst`} name="standfirst" label="Summary" hint="Shown under the title and on journal cards." value={value.standfirst} onChange={(standfirst) => set({ standfirst })} error={errors.standfirst} multiline rows={2} max={300} serif />
             </div>
 
             <div className={styles.group}>
@@ -198,7 +198,7 @@ export function StoryEditor(props: StoryEditorProps) {
                 id={`${uid}description`}
                 name="description"
                 label="Description for search engines"
-                hint="One or two plain sentences that search engines and link previews show."
+                hint="One or two sentences, shown in search results and shared links."
                 value={value.description}
                 onChange={(description) => set({ description })}
                 error={errors.description}
@@ -206,14 +206,14 @@ export function StoryEditor(props: StoryEditorProps) {
                 rows={3}
               />
               <p className={descriptionLength > META_MAX ? styles.countOver : styles.count} aria-live="polite">
-                <span className="num">{descriptionLength}</span> of <span className="num">{META_MAX}</span> characters with the facts filled in
+                <span className="num">{descriptionLength}</span> of <span className="num">{META_MAX}</span> characters, including inserted facts
                 {descriptionLength > META_MAX ? `: ${descriptionLength - META_MAX} too many.` : '.'}
               </p>
             </div>
 
             <div className={styles.group}>
               <div className={styles.pair}>
-                <Field id={`${uid}category`} label="Kind of story" hint="Shown above the title." error={errors.category}>
+                <Field id={`${uid}category`} label="Category" hint="Shown above the title." error={errors.category}>
                   {(p) => (
                     <Select {...p} name="category" value={value.category} onChange={(e) => set({ category: e.target.value as StoryDocument['category'] })}>
                       {JOURNAL_CATEGORIES.map((c) => (
@@ -230,13 +230,13 @@ export function StoryEditor(props: StoryEditorProps) {
                 <Field id={`${uid}photographer`} label="Photographs by" optional error={errors.photographer}>
                   {(p) => <TextInput {...p} name="photographer" value={value.photographer ?? ''} maxLength={60} autoComplete="off" onChange={(e) => set({ photographer: e.target.value })} />}
                 </Field>
-                <Field id={`${uid}date`} label="Date" hint="The journal lists stories newest first by this date." error={errors.date}>
+                <Field id={`${uid}date`} label="Date" hint="Stories are listed by this date, newest first." error={errors.date}>
                   {(p) => <TextInput {...p} name="date" type="date" value={value.date} onChange={(e) => set({ date: e.target.value as StoryDocument['date'] })} />}
                 </Field>
-                <Field id={`${uid}theme`} label="Seasonal ground" optional hint="The page’s background colour, taken from the photographs." error={errors.theme}>
+                <Field id={`${uid}theme`} label="Background colour" optional hint="The background colour of the story page." error={errors.theme}>
                   {(p) => (
                     <Select {...p} name="theme" value={value.theme ?? ''} onChange={(e) => set({ theme: (e.target.value || undefined) as StoryDocument['theme'] })}>
-                      <option value="">None: the shop’s own ground</option>
+                      <option value="">Default</option>
                       {JOURNAL_THEMES.map((t) => (
                         <option key={t} value={t}>
                           {THEME_LABELS[t]}
@@ -250,28 +250,28 @@ export function StoryEditor(props: StoryEditorProps) {
 
             <div className={styles.group}>
               <PhotoPicker
-                legend="Photograph at the top"
+                legend="Main photograph"
                 value={value.hero.src ? { src: value.hero.src, width: value.hero.width, height: value.hero.height, alt: value.hero.alt } : null}
                 onChange={(photo) => setFigure('hero', photo ? { src: photo.src, width: photo.width, height: photo.height, alt: photo.alt } : { src: '', width: undefined, height: undefined, alt: '' })}
                 errors={{ src: errors['hero.src'] ?? errors['hero.width'], alt: errors['hero.alt'] }}
                 canUpload={canUpload && !readOnly}
                 name="hero"
               />
-              <WordsField id={`${uid}hero-title`} name="hero.title" label="Its title" hint="In italic before the caption." value={value.hero.title ?? ''} onChange={(title) => setFigure('hero', { title: title || undefined })} error={errors['hero.title']} max={80} serif optional />
-              <WordsField id={`${uid}hero-caption`} name="hero.caption" label="Its caption" value={value.hero.caption ?? ''} onChange={(caption) => setFigure('hero', { caption: caption || undefined })} error={errors['hero.caption']} multiline rows={2} max={300} serif optional />
+              <WordsField id={`${uid}hero-title`} name="hero.title" label="Photograph title" hint="Shown in italics before the caption." value={value.hero.title ?? ''} onChange={(title) => setFigure('hero', { title: title || undefined })} error={errors['hero.title']} max={80} serif optional />
+              <WordsField id={`${uid}hero-caption`} name="hero.caption" label="Photograph caption" value={value.hero.caption ?? ''} onChange={(caption) => setFigure('hero', { caption: caption || undefined })} error={errors['hero.caption']} multiline rows={2} max={300} serif optional />
               <SideOptions
                 id={`${uid}hero-side`}
-                what="the photograph’s words"
+                what="the photograph’s title and caption"
                 wordings={[
-                  { label: 'its title', value: value.hero.titleOneSide, onChange: (titleOneSide) => setFigure('hero', { titleOneSide }), path: 'hero.titleOneSide', errors: { women: errors['hero.titleOneSide.women'], men: errors['hero.titleOneSide.men'] }, max: 80, serif: true },
-                  { label: 'its caption', value: value.hero.captionOneSide, onChange: (captionOneSide) => setFigure('hero', { captionOneSide }), path: 'hero.captionOneSide', errors: { women: errors['hero.captionOneSide.women'], men: errors['hero.captionOneSide.men'] }, multiline: true, max: 300, serif: true },
+                  { label: 'the photograph title', value: value.hero.titleOneSide, onChange: (titleOneSide) => setFigure('hero', { titleOneSide }), path: 'hero.titleOneSide', errors: { women: errors['hero.titleOneSide.women'], men: errors['hero.titleOneSide.men'] }, max: 80, serif: true },
+                  { label: 'the photograph caption', value: value.hero.captionOneSide, onChange: (captionOneSide) => setFigure('hero', { captionOneSide }), path: 'hero.captionOneSide', errors: { women: errors['hero.captionOneSide.women'], men: errors['hero.captionOneSide.men'] }, multiline: true, max: 300, serif: true },
                 ]}
               />
             </div>
 
             <div className={styles.group}>
               <PhotoPicker
-                legend="Photograph on the journal’s cards"
+                legend="Card photograph"
                 value={value.teaser?.src ? { src: value.teaser.src, width: value.teaser.width, height: value.teaser.height, alt: value.teaser.alt } : null}
                 onChange={(photo) => set({ teaser: (photo ? { src: photo.src, width: photo.width, height: photo.height, alt: photo.alt } : undefined) as StoryDocument['teaser'] })}
                 errors={{ src: errors['teaser.src'] ?? errors['teaser.width'], alt: errors['teaser.alt'] }}
@@ -279,7 +279,7 @@ export function StoryEditor(props: StoryEditorProps) {
                 optional
                 name="teaser"
               />
-              <p className={styles.note}>Leave it out to use the photograph at the top on the cards too.</p>
+              <p className={styles.note}>Leave empty to use the main photograph on journal cards.</p>
             </div>
           </fieldset>
         </ToolsContext.Provider>
@@ -287,7 +287,7 @@ export function StoryEditor(props: StoryEditorProps) {
         <div>
           <BlockEditor
             legend="Sections"
-            hint="The story’s words, headings, photographs, quotes and products, in order. Everything is set in the house typeface, so no amounts. Open a section to change it."
+            hint="Text, headings, photographs, quotes and products, in order. Open a section to edit it. Prices cannot be used in stories."
             blocks={value.blocks as Block[]}
             onChange={(blocks, order) => {
               reorder('blocks', order)
@@ -303,7 +303,7 @@ export function StoryEditor(props: StoryEditorProps) {
             readOnly={Boolean(readOnly)}
           />
           <p className={styles.readTime} aria-live="polite">
-            On the journal: {readTimeLabel(minutes)}, worked out from the words and photographs as the shop does.
+            Reading time: {readTimeLabel(minutes)}, calculated automatically.
           </p>
         </div>
 
@@ -312,7 +312,7 @@ export function StoryEditor(props: StoryEditorProps) {
           <div className={styles.group}>
             <ProductPicker
               legend="Shop the story"
-              hint="Up to six shirts, in order, under the story with Shop all. Leave it empty for a story without products."
+              hint="Up to six products, in order, shown below the story with a Shop all link. Optional."
               value={picked}
               onChange={(products, order) => {
                 reorder('productSlugs', order)
@@ -325,10 +325,10 @@ export function StoryEditor(props: StoryEditorProps) {
             />
           </div>
           <div className={styles.group}>
-            <Field id={`${uid}read-next`} label="Read next" hint="The story offered at the end. Should it leave the journal, the newest other story takes its place." error={errors.readNext}>
+            <Field id={`${uid}read-next`} label="Read next" hint="The story suggested at the end. If it is unpublished, the newest other story is shown." error={errors.readNext}>
               {(p) => (
                 <Select {...p} name="readNext" value={value.readNext} onChange={(e) => set({ readNext: e.target.value })}>
-                  {stories.some((s) => s.slug === value.readNext) ? null : <option value={value.readNext}>{value.readNext ? `${value.readNext} (not on the journal)` : 'Choose a story'}</option>}
+                  {stories.some((s) => s.slug === value.readNext) ? null : <option value={value.readNext}>{value.readNext ? `${value.readNext} (not published)` : 'Choose story'}</option>}
                   {stories.map((s) => (
                     <option key={s.slug} value={s.slug}>
                       {s.title}
@@ -347,7 +347,7 @@ export function StoryEditor(props: StoryEditorProps) {
       <DraftBar
         form={FORM}
         version={doc.version}
-        state={adding ? 'A new story: not on the journal until you publish it.' : props.state}
+        state={adding ? 'New story. Not visible to customers until it is published.' : props.state}
         drafts
         hasDraft={props.hasDraft}
         previewHref={id ? `/admin/preview/stories/${id}` : undefined}
@@ -375,7 +375,7 @@ export function StoryEditor(props: StoryEditorProps) {
         <div className={styles.history}>
           <VersionHistory
             versions={history}
-            outcome="It becomes the draft, to check and publish."
+            outcome="The restored version is saved as a draft."
             restore={
               readOnly
                 ? undefined

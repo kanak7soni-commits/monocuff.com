@@ -123,7 +123,7 @@ async function asOwner(browser: Browser, path: string): Promise<Page> {
 
 /**
  * Changes values on the office's Policies screen, by their labels, as the owner would: amounts
- * typed ("Largest payment by UPI": "2,000") and choices picked by their words ("Express delivery":
+ * typed ("Maximum UPI payment": "2,000") and choices picked by their words ("Express delivery":
  * "Offered"). A shirt sits below the starting limits (UPI to ₹1,00,000, cash on delivery to
  * ₹3,000) and express starts switched off (STITCHFORD.md §5), so the specs that test a limit lower it
  * first, and those that test express switch it on, and put the starting version back afterwards
@@ -135,7 +135,7 @@ export async function setPolicies(browser: Browser, amounts: Record<string, stri
   for (const [label, value] of Object.entries(amounts)) await page.getByLabel(label, { exact: true }).fill(value)
   for (const [label, value] of Object.entries(choices)) await page.getByLabel(label, { exact: true }).selectOption({ label: value })
   await page.getByRole('button', { name: 'Save', exact: true }).click()
-  await expect(page.getByRole('region', { name: 'Notifications' }).getByText('Policies: saved and on the shop now.')).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Notifications' }).getByText('Policies saved.')).toBeVisible()
   await page.context().close()
 }
 

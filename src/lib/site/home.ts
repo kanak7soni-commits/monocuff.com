@@ -47,16 +47,16 @@ export function headlineWords(text: string): string[] {
 
 /** Why a chalk word cannot be saved, or null: it must be one of the headline's words, exactly as written. */
 export function chalkProblem(text: string, chalk: string): string | null {
-  if (!chalk.trim()) return 'Choose the word the running stitch goes under.'
-  if (!headlineWords(text).includes(chalk.trim())) return 'The running stitch goes under a word of the headline. Choose the marked word from the headline’s words, written as the headline has it.'
+  if (!chalk.trim()) return 'Choose a word to underline.'
+  if (!headlineWords(text).includes(chalk.trim())) return 'The underlined word must match a word in the headline. Please choose another word.'
   return null
 }
 
 const isWordCharacter = (character: string | undefined) => Boolean(character && /[\p{L}\p{N}]/u.test(character))
 
 /**
- * The headline split around its stitched word: the first place the word stands whole ("make" in
- * "We only make shirts.", never inside "making"). Null when it is not there, and the
+ * The headline split around its underlined word: the first place the word stands whole ("every" in
+ * "Shirts for every occasion", never inside "everyday"). Null when it is not there, and the
  * headline is then shown without a mark.
  */
 export function splitHeadline(text: string, chalk: string): { before: string; word: string; after: string } | null {
@@ -121,9 +121,9 @@ export interface HomeLink {
 }
 
 /** The words of the page's one filled button when its own address is not shown (SIDES.md §5.4). */
-export const PRIMARY_STAND_IN = 'Shop new in'
+export const PRIMARY_STAND_IN = 'Shop new arrivals'
 
-/** The page's one filled button: as chosen, or "Shop new in" to this side's New in when its address is not shown, so the page always keeps it. */
+/** The page's one filled button: as chosen, or "Shop new arrivals" to this side's New in when its address is not shown, so the page always keeps it. */
 export function primaryLink(link: HomeLink, side: Side, shown: ShownAddresses): HomeLink & { standIn: boolean } {
   if (addressShown(link.href, shown)) return { ...link, standIn: false }
   return { label: PRIMARY_STAND_IN, href: `/${side}/new-in`, standIn: true }
@@ -179,7 +179,7 @@ export function fabricsForm(count: number): FabricsForm {
 }
 
 /** The note beside two or three swatches (SIDES.md §5.2). */
-export const FABRICS_NOTE = 'Where each fabric is woven, what it weighs, and what we make from it.'
+export const FABRICS_NOTE = 'Learn where each fabric is made, how much it weighs and which styles use it.'
 
 /* ───────────────────────── New in and the fabric story ───────────────────────── */
 

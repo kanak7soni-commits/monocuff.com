@@ -20,7 +20,7 @@ export function UploadSection() {
     <div className={styles.uploadBox}>
       <UploadPhoto
         onUploaded={(photo, message) => {
-          toast({ message, action: photo.id != null ? { label: 'Open it', href: `/admin/site/photographs/${photo.id}` } : undefined })
+          toast({ message, action: photo.id != null ? { label: 'View photograph', href: `/admin/site/photographs/${photo.id}` } : undefined })
           router.refresh()
         }}
       />
@@ -34,13 +34,13 @@ export function PhotographDetailsForm({ id, name, alt, credit }: { id: number; n
   return (
     <form onSubmit={form.onSubmit} noValidate className={styles.details}>
       <input type="hidden" name="id" value={id} />
-      <Field id="photo-name" label="Name" hint="What staff find it by." error={form.errors.name}>
+      <Field id="photo-name" label="Name" hint="Used to find it in the library." error={form.errors.name}>
         {(p) => <TextInput {...p} name="name" defaultValue={name} maxLength={80} />}
       </Field>
-      <Field id="photo-alt" label="Description" hint="Offered when it is chosen; each page, story or home page keeps its own." error={form.errors.alt}>
+      <Field id="photo-alt" label="Description" hint="Filled in whenever the photograph is used. Each page, story or home page can have its own." error={form.errors.alt}>
         {(p) => <Textarea {...p} name="alt" defaultValue={alt} rows={3} maxLength={300} />}
       </Field>
-      <Field id="photo-credit" label="Photograph by" optional hint="Shown under the photograph on the home pages. The Credits page is edited in Site, Pages." error={form.errors.credit}>
+      <Field id="photo-credit" label="Photograph by" optional hint="Shown under the photograph on the home page. Edit the Credits page in Site, Pages." error={form.errors.credit}>
         {(p) => <TextInput {...p} name="credit" defaultValue={credit ?? ''} maxLength={80} />}
       </Field>
       <FormAlert form={form} />
@@ -53,24 +53,24 @@ export function PhotographDetailsForm({ id, name, alt, credit }: { id: number; n
   )
 }
 
-/** Remove from the library, asked first; refused while the photograph is used (the server checks again). */
+/** Remove photograph, asked first; refused while the photograph is used (the server checks again). */
 export function RemovePhotograph({ id, name }: { id: number; name: string }) {
   const router = useRouter()
   return (
     <ConfirmDialog
       title={`Remove ${name} from the library?`}
-      confirmLabel="Remove from the library"
+      confirmLabel="Remove photograph"
       pendingLabel="Removing the photograph"
-      cancelLabel="Keep it"
-      trigger={{ label: 'Remove from the library', variant: 'text' }}
+      cancelLabel="Cancel"
+      trigger={{ label: 'Remove photograph', variant: 'text' }}
       hidden={{ id: String(id) }}
       action={removePhotographAction}
       onDone={(result) => {
-        toast({ message: result.message ?? 'The photograph is removed from the library.' })
+        toast({ message: result.message ?? 'Photograph removed from the library.' })
         router.push('/admin/site/photographs')
       }}
     >
-      <p>It is not used anywhere now, so nothing on the shop changes. Earlier versions of pages that used it can still be restored.</p>
+      <p>This photograph is not in use, so the shop does not change. Earlier versions of pages that used it can still be restored.</p>
     </ConfirmDialog>
   )
 }

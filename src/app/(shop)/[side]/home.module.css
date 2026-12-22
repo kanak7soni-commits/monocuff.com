@@ -63,8 +63,8 @@
 /* ───────── The picture, the headline and New in (design/brand/mock-desktop.png, mock-phone.png) ───────── */
 
 /*
- * Phones: the picture across the page right under the header, cropped wide around its detail, then
- * the neck label, the headline, the paragraph, the links and New in. From 768 px the 4 : 5 picture
+ * Phones: the picture across the page right under the header, a little taller than it is wide, then
+ * the label, the headline, the paragraph, the links and New in. From 768 px the 4 : 5 picture
  * sits in the first column with the words beside it; New in runs under both on tablets and, from
  * 1080 px, under the words in the second column, so the picture and the words with the first shirts
  * fill the first screen, as on the mock.
@@ -87,7 +87,7 @@
   display: block;
   width: 100%;
   height: auto;
-  aspect-ratio: 390 / 230;
+  aspect-ratio: 1 / 1.08;
   object-fit: cover;
   object-position: var(--hero-position-phone, 50% 50%);
 }

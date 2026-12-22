@@ -9,7 +9,7 @@ import { factUsage, type Place } from './usage'
 /*
  * What the Settings screens (Store details, Contact and legal, Policies, Delivery) read besides the
  * document itself (loadDocumentEditor): for each value, the facts that follow it and the stored
- * pages, stories and documents whose words state those facts ("Pages that state this"), so an owner
+ * pages, stories and documents whose words state those facts ("Pages that use this value"), so an owner
  * sees what a change reaches before saving it. Request-time: render inside Suspense.
  */
 

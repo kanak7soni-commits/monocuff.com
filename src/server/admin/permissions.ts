@@ -108,7 +108,7 @@ export function whoMay(permission: Permission): string {
  * Policies (the money rules, STITCHFORD.md §5), a manager or assistant on the others.
  */
 export function settingsReadOnlyLine(permission: Permission): string {
-  return `You can see these settings but not change them. Only ${whoMay(permission)} can.`
+  return `You can view these settings. Only ${whoMay(permission)} can change them.`
 }
 
 /** "Owner", "Manager", "Assistant". */
@@ -120,9 +120,9 @@ export const ROLE_LABELS: Record<StaffRole, string> = {
 
 /** What each role can do, in a sentence, for the staff screen's role choice. */
 export const ROLE_DESCRIPTIONS: Record<StaffRole, string> = {
-  owner: 'Everything, including staff accounts and the store’s settings: details, contact and legal, policies, delivery and appearance.',
-  manager: 'Everything except staff accounts and the store’s settings other than its policies: cancels orders, issues refunds, sets prices and fees, publishes products and edits the site’s pages.',
-  assistant: 'Packs and sends orders, receives returns and adjusts stock. Can see the site’s pages and settings but not change them. Cannot cancel orders, refund, or change products and prices.',
+  owner: 'Full access, including staff accounts and all settings.',
+  manager: 'Cancels orders, issues refunds, manages products and prices, and edits site content, policies and fees. Cannot manage staff accounts or change other settings.',
+  assistant: 'Packs and dispatches orders, processes returns and adjusts stock. Can view site content and settings but not change them. Cannot cancel orders, issue refunds, or change products and prices.',
 }
 
 /**
@@ -146,9 +146,9 @@ export type AdminGroupKey = (typeof ADMIN_GROUPS)[number]['key']
  * test holds the sentence to the table.
  */
 export const GROUP_INTROS: Partial<Record<AdminGroupKey, string>> = {
-  site: 'What customers read and see on the shop besides the products. Each screen says what it changes and links to the page on the shop.',
+  site: 'The shop’s content: home page, collections, pages, journal, menus and photographs.',
   settings:
-    'The store’s details and promises, which the shop’s pages state wherever they come up. Owners can change them all, managers can change Policies (the money rules and promises), and everyone can see them.',
+    'Store details and policies used across the shop. Owners can change all settings, managers can change Policies, and all staff can view them.',
 }
 
 /**
@@ -161,26 +161,26 @@ export const ADMIN_SECTIONS = [
   { key: 'orders', group: 'shop', label: 'Orders', href: '/admin/orders', permission: 'orders.view' },
   { key: 'returns', group: 'shop', label: 'Returns', href: '/admin/returns', permission: 'returns.view' },
   { key: 'customers', group: 'shop', label: 'Customers', href: '/admin/customers', permission: 'customers.view' },
-  { key: 'newsletter', group: 'shop', label: 'Newsletter', href: '/admin/newsletter', permission: 'newsletter.manage', description: 'Who receives the newsletter, signed up in the footer, at checkout or in their account.' },
+  { key: 'newsletter', group: 'shop', label: 'Newsletter', href: '/admin/newsletter', permission: 'newsletter.manage', description: 'Subscribers from the footer, checkout and customer accounts.' },
   { key: 'messages', group: 'shop', label: 'Messages', href: '/admin/messages', permission: 'messages.view' },
   { key: 'products', group: 'catalogue', label: 'Products', href: '/admin/products', permission: 'products.view' },
   { key: 'stock', group: 'catalogue', label: 'Stock', href: '/admin/stock', permission: 'stock.view' },
-  { key: 'categories', group: 'catalogue', label: 'Categories', href: '/admin/categories', permission: 'content.view', description: 'The shirt types the shop’s collections are filed under: their names, order, and whether each is on the shop.', shopHref: '/' },
-  { key: 'fabrics', group: 'catalogue', label: 'Fabrics', href: '/admin/fabrics', permission: 'content.view', description: 'The fabric pages, the fabrics in the menus and search, and Shop by fabric.', shopHref: '/fabrics' },
-  { key: 'size-guide', group: 'catalogue', label: 'Size guide', href: '/admin/size-guide', permission: 'content.view', description: 'The size charts on the size guide page and in the size guide on product pages.', shopHref: '/help/size-guide' },
-  { key: 'site-home', group: 'site', label: 'Home pages', href: '/admin/site/home', permission: 'content.view', description: 'The home page: photograph, headline, look and Our services.', shopHref: '/' },
-  { key: 'site-collections', group: 'site', label: 'Collections', href: '/admin/site/collections', permission: 'content.view', description: 'The words beside each collection’s heading, the shop-the-look rows and what an empty collection says.', shopHref: '/men/oxford-shirts' },
-  { key: 'site-pages', group: 'site', label: 'Pages', href: '/admin/site/pages', permission: 'content.view', description: 'The help, legal and About pages, such as Delivery, Returns and Terms of sale.', shopHref: '/help/delivery' },
-  { key: 'site-journal', group: 'site', label: 'Journal', href: '/admin/site/journal', permission: 'content.view', description: 'The journal’s stories and its page.', shopHref: '/journal' },
-  { key: 'site-menus', group: 'site', label: 'Menus and footer', href: '/admin/site/menus', permission: 'content.view', description: 'The menu, the phone menu, popular searches and the footer.', shopHref: '/' },
-  { key: 'site-announcement', group: 'site', label: 'Announcement', href: '/admin/site/announcement', permission: 'content.view', description: 'The line above the header on every page of the shop.', shopHref: '/' },
-  { key: 'site-photographs', group: 'site', label: 'Photographs', href: '/admin/site/photographs', permission: 'content.view', description: 'The photographs the home pages, collections, pages and journal can use.' },
-  { key: 'settings-store', group: 'settings', label: 'Store details', href: '/admin/settings/store', permission: 'content.view', description: 'The store’s name and wordmark, the season, and the description search engines show.', shopHref: '/' },
-  { key: 'settings-contact', group: 'settings', label: 'Contact and legal', href: '/admin/settings/contact', permission: 'content.view', description: 'Telephone, email, opening hours, the company’s legal details and the Grievance Officer.', shopHref: '/help/contact' },
-  { key: 'settings-policies', group: 'settings', label: 'Policies', href: '/admin/settings/policies', permission: 'content.view', description: 'The return window, delivery and cash on delivery fees, free delivery, express, payment limits and the service promises.', shopHref: '/help/returns' },
-  { key: 'settings-delivery', group: 'settings', label: 'Delivery', href: '/admin/settings/delivery', permission: 'content.view', description: 'Where express delivery goes, standard delivery times, remote areas and the courier.', shopHref: '/help/delivery' },
-  { key: 'settings-appearance', group: 'settings', label: 'Appearance', href: '/admin/settings/appearance', permission: 'content.view', description: 'The shop’s colours, its house typeface and the wordmark’s letter spacing.', shopHref: '/' },
-  { key: 'staff', group: 'settings', label: 'Staff', href: '/admin/staff', permission: 'staff.manage', description: 'Who can sign in to the office, and what each person’s role lets them do.' },
+  { key: 'categories', group: 'catalogue', label: 'Categories', href: '/admin/categories', permission: 'content.view', description: 'Product categories: names, order and visibility.', shopHref: '/' },
+  { key: 'fabrics', group: 'catalogue', label: 'Fabrics', href: '/admin/fabrics', permission: 'content.view', description: 'Fabric pages, and the fabrics in menus, search and Shop by fabric.', shopHref: '/fabrics' },
+  { key: 'size-guide', group: 'catalogue', label: 'Size guide', href: '/admin/size-guide', permission: 'content.view', description: 'Size charts on the size guide page and product pages.', shopHref: '/help/size-guide' },
+  { key: 'site-home', group: 'site', label: 'Home page', href: '/admin/site/home', permission: 'content.view', description: 'Main photograph, headline, Shop the look, Why choose us and services.', shopHref: '/' },
+  { key: 'site-collections', group: 'site', label: 'Collections', href: '/admin/site/collections', permission: 'content.view', description: 'Collection introductions, Shop the look and the message for empty collections.', shopHref: '/men/oxford-shirts' },
+  { key: 'site-pages', group: 'site', label: 'Pages', href: '/admin/site/pages', permission: 'content.view', description: 'Help, legal and About pages, such as Delivery, Returns and Terms of sale.', shopHref: '/help/delivery' },
+  { key: 'site-journal', group: 'site', label: 'Journal', href: '/admin/site/journal', permission: 'content.view', description: 'Journal stories and the journal page.', shopHref: '/journal' },
+  { key: 'site-menus', group: 'site', label: 'Menus and footer', href: '/admin/site/menus', permission: 'content.view', description: 'The main menu, phone menu, popular searches and footer.', shopHref: '/' },
+  { key: 'site-announcement', group: 'site', label: 'Announcement', href: '/admin/site/announcement', permission: 'content.view', description: 'The announcement bar at the top of every page.', shopHref: '/' },
+  { key: 'site-photographs', group: 'site', label: 'Photographs', href: '/admin/site/photographs', permission: 'content.view', description: 'Photographs for the home page, collections, pages and journal.' },
+  { key: 'settings-store', group: 'settings', label: 'Store details', href: '/admin/settings/store', permission: 'content.view', description: 'Store name, wordmark, season and search engine description.', shopHref: '/' },
+  { key: 'settings-contact', group: 'settings', label: 'Contact and legal', href: '/admin/settings/contact', permission: 'content.view', description: 'Telephone, email, opening hours, legal details and the Grievance Officer.', shopHref: '/help/contact' },
+  { key: 'settings-policies', group: 'settings', label: 'Policies', href: '/admin/settings/policies', permission: 'content.view', description: 'Return window, delivery and cash on delivery fees, free delivery, express, payment limits and service promises.', shopHref: '/help/returns' },
+  { key: 'settings-delivery', group: 'settings', label: 'Delivery', href: '/admin/settings/delivery', permission: 'content.view', description: 'Express delivery areas, standard delivery times, remote areas and the courier.', shopHref: '/help/delivery' },
+  { key: 'settings-appearance', group: 'settings', label: 'Appearance', href: '/admin/settings/appearance', permission: 'content.view', description: 'Shop colours, typeface and wordmark letter spacing.', shopHref: '/' },
+  { key: 'staff', group: 'settings', label: 'Staff', href: '/admin/staff', permission: 'staff.manage', description: 'Staff accounts, roles and permissions.' },
 ] as const satisfies readonly { key: string; group: AdminGroupKey; label: string; href: string; permission: Permission; description?: string; shopHref?: string }[]
 
 export type AdminSection = (typeof ADMIN_SECTIONS)[number]

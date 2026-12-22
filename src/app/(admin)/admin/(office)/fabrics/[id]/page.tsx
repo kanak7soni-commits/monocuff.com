@@ -51,10 +51,10 @@ async function Screen({ params }: { params: Promise<{ id: string }> }) {
         version={fabric.version}
         taken={[]}
         canUpload={canEdit}
-        readOnly={canEdit ? null : 'You can see this fabric but not change it. Managers and owners can.'}
+        readOnly={canEdit ? null : 'You can view this fabric. Only managers and owners can edit it.'}
       />
 
-      <AdminSection title="Products made in it">
+      <AdminSection title="Products in this fabric">
         {fabric.products.length ? (
           <ul className={styles.note}>
             {fabric.products.map((p) => (
@@ -65,7 +65,7 @@ async function Screen({ params }: { params: Promise<{ id: string }> }) {
             ))}
           </ul>
         ) : (
-          <p className={styles.note}>No product is made in {fabric.name} yet. Choose it as a product’s fabric in <Link href="/admin/products">Products</Link>.</p>
+          <p className={styles.note}>No products in {fabric.name} yet. A product’s fabric is chosen in <Link href="/admin/products">Products</Link>.</p>
         )}
         <p className={styles.muted}>{countLabel(fabric.onSale, 'item')} on sale.</p>
       </AdminSection>
@@ -74,7 +74,7 @@ async function Screen({ params }: { params: Promise<{ id: string }> }) {
         <AdminSection title="Remove">
           {fabric.products.length ? (
             <p className={styles.note}>
-              {fabric.name} cannot be removed while {countLabel(fabric.products.length, 'product')} {fabric.products.length === 1 ? 'is' : 'are'} made in it. Choose another fabric for {fabric.products.length === 1 ? 'it' : 'them'} first.
+              {fabric.name} cannot be removed while {countLabel(fabric.products.length, 'product')} {fabric.products.length === 1 ? 'uses' : 'use'} it. Choose another fabric for {fabric.products.length === 1 ? 'it' : 'them'} first.
             </p>
           ) : links.length ? (
             <p className={styles.note}>
@@ -88,9 +88,9 @@ async function Screen({ params }: { params: Promise<{ id: string }> }) {
 
       <div className={styles.history}>
         <Timeline
-          heading="Changes"
+          heading="History"
           entries={history.map((entry) => ({ id: entry.id, at: entry.createdAt, title: entry.label, by: entry.staff.name }))}
-          empty="Not changed in the office yet."
+          empty="No changes yet."
         />
       </div>
     </>

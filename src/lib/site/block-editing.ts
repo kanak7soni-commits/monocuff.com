@@ -21,17 +21,17 @@ export interface BlockKind {
 
 /** The menu's sections, in the order offered. */
 export const BLOCK_KINDS: readonly BlockKind[] = [
-  { type: 'p', label: BLOCK_LABELS.p, description: 'Words, with links and facts.' },
-  { type: 'h2', label: BLOCK_LABELS.h2, description: 'Starts a part of the page; listed under On this page.' },
-  { type: 'h3', label: BLOCK_LABELS.h3, description: 'A heading inside a part.' },
-  { type: 'list', label: BLOCK_LABELS.list, description: 'Points, with bullets or numbered.' },
+  { type: 'p', label: BLOCK_LABELS.p, description: 'Text, with links and facts.' },
+  { type: 'h2', label: BLOCK_LABELS.h2, description: 'Starts a new section, listed under On this page.' },
+  { type: 'h3', label: BLOCK_LABELS.h3, description: 'A heading within a section.' },
+  { type: 'list', label: BLOCK_LABELS.list, description: 'Bulleted or numbered points.' },
   { type: 'table', label: BLOCK_LABELS.table, description: 'Rows and columns, such as sizes or delivery times.' },
-  { type: 'note', label: BLOCK_LABELS.note, description: 'A short notice set apart from the words.' },
+  { type: 'note', label: BLOCK_LABELS.note, description: 'A short notice set apart from the text.' },
   { type: 'dl', label: BLOCK_LABELS.dl, description: 'Pairs such as Telephone and its number.' },
   { type: 'faq', label: BLOCK_LABELS.faq, description: 'Questions that open to show their answers.' },
-  { type: 'image', label: BLOCK_LABELS.image, description: 'One photograph, with its caption.' },
+  { type: 'image', label: BLOCK_LABELS.image, description: 'One photograph with a caption.' },
   { type: 'gallery', label: BLOCK_LABELS.gallery, description: 'Two or three photographs in a row.' },
-  { type: 'quote', label: BLOCK_LABELS.quote, description: 'A few words set large, with who said them.' },
+  { type: 'quote', label: BLOCK_LABELS.quote, description: 'A short quotation in large text, with its source.' },
   { type: 'product', label: BLOCK_LABELS.product, description: 'A product from the shop, with its price and a link.' },
   { type: 'sizeChart', label: BLOCK_LABELS.sizeChart, description: 'A size chart from Catalogue, Size guide.' },
 ]
@@ -44,9 +44,9 @@ export const SIZE_CHART_LABELS: Record<Extract<Block, { type: 'sizeChart' }>['ch
 
 /** A photograph's places on the page. */
 export const IMAGE_LAYOUTS = [
-  { value: 'wide', label: 'Wide', hint: 'As wide as the words, or wider in a story.' },
-  { value: 'full', label: 'The whole width', hint: 'Across the whole page.' },
-  { value: 'aside', label: 'Small, beside the words', hint: 'In the column beside the words.' },
+  { value: 'wide', label: 'Wide', hint: 'As wide as the text, or wider in a story.' },
+  { value: 'full', label: 'Full width', hint: 'Across the whole page.' },
+  { value: 'aside', label: 'Small, beside the text', hint: 'In the column beside the text.' },
 ] as const
 
 /** A fresh section of a kind, ready to fill in. */

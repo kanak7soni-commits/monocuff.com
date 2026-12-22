@@ -223,7 +223,7 @@ async function lockFor(tx: Tx, actor: Actor, targetId: string): Promise<Locked> 
   const me = rows.find((r) => r.id === actor.id)
   if (!me || !me.active || me.role !== 'owner') throw new Refusal(refused(refusalFor('staff.manage')))
   const target = rows.find((r) => r.id === targetId)
-  if (!target) throw new Refusal(refused('We could not find that staff member.'))
+  if (!target) throw new Refusal(refused('This staff member could not be found. Please reload the page.'))
   return { target, activeOwners: rows.filter((r) => r.role === 'owner' && r.active).map((r) => r.id) }
 }
 
@@ -279,7 +279,7 @@ export async function addStaff(actor: Actor, raw: unknown): Promise<AdminResult<
 function emailTaken(existing: { name: string; active: boolean }): AdminResult {
   const message = existing.active
     ? `This email address already belongs to ${existing.name}.`
-    : `This email address belongs to ${existing.name}, who is deactivated. Reactivate them instead.`
+    : `This email address belongs to ${existing.name}, who is deactivated. Reactivate the account instead.`
   return { ok: false, message: 'Please check the details.', fieldErrors: { email: message } }
 }
 

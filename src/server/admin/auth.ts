@@ -17,7 +17,7 @@ import { endStaffSessions, getStaff, staffCookieToken, startStaffSession, writeS
  */
 
 /** The one message for an unknown address, a wrong password and a deactivated account, so none can be told apart. */
-export const STAFF_SIGN_IN_FAILED = 'The email or password is not right.'
+export const STAFF_SIGN_IN_FAILED = 'Incorrect email address or password.'
 
 /**
  * Wrong passwords: five for one email address in fifteen minutes lock that address out until the
@@ -77,7 +77,7 @@ export async function signInStaff(rawEmail: unknown, rawPassword: unknown, optio
   const attemptAt = new Date()
   const allowed = await takeRate(rules, attemptAt)
   if (!allowed.ok) {
-    return { ok: false, message: `Too many attempts to sign in. Please try again in ${waitPhrase(allowed.retryInSeconds)}.` }
+    return { ok: false, message: `Too many sign-in attempts. Please try again in ${waitPhrase(allowed.retryInSeconds)}.` }
   }
 
   const [member] = await db.select().from(staff).where(eq(staff.email, email)).limit(1)
@@ -102,7 +102,7 @@ export async function signInStaff(rawEmail: unknown, rawPassword: unknown, optio
 /* ───────────────────────── Choosing a new password ───────────────────────── */
 
 const changeSchema = z.object({
-  current: z.string().min(1, 'Enter your current password.').max(256, 'Your current password is not right.'),
+  current: z.string().min(1, 'Enter your current password.').max(256, 'Incorrect current password.'),
   next: staffPasswordSchema,
 })
 
@@ -137,7 +137,7 @@ export async function changeOwnPassword(rawCurrent: unknown, rawNext: unknown): 
 
   const [member] = await db.select({ passwordHash: staff.passwordHash }).from(staff).where(eq(staff.id, viewer.id)).limit(1)
   if (!member || !(await verifyPassword(current, member.passwordHash))) {
-    return { ok: false, message: 'Please check the passwords.', fieldErrors: { current: 'Your current password is not right.' } }
+    return { ok: false, message: 'Please check the passwords.', fieldErrors: { current: 'Incorrect current password.' } }
   }
   await releaseRate(rules, attemptAt)
   const hash = await hashPassword(next)

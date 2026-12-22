@@ -173,7 +173,7 @@ describe('the announcement (the worked example)', () => {
     )
     expect(result.ok).toBe(false)
     if (result.ok) return
-    expect(result.fieldErrors?.shortText).toBe('Keep the short line for phones to 60 characters.')
+    expect(result.fieldErrors?.shortText).toBe('Keep the short text for phones to 60 characters.')
     const facts = await as('owner', () => saveAnnouncementAction(null, announcementForm(at, { text: 'Returns within {{returnDay}} days of delivery, always.', 'link.href': '/help/retruns' })))
     expect(facts.ok).toBe(false)
     if (facts.ok) return
@@ -226,7 +226,7 @@ describe('settings and permissions', () => {
     const at = await versionOf('settings.store')
     const result = await saveDocument(await actor('owner'), 'settings.store', { ...startingSettings.store, season: '{{season}}' }, at, { publish: true })
     expect(result.ok).toBe(false)
-    if (!result.ok) expect(result.fieldErrors?.season).toMatch(/Facts cannot be used here/)
+    if (!result.ok) expect(result.fieldErrors?.season).toMatch(/Facts cannot be used in this field/)
   })
 
   it('falls back to the starting value for a stored group that fails its checks, and logs it', async () => {
@@ -276,7 +276,7 @@ describe('documents with drafts', () => {
 
     const back = await saveDocument(owner, 'home.women', home, at + 4, { publish: true })
     expect(back.ok).toBe(true)
-    expect(await discardDocumentDraft(owner, 'home.women', at + 5)).toMatchObject({ ok: false, message: 'There is no draft to discard.' })
+    expect(await discardDocumentDraft(owner, 'home.women', at + 5)).toMatchObject({ ok: false, message: 'There are no unpublished changes to discard.' })
   })
 
   it('refuses a photograph the shop cannot show and an address that would leave the site, beside their fields', async () => {
@@ -296,7 +296,7 @@ describe('documents with drafts', () => {
     expect(result.ok).toBe(false)
     if (result.ok) return
     expect(result.fieldErrors?.['hero.src']).toBe('Choose a photograph from the library.')
-    expect(result.fieldErrors?.['primary.href']).toMatch(/address on this site/)
+    expect(result.fieldErrors?.['primary.href']).toMatch(/address in the shop/)
     expect(await versionOf('home.women')).toBe(before)
     expect(tagsExpired()).toEqual([])
     // An uploaded photograph in the library's storage is accepted (with its size).
@@ -310,7 +310,7 @@ describe('documents with drafts', () => {
     const result = await saveDocument(await actor('owner'), 'home.women', { ...home, heroTitle: 'Express from {{expressFee}}', headline: { ...home.headline, chalk: 'nowhere' } }, await versionOf('home.women'), { publish: false })
     expect(result.ok).toBe(false)
     if (result.ok) return
-    expect(result.fieldErrors?.['headline.chalk']).toMatch(/word of the headline/)
+    expect(result.fieldErrors?.['headline.chalk']).toMatch(/must match a word in the headline/)
   })
 })
 
@@ -333,7 +333,7 @@ describe('written pages and the proxy’s lists', () => {
 
     const duplicate = await createPage(manager, { section: 'help', slug: 'size-exchanges', document })
     expect(duplicate.ok).toBe(false)
-    if (!duplicate.ok) expect(duplicate.fieldErrors?.slug).toMatch(/already a page at \/help\/size-exchanges/)
+    if (!duplicate.ok) expect(duplicate.fieldErrors?.slug).toMatch(/\/help\/size-exchanges is already in use/)
 
     const unpublished = await unpublishPage(manager, created.id, created.version + 1)
     expect(unpublished.ok).toBe(true)
@@ -348,7 +348,7 @@ describe('written pages and the proxy’s lists', () => {
     expect(refused.ok).toBe(false)
     expect(refused.message).toMatch(/cannot be removed while .*Menus and footer/)
     const fixed = (await db.select().from(contentPages).where(eq(contentPages.href, '/about')))[0]!
-    expect((await removePage(manager, fixed.id, fixed.version)).message).toMatch(/fixed pages/)
+    expect((await removePage(manager, fixed.id, fixed.version)).message).toMatch(/standard page/)
     expect((await createPage(await actor('assistant'), { section: 'help', slug: 'nope', document })).ok).toBe(false)
   })
 })
@@ -399,7 +399,7 @@ describe('journal stories', () => {
     expect(offered.ok).toBe(true)
     const refused = await removeStory(manager, created.id, 2)
     expect(refused.ok).toBe(false)
-    expect(refused.message).toMatch(/cannot be removed while .*journal story.* offer/)
+    expect(refused.message).toMatch(/cannot be removed while .*journal story.* feature/)
     expect((await unpublishStory(manager, created.id, 2)).ok).toBe(false)
 
     // Read next set back (restored from the history): now it can go.

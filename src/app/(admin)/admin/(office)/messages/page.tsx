@@ -28,7 +28,7 @@ const PATH = '/admin/messages'
 export default function MessagesPage({ searchParams }: { searchParams: Promise<SearchParamsRecord> }) {
   return (
     <>
-      <PageHeader title="Messages" description="Every message written to customers, newest first, with what it said." />
+      <PageHeader title="Messages" description="Messages to customers, newest first." />
       <Suspense fallback={<Skeleton lines={10} />}>
         <MessagesList searchParams={searchParams} />
       </Suspense>
@@ -73,15 +73,15 @@ async function MessagesList({ searchParams }: { searchParams: Promise<SearchPara
   return (
     <>
       {waiting ? (
-        <Notice tone="info" title="Not sent yet.">
-          No SMS, WhatsApp or email provider is connected, so messages are kept here. Each is sent once a provider is set up.
+        <Notice tone="info" title="Messages are not being sent.">
+          No SMS, WhatsApp or email provider is connected. Messages are saved here and sent once a provider is set up.
         </Notice>
       ) : null}
       <FiltersBar action={PATH} label="Filter messages" active={active} className={styles.filters}>
-        <FilterSearch name="q" label="Search" hint="Mobile number, email address, order or return number, or words in the message" defaultValue={q} />
+        <FilterSearch name="q" label="Search" hint="Mobile number, email address, order or return number, or message text" defaultValue={q} />
         <FilterSelect name="channel" label="Channel" options={MESSAGE_CHANNELS.map((c) => ({ value: c, label: CHANNEL_LABELS[c] }))} defaultValue={channel} />
         <FilterSelect name="template" label="Message" options={known.map((t) => ({ value: t, label: templateLabel(t) }))} defaultValue={template} />
-        <FilterSelect name="state" label="Status" options={[{ value: 'waiting', label: 'Not sent yet' }, { value: 'sent', label: 'Sent' }]} defaultValue={state} />
+        <FilterSelect name="state" label="Status" options={[{ value: 'waiting', label: 'Not sent' }, { value: 'sent', label: 'Sent' }]} defaultValue={state} />
       </FiltersBar>
       <DataTable<MessageRow>
         caption={active ? 'Messages matching the filters' : 'Messages'}
@@ -102,7 +102,7 @@ async function MessagesList({ searchParams }: { searchParams: Promise<SearchPara
           },
           { key: 'channel', header: 'Channel', cell: (m) => <Chip tone="neutral">{CHANNEL_LABELS[m.channel]}</Chip> },
           { key: 'to', header: 'To', cell: (m) => <Recipient value={m.recipient} /> },
-          { key: 'written', header: 'Written', cell: (m) => formatStamp(m.createdAt, now) },
+          { key: 'written', header: 'Created', cell: (m) => formatStamp(m.createdAt, now) },
           { key: 'status', header: 'Status', cell: (m) => <StatusChip kind="message" status={m.sentAt ? 'sent' : 'waiting'} /> },
         ]}
         empty={

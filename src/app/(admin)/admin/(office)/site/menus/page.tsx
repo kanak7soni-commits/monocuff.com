@@ -40,11 +40,11 @@ async function Editor() {
     <MenusEditor
       value={document.value}
       version={document.info.version}
-      state={canEdit ? 'What you see here is on the shop. Saving puts your changes there at once.' : 'What you see here is on the shop.'}
+      state={canEdit ? 'Changes appear in the shop as soon as you save.' : 'These are the current menus and footer.'}
       facts={context.facts}
       paths={context.paths}
       history={historyRows(history, document.info.version)}
-      readOnly={canEdit ? null : 'You can see the menus and footer but not change them. Managers and owners can.'}
+      readOnly={canEdit ? null : 'You can view the menus and footer. Only managers and owners can edit them.'}
       notOffered={notOffered}
     />
   )

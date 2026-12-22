@@ -141,8 +141,8 @@ export function AddLink({ target }: { target: string }) {
     const label = link.label.trim()
     const href = link.href.trim()
     const problems = {
-      label: label ? (/[[\]]/.test(label) ? 'Leave out square brackets.' : undefined) : 'Write the words that become the link.',
-      href: href ? (addressProblem(href, paths) ?? undefined) : 'Write the address, or choose a page from the list.',
+      label: label ? (/[[\]]/.test(label) ? 'Square brackets cannot be used in link text.' : undefined) : 'Enter the link text.',
+      href: href ? (addressProblem(href, paths) ?? undefined) : 'Enter an address, or choose a page from the list.',
     }
     if (problems.label || problems.href) {
       setErrors(problems)
@@ -174,11 +174,11 @@ export function AddLink({ target }: { target: string }) {
         Add link
       </Button>
       {open ? (
-        <div id={`${id}-panel`} ref={panelRef} className={styles.panel} role="group" aria-label="Add a link" onKeyDown={onKeyDown}>
-          <LinkField legend="The link" value={link} onChange={setLink} paths={paths} facts={facts} errors={errors} labelMax={80} labelHint="The words that open the link, for example our size guide." />
+        <div id={`${id}-panel`} ref={panelRef} className={styles.panel} role="group" aria-label="Add link" onKeyDown={onKeyDown}>
+          <LinkField legend="Link" value={link} onChange={setLink} paths={paths} facts={facts} errors={errors} labelMax={80} labelHint="For example our size guide." />
           <div className={styles.panelActions}>
             <Button type="button" variant="secondary" onClick={add}>
-              Add the link
+              Insert link
             </Button>
             <Button type="button" variant="text" onClick={close}>
               Cancel
@@ -190,10 +190,10 @@ export function AddLink({ target }: { target: string }) {
   )
 }
 
-/* ───────────────────────── When the shop sells one side ───────────────────────── */
+/* ───────────────────────── Visibility and replacement text ───────────────────────── */
 
 export interface WordingOption {
-  /** "the paragraph", "the title": completes "Wording for one side of …" in the hint. */
+  /** "the paragraph", "the title": completes "Shown instead of …" in the hint. */
   label: string
   value: OneSideWording | undefined
   onChange: (next: OneSideWording | undefined) => void
@@ -223,14 +223,14 @@ export interface SideOptionsProps {
 /** What the disclosure's button says beside its name: when it shows, and whether one-side words are written. */
 function sideSummary(when: ShopState[] | undefined, wordings: readonly WordingOption[], conditional: boolean): string {
   const written = wordings.some((w) => w.value?.women || w.value?.men)
-  if (!conditional) return written ? 'Own words while the shop sells one side.' : 'The same words whatever the shop sells.'
-  const line = when && when.length === 0 ? 'Never shown: tick at least one.' : (shownWhenLine(when) ?? 'Always shown')
-  return written ? `${line}. Own words for one side.` : `${line}.`
+  if (!conditional) return written ? 'Replacement text added.' : 'Uses the main text.'
+  const line = when && when.length === 0 ? 'Never shown. Choose at least one option.' : (shownWhenLine(when) ?? 'Always shown')
+  return written ? `${line}. Replacement text added.` : `${line}.`
 }
 
 /**
- * "When the shop sells one side" (spec/SIDES.md §12.1–12.2): a disclosure with the three states
- * this shows in (all ticked by default: it always shows) and, for words, "Wording for one side",
+ * "Visibility" (spec/SIDES.md §12.1–12.2): a disclosure with the three states
+ * this shows in (all ticked by default: it always shows) and, for words, "Replacement text",
  * the words shown instead while the shop sells only women or only men (empty keeps the main words).
  */
 export function SideOptions({ id, when, onWhen, whenError, wordings = [], what }: SideOptionsProps) {
@@ -263,7 +263,7 @@ export function SideOptions({ id, when, onWhen, whenError, wordings = [], what }
     <div className={styles.sides}>
       <button type="button" className={styles.disclosure} aria-expanded={open} aria-controls={`${id}-sides`} onClick={() => setOpen(!open)}>
         <Icon name="chevron-down" size={16} className={open ? styles.chevronOpen : styles.chevron} />
-        <span className={styles.disclosureName}>{onWhen ? 'When the shop sells one side' : 'Wording for one side'}</span>
+        <span className={styles.disclosureName}>{onWhen ? 'Visibility' : 'Replacement text'}</span>
         <span className={styles.disclosureLine}>{sideSummary(when, wordings, Boolean(onWhen))}</span>
       </button>
       {open ? (
@@ -272,7 +272,7 @@ export function SideOptions({ id, when, onWhen, whenError, wordings = [], what }
             <fieldset className={styles.states} aria-describedby={none || whenError ? `${id}-when-error` : `${id}-when-hint`}>
               <legend className={styles.statesLegend}>Show {what} when the shop sells</legend>
               <p id={`${id}-when-hint`} className={styles.hint}>
-                The shop sells men only, so {what} shows while Men only is ticked.
+                The shop sells men’s clothing only, so {what} is shown while Men only is ticked.
               </p>
               {SHOP_STATES.map((state) => (
                 <Checkbox
@@ -287,7 +287,7 @@ export function SideOptions({ id, when, onWhen, whenError, wordings = [], what }
               {none || whenError ? (
                 <p id={`${id}-when-error`} className={styles.error} role="alert">
                   <Icon name="alert" size={16} />
-                  <span>{whenError ?? 'Tick at least one: Women and men, Women only or Men only.'}</span>
+                  <span>{whenError ?? 'Choose at least one: Women and men, Women only or Men only.'}</span>
                 </p>
               ) : null}
             </fieldset>
@@ -295,17 +295,17 @@ export function SideOptions({ id, when, onWhen, whenError, wordings = [], what }
           {wordings.map((option, index) => (
             <fieldset key={option.path} className={styles.wording}>
               <legend className={onWhen || wordings.length > 1 ? styles.statesLegend : 'visually-hidden'}>
-                Wording for one side
+                Replacement text
                 {wordings.length > 1 ? `: ${option.label}` : ''}
               </legend>
-              <p className={styles.hint}>Words the shop shows in place of {option.label}. Leave empty to keep the main words.</p>
+              <p className={styles.hint}>Shown instead of {option.label} while the shop sells men’s clothing only. Leave empty to use the main text.</p>
               {/* The shop sells men only: the men's version is the one it shows (a women's one, if stored, never is). */}
               {(['men'] as const).map((side) => (
                 <WordsField
                   key={side}
                   id={`${id}-wording-${index}-${side}`}
                   name={`${option.path}.${side}`}
-                  label="Shown instead"
+                  label="Replacement text"
                   value={option.value?.[side] ?? ''}
                   onChange={(text) => setWording(option, side, text)}
                   error={option.errors?.[side]}

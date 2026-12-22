@@ -32,7 +32,7 @@ export async function loadSettingsScreen<G extends SettingsGroup>(group: G, path
   return {
     document: document as EditableDocument<`settings.${G}`>,
     history: historyRows(history, document.info.version),
-    state: canEdit ? 'What you see here is on the shop. Saving puts your changes there at once.' : 'What you see here is on the shop.',
+    state: canEdit ? 'Changes appear in the shop as soon as you save.' : 'These are the current settings.',
     readOnly: canEdit ? null : settingsReadOnlyLine(permission),
     stated,
   }

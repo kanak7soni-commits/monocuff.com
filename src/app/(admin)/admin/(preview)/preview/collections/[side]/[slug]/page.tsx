@@ -46,7 +46,7 @@ async function Preview({ params, searchParams }: { params: Params; searchParams:
   const name = collection.name
   return (
     <PreviewFrame
-      what={current ? name : `${name} with the draft of the collection words`}
+      what={current ? name : `the draft of ${name}`}
       current={current}
       hidden={category?.hidden}
       backHref={

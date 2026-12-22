@@ -59,14 +59,14 @@ async function restoreStarting(browser: Browser, path: string) {
   await db`delete from rate_limit_hits where bucket like 'staff-%'`
   await signIn(page, 'owner', path)
   // A long history shows its latest ten versions first.
-  await expect(page.getByRole('heading', { level: 2, name: /^Versions/ })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 2, name: /^Version history/ })).toBeVisible()
   const showAll = page.getByRole('button', { name: /^Show all \d+ versions$/ })
   if (await showAll.count()) await showAll.click()
   await page.getByRole('listitem').filter({ hasText: 'Starting content' }).getByRole('button', { name: 'Restore' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Restore version 1' }).click()
-  await expect(toast(page, /version 1 restored as the draft/)).toBeVisible()
+  await expect(toast(page, /version 1 restored as a draft/)).toBeVisible()
   await page.getByRole('button', { name: 'Publish', exact: true }).click()
-  await expect(toast(page, /saved and on the shop now\./)).toBeVisible()
+  await expect(toast(page, /published\./)).toBeVisible()
   await context.close()
 }
 
@@ -76,14 +76,14 @@ async function removeStory(browser: Browser, id: number, published: boolean) {
   const page = await context.newPage()
   await db`delete from rate_limit_hits where bucket like 'staff-%'`
   await signIn(page, 'manager', `/admin/site/journal/${id}`)
-  const takeOff = page.getByRole('region', { name: 'Take the story off the journal' })
+  const takeOff = page.getByRole('region', { name: /remove this story$/i })
   if (published) {
-    await takeOff.getByRole('button', { name: 'Take off the journal' }).click()
-    await page.getByRole('dialog', { name: /off the journal\?$/ }).getByRole('button', { name: 'Take it off the journal' }).click()
-    await expect(toast(page, 'The story is off the journal. Its words are kept as a draft.')).toBeVisible()
+    await takeOff.getByRole('button', { name: 'Unpublish' }).click()
+    await page.getByRole('dialog', { name: /^Unpublish / }).getByRole('button', { name: 'Unpublish story' }).click()
+    await expect(toast(page, 'Story unpublished. Its content is kept as a draft.')).toBeVisible()
   }
-  await takeOff.getByRole('button', { name: 'Remove the story' }).click()
-  await page.getByRole('dialog', { name: /^Remove / }).getByRole('button', { name: 'Remove the story' }).click()
+  await takeOff.getByRole('button', { name: 'Remove story' }).click()
+  await page.getByRole('dialog', { name: /^Remove / }).getByRole('button', { name: 'Remove story' }).click()
   await expect(page).toHaveURL(/\/admin\/site\/journal$/)
   await context.close()
 }
@@ -114,26 +114,26 @@ async function expectNoOverflow(page: Page) {
   expect(overflow).toBeLessThanOrEqual(0)
 }
 
-/** The word under the running stitch in a headline (the stitch is drawn beside the word). */
+/** The underlined word in a headline (src/ui/ChalkUnderline). */
 function chalkWord(heading: Locator) {
-  return heading.locator('span:has(svg)')
+  return heading.locator('[data-underlined]')
 }
 
 test('the home page’s headline and chalk word: a draft, previewed, the shop unchanged, then published', async ({ page, browser }) => {
   await keepOfficeOffShop(page)
   try {
     await signIn(page, 'manager', '/admin/site/home')
-    await expect(page.getByRole('heading', { level: 1, name: 'Home pages' })).toBeVisible()
-    await page.getByRole('link', { name: 'Home page', exact: true }).click()
-    await expect(page).toHaveURL(/\/admin\/site\/home\/men$/)
     await expect(page.getByRole('heading', { level: 1, name: 'Home page' })).toBeVisible()
-    await expect(page.getByRole('link', { name: /View on the shop/ })).toHaveAttribute('href', '/')
+    await page.getByRole('link', { name: 'Main content', exact: true }).click()
+    await expect(page).toHaveURL(/\/admin\/site\/home\/men$/)
+    await expect(page.getByRole('heading', { level: 1, name: 'Main content' })).toBeVisible()
+    await expect(page.getByRole('link', { name: /View in shop/ })).toHaveAttribute('href', '/')
 
     // The chalk word is chosen from the headline's words; a word no longer there is pointed out.
-    const chalk = page.getByRole('group', { name: 'The word with the running stitch' })
-    await expect(chalk.getByRole('radio', { name: 'only', exact: true })).toBeChecked()
+    const chalk = page.getByRole('group', { name: 'Underlined word' })
+    await expect(chalk.getByRole('radio', { name: 'every', exact: true })).toBeChecked()
     await page.getByRole('textbox', { name: 'Headline', exact: true }).fill('Cotton for the heat and for work')
-    await expect(chalk.getByText('“only” is no longer in the headline. Choose the word to mark again.')).toBeVisible()
+    await expect(chalk.getByText('“every” is no longer in the headline. Choose another word to underline.')).toBeVisible()
     // Each word is a radio button drawn as the word itself: press the word.
     await chalk.locator('label').filter({ hasText: /^heat$/ }).click()
     await expect(chalk.getByRole('radio', { name: 'heat', exact: true })).toBeChecked()
@@ -141,21 +141,21 @@ test('the home page’s headline and chalk word: a draft, previewed, the shop un
     await expectNoOverflow(page)
 
     await page.getByRole('button', { name: 'Save draft' }).click()
-    await expect(toast(page, 'Home page: draft saved. It is not on the shop until you publish it.')).toBeVisible()
+    await expect(toast(page, 'Home page draft saved. Publish it to update the shop.')).toBeVisible()
 
     // The shop is as it was.
     const shop = await browser.newPage({ viewport: page.viewportSize() ?? undefined })
     await shop.goto('/')
     const shopTitle = shop.getByRole('heading', { level: 1 })
-    await expect(shopTitle).toHaveText('We only make shirts.')
-    await expect(chalkWord(shopTitle)).toHaveText('only')
+    await expect(shopTitle).toHaveText('Shirts for every occasion')
+    await expect(chalkWord(shopTitle)).toHaveText('every')
 
     // The preview: the real home page with the draft, for staff only.
     await expect(page.getByRole('link', { name: /Preview/ })).toHaveAttribute('href', '/admin/preview/home/men')
     const preview = await page.context().newPage()
     await preview.setViewportSize(page.viewportSize() ?? { width: 1440, height: 900 })
     await preview.goto('/admin/preview/home/men')
-    await expect(preview.getByRole('region', { name: 'Preview' }).getByText('This is the draft of the home page, as customers will see it once it is published.', { exact: false })).toBeVisible()
+    await expect(preview.getByRole('region', { name: 'Preview' }).getByText('You are viewing the draft of the home page. Customers cannot see it until it is published.', { exact: false })).toBeVisible()
     const previewTitle = preview.getByRole('heading', { level: 1 })
     await expect(previewTitle).toHaveText('Cotton for the heat and for work')
     await expect(chalkWord(previewTitle)).toHaveText('heat')
@@ -164,7 +164,7 @@ test('the home page’s headline and chalk word: a draft, previewed, the shop un
 
     // Published: on / at once.
     await page.getByRole('button', { name: 'Publish', exact: true }).click()
-    await expect(toast(page, 'Home page: saved and on the shop now.')).toBeVisible()
+    await expect(toast(page, 'Home page published.')).toBeVisible()
     await shop.goto('/')
     await expect(shopTitle).toHaveText('Cotton for the heat and for work')
     await expect(chalkWord(shopTitle)).toHaveText('heat')
@@ -175,7 +175,7 @@ test('the home page’s headline and chalk word: a draft, previewed, the shop un
   }
   const check = await browser.newPage()
   await check.goto('/')
-  await expect(check.getByRole('heading', { level: 1 })).toHaveText('We only make shirts.')
+  await expect(check.getByRole('heading', { level: 1 })).toHaveText('Shirts for every occasion')
   await check.close()
 })
 
@@ -199,7 +199,7 @@ test('a journal story published in the office leads the home page’s journal ba
 
     await signIn(page, 'manager', `/admin/site/journal/${row!.id}`)
     await page.getByRole('button', { name: 'Publish', exact: true }).click()
-    await expect(toast(page, 'The story is saved and on the journal now.')).toBeVisible()
+    await expect(toast(page, 'Story published.')).toBeVisible()
     published = true
 
     // The newest story leads; the three newest of the rest follow.
@@ -212,7 +212,7 @@ test('a journal story published in the office leads the home page’s journal ba
 
     // The home page's editor offers it to the band, and says what the band shows now.
     await page.goto('/admin/site/home/men')
-    await expect(page.getByText(`On the shop now: “${title}” leads, then`)).toBeVisible()
+    await expect(page.getByText(`Shown now: “${title}”, then`)).toBeVisible()
   } finally {
     await removeStory(browser, row!.id, published)
   }
@@ -233,14 +233,14 @@ test('a collection’s introduction and shop-the-look row: changed, previewed an
     await expect(page.getByRole('heading', { level: 1, name: 'Collections' })).toBeVisible()
     await page.getByRole('link', { name: 'Denim shirts' }).first().click()
     await expect(page).toHaveURL(/\/admin\/site\/collections\/men\/denim-shirts$/)
-    await expect(page.getByRole('link', { name: /View on the shop/ })).toHaveAttribute('href', '/men/denim-shirts')
+    await expect(page.getByRole('link', { name: /View in shop/ })).toHaveAttribute('href', '/men/denim-shirts')
 
-    await page.getByRole('textbox', { name: /^Words beside the heading/ }).fill(intro)
+    await page.getByRole('textbox', { name: /^Introduction/ }).fill(intro)
     await page.getByRole('textbox', { name: 'Title', exact: true }).fill('Denim for the weekend')
     await page.getByRole('textbox', { name: 'Caption', exact: true }).fill('The Denim Shirt in indigo, beside the Chambray Shirt.')
     await expectNoOverflow(page)
     await page.getByRole('button', { name: 'Save draft' }).click()
-    await expect(toast(page, 'Collections: draft saved. It is not on the shop until you publish it.')).toBeVisible()
+    await expect(toast(page, 'Collections draft saved. Publish it to update the shop.')).toBeVisible()
 
     const shop = await browser.newPage({ viewport: page.viewportSize() ?? undefined })
     await shop.goto('/men/denim-shirts')
@@ -255,7 +255,7 @@ test('a collection’s introduction and shop-the-look row: changed, previewed an
     await preview.close()
 
     await page.getByRole('button', { name: 'Publish', exact: true }).click()
-    await expect(toast(page, 'Collections: saved and on the shop now.')).toBeVisible()
+    await expect(toast(page, 'Collections published.')).toBeVisible()
     await shop.goto('/men/denim-shirts')
     await introShows(shop)
     await expect(shop.getByRole('heading', { name: 'Denim for the weekend', exact: true }).first()).toBeVisible()
@@ -284,11 +284,11 @@ test('no gifting band: the home page shows none, and its editors offer no gifts 
   await expect(page.getByRole('group', { name: /gifts/i })).toHaveCount(0)
   await expect(page.getByText(/gifting|atelier band/i)).toHaveCount(0)
 
-  // The bands both pages share are the making band and Our services, and nothing else.
+  // The bands both pages share are Why choose us and services, and nothing else.
   await page.goto('/admin/site/home/bands')
-  await expect(page.getByRole('heading', { level: 1, name: 'Our services' })).toBeVisible()
-  await expect(page.getByRole('region', { name: 'The making band' })).toBeVisible()
-  await expect(page.getByRole('region', { name: 'Our services' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: 'Why choose us and services' })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Why choose us' })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Services' })).toBeVisible()
   await expect(page.getByRole('switch', { name: /gifting/i })).toHaveCount(0)
   await expect(page.getByRole('region', { name: /gifting|atelier/i })).toHaveCount(0)
 })
@@ -296,19 +296,19 @@ test('no gifting band: the home page shows none, and its editors offer no gifts 
 test('an assistant reads the home pages and collection words but cannot change them', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name === 'phone', 'Once is enough: the permission is checked on the server, whatever the width.')
   await signIn(page, 'assistant', '/admin/site/home/men')
-  await expect(page.getByText('You can see the home pages but not change them. Managers and owners can.')).toBeVisible()
+  await expect(page.getByText('You can view the home page. Only managers and owners can edit it.')).toBeVisible()
   await expect(page.getByRole('textbox', { name: 'Headline', exact: true })).toBeDisabled()
   await expect(page.getByRole('button', { name: 'Publish', exact: true })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Save draft' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Restore' })).toHaveCount(0)
 
   await page.goto('/admin/site/home/bands')
-  await expect(page.getByText('You can see the home pages but not change them. Managers and owners can.')).toBeVisible()
+  await expect(page.getByText('You can view the home page. Only managers and owners can edit it.')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Publish', exact: true })).toHaveCount(0)
 
   await page.goto('/admin/site/collections/men/denim-shirts')
-  await expect(page.getByText('You can see the collection words but not change them. Managers and owners can.')).toBeVisible()
-  await expect(page.getByRole('textbox', { name: /^Words beside the heading/ })).toBeDisabled()
+  await expect(page.getByText('You can view this collection. Only managers and owners can edit it.')).toBeVisible()
+  await expect(page.getByRole('textbox', { name: /^Introduction/ })).toBeDisabled()
   await expect(page.getByRole('button', { name: 'Publish', exact: true })).toHaveCount(0)
 })
 
@@ -320,7 +320,7 @@ test('the words of an empty collection: changed with the collections’ shared w
     // A category with nothing in it yet, off the menu.
     await signIn(page, 'manager', '/admin/categories/new')
     await page.getByRole('textbox', { name: 'Name' }).fill('Kurta shirts')
-    await page.getByRole('textbox', { name: 'Address' }).fill(slug)
+    await page.getByRole('textbox', { name: 'Web address' }).fill(slug)
     // The box is drawn over the field by its label, so the label is what a person presses.
     await page.getByText('Add to the menu', { exact: true }).click()
     await expect(page.getByRole('checkbox', { name: /Add to the menu/ })).not.toBeChecked()
@@ -334,9 +334,9 @@ test('the words of an empty collection: changed with the collections’ shared w
 
     await page.goto('/admin/site/collections/shared')
     await page.getByRole('textbox', { name: 'Heading', exact: true }).fill(heading)
-    await page.getByRole('group', { name: 'An empty category' }).getByRole('textbox', { name: 'Words after the name' }).fill('available. They arrive later this month.')
+    await page.getByRole('group', { name: 'Category message' }).getByRole('textbox', { name: 'Text after the category name' }).fill('available. They arrive later this month.')
     await page.getByRole('button', { name: 'Publish', exact: true }).click()
-    await expect(toast(page, /saved and on the shop now\./)).toBeVisible()
+    await expect(toast(page, /published\./)).toBeVisible()
 
     await shop.goto(`/men/${slug}`)
     await expect(shop.getByText(heading)).toBeVisible()

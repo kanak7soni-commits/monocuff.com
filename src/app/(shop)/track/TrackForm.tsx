@@ -4,6 +4,7 @@ import Image from 'next/image'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { trackOrderAction, type TrackedOrder } from '@/app/actions/track'
 import { EXAMPLE_ORDER_NUMBER, looksLikeOrderNumber, ORDER_PREFIX } from '@/lib/ids'
+import { DELIVERY_DELAYED } from '@/lib/order-status'
 import { mobileDigits } from '@/lib/sign-in'
 import { Button } from '@/ui/Button'
 import { Field } from '@/ui/Field'
@@ -15,7 +16,7 @@ import { TrackingTimeline } from '@/ui/TrackingTimeline'
 import styles from './track.module.css'
 
 const NUMBER_ERROR = `Enter the order number from your confirmation email, for example ${EXAMPLE_ORDER_NUMBER}.`
-const MOBILE_ERROR = 'Enter the 10-digit mobile number you gave at checkout, for example 98200 41873.'
+const MOBILE_ERROR = 'Enter the 10-digit mobile number used at checkout, for example 98200 41873.'
 
 function swatch(src: string) {
   return src.startsWith('/images/fabrics/') || src.endsWith('.svg')
@@ -69,7 +70,7 @@ export function TrackForm({ phone, phoneHref, whatsappHref }: { phone: string; p
         else if (result.fieldErrors?.mobile) mobileRef.current?.focus()
       }
     } catch {
-      setFormError('We could not look up your order just now. Please try again.')
+      setFormError('We could not look up your order. Please try again.')
     } finally {
       setPending(false)
     }
@@ -96,10 +97,12 @@ export function TrackForm({ phone, phoneHref, whatsappHref }: { phone: string; p
             ) : order.status === 'cancelled' || order.status === 'delivered' || order.status === 'pending_payment' ? null : (
               // The headline already gives the date, so this line says what comes next (as in the account).
               <p>
-                {order.statusName}. We send the tracking number as soon as {order.storeCarrier} collects your parcel.
+                {order.statusName}. We will send your tracking number as soon as {order.storeCarrier} collects your parcel.
               </p>
             )}
-            {order.headline === 'Running late' ? <p className={styles.muted}>We expected to deliver it on {order.estimated}.</p> : null}
+            {order.headline === DELIVERY_DELAYED ? (
+              <p className={styles.muted}>We are sorry for the delay. Your order was expected on {order.estimated}.</p>
+            ) : null}
             <p className={styles.muted}>Delivering to {order.deliverTo}</p>
           </div>
 
@@ -140,15 +143,15 @@ export function TrackForm({ phone, phoneHref, whatsappHref }: { phone: string; p
               <p className={styles.code}>
                 <Icon name="mobile" className={styles.codeIcon} />
                 <span>
-                  On the day of delivery we send a one-time code to the mobile number ending <span className="num">{order.mobileEnding}</span>.
-                  Share it with the courier to receive your parcel.
+                  On the day of delivery, we will send a one-time code to the mobile number ending{' '}
+                  <span className="num">{order.mobileEnding}</span>. Please share it with the courier to receive your parcel.
                 </span>
               </p>
             ) : null}
             {order.status === 'delivered' ? (
               <p className={styles.muted}>
-                Free returns within {order.returnDays} days of delivery, with doorstep pickup. To arrange one, sign in to your account or{' '}
-                <a href={whatsappHref}>chat with us</a>.
+                Free returns within {order.returnDays} days of delivery, with doorstep pickup. To arrange a return, sign in to your account or{' '}
+                <a href={whatsappHref}>chat with us on WhatsApp</a>.
               </p>
             ) : null}
 
@@ -175,7 +178,7 @@ export function TrackForm({ phone, phoneHref, whatsappHref }: { phone: string; p
   return (
     <form className={styles.form} onSubmit={submit} noValidate data-track-form aria-describedby="track-intro">
       <p id="track-intro" className={styles.intro}>
-        Enter the order number from your confirmation email and the mobile number you gave at checkout.
+        Enter the order number from your confirmation email and the mobile number used at checkout.
       </p>
       <Field id="track-number" label="Order number" error={errors.number} hint={`It begins with ${ORDER_PREFIX}, for example ${EXAMPLE_ORDER_NUMBER}`}>
         {(p) => (
@@ -196,7 +199,7 @@ export function TrackForm({ phone, phoneHref, whatsappHref }: { phone: string; p
           />
         )}
       </Field>
-      <Field id="track-mobile" label="Mobile number" error={errors.mobile} hint="The number you gave at checkout">
+      <Field id="track-mobile" label="Mobile number" error={errors.mobile} hint="The number used at checkout">
         {(p) => (
           <TextInput
             {...p}

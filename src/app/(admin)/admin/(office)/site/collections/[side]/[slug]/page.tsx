@@ -16,7 +16,7 @@ type Params = Promise<{ side: string; slug: string }>
 
 /**
  * /admin/site/collections/men/oxford-shirts: one collection's words (its introduction, its
- * shop-the-look row), read at request time inside Suspense.
+ * Shop the look section), read at request time inside Suspense.
  * Everyone in the office can read them; managers and owners change them.
  */
 export default function CollectionScreen({ params }: { params: Params }) {
@@ -50,7 +50,7 @@ async function Screen({ params }: { params: Params }) {
         products={data.products}
         shownProducts={data.shownProducts}
         history={historyRows(data.history, data.document.info.version)}
-        readOnly={canEdit ? null : 'You can see the collection words but not change them. Managers and owners can.'}
+        readOnly={canEdit ? null : 'You can view this collection. Only managers and owners can edit it.'}
         canUpload={canEdit}
       />
     </>

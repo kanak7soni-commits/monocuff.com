@@ -28,16 +28,16 @@ export function carriers(storeCarrier: string): string[] {
 
 /** Why an order is cancelled: the staff member's words, and what the customer is told. */
 export const CANCEL_REASONS = [
-  { value: 'customer', label: 'The customer asked' },
-  { value: 'unavailable', label: 'An item is not available' },
-  { value: 'undeliverable', label: 'We cannot deliver to the address' },
-  { value: 'payment', label: 'The payment could not be confirmed' },
-  { value: 'other', label: 'Another reason' },
+  { value: 'customer', label: 'Customer request' },
+  { value: 'unavailable', label: 'Item unavailable' },
+  { value: 'undeliverable', label: 'Address cannot be delivered to' },
+  { value: 'payment', label: 'Payment not confirmed' },
+  { value: 'other', label: 'Other reason' },
 ] as const
 export type CancelReason = (typeof CANCEL_REASONS)[number]['value']
 
 export function cancelReasonLabel(reason: string): string {
-  return CANCEL_REASONS.find((r) => r.value === reason)?.label ?? 'Another reason'
+  return CANCEL_REASONS.find((r) => r.value === reason)?.label ?? 'Other reason'
 }
 
 /** What a tracking update says: the parcel moving between hubs, or with the courier on the last stretch. */
@@ -49,19 +49,19 @@ export type TrackingKind = (typeof TRACKING_KINDS)[number]['value']
 
 /** Why a refund is given, as staff choose it on an order's page (Issue refund). */
 export const REFUND_REASONS = [
-  { value: 'goodwill', label: 'A gesture of goodwill' },
-  { value: 'late_express', label: 'Express delivery arrived late' },
-  { value: 'faulty', label: 'An item was faulty' },
-  { value: 'wrong_item', label: 'We sent the wrong item' },
-  { value: 'duplicate_payment', label: 'The payment was taken twice' },
-  { value: 'cancelled', label: 'The order was cancelled' },
-  { value: 'other', label: 'Another reason' },
+  { value: 'goodwill', label: 'Goodwill gesture' },
+  { value: 'late_express', label: 'Late express delivery' },
+  { value: 'faulty', label: 'Faulty item' },
+  { value: 'wrong_item', label: 'Wrong item sent' },
+  { value: 'duplicate_payment', label: 'Duplicate payment' },
+  { value: 'cancelled', label: 'Order cancelled' },
+  { value: 'other', label: 'Other reason' },
 ] as const
 export type RefundReason = (typeof REFUND_REASONS)[number]['value']
 
 /**
- * The reasons Issue refund offers on an order's page: "The order was cancelled" once it is, and
- * "Express delivery arrived late" only for an order sent by express, which is switched off to
+ * The reasons Issue refund offers on an order's page: "Order cancelled" once it is, and
+ * "Late express delivery" only for an order sent by express, which is switched off to
  * start with (STITCHFORD.md §5).
  */
 export function refundReasonsFor(order: { status: string; deliveryMethod: string }) {
@@ -70,19 +70,19 @@ export function refundReasonsFor(order: { status: string; deliveryMethod: string
 
 /** Reasons the office records for itself: a return refunded, and a payment taken after its order had closed. */
 const RECORDED_REASONS: Record<string, string> = {
-  returned: 'Items were returned',
-  refund_due: 'Paid after the order had closed',
+  returned: 'Items returned',
+  refund_due: 'Payment received after the order was closed',
 }
 
 export function refundReasonLabel(reason: string): string {
-  return REFUND_REASONS.find((r) => r.value === reason)?.label ?? RECORDED_REASONS[reason] ?? 'Another reason'
+  return REFUND_REASONS.find((r) => r.value === reason)?.label ?? RECORDED_REASONS[reason] ?? 'Other reason'
 }
 
 /** Why a return is cancelled before the courier collects it. */
 export const RETURN_CANCEL_REASONS = [
-  { value: 'customer', label: 'The customer asked' },
-  { value: 'outside_window', label: 'Requested after the return window' },
-  { value: 'other', label: 'Another reason' },
+  { value: 'customer', label: 'Customer request' },
+  { value: 'outside_window', label: 'Outside the return window' },
+  { value: 'other', label: 'Other reason' },
 ] as const
 export type ReturnCancelReason = (typeof RETURN_CANCEL_REASONS)[number]['value']
 
@@ -228,13 +228,13 @@ function auditedRoute(method: unknown, payee: unknown): string {
   const p = (payee ?? {}) as { upiId?: string; account?: string; ifsc?: string }
   if (method === 'upi') return p.upiId ? `to UPI ID ${p.upiId}` : 'to a UPI ID'
   if (method === 'bank') return p.account ? `to bank account ${p.account}${p.ifsc ? `, ${p.ifsc}` : ''}` : 'to a bank account'
-  return 'to the original payment'
+  return 'to the original payment method'
 }
 
 /**
  * A line of detail for an audit entry about an order or a return, in words: "Delhivery, AWB
- * 77312045881. Arrives Saturday 31 October.", "₹12,800 to UPI ID meera@okaxis. A gesture of
- * goodwill." Null when there is nothing to add to the entry's label.
+ * 77312045881. Arrives Saturday 31 October.", "₹12,800 to UPI ID meera@okaxis. Goodwill
+ * gesture." Null when there is nothing to add to the entry's label.
  */
 export function auditDetail(action: string, detail: Record<string, unknown>): string | null {
   const parts: (string | null)[] = []
@@ -253,8 +253,8 @@ export function auditDetail(action: string, detail: Record<string, unknown>): st
       break
     case 'order.cancelled':
       parts.push(`${cancelReasonLabel(String(detail.reason ?? 'other'))}.`)
-      if (typeof detail.restocked === 'number') parts.push(`${detail.restocked} ${detail.restocked === 1 ? 'item' : 'items'} back in stock.`)
-      if (money(detail.refund)) parts.push(`${money(detail.refund)} to refund.`)
+      if (typeof detail.restocked === 'number') parts.push(`${detail.restocked} ${detail.restocked === 1 ? 'item' : 'items'} returned to stock.`)
+      if (money(detail.refund)) parts.push(`Refund of ${money(detail.refund)} due.`)
       parts.push(text(detail.note))
       break
     case 'refund.issued':
@@ -262,18 +262,18 @@ export function auditDetail(action: string, detail: Record<string, unknown>): st
       parts.push(text(detail.note))
       break
     case 'refund.processed':
-      parts.push(`${money(detail.amount) ?? ''} paid back${text(detail.reference) ? `, reference ${detail.reference}` : ''}.`)
+      parts.push(`${money(detail.amount) ?? ''} refunded${text(detail.reference) ? `, reference ${detail.reference}` : ''}.`)
       break
     case 'return.picked_up': {
       const sizes = Array.isArray(detail.handedOver) ? (detail.handedOver as string[]) : []
-      if (sizes.length) parts.push(sizes.length === 1 ? `Size ${sizes[0]} handed over.` : `Sizes ${sizes.join(', ')} handed over.`)
+      if (sizes.length) parts.push(sizes.length === 1 ? `Size ${sizes[0]} delivered at pickup.` : `Sizes ${sizes.join(', ')} delivered at pickup.`)
       break
     }
     case 'return.received': {
       const lines = Array.isArray(detail.lines) ? (detail.lines as { name?: string; restocked?: boolean; note?: string | null }[]) : []
       for (const line of lines) {
         const note = line.note?.trim().replace(/[.\s]+$/, '')
-        parts.push(`${line.name ?? 'Item'}: ${line.restocked ? 'back in stock' : 'not restocked'}.${note ? ` ${note}.` : ''}`)
+        parts.push(`${line.name ?? 'Item'}: ${line.restocked ? 'returned to stock' : 'not returned to stock'}.${note ? ` ${note}.` : ''}`)
       }
       break
     }
@@ -281,7 +281,7 @@ export function auditDetail(action: string, detail: Record<string, unknown>): st
       parts.push(money(detail.amount) ? `${money(detail.amount)} refunded.` : null)
       break
     case 'return.cancelled':
-      parts.push(`${RETURN_CANCEL_REASONS.find((r) => r.value === detail.reason)?.label ?? 'Another reason'}.`)
+      parts.push(`${RETURN_CANCEL_REASONS.find((r) => r.value === detail.reason)?.label ?? 'Other reason'}.`)
       parts.push(text(detail.note))
       break
     default:
@@ -306,7 +306,7 @@ export function refundBackTo(payment: { method: string; cardLast4?: string | nul
     case 'cod':
       return 'a UPI ID or bank account in the customer’s name'
     default:
-      return 'the original payment'
+      return 'the original payment method'
   }
 }
 

@@ -33,7 +33,7 @@ export const STATE_LABELS: Record<ShopState, string> = {
 
 const PAIRED = /\bwomen and men\b|\bwomen[’']s and men[’']s\b|\bwomen or men\b|\bfor both\b/i
 
-export const PAIRED_NOTE = 'This reads oddly when one side is off. Use {{sidesPhrase}} or {{clothingPhrase}}, or set when it shows.'
+export const PAIRED_NOTE = 'This may be incorrect when only one department is shown. Use {{sidesPhrase}} or {{clothingPhrase}}, or choose when it shows.'
 
 /** The states both conditions allow (an item inside a section shows only where the section does). */
 function within(outer: readonly ShopState[] | undefined, inner: readonly ShopState[] | undefined): ShopState[] {
@@ -121,7 +121,7 @@ export function sideNotes(blocks: readonly Block[], prefix = 'blocks'): CopyIssu
     const previous = blocks[index - 1]
     if (block.type === 'image' && previous?.type === 'image' && block.shownWhen && previous.shownWhen) {
       const odd = SHOP_STATES.some((state) => Number(shownIn(previous.shownWhen, state)) + Number(shownIn(block.shownWhen, state)) !== 1)
-      if (odd) notes.push({ path: at, message: 'In one of the three states, both photographs or neither show.' })
+      if (odd) notes.push({ path: at, message: 'With these settings, both photographs or neither will sometimes show.' })
     }
 
     // A heading with nothing under it in a state it shows in.
@@ -134,7 +134,7 @@ export function sideNotes(blocks: readonly Block[], prefix = 'blocks'): CopyIssu
       }
       if (under.length) {
         const empty = states.filter((state) => under.every((b) => !shownIn(b.shownWhen, state) || (isHeading(b) && headingLevel(b) > level)))
-        if (empty.length) notes.push({ path: at, message: `Nothing under this heading shows ${empty.map((s) => STATE_PHRASE[s]).join(' or ')}. Set the heading to show only when its words do.` })
+        if (empty.length) notes.push({ path: at, message: `Nothing under this heading shows ${empty.map((s) => STATE_PHRASE[s]).join(' or ')}. Set the heading to show only when its content does.` })
       }
     }
   })
