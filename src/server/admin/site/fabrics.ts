@@ -115,6 +115,11 @@ export function fabricWaits({ hiddenWith }: Pick<OfficeFabric, 'hiddenWith'>, se
   return first.length ? `when you show ${first.join(', and ')}` : null
 }
 
+/** Where the products of a fabric hidden with their categories are: "T-shirts, which is hidden". */
+export function hiddenCategoriesOf({ hiddenWith }: Pick<OfficeFabric, 'hiddenWith'>): string {
+  return `${listed(hiddenWith, 'and')}, which ${hiddenWith.length === 1 ? 'is' : 'are'} hidden`
+}
+
 /** A fabric as its editor holds it. */
 export function fabricFormValue(fabric: OfficeFabric | null): FabricValue {
   if (!fabric) return { name: '', inSentence: null, origin: '', knitted: false, weight: null, description: '', usedFor: '', searchTitle: null, searchDescription: null, swatch: { src: '', width: null, height: null, alt: '' }, oneSide: {} }

@@ -5,7 +5,7 @@ import { Suspense } from 'react'
 import { countLabel } from '@/lib/admin-format'
 import { can } from '@/server/admin/permissions'
 import { requireStaff } from '@/server/admin/session'
-import { fabricFormValue, fabricWaits, getOfficeFabric } from '@/server/admin/site/fabrics'
+import { fabricFormValue, fabricWaits, getOfficeFabric, hiddenCategoriesOf } from '@/server/admin/site/fabrics'
 import { fabricsSectionShown } from '@/server/fabric-places'
 import { placesSentence, whereLinked } from '@/server/admin/site/usage'
 import { AdminSection } from '@/ui/admin/AdminSection'
@@ -70,7 +70,7 @@ async function Screen({ params }: { params: Promise<{ id: string }> }) {
                 Hidden, because the Fabrics section is hidden from the shop. To show it, open <Link href="/admin/site/fabrics">Site, Fabrics page</Link>.
               </>
             ) : fabric.hiddenWith.length ? (
-              `Hidden, because its products are in ${fabric.hiddenWith.join(' and ')}, which ${fabric.hiddenWith.length === 1 ? 'is' : 'are'} hidden from the shop.`
+              `Hidden, because its products are in ${hiddenCategoriesOf(fabric)} from the shop.`
             ) : (
               <>
                 Visible to customers at <Link href={`/fabrics/${fabric.slug}`}>/fabrics/{fabric.slug}</Link>.

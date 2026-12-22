@@ -245,7 +245,9 @@ test('the Fabrics section and one fabric, taken off the shop and shown again', a
   const shop = await visitor(browser, page)
   // Every product in Cotton jersey is a T-shirt: while T-shirts are hidden, so is the fabric, and the list says so.
   await openOffice(page, '/admin/fabrics')
-  await expect(page.getByRole('row').filter({ hasText: 'Cotton jersey' })).toContainText('Hidden')
+  const jersey = page.getByRole('row').filter({ hasText: 'Cotton jersey' })
+  await expect(jersey).toContainText('Hidden')
+  await expect(jersey).toContainText('Its products are in T-shirts, which is hidden.')
   await expect(page.getByRole('row').filter({ hasText: 'Chambray' })).toContainText('Visible')
   const [row] = await db<{ id: number }[]>`select id from fabrics where slug = 'chambray'`
   await openOffice(page, `/admin/fabrics/${row!.id}`)

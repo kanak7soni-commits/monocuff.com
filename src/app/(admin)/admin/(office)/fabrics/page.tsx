@@ -7,7 +7,7 @@ import { countLabel } from '@/lib/admin-format'
 import { editorialImage } from '@/lib/images'
 import { can } from '@/server/admin/permissions'
 import { requireStaff } from '@/server/admin/session'
-import { fabricWaits, listOfficeFabrics, type OfficeFabric } from '@/server/admin/site/fabrics'
+import { fabricWaits, hiddenCategoriesOf, listOfficeFabrics, type OfficeFabric } from '@/server/admin/site/fabrics'
 import { AdminSection } from '@/ui/admin/AdminSection'
 import { DataTable } from '@/ui/admin/DataTable'
 import { Chip } from '@/ui/admin/StatusChip'
@@ -98,7 +98,8 @@ async function FabricsList() {
               width: '14%',
               cell: (row) => {
                 const closed = hiddenWith(row)
-                return closed ? <span className={styles.muted}>{hiddenFabricLine(closed)}</span> : countLabel(row.onSale, 'product')
+                const reason = closed ? hiddenFabricLine(closed) : row.hiddenWith.length ? `Its products are in ${hiddenCategoriesOf(row)}.` : null
+                return reason ? <span className={styles.muted}>{reason}</span> : countLabel(row.onSale, 'product')
               },
             },
             ...(canEdit
