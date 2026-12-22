@@ -96,10 +96,11 @@ test('an order is confirmed by email, and staff can see that it was sent and sen
   await expect(office.getByText('Messages are not being sent.')).toHaveCount(0)
   const email = line(office, SHOPPER.email)
   await expect(email).toContainText('Sent')
-  // No service carries the SMS: it is kept, and cannot be sent from here.
+  // No service carries the SMS: it is kept, and cannot be sent from here, but its words can be copied.
   const sms = line(office, 'SMS')
   await expect(sms).toContainText('Not sent')
-  await expect(sms.getByRole('button')).toHaveCount(0)
+  await expect(sms.getByRole('button', { name: /^Send/ })).toHaveCount(0)
+  await expect(sms.getByRole('button', { name: 'Copy: Order confirmed' })).toBeVisible()
   await expectProfessionalCopy(office)
   await expectNoOverflow(office, 'Messages')
 
@@ -244,7 +245,7 @@ test('without a provider the office says that nothing is sent, and how to connec
   await openOffice(office, '/admin/messages')
   await expect(main(office).getByText('Messages are not being sent.')).toBeVisible()
   await expect(line(office, SHOPPER.email)).toContainText('Not sent')
-  await expect(line(office, SHOPPER.email).getByRole('button')).toHaveCount(0)
+  await expect(line(office, SHOPPER.email).getByRole('button', { name: /^Send/ })).toHaveCount(0)
   await main(office).getByRole('link', { name: 'How to connect email' }).click()
   await expect(office.getByRole('heading', { name: 'How to connect email' })).toBeVisible()
   await expect(main(office)).toContainText('add stitchford.com under Domains')

@@ -854,14 +854,24 @@ rules below are the ones a builder must keep; the screens' own words say the res
 - **The order of products** is one order for the whole shop: every category, All products and search
   follow it, and a new product starts first. New in opens with the newest and Sale with the largest
   reduction until the owner orders them by hand.
+- **Filters.** Any filter can be turned off, and each collection has an opening order. Price ranges are
+  two to four round bands worked out from the collection's prices, colours are grouped by the family
+  the owner gives them, and a filter with one choice is not shown.
 - **Sales with dates** may be set on several products at once, as a percentage (to the whole rupee) or
   one price, with a start and an end in Indian time. The "was" price is judged when the sale starts (§5).
 - **Size charts** can be added for other garments. The size guide shows an added chart only while a
-  product in the shop uses it, and a chart in use cannot be removed.
+  product in the shop uses it, and a chart in use cannot be removed. It opens in inches, for every size
+  system except one size.
 - **A category's page** says what it still needs before customers find it, and adds its menu and footer
   links. A category without items is left out of the menu, and Shop by category goes when nothing is
   listed.
-- **Fabrics** can be hidden one by one, or the whole Fabrics section at once, with every link to them.
+- **Fabrics** can be hidden one by one, or the whole Fabrics section at once, with every link to them. A
+  knitted fabric is "made in" a place, a woven one "woven in" it.
+- **Names and links.** Renaming a category or a collection renames the links that read its old name; "In
+  a sentence" holds how a proper name reads after other words. A link to anything not in the shop is
+  left out everywhere, and its words stay.
+- **A collection's page** has an introduction (two lines on phones, with Read more), a picture, which is
+  also the one for shared links, and Shop the look after its first, second or third row, or hidden.
 - **Prices and stock** can be downloaded, changed in a spreadsheet and uploaded; every change is shown
   before it is made.
 - **Ratings and reviews** can be hidden from the shop. They are kept, and appear again when shown.
