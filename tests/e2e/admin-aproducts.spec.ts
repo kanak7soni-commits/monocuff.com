@@ -173,53 +173,62 @@ test.describe('a new product', () => {
     const form = page.getByRole('form', { name: 'New product' })
     await form.getByRole('textbox', { name: 'Name', exact: true }).fill(name)
     await expect(form.getByLabel('Web address')).toHaveValue(slug)
-    await form.getByRole('textbox', { name: 'Fabric line' }).fill('in cotton dobby')
     await form.getByRole('combobox', { name: 'Category' }).selectOption({ label: 'Formal shirts' })
+    await form.getByRole('textbox', { name: 'Colour (optional)', exact: true }).fill('White')
     // A new shirt starts with the live size chart's sizes.
     await expect(form.getByRole('textbox', { name: 'Sizes', exact: true })).toHaveValue('S, M, L, XL, XXL, 3XL')
-    await form.getByRole('textbox', { name: 'Price', exact: true }).fill('949')
-    await form.getByRole('textbox', { name: 'Colour', exact: true }).fill('White')
+    await form.getByRole('textbox', { name: 'Price' }).fill('949')
     await form.getByRole('textbox', { name: 'Sizes', exact: true }).fill('S, M, L')
-    await form.getByRole('textbox', { name: 'Summary' }).fill('A formal shirt in a cotton dobby with a small woven dot, a spread collar and a curved hem.')
-    await form.getByRole('textbox', { name: 'Description', exact: true }).fill('A formal shirt in cotton dobby.\n\nIt has a spread collar and a curved hem.')
-    await form.getByRole('textbox', { name: 'Composition' }).fill('100% cotton')
     await form.getByRole('textbox', { name: 'Style code' }).fill(`FM-49${suffix === 'phone' ? 2 : 1}`)
-
-    // A shirt starts with the cotton shirt's HSN code; left blank, it is explained beside its field,
-    // and focus goes there.
-    const hsn = form.getByRole('textbox', { name: 'HSN code' })
-    await expect(hsn).toHaveValue('62052000')
-    await hsn.fill('')
-    await form.getByRole('button', { name: 'Save draft' }).click()
-    await expect(hsn).toBeFocused()
-    await expect(form.getByText('Enter a 4, 6 or 8-digit HSN code, for example 62052000.')).toBeVisible()
-    await expect(form.getByRole('textbox', { name: 'Summary' })).toHaveValue(/woven dot/)
-    await hsn.fill('62052000')
     await form.getByRole('button', { name: 'Save draft' }).click()
 
     await expect(page).toHaveURL(`/admin/products/${slug}`)
     await expect(page.getByRole('heading', { level: 1, name })).toBeVisible()
     await expect(page.getByRole('main').getByText('Draft', { exact: true }).first()).toBeVisible()
-    await expect(page.getByText('Add a main photograph.')).toBeVisible()
+    // What it still needs is listed, each a link to where it is added.
+    await expect(page.getByText('Before you publish this product, add:')).toBeVisible()
     await expect(page.getByRole('button', { name: 'Publish' })).toBeDisabled()
+    await expect(page.getByRole('main').getByRole('link', { name: 'Main photograph', exact: true })).toBeVisible()
+    await page.getByRole('main').getByRole('link', { name: 'Summary', exact: true }).click()
+    await expect(page).toHaveURL(new RegExp(`/admin/products/${slug}/details#product-summary$`))
+    const details = page.getByRole('form', { name: 'Product details' })
+    await expect(details.getByRole('textbox', { name: 'HSN code' })).toHaveValue('62052000')
+    await details.getByRole('textbox', { name: 'Fabric line' }).fill('in cotton dobby')
+    await details.getByRole('textbox', { name: 'Summary' }).fill('A formal shirt in a cotton dobby with a small woven dot, a spread collar and a curved hem.')
+    await details.getByRole('textbox', { name: 'Description', exact: true }).fill('A formal shirt in cotton dobby.\n\nIt has a spread collar and a curved hem.')
+    await details.getByRole('textbox', { name: 'Composition' }).fill('100% cotton')
+    // The measurements start from the size chart, for the sizes it has, and can be corrected.
+    await details.getByRole('button', { name: 'Fill from the size chart' }).click()
+    await expect(details.getByLabel('Measurement 1', { exact: true })).toHaveValue('Chest, laid flat')
+    await expect(details.getByLabel('Measurement 1 in size M, in centimetres')).toHaveValue(/^\d+(\.5)?$/)
+    await details.getByLabel('Measurement 1 in size M, in centimetres').fill('54')
+    await details.getByRole('button', { name: 'Save changes' }).click()
+    await expect(page).toHaveURL(`/admin/products/${slug}`)
 
     // A photograph: processed, stored and shown.
     const photo = await sharp({ create: { width: 1600, height: 2400, channels: 3, background: '#2b3248' } }).jpeg({ quality: 90 }).toBuffer()
-    const upload = page.getByRole('form', { name: 'Upload photograph' })
-    await upload.getByLabel('Photograph', { exact: true }).setInputFiles({ name: 'dobby-front.jpg', mimeType: 'image/jpeg', buffer: photo })
+    const upload = page.getByRole('form', { name: 'Upload photographs' })
+    await upload.getByLabel('Photographs', { exact: true }).setInputFiles({ name: 'dobby-front.jpg', mimeType: 'image/jpeg', buffer: photo })
     await expect(upload.getByText(/1,600 by 2,400 pixels/)).toBeVisible()
     await expect(upload.getByLabel('Used as')).toHaveValue('main')
     await upload.getByRole('button', { name: 'Upload photograph' }).click()
     await expect(upload.getByLabel('Description')).toBeFocused()
     await upload.getByLabel('Description').fill(`${name} in white, laid flat, seen from the front`)
     await upload.getByRole('button', { name: 'Upload photograph' }).click()
-    await expect(page.getByText('Main photograph added.').first()).toBeVisible()
+    await expect(page.getByText('Photograph uploaded.').first()).toBeVisible()
     const listed = page.getByRole('list', { name: `Photographs of ${name}` }).getByRole('img')
     await expect(listed).toHaveCount(1)
     await expect.poll(() => listed.evaluate((img) => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0)
     const [stored] = await db<{ src: string; width: number; height: number }[]>`
       select i.src, i.width, i.height from product_images i join products p on p.id = i.product_id where p.slug = ${slug}`
     expect(stored).toMatchObject({ width: 1600, height: 2400, src: expect.stringMatching(/^\/uploads\/products\//) })
+
+    // Staff see the draft as customers will, and cannot buy it; the shop does not open it.
+    await page.goto(`/admin/preview/products/${slug}`)
+    await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toContainText(name)
+    await expect(page.getByRole('main').getByRole('button', { name: 'Add to bag' }).first()).toBeDisabled()
+    expect((await page.goto(`/products/${slug}`))?.status()).toBe(404)
+    await page.goto(`/admin/products/${slug}`)
 
     // Stock for size M, then publish.
     await page.locator('summary', { hasText: `the stock of ${name}, size M` }).click()
@@ -264,7 +273,105 @@ test.describe('a new product', () => {
   })
 })
 
+test.describe('what the product page says', () => {
+  test('a badge, more details, the rule on returns and the products shown with it reach the shop, and leave it again', async ({ page }) => {
+    const slug = 'the-poplin-shirt'
+    const [seeded] = await db<{ label: string | null; details: Record<string, unknown> }[]>`select label, details from products where slug = ${slug}`
+    const restore = () => db`update products set label = ${seeded!.label}, details = ${db.json(seeded!.details as never)}, version = version + 1 where slug = ${slug}`
+    try {
+      await signIn(page, 'manager', `/admin/products/${slug}/details`)
+      const form = page.getByRole('form', { name: 'Product details' })
+      await form.getByLabel('Badge').fill('Limited edition')
+      await form.getByRole('button', { name: 'Add a detail' }).click()
+      await form.getByLabel('Name', { exact: true }).last().fill('Buttons')
+      await form.getByLabel('Detail', { exact: true }).last().fill('Corozo nut')
+      await form.getByText('Cannot be returned or exchanged').click()
+      const also = form.getByRole('group', { name: 'You may also like' })
+      for (const name of ['The Denim Shirt', 'The Linen Shirt']) {
+        await form.getByRole('button', { name: 'Add product' }).last().click()
+        const picker = page.getByRole('dialog', { name: 'Add product' })
+        await picker.getByRole('searchbox').or(picker.getByRole('textbox')).first().fill(name)
+        await picker.getByRole('button', { name: new RegExp(name) }).first().click()
+        await expect(picker).toBeHidden()
+      }
+      await also.getByRole('button', { name: /^Move The Linen Shirt.* up$/ }).click()
+      await axe(page)
+      await form.getByRole('button', { name: 'Save changes' }).click()
+      await expect(page).toHaveURL(`/admin/products/${slug}`)
+      await expect(page.getByRole('main')).toContainText('Badge, You may also like, more details and whether it can be returned')
+
+      await shopShows(page, `/products/${slug}`, 'This item cannot be returned or exchanged, unless it is faulty or not what you ordered.')
+      const details = page.getByRole('main').getByRole('button', { name: 'Product details' }).or(page.locator('summary', { hasText: 'Product details' })).first()
+      await details.click()
+      await expect(page.getByText('Corozo nut')).toBeVisible()
+      await expect(page.getByRole('region', { name: 'You may also like' }).getByRole('link', { name: /The (Linen|Denim) Shirt/ }).first()).toContainText('The Linen Shirt')
+      // Said again in the bag, before it is paid for.
+      await page.getByRole('main').getByRole('button', { name: 'M', exact: true }).click()
+      await page.getByRole('main').getByRole('button', { name: 'Add to bag' }).first().click()
+      await expect(page.getByRole('dialog').getByText('Not returnable unless faulty or not what you ordered.')).toBeVisible()
+      await shopShows(page, '/men/formal-shirts', 'Limited edition')
+
+      // Taken off in the office, the shop says what it said before.
+      await page.goto(`/admin/products/${slug}/details`)
+      await form.getByLabel('Badge').fill(seeded!.label ?? '')
+      await form.getByText('Cannot be returned or exchanged').click()
+      for (const name of ['Buttons', 'The Linen Shirt', 'The Denim Shirt']) await form.getByRole('button', { name: `Remove ${name}`, exact: true }).click()
+      await form.getByRole('button', { name: 'Save changes' }).click()
+      await expect(page).toHaveURL(`/admin/products/${slug}`)
+      await shopShows(page, `/products/${slug}`, 'Free returns within 15 days, with doorstep pickup.')
+      await expect(page.getByRole('main')).not.toContainText('cannot be returned')
+    } finally {
+      await restore()
+    }
+  })
+})
+
+test.describe('colours and sizes offered', () => {
+  test('a colour hidden in the office is nowhere on the product page, and comes back as it was', async ({ page }) => {
+    await signIn(page, 'manager', '/admin/products/the-denim-shirt')
+    const colours = page.getByRole('main').getByRole('list', { name: 'Colours', exact: true })
+    try {
+      await colours.getByRole('button', { name: 'Hide Light wash' }).click()
+      await expect(page.getByText('Light wash is now hidden from the shop.').first()).toBeVisible()
+      await shopShows(page, '/products/the-denim-shirt', 'Indigo')
+      await expect(page.getByRole('main').getByText('Light wash')).toHaveCount(0)
+      await page.goto('/admin/products/the-denim-shirt')
+      await colours.getByRole('button', { name: 'Show Light wash' }).click()
+      await expect(page.getByText('Light wash is now shown in the shop.').first()).toBeVisible()
+      await shopShows(page, '/products/the-denim-shirt', 'Light wash')
+    } finally {
+      await db`update product_colours set hidden = false where name = 'Light wash'`
+    }
+  })
+})
+
 test.describe('stock', () => {
+  test('a delivery in several sizes is received at once, listed, and counted back', async ({ page }) => {
+    const slug = 'the-chambray-shirt'
+    const sizes = await db<{ id: number; size: string; stock: number }[]>`
+      select v.id, v.size, v.stock from variants v join products p on p.id = v.product_id where p.slug = ${slug} and v.size in ('M', 'L') order by v.colour_id, v.sort limit 2`
+    await signIn(page, 'assistant', `/admin/products/${slug}/stock`)
+    const form = page.getByRole('form', { name: 'Update stock' })
+    try {
+      await expect(form.getByLabel('Reason')).toHaveValue('received')
+      const note = `Challan ${Date.now()}`
+      await form.getByLabel('Note').fill(note)
+      for (const size of sizes) await form.locator(`input[name="quantity.${size.id}"]`).fill('2')
+      await axe(page)
+      await form.getByRole('button', { name: 'Save 2 sizes' }).click()
+      await expect(page.getByText('Stock of The Chambray Shirt updated in 2 sizes.').first()).toBeVisible()
+      for (const size of sizes) expect((await db<{ stock: number }[]>`select stock from variants where id = ${size.id}`)[0]!.stock).toBe(size.stock + 2)
+      await page.goto('/admin/stock/movements?reason=received')
+      await expect(page.getByRole('table', { name: 'Stock changes' }).getByText(note)).toHaveCount(2)
+      await axe(page)
+    } finally {
+      for (const size of sizes) {
+        await db`update variants set stock = ${size.stock} where id = ${size.id}`
+        await db`delete from stock_movements where variant_id = ${size.id} and note like 'Challan %'`
+      }
+    }
+  })
+
   test('a sold-out size adjusted back into stock answers the customer waiting with Notify me', async ({ page, browser }, testInfo) => {
     const contact = `waiting.${testInfo.project.name}.${Date.now()}@example.in`
     // The Oxford Shirt in white, size 3XL: the seeded sold-out size.
@@ -334,7 +441,7 @@ test.describe('stock', () => {
     // Counted back to none, as seeded.
     const count = page.getByRole('form', { name: `Adjust the stock of ${label}` })
     await count.getByLabel('Reason').selectOption('count')
-    await count.getByLabel('Quantity counted').fill('0')
+    await count.getByLabel('Quantity on the shelf').fill('0')
     await count.getByRole('button', { name: /Save adjustment/ }).click()
     await expect(page.getByText(`Stock updated. ${label}, now has 0 in stock.`).first()).toBeVisible()
     const [after] = await db<{ stock: number }[]>`select stock from variants where id = ${size!.id}`
@@ -352,7 +459,7 @@ test.describe('what an assistant may do', () => {
     await expect(page.getByRole('button', { name: 'Save price' })).toHaveCount(0)
     await expect(page.getByRole('link', { name: 'Edit details' })).toHaveCount(0)
     await expect(page.getByRole('button', { name: /^(Publish|Archive|Move to draft)$/ })).toHaveCount(0)
-    await expect(page.getByRole('form', { name: 'Upload photograph' })).toHaveCount(0)
+    await expect(page.getByRole('form', { name: 'Upload photographs' })).toHaveCount(0)
     // Stock is theirs to adjust.
     await expect(page.locator('summary', { hasText: 'the stock of The Linen Shirt in White, size M' })).toBeVisible()
 

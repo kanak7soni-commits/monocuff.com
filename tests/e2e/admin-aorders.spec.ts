@@ -243,7 +243,7 @@ test.describe('orders in the office', () => {
 
     await main(arjun).getByRole('button', { name: 'Cancel order' }).click()
     const cancel = arjun.getByRole('dialog', { name: `Cancel order ${order.number}?` })
-    await expect(cancel).toContainText('1 item will be returned to stock')
+    await expect(cancel.getByRole('checkbox', { name: /^The Denim Shirt/ })).toBeChecked()
     await expect(cancel).toContainText('the card ending 1111')
     await cancel.getByLabel('Reason').selectOption('customer')
     await cancel.getByRole('button', { name: `Cancel order ${order.number}` }).click()
