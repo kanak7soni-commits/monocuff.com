@@ -309,7 +309,7 @@ const KINDS: Record<MessageKindKey, KindDefinition> = {
     label: 'Delivery corrected',
     group: 'Delivery',
     when: 'When an order was marked as delivered by mistake and you choose to notify the customer.',
-    details: ['orderNumber', 'trackingPage'],
+    details: ['orderNumber', 'nextStep', 'trackingPage'],
     keep: ['orderNumber'],
     always: CHOSEN,
   },

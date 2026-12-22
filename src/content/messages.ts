@@ -99,8 +99,8 @@ export const MESSAGE_WORDS = {
   ),
   'order-delivered': both('Your order {{orderNumber}} has been delivered', 'Your {{storeName}} order {{orderNumber}} was delivered on {{deliveredOn}}. {{howToReturn}} {{returnRequestSentence}}'),
   'delivery-corrected': both(
-    'Your order {{orderNumber}} is still on its way',
-    'We informed you that your {{storeName}} order {{orderNumber}} had been delivered. This was incorrect, and we apologise. Your order is still on its way. Track your order at {{trackingPage}}',
+    'A correction about your order {{orderNumber}}',
+    'We informed you that your {{storeName}} order {{orderNumber}} had been delivered. This was incorrect, and we apologise. {{nextStep}} Track your order at {{trackingPage}}',
   ),
 
   /* ───────────────────────── Returns and refunds ───────────────────────── */
@@ -134,7 +134,7 @@ export const MESSAGE_WORDS = {
   'exchange-completed': both('Your exchange {{returnNumber}} is complete', 'Your {{storeName}} exchange {{returnNumber}} is complete. We have collected your parcel {{andDelivered}}.'),
   'return-received': both(
     'We have received your return {{returnNumber}}',
-    'We have received your {{storeName}} return {{returnNumber}} and will check the items within {{checkTime}}. We will then refund {{refundAmount}} to {{refundTo}} and email you when the refund has been issued. {{newSizeSentence}}',
+    'We have received your {{storeName}} return {{returnNumber}} and will check the items within {{checkTime}}. We will then refund {{refundAmount}} to {{refundTo}} and notify you when the refund has been issued. {{newSizeSentence}}',
   ),
   'exchange-received': both(
     'We have received your {{returnKind}} {{returnNumber}}',

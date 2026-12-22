@@ -253,7 +253,8 @@ Plus the standing collections New in and Sale.
 
 Oxford cotton, Cotton poplin, Cotton-linen, Denim, Chambray: each with a page at
 `/fabrics/<slug>`, a swatch image and plain words (weight, feel, where it is woven, how it ages,
-care). Women's and luxury fabrics go.
+care). A fabric's page gives the number of products made in it and shows them twelve at a time with
+Load more, as a collection does. Women's and luxury fabrics go.
 
 ### 4.4 Sizes and the size chart
 
@@ -317,7 +318,10 @@ care). Women's and luxury fabrics go.
 
 **One switch per category.** Catalogue, Categories lists every category with **Show** or **Hide**
 beside it (managers and owners), and the same switch is on the category's own page. Before
-anything changes, a dialog says what will: the page, the menu links and the products by name.
+anything changes, a dialog says what will: the page, the menu links and the products by name. Showing
+a category names its menu links only when customers find one; otherwise the message says where to add
+one, or that its link is hidden. Several products moved out of a hidden category at once are treated as
+one is: customers waiting for a size in stock are notified.
 
 **Hidden means hidden.** A product is on sale while it is published, its side is open **and its
 category is shown**. Hiding a category takes off the shop, at once:
@@ -439,7 +443,8 @@ another category.
   and the server refuses an express order.
 - **GST invoices.** An order takes the next invoice number of the financial year when it is marked as
   packed (a sale handed over at a stall: when it is placed), and a replacement has none. Moved back or
-  changed before it is dispatched, it keeps the number and date, and the invoice follows the change. A
+  changed before it is dispatched, it keeps the number and date, and the invoice follows the change. Once
+  it has gone with a parcel it stays as the customer received it, even when the parcel comes back. A
   refund on an invoiced order issues a credit note, in a series of its own (CN), dated the day it is
   paid; from then on the order's items and state can no longer be changed. Invoices and credit notes
   keep the prefix, PAN, signatory and note of their day. For the owner's accountant to confirm (§11).
@@ -552,7 +557,8 @@ WELCOME10 (10% off a first order, up to ₹200).
   Resend account is connected (README, "Send emails"). From then on no page promises what does not
   come: checkout and the account offer no updates on WhatsApp, Notify me asks for an email address, the
   delivery code is in the email, and each confirmation names only the ways that reach the customer
-  (`src/server/senders/updates.ts`). A Notify me request left with a mobile number earlier waits for SMS
+  (`src/server/senders/updates.ts`, and `src/server/customer-reach.ts`, which also knows an order
+  without an email address). A Notify me request left with a mobile number earlier waits for SMS
   and is answered then. Before that the shop is being tried out, and speaks of them all.
 - A provider's limit of messages a second slows the sending down and never ends it; sign-in codes go
   first; an email that failed is tried again within minutes (`src/server/send-messages.ts`).
@@ -623,7 +629,7 @@ editorial photographs, sample reviews, sample offer and code, carrier.
 | Sale prices (5) | Done: every price a shirt is offered at is recorded with the change that made it (migration 0013; publishing, archiving and the seed included), the "was" price on every card, page, search result, the bag's wishlist and the structured data is worked out from the record, Sale holds only reductions the rule allows, the office says what a price will show before it is saved and lists the prices in the shop, and the terms and the Sale page say what "was" means (migration 0015 for a database loaded earlier, whose record starts at each shirt's current price) |
 | Discounts (6) | Done: codes and automatic offers (a percentage with an optional cap, an amount off, any N for a price, a percentage off N or more), the rules and their split across the lines in src/lib/discounts.ts, who may use a code in src/server/discounts.ts, one discount an order (the larger saving, the offer when both save the same) with the reason when a code is not used; shown in the bag, its drawer, checkout, the payment page, the order, the messages, the invoice (its own column) and, for offers, on the pages of the products they cover; GST, the free-delivery threshold and the COD and UPI limits follow the discounted value; a refund returns what was paid, to the paisa, however the items come back; Shop, Discounts in the office (managers and owners) with the worked example beside the form and every change in the audit log (migration 0016). The seed starts with the offer and the code of this section, both stand-ins; a shop already loaded starts with none |
 | Reviews (7) | Done: written from a delivered order in the account, one for each product and customer, and changed or removed there at any time (src/server/reviews.ts, src/lib/reviews.ts); read and published by managers and owners in Catalogue, Reviews, on the version they read, with the reason a customer is told when one is not published; the average, the fit, the newest five with more a button away and the structured data on the product page, the average on every card, all following a decision at once; reviews to check on the office overview; the guidelines on the terms page and what is kept in the privacy policy (migration 0017) |
-| What the owner controls (13) | Done: the home page, the shop's identity and menus, its rules and its products (13.1 to 13.4, migrations 0018 to 0024); orders, returns, invoices, customers, complaints and staff; the catalogue; pages, the journal, menus and photographs (13.5 to 13.9, migrations 0028 to 0033). To do: the words of messages |
+| What the owner controls (13) | Done: the home page, the shop's identity and menus, its rules and its products (13.1 to 13.4, migrations 0018 to 0024); orders, returns, invoices, customers, complaints and staff; the catalogue; pages, the journal, menus and photographs (13.5 to 13.9, migrations 0028 to 0033); the words of every message to a customer (13.10) |
 | Messages and signing in (4.7, 10) | Done: emails are sent through Resend once its key is set, with retries, and the office shows whether each message was sent (migration 0026); customers sign in with a one-time code by SMS or by email (migration 0027). SMS and WhatsApp wait for the owner's accounts |
 | Verification and docs | To do |
 
@@ -792,11 +798,24 @@ rules below are the ones a builder must keep; the screens' own words say the res
   note in place of an invoice, and counts neither in the sales figures nor among the customer's orders.
 - **Until the first dispatch** the details, a size or an item can be changed. When an item is cancelled,
   the others keep their share of the discount, the fees stay as charged, and the refund is what was paid
-  for the item. After it, an order is sent again whole or cancelled.
+  for the item. After it, an order is sent again whole or cancelled. Its name, address, contact details
+  and delivery date can still be corrected while it is with us, but its GST invoice has been sent: the
+  state, the billing name and the GSTIN stay, and the first address is kept as the billing address.
 - **Undelivered parcels.** A failed attempt, a parcel returning to us and one lost by the courier are
   recorded on the order. Meanwhile customers read "Delivery not completed", with no delivery code.
 - **Steps can be undone:** back to To pack, the latest tracking update, a wrong courier or AWB, and
-  Delivered, for one day and not after a refund, a return or the courier's payment.
+  Delivered, for one day and not after a refund recorded since the delivery, a return or the courier's
+  payment; the order's page says why. Removing an update puts back the delivery date it had moved. A
+  parcel that has turned back stays on its way back until the courier tries again, and no update is
+  removed while the order is on hold.
+- **Two people at one order.** A form opened before someone else changed the order saves nothing. It
+  says who changed it and when, and opens the latest version.
+- **When no message can reach a customer** (an order without an email address while only emails are
+  sent), every step in the office asks staff to tell them by phone, and at dispatch to give them the
+  tracking number and the delivery code. Otherwise it says that a message is queued.
+- **What the customer reads of the payment.** The order's page states what was really paid, whatever the
+  order comes to since, and each refund: that it will be made, or the day it was, and why for a cancelled
+  item or a return.
 - **Running late** counts from the day after the delivery date given to the customer (Indian time).
 - **Cash with the courier** lists cash and courier UPI collected by outside couriers and not yet paid
   to the shop. Money paid to the shop's own UPI and own deliveries are not in it.
@@ -855,10 +874,12 @@ rules below are the ones a builder must keep; the screens' own words say the res
 ### 13.8 The catalogue (Catalogue; Site, Collections, Fabrics page)
 
 - **Collections.** Beside the categories the shop has New in, Sale and All products (hidden to start
-  with), each of which can be renamed, shown or hidden, and collections of products chosen by hand.
+  with), each of which can be renamed, shown or hidden, and collections of products chosen by hand. All
+  products has no menu link to start with; showing it says so and where to add one.
 - **The order of products** is one order for the whole shop: every category, All products and search
   follow it, and a new product starts first. New in opens with the newest and Sale with the largest
-  reduction until the owner orders them by hand.
+  reduction until the owner orders them by hand. Products not shown now (unpublished, or in a hidden
+  category) keep their places when others are moved.
 - **Filters.** Any filter can be turned off, and each collection has a default sort order. Price ranges are
   two to four round bands worked out from the collection's prices, colours are grouped by the family
   the owner gives them, and a filter with one choice is not shown.
@@ -871,14 +892,18 @@ rules below are the ones a builder must keep; the screens' own words say the res
   links. A category without items is left out of the menu, and Shop by category goes when nothing is
   listed.
 - **Fabrics** can be hidden one by one, or the whole Fabrics section at once, with every link to them. A
-  knitted fabric is "made in" a place, a woven one "woven in" it.
+  knitted fabric is "made in" a place, a woven one "woven in" it. One kept off the shop by the hidden
+  section, or by the hidden categories of its products, reads Hidden in the office, and showing it says
+  when customers will see it.
 - **Names and links.** Renaming a category or a collection renames the links that read its old name; "In
   a sentence" holds how a proper name reads after other words. A link to anything not in the shop is
   left out everywhere, and its words stay.
 - **A collection's page** has an introduction (two lines on phones, with Read more), a picture, which is
   also the one for shared links, and Shop the look after its first, second or third row, or hidden.
 - **Prices and stock** can be downloaded, changed in a spreadsheet and uploaded; every change is shown
-  before it is made.
+  before it is made. The file also holds each figure as downloaded: a cell left alone changes nothing,
+  and one edited from a figure the shop no longer has is listed with both figures and not applied. A
+  comma counts only between thousands or lakhs.
 - **Ratings and reviews** can be hidden from the shop. They are kept, and appear again when shown.
 
 ### 13.9 Pages, the journal, menus and photographs (Site)
@@ -901,3 +926,26 @@ rules below are the ones a builder must keep; the screens' own words say the res
 - **Standard wording** holds the shop's standing lines: Page not found, the empty bag and wishlist, a
   search without results, the error page and signing in.
 - **Photographs** can be uploaded several at once, cropped, and replaced everywhere they are used.
+
+### 13.10 Messages (Shop, Messages; Messages, Wording)
+
+- **The words** of every email, SMS and WhatsApp message to customers are the owner's (managers and
+  owners edit, assistants read). `src/content/messages.ts` holds the starting words, and only what
+  differs from them is stored, so a later correction in the code reaches every text the owner has not
+  changed. Only the invoices and the office's own notices keep their words in code.
+- **Details.** The order's number, date or amount in a message is a "detail" (Insert a detail). A
+  sentence with a detail that does not apply is left out. A detail a message must keep, such as the order
+  number, the sign-in code or the refund amount, cannot be published away, and neither can one the
+  message does not have.
+- **Drafts.** All messages share one draft and one version history. A draft may be unfinished; it is
+  published, now or at a set time, only when every detail is right.
+- **The preview** is live: the email in its real look with example details, and the SMS with its length and
+  the number of SMS it is charged as.
+- **Six messages may be switched off:** Out for delivery, Order delivered, Return picked up, Exchange
+  completed, Return received and Exchange received. All others are always sent, each with the reason. A
+  message that is off is never queued, and no page or office line promises it (`sendsMessage`,
+  `src/server/senders/updates.ts`).
+- **The sender's name, the reply address, the closing words** and the line at the foot of emails are the
+  owner's. The address emails come from is set in the hosting (`EMAIL_FROM`).
+- In an email only the GST invoice is set apart in small type between hairlines; any other paragraph keeps
+  its line breaks as typed.

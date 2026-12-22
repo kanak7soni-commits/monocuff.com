@@ -198,9 +198,10 @@ const orderChanged: Case[] = [
   ['order items changed, cash on delivery', (m) => m.sendOrderItemsChanged({ ...ANANYA, change: 'The Oxford Shirt in Sky, size M, has been removed.', total: 799_00, refund: null, cashOnDelivery: true })],
   ['order items changed, nothing to pay back', (m) => m.sendOrderItemsChanged({ ...ANANYA, change: 'The Oxford Shirt in Sky, size M, has been removed.', total: 799_00, refund: null, cashOnDelivery: false })],
   ...(['customer', 'unavailable', 'undeliverable', 'payment', 'undelivered', 'lost', 'other'] satisfies CancelReason[]).flatMap((reason) =>
-    [REFUND, null].map((refund): Case => [`order cancelled, ${reason}, ${refund ? 'paid' : 'not paid'}`, (m) => m.sendOrderCancelled({ ...ANANYA, reason, refund })]),
+    [REFUND, null].map((refund): Case => [`order cancelled, ${reason}, ${refund ? 'paid' : 'not paid'}`, (m) => m.sendOrderCancelled({ ...ANANYA, reason, refund, refunded: 0 })]),
   ),
-  ['order cancelled, on WhatsApp, with a number of its own', (m) => m.sendOrderCancelled({ ...ANANYA, whatsapp: true, reason: 'unavailable', refund: REFUND }), WHATSAPP_APART],
+  ['order cancelled, already refunded', (m) => m.sendOrderCancelled({ ...ANANYA, reason: 'undelivered', refund: null, refunded: 1_598_00 })],
+  ['order cancelled, on WhatsApp, with a number of its own', (m) => m.sendOrderCancelled({ ...ANANYA, whatsapp: true, reason: 'unavailable', refund: REFUND, refunded: 0 }), WHATSAPP_APART],
 ]
 
 const delivery: Case[] = [
@@ -245,7 +246,8 @@ const delivery: Case[] = [
   ['delivered, a return fee, by SMS too', (m) => m.sendOrderDelivered({ ...ANANYA, deliveredOn: 'Thursday 29 October', returnUntil: 'Friday 13 November', returns: { fee: 99_00 }, hasAccount: true })],
   ['delivered, a guest, no WhatsApp', (m) => m.sendOrderDelivered({ ...ANANYA, deliveredOn: 'Thursday 29 October', returnUntil: 'Friday 13 November', returns: { fee: 0 }, hasAccount: false }), WHATSAPP_OFF],
   ['delivered, a guest, WhatsApp on a number of its own', (m) => m.sendOrderDelivered({ ...ANANYA, deliveredOn: 'Thursday 29 October', returnUntil: 'Friday 13 November', returns: { fee: 0 }, hasAccount: false }), WHATSAPP_APART],
-  ['delivery corrected', (m) => m.sendDeliveredWithdrawn(ANANYA)],
+  ['delivery corrected', (m) => m.sendDeliveredWithdrawn({ ...ANANYA, comingBack: false })],
+  ['delivery corrected, the parcel comes back', (m) => m.sendDeliveredWithdrawn({ ...ANANYA, comingBack: true })],
 ]
 
 const refunds: Case[] = [

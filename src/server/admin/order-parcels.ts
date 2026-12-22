@@ -426,7 +426,7 @@ export async function undoDelivered(actor: Actor, raw: unknown, now = new Date()
       .where(eq(orders.id, order.id))
     await recordAction(tx, actor, 'order.delivery_undone', 'order', order.number, { reason: input.reason, ...(cod ? { cashCollected: cod.amount } : {}), told: input.tell })
     const to = await recipientOf(order, tx)
-    if (input.tell) await sendDeliveredWithdrawn(to, tx)
+    if (input.tell) await sendDeliveredWithdrawn({ ...to, comingBack: after.parcel === 'coming_back' }, tx)
     return { ok: true, message: `Order ${order.number} is ${after.parcel === 'coming_back' ? 'being returned to us' : 'on its way'} again.${await toldWhenAsked(input.tell, to)}` }
   })
 }

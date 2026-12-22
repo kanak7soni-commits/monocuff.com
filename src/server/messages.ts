@@ -140,7 +140,7 @@ export async function sendOrderDelivered(input: OrderRecipient & say.Delivered, 
   return write(s, say.orderDelivered(s, input), input, via)
 }
 
-/** An order cancelled (before it was dispatched, or once its parcel came back or was lost), with the refund to come when it was paid. */
+/** An order cancelled (before it was dispatched, or once its parcel came back or was lost), with what becomes of its payment. */
 export async function sendOrderCancelled(input: OrderRecipient & say.Cancelled, via: MessageWriter = db) {
   const s = await getSettings()
   await write(s, say.orderCancelled(s, input), input, via)
@@ -167,8 +167,8 @@ export async function sendParcelChanged(input: OrderRecipient & say.MessageParce
   await write(s, say.parcelChanged(s, input), input, via)
 }
 
-/** An order marked as delivered by mistake, still on its way. */
-export async function sendDeliveredWithdrawn(input: OrderRecipient, via: MessageWriter = db) {
+/** An order marked as delivered by mistake: still on its way, or on its way back to the shop. */
+export async function sendDeliveredWithdrawn(input: OrderRecipient & { comingBack: boolean }, via: MessageWriter = db) {
   const s = await getSettings()
   await write(s, say.deliveryCorrected(s, input), input, via)
 }

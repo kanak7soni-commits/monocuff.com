@@ -493,7 +493,7 @@ describe('cancelling an order', () => {
     const [message] = await sent(order.email, 'order-cancelled')
     expect(message!.body).toContain('because an item in it is no longer available')
     expect(message!.body).toContain('to your card ending 1111')
-    expect(message!.body).toMatch(/We will refund ₹[\d,]+ to your card ending 1111 within 5 to 7 working days, and email you when the refund has been issued\./)
+    expect(message!.body).toMatch(/We will refund ₹[\d,]+ to your card ending 1111 within 5 to 7 working days, and notify you when the refund has been issued\./)
 
     // Cancelled once; and nothing more can be refunded than is waiting.
     expect(await cancelOrder(arjun, { number: order.number, reason: 'customer' })).toEqual({ ok: false, message: `Order ${order.number} is already cancelled.` })
@@ -1081,7 +1081,7 @@ describe('messages written with the change', () => {
     const recipient = { email: 'rolled.back@example.in', mobile: '+919811100001', whatsapp: false, orderNumber: 'SF-9998' }
     await db
       .transaction(async (tx) => {
-        await sendOrderCancelled({ ...recipient, reason: 'customer', refund: null }, tx)
+        await sendOrderCancelled({ ...recipient, reason: 'customer', refund: null, refunded: 0 }, tx)
         await sendRefundIssued({ ...recipient, amount: 100_00, destination: 'your card ending 1111', expectedBy: 'Monday 2 November', dependsOnBank: true }, tx)
         throw new Error('roll back')
       })

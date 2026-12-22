@@ -263,7 +263,13 @@ describe('an update or a step recorded by mistake', () => {
     await deliver(order.number)
     const steps = await DeliverySteps({ detail: (await getOrderDetail(order.number))!, role: 'manager', now: new Date() })
     expect(wordsOf(steps)).toContain('The order is marked as being returned to us again.')
-    expect(await undoDelivered(arjun, { number: order.number, reason: 'Wrong order' })).toEqual({ ok: true, message: `Order ${order.number} is being returned to us again.` })
+    expect(await undoDelivered(arjun, { number: order.number, reason: 'Wrong order', tell: 'on' })).toMatchObject({ ok: true, message: expect.stringContaining(`Order ${order.number} is being returned to us again.`) })
+    const [correction] = await sent(order.email, 'delivery-corrected')
+    expect(correction).toMatchObject({
+      subject: `A correction about your order ${order.number}`,
+      body: expect.stringContaining('This was incorrect, and we apologise. Your parcel is being returned to us, and we will contact you about the next step.'),
+    })
+    expect(correction!.body).not.toContain('Track your order')
     expect([(await orderOf(order.number)).status, (await parcelOf(order.id)).state]).toEqual(['shipped', 'coming_back'])
     // The courier tries again after all: from then on it is on its way to the customer.
     await recordAttempt(neha, { number: order.number, reason: 'no_one', next: 'again' })

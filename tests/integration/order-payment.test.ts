@@ -130,6 +130,19 @@ describe('cancelling an order', () => {
     expect(await steps(order)).toContain(`Cancelling closes the order. ${PAID_BACK}`)
   })
 
+  it('whose payment has been refunded in full tells the customer so, not that nothing was charged', async () => {
+    const arjun = await actor('manager')
+    const about = async (order: Placed) => (await sent(order.email, 'order-cancelled')).map((m) => m.body)
+    const unpaid = await place([{ id: await poplin() }], { method: 'cod' })
+    expect(await cancelOrder(arjun, { number: unpaid.number, reason: 'customer' })).toMatchObject({ ok: true })
+    expect(await about(unpaid)).toEqual([expect.stringContaining('has been cancelled at your request. You have not been charged.')])
+
+    const order = await place([{ id: await poplin() }])
+    expect(await issueRefund(arjun, { number: order.number, amount: String(order.total / 100), reason: 'other', method: 'original' })).toMatchObject({ ok: true })
+    expect(await cancelOrder(arjun, { number: order.number, reason: 'customer' })).toMatchObject({ ok: true })
+    expect(await about(order)).toEqual([expect.stringContaining(`has been cancelled at your request. Your payment of ${formatINR(order.total)} has been refunded in full.`)])
+  })
+
   it('whose refund the payment provider has not confirmed yet tells staff and the customer of that one', async () => {
     const order = await place([{ id: await poplin() }])
     const arjun = await actor('manager')
