@@ -34,6 +34,7 @@ vi.mock('next/cache', () => ({
   updateTag: () => {},
   revalidateTag: (...args: unknown[]) => void cache.tags.push(args),
   refresh: () => {},
+  io: async () => {},
 }))
 
 const PASSWORD = 'stitchford-office-2026'

@@ -2,6 +2,7 @@
 
 import { startTransition, useEffect, useRef, useState } from 'react'
 import { ConfirmDialog } from '@/ui/admin/ConfirmDialog'
+import { wordsOnOffer } from './KeptWords'
 
 /**
  * For a form without useDocumentState: whether it has been changed since it opened or was last
@@ -56,12 +57,13 @@ export function markEdited(formId: string): void {
  * Leaving loads the next page afresh: the router keeps a visited page as it was, and would show the
  * words given up again on the way back.
  *
- * With `kept` (an editor that has KeptWords) it says the changes are kept in the browser.
+ * With `kept` (an editor that has KeptWords) it says the changes are kept in the browser, unless
+ * earlier ones still wait there to be restored: those keep their place, and these would be lost.
  *
  * Render it while the form holds changes: `<LeaveGuard active={dirty && !readOnly} />`.
  */
 export function LeaveGuard({ active, kept = false }: { active: boolean; kept?: boolean }) {
-  const [leavingTo, setLeavingTo] = useState<string | null>(null)
+  const [leaving, setLeaving] = useState<{ to: string; kept: boolean } | null>(null)
   // Set once staff choose to leave, so the browser's own question is not asked as well.
   const released = useRef(false)
 
@@ -85,7 +87,7 @@ export function LeaveGuard({ active, kept = false }: { active: boolean; kept?: b
       // A link within this page (a field's problem, "On this page") keeps everything typed.
       if (url.pathname === window.location.pathname && url.search === window.location.search) return
       event.preventDefault()
-      setLeavingTo(`${url.pathname}${url.search}${url.hash}`)
+      setLeaving({ to: `${url.pathname}${url.search}${url.hash}`, kept: kept && !wordsOnOffer() })
     }
     window.addEventListener('beforeunload', warn)
     document.addEventListener('click', onClick, true)
@@ -93,25 +95,24 @@ export function LeaveGuard({ active, kept = false }: { active: boolean; kept?: b
       window.removeEventListener('beforeunload', warn)
       document.removeEventListener('click', onClick, true)
     }
-  }, [active])
+  }, [active, kept])
 
-  const destination = leavingTo
   return (
     <ConfirmDialog
       title="Leave without saving?"
       confirmLabel="Leave without saving"
       pendingLabel="Leaving"
       cancelLabel="Stay on this page"
-      open={destination !== null}
-      onClose={() => setLeavingTo(null)}
+      open={leaving !== null}
+      onClose={() => setLeaving(null)}
       action={leaveAction}
       onDone={() => {
-        if (!destination) return
+        if (!leaving) return
         released.current = true
-        window.location.assign(destination)
+        window.location.assign(leaving.to)
       }}
     >
-      <p>{kept ? 'Your changes have not been saved. They are kept in this browser, and offered to you when you open this screen again.' : 'Your unsaved changes on this page will be lost.'}</p>
+      <p>{leaving?.kept ? 'Your changes have not been saved. They are kept in this browser, and offered to you when you open this screen again.' : 'Your unsaved changes on this page will be lost.'}</p>
     </ConfirmDialog>
   )
 }

@@ -48,7 +48,7 @@ async function SampleData() {
         confirmLabel="Clear sample data"
         pendingLabel="Clearing"
         action={clearSampleDataAction}
-        trigger={{ label: 'Clear the sample orders and customers', variant: 'secondary' }}
+        trigger={{ label: 'Clear sample data', variant: 'secondary' }}
       >
         {`This removes ${samples}, with their returns, refunds, reviews and messages. It cannot be undone. Products and all other orders are kept.`}
       </ConfirmDialog>

@@ -44,6 +44,7 @@ vi.mock('next/cache', () => ({
   updateTag: () => {},
   revalidateTag: (...args: unknown[]) => void cache.tags.push(args),
   refresh: () => {},
+  io: async () => {},
 }))
 
 const EMAIL = { owner: 'priya@stitchford.com', assistant: 'neha@stitchford.com' } as const

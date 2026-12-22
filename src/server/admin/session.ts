@@ -2,6 +2,7 @@ import 'server-only'
 
 import { createHash, randomBytes } from 'node:crypto'
 import { and, eq, gt, lte, ne, or, sql } from 'drizzle-orm'
+import { io } from 'next/cache'
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { cache } from 'react'
@@ -111,6 +112,8 @@ export async function staffForToken(token: string | null | undefined): Promise<S
 /** The signed-in staff member, or null. Request-time (reads the cookie): render inside Suspense. Deduplicated per request. */
 export const getStaff = cache(async (): Promise<StaffViewer | null> => {
   const token = (await cookies()).get(STAFF_COOKIE)?.value
+  // As in the shop's getViewer (../session.ts): office pages read the clock too.
+  await io()
   return (await staffForToken(token))?.staff ?? null
 })
 

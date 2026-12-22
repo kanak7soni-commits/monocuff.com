@@ -4,7 +4,7 @@ import { useId } from 'react'
 import { renameCollectionAction } from '@/app/actions/admin/site/collections'
 import type { SiteResult } from '@/server/admin/site/engine'
 import { FormAlert, useAdminForm } from '@/ui/admin/AdminForm'
-import { ConflictNotice, useDocumentState } from '@/ui/admin/DraftBar'
+import { ConflictNotice, LeaveGuard, useDocumentState } from '@/ui/admin/DraftBar'
 import { OfficeForm } from '@/ui/admin/OfficeForm'
 import { Button } from '@/ui/Button'
 import { Field } from '@/ui/Field'
@@ -54,6 +54,7 @@ export function CollectionName({ slug, name, inSentence, version, readOnly }: Co
           </Button>
         </div>
       )}
+      <LeaveGuard active={doc.edited && !readOnly} />
     </OfficeForm>
   )
 }

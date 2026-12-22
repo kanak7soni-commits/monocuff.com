@@ -229,6 +229,12 @@ test('words typed while a save is on its way stay unsaved: marked, asked about o
     await page.reload()
     await expect(page.getByText('You have unsaved changes on this screen.')).toBeVisible()
     await expect(intro).toHaveValue('First sentence.')
+    // The words on offer keep their place in the browser, so leaving says that any typed now would be lost.
+    await intro.fill('Typed instead.')
+    await office(page).getByRole('link', { name: 'Announcement', exact: true }).click()
+    await expect(ask).toContainText('Your unsaved changes on this page will be lost.')
+    await ask.getByRole('button', { name: 'Stay on this page' }).click()
+    await expect(ask).toBeHidden()
     await page.getByRole('button', { name: 'Restore changes' }).click()
     await expect(intro).toHaveValue('First sentence. Second sentence.')
     await save.click()

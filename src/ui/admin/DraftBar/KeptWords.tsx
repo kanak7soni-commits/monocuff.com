@@ -39,6 +39,12 @@ function read(key: string): string | null {
 }
 
 const NEVER = () => () => {}
+const OFFER = 'data-words-on-offer'
+
+/** Whether an earlier visit's words are still on offer on the screen shown (a page kept behind it does not count). */
+export function wordsOnOffer(): boolean {
+  return [...document.querySelectorAll(`[${OFFER}]`)].some((offer) => offer.getClientRects().length > 0)
+}
 
 /**
  * Keeps an editor's unsaved words in this browser as they are typed, and offers them back when it is
@@ -97,7 +103,7 @@ export function KeptWords<T, P = T>({ id, doc, part, savedAgain = 'It has been s
         {offer.version < version ? ` ${savedAgain}` : ''}
         {edited ? ' Restoring them replaces what you have typed now.' : ''}
       </p>
-      <div className={styles.conflictActions}>
+      <div className={styles.conflictActions} {...{ [OFFER]: '' }}>
         <Button
           type="button"
           variant="secondary"

@@ -15,7 +15,7 @@ import { recordedPrices } from '@/server/price-history'
 
 /* Products as a spreadsheet: the file downloaded, every change shown before it is made, and the prices and stock changed through the same records as in the office. Against a real database. */
 
-vi.mock('next/cache', () => ({ cacheLife: () => {}, cacheTag: () => {}, updateTag: () => {}, revalidateTag: () => {}, refresh: () => {} }))
+vi.mock('next/cache', () => ({ cacheLife: () => {}, cacheTag: () => {}, updateTag: () => {}, revalidateTag: () => {}, refresh: () => {}, io: async () => {} }))
 
 const owner = newBrowser()
 const assistant = newBrowser()

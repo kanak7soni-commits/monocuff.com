@@ -32,6 +32,7 @@ vi.mock('next/cache', () => ({
   updateTag: () => {},
   revalidateTag: () => {},
   refresh: () => {},
+  io: async () => {},
 }))
 
 const OXFORD = 'the-oxford-shirt'

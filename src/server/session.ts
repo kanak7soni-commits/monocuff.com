@@ -2,6 +2,7 @@ import 'server-only'
 
 import { createHash, randomBytes } from 'node:crypto'
 import { and, eq, gt, isNull, or, sql } from 'drizzle-orm'
+import { io } from 'next/cache'
 import { cookies } from 'next/headers'
 import { cache } from 'react'
 import { db, type Tx } from './db/client'
@@ -35,6 +36,8 @@ async function cookieToken(): Promise<string | undefined> {
 /** The current session, or null. Safe in Server Components (read-only). Deduplicated per request. */
 export const getViewer = cache(async (): Promise<Viewer | null> => {
   const token = await cookieToken()
+  // What a page reads next may look at the clock (a sale that begins or ends: ./sale-dates.ts), which no page prepared ahead of its visit may hold.
+  await io()
   if (!token) return null
   const id = hashToken(token)
   const [row] = await db

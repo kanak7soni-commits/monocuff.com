@@ -39,7 +39,7 @@ import { shownAddresses } from '@/server/site/shown'
 
 // Next's own wait for the request, which there is none of here (the sitemap).
 vi.mock('next/server', async (original) => ({ ...(await original<typeof import('next/server')>()), connection: async () => {} }))
-vi.mock('next/cache', () => ({ cacheLife: () => {}, cacheTag: () => {}, updateTag: () => {}, revalidateTag: () => {}, refresh: () => {} }))
+vi.mock('next/cache', () => ({ cacheLife: () => {}, cacheTag: () => {}, updateTag: () => {}, revalidateTag: () => {}, refresh: () => {}, io: async () => {} }))
 
 const browsers: Record<'owner' | 'assistant', Browser> = { owner: newBrowser(), assistant: newBrowser() }
 

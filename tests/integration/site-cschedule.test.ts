@@ -33,6 +33,7 @@ vi.mock('next/cache', () => ({
   updateTag: () => {},
   revalidateTag: (tag: string) => void cache.tags.push(tag),
   refresh: () => {},
+  io: async () => {},
 }))
 
 let manager: Browser

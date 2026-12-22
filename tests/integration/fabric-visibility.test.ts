@@ -26,7 +26,7 @@ import { shownAddresses } from '@/server/site/shown'
 const cache = vi.hoisted(() => ({ tags: [] as string[] }))
 // Next's own wait for the request, which there is none of here (the sitemap).
 vi.mock('next/server', async (original) => ({ ...(await original<typeof import('next/server')>()), connection: async () => {} }))
-vi.mock('next/cache', () => ({ cacheLife: () => {}, cacheTag: () => {}, updateTag: () => {}, revalidateTag: (tag: string) => cache.tags.push(tag), refresh: () => {} }))
+vi.mock('next/cache', () => ({ cacheLife: () => {}, cacheTag: () => {}, updateTag: () => {}, revalidateTag: (tag: string) => cache.tags.push(tag), refresh: () => {}, io: async () => {} }))
 
 const owner = newBrowser()
 const assistant = newBrowser()

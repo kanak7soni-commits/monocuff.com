@@ -20,7 +20,7 @@ import { getPage, getSizeCharts } from '@/server/site'
  * and kept while anything uses them.
  */
 
-vi.mock('next/cache', () => ({ cacheLife: () => {}, cacheTag: () => {}, updateTag: () => {}, revalidateTag: () => {}, refresh: () => {} }))
+vi.mock('next/cache', () => ({ cacheLife: () => {}, cacheTag: () => {}, updateTag: () => {}, revalidateTag: () => {}, refresh: () => {}, io: async () => {} }))
 
 let owner: Browser
 
