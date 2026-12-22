@@ -40,9 +40,14 @@ export default function MessagesPage({ searchParams }: { searchParams: Promise<S
         title="Messages"
         description="Messages to customers, newest first."
         actions={
-          <Button href={PROVIDERS} variant="secondary">
-            Providers
-          </Button>
+          <>
+            <Button href="/admin/messages/wording" variant="secondary">
+              Wording
+            </Button>
+            <Button href={PROVIDERS} variant="secondary">
+              Providers
+            </Button>
+          </>
         }
       />
       <Suspense>

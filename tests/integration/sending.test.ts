@@ -317,9 +317,9 @@ describe('with emails sent through Resend', () => {
     expect(states).toEqual([['email', 'sent'], ['sms', 'unsent']])
     expect(await shop.office.sendingStatus()).toEqual({
       channels: [
-        { channel: 'email', provider: 'Resend', from: 'orders@stitchford.com', replyTo: 'care@stitchford.com' },
-        { channel: 'sms', provider: null, from: null, replyTo: null },
-        { channel: 'whatsapp', provider: null, from: null, replyTo: null },
+        { channel: 'email', provider: 'Resend', name: 'Stitchford', from: 'orders@stitchford.com', replyTo: 'care@stitchford.com' },
+        { channel: 'sms', provider: null, name: null, from: null, replyTo: null },
+        { channel: 'whatsapp', provider: null, name: null, from: null, replyTo: null },
       ],
       held: null,
     })

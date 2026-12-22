@@ -22,7 +22,7 @@ import { canChangeItem, sizesInStock } from '@/server/admin/return-changes'
 import { getReturnDetail, type ReturnLineView } from '@/server/admin/returns'
 import { requireStaff } from '@/server/admin/session'
 import { formatMobile } from '@/server/auth'
-import { getSettings } from '@/server/site'
+import { getMessageSettings, getSettings } from '@/server/site'
 import { AdminSection } from '@/ui/admin/AdminSection'
 import { ConfirmDialog } from '@/ui/admin/ConfirmDialog'
 import { DataTable } from '@/ui/admin/DataTable'
@@ -88,7 +88,7 @@ function Parcel({ carrier, awb, couriers, empty }: { carrier: string | null; awb
 async function ReturnOffice({ params }: { params: Params }) {
   const { number } = await params
   const staff = await requireStaff('returns.view', `/admin/returns/${encodeURIComponent(number)}`)
-  const [detail, settings] = await Promise.all([isReturnNumber(number) ? getReturnDetail(number) : null, getSettings()])
+  const [detail, settings, wording] = await Promise.all([isReturnNumber(number) ? getReturnDetail(number) : null, getSettings(), getMessageSettings()])
   // The promises staff repeat to the customer are the store's now (Settings, Policies).
   const { promises } = settings.policies
   if (!detail) notFound()
@@ -137,7 +137,7 @@ async function ReturnOffice({ params }: { params: Params }) {
           </>
         }
         description={`${detail.bookedBy ? 'Booked' : 'Requested'} ${inSentence(formatStamp(ret.createdAt, now))} by ${detail.bookedBy ? `${detail.bookedBy} for ${order.customer}, ` : `${order.customer} for `}order ${order.number}`}
-        actions={<ReturnActions detail={detail} role={staff.role} settings={settings} now={now} />}
+        actions={<ReturnActions detail={detail} role={staff.role} settings={settings} messages={wording} now={now} />}
       />
 
       <div className={styles.grid}>

@@ -96,7 +96,7 @@ function Form({ phone, phoneHref, whatsappHref, onFound }: TrackFormProps & { on
 
   if (order) {
     const inTransit = order.status === 'shipped' || order.status === 'out_for_delivery'
-    const codeWords = deliveryCodeWords({ kind: order.codeKind, code: null, mobile: order.mobileEnding, ending: true, byEmail: order.codeByEmail })
+    const codeWords = deliveryCodeWords({ kind: order.codeKind, code: null, reach: order.reach, mobile: order.mobileEnding, ending: true, again: false })
     return (
       <section aria-labelledby="track-result" className={styles.result}>
         <Selvedge />
@@ -113,7 +113,7 @@ function Form({ phone, phoneHref, whatsappHref, onFound }: TrackFormProps & { on
             ) : order.status === 'cancelled' || order.status === 'delivered' || order.status === 'pending_payment' || order.headline === NOT_DELIVERED ? null : (
               // The headline already gives the date, so this line says what comes next (as in the account).
               <p>
-                {order.statusName}. We will send your tracking number as soon as {order.storeCarrier} collects your parcel.
+                {order.statusName}. {order.trackingNote}
               </p>
             )}
             {order.headline === NOT_DELIVERED ? <p>{notDeliveredNote(order.parcel.carrier !== null)}</p> : null}
@@ -121,7 +121,7 @@ function Form({ phone, phoneHref, whatsappHref, onFound }: TrackFormProps & { on
               <p className={styles.muted}>We are sorry for the delay. Your order was expected on {order.estimated}.</p>
             ) : null}
             {order.status === 'cancelled' ? (
-              <p>This order has been cancelled. Any payment made will be refunded to your original payment method.</p>
+              <p>This order has been cancelled. {order.refund}</p>
             ) : (
               <p className={styles.muted}>Delivering to {order.deliverTo}</p>
             )}

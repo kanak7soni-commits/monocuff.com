@@ -514,7 +514,7 @@ async function NotCompleted({ order, reason }: { order: OrderView; reason: 'expi
         <p className={styles.lead}>
           {reason === 'cancelled' ? (
             <>
-              Order <span className="unbroken">{number}</span> has been cancelled. {cancelledRefund(money, refundWindow)}{' '}
+              Order <span className="unbroken">{number}</span> has been cancelled. {cancelledRefund(order, money, refundWindow)}{' '}
               If you have any questions, please call customer care on <a href={phoneHref}>{cs.phone}</a>, {cs.hours}.
             </>
           ) : money.late ? (

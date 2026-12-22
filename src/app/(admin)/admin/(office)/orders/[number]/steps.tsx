@@ -41,13 +41,14 @@ import { isDispatched } from '@/lib/order-status'
 import { ATTEMPT_REASONS, dateToPutBack, deliveryStays, removableScan } from '@/lib/parcels'
 import { listed } from '@/lib/pay-methods'
 import { rupeesInput } from '@/lib/refunds'
+import { isMessageOn } from '@/lib/site/messages'
 import { customerTold, isReached, type Reach } from '@/lib/updates'
 import type { OrderDetail } from '@/server/admin/orders'
 import type { OfficeItem } from '@/server/admin/order-items'
 import { can, type StaffRole } from '@/server/admin/permissions'
 import { paymentRefundDue, paymentTook, refundsBack } from '@/server/admin/refunds'
 import { customerReach } from '@/server/customer-reach'
-import { getSettings } from '@/server/site'
+import { getMessageSettings, getSettings } from '@/server/site'
 import { ActionButton } from '@/ui/admin/ActionButton'
 import { CancelOrderDialog } from '@/ui/admin/CancelOrderDialog'
 import { ConfirmDialog, type ConfirmField } from '@/ui/admin/ConfirmDialog'
@@ -135,7 +136,7 @@ export async function refundTold(order: OrderDetail['order']): Promise<string> {
  * Cancelling and refunding appear for managers and owners only (the server checks again).
  */
 export async function OrderActions({ detail, role, now }: { detail: OrderDetail; role: StaffRole; now: Date }) {
-  const { couriers, deliveryCode } = (await getSettings()).delivery
+  const [{ delivery: { couriers, deliveryCode } }, messages] = await Promise.all([getSettings(), getMessageSettings()])
   const { order, money, shipment } = detail
   const n = order.number
   const held = order.heldAt !== null
@@ -227,7 +228,8 @@ export async function OrderActions({ detail, role, now }: { detail: OrderDetail;
             ]}
           >
             <p>
-              The update appears in the customer’s order tracking. {reached ? `Out for delivery also sends the customer a message${shipment?.deliveryCode ? ' with their delivery code' : ''}.` : customerTold(reach)}
+              The update appears in the customer’s order tracking.
+              {isMessageOn(messages, 'out-for-delivery') ? ` ${reached ? `Out for delivery also sends the customer a message${shipment?.deliveryCode ? ' with their delivery code' : ''}.` : customerTold(reach)}` : ''}
             </p>
           </ConfirmDialog>
           <ConfirmDialog
@@ -247,7 +249,7 @@ export async function OrderActions({ detail, role, now }: { detail: OrderDetail;
                 : []),
             ]}
           >
-            <p>{customerTold(reach, ['the last date for returns'])}</p>
+            {isMessageOn(messages, 'order-delivered') ? <p>{customerTold(reach, ['the last date for returns'])}</p> : null}
           </ConfirmDialog>
         </>
       ) : null}

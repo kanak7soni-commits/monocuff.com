@@ -50,6 +50,11 @@ function givenByPhone(whom: string, what: readonly string[]): string {
   return `Please ${what.length ? `give ${whom} ${listed(what, 'and')}` : `tell ${whom}`} by phone.`
 }
 
+/** Before the courier has the parcel, on the order's page: whether its tracking number is sent, or only shown there. */
+export function trackingNumberNote(reach: Reach, courier: string): string {
+  return `${isReached(reach) ? 'We will send your tracking number' : 'Your tracking number will be shown here'} as soon as ${courier} collects your parcel.`
+}
+
 /** The hint of a delivery address's mobile number: what the shop sends to it, or the courier's calls while it sends nothing there. */
 export function deliveryMobileHint({ updates, codeUsed }: { updates: boolean; codeUsed: boolean }): string {
   if (!updates) return 'For the courier to call you about your delivery'

@@ -18,7 +18,7 @@ async function shopWithEmails() {
   vi.stubEnv('MESSAGE_PROVIDER', 'resend')
   vi.stubEnv('RESEND_API_KEY', 're_test_key')
   vi.stubEnv('RESEND_API_URL', 'http://127.0.0.1:9')
-  const [setup, office, { wordsOf }, { db }, schema, { createOrder }, changes, parcels, orders, together, items, parts, steps, account, words, { listOrdersForUser }] = await Promise.all([
+  const [setup, office, { wordsOf }, { db }, schema, { createOrder }, changes, parcels, orders, together, items, parts, steps, account, words, { listOrdersForUser }, { trackOrder }, { deliveryCodeWords }] = await Promise.all([
     import('./setup'),
     import('./office-orders'),
     import('./page-words'),
@@ -35,8 +35,10 @@ async function shopWithEmails() {
     import('@/app/(shop)/account/orders-data'),
     import('@/app/(shop)/account/shared'),
     import('@/server/orders'),
+    import('@/server/track'),
+    import('@/ui/ParcelWords'),
   ])
-  return { ...setup, office, wordsOf, db, schema, createOrder, ...changes, ...parcels, ...orders, ...together, ...items, ...parts, ...steps, ...account, ...words, listOrdersForUser }
+  return { ...setup, office, wordsOf, db, schema, createOrder, ...changes, ...parcels, ...orders, ...together, ...items, ...parts, ...steps, ...account, ...words, listOrdersForUser, trackOrder, deliveryCodeWords }
 }
 
 let shop: Awaited<ReturnType<typeof shopWithEmails>>
@@ -172,15 +174,25 @@ describe('an order without an email address, while only emails are sent', () => 
   })
 
   it('is in its customer’s account with the tracking number and the code to come, and no message promised', async () => {
-    const { office, db, schema, listOrdersForUser, accountOrder, orderCodeWords, wordsOf } = shop
+    const { office, db, schema, listOrdersForUser, accountOrder, orderCodeWords, wordsOf, trackOrder, deliveryCodeWords } = shop
     const m = await office.variant('the-poplin-shirt', 'White', 'M')
     const [ananya] = await db.select().from(schema.users).where(eq(schema.users.mobile, '+919820041873'))
     const { number } = await byPhone([{ variantId: m.id, quantity: 1 }], '', { mobile: '98200 41873' })
     const own = async (of: string) => accountOrder((await listOrdersForUser(ananya!.id)).find((o) => o.number === of)!, [])
     const code = async (of: string) => wordsOf(orderCodeWords(await own(of), '98200 41873')).replace(/\n/g, '')
-    expect((await own(number)).trackingNote).toBe('Your tracking number will be shown here as soon as Delhivery collects your parcel.')
+    const tracked = async (of: string) => {
+      const found = await trackOrder(of, '98200 41873')
+      if (!found.ok) throw new Error(found.message)
+      return found.order
+    }
+    const note = 'Your tracking number will be shown here as soon as Delhivery collects your parcel.'
+    expect((await own(number)).trackingNote).toBe(note)
+    expect((await tracked(number)).trackingNote).toBe(note)
     const shipment = await office.packAndShip(number, office.nextAwb())
     expect(await code(number)).toBe(`Your delivery code is ${shipment.deliveryCode}. Please share it with the courier only when your parcel arrives.`)
+    // Track an order never shows the code, so it says who gives it.
+    const { codeKind, reach, mobileEnding } = await tracked(number)
+    expect(wordsOf(deliveryCodeWords({ kind: codeKind, code: null, reach, mobile: mobileEnding, ending: true, again: false }))).toBe('Customer care will give you a delivery code by phone. Please share it with the courier only when your parcel arrives.')
 
     // One with an address has its messages, by email.
     const other = await byPhone([{ variantId: m.id, quantity: 1 }], ananya!.email!, { mobile: '98200 41873' })

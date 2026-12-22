@@ -9,13 +9,15 @@ import { EXAMPLE_ORDER_NUMBER, ORDER_PREFIX, orderNumberFor } from '@/lib/ids'
 import { arrivalLabel } from '@/lib/order-summary'
 import { deliveryHeadline, mobileEnding, packedOn, statusName, statusSentence, timelineFor, type OrderStatus } from '@/lib/order-status'
 import { onlineCancellation } from '@/lib/cancel-online'
+import { cancelledRefund, orderMoney } from '@/lib/order-payment'
 import type { DeliveryCodeKind, SiteSettings } from '@/lib/site/settings'
 import type { TrackingEvent } from '@/lib/tracking'
+import { trackingNumberNote, type Reach } from '@/lib/updates'
 import { normaliseMobile } from './auth'
+import { customerReach } from './customer-reach'
 import { db } from './db/client'
-import { orderLines, orders, shipments } from './db/schema'
+import { orderLines, orders, payments, refunds, shipments } from './db/schema'
 import { clientAddress, takeRate } from './rate-limit'
-import { byMobile } from './senders/updates'
 import { requireViewer } from './session'
 import { getSettings } from './site'
 
@@ -77,9 +79,9 @@ export interface TrackedOrder {
   deliveryMethod: 'standard' | 'express'
   /** Its courier, tracking number and the courier's own tracking page, once dispatched. */
   parcel: ParcelCourier
-  /** Whether and by whom its delivery code is sent (never the code), and whether by email (no message reaches the mobile number). */
+  /** Whether and by whom its delivery code is sent (never the code), and which of its messages reach the customer. */
   codeKind: DeliveryCodeKind
-  codeByEmail: boolean
+  reach: Reach
   events: TrackingEvent[]
   upcoming: string[] | null
   lines: TrackedLine[]
@@ -87,13 +89,15 @@ export interface TrackedOrder {
   deliverTo: string
   /** The last three digits of the mobile number, for "the mobile number ending 873". */
   mobileEnding: string
-  /** The courier named before the parcel is collected: the store's (Settings, Delivery). */
-  storeCarrier: string
+  /** Before the courier has the parcel: "We will send your tracking number as soon as Delhivery collects your parcel." */
+  trackingNote: string
   /** The return promise the order was sold with, and its items sold on other terms. */
   returnTerms: ReturnTerms
   limitedReturns?: LimitedReturns
   /** It can be cancelled here: what happens to the payment. Null when it cannot. */
   cancel: string | null
+  /** Once it is cancelled: what becomes of the payment, without its amount. */
+  refund: string | null
 }
 
 export type TrackResult =
@@ -164,6 +168,7 @@ export async function trackedOrder(order: typeof orders.$inferSelect, settings: 
     return scan ? new Date(scan.at) : new Date(`${order.estimatedDelivery}T12:00:00+05:30`)
   })()
   const state = { status: order.status, estimatedDelivery: order.estimatedDelivery, deliveredAt, parcel: shipment?.state }
+  const reach = customerReach({ email: order.email, whatsapp: order.whatsappUpdates }, settings)
   const timeline = timelineFor({
     status: order.status,
     placedAt: order.placedAt,
@@ -185,7 +190,7 @@ export async function trackedOrder(order: typeof orders.$inferSelect, settings: 
     deliveryMethod: order.deliveryMethod,
     parcel: parcelCourier(shipment, settings.delivery),
     codeKind: parcelCodeKind(shipment, settings.delivery.deliveryCode),
-    codeByEmail: !byMobile(settings, order.whatsappUpdates),
+    reach,
     events: timeline?.events ?? [],
     upcoming: timeline?.upcoming ?? null,
     lines: lines.map((l) => ({
@@ -199,9 +204,15 @@ export async function trackedOrder(order: typeof orders.$inferSelect, settings: 
     })),
     deliverTo: `${order.shippingAddress.city}, ${order.shippingAddress.stateName}`,
     mobileEnding: mobileEnding(order.mobile),
-    storeCarrier: usualCourier(settings.delivery),
+    trackingNote: trackingNumberNote(reach, usualCourier(settings.delivery)),
     returnTerms: orderReturnTerms(order, settings.policies),
     limitedReturns: limitedReturnsIn(lines),
     cancel: onlineCancellation(order, settings.policies),
+    refund: order.status === 'cancelled' ? await refundOf(order, settings.policies.promises.refundWindow) : null,
   }
+}
+
+async function refundOf(order: typeof orders.$inferSelect, refundWindow: string): Promise<string> {
+  const [taken, back] = await Promise.all([db.select().from(payments).where(eq(payments.orderId, order.id)), db.select().from(refunds).where(eq(refunds.orderId, order.id))])
+  return cancelledRefund(order, orderMoney({ ...order, payments: taken, refunds: back.map((refund) => ({ ...refund, returnNumber: null })) }, refundWindow), refundWindow)
 }

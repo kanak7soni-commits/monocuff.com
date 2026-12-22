@@ -7,13 +7,14 @@ import { orderReturnTerms } from '@/lib/invoice'
 import type { ReturnTerms } from '@/lib/return-terms'
 import type { DeliveryCodeKind } from '@/lib/site/settings'
 import type { TrackingEvent } from '@/lib/tracking'
-import { isReached, type Reach } from '@/lib/updates'
+import { trackingNumberNote, type Reach } from '@/lib/updates'
 import type { AccountReturn } from '@/server/account'
 import { getProductForOrder, getProductSlugs } from '@/server/catalog'
 import { customerReach } from '@/server/customer-reach'
 import { returnsThroughCare } from '@/lib/office-orders'
 import type { listOrdersForUser, OrderView } from '@/server/orders'
 import { deliveredOn, returnsCloseOn } from '@/server/returns'
+import { sendsMessage } from '@/server/senders/updates'
 import { getSettings } from '@/server/site'
 import type { LineItemData } from './shared'
 
@@ -57,6 +58,8 @@ export interface AccountOrder {
   codeKind: DeliveryCodeKind
   /** Which of its messages reach the customer: none for an order taken by phone without an email address, while only emails are sent. */
   reach: Reach
+  /** Whether the code is sent again on the day of delivery. */
+  codeAgain: boolean
   /** Before the courier has the parcel: "We will send your tracking number as soon as Delhivery collects your parcel." */
   trackingNote: string
 }
@@ -127,7 +130,8 @@ export async function accountOrder(order: AnyOrder, allReturns: readonly Account
     deliveryCode: order.shipment?.deliveryCode ?? null,
     codeKind: parcelCodeKind(order.shipment, delivery.deliveryCode),
     reach,
-    trackingNote: `${isReached(reach) ? 'We will send your tracking number' : 'Your tracking number will be shown here'} as soon as ${usualCourier(delivery)} collects your parcel.`,
+    codeAgain: await sendsMessage('out-for-delivery'),
+    trackingNote: trackingNumberNote(reach, usualCourier(delivery)),
   }
 }
 

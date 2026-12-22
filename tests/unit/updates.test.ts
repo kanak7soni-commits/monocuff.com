@@ -1,7 +1,7 @@
 import { createElement as h, Fragment, type ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import { customersTold, customerTold, deliveryMobileHint, updatesPhrase } from '@/lib/updates'
+import { customersTold, customerTold, deliveryMobileHint, trackingNumberNote, updatesPhrase, type Reach } from '@/lib/updates'
 import { deliveryCodeWords } from '@/ui/ParcelWords'
 
 /*
@@ -55,21 +55,43 @@ describe('what staff are told of a customer’s messages', () => {
   })
 })
 
+describe('the tracking number, before the courier has the parcel', () => {
+  it('is sent, or only shown with the order while no message reaches the customer', () => {
+    expect(trackingNumberNote({ email: true, mobile: null }, 'Delhivery')).toBe('We will send your tracking number as soon as Delhivery collects your parcel.')
+    expect(trackingNumberNote({ email: false, mobile: null }, 'Delhivery')).toBe('Your tracking number will be shown here as soon as Delhivery collects your parcel.')
+  })
+})
+
 describe('the delivery code', () => {
   const mobile = '98200 41873'
+  const both: Reach = { email: true, mobile: 'by SMS' }
+  const email: Reach = { email: true, mobile: null }
+  const none: Reach = { email: false, mobile: null }
+  const of = (words: Partial<Parameters<typeof deliveryCodeWords>[0]>) => text(deliveryCodeWords({ kind: 'shop', code: null, reach: both, mobile, again: true, ...words }))
 
   it('is said to be where it was sent', () => {
-    expect(text(deliveryCodeWords({ kind: 'shop', code: null, mobile }))).toBe('We have sent a delivery code to 98200 41873. Please share it with the courier only when your parcel arrives.')
-    expect(text(deliveryCodeWords({ kind: 'shop', code: null, mobile: '873', ending: true }))).toContain('to the mobile number ending 873.')
-    expect(text(deliveryCodeWords({ kind: 'shop', code: null, mobile, byEmail: true }))).toBe('We have sent a delivery code by email. Please share it with the courier only when your parcel arrives.')
-    expect(text(deliveryCodeWords({ kind: 'shop', code: '4821', mobile }))).toContain('We will also send it to 98200 41873 on the day of delivery.')
-    expect(text(deliveryCodeWords({ kind: 'shop', code: '4821', mobile, byEmail: true }))).toBe(
+    expect(of({})).toBe('We have sent a delivery code to 98200 41873. Please share it with the courier only when your parcel arrives.')
+    expect(of({ mobile: '873', ending: true })).toContain('to the mobile number ending 873.')
+    expect(of({ reach: email })).toBe('We have sent a delivery code by email. Please share it with the courier only when your parcel arrives.')
+    expect(of({ code: '4821' })).toContain('We will also send it to 98200 41873 on the day of delivery.')
+    expect(of({ code: '4821', reach: email })).toBe(
       'Your delivery code is 4821. Please share it with the courier only when your parcel arrives. We will also send it by email on the day of delivery.',
     )
   })
 
+  it('is given by phone when no message reaches the customer', () => {
+    expect(of({ reach: none })).toBe('Customer care will give you a delivery code by phone. Please share it with the courier only when your parcel arrives.')
+    expect(of({ code: '4821', reach: none })).toBe('Your delivery code is 4821. Please share it with the courier only when your parcel arrives.')
+  })
+
+  it('is not said to come again while the message on the day of delivery is switched off', () => {
+    for (const reach of [both, email]) {
+      expect(of({ code: '4821', reach, again: false })).toBe('Your delivery code is 4821. Please share it with the courier only when your parcel arrives.')
+    }
+  })
+
   it('from the courier comes to the mobile number, whatever the shop sends', () => {
-    expect(text(deliveryCodeWords({ kind: 'courier', code: null, mobile, byEmail: true }))).toBe('The courier may send a delivery code to 98200 41873. Please share it only when your parcel arrives.')
-    expect(deliveryCodeWords({ kind: 'none', code: null, mobile, byEmail: true })).toBeNull()
+    expect(of({ kind: 'courier', reach: none })).toBe('The courier may send a delivery code to 98200 41873. Please share it only when your parcel arrives.')
+    expect(of({ kind: 'none' })).toBe('')
   })
 })

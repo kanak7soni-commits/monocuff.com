@@ -1,14 +1,12 @@
 'use client'
 
-import { useId, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useMemo, type ReactNode } from 'react'
 import { plainText } from '@/content/text'
 import { factToken, type FactGroup, type FactOption } from '@/lib/site/facts'
-import { Button } from '@/ui/Button'
-import { Drawer } from '@/ui/Drawer'
-import { Icon } from '@/ui/Icon'
-import { TextInput } from '@/ui/TextInput'
+import { InsertMenu } from '@/ui/admin/InsertMenu'
 import styles from './FactsMenu.module.css'
 
+export { insertAtCursor } from '@/ui/admin/InsertMenu'
 export { addressReading, onTheShop, readsDifferently, shopReading } from './reading'
 
 /**
@@ -41,18 +39,6 @@ export interface FactsMenuProps {
 
 const GROUP_ORDER: FactGroup[] = ['Policies', 'Service promises', 'Delivery', 'Contact', 'Store']
 
-/** Puts text into an input or textarea at its cursor, the way typing would (React's onChange runs). */
-export function insertAtCursor(element: HTMLInputElement | HTMLTextAreaElement, text: string, range?: { start: number; end: number }): void {
-  const start = range?.start ?? element.selectionStart ?? element.value.length
-  const end = range?.end ?? element.selectionEnd ?? start
-  const next = element.value.slice(0, start) + text + element.value.slice(end)
-  const prototype = element instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype
-  Object.getOwnPropertyDescriptor(prototype, 'value')?.set?.call(element, next)
-  element.dispatchEvent(new Event('input', { bubbles: true }))
-  element.focus()
-  element.setSelectionRange(start + text.length, start + text.length)
-}
-
 /**
  * "Insert from Settings": the store's live values (the return window, the express fee, the telephone…)
  * with what each is now, to put into the words where the cursor is, written {{returnDays}}. The
@@ -61,93 +47,22 @@ export function insertAtCursor(element: HTMLInputElement | HTMLTextAreaElement, 
  * in the field and returns there. Facts written as links are offered only where links can go.
  */
 export function FactsMenu({ facts, target, links = false, onInsert, label = 'Insert from Settings' }: FactsMenuProps) {
-  const id = useId()
-  const [open, setOpen] = useState(false)
-  const [q, setQ] = useState('')
-  const range = useRef<{ start: number; end: number } | null>(null)
-
-  const offered = useMemo(() => facts.filter((f) => f.offered && (links || !f.link)), [facts, links])
-  const shown = useMemo(() => {
-    const words = q.toLowerCase().split(/\s+/).filter(Boolean)
-    return offered.filter((f) => words.every((w) => `${f.label} ${f.description} ${f.value}`.toLowerCase().includes(w)))
-  }, [offered, q])
-
-  function openMenu() {
-    const element = document.getElementById(target) as HTMLInputElement | HTMLTextAreaElement | null
-    range.current = element ? { start: element.selectionStart ?? element.value.length, end: element.selectionEnd ?? element.value.length } : null
-    setQ('')
-    setOpen(true)
-  }
-
-  // The fact waiting to go in: put in once the panel has closed and handed focus back to the button.
-  const waiting = useRef<string | null>(null)
-
-  function insertWaiting() {
-    const token = waiting.current
-    if (!token) return
-    waiting.current = null
-    const element = document.getElementById(target) as HTMLInputElement | HTMLTextAreaElement | null
-    if (element) insertAtCursor(element, token, range.current ?? undefined)
-    onInsert?.(token)
-  }
-
-  function choose(fact: FactOption) {
-    waiting.current = factToken(fact.name)
-    setOpen(false)
-    // Should focus not come back to the button (it was removed), put it in all the same.
-    window.setTimeout(insertWaiting, 700)
-  }
-
+  const groups = useMemo(() => {
+    const offered = facts.filter((f) => f.offered && (links || !f.link))
+    return GROUP_ORDER.map((title) => ({
+      title,
+      // As customers read it: a fact written as a link shows its words.
+      options: offered.filter((f) => f.group === title).map((f) => ({ label: f.label, value: plainText(f.value), description: f.description, token: factToken(f.name) })),
+    })).filter((group) => group.options.length)
+  }, [facts, links])
   return (
-    <>
-      <Button type="button" variant="text" onClick={openMenu} onFocus={() => {
-          // The panel hands focus back here as it closes (twice: the browser, then the panel); insert after both.
-          if (waiting.current) window.setTimeout(insertWaiting, 0)
-        }} icon={<Icon name="plus" size={16} />} aria-haspopup="dialog" aria-controls={open ? `${id}-list` : undefined}>
-        {label}
-      </Button>
-      <Drawer open={open} onClose={() => setOpen(false)} title="Insert from Settings" subtitle="Fees, delivery times, contact details and more. They update automatically wherever they are used." side="bottom" width={520}>
-        <div className={styles.search}>
-          <label htmlFor={`${id}-q`} className={styles.searchLabel}>
-            Find a detail
-          </label>
-          <TextInput id={`${id}-q`} type="search" value={q} onChange={(e) => setQ(e.target.value)}
-            // Inside an editor's form: Enter searches, it never sends the form.
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') e.preventDefault()
-            }}
-            placeholder="For example return, express or telephone"
-            autoComplete="off"
-          />
-        </div>
-        <div id={`${id}-list`} aria-live="polite" className={styles.count}>
-          {shown.length === offered.length ? `${offered.length} details` : `${shown.length} of ${offered.length} details`}
-        </div>
-        {GROUP_ORDER.map((group) => {
-          const inGroup = shown.filter((f) => f.group === group)
-          if (!inGroup.length) return null
-          return (
-            <section key={group} className={styles.group} aria-labelledby={`${id}-${group}`}>
-              <h3 id={`${id}-${group}`} className={styles.groupTitle}>
-                {group}
-              </h3>
-              <ul className={styles.facts}>
-                {inGroup.map((fact) => (
-                  <li key={fact.name}>
-                    <button type="button" className={styles.fact} onClick={() => choose(fact)}>
-                      <span className={styles.factLabel}>{fact.label}</span>
-                      {/* As customers read it: a fact written as a link shows its words. */}
-                      <span className={styles.factValue}>{plainText(fact.value)}</span>
-                      <span className={styles.factDescription}>{fact.description}</span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )
-        })}
-        {shown.length === 0 ? <p className={styles.note}>No details found. Try another word, such as days, fee or address.</p> : null}
-      </Drawer>
-    </>
+    <InsertMenu
+      target={target}
+      label={label}
+      subtitle="Fees, delivery times, contact details and more. They update automatically wherever they are used."
+      groups={groups}
+      placeholder="For example return, express or telephone"
+      onInsert={onInsert}
+    />
   )
 }

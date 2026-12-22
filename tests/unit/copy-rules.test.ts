@@ -8,7 +8,7 @@ import { CLOTH, CONTRACTION, DELIVERY_CODE, FORMER_NAME, HYPE, OLD_SHOP, REMARKS
  * The house copy rules (design/DESIGN.md §12–13) for every word the code itself shows or sends:
  * page and component text, aria-labels, server-action errors, SMS and email texts, the catalogue.
  * The written pages and journal (src/content) have their own, stricter test in content.test.ts; the
- * home page campaigns and collection introductions there are short lines of copy, checked here.
+ * home page campaigns, collection introductions and messages there are short lines of copy, checked here.
  *
  * Customer strings are found with the TypeScript parser: JSX text, and string and template literals
  * that read as prose. Code (class names, selectors, media queries, SQL in tagged templates, paths,
@@ -16,7 +16,7 @@ import { CLOTH, CONTRACTION, DELIVERY_CODE, FORMER_NAME, HYPE, OLD_SHOP, REMARKS
  */
 
 const ROOT = join(__dirname, '..', '..')
-const SCANNED = ['src/app', 'src/ui', 'src/server', 'src/lib', 'src/theme', 'src/content/campaign.ts', 'src/content/collections.ts']
+const SCANNED = ['src/app', 'src/ui', 'src/server', 'src/lib', 'src/theme', 'src/content/campaign.ts', 'src/content/collections.ts', 'src/content/messages.ts']
 /** Pages only developers see, and the database schema. */
 const SKIPPED = [/\/\(internal\)\//, /\/server\/db\//]
 
@@ -64,10 +64,11 @@ function customerStrings(file: string): Found[] {
     if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node) || ts.isTemplateExpression(node)) {
       const name = callName(node)
       if (name && CODE_CALLS.test(name)) return
-      // A template reads with each ${…} standing for a word.
-      const text = ts.isTemplateExpression(node)
+      // A template reads with each ${…} standing for a word, and a message's words with each {{detail}}.
+      const written = ts.isTemplateExpression(node)
         ? [node.head.text, ...node.templateSpans.map((s) => `X${s.literal.text}`)].join('')
         : node.text
+      const text = written.replace(/\{\{\w+\}\}/g, 'X')
       if (looksLikeProse(text)) found.push({ where: where(node), text })
       if (!ts.isTemplateExpression(node)) return
     }
@@ -142,7 +143,7 @@ describe('copy rules in the code', () => {
     // A sample from each kind of source, so a change to the parser cannot silently check nothing.
     expect(texts).toContain('Added to your bag')
     expect(texts).toContain('Inclusive of all taxes')
-    expect(texts.some((t) => t.startsWith('Your X order X is confirmed'))).toBe(true)
+    expect(texts.some((t) => t.includes('Your X order X is confirmed'))).toBe(true)
     expect(texts).toContain('A classic button-down shirt in soft Oxford cotton, with a chest pocket and a curved hem.')
     expect(strings.length).toBeGreaterThan(1500)
   })

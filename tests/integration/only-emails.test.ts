@@ -84,7 +84,7 @@ describe('while only emails are sent', () => {
     const [email] = await office.sent(order.email, 'order-dispatched')
     expect(email!.body).toContain(`Your delivery code is ${shipment.deliveryCode}.`)
     expect(email!.body).not.toMatch(/to your mobile number|SMS/)
-    expect(await asBrowser(newBrowser(), () => trackOrder(order.number, order.mobile))).toMatchObject({ ok: true, order: { codeKind: 'shop', codeByEmail: true } })
+    expect(await asBrowser(newBrowser(), () => trackOrder(order.number, order.mobile))).toMatchObject({ ok: true, order: { codeKind: 'shop', reach: { email: true, mobile: null } } })
     // The words for the mobile number are kept in the office, and never tried.
     const [sms] = await db.select().from(schema.outbox).where(eq(schema.outbox.recipient, order.mobile))
     expect(sms).toMatchObject({ channel: 'sms', nextAttemptAt: null, sentAt: null })

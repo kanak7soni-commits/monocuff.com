@@ -73,6 +73,9 @@ export function startingDocument<K extends DocumentKey>(key: K): DocumentValue<K
         return fabricsIndex
       case 'size-charts':
         return copy(sizeCharts)
+      // Nothing changed: the words are the code's (src/content/messages.ts).
+      case 'messages':
+        return { kinds: {} }
     }
     throw new Error(`No starting content for ${key}`)
   })()

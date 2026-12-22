@@ -133,7 +133,7 @@ async function OrderContent({ params }: { params: Params }) {
         mobile={mobile}
         invoice={customerHasInvoice(order)}
         cancel={onlineCancellation(order, settings.policies, money)}
-        refund={cancelledRefund(money, refundWindow)}
+        refund={cancelledRefund(order, money, refundWindow)}
       />
 
       {view.status === 'cancelled' && !view.returns.length ? null : (

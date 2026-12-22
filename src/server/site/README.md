@@ -164,6 +164,7 @@ content stored with token facts, resolved with the starting settings, is exactly
 | `collections` | Site, Collections | yes | content.edit | yes |
 | `journal.index` | Site, Journal (its page) | yes | content.edit | yes |
 | `size-charts` | Catalogue, Size guide | no | content.edit | no |
+| `messages` | Messages, Wording | yes | content.edit | details of its own (`facts: messageProblems`) |
 
 **Adding a document or a setting**: add its schema (src/lib/site/settings.ts or content.ts, with
 limits that fit the layout and messages in plain words), a row in `DOCUMENTS` (label, `changes` in
@@ -269,7 +270,7 @@ twice). Each action's first argument is typed `unknown` so it fits `useAdminForm
 | Permission | owner | manager | assistant | Covers |
 |---|---|---|---|---|
 | `content.view` | yes | yes | yes | Every Site and Settings screen, Categories, Fabrics, Size guide, previews |
-| `content.edit` | yes | yes | no | Home page, collections, pages, journal, menus and footer, announcement, categories, fabrics, size charts, photographs; restoring their versions |
+| `content.edit` | yes | yes | no | Home page, collections, pages, journal, menus and footer, announcement, categories, fabrics, size charts, photographs, the words of the messages; restoring their versions |
 | `settings.policies` | yes | yes | no | Shop status; Policies: the money rules (free delivery, the delivery and cash on delivery fees, express, the payment methods and their limits), the return window and the service promises; restoring its versions (STITCHFORD.md §5) |
 | `settings.edit` | yes | no | no | Store details, contact and legal, delivery, appearance; restoring their versions |
 | `newsletter.manage` | yes | yes | no | Newsletter subscribers (add, mark as unsubscribed, remove, download) |
@@ -509,7 +510,7 @@ helpers give the same values for an order placed by the previous build while a d
 way, until the next one fills it in. Gift wrap and gift notes are not offered (STITCHFORD.md §5): the
 bag and orders have no columns for them (drizzle/0009_no_gift_wrap.sql), and a note sent with an
 order is not read. Messages (src/server/messages.ts) name the store, customer care and
-the courier as they are now; their wording is fixed in code (below).
+the courier as they are now; their wording is the owner's ("The words of the messages" below).
 
 **The screens** (every one `SiteScreenHeader`: what it changes, View in shop, last change):
 
@@ -617,16 +618,11 @@ lookups that parse them depend on them). The proxy reads only these and the stor
 
 Besides store.ts, these are fixed in code on purpose:
 
-- **The wording of customer messages and invoices** (src/server/messages.ts: order confirmed,
-  dispatched, a new delivery date, out for delivery, delivered, cancelled, refund issued, the return
-  steps, back in stock, the sign-in code; the tax invoice's headings and legal lines in
-  src/app/(print)/invoice). They are transactional and legal wording built around each order's data
-  (numbers, amounts, dates, the carrier), written in Stitchford's voice (STITCHFORD.md §2.5, DESIGN.md
-  §13); the store's name, customer care, the courier, the return window and the seller in them
-  follow the settings. Every email ends with the same sign-off (customer care's telephone, its
-  WhatsApp while it is offered, its hours and its address, then "Stitchford customer care"); the order
-  confirmation and delivery emails help with size first (an exchange or a return, both free, within
-  the return window).
+- **The wording of invoices** (the tax invoice's headings and legal lines in src/app/(print)/invoice,
+  and `invoiceText` in the emails that hold one, src/server/message-details.ts): legal wording built
+  around each order's data; the seller in it follows the settings.
+- **The sentences a message's details say** (src/server/message-details.ts: what is refunded, how to
+  return an item, the delivery code) and which messages there are, and the notices to the office.
 - **The shop's own size systems** (`SIZE_SYSTEMS`, src/lib/admin-products.ts): shirts, T-shirts and
   one size, whose charts have the Indian size and the chest each size fits, which the size finder and
   the conversion line ("M (40) fits a chest of 38½ to 40 in (98 to 102 cm).") read. The charts'
@@ -1067,9 +1063,53 @@ run also stores the starting seller and return window with any order that has no
 | the catalogue's categories and fabrics (seeded from src/server/data/catalogue.ts) | Catalogue, Categories and Fabrics | tables of their own, not documents |
 
 **Fixed in code**: `storageKeys`, `locale`, `currency`, `timeZone`, `orderPrefix`, `returnPrefix`,
-the wording of customer messages and invoices, the shop's own size systems, the woven labels, the four
+the wording of invoices, the shop's own size systems, the woven labels, the four
 house typefaces and the interface face, and the fixed pages; the reasons
 are under "Store settings, live everywhere" above. Every other value in the table is live.
+
+## The words of the messages (`messages`; Messages, Wording)
+
+What the shop writes to its customers: src/content/messages.ts holds the starting words of every kind
+(`{ subject, email, mobile }`), and the document only what the owner has changed, so a correction in the
+code reaches every shop that has not changed that text:
+`{ kinds: { [kind]: { off?, subject?, email?, mobile? } }, signOff?, senderName?, replyTo?, footer? }`.
+
+- **src/lib/site/messages.ts** (pure; the office's screens use it in the browser). `MESSAGE_KINDS`: each
+  kind's group, when it is sent, channels, details, those that must stay (`keep`), and why it is always
+  sent (`always`) or what customers miss without it (`without`, for those that can be switched off: Out
+  for delivery, Order delivered, Return picked up, Exchange completed, Return received, Exchange
+  received). A kind is finer than the `template` its messages are listed under: an order cancelled by the
+  shop opens otherwise than one cancelled by the customer. `withMessage` changes one kind of the
+  document, `wordsFor` gives the texts in use, `isReworded` whether they are the owner's,
+  `detailOptions` and `endOptions` what Insert a detail offers, `smsLength` the characters and parts.
+- **Details** are written `{{orderNumber}}`. They are not the site's facts: in `DOCUMENTS` the document's
+  `facts` is a check of its own, `messageProblems`, run with the others as it is published or scheduled,
+  by path (`kinds.order-dispatched.email`): a detail the message does not have, one that must stay and is
+  missing, a kind that cannot be switched off. A draft is saved with them, to finish later. The schema itself checks lengths only, so a detail renamed in the code costs the owner one text
+  (its starting words are used), never the document.
+- **`compose(text, details)`** leaves out a sentence, or words in brackets, with a detail that does not
+  apply; a line of which nothing remains goes with it. A sentence that states what must stay is kept.
+- **src/server/message-details.ts** works out what the details say; src/server/messages.ts writes with
+  them (`write`), and src/server/admin/message-samples.ts samples every kind for the preview.
+- **The ends of an email**: the closing words (`signOff`), the name it comes from and where a reply goes
+  (`messageSender`: the store's name and customer care's address while blank), and the line at the foot
+  (`footer`; src/server/email-look.ts). The address it comes from is the hosting's (`EMAIL_FROM`).
+- **Switched off**, a kind is never written, and what promises it does not: `sendsMessage(kind)`
+  (src/server/senders/updates.ts) for a page, `isMessageOn(settings, kind)` with the document at hand. A new
+  page or office line that promises one of the six asks first.
+
+- **The screens** (`src/app/(admin)/admin/(office)/messages/wording`): the list by group, with the
+  sender and the closing words; a page for each kind; `sender`. All of them edit the one document, so
+  they share one draft and one history: `load.ts` reads what every screen needs, `form.tsx`
+  (`WordingEditor`) holds the whole document and saves it, each editor changing its own part, and says
+  which other messages the draft changes (`messagesChanged`). `Preview.tsx` draws the email with
+  `emailHtml` (src/lib/email-html.ts) from the words as they are typed
+  (`composeWords`, which `composeMessage` uses for the messages themselves), and the text for the mobile
+  number with its length. The WhatsApp half of a heading shows only while WhatsApp is offered.
+
+Adding a kind: its words in src/content/messages.ts, its row in `KINDS`, its details' sentences in
+message-details.ts with a sample, its sender in messages.ts, its name in src/lib/admin-messages.ts and its
+conditions in tests/integration/message-words.test.ts, which holds every starting text word for word.
 
 ## Men only (design/STITCHFORD.md §3)
 
@@ -1159,6 +1199,8 @@ is left with an empty column:
 | `tests/e2e/site-cfound.spec.ts` | On a production build, at 1440 and 390 px: the announcement changed in the office and seen on the shop at once, turned off and on, restored; two editors and the conflict refusal; two photographs uploaded at once and described, one picked, both removed; the grouped navigation per role (an assistant reads but cannot change; a manager has no settings or staff); a staff-only preview of a draft |
 | `tests/integration/site-identity.test.ts` | The store's identity against a real database: logos, icon and shared picture stored and refused; WhatsApp, telephone numbers and CIN; social pages; the announcement's days and checkout; hidden links, panels and the newsletter switch; the home page's search words with facts, the verification codes, and `drizzle/0019_search_words.sql`, which carries the home page's earlier title and description to Store details (run once at the deployment that brings them) |
 | `tests/e2e/site-identity.spec.ts` | On a production build, at 1440 and 390 px: each of these changed in the office, seen on the shop, and restored; a long wordmark clear of the header's buttons from 320 px; the buttons' colour typed as its code |
+| `tests/unit/message-wording.test.ts`, `tests/integration/message-wording.test.ts`, `tests/integration/message-words.test.ts` | The kinds and their details, `compose`, what a save refuses, the length of an SMS; the owner's words saved per role, kept as a draft, restored, written and sent, the kinds switched off, the sender and foot line; every starting text in every condition, word for word |
+| `tests/e2e/message-wording.spec.ts` | On a production build, at 1440 and 390 px: Order confirmed reworded with a detail inserted, seen in the preview, published and written to a customer's order, its original words put back; Out for delivery and Order delivered switched off, nothing queued and neither the account nor the office promising them; an unknown detail and a missing order number refused, kept as a draft; the sender and closing words; an assistant reads and cannot change |
 | `tests/unit/site-csettings.test.ts` | The pure functions with settings passed in: express only while switched on, where the prefixes say, at the fee set; express sent the same day before the cut-off hour, standard the next working day, zones and days; the delivery and cash on delivery fees and the free-delivery amount set; the money rules' starting values, filled in for a document saved without them, and refused out of range in plain words; the UPI and cash-on-delivery limits, and no EMI; a Policies document stored before EMI was taken out (STITCHFORD.md §5) still parsing with its other values; the GST state from the GSTIN (CGST + SGST or IGST, the seller kept with an order); refund dates by the window set; the product page's delivery, returns and cash-on-delivery words; the store's name, company and courier in metadata and structured data; the description and default title per open side; the side facts; the settings forms both ways (rupees, lists) for every screen, problems under list fields; which facts follow a setting |
 | `tests/unit/shop-rules.test.ts`, `tests/integration/shop-rules.test.ts` | Working days and holidays; PIN codes not served, added or remote and their fee; couriers, own delivery and the delivery code; the limits of an order; low stock and Notify me; checkout's optional parts; the older documents and the forms of all of them |
 | `tests/unit/shop-status.test.ts`, `tests/unit/pay-methods.test.ts`, `tests/integration/taking-orders.test.ts` | The shop's status through its opening time, the paths that answer while it is closed, and the proxy's 503; orders and new payments refused while it is not open, a payment begun allowed to finish; the ways to pay in the owner's order, refused and unnamed when off, the footer's marks, `offered` parts of pages; cash on delivery's smallest order and PIN codes, and taking over a failed online payment |

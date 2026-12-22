@@ -553,7 +553,7 @@ export async function markPickedUp(actor: Actor, raw: unknown): Promise<AdminRes
 
     await tx.update(returns).set({ status: 'picked_up' }).where(eq(returns.id, ret.id))
     await recordAction(tx, actor, 'return.picked_up', 'return', ret.number, { order: order.number, ...(handed.length ? { handedOver: handed } : {}) })
-    await sendReturnPickedUp(
+    const told = await sendReturnPickedUp(
       {
         email: order.email,
         mobile: order.mobile,
@@ -567,7 +567,7 @@ export async function markPickedUp(actor: Actor, raw: unknown): Promise<AdminRes
     )
     return {
       ok: true,
-      message: `Return ${ret.number} marked as picked up.${handed.length ? ` ${countLabel(handed.length, 'exchange item')} deducted from stock.` : ''} A message to the customer has been queued.`,
+      message: `Return ${ret.number} marked as picked up.${handed.length ? ` ${countLabel(handed.length, 'exchange item')} deducted from stock.` : ''}${told ? ' A message to the customer has been queued.' : ''}`,
     }
   })
 }

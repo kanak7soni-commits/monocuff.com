@@ -54,9 +54,9 @@ export function shortName(name: string): string {
   return name.replace(/^The /, '')
 }
 
-/** The delivery code of an order on its way: the code, and where it is also sent, which is nowhere while no message can reach the customer. A courier's own goes to the mobile number (`mobile`) whatever the shop sends. */
-export function orderCodeWords({ codeKind, deliveryCode, reach }: AccountOrder, mobile: string | null): ReactNode {
-  return deliveryCodeWords({ kind: codeKind, code: deliveryCode, mobile: deliveryCode && !reach.mobile ? null : mobile, byEmail: reach.email && !reach.mobile })
+/** The delivery code of an order on its way: the code, and where it is also sent. */
+export function orderCodeWords({ codeKind, deliveryCode, reach, codeAgain }: AccountOrder, mobile: string | null): ReactNode {
+  return deliveryCodeWords({ kind: codeKind, code: deliveryCode, reach, mobile, again: codeAgain })
 }
 
 /** Customer care about an order: a WhatsApp chat that opens with the order number already written, or a call while WhatsApp is not offered. */

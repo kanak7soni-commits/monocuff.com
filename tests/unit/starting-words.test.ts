@@ -4,7 +4,8 @@
  * its bands, the collections, About and Credits, the journal, the help and legal pages), the size
  * charts and the facts' starting values (src/content), the store's starting content
  * (src/theme/store.ts) and every starting setting, the catalogue (src/server/data/catalogue.ts) and
- * the templates of every email, SMS and WhatsApp message (src/server/messages.ts). None holds an
+ * the words of every email, SMS and WhatsApp message (src/content/messages.ts) with the sentences their
+ * details say (src/server/message-details.ts). None holds an
  * exclamation mark, says "complimentary" (Free is the word for anything without a charge), offers a
  * service Stitchford does not (STITCHFORD.md §5, §8), uses a hype word the voice avoids, names the
  * old shop's products and places or the shop's former name, makes a remark a professional shop does
@@ -23,6 +24,7 @@ import { facts, standIn } from '@/content/facts'
 import { helpPagesWith } from '@/content/help'
 import { buildJournalStories, journalIndexWith } from '@/content/journal'
 import { legalPagesWith } from '@/content/legal'
+import { MESSAGE_ENDS, MESSAGE_WORDS } from '@/content/messages'
 import { sizeCharts } from '@/content/size-charts'
 import { plainText } from '@/content/text'
 import { startingFacts } from '@/lib/site/facts'
@@ -44,17 +46,17 @@ function strings(value: unknown, where: string): { where: string; text: string }
 }
 
 /**
- * The words of every message the outbox sends (src/server/messages.ts), read from its source with
- * the TypeScript parser: each string and template, a template reading with each ${…} as a word. The
- * messages are written with the live settings and the order's own facts, so their templates are as
- * far as a test without a database reaches; tests/integration/messages.test.ts reads the messages
- * themselves.
+ * What the code itself says in a message (a detail's sentence in src/server/message-details.ts, a test
+ * email in src/server/messages.ts), read from its source with the TypeScript parser: each string and
+ * template, a template reading with each ${…} as a word. It is written with the live settings and the
+ * order's own facts, so its templates are as far as a test without a database reaches;
+ * tests/integration/message-words.test.ts holds the messages themselves.
  */
-function messageTemplates(): { where: string; text: string }[] {
-  const file = join(__dirname, '..', '..', 'src', 'server', 'messages.ts')
+function messageTemplates(name: string): { where: string; text: string }[] {
+  const file = join(__dirname, '..', '..', 'src', 'server', name)
   const sf = ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TS)
   const found: { where: string; text: string }[] = []
-  const where = (n: ts.Node) => `messages:${sf.getLineAndCharacterOfPosition(n.getStart()).line + 1}`
+  const where = (n: ts.Node) => `${name}:${sf.getLineAndCharacterOfPosition(n.getStart()).line + 1}`
   function visit(node: ts.Node) {
     if (ts.isImportDeclaration(node) || ts.isTaggedTemplateExpression(node)) return
     if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) {
@@ -84,16 +86,17 @@ const PAGES = {
   sizeCharts,
   facts: { facts, standIn },
   store,
+  messages: { ...MESSAGE_WORDS, ends: MESSAGE_ENDS },
   catalogue: { products: PRODUCTS, fabrics: FABRICS, categories: CATEGORIES },
 }
 
-const WORDS = [...Object.entries(PAGES).flatMap(([name, value]) => strings(value, name)), ...messageTemplates()]
+const WORDS = [...Object.entries(PAGES).flatMap(([name, value]) => strings(value, name)), ...messageTemplates('message-details.ts'), ...messageTemplates('messages.ts')]
 
 describe('the starting words of the shop’s pages, settings, catalogue and messages', () => {
   it('cover every source the guard reads', () => {
     for (const name of Object.keys(PAGES)) expect(WORDS.some((w) => w.where.startsWith(`${name}.`)), name).toBe(true)
     // A sample from the message templates, so a change to the parser cannot silently check nothing.
-    expect(WORDS.some((w) => w.where.startsWith('messages:') && w.text.startsWith('If an item does not fit, you can '))).toBe(true)
+    expect(WORDS.some((w) => w.where.startsWith('message-details.ts:') && w.text.startsWith('If an item does not fit, you can '))).toBe(true)
     expect(WORDS.some((w) => w.where.startsWith('catalogue.products.') && /Oxford cotton/.test(w.text))).toBe(true)
     expect(WORDS.length).toBeGreaterThan(1000)
   })

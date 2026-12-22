@@ -203,9 +203,11 @@ export async function markPackedAction(_previous: AdminResult | null, form: Form
   `restockReturned(tx, returnId, [{ returnLineId, note }], staffId)` puts received pieces back
   (reason `returned`). The order engine writes `order`, `order_cancelled` and `order_expired` itself.
   A customer's return request moves no stock. After stock changes: `revalidateTag('stock', 'max')`.
-- **Messages to customers** go through src/server/messages.ts (outbox), in the house voice. Add a
-  narrowly scoped sender there per message, its name in src/lib/admin-messages.ts, and test it. They
-  leave the shop by themselves ("Sending messages" below).
+- **Messages to customers** go through src/server/messages.ts (outbox), a narrowly scoped sender per
+  message, in the owner's words or the starting ones (src/server/site/README.md, "The words of the
+  messages", says how one is added). A kind the owner has switched off is not written: the senders of
+  Out for delivery, Order delivered and Return picked up answer whether it is sent, for the action's
+  result. Messages leave the shop by themselves ("Sending messages" below).
 - **Money**: paise, `formatINR`, `<Price>`; refunds against stored order amounts, never more than
   paid minus refunded.
 
@@ -426,7 +428,9 @@ Track an order read the order at request time and show the new state on their ne
   `messages.send`) are the office's; a sign-in code is never sent again. To connect an SMS or WhatsApp
   provider, write a `MessageSender` beside `resend.ts`, name it in src/server/env.ts and return it from
   `senderFor`. Emails are laid out by src/lib/email-html.ts from the same words as their plain text, with
-  the colours, wordmark or logo and legal name of the settings (src/server/email-look.ts).
+  the colours and wordmark or logo of the settings and the owner's line at the foot
+  (src/server/email-look.ts); the sender's name and the address for replies are the owner's too
+  (`messageSender`), the address they come from the hosting's (`emailFrom`).
 - **Completing a return** (`nextReturnStep`, src/lib/admin-orders.ts): a return received is sent its new
   size first, because until that has left stock it can sell out and its item be refunded with the others;
   then it is refunded, the items not accepted are sent back, and it is complete. A return refunded
@@ -462,7 +466,7 @@ Track an order read the order at request time and show the new state on their ne
   and events, shipment, returns, refunds and what is left, notes, audit, account, SKUs);
   `listReturns`, `returnQueueCounts`, `getReturnDetail`; `listMessages`, `sentTemplates`,
   `messagesAbout(reference, recipients)` (bodies through `bodyForStaff`, sign-in codes never
-  searchable), `sendingStatus` (each channel's provider).
+  searchable), `sendingStatus` (each channel's provider, and the name and addresses of emails).
 - **The GST invoice**: src/server/invoices.ts numbers it: `issueInvoice(tx, orderId)` gives the order its
   number and date once, as it is marked as packed (a stall sale handed over: as it is placed), from a
   counter for each financial year (`document_counters`, locked while it moves), and is the only code that

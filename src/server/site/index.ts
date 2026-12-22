@@ -16,6 +16,7 @@ import { leadsSomewhere } from '@/lib/site/links'
 import { isStorySideOpen, linkIsOpen, scopeOf, type ShopScope } from '@/lib/sides'
 import { istDay } from '@/lib/dates'
 import { shopRules, type ShopRules } from '@/lib/shop-rules'
+import type { MessageSettings } from '@/lib/site/messages'
 import { SIZE_GUIDE_PAGE, withChartsInUse, type SizeCharts } from '@/lib/site/size-charts'
 import type { SizeSystem } from '@/lib/sizes'
 import { db } from '../db/client'
@@ -114,8 +115,14 @@ export async function getDocument<K extends DocumentKey>(key: K): Promise<Docume
   await contentLife()
   cacheTag(documentTag(key), SETTINGS_TAG)
   const value = await readStoredDocument(key)
-  if (!documentDefinition(key).facts) return value
+  const { facts } = documentDefinition(key)
+  if (!facts || typeof facts === 'function') return value
   return wordsOnShop(value, await readStoredSettings())
+}
+
+/** What the owner has changed of the shop's messages (Messages, Wording; src/lib/site/messages.ts). */
+export async function getMessageSettings(): Promise<MessageSettings> {
+  return getDocument('messages')
 }
 
 /** The size charts (Catalogue, Size guide): the size guide page and drawer. */

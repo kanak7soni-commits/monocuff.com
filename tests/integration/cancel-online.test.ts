@@ -98,7 +98,10 @@ describe('Cancelling an order online', () => {
     const detail = (await getOrderDetail(order.number))!
     expect(detail.refunds).toMatchObject([{ amount: detail.order.total, status: 'pending', staffName: 'the customer' }])
     expect(await db.select().from(outbox).where(and(eq(outbox.recipient, order.email), eq(outbox.template, 'order-cancelled')))).toHaveLength(1)
+    // Track an order says what becomes of the payment, and that it has gone back once it has. It names no amount.
+    expect(await trackOrder(order.number, order.typed)).toMatchObject({ ok: true, order: { refund: 'Any payment made will be refunded to your original payment method within 5 to 7 working days.' } })
     expect(await payRefund(owner, { refundId: detail.refunds[0]!.id, method: 'original' })).toMatchObject({ ok: true })
+    expect(await trackOrder(order.number, order.typed)).toMatchObject({ ok: true, order: { refund: 'Your payment has been refunded in full.' } })
     expect(await asBrowser(order.browser, () => cancelOwnOrder(order.number))).toEqual({ ok: false, message: 'This order has already been cancelled.' })
   })
 
@@ -109,7 +112,7 @@ describe('Cancelling an order online', () => {
     expect(await trackOrder(order.number, order.typed)).toMatchObject({ ok: true, order: { cancel: 'You have not been charged.' } })
     expect(await cancelTrackedOrder(order.number, '98002 99999')).toMatchObject({ ok: false, message: NOT_FOUND_MESSAGE })
     expect(await status(order.number)).toBe('confirmed')
-    expect(await cancelTrackedOrder(order.number, order.typed)).toMatchObject({ ok: true, order: { status: 'cancelled', cancel: null } })
+    expect(await cancelTrackedOrder(order.number, order.typed)).toMatchObject({ ok: true, order: { status: 'cancelled', cancel: null, refund: 'You have not been charged.' } })
     expect(await status(order.number)).toBe('cancelled')
   })
 
