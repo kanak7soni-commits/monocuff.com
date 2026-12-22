@@ -1,0 +1,1 @@
+ALTER TABLE "users" ADD COLUMN "former_contacts" jsonb DEFAULT '[]'::jsonb NOT NULL;

@@ -27,6 +27,7 @@ import {
 import type { MessageProblem } from '@/lib/admin-messages'
 import type { DiscountRule } from '@/lib/discounts'
 import type { CreditNoteRow } from '@/lib/credit-note'
+import type { FormerContact } from '@/lib/former-contacts'
 import type { GstRule } from '@/lib/gst'
 import type { CollectedAs, OrderSource } from '@/lib/office-orders'
 import type { PaymentMethod } from '@/lib/order-summary'
@@ -435,6 +436,8 @@ export const users = pgTable(
     email: text('email'),
     /** When a code sent to `email` was confirmed: from then on the address signs the customer in, and belongs to this account alone. */
     emailVerifiedAt: timestamp('email_verified_at', { withTimezone: true }),
+    /** The mobile numbers and email addresses it had before, written wherever they change: they are erased with the account (src/server/customer-data.ts). */
+    formerContacts: jsonb('former_contacts').$type<FormerContact[]>().notNull().default([]),
     name: text('name'),
     /** No longer read: customers sign in with a one-time code. */
     passwordHash: text('password_hash'),

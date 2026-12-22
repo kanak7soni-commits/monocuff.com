@@ -6,6 +6,7 @@ import type { ReturnStatus } from '@/lib/admin-orders'
 import type { PaymentMethod } from '@/lib/order-summary'
 import { parcelCourier, type ParcelCourier } from '@/lib/courier'
 import { pinListed } from '@/lib/delivery'
+import { formerContactsAfter } from '@/lib/former-contacts'
 import { NEWSLETTER_OFF } from '@/lib/site/settings'
 import type { RefundPayee } from '@/lib/refunds'
 import { stateByCode } from '@/lib/states'
@@ -129,6 +130,7 @@ export async function updateDetails(raw: unknown, now = new Date()): Promise<Det
       .set({
         name: input.name ?? user.name,
         email,
+        ...(email !== user.email ? { formerContacts: formerContactsAfter(user, { mobile: user.mobile, email }, now) } : {}),
         marketingWhatsappConsentAt:
           input.whatsappUpdates === undefined ? user.marketingWhatsappConsentAt : input.whatsappUpdates ? (user.marketingWhatsappConsentAt ?? now) : null,
         marketingEmailConsentAt: newsletter ? (wasSubscribed && email === user.email ? (user.marketingEmailConsentAt ?? now) : now) : null,

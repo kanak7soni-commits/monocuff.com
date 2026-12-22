@@ -11,7 +11,7 @@ import { formatFullDate } from '@/lib/dates'
 import { orderSourceLabel } from '@/lib/office-orders'
 import { offersWhatsapp } from '@/lib/site/settings'
 import { formatMobile } from '@/server/auth'
-import { getCustomer, newsletterSource, type CustomerAddress, type CustomerDetail, type CustomerOrderRow, type CustomerReturnRow } from '@/server/admin/customers'
+import { getCustomer, newsletterSource, sharesEmail, type CustomerAddress, type CustomerDetail, type CustomerOrderRow, type CustomerReturnRow } from '@/server/admin/customers'
 import { can } from '@/server/admin/permissions'
 import { requireStaff } from '@/server/admin/session'
 import { sendsOnWhatsapp } from '@/server/senders/updates'
@@ -43,7 +43,7 @@ const CRUMB = { label: 'Customers', href: '/admin/customers' }
 /**
  * /admin/customers/<id>: one customer, by their account's id or, for a guest, their mobile number.
  * Their orders and returns (each leading to its page in the office), with orders placed as a guest
- * with the mobile number or email address they sign in with beside them; how to reach them, what they agreed to
+ * with a mobile number or email address they signed in with beside them; how to reach them, what they agreed to
  * receive and when, their saved addresses and Notify me requests, and internal notes. Managers and
  * owners edit the details, stop cash on delivery, withdraw a consent, and download or erase the data.
  */
@@ -80,6 +80,7 @@ async function CustomerOffice({ params }: { params: Params }) {
   const lastOrder = theirs[0]
   const whatsapp = offersWhatsapp(settings)
   const canEdit = can(staff.role, 'customers.edit')
+  const emailShared = canEdit && (await sharesEmail(customer))
 
   return (
     <>
@@ -123,7 +124,7 @@ async function CustomerOffice({ params }: { params: Params }) {
           {!guest && customer.guestOrders.length ? (
             <AdminSection
               title="Guest orders"
-              description="Orders placed without signing in, with the mobile number or email address this customer signs in with."
+              description="Orders placed without signing in, with a mobile number or email address this customer signed in with at the time."
             >
               <OrdersTable rows={customer.guestOrders} now={now} caption="Guest orders with the customer’s mobile number or email address" empty="None." />
             </AdminSection>
@@ -170,6 +171,7 @@ async function CustomerOffice({ params }: { params: Params }) {
                       : 'This removes the account, saved addresses, bag, wishlist, reviews, messages, Notify me requests, newsletter subscription and notes.'}{' '}
                     Orders, payments, invoices and answered complaints are kept, as required by law. This cannot be undone.
                   </p>
+                  {emailShared ? <p>Another customer also uses {customer.email}. Its newsletter subscription, Notify me requests and messages are kept, except messages about this customer’s orders and returns.</p> : null}
                   <p>The customer is sent a confirmation.</p>
                 </ConfirmDialog>
               </div>
@@ -198,6 +200,7 @@ async function CustomerOffice({ params }: { params: Params }) {
                   hint: customer.email ? <MessagesLink to={customer.email} label="Messages to this address" /> : undefined,
                 },
                 ...(guest ? [] : [{ label: 'Signs in with', value: signInWays(customer) }]),
+                ...(customer.formerContacts.length ? [{ label: 'Previous contact details', value: customer.formerContacts.map((contact) => <span key={contact}>{contact}</span>) }] : []),
               ]}
             />
           </AdminSection>

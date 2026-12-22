@@ -90,6 +90,34 @@ describe('accounts not used for years', () => {
     expect((await countUnusedAccounts()).accounts).toBe(0)
   })
 
+  it('count an order placed without signing in with what the account signs in with', async () => {
+    const byMobile = await account(5)
+    const byEmail = await account(5)
+    const typed = await account(5, null)
+    const guestOrder = async (extra: Partial<typeof orders.$inferInsert>) => {
+      const placed = await place([{ id: oxford }], { method: 'cod' })
+      await db.update(orders).set(extra).where(eq(orders.id, placed.id))
+      await packAndShip(placed.number, nextAwb())
+      await deliver(placed.number)
+      return placed
+    }
+    const orderIsKept = async (id: string) => expect((await db.select().from(orders).where(eq(orders.id, id)))[0]!.customerErasedAt).toBeNull()
+    const mobileOrder = await guestOrder({ mobile: byMobile.mobile })
+    // An address never confirmed may be someone else's: an order with it is no use of the account.
+    await guestOrder({ email: typed.email })
+    expect((await countUnusedAccounts()).accounts).toBe(2)
+    expect(await closeUnusedAccounts()).toEqual({ noticed: 2, closed: 0 })
+    expect(await sent(byMobile.email, 'account-closing')).toHaveLength(0)
+
+    // Ordered after the notice: the account stays, and so does the order.
+    await markSent(byEmail.email, 49)
+    const emailOrder = await guestOrder({ email: byEmail.email.toUpperCase() })
+    expect((await closeUnusedAccounts()).closed).toBe(0)
+    expect((await db.select().from(users).where(eq(users.id, byEmail.id)))[0]!.closingNoticeAt).toBeNull()
+    for (const order of [mobileOrder, emailOrder]) await orderIsKept(order.id)
+    await db.delete(users).where(inArray(users.id, [byMobile.id, byEmail.id, typed.id]))
+  })
+
   it('are kept when used again, or while an order is open', async () => {
     const back = await account(4)
     const waiting = await account(4)

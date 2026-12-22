@@ -2,10 +2,12 @@ import { execSync } from 'node:child_process'
 import { eq, inArray } from 'drizzle-orm'
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { asBrowser, newBrowser } from './setup'
-import { actor, contact, deliver, nextAwb, orderOf, packAndShip, place, sent, variant } from './office-orders'
+import { actor, contact, deliver, nextAwb, orderOf, packAndShip, place, sent, setStock, stockOf, variant } from './office-orders'
 import { guestRef } from '@/lib/admin-customers'
-import { auditDetail } from '@/lib/admin-orders'
+import { auditDetail, istDateTimeValue } from '@/lib/admin-orders'
+import { updateDetails } from '@/server/account'
 import { listActions } from '@/server/admin/audit'
+import { recordComplaint } from '@/server/admin/complaints'
 import { addCustomerNote, editCustomer, eraseByStaff, setCustomerCod, withdrawConsent } from '@/server/admin/customer-changes'
 import { customerFile } from '@/server/admin/customer-file'
 import { customerNotesFor, exportCustomers, getCustomer, listCustomers } from '@/server/admin/customers'
@@ -44,6 +46,7 @@ async function account(extra: Partial<typeof users.$inferInsert> = {}) {
 const address = { fullName: 'Meera Iyer', pin: '560001', line1: '22 Lavelle Road', line2: 'Ashok Nagar', landmark: '', city: 'Bengaluru', stateCode: '29' }
 /** Tries to order one shirt in a customer's own browser. */
 async function order(who: { typed: string; email: string; browser: ReturnType<typeof newBrowser> }, method: 'cod' | 'card', newsletter = false) {
+  if ((await stockOf(oxford)) < 2) await setStock(oxford, 5)
   return asBrowser(who.browser, async () => {
     await addToBag(oxford, 1)
     return placeOrder({ mobile: who.typed, email: who.email, whatsappUpdates: false, newsletter, address, billingSame: true, deliveryMethod: 'standard', payment: { method } })
@@ -81,6 +84,14 @@ describe('the list', () => {
     expect(await only({ newsletter: 'no' })).toBe(0)
     expect((await exportCustomers({ q: guest.mobile })).map((r) => r.email)).toEqual([guest.email])
     expect((await listCustomers({ sort: { key: 'last', dir: 'asc' } })).total).toBeGreaterThan(2)
+  })
+
+  it('counts every customer found, whichever page is read', async () => {
+    const all = await listCustomers({ pageSize: 2 })
+    expect(all.rows).toHaveLength(2)
+    expect(all.total).toBeGreaterThan(2)
+    expect(await listCustomers({ page: all.total, pageSize: 2 })).toEqual({ rows: [], total: all.total })
+    expect(await listCustomers({ q: 'nobody.at.all@example.in' })).toEqual({ rows: [], total: 0 })
   })
 
   it('finds nobody for an unknown number or address', async () => {
@@ -306,5 +317,201 @@ describe('a customer’s data', () => {
     const corrected = (await listActions({ entity: 'order', entityId: guest.number })).find((a) => a.action === 'order.details_changed')!
     expect(corrected.detail).toMatchObject({ changes: [{ field: 'Address' }] })
     expect(auditDetail(corrected.action, corrected.detail)).toBe('Address changed.')
+  })
+})
+
+/** Every message to a number or address, by what it says. */
+const messagesTo = async (contact: string) => (await db.select().from(outbox).where(eq(outbox.recipient, contact))).map((m) => ({ template: m.template, text: `${m.subject ?? ''} ${m.body}` }))
+
+/** A guest who gives a mobile number of their own and this email address, with one order delivered. */
+async function delivered(email: string, newsletter = false) {
+  const who = { ...contact(), email, browser: newBrowser() }
+  const placed = await order(who, 'cod', newsletter)
+  if (!placed.ok) throw new Error(placed.message)
+  await packAndShip(placed.orderNumber, nextAwb())
+  await deliver(placed.orderNumber)
+  return { ...who, number: placed.orderNumber, ref: guestRef(who.mobile) }
+}
+
+describe('a number or address two customers have', () => {
+  it('keeps the messages of a guest who shares an email address when the other is erased, and out of the other’s file', async () => {
+    const family = contact().email
+    const asha = await delivered(family)
+    const ravi = await delivered(family, true)
+    await db.insert(notifyRequests).values({ variantId: oxford, contact: family })
+    // A number that only starts like hers is another order's.
+    await db.insert(outbox).values({ channel: 'email', recipient: family, template: 'order-delivered', subject: `Order ${asha.number}7 delivered`, body: 'Delivered.' })
+    const file = (await customerFile(asha.ref))!
+    expect(file).toContain(asha.number)
+    expect(file).not.toContain(ravi.number)
+    expect(file).not.toContain(`${asha.number}7`)
+    // What the address receives is not hers alone, so the file does not speak for it.
+    expect(file).not.toContain('Newsletter')
+
+    const arjun = await actor('manager')
+    const about = async (number: string) => (await messagesTo(family)).filter((m) => m.text.includes(number)).length
+    const his = await about(ravi.number)
+    expect(his).toBeGreaterThan(1)
+    expect(await eraseByStaff(arjun, { customer: asha.ref })).toMatchObject({ ok: true })
+    expect(await about(ravi.number)).toBe(his)
+    expect(await about(asha.number)).toBe(1)
+    expect((await messagesTo(asha.mobile)).map((m) => m.template)).toEqual([])
+    expect(await db.select().from(newsletterSubscribers).where(eq(newsletterSubscribers.email, family))).toHaveLength(1)
+    expect(await db.select().from(notifyRequests).where(eq(notifyRequests.contact, family))).toHaveLength(1)
+    expect((await getCustomer(ravi.ref))?.guestOrders.map((o) => o.number)).toEqual([ravi.number])
+
+    // Nobody else has the address now: it is his, with everything under it.
+    expect(await customerFile(ravi.ref)).toContain('Newsletter')
+    expect(await eraseByStaff(arjun, { customer: ravi.ref })).toMatchObject({ ok: true })
+    expect((await messagesTo(family)).map((m) => m.template)).toEqual(['account-closed'])
+    expect(await db.select().from(newsletterSubscribers).where(eq(newsletterSubscribers.email, family))).toHaveLength(0)
+    expect(await db.select().from(notifyRequests).where(eq(notifyRequests.contact, family))).toHaveLength(0)
+  })
+
+  it('leaves a friend’s number alone when the account that sent them a gift is erased', async () => {
+    const friend = await delivered(contact().email)
+    const customer = await account()
+    const gift = await order({ ...customer, typed: friend.typed }, 'cod')
+    if (!gift.ok) throw new Error(gift.message)
+    await packAndShip(gift.orderNumber, nextAwb())
+    await deliver(gift.orderNumber)
+    const arjun = await actor('manager')
+    await addCustomerNote(arjun, { number: friend.ref, body: 'Refused three parcels' })
+    await setCustomerCod(arjun, { customer: friend.ref, offered: 'no' })
+    expect(await recordComplaint(arjun, { name: 'A friend', mobile: friend.typed, email: '', order: '', channel: 'phone', received: istDateTimeValue(new Date(Date.now() - 60_000)), words: 'The courier did not call before arriving.' })).toMatchObject({ ok: true })
+    const file = (await customerFile(customer.id))!
+    expect(file).toContain(gift.orderNumber)
+    expect(file).not.toContain(friend.number)
+    expect(file).not.toContain('did not call before arriving')
+
+    // Her complaint is not theirs to wait for.
+    expect(await eraseByStaff(arjun, { customer: customer.id })).toMatchObject({ ok: true })
+    const left = (await messagesTo(friend.mobile)).map((m) => m.text)
+    expect(left.some((text) => text.includes(friend.number))).toBe(true)
+    expect(left.some((text) => text.includes(gift.orderNumber))).toBe(false)
+    expect(await getCustomer(friend.ref)).toMatchObject({ codBlocked: true, notes: [{ body: 'Refused three parcels' }] })
+    expect(await historyOf(friend.ref)).toEqual(['customer.cod_stopped', 'customer.note_added'])
+  })
+})
+
+describe('a browser two customers ordered with', () => {
+  it('keeps its bag for the one who has not been erased', async () => {
+    const browser = newBrowser()
+    const hers = { ...contact(), browser }
+    const his = { ...contact(), browser }
+    const first = await order(hers, 'cod')
+    const second = await order(his, 'cod')
+    if (!first.ok || !second.ok) throw new Error('not placed')
+    for (const { orderNumber } of [first, second]) {
+      await packAndShip(orderNumber, nextAwb())
+      await deliver(orderNumber)
+    }
+    await asBrowser(browser, () => addToBag(oxford, 1))
+    const sessionId = (await orderOf(second.orderNumber)).sessionId!
+    const bags = async () => (await db.select().from(carts).where(eq(carts.sessionId, sessionId))).length
+    const arjun = await actor('manager')
+    expect(await eraseByStaff(arjun, { customer: guestRef(hers.mobile) })).toMatchObject({ ok: true })
+    expect((await orderOf(first.orderNumber)).sessionId).toBeNull()
+    expect(await bags()).toBe(1)
+    expect(await eraseByStaff(arjun, { customer: guestRef(his.mobile) })).toMatchObject({ ok: true })
+    expect(await bags()).toBe(0)
+  })
+})
+
+describe('a number or address an account had before', () => {
+  it('stays the account’s: its guest orders, the search and what is erased', async () => {
+    const customer = await account()
+    const placed = await order({ ...customer, browser: newBrowser() }, 'cod')
+    if (!placed.ok) throw new Error(placed.message)
+    await packAndShip(placed.orderNumber, nextAwb())
+    await deliver(placed.orderNumber)
+    const arjun = await actor('manager')
+    const now = contact()
+    expect(await editCustomer(arjun, { customer: customer.id, name: 'Meera Iyer', mobile: now.typed, email: now.email, reason: 'New number and address' })).toMatchObject({ ok: true })
+
+    expect((await getCustomer(customer.id))!.guestOrders.map((o) => o.number)).toEqual([placed.orderNumber])
+    for (const q of [customer.mobile, customer.email, now.mobile, placed.orderNumber]) expect((await listCustomers({ q })).rows.map((r) => r.id), q).toEqual([customer.id])
+    // The order's page links to the number on it.
+    expect((await getCustomer(guestRef(customer.mobile)))?.id).toBe(customer.id)
+    const file = (await customerFile(customer.id))!
+    expect(file).toContain(placed.orderNumber)
+    expect(file).toContain(customer.email)
+
+    expect(await eraseByStaff(arjun, { customer: customer.id })).toMatchObject({ ok: true })
+    expect((await orderOf(placed.orderNumber)).customerErasedAt).toBeInstanceOf(Date)
+    for (const was of [customer.mobile, customer.email]) expect(await messagesTo(was), was).toEqual([])
+    expect((await messagesTo(now.email)).map((m) => m.template)).toEqual(['account-closed'])
+    expect((await listCustomers({ q: customer.mobile })).total).toBe(0)
+    expect(await getCustomer(guestRef(customer.mobile))).toBeNull()
+  })
+
+  it('is somebody else’s once they order with it', async () => {
+    const customer = await account()
+    const arjun = await actor('manager')
+    const now = contact()
+    await editCustomer(arjun, { customer: customer.id, name: 'Meera Iyer', mobile: now.typed, email: customer.email, reason: 'New number' })
+    // The number has been given to another person since.
+    const next = { ...contact(), typed: customer.typed, mobile: customer.mobile, browser: newBrowser() }
+    const theirs = await order(next, 'cod')
+    if (!theirs.ok) throw new Error(theirs.message)
+    expect((await getCustomer(customer.id))!.guestOrders).toEqual([])
+    expect((await getCustomer(guestRef(customer.mobile)))).toMatchObject({ kind: 'guest', email: next.email })
+    expect(await customerFile(customer.id)).not.toContain(theirs.orderNumber)
+    const before = (await messagesTo(customer.mobile)).length
+    expect(await eraseByStaff(arjun, { customer: customer.id })).toMatchObject({ ok: true })
+    expect((await messagesTo(customer.mobile)).length).toBe(before)
+    expect((await orderOf(theirs.orderNumber)).customerErasedAt).toBeNull()
+  })
+
+  it('keeps its earlier orders with that account when another account signs in with it later', async () => {
+    const customer = await account()
+    const placed = await order({ ...customer, browser: newBrowser() }, 'cod')
+    if (!placed.ok) throw new Error(placed.message)
+    const arjun = await actor('manager')
+    const now = contact()
+    await editCustomer(arjun, { customer: customer.id, name: 'Meera Iyer', mobile: now.typed, email: customer.email, reason: 'New number' })
+    const [next] = await db.insert(users).values({ name: 'Ravi Menon', mobile: customer.mobile }).returning()
+    expect((await getCustomer(next!.id))!.guestOrders).toEqual([])
+    expect((await getCustomer(customer.id))!.guestOrders.map((o) => o.number)).toEqual([placed.orderNumber])
+    expect((await getCustomer(guestRef(customer.mobile)))?.id).toBe(next!.id)
+  })
+
+  it('takes the notes made on the number to the account, where the order’s page finds them', async () => {
+    const customer = await account()
+    const placed = await order({ ...customer, browser: newBrowser() }, 'cod')
+    if (!placed.ok) throw new Error(placed.message)
+    const arjun = await actor('manager')
+    await db.insert(customerNotes).values({ mobile: customer.mobile, staffId: arjun.id, body: 'Prefers deliveries after 6 pm' })
+    const now = contact()
+    await editCustomer(arjun, { customer: customer.id, name: 'Meera Iyer', mobile: now.typed, email: customer.email, reason: 'New number' })
+    expect((await getCustomer(customer.id))!.notes.map((n) => n.body)).toEqual(['Prefers deliveries after 6 pm'])
+    expect((await customerNotesFor(null, customer.mobile)).map((n) => n.body)).toEqual(['Prefers deliveries after 6 pm'])
+  })
+
+  it('is kept as well when the customer changes the address in their account', async () => {
+    const customer = await account({ emailVerifiedAt: null })
+    const now = contact()
+    await asBrowser(customer.browser, async () => {
+      expect(await updateDetails({ newsletter: true })).toMatchObject({ ok: true })
+      expect(await updateDetails({ email: now.email })).toMatchObject({ ok: true })
+    })
+    expect(await db.select().from(newsletterSubscribers).where(eq(newsletterSubscribers.email, customer.email))).toHaveLength(1)
+    expect(await eraseByStaff(await actor('manager'), { customer: customer.id })).toMatchObject({ ok: true })
+    expect(await db.select().from(newsletterSubscribers).where(inArray(newsletterSubscribers.email, [customer.email, now.email]))).toHaveLength(0)
+  })
+})
+
+describe('an order placed without signing in by a customer with an account', () => {
+  it('is found by its number', async () => {
+    const customer = await account()
+    const placed = await order({ ...customer, browser: newBrowser() }, 'cod')
+    if (!placed.ok) throw new Error(placed.message)
+    expect((await getCustomer(customer.id))!.guestOrders.map((o) => o.number)).toEqual([placed.orderNumber])
+    expect((await listCustomers({ q: placed.orderNumber })).rows.map((r) => r.id)).toEqual([customer.id])
+    // An address that signs nobody in brings no order with it.
+    const typed = await account({ emailVerifiedAt: null })
+    const other = await place([{ id: oxford }], { method: 'cod' })
+    await db.update(orders).set({ email: typed.email }).where(eq(orders.id, other.id))
+    expect((await listCustomers({ q: other.number })).rows.map((r) => r.id)).toEqual([guestRef(other.mobile)])
   })
 })

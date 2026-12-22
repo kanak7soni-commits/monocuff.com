@@ -3,7 +3,7 @@ import 'server-only'
 import { and, asc, count, eq, isNotNull, isNull, sql } from 'drizzle-orm'
 import { db } from './db/client'
 import { orders, outbox, sessions, users } from './db/schema'
-import { customerPerson, eraseCustomer, stillNeeded } from './customer-data'
+import { customerPerson, eraseCustomer, guestOrdersOfAccounts, stillNeeded } from './customer-data'
 import { sendClosingNotice } from './messages'
 import { expireReviews } from './reviews'
 import { getSettings } from './site'
@@ -18,14 +18,14 @@ export const CLOSING_NOTICE_HOURS = 48
 /** The most accounts one run writes to, and closes. */
 const BATCH = 100
 
-/** The last sign-in, visit while signed in or order; the day the account was made when there is none. */
-const lastUsed = sql`greatest(
-  ${users.createdAt},
-  ${users.lastSignedInAt},
-  (select max(${sessions.lastSeenAt}) from ${sessions} where ${sessions.userId} = ${users.id}),
-  (select max(${orders.createdAt}) from ${orders} where ${orders.userId} = ${users.id})
-)`
-const unusedFor = (years: number) => sql`${lastUsed} < now() - make_interval(years => ${years}::int)`
+/** Made before then, and since then no sign-in, no visit while signed in and no order, placed signed in or not (./customer-data.ts says which of these are theirs). */
+const unusedFor = (years: number) => {
+  const since = sql`now() - make_interval(years => ${years}::int)`
+  return sql`(${users.createdAt} < ${since} and coalesce(${users.lastSignedInAt} < ${since}, true)
+    and not exists (select 1 from ${sessions} where ${sessions.userId} = ${users.id} and ${sessions.lastSeenAt} >= ${since})
+    and not exists (select 1 from ${orders} where ${orders.userId} = ${users.id} and ${orders.createdAt} >= ${since})
+    and ${users.id} not in (select a.user_id from ${guestOrdersOfAccounts(sql`o.created_at >= ${since}`)} a))`
+}
 
 const yearsKept = async () => (await getSettings()).policies.promises.inactiveAccountYears
 
