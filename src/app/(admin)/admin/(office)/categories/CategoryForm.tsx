@@ -107,7 +107,7 @@ export function NewCategoryForm({ taken }: NewCategoryFormProps) {
 
 export interface CategoryDetailsFormProps {
   id: number
-  value: { name: string; description: string | null }
+  value: { name: string; description: string | null; searchWords: string | null }
   version: number
   readOnly: string | null
 }
@@ -115,7 +115,7 @@ export interface CategoryDetailsFormProps {
 /** A category's name and description, saved at once (the shop's menus, collection heading and lists follow). */
 export function CategoryDetailsForm({ id: categoryId, value: stored, version, readOnly }: CategoryDetailsFormProps) {
   const id = useId()
-  const doc = useDocumentState({ name: stored.name, description: stored.description ?? '' }, version)
+  const doc = useDocumentState({ name: stored.name, description: stored.description ?? '', searchWords: stored.searchWords ?? '' }, version)
   const { value, setValue } = doc
   const form = useAdminForm<SiteResult>(updateCategoryAction, {
     onSuccess: (result) => {
@@ -138,6 +138,9 @@ export function CategoryDetailsForm({ id: categoryId, value: stored, version, re
           </Field>
           <Field id={`${id}-description`} label="Description" optional hint="One sentence, shown beside the collection heading unless an introduction is added in Site, Collections. Up to 200 characters." error={form.errors.description}>
             {(p) => <TextInput {...p} name="description" value={value.description} maxLength={200} onChange={(e) => setValue((v) => ({ ...v, description: e.target.value }))} />}
+          </Field>
+          <Field id={`${id}-searchWords`} label="Search words" optional hint="Other words customers may type for these products, separated by commas, for example kurta, collarless. Not shown to customers." error={form.errors.searchWords}>
+            {(p) => <TextInput {...p} name="searchWords" value={value.searchWords} maxLength={200} autoComplete="off" onChange={(e) => setValue((v) => ({ ...v, searchWords: e.target.value }))} />}
           </Field>
         </fieldset>
         {failed?.conflict ? <ConflictNotice message={failed.message} /> : <FormAlert form={form} summary />}

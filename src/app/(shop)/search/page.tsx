@@ -184,7 +184,7 @@ function categoryLabel(side: Side, name: string, scope: ShopScope): string {
 }
 
 /**
- * Categories whose names match the search, on the sides open, with how many items each holds. With
+ * Categories whose names or search words match the search, on the sides open, with how many items each holds. With
  * one side open the side's own words are dropped from the query first (§8.1), so "men’s linen"
  * still finds Linen shirts in a men's shop, and a query of nothing else lists them all.
  */
@@ -193,8 +193,8 @@ async function matchingCategories(q: string, scope: ShopScope) {
   const lists = await Promise.all(scope.open.map((side) => getCategories(side, scope)))
   return scope.open.flatMap((side, index) =>
     lists[index]!.filter((c) => c.count > 0)
-      .map((c) => ({ label: categoryLabel(side, c.name, scope), href: `/${side}/${c.slug}`, count: c.count }))
-      .filter((c) => terms.everything || matchesSearch(c.label, terms.text)),
+      .map((c) => ({ label: categoryLabel(side, c.name, scope), href: `/${side}/${c.slug}`, count: c.count, searchWords: c.searchWords }))
+      .filter((c) => terms.everything || matchesSearch(`${c.label} ${c.searchWords ?? ''}`, terms.text)),
   )
 }
 

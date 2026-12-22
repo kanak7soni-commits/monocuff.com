@@ -394,6 +394,7 @@ async function categoriesIn(side: 'women' | 'men', state: ShopState) {
     .select({
       slug: categories.slug,
       name: categories.name,
+      searchWords: categories.searchWords,
       count: sql<number>`(select count(*)::int from ${products} p join ${categories} c2 on c2.id = p.category_id where c2.slug = ${categories}.${sql.identifier('slug')} and p.status = 'active' and (p.side = ${side} or p.side = 'unisex'))`,
     })
     .from(categories)
@@ -448,19 +449,48 @@ async function fabricsIn(state: ShopState) {
 }
 
 /**
- * What a search's words are matched against (SIDES.md §8.1): a piece's name, fabric line and
- * summary; with one side open, its category's name too. "Men’s linen" in a men's shop looks for
- * "linen" once its side word is dropped, and finds the linen shirts, as the category row "Men’s
- * linen shirts" answered it while both sides were open. With both open: as always.
+ * What a search's words are matched against together (SIDES.md §8.1): a piece's name, fabric line
+ * and summary, its colours, its fabric and the search words staff gave it; with one side open, its
+ * category's name and search words too. So "white shirt" finds a shirt in white, and "men’s linen"
+ * in a men's shop looks for "linen" once its side word is dropped, and finds the linen shirts.
+ * `names` leaves out the colours, the fabric and the search words, for the order of the results.
  */
-export function searchVector(scope: ShopScope): SQL {
-  if (!scope.only) return sql`${products.search}`
-  return sql`(${products.search} || to_tsvector('english', coalesce((select c.name from ${categories} c where c.id = ${products}.${sql.identifier('category_id')}), '')))`
+function searchVectors(scope: ShopScope): { all: SQL; names: SQL } {
+  const category = (column: SQL) => sql`coalesce((select ${column} from ${categories} c where c.id = ${products}.${sql.identifier('category_id')}), '')`
+  const names = scope.only ? sql`(${products.search} || to_tsvector('english', ${category(sql`c.name`)}))` : sql`${products.search}`
+  const colours = sql`(select string_agg(pc.name, ' ') from ${productColours} pc where pc.product_id = ${products}.${sql.identifier('id')})`
+  const fabric = sql`(select f.name from ${fabrics} f where f.id = ${products}.${sql.identifier('fabric_id')})`
+  const words = sql`concat_ws(' ', ${colours}, ${fabric}, ${products.searchWords}, ${scope.only ? category(sql`c.search_words`) : sql`''`})`
+  return { all: sql`(${names} || to_tsvector('english', ${words}))`, names }
 }
 
 /**
- * Full-text search across names, fabric lines and summaries, with a substring fallback, among the
- * pieces on sale. With one side open, the open side's own words are dropped from the query first
+ * The products a search finds, and the order they come in: every word together, or the phrase as
+ * typed in a name, a fabric, a colour or the search words. The one rule for the search dialog, the
+ * results page and their count (countSearchResults in listing.ts).
+ */
+export function searchFor(q: string, scope: ShopScope): { where: SQL; order: SQL[] } {
+  const tsQuery = sql`websearch_to_tsquery('english', ${q})`
+  const like = `%${q.replace(/[%_]/g, '')}%`
+  const { all, names } = searchVectors(scope)
+  const where = and(
+    sellableWhere(scope),
+    or(
+      sql`${all} @@ ${tsQuery}`,
+      ilike(products.name, like),
+      ilike(products.fabricLine, like),
+      ilike(products.searchWords, like),
+      sql`exists (select 1 from ${fabrics} f where f.id = ${products}.${sql.identifier('fabric_id')} and f.name ilike ${like})`,
+      sql`exists (select 1 from ${productColours} pc where pc.product_id = ${products}.${sql.identifier('id')} and pc.name ilike ${like})`,
+    ),
+  )!
+  // Shirts named for the words come first ("denim" lists the Denim Shirt before a shirt "to wear
+  // with denim"), then the closest matches in their names, fabric lines, summaries and category, then in all their words.
+  return { where, order: [sql`${products.name} ilike ${like} desc`, sql`ts_rank(${names}, ${tsQuery}) desc`, sql`ts_rank(${all}, ${tsQuery}) desc`, asc(products.sort)] }
+}
+
+/**
+ * The products a search finds among the pieces on sale (`searchFor`). With one side open, the open side's own words are dropped from the query first
  * ("men’s linen" looks for "linen"), and a query made only of them lists every shirt on sale,
  * newest first (SIDES.md §8.1).
  */
@@ -477,8 +507,7 @@ async function searchProductsIn(query: string, limit: number, state: ShopState):
   if (terms.everything) return listProductsIn({ sort: 'new', limit }, state, false)
   const q = terms.text.slice(0, 80)
   if (q.length < 2) return []
-  const tsQuery = sql`websearch_to_tsquery('english', ${q})`
-  const like = `%${q.replace(/[%_]/g, '')}%`
+  const { where, order } = searchFor(q, scope)
   const rows = await db
     .select({
       id: products.id,
@@ -491,22 +520,8 @@ async function searchProductsIn(query: string, limit: number, state: ShopState):
       label: products.label,
     })
     .from(products)
-    .leftJoin(fabrics, eq(fabrics.id, products.fabricId))
-    .where(
-      and(
-        sellableWhere(scope),
-        or(
-          sql`${searchVector(scope)} @@ ${tsQuery}`,
-          ilike(products.name, like),
-          ilike(products.fabricLine, like),
-          ilike(fabrics.name, like),
-          sql`exists (select 1 from ${productColours} pc where pc.product_id = ${products}.${sql.identifier('id')} and pc.name ilike ${like})`,
-        ),
-      ),
-    )
-    // Shirts named for the words come first ("denim" lists the Denim Shirt before a shirt "to wear
-    // with denim"), then the closest matches in their names, fabric lines and summaries.
-    .orderBy(sql`${products.name} ilike ${like} desc`, sql`ts_rank(${searchVector(scope)}, ${tsQuery}) desc`, asc(products.sort))
+    .where(where)
+    .orderBy(...order)
     .limit(limit)
   return withCardExtras(rows)
 }

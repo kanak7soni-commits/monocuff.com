@@ -838,7 +838,10 @@ sides-customers.test.ts insert a women's category, fabric, product and story
 **Search.** "men", "men's" and "gents" are the shop's own words: dropped from the query, so "men's
 shirts" finds what "shirts" finds, and a query of nothing else lists every shirt on sale. The
 women's words are kept, so "women's shirts" finds nothing and the page offers the newest shirts
-instead. A shirt is also found by its category's name (`searchVector`).
+instead. A product is found by its name,
+fabric line, summary, colours, fabric, its category's name, and the Search words staff may add to it
+and to its category, all matched together (`searchFor` in src/server/catalog.ts, which the dialog,
+the results page and their count share).
 
 **Written words.** The store's description and title, `{{sidesPhrase}}` ("men") and
 `{{clothingPhrase}}` ("men's clothing"), a fabric's "Used for" and the home page's words are the

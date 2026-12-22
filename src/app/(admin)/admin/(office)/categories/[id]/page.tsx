@@ -71,7 +71,7 @@ async function Screen({ params }: { params: Promise<{ id: string }> }) {
         <CategoryDetailsForm
           key={category.id}
           id={category.id}
-          value={{ name: category.name, description: category.description }}
+          value={{ name: category.name, description: category.description, searchWords: category.searchWords }}
           version={category.version}
           readOnly={canEdit ? null : 'You can view this category. Only managers and owners can edit it.'}
         />

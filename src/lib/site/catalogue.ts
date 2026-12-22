@@ -7,6 +7,7 @@
  */
 
 import { z } from 'zod'
+import { searchWordsField } from '@/lib/admin-products'
 import { slugify, SPECIAL_COLLECTIONS } from '@/lib/listing'
 import { oneSide, type ShopState } from '@/lib/sides'
 import type { CopyField } from './copy-checks'
@@ -68,6 +69,8 @@ export const categoryDetailsSchema = z.object({
     .max(200, 'Keep the description to 200 characters.')
     .refine((value) => !/[\r\n]/.test(value), 'Keep the description on one line.')
     .transform((value) => value || null),
+  /** Other words customers may type for it, read only by the shop's search. */
+  searchWords: searchWordsField,
 })
 export type CategoryDetails = z.output<typeof categoryDetailsSchema>
 

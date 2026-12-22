@@ -307,6 +307,14 @@ const optionalText = (max: number, what: string) =>
     .optional()
     .transform((v) => v || undefined)
 
+/** The words of an optional Search words field, tidied: "kurta,  collarless" → "kurta, collarless"; null when empty. */
+export const searchWordsField = z
+  .string()
+  .trim()
+  .max(200, 'Keep the search words to 200 characters.')
+  .optional()
+  .transform((value) => sizeList(value ?? '').map((word) => word.replace(/\s+/g, ' ')).join(', ') || null)
+
 const requiredText = (min: number, max: number, missing: string, what: string) =>
   z.string({ error: missing }).trim().min(min, missing).max(max, `Keep ${what} to ${max} characters.`)
 
@@ -319,6 +327,7 @@ export const productDetailsSchema = z
     categoryId: z.coerce.number({ error: 'Choose a category.' }).int().positive('Choose a category.'),
     fabricId: optionalId('Choose a fabric from the list, or None.'),
     summary: requiredText(20, 300, 'Enter a summary of at least 20 characters.', 'the summary'),
+    searchWords: searchWordsField,
     description: z
       .array(z.string().max(1200, 'Keep each paragraph to 1,200 characters.'))
       .min(1, 'Enter a description.')
@@ -456,6 +465,7 @@ export function detailsFromForm(form: FormData): Record<string, unknown> {
     categoryId: text('categoryId'),
     fabricId: text('fabricId'),
     summary: text('summary'),
+    searchWords: text('searchWords'),
     description: paragraphs(text('description') ?? ''),
     features: lines(text('features') ?? ''),
     composition: text('composition'),

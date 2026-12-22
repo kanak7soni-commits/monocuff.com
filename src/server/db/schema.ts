@@ -50,6 +50,12 @@ export const categories = pgTable(
     name: text('name').notNull(),
     description: text('description'),
     sort: integer('sort').notNull().default(0),
+    /** Other words customers may type for it, read only by the shop's search. */
+    searchWords: text('search_words'),
+    /** What one item in it is called, "Shirt", "T-shirt": the products' generic name and the size guide's; null works it out from the category's address. */
+    itemName: text('item_name'),
+    /** What a new product in it starts with (Catalogue, Categories). */
+    newProduct: jsonb('new_product').$type<NewProductDefaults>(),
     /** Hidden from the shop (its menu, collection page and lists) while staff prepare it; products keep it. */
     hidden: boolean('hidden').notNull().default(false),
     /** Catalogue, Categories: the version a form was opened at is checked on saving (no silent overwrite). */
@@ -106,6 +112,16 @@ export interface CareInstruction {
     | 'do-not-dry-clean'
     | 'dry-clean'
   label: string
+}
+
+/** What a category gives a new product to start with; staff may change each on the product. */
+export interface NewProductDefaults {
+  hsn?: string
+  gstRule?: GstRule
+  sizeSystem?: SizeSystem
+  fabricId?: number
+  care?: CareInstruction[]
+  careNote?: string
 }
 
 export interface ProductDetails {
@@ -177,6 +193,8 @@ export const products = pgTable(
     hsn: text('hsn').notNull(),
     sizeSystem: text('size_system').$type<SizeSystem>().notNull(),
     summary: text('summary').notNull(),
+    /** Other words customers may type for it, read only by the shop's search. */
+    searchWords: text('search_words'),
     details: jsonb('details').$type<ProductDetails>().notNull(),
     /** One woven label at most on cards: "New season", "Bestseller". Stock labels are derived. */
     label: text('label'),

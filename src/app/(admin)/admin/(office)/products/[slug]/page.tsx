@@ -471,6 +471,7 @@ const FIELD_WORDS: Record<string, string> = {
   categoryId: 'category',
   fabricId: 'fabric',
   summary: 'summary',
+  searchWords: 'search words',
   sizeSystem: 'size system',
   hsn: 'HSN',
   gstRule: 'GST',

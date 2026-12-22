@@ -1,6 +1,6 @@
 import 'server-only'
 
-import { and, asc, eq, ilike, inArray, isNotNull, or, sql, type SQL } from 'drizzle-orm'
+import { and, asc, eq, inArray, isNotNull, or, sql, type SQL } from 'drizzle-orm'
 import { cacheLife, cacheTag } from 'next/cache'
 import {
   cardStockLine,
@@ -17,7 +17,7 @@ import {
 import { MEN_ONLY, scopeForState, searchTerms, type ShopScope, type ShopState } from '@/lib/sides'
 import { asSizeSystem } from '@/lib/sizes'
 import type { Side } from '@/theme/store'
-import { getCategories, getCategory, listProducts, searchVector, sellableWhere, type ProductCardData } from './catalog'
+import { getCategories, getCategory, listProducts, searchFor, sellableWhere, type ProductCardData } from './catalog'
 import { db } from './db/client'
 import { categories, fabrics, productColours, products, variants } from './db/schema'
 import { getSizeCharts } from './site'
@@ -182,9 +182,8 @@ export async function getListingPage(collection: Pick<Collection, 'side' | 'kind
 }
 
 /**
- * How many products a search finds, by the same rules as searchProducts in catalog.ts (full text
- * across names, fabric lines and summaries, then names, fabric lines, fabric and colour names, among
- * the pieces on sale, the open side's own words dropped, SIDES.md §8.1). The search dialog uses it
+ * How many products a search finds, by the rule searchProducts in catalog.ts reads (`searchFor`, the
+ * open side's own words dropped, SIDES.md §8.1). The search dialog uses it
  * for "See all 12 results" and the results page for its heading.
  */
 export async function countSearchResults(query: string, scope?: ShopScope): Promise<number> {
@@ -203,24 +202,7 @@ async function countSearchResultsIn(query: string, state: ShopState): Promise<nu
   }
   const q = terms.text.slice(0, 80)
   if (q.length < 2) return 0
-  const tsQuery = sql`websearch_to_tsquery('english', ${q})`
-  const like = `%${q.replace(/[%_]/g, '')}%`
-  const [row] = await db
-    .select({ count: sql<number>`count(*)::int` })
-    .from(products)
-    .leftJoin(fabrics, eq(fabrics.id, products.fabricId))
-    .where(
-      and(
-        sellableWhere(scope),
-        or(
-          sql`${searchVector(scope)} @@ ${tsQuery}`,
-          ilike(products.name, like),
-          ilike(products.fabricLine, like),
-          ilike(fabrics.name, like),
-          sql`exists (select 1 from ${productColours} pc where pc.product_id = ${products}.${sql.identifier('id')} and pc.name ilike ${like})`,
-        ),
-      ),
-    )
+  const [row] = await db.select({ count: sql<number>`count(*)::int` }).from(products).where(searchFor(q, scope).where)
   return row?.count ?? 0
 }
 

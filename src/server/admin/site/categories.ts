@@ -62,6 +62,8 @@ export interface OfficeCategory {
   slug: string
   name: string
   description: string | null
+  /** Other words customers may type for it, read only by the shop's search. */
+  searchWords: string | null
   hidden: boolean
   sort: number
   version: number
@@ -84,6 +86,7 @@ export async function listOfficeCategories(): Promise<OfficeCategory[]> {
       slug: categories.slug,
       name: categories.name,
       description: categories.description,
+      searchWords: categories.searchWords,
       hidden: categories.hidden,
       sort: categories.sort,
       version: categories.version,
@@ -260,9 +263,10 @@ export async function updateCategory(actor: Actor, id: number, input: unknown, v
     const changed: Record<string, { from: string | null; to: string | null }> = {}
     if (row.name !== value.name) changed.name = { from: row.name, to: value.name }
     if ((row.description ?? null) !== value.description) changed.description = { from: row.description, to: value.description }
+    if ((row.searchWords ?? null) !== value.searchWords) changed.searchWords = { from: row.searchWords, to: value.searchWords }
     if (!Object.keys(changed).length) return { ok: true, version: row.version, notes: words.notes, message: 'No changes to save.' }
     const next = row.version + 1
-    await tx.update(categories).set({ name: value.name, description: value.description, version: next, updatedAt: new Date(), updatedBy: actor.id }).where(eq(categories.id, id))
+    await tx.update(categories).set({ name: value.name, description: value.description, searchWords: value.searchWords, version: next, updatedAt: new Date(), updatedBy: actor.id }).where(eq(categories.id, id))
     await recordAction(tx, actor, 'category.updated', 'category', id, { side: row.side, slug: row.slug, changed })
     return { ok: true, version: next, notes: words.notes, message: `${value.name} saved.`, before: { name: row.name, side: row.side, slug: row.slug } }
   })

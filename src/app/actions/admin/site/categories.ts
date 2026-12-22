@@ -34,14 +34,14 @@ export async function addCategoryAction(_previous: unknown, form: FormData): Pro
   )
 }
 
-/** Renames or describes a category: `name`, `description`. */
+/** Renames or describes a category: `name`, `description`, `searchWords`. */
 export async function updateCategoryAction(_previous: unknown, form: FormData): Promise<SiteResult> {
   const id = idField.safeParse(form.get('id'))
   const at = versionField.safeParse(form.get('version'))
   if (!id.success || !at.success) return refused(RELOAD)
   const access = await authorizeStaff('content.edit')
   if (!access.ok) return refused(access.message)
-  return done(await updateCategory(access.staff, id.data, { name: text(form, 'name'), description: text(form, 'description') }, at.data))
+  return done(await updateCategory(access.staff, id.data, { name: text(form, 'name'), description: text(form, 'description'), searchWords: text(form, 'searchWords') }, at.data))
 }
 
 /** Shows (`hidden` = false) or hides (`hidden` = true) a category on the shop. */

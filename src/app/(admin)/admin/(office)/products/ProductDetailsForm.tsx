@@ -40,6 +40,8 @@ export interface ProductFormValues {
   categoryId: string
   fabricId: string
   summary: string
+  /** Separated by commas. */
+  searchWords: string
   /** Paragraphs separated by an empty line. */
   description: string
   /** One a line. */
@@ -284,6 +286,15 @@ export function ProductDetailsForm(props: ProductDetailsFormProps) {
         <Section title="Description">
           <Field id={`${id}-summary`} label="Summary" hint="One or two sentences, for search engines and shared links." error={e.summary}>
             {(f) => <Textarea {...f} name="summary" defaultValue={initial.summary} maxLength={300} rows={3} />}
+          </Field>
+          <Field
+            id={`${id}-searchWords`}
+            label="Search words"
+            optional
+            hint="Other words customers may type for this product, separated by commas, for example kurta, collarless. The name, colours, fabric and category are always searched. Not shown to customers."
+            error={e.searchWords}
+          >
+            {(f) => <TextInput {...f} name="searchWords" defaultValue={initial.searchWords} maxLength={200} autoComplete="off" />}
           </Field>
           <Field id={`${id}-description`} label="Description" hint="Separate paragraphs with a blank line." error={e.description}>
             {(f) => <Textarea {...f} name="description" defaultValue={initial.description} rows={7} />}

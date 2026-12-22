@@ -7,7 +7,9 @@ import sharp from 'sharp'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { asBrowser, newBrowser, type Browser } from './setup'
 import { createProductAction, updateDetailsAction } from '@/app/actions/admin/products'
+import { updateCategoryAction } from '@/app/actions/admin/site/categories'
 import { saveDocumentAction } from '@/app/actions/admin/site/documents'
+import { searchAction } from '@/app/actions/search'
 import { galleryForColour } from '@/lib/product-page'
 import type { SizeCharts } from '@/lib/site/size-charts'
 import { signInStaff } from '@/server/admin/auth'
@@ -16,9 +18,10 @@ import type { StaffRole } from '@/server/admin/permissions'
 import { addColour, addSize, getOfficeProduct } from '@/server/admin/products'
 import { readDocument } from '@/server/admin/site/documents'
 import { addToBag, getCart } from '@/server/cart'
-import { getProduct } from '@/server/catalog'
+import { getCategories, getProduct, searchProducts } from '@/server/catalog'
 import { db } from '@/server/db/client'
 import { categories, orderLines, orders, productColours, productImages, products, rateLimitHits, staff, variants } from '@/server/db/schema'
+import { countSearchResults } from '@/server/listing'
 import { placeOrder } from '@/server/orders'
 import { getWishlistView } from '@/server/shopper'
 import { addToWishlist } from '@/server/wishlist'
@@ -252,5 +255,44 @@ describe('a photograph belongs to its colour', () => {
     expect((await getOfficeProduct(single))!.images.map((i) => i.colourId)).toEqual([ids.single.colours[0]!.id, null])
     expect((await getOfficeProduct(several))!.images.map((i) => i.colourId)).toEqual([ids.several.colours[0]!.id])
     expect((await getOfficeProduct('the-colour-shirt'))!.images.map((i) => i.colourId)).toEqual(mixed)
+  })
+})
+
+/* ───────────────────────── Search ───────────────────────── */
+
+describe('search', () => {
+  const find = async (q: string) => {
+    const found = (await searchProducts(q, 100)).map((p) => p.slug)
+    // The dialog and the page count what the list shows.
+    expect(await countSearchResults(q), q).toBe(found.length)
+    return found
+  }
+
+  it('finds a shirt by a colour and what it is, and by its fabric and category together', async () => {
+    const inWhite = (await db.select({ slug: products.slug }).from(products).innerJoin(productColours, eq(productColours.productId, products.id)).innerJoin(categories, eq(categories.id, products.categoryId)).where(and(eq(products.status, 'active'), eq(categories.hidden, false), eq(productColours.name, 'White')))).map((r) => r.slug)
+    expect(inWhite.length).toBeGreaterThan(1)
+    const found = await find('white shirt')
+    expect(found).toEqual(expect.arrayContaining(inWhite))
+    expect((await searchAction('white shirt')).total).toBe(found.length)
+    expect(await find('white oxford shirts')).toContain('the-oxford-shirt')
+    // A colour the shirt does not come in still finds nothing with it.
+    expect(await find('purple oxford shirt')).toEqual([])
+  })
+
+  it('finds a product and a whole category by the search words staff add, which customers never see', async () => {
+    expect(await find('popover')).toEqual([])
+    const fields = await detailsFields({ name: 'The Oxford Shirt', categoryId: String(await categoryId('oxford-shirts')), styleCode: 'OX-101', searchWords: ' popover ,  button  down collar ,' })
+    expect(await as('manager', () => updateDetailsAction(null, form({ ...fields, product: 'the-oxford-shirt' })))).toMatchObject({ ok: true })
+    expect((await productRow('the-oxford-shirt')).searchWords).toBe('popover, button down collar')
+    expect(await find('white popover')).toEqual(['the-oxford-shirt'])
+
+    const [linen] = await db.select().from(categories).where(eq(categories.slug, 'linen-shirts'))
+    const saved = await as('manager', () =>
+      updateCategoryAction(null, form({ id: String(linen!.id), version: String(linen!.version), name: linen!.name, description: linen!.description ?? '', searchWords: 'summer, beachwear' })),
+    )
+    expect(saved).toMatchObject({ ok: true })
+    const inLinen = (await db.select({ slug: products.slug }).from(products).where(and(eq(products.categoryId, linen!.id), eq(products.status, 'active')))).map((r) => r.slug)
+    expect((await find('beachwear')).sort()).toEqual(inLinen.sort())
+    expect((await getCategories('men')).find((c) => c.slug === 'linen-shirts')).toMatchObject({ searchWords: 'summer, beachwear' })
   })
 })

@@ -101,7 +101,7 @@ async function headerData(menus: SiteSettings['menus'], scope: ShopScope) {
     const owner = side === 'men' ? 'Men’s' : 'Women’s'
     for (const c of categories) {
       if (c.count > 0) {
-        searchCategories.push({ label: scope.only ? c.name : `${owner} ${c.name.toLowerCase()}`, href: `/${side}/${c.slug}`, count: c.count })
+        searchCategories.push({ label: scope.only ? c.name : `${owner} ${c.name.toLowerCase()}`, href: `/${side}/${c.slug}`, count: c.count, searchWords: c.searchWords })
       }
     }
   }

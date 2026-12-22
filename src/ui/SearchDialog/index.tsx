@@ -27,6 +27,8 @@ export interface SearchCategory {
   label: string
   href: string
   count: number
+  /** Other words customers may type for it (Catalogue, Categories), matched as its name is. */
+  searchWords?: string | null
 }
 
 export interface SearchFabric {
@@ -401,7 +403,7 @@ function Found({
 }) {
   const words = tokens(results.query)
   const matchWords = tokens(matchQuery)
-  const matchingCategories = categories.filter((c) => matchesWords(c.label, matchWords)).slice(0, 4)
+  const matchingCategories = categories.filter((c) => matchesWords(`${c.label} ${c.searchWords ?? ''}`, matchWords)).slice(0, 4)
   const matchingFabrics = fabrics.filter((f) => matchesWords(f.name, matchWords)).slice(0, 3)
   const seeAll = `/search?q=${encodeURIComponent(results.query)}`
 

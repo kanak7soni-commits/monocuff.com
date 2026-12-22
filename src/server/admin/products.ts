@@ -255,6 +255,8 @@ export interface OfficeProduct {
   hsn: string
   sizeSystem: SizeSystem
   summary: string
+  /** Other words customers may type for it, read only by the shop's search. */
+  searchWords: string | null
   details: ProductDetails
   label: string | null
   isNew: boolean
@@ -331,6 +333,7 @@ export async function getOfficeProduct(slug: string): Promise<OfficeProduct | nu
     hsn: p.hsn,
     sizeSystem: p.sizeSystem,
     summary: p.summary,
+    searchWords: p.searchWords,
     details: p.details,
     label: p.label,
     isNew: p.isNew,
@@ -453,6 +456,7 @@ function detailsColumns(input: ProductDetailsInput, previous?: ProductDetails) {
     categoryId: input.categoryId,
     fabricId: input.fabricId,
     summary: input.summary,
+    searchWords: input.searchWords,
     sizeSystem: input.sizeSystem,
     hsn: input.hsn,
     gstRule,
