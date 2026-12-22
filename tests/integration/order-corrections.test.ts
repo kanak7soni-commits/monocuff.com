@@ -2,10 +2,12 @@ import { randomUUID } from 'node:crypto'
 import { execSync } from 'node:child_process'
 import { eq } from 'drizzle-orm'
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { jar } from './setup'
+import { asBrowser, jar } from './setup'
 import { actor, deliver, nextAwb, orderOf, packAndShip, place, sent, setStock, stockOf, variant, type Placed } from './office-orders'
 import { wordsOf } from './page-words'
 import { DeliverySteps } from '@/app/(admin)/admin/(office)/orders/[number]/steps'
+import InvoicePage from '@/app/(print)/invoice/[number]/page'
+import { accountOrder } from '@/app/(shop)/account/orders-data'
 import { asSeen } from '@/lib/admin-products'
 import { istDateValue } from '@/lib/admin-orders'
 import { addDays } from '@/lib/dates'
@@ -19,6 +21,7 @@ import { dispatchMany } from '@/server/admin/orders-together'
 import { issueRefund } from '@/server/admin/refunds'
 import { db } from '@/server/db/client'
 import { orderLines, rateLimitHits, refunds, shipments } from '@/server/db/schema'
+import { getOrderForViewer, type OrderView } from '@/server/orders'
 
 /*
  * Two members of staff at one order: a page opened before the other's change never puts the old
@@ -181,6 +184,22 @@ describe('the billing address of an order', () => {
     expect(await correctOrder(arjun, await details(order.number, { billingName: '' }))).toMatchObject({ ok: true })
     expect((await orderOf(order.number)).billingAddress).toBeNull()
   })
+
+  it('stays while it is the delivery address too, and nothing is noted or told of an invoice nobody changed', async () => {
+    // Typed again at checkout, in place of “Same as delivery address”.
+    const own = { ...billing, fullName: 'Meera Iyer' }
+    const order = await place([{ id: (await shirt('M')).id }], { method: 'card' }, { address: own, billingSame: false, billingAddress: own })
+    const arjun = await actor('manager')
+    expect(await correctOrder(arjun, await details(order.number, { mobile: '98200 41999', tell: 'on' }))).toMatchObject({ ok: true })
+    expect((await orderOf(order.number)).billingAddress).toMatchObject({ fullName: 'Meera Iyer', line1: own.line1, mobile: '+919820041999' })
+    const [told] = await sent(order.email, 'order-updated')
+    expect(told!.body).toContain(`Updates will be sent to ${order.email} and +91 98200 41999.`)
+    expect(told!.body).not.toContain('invoice')
+    expect((await listActions({ entity: 'order', entityId: order.number }))[0]).toMatchObject({ detail: { changes: [{ field: 'Mobile' }] } })
+    // Corrected with the delivery address.
+    expect(await correctOrder(arjun, await details(order.number, { line1: 'Flat 403, Sea Breeze Apartments' }))).toMatchObject({ ok: true })
+    expect((await orderOf(order.number)).billingAddress).toMatchObject({ fullName: 'Meera Iyer', line1: 'Flat 403, Sea Breeze Apartments' })
+  })
 })
 
 describe('an order whose GST invoice has been sent', () => {
@@ -219,6 +238,26 @@ describe('an order whose GST invoice has been sent', () => {
     // The date and the mobile number can still be corrected.
     expect(await correctOrder(arjun, await details(order.number, { arrives: inDays(8), mobile: '98200 41999' }))).toMatchObject({ ok: true })
     expect((await orderOf(order.number)).billingAddress).toEqual(was)
+  })
+
+  it('leaves it with the customer while a parcel that came back or was lost waits to be sent again', async () => {
+    const shirts = [{ id: (await shirt('M')).id }]
+    const [back, lost] = [await place(shirts), await place(shirts)]
+    /** Whether the account offers the invoice, and what the page of the invoice itself says when it is not there. */
+    const seenBy = async (order: Placed, over: Partial<OrderView> = {}) => {
+      const view = (await asBrowser(order.browser, () => getOrderForViewer(order.number)))!
+      const page = await asBrowser(order.browser, () => InvoicePage({ params: Promise.resolve({ number: order.number }) }))
+      return [(await accountOrder({ ...view, ...over }, [])).invoice, !wordsOf(page).includes('Your invoice is not available yet')]
+    }
+    expect(await seenBy(back)).toEqual([false, false])
+    await sentAndBack(back)
+    await packAndShip(lost.number, nextAwb())
+    expect(await reportLost(await actor('manager'), { number: lost.number, next: 'again', arrives: inDays(6) })).toMatchObject({ ok: true })
+    expect([await seenBy(back), await seenBy(lost)]).toEqual([[true, true], [true, true]])
+    expect(await markPacked(await actor('assistant'), { number: lost.number })).toMatchObject({ ok: true })
+    expect(await seenBy(lost)).toEqual([true, true])
+    // A replacement has none, however far it is.
+    expect((await seenBy(back, { source: 'replacement', status: 'shipped' }))[0]).toBe(false)
   })
 
   it('is so once a lost parcel is sent again, and never for a replacement, which has no invoice', async () => {

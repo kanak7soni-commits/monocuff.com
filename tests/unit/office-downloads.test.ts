@@ -79,6 +79,8 @@ describe('orders by number', () => {
     expect(customerHasInvoice({ ...order, status: 'packed', parcel: 'back' })).toBe(true)
     expect(customerHasInvoice({ ...order, status: 'packed', parcel: 'with_courier' })).toBe(false)
     expect(customerHasInvoice({ source: 'replacement', status: 'delivered', invoiceNumber: null })).toBe(false)
+    // One that was lost, until the order is dispatched again.
+    expect((['confirmed', 'packed'] as const).map((status) => customerHasInvoice({ ...order, status, parcel: 'lost' }))).toEqual([true, true])
   })
   it('runs late the day after its delivery date, in India, until it is delivered', () => {
     const order = { status: 'shipped' as const, estimatedDelivery: '2026-11-03', parcel: null }

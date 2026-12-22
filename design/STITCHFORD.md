@@ -821,7 +821,8 @@ rules below are the ones a builder must keep; the screens' own words say the res
   to the shop. Money paid to the shop's own UPI and own deliveries are not in it.
 - **Several orders at once:** up to 100 can be packed, dispatched, printed or downloaded together, with
   an AWB for each parcel.
-- **Paper.** The GST invoice prints in the office from Packed, and customers open theirs from dispatch.
+- **Paper.** The GST invoice prints in the office from Packed, and customers open theirs from dispatch,
+  and keep it while a parcel that came back or was lost waits to be sent again.
   Packing slips carry no amounts, address labels print four A6 to an A4 sheet, and the picking list
   leaves out orders on hold.
 - **Customers can cancel online** (off to start with): the whole order, until it is packed. The items

@@ -488,7 +488,7 @@ Track an order read the order at request time and show the new state on their ne
   payment marked `refund_due`, so the order itself stays paid.
 - **Paper** (the `(print)` group): `/admin/orders/<number>/invoice` renders the shop's `TaxInvoice`
   for staff once the order is packed (`hasInvoice`, src/lib/office-orders.ts; customers open theirs once
-  it is dispatched, `customerHasInvoice`). `/admin/orders/packing-slips` (one to a page, no amounts), `/labels` (A6, four to an
+  it has been dispatched, `customerHasInvoice`). `/admin/orders/packing-slips` (one to a page, no amounts), `/labels` (A6, four to an
   A4 sheet) and `/picking-list` (every size to collect, orders on hold left out) read the orders named in
   `?orders=SF-0419,SF-0420` (`numbersFrom`, `hrefForOrders`: up to 100); order-papers.ts reads them,
   src/lib/office-papers.ts words them.

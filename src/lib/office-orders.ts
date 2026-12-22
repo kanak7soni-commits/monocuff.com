@@ -135,9 +135,9 @@ export function hasInvoice(order: { source: OrderSource; status: OrderStatus; in
 
 /**
  * Whether the customer has it: from the day the order is dispatched, for good, also while a parcel that
- * came back waits to be sent again, and with its credit note when it was cancelled after its invoice was
- * issued.
+ * came back or was lost waits to be sent again, and with its credit note when it was cancelled after its
+ * invoice was issued.
  */
 export function customerHasInvoice(order: { source: OrderSource; status: OrderStatus; invoiceNumber: string | null; parcel?: ParcelState | null }): boolean {
-  return !isReplacement(order) && (isDispatched(order.status) || isComingBack(order) || (order.status === 'cancelled' && order.invoiceNumber !== null))
+  return !isReplacement(order) && (isDispatched(order.status) || isComingBack(order) || (order.invoiceNumber !== null && (order.status === 'cancelled' || order.parcel === 'lost')))
 }
