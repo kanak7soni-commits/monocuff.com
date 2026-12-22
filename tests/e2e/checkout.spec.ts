@@ -320,9 +320,9 @@ test.describe('checkout', () => {
   })
 
   test.describe('with the limits lowered in the office', () => {
-    // UPI to ₹2,000 and cash on delivery to ₹1,000, so one or two shirts reach them.
+    // UPI to ₹1,500 and cash on delivery to ₹1,000, so one or two shirts reach them.
     test.beforeAll(async ({ browser }) => {
-      await setPolicies(browser, { 'Maximum UPI payment': '2,000', 'Maximum cash on delivery order': '1,000' })
+      await setPolicies(browser, { 'Maximum UPI payment': '1,500', 'Maximum cash on delivery order': '1,000' })
     })
     test.afterAll(async ({ browser }) => {
       await restorePolicies(browser)
@@ -358,7 +358,7 @@ test.describe('checkout', () => {
       await expect(m.getByText(/our payment partner’s secure page to sign in to your bank and approve the payment/).filter({ visible: true })).toBeVisible()
       await check(page)
 
-      // Two shirts are above the UPI limit: UPI is shown unavailable with the reason.
+      // Two shirts, ₹1,799 with the offer, are above the UPI limit: UPI is shown unavailable with the reason.
       await page.goto('/bag')
       const increase = main(page).getByRole('button', { name: 'Increase quantity of the Linen Shirt' })
       await expect(async () => {
@@ -367,9 +367,9 @@ test.describe('checkout', () => {
       }).toPass({ timeout: 30_000 })
       await page.goto('/checkout')
       await expect(page.getByRole('radio', { name: 'UPI' })).toBeDisabled()
-      await expect(main(page).getByText('Not available on orders above ₹2,000', { exact: true })).toBeVisible()
+      await expect(main(page).getByText('Not available on orders above ₹1,500', { exact: true })).toBeVisible()
       await expect(page.getByRole('radio', { name: 'Credit or debit card' })).toBeChecked()
-      await expect(placeButton(page)).toHaveText('Pay ₹2,398')
+      await expect(placeButton(page)).toHaveText('Pay ₹1,799')
     })
 
     test('net banking: the totals agree from bag to payment, and a cancelled payment takes nothing', async ({ page }) => {

@@ -235,8 +235,8 @@ test.describe('bag', () => {
     await page.getByRole('link', { name: 'Bag, 2 items' }).click()
     const drawer = page.getByRole('dialog', { name: 'Your bag' })
     await expect(drawer).toBeVisible()
-    // 5% GST inside each shirt's price: ₹57.10 and ₹47.57.
-    await expect(drawer.getByText('Includes GST of ₹105')).toBeVisible()
+    // Two shirts cost ₹1,799 with the offer, and 5% GST is inside what is paid: ₹85.67.
+    await expect(drawer.getByText('Includes GST of ₹86')).toBeVisible()
     await expect(drawer.getByRole('link', { name: 'Go to checkout' })).toHaveAttribute('href', '/checkout')
     await expect(drawer.getByRole('link', { name: 'Pay with UPI' })).toBeVisible()
 

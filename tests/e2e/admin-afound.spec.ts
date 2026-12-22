@@ -19,9 +19,9 @@ const STAFF = {
 } as const
 /** The office's navigation in its groups (CONTENT.md, Office navigation), every section an owner has. */
 const GROUPS = {
-  Shop: ['Overview', 'Orders', 'Returns', 'Customers', 'Newsletter', 'Messages'],
+  Shop: ['Overview', 'Orders', 'Returns', 'Customers', 'Discounts', 'Newsletter', 'Messages'],
   // The shop sells men's shirts only: there is no Women and Men screen.
-  Catalogue: ['Products', 'Stock', 'Categories', 'Fabrics', 'Size guide'],
+  Catalogue: ['Products', 'Stock', 'Reviews', 'Categories', 'Fabrics', 'Size guide'],
   Site: ['Home page', 'Collections', 'Pages', 'Journal', 'Menus and footer', 'Announcement', 'Photographs'],
   Settings: ['Store details', 'Contact and legal', 'Policies', 'Delivery', 'Appearance', 'Staff'],
 } as const
