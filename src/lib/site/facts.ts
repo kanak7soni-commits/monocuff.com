@@ -17,7 +17,7 @@ import { formatINR } from '@/lib/money'
 import { listed, payByPhrase } from '@/lib/pay-methods'
 import { couriersOn, usualCourier } from '@/lib/courier'
 import { cashOnDeliveryPhrase, deliveryChargesPhrase, expressChargePhrase, freeDeliveryPhrase } from '@/lib/product-display'
-import { courierChargePolicy, returnCostSentence, returnsAndExchangesPhrase, returnsPhrase, returnTerms, sentenceCase } from '@/lib/return-terms'
+import { courierChargePolicy, packingFor, returnCostSentence, returnsAndExchangesPhrase, returnsPhrase, returnTerms, sentenceCase } from '@/lib/return-terms'
 import { dispatchPhrase, weekdaysPhrase } from '@/lib/working-days'
 import { store } from '@/theme/store'
 import { menusOnShop } from './menus'
@@ -88,6 +88,11 @@ function clothingGstPhrase(gst: ClothingGst): string {
 function returnPolicySentences(s: SiteSettings): string {
   const terms = returnTerms(s.policies)
   return `You can return an item${terms.exchanges ? ', or exchange it for another size,' : ''} within ${terms.days} days of delivery. ${returnCostSentence(terms)}`
+}
+
+/** The three dates offered, to complete "Choose a pickup date from …". */
+function pickupDates({ policies: { firstPickupDay } }: SiteSettings): string {
+  return firstPickupDay === 1 ? 'the next three working days' : `three working days, starting ${firstPickupDay} working days after your request`
 }
 
 function exchangeDelivery({ policies }: SiteSettings): string {
@@ -192,6 +197,7 @@ export const FACTS = [
   { name: 'fitHelp', label: 'What to do if an item does not fit', description: 'Sentences that explain how to exchange an item, or how to return it while exchanges are not offered.', group: 'Policies', link: true, compute: fitHelp },
   { name: 'exchangeDelivery', label: 'Delivery of an exchange', description: 'A sentence that says when the new size is delivered: at the pickup, or sent afterwards.', group: 'Policies', compute: (s) => `${sentenceCase(exchangeDelivery(s))}.` },
   { name: 'doorstepPickup', label: 'Pickup wording', description: '“free doorstep pickup”, or “doorstep pickup” when there is a return fee.', group: 'Policies', pickup: true, compute: (s) => (s.policies.returnFee > 0 ? 'doorstep pickup' : 'free doorstep pickup') },
+  { name: 'packing', label: 'Packing instructions', description: 'How customers pack a return, as written in Settings, Policies.', group: 'Policies', whenSet: true, compute: (s) => packingFor(s.policies, s.policies.returnsBy) },
   { name: 'courierCharge', label: 'Courier charge for returns', description: 'Sentences that say what you reimburse when a customer sends a return by courier, and that you reimburse the full charge when the fault is yours.', group: 'Policies', compute: (s) => courierChargePolicy(s.policies.promises.selfShipCap) },
   { name: 'returnFee', label: 'Return fee', description: 'The fee taken from the refund of a return, for example ₹99. It is not charged for a faulty, incorrect or late item.', group: 'Policies', compute: (s) => formatINR(s.policies.returnFee) },
   { name: 'saleReturns', label: 'Returns of Sale items', description: 'A sentence that says how Sale items can be returned.', group: 'Policies', compute: (s) => saleReturns(s).sentence },
@@ -251,6 +257,7 @@ export const FACTS = [
   { name: 'whatsappReply', label: 'WhatsApp reply time', description: 'How soon we reply on WhatsApp, for example within one hour during opening hours.', group: 'Service promises', whatsapp: true, compute: (s) => s.policies.promises.whatsappReply },
   { name: 'emailReply', label: 'Email reply time', description: 'How soon we reply to emails, for example within one working day.', group: 'Service promises', compute: (s) => s.policies.promises.emailReply },
 
+  { name: 'pickupDates', label: 'Pickup dates', description: 'The dates customers can choose from, for example “the next three working days”.', group: 'Service promises', pickup: true, compute: pickupDates },
   { name: 'pickupHours', label: 'Pickup hours', description: 'When the courier collects returns, for example between 10 am and 6 pm.', group: 'Service promises', pickup: true, compute: (s) => s.policies.promises.pickupHours },
   { name: 'selfShipCap', label: 'Courier charge reimbursed', description: 'The maximum amount we reimburse when a customer sends a return by courier, for example ₹500.', group: 'Service promises', compute: (s) => formatINR(s.policies.promises.selfShipCap) },
   { name: 'damageReportHours', label: 'Hours to report damage', description: 'The number of hours after delivery within which a damaged, faulty or incorrect item can be reported.', group: 'Service promises', compute: (s) => String(s.policies.promises.damageReportHours) },

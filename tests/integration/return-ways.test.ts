@@ -2,23 +2,24 @@ import { execSync } from 'node:child_process'
 import { eq } from 'drizzle-orm'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { asBrowser, jar } from './setup'
+import { asBrowser, jar, newBrowser } from './setup'
 import { actor, auditOf, contact, deliver, nextAwb, orderOf, packAndShip, place, sent, setStock, stockOf, variant, type Placed } from './office-orders'
 import { ReturnProgress } from '@/app/(shop)/account/ReturnProgress'
 import { istDateValue } from '@/lib/admin-orders'
+import { STARTING_PACKING } from '@/lib/return-terms'
 import { returnAddress } from '@/lib/site/parcels'
 import type { PoliciesSettings } from '@/lib/site/settings'
 import { policiesFromForm, policiesToForm } from '@/lib/site/settings-forms'
 import { listAccountReturns } from '@/server/account'
 import { overviewWork } from '@/server/admin/overview'
-import { bookReturn, changePickup, getBookable, sendNewSize } from '@/server/admin/return-changes'
-import { getReturnDetail, listReturns, markReceived, refundReturn, reimburseCourier, returnQueueCounts } from '@/server/admin/returns'
+import { bookReturn, changePickup, customerSends, getBookable, sendNewSize } from '@/server/admin/return-changes'
+import { accountMark, getReturnDetail, listReturns, markReceived, refundReturn, reimburseCourier, returnQueueCounts } from '@/server/admin/returns'
 import { readDocument, saveDocument } from '@/server/admin/site/documents'
 import { addToBag } from '@/server/cart'
 import { db } from '@/server/db/client'
-import { orderLines, orders, rateLimitHits, returnLines, returns, users } from '@/server/db/schema'
+import { orderLines, orders, rateLimitHits, refunds, returnLines, returns, users } from '@/server/db/schema'
 import { placeOrder } from '@/server/orders'
-import { getReturnable, requestReturn } from '@/server/returns'
+import { getReturnable, giveRefundAccount, requestReturn } from '@/server/returns'
 import { signInAs } from '@/server/session'
 import { getSettings } from '@/server/site'
 
@@ -59,7 +60,7 @@ async function delivered(lines: { id: number; quantity?: number }[], payment?: R
 const infoOf = (order: Placed) => asBrowser(order.browser, async () => (await getReturnable(order.number))!)
 
 /** A return the customer asks for, of everything in the order. */
-async function asked(order: Placed, { reason = 'Too big', exchangeSize, pickupDate }: { reason?: string; exchangeSize?: string; pickupDate?: string } = {}) {
+async function asked(order: Placed, { reason = 'Too big', exchangeSize, pickupDate, refundAccount }: { reason?: string; exchangeSize?: string; pickupDate?: string; refundAccount?: Record<string, string> } = {}) {
   const info = await infoOf(order)
   return asBrowser(order.browser, () =>
     requestReturn({
@@ -67,6 +68,7 @@ async function asked(order: Placed, { reason = 'Too big', exchangeSize, pickupDa
       lines: info.lines.map((l) => ({ orderLineId: l.orderLineId, quantity: l.quantity, reason, ...(exchangeSize ? { resolution: 'exchange', exchangeSize } : { resolution: 'refund' }) })),
       pickupDate,
       refundTo: 'original',
+      refundAccount,
     }),
   )
 }
@@ -224,6 +226,105 @@ describe('a return the customer sends', () => {
     await sentByCustomers()
     expect(await order('pickup')).toMatchObject({ ok: false, message: expect.stringMatching(/^Doorstep pickup is no longer available for returns, which customers now send to us by tracked courier\. You have not been charged\./) })
     expect(await order('customer')).toMatchObject({ ok: true })
+  })
+})
+
+describe('the first pickup day and the packing instructions', () => {
+  afterEach(() => savePolicies({ firstPickupDay: 1, packing: STARTING_PACKING }))
+
+  it('move the three days offered to customers, and the one staff start with, who may still choose an earlier one', async () => {
+    const order = await delivered([{ id: (await linen('M')).id }])
+    const soon = (await infoOf(order)).pickupDates
+    await savePolicies({ firstPickupDay: 3 })
+    const later = (await infoOf(order)).pickupDates
+    expect(later).toHaveLength(3)
+    expect(later[0]).toBe(soon[2])
+    const page = (await getBookable(order.number))!
+    expect(page.firstPickup).toBe(later[0])
+    expect(page.pickupDates.slice(0, 3)).toEqual(soon)
+    // The day the page offered before the change is refused, and staff can still book it.
+    expect(await asked(order, { pickupDate: soon[0] })).toMatchObject({ ok: false, message: expect.stringContaining('no longer available') })
+    const number = await returned(order, { pickupDate: later[1] })
+    expect(await changePickup(await actor('assistant'), { number, pickupDate: soon[0], ...addressFields(await retOf(number)) })).toMatchObject({ ok: true })
+    expect((await retOf(number)).pickupDate).toBe(soon[0])
+  })
+
+  it('are sent with the return as the owner wrote them, or not at all', async () => {
+    await savePolicies({ packing: 'Please fold each item into a strong bag.' })
+    const first = await delivered([{ id: (await linen('M')).id }])
+    await returned(first, { pickupDate: (await infoOf(first)).pickupDates[0] })
+    const [message] = await sent(first.email, 'return-scheduled')
+    expect(message!.body).toContain('Please fold each item into a strong bag. We will check the items')
+    expect(message!.body).not.toContain('original bag')
+    await savePolicies({ packing: '' })
+    const second = await delivered([{ id: (await linen('M')).id }])
+    await returned(second, { pickupDate: (await infoOf(second)).pickupDates[0] })
+    expect((await sent(second.email, 'return-scheduled'))[0]!.body).toMatch(/and 6 pm\. We will check the items/)
+  })
+})
+
+describe('the account for a refund, given online', () => {
+  const upi = { method: 'upi', upiId: 'meera.iyer@okaxis' }
+  const bank = { method: 'bank', accountName: 'Meera Iyer', accountNumber: '1234 5678 9012', ifsc: 'hdfc0000123' }
+  const inCash = async () => withAccount(await delivered([{ id: (await linen('M')).id }], { method: 'cod' }))
+
+  it('is asked for an order paid in cash, checked, and kept with the return for the office’s refund', async () => {
+    const order = await inCash()
+    const info = await infoOf(order)
+    expect(info.needsAccount).toBe(true)
+    const pickupDate = info.pickupDates[0]
+    expect(await asked(order, { pickupDate, refundAccount: { method: 'upi', upiId: 'meera' } })).toMatchObject({ ok: false, fieldErrors: { upiId: 'Enter your UPI ID, for example name@okicici.' } })
+    const number = await returned(order, { pickupDate, refundAccount: bank })
+    const kept = { kind: 'bank', accountName: 'Meera Iyer', accountNumber: '123456789012', ifsc: 'HDFC0000123' }
+    expect((await retOf(number)).refundAccount).toEqual(kept)
+    expect((await getReturnDetail(number))!.ret.refundAccount).toEqual(kept)
+    const { ret, words } = await progressOf(order)
+    expect(ret.takesAccount).toBe(true)
+    expect(words).toContain('to your bank account ending 9012')
+    expect(words).toContain('Change refund account')
+    expect(words).not.toMatch(/We will call you|123456789012/)
+    for (const message of await sent(order.email, 'return-scheduled')) expect(message.body).not.toContain('123456789012')
+  })
+
+  it('can be left for a call, then given and changed in the account until the refund is paid', async () => {
+    const order = await inCash()
+    const number = await returned(order, { pickupDate: (await infoOf(order)).pickupDates[0] })
+    expect((await retOf(number)).refundAccount).toBeNull()
+    expect((await progressOf(order)).words).toMatch(/We will call you on \+91 [\d ]+ for the details\. You can also enter them here\./)
+    const give = (raw: unknown, who = order) => asBrowser(who.browser, () => giveRefundAccount(raw))
+    expect(await give({ returnNumber: number, method: 'bank', ...bank, ifsc: 'HDFC' })).toMatchObject({ ok: false, fieldErrors: { ifsc: expect.any(String) } })
+    // Only the order's own customer.
+    expect(await give({ returnNumber: number, ...upi }, await inCash())).toMatchObject({ ok: false, message: expect.stringContaining('could not find this return') })
+    expect(await asBrowser(newBrowser(), () => giveRefundAccount({ returnNumber: number, ...upi }))).toMatchObject({ ok: false, message: expect.stringContaining('sign in') })
+    expect((await retOf(number)).refundAccount).toBeNull()
+
+    expect(await give({ returnNumber: number, ...bank })).toEqual({ ok: true, message: 'Saved. We will refund to bank account •••• 9012, HDFC0000123.' })
+    const seen = accountMark((await retOf(number)).refundAccount!)
+    expect(await give({ returnNumber: number, ...upi })).toMatchObject({ ok: true })
+    const { history } = (await getReturnDetail(number))!
+    expect(history.filter((entry) => entry.action === 'return.account_saved').map((entry) => entry.staff.name)).toEqual(['the customer', 'the customer'])
+    expect(JSON.stringify(history)).not.toContain('meera.iyer@')
+
+    // Staff who have the first account before them are stopped; the account paid is the one now kept.
+    const [neha, arjun] = [await actor('assistant'), await actor('manager')]
+    await customerSends(neha, { number, carrier: 'DTDC', awb: 'D7654321' })
+    await markReceived(neha, { number, lines: [{ id: (await linesOf(number))[0]!.id, restock: true }] })
+    const pay = { number, amount: '1199', method: 'saved', reference: 'UTR990011' }
+    expect(await refundReturn(arjun, { ...pay, account: seen })).toMatchObject({ ok: false, message: expect.stringContaining('has changed the account') })
+    expect(await refundReturn(arjun, { ...pay, account: accountMark((await retOf(number)).refundAccount!) })).toMatchObject({ ok: true })
+    expect(await db.select().from(refunds).where(eq(refunds.returnId, (await retOf(number)).id))).toEqual([expect.objectContaining({ method: 'upi', payee: { kind: 'upi', upiId: upi.upiId }, status: 'processed' })])
+    expect(await give({ returnNumber: number, ...bank })).toMatchObject({ ok: false, message: expect.stringContaining('can no longer be changed') })
+    expect((await progressOf(order)).words).not.toContain('refund account')
+  })
+
+  it('is not asked for an order whose refund goes back the way it was paid, nor kept if sent', async () => {
+    const order = await withAccount(await delivered([{ id: (await linen('M')).id }]))
+    const info = await infoOf(order)
+    expect(info.needsAccount).toBe(false)
+    const number = await returned(order, { pickupDate: info.pickupDates[0], refundAccount: upi })
+    expect((await retOf(number)).refundAccount).toBeNull()
+    expect((await progressOf(order)).ret.takesAccount).toBe(false)
+    expect(await asBrowser(order.browser, () => giveRefundAccount({ returnNumber: number, ...upi }))).toMatchObject({ ok: false })
   })
 })
 

@@ -387,7 +387,9 @@ describe('changing a return', () => {
     expect(await db.select().from(refunds).where(eq(refunds.returnId, ret.id))).toEqual([expect.objectContaining({ amount: 1_199_00, method: 'upi', status: 'processed' })])
     const messages = await sent(order.email, 'return-refunded')
     expect(messages).toHaveLength(1)
-    expect(messages[0]!.body).toContain('meera@okaxis')
+    // Nor does a message.
+    expect(messages[0]!.body).toContain('UPI ID me••••@okaxis')
+    expect(messages[0]!.body).not.toContain('meera@okaxis')
     expect(messages[0]!.body).toContain('₹120')
   })
 

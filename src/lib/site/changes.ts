@@ -134,6 +134,8 @@ export const TOLD = {
     returnDays: text('Days to return'),
     returnFee: money('Return fee'),
     returnsBy: choice('How items are returned', { pickup: 'Doorstep pickup', customer: 'The customer sends the parcel' }),
+    firstPickupDay: text('First pickup day, in working days'),
+    packing: text('Packing instructions'),
     exchangesOn: onOff('Exchanges'),
     customerCancelOn: onOff('Customers can cancel online'),
     exchangeHandover: choice('Delivery of the new size', { pickup: 'At the pickup', after: 'Sent afterwards' }),

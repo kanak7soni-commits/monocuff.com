@@ -6,6 +6,7 @@
  */
 
 import { formatINR, type Paise } from './money'
+import { textWithoutPickup } from './site/pickup'
 import type { PoliciesSettings, ReturnWay } from './site/settings'
 
 /** The shop's return promise: for a page of the shop, or kept with an order (all but `exchanges` from when it was placed: `orderReturnTerms`, ./invoice.ts). */
@@ -106,6 +107,16 @@ export function doesNotFitSentence(terms: ReturnTerms, signedIn: boolean): strin
   const ask = `If an item does not fit, ${signedIn ? `request ${outcome} from your account` : `contact customer care to arrange ${outcome}`}`
   if (terms.by === 'customer') return `${ask}. ${sendingSentences(terms)}`
   return `${ask}${signedIn ? ' and choose a date for doorstep pickup' : pickupClause(terms)}.`
+}
+
+/* ───────────────────────── How to pack ───────────────────────── */
+
+/** The packing instructions the shop starts with. */
+export const STARTING_PACKING = 'Please pack each item in its original bag, with all tags attached. The courier will bring the return label.'
+
+/** The shop's packing instructions (Settings, Policies) for one way back: what they say of a pickup is left out when the customer sends the parcel. Empty when there are none. */
+export function packingFor(policies: Pick<PoliciesSettings, 'packing'>, by: ReturnWay): string {
+  return by === 'pickup' ? policies.packing : textWithoutPickup(policies.packing)
 }
 
 /* ───────────────────────── The courier's charge ───────────────────────── */

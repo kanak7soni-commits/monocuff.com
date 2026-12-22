@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import { notFound, redirect } from 'next/navigation'
 import { streetLines, townAndState } from '@/lib/address'
 import { returnsThroughCare } from '@/lib/office-orders'
+import { refundCall } from '@/lib/refunds'
 import { connection } from 'next/server'
 import { Suspense } from 'react'
 import { usualCourier } from '@/lib/courier'
@@ -9,7 +10,7 @@ import { formatDayMonth, formatWeekdayDate } from '@/lib/dates'
 import { pageMetadata } from '@/lib/metadata'
 import { sizeLabel } from '@/lib/size-chart'
 import { isOrderNumber } from '@/lib/ids'
-import { returnsSentence, returnTerms, sendingSentences } from '@/lib/return-terms'
+import { packingFor, returnsSentence, returnTerms, sendingSentences } from '@/lib/return-terms'
 import { addressee, parcelAddress } from '@/lib/site/parcels'
 import { derivedSettings, type Promises } from '@/lib/site/settings'
 import { listAccountReturns, type AccountReturn, type PaidWith } from '@/server/account'
@@ -172,10 +173,19 @@ async function ReturnContent({ params }: { params: Params }) {
         }}
         sendTo={{ name: addressee(settings), ...parcelAddress(settings.contact) }}
         careEmail={settings.contact.clientServices.email}
-        refund={refundRoute(paid, mobile, promises)}
+        refund={refundRoute(paid, promises)}
+        account={
+          info.needsAccount
+            ? {
+                times: { upi: `Within ${promises.fastRefundWindow} ${AFTER}`, bank: `Within ${promises.refundWindow} ${AFTER}` },
+                call: refundCall(mobile, info.terms.by === 'pickup' ? ' before the pickup' : ''),
+              }
+            : null
+        }
         contact={{ mobile, byMobile: reach.mobile, email: reach.email ? order.email : null }}
         pickupHours={promises.pickupHours}
         checkDays={promises.returnCheckDays}
+        packing={packingFor(settings.policies, info.terms.by)}
         terms={info.terms}
         exchangeAt={info.exchangeAt}
         carrier={usualCourier(settings.delivery)}
@@ -268,11 +278,12 @@ function noteFor(line: Omit<ReturnLineOption, 'note'>, returns: AccountReturn[],
   }
 }
 
+const AFTER = 'after we receive the item'
+
 /** Where a refund goes and how soon, from how the order was paid (Returns & exchanges page). */
-function refundRoute(paid: PaidWith | null | undefined, mobile: string, promises: Pick<Promises, 'refundWindow' | 'fastRefundWindow'>): RefundRoute {
-  const after = 'after we receive the item'
-  const slow = `within ${promises.refundWindow} ${after}`
-  const fast = `within ${promises.fastRefundWindow} ${after}`
+function refundRoute(paid: PaidWith | null | undefined, promises: Pick<Promises, 'refundWindow' | 'fastRefundWindow'>): RefundRoute {
+  const slow = `within ${promises.refundWindow} ${AFTER}`
+  const fast = `within ${promises.fastRefundWindow} ${AFTER}`
   switch (paid?.method) {
     case 'upi':
       return { destination: 'the UPI account you paid from', detail: `${paid.upiId ? `UPI ID ${paid.upiId}. ` : ''}Your refund will arrive ${fast}.`, timing: fast }
@@ -285,9 +296,11 @@ function refundRoute(paid: PaidWith | null | undefined, mobile: string, promises
     case 'netbanking':
       return { destination: 'the bank account you paid from', detail: `Your refund will arrive ${slow}.`, timing: slow }
     case 'cod':
+    case 'cash':
       return {
         destination: 'a UPI ID or bank account in your name',
-        detail: `We will call you on ${mobile} for the details before the pickup. Once we receive the item, refunds reach a UPI ID within ${promises.fastRefundWindow}, or a bank account within ${promises.refundWindow}.`,
+        // The return form asks for the account in place of this.
+        detail: `Refunds reach a UPI ID ${fast}, or a bank account ${slow}.`,
         timing: slow,
       }
     default:

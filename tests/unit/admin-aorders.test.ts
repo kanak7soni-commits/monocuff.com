@@ -36,7 +36,7 @@ import {
 } from '@/lib/admin-orders'
 import { STARTING_RULES } from '@/lib/shop-rules'
 import { startingSettings } from '@/lib/site/starting-settings'
-import { isOurFault, mayBeDamaged, returnTerms, STARTING_RETURN_REASONS } from '@/lib/return-terms'
+import { packingFor, isOurFault, mayBeDamaged, returnTerms, STARTING_RETURN_REASONS } from '@/lib/return-terms'
 import { addWorkingDays } from '@/lib/working-days'
 import {
   maskedAccount,
@@ -234,7 +234,7 @@ describe('refunds', () => {
   it('names where the money goes, for the customer and for staff, never showing a whole account number', () => {
     expect(refundDestination({ method: 'original', paidBy: 'card', cardLast4: '4417' })).toBe('your card ending 4417')
     expect(refundDestination({ method: 'original', paidBy: 'upi', upiId: 'ananya@okicici' })).toBe('the UPI account you paid from (ananya@okicici)')
-    expect(refundDestination({ method: 'upi', paidBy: 'cod', payee: { kind: 'upi', upiId: 'meera@okaxis' } })).toBe('UPI ID meera@okaxis')
+    expect(refundDestination({ method: 'upi', paidBy: 'cod', payee: { kind: 'upi', upiId: 'meera@okaxis' } })).toBe('UPI ID me••••@okaxis')
     const bank = { kind: 'bank' as const, accountName: 'Meera Iyer', accountNumber: '123456789012', ifsc: 'HDFC0000123' }
     expect(refundDestination({ method: 'bank', paidBy: 'cod', payee: bank })).toBe('your bank account ending 9012')
     expect(refundRouteForStaff('bank', bank)).toBe('Bank account •••• 9012, HDFC0000123')
@@ -322,7 +322,9 @@ describe('a return and the order’s fees', () => {
           refund: { destination: 'your card ending 1111', detail: 'Card ending 1111.', timing: 'within 5 to 7 working days of the item reaching us' },
           contact: { mobile: '99002 10001', byMobile: 'by SMS', email: null },
           pickupHours: 'between 10 am and 6 pm',
+          account: null,
           checkDays: 2,
+          packing: packingFor(startingSettings.policies, 'pickup'),
           terms,
           exchangeAt: 'pickup',
           carrier: 'Delhivery',
@@ -338,10 +340,16 @@ describe('a return and the order’s fees', () => {
     expect(html).toContain('Monday 14 December')
     expect(html).not.toContain('Gala 6, Bhiwandi')
     // A parcel the customer sends has an address and a courier charge, and no date to choose.
-    const sent = page({ terms: { ...terms, by: 'customer', courierCap: 300_00 }, pickupDates: [], exchangeAt: 'after' })
+    const sent = page({ terms: { ...terms, by: 'customer', courierCap: 300_00 }, pickupDates: [], packing: packingFor(startingSettings.policies, 'customer'), exchangeAt: 'after' })
     expect(sent).toContain('Gala 6, Bhiwandi, Maharashtra 421302')
     expect(sent.replace(/<[^>]+>/g, '')).toContain('Please email a photograph of the courier receipt to care@stitchford.com, and we will reimburse the courier charge, up to ₹300.')
     expect(sent).not.toMatch(/pickup|Hill Road/i)
+    expect(page().replace(/<[^>]+>/g, '')).toContain('Please pack each item in its original bag, with all tags attached. The courier will bring the return label.')
+    expect(page({ packing: '' })).not.toContain('original bag')
+    // Paid in cash: the account is asked for, and a call promised only while none is given.
+    const cash = page({ account: { times: { upi: 'Within 3 working days after we receive the item', bank: 'Within 5 to 7 working days after we receive the item' }, call: 'We will call you on 99002 10001 for the details before the pickup.' } })
+    for (const words of ['Where should we send your refund?', 'UPI ID', 'Bank account', 'By phone', 'We will call you on 99002 10001 for the details before the pickup.']) expect(cash).toContain(words)
+    expect(cash).not.toContain('Refund to your card')
   })
 })
 

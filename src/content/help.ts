@@ -207,10 +207,9 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
           'Sign in and open [Orders & returns](/account). Choose the order and the item you would like to return.',
           'Give a reason for the return.',
           { text: 'Choose a refund or an exchange for another size.', offered: 'exchanges' },
-          { text: `Choose a pickup date from the next three working days. Pickups take place ${f.pickupHours}.`, offered: 'pickup' },
-          { text: 'Pack the item in its original bag with all tags attached. The courier will check the tags at pickup.', offered: 'pickup' },
-          { text: 'Pack the item in its original bag with all tags attached, with your return number inside the parcel.', offered: 'customerSends' },
-          { text: `Send the parcel by tracked courier to ${f.returnAddress}.`, offered: 'customerSends' },
+          { text: `Choose a pickup date from ${f.pickupDates}. Pickups take place ${f.pickupHours}.`, offered: 'pickup' },
+          { text: `${f.packing}`, offered: 'packing' },
+          { text: `Send the parcel by tracked courier to ${f.returnAddress}, with your return number inside.`, offered: 'customerSends' },
         ],
       },
       {
@@ -269,7 +268,7 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
           ['Net banking', 'The bank account you paid from', `Within ${f.refundWindow}, depending on your bank`],
           [
             'Cash on delivery',
-            'A UPI ID or bank account in your name. We will call you for the details.',
+            'A UPI ID or bank account in your name. You can enter the details when you request the return, or we will call you for them.',
             `Within ${f.fastRefundWindow} to a UPI ID, or ${f.refundWindow} to a bank account`,
           ],
         ],

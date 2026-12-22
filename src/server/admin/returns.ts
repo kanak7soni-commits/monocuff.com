@@ -1,5 +1,6 @@
 import 'server-only'
 
+import { createHash } from 'node:crypto'
 import { and, asc, count, desc, eq, gte, ilike, inArray, lt, or, sql, type SQL } from 'drizzle-orm'
 import { z } from 'zod'
 import {
@@ -27,7 +28,8 @@ import { dateParam, oneOf, pageWindow, param, sortParam, type SearchParamsRecord
 import { invalid, refused, type AdminFailure, type AdminResult } from '@/lib/admin-result'
 import { addDays, formatWeekdayDate } from '@/lib/dates'
 import { formatINR, type Paise } from '@/lib/money'
-import { refundDestination, refundSummary, type OrderFees, type RefundSummary } from '@/lib/refunds'
+import { needsRefundAccount, payeeOf } from '@/lib/refund-account'
+import { refundDestination, refundSummary, type OrderFees, type RefundPayee, type RefundSummary } from '@/lib/refunds'
 import { courierChargeOf, isOurFault, returnFeeFor, type CourierCharge } from '@/lib/return-terms'
 import { inSentence } from '@/ui/ShopTheLook/words'
 import { db, type Tx } from '../db/client'
@@ -40,7 +42,7 @@ import { moveStock, restockReturned } from '../stock-movements'
 import { listActions, recordAction, type AuditEntry } from './audit'
 import { fieldProblem } from './order-step'
 import { can, type Permission } from './permissions'
-import { amountField, listRefunds, payeeOf, paymentRefundDue, paymentTook, recordAndPay, referenceField, refundRouteFields, refundsBack, type Actor, type RefundView } from './refunds'
+import { amountField, listRefunds, paymentRefundDue, paymentTook, recordAndPay, referenceField, refundRouteFields, refundsBack, type Actor, type RefundView } from './refunds'
 import { refusalFor } from './session'
 import { notifyBackInStock } from './stock'
 import { Refusal, transact } from './tx'
@@ -483,7 +485,7 @@ export async function refundsTo(tx: Tx, order: typeof orders.$inferSelect, ret: 
   if (ret.refundAccount) return refundDestination({ method: ret.refundAccount.kind, payee: ret.refundAccount, paidBy: null })
   const rows = await tx.select().from(payments).where(eq(payments.orderId, order.id)).orderBy(asc(payments.createdAt))
   const captured = rows.find((p) => p.status === 'captured' && !paymentRefundDue(p))
-  if ((captured?.method ?? order.paymentMethod) === 'cod') return 'your UPI ID or bank account'
+  if (needsRefundAccount(captured?.method ?? order.paymentMethod)) return 'your UPI ID or bank account'
   return refundDestination({ method: 'original', paidBy: captured?.method ?? order.paymentMethod, cardLast4: captured?.cardLast4, upiId: captured?.upiId })
 }
 
@@ -813,6 +815,11 @@ const refundReturnSchema = z
     if (value.courierPaid) checkCourierPaid(value, ctx)
   })
 
+/** Marks the account kept with a return, so that a refund says which one staff paid: the customer can change it meanwhile. */
+export function accountMark(account: RefundPayee): string {
+  return createHash('sha256').update(JSON.stringify(Object.entries(account).sort())).digest('base64url').slice(0, 16)
+}
+
 /**
  * Refund a received return: records the refund against the order (never more than the value of the
  * items accepted, nor more than is left to refund on the order) and pays it, back the way the customer
@@ -833,6 +840,9 @@ export async function refundReturn(actor: Actor, raw: unknown, now = new Date())
     .where(eq(returns.number, String(typed.number ?? '').trim()))
     .limit(1)
   const saved = ref?.refundAccount
+  if (saved && typed.method === 'saved' && typed.account !== undefined && typed.account !== accountMark(saved)) {
+    return refused('The customer has changed the account for this refund since you opened this page. If you have not made the transfer, reload the page to see the new account. If you have, choose UPI ID or Bank account and enter the account you paid.')
+  }
   const parsed = refundReturnSchema.safeParse(typed.method === 'saved' && saved ? { ...typed, method: saved.kind, ...saved } : raw)
   if (!parsed.success) return invalid(parsed.error)
   const input = parsed.data

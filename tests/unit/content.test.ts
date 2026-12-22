@@ -192,9 +192,9 @@ describe('content pages', () => {
     expect(text('/legal/terms')).not.toMatch(/by phone or on WhatsApp|save a card|tokenised/)
     // Checkout has a GSTIN field: the business's name goes in the billing address.
     for (const href of ['/legal/terms', '/legal/privacy', '/help/faqs']) expect(text(href), href).not.toMatch(/business name at checkout|GSTIN and business name/)
-    // A cash on delivery refund's details are asked for by phone, and a second
+    // A cash on delivery refund's details are asked for with the return, or by phone, and a second
     // return of an exchanged item is arranged by customer care.
-    expect(text('/help/returns')).toContain('We will call you for the details')
+    expect(text('/help/returns')).toContain('You can enter the details when you request the return, or we will call you for them.')
     expect(text('/help/returns')).not.toMatch(/return or exchange it within/)
     // The grievance page (E-Commerce Rules 2020, rule 7(1)(f), and their amendment of 2026): a
     // reference number to follow a complaint by, and a copy of the complaint as recorded.

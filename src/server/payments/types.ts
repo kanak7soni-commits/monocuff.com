@@ -75,8 +75,3 @@ export const NETBANKING_BANKS = [
   'Bank of Baroda',
 ] as const
 
-
-/** A UPI ID such as name@okicici or 9820041873@ybl. */
-export function isUpiId(value: string): boolean {
-  return /^[a-zA-Z0-9._-]{2,256}@[a-zA-Z][a-zA-Z0-9.-]{1,64}$/.test(value.trim())
-}

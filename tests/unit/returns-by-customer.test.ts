@@ -9,6 +9,7 @@ import { blocksOnShop, type OffShop } from '@/content/text'
 import type { Block, OfferedKey } from '@/content/types'
 import { stringsIn } from '@/lib/site/checks'
 import { factOptions, factValues, wordsOnShop } from '@/lib/site/facts'
+import { packingFor, STARTING_PACKING } from '@/lib/return-terms'
 import { returnAddress } from '@/lib/site/parcels'
 import { textWithoutPickup, withoutPickup } from '@/lib/site/pickup'
 import { policiesFromForm, policiesToForm } from '@/lib/site/settings-forms'
@@ -30,7 +31,8 @@ const ALWAYS: OfferedKey[] = ['upi', 'card', 'netbanking', 'cod', 'deliveryCode'
 function pageWords(href: string, settings: SiteSettings): string {
   const page = startingPages().find((p) => p.href === href)!
   const blocks = wordsOnShop(page.document, settings).blocks as Block[]
-  return stringsIn(blocksOnShop(blocks, showing(...ALWAYS, settings.policies.returnsBy === 'pickup' ? 'pickup' : 'customerSends')))
+  const packed: OfferedKey[] = packingFor(settings.policies, settings.policies.returnsBy) ? ['packing'] : []
+  return stringsIn(blocksOnShop(blocks, showing(...ALWAYS, ...packed, settings.policies.returnsBy === 'pickup' ? 'pickup' : 'customerSends')))
     .map((field) => field.text)
     .join('\n')
 }
@@ -58,8 +60,7 @@ describe('the words while customers send their returns', () => {
   it('tell customers where to send the parcel and who pays the courier, on the help and legal pages', () => {
     const address = returnAddress(startingSettings)
     const help = pageWords('/help/returns', sending)
-    expect(help).toContain(`Send the parcel by tracked courier to ${address}.`)
-    expect(help).toContain('with your return number inside the parcel')
+    expect(help).toContain(`Send the parcel by tracked courier to ${address}, with your return number inside.`)
     expect(help).toContain('Email us a photograph of the courier receipt, and we will reimburse the courier charge, up to ₹500, separately from your refund')
     expect(pageWords('/help/returns', settingsWith({ returnsBy: 'customer' }, 0))).toContain('The courier charge is payable by you. If the item is faulty, delivered late or not what you ordered, email us')
     expect(pageWords('/legal/terms', sending)).toContain(`send the item by tracked courier to ${address}, with your return number inside the parcel.`)
@@ -80,6 +81,9 @@ describe('the words while customers send their returns', () => {
       ['Every shirt is checked by hand. {{doorstepPickup}} is available across India. Delivery is free.', 'Every shirt is checked by hand. Delivery is free.'],
       ['Our courier will come {{pickupHours}}.', ''],
       ['Choose a pickup date that suits you.', ''],
+      ['Keep the tags on. The courier will bring the return label.', 'Keep the tags on.'],
+      ['The courier will check the tags at pickup.', ''],
+      ['The courier will bring your parcel by 6 pm.', 'The courier will bring your parcel by 6 pm.'],
       ['Every collar is sewn by hand.', 'Every collar is sewn by hand.'],
     ] as const)
       expect(textWithoutPickup(before), before).toBe(after)
@@ -108,10 +112,30 @@ describe('the words while customers send their returns', () => {
   })
 })
 
+describe('the first pickup day and the packing instructions', () => {
+  it('are stated on the help page as the settings say', () => {
+    expect(pageWords('/help/returns', startingSettings)).toContain('Choose a pickup date from the next three working days. Pickups take place between 10 am and 6 pm.')
+    expect(pageWords('/help/returns', settingsWith({ firstPickupDay: 3 }))).toContain('Choose a pickup date from three working days, starting 3 working days after your request.')
+    expect(pageWords('/help/returns', startingSettings)).toContain('with all tags attached. The courier will bring the return label.')
+    // The courier brings no label for a parcel the customer sends.
+    expect(pageWords('/help/returns', sending)).toContain('Please pack each item in its original bag, with all tags attached.')
+    expect(pageWords('/help/returns', sending)).not.toContain('return label')
+    expect(pageWords('/help/returns', settingsWith({ packing: 'Fold each shirt and use any strong bag.' }))).toContain('Fold each shirt and use any strong bag.')
+    expect(pageWords('/help/returns', settingsWith({ packing: '' }))).not.toMatch(/original bag, with all tags/)
+  })
+
+  it('are kept with the policies, from 1 to 7 working days and up to 300 characters', () => {
+    const form = policiesToForm(startingSettings.policies)
+    expect(form).toMatchObject({ firstPickupDay: '1', packing: STARTING_PACKING })
+    expect(policiesSettingsSchema.parse(policiesFromForm({ ...form, firstPickupDay: '7', packing: '' }))).toMatchObject({ firstPickupDay: 7, packing: '' })
+    for (const wrong of [{ firstPickupDay: '0' }, { firstPickupDay: '8' }, { packing: 'a'.repeat(301) }]) expect(policiesSettingsSchema.safeParse(policiesFromForm({ ...form, ...wrong })).success).toBe(false)
+  })
+})
+
 describe('how items are returned, in the office', () => {
   it('starts as doorstep pickup, for a document stored before it could be chosen too', () => {
     expect(startingSettings.policies.returnsBy).toBe('pickup')
-    const { returnsBy: _, ...older } = startingSettings.policies
+    const older = Object.fromEntries(Object.entries(startingSettings.policies).filter(([key]) => key !== 'returnsBy'))
     expect(policiesSettingsSchema.parse(older).returnsBy).toBe('pickup')
   })
   it('is kept with the courier charge reimbursed, which may be left blank', () => {

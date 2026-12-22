@@ -16,7 +16,9 @@ import { eachSentence, leaveOut } from './left-out'
 
 const FACT = String.raw`\{\{\s*doorstepPickup\s*\}\}`
 const PICKUP = String.raw`(?:${FACT}|(?:free )?doorstep (?:pickup|collection)s?\b)`
-const MENTIONS = new RegExp(String.raw`${PICKUP}|\{\{\s*pickupHours\s*\}\}|\bpickup dates?\b`, 'i')
+/** "The courier will bring the return label"; "The courier will check the tags at pickup". */
+const AT_THE_DOOR = String.raw`\bcouriers? (?:will |can )?brings? (?:the|a|your) (?:return )?label|\bat (?:the |your )?pickup\b`
+const MENTIONS = new RegExp(String.raw`${PICKUP}|\{\{\s*pickup(?:Hours|Dates)\s*\}\}|\bpickup dates?\b|${AT_THE_DOOR}`, 'i')
 
 /** ", with free doorstep pickup where available"; ", and choose a date for {{doorstepPickup}}". */
 const CLAUSE = new RegExp(String.raw`,?(?: and)? (?:with|including|choose a (?:pickup )?date for) ${PICKUP}(?: where (?:it is )?available)?`, 'gi')

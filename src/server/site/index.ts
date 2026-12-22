@@ -11,6 +11,7 @@ import { marksOffered, offeredMethods } from '@/lib/pay-methods'
 import { factValues, settingsWithFacts, wordsOnShop, type FactValues } from '@/lib/site/facts'
 import { announcementChangesAt, announcementStage } from '@/lib/site/announcement'
 import { lifeUntil } from '@/lib/site/schedule'
+import { packingFor } from '@/lib/return-terms'
 import type { AnnouncementSettings, MenusSettings, SiteSettings } from '@/lib/site/settings'
 import { leadsSomewhere } from '@/lib/site/links'
 import { isStorySideOpen, linkIsOpen, scopeOf, type ShopScope } from '@/lib/sides'
@@ -221,6 +222,7 @@ export async function offShop(scope: ShopScope, { policies, delivery }: Pick<Sit
     ...(policies.returnFee > 0 ? (['returnFee'] as const) : []),
     ...(limited.length ? (['returnLimits'] as const) : []),
     policies.returnsBy === 'pickup' ? 'pickup' : 'customerSends',
+    ...(packingFor(policies, policies.returnsBy) ? (['packing'] as const) : []),
   ]
   return {
     categoryShown: (slug) => open.has(slug),

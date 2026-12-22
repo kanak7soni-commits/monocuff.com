@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import { Suspense } from 'react'
-import { POLICY_AMOUNTS, POLICY_CHOICES, POLICY_COUNTS, POLICY_OPTIONAL_AMOUNTS, POLICY_SWITCHES, PROMISE_COUNTS, PROMISE_WORDS, policiesToForm } from '@/lib/site/settings-forms'
+import { POLICY_AMOUNTS, POLICY_CHOICES, POLICY_COUNTS, POLICY_OPTIONAL_AMOUNTS, POLICY_SWITCHES, POLICY_WORDS, PROMISE_COUNTS, PROMISE_WORDS, policiesToForm } from '@/lib/site/settings-forms'
 
 import { Skeleton } from '@/ui/Skeleton'
 import { TestModeNotice } from '../../_shell/TestModeNotice'
@@ -18,6 +18,7 @@ const STATED = [
   ...POLICY_COUNTS,
   ...POLICY_SWITCHES,
   ...POLICY_CHOICES,
+  ...POLICY_WORDS,
   'payMethods',
   'codExcludedPins',
   'promises.selfShipCap',

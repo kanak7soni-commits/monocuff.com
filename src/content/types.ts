@@ -56,11 +56,11 @@ export interface Conditional {
 /**
  * What a part of a page can depend on, by its choice in Settings: the ways to pay, a delivery code,
  * Notify me, PIN codes the shop does not deliver to, exchanges, a return fee, items in the shop that
- * cannot be returned or can only be exchanged, and who sends a return back: the courier collects it
- * (`pickup`), or the customer sends the parcel (`customerSends`).
+ * cannot be returned or can only be exchanged, who sends a return back (the courier collects it,
+ * `pickup`, or the customer sends the parcel, `customerSends`), and packing instructions.
  */
 export type OfferedKey = PayMethod | (typeof OTHER_OFFERS)[number]
-export const OTHER_OFFERS = ['deliveryCode', 'notify', 'limitedArea', 'exchanges', 'returnFee', 'returnLimits', 'pickup', 'customerSends'] as const
+export const OTHER_OFFERS = ['deliveryCode', 'notify', 'limitedArea', 'exchanges', 'returnFee', 'returnLimits', 'pickup', 'customerSends', 'packing'] as const
 
 /** A question with its answer; one about something the shop may stop offering says what (`Conditional.offered`). */
 export interface FaqItem extends Pick<Conditional, 'offered'> {

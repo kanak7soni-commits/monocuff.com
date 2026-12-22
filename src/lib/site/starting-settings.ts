@@ -14,7 +14,7 @@ import { STARTING_CLOTHING_GST } from '@/lib/gst'
 import { STARTING_HOUSE_FACE } from '@/theme/faces'
 import { store } from '@/theme/store'
 import { ALL_PAY_METHODS } from '@/lib/pay-methods'
-import { STARTING_RETURN_REASONS } from '@/lib/return-terms'
+import { STARTING_PACKING, STARTING_RETURN_REASONS } from '@/lib/return-terms'
 import { MONDAY_TO_SATURDAY } from '@/lib/working-days'
 import { startingCouriers, type SiteSettings } from './settings'
 import { STANDARD_MESSAGES } from './shop-status'
@@ -85,6 +85,8 @@ export const startingSettings: SiteSettings = {
     reviewsOn: true,
     returnFee: 0,
     returnsBy: 'pickup',
+    firstPickupDay: 1,
+    packing: STARTING_PACKING,
     exchangesOn: true,
     exchangeHandover: 'pickup',
     saleReturns: 'policy',

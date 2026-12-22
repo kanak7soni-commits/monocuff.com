@@ -49,6 +49,8 @@ export interface BookReturnFormProps {
   reasons: ReturnReason[]
   terms: ReturnTerms
   pickupDates: { value: string; label: string }[]
+  /** The day offered first (Settings, Policies, First pickup day). */
+  firstPickup: string
   /** The day the return window closed; null while it is open. */
   closedOn: string | null
   /** Managers and owners may accept a return against the policy, with a reason. */
@@ -64,7 +66,7 @@ export interface BookReturnFormProps {
 }
 
 /** The items, why each comes back and what is given for it, then how the parcel reaches us. */
-export function BookReturnForm({ number, lines, reasons, terms, pickupDates, closedOn, mayExcept, customer, hasAddress, replaces, returnTo }: BookReturnFormProps) {
+export function BookReturnForm({ number, lines, reasons, terms, pickupDates, firstPickup, closedOn, mayExcept, customer, hasAddress, replaces, returnTo }: BookReturnFormProps) {
   const id = useId()
   const router = useRouter()
   const [chosen, setChosen] = useState<Record<number, Chosen>>({})
@@ -198,7 +200,7 @@ export function BookReturnForm({ number, lines, reasons, terms, pickupDates, clo
               {sentBy === 'pickup' ? (
                 <Field id={`${id}-pickup`} label="Pickup date" error={e.pickupDate}>
                   {(p) => (
-                    <Select {...p} name="pickupDate" defaultValue={pickupDates[0]?.value}>
+                    <Select {...p} name="pickupDate" defaultValue={firstPickup}>
                       {pickupDates.map((d) => (
                         <option key={d.value} value={d.value}>
                           {d.label}

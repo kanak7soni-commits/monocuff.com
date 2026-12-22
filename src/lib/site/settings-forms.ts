@@ -216,11 +216,13 @@ export const POLICY_AMOUNTS = ['freeDeliveryFrom', 'standardFee', 'expressFee', 
 /** Amounts that may be left empty, for "none". */
 export const POLICY_OPTIONAL_AMOUNTS = ['remoteFee', 'expressFreeFrom'] as const
 /** The policies kept as whole numbers (days, an hour, minutes, items). */
-export const POLICY_COUNTS = ['returnDays', 'expressCutoffHour', 'holdMinutes', 'maxPerItem', 'lowStockSize', 'lowStockProduct', 'officeLowStock'] as const
+export const POLICY_COUNTS = ['returnDays', 'firstPickupDay', 'expressCutoffHour', 'holdMinutes', 'maxPerItem', 'lowStockSize', 'lowStockProduct', 'officeLowStock'] as const
 /** The policies kept as a choice of on or off. */
 export const POLICY_SWITCHES = ['expressOn', 'lowStockShown', 'notifyOn', 'deliveryNotesOn', 'newsletterTickOn', 'gstinOn', 'guestOn', 'reviewsOn', 'exchangesOn', 'customerCancelOn'] as const
 /** A choice of one of several, stored as its own word. */
 export const POLICY_CHOICES = ['returnsBy', 'exchangeHandover', 'saleReturns'] as const
+/** The policies kept as words. */
+export const POLICY_WORDS = ['packing'] as const
 
 /** A switch as its field holds it: "on" or "off". */
 export function switchText(on: boolean): 'on' | 'off' {
@@ -262,7 +264,7 @@ export function policiesToForm(p: PoliciesSettings): FlatForm {
   form.codExcludedPins = p.codExcludedPins.join(', ')
   for (const name of POLICY_COUNTS) form[name] = String(p[name])
   for (const name of POLICY_SWITCHES) form[name] = switchText(p[name])
-  for (const name of POLICY_CHOICES) form[name] = p[name]
+  for (const name of [...POLICY_CHOICES, ...POLICY_WORDS]) form[name] = p[name]
   form.returnReasons = listText(p.returnReasons)
   for (const name of PROMISE_COUNTS) form[`promises.${name}`] = String(p.promises[name])
   for (const name of PROMISE_WORDS) form[`promises.${name}`] = p.promises[name]
@@ -280,7 +282,7 @@ export function policiesFromForm(form: Readonly<Record<string, unknown>>): unkno
   value.maxItems = wholeNumber(t('maxItems')) ?? null
   for (const name of POLICY_COUNTS) value[name] = wholeNumber(t(name))
   for (const name of POLICY_SWITCHES) value[name] = switchFrom(t(name))
-  for (const name of POLICY_CHOICES) value[name] = t(name)
+  for (const name of [...POLICY_CHOICES, ...POLICY_WORDS]) value[name] = t(name)
   value.returnReasons = rowsFrom(t('returnReasons'))
   return value
 }

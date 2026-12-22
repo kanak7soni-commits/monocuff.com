@@ -10,7 +10,7 @@ import { formatINR, type Paise } from '@/lib/money'
 import { STAFF_DISCOUNT_LABEL } from '@/lib/office-orders'
 import { feesPhrase, piecesInSentence } from '@/lib/order-summary'
 import { mobileEnding } from '@/lib/order-status'
-import { courierChargeSentence, limitedItemsSentence, limitedOrderSentence, promisedWay, returnCostSentence, returnTerms, sentenceCase, type CourierCharge, type LimitedReturns } from '@/lib/return-terms'
+import { courierChargeSentence, limitedItemsSentence, limitedOrderSentence, packingFor, promisedWay, returnCostSentence, returnTerms, sentenceCase, type CourierCharge, type LimitedReturns } from '@/lib/return-terms'
 import type { Details, MessageKindKey } from '@/lib/site/messages'
 import { returnAddress } from '@/lib/site/parcels'
 import { offersWhatsapp, whatsappNumber, type SiteSettings } from '@/lib/site/settings'
@@ -522,7 +522,7 @@ export function returnBooked(s: SiteSettings, input: ReturnBooked): Written {
   const kind = kindOf(sizes, Boolean(input.exchangeOnly))
   const later = sizes.length > 0 && (input.exchangeAt === 'after' || !input.pickup)
   const handOver = later || !sizes.length ? '' : sizes.length === 1 ? `, and deliver size ${sizes[0]} at the same time` : ', and deliver your new sizes at the same time'
-  const pack = 'Please pack each item in its original bag with all tags attached.'
+  const pack = packingFor(s.policies, input.pickup ? 'pickup' : 'customer')
   const charge = input.courierCharge ? ` ${chargeInWords(s, input.courierCharge)}` : ''
   return {
     kind: 'return-scheduled',
@@ -530,10 +530,10 @@ export function returnBooked(s: SiteSettings, input: ReturnBooked): Written {
       returnNumber: input.returnNumber,
       returnKind: kind,
       handoverSentence: input.pickup
-        ? `The courier will collect your parcel on ${input.pickup}, ${s.policies.promises.pickupHours}${handOver}. ${pack}`
+        ? `The courier will collect your parcel on ${input.pickup}, ${s.policies.promises.pickupHours}${handOver}.${and(pack, ` ${pack}`)}`
         : input.parcel
           ? `Your parcel is on its way to us ${withCourier(input.parcel.carrier, input.parcel.awb)}.${charge}`
-          : `Please send your parcel by tracked courier to ${returnAddress(s)}, with the return number inside the parcel. ${pack}${charge}`,
+          : `Please send your parcel by tracked courier to ${returnAddress(s)}, with the return number inside the parcel.${and(pack, ` ${pack}`)}${charge}`,
       newSizeSentence: and(later, `We will dispatch ${sizesInWords(sizes)} once ${input.pickup ? 'the courier has collected' : 'we have received'} your parcel.`),
       // An exchange has no refund to wait for.
       checkTime: and(kind === 'return', checkTime(s)),

@@ -16,6 +16,7 @@ import { db } from './db/client'
 import { addresses, newsletterSubscribers, orderLines, orders, payments, refunds, returnLines, returns, users } from './db/schema'
 import { lookupPinCode } from './pincode'
 import { sendsOnWhatsapp, whatsappUnavailable } from './senders/updates'
+import { takesRefundAccount } from './returns'
 import { getSignedInUser } from './session'
 import { getSettings } from './site'
 
@@ -400,6 +401,10 @@ export interface AccountReturn {
   /** How the order was paid, which is where a refund goes, unless the customer gave another account. */
   paidWith: PaidWith | null
   refundAccount: RefundPayee | null
+  /** The customer can give or change that account here, until the refund is paid. */
+  takesAccount: boolean
+  /** The order's mobile number, which customer care calls for that account while none is given. */
+  mobile: string
 }
 
 /** How each of the signed-in customer's orders was paid (the captured payment), by order id. */
@@ -431,7 +436,7 @@ export async function listAccountReturns(): Promise<AccountReturn[]> {
   const user = await getSignedInUser()
   if (!user) return []
   const rows = await db
-    .select({ ret: returns, orderNumber: orders.number, courierCap: orders.returnCourierCap })
+    .select({ ret: returns, orderNumber: orders.number, paymentMethod: orders.paymentMethod, mobile: orders.mobile, courierCap: orders.returnCourierCap })
     .from(returns)
     .innerJoin(orders, eq(orders.id, returns.orderId))
     .where(eq(orders.userId, user.id))
@@ -448,16 +453,16 @@ export async function listAccountReturns(): Promise<AccountReturn[]> {
     paymentsForOrders([...new Set(rows.map((r) => r.ret.orderId))]),
     getSettings(),
     db
-      .select({ id: refunds.id, returnId: refunds.returnId, amount: refunds.amount, payee: refunds.payee })
+      .select({ id: refunds.id, returnId: refunds.returnId, amount: refunds.amount, payee: refunds.payee, status: refunds.status })
       .from(refunds)
-      .where(and(inArray(refunds.returnId, ids), eq(refunds.status, 'processed')))
+      .where(inArray(refunds.returnId, ids))
       .orderBy(asc(refunds.processedAt)),
   ])
   const parcel = (carrier: string | null, awb: string | null) => parcelCourier(carrier ? { carrier, awb } : null, delivery)
-  return rows.map(({ ret, orderNumber, courierCap }) => {
+  return rows.map(({ ret, orderNumber, paymentMethod, mobile, courierCap }) => {
     const lines = lineRows.filter((l) => l.line.returnId === ret.id)
     const facts = { ...ret, lines: lines.map((l) => l.line) }
-    const paidBack = refunded.filter((r) => r.returnId === ret.id)
+    const paidBack = refunded.filter((r) => r.returnId === ret.id && r.status === 'processed')
     // Refunded: its last refund. Otherwise the one still due, after any paid for its other items.
     const last = ret.status === 'refunded' ? paidBack.at(-1) : undefined
     const before = paidBack.filter((r) => r !== last).reduce((t, r) => t + r.amount, 0)
@@ -498,6 +503,8 @@ export async function listAccountReturns(): Promise<AccountReturn[]> {
       })),
       paidWith: paid.get(ret.orderId) ?? null,
       refundAccount: last ? last.payee : ret.refundAccount,
+      takesAccount: takesRefundAccount(ret, paid.get(ret.orderId)?.method ?? paymentMethod, refunded.some((r) => r.returnId === ret.id && r.status === 'pending')),
+      mobile,
     }
   })
 }

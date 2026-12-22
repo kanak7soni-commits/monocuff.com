@@ -59,7 +59,8 @@ import { sidesIn } from './back-in-stock'
 import { recordStockMovements } from './stock-movements'
 import { expireStaleOrders, releaseUnpaidOrdersOf, retryingTransaction } from './unpaid-orders'
 import { testGateway } from './payments/test-gateway'
-import { NETBANKING_BANKS, isUpiId, type NextStep, type PaymentChoice, type PaymentProvider } from './payments/types'
+import { isUpiId } from '@/lib/refund-account'
+import { NETBANKING_BANKS, type NextStep, type PaymentChoice, type PaymentProvider } from './payments/types'
 
 export { REFUND_DUE }
 

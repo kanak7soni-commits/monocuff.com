@@ -6,7 +6,7 @@ import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { requestReturnAction } from '@/app/actions/returns'
 import { misfitOf, suggestedExchangeSize } from '@/lib/exchange-size'
 import { formatINR } from '@/lib/money'
-import { returnFeesNote, type OrderFees } from '@/lib/refunds'
+import { refundDestination, returnFeesNote, type OrderFees, type RefundPayee } from '@/lib/refunds'
 import { courierChargePhrase, courierChargeSentence, itemChoices, itemReturnsNote, returnFeeFor, returnsLine, sentenceCase, type CourierCharge, type ReturnReason, type ReturnTerms } from '@/lib/return-terms'
 import { updatesPhrase, type ByMobile } from '@/lib/updates'
 import { Button } from '@/ui/Button'
@@ -19,6 +19,7 @@ import { Select } from '@/ui/Select'
 import { Textarea } from '@/ui/Textarea'
 import { Typeset } from '@/ui/Typeset'
 import { useFreshVisit } from '@/ui/useWhenHidden'
+import { accountToSend, firstAccountProblem, NO_ACCOUNT, RefundAccountFields, type AccountChoice } from '../../../RefundAccount'
 import styles from './return.module.css'
 
 export interface ReturnLineOption {
@@ -65,18 +66,22 @@ export interface ReturnRequestProps {
   orderNumber: string
   lines: ReturnLineOption[]
   reasons: ReturnReason[]
-  /** The next three working days: "2026-10-28" with "Wednesday 28 October". None when the customer sends the parcel (`terms.by`). */
+  /** Three working days: "2026-10-28" with "Wednesday 28 October". None when the customer sends the parcel (`terms.by`). */
   pickupDates: { value: string; label: string }[]
   address: { fullName: string; lines: string[]; landmark: string | null; mobile: string }
   /** Where the customer sends a parcel, and the email address that takes the courier's receipt. */
   sendTo: { name: string; address: string; phone: string }
   careEmail: string
   refund: RefundRoute
+  /** Paid in cash: asks for the account to refund to, how soon a refund reaches each kind, and what is said when none is given. */
+  account: { times: { upi: string; bank: string }; call: string } | null
   /** Where its messages go: the mobile number and how (null while none does), and the email address. */
   contact: { mobile: string; byMobile: ByMobile; email: string | null }
   /** "between 10 am and 6 pm" */
   pickupHours: string
   checkDays: number
+  /** How to pack the parcel (Settings, Policies); empty for none. */
+  packing: string
   /** The days, the fee and the way back promised with the order, and whether exchanges are offered. */
   terms: ReturnTerms
   /** When the new size of an exchange arrives: handed over at the pickup, or sent once the item has been collected. */
@@ -102,6 +107,8 @@ interface Done {
   returnNumber: string
   pickup: string | null
   rows: { line: ReturnLineOption; choice: Choice }[]
+  /** "UPI ID an••••@okaxis": where the refund goes, when the customer gave the account. */
+  account: string | null
 }
 
 /** The sizes that can be sent for a reason: any other in stock, and the size bought again when the fault is ours. */
@@ -214,9 +221,6 @@ function Outcome({ line, choice, reason, refundTo, after, sent, error, uid, onCh
   )
 }
 
-const PACKING = 'Please pack each item in its original bag, with all tags attached.'
-const LABEL = 'The courier will bring the return label.'
-
 /** Where the courier collects: the order's delivery address, changed by customer care. */
 function PickupAddress({ heading: Heading, address, helpHref, help }: { heading: 'h2' | 'h3'; address: ReturnRequestProps['address']; helpHref: string; help: string }) {
   return (
@@ -285,8 +289,23 @@ export function ReturnRequest(props: ReturnRequestProps) {
   return <ReturnForm key={visit} {...props} onBooked={finish} />
 }
 
+/** Where the refund goes and how soon, following the account being given for an order paid in cash. */
+function routeWith(refund: RefundRoute, times: { upi: string; bank: string } | undefined, method: AccountChoice['method'], given: string | null): RefundRoute {
+  if (!times || method === 'phone') return refund
+  const timing = sentenceLower(times[method])
+  return { ...refund, destination: given ?? (method === 'upi' ? 'your UPI ID' : 'your bank account'), timing }
+}
+const sentenceLower = (words: string) => words.charAt(0).toLowerCase() + words.slice(1)
+
+/** The account as it is named from then on: never in full. */
+function givenAccount({ method, upiId, accountName, accountNumber, ifsc }: AccountChoice): string | null {
+  if (method === 'phone') return null
+  const payee: RefundPayee = method === 'upi' ? { kind: 'upi', upiId: upiId.trim() } : { kind: 'bank', accountName, accountNumber, ifsc }
+  return refundDestination({ method, payee, paidBy: null })
+}
+
 function ReturnForm({ onBooked, ...props }: ReturnRequestProps & { onBooked: () => void }) {
-  const { lines, refund, pickupDates } = props
+  const { lines, pickupDates } = props
   const helpInSentence = props.helpLabel.replace(/^C/, 'c')
   const confirmedBy = updatesPhrase(props.contact.byMobile, props.contact.email !== null)
   const uid = useId()
@@ -311,11 +330,14 @@ function ReturnForm({ onBooked, ...props }: ReturnRequestProps & { onBooked: () 
   const [day, setPickup] = useState<string | null>(null)
   const pickup = pickupDates.some((d) => d.value === day) ? day! : (pickupDates[0]?.value ?? '')
   const [lineErrors, setLineErrors] = useState<Record<string, string>>({})
+  const [account, setAccount] = useState<AccountChoice>(NO_ACCOUNT)
+  const [accountErrors, setAccountErrors] = useState<Record<string, string>>({})
   const [noneChosen, setNoneChosen] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
   const [done, setDone] = useState<Done | null>(null)
   const doneRef = useRef<HTMLDivElement>(null)
+  const refund = routeWith(props.refund, props.account?.times, account.method, done?.account ?? null)
 
   // The confirmation takes the focus once it is on screen (and keeps it while the page refreshes).
   const doneNumber = done?.returnNumber
@@ -350,8 +372,9 @@ function ReturnForm({ onBooked, ...props }: ReturnRequestProps & { onBooked: () 
   const refundTotal = Math.max(0, refunds.reduce((t, r) => t + refundOf(r.line, r.choice.quantity), 0) - fee)
   const pickupLabel = done?.pickup ?? pickupDates.find((d) => d.value === pickup)?.label ?? ''
   const allExchange = rows.length > 0 && exchanges.length === rows.length
+  const asksAccount = props.account !== null && refunds.length > 0
   const count = rows.reduce((n, r) => n + r.choice.quantity, 0)
-  const refundStep = `We will check the ${count > 1 ? 'items' : 'item'} within ${props.checkDays} working ${props.checkDays === 1 ? 'day' : 'days'} of receiving ${count > 1 ? 'them' : 'it'}, and then issue your refund.`
+  const refundStep = `We will check the ${count > 1 ? 'items' : 'item'} within ${props.checkDays} working ${props.checkDays === 1 ? 'day' : 'days'} of receiving ${count > 1 ? 'them' : 'it'}, and then issue your refund${done?.account ? ` to ${done.account}` : ''}.`
   const pieces = names(rows.map((r) => r.line.shortName))
   const firstCheckbox = `${uid}-line-${open[0]?.orderLineId ?? 0}`
 
@@ -487,13 +510,18 @@ function ReturnForm({ onBooked, ...props }: ReturnRequestProps & { onBooked: () 
         })),
         pickupDate: sent ? null : pickup,
         refundTo: 'original',
+        refundAccount: asksAccount ? accountToSend(account) : null,
       })
       if (result.ok) {
-        setDone({ returnNumber: result.returnNumber, pickup: result.pickup, rows })
+        setDone({ returnNumber: result.returnNumber, pickup: result.pickup, rows, account: asksAccount ? givenAccount(account) : null })
         onBooked()
-      } else {
-        setFormError(result.message)
+        return
       }
+      const found = result.fieldErrors ?? {}
+      setAccountErrors(found)
+      const firstOfAccount = firstAccountProblem(`${uid}-account`, account.method, found)
+      if (firstOfAccount) focusSoon(firstOfAccount)
+      else setFormError(result.message)
     } catch {
       setFormError(`We could not book your ${sent ? 'return' : 'pickup'}. Please try again.`)
     } finally {
@@ -625,10 +653,11 @@ function ReturnForm({ onBooked, ...props }: ReturnRequestProps & { onBooked: () 
           <NextSteps
             id={`${uid}-h-next`}
             steps={[
-              done.pickup ? `${PACKING} ${LABEL}` : PACKING,
+              ...(props.packing ? [props.packing] : []),
               ...(done.pickup ? [] : [`Send the parcel by tracked courier. ${chargeSentence}`]),
               ...(exchanges.length ? [`${exchangeSentence} ${unfit}`] : []),
               ...(refunds.length ? [refundStep] : []),
+              ...(asksAccount && !done.account ? [`${props.account!.call} You can also enter them in your account.`] : []),
             ]}
           />
           {done.pickup ? <PickupAddress heading="h2" address={props.address} helpHref={props.helpHref} help={helpInSentence} /> : <SendTo heading="h2" to={props.sendTo} />}
@@ -809,10 +838,14 @@ function ReturnForm({ onBooked, ...props }: ReturnRequestProps & { onBooked: () 
             </>
           )}
 
-          <p className={styles.packing}>
-            <Icon name="parcel" className={styles.packingIcon} />
-            <span>{sent ? PACKING : `${PACKING} ${LABEL}`}</span>
-          </p>
+          {props.packing ? (
+            <p className={styles.packing}>
+              <Icon name="parcel" className={styles.packingIcon} />
+              <span>
+                <Typeset text={props.packing} />
+              </span>
+            </p>
+          ) : null}
         </section>
 
         <section aria-labelledby={`${uid}-h-refund`} className={styles.section}>
@@ -826,6 +859,19 @@ function ReturnForm({ onBooked, ...props }: ReturnRequestProps & { onBooked: () 
             <p className={styles.panel}>
               {exchangeSentence} {unfit}
             </p>
+          ) : props.account ? (
+            <RefundAccountFields
+              id={`${uid}-account`}
+              legend="Where should we send your refund?"
+              value={account}
+              onChange={(change) => {
+                setAccount((current) => ({ ...current, ...change }))
+                setAccountErrors((errors) => Object.fromEntries(Object.entries(errors).filter(([name]) => !(name in change))))
+              }}
+              errors={accountErrors}
+              times={props.account.times}
+              call={props.account.call}
+            />
           ) : (
             <div className={styles.panel}>
               <p className={styles.panelTitle}>Refund to {refund.destination}</p>
@@ -857,7 +903,7 @@ function ReturnForm({ onBooked, ...props }: ReturnRequestProps & { onBooked: () 
           className={styles.next}
           steps={[
             confirmedBy ? `We will confirm your ${sent ? 'return number' : 'pickup'} ${confirmedBy}.` : `You will receive a return number as soon as you request the ${sent ? 'return' : 'pickup'}.`,
-            sent ? 'Send us the parcel by tracked courier, with the return number inside.' : `A ${props.carrier} courier will collect your parcel on ${pickupLabel}, ${props.pickupHours}, and check that the tags are attached.`,
+            sent ? 'Send us the parcel by tracked courier, with the return number inside.' : `A ${props.carrier} courier will collect your parcel on ${pickupLabel}, ${props.pickupHours}.`,
             allExchange
               ? after
                 ? `${sent ? 'Once we have received it, we will' : 'We will then'} dispatch the new ${exchanges.length > 1 ? 'sizes' : 'size'} and send you the tracking details.`

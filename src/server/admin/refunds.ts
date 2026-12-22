@@ -9,9 +9,11 @@ import { isOrderNumber } from '@/lib/ids'
 import { formatINR, type Paise } from '@/lib/money'
 import { OFFICE_PROVIDER } from '@/lib/office-orders'
 import { paymentMethodDetail } from '@/lib/order-summary'
+import { accountFields, checkAccount, payeeOf } from '@/lib/refund-account'
 import {
   feesInWords,
   maskAccount,
+  maskUpiId,
   parseRupees,
   refundDestination,
   refundExpectedBy,
@@ -30,7 +32,6 @@ import { sendRefundIssued } from '../messages'
 import { noticeRefundDue } from '../office-notices'
 import { REFUND_DUE, paymentProvider } from '../orders'
 import { getSettings } from '../site'
-import { isUpiId } from '../payments/types'
 import { recordAction, THE_CUSTOMER } from './audit'
 import { can, type StaffRole } from './permissions'
 import { refusalFor } from './session'
@@ -110,8 +111,6 @@ function paidAndRefunded(summary: RefundSummary): string {
 
 /* ───────────────────────── Input ───────────────────────── */
 
-const IFSC = /^[A-Z]{4}0[A-Z0-9]{6}$/
-
 export const amountField = z
   .string()
   .trim()
@@ -133,36 +132,6 @@ export const referenceField = z
   .optional()
   .transform((value) => value || undefined)
 
-/** The details a UPI ID or a bank account needs, for a refund paid there or an account kept for one. */
-const accountFields = {
-  upiId: z.string().trim().max(320).optional(),
-  accountName: z.string().trim().max(120).optional(),
-  accountNumber: z
-    .string()
-    .trim()
-    .transform((v) => v.replace(/\s+/g, ''))
-    .optional(),
-  ifsc: z
-    .string()
-    .trim()
-    .transform((v) => v.toUpperCase())
-    .optional(),
-}
-
-/** The account's details, checked for the way chosen. */
-function checkAccount(value: { method: RefundMethod; upiId?: string; accountName?: string; accountNumber?: string; ifsc?: string }, ctx: z.RefinementCtx) {
-  if (value.method === 'upi' && !isUpiId(value.upiId ?? '')) {
-    ctx.addIssue({ code: 'custom', path: ['upiId'], message: 'Enter the customer’s UPI ID, for example name@okicici.' })
-  }
-  if (value.method === 'bank') {
-    if ((value.accountName ?? '').length < 2) ctx.addIssue({ code: 'custom', path: ['accountName'], message: 'Enter the name on the bank account.' })
-    if (!/^\d{9,18}$/.test(value.accountNumber ?? '')) {
-      ctx.addIssue({ code: 'custom', path: ['accountNumber'], message: 'Enter the account number: 9 to 18 digits.' })
-    }
-    if (!IFSC.test(value.ifsc ?? '')) ctx.addIssue({ code: 'custom', path: ['ifsc'], message: 'Enter the 11-character IFSC, for example HDFC0000123.' })
-  }
-}
-
 /** Where a refund goes: the way, its account, and the transfer's reference. */
 const routeShape = {
   method: z.enum(['original', 'upi', 'bank'], { message: 'Choose a refund method.' }),
@@ -172,7 +141,7 @@ const routeShape = {
 type RefundRoute = z.infer<z.ZodObject<typeof routeShape>>
 
 function checkRoute(value: RefundRoute, ctx: z.RefinementCtx): void {
-  checkAccount(value, ctx)
+  checkAccount('the customer’s')(value, ctx)
   if (value.method !== 'original' && !value.reference) {
     ctx.addIssue({
       code: 'custom',
@@ -188,20 +157,10 @@ function checkRoute(value: RefundRoute, ctx: z.RefinementCtx): void {
  */
 export const refundRouteFields = z.object({ amount: amountField, ...routeShape }).superRefine(checkRoute)
 
-/** A UPI ID or a bank account in the customer's name, for a refund that cannot go back the way they paid. */
-export const refundAccountFields = z.object({ method: z.enum(['upi', 'bank'], { message: 'Choose a UPI ID or a bank account.' }), ...accountFields }).superRefine(checkAccount)
-
-/** Where a UPI or bank refund is paid, from the form's fields. */
-export function payeeOf(route: RefundRoute | z.infer<typeof refundAccountFields>): RefundPayee | null {
-  if (route.method === 'upi') return { kind: 'upi', upiId: route.upiId!.trim() }
-  if (route.method === 'bank') return { kind: 'bank', accountName: route.accountName!, accountNumber: route.accountNumber!, ifsc: route.ifsc! }
-  return null
-}
-
-/** What the audit log keeps of a payee: never a full account number. */
+/** What the audit log keeps of a payee: never a full UPI ID or account number. */
 export function payeeForAudit(payee: RefundPayee | null): Record<string, string> | undefined {
   if (!payee) return undefined
-  return payee.kind === 'upi' ? { upiId: payee.upiId } : { account: maskAccount(payee.accountNumber), ifsc: payee.ifsc }
+  return payee.kind === 'upi' ? { upiId: maskUpiId(payee.upiId) } : { account: maskAccount(payee.accountNumber), ifsc: payee.ifsc }
 }
 
 /* ───────────────────────── Paying a refund ───────────────────────── */

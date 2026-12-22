@@ -149,12 +149,19 @@ export function maskAccount(accountNumber: string): string {
   return `•••• ${digits.slice(-4)}`
 }
 
+/** "an••••@okaxis": enough of a UPI ID to know it by, for screens, messages and the audit log. */
+export function maskUpiId(upiId: string): string {
+  const [name = '', bank = ''] = upiId.split('@')
+  return `${name.slice(0, 2)}••••@${bank}`
+}
+
 /**
  * Where the money goes, for the middle of a sentence to the customer: "your card ending 4417",
- * "the UPI account you paid from (ananyarao@okicici)", "UPI ID ananya@okaxis", "your bank account ending 9012".
+ * "the UPI account you paid from (ananyarao@okicici)", "UPI ID an••••@okaxis", "your bank account ending 9012". An
+ * account given for the refund is never written in full, as these words go into messages.
  */
 export function refundDestination(input: RefundDestinationInput): string {
-  if (input.method === 'upi') return input.payee?.kind === 'upi' ? `UPI ID ${input.payee.upiId}` : 'the UPI ID you provided'
+  if (input.method === 'upi') return input.payee?.kind === 'upi' ? `UPI ID ${maskUpiId(input.payee.upiId)}` : 'the UPI ID you provided'
   if (input.method === 'bank') {
     return input.payee?.kind === 'bank' ? `your bank account ending ${input.payee.accountNumber.replace(/\s+/g, '').slice(-4)}` : 'the bank account you provided'
   }
@@ -176,8 +183,12 @@ export function refundDestination(input: RefundDestinationInput): string {
 /** An account kept for a refund, as staff see it once saved: "UPI ID an••••@okaxis", "Bank account •••• 9012, HDFC0000123". */
 export function maskedAccount(payee: RefundPayee): string {
   if (payee.kind === 'bank') return `Bank account ${maskAccount(payee.accountNumber)}, ${payee.ifsc}`
-  const [name = '', bank = ''] = payee.upiId.split('@')
-  return `UPI ID ${name.slice(0, 2)}••••@${bank}`
+  return `UPI ID ${maskUpiId(payee.upiId)}`
+}
+
+/** The same in full, for the staff who make the transfer: "UPI ID ananya@okaxis", "Ananya Rao, account 123456789012, IFSC HDFC0000123". */
+export function accountInFull(payee: RefundPayee): string {
+  return payee.kind === 'upi' ? `UPI ID ${payee.upiId}` : `${payee.accountName}, account ${payee.accountNumber}, IFSC ${payee.ifsc}`
 }
 
 /** The refund's route for staff, in a table cell: "Original payment", "UPI ID ananya@okaxis", "Bank account •••• 9012". */
@@ -185,6 +196,11 @@ export function refundRouteForStaff(method: RefundMethod, payee: RefundPayee | n
   if (method === 'upi') return payee?.kind === 'upi' ? `UPI ID ${payee.upiId}` : 'UPI ID'
   if (method === 'bank') return payee?.kind === 'bank' ? `Bank account ${maskAccount(payee.accountNumber)}, ${payee.ifsc}` : 'Bank account'
   return 'Original payment method'
+}
+
+/** Said while the refund of an order paid in cash has no account to go to yet. */
+export function refundCall(mobile: string, when = ''): string {
+  return `We will call you on ${mobile} for the details${when}.`
 }
 
 /* ───────────────────────── Returns and the order's fees ───────────────────────── */

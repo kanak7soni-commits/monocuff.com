@@ -1,12 +1,14 @@
 import { formatDayMonth, formatWeekdayDate } from '@/lib/dates'
 import { piecesInSentence } from '@/lib/order-summary'
-import { refundDestination as accountDestination } from '@/lib/refunds'
+import { refundCall, refundDestination as accountDestination } from '@/lib/refunds'
 import { courierInSentence, type ParcelCourier } from '@/lib/courier'
 import { courierChargeSentence } from '@/lib/return-terms'
 import { returnAddress } from '@/lib/site/parcels'
 import type { AccountReturn } from '@/server/account'
 import { getSettings } from '@/server/site'
 import { Typeset } from '@/ui/Typeset'
+import { formatMobile } from '@/server/auth'
+import { RefundAccount } from './RefundAccount'
 import { Amount, refundDestination } from './shared'
 import styles from './overview.module.css'
 
@@ -353,6 +355,7 @@ export async function ReturnProgress({ ret, headingLevel = 2 }: { ret: AccountRe
         <p className={styles.body}>
           <Summary ret={ret} p={p} />
         </p>
+        {ret.takesAccount ? <RefundAccount returnNumber={ret.number} given={ret.refundAccount !== null} call={refundCall(formatMobile(ret.mobile))} /> : null}
       </div>
       <ol aria-label="Return progress" className={list.length === 4 ? styles.progress : `${styles.progress} ${list.length === 2 ? styles.progressTwo : styles.progressThree}`}>
         {list.map((step) => (

@@ -42,7 +42,7 @@ import {
   storeToForm,
   wholeNumber,
 } from '@/lib/site/settings-forms'
-import { STARTING_RETURN_REASONS } from '@/lib/return-terms'
+import { STARTING_PACKING, STARTING_RETURN_REASONS } from '@/lib/return-terms'
 import { startingSettings } from '@/lib/site/starting-settings'
 import { organizationNode, productJsonLd, type ProductLdInput } from '@/lib/structured-data'
 
@@ -348,7 +348,7 @@ const STARTING_FEES = { freeDeliveryFrom: 999_00, standardFee: 79_00, expressOn:
 
 /** The order limits, stock messages and checkout's choices, as the shop did without them. */
 /** Returns as they always were: free, collected at the door, exchanged at the pickup, Sale items like any other. */
-const STARTING_RETURNS = { returnFee: 0, returnsBy: 'pickup', exchangesOn: true, exchangeHandover: 'pickup', saleReturns: 'policy', returnReasons: STARTING_RETURN_REASONS }
+const STARTING_RETURNS = { returnFee: 0, returnsBy: 'pickup', firstPickupDay: 1, packing: STARTING_PACKING, exchangesOn: true, exchangeHandover: 'pickup', saleReturns: 'policy', returnReasons: STARTING_RETURN_REASONS }
 
 const STARTING_ORDERS = {
   remoteFee: null,

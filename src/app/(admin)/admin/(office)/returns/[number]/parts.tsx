@@ -29,14 +29,14 @@ import {
 import { OWN_DELIVERY } from '@/lib/courier'
 import { formatWeekdayDate } from '@/lib/dates'
 import { formatINR } from '@/lib/money'
-import { feesInWords, maskedAccount } from '@/lib/refunds'
+import { accountInFull, feesInWords, maskedAccount } from '@/lib/refunds'
 import { isMessageOn, type MessageSettings } from '@/lib/site/messages'
 import type { SiteSettings } from '@/lib/site/settings'
 import { can, type StaffRole } from '@/server/admin/permissions'
 import { pickupSeen } from '@/server/admin/return-changes'
-import type { ReturnDetail } from '@/server/admin/returns'
+import { accountMark, type ReturnDetail } from '@/server/admin/returns'
 import { formatMobile } from '@/server/auth'
-import { pickupDates } from '@/server/returns'
+import { staffPickupDates } from '@/server/returns'
 import { ActionButton } from '@/ui/admin/ActionButton'
 import { ConfirmDialog, type ConfirmField } from '@/ui/admin/ConfirmDialog'
 import { PayRefundDialog } from '@/ui/admin/OrderDialogs'
@@ -149,7 +149,7 @@ export function ReturnActions({ detail, role, settings, messages, now }: { detai
           ) : money.refundable > 0 ? (
             <RefundDialog
               // What it starts with follows the return: an item changed, or an account saved, starts it again.
-              key={`${amount} ${ret.refundAccount ? maskedAccount(ret.refundAccount) : ''}`}
+              key={`${amount} ${ret.refundAccount ? accountMark(ret.refundAccount) : ''}`}
               title="Refund return"
               confirmLabel={`Refund return ${n}`}
               trigger={{ label: `Refund ${formatINR(amount)}`, variant: refundFirst }}
@@ -171,7 +171,8 @@ export function ReturnActions({ detail, role, settings, messages, now }: { detai
                 fees: feeWords && money.refundable > amount ? { words: feeWords, amount: order.fees.delivery + order.fees.cod, due: fault } : null,
                 courierCharge: ret.courierPaidAt || !reimbursed ? null : courierCharge,
                 sentByCustomer: ret.sentBy === 'customer',
-                savedAccount: ret.refundAccount ? maskedAccount(ret.refundAccount) : null,
+                // In full only here, for the staff who make the transfer; the return page shows it in part.
+                savedAccount: ret.refundAccount ? { name: maskedAccount(ret.refundAccount), details: accountInFull(ret.refundAccount), mark: accountMark(ret.refundAccount) } : null,
               }}
             />
           ) : null
@@ -272,7 +273,8 @@ export function PickupActions({ detail, settings, now }: { detail: ReturnDetail;
   const { ret } = detail
   const customer = ret.sentBy === 'customer'
   const address = ret.pickupAddress
-  const days = [...new Set([...(ret.pickupDate ? [ret.pickupDate] : []), ...pickupDates(settings.delivery, now, 10)])].sort()
+  const offered = staffPickupDates(settings, now)
+  const days = [...new Set([...(ret.pickupDate ? [ret.pickupDate] : []), ...offered.pickupDates])].sort()
   return (
     <div className={styles.account}>
       <ConfirmDialog
@@ -283,7 +285,7 @@ export function PickupActions({ detail, settings, now }: { detail: ReturnDetail;
         hidden={{ number: ret.number, seen: pickupSeen(ret) }}
         action={changePickupAction}
         fields={[
-          { name: 'pickupDate', label: 'Pickup date', kind: 'select', options: days.map((day) => ({ value: day, label: pickupDay(day) })), defaultValue: ret.pickupDate ?? days[0] },
+          { name: 'pickupDate', label: 'Pickup date', kind: 'select', options: days.map((day) => ({ value: day, label: pickupDay(day) })), defaultValue: ret.pickupDate ?? offered.firstPickup },
           { name: 'carrier', label: 'Courier', optional: true, defaultValue: customer ? '' : (ret.carrier ?? ''), maxLength: 60 },
           { name: 'awb', label: 'AWB', optional: true, hint: 'The courier’s number for this pickup.', defaultValue: customer ? '' : (ret.awb ?? ''), maxLength: 40 },
           { name: 'fullName', label: 'Name', defaultValue: address.fullName, maxLength: 80 },

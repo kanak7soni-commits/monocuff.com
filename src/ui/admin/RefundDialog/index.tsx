@@ -53,8 +53,17 @@ export interface RefundOfReturn {
   courierCharge: CourierCharge | null
   /** The customer sent the parcel themselves. */
   sentByCustomer: boolean
-  /** The account kept with the return, masked: "UPI ID an••••@okaxis". */
-  savedAccount: string | null
+  savedAccount: SavedAccount | null
+}
+
+/** The account kept with a return. */
+export interface SavedAccount {
+  /** Masked: "UPI ID an••••@okaxis". */
+  name: string
+  /** In full, for the transfer. */
+  details: string
+  /** Says which account staff saw (`accountMark`, src/server/admin/returns.ts). */
+  mark: string
 }
 
 /** The fields RefundRoute draws, in order. */
@@ -200,8 +209,8 @@ export interface RefundRouteProps {
   onWay: (way: RefundWay) => void
   /** Where "Original payment method" goes, in words: "The card ending 1111". */
   original: string
-  /** The account kept with a return, masked, when there is one. */
-  saved?: string | null
+  /** The account kept with a return, when there is one. */
+  saved?: SavedAccount | null
   cashOnDelivery: boolean
   /** The office recorded the payment itself, so staff send it back themselves: by a transfer, or in cash. */
   byHand: 'transfer' | 'cash' | null
@@ -239,9 +248,16 @@ export function RefundRoute({ id, way, onWay, original, saved = null, cashOnDeli
             checked={way === 'saved'}
             onChange={() => onWay('saved')}
             disabled={pending}
-            title={saved}
+            title={saved.name}
             description="The account saved with this return. Make the transfer first."
-          />
+          >
+            {way === 'saved' ? (
+              <>
+                <input type="hidden" name="account" value={saved.mark} />
+                <p className={styles.savedAccount}>{saved.details}</p>
+              </>
+            ) : null}
+          </RadioCard>
         ) : null}
         <RadioCard
           name="method"

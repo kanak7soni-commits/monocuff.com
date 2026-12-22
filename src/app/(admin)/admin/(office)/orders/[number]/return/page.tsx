@@ -76,6 +76,7 @@ async function BookReturn({ params }: { params: Params }) {
           }))}
           reasons={found.reasons}
           terms={found.terms}
+          firstPickup={found.firstPickup}
           pickupDates={found.pickupDates.map((day) => ({ value: day, label: formatWeekdayDate(new Date(`${day}T12:00:00+05:30`)) }))}
           closedOn={found.open ? null : formatWeekdayDate(found.closesOn)}
           mayExcept={mayExcept}

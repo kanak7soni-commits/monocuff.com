@@ -9,7 +9,7 @@
 
 import { z } from 'zod'
 import { STARTING_CLOTHING_GST } from '@/lib/gst'
-import { STARTING_RETURN_REASONS } from '@/lib/return-terms'
+import { STARTING_PACKING, STARTING_RETURN_REASONS } from '@/lib/return-terms'
 import { STATES } from '@/lib/states'
 import { oneSide, scopeOf } from '@/lib/sides'
 import { HOUSE_FACES, type HouseFaceKey } from '@/theme/faces'
@@ -399,6 +399,8 @@ const POLICIES_ADDED_LATER = {
   reviewsOn: true,
   returnFee: 0,
   returnsBy: 'pickup',
+  firstPickupDay: 1,
+  packing: STARTING_PACKING,
   exchangesOn: true,
   exchangeHandover: 'pickup',
   saleReturns: 'policy',
@@ -441,6 +443,14 @@ export const policiesSettingsSchema = z.preprocess(
     returnFee: paise('the return fee', 1_000),
     /** How the items of an order placed from now on come back (an order keeps what it was promised: `promisedReturns`, src/lib/return-terms.ts). Staff can choose either way for one return. */
     returnsBy: z.enum(RETURN_WAYS, { error: 'Choose how items are returned.' }),
+    /** The first pickup customers can choose, in working days after the request (Settings, Delivery): three days are offered from it. Staff may choose an earlier one. */
+    firstPickupDay: count('the first pickup day', 1, 7),
+    /** How to pack a return, on the return form, in its message and on the help page (`packingFor`, src/lib/return-terms.ts); empty for none. */
+    packing: z
+      .string({ error: 'Enter the packing instructions, or leave the field blank.' })
+      .trim()
+      .max(300, 'Keep the packing instructions to 300 characters.')
+      .refine((value) => !/[\r\n]/.test(value), 'Keep the packing instructions in one paragraph.'),
     /** An item can be exchanged for another size, free of charge. */
     exchangesOn: onOff('exchanges are offered'),
     /** The courier hands over the new size when collecting the old item, or it is sent once that has been collected or received. */

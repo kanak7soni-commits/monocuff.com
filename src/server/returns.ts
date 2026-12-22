@@ -8,15 +8,19 @@ import { returnNumberFor } from '@/lib/ids'
 import { piecesInSentence } from '@/lib/order-summary'
 import { orderReturnDays, orderReturnTerms } from '@/lib/invoice'
 import { returnsThroughCare } from '@/lib/office-orders'
+import { needsRefundAccount, ownRefundAccountFields, payeeOf } from '@/lib/refund-account'
+import { maskedAccount, type RefundPayee } from '@/lib/refunds'
 import { EXCHANGE_ONLY_SENTENCE, itemChoices, itemReturnsSentence, returnFeeFor, type ReturnReason, type ReturnTerms } from '@/lib/return-terms'
 import type { PoliciesSettings } from '@/lib/site/settings'
 import { addWorkingDays, istDay, type WorkingCalendar } from '@/lib/working-days'
 import { db, type Tx } from './db/client'
-import { orderLines, orders, returnLines, returns, variants } from './db/schema'
+import { orderLines, orders, payments, refunds, returnLines, returns, variants } from './db/schema'
+import { recordAction } from './admin/audit'
 import { sendReturnScheduled } from './messages'
 import { noticeReturnBooked } from './office-notices'
 import { exchangeOffered } from './off-shop'
 import { getOrderForViewer, type OrderView } from './orders'
+import { getSignedInUser } from './session'
 import { getSettings } from './site'
 
 /** The parts of an order the return window depends on (an OrderView or an order from listOrdersForUser). */
@@ -153,17 +157,25 @@ export async function getReturnable(orderNumber: string, now = new Date()) {
     terms,
     /** When the new size of an exchange arrives (Settings, Policies): without a pickup there is no visit at which to hand it over. */
     exchangeAt: terms.by === 'customer' ? ('after' as const) : policies.exchangeHandover,
+    /** Paid in cash: the refund needs a UPI ID or a bank account to go to. */
+    needsAccount: needsRefundAccount(order.payments.find((p) => p.status === 'captured')?.method ?? order.paymentMethod),
     /** The reasons offered now (Settings, Policies). */
     reasons: policies.returnReasons.filter((r) => r.on),
     lines,
     /** The days the courier can collect on; none when the customer sends the parcel. */
-    pickupDates: terms.by === 'customer' ? [] : pickupDates(delivery, now),
+    pickupDates: terms.by === 'customer' ? [] : pickupDates(delivery, now, { from: policies.firstPickupDay }),
   }
 }
 
-/** The next days on which the courier collects (Settings, Delivery), as YYYY-MM-DD in IST: three for customers, more for staff. */
-export function pickupDates(calendar: WorkingCalendar, now = new Date(), count = 3): string[] {
-  return Array.from({ length: count }, (_, i) => i + 1).map((days) => istDay(addWorkingDays(now, days, 'courier', calendar)))
+/** Days on which the courier collects (Settings, Delivery), as YYYY-MM-DD in IST: three, from the first pickup day (Settings, Policies). */
+export function pickupDates(calendar: WorkingCalendar, now = new Date(), { from = 1, count = 3 } = {}): string[] {
+  return Array.from({ length: count }, (_, i) => i + from).map((days) => istDay(addWorkingDays(now, days, 'courier', calendar)))
+}
+
+/** What staff can choose from: every day the courier collects from the next one, well past the first pickup day, which is the one offered first. */
+export function staffPickupDates({ delivery, policies }: { delivery: WorkingCalendar; policies: Pick<PoliciesSettings, 'firstPickupDay'> }, now = new Date()): { pickupDates: string[]; firstPickup: string } {
+  const days = pickupDates(delivery, now, { count: 9 + policies.firstPickupDay })
+  return { pickupDates: days, firstPickup: days[policies.firstPickupDay - 1]! }
 }
 
 const requestSchema = z.object({
@@ -185,16 +197,18 @@ const requestSchema = z.object({
   // Refunds are made to the original payment method (STITCHFORD.md §5): there is no store credit to spend, so
   // a request for it is refused. The column keeps 'credit' for returns stored before.
   refundTo: z.literal('original', { error: 'Refunds are made to your original payment method.' }),
+  /** Where to pay the refund of an order paid in cash; left out when the customer would rather give it by phone. */
+  refundAccount: ownRefundAccountFields.nullish(),
 })
 
 /** `pickup` is null when the customer sends the parcel. */
-export type ReturnResult = { ok: true; returnNumber: string; pickup: string | null } | { ok: false; message: string }
+export type ReturnResult = { ok: true; returnNumber: string; pickup: string | null } | { ok: false; message: string; fieldErrors?: Record<string, string> }
 
 const GONE = 'One of the items can no longer be returned. Please reload the page and try again.'
 
 export async function requestReturn(raw: unknown, now = new Date()): Promise<ReturnResult> {
   const parsed = requestSchema.safeParse(raw)
-  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? 'Please check your return details and try again.' }
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? 'Please check your return details and try again.', ...accountErrors(parsed.error.issues.filter((i) => i.path[0] === 'refundAccount'), 1) }
   const input = parsed.data
   const info = await getReturnable(input.orderNumber, now)
   if (!info) return { ok: false, message: 'We could not find this order. Please reload the page and try again.' }
@@ -216,8 +230,11 @@ export async function requestReturn(raw: unknown, now = new Date()): Promise<Ret
   const problem = await problemWithItems(info.order.lines, info.lines, chosen)
   if (problem) return { ok: false, message: problem }
 
+  // Asked for only when the refund cannot go back the way the customer paid.
+  const refundAccount = info.needsAccount && input.refundAccount && chosen.some((l) => !l.exchangeSize) ? payeeOf(input.refundAccount) : null
   const number = await db.transaction((tx) =>
     insertReturn(tx, info.order, chosen, {
+      refundAccount,
       pickupDate,
       pickupAddress: info.order.shippingAddress,
       sentBy: info.terms.by,
@@ -243,6 +260,55 @@ export async function requestReturn(raw: unknown, now = new Date()): Promise<Ret
 function refusedChoice(item: ReturnableLine, can: { refund: boolean; exchange: boolean }): string {
   const terms = can.exchange ? EXCHANGE_ONLY_SENTENCE : itemReturnsSentence(item)
   return terms ? terms.replace('This item', item.name) : 'Exchanges are currently unavailable. You can return the item for a refund.'
+}
+
+/* ───────────────────────── The account for the refund ───────────────────────── */
+
+export type RefundAccountResult = { ok: true; message: string } | { ok: false; message: string; fieldErrors?: Record<string, string> }
+
+/** The problems of the account's fields, under their own names (`depth`: how deep they are in the form sent). */
+function accountErrors(issues: readonly { path: readonly PropertyKey[]; message: string }[], depth = 0): { fieldErrors?: Record<string, string> } {
+  const fieldErrors = Object.fromEntries(issues.flatMap((i) => (i.path[depth] === undefined ? [] : [[String(i.path[depth]), i.message]])))
+  return Object.keys(fieldErrors).length ? { fieldErrors } : {}
+}
+
+/** While the account of a return's refund can still be given or changed: something is to be refunded, and no refund of it is recorded yet. */
+export function takesRefundAccount(ret: Pick<typeof returns.$inferSelect, 'status' | 'refundAmount' | 'refundAccount'>, paidBy: Parameters<typeof needsRefundAccount>[0], refundWaiting: boolean): boolean {
+  return ['requested', 'pickup_scheduled', 'picked_up', 'received'].includes(ret.status) && ret.refundAmount > 0 && !refundWaiting && (ret.refundAccount !== null || needsRefundAccount(paidBy))
+}
+
+const ownAccountSchema = z.object({ returnNumber: z.string() }).and(ownRefundAccountFields)
+
+/** The UPI ID or bank account for a refund, given or changed by the customer in their account until the refund is paid. Never logged or repeated in full. */
+export async function giveRefundAccount(raw: unknown): Promise<RefundAccountResult> {
+  const user = await getSignedInUser()
+  if (!user) return { ok: false, message: 'Please sign in again to continue.' }
+  const parsed = ownAccountSchema.safeParse(raw)
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? 'Please check the details and try again.', ...accountErrors(parsed.error.issues) }
+  const account = payeeOf(parsed.data)!
+  return db.transaction(async (tx): Promise<RefundAccountResult> => {
+    const missing = { ok: false as const, message: 'We could not find this return. Please reload the page and try again.' }
+    const [ref] = await tx
+      .select({ orderId: returns.orderId })
+      .from(returns)
+      .innerJoin(orders, eq(orders.id, returns.orderId))
+      .where(and(eq(returns.number, parsed.data.returnNumber), eq(orders.userId, user.id)))
+    if (!ref) return missing
+    // The order first, then its return, as the office locks them.
+    const [order] = await tx.select().from(orders).where(eq(orders.id, ref.orderId)).for('update')
+    const [ret] = await tx.select().from(returns).where(eq(returns.number, parsed.data.returnNumber)).for('update')
+    if (!order || !ret) return missing
+    const [[paid], [waiting]] = await Promise.all([
+      tx.select({ method: payments.method }).from(payments).where(and(eq(payments.orderId, order.id), eq(payments.status, 'captured'))).limit(1),
+      tx.select({ id: refunds.id }).from(refunds).where(and(eq(refunds.returnId, ret.id), eq(refunds.status, 'pending'))).limit(1),
+    ])
+    if (!takesRefundAccount(ret, paid?.method ?? order.paymentMethod, Boolean(waiting))) {
+      return { ok: false, message: 'The account for this refund can no longer be changed. Please contact customer care if you need help.' }
+    }
+    await tx.update(returns).set({ refundAccount: account }).where(eq(returns.id, ret.id))
+    await recordAction(tx, null, 'return.account_saved', 'return', ret.number, { order: order.number, account: maskedAccount(account) })
+    return { ok: true, message: `Saved. We will refund to ${maskedAccount(account).replace(/^Bank/, 'bank')}.` }
+  })
 }
 
 /* ───────────────────────── Booking, for the customer and for staff ───────────────────────── */
@@ -280,6 +346,8 @@ export interface ReturnBooking {
   sentBy?: 'pickup' | 'customer'
   carrier?: string | null
   awb?: string | null
+  /** The account the customer gave for the refund. */
+  refundAccount?: RefundPayee | null
   /** The staff member who booked it for the customer, and why it was accepted against the policy. */
   bookedBy?: string | null
   lateReason?: string | null
@@ -326,6 +394,7 @@ export async function insertReturn(
       sentBy,
       carrier: booking.carrier ?? null,
       awb: booking.awb ?? null,
+      refundAccount: booking.refundAccount ?? null,
       bookedBy: booking.bookedBy ?? null,
       lateReason: booking.lateReason ?? null,
       // Without a pickup there is no visit at which to hand the new size over.

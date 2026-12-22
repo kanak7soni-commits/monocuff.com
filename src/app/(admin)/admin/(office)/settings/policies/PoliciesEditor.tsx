@@ -124,6 +124,7 @@ export function PoliciesEditor(props: PoliciesEditorProps) {
           hint="For orders placed after you save. When the customer sends the parcel, doorstep pickup does not appear anywhere in the shop. Staff can arrange either for a single return."
           options={RETURN_WAYS}
         />
+        <SettingField name="firstPickupDay" label="First pickup day" kind="number" unit="working days" hint="How long after the request the first pickup can be, 1 to 7. Customers choose from three days, starting with this one. Staff can choose an earlier day." />
         <SettingField name="promises.pickupHours" label="Pickup hours" hint="For example between 10 am and 6 pm." maxLength={60} />
         <SettingField
           name="promises.selfShipCap"
@@ -137,6 +138,14 @@ export function PoliciesEditor(props: PoliciesEditorProps) {
           label="Return fee"
           kind="rupees"
           hint="Taken from the refund. Enter ₹0 for no fee. There is never a fee for an exchange, or for returning a faulty, incorrect or late item, as the law requires. Up to ₹1,000."
+        />
+        <SettingField
+          name="packing"
+          label="Packing instructions"
+          kind="lines"
+          maxLength={300}
+          optional
+          hint="Shown when a customer requests a return, in the message that confirms it and on the Returns & exchanges page. Up to 300 characters. Leave blank for none."
         />
         <ChoiceField name="exchangesOn" label="Exchanges" hint="For another size of the same item." options={OFFERED} />
         <ChoiceField
