@@ -94,6 +94,12 @@ describe('the tracking timeline for an order', () => {
     expect(t.upcoming).toBeUndefined()
   })
 
+  it('leaves the delivery date an update replaced to the office', () => {
+    const attempted = { at: ist('2026-10-28T17:00:00').toISOString(), label: 'Delivery attempted', location: 'Bengaluru' }
+    const t = timelineFor({ ...base, status: 'shipped', shipmentEvents: [{ ...attempted, moved: { from: '2026-10-28', to: '2026-10-29' } }] })!
+    expect(t.events.at(-1)).toEqual(attempted)
+  })
+
   it('ends a delivered order on its delivery day when no delivery scan is on record', () => {
     const t = timelineFor({ ...base, status: 'delivered', estimatedDelivery: '2026-08-18', shipmentEvents: null })!
     expect(t.events.map((e) => e.label)).toEqual(['Order placed', 'Delivered'])

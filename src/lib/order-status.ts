@@ -153,7 +153,8 @@ export function packedOn(order: { status: OrderStatus; packedAt: Date | null; up
  */
 export function timelineFor(order: TimelineInput): { events: TrackingEvent[]; upcoming: string[] | undefined } | null {
   if (order.status === 'cancelled' || order.status === 'pending_payment') return null
-  const events: TrackingEvent[] = [...(order.shipmentEvents ?? [])]
+  // The delivery date an update replaced (`moved`) is for the office alone, so it is not sent to a browser.
+  const events: TrackingEvent[] = (order.shipmentEvents ?? []).map(({ at, label, location }) => ({ at, label, ...(location ? { location } : {}) }))
   const has = (label: string) => events.some((e) => e.label.toLowerCase().startsWith(label.toLowerCase()))
   if (!has('Order placed')) events.unshift({ at: (order.placedAt ?? order.createdAt).toISOString(), label: 'Order placed' })
   if (order.status === 'delivered' && !has('Delivered')) {
