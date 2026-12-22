@@ -14,19 +14,21 @@ import { isKnownSitePath, pagePath, siteIndexOf, waitingAt, type LinkChoice } fr
 import { GONE_MESSAGE } from '@/lib/site/versions'
 import type { ContentSection } from '@/content/types'
 import { db, type Tx } from '../../db/client'
-import { categories, contentPages, contentRevisions, fabrics, journalStories, oldAddresses } from '../../db/schema'
+import { categories, collections, contentPages, contentRevisions, fabrics, journalStories, oldAddresses } from '../../db/schema'
 import { oldAddressRows } from '../../old-addresses'
 import { readOldAddresses, readOpenAddresses } from '../../open-addresses'
 import { recordAction } from '../audit'
 import { can } from '../permissions'
 import { refusalFor } from '../session'
 import { expireSiteContent } from '../shop-cache'
+import { lockCollection } from './collections'
 import { conflictFor, settleLocked, staffNames, type Actor, type SiteFailure, type SiteResult } from './engine'
 import { linkChoices, takenAddresses } from './paths'
 import { rewriteContent } from './rewrite'
 
 /*
- * Changing an address (Site, Pages and Journal; Catalogue, Categories, Fabrics and Products), and the
+ * Changing an address (Site, Pages and Journal; Site, Collections; Catalogue, Categories, Fabrics and
+ * Products), and the
  * list of old ones (Site, Old addresses).
  *
  * In one transaction with the change itself, `followAddress` rewrites every link and choice of the
@@ -211,6 +213,30 @@ export async function changeCategoryAddress(actor: Actor, id: number, typed: str
   return result
 }
 
+/** Gives a hand-picked collection another address; New in, Sale and All products keep theirs. Needs content.edit. */
+export async function changeCollectionAddress(actor: Actor, slug: string, typed: string, version: number): Promise<SiteResult<{ slug?: string }>> {
+  const no = denied(actor)
+  if (no) return no
+  const next = typed.trim()
+  const result = await db.transaction(async (tx): Promise<SiteResult<{ slug?: string }>> => {
+    // Shared with the categories: two people cannot take the same address.
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext('catalogue.categories'))`)
+    const row = await lockCollection(tx, slug)
+    if (!row?.picked) return refused(GONE_MESSAGE)
+    const conflict = await conflictFor(tx, row, version)
+    if (conflict) return conflict
+    if (next === row.slug) return slugProblem(SAME)
+    const problem = categoryAddressProblem(next, 'men', (await takenAddresses(tx)).filter((taken) => taken !== row.slug))
+    if (problem) return slugProblem(problem)
+    const moved = await moveAddress(tx, actor, { from: `/men/${row.slug}`, to: `/men/${next}` }, true)
+    await tx.update(collections).set({ slug: next, version: row.version + 1, updatedAt: new Date(), updatedBy: actor.id }).where(eq(collections.id, row.id))
+    await recordAction(tx, actor, 'collection.address_changed', 'collection', moved.to, { name: row.name, from: moved.from, to: moved.to })
+    return { ok: true, version: row.version + 1, slug: next, message: movedMessage(moved) }
+  })
+  if (result.ok) expireAddresses()
+  return result
+}
+
 /** Gives a fabric's page another address. Needs content.edit. */
 export async function changeFabricAddress(actor: Actor, id: number, typed: string, version: number): Promise<SiteResult> {
   const no = denied(actor)
@@ -235,7 +261,7 @@ export async function changeFabricAddress(actor: Actor, id: number, typed: strin
   return result
 }
 
-/** The addresses one had before that send visitors to it, for a history kept by address (a fabric's). */
+/** The addresses one had before that send visitors to it, for a history kept by address (a fabric's, a collection's). */
 export async function previousAddresses(path: string): Promise<string[]> {
   const rows = await db.select({ path: oldAddresses.path }).from(oldAddresses).where(and(eq(oldAddresses.target, path), eq(oldAddresses.reason, 'moved')))
   return rows.map((row) => row.path)

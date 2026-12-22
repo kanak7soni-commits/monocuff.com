@@ -81,7 +81,7 @@ export function NewProductForm({ categories, chartSizes, sizeSystems, categoryId
                   </Select>
                 )}
               </Field>
-              <Field id={`${id}-slug`} label="Web address" hint={`The product page: /products/${address || 'the-oxford-shirt'}. It can be changed until the product is published.`} error={e.slug}>
+              <Field id={`${id}-slug`} label="Web address" hint={`The product page: /products/${address || 'the-oxford-shirt'}. It can be changed later.`} error={e.slug}>
                 {(f) => (
                   <TextInput {...f} name="slug" value={address} onChange={(event) => setSlug(event.currentTarget.value)} maxLength={80} autoComplete="off" autoCapitalize="none" spellCheck={false} />
                 )}

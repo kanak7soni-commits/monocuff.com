@@ -230,7 +230,7 @@ export async function amendDocument<K extends DocumentKey>(actor: Actor, key: K,
     const now = new Date()
     await tx
       .update(siteDocuments)
-      .set({ ...(published ? { published } : {}), ...(draft ? { draft } : {}), version: next, updatedAt: now, updatedBy: actor.id })
+      .set({ ...(published ? { published, publishedAt: now, publishedBy: actor.id } : {}), ...(draft ? { draft } : {}), version: next, updatedAt: now, updatedBy: actor.id })
       .where(eq(siteDocuments.key, key))
     await addRevision(tx, { kind: 'document', ref: key, version: next, snapshot: published ?? draft, state: published ? 'published' : 'draft', staffId: actor.id })
     await recordAction(tx, actor, published ? 'document.published' : 'document.draft_saved', 'document', key, { version: next, changed: changedPaths(published ? row.published : row.draft, published ?? draft) })

@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation'
 import { useId, useState } from 'react'
-import { changeAddressAction, changeProductAddressAction } from '@/app/actions/admin/site/addresses'
+import { changeAddressAction, changeCollectionAddressAction, changeProductAddressAction } from '@/app/actions/admin/site/addresses'
 import type { ContentSection } from '@/content/types'
 import { SECTION_PATHS } from '@/lib/site/content'
 import { FormDialog, type FormDialogFieldsProps } from '@/ui/admin/FormDialog'
@@ -11,10 +11,16 @@ import { Select } from '@/ui/Select'
 import { TextInput } from '@/ui/TextInput'
 import { toast } from '@/ui/Toast'
 
+/** The kinds named by their address rather than an id: their own screen is at it, so the screen moves with it. */
+const BY_ADDRESS = {
+  product: { action: changeProductAddressAction, screen: '/admin/products/' },
+  collection: { action: changeCollectionAddressAction, screen: '/admin/site/collections/men/' },
+} as const
+
 export interface ChangeAddressProps {
-  /** What it is the address of; a product is named by its address, everything else by `id`. */
-  kind: 'page' | 'story' | 'category' | 'fabric' | 'product'
-  id: number
+  /** What it is the address of; a product and a hand-picked collection are named by their address, everything else by `id`. */
+  kind: 'page' | 'story' | 'category' | 'fabric' | keyof typeof BY_ADDRESS
+  id?: number
   version: number
   /** The part of the address that stays ("/journal/"), and the part that changes. */
   prefix: string
@@ -29,20 +35,21 @@ export interface ChangeAddressProps {
 const PAGE_SECTIONS = ['help', 'legal', 'house'] as const
 
 /**
- * "Change address", beside the address of a page, story, category, fabric or published product: the
+ * "Change address", beside the address of a page, story, category, hand-picked collection, fabric or published product: the
  * links to it in the shop follow, and the old address sends visitors to the new one (Site, Old
  * addresses). Render it outside the editor's own form.
  */
 export function ChangeAddress({ kind, id, version, prefix, slug, section, wasPublished }: ChangeAddressProps) {
   const router = useRouter()
+  const named = kind === 'product' || kind === 'collection' ? BY_ADDRESS[kind] : null
   return (
     <FormDialog
       title="Change web address"
       confirmLabel="Change address"
       pendingLabel="Changing the address"
       trigger={{ label: 'Change address', variant: 'text' }}
-      hidden={kind === 'product' ? { product: slug, version: String(version) } : { kind, id: String(id), version: String(version) }}
-      action={kind === 'product' ? changeProductAddressAction : changeAddressAction}
+      hidden={named ? { [kind]: slug, version: String(version) } : { kind, id: String(id), version: String(version) }}
+      action={named?.action ?? changeAddressAction}
       intro={
         <p>
           Menus, pages and buttons that link to {prefix}
@@ -52,7 +59,7 @@ export function ChangeAddress({ kind, id, version, prefix, slug, section, wasPub
       fieldNames={['section', 'slug']}
       onDone={(result) => {
         if (result.message) toast({ message: result.message })
-        if (kind === 'product' && 'slug' in result && typeof result.slug === 'string') router.replace(`/admin/products/${result.slug}`)
+        if (named && 'slug' in result && typeof result.slug === 'string') router.replace(`${named.screen}${result.slug}`)
       }}
     >
       {(props) => <AddressFields {...props} prefix={prefix} slug={slug} section={section} />}

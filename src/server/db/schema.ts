@@ -90,7 +90,7 @@ export const collections = pgTable(
   {
     id: serial('id').primaryKey(),
     side: sideEnum('side').notNull().default('men'),
-    /** Its address (/men/<slug>), which never changes. */
+    /** Its address (/men/<slug>); only a hand-picked collection's can change (`changeCollectionAddress`). */
     slug: text('slug').notNull(),
     name: text('name').notNull(),
     /** Hand-picked: added by the owner. */

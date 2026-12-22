@@ -11,19 +11,22 @@ import {
   saveCollectionProductsAction,
   setCollectionHiddenAction,
 } from '@/app/actions/admin/site/collections'
+import { changeCollectionAddressAction } from '@/app/actions/admin/site/addresses'
 import { addCategoryAction, setCategoryHiddenAction } from '@/app/actions/admin/site/categories'
 import sitemap from '@/app/sitemap'
 import { collectionTitle } from '@/content/collections'
 import { EMPTY_QUERY, parseListingQuery } from '@/lib/listing'
 import { MEN_ONLY } from '@/lib/sides'
+import { subjectsOf } from '@/server/admin/audit-subjects'
 import { signInStaff } from '@/server/admin/auth'
 import { readDocument } from '@/server/admin/site/documents'
 import { loadHomeEditor, officeCollections } from '@/server/admin/site/home-editors'
 import { sitePathIndex } from '@/server/admin/site/paths'
 import { listPickedCollections } from '@/server/admin/site/picked-collections'
+import { historyIds } from '@/server/admin/site/word-history'
 import { getCategories, listProducts } from '@/server/catalog'
 import { db } from '@/server/db/client'
-import { categories, collections, contentPages, products, rateLimitHits, staffActions } from '@/server/db/schema'
+import { categories, collections, contentPages, oldAddresses, products, rateLimitHits, staffActions } from '@/server/db/schema'
 import { getCollection, getListingPage } from '@/server/listing'
 import { readCollectionSlugs } from '@/server/listing-paths'
 import { getSettings } from '@/server/site'
@@ -138,6 +141,34 @@ describe('a hand-picked collection', () => {
     await show(true)
     expect(await getCollection('men', 'office-edit')).toBeNull()
     expect(await listProducts({ side: 'men', category: 'office-edit' })).toEqual([])
+  })
+
+  it('is given another address, with its menu link, words and history following, and back', async () => {
+    const version = async (slug: string) => String((await listPickedCollections()).find((c) => c.slug === slug)!.version)
+    const change = async (from: string, to: string, role: 'owner' | 'assistant' = 'owner') => act(changeCollectionAddressAction, { collection: from, slug: to, version: await version(from) }, role)
+    expect(errorsOf(await change('office-edit', 'linen-shirts')).slug).toContain('There is already a page at /men/linen-shirts.')
+    expect(errorsOf(await change('office-edit', 'gifts')).slug).toContain('already a page')
+    expect(errorsOf(await change('office-edit', 'sale')).slug).toContain('reserved for Sale')
+    expect(errorsOf(await change('office-edit', 'office-edit')).slug).toContain('address it has now')
+    expect(await change('office-edit', 'office-wear', 'assistant')).toMatchObject({ ok: false })
+    expect(await act(changeCollectionAddressAction, { collection: 'office-edit', slug: 'office-wear', version: '1' })).toMatchObject({ ok: false, conflict: true })
+    expect(await act(changeCollectionAddressAction, { collection: 'new-in', slug: 'arrivals', version: '1' })).toMatchObject({ ok: false })
+
+    await show(false)
+    expect(await change('office-edit', 'office-wear')).toMatchObject({ ok: true, slug: 'office-wear', message: expect.stringMatching(/^The web address is now \/men\/office-wear\. .+ Visitors who open \/men\/office-edit are sent to the new address\.$/) })
+    expect((await readCollectionSlugs()).men).toContain('office-wear')
+    expect((await readCollectionSlugs()).men).not.toContain('office-edit')
+    expect((await getSettings()).menus.nav.men.find((link) => link.href === '/men/office-wear')?.label).toBe('Office Wear')
+    expect((await readDocument('collections')).published.introductions['men/office-wear']).toBe(EDIT.introduction)
+    expect((await listProducts({ side: 'men', category: 'office-wear' })).map((p) => p.slug)).toEqual(['the-denim-shirt', 'the-linen-shirt', 'the-oxford-shirt'])
+    expect(await db.select({ target: oldAddresses.target, reason: oldAddresses.reason }).from(oldAddresses).where(eq(oldAddresses.path, '/men/office-edit'))).toEqual([{ target: '/men/office-wear', reason: 'moved' }])
+    expect(await historyIds('collection', '/men/office-wear')).toEqual(['/men/office-wear', '/men/office-edit'])
+    const [entry] = await db.select().from(staffActions).where(eq(staffActions.action, 'collection.address_changed'))
+    expect(await subjectsOf([{ ...entry!, detail: entry!.detail as Record<string, unknown> }])).toEqual([{ name: 'Office Wear', href: '/admin/site/collections/men/office-wear' }])
+
+    expect(await change('office-wear', 'office-edit')).toMatchObject({ ok: true, slug: 'office-edit' })
+    expect(await db.select({ path: oldAddresses.path, target: oldAddresses.target }).from(oldAddresses)).toEqual([{ path: '/men/office-wear', target: '/men/office-edit' }])
+    await show(true)
   })
 
   it('is removed with its words and menu links, unless a page links to it', async () => {

@@ -192,6 +192,7 @@ const LABELS: Record<string, string> = {
   'category.products_reordered': 'Products reordered',
   'collection.created': 'Collection added',
   'collection.updated': 'Name changed',
+  'collection.address_changed': 'Web address changed',
   'collection.products_changed': 'Products changed',
   'collection.moved': 'Collections reordered',
   'collection.removed': 'Collection removed',

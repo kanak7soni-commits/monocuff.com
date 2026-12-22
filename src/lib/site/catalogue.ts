@@ -71,7 +71,7 @@ const inSentenceField = z
   .nullish()
   .transform((value) => value || null)
 
-/** What can change once a category exists (its address cannot). What it gives new products is read apart (`newProductSchema`). */
+/** What can change once a category exists (its address changes apart: src/server/admin/site/addresses.ts). What it gives new products is read apart (`newProductSchema`). */
 export const categoryDetailsSchema = z.object({
   /** In the menus and as the collection's heading. */
   name: line('the category name', 32),

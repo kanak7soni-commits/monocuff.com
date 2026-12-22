@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { Suspense } from 'react'
+import { showsSoldOutLast } from '@/content/collections'
 import { draftLine, historyRows } from '@/lib/site/versions'
 import { can } from '@/server/admin/permissions'
 import { requireStaff } from '@/server/admin/session'
@@ -17,6 +18,7 @@ import { Skeleton } from '@/ui/Skeleton'
 import catalogue from '../../../../_catalogue/catalogue.module.css'
 import { CollectionVisibility } from '../../../../_catalogue/CollectionVisibility'
 import { WordHistory } from '../../../../_catalogue/WordHistory'
+import { ChangeAddress } from '../../../../_shell/ChangeAddress'
 import { SiteScreenHeader } from '../../../../_shell/SiteScreen'
 import { CollectionEditor } from '../../CollectionEditor'
 import { CollectionName } from '../../CollectionName'
@@ -64,6 +66,13 @@ async function Screen({ params }: { params: Params }) {
       {own ? (
         <AdminSection title="Name and visibility">
           <div className={catalogue.stack}>
+          {kind === 'picked' ? (
+            <div className={catalogue.addressLine}>
+              <span className={catalogue.muted}>Web address</span>
+              <span className={catalogue.address}>{own.path}</span>
+              {canEdit ? <ChangeAddress kind="collection" version={own.version} prefix="/men/" slug={own.slug} wasPublished /> : null}
+            </div>
+          ) : null}
           <CollectionName key={own.slug} slug={own.slug} name={own.name} inSentence={'inSentence' in own ? own.inSentence : undefined} version={own.version} readOnly={!canEdit} />
           <p className={catalogue.note}>
             {own.hidden ? `${own.name} is hidden. Customers cannot see its page at ${own.path} or any link to it.` : `Visible to customers at ${own.path}.`}
@@ -77,9 +86,9 @@ async function Screen({ params }: { params: Params }) {
       ) : null}
       {sales ? <SalePrices sales={sales} now={new Date()} canPrice={can(staff.role, 'products.price')} /> : null}
       {kind === 'picked' ? (
-        <PickedProducts key={order.slugs.join()} slug={slug} name={data.collection.name} products={products} opensWith={data.document.published.sorts?.[data.collection.key]} canEdit={canEdit} />
+        <PickedProducts key={order.slugs.join()} slug={slug} name={data.collection.name} products={products} opensWith={data.document.published.sorts?.[data.collection.key]} soldOutLast={showsSoldOutLast(data.document.published)} canEdit={canEdit} />
       ) : (
-        <CollectionProducts slug={slug} name={data.collection.name} order={order} opensWith={data.document.published.sorts?.[data.collection.key]} products={products} canEdit={canEdit} canRemove={can(staff.role, 'products.edit')} />
+        <CollectionProducts slug={slug} name={data.collection.name} order={order} opensWith={data.document.published.sorts?.[data.collection.key]} soldOutLast={showsSoldOutLast(data.document.published)} products={products} canEdit={canEdit} canRemove={can(staff.role, 'products.edit')} />
       )}
       {/* Its own block, so Save draft and Publish stay in view with the words they save, not with the products above. */}
       <div>

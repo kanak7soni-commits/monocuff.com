@@ -70,7 +70,7 @@ export function StoreEditor({ canUpload, address, ...props }: StoreEditorProps) 
         <SettingField name="verification.meta" label="Meta verification code" optional hint="In Meta Business Suite, under Domains, choose the meta tag method, then copy the tag or the code in it." maxLength={300} />
       </Section>
 
-      <Section id="store-season" title="Season" description="Shown on the home page, New in and the collections.">
+      <Section id="store-season" title="Season" description="Shown above the headline of the home page, in the introduction to New in and above Shop the look, unless you have written other words there. The home page also names it beside New in while there are fewer than three new items.">
         <SettingField name="season" label="Season" hint="For example Winter 2026. Up to 30 characters." maxLength={30} />
       </Section>
 
