@@ -15,9 +15,9 @@ import { HomeView } from './[side]/HomeView'
  */
 
 /*
- * Shared, the home page shows the brand's share image (the wordmark and "We only make shirts.",
- * STITCHFORD.md §2.2) rather than its photograph: link previews are wide, and the photographs are
- * portrait, so a preview would crop the shirt to a strip.
+ * Shared, the home page shows the brand's share image (the wordmark and its line, STITCHFORD.md
+ * §2.2) rather than its photograph: link previews are wide, and the photographs are portrait, so a
+ * preview would crop the shirt to a strip.
  */
 export async function generateMetadata(): Promise<Metadata> {
   const [home, settings] = await Promise.all([getDocument('home.men'), getSettings()])

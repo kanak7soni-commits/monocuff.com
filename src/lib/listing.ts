@@ -336,18 +336,18 @@ export function sizeOrder(chart: ChartSizes | undefined): (a: string, b: string)
   }
 }
 
-/** The line beside a size in the Size filter: "40 in chest", the Indian size of a shirt size from the chart. */
+/** The line beside a size in the Size filter: "40-inch chest", the Indian size of a shirt size from the chart. */
 export function sizeNote(system: SizeSystem, size: string, chart?: ChartSizes): string | undefined {
   if (system !== 'shirt') return undefined
   const chestIn = chart?.find((row) => row.size === size)?.chestIn ?? SHIRT_INDIAN_SIZES[size]
-  return chestIn ? `${chestIn} in chest` : undefined
+  return chestIn ? `${chestIn}-inch chest` : undefined
 }
 
-const CHEST_NOTE = /^(\d+) in chest$/
+const CHEST_NOTE = /^(\d+)-inch chest$/
 
 /**
  * The line under the size buttons in the phone sheet, where the notes beside the sizes do not
- * show: the chest each chosen size fits ("M fits a 40 in chest."), or the range when none or
+ * show: the chest each chosen size fits ("M fits a 40-inch chest."), or the range when none or
  * several are chosen. Shirt sizes only.
  */
 export function sizeConversionNote(options: readonly FacetOption[]): string | null {
@@ -357,13 +357,13 @@ export function sizeConversionNote(options: readonly FacetOption[]): string | nu
   })
   if (!shirts.length) return null
   const picked = shirts.filter((s) => s.option.selected)
-  const one = (s: (typeof shirts)[number]) => `${s.option.value} fits a ${s.inches} in chest.`
+  const one = (s: (typeof shirts)[number]) => `${s.option.value} fits a ${s.inches}-inch chest.`
   if (picked.length > 0 && picked.length < 3) return picked.map(one).join(' ')
   const first = shirts[0]!
   const last = shirts[shirts.length - 1]!
   if (first === last) return one(first)
   // Worded as the product page's line under the size buttons (sizeRangeLine).
-  return `Sizes ${first.option.value} to ${last.option.value} fit a ${first.inches} to ${last.inches} in chest.`
+  return `Sizes ${first.option.value} to ${last.option.value} fit chests of ${first.inches} to ${last.inches} inches.`
 }
 
 function countWith(items: readonly ListingItem[], query: ListingQuery): number {

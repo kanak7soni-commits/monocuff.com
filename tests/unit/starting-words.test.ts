@@ -6,10 +6,11 @@
  * (src/theme/store.ts) and every starting setting, the catalogue (src/server/data/catalogue.ts) and
  * the templates of every email, SMS and WhatsApp message (src/server/messages.ts). None holds an
  * exclamation mark, says "complimentary" (Free is the word for anything without a charge), offers a
- * service Stitchford does not (STITCHFORD.md §5, §8), uses a hype word the voice avoids, or names the
- * old shop's products and places. Every string is checked on its own, with its facts filled in from
- * the starting settings; file addresses are left out, as they name no fact. The same rules check
- * the rendered pages in tests/e2e/voice.spec.ts.
+ * service Stitchford does not (STITCHFORD.md §5, §8), uses a hype word the voice avoids, names the
+ * old shop's products and places or the shop's former name, makes a remark a professional shop does
+ * not make, uses a contraction, or calls fabric cloth. Every string is checked on its own, with its
+ * facts filled in from the starting settings; file addresses are left out, as they name no fact. The
+ * same rules check the rendered pages in tests/e2e/voice.spec.ts.
  */
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -28,7 +29,7 @@ import { startingFacts } from '@/lib/site/facts'
 import { startingSettings } from '@/lib/site/starting-settings'
 import { CATEGORIES, FABRICS, PRODUCTS } from '@/server/data/catalogue'
 import { store } from '@/theme/store'
-import { COMPLIMENTARY, EXCLAMATION, HYPE, NOT_OFFERED, OLD_SHOP } from '../voice'
+import { CLOTH, COMPLIMENTARY, CONTRACTION, EXCLAMATION, FORMER_NAME, HYPE, NOT_OFFERED, OLD_SHOP, REMARKS } from '../voice'
 
 const f = startingFacts
 
@@ -114,8 +115,20 @@ describe('the starting words of the shop’s pages, settings, catalogue and mess
     expect(WORDS.filter((w) => HYPE.test(w.text))).toEqual([])
   })
 
-  it('name none of the old shop’s products or places', () => {
-    expect(WORDS.filter((w) => OLD_SHOP.test(w.text))).toEqual([])
+  it('name none of the old shop’s products or places, nor the shop’s former name', () => {
+    expect(WORDS.filter((w) => OLD_SHOP.test(w.text) || FORMER_NAME.test(w.text))).toEqual([])
+  })
+
+  it('make no remark a professional shop does not make', () => {
+    expect(WORDS.filter((w) => REMARKS.test(w.text))).toEqual([])
+  })
+
+  it('are written in full, without contractions', () => {
+    expect(WORDS.filter((w) => CONTRACTION.test(w.text))).toEqual([])
+  })
+
+  it('say fabric, never cloth', () => {
+    expect(WORDS.filter((w) => CLOTH.test(w.text))).toEqual([])
   })
 
   it('catch what they are meant to catch, and leave what they are not', () => {
@@ -132,6 +145,10 @@ describe('the starting words of the shop’s pages, settings, catalogue and mess
     for (const bad of ['The Reading Coat in loden', 'Coats & jackets', 'Lambswool knitwear', 'Driving gloves', 'Wool flannel', 'Made in Guimarães', 'Woven in Biella', 'The Tenter journal', 'A cashmere jumper']) {
       expect(OLD_SHOP.test(bad), bad).toBe(true)
     }
+    for (const bad of ['We only make shirts.', 'It holds together at the moment', 'Return it whenever you like', 'No two look alike']) expect(REMARKS.test(bad), bad).toBe(true)
+    for (const kept of ['Only two are left in M', 'The only size in stock', 'Returned within 15 days']) expect(REMARKS.test(kept), kept).toBe(false)
+    for (const bad of ['We’ll replace it', 'It can’t be returned', 'You’ve signed in']) expect(CONTRACTION.test(bad), bad).toBe(true)
+    for (const kept of ['Stitchford’s customer care', 'the customer’s order', 'We will replace it']) expect(CONTRACTION.test(kept), kept).toBe(false)
     for (const kept of ['Oxford cotton', 'A button-down collar', 'Cotton-linen', 'Light shirting denim', 'Woven in Ahmedabad', 'Wear it under a jacket or on its own']) {
       expect(OLD_SHOP.test(kept), kept).toBe(false)
     }

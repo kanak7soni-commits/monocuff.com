@@ -79,7 +79,7 @@ export function housePagesWith(f: FactValues): ContentPage[] {
         text: 'Choose from plain colours, stripes and pinstripes, in sizes S to 3XL. Our shirts are priced from ₹699 to ₹1,199, including GST.',
       },
 
-      { type: 'h2', text: 'Our fabrics', id: 'cloth' },
+      { type: 'h2', text: 'Our fabrics', id: 'fabrics' },
       {
         type: 'p',
         text: 'We choose our fabrics for comfort in the Indian climate. We consider how well each one breathes in warm weather, how easy it is to wash and iron, and how well it keeps its look over time. Our shirts are made from 100% cotton or a breathable blend of linen and cotton.',

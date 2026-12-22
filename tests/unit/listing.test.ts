@@ -192,7 +192,7 @@ describe('facets', () => {
     // Colours: "in stock in S, in this colour".
     expect(Object.fromEntries(facets.colours.map((o) => [o.value, o.count]))).toEqual({ white: 1, olive: 0, sky: 0, lilac: 1 })
     expect(facets.colours.find((o) => o.value === 'white')).toMatchObject({ selected: true, hex: '#F4F2EC' })
-    expect(facets.sizes.find((o) => o.value === 'S')?.note).toBe('38 in chest')
+    expect(facets.sizes.find((o) => o.value === 'S')?.note).toBe('38-inch chest')
   })
 
   it('orders sizes and names their Indian sizes as the live shirt chart does', () => {
@@ -204,7 +204,7 @@ describe('facets', () => {
     ]
     const facets = buildFacets(items, EMPTY_QUERY, 'category', chart)
     expect(facets.sizes.map((o) => o.value)).toEqual(['S', 'L', 'M', 'XL'])
-    expect(facets.sizes.find((o) => o.value === 'M')?.note).toBe('39 in chest')
+    expect(facets.sizes.find((o) => o.value === 'M')?.note).toBe('39-inch chest')
     // A size the chart does not have follows the chart's, in wearing order.
     expect(['4XL', 'XL', 'S', 'XXL'].sort(sizeOrder(chart))).toEqual(['S', 'XL', 'XXL', '4XL'])
   })
@@ -270,9 +270,9 @@ describe('words', () => {
 
   it('explains the chosen sizes under the size buttons', () => {
     const facets = buildFacets(items, q({ sizes: ['S'] }), 'category')
-    expect(sizeConversionNote(facets.sizes)).toBe('S fits a 38 in chest.')
-    expect(sizeConversionNote(buildFacets(items, q({ sizes: ['S', 'XL'] }), 'category').sizes)).toBe('S fits a 38 in chest. XL fits a 44 in chest.')
-    expect(sizeConversionNote(buildFacets(items, EMPTY_QUERY, 'category').sizes)).toBe('Sizes S to XL fit a 38 to 44 in chest.')
+    expect(sizeConversionNote(facets.sizes)).toBe('S fits a 38-inch chest.')
+    expect(sizeConversionNote(buildFacets(items, q({ sizes: ['S', 'XL'] }), 'category').sizes)).toBe('S fits a 38-inch chest. XL fits a 44-inch chest.')
+    expect(sizeConversionNote(buildFacets(items, EMPTY_QUERY, 'category').sizes)).toBe('Sizes S to XL fit chests of 38 to 44 inches.')
     expect(sizeConversionNote([])).toBeNull()
   })
 
