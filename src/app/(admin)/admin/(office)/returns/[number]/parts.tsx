@@ -85,6 +85,7 @@ export function ReturnActions({ detail, role, settings, messages, now }: { detai
           pendingLabel="Saving"
           hidden={{ number: n }}
           action={markPickedUpAction}
+          fields={[{ name: 'collectedOn', label: 'Date collected', kind: 'date', defaultValue: istDateValue(now), hint: order.userId ? 'The customer sees this date in their account.' : undefined }]}
         >
           <p>
             Confirm only after the courier has collected the return.

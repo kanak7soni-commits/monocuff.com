@@ -4,7 +4,9 @@ import { and, asc, count, desc, eq, gte, ilike, inArray, lt, or, sql, type SQL }
 import { z } from 'zod'
 import {
   canCancelReturn,
+  daysBetween,
   isReturnNumber,
+  istDateValue,
   istDayStart,
   likePattern,
   lineTitle,
@@ -35,6 +37,7 @@ import { deliveredOn, paidForReturned, parcelToSend, returnWindowOf } from '../r
 import { getSettings } from '../site'
 import { moveStock, restockReturned } from '../stock-movements'
 import { listActions, recordAction, type AuditEntry } from './audit'
+import { fieldProblem } from './order-step'
 import { can, type Permission } from './permissions'
 import { amountField, listRefunds, payeeOf, paymentRefundDue, paymentTook, recordAndPay, referenceField, refundRouteFields, refundsBack, type Actor, type RefundView } from './refunds'
 import { refusalFor } from './session'
@@ -526,18 +529,30 @@ export async function takeNewSizes(tx: Tx, actor: Actor, ret: ReturnRow, lines: 
 
 /* ───────────────────────── Mark picked up ───────────────────────── */
 
-const pickSchema = z.object({ number: returnNumber })
+const pickSchema = z.object({
+  number: returnNumber,
+  /** The day it was collected, which the customer reads in their account; today when left out. */
+  collectedOn: z
+    .string()
+    .trim()
+    .refine((v) => istDayStart(v) !== null, 'Enter the date it was collected.')
+    .optional(),
+})
 
 /**
- * Mark picked up: the courier has collected the return. Exchange sizes are handed over at the
- * same visit, so they leave stock now (a size that has sold out meanwhile is refused, and nothing
- * changes), unless the return says they are sent afterwards. The customer is told what happens next. Needs returns.process.
+ * Mark picked up: the courier has collected the return, today or on an earlier day. Exchange sizes are
+ * handed over at the same visit, so they leave stock now (a size that has sold out meanwhile is refused,
+ * and nothing changes), unless the return says they are sent afterwards. The customer is told what
+ * happens next. Needs returns.process.
  */
-export async function markPickedUp(actor: Actor, raw: unknown): Promise<AdminResult> {
+export async function markPickedUp(actor: Actor, raw: unknown, now = new Date()): Promise<AdminResult> {
   const no = denied(actor, 'returns.process')
   if (no) return no
   const parsed = pickSchema.safeParse(raw)
   if (!parsed.success) return invalid(parsed.error)
+  const today = istDateValue(now)
+  const collectedOn = parsed.data.collectedOn ?? today
+  if (daysBetween(collectedOn, today) < 0) return fieldProblem('collectedOn', 'The date cannot be in the future.')
 
   return transact(async (tx): Promise<AdminResult> => {
     const found = await lockReturn(tx, parsed.data.number)
@@ -546,13 +561,14 @@ export async function markPickedUp(actor: Actor, raw: unknown): Promise<AdminRes
     if (ret.status === 'picked_up') return refused(`Return ${ret.number} is already marked as picked up.`)
     if (ret.status !== 'requested' && ret.status !== 'pickup_scheduled') return refused(`${returnIs(ret)}, so it cannot be marked as picked up.`)
     if (ret.sentBy === 'customer') return refused(`The customer sends return ${ret.number}, so there is no pickup. Mark it as received when the parcel arrives.`)
+    if (daysBetween(istDateValue(ret.createdAt), collectedOn) < 0) return fieldProblem('collectedOn', 'Enter a date after the return was booked.')
 
     const lines = await linesOf(tx, ret.id)
     // Handed over at the same visit, or sent on their own once this parcel has been collected.
     const handed = ret.exchangeAt === 'pickup' ? await takeNewSizes(tx, actor, ret, lines) : []
 
-    await tx.update(returns).set({ status: 'picked_up' }).where(eq(returns.id, ret.id))
-    await recordAction(tx, actor, 'return.picked_up', 'return', ret.number, { order: order.number, ...(handed.length ? { handedOver: handed } : {}) })
+    await tx.update(returns).set({ status: 'picked_up', collectedOn }).where(eq(returns.id, ret.id))
+    await recordAction(tx, actor, 'return.picked_up', 'return', ret.number, { order: order.number, collectedOn, ...(handed.length ? { handedOver: handed } : {}) })
     const told = await sendReturnPickedUp(
       {
         email: order.email,

@@ -14,8 +14,7 @@ import { derivedSettings, type Promises } from '@/lib/site/settings'
 import { listAccountReturns, type AccountReturn, type PaidWith } from '@/server/account'
 import { formatMobile } from '@/server/auth'
 import { getProductForOrder, getStock } from '@/server/catalog'
-import { reaches } from '@/server/senders'
-import { byMobile } from '@/server/senders/updates'
+import { customerReach } from '@/server/customer-reach'
 import { deliveredOn, getReturnable, type ReturnableLine } from '@/server/returns'
 import { getSettings, getSizeCharts } from '@/server/site'
 import { Breadcrumbs } from '@/ui/Breadcrumbs'
@@ -56,7 +55,7 @@ export default function ReturnPage({ params }: { params: Params }) {
 
 async function ReturnContent({ params }: { params: Params }) {
   const { number } = await params
-  const user = await requireAccount(`/account/orders/${number}/return`)
+  await requireAccount(`/account/orders/${number}/return`)
   if (!isOrderNumber(number)) notFound()
   await connection()
   const now = new Date()
@@ -141,6 +140,8 @@ async function ReturnContent({ params }: { params: Params }) {
   const paid = order.payments.find((p) => p.status === 'captured') ?? null
   const a = order.shippingAddress
   const mobile = formatMobile(order.mobile)
+  // A return's messages go to the order's email address and by SMS, whether or not its updates go on WhatsApp.
+  const reach = customerReach({ email: order.email, whatsapp: false }, settings)
 
   return (
     <div className={styles.page}>
@@ -165,7 +166,7 @@ async function ReturnContent({ params }: { params: Params }) {
           mobile,
         }}
         refund={refundRoute(paid, mobile, promises)}
-        contact={{ mobile, byMobile: byMobile(settings, order.whatsappUpdates), email: (reaches('email') && (order.email || user.email)) || null }}
+        contact={{ mobile, byMobile: reach.mobile, email: reach.email ? order.email : null }}
         pickupHours={promises.pickupHours}
         checkDays={promises.returnCheckDays}
         terms={info.terms}

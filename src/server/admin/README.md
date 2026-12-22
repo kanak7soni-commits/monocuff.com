@@ -359,7 +359,7 @@ Track an order read the order at request time and show the new state on their ne
 | Undo Delivered | `undoDelivered` (within a day; not after a refund recorded since the delivery, a return or the courier's payment: `deliveryStays`, which the page says in place of the button) | `orders.edit` | delivered → shipped or out_for_delivery; cash on delivery to be collected again | | `delivery-corrected`, when ticked |
 | Record the courier's payment, Remove | `recordCourierPayment`, `removeCourierPayment` (courier-money.ts) | `orders.edit` | | | |
 | Add note, Remove note | `addOrderNote`, `removeOrderNote` (its writer, or orders.edit; History keeps the reason, not the words) | `orders.note` | | | |
-| Mark as picked up | `markPickedUp` | `returns.process` | → picked_up | `exchange` (sizes handed over) | `return-picked-up` |
+| Mark as picked up | `markPickedUp` (the day it was collected, today when left out) | `returns.process` | → picked_up | `exchange` (sizes handed over) | `return-picked-up` |
 | Book a return | `bookReturn` (items, quantity, reason, refund or size, pickup day or sent by the customer) | `returns.process`; outside the policy also `returns.cancel` and a reason | → pickup_scheduled | | `return-scheduled` |
 | Change an item | `changeReturnItem` (a refund, or another size in stock; until its new size has been sent) | `returns.process` | refunded → received when the item is to be refunded as well | | `return-changed` |
 | Change pickup, Book a pickup | `changePickup` (day, address, mobile, courier, AWB) | `returns.process` | | | `return-pickup-changed`, when the day, address or mobile changes |

@@ -320,7 +320,15 @@ test.describe('Orders & returns', () => {
     await expect(done).toBeFocused()
     await expect(done).toContainText(new RegExp(`Your return number is RT-\\d{4}\\. A Delhivery courier will collect the Seersucker Shirt on ${escape(day)}, between 10 am and 6 pm\\.`))
     const returnNumber = (await done.innerText()).match(/RT-\d{4}/)![0]
-    await expect(done).toContainText('We have sent the details on WhatsApp to +91 98200 41873 and by email to ananya.rao@gmail.com.')
+    // A return's messages go by SMS and email, though this order's updates go on WhatsApp.
+    await expect(done).toContainText('We have sent the details by SMS to +91 98200 41873 and by email to ananya.rao@gmail.com.')
+    // The form has given way to what was booked: the item with its refund, never worked out again from an order with nothing left.
+    await expect(form.getByRole('checkbox')).toHaveCount(0)
+    await expect(form.getByRole('button', { name: 'Request pickup' })).toHaveCount(0)
+    await expect(summary).toContainText('The Seersucker Shirt')
+    await expect(summary).toContainText('Refund₹899')
+    await expect(form).not.toContainText('₹0')
+    await expect(form.getByRole('region', { name: 'What happens next' })).toContainText('Please pack each item in its original bag')
     await check(page)
 
     // The account follows the new return.

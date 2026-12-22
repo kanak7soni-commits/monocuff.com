@@ -466,6 +466,7 @@ export function auditDetail(action: string, detail: Record<string, unknown>): st
       if (text(detail.creditNote)) parts.push(`Credit note ${detail.creditNote} issued.`)
       break
     case 'return.picked_up': {
+      if (text(detail.collectedOn)) parts.push(`Collected on ${day(detail.collectedOn)}.`)
       const sizes = Array.isArray(detail.handedOver) ? (detail.handedOver as string[]) : []
       if (sizes.length) parts.push(sizes.length === 1 ? `Size ${sizes[0]} delivered at pickup.` : `Sizes ${sizes.join(', ')} delivered at pickup.`)
       break

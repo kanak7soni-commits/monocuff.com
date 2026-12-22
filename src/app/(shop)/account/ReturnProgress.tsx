@@ -30,7 +30,8 @@ const LATEST = { requested: 0, pickup_scheduled: 0, picked_up: 0, received: 1, r
 const noRefund = (ret: AccountReturn) => ret.status === 'exchanged' || (ret.status === 'received' && ret.refundAmount === 0)
 const refusedLines = (ret: AccountReturn) => ret.lines.filter((l) => l.accepted === false)
 
-function pickupDay(date: string | null): Date | null {
+/** A stored day, "2026-10-20", as a date to write out. */
+function dayOf(date: string | null): Date | null {
   return date ? new Date(`${date}T12:00:00+05:30`) : null
 }
 
@@ -50,12 +51,13 @@ function newSizeLabel(ret: AccountReturn): string {
 
 function steps(ret: AccountReturn, p: Promised): Step[] {
   const collected = collectedBy(ret.status)
-  const pickup = pickupDay(ret.pickupDate)
+  const pickup = dayOf(ret.pickupDate)
+  const collectedOn = dayOf(ret.collectedOn)
   const first: Omit<Step, 'state'> =
     ret.sentBy === 'customer'
       ? { label: 'Return booked', when: collected ? null : 'Send the parcel by courier' }
       : collected
-        ? { label: 'Picked up', when: pickup ? formatDayMonth(pickup) : null }
+        ? { label: 'Picked up', when: collectedOn ? formatDayMonth(collectedOn) : null }
         : { label: 'Pickup booked', when: pickup ? `${formatWeekdayDate(pickup)}, ${p.pickupHours}` : null }
   const inOrder = (list: Omit<Step, 'state'>[], current: number): Step[] => list.map((s, i) => ({ ...s, state: i < current ? 'done' : i === current ? 'current' : 'upcoming' }))
 
@@ -67,7 +69,7 @@ function steps(ret: AccountReturn, p: Promised): Step[] {
   if (noRefund(ret) && (ret.resolution === 'refund' || refused)) {
     // What is sent to the customer, the parcels already on their way first.
     const parcels = [
-      ...(ret.lines.some((l) => l.exchangeSize && l.accepted !== false) && ret.exchangeAt === 'after' ? [{ label: `${newSizeLabel(ret)} dispatched`, at: ret.newSize ? pickupDay(ret.newSize.sentOn) : null }] : []),
+      ...(ret.lines.some((l) => l.exchangeSize && l.accepted !== false) && ret.exchangeAt === 'after' ? [{ label: `${newSizeLabel(ret)} dispatched`, at: ret.newSize ? dayOf(ret.newSize.sentOn) : null }] : []),
       ...(refused && !ret.notWanted ? [{ label: 'Sent back to you', at: ret.sentBack?.at ?? null }] : []),
     ].sort((a, b) => Number(!a.at) - Number(!b.at))
     return inOrder([first, { label: 'Return received', when: null }, ...parcels.map((x) => ({ label: x.label, when: x.at ? formatDayMonth(x.at) : null }))], 1 + parcels.filter((x) => x.at).length)
@@ -75,7 +77,7 @@ function steps(ret: AccountReturn, p: Promised): Step[] {
   if (ret.resolution === 'exchange') {
     if (ret.exchangeAt === 'after') {
       const wait = collected ? null : `After ${ret.sentBy === 'customer' ? 'we receive your parcel' : 'the pickup'}`
-      const sent = { label: `${newSizeLabel(ret)} dispatched`, when: ret.newSize ? formatDayMonth(pickupDay(ret.newSize.sentOn)!) : wait }
+      const sent = { label: `${newSizeLabel(ret)} dispatched`, when: ret.newSize ? formatDayMonth(dayOf(ret.newSize.sentOn)!) : wait }
       return inOrder([first, sent], ret.newSize ? 1 : 0)
     }
     // Once the item has been picked up, the new size is with the customer: the courier delivers it at the pickup.
@@ -88,7 +90,7 @@ function steps(ret: AccountReturn, p: Promised): Step[] {
       { label: 'Refund issued', when: ret.refundedAt ? formatDayMonth(ret.refundedAt) : null },
       {
         label: 'Refund credited',
-        when: ret.refundExpectedBy ? `By ${formatDayMonth(pickupDay(ret.refundExpectedBy)!)}` : `Within ${p.refundWindow}`,
+        when: ret.refundExpectedBy ? `By ${formatDayMonth(dayOf(ret.refundExpectedBy)!)}` : `Within ${p.refundWindow}`,
       },
     ],
     LATEST[ret.status],
@@ -143,7 +145,7 @@ function NewSize({ ret }: { ret: AccountReturn }) {
     return (
       <>
         {' '}
-        We dispatched {sizes} on {formatDayMonth(pickupDay(ret.newSize.sentOn)!)}
+        We dispatched {sizes} on {formatDayMonth(dayOf(ret.newSize.sentOn)!)}
         <Parcel parcel={ret.newSize.parcel} />.
       </>
     )
@@ -186,7 +188,8 @@ const sentence = (words: string) => (/[.!?]$/.test(words.trim()) ? words.trim() 
 
 function Summary({ ret, p }: { ret: AccountReturn; p: Promised }) {
   const to = ret.refundAccount ? accountDestination({ method: ret.refundAccount.kind, payee: ret.refundAccount, paidBy: null }) : refundDestination(ret.paidWith, ret.refundTo, p.storeName)
-  const pickup = pickupDay(ret.pickupDate)
+  const pickup = dayOf(ret.pickupDate)
+  const collectedOn = dayOf(ret.collectedOn)
   const accepted = ret.lines.filter((l) => l.accepted !== false)
   const refunded = ret.lines.filter((l) => l.inRefund)
   const refundNow = ret.refundAmount - ret.refundedBefore
@@ -212,7 +215,7 @@ function Summary({ ret, p }: { ret: AccountReturn; p: Promised }) {
     return collectedBy(ret.status) ? (
       <>
         The courier collected {items(ret.lines)}
-        {pickup ? ` on ${formatDayMonth(pickup)}` : ''} and delivered the new {many ? 'sizes' : 'size'}.
+        {collectedOn ? ` on ${formatDayMonth(collectedOn)}` : ''} and delivered the new {many ? 'sizes' : 'size'}.
       </>
     ) : (
       <>
@@ -241,7 +244,7 @@ function Summary({ ret, p }: { ret: AccountReturn; p: Promised }) {
       return (
         <>
           We have refunded <Amount value={refundNow} /> for {what}. It will reach {to}{' '}
-          {ret.refundExpectedBy ? `by ${formatDayMonth(pickupDay(ret.refundExpectedBy)!)}` : `within ${p.refundWindow}`}.{before}
+          {ret.refundExpectedBy ? `by ${formatDayMonth(dayOf(ret.refundExpectedBy)!)}` : `within ${p.refundWindow}`}.{before}
           <Refused ret={ret} />
           <NewSize ret={ret} />
         </>
@@ -269,7 +272,7 @@ function Summary({ ret, p }: { ret: AccountReturn; p: Promised }) {
       return (
         <>
           The courier collected {what}
-          {pickup ? ` on ${formatDayMonth(pickup)}` : ''}.{then}
+          {collectedOn ? ` on ${formatDayMonth(collectedOn)}` : ''}.{then}
           <NewSize ret={ret} />
         </>
       )

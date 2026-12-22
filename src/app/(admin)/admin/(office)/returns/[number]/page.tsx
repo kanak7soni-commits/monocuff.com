@@ -351,7 +351,9 @@ async function ReturnOffice({ params }: { params: Params }) {
               items={[
                 ...(ret.sentBy === 'customer'
                   ? []
-                  : [{ label: 'Day', value: ret.pickupDate ? pickupDay(ret.pickupDate) : null, hint: ret.pickupDate ? promises.pickupHours.replace(/^between/, 'Between') : undefined }]),
+                  : ret.collectedOn
+                    ? [{ label: 'Collected', value: pickupDay(ret.collectedOn), hint: ret.pickupDate && ret.pickupDate !== ret.collectedOn ? `Booked for ${pickupDay(ret.pickupDate)}` : undefined }]
+                    : [{ label: 'Day', value: ret.pickupDate ? pickupDay(ret.pickupDate) : null, hint: ret.pickupDate ? promises.pickupHours.replace(/^between/, 'Between') : undefined }]),
                 { label: 'Courier', value: <Parcel carrier={ret.carrier} awb={ret.awb} couriers={settings.delivery.couriers} empty={ended ? 'Not recorded' : 'Not yet available'} /> },
                 {
                   label: 'From',

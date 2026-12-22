@@ -375,8 +375,10 @@ export interface AccountReturn {
   /** "2026-11-02" */
   refundExpectedBy: string | null
   refundedAt: Date | null
-  /** "2026-10-20" */
+  /** The day the pickup is booked for, "2026-10-20". */
   pickupDate: string | null
+  /** The day the courier collected it, once it has (null when it is not known). */
+  collectedOn: string | null
   /** Sent by the customer with their own courier, rather than collected. */
   sentBy: 'pickup' | 'customer'
   /** The parcel it comes back in, once known. */
@@ -469,6 +471,7 @@ export async function listAccountReturns(): Promise<AccountReturn[]> {
       refundExpectedBy: ret.status === 'refunded' ? ret.refundExpectedBy : null,
       refundedAt: ret.status === 'refunded' ? ret.refundedAt : null,
       pickupDate: ret.pickupDate,
+      collectedOn: ret.collectedOn,
       sentBy: ret.sentBy,
       parcel: parcel(ret.carrier, ret.awb),
       exchangeAt: ret.exchangeAt,

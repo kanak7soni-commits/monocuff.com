@@ -1,12 +1,15 @@
 import { execSync } from 'node:child_process'
-import { and, eq, gt, isNotNull } from 'drizzle-orm'
+import { and, eq, gt, isNotNull, sql } from 'drizzle-orm'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { asBrowser, jar } from './setup'
+import { migrationNamed, statementsOf } from './migrations'
 import { actor, auditOf, deliver, nextAwb, orderOf, packAndShip, place, sent, setStock, stockOf, variant, type Placed } from './office-orders'
 import { isActiveReturn } from '@/app/(shop)/account/orders-data'
+import { ReturnProgress } from '@/app/(shop)/account/ReturnProgress'
 import { guestRef } from '@/lib/admin-customers'
-import { auditDetail, itemsToSendBack, newSizesToSend, type ReturnFacts } from '@/lib/admin-orders'
-import { addDays } from '@/lib/dates'
+import { auditDetail, istDateValue, itemsToSendBack, newSizesToSend, type ReturnFacts } from '@/lib/admin-orders'
+import { addDays, formatDayMonth, formatWeekdayDate } from '@/lib/dates'
 import { formatINR } from '@/lib/money'
 import { policiesFromForm, policiesToForm } from '@/lib/site/settings-forms'
 import type { PoliciesSettings } from '@/lib/site/settings'
@@ -222,6 +225,42 @@ describe('changing a return', () => {
     expect((await sent(order.email, 'return-changed'))[0]!.body).toContain('we will refund ₹1,199 to your card ending 1111.')
     await markPickedUp(neha, { number })
     expect(await changeReturnItem(neha, { number, lineId: line!.id, outcome: 'XL' })).toMatchObject({ ok: false, message: expect.stringContaining('can no longer be changed') })
+  })
+
+  it('records the day it was collected, today or an earlier one, and that is the day the customer reads', async () => {
+    const order = await delivered([{ id: (await linen('M')).id }])
+    const [user] = await db.insert(users).values({ mobile: order.mobile, email: order.email }).returning()
+    await db.update(orders).set({ userId: user!.id }).where(eq(orders.id, order.id))
+    await asBrowser(order.browser, () => signInAs(user!.id))
+    /** The progress of the return in the customer's account, in plain words. */
+    const progress = () =>
+      asBrowser(order.browser, async () => renderToStaticMarkup(await ReturnProgress({ ret: (await listAccountReturns())[0]! })).replace(/<[^>]+>/g, ''))
+    const number = await returned(order)
+    const neha = await actor('assistant')
+    const day = (days: number) => istDateValue(addDays(new Date(), days))
+    const booked = (await retOf(number)).pickupDate!
+    expect(await progress()).toContain(formatWeekdayDate(new Date(`${booked}T12:00:00+05:30`)))
+
+    expect(await markPickedUp(neha, { number, collectedOn: '' })).toMatchObject({ ok: false, fieldErrors: { collectedOn: 'Enter the date it was collected.' } })
+    expect(await markPickedUp(neha, { number, collectedOn: day(1) })).toMatchObject({ ok: false, fieldErrors: { collectedOn: 'The date cannot be in the future.' } })
+    expect(await markPickedUp(neha, { number, collectedOn: day(-1) })).toMatchObject({ ok: false, fieldErrors: { collectedOn: 'Enter a date after the return was booked.' } })
+    // Collected yesterday, two days after it was booked, and marked today.
+    await db.update(returns).set({ createdAt: addDays(new Date(), -3) }).where(eq(returns.number, number))
+    expect(await markPickedUp(neha, { number, collectedOn: day(-1) })).toMatchObject({ ok: true })
+    expect(await retOf(number)).toMatchObject({ status: 'picked_up', pickupDate: booked, collectedOn: day(-1) })
+    const collected = formatDayMonth(addDays(new Date(), -1))
+    expect(await progress()).toContain(`The courier collected the Linen Shirt on ${collected}.`)
+    expect(await progress()).toContain(`Picked up, latest update${collected}`)
+    expect(await progress()).not.toContain(formatDayMonth(new Date(`${booked}T12:00:00+05:30`)))
+    expect((await getReturnDetail(number))!.history[0]).toMatchObject({ action: 'return.picked_up', detail: { collectedOn: day(-1) } })
+
+    // A return collected before the day was kept has the day staff marked it (migration 0036), and one still to be collected none.
+    const other = await delivered([{ id: (await linen('M')).id }])
+    const waiting = await returned(other)
+    await db.update(returns).set({ collectedOn: null })
+    await db.execute(sql.raw(statementsOf(migrationNamed('returns_ways')).find((statement) => statement.includes('UPDATE "returns"'))!))
+    expect((await retOf(number)).collectedOn).toBe(day(0))
+    expect((await retOf(waiting)).collectedOn).toBeNull()
   })
 
   it('tells the customer of a new day or address, not of the courier’s details, and of sending it themselves', async () => {

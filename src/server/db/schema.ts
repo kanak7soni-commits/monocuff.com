@@ -987,6 +987,8 @@ export const returns = pgTable(
     refundExpectedBy: date('refund_expected_by'),
     refundedAt: timestamp('refunded_at', { withTimezone: true }),
     pickupDate: date('pickup_date'),
+    /** The day the courier collected it, as staff recorded it: the day booked may have been another. Null until then. */
+    collectedOn: date('collected_on'),
     pickupAddress: jsonb('pickup_address').$type<AddressSnapshot>().notNull(),
     /** How it comes back: collected by our courier, or sent by the customer with their own. */
     sentBy: text('sent_by').$type<'pickup' | 'customer'>().notNull().default('pickup'),
