@@ -337,6 +337,7 @@
 /* The wordmark in the light text of the dark ground, at its smallest size. */
 .wordmark {
   --wordmark-height: 18px;
+  --wordmark-room: calc(100vw - 64px);
   color: var(--inverse-text);
 }
 
@@ -366,6 +367,7 @@
 
 .legalWordmark {
   --wordmark-height: 18px;
+  --wordmark-room: calc(100vw - 64px);
   color: var(--inverse-text);
 }
 
@@ -469,7 +471,14 @@
   }
 }
 
-/* Tablets and small laptops: the sign-up across the top, then the three link columns side by side. */
+/* Phones without the sign-up (turned off in Site, Menus and footer): nothing is left in its row. */
+@media (max-width: 767.98px) {
+  .top:not(:has(.newsletter)) {
+    display: none;
+  }
+}
+
+/* Tablets and small laptops: the sign-up across the top, then three link columns side by side. */
 @media (min-width: 768px) and (max-width: 1279.98px) {
   .top {
     display: grid;
@@ -487,5 +496,28 @@
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 20px 32px;
+  }
+}
+
+/*
+ * Four link columns never leave one alone on a row: two by two on tablets, then four in a row under
+ * the sign-up until the page is wide enough for the sign-up beside them.
+ */
+@media (min-width: 768px) and (max-width: 1079.98px) {
+  .top[data-columns='4'] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1080px) and (max-width: 1439.98px) {
+  .top[data-columns='4'] {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 48px 32px;
+  }
+
+  .top[data-columns='4'] .newsletter {
+    grid-column: 1 / -1;
+    max-width: 560px;
   }
 }

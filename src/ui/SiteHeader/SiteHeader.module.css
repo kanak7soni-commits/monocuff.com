@@ -23,55 +23,6 @@
   }
 }
 
-/* ───────── Announcement ───────── */
-
-.announcement {
-  border-bottom: 1px solid var(--hairline);
-  color: var(--ink-muted);
-  font-size: var(--fs-small);
-  line-height: 1.4;
-  text-align: center;
-}
-
-.announceLong {
-  display: none;
-}
-
-.announceShort {
-  padding: 8px 16px;
-}
-
-@media (min-width: 768px) {
-  .announceLong {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: center;
-    gap: 4px 12px;
-    /* 34 px with the hairline under it, as on the Home board. */
-    min-height: 33px;
-    padding: 6px 16px;
-  }
-
-  .announceLong a {
-    position: relative;
-    color: var(--ink);
-  }
-
-  .announceShort {
-    display: none;
-  }
-}
-
-/* Tablets and other touch screens with the long line: a 44 px target for its link without changing the line. */
-@media (min-width: 768px) and (pointer: coarse) {
-  .announceLong a::after {
-    content: '';
-    position: absolute;
-    inset: -13px -6px;
-  }
-}
-
 /* ───────── Header row ───────── */
 
 .bar {
@@ -102,6 +53,10 @@
 .wordmark {
   /* A 44 px tall target on touch screens, with the drawing centred in it: 21 px tall on phones. */
   --wordmark-height: 21px;
+  --wordmark-room: calc(100vw - 254px);
+  --wordmark-loose: 1.5;
+  --wordmark-lines: 1;
+  --wordmark-line: block;
   display: inline-flex;
   align-items: center;
   min-height: var(--target-min);
@@ -165,6 +120,10 @@
 
   .wordmark {
     --wordmark-height: 27px;
+    --wordmark-room: calc(100vw - 570px);
+    --wordmark-loose: initial;
+    --wordmark-lines: initial;
+    --wordmark-line: initial;
   }
 }
 
@@ -181,6 +140,8 @@
 
   .wordmark {
     --wordmark-height: 18px;
+    --wordmark-room: calc(100vw - 238px);
+    --wordmark-loose: 0.8;
     justify-self: center;
   }
 }

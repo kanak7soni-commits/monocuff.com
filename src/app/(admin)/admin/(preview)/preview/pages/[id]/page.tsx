@@ -4,7 +4,7 @@ import { Suspense } from 'react'
 import { pageFor } from '@/content/text'
 import { productSlugsIn } from '@/lib/site/block-editing'
 import { toContentPage } from '@/lib/site/content'
-import { factValues, resolveFacts, settingsWithFacts } from '@/lib/site/facts'
+import { settingsWithFacts, wordsOnShop } from '@/lib/site/facts'
 import { scopeOf } from '@/lib/sides'
 import { requireStaff } from '@/server/admin/session'
 import { readPage } from '@/server/admin/site/pages'
@@ -37,7 +37,7 @@ async function Preview({ params }: { params: Promise<{ id: string }> }) {
   if (!Number.isInteger(pageId) || pageId <= 0) notFound()
   const [page, settings] = await Promise.all([readPage(pageId), readStoredSettings()])
   if (!page) notFound()
-  const draft = pageFor(toContentPage(page, resolveFacts(page.value, factValues(settings))), scopeOf(settings.sides).state)
+  const draft = pageFor(toContentPage(page, wordsOnShop(page.value, settings)), scopeOf(settings.sides).state)
   const slugs = productSlugsIn(draft.blocks)
   const cards = slugs.length ? await listProducts({ slugs }) : []
   // A published page with no draft waiting: the preview is what the shop shows.

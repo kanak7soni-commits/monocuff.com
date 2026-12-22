@@ -4,6 +4,8 @@ import { useMemo, useRef, type FormEvent } from 'react'
 import { restoreDocumentAction } from '@/app/actions/admin/site/documents'
 import { saveAnnouncementAction } from '@/app/actions/admin/site/announcement'
 import { isSitePath } from '@/content/text'
+import { formatWeekdayDate } from '@/lib/dates'
+import { announcementStage } from '@/lib/site/announcement'
 import { checkCopy } from '@/lib/site/copy-checks'
 import { announcementFields } from '@/lib/site/copy-fields'
 import { withFacts, type FactOption, type FactValues } from '@/lib/site/facts'
@@ -40,19 +42,32 @@ export interface AnnouncementEditorProps {
   state: string
   facts: readonly FactOption[]
   paths: readonly string[]
+  /** When the page was read, to say whether the announcement's days include today. */
+  now: string
   history: readonly HistoryRow[]
   /** Why this person cannot change it (assistants), or null. */
   readOnly: string | null
 }
 
+/** Where the announcement stands on its days, for the line under the preview; null when there is nothing to say. */
+function daysLine(value: AnnouncementSettings, now: Date): string | null {
+  const day = (iso: string) => formatWeekdayDate(new Date(`${iso}T12:00:00+05:30`))
+  if (value.from && value.until && value.until < value.from) return null
+  const stage = announcementStage(value, now)
+  if (stage === 'ended') return `The last day was ${day(value.until!)}, so the announcement is no longer shown in the shop.`
+  if (stage === 'waiting') return `The announcement will appear in the shop on ${day(value.from!)}${value.until ? ` and will be removed at the end of ${day(value.until)}` : ''}.`
+  return value.until ? `The announcement will be removed at the end of ${day(value.until)}.` : null
+}
+
 /**
- * The announcement's form (Site, Announcement): on or off, the long line with its link (768 px and
- * wider), the short line for phones, with facts, a preview of both as the shop shows them, the
+ * The announcement's form (Site, Announcement): on or off, the long line with its optional link
+ * (768 px and wider), the short line for phones, its first and last day, whether checkout shows it
+ * too, with facts, a preview of both as the shop shows them, the
  * house-style notes as staff type, Save (on the shop at once), the conflict refusal and the
  * versions with Restore. Sent as named fields to saveAnnouncementAction with the version it was
  * opened at.
  */
-export function AnnouncementEditor({ value: stored, version, state, facts, paths, history, readOnly }: AnnouncementEditorProps) {
+export function AnnouncementEditor({ value: stored, version, state, facts, paths, now, history, readOnly }: AnnouncementEditorProps) {
   // The value and the version held, kept right while the page refreshes after a save or a restore.
   const doc = useDocumentState(stored, version)
   const { value, setValue } = doc
@@ -69,7 +84,8 @@ export function AnnouncementEditor({ value: stored, version, state, facts, paths
   const edited = () => formRef.current?.dispatchEvent(new Event('site-edit', { bubbles: true }))
   const set = (next: Partial<AnnouncementSettings>) => setValue((current) => ({ ...current, ...next }))
 
-  const shown = { text: withFacts(value.text, values), shortText: withFacts(value.shortText, values), label: value.link.label, href: withFacts(value.link.href, values) }
+  const shown = { text: withFacts(value.text, values), shortText: withFacts(value.shortText || value.text, values), label: value.link.href ? value.link.label : '' }
+  const days = value.on ? daysLine(value, new Date(now)) : null
 
   return (
     <>
@@ -83,22 +99,26 @@ export function AnnouncementEditor({ value: stored, version, state, facts, paths
               <figcaption className={styles.previewCaption}>Tablets and computers</figcaption>
               <p className={styles.barLong}>
                 <span>{shown.text}</span>
-                <span className={styles.barLink}>{shown.label}</span>
+                {shown.label ? <span className={styles.barLink}>{shown.label}</span> : null}
               </p>
             </figure>
             <figure className={styles.previewFigure}>
               <figcaption className={styles.previewCaption}>Phones</figcaption>
-              <p className={styles.barShort}>{shown.shortText}</p>
+              <p className={styles.barShort}>
+                <span className={shown.label ? styles.barShortLink : undefined}>{shown.shortText}</span>
+              </p>
             </figure>
           </div>
         ) : (
           <p className={styles.off}>The announcement is hidden. No bar appears above the header.</p>
         )}
+        {days ? <p className={styles.off}>{days}</p> : null}
       </section>
 
       <form id={FORM} ref={formRef} onSubmit={(event: FormEvent<HTMLFormElement>) => form.onSubmit(event)} noValidate className={styles.form}>
         <input type="hidden" name="version" value={doc.version} />
         <input type="hidden" name="on" value={value.on ? 'on' : ''} />
+        <input type="hidden" name="checkout" value={value.checkout ? 'on' : ''} />
         <fieldset disabled={Boolean(readOnly)} className={styles.fields}>
           <legend className="visually-hidden">Announcement</legend>
           <Switch
@@ -120,7 +140,7 @@ export function AnnouncementEditor({ value: stored, version, state, facts, paths
           </div>
 
           <div className={styles.group}>
-            <Field id="announcement-short" label="Short text for phones" hint="Shown on phones, without the link. Up to 60 characters." error={form.errors.shortText}>
+            <Field id="announcement-short" label="Short text for phones" optional hint="Shown on phones, where the whole line opens the link. Leave blank to use the full text. Up to 60 characters." error={form.errors.shortText}>
               {(p) => <TextInput {...p} name="shortText" value={value.shortText} maxLength={60} onChange={(e) => set({ shortText: e.target.value })} />}
             </Field>
             {readOnly ? null : <FactsMenu facts={facts} target="announcement-short" />}
@@ -128,17 +148,42 @@ export function AnnouncementEditor({ value: stored, version, state, facts, paths
 
           <div className={styles.group}>
             <LinkField
-              legend="Link after the full text"
+              legend="Link (optional)"
               name="link"
               value={value.link}
               onChange={(link) => set({ link })}
               paths={paths}
               facts={facts}
               labelMax={32}
-              labelHint="For example Find your size. Up to 32 characters."
+              labelHint="Shown after the full text, for example Find your size. Up to 32 characters. Leave both fields blank for no link."
               errors={{ label: form.errors['link.label'], href: form.errors['link.href'] }}
             />
             {isSitePath(value.link.href) || !value.link.href ? null : <p className={styles.note}>This link opens another website, a phone call or an email.</p>}
+          </div>
+
+          <div className={styles.group}>
+            <div className={styles.days}>
+              <Field id="announcement-from" label="First day" hint="Leave blank to show it now." error={form.errors.from} optional>
+                {(p) => <TextInput {...p} name="from" type="date" value={value.from ?? ''} onChange={(e) => set({ from: e.target.value || null })} />}
+              </Field>
+              <Field id="announcement-until" label="Last day" hint="Leave blank to show it until you change it." error={form.errors.until} optional>
+                {(p) => <TextInput {...p} name="until" type="date" value={value.until ?? ''} min={value.from ?? undefined} onChange={(e) => set({ until: e.target.value || null })} />}
+              </Field>
+            </div>
+            <p className={styles.note}>The announcement appears at the start of the first day and is removed at the end of the last day, Indian time.</p>
+          </div>
+
+          <div className={styles.group}>
+            <Switch
+              checked={value.checkout}
+              onChange={(checkout) => {
+                set({ checkout })
+                edited()
+              }}
+              label="Show at checkout"
+              description="Checkout shows the text without the link, so that customers stay with their order."
+              disabled={Boolean(readOnly)}
+            />
           </div>
         </fieldset>
 

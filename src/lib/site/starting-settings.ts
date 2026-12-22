@@ -21,8 +21,13 @@ export const startingSettings: SiteSettings = {
   store: {
     name: store.name,
     wordmark: store.wordmark,
+    logo: null,
+    logoDark: null,
+    icon: null,
+    sharePicture: null,
     description: store.description,
     titleLine: store.titleLine,
+    verification: { google: '', meta: '' },
     oneSide: {
       description: { ...store.oneSide.description },
       titleLine: { ...store.oneSide.titleLine },
@@ -34,8 +39,10 @@ export const startingSettings: SiteSettings = {
     legalName: store.legalName,
     registeredOffice: store.registeredOffice,
     gstin: store.gstin,
+    cin: '',
     upiPayee: store.upiPayee,
     clientServices: { phone: cs.phone, email: cs.email, hours: cs.hours },
+    whatsapp: { on: true, phone: '' },
     grievanceOfficer: { ...store.grievanceOfficer },
   },
   policies: {
@@ -75,6 +82,9 @@ export const startingSettings: SiteSettings = {
     text: store.announcement.text,
     shortText: store.announcement.shortText,
     link: { ...store.announcement.link },
+    from: null,
+    until: null,
+    checkout: false,
   },
   menus: {
     nav: {
@@ -82,9 +92,11 @@ export const startingSettings: SiteSettings = {
       men: store.nav.men.map((item) => ({ ...item })),
     },
     menuLinks: store.menuLinks.map((item) => ({ ...item })),
+    itemCounts: true,
     popularSearches: store.popularSearches.map((item) => ({ ...item })),
+    social: [],
     footer: {
-      newsletter: { ...store.footer.newsletter },
+      newsletter: { on: true, ...store.footer.newsletter },
       columns: store.footer.columns.map((column) => ({ title: column.title, links: column.links.map((link) => ({ ...link })) })),
       acceptedPayments: [...store.footer.acceptedPayments],
       acceptedPaymentsSentence: store.footer.acceptedPaymentsSentence,

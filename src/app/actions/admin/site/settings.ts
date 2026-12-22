@@ -6,6 +6,7 @@ import { DOCUMENTS } from '@/lib/site/documents'
 import { settingsKey } from '@/lib/site/settings'
 import { saveDocument } from '@/server/admin/site/documents'
 import type { SiteResult } from '@/server/admin/site/engine'
+import { withSharePicture } from '@/server/admin/site/share-picture'
 import { authorizeStaff } from '@/server/admin/session'
 import { done, RELOAD, versionField } from './shared'
 
@@ -25,7 +26,10 @@ export async function saveSettingsAction(_previous: unknown, form: FormData): Pr
   const access = await authorizeStaff(DOCUMENTS[settingsKey(group)].edit)
   if (!access.ok) return refused(access.message)
   const value = SETTINGS_FORMS[group].fromForm(Object.fromEntries(form))
-  const result = await saveDocument(access.staff, settingsKey(group), value, at.data, { publish: true })
+  // The picture for shared links is cut from its photograph as Store details is saved.
+  const prepared = group === 'store' ? await withSharePicture(value) : { ok: true as const, value }
+  if (!prepared.ok) return prepared
+  const result = await saveDocument(access.staff, settingsKey(group), prepared.value, at.data, { publish: true })
   if (!result.ok && result.fieldErrors) return done({ ...result, fieldErrors: errorsByField(result.fieldErrors) })
   return done(result)
 }

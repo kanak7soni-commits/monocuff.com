@@ -7,15 +7,15 @@ import { getDyeBook } from '@/server/site/dye-book'
 import { store } from '@/theme/store'
 
 /**
- * /manifest.webmanifest: the store's name and description from Settings, Store details, the icons
- * drawn from the mark (STITCHFORD.md §2.2) and the page ground from Settings, Appearance. Cached with
+ * /manifest.webmanifest: the store's name, description and icon from Settings, Store details (without
+ * one, the icons drawn from the mark, STITCHFORD.md §2.2) and the page ground from Settings, Appearance. Cached with
  * the settings, so it follows a change made in the office.
  */
 export default async function manifest(): Promise<MetadataRoute.Manifest> {
   const settings = await getSettings()
   const book = getDyeBook()
   return webManifest({
-    name: settings.store.name,
+    store: settings.store,
     description: storeWording(settings).description,
     colour: book ? themeColourOf(settings.appearance, book) : store.themeColor,
   })

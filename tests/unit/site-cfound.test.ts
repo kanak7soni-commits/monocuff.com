@@ -183,7 +183,7 @@ describe('the starting content, stored with facts', () => {
   it('is today’s settings once the menus’ facts are filled in', () => {
     const settings = startingSiteSettings()
     expect(resolveFacts(settings.menus, factValues(settings))).toStrictEqual(copy(startingSettings.menus))
-    expect(settings.announcement).toStrictEqual({ on: true, ...copy(store.announcement) })
+    expect(settings.announcement).toStrictEqual({ on: true, ...copy(store.announcement), from: null, until: null, checkout: false })
     // The shop sells men only (STITCHFORD.md §3).
     expect(settings.sides).toStrictEqual({ women: false, men: true })
     // Every other group is store.ts's values (and the promises of src/content/facts.ts), unchanged.
@@ -195,6 +195,12 @@ describe('the starting content, stored with facts', () => {
       oneSide: { description: { ...store.oneSide.description }, titleLine: { ...store.oneSide.titleLine } },
       season: store.season,
       officeName: store.office.name,
+      // No logo, icon or shared picture of its own: the drawn ones.
+      logo: null,
+      logoDark: null,
+      icon: null,
+      sharePicture: null,
+      verification: { google: '', meta: '' },
     })
     expect(settings.contact.gstin).toBe(store.gstin)
     expect(settings.contact.clientServices).toStrictEqual({ phone: store.clientServices.phone, email: store.clientServices.email, hours: store.clientServices.hours })
@@ -244,7 +250,9 @@ describe('facts', () => {
       names.add(fact.name)
       expect(fact.label.length).toBeGreaterThan(3)
       expect(fact.description).toMatch(/\.$/)
-      expect(startingFacts[fact.name], fact.name).not.toBe('')
+      // A fact whose setting starts empty is offered once it has a value.
+      if ('whenSet' in fact) expect(factOptions(startingFacts).find((f) => f.name === fact.name), fact.name).toMatchObject({ offered: false })
+      else expect(startingFacts[fact.name], fact.name).not.toBe('')
     }
     expect(startingFacts.returnDays).toBe('15')
     expect(startingFacts.expressFee).toBe('₹149')
@@ -283,9 +291,9 @@ describe('facts', () => {
 
   it('offer the express facts only while express delivery is switched on, and keep their values all the same', () => {
     const off = factOptions(startingFacts, { expressOn: false })
-    expect(off.filter((f) => !f.offered).map((f) => f.name)).toEqual(['expressFee', 'expressCutoff'])
+    expect(off.filter((f) => !f.offered).map((f) => f.name)).toEqual(['cin', 'expressFee', 'expressCutoff'])
     expect(off.find((f) => f.name === 'expressFee')!.value).toBe('₹149')
-    expect(factOptions(startingFacts, { expressOn: true }).every((f) => f.offered)).toBe(true)
+    expect(factOptions(startingFacts, { expressOn: true }).filter((f) => !f.offered).map((f) => f.name)).toEqual(['cin'])
     // The money rules are offered whatever express does.
     for (const name of ['freeDeliveryFrom', 'deliveryFee', 'codFee', 'codMax', 'returnDays']) expect(off.find((f) => f.name === name), name).toMatchObject({ offered: true })
   })

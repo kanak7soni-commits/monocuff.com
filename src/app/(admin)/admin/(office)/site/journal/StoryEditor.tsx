@@ -279,7 +279,7 @@ export function StoryEditor(props: StoryEditorProps) {
                 optional
                 name="teaser"
               />
-              <p className={styles.note}>Leave empty to use the main photograph on journal cards.</p>
+              <p className={styles.note}>Leave blank to use the main photograph on journal cards.</p>
             </div>
           </fieldset>
         </ToolsContext.Provider>

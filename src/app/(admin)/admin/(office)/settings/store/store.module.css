@@ -1,0 +1,109 @@
+/* The store's own files: how the shop shows each one, above the field that changes it. */
+.file {
+  display: grid;
+  gap: var(--s-3);
+  align-content: start;
+  min-width: 0;
+}
+
+/* The grounds a logo is seen on: the page's, and the footer's green. */
+.ground {
+  --wordmark-height: 27px;
+  --wordmark-room: min(300px, 100vw - 96px);
+  display: flex;
+  align-items: center;
+  min-height: 96px;
+  padding: var(--s-3) var(--s-4);
+  border: 1px solid var(--hairline);
+  background: var(--ground);
+  color: var(--ink);
+}
+
+/* The wordmark in the room the shop's header gives it on a computer, and on a phone 360 pixels wide. */
+.wordmarks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-3);
+}
+
+.wordmark {
+  display: grid;
+  gap: var(--s-1);
+  min-width: 0;
+  margin: 0;
+}
+
+.wordmark .ground {
+  --wordmark-room: min(480px, 100vw - 96px);
+  justify-content: center;
+}
+
+.wordmark .phone {
+  --wordmark-height: 21px;
+  --wordmark-room: 106px;
+  --wordmark-loose: 1.5;
+  --wordmark-lines: 1;
+  --wordmark-line: block;
+}
+
+.dark {
+  border-color: transparent;
+  background: var(--inverse);
+  color: var(--inverse-text);
+}
+
+.icons {
+  flex-wrap: wrap;
+  gap: var(--s-3) var(--s-5);
+}
+
+/* A browser tab. */
+.tab {
+  display: inline-flex;
+  gap: var(--s-2);
+  align-items: center;
+  max-width: 100%;
+  padding: var(--s-2) var(--s-3);
+  border: 1px solid var(--hairline);
+  font-size: var(--fs-small);
+}
+
+.tabName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.input {
+  max-width: 100%;
+  min-height: var(--target-min);
+  font: inherit;
+}
+
+.standard {
+  display: grid;
+  gap: var(--s-1);
+  margin: 0;
+}
+
+.standardPicture {
+  width: 100%;
+  max-width: 320px;
+  height: auto;
+  border: 1px solid var(--hairline);
+}
+
+.caption {
+  color: var(--ink-muted);
+  font-size: var(--fs-small);
+}
+
+@media (min-width: 768px) {
+  .file {
+    grid-column: span 3;
+  }
+
+  .full {
+    grid-column: 1 / -1;
+  }
+}

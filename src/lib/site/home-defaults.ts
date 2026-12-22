@@ -8,7 +8,7 @@
 import { MAKING_BAND, servicesWith } from '@/content/campaign'
 import type { HomeDocument, HomeServicesBand } from './content'
 import { tokenFacts } from './facts'
-import { defaultHomeTitle, homeSections, JOURNAL_BAND_SIZE, NEW_IN_SHOWN } from './home'
+import { homeSections, JOURNAL_BAND_SIZE, NEW_IN_SHOWN } from './home'
 
 /** Services as first stored: a delivery and a returns row, each opening its help page, and the size assistance words. */
 interface EarlierServices {
@@ -46,7 +46,6 @@ export function servicesAsRows(value: unknown): unknown {
 export function homeWithDefaults(value: HomeDocument): HomeDocument {
   return {
     ...value,
-    title: value.title ?? defaultHomeTitle(),
     label: value.label ?? tokenFacts.season,
     newIn: { shown: value.newIn?.shown ?? true, picks: value.newIn?.picks ?? [], count: value.newIn?.count ?? NEW_IN_SHOWN },
     sections: homeSections(value.sections),

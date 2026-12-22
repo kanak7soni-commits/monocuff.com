@@ -7,8 +7,9 @@ import type { ContentPage, ContentSection, JournalStory } from '@/content/types'
 import { toContentPage, toJournalStory } from '@/lib/site/content'
 import { announcementWithout, menusWithout } from '@/lib/site/catalogue'
 import { CATEGORIES_TAG, documentDefinition, documentTag, MEDIA_TAG, PAGES_TAG, pageTag, SETTINGS_TAG, SIDES_TAG, STORIES_TAG, storyTag, type DocumentKey, type DocumentValue } from '@/lib/site/documents'
-import { factValues, resolveFacts, settingsWithFacts, type FactValues } from '@/lib/site/facts'
-import type { SiteSettings } from '@/lib/site/settings'
+import { factValues, settingsWithFacts, wordsOnShop, type FactValues } from '@/lib/site/facts'
+import { announcementChangesAt, announcementLife, announcementStage } from '@/lib/site/announcement'
+import type { AnnouncementSettings, SiteSettings } from '@/lib/site/settings'
 import { isStorySideOpen, linkIsOpen, scopeOf, type ShopScope } from '@/lib/sides'
 import { istParts } from '@/lib/dates'
 import { shopRules, type ShopRules } from '@/lib/shop-rules'
@@ -26,7 +27,8 @@ import { readPublishedPages, readPublishedStories, readStoredDocument, readStore
  * tagged, so pages that use it stay in the static shell, and every change made in the office
  * expires the right tags at once (src/server/admin/site). Values are what is published, checked
  * against their schemas (a bad value falls back to the starting content, ./stored.ts), with their
- * facts ({{returnDays}}) filled in from the live settings.
+ * facts ({{returnDays}}) filled in from the live settings, and WhatsApp left out while it is not
+ * offered (src/lib/site/facts.ts wordsOnShop).
  *
  * Tags (src/lib/site/documents.ts):
  *   SETTINGS_TAG 'site:settings'      every settings group, and so every fact; also on every read that fills in facts
@@ -55,6 +57,22 @@ export async function getSettings(): Promise<SiteSettings> {
 }
 
 /**
+ * The announcement to show now, or null: it is off, or today is outside its days. Kept no longer
+ * than its days allow, so the header of every page changes by itself when its first day begins and
+ * its last one ends.
+ */
+export async function getAnnouncement(): Promise<AnnouncementSettings | null> {
+  'use cache'
+  cacheTag(SETTINGS_TAG, CATEGORIES_TAG, 'catalog')
+  const { announcement } = await getSettings()
+  const now = new Date()
+  const changesAt = announcement.on ? announcementChangesAt(announcement, now) : null
+  if (changesAt) cacheLife(announcementLife(changesAt, now))
+  else cacheLife(LIFE)
+  return announcement.on && announcementStage(announcement, now) === 'now' ? announcement : null
+}
+
+/**
  * The rules the shop's sums and promises follow (delivery, the payment limits, the seller's GST
  * state), from the live settings: pass them to src/lib/delivery and pricing.
  */
@@ -77,7 +95,7 @@ export async function getDocument<K extends DocumentKey>(key: K): Promise<Docume
   cacheTag(documentTag(key), SETTINGS_TAG)
   const value = await readStoredDocument(key)
   if (!documentDefinition(key).facts) return value
-  return resolveFacts(value, await getFacts())
+  return wordsOnShop(value, await readStoredSettings())
 }
 
 /** The size charts (Catalogue, Size guide): the size guide page and drawer. */
@@ -96,12 +114,13 @@ async function publishedPages(): Promise<ContentPage[]> {
   'use cache'
   cacheLife(LIFE)
   cacheTag(PAGES_TAG, SETTINGS_TAG, SIDES_TAG, CATEGORIES_TAG)
-  const [pages, facts, settings, sides] = await Promise.all([readPublishedPages(), getFacts(), getSettings(), getSidesChanges()])
+  const [pages, settings, sides] = await Promise.all([readPublishedPages(), readStoredSettings(), getSidesChanges()])
+  const facts = factValues(settings)
   const scope = scopeOf(settings.sides)
   const off = await offShop(scope)
   const sidesChanged = sides.changedAt ? isoDayInIndia(sides.changedAt) : null
   return pages.map((row) => {
-    const page = pageFor(toContentPage(row, resolveFacts(row.document, facts)), scope.state)
+    const page = pageFor(toContentPage(row, wordsOnShop(row.document, settings, facts)), scope.state)
     return withSidesDate(pageOnShop(page, off), sidesChanged)
   })
 }
@@ -187,11 +206,12 @@ export async function listStories({ everySide = false }: { everySide?: boolean }
   'use cache'
   cacheLife(LIFE)
   cacheTag(STORIES_TAG, SETTINGS_TAG, SIDES_TAG, CATEGORIES_TAG)
-  const [stories, facts, settings] = await Promise.all([readPublishedStories(), getFacts(), getSettings()])
+  const [stories, settings] = await Promise.all([readPublishedStories(), readStoredSettings()])
+  const facts = factValues(settings)
   const scope = scopeOf(settings.sides)
   const off = await offShop(scope)
   // The reading time is worked out from what shows (storyFor), as the office's editor shows it.
-  const all = stories.map((row) => storyOnShop(storyFor(toJournalStory(row.slug, resolveFacts(row.document, facts), 0), scope.state), off))
+  const all = stories.map((row) => storyOnShop(storyFor(toJournalStory(row.slug, wordsOnShop(row.document, settings, facts), 0), scope.state), off))
   return everySide ? all : all.filter((story) => isStorySideOpen(story.side, scope))
 }
 

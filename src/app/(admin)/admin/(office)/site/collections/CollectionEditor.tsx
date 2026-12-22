@@ -124,8 +124,8 @@ export function CollectionEditor(props: CollectionEditorProps) {
   const where = 'Shown beside the heading on tablets and computers, not on phones.'
   const introHint =
     collection.kind === 'category' && collection.description
-      ? `${where} Leave empty to use the category description: “${collection.description}”`
-      : `${where} Leave empty for no introduction.`
+      ? `${where} Leave blank to use the category description: “${collection.description}”`
+      : `${where} Leave blank for no introduction.`
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     const submitter = (event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null

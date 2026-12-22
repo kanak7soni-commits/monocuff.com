@@ -180,8 +180,8 @@
   min-width: 70px;
   height: var(--target-min);
   padding: 0 12px;
-  background: var(--ink);
-  color: var(--surface);
+  background: var(--button);
+  color: var(--button-text);
   font-size: var(--fs-ui);
   line-height: 1;
   text-decoration: none;
@@ -190,8 +190,8 @@
 }
 
 .bagButton:hover {
-  background: var(--inverse);
-  color: var(--surface);
+  background: var(--button-hover);
+  color: var(--button-text);
   text-decoration: underline;
   text-decoration-thickness: 1px;
   text-underline-offset: 3px;

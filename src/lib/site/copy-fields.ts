@@ -7,7 +7,7 @@
 import type { Block, OneSideWording } from '@/content/types'
 import type { CollectionsDocument, HomeDocument, HomeMakingBand, HomeSection, HomeServicesBand, JournalIndexDocument, PageDocument, StoryDocument } from './content'
 import type { CopyField } from './copy-checks'
-import type { AnnouncementSettings, MenusSettings } from './settings'
+import type { AnnouncementSettings, MenusSettings, StoreSettings } from './settings'
 
 type Photo = { src: string; width?: number; height?: number; alt: string }
 type Figure = Photo & { title?: string; caption?: string; titleOneSide?: OneSideWording; captionOneSide?: OneSideWording }
@@ -154,8 +154,6 @@ function categoryPictureFields(feature: HomeDocument['categoryFeature']): CopyFi
 export function homeFields(home: HomeDocument): CopyField[] {
   const oneSideLinks = (['women', 'men'] as const).flatMap((side) => (home.secondaryOneSide?.[side] ? linkFields(home.secondaryOneSide[side]!, `secondaryOneSide.${side}`) : []))
   return [
-    ...(home.title ? [{ path: 'title', text: home.title, kind: 'text' as const }] : []),
-    { path: 'description', text: home.description, kind: 'meta' },
     ...photoFields(home.hero, 'hero'),
     // One description, the first photograph's, serves both.
     { path: 'phoneHero.src', text: home.phoneHero.src, kind: 'photo', photo: { width: home.phoneHero.width, height: home.phoneHero.height } },
@@ -256,7 +254,19 @@ export function collectionsFields(collections: CollectionsDocument): CopyField[]
   ]
 }
 
+/** The store's words for search engines: the home page's title and description. */
+export function storeFields(store: StoreSettings): CopyField[] {
+  return [
+    { path: 'description', text: store.description, kind: 'meta' },
+    { path: 'titleLine', text: store.titleLine, kind: 'text' },
+    ...oneSideFields(store.oneSide.description, 'oneSide.description', { kind: 'meta' }),
+    ...oneSideFields(store.oneSide.titleLine, 'oneSide.titleLine', { kind: 'text' }),
+  ]
+}
+
+/** The announcement's words; none while it is off, when nothing about them is checked. */
 export function announcementFields(announcement: AnnouncementSettings): CopyField[] {
+  if (!announcement.on) return []
   return [
     { path: 'text', text: announcement.text, kind: 'text' },
     { path: 'shortText', text: announcement.shortText, kind: 'text' },
@@ -269,6 +279,12 @@ export function menusFields(menus: MenusSettings): CopyField[] {
   return [
     ...list(menus.nav.women, 'nav.women'),
     ...list(menus.nav.men, 'nav.men'),
+    ...menus.nav.men.flatMap(({ panel }, i): CopyField[] => {
+      const path = `nav.men.${i}.panel`
+      if (panel?.kind === 'product') return [{ path: `${path}.slug`, text: panel.slug, kind: 'product' }]
+      if (panel?.kind !== 'photo') return []
+      return [...photoFields(panel.photo, `${path}.photo`), { path: `${path}.text`, text: panel.text, kind: 'text' }, ...linkFields(panel.link, `${path}.link`)]
+    }),
     ...list(menus.menuLinks, 'menuLinks'),
     ...menus.popularSearches.map((search, i): CopyField => ({ path: `popularSearches.${i}.label`, text: search.label, kind: 'text' })),
     { path: 'footer.newsletter.title', text: menus.footer.newsletter.title, kind: 'text' },

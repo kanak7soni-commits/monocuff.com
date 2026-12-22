@@ -95,12 +95,12 @@ export function HomeSideSwitch({ className }: { className?: string }) {
   return <SideSwitch variant="full" className={className} />
 }
 
-/** The wordmark, linking to the home page of the side being browsed. `brand` is the store's name and wordmark now (Settings, Store details). */
+/** The wordmark, linking to the home page of the side being browsed. `brand` is the store's name, wordmark and logo now (Settings, Store details). */
 export function SideHomeLink({ brand, className, children }: { brand: Brand; className?: string; children?: ReactNode }) {
   const side = useSide()
   return (
     <Link href={`/${side}`} aria-label={`${brand.name}, home`} className={className}>
-      {children ?? <Wordmark wordmark={brand.wordmark} />}
+      {children ?? <Wordmark brand={brand} />}
     </Link>
   )
 }

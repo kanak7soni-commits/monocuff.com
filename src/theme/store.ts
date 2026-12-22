@@ -12,6 +12,8 @@ export interface NavItem {
   href: string
   /** Highlights the item in the sale colour (only the Sale item). */
   emphasis?: 'sale'
+  /** On computers or phones only; left out, on both. */
+  show?: 'computers' | 'phones'
 }
 
 /** The store's name, as customers read it; the labels below that carry it follow it. */
@@ -24,14 +26,17 @@ export const store = {
   name: NAME,
   /** The name as the header and footer write it; src/theme/logo.ts draws this word (src/ui/Wordmark). */
   wordmark: 'stitchford',
-  /** For search engines and link previews when a page has no description of its own (at most 160 characters). */
-  description:
-    'Shop men’s shirts in Oxford cotton, linen, poplin and denim. Free delivery on orders of ₹999 or more and free 15-day returns. Cash on delivery available.',
   /**
-   * The browser tab's title on pages without one of their own is the name, then these words:
-   * "Stitchford: men’s clothing".
+   * The home page's description for search engines and link previews, and that of a page without its
+   * own (at most 160 characters, its facts filled in).
    */
-  titleLine: 'men’s clothing',
+  description:
+    'Shop men’s shirts in Oxford cotton, linen, poplin, denim and chambray, made in India in sizes S to 3XL. Free returns within {{returnDays}} days, with doorstep pickup.',
+  /**
+   * The browser tab's title on the home page, and on pages without one of their own, is the name,
+   * then these words: "Stitchford: men’s shirts".
+   */
+  titleLine: 'men’s shirts',
   /**
    * The description and the title's words while the shop sells only women's or only men's clothing
    * (spec SIDES.md §12.4); a side left out keeps the words above. Stitchford sells men's clothing
@@ -136,7 +141,8 @@ export const store = {
       { label: 'Denim shirts', href: '/men/denim-shirts' },
       { label: 'T-shirts', href: '/men/t-shirts' },
       { label: 'Fabrics', href: '/fabrics' },
-      { label: 'Journal', href: '/journal' },
+      // The phone menu lists the journal among its smaller links instead (menuLinks).
+      { label: 'Journal', href: '/journal', show: 'computers' },
       { label: 'Sale', href: '/men/sale', emphasis: 'sale' },
     ] satisfies NavItem[],
   },

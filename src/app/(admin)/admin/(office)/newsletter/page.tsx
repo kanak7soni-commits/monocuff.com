@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import Link from 'next/link'
 import { Suspense } from 'react'
 import { removeSubscriberAction } from '@/app/actions/admin/newsletter'
 import { countLabel } from '@/lib/admin-format'
@@ -6,6 +7,7 @@ import { subscriberSource, type SubscriberRow } from '@/lib/admin-newsletter'
 import { dateParam, hrefWith, oneOf, pageParam, param, type SearchParamsRecord } from '@/lib/admin-query'
 import { SUBSCRIBER_PAGE_SIZE, listSubscribers, subscriberCounts } from '@/server/admin/newsletter'
 import { requireStaff } from '@/server/admin/session'
+import { getSettings } from '@/server/site'
 import { ConfirmDialog } from '@/ui/admin/ConfirmDialog'
 import { DataTable } from '@/ui/admin/DataTable'
 import { FilterDate, FilterSearch, FilterSelect, FiltersBar } from '@/ui/admin/FiltersBar'
@@ -48,7 +50,7 @@ async function SubscribersList({ searchParams }: { searchParams: Promise<SearchP
   const to = dateParam(params, 'to')
   const state = oneOf(params, 'state', ['left', 'all'] as const)
   const page = pageParam(params)
-  const [{ rows, total }, counts] = await Promise.all([listSubscribers({ q, from, to, state, page }), subscriberCounts()])
+  const [{ rows, total }, counts, settings] = await Promise.all([listSubscribers({ q, from, to, state, page }), subscriberCounts(), getSettings()])
   const now = new Date()
   const filters = { q, from, to, state }
   const active = [q, from, to, state].filter(Boolean).length
@@ -57,6 +59,11 @@ async function SubscribersList({ searchParams }: { searchParams: Promise<SearchP
 
   return (
     <>
+      {settings.menus.footer.newsletter.on ? null : (
+        <p className={newsletterStyles.off}>
+          The newsletter sign-up is turned off, so the shop does not take new subscribers. Turn it on in <Link href="/admin/site/menus">Menus and footer</Link>.
+        </p>
+      )}
       <div className={newsletterStyles.summary}>
         <p className={newsletterStyles.counts}>
           <span>

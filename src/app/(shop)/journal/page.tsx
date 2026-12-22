@@ -6,7 +6,7 @@ import { JournalIndexView } from './JournalIndexView'
 
 export async function generateMetadata(): Promise<Metadata> {
   const [index, settings] = await Promise.all([getDocument('journal.index'), getSettings()])
-  return pageMetadata({ title: index.title, description: index.description, path: '/journal', siteName: settings.store.name })
+  return pageMetadata({ title: index.title, description: index.description, path: '/journal', store: settings.store })
 }
 
 /**

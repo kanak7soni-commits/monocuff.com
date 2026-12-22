@@ -14,7 +14,7 @@ import {
 import type { Totals } from '@/lib/pricing'
 import { encodeQr, qrSvgPath } from '@/lib/qr'
 import { shopRules, type ShopRules } from '@/lib/shop-rules'
-import { whatsappHref } from '@/lib/site/settings'
+import { derivedSettings } from '@/lib/site/settings'
 import { getPaymentForViewer, paymentProvider } from './orders'
 import { getSettings } from './site'
 
@@ -48,8 +48,8 @@ export interface PaymentPageView {
   payee: string
   /** The store's payment limits now (Settings, Policies), for choosing another payment method. */
   rules: Pick<ShopRules, 'upiMaxPerTransaction' | 'codMaxOrder' | 'codFee'>
-  /** Customer care on WhatsApp ("Need help? Chat with us on WhatsApp"). */
-  whatsappHref: string
+  /** "Need help?": customer care on WhatsApp (null while it is not offered) and by telephone. */
+  help: { whatsappHref: string | null; phone: string; phoneHref: string }
   /** "5 to 7 working days": how long a bank takes to reverse a deduction for a failed payment. */
   refundWindow: string
   order: {
@@ -81,6 +81,7 @@ export async function getPaymentPage(paymentId: string, now = new Date()): Promi
   const settings = await getSettings()
   const payee = { upiId: settings.contact.upiPayee, name: settings.contact.legalName }
   const rules = shopRules(settings)
+  const { whatsappHref, phoneHref } = derivedSettings(settings)
 
   const expired = payment.status === 'pending' && payment.expiresAt !== null && payment.expiresAt < now
   const orderTimeUp = order.status === 'pending_payment' && order.paymentDueBy !== null && order.paymentDueBy < now
@@ -115,7 +116,7 @@ export async function getPaymentPage(paymentId: string, now = new Date()): Promi
       codMaxOrder: rules.codMaxOrder,
       codFee: rules.codFee,
     },
-    whatsappHref: whatsappHref(settings.contact.clientServices.phone),
+    help: { whatsappHref, phone: settings.contact.clientServices.phone, phoneHref },
     refundWindow: settings.policies.promises.refundWindow,
     order: {
       number: order.number,

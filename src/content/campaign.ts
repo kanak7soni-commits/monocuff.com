@@ -4,8 +4,8 @@
  * (design/brand/mock-desktop.png, mock-phone.png) and DESIGN.md §7: the photograph beside the headline,
  * with the label above it, a short paragraph and two links; New in beside them; the photograph beside
  * Shop by category; the featured fabric; the quality band's three reasons to choose the store; the
- * services band (delivery, returns and size assistance, worded by the facts so they read right at ₹0);
- * and the words search engines show. The words follow design/brand/voice.md, which holds the approved
+ * services band (delivery, returns and size assistance, worded by the facts so they read right at ₹0).
+ * The words follow design/brand/voice.md, which holds the approved
  * lines. Prices, counts and sizes come from the catalogue when the page is built. Stitchford has no
  * gifting season, no atelier and no fittings, alterations or repairs (STITCHFORD.md §8): no band offers
  * them.
@@ -36,10 +36,6 @@ export interface CampaignLink {
 }
 
 export interface Campaign {
-  /** The browser tab's and search results' title, before " | Stitchford": "Men’s shirts". */
-  title: string
-  /** The side's home page in search results and link previews (at most 160 characters). */
-  description: string
   /** The photograph beside the headline from 768 px (4 : 5). */
   hero: CampaignImage
   /** The phone's photograph (about 1 : 1.08), when a different frame suits a narrow screen; the first one's description serves both. */
@@ -71,11 +67,11 @@ export interface Campaign {
 export { photoCredit } from '@/lib/images'
 
 /**
- * Each side's campaign, with each fact's value from `f` (src/lib/site/facts.ts). The shop sells
+ * Each side's campaign. The shop sells
  * men's clothing only (STITCHFORD.md §3): the women's campaign is a dormant copy of the men's, kept so a
  * stored document still parses, with no women's photograph or words.
  */
-export function campaignsWith(f: FactValues): Record<Side, Campaign> {
+export const campaigns: Record<Side, Campaign> = (() => {
   // On phones the frame is a little taller than it is wide (home.module.css), so the crop starts at the
   // photograph's top edge and shows the shirt from its collar to its hem.
   const photograph = {
@@ -83,8 +79,6 @@ export function campaignsWith(f: FactValues): Record<Side, Campaign> {
     alt: 'A bearded man in a dark green shirt with white buttons and pale blue jeans, sitting on a black chair with one arm resting on its back, against a pale grey wall',
   }
   const shirts: Campaign = {
-    title: 'Men’s shirts',
-    description: `Shop men’s shirts in Oxford cotton, linen, poplin, denim and chambray, made in India in sizes S to 3XL. Free returns within ${f.returnDays} days, with doorstep pickup.`,
     hero: { ...photograph, position: '50% 50%' },
     phoneHero: { src: photograph.src, position: '50% 0%' },
     heroTitle: 'A dark green shirt, worn untucked with jeans.',
@@ -99,9 +93,7 @@ export function campaignsWith(f: FactValues): Record<Side, Campaign> {
     fabric: 'oxford-cotton',
   }
   return { women: shirts, men: shirts }
-}
-
-export const campaigns: Record<Side, Campaign> = campaignsWith(startingFacts)
+})()
 
 /**
  * The quality band (DESIGN.md §7's making band, `making` in the stored document): three reasons to

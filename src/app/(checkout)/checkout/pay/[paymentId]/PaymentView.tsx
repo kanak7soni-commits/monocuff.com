@@ -187,7 +187,8 @@ export function PaymentView({ view, testMode, netbankingBanks }: PaymentViewProp
   const amount = <Price amount={view.amount} className={styles.amount} />
   const help = (
     <p className={styles.help}>
-      Need help? <a href={view.whatsappHref}>Chat with us on WhatsApp</a>
+      Need help?{' '}
+      {view.help.whatsappHref ? <a href={view.help.whatsappHref}>Chat with us on WhatsApp</a> : <a href={view.help.phoneHref}>Call {view.help.phone}</a>}
     </p>
   )
   const errorNotice = retryError ? (

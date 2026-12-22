@@ -1,8 +1,8 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
-import { pageMetadata } from '@/lib/metadata'
-import { defaultHomeTitle, homeKey } from '@/lib/site/home'
-import { getDocument, getSettings } from '@/server/site'
+import { homeMetadata } from '@/lib/metadata'
+import { storeWording } from '@/lib/site/settings'
+import { getSettings } from '@/server/site'
 import { homeContent } from '@/server/site/home'
 import { getShopScope } from '@/server/site/sides'
 import type { Side } from '@/theme/store'
@@ -40,14 +40,9 @@ export async function generateMetadata({ params }: { params: Promise<{ side: str
   const [{ side: value }, scope] = await Promise.all([params, getShopScope()])
   const side = asSide(value)
   if (!side || !scope.open.includes(side)) return {}
-  const [home, settings] = await Promise.all([getDocument(homeKey(side)), getSettings()])
-  // The brand's share image, as at / (src/app/(shop)/page.tsx says why).
-  return pageMetadata({
-    title: home.title ?? defaultHomeTitle(),
-    description: home.description,
-    path: '/',
-    siteName: settings.store.name,
-  })
+  const settings = await getSettings()
+  // The store's words and the brand's share image, as at / (src/app/(shop)/page.tsx says why).
+  return homeMetadata({ store: settings.store, ...storeWording(settings) })
 }
 
 export default async function SideHome({ params }: { params: Promise<{ side: string }> }) {

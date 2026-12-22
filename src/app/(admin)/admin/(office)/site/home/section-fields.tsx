@@ -263,7 +263,7 @@ export function ServicesFields({ services, tools }: { services: HomeServicesBand
               facts={facts}
               errors={{ href: errors[`services.rows.${index}.href`] }}
               addressOnly
-              addressHint="The page the whole row opens, such as /help/returns. Leave empty for no link."
+              addressHint="The page the whole row opens, such as /help/returns. Leave blank for no link."
             />
           </>
         )}
@@ -273,7 +273,7 @@ export function ServicesFields({ services, tools }: { services: HomeServicesBand
         <>
           <HomeWordField word="assistance" label="Size assistance heading" tools={tools} />
           <WordsField id={`${id}sentence`} name="services.assistance.text" label="Size assistance text" value={assistance.text} onChange={(text) => setAssistance({ text })} error={errors['services.assistance.text']} multiline rows={3} max={240} optional />
-          <WordsField id={`${id}whatsapp`} name="services.assistance.whatsappLink" label="WhatsApp link text" hint="Opens a chat with the number in Settings, Contact and legal. Leave empty for no link." value={assistance.whatsappLink} onChange={(whatsappLink) => setAssistance({ whatsappLink })} error={errors['services.assistance.whatsappLink']} max={48} optional />
+          <WordsField id={`${id}whatsapp`} name="services.assistance.whatsappLink" label="WhatsApp link text" hint="Opens a chat with the number in Settings, Contact and legal. Leave blank for no link." value={assistance.whatsappLink} onChange={(whatsappLink) => setAssistance({ whatsappLink })} error={errors['services.assistance.whatsappLink']} max={48} optional />
         </>
       ) : null}
     </>

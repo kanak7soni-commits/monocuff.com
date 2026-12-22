@@ -251,6 +251,10 @@
 
   .wordmark {
     --wordmark-height: 27px;
+    --wordmark-room: calc((100vw - 760px) / 2);
+    --wordmark-loose: 1.5;
+    --wordmark-lines: 1;
+    --wordmark-line: block;
     display: inline-flex;
     align-items: center;
     justify-self: start;

@@ -10,7 +10,7 @@
  * in from the starting settings, is exactly today's content.
  */
 
-import { campaignsWith, MAKING_BAND, servicesWith } from '@/content/campaign'
+import { campaigns, MAKING_BAND, servicesWith } from '@/content/campaign'
 import { collectionWordsWith } from '@/content/collections'
 import { contentPagesWith } from '@/content'
 import { buildJournalStories, journalIndexWith } from '@/content/journal'
@@ -63,7 +63,7 @@ export function startingDocument<K extends DocumentKey>(key: K): DocumentValue<K
     switch (key) {
       case 'home.women':
       case 'home.men':
-        return { ...campaignsWith(tokenFacts)[key === 'home.women' ? 'women' : 'men'], making: MAKING_BAND, services: servicesWith(tokenFacts), journal: [] }
+        return { ...campaigns[key === 'home.women' ? 'women' : 'men'], making: MAKING_BAND, services: servicesWith(tokenFacts), journal: [] }
       case 'collections':
         return collectionWordsWith(tokenFacts)
       case 'journal.index':
@@ -128,6 +128,6 @@ export function appearanceFromTokens(css: string): AppearanceSettings {
     const match = new RegExp(`--c-${name}:\\s*(#[0-9a-fA-F]{6})\\s*;`).exec(css)
     if (match) colours[name] = match[1]!.toLowerCase()
   }
-  const tracking = /--tracking-wordmark:\s*([\d.]+)em\s*;/.exec(css)
+  const tracking = /--tracking-wordmark:\s*([\d.]+)\s*;/.exec(css)
   return { ...startingSettings.appearance, colours, wordmarkTracking: tracking ? Number(tracking[1]) : null }
 }

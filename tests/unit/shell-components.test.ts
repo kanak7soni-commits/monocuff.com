@@ -29,6 +29,7 @@ const { sideFromPath, isSideHome } = await import('@/ui/SideSwitch/side')
 const { SideSwitch } = await import('@/ui/SideSwitch')
 const { MegaMenu, isCurrentPath } = await import('@/ui/MegaMenu')
 const { MobileMenu } = await import('@/ui/MobileMenu')
+const { SocialLinks } = await import('@/ui/SocialLinks')
 const { OrderSummary, lineDetail, itemCountLabel } = await import('@/ui/OrderSummary')
 const { BagLine, inSentence } = await import('@/ui/BagLine')
 const { BagButton } = await import('@/ui/BagDrawer')
@@ -102,8 +103,8 @@ describe('MegaMenu', () => {
     const html = renderToStaticMarkup(h(MegaMenu, props))
     expect(html).toContain('aria-label="Women’s shop"')
     expect(html).toMatch(/aria-current="page" href="\/women\/oxford-shirts"/)
-    expect(html).toMatch(/aria-expanded="false" aria-controls="mega-women-oxford-shirts" aria-label="Oxford shirts menu"/)
-    expect(html).toMatch(/id="mega-women-oxford-shirts"[^>]*hidden/)
+    expect(html).toMatch(/aria-expanded="false" aria-controls="mega-women-1" aria-label="Oxford shirts menu"/)
+    expect(html).toMatch(/id="mega-women-1"[^>]*hidden/)
     expect(html).toContain('5<span class="visually-hidden"> items</span>')
   })
 
@@ -113,6 +114,39 @@ describe('MegaMenu', () => {
     expect(html).toContain('Shop by category')
     expect(html).toContain('Shop by fabric')
     expect(html).not.toMatch(/Services|fitting|alteration|repair/i)
+  })
+})
+
+describe('MegaMenu with the owner’s choices', () => {
+  const photo = { src: '/images/a.jpg', width: 1200, height: 800, alt: 'A man in a linen shirt' }
+  const html = () => {
+    pathname = '/'
+    return renderToStaticMarkup(
+      h(MegaMenu, {
+        sides: {
+          women: { categories: [], items: [] },
+          men: {
+            categories: [{ label: 'Oxford shirts', href: '/men/oxford-shirts' }],
+            items: [
+              { label: 'Oxford shirts', href: '/men/oxford-shirts', panel: { photo: { image: photo, text: 'New linen for summer', link: { label: 'Shop linen', href: '/men/linen-shirts' } } } },
+              { label: 'Oxford', href: '/men/oxford-shirts', panel: { feature: null } },
+              { label: 'Contact', href: '/help/contact' },
+            ],
+          },
+        },
+        fabrics: [],
+      }),
+    )
+  }
+
+  it('shows a photograph with its text and link in a panel, and no count when the shop shows none', () => {
+    expect(html()).toContain('alt="A man in a linen shirt"')
+    expect(html()).toMatch(/New linen for summer[\s\S]*href="\/men\/linen-shirts"[^>]*>Shop linen/)
+    expect(html()).not.toContain('> items</span>')
+  })
+
+  it('opens two links to one address each with its own panel, and none for a link without one', () => {
+    expect(html().match(/aria-controls="mega-men-\d"/g)).toEqual(['aria-controls="mega-men-1"', 'aria-controls="mega-men-2"'])
   })
 })
 
@@ -129,13 +163,32 @@ describe('MobileMenu', () => {
   // With no side in the path the menu lists Men, the side the shop sells (STITCHFORD.md §3).
   it('lists the side in the path, else Men, with counts, and marks the current section as the desktop row does', () => {
     pathname = '/fabrics/oxford-cotton'
-    const html = renderToStaticMarkup(h(MobileMenu, { sections, links: [], bag: null, account: null, brand: { name: 'Stitchford', wordmark: 'Stitchford' }, regionLine: 'We deliver across India. Prices are in ₹ and include GST.' }))
+    const html = renderToStaticMarkup(h(MobileMenu, { sections, links: [], social: [], bag: null, account: null, brand: { name: 'Stitchford', wordmark: 'Stitchford', logo: null, logoDark: null }, regionLine: 'We deliver across India. Prices are in ₹ and include GST.' }))
     expect(html).toContain('aria-haspopup="dialog"')
     expect(html).toContain('aria-label="Men’s shop"')
     expect(html).toMatch(/aria-current="page" href="\/fabrics"/)
     expect(html).not.toMatch(/aria-current="page" href="\/men\/oxford-shirts"/)
     expect(html).toContain('5 items')
     expect(html).not.toContain('Tailoring')
+  })
+})
+
+describe('SocialLinks', () => {
+  it('names each page beside its icon, in order, and shows nothing without any', () => {
+    expect(renderToStaticMarkup(h(SocialLinks, { links: [] }))).toBe('')
+    const html = renderToStaticMarkup(
+      h(SocialLinks, {
+        links: [
+          { service: 'youtube', name: '', href: 'https://www.youtube.com/@stitchford' },
+          { service: 'other', name: 'Threads', href: 'https://www.threads.net/@stitchford' },
+        ],
+      }),
+    )
+    expect(html).toContain('<ul aria-label="Social media"')
+    expect([...html.matchAll(/<a href="([^"]+)"[^>]*><svg[^>]*aria-hidden="true"[\s\S]*?<\/svg>([^<]+)<\/a>/g)].map((m) => [m[1], m[2]])).toEqual([
+      ['https://www.youtube.com/@stitchford', 'YouTube'],
+      ['https://www.threads.net/@stitchford', 'Threads'],
+    ])
   })
 })
 

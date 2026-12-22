@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import { Suspense } from 'react'
+import { brandOf } from '@/lib/site/settings'
 import { historyRows } from '@/lib/site/versions'
 import { can } from '@/server/admin/permissions'
 import { requireStaff } from '@/server/admin/session'
@@ -45,7 +46,7 @@ async function Editor() {
       value={document.value}
       version={document.info.version}
       book={book}
-      wordmark={settings.store.wordmark}
+      brand={brandOf(settings)}
       history={historyRows(history, document.info.version)}
       readOnly={canEdit ? null : 'You can view these settings. Only owners can change them.'}
     />

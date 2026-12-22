@@ -49,7 +49,7 @@ export async function generateMetadata(): Promise<Metadata> {
     description: 'Your order number, delivery details and payment summary.',
     path: '/order',
     noIndex: true,
-    siteName: settings.store.name,
+    store: settings.store,
   })
 }
 
@@ -121,7 +121,9 @@ async function Confirmation({ order }: { order: OrderView }) {
   const lines = rows.map((row, index) => (hidden.has(order.lines[index]!.productSlug) ? { ...row, href: undefined } : row))
   const itemCount = order.lines.reduce((n, l) => n + l.quantity, 0)
   const names = order.lines.length <= 3 ? itemNames(order.lines.map((l) => l.name)) : `Your ${itemCount} items`
-  const updatesBy = order.whatsappUpdates ? 'on WhatsApp' : 'by SMS'
+  // Updates follow the customer's choice while WhatsApp is offered; otherwise they go by SMS (src/server/messages.ts).
+  const onWhatsapp = order.whatsappUpdates && whatsappHref !== null
+  const updatesBy = onWhatsapp ? 'on WhatsApp' : 'by SMS'
 
   const [recommendations, scope] = await Promise.all([
     youMayAlsoLike(order),
@@ -251,7 +253,7 @@ async function Confirmation({ order }: { order: OrderView }) {
                 <span className={styles.stepText}>
                   <span className={styles.stepTitle}>Track your order</span>
                   <span className={styles.stepBody}>
-                    We will send your tracking number {order.whatsappUpdates ? 'on WhatsApp and by email' : 'by SMS and email'} as soon as{' '}
+                    We will send your tracking number {onWhatsapp ? 'on WhatsApp and by email' : 'by SMS and email'} as soon as{' '}
                     {settings.delivery.carrier} collects your parcel.
                   </span>
                 </span>
@@ -303,7 +305,7 @@ async function Confirmation({ order }: { order: OrderView }) {
             )}
           </div>
 
-          {order.whatsappUpdates || order.status === 'delivered' || order.status === 'cancelled' ? null : (
+          {whatsappHref === null || order.whatsappUpdates || order.status === 'delivered' || order.status === 'cancelled' ? null : (
             <WhatsappUpdates orderNumber={order.number} mobile={mobile} />
           )}
 
@@ -323,7 +325,14 @@ async function Confirmation({ order }: { order: OrderView }) {
           )}
 
           <p className={styles.small}>
-            Questions about your order? <a href={whatsappHref}>Chat with us on WhatsApp</a>, or call{' '}
+            Questions about your order?{' '}
+            {whatsappHref ? (
+              <>
+                <a href={whatsappHref}>Chat with us on WhatsApp</a>, or call
+              </>
+            ) : (
+              'Call'
+            )}{' '}
             <a href={phoneHref}>{cs.phone}</a>, {cs.hours}.
           </p>
         </div>

@@ -6,7 +6,7 @@ import { formatINR, type Paise } from '@/lib/money'
 
 import { pinCheckDelivery } from '@/lib/product-display'
 import { startingSettings } from '@/lib/site/starting-settings'
-import { whatsappHref } from '@/lib/site/settings'
+import { derivedSettings } from '@/lib/site/settings'
 import type { GarmentMeasurement } from '@/lib/size-chart'
 import type { SizeSystem } from '@/lib/sizes'
 import { Button } from '@/ui/Button'
@@ -20,7 +20,7 @@ import styles from './commerce.module.css'
 
 /** The styleguide shows the starting content's promises (the shop reads the live settings). */
 const DELIVERY = pinCheckDelivery(startingSettings)
-const HELP = { whatsappHref: whatsappHref(startingSettings.contact.clientServices.phone) }
+const HELP = { ...derivedSettings(startingSettings), phone: startingSettings.contact.clientServices.phone }
 
 export interface DemoProduct {
   id: number

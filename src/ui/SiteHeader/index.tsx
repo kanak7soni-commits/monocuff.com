@@ -5,13 +5,16 @@ import { getBagCount } from '@/server/cart'
 import { getCategories, getFabrics, listProducts, type ProductCardData } from '@/server/catalog'
 import { getSignedInUser } from '@/server/session'
 import { searchesThatFind } from '@/server/listing'
-import { getSettings } from '@/server/site'
+import { getAnnouncement, getSettings } from '@/server/site'
 import { getShopScope } from '@/server/site/sides'
 import { getWishlist } from '@/server/wishlist'
-import { brandOf, derivedSettings, type SiteSettings } from '@/lib/site/settings'
+import { editorialImage } from '@/lib/images'
+import { linksOn } from '@/lib/site/menus'
+import { brandOf, derivedSettings, type MenuPanel, type SiteNavItem, type SiteSettings } from '@/lib/site/settings'
 import type { ShopScope } from '@/lib/sides'
 import type { Side } from '@/theme/store'
 import { AccountButton } from '@/ui/AccountButton'
+import { AnnouncementBar } from '@/ui/AnnouncementBar'
 import { BagButton } from '@/ui/BagDrawer'
 import { Icon } from '@/ui/Icon'
 import { MegaMenu, type MegaMenuFeature, type MegaMenuItem, type MegaMenuLink } from '@/ui/MegaMenu'
@@ -22,7 +25,6 @@ import { Wordmark } from '@/ui/Wordmark'
 import { HomeSideSwitch, SideHomeLink, SideSwitch } from '@/ui/SideSwitch'
 import { WishlistSync } from '@/ui/WishlistButton'
 import { CurrentPageLink } from './CurrentPageLink'
-import { AnnouncementBar } from './Announcement'
 import { MenuSignInLink } from './MenuSignInLink'
 import styles from './SiteHeader.module.css'
 
@@ -43,6 +45,11 @@ function toFeature(card: ProductCardData | undefined): MegaMenuFeature | null {
   }
 }
 
+/** The panel a link opens: as the owner set it; otherwise the automatic one for a category and none for any other link. */
+function panelOf(item: SiteNavItem, isCategory: boolean): MenuPanel {
+  return item.panel ?? { kind: isCategory ? 'auto' : 'none' }
+}
+
 /**
  * Everything the header shows that comes from the catalogue and the menus (Site, Menus and footer):
  * navigation with category counts, fabrics, a featured piece for each category's panel, and the
@@ -53,7 +60,9 @@ async function headerData(menus: SiteSettings['menus'], scope: ShopScope) {
   // The catalogue in the shop's scope: the live one, or the proposed one in the office's preview of
   // a side turned off or on (spec/SIDES.md §20.8). Only the sides open are read and sent: a side that
   // is off has no menu, categories or search rows (§4.3, §4.6).
-  const [fabrics, newIn, popular, ...sideData] = await Promise.all([
+  const chosenSlugs = menus.nav.men.flatMap((item) => (item.panel?.kind === 'product' ? [item.panel.slug] : []))
+  const [chosen, fabrics, newIn, popular, ...sideData] = await Promise.all([
+    chosenSlugs.length ? listProducts({ slugs: chosenSlugs }, scope) : Promise.resolve([]),
     getFabrics(scope),
     listProducts({ isNew: true, limit: 3 }, scope),
     // Popular searches that find nothing in the shop as it is are not offered (§4.6). While both sides
@@ -72,36 +81,45 @@ async function headerData(menus: SiteSettings['menus'], scope: ShopScope) {
   const sides = {} as Partial<Record<Side, { items: MegaMenuItem[]; categories: MegaMenuLink[] }>>
   const sections = {} as Partial<Record<Side, MobileMenuEntry[]>>
   const searchCategories: SearchCategory[] = []
+  /** The number of items beside a category, while the owner shows them. */
+  const shownCount = (count: number | undefined) => (menus.itemCounts ? count : undefined)
 
   for (const { side, categories, fallback, features } of sideData) {
     const counts = new Map(categories.map((c) => [`/${side}/${c.slug}`, c.count]))
     const featureFor = new Map(categories.map((c, index) => [`/${side}/${c.slug}`, toFeature(features[index] ?? fallback)]))
 
+    // The product or photograph beside the panel's lists. A chosen product that is not on sale gives its place to the automatic one.
+    const panelFor = (item: SiteNavItem): MegaMenuItem['panel'] => {
+      const panel = panelOf(item, counts.has(item.href))
+      if (panel.kind === 'none') return undefined
+      if (panel.kind === 'photo') return { photo: { image: { ...panel.photo, ...editorialImage(panel.photo) }, text: panel.text, link: panel.link.href ? panel.link : null } }
+      const own = panel.kind === 'product' ? toFeature(chosen.find((card) => card.slug === panel.slug)) : null
+      return { feature: own ?? featureFor.get(item.href) ?? toFeature(fallback) }
+    }
+
     sides[side] = {
-      categories: categories.map((c) => ({ label: c.name, href: `/${side}/${c.slug}`, count: c.count })),
-      items: menus.nav[side].map((item) => ({
+      categories: categories.map((c) => ({ label: c.name, href: `/${side}/${c.slug}`, count: shownCount(c.count) })),
+      items: linksOn('computers', menus.nav[side]).map((item) => ({
         label: item.label,
         href: item.href,
         sale: item.emphasis === 'sale',
-        panel: counts.has(item.href) ? { feature: featureFor.get(item.href) ?? null } : undefined,
+        panel: panelFor(item),
       })),
     }
 
-    sections[side] = menus.nav[side]
-      .filter((item) => item.href !== '/journal')
-      .map((item) => ({
-        label: item.label,
-        href: item.href,
-        sale: item.emphasis === 'sale',
-        count: counts.get(item.href),
-      }))
+    sections[side] = linksOn('phones', menus.nav[side]).map((item) => ({
+      label: item.label,
+      href: item.href,
+      sale: item.emphasis === 'sale',
+      count: shownCount(counts.get(item.href)),
+    }))
 
     // "Men’s linen shirts" while both sides are open; "Linen shirts" with one, where the side's
     // name only told the sides apart (§3).
     const owner = side === 'men' ? 'Men’s' : 'Women’s'
     for (const c of categories) {
       if (c.count > 0) {
-        searchCategories.push({ label: scope.only ? c.name : `${owner} ${c.name.toLowerCase()}`, href: `/${side}/${c.slug}`, count: c.count })
+        searchCategories.push({ label: scope.only ? c.name : `${owner} ${c.name.toLowerCase()}`, href: `/${side}/${c.slug}`, count: shownCount(c.count) })
       }
     }
   }
@@ -130,7 +148,7 @@ async function headerData(menus: SiteSettings['menus'], scope: ShopScope) {
  * state are request-time and stream in behind placeholders of exactly the same size.
  */
 export async function SiteHeader({ scope: given }: { scope?: ShopScope } = {}) {
-  const [settings, live] = await Promise.all([getSettings(), getShopScope()])
+  const [settings, announcement, live] = await Promise.all([getSettings(), getAnnouncement(), getShopScope()])
   const scope = given ?? live
   const data = await headerData(settings.menus, scope)
   // While the shop sells one side (spec/SIDES.md §4.2): no Women / Men switch, Search takes its place
@@ -139,14 +157,14 @@ export async function SiteHeader({ scope: given }: { scope?: ShopScope } = {}) {
   const only = scope.only
   const shown: Side = only ?? 'men'
   const brand = brandOf(settings)
-  const { whatsappHref } = derivedSettings(settings)
+  const { whatsappHref, phoneHref } = derivedSettings(settings)
   const trackHref = trackOrderHref(settings.menus)
-  const menuLinks: MobileMenuEntry[] = settings.menus.menuLinks.map(({ label, href }) => ({ label, href }))
+  const menuLinks: MobileMenuEntry[] = linksOn('phones', settings.menus.menuLinks).map(({ label, href }) => ({ label, href }))
 
   return (
     <header className={styles.header}>
       <Selvedge />
-      <AnnouncementBar announcement={settings.announcement} />
+      <AnnouncementBar announcement={announcement} />
 
       <div className={styles.bar}>
         <div className={styles.start}>
@@ -164,6 +182,7 @@ export async function SiteHeader({ scope: given }: { scope?: ShopScope } = {}) {
               <MobileMenu
                 sections={data.sections}
                 links={menuLinks}
+                social={settings.menus.social}
                 brand={brand}
                 regionLine={settings.menus.footer.regionLine}
                 bag={
@@ -183,13 +202,13 @@ export async function SiteHeader({ scope: given }: { scope?: ShopScope } = {}) {
 
         {only ? (
           <Link href="/" aria-label={`${brand.name}, home`} className={styles.wordmark}>
-            <Wordmark wordmark={brand.wordmark} />
+            <Wordmark brand={brand} />
           </Link>
         ) : (
           <Suspense
             fallback={
               <Link href="/" aria-label={`${brand.name}, home`} className={styles.wordmark}>
-                <Wordmark wordmark={brand.wordmark} />
+                <Wordmark brand={brand} />
               </Link>
             }
           >
@@ -238,7 +257,7 @@ export async function SiteHeader({ scope: given }: { scope?: ShopScope } = {}) {
           categories={data.search.categories}
           fabrics={data.search.fabrics}
           newIn={data.search.newIn}
-          words={{ brand, popularSearches: data.popularSearches, hours: settings.contact.clientServices.hours, whatsappHref }}
+          words={{ brand, popularSearches: data.popularSearches, hours: settings.contact.clientServices.hours, phone: settings.contact.clientServices.phone, phoneHref, whatsappHref }}
         />
       </Suspense>
     </header>
@@ -352,8 +371,8 @@ function NavPlaceholder({ items }: { items: MegaMenuItem[] }) {
   return (
     <nav aria-label="Shop" className={styles.navPlaceholder}>
       <ul>
-        {items.map((item) => (
-          <li key={item.href}>
+        {items.map((item, index) => (
+          <li key={index}>
             <Link href={item.href} className={item.sale ? styles.sale : undefined}>
               {item.label}
             </Link>

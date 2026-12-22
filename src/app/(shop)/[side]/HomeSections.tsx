@@ -222,7 +222,7 @@ export function ServicesSection({ services, assistance: assistanceTitle, setting
                 </span>
               ) : null}
             </span>
-            {assistance.whatsappLink ? (
+            {assistance.whatsappLink && whatsappHref ? (
               <a href={whatsappHref} className={styles.textLink}>
                 {assistance.whatsappLink}
               </a>

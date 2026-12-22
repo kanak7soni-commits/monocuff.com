@@ -17,7 +17,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   const { number, line } = await params
   const { store } = await getSettings()
   return pageMetadata({
-    siteName: store.name,
+    store,
     title: 'Write a review',
     description: 'Review an item from your order: its fabric, its fit and its finish.',
     path: isOrderNumber(number) && /^\d{1,10}$/.test(line) ? `/account/orders/${number}/review/${line}` : '/account',

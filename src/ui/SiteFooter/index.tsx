@@ -3,10 +3,12 @@ import { cacheLife } from 'next/cache'
 import type { ReactNode } from 'react'
 import { isSitePath } from '@/content/text'
 import { linkKind } from '@/lib/site/fields'
-import { derivedSettings } from '@/lib/site/settings'
+import { linksOn } from '@/lib/site/menus'
+import { brandOf, derivedSettings } from '@/lib/site/settings'
 import { keepUnits } from '@/lib/typeset'
 import { getSettings } from '@/server/site'
 import { Selvedge } from '@/ui/Selvedge'
+import { SocialLinks } from '@/ui/SocialLinks'
 import { Wordmark } from '@/ui/Wordmark'
 import { NewsletterForm } from './NewsletterForm'
 import styles from './SiteFooter.module.css'
@@ -36,16 +38,13 @@ function FooterLink({ href, className, children }: { href: string; className?: s
   )
 }
 
-function slug(text: string) {
-  return text.toLowerCase().replace(/[^a-z0-9]+/g, '-')
-}
-
 /**
  * The full shop footer from the boards, on madras green deep with the inverse edge: the newsletter
- * sign-up, the three link columns (accordions on phones), customer care by phone, WhatsApp and
- * email (Stitchford has no atelier to visit: STITCHFORD.md §8), the region and accepted payments, and the legal line with the company, GSTIN
- * and Grievance Officer required by the Consumer Protection (E-Commerce) Rules. Every word and link
- * is the store's live settings (Site, Menus and footer; Settings, Contact and legal, Policies),
+ * sign-up (while it is offered), up to four link columns (accordions on phones), customer care by phone, WhatsApp
+ * (while it is offered) and email (Stitchford has no atelier to visit: STITCHFORD.md §8), the
+ * store's pages on social media, the region and accepted payments, and the legal line with the
+ * company, GSTIN, CIN and Grievance Officer required by the Consumer Protection (E-Commerce) Rules.
+ * Every word and link is the store's live settings (Site, Menus and footer; Settings, Contact and legal, Policies),
  * cached in the static shell.
  */
 export async function SiteFooter() {
@@ -54,17 +53,20 @@ export async function SiteFooter() {
   const { clientServices, grievanceOfficer } = contact
   const { footer } = settings.menus
   const { phoneHref, whatsappHref } = derivedSettings(settings)
+  const columnsOn = (screen: 'computers' | 'phones') => footer.columns.map((column) => ({ ...column, links: linksOn(screen, column.links) })).filter((column) => column.links.length > 0)
+  const columns = columnsOn('computers')
+  const accordions = columnsOn('phones')
 
   return (
     <footer className={`inverse ${styles.footer}`}>
       <Selvedge inverse />
       <div className={styles.inner}>
-        <div className={styles.top}>
-          <NewsletterForm title={footer.newsletter.title} text={footer.newsletter.text} />
+        <div className={styles.top} data-columns={columns.length}>
+          {footer.newsletter.on ? <NewsletterForm title={footer.newsletter.title} text={footer.newsletter.text} /> : null}
           <div className={styles.columns}>
-            {footer.columns.map((column, c) => (
-              <nav key={`${c}-${column.title}`} aria-labelledby={`footer-${slug(column.title)}`} className={styles.column}>
-                <h2 id={`footer-${slug(column.title)}`} className={styles.columnTitle}>
+            {columns.map((column, c) => (
+              <nav key={c} aria-labelledby={`footer-column-${c + 1}`} className={styles.column}>
+                <h2 id={`footer-column-${c + 1}`} className={styles.columnTitle}>
                   {column.title}
                 </h2>
                 <ul>
@@ -86,13 +88,19 @@ export async function SiteFooter() {
           <a href={phoneHref} className={styles.quickLink}>
             Call us
           </a>
-          <a href={whatsappHref} className={styles.quickLink}>
-            Chat with us on WhatsApp
-          </a>
+          {whatsappHref ? (
+            <a href={whatsappHref} className={styles.quickLink}>
+              Chat with us on WhatsApp
+            </a>
+          ) : (
+            <a href={`mailto:${clientServices.email}`} className={styles.quickLink}>
+              Email us
+            </a>
+          )}
         </div>
         <nav aria-label="Footer" className={styles.accordions}>
-          {footer.columns.map((column, c) => (
-            <details key={`${c}-${column.title}`} className={styles.accordion}>
+          {accordions.map((column, c) => (
+            <details key={c} className={styles.accordion}>
               <summary className={styles.summary}>
                 {column.title}
                 <span className={styles.marker} aria-hidden="true" />
@@ -118,13 +126,15 @@ export async function SiteFooter() {
             </a>
             <span className={styles.contactNote}>{keepUnits(clientServices.hours)}</span>
           </div>
-          <div className={styles.contactBlock}>
-            <span className={styles.contactLabel}>WhatsApp</span>
-            <a href={whatsappHref} className={styles.contactLink}>
-              Chat with us
-            </a>
-            <span className={styles.contactNote}>We reply {settings.policies.promises.whatsappReply}</span>
-          </div>
+          {whatsappHref ? (
+            <div className={styles.contactBlock}>
+              <span className={styles.contactLabel}>WhatsApp</span>
+              <a href={whatsappHref} className={styles.contactLink}>
+                Chat with us
+              </a>
+              <span className={styles.contactNote}>We reply {settings.policies.promises.whatsappReply}</span>
+            </div>
+          ) : null}
           <div className={styles.contactBlock}>
             <span className={styles.contactLabel}>Email</span>
             <a href={`mailto:${clientServices.email}`} className={styles.contactLink}>
@@ -134,26 +144,29 @@ export async function SiteFooter() {
           </div>
         </div>
 
+        <SocialLinks links={settings.menus.social} />
+
         <div className={styles.phoneInfo}>
           <p>
             Customer care: {clientServices.phone}, {keepUnits(clientServices.hours)}.
           </p>
-          <p>{footer.regionLine}</p>
-          <p>{footer.acceptedPaymentsSentence}</p>
+          {footer.regionLine ? <p>{footer.regionLine}</p> : null}
+          {footer.acceptedPaymentsSentence ? <p>{footer.acceptedPaymentsSentence}</p> : null}
         </div>
 
         <div className={styles.bottom}>
           <p className={styles.mark}>
-            <Wordmark wordmark={settings.store.wordmark} name={settings.store.name} className={styles.wordmark} />
+            <Wordmark brand={brandOf(settings)} ground="dark" named className={styles.wordmark} />
             <span>
               © {year} {contact.legalName}
             </span>
           </p>
-          <p>{footer.regionLine}</p>
+          {footer.regionLine ? <p>{footer.regionLine}</p> : null}
+          {/* Read as the sentence; without one, the marks themselves are read. */}
           <p className={styles.payments}>
-            <span className="visually-hidden">{footer.acceptedPaymentsSentence}</span>
+            {footer.acceptedPaymentsSentence ? <span className="visually-hidden">{footer.acceptedPaymentsSentence}</span> : null}
             {footer.acceptedPayments.map((method, index) => (
-              <span key={`${index}-${method}`} className={styles.payment} aria-hidden="true">
+              <span key={`${index}-${method}`} className={styles.payment} aria-hidden={footer.acceptedPaymentsSentence ? true : undefined}>
                 {method}
               </span>
             ))}
@@ -162,11 +175,11 @@ export async function SiteFooter() {
 
         <div className={styles.legal}>
           <span className={styles.legalWordmark}>
-            <Wordmark wordmark={settings.store.wordmark} />
+            <Wordmark brand={brandOf(settings)} ground="dark" />
           </span>
           <p>
             <span className={styles.phoneOnly}>© {year} </span>
-            {contact.legalName}, {contact.registeredOffice}. GSTIN {contact.gstin}.{' '}
+            {contact.legalName}, {contact.registeredOffice}. GSTIN {contact.gstin}.{contact.cin ? ` CIN ${contact.cin}.` : null}{' '}
             <span className={styles.grievance}>
               Grievance Officer: {grievanceOfficer.name}, <a href={`mailto:${grievanceOfficer.email}`}>{grievanceOfficer.email}</a>,{' '}
               <span className={styles.nowrap}>{grievanceOfficer.phone}</span>.

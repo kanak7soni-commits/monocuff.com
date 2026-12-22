@@ -47,7 +47,6 @@ async function Editor() {
       products={data.products}
       stories={data.stories}
       season={settings.store.season}
-      storeName={settings.store.name}
       fabrics={data.fabrics}
       categories={data.categories}
       history={historyRows(data.history, data.document.info.version)}

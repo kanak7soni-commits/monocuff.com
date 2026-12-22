@@ -185,7 +185,7 @@ test.describe('a new product', () => {
     await form.getByRole('textbox', { name: 'Composition' }).fill('100% cotton')
     await form.getByRole('textbox', { name: 'Style code' }).fill(`FM-49${suffix === 'phone' ? 2 : 1}`)
 
-    // A shirt starts with the cotton shirt's HSN code; left empty, it is explained beside its field,
+    // A shirt starts with the cotton shirt's HSN code; left blank, it is explained beside its field,
     // and focus goes there.
     const hsn = form.getByRole('textbox', { name: 'HSN code' })
     await expect(hsn).toHaveValue('62052000')

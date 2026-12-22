@@ -8,6 +8,10 @@
   border-bottom: 1px solid var(--hairline);
 }
 
+.off {
+  margin-bottom: var(--s-5);
+}
+
 .counts {
   display: flex;
   flex-wrap: wrap;

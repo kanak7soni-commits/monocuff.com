@@ -18,7 +18,7 @@ export async function generateMetadata(): Promise<Metadata> {
     description: 'Complete the payment for your order.',
     path: '/checkout/pay',
     noIndex: true,
-    siteName: settings.store.name,
+    store: settings.store,
   })
 }
 

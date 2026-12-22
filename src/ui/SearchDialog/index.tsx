@@ -26,7 +26,8 @@ export interface SearchCategory {
   /** "Men’s linen shirts" */
   label: string
   href: string
-  count: number
+  /** The number of items, while the owner shows it (Site, Menus and footer). */
+  count?: number
 }
 
 export interface SearchFabric {
@@ -46,14 +47,18 @@ export interface SearchDialogProps {
   words: SearchWords
 }
 
-/** What the dialog says that the office changes: the wordmark, the popular searches and customer care's hours and WhatsApp. */
+/** What the dialog says that the office changes: the wordmark, the popular searches and how to reach customer care. */
 export interface SearchWords {
   brand: Brand
   /** Product searches offered before typing and when nothing matches (Site, Menus and footer). */
   popularSearches: readonly { label: string; query: string }[]
   /** "Monday to Saturday, 10 am to 7 pm IST" */
   hours: string
-  whatsappHref: string
+  /** "+91 22 4000 1234" */
+  phone: string
+  phoneHref: string
+  /** Null while WhatsApp is not offered: then the dialog offers a call. */
+  whatsappHref: string | null
 }
 
 const Words = createContext<SearchWords | null>(null)
@@ -251,7 +256,7 @@ export function SearchDialog({ categories, fabrics, newIn, words }: SearchDialog
         <Selvedge />
         <div className={styles.bar}>
           <Link href={only ? '/' : `/${side}`} aria-label={`${words.brand.name}, home`} className={styles.wordmark}>
-            <Wordmark wordmark={words.brand.wordmark} />
+            <Wordmark brand={words.brand} />
           </Link>
           <form role="search" action="/search" className={styles.form} onSubmit={submit}>
             <Icon name="search" size={20} strokeWidth={1.4} className={styles.formIcon} />
@@ -547,16 +552,16 @@ function PopularSearches({ onPick }: { onPick: (q: string) => void }) {
   )
 }
 
-/** "Need help finding an item?": customer care's hours and a chat on WhatsApp. */
+/** "Need help finding an item?": customer care's hours and a chat on WhatsApp, or a call. */
 function AskUs({ ruled = false }: { ruled?: boolean }) {
-  const { hours, whatsappHref } = useWords()
+  const { hours, whatsappHref, phone, phoneHref } = useWords()
   return (
     <div className={ruled ? `${styles.ask} ${styles.ruled}` : styles.ask}>
       <p className={styles.askText}>
         Need help finding an item? Our customer care team is available {hours}.
       </p>
-      <a href={whatsappHref} className={styles.askLink}>
-        Chat with us on WhatsApp
+      <a href={whatsappHref ?? phoneHref} className={styles.askLink}>
+        {whatsappHref ? 'Chat with us on WhatsApp' : `Call ${phone}`}
       </a>
     </div>
   )
@@ -570,10 +575,12 @@ function CategoryList({ items, className }: { items: SearchCategory[]; className
         <li key={category.href}>
           <Link href={category.href} className={styles.row}>
             <span>{category.label}</span>
-            <span className={`num ${styles.rowMeta}`}>
-              {category.count}
-              <span className="visually-hidden"> {category.count === 1 ? 'item' : 'items'}</span>
-            </span>
+            {category.count === undefined ? null : (
+              <span className={`num ${styles.rowMeta}`}>
+                {category.count}
+                <span className="visually-hidden"> {category.count === 1 ? 'item' : 'items'}</span>
+              </span>
+            )}
           </Link>
         </li>
       ))}

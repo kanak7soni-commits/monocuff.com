@@ -3,7 +3,7 @@
 import { useId, useMemo, useState, type FormEvent } from 'react'
 import { discardDocumentDraftAction, restoreDocumentAction, saveDocumentAction } from '@/app/actions/admin/site/documents'
 import type { HomeDocument, HomeSection } from '@/lib/site/content'
-import { checkCopy, META_MAX } from '@/lib/site/copy-checks'
+import { checkCopy } from '@/lib/site/copy-checks'
 import { homeFields } from '@/lib/site/copy-fields'
 import { withFacts, type FactOption, type FactValues } from '@/lib/site/facts'
 import { homeKey, homeSections, journalBand, NEW_IN_COUNTS, NEW_IN_SHOWN, SECTION_NAMES, type BuiltInSection } from '@/lib/site/home'
@@ -25,14 +25,12 @@ import { Button } from '@/ui/Button'
 import { Switch } from '@/ui/Switch'
 import { toast } from '@/ui/Toast'
 import { useShiftingErrors } from '../pages/editor-parts'
-import { ChalkChoice, HeadlinePreview, markEdited, OneSideDisclosure, Part, SearchPreview } from './parts'
+import { ChalkChoice, EditorLink, HeadlinePreview, markEdited, OneSideDisclosure, Part } from './parts'
 import { CategoriesFields, Choices, CountField, FabricFields, HomeWordField, itemErrors, ItemsFields, JournalFields, MakingFields, ServicesFields, WordsFields, type SectionTools } from './section-fields'
 import { SectionsList } from './SectionsList'
 import styles from './editor.module.css'
 
 const LABELS: Record<string, string> = {
-  title: 'Title',
-  description: 'Description for search engines',
   'hero.src': 'Photograph on tablets and computers',
   'hero.alt': 'Description of the photograph',
   'phoneHero.src': 'Photograph on phones',
@@ -159,7 +157,6 @@ export interface HomeEditorProps {
   categories: readonly CategoryChoice[]
   /** The season, which the label above the headline names to start with. */
   season: string
-  storeName: string
   history: readonly HistoryRow[]
   readOnly: string | null
   canUpload: boolean
@@ -199,7 +196,6 @@ export function HomeEditor(props: HomeEditorProps) {
   }
   const remember = (list: readonly PickedProduct[]) => setKnown((current) => ({ ...current, ...Object.fromEntries(list.map((p) => [p.slug, p])) }))
   const sideName = side === 'men' ? 'men’s' : 'women’s'
-  const descriptionLength = withFacts(value.description, values).length
   // Opened through homeWithDefaults, so every section is in the list; a version restored may be older.
   const sections = homeSections(value.sections)
   const newIn = value.newIn ?? { shown: true }
@@ -347,7 +343,7 @@ export function HomeEditor(props: HomeEditorProps) {
               />
               <ProductPicker
                 legend="Shop the look"
-                hint="Up to four products worn in the photograph, in order. The model’s height and size come from the first published product. Leave empty if the photograph shows no products."
+                hint="Up to four products worn in the photograph, in order. The model’s height and size come from the first published product. Leave blank if the photograph shows no products."
                 value={value.look.map((slug) => productFor(known, slug))}
                 onChange={(list, order) => {
                   reorder('look', order)
@@ -382,7 +378,7 @@ export function HomeEditor(props: HomeEditorProps) {
                   id={`${uid}intro-one`}
                   name={`introOneSide.${side}`}
                   label={`Paragraph while the shop sells ${sideName} clothing only`}
-                  hint="Shown instead of the paragraph above. Leave empty to use the main paragraph."
+                  hint="Shown instead of the paragraph above. Leave blank to use the main paragraph."
                   value={value.introOneSide?.[side] ?? ''}
                   onChange={(text) => set({ introOneSide: { ...value.introOneSide, [side]: text } })}
                   error={errors[`introOneSide.${side}`]}
@@ -402,7 +398,7 @@ export function HomeEditor(props: HomeEditorProps) {
                   paths={paths}
                   facts={facts}
                   errors={linkErrors(`secondaryOneSide.${side}`)}
-                  labelHint="Leave both fields empty to use the second link above."
+                  labelHint="Leave both fields blank to use the second link above."
                 />
               </OneSideDisclosure>
             </Part>
@@ -473,13 +469,10 @@ export function HomeEditor(props: HomeEditorProps) {
               />
             </Part>
 
-            <Part id={`${uid}search`} title="Search engine listing" hint="Shown in search results, shared links and the browser tab, not on the page.">
-              <WordsField id={`${uid}title`} name="title" label="Title" hint={`Followed by | ${props.storeName}.`} value={value.title ?? ''} onChange={(title) => set({ title })} error={errors.title} max={60} />
-              <WordsField id={`${uid}description`} name="description" label="Description for search engines" hint="One or two sentences." value={value.description} onChange={(description) => set({ description })} error={errors.description} multiline rows={3} />
-              <p className={descriptionLength > META_MAX ? styles.countOver : styles.count} aria-live="polite">
-                <span className="num">{descriptionLength}</span> of <span className="num">{META_MAX}</span> characters, including details inserted from Settings{descriptionLength > META_MAX ? `: ${descriptionLength - META_MAX} too many.` : '.'}
+            <Part id={`${uid}search`} title="Search engine listing">
+              <p className={styles.note}>
+                The home page’s title and description in search results and shared links are set in <EditorLink href="/admin/settings/store">Settings, Store details</EditorLink>.
               </p>
-              <SearchPreview title={`${withFacts(value.title ?? '', values)} | ${props.storeName}`} address="/" description={withFacts(value.description, values)} />
             </Part>
           </fieldset>
         </ToolsContext.Provider>

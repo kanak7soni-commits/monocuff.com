@@ -210,17 +210,6 @@ export function JournalPicks({ side, value, count, onChange, stories, errors, di
   )
 }
 
-/** How the page may look in a search result: its title with the store's name, its address and description. */
-export function SearchPreview({ title, address, description }: { title: string; address: string; description: string }) {
-  return (
-    <div className={styles.search} aria-hidden="true">
-      <span className={styles.searchTitle}>{title}</span>
-      <span className={styles.searchAddress}>{address}</span>
-      <span>{description}</span>
-    </div>
-  )
-}
-
 /** A link to another editor, opened in this tab (the DraftBar warns first when something is not saved). */
 export function EditorLink({ href, children }: { href: string; children: ReactNode }) {
   return <Link href={href}>{children}</Link>

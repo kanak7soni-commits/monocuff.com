@@ -26,7 +26,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   const valid = isOrderNumber(number)
   const { store, policies } = await getSettings()
   return pageMetadata({
-    siteName: store.name,
+    store,
     title: valid ? `Return items from order ${number}` : 'Return items',
     description: `Choose the items you would like to return, a refund or an exchange, and a pickup date. Returns are free within ${policies.returnDays} days, with doorstep pickup.`,
     path: valid ? `/account/orders/${number}/return` : '/account',
@@ -59,8 +59,9 @@ async function ReturnContent({ params }: { params: Params }) {
   const { order } = info
   // The store's promises now (Settings, Policies); the return window is the one promised with the order.
   const { promises } = settings.policies
-  const { whatsappHref } = derivedSettings(settings)
-  const help = helpHref(whatsappHref, order.number)
+  const care = derivedSettings(settings)
+  const help = helpHref(care, order.number)
+  const helpLabel = care.whatsappHref ? 'Chat with us on WhatsApp' : `Call ${settings.contact.clientServices.phone}`
   if (order.status === 'pending_payment') redirect(`/order/${number}`)
 
   const crumbs = (
@@ -89,7 +90,7 @@ async function ReturnContent({ params }: { params: Params }) {
         <div className={styles.closedActions}>
           <Button href={`/account/orders/${order.number}`}>{order.status === 'cancelled' ? 'View order' : 'Track your order'}</Button>
           <a href={help} className={styles.textLink}>
-            Chat with us on WhatsApp
+            {helpLabel}
           </a>
         </div>
       </div>
@@ -113,7 +114,7 @@ async function ReturnContent({ params }: { params: Params }) {
         </div>
         <div className={styles.closedActions}>
           <a href={help} className={styles.textLink}>
-            Chat with us on WhatsApp
+            {helpLabel}
           </a>
         </div>
       </div>
@@ -154,6 +155,7 @@ async function ReturnContent({ params }: { params: Params }) {
         returnDays={info.returnDays}
         carrier={settings.delivery.carrier}
         helpHref={help}
+        helpLabel={helpLabel}
         fees={{ delivery: order.deliveryFee, cod: order.codFee }}
       />
     </div>

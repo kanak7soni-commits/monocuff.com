@@ -4,11 +4,13 @@ import Link from 'next/link'
 import { createContext, useContext, useRef, type FormEvent, type ReactNode } from 'react'
 import { restoreDocumentAction } from '@/app/actions/admin/site/documents'
 import { saveSettingsAction } from '@/app/actions/admin/site/settings'
+import { withFacts, type FactOption, type FactValues } from '@/lib/site/facts'
 import type { FlatForm, FormGroup } from '@/lib/site/settings-forms'
 import type { HistoryRow } from '@/lib/site/versions'
 import type { SiteResult } from '@/server/admin/site/engine'
 import { FormAlert, useAdminForm } from '@/ui/admin/AdminForm'
 import { ConflictNotice, DraftBar, useDocumentState, type DocumentState } from '@/ui/admin/DraftBar'
+import { FactsMenu, hintWithReading, onTheShop } from '@/ui/admin/FactsMenu'
 import { VersionHistory } from '@/ui/admin/VersionHistory'
 import { Field } from '@/ui/Field'
 import { Select } from '@/ui/Select'
@@ -33,10 +35,12 @@ export interface StatedIn {
 }
 
 interface FormContext {
+  formId: string
   doc: DocumentState<FlatForm>
   errors: Record<string, string>
   readOnly: boolean
   stated: Record<string, StatedIn>
+  facts: readonly FactOption[]
   set: (name: string, value: string) => void
 }
 
@@ -53,6 +57,28 @@ export function useFormValues(): FlatForm {
   return useSettingsForm().doc.value
 }
 
+const factReadings = (facts: readonly FactOption[]) => Object.fromEntries(facts.map((fact) => [fact.name, fact.value])) as FactValues
+
+/** Reads words with the facts in them as their values now, for a preview beside the fields. */
+export function useFactReader(): (text: string) => string {
+  const { facts } = useSettingsForm()
+  return (text) => withFacts(text, factReadings(facts))
+}
+
+/** One of the form's values, for a field drawn by a screen itself: what it holds, the problems by path, and a way to change it. */
+export function useSetting(name: string): { value: string; set: (value: string) => void; errors: Record<string, string> } {
+  const { formId, doc, errors, set } = useSettingsForm()
+  return {
+    value: doc.value[name] ?? '',
+    set: (value) => {
+      set(name, value)
+      // The form hears no event from a value kept in state: this tells it that there are changes to save.
+      document.getElementById(formId)?.dispatchEvent(new Event('site-edit'))
+    },
+    errors,
+  }
+}
+
 export interface SettingsFormProps {
   group: FormGroup
   /** The document key, for restoring versions ("settings.policies"). */
@@ -67,6 +93,8 @@ export interface SettingsFormProps {
   readOnly: string | null
   /** For each field, the stored words that state it ("Pages that use this value"). */
   stated?: Record<string, StatedIn>
+  /** Every fact with its value now, for the fields that may hold them. */
+  facts?: readonly FactOption[]
   /** Turns a restored version (the document) back into fields. */
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- each screen passes its own group's converter
   toForm: (value: any) => FlatForm
@@ -74,7 +102,7 @@ export interface SettingsFormProps {
 }
 
 /** The settings form: its fields (children), the problems, the bar with Save, and the versions. */
-export function SettingsForm({ group, documentKey, fields, version, state, history, readOnly, stated = {}, toForm, children }: SettingsFormProps) {
+export function SettingsForm({ group, documentKey, fields, version, state, history, readOnly, stated = {}, facts = [], toForm, children }: SettingsFormProps) {
   const formId = `settings-${group}`
   const doc = useDocumentState(fields, version)
   const formRef = useRef<HTMLFormElement>(null)
@@ -88,7 +116,7 @@ export function SettingsForm({ group, documentKey, fields, version, state, histo
   const set = (name: string, value: string) => doc.setValue((current) => ({ ...current, [name]: value }))
 
   return (
-    <Context.Provider value={{ doc, errors: form.errors, readOnly: Boolean(readOnly), stated, set }}>
+    <Context.Provider value={{ formId, doc, errors: form.errors, readOnly: Boolean(readOnly), stated, facts, set }}>
       <form id={formId} ref={formRef} onSubmit={(event: FormEvent<HTMLFormElement>) => form.onSubmit(event)} noValidate className={styles.form}>
         <input type="hidden" name="group" value={group} />
         <input type="hidden" name="version" value={doc.version} />
@@ -152,20 +180,22 @@ export interface SettingFieldProps {
   autoComplete?: string
   /** Wider than the usual short field. */
   wide?: boolean
+  /** Its words may hold facts: offers the facts menu, and shows the words with their values. */
+  facts?: boolean
   /** Something to show under it as it is typed (the GST state, the call link). */
   after?: ReactNode
 }
 
 /** One value as a field: its label, the problem beside it, its hint, and the pages that state it. */
-export function SettingField({ name, label, hint, kind = 'text', maxLength, unit, optional, autoComplete, wide, after }: SettingFieldProps) {
-  const { doc, errors, set, stated } = useSettingsForm()
+export function SettingField({ name, label, hint, kind = 'text', maxLength, unit, optional, autoComplete, wide, facts, after }: SettingFieldProps) {
+  const { doc, errors, set, stated, readOnly, facts: options } = useSettingsForm()
   const id = `setting-${name.replace(/\./g, '-')}`
   const value = doc.value[name] ?? ''
   const numeric = kind === 'number' || kind === 'rupees'
   const sizeClass = wide || kind === 'lines' ? styles.wide : numeric ? styles.short : styles.medium
   return (
     <div className={`${styles.field} ${sizeClass}`}>
-      <Field id={id} label={label} hint={hint} error={errors[name]} optional={optional}>
+      <Field id={id} label={label} hint={facts ? hintWithReading(hint, onTheShop(value, factReadings(options))) : hint} error={errors[name]} optional={optional}>
         {(control) =>
           kind === 'lines' ? (
             <Textarea {...control} name={name} value={value} rows={3} maxLength={maxLength} onChange={(event) => set(name, event.target.value)} />
@@ -192,6 +222,11 @@ export function SettingField({ name, label, hint, kind = 'text', maxLength, unit
           )
         }
       </Field>
+      {facts && !readOnly ? (
+        <div>
+          <FactsMenu facts={options} target={id} />
+        </div>
+      ) : null}
       {after}
       <StatedLine stated={stated[name]} />
     </div>

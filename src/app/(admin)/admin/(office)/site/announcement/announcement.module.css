@@ -51,6 +51,12 @@
   text-underline-offset: 3px;
 }
 
+.barShortLink {
+  text-decoration: underline;
+  text-decoration-color: var(--line);
+  text-underline-offset: 3px;
+}
+
 .off {
   margin-top: var(--s-2);
   color: var(--ink-muted);
@@ -87,6 +93,17 @@
 
 .group > button {
   justify-self: start;
+}
+
+.days {
+  display: grid;
+  gap: var(--s-4);
+}
+
+@media (min-width: 768px) {
+  .days {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .note {

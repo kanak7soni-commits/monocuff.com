@@ -65,14 +65,35 @@ const optional = (value: string) => (value.trim() ? value : undefined)
 
 /* ───────────────────────── Store details ───────────────────────── */
 
+/** A logo, the icon or the shared picture as its hidden field holds it: its value as JSON, or empty for none. */
+export function fileText(value: object | null): string {
+  return value ? JSON.stringify(value) : ''
+}
+
+/** The value back from its hidden field; what cannot be read is left for the schema to refuse. */
+export function fileFrom(value: string): unknown {
+  if (!value.trim()) return null
+  try {
+    return JSON.parse(value) as unknown
+  } catch {
+    return value
+  }
+}
+
 export function storeToForm(s: StoreSettings): FlatForm {
   return {
     name: s.name,
     wordmark: s.wordmark,
     description: s.description,
     titleLine: s.titleLine,
+    'verification.google': s.verification.google,
+    'verification.meta': s.verification.meta,
     season: s.season,
     officeName: s.officeName,
+    logo: fileText(s.logo),
+    logoDark: fileText(s.logoDark),
+    icon: fileText(s.icon),
+    sharePicture: fileText(s.sharePicture),
     'oneSide.description.women': s.oneSide.description?.women ?? '',
     'oneSide.description.men': s.oneSide.description?.men ?? '',
     'oneSide.titleLine.women': s.oneSide.titleLine?.women ?? '',
@@ -87,8 +108,13 @@ export function storeFromForm(form: Readonly<Record<string, unknown>>): unknown 
     wordmark: t('wordmark'),
     description: t('description'),
     titleLine: t('titleLine'),
+    verification: { google: t('verification.google'), meta: t('verification.meta') },
     season: t('season'),
     officeName: t('officeName'),
+    logo: fileFrom(t('logo')),
+    logoDark: fileFrom(t('logoDark')),
+    icon: fileFrom(t('icon')),
+    sharePicture: fileFrom(t('sharePicture')),
     oneSide: {
       description: { women: optional(t('oneSide.description.women')), men: optional(t('oneSide.description.men')) },
       titleLine: { women: optional(t('oneSide.titleLine.women')), men: optional(t('oneSide.titleLine.men')) },
@@ -103,10 +129,13 @@ export function contactToForm(c: ContactSettings): FlatForm {
     legalName: c.legalName,
     registeredOffice: c.registeredOffice,
     gstin: c.gstin,
+    cin: c.cin,
     upiPayee: c.upiPayee,
     'clientServices.phone': c.clientServices.phone,
     'clientServices.email': c.clientServices.email,
     'clientServices.hours': c.clientServices.hours,
+    'whatsapp.on': switchText(c.whatsapp.on),
+    'whatsapp.phone': c.whatsapp.phone,
     'grievanceOfficer.name': c.grievanceOfficer.name,
     'grievanceOfficer.email': c.grievanceOfficer.email,
     'grievanceOfficer.phone': c.grievanceOfficer.phone,
@@ -119,8 +148,10 @@ export function contactFromForm(form: Readonly<Record<string, unknown>>): unknow
     legalName: t('legalName'),
     registeredOffice: t('registeredOffice'),
     gstin: t('gstin').replace(/\s/g, ''),
+    cin: t('cin'),
     upiPayee: t('upiPayee'),
     clientServices: { phone: t('clientServices.phone'), email: t('clientServices.email'), hours: t('clientServices.hours') },
+    whatsapp: { on: switchFrom(t('whatsapp.on')), phone: t('whatsapp.phone') },
     grievanceOfficer: { name: t('grievanceOfficer.name'), email: t('grievanceOfficer.email'), phone: t('grievanceOfficer.phone') },
   }
 }

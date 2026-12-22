@@ -21,7 +21,7 @@
 
 import { startingFacts, type FactValues } from '@/lib/site/facts'
 import { store } from '@/theme/store'
-import { telHref } from './facts'
+import { telHref } from '@/lib/site/telephone'
 import type { ContentPage, IsoDate } from './types'
 
 /** When the pages last changed: on the 22nd every one took the shop's new name and addresses and its professional wording (design/brand/voice.md), and the terms the words on sale prices, discounts and customer reviews. */

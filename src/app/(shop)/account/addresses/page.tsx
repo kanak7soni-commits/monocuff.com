@@ -16,7 +16,7 @@ export async function generateMetadata(): Promise<Metadata> {
     description: 'Add and edit your delivery addresses, and choose your default address for checkout.',
     path: '/account/addresses',
     noIndex: true,
-    siteName: settings.store.name,
+    store: settings.store,
   })
 }
 

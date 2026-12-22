@@ -28,7 +28,7 @@ export async function generateMetadata(): Promise<Metadata> {
     description: 'View the items in your wishlist and the sizes available.',
     path: '/wishlist',
     noIndex: true,
-    siteName: settings.store.name,
+    store: settings.store,
   })
 }
 

@@ -13,7 +13,7 @@ export async function generateMetadata(): Promise<Metadata> {
     title: 'Track an order',
     description: 'Track your order with your order number and the mobile number used at checkout. You do not need to sign in.',
     path: '/track',
-    siteName: settings.store.name,
+    store: settings.store,
   })
 }
 
@@ -59,7 +59,13 @@ export default async function TrackPage() {
               you, {cs.hours}.
             </p>
             <p className={styles.noteText}>
-              <a href={whatsappHref}>Chat with us on WhatsApp</a> or call{' '}
+              {whatsappHref ? (
+                <>
+                  <a href={whatsappHref}>Chat with us on WhatsApp</a> or call
+                </>
+              ) : (
+                'Call'
+              )}{' '}
               <a href={phoneHref}>{cs.phone}</a>
             </p>
           </section>

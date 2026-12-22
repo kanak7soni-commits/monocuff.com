@@ -18,12 +18,13 @@ export interface AccountFrameProps {
 }
 
 /**
- * The account pages' frame (Account board): the heading and the WhatsApp line above a hairline,
+ * The account pages' frame (Account board): the heading and customer care's line above a hairline,
  * then the account navigation beside the page. From 1080 px the navigation is a column on the
  * left; below that it is a row of links under the heading.
  */
 export async function AccountFrame({ current, heading, children }: AccountFrameProps) {
-  const { whatsappHref } = derivedSettings(await getSettings())
+  const settings = await getSettings()
+  const { whatsappHref, phoneHref } = derivedSettings(settings)
   return (
     <>
       <div className={styles.header}>
@@ -31,7 +32,7 @@ export async function AccountFrame({ current, heading, children }: AccountFrameP
         <p className={styles.help}>
           Questions about an order?
           <br />
-          <a href={whatsappHref}>Chat with us on WhatsApp</a>
+          {whatsappHref ? <a href={whatsappHref}>Chat with us on WhatsApp</a> : <a href={phoneHref}>Call {settings.contact.clientServices.phone}</a>}
         </p>
       </div>
       <div className={styles.columns}>

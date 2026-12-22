@@ -13,17 +13,19 @@ const STATED = [
   'clientServices.phone',
   'clientServices.email',
   'clientServices.hours',
+  'whatsapp.phone',
   'legalName',
   'registeredOffice',
   'gstin',
+  'cin',
   'grievanceOfficer.name',
   'grievanceOfficer.email',
   'grievanceOfficer.phone',
 ]
 
 /**
- * /admin/settings/contact: customer care's telephone, email and hours, the company's
- * legal name, registered office and GSTIN (the GST state follows it, for new orders), the UPI ID
+ * /admin/settings/contact: customer care's telephone, email and hours, WhatsApp (offered or not, and its
+ * number), the company's legal name, registered office, CIN and GSTIN (the GST state follows it, for new orders), the UPI ID
  * payments go to, and the Grievance Officer. Owners change it; everyone in the office can see it.
  */
 export default function ContactPage() {

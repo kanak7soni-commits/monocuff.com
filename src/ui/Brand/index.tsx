@@ -4,7 +4,7 @@ import { createContext, useContext, useEffect, type ReactNode } from 'react'
 import type { Brand } from '@/lib/site/settings'
 
 /*
- * The store's name and wordmark, and customer care's telephone and WhatsApp links, for Client
+ * The store's name, wordmark and logo, and customer care's telephone, for Client
  * Components deep inside the page that state them ("New to Stitchford?", "Welcome to Stitchford.", the
  * error page's "contact customer care on +91 22 6900 0418"), from the live settings (Settings,
  * Store details and Contact and legal). The root layout reads them with getSettings() (cached, so
@@ -15,11 +15,10 @@ import type { Brand } from '@/lib/site/settings'
  * Components with a server parent close by take them as props instead (`brandOf(settings)`).
  */
 
-/** Customer care, as links: "+91 22 6900 0418", "tel:+912269000418", "https://wa.me/912269000418". */
+/** Customer care's telephone: "+91 22 6900 0418", "tel:+912269000418". */
 export interface ClientServicesLinks {
   phone: string
   phoneHref: string
-  whatsappHref: string
 }
 
 interface Known {
@@ -50,12 +49,12 @@ function useKnown(): Known {
   return known
 }
 
-/** The store's name and wordmark now. Render inside the root layout (or a BrandProvider). */
+/** The store's name, wordmark and logo now. Render inside the root layout (or a BrandProvider). */
 export function useBrand(): Brand {
   return useKnown().brand
 }
 
-/** Customer care's telephone and WhatsApp links now. */
+/** Customer care's telephone now. */
 export function useClientServices(): ClientServicesLinks {
   return useKnown().contact
 }

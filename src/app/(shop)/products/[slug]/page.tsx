@@ -21,7 +21,7 @@ import {
   withIllustrationNotes,
 } from '@/lib/product-page'
 import { modelNote } from '@/lib/size-chart'
-import { derivedSettings, type SiteSettings } from '@/lib/site/settings'
+import { brandOf, derivedSettings, type SiteSettings } from '@/lib/site/settings'
 import { slugParams } from '@/lib/static-params'
 import { breadcrumbJsonLd, productJsonLd } from '@/lib/structured-data'
 import { getAllProductSlugs, getProduct, getStock, type ProductCardData, type ProductData } from '@/server/catalog'
@@ -86,7 +86,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
     description: product.summary,
     path: `/products/${product.slug}`,
     image: main ? { src: main.src, width: main.width, height: main.height, alt: main.alt } : undefined,
-    siteName: settings.store.name,
+    store: settings.store,
   })
 }
 
@@ -102,8 +102,8 @@ export default async function ProductPage({ params }: { params: Params }) {
   // The store's promises and contact details now (Settings in the office), cached in the static shell;
   // the size charts as edited in Catalogue, Size guide (the drawer, the size finder and the size line follow them).
   const { policies } = settings
-  const { whatsappHref } = derivedSettings(settings)
-  const help: SizeHelp = { whatsappHref, charts }
+  const { whatsappHref, phoneHref } = derivedSettings(settings)
+  const help: SizeHelp = { whatsappHref, phone: settings.contact.clientServices.phone, phoneHref, charts }
   const delivery = pinCheckDelivery(settings)
 
   const rated = product.rating !== null && product.reviewCount > 0
@@ -229,12 +229,14 @@ export default async function ProductPage({ params }: { params: Params }) {
                   <span>Free returns within {policies.returnDays} days, with doorstep pickup.</span>
                 </p>
               </div>
-              <div className={`${styles.serviceRow} ${styles.serviceLine}`}>
-                <Icon name="whatsapp" size={20} className={styles.serviceIcon} />
-                <a href={whatsappHref} className={styles.serviceLink}>
-                  Chat with us on WhatsApp
-                </a>
-              </div>
+              {whatsappHref ? (
+                <div className={`${styles.serviceRow} ${styles.serviceLine}`}>
+                  <Icon name="whatsapp" size={20} className={styles.serviceIcon} />
+                  <a href={whatsappHref} className={styles.serviceLink}>
+                    Chat with us on WhatsApp
+                  </a>
+                </div>
+              ) : null}
             </section>
 
             <Accordion items={accordionItems(product, garment, settings)} className={styles.accordion} />
@@ -399,7 +401,7 @@ function accordionItems(product: ProductData, garment: string, settings: SiteSet
       content: (
         <div className={styles.fabric}>
           <div className={styles.satin} aria-hidden="true">
-            <Wordmark wordmark={settings.store.wordmark} className={styles.satinMark} />
+            <Wordmark brand={brandOf(settings)} className={styles.satinMark} />
             <span>
               {careLabelLines(d).map((line, index) => (
                 <span key={line} className={styles.satinLine}>

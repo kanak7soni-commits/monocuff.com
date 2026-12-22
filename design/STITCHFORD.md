@@ -609,9 +609,36 @@ rules below are the ones a builder must keep; the screens' own words say the res
   choose us, Services, From the journal) can be hidden and moved, never removed. Up to eight more can
   be added, of two kinds: Picture and words, and Row of items (3 to 6 chosen products, or the newest
   of a category). A link to a page that is not shown is left out, and a row with no items is not drawn.
-- Every heading and link is the owner's; left empty, the standard words are used.
+- Every heading and link is the owner's; left blank, the standard words are used.
 - Shop by category shows a product's photograph, a library photograph with a caption and link, or
   nothing beside its list; item counts can be on or off, and a category can be left out of this
   section only. Why choose us has one to three points, beside the pattern drawing, a photograph or
   nothing. Services has up to four rows, then size assistance. From the journal shows one to four
   stories, four to start.
+
+### 13.2 The shop's identity (Settings, Store details, Contact and legal, Appearance; Site, Announcement, Menus and footer)
+
+- **Logo.** One upload for light grounds and one for dark, PNG or WebP. Clear margins are trimmed and
+  each logo is scaled to cover the area of the drawn wordmark, so any shape sits well in the header,
+  footer, checkout, invoices and the office. Without one for dark grounds, the footer shows the
+  wordmark. A wordmark as text may have 24 letters and shrinks to fit every header from 320 px, on
+  two lines where that keeps it larger.
+- **Icon.** One square upload of at least 512 px gives the browser tab, `/favicon.ico`, Apple devices
+  and the manifest. Without one, the icons in `public/images/brand` are used.
+- **Shared links.** The owner may choose a photograph, cropped to 1200 by 630, for pages without a
+  picture of their own.
+- **Search results.** The home page's title and description are the store's (Settings, Store details),
+  no longer the home page's own; migration 0019 carries earlier words across. The title reads
+  "Stitchford: men’s shirts". Codes from Google and Meta are added to every page.
+- **WhatsApp** can be turned off or given a number of its own. While it is off, no page, message or
+  sentence mentions it. Telephone numbers may be landlines, mobiles or toll-free 1800 and 1860
+  numbers. The company's CIN is optional and shows in the footer, at checkout and on invoices.
+- **Announcement.** The short text and the link are optional. It may have a first and a last day
+  (Indian time), and may show at checkout, without its link.
+- **Menus.** Each link shows on computers and phones, on one of them, or is hidden. The panel a menu
+  link opens on computers shows nothing beside it, the category's first product, a chosen product or a
+  photograph with words. Item counts and the newsletter can each be turned off, and up to six social
+  media pages show in the footer, the phone menu and the structured data.
+- **Colours** can be typed as codes. Filled buttons have a colour of their own (`--button`), which
+  starts as the ink; their words take the light surface or the ink, whichever is easier to read.
+  Chosen sizes, checkboxes and switches stay in the ink. Every pair is checked for contrast.

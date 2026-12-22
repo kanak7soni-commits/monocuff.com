@@ -34,7 +34,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     type: 'article',
     image: { ...hero, alt: story.hero.alt },
     article: { publishedTime: story.date, authors: [story.author], section: story.category },
-    siteName: settings.store.name,
+    store: settings.store,
   })
 }
 

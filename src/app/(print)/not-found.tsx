@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { derivedSettings } from '@/lib/site/settings'
+import { brandOf, derivedSettings } from '@/lib/site/settings'
 import { getSettings } from '@/server/site'
 import { Selvedge } from '@/ui/Selvedge'
 import { Wordmark } from '@/ui/Wordmark'
@@ -18,13 +18,14 @@ export const metadata: Metadata = {
  */
 export default async function PrintNotFound() {
   const settings = await getSettings()
-  const { store } = settings
+  const { store, contact } = settings
+  const { whatsappHref, phoneHref } = derivedSettings(settings)
   return (
     <div className={styles.missing}>
       <Selvedge />
       <div className={styles.missingBody}>
         <Link href="/" className={styles.wordmark} aria-label={`${store.name}, home`}>
-          <Wordmark wordmark={store.wordmark} />
+          <Wordmark brand={brandOf(settings)} />
         </Link>
         <h1 className={styles.missingTitle}>Invoice not found</h1>
         <p>
@@ -39,7 +40,7 @@ export default async function PrintNotFound() {
             <Link href="/track">Track an order</Link>
           </li>
           <li>
-            <a href={derivedSettings(settings).whatsappHref}>Chat with us on WhatsApp</a>
+            {whatsappHref ? <a href={whatsappHref}>Chat with us on WhatsApp</a> : <a href={phoneHref}>Call {contact.clientServices.phone}</a>}
           </li>
         </ul>
       </div>

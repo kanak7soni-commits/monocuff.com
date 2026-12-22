@@ -39,6 +39,10 @@
 
 .wordmark {
   --wordmark-height: 18px;
+  --wordmark-room: calc(100vw - 220px);
+  --wordmark-loose: 1.5;
+  --wordmark-lines: 1;
+  --wordmark-line: block;
 }
 
 .office {
@@ -124,6 +128,7 @@
 
   .wordmark {
     --wordmark-height: 20px;
+    --wordmark-room: calc(100vw - 620px);
   }
 
   .office {

@@ -28,7 +28,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   const valid = isOrderNumber(number)
   const settings = await getSettings()
   return pageMetadata({
-    siteName: settings.store.name,
+    store: settings.store,
     title: valid ? `Tax invoice for order ${number}` : 'Tax invoice',
     description: 'The GST tax invoice for your order, to print or save as a PDF.',
     path: valid ? `/invoice/${number}` : '/account',

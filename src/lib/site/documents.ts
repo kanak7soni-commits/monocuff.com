@@ -14,7 +14,8 @@
 import type { z } from 'zod'
 import { collectionsDocumentSchema, homeDocumentSchema, journalIndexSchema } from './content'
 import type { CopyField } from './copy-checks'
-import { announcementFields, collectionsFields, homeFields, journalIndexFields, menusFields } from './copy-fields'
+import { announcementFields, collectionsFields, homeFields, journalIndexFields, menusFields, storeFields } from './copy-fields'
+import { STORE_PATHS_WITH_FACTS } from './facts'
 import { SETTINGS_SCHEMAS, type SettingsGroup } from './settings'
 import { sizeChartsSchema } from './size-charts'
 
@@ -31,10 +32,11 @@ export interface DocumentDefinition<Schema extends z.ZodTypeAny = z.ZodTypeAny> 
   /** Keeps a draft until published (otherwise saving publishes). */
   drafts: boolean
   /**
-   * Its words may hold facts ({{returnDays}}). Off for the settings that facts are worked out from
-   * (store details, contact, policies, delivery), so a fact never refers to itself.
+   * Its words may hold facts ({{returnDays}}): all of them, none, or only those at the paths
+   * listed. Off for the settings that facts are worked out from (store details but for its words
+   * for search engines, contact, policies, delivery), so a fact never refers to itself.
    */
-  facts: boolean
+  facts: boolean | readonly string[]
   edit: EditPermission
   schema: Schema
   /** Its words, for the copy checks (a method, so each document's own value type fits the table). */
@@ -45,7 +47,7 @@ export interface DocumentDefinition<Schema extends z.ZodTypeAny = z.ZodTypeAny> 
   dormant?: true
 }
 
-const settings = <G extends SettingsGroup>(group: G, definition: Omit<DocumentDefinition<(typeof SETTINGS_SCHEMAS)[G]>, 'schema' | 'drafts' | 'facts'> & { facts?: boolean }) => ({
+const settings = <G extends SettingsGroup>(group: G, definition: Omit<DocumentDefinition<(typeof SETTINGS_SCHEMAS)[G]>, 'schema' | 'drafts' | 'facts'> & { facts?: DocumentDefinition['facts'] }) => ({
   facts: false,
   ...definition,
   schema: SETTINGS_SCHEMAS[group],
@@ -53,16 +55,20 @@ const settings = <G extends SettingsGroup>(group: G, definition: Omit<DocumentDe
 })
 
 export const DOCUMENTS = {
-  'settings.store': settings('store', {
-    label: 'Store details',
-    changes: 'The store’s name and wordmark, the season, and the description for search engines.',
-    shopHref: '/',
-    edit: 'settings.edit',
-    officeHref: '/admin/settings/store',
-  }),
+  'settings.store': {
+    ...settings('store', {
+      label: 'Store details',
+      changes: 'The store’s name, wordmark, logo and icon, the season, and what search results and shared links show.',
+      shopHref: '/',
+      edit: 'settings.edit',
+      officeHref: '/admin/settings/store',
+      facts: STORE_PATHS_WITH_FACTS,
+    }),
+    copy: storeFields,
+  },
   'settings.contact': settings('contact', {
     label: 'Contact and legal details',
-    changes: 'The telephone, email and opening hours, the company’s legal details and the Grievance Officer.',
+    changes: 'The telephone, WhatsApp, email and opening hours, the company’s legal details and the Grievance Officer.',
     shopHref: '/help/contact',
     edit: 'settings.edit',
     officeHref: '/admin/settings/contact',
@@ -96,7 +102,7 @@ export const DOCUMENTS = {
   'settings.menus': {
     ...settings('menus', {
       label: 'Menus and footer',
-      changes: 'The main menu, phone menu, popular searches and footer.',
+      changes: 'The main menu, phone menu, popular searches, social media pages and footer.',
       shopHref: '/',
       edit: 'content.edit',
       officeHref: '/admin/site/menus',

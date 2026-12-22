@@ -2,6 +2,7 @@
 
 import { useEffect } from 'react'
 import { pageTitle } from '@/lib/metadata'
+import { brandOf, derivedSettings } from '@/lib/site/settings'
 import { startingSettings } from '@/lib/site/starting-settings'
 import { lastKnownBrand } from '@/ui/Brand'
 import { Button } from '@/ui/Button'
@@ -20,10 +21,8 @@ import './globals.css'
  */
 function known() {
   const last = lastKnownBrand()
-  if (last) return { name: last.brand.name, wordmark: last.brand.wordmark, phone: last.contact.phone, phoneHref: last.contact.phoneHref }
-  const { store, contact } = startingSettings
-  const phone = contact.clientServices.phone
-  return { name: store.name, wordmark: store.wordmark, phone, phoneHref: `tel:${phone.replace(/[^\d+]/g, '')}` }
+  if (last) return { brand: last.brand, phone: last.contact.phone, phoneHref: last.contact.phoneHref }
+  return { brand: brandOf(startingSettings), phone: startingSettings.contact.clientServices.phone, phoneHref: derivedSettings(startingSettings).phoneHref }
 }
 
 export default function GlobalError({ error, retry }: { error: unknown; retry: () => void }) {
@@ -33,21 +32,21 @@ export default function GlobalError({ error, retry }: { error: unknown; retry: (
 
   const digest =
     typeof error === 'object' && error !== null && 'digest' in error && typeof error.digest === 'string' ? error.digest : null
-  const { name, wordmark, phone, phoneHref } = known()
+  const { brand, phone, phoneHref } = known()
 
   return (
     <html lang="en-IN" className={`${houseFont.variable} ${shopFont.variable}`}>
       <body className={styles.body}>
         {/* This document replaces the layout's <head> too, so it restates the viewport for phones. */}
         <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <title>{pageTitle('Something went wrong', name)}</title>
+        <title>{pageTitle('Something went wrong', brand.name)}</title>
         <meta name="robots" content="noindex" />
         <Selvedge />
         <header className={styles.header}>
           {/* A full page load, not client navigation: the app has failed at its root. */}
           {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
-          <a href="/" className={styles.wordmark} aria-label={`${name}, home`}>
-            <Wordmark wordmark={wordmark} />
+          <a href="/" className={styles.wordmark} aria-label={`${brand.name}, home`}>
+            <Wordmark brand={brand} />
           </a>
         </header>
         <main id="main" className={styles.main}>

@@ -2,13 +2,15 @@
 
 import Image from 'next/image'
 import Link from 'next/link'
-import { useEffect, useRef, useState, type FocusEvent, type KeyboardEvent, type PointerEvent } from 'react'
+import { useEffect, useRef, useState, type FocusEvent, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
+import { isSitePath } from '@/content/text'
 import type { Paise } from '@/lib/money'
 import type { Side } from '@/theme/store'
 import { Icon } from '@/ui/Icon'
 import { Price } from '@/ui/Price'
 import { Selvedge } from '@/ui/Selvedge'
 import { isCurrentPath, useOnlySide, useShopPathname, useSide } from '@/ui/SideSwitch/side'
+import { Typeset } from '@/ui/Typeset'
 import styles from './MegaMenu.module.css'
 
 export { isCurrentPath } from '@/ui/SideSwitch/side'
@@ -34,8 +36,15 @@ export interface MegaMenuItem {
   href: string
   /** The Sale item, in red. */
   sale?: boolean
-  /** Category items open a panel; its feature tile shows a piece from that category. */
-  panel?: { feature: MegaMenuFeature | null }
+  /** Opens a panel of categories and fabrics, with a product or a photograph beside them (Site, Menus and footer). */
+  panel?: { feature: MegaMenuFeature | null } | { photo: MegaMenuPhoto }
+}
+
+/** A photograph beside a panel's lists, with a line and a link; the link is null when its page is off the shop. */
+export interface MegaMenuPhoto {
+  image: { src: string; width: number; height: number; alt: string; position?: string }
+  text: string
+  link: { label: string; href: string } | null
 }
 
 export interface MegaMenuProps {
@@ -118,12 +127,12 @@ export function MegaMenu({ sides, fabrics }: MegaMenuProps) {
     // "Shop" while the shop sells one side: the side's name only told the sides apart (§3).
     <nav ref={navRef} aria-label={only ? 'Shop' : side === 'men' ? 'Men’s shop' : 'Women’s shop'} className={styles.nav}>
       <ul className={styles.list}>
-        {items.map((item) => {
+        {items.map((item, index) => {
           const current = isCurrentPath(item.href, pathname)
           const linkClass = [styles.link, item.sale ? styles.sale : null].filter(Boolean).join(' ')
           if (!item.panel) {
             return (
-              <li key={item.href} className={styles.item}>
+              <li key={index} className={styles.item}>
                 <Link href={item.href} className={linkClass} aria-current={current ? 'page' : undefined}>
                   {item.label}
                 </Link>
@@ -131,7 +140,8 @@ export function MegaMenu({ sides, fabrics }: MegaMenuProps) {
             )
           }
 
-          const id = `mega-${side}-${item.href.split('/').pop()}`
+          // By its place: two links may lead to the same page.
+          const id = `mega-${side}-${index + 1}`
           const open = openId === id
 
           const onEnter = (event: PointerEvent) => {
@@ -153,7 +163,7 @@ export function MegaMenu({ sides, fabrics }: MegaMenuProps) {
           }
 
           return (
-            <li key={item.href} className={styles.item} onPointerEnter={onEnter} onPointerLeave={onLeave} onBlur={onBlur} onKeyDown={onKeyDown}>
+            <li key={index} className={styles.item} onPointerEnter={onEnter} onPointerLeave={onLeave} onBlur={onBlur} onKeyDown={onKeyDown}>
               <span className={styles.trigger}>
                 <Link href={item.href} className={linkClass} aria-current={current ? 'page' : undefined} data-open={open || undefined}>
                   {item.label}
@@ -179,7 +189,7 @@ export function MegaMenu({ sides, fabrics }: MegaMenuProps) {
                     <Column id={`${id}-categories`} title="Shop by category" links={categories} />
                     <Column id={`${id}-fabrics`} title="Shop by fabric" links={fabrics} />
                   </div>
-                  {item.panel.feature ? <Feature feature={item.panel.feature} /> : null}
+                  {'photo' in item.panel ? <Photo {...item.panel.photo} /> : item.panel.feature ? <Feature feature={item.panel.feature} /> : null}
                 </div>
               </div>
             </li>
@@ -215,6 +225,49 @@ function Column({ id, title, links }: { id: string; title: string; links: MegaMe
       </ul>
     </div>
   )
+}
+
+/** The owner's photograph in the product's place, in the same frame. */
+function Photo({ image, text, link }: MegaMenuPhoto) {
+  // A wide photograph fills the upright frame by its height, so it is fetched that much wider.
+  const wider = Math.max(1, image.width / image.height / (4 / 5))
+  const picture = (
+    <Image
+      src={image.src}
+      alt={image.alt}
+      width={image.width}
+      height={image.height}
+      sizes={`(min-width: 1280px) ${Math.ceil(232 * wider)}px, ${Math.ceil(160 * wider)}px`}
+      style={image.position ? { objectPosition: image.position } : undefined}
+    />
+  )
+  return (
+    <div className={styles.feature}>
+      {link ? (
+        <PanelLink href={link.href} hidden className={styles.featureImage}>
+          {picture}
+        </PanelLink>
+      ) : (
+        <span className={styles.featureImage}>{picture}</span>
+      )}
+      <div className={styles.featureText}>
+        <span className={styles.featureName}>
+          <Typeset text={text} />
+        </span>
+        {link ? (
+          <PanelLink href={link.href} className={styles.featureLink}>
+            {link.label}
+          </PanelLink>
+        ) : null}
+      </div>
+    </div>
+  )
+}
+
+/** A page of the shop as <Link>, any other address as <a>; `hidden` for a picture whose link is written beside it. */
+function PanelLink({ href, hidden = false, className, children }: { href: string; hidden?: boolean; className?: string; children: ReactNode }) {
+  const props = { href, className, ...(hidden ? { tabIndex: -1, 'aria-hidden': true } : null) }
+  return isSitePath(href) ? <Link {...props}>{children}</Link> : <a {...props}>{children}</a>
 }
 
 function Feature({ feature }: { feature: MegaMenuFeature }) {

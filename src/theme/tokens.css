@@ -29,6 +29,8 @@
   --c-sprig: #86c8a6;
   --c-bengal-red: #a3261f;
   --c-marker-paper: #f3f5f2;
+  /* Filled buttons: the ink, until the office gives them a colour of their own. */
+  --c-button: var(--c-ink);
   /*
    * Scrim and shadows are ink, made transparent, so they follow the palette. Ink rather than the
    * dark green of the footer: a shade over the page should darken it, not tint it.
@@ -63,6 +65,10 @@
   --tag: var(--c-sky);
   --ink: var(--c-ink);
   --ink-muted: var(--c-graphite);
+  /* Filled buttons (Button's primary, the Bag button, "Show 12 items"), the words on them, and both on hover. */
+  --button: var(--c-button);
+  --button-text: var(--c-poplin);
+  --button-hover: var(--c-madras-green-deep);
   --line: var(--c-pencil);
   --hairline: var(--c-rule);
   /* The stitched edge's thread (the band at the top of every page and drawer). */
@@ -149,9 +155,9 @@
   /*
    * The letter spacing of a wordmark set as text: one staff type in Settings, Store details in place
    * of the drawn wordmark (src/ui/Wordmark), which keeps its own spacing. Settings, Appearance
-   * changes it.
+   * changes it. A plain number, in letter heights, because a long wordmark's size is worked out from it.
    */
-  --tracking-wordmark: 0.34em;
+  --tracking-wordmark: 0.34;
 
   /* 3b. Space */
   --s-1: 4px;

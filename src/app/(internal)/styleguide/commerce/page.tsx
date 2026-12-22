@@ -36,7 +36,7 @@ export async function generateMetadata(): Promise<Metadata> {
     description: 'Product cards, the buy box, the size guide, the gallery and tracking, in each state.',
     path: '/styleguide/commerce',
     noIndex: true,
-    siteName: settings.store.name,
+    store: settings.store,
   })
 }
 

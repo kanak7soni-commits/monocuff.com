@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation'
 import type { ReactNode } from 'react'
 import { rupees } from '@/lib/money'
 import { STATES } from '@/lib/states'
+import { brandOf } from '@/lib/site/settings'
 import { startingSettings } from '@/lib/site/starting-settings'
 import { Accordion } from '@/ui/Accordion'
 import { Breadcrumbs } from '@/ui/Breadcrumbs'
@@ -37,7 +38,7 @@ export const metadata: Metadata = {
 export default function StyleguidePage() {
   if (process.env.NODE_ENV === 'production') notFound()
   // A gallery of components, drawn with the starting content's store (the shop reads the live settings).
-  const { store, contact } = startingSettings
+  const { contact } = startingSettings
 
   return (
     <>
@@ -67,13 +68,13 @@ export default function StyleguidePage() {
             <Demo caption="On the page ground">
               <div className={styles.edgeSample}>
                 <Selvedge />
-                <Wordmark wordmark={store.wordmark} className={styles.wordmark} />
+                <Wordmark brand={brandOf(startingSettings)} className={styles.wordmark} />
               </div>
             </Demo>
             <Demo caption="Inverse, on the footer’s dark green">
               <div className={`${styles.edgeSample} ${styles.edgeInverse} inverse`}>
                 <Selvedge inverse />
-                <Wordmark wordmark={store.wordmark} className={styles.wordmark} />
+                <Wordmark brand={brandOf(startingSettings)} ground="dark" className={styles.wordmark} />
               </div>
             </Demo>
           </div>
@@ -658,6 +659,13 @@ const iconMeaning: Record<IconName, string> = {
   star: 'Rating',
   expand: 'Enlarge',
   mobile: 'Mobile number',
+  instagram: 'Instagram',
+  facebook: 'Facebook',
+  youtube: 'YouTube',
+  'x-social': 'X',
+  pinterest: 'Pinterest',
+  linkedin: 'LinkedIn',
+  globe: 'Another social media service',
 }
 
 function Section({

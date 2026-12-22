@@ -24,7 +24,11 @@ export function useUnsavedChanges(form: string, savedKey: unknown): boolean {
     if (!element) return
     // As a transition: an urgent update here, on the form, would render before React's own handler
     // has read the keystroke, and a controlled field in the same component would lose it.
-    const changed = () => startTransition(() => setDirty(true))
+    const changed = (event: Event) => {
+      // A file field sends its file as it is chosen: what it adds to the form is announced once taken.
+      if (event.target instanceof HTMLInputElement && event.target.type === 'file') return
+      startTransition(() => setDirty(true))
+    }
     element.addEventListener('input', changed)
     element.addEventListener('change', changed)
     element.addEventListener('site-edit', changed)

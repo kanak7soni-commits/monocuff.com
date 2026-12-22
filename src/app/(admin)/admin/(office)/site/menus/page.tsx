@@ -4,10 +4,12 @@ import { historyRows } from '@/lib/site/versions'
 import { can } from '@/server/admin/permissions'
 import { requireStaff } from '@/server/admin/session'
 import { loadDocumentEditor } from '@/server/admin/site/editor'
+import { pickedProducts } from '@/server/admin/site/products'
 import { Skeleton } from '@/ui/Skeleton'
 import { SiteScreenHeader } from '../../_shell/SiteScreen'
 import { MenusEditor } from './MenusEditor'
 import { searchesThatFind } from '@/server/listing'
+import { readCategoryPaths } from '@/server/listing-paths'
 import { getShopScope } from '@/server/site/sides'
 
 export const metadata: Metadata = { title: 'Menus and footer' }
@@ -31,11 +33,12 @@ export default function MenusPage() {
 
 async function Editor() {
   const staff = await requireStaff('content.view', '/admin/site/menus')
-  const [{ document, history, context }, scope] = await Promise.all([loadDocumentEditor('settings.menus'), getShopScope()])
+  const [{ document, history, context }, scope, categoryPaths] = await Promise.all([loadDocumentEditor('settings.menus'), getShopScope(), readCategoryPaths()])
   const canEdit = can(staff.role, 'content.edit')
   // A popular search that finds nothing in the shop as it is is not offered (spec/SIDES.md §4.6): say so here.
   const found = await searchesThatFind(document.value.popularSearches, scope)
   const notOffered = document.value.popularSearches.filter((s) => !found.includes(s)).map((s) => s.query.trim())
+  const products = await pickedProducts(document.value.nav.men.flatMap(({ panel }) => (panel?.kind === 'product' ? [panel.slug] : [])))
   return (
     <MenusEditor
       value={document.value}
@@ -46,6 +49,8 @@ async function Editor() {
       history={historyRows(history, document.info.version)}
       readOnly={canEdit ? null : 'You can view the menus and footer. Only managers and owners can edit them.'}
       notOffered={notOffered}
+      categoryPaths={categoryPaths}
+      products={Object.fromEntries(products.map((product) => [product.slug, product]))}
     />
   )
 }

@@ -11,7 +11,6 @@ import {
   addressShown,
   BUILT_IN_SECTIONS,
   chalkProblem,
-  defaultHomeTitle,
   fabricStoryFor,
   fabricsForm,
   headlineWords,
@@ -61,10 +60,10 @@ describe('the stored home pages and collection words', () => {
     expect(collectionsDocumentSchema.safeParse(collectionWordsWith(startingFacts)).success).toBe(true)
   })
 
-  it('still accept a value stored before the title, one-side words, Our services and empty words were editable', () => {
-    const { title, ...older } = startingDocument('home.women')
-    expect(title).toBeTruthy()
-    expect(homeDocumentSchema.safeParse(older).success).toBe(true)
+  it('still accept a value stored before the one-side words, Our services and empty words were editable', () => {
+    const older = startingDocument('home.women')
+    // The title and description for search engines are the store's now: a value stored with them drops them.
+    expect(homeDocumentSchema.parse({ ...older, title: 'Men’s shirts', description: 'Shop men’s shirts in Oxford cotton, linen and denim, made in India.' })).toStrictEqual(older)
     // One-side words stored by the shop this one was built from still parse.
     const oneSide = { introOneSide: { women: 'Our shirts.' }, secondaryOneSide: { women: { label: 'How a shirt is cut', href: '/journal/oxford-poplin-or-linen' } } }
     expect(homeDocumentSchema.safeParse({ ...older, ...oneSide }).success).toBe(true)
@@ -165,7 +164,6 @@ describe('the stored home pages and collection words', () => {
   })
 
   it('carry Stitchford’s starting values (STITCHFORD.md §3, §8): the brand mock’s words, a dormant women’s page with the same neutral words, no gifts and no atelier', () => {
-    expect(campaigns.men.title).toBe('Men’s shirts')
     // The approved lines (design/brand/voice.md): the label, the headline with one word underlined, and
     // one photograph cropped two ways (STITCHFORD.md §2.7).
     expect(campaigns.men.label).toBe('Made in India')
@@ -189,7 +187,6 @@ describe('the stored home pages and collection words', () => {
     expect(campaigns.men.secondary).toEqual({ label: 'Size guide', href: '/help/size-guide' })
     expect(campaigns.women).toStrictEqual(campaigns.men)
     expect(startingDocument('home.women')).toStrictEqual(startingDocument('home.men'))
-    expect(startingDocument('home.men').description).toContain('within {{returnDays}} days')
     expect(campaigns.men.introOneSide).toBeUndefined()
     expect(campaigns.men.secondaryOneSide).toBeUndefined()
     // The announcement states the money rules (STITCHFORD.md §5, §8), its amount and days as facts.
@@ -199,7 +196,6 @@ describe('the stored home pages and collection words', () => {
     const fromNothing = factValues({ ...startingSettings, policies: { ...startingSettings.policies, freeDeliveryFrom: 0 } })
     expect(withFacts(store.announcement.text, fromNothing)).toBe('Free delivery across India, and free returns within 15 days.')
     expect(withFacts(store.announcement.shortText, fromNothing)).toBe('Free delivery across India')
-    expect(defaultHomeTitle()).toBe(campaigns.men.title)
     expect(startingDocument('collections').empty?.categoryOneSide.men).toEqual({ before: 'There are currently no', after: 'available. Please check back soon, or explore our other collections.' })
   })
 

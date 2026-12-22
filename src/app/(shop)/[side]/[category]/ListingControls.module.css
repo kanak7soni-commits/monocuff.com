@@ -267,29 +267,30 @@
   height: 40px;
   padding: 0 18px;
   border: 0;
-  background: var(--ink);
-  color: var(--surface);
+  background: var(--button);
+  color: var(--button-text);
   font-size: var(--fs-ui);
   font-weight: 500;
 }
 
 .panelShow:hover {
-  background: var(--inverse);
+  background: var(--button-hover);
   text-decoration: underline;
   text-underline-offset: 4px;
 }
 
 .panelShow:disabled {
   background: var(--line);
+  color: var(--surface);
   text-decoration: none;
 }
 
 .noscriptApply {
   height: 40px;
   padding: 0 18px;
-  border: 1px solid var(--ink);
-  background: var(--ink);
-  color: var(--surface);
+  border: 1px solid var(--button);
+  background: var(--button);
+  color: var(--button-text);
   font-size: var(--fs-ui);
   font-weight: 500;
 }
@@ -759,12 +760,13 @@
 
 .sheetShow {
   border: 0;
-  background: var(--ink);
-  color: var(--surface);
+  background: var(--button);
+  color: var(--button-text);
 }
 
 .sheetShow:disabled {
   background: var(--line);
+  color: var(--surface);
 }
 
 /* ───────────── Load more ───────────── */

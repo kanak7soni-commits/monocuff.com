@@ -13,7 +13,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import images from '@/data/images.json'
 import { housePagesWith, LICENCES } from '@/content/about'
-import { campaignsWith, servicesWith } from '@/content/campaign'
+import { campaigns, servicesWith } from '@/content/campaign'
 import { collectionWordsWith } from '@/content/collections'
 import { helpPagesWith } from '@/content/help'
 import { buildJournalStories } from '@/content/journal'
@@ -31,7 +31,7 @@ const table = images as Record<string, BuiltInImage>
 const f = startingFacts
 
 const STARTING = {
-  home: { ...campaignsWith(f), services: servicesWith(f) },
+  home: { ...campaigns, services: servicesWith(f) },
   collections: collectionWordsWith(f),
   house: housePagesWith(f),
   journal: buildJournalStories(),

@@ -15,15 +15,6 @@ import { oneSide, sideOfPath, type ShopScope, type Side } from '@/lib/sides'
 import { heightLabel } from '@/lib/sizes'
 import type { StorySide } from './shown'
 
-/**
- * A side's home page title when its stored value has none (one stored before the title was
- * editable). The shop sells men's shirts only (STITCHFORD.md §3): the dormant women's home page
- * carries the same neutral title, never a women's one.
- */
-export function defaultHomeTitle(): string {
-  return 'Men’s shirts'
-}
-
 /** The document key of a side's home page. */
 export function homeKey(side: Side): 'home.women' | 'home.men' {
   return side === 'men' ? 'home.men' : 'home.women'
@@ -78,7 +69,7 @@ export function splitHeadline(text: string, chalk: string): { before: string; wo
 
 /**
  * The headings and links the page writes itself, each of which the owner can write differently (Site,
- * Home page: `words`). Left empty, the page says these. The shop adds the counts in brackets.
+ * Home page: `words`). Left blank, the page says these. The shop adds the counts in brackets.
  */
 export const HOME_WORDS = {
   look: 'Shop the look',

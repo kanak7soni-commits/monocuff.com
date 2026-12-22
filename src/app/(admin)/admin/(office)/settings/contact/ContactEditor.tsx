@@ -1,9 +1,10 @@
 'use client'
 
 import { STATES } from '@/lib/states'
+import { phoneNumber, tollFree } from '@/lib/site/telephone'
 import { contactToForm, type FlatForm } from '@/lib/site/settings-forms'
 import type { HistoryRow } from '@/lib/site/versions'
-import { LiveNote, Section, SettingField, SettingsForm, useFormValues, type StatedIn } from '../_form/SettingsForm'
+import { ChoiceField, LiveNote, Section, SettingField, SettingsForm, useFormValues, type StatedIn } from '../_form/SettingsForm'
 
 export interface ContactEditorProps {
   fields: FlatForm
@@ -17,8 +18,9 @@ export interface ContactEditorProps {
 }
 
 /**
- * Settings, Contact and legal: customer care (the call and WhatsApp links follow the number), the
- * company's legal details with the GSTIN (and the GST state it implies), the UPI ID for payments,
+ * Settings, Contact and legal: customer care (the call links follow the telephone), WhatsApp (offered
+ * or not, on the telephone number or its own), the company's legal details with the GSTIN (and the
+ * GST state it implies) and the CIN, the UPI ID for payments,
  * and the Grievance Officer. Stitchford has no atelier to visit (STITCHFORD.md §8): its name and
  * addresses are no longer kept.
  */
@@ -26,9 +28,19 @@ export function ContactEditor({ savedGstin, ...props }: ContactEditorProps) {
   return (
     <SettingsForm group="contact" documentKey="settings.contact" toForm={contactToForm} {...props}>
       <Section id="contact-services" title="Customer care" description="Shown in the footer, help pages, checkout, product pages, messages and invoices.">
-        <SettingField name="clientServices.phone" label="Telephone" kind="tel" hint="Include +91 and the area code." maxLength={20} after={<PhoneLinks />} />
+        <SettingField name="clientServices.phone" label="Telephone" kind="tel" hint="With +91 and the area code, or a toll-free 1800 or 1860 number." maxLength={24} />
         <SettingField name="clientServices.email" label="Email address" kind="email" maxLength={120} />
         <SettingField name="clientServices.hours" label="Opening hours" hint="For example Monday to Saturday, 10 am to 7 pm IST. Up to 80 characters." maxLength={80} wide />
+      </Section>
+
+      <Section id="contact-whatsapp" title="WhatsApp" description="A chat with customer care, offered beside the telephone number across the shop.">
+        <ChoiceField
+          name="whatsapp.on"
+          label="WhatsApp"
+          hint="If not offered, WhatsApp does not appear anywhere in the shop, and order updates go by SMS and email."
+          options={WHATSAPP}
+        />
+        <WhatsappNumber />
       </Section>
 
       <Section
@@ -39,24 +51,49 @@ export function ContactEditor({ savedGstin, ...props }: ContactEditorProps) {
         <SettingField name="legalName" label="Legal name" maxLength={120} wide />
         <SettingField name="registeredOffice" label="Registered office" hint="Also the return address where doorstep pickup is not available." maxLength={200} wide />
         <SettingField name="gstin" label="GSTIN" hint="15 characters, as on the GST registration certificate." maxLength={15} autoComplete="off" after={<GstState savedGstin={savedGstin} />} />
+        <SettingField name="cin" label="CIN" hint="Corporate Identity Number, 21 characters. Shown in the footer, at checkout and on invoices." maxLength={24} optional />
         <SettingField name="upiPayee" label="UPI ID for payments" hint="Used in the payment QR code, for example yourstore@icici." maxLength={110} after={<UpiNote />} />
       </Section>
 
       <Section id="contact-grievance" title="Grievance Officer" description="Shown on product pages, the grievance redressal page, invoices and the footer, as required by the Consumer Protection (E-Commerce) Rules.">
         <SettingField name="grievanceOfficer.name" label="Name" maxLength={80} />
         <SettingField name="grievanceOfficer.email" label="Email address" kind="email" maxLength={120} />
-        <SettingField name="grievanceOfficer.phone" label="Telephone" kind="tel" hint="Include +91." maxLength={20} />
+        <SettingField name="grievanceOfficer.phone" label="Telephone" kind="tel" hint="With +91 and the area code, or a toll-free number." maxLength={24} />
       </Section>
     </SettingsForm>
   )
 }
 
-/** The call and WhatsApp links that follow the number, as it is typed. */
-function PhoneLinks() {
-  const phone = useFormValues()['clientServices.phone'] ?? ''
-  const digits = phone.replace(/\D/g, '')
-  if (digits.length !== 12 || !digits.startsWith('91')) return <LiveNote>The call and WhatsApp links use this number.</LiveNote>
-  return <LiveNote>“Call us” and “Chat with us on WhatsApp” use this number. Please check that it receives WhatsApp messages.</LiveNote>
+/** The WhatsApp switch's two values, as its field holds them (src/lib/site/settings-forms.ts). */
+const WHATSAPP = [
+  { value: 'on', label: 'Offered' },
+  { value: 'off', label: 'Not offered' },
+]
+
+/** WhatsApp's own number, asked for only while WhatsApp is offered, and the number the chats go to as it is typed. */
+function WhatsappNumber() {
+  const values = useFormValues()
+  if (values['whatsapp.on'] !== 'on') return <input type="hidden" name="whatsapp.phone" value={values['whatsapp.phone'] ?? ''} />
+  const own = (values['whatsapp.phone'] ?? '').trim()
+  const telephone = phoneNumber(values['clientServices.phone'] ?? '') ?? ''
+  const number = own ? phoneNumber(own) : telephone
+  return (
+    <SettingField
+      name="whatsapp.phone"
+      label="WhatsApp number"
+      kind="tel"
+      hint="Leave blank to use the telephone number."
+      optional
+      maxLength={24}
+      after={
+        !own && tollFree(telephone) ? (
+          <LiveNote tone="warning">The telephone number is toll-free, so WhatsApp needs a number of its own.</LiveNote>
+        ) : number ? (
+          <LiveNote>Chats open with {number}. Please check that it receives WhatsApp messages.</LiveNote>
+        ) : null
+      }
+    />
+  )
 }
 
 /** The state the GSTIN names, and when a change applies. */

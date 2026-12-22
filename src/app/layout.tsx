@@ -15,13 +15,14 @@ import { otherHouseFaceClasses } from '@/theme/house-faces'
 
 /**
  * The site's defaults from the store's live settings (Settings, Store details): the description,
- * the title of a page without its own ("Stitchford: men’s clothing", in the wording for
- * the sides open now) and the title template ("Delivery | Stitchford").
+ * the title of a page without its own ("Stitchford: men’s shirts", in the wording for
+ * the sides open now) and the title template ("Delivery | Stitchford"), its
+ * icon and its picture for shared links.
  */
 export async function generateMetadata(): Promise<Metadata> {
   const settings = await getSettings()
   const { description, title } = storeWording(settings)
-  return siteMetadata({ name: settings.store.name, description, title })
+  return siteMetadata({ store: settings.store, description, title })
 }
 
 /** The browser bar's colour on phones follows the page background (Settings, Appearance). */
@@ -33,14 +34,14 @@ export async function generateViewport(): Promise<Viewport> {
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
   const settings = await getSettings()
-  const { phoneHref, whatsappHref } = derivedSettings(settings)
+  const { phoneHref } = derivedSettings(settings)
   // The colours, house face and wordmark spacing changed in Settings, Appearance; nothing for the starting appearance.
   const book = getDyeBook()
   const appearance = book ? appearanceStyle(settings.appearance, book) : {}
   return (
     <html lang="en-IN" className={`${houseFont.variable} ${shopFont.variable} ${otherHouseFaceClasses}`} style={Object.keys(appearance).length ? (appearance as CSSProperties) : undefined}>
       <body>
-        <BrandProvider brand={brandOf(settings)} contact={{ phone: settings.contact.clientServices.phone, phoneHref, whatsappHref }}>
+        <BrandProvider brand={brandOf(settings)} contact={{ phone: settings.contact.clientServices.phone, phoneHref }}>
           {children}
         </BrandProvider>
       </body>

@@ -30,8 +30,10 @@ export type { GarmentMeasurement }
 
 /** Where to ask about a size, as the guide states it (the store's live settings). */
 export interface SizeHelp {
-  /** Customer care on WhatsApp ("Chat with us on WhatsApp"). */
-  whatsappHref: string
+  /** Customer care on WhatsApp ("Chat with us on WhatsApp"); null while it is not offered, and the telephone takes its place. */
+  whatsappHref: string | null
+  phone: string
+  phoneHref: string
   /**
    * The size charts as edited in the office (Catalogue, Size guide; `getSizeCharts()`): the chart,
    * the size finder and the lines under the size buttons follow them. The starting charts when left out.
@@ -307,7 +309,8 @@ export function SizeGuideDrawer({
         ) : null}
 
         <p className={`${styles.unsure} ${styles.ruled}`}>
-          Unsure of your size? Our customer care team will help you choose. <a href={help.whatsappHref}>Chat with us on WhatsApp</a>.
+          Unsure of your size? Our customer care team will help you choose.{' '}
+          {help.whatsappHref ? <a href={help.whatsappHref}>Chat with us on WhatsApp</a> : <a href={help.phoneHref}>Call {help.phone}</a>}.
         </p>
       </div>
     </Drawer>

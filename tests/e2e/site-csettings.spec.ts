@@ -172,8 +172,8 @@ test('a link added to the menu shows in the header and the phone menu at once', 
   await expect(page.getByRole('heading', { level: 1, name: 'Menus and footer' })).toBeVisible()
   const menu = page.getByRole('group', { name: 'Menu', exact: true })
   await menu.getByRole('button', { name: 'Add link' }).click()
-  // The new link is the last, after the ten the menu starts with (T-shirts among them, listed here while hidden from the shop).
-  const added = menu.getByRole('group', { name: 'Link 11' })
+  // The new link is the last one.
+  const added = menu.getByRole('group', { name: /^Link \d+$/ }).last()
   await expect(added.getByLabel('Link text')).toHaveValue('')
   await added.getByLabel('Link text').fill('Credits')
   await added.getByLabel('Link address').fill('/credits')
@@ -219,6 +219,7 @@ test('express: switched on in Policies with its fee changed, followed by the pro
   await expect(check.getByText('Delivering to 400050, Mumbai', { exact: true })).toBeVisible()
   // Whatever the hour (src/lib/product-display.ts, expressDeliveryLine): next day by the cut-off, a dated day after it, the day alone on a Saturday morning.
   await expect(check.getByText(/^(Next-day delivery for ₹900 if you order by 1 pm|Delivery by [A-Z][a-z]+day \d{1,2} [A-Z][a-z]+ for ₹900|Monday delivery for ₹900 if you order by 1 pm)\.$/)).toBeVisible()
+  // The hour is set with a no-break space ("1 pm" stays on one line), which a pattern does not read as a plain one.
   await expect(shopper.getByText(/for ₹900 when you order by 1\spm\./)).toBeAttached()
 
   await addToBag(shopper, 'the-linen-shirt', 'M')

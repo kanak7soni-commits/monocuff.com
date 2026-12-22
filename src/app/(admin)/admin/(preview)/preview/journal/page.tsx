@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import { Suspense } from 'react'
 import { JournalIndexView } from '@/app/(shop)/journal/JournalIndexView'
-import { factValues, resolveFacts } from '@/lib/site/facts'
+import { wordsOnShop } from '@/lib/site/facts'
 import { requireStaff } from '@/server/admin/session'
 import { readDocument } from '@/server/admin/site/documents'
 import { listStories } from '@/server/site'
@@ -23,7 +23,7 @@ export default function JournalPreview() {
 async function Preview() {
   await requireStaff('content.view', '/admin/preview/journal')
   const [document, settings, stories] = await Promise.all([readDocument('journal.index'), readStoredSettings(), listStories()])
-  const index = resolveFacts(document.value, factValues(settings))
+  const index = wordsOnShop(document.value, settings)
   const current = !document.info.hasDraft
   return (
     <PreviewFrame what={current ? 'the journal' : 'the draft of the journal page'} current={current} backHref="/admin/site/journal/intro" shopHref="/journal">

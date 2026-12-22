@@ -450,21 +450,19 @@ export type HomeSection = z.output<typeof homeSectionSchema>
 /**
  * The home page (home.men; home.women is a dormant copy the shop never shows). Fields added after the
  * starting content was first loaded may be missing from a stored value, which then reads as the page
- * was before them: `title` (the shop's own title), the one-side words (the main words), the label
+ * was before them: the one-side words (the main words), the label
  * above the headline (the season), the featured fabric (the first with products), `newIn` and
  * `sections` (everything shown, in the shop's own order: `homeSections` in ./home.ts), `making` and
  * `services` (the words of the earlier home.bands document, else the starting words), `words` (the
  * page's own), `categoryList` (every category, with its count), `journalCount` (four). Only the picture
  * and the headline are needed on the first screen: its label, underlined word, paragraph, links and
  * caption may be empty, and are then not shown. The gifting
- * band's pieces (`gifts`) went with the band (STITCHFORD.md §8): a value stored with them still parses
- * (the key is dropped) and is saved again without them.
+ * band's pieces (`gifts`) went with the band (STITCHFORD.md §8), and the page's title and description
+ * for search engines are the store's (Settings, Store details): a value stored with them still parses
+ * (the keys are dropped) and is saved again without them.
  */
 export const homeDocumentSchema = z
   .object({
-    /** The browser tab's and search results' title, before " | Stitchford": "Men’s shirts". */
-    title: line('the title', 60).optional(),
-    description: line('the description for search engines', 300, { min: 50 }),
     /** The photograph beside the headline from 768 px. */
     hero: framedPhotoSchema,
     /** The phone's photograph: `hero.alt` describes both. */

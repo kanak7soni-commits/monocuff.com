@@ -36,7 +36,7 @@ export function TrackForm(props: TrackFormProps) {
 interface TrackFormProps {
   phone: string
   phoneHref: string
-  whatsappHref: string
+  whatsappHref: string | null
 }
 
 function Form({ phone, phoneHref, whatsappHref, onFound }: TrackFormProps & { onFound: () => void }) {
@@ -165,7 +165,7 @@ function Form({ phone, phoneHref, whatsappHref, onFound }: TrackFormProps & { on
             {order.status === 'delivered' ? (
               <p className={styles.muted}>
                 Free returns within {order.returnDays} days of delivery, with doorstep pickup. To arrange a return, sign in to your account or{' '}
-                <a href={whatsappHref}>chat with us on WhatsApp</a>.
+                {whatsappHref ? <a href={whatsappHref}>chat with us on WhatsApp</a> : <a href={phoneHref}>call {phone}</a>}.
               </p>
             ) : null}
 
@@ -179,7 +179,7 @@ function Form({ phone, phoneHref, whatsappHref, onFound }: TrackFormProps & { on
               >
                 Track another order
               </Button>
-              <a href={whatsappHref} className={styles.textLink}>
+              <a href={whatsappHref ?? phoneHref} className={styles.textLink}>
                 Get help with this order
               </a>
             </div>

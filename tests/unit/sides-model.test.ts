@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { startingSettings } from '@/lib/site/starting-settings'
 import { defaultShareImage, pageMetadata, siteMetadata } from '@/lib/metadata'
 import { bagGroupSentence, justUnavailable, NO_LONGER_AVAILABLE, notIncludedNote, unavailableRefusal, wishlistGroupSentence } from '@/lib/no-longer-available'
 import { productCrumbs } from '@/lib/product-page'
@@ -320,12 +321,12 @@ describe('the default share image (§5.3, §17.5)', () => {
       const first = Array.isArray(images) ? images[0] : images
       return typeof first === 'object' && first && 'url' in first ? String(first.url) : String(first)
     }
-    expect(imageOf(siteMetadata({ name: 'Stitchford', description: 'd' }))).toContain('/images/brand/share.png')
-    expect(imageOf(pageMetadata({ title: 'Track an order', description: 'd', path: '/track', siteName: 'Stitchford' }))).toContain('/images/brand/share.png')
+    expect(imageOf(siteMetadata({ store: startingSettings.store, description: 'd' }))).toContain('/images/brand/share.png')
+    expect(imageOf(pageMetadata({ title: 'Track an order', description: 'd', path: '/track', store: startingSettings.store }))).toContain('/images/brand/share.png')
     const own = { src: '/images/editorial/folded-shirts-on-shelves.jpg', width: 1600, height: 2000, alt: 'Folded shirts stacked on wooden shelves' }
-    expect(imageOf(pageMetadata({ title: 'A story', description: 'd', path: '/journal/x', siteName: 'Stitchford', image: own }))).toContain('folded-shirts-on-shelves')
+    expect(imageOf(pageMetadata({ title: 'A story', description: 'd', path: '/journal/x', store: startingSettings.store, image: own }))).toContain('folded-shirts-on-shelves')
     // Canonical addresses are the page's own.
-    const a = pageMetadata({ title: 'Oxford shirts', description: 'd', path: '/men/oxford-shirts', siteName: 'Stitchford' })
+    const a = pageMetadata({ title: 'Oxford shirts', description: 'd', path: '/men/oxford-shirts', store: startingSettings.store })
     expect(a.alternates?.canonical).toMatch(/\/men\/oxford-shirts$/)
   })
 })

@@ -3,12 +3,13 @@
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useEffect, useRef, useState, type FormEvent, type MouseEvent, type ReactNode } from 'react'
-import type { Brand } from '@/lib/site/settings'
+import type { Brand, SocialLink } from '@/lib/site/settings'
 import type { Side } from '@/theme/store'
 import { Drawer } from '@/ui/Drawer'
 import { Icon } from '@/ui/Icon'
 import { SideSwitch } from '@/ui/SideSwitch'
 import { isCurrentPath, useOnlySide, useShopPathname, useSide } from '@/ui/SideSwitch/side'
+import { SocialLinks } from '@/ui/SocialLinks'
 import { Wordmark } from '@/ui/Wordmark'
 import styles from './MobileMenu.module.css'
 
@@ -26,13 +27,15 @@ export interface MobileMenuProps {
   sections: Partial<Record<Side, MobileMenuEntry[]>>
   /** Smaller links under the sections (Journal, WhatsApp, help). */
   links: MobileMenuEntry[]
+  /** The store's pages on social media, under the smaller links. */
+  social: readonly SocialLink[]
   /** The Bag (n) control for the menu bar. Request-time: render it on the server inside <Suspense>. */
   bag: ReactNode
   /** Account or Sign in, Wishlist (n) and Track an order. Request-time, like `bag`. */
   account: ReactNode
-  /** The store's name and wordmark (Settings, Store details). */
+  /** The store's name, wordmark and logo (Settings, Store details). */
   brand: Brand
-  /** "We deliver across India. Prices are in ₹ and include GST." (Site, Menus and footer). */
+  /** "We deliver across India. Prices are in ₹ and include GST." (Site, Menus and footer); empty shows none. */
   regionLine: string
   className?: string
 }
@@ -40,11 +43,12 @@ export interface MobileMenuProps {
 /**
  * The phone and tablet menu (below 1080 px) from the MMenu board: a full-height drawer from the
  * left with Close, the wordmark and Bag (n); search; the Women / Men switch, which swaps the list
- * in place and remembers the choice; the side's sections with item counts; smaller links; and
+ * in place and remembers the choice; the side's sections with item counts; smaller links; the
+ * store's pages on social media; and
  * Account (or Sign in), Wishlist and Track an order at the foot. Uses the path, so render it
  * inside <Suspense>.
  */
-export function MobileMenu({ sections, links, bag, account, brand, regionLine, className }: MobileMenuProps) {
+export function MobileMenu({ sections, links, social, bag, account, brand, regionLine, className }: MobileMenuProps) {
   const router = useRouter()
   const pathname = useShopPathname()
   const current = useSide()
@@ -82,7 +86,7 @@ export function MobileMenu({ sections, links, bag, account, brand, regionLine, c
       </button>
       {/* The home page is at the bare address while the shop sells one side (STITCHFORD.md §3). */}
       <Link href={only ? '/' : `/${side}`} aria-label={`${brand.name}, home`} className={styles.wordmark}>
-        <Wordmark wordmark={brand.wordmark} />
+        <Wordmark brand={brand} />
       </Link>
       <div className={styles.barEnd}>{bag}</div>
     </div>
@@ -115,7 +119,7 @@ export function MobileMenu({ sections, links, bag, account, brand, regionLine, c
         footer={
           <>
             <div onClick={closeOnLink}>{account}</div>
-            <p className={styles.region}>{regionLine}</p>
+            {regionLine ? <p className={styles.region}>{regionLine}</p> : null}
           </>
         }
       >
@@ -136,8 +140,8 @@ export function MobileMenu({ sections, links, bag, account, brand, regionLine, c
           onClick={closeOnLink}
         >
           <ul>
-            {(sections[side] ?? []).map((entry) => (
-              <li key={entry.href}>
+            {(sections[side] ?? []).map((entry, index) => (
+              <li key={index}>
                 <Link
                   href={entry.href}
                   className={entry.sale ? `${styles.section} ${styles.sale}` : styles.section}
@@ -155,21 +159,25 @@ export function MobileMenu({ sections, links, bag, account, brand, regionLine, c
           </ul>
         </nav>
 
-        <ul className={styles.links} onClick={closeOnLink}>
-          {links.map((entry) => (
-            <li key={entry.href}>
-              {entry.href.startsWith('/') ? (
-                <Link href={entry.href} className={styles.smallLink}>
-                  {entry.label}
-                </Link>
-              ) : (
-                <a href={entry.href} className={styles.smallLink}>
-                  {entry.label}
-                </a>
-              )}
-            </li>
-          ))}
-        </ul>
+        {links.length ? (
+          <ul className={styles.links} onClick={closeOnLink}>
+            {links.map((entry, index) => (
+              <li key={index}>
+                {entry.href.startsWith('/') ? (
+                  <Link href={entry.href} className={styles.smallLink}>
+                    {entry.label}
+                  </Link>
+                ) : (
+                  <a href={entry.href} className={styles.smallLink}>
+                    {entry.label}
+                  </a>
+                )}
+              </li>
+            ))}
+          </ul>
+        ) : null}
+
+        <SocialLinks links={social} className={styles.social} />
       </Drawer>
     </>
   )

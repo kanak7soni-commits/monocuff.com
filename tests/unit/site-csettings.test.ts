@@ -208,7 +208,7 @@ describe('the store’s details everywhere', () => {
   })
 
   it('words the description and the default title for the sides open now (SIDES.md §12.4)', () => {
-    const main = { description: startingSettings.store.description, title: 'Stitchford: men’s clothing' }
+    const main = { description: startingSettings.store.description, title: 'Stitchford: men’s shirts' }
     expect(storeWording(startingSettings)).toEqual(main)
     // Stitchford starts with no words for one side: its own words stand while it sells men's clothing alone.
     expect(storeWording({ ...startingSettings, sides: { women: false, men: true } })).toEqual(main)
@@ -227,7 +227,7 @@ describe('the store’s details everywhere', () => {
     expect(officeNameUnderWordmark(brand, startingSettings.store.officeName)).toBe('office')
     expect(officeNameUnderWordmark(brand, '  Stitchford Back Office ')).toBe('Back Office')
     // Any other name stays whole, and so does a name that is only the store's.
-    expect(officeNameUnderWordmark({ name: 'Loom & Co', wordmark: 'LOOM' }, 'Back office')).toBe('Back office')
+    expect(officeNameUnderWordmark({ ...brand, name: 'Loom & Co', wordmark: 'LOOM' }, 'Back office')).toBe('Back office')
     expect(officeNameUnderWordmark(brand, 'Stitchford')).toBe('Stitchford')
     expect(officeNameUnderWordmark(brand, 'Stitchfords office')).toBe('Stitchfords office')
   })
@@ -469,5 +469,25 @@ describe('which facts follow a setting (Pages that use this value)', () => {
       expect.arrayContaining(['expressFee', 'expressCutoff']),
     )
     expect(factsFollowing('policies', 'returnDays')).not.toContain('expressFee')
+  })
+})
+
+describe('the verification codes', () => {
+  const codes = (google: string, meta: string) => storeSettingsSchema.safeParse({ ...startingSettings.store, verification: { google, meta } })
+  const GOOGLE = 'abcDEF123456789012345678901234567890-_xyz12'
+  const META = 'a1b2c3d4e5f6g7h8i9j0a1b2c3d4e5'
+
+  it('are taken as the code or from the whole tag, however its quotes and order', () => {
+    expect(codes(` ${GOOGLE} `, META).data?.verification).toEqual({ google: GOOGLE, meta: META })
+    expect(codes(`<meta name="google-site-verification" content="${GOOGLE}" />`, `<meta content='${META}' name='facebook-domain-verification'>`).data?.verification).toEqual({ google: GOOGLE, meta: META })
+    expect(codes('', '').data?.verification).toEqual({ google: '', meta: '' })
+  })
+
+  it('are refused in any other form', () => {
+    for (const wrong of ['short', 'https://example.com/a-page-of-the-site', `${GOOGLE}"><script>`]) {
+      const answer = codes(wrong, '')
+      expect(answer.success, wrong).toBe(false)
+      expect(answer.error?.issues[0]?.message).toMatch(/^Enter the code from Google/)
+    }
   })
 })

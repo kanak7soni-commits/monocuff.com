@@ -21,7 +21,7 @@ import { deliveryFeeFor } from './pricing'
 import type { SiteSettings } from './site/settings'
 
 /** The settings the organisation and website nodes describe. */
-export type OrganizationSettings = Pick<SiteSettings, 'store' | 'contact'>
+export type OrganizationSettings = Pick<SiteSettings, 'store' | 'contact' | 'menus'>
 /** The settings a product's offer follows: the name, the return window and the delivery days. */
 export type OfferSettings = Pick<SiteSettings, 'store' | 'policies' | 'delivery'>
 
@@ -145,6 +145,7 @@ function organizationRef(name: string): JsonLdNode {
 /** The business: names, address, GSTIN, customer care and the Grievance Officer. */
 export function organizationNode(settings: OrganizationSettings): JsonLdNode {
   const { contact } = settings
+  const { social } = settings.menus
   const cs = contact.clientServices
   const go = contact.grievanceOfficer
   const hours = parseOpeningHours(cs.hours)
@@ -152,8 +153,10 @@ export function organizationNode(settings: OrganizationSettings): JsonLdNode {
     '@type': 'Organization',
     '@id': organizationId(),
     name: settings.store.name,
+    ...(settings.store.logo ? { logo: absoluteUrl(settings.store.logo.src) } : {}),
     legalName: contact.legalName,
     url: absoluteUrl('/'),
+    ...(social.length > 0 ? { sameAs: social.map((link) => link.href) } : {}),
     email: cs.email,
     telephone: cs.phone,
     taxID: contact.gstin,

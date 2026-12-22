@@ -29,8 +29,8 @@ const { BrandProvider } = await import('@/ui/Brand')
 /** The root layout gives every page the store's name; the form states it when the shop cannot be reached. */
 const inShop = (child: ReturnType<typeof h>) =>
   h(BrandProvider, {
-    brand: { name: 'Stitchford', wordmark: 'Stitchford' },
-    contact: { phone: '+91 22 6900 0418', phoneHref: 'tel:+912269000418', whatsappHref: 'https://wa.me/912269000418' },
+    brand: { name: 'Stitchford', wordmark: 'Stitchford', logo: null, logoDark: null },
+    contact: { phone: '+91 22 6900 0418', phoneHref: 'tel:+912269000418' },
     children: child,
   })
 const { AccountButton } = await import('@/ui/AccountButton')

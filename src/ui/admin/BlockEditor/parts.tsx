@@ -297,7 +297,7 @@ export function SideOptions({ id, when, onWhen, whenError, wordings = [], what }
                 Replacement text
                 {wordings.length > 1 ? `: ${option.label}` : ''}
               </legend>
-              <p className={styles.hint}>Shown instead of {option.label} while the shop sells men’s clothing only. Leave empty to use the main text.</p>
+              <p className={styles.hint}>Shown instead of {option.label} while the shop sells men’s clothing only. Leave blank to use the main text.</p>
               {/* The shop sells men only: the men's version is the one it shows (a women's one, if stored, never is). */}
               {(['men'] as const).map((side) => (
                 <WordsField

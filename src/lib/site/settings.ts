@@ -12,7 +12,10 @@ import { STATES } from '@/lib/states'
 import { oneSide, scopeOf } from '@/lib/sides'
 import { HOUSE_FACES, type HouseFaceKey } from '@/theme/faces'
 import { store } from '@/theme/store'
-import { count, hexSchema, hrefSchema, line, linkSchema, paise, prose } from './fields'
+import { altSchema, count, cropSchema, hexSchema, HREF_PROBLEM, hrefSchema, hrefShapeAllowed, isoDateSchema, isPhotoAddress, line, linkKind, linkSchema, paise, photoSrcSchema, productSlugSchema } from './fields'
+import { phoneNumber, telHref, tollFree, whatsappHref } from './telephone'
+
+export { telHref, whatsappHref }
 
 /* ───────────────────────── Store details ───────────────────────── */
 
@@ -31,19 +34,78 @@ function oneSideWording(what: string, max: number) {
   return z.object({ women: version(), men: version() }).optional()
 }
 
+/** A file of the store's own (a logo, a size of the icon) in the storage, at the address its upload answered with. */
+const fileAddress = z.string().trim().max(500).refine(isPhotoAddress, 'Please upload the file again.')
+const pixels = z.number().int().positive().max(20_000)
+
+/** A logo, kept as it was uploaded (PNG or WebP), with its size. */
+export const logoSchema = z.object({ src: fileAddress, width: pixels, height: pixels })
+export type StoreLogo = z.output<typeof logoSchema>
+
+/** The store's own icon in the sizes browsers and phones ask for, made from one square picture (src/server/admin/site/brand-files.ts). */
+export const iconSchema = z.object({
+  /** 512 px: the manifest's, and the preview in the office. */
+  src: fileAddress,
+  /** 48 px: the browser tab and /favicon.ico. */
+  tab: fileAddress,
+  /** 180 px, on a solid ground: iPhone and iPad home screens. */
+  apple: fileAddress,
+  /** 192 px, for the manifest. */
+  medium: fileAddress,
+  /** 512 px with room around the picture, for launchers that crop icons to a shape. */
+  maskable: fileAddress,
+})
+export type StoreIcon = z.output<typeof iconSchema>
+
+/** The picture for shared links: the photograph chosen, its crop, and the 1200 by 630 file made from it when it is saved. */
+export const sharePictureSchema = z.object({
+  src: photoSrcSchema,
+  width: pixels.optional(),
+  height: pixels.optional(),
+  alt: altSchema,
+  crop: cropSchema,
+  /** The cropped file (made on the server; what is sent for it is ignored). */
+  file: fileAddress,
+})
+export type SharePicture = z.output<typeof sharePictureSchema>
+
+/** A value a stored document may not have yet (saved before the setting existed): then there is none. */
+const orNone = <Schema extends z.ZodType>(schema: Schema) => schema.nullish().transform((value) => value ?? null)
+
+/** A site verification code: the code itself, taken out of the whole tag when that is what was copied. */
+const verificationCode = (form: RegExp, service: string) =>
+  z
+    .string()
+    .trim()
+    .transform((value) => /\bcontent\s*=\s*["']([^"']*)["']/i.exec(value)?.[1]?.trim() ?? value)
+    .refine((value) => !value || form.test(value), `Enter the code from ${service}: letters and numbers without spaces, at least 20 characters.`)
+    .default('')
+
 export const storeSettingsSchema = z.object({
   /** As customers read it ("About …", the browser tab, messages). */
   name: line('the store name', 40),
   /** The name as the header and footer write it: drawn while it is the word the store's drawing spells (src/theme/logo.ts), otherwise set as text. */
   wordmark: line('the wordmark', 24),
-  /** For search engines and link previews when a page has none of its own. */
-  description: line('the description for search engines', 160, { min: 50 }),
-  /** The browser tab on a page without a title of its own reads the name, a colon and these words. */
+  /** The store's own logo, for light grounds; none: the wordmark. */
+  logo: orNone(logoSchema),
+  /** The same for dark grounds (the footer); none: the wordmark in the light text of the ground. */
+  logoDark: orNone(logoSchema),
+  /** The store's own icon for the browser tab and home screens; none: the drawn button. */
+  icon: orNone(iconSchema),
+  /** The picture for links to pages without a picture of their own; none: the drawn one. */
+  sharePicture: orNone(sharePictureSchema),
+  /**
+   * The home page's description in search results and shared links, and that of any page without
+   * its own. It may hold facts, so its figures follow the policies: 160 characters with their
+   * values (storeFields), a little more as stored.
+   */
+  description: line('the description for search engines', 300, { min: 50 }),
+  /** The home page's title, and that of any page without its own: the name, a colon and these words, which may hold facts. */
   titleLine: line('the title after the store name', 80).default(store.titleLine),
   /** The description and the title's words while one side of the shop is closed (SIDES.md §12.4). */
   oneSide: z
     .object({
-      description: oneSideWording('the description', 160),
+      description: oneSideWording('the description', 300),
       titleLine: oneSideWording('the title after the store name', 80),
     })
     .default({}),
@@ -51,12 +113,19 @@ export const storeSettingsSchema = z.object({
   season: line('the season', 30),
   /** The office's name, in its header and the browser tab. */
   officeName: line('the office name', 40),
+  /** The codes that prove to Google and Meta that the shop is the store's own, in every page's head; empty: none. */
+  verification: z
+    .object({
+      google: verificationCode(/^[\w-]{20,100}$/, 'Google'),
+      meta: verificationCode(/^[a-z0-9]{20,64}$/i, 'Meta'),
+    })
+    .default({ google: '', meta: '' }),
 })
 export type StoreSettings = z.output<typeof storeSettingsSchema>
 
 /**
- * The store's description (search engines, link previews, structured data) and the browser tab's
- * title on pages without one of their own, in the wording for the sides open now.
+ * The home page's description and title, which pages without their own share (search engines, link
+ * previews, the browser tab), in the wording for the sides open now.
  */
 export function storeWording(settings: Pick<SiteSettings, 'store' | 'sides'>): { description: string; title: string } {
   const { state } = scopeOf(settings.sides)
@@ -69,23 +138,39 @@ export function storeWording(settings: Pick<SiteSettings, 'store' | 'sides'>): {
 
 /* ───────────────────────── Contact and legal ───────────────────────── */
 
-const phoneSchema = z
-  .string({ error: 'Enter the telephone number.' })
-  .trim()
-  .regex(/^\+91[\d ]{10,14}$/, 'Enter the number with +91, as customers dial it, for example +91 22 4000 1234.')
-  .refine((value) => value.replace(/\D/g, '').length === 12, 'Enter the number with +91 and ten digits.')
+/** A telephone number customers can dial: a landline or mobile with +91, or a toll-free 1800 or 1860 number (./telephone.ts). */
+const telephone = ({ optional }: { optional: boolean }) =>
+  z
+    .string({ error: 'Enter the telephone number.' })
+    .trim()
+    .transform((value, ctx) => {
+      if (!value && optional) return ''
+      const number = phoneNumber(value)
+      if (number) return number
+      ctx.addIssue({
+        code: 'custom',
+        message: value
+          ? 'Enter the number with +91 and ten digits, or a toll-free 1800 or 1860 number, for example +91 22 4000 1234 or 1800 123 4567.'
+          : 'Enter the telephone number.',
+      })
+      return z.NEVER
+    })
+const phoneSchema = telephone({ optional: false })
 
 const emailSchema = z.string({ error: 'Enter the email address.' }).trim().toLowerCase().pipe(z.email('Enter an email address such as care@example.in.'))
 
 /** GSTIN: 2-digit state code, PAN, entity number, Z, check character. */
 export const GSTIN = /^(\d{2})[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/
 
+/** CIN: listed or unlisted, 5-digit industry code, state, year of incorporation, type of company, 6-digit registration number. */
+export const CIN = /^[LU]\d{5}[A-Z]{2}\d{4}[A-Z]{3}\d{6}$/
+
 /*
  * Stitchford has no atelier to visit (STITCHFORD.md §8): the atelier's name and addresses are gone, and
  * a contact document stored with them still parses (a plain object drops the keys it no longer has)
  * and is saved again without them. Returns sent by courier go to the registered office.
  */
-export const contactSettingsSchema = z.object({
+const contactFields = z.object({
   legalName: line('the legal name', 120),
   registeredOffice: line('the registered office', 200),
   gstin: z
@@ -94,6 +179,12 @@ export const contactSettingsSchema = z.object({
     .toUpperCase()
     .regex(GSTIN, 'Enter the 15-character GSTIN, for example 27ABCDE1234F1Z5.')
     .refine((value) => STATES.some((s) => s.code === value.slice(0, 2)), 'The first two digits of the GSTIN must be a state’s GST code.'),
+  /** The company's Corporate Identity Number; empty for a store that is not a company, or has not entered it. */
+  cin: z
+    .string()
+    .optional()
+    .transform((value) => (value ?? '').replace(/\s/g, '').toUpperCase())
+    .refine((value) => value === '' || CIN.test(value), 'Enter the 21-character CIN, for example U14101MH2024PTC123456, or leave it blank.'),
   /** The UPI ID payments are made to (shown in the UPI QR code). */
   upiPayee: z
     .string({ error: 'Enter the UPI ID.' })
@@ -106,22 +197,40 @@ export const contactSettingsSchema = z.object({
     /** "Monday to Saturday, 10 am to 7 pm IST" */
     hours: line('the opening hours', 80),
   }),
+  /** Customer care on WhatsApp: offered or not, and its own number (empty: the telephone number). Documents saved before it offered it on the telephone number. */
+  whatsapp: z
+    .object({
+      on: z.boolean({ error: 'Choose whether WhatsApp is offered.' }),
+      phone: telephone({ optional: true }),
+    })
+    .default({ on: true, phone: '' }),
   grievanceOfficer: z.object({
     name: line('the Grievance Officer’s name', 80),
     email: emailSchema,
     phone: phoneSchema,
   }),
 })
+
+/** A toll-free telephone number cannot stand in for the WhatsApp number: a chat opens on a mobile or landline number. */
+export const contactSettingsSchema = contactFields.superRefine((value, ctx) => {
+  if (value.whatsapp.on && !value.whatsapp.phone && tollFree(value.clientServices.phone)) {
+    ctx.addIssue({ code: 'custom', path: ['whatsapp', 'phone'], message: 'Enter the WhatsApp number. A toll-free telephone number cannot be used for WhatsApp.' })
+  }
+})
 export type ContactSettings = z.output<typeof contactSettingsSchema>
 
-/** "+91 22 4000 1234" → "tel:+912240001234" */
-export function telHref(phone: string): string {
-  return `tel:${phone.replace(/[^\d+]/g, '')}`
+/** The number a WhatsApp chat opens with: its own, or the telephone number. */
+export function whatsappNumber(contact: Pick<ContactSettings, 'whatsapp' | 'clientServices'>): string {
+  return contact.whatsapp.phone || contact.clientServices.phone
 }
 
-/** "+91 22 4000 1234" → "https://wa.me/912240001234" */
-export function whatsappHref(phone: string): string {
-  return `https://wa.me/${phone.replace(/\D/g, '')}`
+/**
+ * Whether the shop offers WhatsApp (Settings, Contact and legal). While it does not, no link,
+ * sentence or choice in the shop mentions it: components read `derivedSettings(settings).whatsappHref`,
+ * which is then null, and stored words lose theirs in the shop's reads (./whatsapp.ts).
+ */
+export function offersWhatsapp(settings: Pick<SiteSettings, 'contact'>): boolean {
+  return settings.contact.whatsapp.on
 }
 
 /** The seller's GST state code from the GSTIN ("27" for Maharashtra): CGST + SGST within it, IGST elsewhere. */
@@ -251,35 +360,124 @@ export type DeliverySettings = z.output<typeof deliverySettingsSchema>
 
 /* ───────────────────────── Announcement ───────────────────────── */
 
-export const announcementSettingsSchema = z.object({
-  /** Shown above the header on every page; off hides the bar. */
-  on: z.boolean({ error: 'Choose whether the announcement is shown.' }),
-  /** From 768 px, with the link after it. */
-  text: prose('the full text', 140, { min: 10 }).refine((v) => !/[\r\n]/.test(v), 'Keep the full text on one line.'),
-  /** Phones: one short line, without the link. */
-  shortText: prose('the short text for phones', 60, { min: 10 }).refine((v) => !/[\r\n]/.test(v), 'Keep the short text for phones on one line.'),
-  link: z.object({
-    label: line('the link text', 32),
-    href: hrefSchema,
-  }),
-})
+/** One line of text up to `max` characters, empty when left out; `what` names it in messages. */
+const optionalLine = (what: string, max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max, `Keep ${what} to ${max} characters.`)
+    .refine((value) => !/[\r\n]/.test(value), `Keep ${what} on one line.`)
+    .default('')
+
+/** A day that may be left empty ("2026-11-14"). */
+const optionalDay = z
+  .union([z.literal('').transform(() => null), isoDateSchema], { error: 'Enter the date as a day, month and year.' })
+  .nullish()
+  .transform((value) => value ?? null)
+
+export const announcementSettingsSchema = z
+  .object({
+    /** Shown above the header on every page; off hides the bar, and its words are not checked. */
+    on: z.boolean({ error: 'Choose whether the announcement is shown.' }),
+    /** From 768 px, with the link after it. */
+    text: optionalLine('the full text', 140),
+    /** Phones: one line, which is itself the link. Empty: the full text. */
+    shortText: optionalLine('the short text for phones', 60),
+    /** Both parts, or neither: then the line has no link. */
+    link: z.object({ label: optionalLine('the link text', 32), href: optionalLine('the link address', 300) }).default({ label: '', href: '' }),
+    /** The first and last day it is shown (Indian time); null: from now, until it is changed. */
+    from: optionalDay,
+    until: optionalDay,
+    /** Shown above the header of checkout too, without its link. */
+    checkout: z.boolean().default(false),
+  })
+  .superRefine((value, ctx) => {
+    if (!value.on) return
+    const problem = (path: string[], message: string) => ctx.addIssue({ code: 'custom', path, message })
+    if (!value.text) problem(['text'], 'Enter the full text.')
+    if (value.link.href && !value.link.label) problem(['link', 'label'], 'Enter the link text, or remove the link address.')
+    if (value.link.label && !value.link.href) problem(['link', 'href'], 'Enter the link address, or remove the link text.')
+    if (value.link.href && !hrefShapeAllowed(value.link.href)) problem(['link', 'href'], HREF_PROBLEM)
+    if (value.from && value.until && value.until < value.from) problem(['until'], 'Choose a last day on or after the first day.')
+  })
 export type AnnouncementSettings = z.output<typeof announcementSettingsSchema>
 
 /* ───────────────────────── Menus and footer ───────────────────────── */
 
+/** Where a link of the menu or the footer shows: everywhere (also when left out), on one kind of screen, or nowhere (kept for later). */
+export const LINK_SHOWS = ['all', 'computers', 'phones', 'hidden'] as const
+export type LinkShows = (typeof LINK_SHOWS)[number]
+const showsSchema = z.enum(LINK_SHOWS, { error: 'Choose where the link is shown.' }).optional()
+
 /** A link in a menu: the nav row's items are short (32 characters); the phone menu's and the footer's links may be longer. */
-const navItem = (labelMax: number) =>
-  z.object({
-    label: line('the link text', labelMax),
-    href: hrefSchema,
+const menuLink = (labelMax: number) => z.object({ label: line('the link text', labelMax), href: hrefSchema, show: showsSchema })
+export type SiteMenuLink = z.output<ReturnType<typeof menuLink>>
+
+/**
+ * The panel that opens under a link of the menu on computers: the shop's categories and fabrics,
+ * with a product or a photograph beside them.
+ */
+export const menuPanelSchema = z.discriminatedUnion(
+  'kind',
+  [
+    z.object({ kind: z.literal('none') }),
+    /** The first product of the link's category, or the newest product. */
+    z.object({ kind: z.literal('auto') }),
+    z.object({ kind: z.literal('product'), slug: productSlugSchema }),
+    z.object({
+      kind: z.literal('photo'),
+      photo: z.object({ src: photoSrcSchema, width: pixels.optional(), height: pixels.optional(), alt: altSchema, position: cropSchema }),
+      text: line('the text beside the photograph', 60),
+      link: z.object({ label: line('the link text', 32), href: hrefSchema }),
+    }),
+  ],
+  { error: 'Choose what the panel shows.' },
+)
+export type MenuPanel = z.output<typeof menuPanelSchema>
+
+export const navItemSchema = menuLink(32)
+  .extend({
     /** The Sale item, in the sale colour. */
     emphasis: z.literal('sale').optional(),
+    /** Left out: a link to a category opens the automatic panel, any other link none. */
+    panel: menuPanelSchema.optional(),
   })
-export const navItemSchema = navItem(32)
+  // The phone menu always left the journal out of its first list before links could say where they show.
+  .transform((item) => (item.show === undefined && item.href === '/journal' ? { ...item, show: 'computers' as const } : item))
 export type SiteNavItem = z.output<typeof navItemSchema>
 
-const navList = (what: string, max: number, labelMax = 32) =>
-  z.array(navItem(labelMax)).min(1, `Add at least one link to ${what}.`).max(max, `Keep ${what} to ${max} links.`)
+const navList = <Link extends z.ZodType>(what: string, link: Link, max: number) =>
+  z.array(link).min(1, `Add at least one link to ${what}.`).max(max, `Keep ${what} to ${max} links.`)
+
+/** The services a social media address may be for, as the office lists them and as customers hear each link named. */
+export const SOCIAL_SERVICES = { instagram: 'Instagram', facebook: 'Facebook', youtube: 'YouTube', x: 'X', pinterest: 'Pinterest', linkedin: 'LinkedIn', other: 'Other' } as const
+export type SocialService = keyof typeof SOCIAL_SERVICES
+const SOCIAL_KEYS = Object.keys(SOCIAL_SERVICES) as [SocialService, ...SocialService[]]
+
+const socialSchema = z
+  .object({
+    service: z.enum(SOCIAL_KEYS, { error: 'Choose the service.' }),
+    /** The service's name when it is none of the list ("Threads"). */
+    name: z.string().trim().max(24, 'Keep the name to 24 characters.').default(''),
+    href: z
+      .string({ error: 'Enter the address of the page.' })
+      .trim()
+      .min(1, 'Enter the address of the page.')
+      .max(200, 'Keep the address to 200 characters.')
+      // An address copied without its start ("www.instagram.com/stitchford") is completed.
+      .transform((value) => (/^(www\.)?[a-z0-9-]+(\.[a-z0-9-]+)+(\/\S*)?$/i.test(value) ? `https://${value}` : value.replace(/^http:\/\//i, 'https://')))
+      .refine((value) => linkKind(value) === 'https', 'Enter the full address of your page, for example https://www.instagram.com/yourstore.'),
+  })
+  .superRefine((value, ctx) => {
+    if (value.service === 'other' && !value.name) ctx.addIssue({ code: 'custom', path: ['name'], message: 'Enter the name of the service, for example Threads.' })
+  })
+  .transform((value) => ({ ...value, name: value.service === 'other' ? value.name : '' }))
+export type SocialLink = z.output<typeof socialSchema>
+
+/** What a social media link is called: "Instagram", or the name given for another service. */
+export function socialName(link: Pick<SocialLink, 'service' | 'name'>): string {
+  return link.service === 'other' ? link.name : SOCIAL_SERVICES[link.service]
+}
 
 /*
  * The desktop menu's panels had a services column (alterations, fittings, repairs), which Stitchford
@@ -291,31 +489,47 @@ export const menusSettingsSchema = z.object({
     // The shop sells men only (STITCHFORD.md §3): the women's menu is no longer edited and starts
     // empty, and a stored one still parses.
     women: z.array(navItemSchema).max(12).default([]),
-    men: navList('the menu', 12),
+    men: navList('the menu', navItemSchema, 12),
   }),
   /** The phone menu's links under the categories. */
-  menuLinks: navList('the phone menu', 10, 48),
+  menuLinks: z.array(menuLink(48)).max(10, 'Keep the phone menu to 10 links.'),
+  /** The number of items beside each category in the menu's panels, the phone menu and search. */
+  itemCounts: z.boolean({ error: 'Choose whether the number of items is shown.' }).default(true),
   /** Offered in the search dialog and when a search finds nothing. */
   popularSearches: z
     .array(z.object({ label: line('the label', 32), query: line('the search term', 40) }))
     .max(8, 'Add up to 8 popular searches.'),
+  /** The store's pages on social media, in order: named icons in the footer and the phone menu, and `sameAs` for search engines. */
+  social: z.array(socialSchema).max(6, 'Add up to 6 social media pages.').default([]),
   footer: z.object({
-    newsletter: z.object({
-      title: line('the newsletter heading', 48),
-      text: line('the newsletter text', 120),
-    }),
+    newsletter: z
+      .object({
+        /** Offered in the footer, at checkout and in accounts. Off keeps the words and the list of subscribers. */
+        on: z.boolean({ error: 'Choose whether the newsletter is offered.' }).default(true),
+        title: optionalLine('the newsletter heading', 48),
+        text: optionalLine('the newsletter text', 120),
+      })
+      .superRefine((value, ctx) => {
+        if (!value.on) return
+        if (!value.title) ctx.addIssue({ code: 'custom', path: ['title'], message: 'Enter the newsletter heading.' })
+        if (!value.text) ctx.addIssue({ code: 'custom', path: ['text'], message: 'Enter the newsletter text.' })
+      }),
     columns: z
-      .array(z.object({ title: line('the column heading', 32), links: navList('a footer column', 10, 48) }))
+      .array(z.object({ title: line('the column heading', 32), links: navList('a footer column', menuLink(48), 10) }))
       .min(1, 'Add at least one footer column.')
       .max(4, 'Add up to 4 footer columns.'),
     /** The payment marks, in order: UPI, RuPay, Visa, Mastercard, Amex, Net banking. */
     acceptedPayments: z.array(line('the payment method', 20)).max(10, 'Add up to 10 payment methods.'),
-    acceptedPaymentsSentence: line('the payment methods text', 160),
-    /** "We deliver across India. Prices are in ₹ and include GST." */
-    regionLine: line('the region text', 100),
+    /** The same as a sentence, for phones and screen readers; empty leaves it out. */
+    acceptedPaymentsSentence: optionalLine('the payment methods text', 160),
+    /** "We deliver across India. Prices are in ₹ and include GST."; empty leaves it out. */
+    regionLine: optionalLine('the region text', 100),
   }),
 })
 export type MenusSettings = z.output<typeof menusSettingsSchema>
+
+/** What a customer reads if a sign-up reaches the shop while the newsletter is turned off. */
+export const NEWSLETTER_OFF = 'Our newsletter is not available at present.'
 
 /* ───────────────────────── Appearance ───────────────────────── */
 
@@ -339,6 +553,7 @@ export const NAMED_COLOURS = [
   'sprig',
   'bengal-red',
   'marker-paper',
+  'button',
   'inv-text',
   'inv-body',
   'inv-muted',
@@ -349,7 +564,7 @@ export const NAMED_COLOURS = [
 export type NamedColour = (typeof NAMED_COLOURS)[number]
 
 export const appearanceSettingsSchema = z.object({
-  /** Each named colour as #rrggbb. A colour left out keeps tokens.css's value. */
+  /** Each named colour as #rrggbb. A colour left out keeps tokens.css's value; the buttons' (`button`) then follow the ink. */
   colours: z.partialRecord(z.enum(NAMED_COLOURS), hexSchema),
   /** The house typeface, a key of HOUSE_FACES in src/theme/faces.ts. */
   houseFace: z.enum(HOUSE_FACE_KEYS, { error: 'Choose a heading font.' }),
@@ -403,10 +618,15 @@ export function settingsKey(group: SettingsGroup): `settings.${SettingsGroup}` {
 export interface Brand {
   name: string
   wordmark: string
+  /** The store's own logo for light grounds, or null for the wordmark. */
+  logo: StoreLogo | null
+  /** The same for dark grounds. */
+  logoDark: StoreLogo | null
 }
 
 export function brandOf(settings: Pick<SiteSettings, 'store'>): Brand {
-  return { name: settings.store.name, wordmark: settings.store.wordmark }
+  const { name, wordmark, logo, logoDark } = settings.store
+  return { name, wordmark, logo, logoDark }
 }
 
 /**
@@ -426,7 +646,8 @@ export function derivedSettings(settings: Pick<SiteSettings, 'contact'>) {
   const { contact } = settings
   return {
     phoneHref: telHref(contact.clientServices.phone),
-    whatsappHref: whatsappHref(contact.clientServices.phone),
+    /** The address of a WhatsApp chat with customer care, or null while WhatsApp is not offered. */
+    whatsappHref: contact.whatsapp.on ? whatsappHref(whatsappNumber(contact)) : null,
     sellerStateCode: sellerStateCode(contact.gstin),
   }
 }
@@ -435,7 +656,7 @@ export { hexSchema, linkSchema }
 
 /**
  * The announcement from its office form's fields (`on`, `text`, `shortText`, `link.label`,
- * `link.href`), ready for its schema. A checkbox sends "on" when ticked and nothing otherwise.
+ * `link.href`, `from`, `until`, `checkout`), ready for its schema. A switch sends "on" or nothing.
  */
 export function announcementFromForm(form: Record<string, unknown>): unknown {
   const text = (name: string) => (typeof form[name] === 'string' ? (form[name] as string) : undefined)
@@ -444,5 +665,8 @@ export function announcementFromForm(form: Record<string, unknown>): unknown {
     text: text('text'),
     shortText: text('shortText'),
     link: { label: text('link.label'), href: text('link.href') },
+    from: text('from'),
+    until: text('until'),
+    checkout: form.checkout === 'on',
   }
 }

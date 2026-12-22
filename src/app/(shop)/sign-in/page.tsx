@@ -17,7 +17,7 @@ export async function generateMetadata(): Promise<Metadata> {
     description: `Sign in to ${store.name} or create an account with your mobile number, to track orders and returns and keep your wishlist.`,
     path: '/sign-in',
     noIndex: true,
-    siteName: store.name,
+    store,
   })
 }
 

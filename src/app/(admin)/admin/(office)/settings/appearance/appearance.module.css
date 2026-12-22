@@ -71,7 +71,9 @@
 
 .colour {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  /* Level with its neighbour, however long the words under that one are. */
+  align-content: start;
+  grid-template-columns: minmax(0, 1fr) auto auto;
   align-items: center;
   gap: var(--s-1) var(--s-3);
   min-width: 0;
@@ -110,6 +112,11 @@
 .picker:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
+}
+
+/* The colour's code beside it: as wide as #000000. */
+.colour .code {
+  width: 104px;
 }
 
 .colour[data-invalid] .picker {
@@ -383,8 +390,8 @@
 }
 
 .pPrimary {
-  background: var(--ink);
-  color: var(--surface);
+  background: var(--button);
+  color: var(--button-text);
 }
 
 .pSecondary {
