@@ -585,3 +585,33 @@ editorial photographs, sample reviews, sample offer and code, carrier.
 | Discounts (6) | Done: codes and automatic offers (a percentage with an optional cap, an amount off, any N for a price, a percentage off N or more), the rules and their split across the lines in src/lib/discounts.ts, who may use a code in src/server/discounts.ts, one discount an order (the larger saving, the offer when both save the same) with the reason when a code is not used; shown in the bag, its drawer, checkout, the payment page, the order, the messages, the invoice (its own column) and, for offers, on the pages of the products they cover; GST, the free-delivery threshold and the COD and UPI limits follow the discounted value; a refund returns what was paid, to the paisa, however the items come back; Shop, Discounts in the office (managers and owners) with the worked example beside the form and every change in the audit log (migration 0016). The seed starts with the offer and the code of this section, both stand-ins; a shop already loaded starts with none |
 | Reviews (7) | Done: written from a delivered order in the account, one for each product and customer, and changed or removed there at any time (src/server/reviews.ts, src/lib/reviews.ts); read and published by managers and owners in Catalogue, Reviews, on the version they read, with the reason a customer is told when one is not published; the average, the fit, the newest five with more a button away and the structured data on the product page, the average on every card, all following a decision at once; reviews to check on the office overview; the guidelines on the terms page and what is kept in the privacy policy (migration 0017) |
 | Verification and docs | To do |
+
+## 13. What the owner controls
+
+The owner's decision of 21 December 2026 (§1): everything a customer sees can be changed in the
+office, and what stays fixed in code is listed, with the reason, in `src/server/site/README.md`. The
+rules below are the ones a builder must keep; the screens' own words say the rest.
+
+### 13.1 The home page (Site, Home page)
+
+- The whole page is one document (`home.men`), edited on one screen with one draft, preview, publish
+  and version history. "Why choose us" and "Services" had a document of their own before
+  (`home.bands`, retired by migration 0018).
+- **The first screen** needs a photograph and a headline. The label, underlined word, caption,
+  paragraph and both links are optional, and the space closes up without them. One description
+  serves the computer's and the phone's photograph, so they show the same scene. The photographer's
+  credit always stays.
+- **New in** belongs to the first screen and can be hidden. It shows 3 products beside the photograph
+  or 6 in a row below it; up to six can be chosen, in order, and the newest fill any places left.
+- **New in is newest first everywhere** (home page, menus, search, the New in page): by the day an
+  item first had a price in the shop, or the day it was entered. Ties keep the catalogue's order.
+- **Sections** follow in the owner's order. The shop's five (Shop by category, Featured fabric, Why
+  choose us, Services, From the journal) can be hidden and moved, never removed. Up to eight more can
+  be added, of two kinds: Picture and words, and Row of items (3 to 6 chosen products, or the newest
+  of a category). A link to a page that is not shown is left out, and a row with no items is not drawn.
+- Every heading and link is the owner's; left empty, the standard words are used.
+- Shop by category shows a product's photograph, a library photograph with a caption and link, or
+  nothing beside its list; item counts can be on or off, and a category can be left out of this
+  section only. Why choose us has one to three points, beside the pattern drawing, a photograph or
+  nothing. Services has up to four rows, then size assistance. From the journal shows one to four
+  stories, four to start.
