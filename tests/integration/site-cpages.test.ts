@@ -19,7 +19,7 @@ import { removedItems } from '@/server/admin/site/removed'
 import { listOfficeStories, storyHistory } from '@/server/admin/site/stories'
 import { editorTitle, loadPageEditor, loadStoryEditor } from '@/server/admin/site/written'
 import { db } from '@/server/db/client'
-import { contentPages, contentRevisions, journalStories, rateLimitHits, siteDocuments, staffActions } from '@/server/db/schema'
+import { contentPages, contentRevisions, journalStories, rateLimitHits, siteDocuments, staff, staffActions } from '@/server/db/schema'
 import { readEditorialPaths, readEditorialPathsWithSides } from '@/server/editorial-paths'
 import { istDay } from '@/lib/dates'
 import { getDocument, getPage, getSettings, getStory, listPages, listStories } from '@/server/site'
@@ -367,6 +367,58 @@ describe('versions and what was removed', () => {
     await as('manager', () => removePageAction(null, form({ id: row.id, version: back.version })))
   })
 
+  it('brings a page back with the words it had when it was removed: its draft, else what was published, never a draft discarded before', async () => {
+    const doc = (title: string) => JSON.stringify({ ...care, title })
+    const add = async (slug: string) => {
+      const added = await as('manager', () => savePageAction(null, form({ section: 'help', slug, version: 0, value: doc('Published words'), intent: 'publish' })))
+      if (!added.ok) throw new Error(added.message)
+      const saved = await as('manager', () => savePageAction(null, form({ id: added.id!, version: added.version, value: doc('Draft words'), intent: 'draft' })))
+      if (!saved.ok) throw new Error(saved.message)
+      return { id: added.id!, version: saved.version }
+    }
+    const restored = async (id: number) => {
+      expect(await as('manager', () => bringBackAction(null, form({ kind: 'page', id })))).toMatchObject({ ok: true })
+      const [row] = await db.select().from(contentPages).where(eq(contentPages.id, id))
+      return row!
+    }
+    const remove = async (id: number, version: number) => expect(await as('manager', () => removePageAction(null, form({ id, version })))).toMatchObject({ ok: true })
+
+    const discarded = await add('words-discarded')
+    expect((await as('manager', () => discardPageDraftAction(null, form(discarded)))).ok).toBe(true)
+    await remove(discarded.id, discarded.version + 1)
+    expect((await removedItems('page'))[0]).toMatchObject({ id: discarded.id, title: 'Published words' })
+    const back = await restored(discarded.id)
+    expect(back).toMatchObject({ version: discarded.version + 3, draft: { title: 'Published words' } })
+    // The discarded draft stays in the history, where it can still be restored.
+    expect((await pageHistory(discarded.id)).slice(0, 3).map((r) => [r.version, r.state, r.note])).toEqual([
+      [discarded.version + 3, 'draft', 'Restored after it was removed'],
+      [discarded.version + 2, 'published', 'Kept when it was removed'],
+      [discarded.version, 'draft', null],
+    ])
+
+    // A draft waiting is what comes back, though the newest version may be one of the published words (a link in them followed a page that moved).
+    const waiting = await add('words-waiting')
+    await db.insert(contentRevisions).values({ kind: 'page', ref: String(waiting.id), version: waiting.version, snapshot: { ...care, title: 'Published words' }, state: 'published', note: 'Links to /a now open /b' })
+    await remove(waiting.id, waiting.version)
+    expect(await restored(waiting.id)).toMatchObject({ draft: { title: 'Draft words' } })
+    // Its newest version holds its words already: removing it again keeps no other.
+    const versions = (await pageHistory(waiting.id)).length
+    await remove(waiting.id, waiting.version + 2)
+    expect(await pageHistory(waiting.id)).toHaveLength(versions)
+
+    // Removed before its words were kept with it: the log says that the newest version was a draft discarded.
+    const earlier = await add('words-removed-earlier')
+    expect((await as('manager', () => discardPageDraftAction(null, form(earlier)))).ok).toBe(true)
+    const [manager] = await db.select({ id: staff.id }).from(staff).where(eq(staff.email, EMAIL.manager))
+    await db.delete(contentPages).where(eq(contentPages.id, earlier.id))
+    await db.insert(staffActions).values({ staffId: manager!.id, action: 'page.removed', entity: 'page', entityId: '/help/words-removed-earlier', detail: { id: earlier.id, version: earlier.version + 1, title: 'Published words' } })
+    expect(await restored(earlier.id)).toMatchObject({ version: earlier.version + 2, draft: { title: 'Published words' } })
+    for (const { id } of [discarded, waiting, earlier]) {
+      const [row] = await db.select().from(contentPages).where(eq(contentPages.id, id))
+      if (row) await remove(id, row.version)
+    }
+  })
+
   it('brings a removed story back the same way', async () => {
     const [row] = await db.select().from(journalStories).where(eq(journalStories.slug, 'oxford-poplin-or-linen'))
     const added = await as('manager', () => saveStoryAction(null, form({ slug: 'a-story-to-remove', version: 0, value: JSON.stringify(row!.published), intent: 'draft' })))
@@ -376,6 +428,17 @@ describe('versions and what was removed', () => {
     expect(await as('manager', () => bringBackAction(null, form({ kind: 'story', id: added.id! })))).toMatchObject({ ok: true })
     const [back] = await db.select().from(journalStories).where(eq(journalStories.id, added.id!))
     expect(back).toMatchObject({ slug: 'a-story-to-remove', status: 'draft', storyDate: row!.storyDate })
+    await as('manager', () => removeStoryAction(null, form({ id: back!.id, version: back!.version })))
+  })
+
+  it('brings back a story whose draft had no date yet, listed by today until it has one', async () => {
+    const [row] = await db.select().from(journalStories).where(eq(journalStories.slug, 'oxford-poplin-or-linen'))
+    const added = await as('manager', () => saveStoryAction(null, form({ slug: 'a-story-without-a-date', version: 0, value: JSON.stringify({ ...(row!.published as object), date: '' }), intent: 'draft' })))
+    if (!added.ok) throw new Error(added.message)
+    expect((await as('manager', () => removeStoryAction(null, form({ id: added.id!, version: added.version })))).ok).toBe(true)
+    expect(await as('manager', () => bringBackAction(null, form({ kind: 'story', id: added.id! })))).toMatchObject({ ok: true })
+    const [back] = await db.select().from(journalStories).where(eq(journalStories.id, added.id!))
+    expect(back).toMatchObject({ status: 'draft', storyDate: istDay(), draft: { date: '' } })
     await as('manager', () => removeStoryAction(null, form({ id: back!.id, version: back!.version })))
   })
 })

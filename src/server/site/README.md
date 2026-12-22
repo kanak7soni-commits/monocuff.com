@@ -224,8 +224,9 @@ the new words, also from the upload route handler; and `notePathsChanged('editor
 now and the draft waiting by comparing the words, not the numbers. `VersionHistory` takes `of`
 (whose versions; `olderVersionsAction` reads the next 50) and `viewHref` (the preview, which draws a
 kept version with `?version=<id>` through `viewedVersion` in `viewed.ts`). A removed page or story
-keeps its versions; `removedItems(kind)` and `bringBack(actor, kind, id)` (`removed.ts`) are the
-Removed list at the end of Pages and Journal.
+keeps its versions, the newest holding the words it had then (`keepWords`: its draft, else what was
+published); `removedItems(kind)` and `bringBack(actor, kind, id)`, which brings those words back as a
+draft (`removed.ts`), are the Removed list at the end of Pages and Journal.
 
 **Versions and conflicts**: every form carries the version it was opened at. Saving over a newer
 version is refused, with who saved and when: "Priya Nair saved this at 3:40 pm. Open the latest

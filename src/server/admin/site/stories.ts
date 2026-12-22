@@ -42,6 +42,7 @@ import {
   type SiteResult,
   type VersionInfo,
 } from './engine'
+import { keepWords } from './removed'
 import { placesSentence, whereLinked, whereStoryChosen } from './usage'
 
 /*
@@ -330,6 +331,7 @@ export async function removeStory(actor: Actor, id: number, version: number): Pr
     if (!row) return refused(GONE_MESSAGE)
     const conflict = await conflictFor(tx, row, version)
     if (conflict) return conflict
+    await keepWords(tx, actor, 'story', row)
     await tx.delete(journalStories).where(eq(journalStories.id, id))
     await recordAction(tx, actor, 'story.removed', 'story', row.slug, { id, version: row.version, title: readableTitle(row.draft ?? row.published, await currentFacts()) })
     return { ok: true, version: row.version, message: 'Story removed.' }

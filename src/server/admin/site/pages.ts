@@ -42,6 +42,7 @@ import {
   type SiteResult,
   type VersionInfo,
 } from './engine'
+import { keepWords } from './removed'
 import { linkedPlaces, placesSentence, whereLinked } from './usage'
 
 /*
@@ -400,6 +401,7 @@ export async function removePage(actor: Actor, id: number, version: number): Pro
     if (!row) return refused(GONE_MESSAGE)
     const conflict = await conflictFor(tx, row, version)
     if (conflict) return conflict
+    await keepWords(tx, actor, 'page', row)
     await tx.delete(contentPages).where(eq(contentPages.id, id))
     await recordAction(tx, actor, 'page.removed', 'page', row.href, { id, version: row.version, title: readableTitle(row.draft ?? row.published, await currentFacts()) })
     return { ok: true, version: row.version, message: `Page ${row.href} removed.` }
