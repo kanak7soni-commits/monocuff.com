@@ -51,6 +51,8 @@ async function buyer(mobile: string, name: string, number: string, slug: string)
   const [user] = await db<{ id: string }[]>`insert into users (mobile, name) values (${mobile}, ${name}) returning id`
   const [sample] = await db`select * from orders where number = 'SF-0322'`
   const { id: from, ...order } = sample!
+  // An invoice number belongs to one order.
+  for (const field of ['invoice_number', 'invoiced_at', 'invoice_details']) delete order[field]
   const [placed] = await db<{ id: string }[]>`
     insert into orders ${db({ ...order, number, user_id: user!.id, shipping_address: db.json({ ...order.shipping_address, fullName: name, city: 'Bengaluru' }), billing_address: order.billing_address ? db.json(order.billing_address) : null, seller: order.seller ? db.json(order.seller) : null })} returning id`
   const [product] = await db<{ id: number; name: string }[]>`select id, name from products where slug = ${slug}`

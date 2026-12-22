@@ -44,6 +44,8 @@ async function customer(page: Page, person: (typeof PEOPLE)[keyof typeof PEOPLE]
   const [sample] = await db`select * from orders where number = 'SF-0322'`
   const order = { ...sample! }
   delete order.id
+  // An invoice number belongs to one order.
+  for (const field of ['invoice_number', 'invoiced_at', 'invoice_details']) delete order[field]
   const [placed] = await db<{ id: string }[]>`
     insert into orders ${db({ ...order, number: person.order, user_id: user!.id, shipping_address: db.json(order.shipping_address), billing_address: order.billing_address ? db.json(order.billing_address) : null, seller: order.seller ? db.json(order.seller) : null })} returning id`
   for (const slug of ['the-linen-shirt', 'the-denim-shirt']) {
