@@ -372,21 +372,17 @@
 }
 
 @media (min-width: 768px) and (max-width: 1079.98px) {
+  /* The columns are the grid's own, so the gallery has its width before the buy box has arrived. */
   .layout {
-    flex-direction: row;
-    align-items: flex-start;
+    display: grid;
+    grid-template-columns: minmax(0, 11fr) minmax(0, 9fr);
+    align-items: start;
     gap: 32px;
   }
 
   .gallery {
     position: sticky;
     top: 24px;
-    flex: 11 1 0;
-    min-width: 0;
-  }
-
-  .buy {
-    flex: 9 1 0;
     min-width: 0;
   }
 }
@@ -400,21 +396,16 @@
     margin: 24px 0;
   }
 
+  /* As on tablets, the grid holds the buy box's column from the start: nothing moves as it streams in. */
   .layout {
-    flex-direction: row;
-    align-items: flex-start;
+    display: grid;
+    grid-template-columns: minmax(0, 761fr) minmax(340px, 495fr);
+    align-items: start;
     gap: 56px;
   }
 
   .gallery {
-    flex: 761 1 0;
     min-width: 0;
-  }
-
-  .buy {
-    flex: 495 1 0;
-    min-width: 340px;
-    max-width: none;
   }
 
   .name {
