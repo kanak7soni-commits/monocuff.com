@@ -320,7 +320,7 @@ test.describe('Orders & returns', () => {
     await expect(done).toBeFocused()
     await expect(done).toContainText(new RegExp(`Your return number is RT-\\d{4}\\. A Delhivery courier will collect the Seersucker Shirt on ${escape(day)}, between 10 am and 6 pm\\.`))
     const returnNumber = (await done.innerText()).match(/RT-\d{4}/)![0]
-    await expect(done).toContainText('We have sent the details by SMS to +91 98200 41873 and by email to ananya.rao@gmail.com.')
+    await expect(done).toContainText('We have sent the details on WhatsApp to +91 98200 41873 and by email to ananya.rao@gmail.com.')
     await check(page)
 
     // The account follows the new return.

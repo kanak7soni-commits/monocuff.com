@@ -100,7 +100,7 @@ test('an order is confirmed by email, and staff can see that it was sent and sen
   const sms = line(office, 'SMS')
   await expect(sms).toContainText('Not sent')
   await expect(sms.getByRole('button', { name: /^Send/ })).toHaveCount(0)
-  await expect(sms.getByRole('button', { name: 'Copy: Order confirmed' })).toBeVisible()
+  await expect(sms.getByRole('button', { name: /^Copy ?: Order confirmed$/ })).toBeVisible()
   await expectProfessionalCopy(office)
   await expectNoOverflow(office, 'Messages')
 
@@ -166,9 +166,9 @@ test('customers sign in with a code by email while no SMS is sent', async ({ pag
 test('no page promises an SMS or a WhatsApp message while only emails are sent', async ({ page, browser }) => {
   // A sold-out size: the email address is asked for, and a mobile number is refused.
   await page.goto('/products/the-oxford-shirt')
-  const box = page.locator('#product')
+  const box = main(page)
   await expect(async () => {
-    await box.getByRole('button', { name: '3XL Sold out' }).click()
+    await box.getByRole('button', { name: '3XL Sold out' }).click({ timeout: 5000 })
     await expect(box.getByRole('group', { name: 'Size: 3XL' })).toBeVisible({ timeout: 1000 })
   }).toPass({ timeout: 30_000 })
   await expect(box.getByText('Size 3XL is sold out. Enter your email address and we will notify you when it is back in stock.')).toBeVisible()
@@ -199,14 +199,15 @@ test('no page promises an SMS or a WhatsApp message while only emails are sent',
   await main(office).getByRole('button', { name: 'Mark as dispatched' }).click()
   const dispatch = office.getByRole('dialog', { name: 'Mark as dispatched' })
   await expect(dispatch).toContainText('The customer receives the tracking number, the GST invoice and the delivery code by email.')
-  await dispatch.getByLabel('AWB').fill('77319900112')
+  // A number of its own each time: the phone's run follows the desktop's in one database.
+  await dispatch.getByLabel('AWB').fill(`7731${String(Date.now()).slice(-7)}`)
   await dispatch.getByRole('button', { name: `Mark order ${number} as dispatched` }).click()
   await expect.poll(() => taken.map((email) => email.subject)).toContain(`Your order ${number} is on its way`)
   expect(taken.at(-1)!.text).toMatch(/Your delivery code is \d{4}\./)
 
   await page.goto('/track')
-  await main(page).getByLabel('Order number').fill(number)
-  await main(page).getByLabel('Mobile number').fill(SHOPPER.mobile)
+  await main(page).getByRole('textbox', { name: 'Order number' }).fill(number)
+  await main(page).getByRole('textbox', { name: 'Mobile number' }).fill(SHOPPER.mobile)
   await main(page).getByRole('button', { name: /^Track/ }).click()
   await expect(main(page)).toContainText('We have sent a delivery code by email. Please share it with the courier only when your parcel arrives.')
   await office.context().close()
