@@ -237,7 +237,7 @@ export async function updateFabric(actor: Actor, id: number, input: unknown, ver
     if (clash) return clash
     const before = columns({ ...row, swatch: { src: row.swatchImage, width: row.swatchWidth, height: row.swatchHeight, alt: swatchAlt(row) }, oneSide: row.oneSide ?? {} })
     const next = columns(value)
-    // What each word read before and reads now, for the History and its Put back (./word-history.ts).
+    // What each word read before and reads now, for the History and its Restore (./word-history.ts).
     const changed = Object.fromEntries(
       (Object.keys(next) as (keyof typeof next)[]).flatMap((key) => (changedPaths({ [key]: before[key] }, { [key]: next[key] }).length ? [[key, { from: before[key], to: next[key] }]] : [])),
     )

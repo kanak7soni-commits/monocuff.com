@@ -75,6 +75,9 @@ describe('orders by number', () => {
     expect(hasInvoice({ ...order, status: 'cancelled' })).toBe(true)
     expect((['confirmed', 'packed', 'shipped', 'delivered', 'cancelled'] as const).map((status) => customerHasInvoice({ ...order, status }))).toEqual([false, false, true, true, true])
     expect(customerHasInvoice({ ...order, status: 'cancelled', invoiceNumber: null })).toBe(false)
+    // A parcel that came back: the customer has had it since the first dispatch.
+    expect(customerHasInvoice({ ...order, status: 'packed', parcel: 'back' })).toBe(true)
+    expect(customerHasInvoice({ ...order, status: 'packed', parcel: 'with_courier' })).toBe(false)
     expect(customerHasInvoice({ source: 'replacement', status: 'delivered', invoiceNumber: null })).toBe(false)
   })
   it('runs late the day after its delivery date, in India, until it is delivered', () => {

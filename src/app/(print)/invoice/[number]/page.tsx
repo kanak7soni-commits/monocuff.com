@@ -56,7 +56,7 @@ export default async function InvoicePage({ params }: { params: Params }) {
   }
 
   const back = order.userId ? `/account/orders/${order.number}` : `/order/${order.number}`
-  if (!customerHasInvoice(order)) {
+  if (!customerHasInvoice({ ...order, parcel: order.shipment?.state })) {
     return (
       <div className={styles.notReady}>
         <h1 className={styles.notReadyTitle}>{order.status === 'cancelled' ? 'This order was cancelled' : isReplacement(order) ? 'This order has no tax invoice' : 'Your invoice is not available yet'}</h1>

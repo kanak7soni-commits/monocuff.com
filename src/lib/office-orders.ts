@@ -5,8 +5,9 @@
  */
 
 import { isOrderNumber } from './ids'
-import { isDispatched, type OrderStatus } from './order-status'
+import { isComingBack, isDispatched, type OrderStatus } from './order-status'
 import type { PaymentMethod } from './order-summary'
+import type { ParcelState } from './parcels'
 
 /** How an order came: through the shop, or taken by staff on New order. */
 export const ORDER_SOURCES = [
@@ -132,7 +133,11 @@ export function hasInvoice(order: { source: OrderSource; status: OrderStatus; in
   return !isReplacement(order) && (order.invoiceNumber !== null || order.status === 'packed' || isDispatched(order.status))
 }
 
-/** Whether the customer has it: from the day the order is dispatched, and with its credit note when it was cancelled after its invoice was issued. */
-export function customerHasInvoice(order: { source: OrderSource; status: OrderStatus; invoiceNumber: string | null }): boolean {
-  return !isReplacement(order) && (isDispatched(order.status) || (order.status === 'cancelled' && order.invoiceNumber !== null))
+/**
+ * Whether the customer has it: from the day the order is dispatched, for good, also while a parcel that
+ * came back waits to be sent again, and with its credit note when it was cancelled after its invoice was
+ * issued.
+ */
+export function customerHasInvoice(order: { source: OrderSource; status: OrderStatus; invoiceNumber: string | null; parcel?: ParcelState | null }): boolean {
+  return !isReplacement(order) && (isDispatched(order.status) || isComingBack(order) || (order.status === 'cancelled' && order.invoiceNumber !== null))
 }

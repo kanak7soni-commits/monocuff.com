@@ -456,7 +456,7 @@ Track an order read the order at request time and show the new state on their ne
   provider is asked **outside any transaction** (no row stays locked while it answers, and a
   commit that fails afterwards cannot lose the id of money already sent), then a second
   transaction marks it paid and writes the message. A provider that does not answer leaves the
-  refund pending ("Refund to pay" on the order, "Pay ₹… back" on its return) and the step answers
+  refund pending ("Refund due" on the order and on its return) and the step answers
   `{ ok: true, pending: true }`, so pressing again cannot record it twice; a return with a pending
   refund refuses a second one. A reference typed when paying means staff made the refund in the
   provider's dashboard: it is kept and the provider is not asked again. Cash on delivery goes to a

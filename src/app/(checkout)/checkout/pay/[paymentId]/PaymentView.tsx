@@ -255,11 +255,11 @@ export function PaymentView({ view, testMode, netbankingBanks }: PaymentViewProp
   } else if (!orderPayable && refundDue) {
     const replaced = failureReason === REPLACED_BY_NEW_ORDER
     panel = (
-      <Panel headingRef={headingRef} title="Your payment will be refunded">
+      <Panel headingRef={headingRef} title={view.refunded ? 'Your payment has been refunded' : 'Your payment will be refunded'}>
         <p className={styles.p}>
           We received your payment of {amount} after{' '}
-          {replaced ? 'you had placed a new order' : 'your payment session had expired'}, so order <span className="unbroken">{view.order.number}</span> has been cancelled. The
-          full amount will be refunded to your original payment method within {view.refundWindow}.
+          {replaced ? 'you had placed a new order' : 'your payment session had expired'}, so order <span className="unbroken">{view.order.number}</span> has been cancelled.{' '}
+          {view.refunded ? 'The full amount has been refunded.' : `The full amount will be refunded to your original payment method within ${view.refundWindow}.`}
         </p>
         {replaced ? null : <p className={styles.p}>Your items are still in your bag. Please return to checkout to place your order again.</p>}
         <div className={styles.actions}>
