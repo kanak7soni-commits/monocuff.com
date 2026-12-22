@@ -5,12 +5,13 @@ import { productSlugsIn } from '@/lib/site/block-editing'
 import type { PageDocument } from '@/lib/site/content'
 import { drawablePage } from '@/lib/site/drafts'
 import { requireStaff } from '@/server/admin/session'
+import { currentFacts, readableTitle } from '@/server/admin/site/engine'
 import { readPage } from '@/server/admin/site/pages'
 import { viewedVersion } from '@/server/admin/site/viewed'
 import { listProducts } from '@/server/catalog'
 import { getSettings, pageAsShown } from '@/server/site'
 import { ContentPage, sectionFor } from '@/ui/ContentPage'
-import { PreviewFrame } from '@/ui/admin/PreviewFrame'
+import { offWithoutWhatsapp, PreviewFrame } from '@/ui/admin/PreviewFrame'
 import { Skeleton } from '@/ui/Skeleton'
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>
@@ -46,13 +47,16 @@ async function Preview({ params, searchParams }: { params: Promise<{ id: string 
   const cards = slugs.length ? await listProducts({ slugs }) : []
   // A published page with no draft waiting: the preview is what the shop shows.
   const current = !page.info.hasDraft && page.info.isPublished
+  // One with a title about WhatsApp has none while the shop does not offer it, and is off the shop until it does (src/server/site).
+  const name = draft.title || readableTitle(viewed?.value ?? page.value, await currentFacts()) || page.href
   return (
     <PreviewFrame
-      what={current || viewed ? draft.title : `the draft of ${draft.title}`}
+      what={current || viewed ? name : `the draft of ${name}`}
       current={current}
       version={viewed?.version}
       backHref={`/admin/site/pages/${page.id}`}
-      shopHref={page.info.isPublished ? page.href : null}
+      shopHref={page.info.isPublished && draft.title ? page.href : null}
+      text={draft.title ? undefined : offWithoutWhatsapp(name)}
     >
       <ContentPage page={draft} section={sectionFor(page.href, settings.menus.footer.columns)} products={Object.fromEntries(cards.map((card) => [card.slug, card]))} />
     </PreviewFrame>

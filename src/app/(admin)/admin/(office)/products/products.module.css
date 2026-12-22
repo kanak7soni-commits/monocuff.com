@@ -100,7 +100,8 @@
 .names {
   display: flex;
   flex-direction: column;
-  min-width: 0;
+  /* Room for the longest ordinary word of a name; only a longer one breaks. */
+  min-width: 5.75rem;
 }
 
 .name {

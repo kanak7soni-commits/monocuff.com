@@ -5,6 +5,18 @@
   gap: var(--s-3);
 }
 
+/* Room for the longest ordinary word of a name; only a longer one breaks. */
+.named > a {
+  min-width: 5.75rem;
+}
+
+/* On a narrow tablet the name goes under its swatch, so that the whole row shows without scrolling. */
+@media (min-width: 768px) and (max-width: 899.98px) {
+  .named {
+    flex-wrap: wrap;
+  }
+}
+
 .thumb {
   flex: none;
   width: 48px;

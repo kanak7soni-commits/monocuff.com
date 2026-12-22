@@ -124,6 +124,11 @@ th[aria-sort='descending'] .sortLink {
   overflow-wrap: anywhere;
 }
 
+/* A long word breaks, so that a table keeps to its page; the words of a control never do ("Up" and "Down" stay whole). */
+.value :is(button, summary) {
+  overflow-wrap: normal;
+}
+
 tbody tr:hover > .cell {
   background: color-mix(in srgb, var(--surface) 70%, transparent);
 }
