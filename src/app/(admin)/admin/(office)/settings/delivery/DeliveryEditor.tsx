@@ -1,17 +1,21 @@
 'use client'
 
-import { OWN_DELIVERY, TRACKING_PLACE, type Courier } from '@/lib/courier'
+import { useState } from 'react'
+import { OWN_DELIVERY, TRACKING_PLACE, triedTrackingUrl, type Courier } from '@/lib/courier'
 import { formatWeekdayDate, hourLabel } from '@/lib/dates'
 import { dispatchDate } from '@/lib/delivery'
 import { CUTOFF_HOURS, deliveryToForm, listFrom, rowsFrom, type FlatForm } from '@/lib/site/settings-forms'
 import type { HistoryRow } from '@/lib/site/versions'
 import { STATES } from '@/lib/states'
 import { addWorkingDays, istDay, type Holiday } from '@/lib/working-days'
+import { Button } from '@/ui/Button'
 import { Field } from '@/ui/Field'
 import { Select } from '@/ui/Select'
 import { Switch } from '@/ui/Switch'
+import { TextInput } from '@/ui/TextInput'
 import { RowFields, RowsField, RowText, WeekdaysField } from '../_form/lists'
 import { ChoiceField, LiveNote, Section, SettingField, SettingsForm, useFormValues, useSettingsForm, type StatedIn } from '../_form/SettingsForm'
+import styles from './delivery.module.css'
 
 export interface DeliveryEditorProps {
   fields: FlatForm
@@ -215,8 +219,50 @@ function CourierRow({
           onChange={(trackingUrl) => update({ trackingUrl })}
         />
       </RowFields>
+      {courier.trackingUrl.includes(TRACKING_PLACE) && !readOnly ? <TryTracking id={`courier-${index}-try`} courier={courier} /> : null}
       <Switch label={`Offer ${courier.name || 'this courier'} to staff`} checked={courier.on} disabled={readOnly} onChange={(on) => update({ on })} />
     </>
+  )
+}
+
+/** Opens the courier's page in a new tab with a tracking number typed here, as a customer's link would; the number is not kept. */
+function TryTracking({ id, courier }: { id: string; courier: Courier }) {
+  const [number, setNumber] = useState('')
+  const [error, setError] = useState<string>()
+
+  function tryIt() {
+    const url = triedTrackingUrl(courier.trackingUrl, number)
+    setError(url ? undefined : number.trim() ? 'The tracking address must start with https://.' : 'Enter the tracking number of a parcel sent with this courier.')
+    if (url) window.open(url, '_blank', 'noopener,noreferrer')
+    else document.getElementById(id)?.focus()
+  }
+
+  return (
+    <Field id={id} label="Tracking number to try" error={error} hint="The courier’s page opens in a new tab, as it does for a customer.">
+      {(control) => (
+        <div className={styles.try}>
+          <TextInput
+            {...control}
+            maxLength={60}
+            autoComplete="off"
+            value={number}
+            onChange={(event) => {
+              setNumber(event.target.value)
+              setError(undefined)
+            }}
+            onKeyDown={(event) => {
+              if (event.key !== 'Enter') return
+              // Enter tries the number rather than saving the settings.
+              event.preventDefault()
+              tryIt()
+            }}
+          />
+          <Button variant="secondary" onClick={tryIt} aria-label={`Try it: open the ${courier.name || 'courier’s'} tracking page in a new tab`}>
+            Try it
+          </Button>
+        </div>
+      )}
+    </Field>
   )
 }
 

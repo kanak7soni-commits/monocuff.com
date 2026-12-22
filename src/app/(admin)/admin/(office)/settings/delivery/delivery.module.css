@@ -1,0 +1,7 @@
+/* A tracking number to try, and the button beside it. */
+.try {
+  display: grid;
+  grid-template-columns: minmax(0, 20rem) auto;
+  justify-content: start;
+  gap: var(--s-2);
+}

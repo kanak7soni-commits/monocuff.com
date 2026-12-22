@@ -38,7 +38,15 @@ export function couriersOn(delivery: { couriers: readonly Courier[] }): string[]
 export function courierTrackingUrl(couriers: readonly Courier[], carrier: string | null, number: string | null, dispatched: string | null = null): string | null {
   const listed = couriers.find((c) => c.name === carrier)
   const address = listed ? listed.trackingUrl : dispatched
-  return address && number ? address.replaceAll(TRACKING_PLACE, encodeURIComponent(number)) : null
+  return address && number ? withTrackingNumber(address, number) : null
+}
+
+const withTrackingNumber = (address: string, number: string) => address.replaceAll(TRACKING_PLACE, encodeURIComponent(number))
+
+/** The page a tracking address being typed opens for a parcel ("Try it", Settings, Delivery), or null while the address or the number is not one to open. */
+export function triedTrackingUrl(address: string, number: string): string | null {
+  const [url, parcel] = [address.trim(), number.trim()]
+  return parcel && url.includes(TRACKING_PLACE) && /^https:\/\/[^\s/]+\.\S+$/i.test(url) ? withTrackingNumber(url, parcel) : null
 }
 
 /**

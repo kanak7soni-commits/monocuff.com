@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { couriersOn, courierTrackingUrl, OWN_DELIVERY, parcelCodeKind, parcelCourier, usualCourier, withCourier } from '@/lib/courier'
+import { couriersOn, courierTrackingUrl, OWN_DELIVERY, parcelCodeKind, parcelCourier, triedTrackingUrl, usualCourier, withCourier } from '@/lib/courier'
 import { formatWeekdayDate } from '@/lib/dates'
 import { deliveryOptions, dispatchDate, isRemote } from '@/lib/delivery'
 import { overLimits } from '@/lib/order-limits'
@@ -121,6 +121,16 @@ describe('couriers', () => {
     expect(parcelCodeKind({ deliveryCode: '4821' }, 'courier')).toBe('shop')
     expect(parcelCodeKind({ deliveryCode: null }, 'shop')).toBe('none')
     expect(parcelCodeKind({ deliveryCode: null }, 'courier')).toBe('courier')
+  })
+  it('try a tracking address with a number as it is typed, once both can be opened', () => {
+    expect(triedTrackingUrl(' https://track.example.in/{number} ', ' 7731 2 ')).toBe('https://track.example.in/7731%202')
+    for (const [address, number] of [
+      ['https://track.example.in/{number}', ' '],
+      ['https://track.example.in/', '7731'],
+      ['http://track.example.in/{number}', '7731'],
+      ['javascript:alert({number})', '7731'],
+      ['', '7731'],
+    ] as const) expect(triedTrackingUrl(address, number)).toBeNull()
   })
   it('link a parcel to the courier’s own page, also after the courier is turned off', () => {
     expect(courierTrackingUrl(couriers, 'Blue Dart', '7731 2')).toBe('https://track.example.in/7731%202?lang=en')
