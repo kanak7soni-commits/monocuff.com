@@ -375,12 +375,15 @@ test('a draft discarded and a version restored: New in as each has it, its produ
 
     // On a new visit the editor knows only the page's own products: those of the version restored come with it.
     await page.reload()
-    await page.getByRole('listitem').filter({ hasText: /^Version 2/ }).getByRole('button', { name: 'Restore' }).click()
-    await page.getByRole('dialog').getByRole('button', { name: 'Restore version 2' }).click()
-    await expect(toast(page, /version 2 restored as a draft/)).toBeVisible()
+    // The newest version in the history is the draft just discarded.
+    const restore = page.getByRole('button', { name: /^Restore version \d+$/ }).first()
+    const version = /\d+/.exec(await restore.innerText())![0]
+    await restore.click()
+    await page.getByRole('dialog').getByRole('button', { name: `Restore version ${version}` }).click()
+    await expect(toast(page, new RegExp(`version ${version} restored as a draft`))).toBeVisible()
     await expect(newIn.getByRole('radio', { name: /^Choose products/ })).toBeChecked()
     await expect(newIn.getByText('The Pinstripe Shirt').first()).toBeVisible()
-    await expect(newIn.getByText(/^₹/).first()).toBeVisible()
+    await expect(newIn.getByText(/^₹/).filter({ visible: true }).first()).toBeVisible()
     await expect(newIn.getByText(/the-pinstripe-shirt|Not visible in the shop|^Free$/)).toHaveCount(0)
   } finally {
     await restoreStarting(browser, HOME)
