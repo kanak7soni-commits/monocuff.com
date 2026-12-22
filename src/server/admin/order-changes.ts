@@ -14,6 +14,7 @@ import { detailsSeen, itemSeen, lineLess, lineOf, orderFigures } from '@/lib/ord
 import { arrivalLabel, paidBy } from '@/lib/order-summary'
 import { refundDestination } from '@/lib/refunds'
 import { formatMobile, normaliseMobile } from '../auth'
+import { customerReach } from '../customer-reach'
 import type { Tx } from '../db/client'
 import { orderLines, orderNotes, orders, payments, shipments, staff as staffTable, type AddressSnapshot, type PaymentEvent } from '../db/schema'
 import { creditNotesOf } from '../invoices'
@@ -199,9 +200,13 @@ export async function correctOrder(actor: Actor, raw: unknown, now = new Date())
     const changed = (field: string) => changes.some((c) => c.field === field)
     const to = await recipientOf({ ...order, email: input.email, mobile }, tx)
     if (input.tell) {
+      // Only the ways its messages reach the customer are named; a mobile number none is sent to is for the courier.
+      const reach = customerReach(to, settings)
+      const updates = [reach.email ? input.email : null, reach.mobile ? formatMobile(mobile) : null].filter((way) => way !== null)
       const sentences = [
         changed('Name') || changed('Address') || changed('Landmark') ? `It will be delivered to ${shipping.fullName}, ${addressInline(shipping)}${shipping.landmark ? ` (landmark: ${shipping.landmark})` : ''}.` : null,
-        changed('Mobile') || changed('Email') ? `Updates will be sent to ${[input.email, formatMobile(mobile)].filter(Boolean).join(' and ')}.` : null,
+        changed('Mobile') && !reach.mobile ? `The mobile number for delivery is now ${formatMobile(mobile)}.` : null,
+        updates.length && (changed('Email') || (changed('Mobile') && reach.mobile)) ? `Updates will be sent to ${updates.join(' and ')}.` : null,
         changed('Billing name') || changed('GSTIN') ? `The invoice will be made out to ${(billing ?? shipping).fullName}${gstin ? `, GSTIN ${gstin}` : ''}.` : null,
         changed('Delivery date') ? `It will arrive on ${arrivalLabel(input.arrives)}${daysBetween(order.estimatedDelivery, input.arrives) > 0 ? `, instead of ${arrivalLabel(order.estimatedDelivery)}` : ''}.` : null,
       ].filter((s) => s !== null)

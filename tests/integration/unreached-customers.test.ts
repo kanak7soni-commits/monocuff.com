@@ -81,6 +81,13 @@ async function byPhone(lines: { variantId: number; quantity: number }[], email =
   return { number: made.number!, message: made.message!, order: await office.orderOf(made.number!) }
 }
 
+/** The Edit details form as the order's page opens it, with what staff change in it. */
+async function details(number: string, over: Record<string, string>) {
+  const order = await shop.office.orderOf(number)
+  const a = order.shippingAddress
+  return { number, fullName: a.fullName, pin: a.pin, line1: a.line1, line2: a.line2, landmark: a.landmark ?? '', city: a.city, stateCode: a.stateCode, mobile: order.mobile, email: order.email, billingName: '', gstin: '', arrives: order.estimatedDelivery, ...over }
+}
+
 /** The order's page as a manager reads it: its steps and its items' with their dialogs, its delivery, payment and customer. */
 async function page(number: string): Promise<string> {
   const { getOrderDetail, officeItems, otherSizes, reachOf, OrderActions, DeliverySteps, ItemSteps, DeliverySection, PaymentSection, CustomerSection, wordsOf } = shop
@@ -111,9 +118,7 @@ describe('an order without an email address, while only emails are sent', () => 
     const [line] = await db.select().from(schema.orderLines).where(eq(schema.orderLines.orderId, order.id))
     expect(await changeItemSize(manager, { number, line: line!.id, variant: l.id, quantity: '1', restock: 'on' })).toEqual({ ok: true, message: `Size M changed to size L. ${BY_PHONE}` })
     expect(await cancelItem(manager, { number, line: line!.id, quantity: '1', reason: 'customer', restock: 'on' })).toMatchObject({ ok: true, message: expect.stringContaining(BY_PHONE) })
-    const a = order.shippingAddress
-    const details = { number, fullName: a.fullName, pin: a.pin, line1: a.line1, line2: a.line2, landmark: 'Opposite the park', city: a.city, stateCode: a.stateCode, mobile: order.mobile, email: '', billingName: '', gstin: '', arrives: order.estimatedDelivery }
-    expect(await correctOrder(manager, details)).toEqual({ ok: true, message: `Order ${number} updated. ${BY_PHONE}` })
+    expect(await correctOrder(manager, await details(number, { landmark: 'Opposite the park' }))).toEqual({ ok: true, message: `Order ${number} updated. ${BY_PHONE}` })
 
     const neha = await office.actor('assistant')
     expect(await markPacked(neha, { number })).toMatchObject({ ok: true })
@@ -212,5 +217,21 @@ describe('an order with an email address, while only emails are sent', () => {
     expect(await page(number)).toContain('In the customer’s dispatch message, for the courier to verify on delivery.')
     expect(await addTrackingEvent(neha, { number, kind: 'out_for_delivery' })).toMatchObject({ ok: true, message: expect.stringContaining(' A message is queued for the customer, with the delivery code.') })
     expect(await page(number)).not.toContain('no email address')
+  })
+
+  it('names in them only where its updates go: a corrected mobile number is the one for delivery', async () => {
+    const { office, correctOrder } = shop
+    const m = await office.variant('the-poplin-shirt', 'White', 'M')
+    const { number, order } = await byPhone([{ variantId: m.id, quantity: 1 }], office.contact().email)
+    const manager = await office.actor('manager')
+    expect(await correctOrder(manager, await details(number, { mobile: '98200 41999', tell: 'on' }))).toEqual({ ok: true, message: `Order ${number} updated. A message is queued for the customer.` })
+    const [mobile] = await office.sent(order.email, 'order-updated')
+    expect(mobile!.body).toContain(`order ${number} has been updated. The mobile number for delivery is now +91 98200 41999.`)
+    expect(mobile!.body).not.toContain('Updates will be sent')
+
+    const { email } = office.contact()
+    expect(await correctOrder(manager, await details(number, { email, tell: 'on' }))).toMatchObject({ ok: true })
+    const [address] = await office.sent(email, 'order-updated')
+    expect(address!.body).toContain(`order ${number} has been updated. Updates will be sent to ${email}.`)
   })
 })
