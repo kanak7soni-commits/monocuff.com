@@ -127,6 +127,7 @@
   flex-direction: column;
   /* 28 px and 18 px below, as on the NotFound board. */
   gap: 28px;
+  overflow-wrap: anywhere;
 }
 
 .heading {

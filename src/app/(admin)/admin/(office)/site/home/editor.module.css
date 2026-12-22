@@ -113,6 +113,7 @@
   background: var(--surface);
   font-family: var(--font-house-stack);
   font-size: 18px;
+  overflow-wrap: anywhere;
   cursor: pointer;
 }
 
@@ -152,6 +153,7 @@
   font-family: var(--font-house-stack);
   font-size: 22px;
   line-height: 1.2;
+  overflow-wrap: anywhere;
 }
 
 .problem {
@@ -223,6 +225,7 @@
 .shows {
   color: var(--ink);
   font-size: var(--fs-ui);
+  overflow-wrap: anywhere;
 }
 
 .choices {
@@ -279,7 +282,7 @@
   padding-bottom: 12px;
   color: var(--ink-muted);
   font-style: italic;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .history {

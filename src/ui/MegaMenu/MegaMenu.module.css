@@ -188,6 +188,7 @@
   font-size: var(--fs-body);
   line-height: 1.35;
   text-decoration: none;
+  overflow-wrap: anywhere;
 }
 
 .panelLink:hover {
@@ -198,6 +199,7 @@
 }
 
 .count {
+  flex: none;
   font-size: var(--fs-small);
   color: var(--ink-muted);
 }
@@ -230,6 +232,7 @@
   flex-direction: column;
   gap: 2px;
   padding-bottom: 2px;
+  overflow-wrap: anywhere;
 }
 
 .featureName {

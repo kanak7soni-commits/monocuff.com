@@ -124,6 +124,7 @@
   width: 100%;
   min-height: var(--target-min);
   padding: var(--s-2) var(--s-1);
+  overflow-wrap: anywhere;
   border: 0;
   border-bottom: 1px solid var(--hairline);
   background: none;

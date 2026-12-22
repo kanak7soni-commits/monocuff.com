@@ -7,7 +7,8 @@ import { db, linkTo, openOffice, putBack, toast } from './office'
 
 /*
  * An owner's work on the site, one journey each, at 1440 px (desktop) and 390 px (phone): a
- * campaign page begun as an unfinished draft, finished, previewed, scheduled and published; a page
+ * campaign page begun as an unfinished draft, finished, previewed, scheduled and published; words
+ * without a space that keep to the width of a phone, on a page, in its editor and in the menu; a page
  * given another web address, removed and brought back; the menus as a draft; the journal hidden and
  * shown; a photograph replaced everywhere; unsaved words kept; the standard wording; a legal page's
  * date; and About taken off the shop. Each looks at the shop afterwards and puts back what it changed.
@@ -82,6 +83,19 @@ async function expectNoOverflow(page: Page) {
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
   expect(overflow).toBeLessThanOrEqual(0)
 }
+
+/** Nothing scrolls sideways at a phone's widths, whatever this project's size. */
+async function expectFitsPhones(page: Page) {
+  const size = page.viewportSize()!
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 844 })
+    await expectNoOverflow(page)
+  }
+  await page.setViewportSize(size)
+}
+
+/** A word of so many letters with no space in it. */
+const longWord = (letters: number) => 'Handwoven'.repeat(20).slice(0, letters)
 
 /** Opens a section of the editor to its fields, where it is closed (one with something to finish opens by itself). */
 async function openSection(section: Locator) {
@@ -180,6 +194,65 @@ test('a campaign page: begun as an unfinished draft, finished with a button and 
   await openOffice(page, editorUrl, 'manager')
   await removePage(page)
   await shop.close()
+})
+
+test('one long word keeps to the width of a phone: in a campaign page, in its editor and in the menu', async ({ page, browser }, testInfo) => {
+  test.slow()
+  const slug = `long-words-${testInfo.project.name}`
+  await openOffice(page, '/admin/site/pages/new', 'manager')
+  await page.getByLabel('Page type').selectOption({ label: 'Campaign (/offers/…)' })
+  await page.getByLabel('Title', { exact: true }).fill(longWord(80))
+  await page.getByLabel('Web address, after /offers/').fill(slug)
+  await page.getByLabel('Description for search engines', { exact: true }).fill('Handwoven cotton shirts for the season in four colours, cut in four fits and delivered across India within the week.')
+  await page.getByRole('textbox', { name: 'Introduction (optional)', exact: true }).fill(longWord(160))
+  const button = page.getByRole('group', { name: /^Button after the introduction/ })
+  await linkTo(page, button, 'Linen shirts')
+  await button.getByLabel('Link text').fill(longWord(60))
+  const sections = page.locator('[data-section]')
+  await sections.first().getByLabel('Text', { exact: true }).fill(longWord(160))
+  await page.getByRole('button', { name: 'Add section', exact: true }).click()
+  await page.getByRole('group', { name: 'Choose a section type' }).getByRole('button', { name: /^Questions and answers/ }).click()
+  await sections.last().getByLabel('Question', { exact: true }).fill(longWord(160))
+  await sections.last().getByLabel('Answer', { exact: true }).fill(longWord(160))
+  await page.getByRole('button', { name: 'Publish', exact: true }).click()
+  await expect(toast(page, `Page /offers/${slug} added and published.`)).toBeVisible()
+  await expect(page).toHaveURL(/\/admin\/site\/pages\/\d+$/)
+  const editorUrl = page.url()
+  await expect(page.getByRole('heading', { level: 1, name: longWord(80) })).toBeVisible()
+  await expectFitsPhones(page)
+
+  const shop = await shopper(browser, page)
+  expect((await shop.goto(`/offers/${slug}`))?.status()).toBe(200)
+  const main = shop.getByRole('main')
+  await expect(main.getByRole('heading', { level: 1, name: longWord(80) })).toBeVisible()
+  await expect(main.getByRole('link', { name: longWord(60), exact: true })).toBeVisible()
+  await main.locator('summary').click()
+  await expectFitsPhones(shop)
+
+  // A link of the menu, as long as it may be: every page still fits, and the phone's menu does not scroll sideways.
+  await openOffice(page, SCREENS['settings.menus'], 'manager')
+  const menu = page.getByRole('group', { name: 'Menu', exact: true })
+  await menu.getByRole('button', { name: 'Add link' }).click()
+  const added = menu.getByRole('group', { name: /^Link \d+$/ }).last()
+  await linkTo(page, added, 'Oxford cotton')
+  await added.getByLabel('Link text').fill(longWord(32))
+  await publish(page)
+  await shop.goto('/')
+  await expectNoOverflow(shop)
+  await shop.setViewportSize({ width: 320, height: 640 })
+  await shop.getByRole('button', { name: 'Menu' }).click()
+  const drawer = shop.getByRole('dialog', { name: 'Menu' })
+  await expect(drawer.getByRole('link', { name: longWord(32) })).toBeVisible()
+  const sideways = await drawer.evaluate((dialog) =>
+    [...dialog.querySelectorAll('*')].filter((e) => e.scrollWidth > e.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(e).overflowX)).map((e) => e.className),
+  )
+  expect(sideways).toEqual([])
+  await shop.close()
+
+  await restoreStarting(page)
+  await publish(page)
+  await openOffice(page, editorUrl, 'manager')
+  await removePage(page)
 })
 
 test('a page’s web address: changed with the footer’s link following, the old one sent on, then the page removed and brought back', async ({ page, browser }, testInfo) => {

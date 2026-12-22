@@ -135,6 +135,7 @@
   align-items: flex-start;
   gap: 10px;
   padding: 56px 0 24px;
+  overflow-wrap: anywhere;
 }
 
 .emptyText {

@@ -1,6 +1,7 @@
 /* The store's own files: how the shop shows each one, above the field that changes it. */
 .file {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--s-3);
   align-content: start;
   min-width: 0;

@@ -143,6 +143,7 @@
   letter-spacing: var(--tracking-h3);
   line-height: 1.2;
   text-decoration: none;
+  overflow-wrap: anywhere;
 }
 
 .section[aria-current='page'] > span:first-child {
@@ -179,6 +180,7 @@
   min-height: var(--target-min);
   font-size: var(--fs-body);
   text-decoration: none;
+  overflow-wrap: anywhere;
 }
 
 .smallLink:hover {

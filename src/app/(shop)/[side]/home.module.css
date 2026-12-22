@@ -26,6 +26,7 @@
   align-items: baseline;
   gap: 4px 12px;
   margin-bottom: 20px;
+  overflow-wrap: anywhere;
 }
 
 .textLink {
@@ -102,6 +103,7 @@
   font-size: var(--fs-small);
   line-height: 1.5;
   color: var(--ink-muted);
+  overflow-wrap: anywhere;
 }
 
 .heroTitle {
@@ -123,6 +125,7 @@
   align-items: flex-start;
   gap: 14px;
   padding-top: 24px;
+  overflow-wrap: anywhere;
 }
 
 /*
@@ -151,8 +154,10 @@
   margin-top: 4px;
 }
 
+/* A long label wraps rather than run off a phone, or out of the column beside the picture. */
 .introActions .primary {
-  padding-inline: 24px;
+  padding: 10px 24px;
+  white-space: normal;
 }
 
 @media (min-width: 768px) {
@@ -308,6 +313,7 @@
   line-height: 1.2;
   /* A long name on a phone breaks into even lines ("Cuban collar / shirts"), never leaving one word alone. */
   text-wrap: balance;
+  overflow-wrap: anywhere;
 }
 
 .categoryRow:hover .categoryName {
@@ -353,6 +359,7 @@
   gap: 6px 16px;
   font-size: var(--fs-small);
   line-height: 1.5;
+  overflow-wrap: anywhere;
 }
 
 /* Phones keep the index first and the photograph out of the way: the menu already lists it. */
@@ -558,6 +565,7 @@
 .fabricStory {
   display: grid;
   gap: 24px;
+  overflow-wrap: anywhere;
 }
 
 .fabricFigure {
@@ -668,6 +676,7 @@
 .makingInner {
   display: grid;
   gap: 40px;
+  overflow-wrap: anywhere;
 }
 
 .makingTitle {
@@ -821,6 +830,10 @@
  * returns to start with, as the settings have them, each opening its help page, and help with size
  * with the WhatsApp link.
  */
+.services {
+  overflow-wrap: anywhere;
+}
+
 .services .h2 {
   margin-bottom: 20px;
 }
@@ -931,6 +944,11 @@
  * page above them (5 : 2, the heading then beside its paragraph); always above them on phones.
  * Without a photograph, the heading beside its paragraph and links under one rule.
  */
+.wordsPictured,
+.wordsAlone {
+  overflow-wrap: anywhere;
+}
+
 .wordsPictured {
   display: grid;
   gap: 24px;
@@ -985,7 +1003,6 @@
   line-height: 1.1;
   letter-spacing: var(--tracking-heading);
   text-wrap: balance;
-  overflow-wrap: anywhere;
 }
 
 .wordsText {
@@ -1054,6 +1071,7 @@
   display: grid;
   gap: 8px;
   min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .itemsText {

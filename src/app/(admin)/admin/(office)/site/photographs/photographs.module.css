@@ -22,6 +22,7 @@
   display: grid;
   align-content: start;
   gap: var(--s-1);
+  overflow-wrap: anywhere;
 }
 
 .frame {
