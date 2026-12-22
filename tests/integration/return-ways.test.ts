@@ -137,7 +137,7 @@ describe('a return the customer sends', () => {
 
     const { ret, words } = await progressOf(order)
     expect(ret).toMatchObject({ sentBy: 'customer', pickupDate: null, courierCharge: { cap: 300_00, fault: false }, courierPaid: null })
-    expect(words).toContain(`Please send your parcel by tracked courier to ${returnAddress(settings)}`)
+    expect(words).toContain(`Please send the Linen Shirt by tracked courier to ${returnAddress(settings)}, with return number ${number} inside the parcel.`)
     expect(words).toContain(charge)
     expect(words).not.toMatch(/pickup/i)
 
@@ -214,7 +214,7 @@ describe('a return the customer sends', () => {
         email: who.email,
         whatsappUpdates: false,
         newsletter: false,
-        address: { fullName: 'Meera Iyer', pin: '560001', line1: '22 Lavelle Road', line2: '', landmark: '', city: 'Bengaluru', stateCode: '29' },
+        address: { fullName: 'Meera Iyer', pin: '560001', line1: '22 Lavelle Road', line2: 'Shanthala Nagar', landmark: '', city: 'Bengaluru', stateCode: '29' },
         billingSame: true,
         deliveryMethod: 'standard',
         payment: { method: 'cod' },
