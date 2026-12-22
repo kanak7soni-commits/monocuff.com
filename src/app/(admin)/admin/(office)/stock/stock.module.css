@@ -113,3 +113,12 @@
     overflow: visible;
   }
 }
+
+/* Adjust, and the whole product beside it. The form opens over the rows below, in the cell's own frame. */
+.adjustCell {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--s-4);
+  font-size: var(--fs-ui);
+}

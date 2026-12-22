@@ -11,8 +11,9 @@ import { DataTable } from '@/ui/admin/DataTable'
 import { FilterSearch, FilterSelect, FiltersBar } from '@/ui/admin/FiltersBar'
 import { PageHeader } from '@/ui/admin/PageHeader'
 import { Pagination } from '@/ui/admin/Pagination'
-import { StatusChip, stockStatus } from '@/ui/admin/StatusChip'
+import { Chip, StatusChip, stockStatus } from '@/ui/admin/StatusChip'
 import { StockAdjust } from '@/ui/admin/StockAdjust'
+import { Button } from '@/ui/Button'
 import { Skeleton } from '@/ui/Skeleton'
 import styles from './stock.module.css'
 import { waitingForLine } from '@/lib/admin-sides'
@@ -36,7 +37,15 @@ const VIEWS: { state: StockState | null; label: string }[] = [
 export default function StockPage({ searchParams }: { searchParams: Promise<SearchParamsRecord> }) {
   return (
     <>
-      <PageHeader title="Stock" description="Stock for every size. Adjust the quantity when a delivery arrives, after a stock count or when an item is damaged." />
+      <PageHeader
+        title="Stock"
+        description="Stock for every size. Adjust the quantity when a delivery arrives, after a stock count or when an item is damaged."
+        actions={
+          <Button href="/admin/stock/movements" variant="secondary">
+            Stock changes
+          </Button>
+        }
+      />
       <Suspense fallback={<Skeleton lines={10} />}>
         <StockList searchParams={searchParams} />
       </Suspense>
@@ -93,7 +102,7 @@ async function StockList({ searchParams }: { searchParams: Promise<SearchParamsR
         rows={rows}
         rowKey={(r) => r.variantId}
         sort={{ state: sort, path: PATH, params }}
-        isMuted={(r) => r.productStatus !== 'active'}
+        isMuted={(r) => r.productStatus !== 'active' || !r.offered}
         columns={[
           {
             key: 'product',
@@ -104,7 +113,7 @@ async function StockList({ searchParams }: { searchParams: Promise<SearchParamsR
               <span className={styles.product}>
                 <Link href={`/admin/products/${r.productSlug}`}>{r.productName}</Link>
                 {r.colours > 1 ? <span className={styles.muted}>{r.colourName}</span> : null}
-                {r.productStatus !== 'active' ? <StatusChip kind="product" status={r.productStatus} /> : null}
+                {r.productStatus !== 'active' ? <StatusChip kind="product" status={r.productStatus} /> : r.offered ? null : <Chip tone="neutral">Hidden</Chip>}
               </span>
             ),
           },
@@ -158,14 +167,19 @@ async function StockList({ searchParams }: { searchParams: Promise<SearchParamsR
                   header: 'Adjust',
                   width: '13rem',
                   cell: (r: StockRow) => (
+                    <span className={styles.adjustCell}>
                     <StockAdjust
                       variantId={r.variantId}
                       stock={r.stock}
                       toPack={r.toPack}
                       waiting={r.waiting}
-                      inShop={r.productStatus === 'active'}
+                      inShop={r.productStatus === 'active' && r.offered}
                       title={variantTitle(r.productName, r.size, r.colours > 1 ? r.colourName : null)}
                     />
+                      <Link href={`/admin/products/${r.productSlug}/stock`} prefetch={false} className={styles.oneWord}>
+                        All sizes<span className="visually-hidden"> of {r.productName}</span>
+                      </Link>
+                    </span>
                   ),
                 },
               ]

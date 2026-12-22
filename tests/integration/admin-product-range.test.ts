@@ -7,6 +7,7 @@ import sharp from 'sharp'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { asBrowser, newBrowser, type Browser } from './setup'
 import { addColourAction, addSizeAction, createProductAction, deletePartAction, deleteProductAction, duplicateProductAction, setOfferedAction, setStatusAction, updateColourAction, updateDetailsAction } from '@/app/actions/admin/products'
+import { adjustProductStockAction, adjustStockAction } from '@/app/actions/admin/stock'
 import { addCategoryAction, removeCategoryAction, updateCategoryAction } from '@/app/actions/admin/site/categories'
 import { saveDocumentAction } from '@/app/actions/admin/site/documents'
 import { searchAction } from '@/app/actions/search'
@@ -18,6 +19,7 @@ import { addImage, updateImage } from '@/server/admin/images'
 import type { StaffRole } from '@/server/admin/permissions'
 import { addColour, addSize, getOfficeProduct, setProductStatus, updateProductPrice } from '@/server/admin/products'
 import { readDocument } from '@/server/admin/site/documents'
+import { listMovements, stockStaff } from '@/server/admin/stock'
 import { whereProductShown } from '@/server/admin/site/usage'
 import { addToBag, getCart } from '@/server/cart'
 import { getCategories, getProduct, getProductForOrder, searchProducts } from '@/server/catalog'
@@ -666,5 +668,55 @@ describe('colours and sizes offered or not', () => {
     for (const colour of others) await offer({ colourId: String(colour.id) }, true)
     expect(await as('assistant', () => setOfferedAction(null, form({ product: slug, size: 'S', offered: '0' })))).toMatchObject({ ok: false })
     expect(await as('assistant', () => deletePartAction(null, form({ product: slug, size: 'S' })))).toMatchObject({ ok: false })
+  })
+})
+
+/* ───────────────────────── Stock of a whole product ───────────────────────── */
+
+describe('the stock of a whole product at once', () => {
+  const save = (slug: string, fields: Record<string, string>) => as('assistant', () => adjustProductStockAction(null, form({ product: slug, ...fields })))
+  const stockOf = async (slug: string) => Object.fromEntries((await getOfficeProduct(slug))!.variants.map((v) => [v.size, v.stock]))
+
+  it('receives a delivery in several sizes with one note, tells customers waiting, and lists every change', async () => {
+    const slug = await newDraft('the-delivered-shirt', 'S, M, L')
+    const [s, m, l] = await Promise.all(['S', 'M', 'L'].map((size) => variantOf(slug, 'Sky', size)))
+    await db.update(products).set({ status: 'active' }).where(eq(products.slug, slug))
+    await db.insert(notifyRequests).values({ variantId: m!.id, contact: 'waiting@example.in' })
+    expect(await save(slug, { reason: 'received', note: 'Challan 118', [`quantity.${s!.id}`]: '4', [`quantity.${m!.id}`]: ' 6 ', [`quantity.${l!.id}`]: '' })).toEqual({
+      ok: true,
+      message: 'Stock of The Delivered Shirt updated in 2 sizes. 1 customer was notified.',
+    })
+    expect(await stockOf(slug)).toEqual({ S: 4, M: 6, L: 0 })
+    const { rows, total } = await listMovements({ q: 'Delivered Shirt' })
+    expect(total).toBe(2)
+    expect(rows).toEqual(expect.arrayContaining([expect.objectContaining({ size: 'M', delta: 6, stockAfter: 6, reason: 'received', note: 'Challan 118', staff: expect.any(String) })]))
+    const neha = (await stockStaff()).find((p) => p.id)!
+    expect((await listMovements({ q: 'Delivered Shirt', staffId: neha.id, reason: 'damaged' })).total).toBe(0)
+
+    // One size at fault: nothing is saved, and each problem is at its own box.
+    expect(await save(slug, { reason: 'given_out', [`quantity.${s!.id}`]: '1', [`quantity.${m!.id}`]: '9', [`quantity.${l!.id}`]: '2' })).toEqual({
+      ok: false,
+      message: 'Please check the highlighted sizes.',
+      fieldErrors: { [`quantity.${m!.id}`]: 'Only 6 in stock. Enter 6 or fewer.', [`quantity.${l!.id}`]: 'There is no stock to remove.' },
+    })
+    expect(await stockOf(slug)).toEqual({ S: 4, M: 6, L: 0 })
+    expect(await save(slug, { reason: 'given_out', note: 'Exhibition', [`quantity.${s!.id}`]: '1' })).toMatchObject({ ok: true, message: 'Stock of The Delivered Shirt updated in 1 size.' })
+    expect((await listMovements({ q: 'Delivered Shirt', reason: 'given_out' })).rows).toMatchObject([{ delta: -1, stockAfter: 3, note: 'Exhibition' }])
+    // The same reason for one size.
+    expect(await as('assistant', () => adjustStockAction(null, form({ variantId: String(m!.id), reason: 'given_out', quantity: '2' })))).toMatchObject({ ok: true, stock: 4 })
+  })
+
+  it('counts the shelf in every size, leaves the ones that match, and refuses a count overtaken by an order', async () => {
+    const slug = 'the-delivered-shirt'
+    const [s, m, l] = await Promise.all(['S', 'M', 'L'].map((size) => variantOf(slug, 'Sky', size)))
+    const seen = { [`expected.${s!.id}`]: '3', [`toPack.${s!.id}`]: '0', [`expected.${m!.id}`]: '4', [`toPack.${m!.id}`]: '0', [`expected.${l!.id}`]: '0', [`toPack.${l!.id}`]: '0' }
+    expect(await save(slug, { ...seen, reason: 'count', [`quantity.${s!.id}`]: '3', [`quantity.${m!.id}`]: '5', [`quantity.${l!.id}`]: '0' })).toEqual({ ok: true, message: 'Stock of The Delivered Shirt updated in 1 size.' })
+    expect(await stockOf(slug)).toEqual({ S: 3, M: 5, L: 0 })
+    expect(await save(slug, { ...seen, reason: 'count', [`quantity.${m!.id}`]: '7' })).toMatchObject({ ok: false, fieldErrors: { [`quantity.${m!.id}`]: 'The stock is now 5. Enter the new quantity counted.' } })
+    expect(await save(slug, { ...seen, reason: 'count', [`quantity.${s!.id}`]: '3' })).toEqual({ ok: false, message: 'The stock already matches your count. Nothing was changed.' })
+    expect(await save(slug, { reason: 'received' })).toEqual({ ok: false, message: 'Enter a quantity for at least one size.' })
+    expect(await save(slug, { reason: 'received', [`quantity.${m!.id}`]: 'two' })).toMatchObject({ ok: false, fieldErrors: { [`quantity.${m!.id}`]: 'Enter a whole number.' } })
+    // Another product's size is refused.
+    expect(await save('the-oxford-shirt', { reason: 'received', [`quantity.${m!.id}`]: '1' })).toMatchObject({ ok: false })
   })
 })

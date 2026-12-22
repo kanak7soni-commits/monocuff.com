@@ -1,0 +1,54 @@
+.form {
+  display: flex;
+  flex-direction: column;
+  max-width: 60rem;
+}
+
+.why {
+  display: grid;
+  gap: var(--s-4) var(--s-5);
+  padding-bottom: var(--s-5);
+}
+
+@media (min-width: 768px) {
+  .why {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.colour {
+  min-width: 0;
+  margin: 0;
+  padding: var(--s-4) 0 var(--s-5);
+  border: 0;
+  border-top: 1px solid var(--hairline);
+}
+
+.colour > legend {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  float: left;
+  width: 100%;
+  margin-bottom: var(--s-3);
+  padding: 0;
+  font-size: var(--fs-body);
+  font-weight: 600;
+}
+
+/* One row of sizes for each colour on a wide screen; they wrap on a phone. */
+.sizes {
+  display: grid;
+  clear: both;
+  grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
+  gap: var(--s-4) var(--s-3);
+}
+
+.save {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s-3);
+  padding-top: var(--s-5);
+  border-top: 1px solid var(--hairline);
+}

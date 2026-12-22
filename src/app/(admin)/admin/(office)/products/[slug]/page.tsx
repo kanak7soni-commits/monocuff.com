@@ -154,11 +154,13 @@ async function ProductOffice({ params }: { params: Params }) {
           <AdminSection
             id="sizes-and-stock"
             title="Sizes and stock"
-            description={product.variants.length ? `${countLabel(product.stockTotal, 'unit')} in stock across ${countLabel(product.variants.length, 'size')}.` : undefined}
+            description={product.variants.length ? `${countLabel(product.stockTotal, 'unit')} in stock across ${countLabel(product.variants.filter((v) => v.offered).length, 'size')}${product.variants.every((v) => v.offered) ? '' : ' in the shop'}.` : undefined}
             actions={
-              <Link href={`/admin/stock?product=${encodeURIComponent(product.slug)}`} prefetch={false}>
-                View stock
-              </Link>
+              may.adjust && product.variants.length ? (
+                <Link href={`/admin/products/${product.slug}/stock`} prefetch={false}>
+                  Update stock
+                </Link>
+              ) : null
             }
           >
             <VariantsTable product={product} mayEdit={may.edit} mayAdjust={may.adjust} />
@@ -238,7 +240,7 @@ async function ProductOffice({ params }: { params: Params }) {
 /* ───────────────────────── Status ───────────────────────── */
 
 function StatusPanel({ product, mayEdit, mayPublish, mayDelete, closed, places }: { product: OfficeProduct; mayEdit: boolean; mayPublish: boolean; mayDelete: boolean; closed: Side | null; places: readonly Place[] }) {
-  const waitingInStock = product.variants.filter((v) => v.stock > 0).reduce((sum, v) => sum + v.waiting, 0)
+  const waitingInStock = product.variants.filter((v) => v.stock > 0 && v.offered).reduce((sum, v) => sum + v.waiting, 0)
   const statusLine =
     product.status === 'active'
       ? 'Published. Customers can view and buy this product.'
