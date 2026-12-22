@@ -181,6 +181,10 @@ describe('an order without an email address, while only emails are sent', () => 
     const m = await office.variant('the-poplin-shirt', 'White', 'M')
     const [ananya] = await db.select().from(schema.users).where(eq(schema.users.mobile, '+919820041873'))
     const { number } = await byPhone([{ variantId: m.id, quantity: 1 }], '', { mobile: '98200 41873' })
+    const [{ default: InvoicePage }, { signInAs }] = await Promise.all([import('@/app/(print)/invoice/[number]/page'), import('@/server/session')])
+    await signInAs(ananya!.id)
+    const invoice = async (of: string) => wordsOf(await InvoicePage({ params: Promise.resolve({ number: of }) }))
+    expect(await invoice(number)).toContain('when it is dispatched. It will be ready here.')
     const own = async (of: string) => accountOrder((await listOrdersForUser(ananya!.id)).find((o) => o.number === of)!, [])
     const code = async (of: string) => wordsOf(orderCodeWords(await own(of), '98200 41873')).replace(/\n/g, '')
     expect((await own(number)).trackingNote).toBe('Your tracking number will be shown here as soon as Delhivery collects your parcel.')
@@ -190,6 +194,7 @@ describe('an order without an email address, while only emails are sent', () => 
     // One with an address has its messages, by email.
     const other = await byPhone([{ variantId: m.id, quantity: 1 }], ananya!.email!, { mobile: '98200 41873' })
     expect((await own(other.number)).trackingNote).toBe('We will send your tracking number as soon as Delhivery collects your parcel.')
+    expect(await invoice(other.number)).toContain('It will be ready here, and we will email it to you.')
     await office.packAndShip(other.number, office.nextAwb())
     expect(await code(other.number)).toContain('We will also send it by email on the day of delivery.')
   })
