@@ -2,6 +2,8 @@ import 'server-only'
 
 import { and, asc, desc, eq, gt, ilike, inArray, isNotNull, ne, or, sql, type SQL } from 'drizzle-orm'
 import { cacheLife, cacheTag } from 'next/cache'
+import { showsSoldOutLast } from '@/content/collections'
+import { soldOutAfter } from '@/lib/listing'
 import type { Paise } from '@/lib/money'
 import { lowStockOf } from '@/lib/product-display'
 import { itemWord, leadPhotographs } from '@/lib/product-page'
@@ -26,8 +28,8 @@ import {
   type ProductDetails,
 } from './db/schema'
 import { fabricsSectionShown } from './fabric-places'
-import { categoryShown, colourOffered, exchangeOffered, photographOffered, variantOffered } from './off-shop'
-import { getSettings } from './site'
+import { categoryShown, colourOffered, exchangeOffered, photographOffered, productSoldOut, variantOffered } from './off-shop'
+import { getDocument, getSettings } from './site'
 import { getShopScope } from './site/sides'
 import { releaseOverdueQuietly } from './unpaid-orders'
 
@@ -96,6 +98,8 @@ export interface ProductCardData {
   image: ImageData
   hoverImage: ImageData | null
   colours: { name: string; hex: string }[]
+  /** Every size is at 0. */
+  soldOut: boolean
   /** The average of its published reviews, in tenths, and how many there are (src/server/reviews.ts); null and 0 without any. */
   rating: number | null
   reviewCount: number
@@ -126,7 +130,19 @@ export function inPickedCollection(slug: string, scope: ShopScope): SQL {
   return sql`exists (select 1 from ${inPicked(slug)} ${scope.hiddenToo ? sql`` : sql`and not pc.hidden`})`
 }
 
-/** Product cards on sale, filtered and sorted: a side's (with unisex pieces), a category's, new, on sale, a fabric's, or by address. */
+/** Whether sold-out products follow the others wherever the shop puts products in order itself (Site, Collections). */
+const soldOutLast = async () => showsSoldOutLast(await getDocument('collections'))
+
+/** The same for cards a row gathers from several lists: those that can be bought first, in the order they came. */
+export async function inStockFirst(cards: ProductCardData[]): Promise<ProductCardData[]> {
+  return (await soldOutLast()) ? soldOutAfter(cards, (card) => card.soldOut) : cards
+}
+
+/**
+ * Product cards on sale, filtered and sorted: a side's (with unisex pieces), a category's, new, on
+ * sale, a fabric's, or by address. Sold-out products come last while the owner has them so; products
+ * asked for by address keep the order they were asked for in.
+ */
 export async function listProducts(filter: ListFilter, scope?: ShopScope): Promise<ProductCardData[]> {
   return listProductsIn(filter, ...keyOf(await scopeOr(scope)))
 }
@@ -177,7 +193,7 @@ async function listProductsIn(filter: ListFilter, ...key: ScopeKey): Promise<Pro
     .innerJoin(categories, eq(categories.id, products.categoryId))
     .leftJoin(fabrics, eq(fabrics.id, products.fabricId))
     .where(and(...where))
-    .orderBy(...order)
+    .orderBy(...((await soldOutLast()) ? [productSoldOut] : []), ...order)
     .limit(filter.limit ?? 60)
 
   return withCardExtras(rows, filter.slugs)
@@ -221,7 +237,8 @@ async function withCardExtras(
       console.error(`[catalogue] ${r.slug} is published without a main photograph of a colour in the shop, so lists leave it out`)
       return []
     }
-    const total = stock.find((s) => s.productId === r.id)?.total ?? 0
+    const offered = stock.find((s) => s.productId === r.id)
+    const total = offered?.total ?? 0
     const label =
       total > 0 && total <= low ? 'Low stock' : r.priorPrice != null ? 'Sale' : (r.label ?? null)
     return [
@@ -238,6 +255,7 @@ async function withCardExtras(
         image: toImage(main),
         hoverImage: alt ? toImage(alt) : null,
         colours: own.map((c) => ({ name: c.name, hex: c.hex })),
+        soldOut: offered !== undefined && total <= 0,
         ...ratingShown(r, policies),
       },
     ]
@@ -607,7 +625,8 @@ export function searchFor(q: string, scope: ShopScope): { where: SQL; order: SQL
 /**
  * The products a search finds among the pieces on sale (`searchFor`). With one side open, the open side's own words are dropped from the query first
  * ("men’s linen" looks for "linen"), and a query made only of them lists every shirt on sale,
- * newest first (SIDES.md §8.1).
+ * newest first (SIDES.md §8.1). Sold-out ones follow the others, however close the match, while the
+ * owner has them last.
  */
 export async function searchProducts(query: string, limit = 24, scope?: ShopScope): Promise<ProductCardData[]> {
   return searchProductsIn(query, limit, (await scopeOr(scope)).state)
@@ -638,7 +657,7 @@ async function searchProductsIn(query: string, limit: number, state: ShopState):
     })
     .from(products)
     .where(where)
-    .orderBy(...order)
+    .orderBy(...((await soldOutLast()) ? [productSoldOut] : []), ...order)
     .limit(limit)
   return withCardExtras(rows)
 }

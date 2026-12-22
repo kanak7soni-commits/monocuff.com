@@ -682,6 +682,8 @@ export const collectionsDocumentSchema = z.object({
   sorts: z.record(collectionKeySchema, z.enum(OPENING_SORTS)).optional(),
   /** The filters no collection offers. */
   filtersLeftOut: z.array(z.enum(FILTER_KEYS as [FilterKey, ...FilterKey[]])).max(FILTER_KEYS.length).optional(),
+  /** False: sold-out items keep their place. Left out, as in a value stored before this, they are shown last (`soldOutLast` in src/content/collections.ts). */
+  soldOutLast: z.boolean().optional(),
   /** What an empty collection says; missing from a value stored before it was editable (the starting words stand in). */
   empty: emptyWordsSchema.optional(),
 })

@@ -5,7 +5,7 @@ import { cacheLife, cacheTag } from 'next/cache'
 import { sentenceName } from '@/lib/listing'
 import { listedSide, MEN_ONLY, scopeForState, type ProductSide, type ShopScope, type ShopState } from '@/lib/sides'
 import type { Side } from '@/theme/store'
-import { getCategories, getProduct, listProducts, type ProductCardData, type ProductData } from './catalog'
+import { getCategories, getProduct, inStockFirst, listProducts, type ProductCardData, type ProductData } from './catalog'
 import { db } from './db/client'
 import { productImages } from './db/schema'
 import { priceLife } from './sale-dates'
@@ -94,7 +94,8 @@ export interface AlsoLike {
  * Other pieces from the same category and side (unisex pieces count on every side open), without
  * this product or anything already in its "Complete the look", and the link to the whole category.
  * A lone piece left of Complete the look comes first; while one side is open, the rail is topped up
- * with that side's newest pieces not already on the page (§7, decision 29).
+ * with that side's newest pieces not already on the page (§7, decision 29). What the shop chooses
+ * itself puts what can be bought first, whichever list it came from (`inStockFirst`).
  */
 export async function getYouMayAlsoLike(slug: string, limit = ALSO_LIKE_LIMIT, scope?: ShopScope): Promise<AlsoLike> {
   return youMayAlsoLikeIn(slug, limit, (scope ?? (await getShopScope())).state)
@@ -126,7 +127,7 @@ async function alsoLikeFor(product: ProductData, limit: number, scope: ShopScope
   // Chosen by hand (Catalogue, Products), the rail holds those not already shown in Complete the look; with none of them on sale, the shop chooses.
   const shown = new Set(look.length < LOOK_MINIMUM ? [] : look.map((piece) => piece.slug))
   const byHand = chosen.filter((c) => !shown.has(c.slug))
-  const picked = byHand.length ? [...byHand, ...lone] : [...lone, ...inCategory.filter((c) => !exclude.has(c.slug)), ...newest.filter((c) => !exclude.has(c.slug))]
+  const picked = byHand.length ? [...byHand, ...lone] : [...lone, ...(await inStockFirst([...inCategory, ...newest].filter((c) => !exclude.has(c.slug))))]
   const items: ProductCardData[] = []
   const seen = new Set<string>()
   const max = Math.max(0, limit)
