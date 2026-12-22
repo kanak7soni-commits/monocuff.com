@@ -16,6 +16,7 @@ import {
 } from '@/lib/admin-products'
 import { db, type Tx } from '../db/client'
 import { productColours, productImages, products } from '../db/schema'
+import { photographOffered } from '../off-shop'
 import { fileStorage } from '../storage'
 import { recordAction } from './audit'
 import { can } from './permissions'
@@ -122,12 +123,12 @@ async function freeRole(tx: Tx, productId: number, role: ImageDetailsInput['role
     )
 }
 
-/** Whether the product has a main photograph besides this one (another colour's counts): it then stays on its cards. */
+/** Whether the product has a main photograph besides this one (that of another colour in the shop counts): it then stays on its cards. */
 async function hasOtherMain(tx: Tx, productId: number, imageId: number): Promise<boolean> {
   const [other] = await tx
     .select({ id: productImages.id })
     .from(productImages)
-    .where(and(eq(productImages.productId, productId), eq(productImages.role, 'main'), ne(productImages.id, imageId)))
+    .where(and(eq(productImages.productId, productId), eq(productImages.role, 'main'), ne(productImages.id, imageId), photographOffered))
     .limit(1)
   return Boolean(other)
 }

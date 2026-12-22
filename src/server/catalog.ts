@@ -20,7 +20,7 @@ import {
   variants,
   type ProductDetails,
 } from './db/schema'
-import { categoryShown } from './off-shop'
+import { categoryShown, colourOffered, exchangeOffered, photographOffered, variantOffered } from './off-shop'
 import { getShopScope } from './site/sides'
 
 /**
@@ -158,13 +158,13 @@ async function withCardExtras(
     db
       .select()
       .from(productImages)
-      .where(and(inArray(productImages.productId, ids), inArray(productImages.role, ['main', 'alternate'])))
+      .where(and(inArray(productImages.productId, ids), inArray(productImages.role, ['main', 'alternate']), photographOffered))
       .orderBy(asc(productImages.sort)),
-    db.select().from(productColours).where(inArray(productColours.productId, ids)).orderBy(asc(productColours.sort)),
+    db.select().from(productColours).where(and(inArray(productColours.productId, ids), colourOffered)).orderBy(asc(productColours.sort)),
     db
       .select({ productId: variants.productId, total: sql<number>`sum(${variants.stock})::int` })
       .from(variants)
-      .where(inArray(variants.productId, ids))
+      .where(and(inArray(variants.productId, ids), variantOffered))
       .groupBy(variants.productId),
   ])
   const cards = rows.map((r): ProductCardData => {
@@ -226,7 +226,7 @@ export interface ProductData {
   itemName: string
   fabric: { slug: string; name: string; origin: string; weight: string | null; description: string; swatchImage: string } | null
   colours: { id: number; name: string; hex: string }[]
-  /** Sizes in display order (from the first colour). */
+  /** The sizes offered, in display order (a colour may come in fewer of them). */
   sizes: string[]
   variants: { id: number; colourId: number; size: string; sku: string }[]
   images: (ImageData & { role: string })[]
@@ -269,17 +269,18 @@ async function productIn(slug: string, state: ShopState, hiddenToo: boolean, any
   // the women's while both are); a category hidden in Catalogue, Categories has none on the shop,
   // so a preview or an after-sales page leaves the link out.
   const crumbSide = listedSide(p.side, scope)
+  // What a customer bought keeps its colour and sizes after they are taken off the shop.
+  const offered = (rule: SQL) => (anyStatus ? undefined : rule)
   const [colourRows, variantRows, imageRows, shownRows] = await Promise.all([
-    db.select().from(productColours).where(eq(productColours.productId, p.id)).orderBy(asc(productColours.sort)),
-    db.select().from(variants).where(eq(variants.productId, p.id)).orderBy(asc(variants.colourId), asc(variants.sort)),
-    db.select().from(productImages).where(eq(productImages.productId, p.id)).orderBy(asc(productImages.sort)),
+    db.select().from(productColours).where(and(eq(productColours.productId, p.id), offered(colourOffered))).orderBy(asc(productColours.sort)),
+    db.select().from(variants).where(and(eq(variants.productId, p.id), offered(variantOffered))).orderBy(asc(variants.colourId), asc(variants.sort)),
+    db.select().from(productImages).where(and(eq(productImages.productId, p.id), offered(photographOffered))).orderBy(asc(productImages.sort)),
     db
       .select({ id: categories.id })
       .from(categories)
       .where(and(eq(categories.side, crumbSide), eq(categories.slug, row.category.slug), eq(categories.hidden, false)))
       .limit(1),
   ])
-  const firstColour = colourRows[0]?.id
   const sizeSystem = asSizeSystem(p.sizeSystem, new Set(variantRows.map((v) => v.size)).size)
   return {
     id: p.id,
@@ -311,18 +312,18 @@ async function productIn(slug: string, state: ShopState, hiddenToo: boolean, any
         }
       : null,
     colours: colourRows.map((c) => ({ id: c.id, name: c.name, hex: c.hex })),
-    sizes: variantRows.filter((v) => v.colourId === firstColour).map((v) => v.size),
+    sizes: [...new Set([...variantRows].sort((a, b) => a.sort - b.sort).map((v) => v.size))],
     variants: variantRows.map((v) => ({ id: v.id, colourId: v.colourId, size: v.size, sku: v.sku })),
     images: imageRows.map((i) => ({ ...toImage(i), role: i.role })),
   }
 }
 
-/** Live stock by variant id. Request-time: call inside a Suspense boundary. */
-export async function getStock(productId: number): Promise<Record<number, number>> {
+/** Live stock by variant id, of the sizes offered (`exchange`: those an exchange may send). Request-time: call inside a Suspense boundary. */
+export async function getStock(productId: number, { exchange = false } = {}): Promise<Record<number, number>> {
   const rows = await db
     .select({ id: variants.id, stock: variants.stock })
     .from(variants)
-    .where(eq(variants.productId, productId))
+    .where(and(eq(variants.productId, productId), exchange ? exchangeOffered : variantOffered))
   return Object.fromEntries(rows.map((r) => [r.id, r.stock]))
 }
 
@@ -331,7 +332,7 @@ export async function productIdsInSize(size: string): Promise<number[]> {
   const rows = await db
     .selectDistinct({ productId: variants.productId })
     .from(variants)
-    .where(and(eq(variants.size, size), gt(variants.stock, 0)))
+    .where(and(eq(variants.size, size), gt(variants.stock, 0), variantOffered))
   return rows.map((r) => r.productId)
 }
 
@@ -463,7 +464,7 @@ async function fabricsIn(state: ShopState) {
 function searchVectors(scope: ShopScope): { all: SQL; names: SQL } {
   const category = (column: SQL) => sql`coalesce((select ${column} from ${categories} c where c.id = ${products}.${sql.identifier('category_id')}), '')`
   const names = scope.only ? sql`(${products.search} || to_tsvector('english', ${category(sql`c.name`)}))` : sql`${products.search}`
-  const colours = sql`(select string_agg(pc.name, ' ') from ${productColours} pc where pc.product_id = ${products}.${sql.identifier('id')})`
+  const colours = sql`(select string_agg(pc.name, ' ') from ${productColours} pc where pc.product_id = ${products}.${sql.identifier('id')} and not pc.hidden)`
   const fabric = sql`(select f.name from ${fabrics} f where f.id = ${products}.${sql.identifier('fabric_id')})`
   const words = sql`concat_ws(' ', ${colours}, ${fabric}, ${products.searchWords}, ${scope.only ? category(sql`c.search_words`) : sql`''`})`
   return { all: sql`(${names} || to_tsvector('english', ${words}))`, names }
@@ -486,7 +487,7 @@ export function searchFor(q: string, scope: ShopScope): { where: SQL; order: SQL
       ilike(products.fabricLine, like),
       ilike(products.searchWords, like),
       sql`exists (select 1 from ${fabrics} f where f.id = ${products}.${sql.identifier('fabric_id')} and f.name ilike ${like})`,
-      sql`exists (select 1 from ${productColours} pc where pc.product_id = ${products}.${sql.identifier('id')} and pc.name ilike ${like})`,
+      sql`exists (select 1 from ${productColours} pc where pc.product_id = ${products}.${sql.identifier('id')} and not pc.hidden and pc.name ilike ${like})`,
     ),
   )!
   // Shirts named for the words come first ("denim" lists the Denim Shirt before a shirt "to wear

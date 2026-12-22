@@ -172,7 +172,7 @@ async function lineOptions(lines: ReturnableLine[], orderLines: OrderLine[]): Pr
       let exchangeNote: string | null = 'This item is no longer available, so it cannot be exchanged. You can return it for a refund.'
       if (ordered?.productId && ordered.variantId) {
         // The after-sales read: an item bought keeps its exchange sizes whether or not it is still sold (spec/SIDES.md §15).
-        const [product, stock] = await Promise.all([getProductForOrder(ordered.productSlug), getStock(ordered.productId)])
+        const [product, stock] = await Promise.all([getProductForOrder(ordered.productSlug), getStock(ordered.productId, { exchange: true })])
         const variant = product?.variants.find((v) => v.id === ordered.variantId)
         if (product && variant) {
           exchangeSizes = product.variants

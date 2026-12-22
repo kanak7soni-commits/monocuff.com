@@ -10,16 +10,26 @@ const tub = 'M2.5 7 4.5 19h15l2-12M2.5 7c1.6-1.6 3.2-1.6 4.8 0s3.2 1.6 4.7 0 3.2
 const iron = 'M3 18h18l-.8-4.6C19.6 10.3 17.4 8.5 14.4 8.5H6.6L3 18Z'
 const square = 'M3.5 3.5h17v17h-17Z'
 
+/** The tub with the highest washing temperature, in degrees Celsius, written in it. */
+const wash = (degrees: 30 | 40) => (
+  <>
+    <path d={tub} />
+    <text x="12" y="16.6" textAnchor="middle" fontSize="6.6" fontWeight="600" fill="currentColor" stroke="none">
+      {degrees}
+    </text>
+  </>
+)
+
 const drawings: Record<CareSymbolName, ReactNode> = {
-  'machine-wash-30': (
+  'machine-wash-30': wash(30),
+  // The bar under the tub is the gentle cycle.
+  'machine-wash-30-gentle': (
     <>
-      <path d={tub} />
-      {/* The highest washing temperature, in degrees Celsius, written in the tub. */}
-      <text x="12" y="16.6" textAnchor="middle" fontSize="6.6" fontWeight="600" fill="currentColor" stroke="none">
-        30
-      </text>
+      <g transform="translate(0 -2)">{wash(30)}</g>
+      <path d="M4.5 20.5h15" />
     </>
   ),
+  'machine-wash-40': wash(40),
   'do-not-wash': <path d={`${tub}M6 10l12 7M18 10 6 17`} />,
   'hand-wash': (
     <>
@@ -42,6 +52,7 @@ const drawings: Record<CareSymbolName, ReactNode> = {
       <circle cx="14.5" cy="14.2" r="1" fill="currentColor" stroke="none" />
     </>
   ),
+  'do-not-iron': <path d={`${iron}M4 5l16 16M20 5 4 21`} />,
   'dry-clean': (
     <>
       <circle cx="12" cy="12" r="8.5" />
@@ -64,6 +75,8 @@ const drawings: Record<CareSymbolName, ReactNode> = {
   ),
   // Line drying is the line down the square; the two strokes in its corner mean in the shade.
   'line-dry-shade': <path d={`${square}M12 6.5v11M3.8 8.2 8.2 3.8M3.8 11.2 11.2 3.8`} />,
+  // Drying flat is the line across the square.
+  'dry-flat': <path d={`${square}M6.5 12h11`} />,
   'do-not-dry-clean': (
     <>
       <circle cx="12" cy="12" r="8.5" />

@@ -6,7 +6,7 @@ import type { Paise } from '@/lib/money'
 import { store } from '@/theme/store'
 import { db } from '../db/client'
 import { notifyRequests, orders, productColours, products, returns, variants } from '../db/schema'
-import { categoryShown } from '../off-shop'
+import { categoryShown, variantOffered } from '../off-shop'
 import { listOrders, type OrderListRow } from './orders'
 import { listRefundsOwed, type RefundOwed } from './refunds'
 import { listReturns, type ReturnListRow } from './returns'
@@ -152,14 +152,14 @@ async function stockWork(where: SQL | undefined, order: SQL[], limit: number): P
       .from(variants)
       .innerJoin(products, eq(products.id, variants.productId))
       .innerJoin(productColours, eq(productColours.id, variants.colourId))
-      .where(and(eq(products.status, 'active'), categoryShown, where))
+      .where(and(eq(products.status, 'active'), categoryShown, variantOffered, where))
       .orderBy(...order, asc(products.name), asc(productColours.sort), asc(variants.sort), asc(variants.id))
       .limit(limit),
     db
       .select({ n: count() })
       .from(variants)
       .innerJoin(products, eq(products.id, variants.productId))
-      .where(and(eq(products.status, 'active'), categoryShown, where)),
+      .where(and(eq(products.status, 'active'), categoryShown, variantOffered, where)),
   ])
   return { total: counted?.n ?? 0, rows: rows.map((r) => ({ ...r, colours: Number(r.colours), waiting: Number(r.waiting) })) }
 }

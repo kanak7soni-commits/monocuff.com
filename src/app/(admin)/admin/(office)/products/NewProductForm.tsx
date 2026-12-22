@@ -3,7 +3,7 @@
 import { useRouter } from 'next/navigation'
 import { useId, useState } from 'react'
 import { createProductAction } from '@/app/actions/admin/products'
-import { DEFAULT_SWATCH, parseRupees, sizesFor, slugify, type ChartSizeNames } from '@/lib/admin-products'
+import { DEFAULT_SWATCH, parseRupees, sizeList, sizesFor, slugify, type ChartSizeNames } from '@/lib/admin-products'
 import type { SizeSystem } from '@/lib/sizes'
 import { FormAlert, useAdminForm } from '@/ui/admin/AdminForm'
 import { LeaveGuard, useUnsavedChanges } from '@/ui/admin/DraftBar'
@@ -13,6 +13,7 @@ import { Field } from '@/ui/Field'
 import { Select } from '@/ui/Select'
 import { TextInput } from '@/ui/TextInput'
 import { toast } from '@/ui/Toast'
+import { OpeningStock } from './OpeningStock'
 import { SizeSystemField } from './ProductFields'
 import { priceOutcome } from './price-words'
 import styles from './details.module.css'
@@ -111,11 +112,12 @@ export function NewProductForm({ categories, chartSizes, categoryId }: NewProduc
                   {(f) => <input {...f} type="color" name="colourHex" defaultValue={DEFAULT_SWATCH.toLowerCase()} className={styles.colourInput} />}
                 </Field>
                 <SizeSystemField id={id} value={system} error={e.sizeSystem} onChange={setChosenSystem} hint="Sets the size guide customers see." />
-                <Field id={`${id}-sizes`} label="Sizes" hint="In display order, separated by commas. Stock starts at 0." error={e.sizes}>
+                <Field id={`${id}-sizes`} label="Sizes" hint="In display order, separated by commas." error={e.sizes}>
                   {(f) => <TextInput {...f} name="sizes" value={sizes} onChange={(event) => setTypedSizes(event.currentTarget.value)} autoComplete="off" />}
                 </Field>
               </div>
             ) : null}
+            {colour.trim() ? <OpeningStock id={id} items={sizeList(sizes).map((size) => ({ key: size, label: size }))} errors={e} disabled={form.pending} /> : null}
           </div>
         </section>
 

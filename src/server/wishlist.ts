@@ -5,6 +5,7 @@ import { isOnSale } from '@/lib/sides'
 import { sellableWhere } from './catalog'
 import { db } from './db/client'
 import { categories, productColours, products, wishlistItems } from './db/schema'
+import { colourOffered } from './off-shop'
 import { getViewer, requireViewer, type Viewer } from './session'
 import { getShopScope } from './site/sides'
 
@@ -66,7 +67,7 @@ export async function addToWishlist(productId: number, options: { colourId?: num
     ? await db
         .select({ id: productColours.id })
         .from(productColours)
-        .where(and(eq(productColours.id, options.colourId), eq(productColours.productId, productId)))
+        .where(and(eq(productColours.id, options.colourId), eq(productColours.productId, productId), colourOffered))
         .limit(1)
     : []
   const viewer = await requireViewer()

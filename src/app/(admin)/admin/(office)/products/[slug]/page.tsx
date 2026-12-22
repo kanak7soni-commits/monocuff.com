@@ -20,7 +20,7 @@ import { DataTable } from '@/ui/admin/DataTable'
 import { KeyValue } from '@/ui/admin/KeyValue'
 import { PageHeader } from '@/ui/admin/PageHeader'
 import { Notice } from '@/ui/Notice'
-import { StatusChip, stockStatus } from '@/ui/admin/StatusChip'
+import { Chip, StatusChip, stockStatus } from '@/ui/admin/StatusChip'
 import { StockAdjust } from '@/ui/admin/StockAdjust'
 import { Timeline } from '@/ui/admin/Timeline'
 import { Button } from '@/ui/Button'
@@ -29,7 +29,7 @@ import { Skeleton } from '@/ui/Skeleton'
 import { priceInHistory, priceInShop, type RecordedChange } from '../price-words'
 import { DeleteProduct, DuplicateProduct } from './CopyAndDelete'
 import { Photographs } from './Photographs'
-import { ColourForm, ColourList, PriceForm, SizeForm, SizeList, SkuForm } from './ProductParts'
+import { ColourForm, ColourList, PriceForm, ShowOrHide, SizeForm, SizeList, SkuForm } from './ProductParts'
 import styles from './product.module.css'
 import { notOnShopLine, productBanner, publishWhileOffLine } from '@/lib/admin-sides'
 import type { Side } from '@/lib/sides'
@@ -166,18 +166,27 @@ async function ProductOffice({ params }: { params: Params }) {
 
           <div className={styles.twoUp}>
             <AdminSection id="colours" title="Colours" headingLevel={2}>
-              <ColourList slug={product.slug} colours={product.colours} editable={may.edit} />
+              <ColourList
+                slug={product.slug}
+                colours={product.colours.map((c) => ({
+                  ...c,
+                  ready: c.hidden && product.images.some((i) => i.colourId === c.id && i.role !== 'flat') && product.variants.some((v) => v.colourId === c.id && v.stock > 0),
+                }))}
+                editable={may.edit}
+              />
               {may.edit ? (
                 <ColourForm
                   key={product.sizes.length ? 'next' : 'first'}
                   slug={product.slug}
+                  sizes={product.sizes}
+                  inShop={product.status === 'active'}
                   firstSizes={product.sizes.length ? undefined : sizesFor(product.sizeSystem, options.chartSizes).join(', ')}
                 />
               ) : null}
             </AdminSection>
             <AdminSection title="Sizes" headingLevel={2}>
-              <SizeList slug={product.slug} sizes={product.sizes} editable={may.edit} />
-              {product.sizes.length === 0 ? <p className={styles.noSizes}>Sizes are added with the first colour.</p> : may.edit ? <SizeForm slug={product.slug} /> : null}
+              <SizeList slug={product.slug} sizes={product.sizeRows} editable={may.edit} />
+              {product.sizes.length === 0 ? <p className={styles.noSizes}>Sizes are added with the first colour.</p> : may.edit ? <SizeForm slug={product.slug} colours={product.colours} /> : null}
             </AdminSection>
           </div>
 
@@ -367,7 +376,13 @@ function VariantsTable({ product, mayEdit, mayAdjust }: { product: OfficeProduct
       rowKey={(v) => v.id}
       columns={[
         ...(several ? [{ key: 'colour', header: 'Colour', phone: 'title' as const, cell: (v: OfficeVariant) => colourOf(v)?.name ?? '' }] : []),
-        { key: 'size', header: 'Size', phone: 'title', width: '4rem', cell: (v) => v.size },
+        {
+          key: 'size',
+          header: 'Size',
+          phone: 'title',
+          width: '4rem',
+          cell: (v) => (v.offered ? v.size : <span className={styles.offered}>{v.size} <Chip tone="neutral">Hidden</Chip></span>),
+        },
         { key: 'sku', header: 'SKU', cell: (v) => (mayEdit ? <SkuForm slug={product.slug} variantId={v.id} sku={v.sku} title={title(v)} /> : v.sku) },
         {
           key: 'stock',
@@ -393,7 +408,15 @@ function VariantsTable({ product, mayEdit, mayAdjust }: { product: OfficeProduct
                 key: 'adjust',
                 header: 'Adjust',
                 width: '13rem',
-                cell: (v: OfficeVariant) => <StockAdjust variantId={v.id} stock={v.stock} toPack={v.toPack} waiting={v.waiting} inShop={product.status === 'active'} title={title(v)} />,
+                cell: (v: OfficeVariant) => (
+                  <span className={styles.adjustCell}>
+                    <StockAdjust variantId={v.id} stock={v.stock} toPack={v.toPack} waiting={v.waiting} inShop={product.status === 'active' && v.offered} title={title(v)} />
+                    {/* One colour in one size, when there is a choice of both and neither is hidden whole: Sky, but not in 3XL. */}
+                    {mayEdit && several && product.sizes.length > 1 && (v.offered || v.hidden) ? (
+                      <ShowOrHide slug={product.slug} part={{ variantId: String(v.id) }} name={title(v)} hidden={v.hidden} />
+                    ) : null}
+                  </span>
+                ),
               },
             ]
           : []),

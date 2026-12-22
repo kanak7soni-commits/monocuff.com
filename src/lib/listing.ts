@@ -12,6 +12,7 @@
  * `page=2` shows the first two pages, so "Load more" works as a plain link.
  */
 
+import { COLOUR_FAMILIES } from './colours'
 import { formatINR, type Paise } from './money'
 import { stockLine, type SizeStock } from './product-display'
 import { SHIRT_INDIAN_SIZES, type SizeSystem } from './sizes'
@@ -203,6 +204,7 @@ export interface ListingItem {
   createdAt: number
   sizeSystem: SizeSystem
   fabric: { slug: string; name: string }
+  /** As the filter lists them (`filterColour`): two blues of one product are one Blue. */
   colours: { slug: string; name: string; hex: string }[]
   /** Every size in every colour, with its stock. */
   variants: { colour: string; size: string; stock: number }[]
@@ -234,6 +236,12 @@ export function slugify(text: string): string {
     .replace(/&/g, ' and ')
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
+}
+
+/** What the colour filter lists a colour under: the family staff chose for it, else its own name. */
+export function filterColour(colour: { name: string; hex: string; family?: string | null }): { slug: string; name: string; hex: string } {
+  const family = COLOUR_FAMILIES.find((f) => f.name === colour.family)
+  return family ? { slug: slugify(family.name), name: family.name, hex: family.hex } : { slug: slugify(colour.name), name: colour.name, hex: colour.hex }
 }
 
 /**

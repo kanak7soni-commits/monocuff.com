@@ -9,6 +9,7 @@ import { RETURN_REASONS } from '@/lib/refunds'
 import { db } from './db/client'
 import { orders, returnLines, returns, variants } from './db/schema'
 import { sendReturnScheduled } from './messages'
+import { exchangeOffered } from './off-shop'
 import { getOrderForViewer, type OrderView } from './orders'
 
 // The reasons live with the refund rules they decide (src/lib/refunds.ts), so the return page can read them too.
@@ -209,7 +210,7 @@ async function exchangeInStock(order: OrderView, orderLineId: number, size: stri
   const [other] = await db
     .select({ id: variants.id })
     .from(variants)
-    .where(and(eq(variants.productId, line.productId), eq(variants.colourId, bought.colourId), eq(variants.size, size), gt(variants.stock, 0)))
+    .where(and(eq(variants.productId, line.productId), eq(variants.colourId, bought.colourId), eq(variants.size, size), gt(variants.stock, 0), exchangeOffered))
     .limit(1)
   return Boolean(other)
 }

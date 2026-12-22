@@ -184,14 +184,19 @@
 }
 
 .rowName {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-1) var(--s-2);
   flex: 1 1 8rem;
   font-size: var(--fs-ui);
 }
 
 .rowActions {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--s-3);
+  gap: 0 var(--s-3);
 }
 
 .inlineForm {
@@ -480,4 +485,19 @@
     align-items: center;
     min-height: var(--target-min);
   }
+}
+
+/* The Adjust form opens over the rows below, so the cell stays the frame it is placed in. */
+.adjustCell {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--s-4);
+}
+
+.offered {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--s-2);
 }

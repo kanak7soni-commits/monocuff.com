@@ -110,10 +110,10 @@ describe('photographs', () => {
 describe('publishing', () => {
   it('says what is missing before a product can be published', () => {
     const details = { fabricLine: 'in Oxford cotton', summary: 'A classic button-down in Oxford cotton.', description: ['One.'], composition: '100% cotton', countryOfOrigin: 'India', hsn: '62052000' }
-    const ready = { details, price: 999_00, hasMainImage: true, sizes: 3, colours: 1 }
+    const ready = { details, price: 999_00, hasMainImage: true, sizes: 3 }
     expect(publishProblems(ready)).toEqual([])
     // Each line leads to where it is added in the office.
-    const bare = publishProblems({ details: { fabricLine: '', summary: 'Too short', description: [], composition: '', countryOfOrigin: '', hsn: '' }, price: 0, hasMainImage: false, sizes: 0, colours: 0 })
+    const bare = publishProblems({ details: { fabricLine: '', summary: 'Too short', description: [], composition: '', countryOfOrigin: '', hsn: '' }, price: 0, hasMainImage: false, sizes: 0 })
     expect(bare).toEqual([
       { label: 'Fabric line', at: '/details#product-fabricLine' },
       { label: 'Summary', at: '/details#product-summary' },

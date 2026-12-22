@@ -38,7 +38,7 @@ import {
 } from './db/schema'
 import { isTestPayments } from './env'
 import { sendOrderConfirmation } from './messages'
-import { categoryShown } from './off-shop'
+import { categoryShown, variantOffered } from './off-shop'
 import { lookupPinCode } from './pincode'
 import { getViewer, requireViewer } from './session'
 import { getSettings } from './site'
@@ -318,7 +318,7 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
 
     // A piece taken out of the shop in the office (archived, or back to draft) after it went in the
     // bag is no longer for sale: the confirmation says it "leaves the shop at once". A piece whose
-    // side was turned off or whose category was hidden in this very moment is not ordered either:
+    // side was turned off, or whose category, colour or size was hidden in this very moment, is not ordered either:
     // nothing is reserved, and the shopper is shown the new summary (spec/SIDES.md §13.3). Both are
     // read in the transaction, never cached.
     const sides = sellableSides(await sidesIn(tx))
@@ -326,7 +326,7 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
       .select({ variantId: variants.id, status: products.status })
       .from(variants)
       .innerJoin(products, eq(products.id, variants.productId))
-      .where(and(inArray(variants.id, reserveOrder.map((l) => l.variantId)), or(ne(products.status, 'active'), sql`${products.side}::text not in (${sql.join(sides.map((side) => sql`${side}`), sql`, `)})`, not(categoryShown))))
+      .where(and(inArray(variants.id, reserveOrder.map((l) => l.variantId)), or(ne(products.status, 'active'), sql`${products.side}::text not in (${sql.join(sides.map((side) => sql`${side}`), sql`, `)})`, not(categoryShown), not(variantOffered))))
     const withdrawn = reserveOrder.find((l) => offSale.some((o) => o.variantId === l.variantId && o.status !== 'active'))
     if (withdrawn) throw new StockShortage(`${withdrawn.name} is no longer available. Please remove it from your bag.`)
     if (offSale.length) throw new BecameUnavailable(offSale.map((o) => o.variantId))

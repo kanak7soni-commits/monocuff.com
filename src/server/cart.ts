@@ -11,6 +11,7 @@ import { asSizeSystem } from '@/lib/sizes'
 import { sellableWhere } from './catalog'
 import { db, type Tx } from './db/client'
 import { cartLines, carts, categories, productColours, productImages, products, variants } from './db/schema'
+import { variantOffered } from './off-shop'
 import { getViewer, requireViewer, type Viewer } from './session'
 import { getShopRules, getSizeCharts } from './site'
 import { getShopScope } from './site/sides'
@@ -46,8 +47,8 @@ export interface CartView {
   /** The lines that can be ordered: counted, priced and charged. */
   lines: CartLineView[]
   /**
-   * Lines of pieces taken off the shop with their side (spec/SIDES.md §13.1) or their category
-   * (STITCHFORD.md §4.6): kept until the customer removes them, never counted, priced or charged;
+   * Lines of pieces taken off the shop with their side (spec/SIDES.md §13.1), their category
+   * (STITCHFORD.md §4.6), their colour or their size (Catalogue, Products): kept until the customer removes them, never counted, priced or charged;
    * ordinary lines again when it is shown again. (A product archived or made a draft again stays
    * among `lines`, as it always did, and checkout refuses it.)
    */
@@ -102,6 +103,7 @@ async function loadCart(cart: typeof carts.$inferSelect, rules?: ShopRules, scop
       product: products,
       colour: productColours,
       categoryHidden: categories.hidden,
+      offered: sql<boolean>`${variantOffered}`,
       sizeCount: sql<number>`(select count(distinct s.size) from ${variants} s where s.product_id = ${products}.${sql.identifier('id')})::int`,
     })
     .from(cartLines)
@@ -146,9 +148,9 @@ async function loadCart(cart: typeof carts.$inferSelect, rules?: ShopRules, scop
         : { src: '/images/products/placeholders/shirt.svg', width: 200, height: 300, alt: product.name },
     }
   })
-  // The sellable rule (SIDES.md §2.4, STITCHFORD.md §4.6): only lines of the sides open and the
-  // categories shown are counted and priced.
-  const sellable = rows.map((r) => isOnSale({ side: r.product.side, categoryHidden: r.categoryHidden }, live))
+  // The sellable rule (SIDES.md §2.4, STITCHFORD.md §4.6): only lines of the sides open, the
+  // categories shown, and the colours and sizes offered are counted and priced.
+  const sellable = rows.map((r) => r.offered && isOnSale({ side: r.product.side, categoryHidden: r.categoryHidden }, live))
   const lines = views.filter((_, i) => sellable[i])
   const unavailable = views.filter((_, i) => !sellable[i])
   const pricedInput = rows.filter((_, i) => sellable[i]).map((r) => ({ unitPrice: r.product.price, quantity: r.line.quantity, gstRule: r.product.gstRule }))
@@ -166,7 +168,7 @@ export async function addToBag(variantId: number, quantity = 1): Promise<BagResu
     .select({ stock: variants.stock, size: variants.size, name: products.name })
     .from(variants)
     .innerJoin(products, eq(products.id, variants.productId))
-    .where(and(eq(variants.id, variantId), sellableWhere(scope)))
+    .where(and(eq(variants.id, variantId), variantOffered, sellableWhere(scope)))
     .limit(1)
   if (!variant) return { ok: false, message: NO_LONGER_AVAILABLE }
   if (variant.stock < 1) return { ok: false, message: `Size ${variant.size} is sold out.` }
@@ -214,7 +216,7 @@ async function ownedLine(lineId: number) {
   const cart = await findCart(viewer)
   if (!cart) return null
   const [line] = await db
-    .select({ line: cartLines, stock: variants.stock, side: products.side, categoryHidden: categories.hidden })
+    .select({ line: cartLines, stock: variants.stock, side: products.side, categoryHidden: categories.hidden, offered: sql<boolean>`${variantOffered}` })
     .from(cartLines)
     .innerJoin(variants, eq(variants.id, cartLines.variantId))
     .innerJoin(products, eq(products.id, variants.productId))
@@ -223,9 +225,9 @@ async function ownedLine(lineId: number) {
     .limit(1)
   if (!line) return null
   const scope = await getShopScope()
-  // A line of a side that is off or a category that is hidden offers Remove only; an archived
+  // A line of a side that is off, or a category, colour or size that is hidden, offers Remove only; an archived
   // piece's line is as it always was.
-  return { cart, line: line.line, stock: line.stock, sellable: isOnSale(line, scope) }
+  return { cart, line: line.line, stock: line.stock, sellable: line.offered && isOnSale(line, scope) }
 }
 
 export async function setLineQuantity(lineId: number, quantity: number): Promise<BagResult> {

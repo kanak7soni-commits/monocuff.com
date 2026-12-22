@@ -1,6 +1,6 @@
 import 'server-only'
 
-import { asc, desc, eq, inArray } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray } from 'drizzle-orm'
 import { cache } from 'react'
 import type { Paise } from '@/lib/money'
 import { leadPhotographs } from '@/lib/product-page'
@@ -8,6 +8,7 @@ import { indianSize } from '@/lib/size-chart'
 import { getProduct, type ImageData } from './catalog'
 import { db } from './db/client'
 import { addresses, productColours, productImages, products, variants } from './db/schema'
+import { photographOffered } from './off-shop'
 import { getSignedInUser } from './session'
 import { getSizeCharts } from './site'
 import { getWishlistEntries } from './wishlist'
@@ -96,7 +97,7 @@ export const getWishlistView = cache(async (): Promise<WishlistView> => {
       .from(variants)
       .where(inArray(variants.productId, ids))
       .orderBy(asc(variants.id)),
-    db.select().from(productImages).where(inArray(productImages.productId, ids)).orderBy(asc(productImages.sort)),
+    db.select().from(productImages).where(and(inArray(productImages.productId, ids), photographOffered)).orderBy(asc(productImages.sort)),
     getSizeCharts(),
   ])
   const stock = new Map(stockRows.map((r) => [r.id, Math.max(0, r.stock)]))

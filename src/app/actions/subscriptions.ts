@@ -6,6 +6,7 @@ import { z } from 'zod'
 import { db } from '@/server/db/client'
 import { categories, newsletterSubscribers, notifyRequests, productColours, products, variants } from '@/server/db/schema'
 import { sendBackInStockRequestConfirmed } from '@/server/messages'
+import { coloursOffered, variantOffered } from '@/server/off-shop'
 import { normaliseMobile } from '@/server/auth'
 import { clientAddress, takeRate, waitPhrase } from '@/server/rate-limit'
 import { getViewer } from '@/server/session'
@@ -73,19 +74,20 @@ export async function notifyMeAction(variantId: unknown, contact: unknown): Prom
       status: products.status,
       size: variants.size,
       colour: productColours.name,
-      colours: sql<number>`(select count(*) from product_colours c where c.product_id = ${products.id})::int`,
+      colours: coloursOffered,
+      offered: sql<boolean>`${variantOffered}`,
     })
     .from(variants)
     .innerJoin(products, eq(products.id, variants.productId))
     .innerJoin(categories, eq(categories.id, products.categoryId))
     .innerJoin(productColours, eq(productColours.id, variants.colourId))
     .where(eq(variants.id, variantId))
-  // A piece of a side that is off (SIDES.md §16) or a hidden category (STITCHFORD.md §4.6) is not on
-  // sale: no request is taken. Nor for a
+  // A piece of a side that is off (SIDES.md §16) or a hidden category (STITCHFORD.md §4.6), or a
+  // colour or size not offered, is not on sale: no request is taken. Nor for a
   // draft: it has never been on the shop, and the confirmation would name an unreleased piece to
   // anyone who tries its id, so it answers as an id that does not exist. (An archived piece's
   // request waits until it is on sale again, as it always did.)
-  if (!row || row.status === 'draft' || !isOnSale(row, await getShopScope())) {
+  if (!row || row.status === 'draft' || !row.offered || !isOnSale(row, await getShopScope())) {
     return { ok: false, message: 'This item is no longer available.' }
   }
   const [asked] = await db

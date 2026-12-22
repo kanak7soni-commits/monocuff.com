@@ -1,5 +1,5 @@
 {
-  "id": "a7c8c4a5-7c6f-4fe9-ae28-192bc802827c",
+  "id": "255520fe-358f-4daf-89c8-72d2ad020e77",
   "prevId": "d185fc19-9b06-428d-af71-e9a2ea68b607",
   "version": "7",
   "dialect": "postgresql",
@@ -1374,6 +1374,13 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
+        },
+        "no_returns": {
+          "name": "no_returns",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         }
       },
       "indexes": {
@@ -2261,6 +2268,19 @@
           "primaryKey": false,
           "notNull": true
         },
+        "family": {
+          "name": "family",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "hidden": {
+          "name": "hidden",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
         "sort": {
           "name": "sort",
           "type": "integer",
@@ -2352,6 +2372,12 @@
         },
         "credit": {
           "name": "credit",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "position": {
+          "name": "position",
           "type": "text",
           "primaryKey": false,
           "notNull": false
@@ -2656,6 +2682,13 @@
           "primaryKey": false,
           "notNull": true,
           "default": 0
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
         },
         "search": {
           "name": "search",
@@ -4244,6 +4277,20 @@
           "notNull": true,
           "default": 0
         },
+        "hidden": {
+          "name": "hidden",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "size_hidden": {
+          "name": "size_hidden",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
         "sort": {
           "name": "sort",
           "type": "integer",
@@ -4644,6 +4691,7 @@
         "received",
         "correction",
         "damaged",
+        "given_out",
         "returned",
         "exchange",
         "order",

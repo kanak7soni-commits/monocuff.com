@@ -6,7 +6,7 @@ import { and, eq, sql } from 'drizzle-orm'
 import sharp from 'sharp'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { asBrowser, newBrowser, type Browser } from './setup'
-import { addColourAction, createProductAction, deleteProductAction, duplicateProductAction, setStatusAction, updateDetailsAction } from '@/app/actions/admin/products'
+import { addColourAction, addSizeAction, createProductAction, deletePartAction, deleteProductAction, duplicateProductAction, setOfferedAction, setStatusAction, updateColourAction, updateDetailsAction } from '@/app/actions/admin/products'
 import { addCategoryAction, removeCategoryAction, updateCategoryAction } from '@/app/actions/admin/site/categories'
 import { saveDocumentAction } from '@/app/actions/admin/site/documents'
 import { searchAction } from '@/app/actions/search'
@@ -22,8 +22,8 @@ import { whereProductShown } from '@/server/admin/site/usage'
 import { addToBag, getCart } from '@/server/cart'
 import { getCategories, getProduct, getProductForOrder, searchProducts } from '@/server/catalog'
 import { db } from '@/server/db/client'
-import { categories, fabrics, orderLines, orders, productColours, productImages, products, rateLimitHits, staff, staffActions, variants } from '@/server/db/schema'
-import { countSearchResults } from '@/server/listing'
+import { categories, fabrics, notifyRequests, orderLines, orders, productColours, productImages, products, rateLimitHits, staff, staffActions, stockMovements, variants } from '@/server/db/schema'
+import { countSearchResults, getListingItems } from '@/server/listing'
 import { placeOrder } from '@/server/orders'
 import { getWishlistView } from '@/server/shopper'
 import { addToWishlist } from '@/server/wishlist'
@@ -528,5 +528,143 @@ describe('a product copied, set aside or deleted', () => {
     expect(await getOfficeProduct('the-poplin-shirt')).toMatchObject({ status: 'draft', everPublished: true })
     expect(await remove('the-poplin-shirt')).toEqual({ ok: false, message: 'The Poplin Shirt has been published, so it cannot be deleted. Archive it instead.' })
     expect(await status('the-poplin-shirt', 'active')).toMatchObject({ ok: true })
+  })
+})
+
+/* ───────────────────────── Colours and sizes offered ───────────────────────── */
+
+describe('colours and sizes offered or not', () => {
+  const slug = 'the-oxford-shirt'
+  const offer = (fields: Record<string, string>, offered: boolean, product = slug) => as('manager', () => setOfferedAction(null, form({ product, ...fields, offered: offered ? '1' : '0' })))
+  const remove = (fields: Record<string, string>, product: string) => as('manager', () => deletePartAction(null, form({ product, ...fields })))
+  const menListing = () => getListingItems('men', 'category', 'oxford-shirts')
+  const inShop = async () => {
+    const shown = (await getProduct(slug))!
+    return { colours: shown.colours.map((c) => c.name), sizes: shown.sizes, images: shown.images.map((i) => i.src) }
+  }
+
+  it('takes a colour off the product page, the cards, search, the bag and the wishlist, and brings it back as it was', async () => {
+    const before = await inShop()
+    const white = await variantOf(slug, 'White', 'M')
+    const shopper = newBrowser()
+    await asBrowser(shopper, async () => {
+      expect(await addToBag(white.id)).toMatchObject({ ok: true })
+      await addToWishlist(white.productId, { colourId: white.colourId, size: 'M' })
+    })
+    const part = { colourId: String(white.colourId) }
+    expect(await offer(part, false)).toEqual({ ok: true, message: 'White is now hidden from the shop.' })
+    try {
+      const without = await inShop()
+      expect(without.colours).toEqual(before.colours.filter((c) => c !== 'White'))
+      const ofWhite = (await getOfficeProduct(slug))!.images.filter((i) => i.colourId === white.colourId).map((i) => i.src)
+      expect(ofWhite.length).toBeGreaterThan(0)
+      expect(without.images.filter((src) => ofWhite.includes(src))).toEqual([])
+      expect(await searchProducts('white oxford shirt', 100)).toEqual([])
+      expect((await menListing()).find((i) => i.slug === slug)!.colours.map((c) => c.name)).not.toContain('White')
+      await asBrowser(shopper, async () => {
+        const bag = (await getCart())!
+        expect(bag.lines).toEqual([])
+        expect(bag.unavailable).toHaveLength(1)
+        expect(await addToBag(white.id)).toMatchObject({ ok: false })
+        expect((await getWishlistView()).pieces[0]).toMatchObject({ colour: expect.not.objectContaining({ name: 'White' }) })
+      })
+      // The office keeps it, marked, with its stock.
+      const office = (await getOfficeProduct(slug))!
+      expect(office.colours.find((c) => c.name === 'White')).toMatchObject({ hidden: true })
+      expect(office.variants.find((v) => v.id === white.id)).toMatchObject({ offered: false, hidden: false })
+    } finally {
+      expect(await offer(part, true)).toMatchObject({ ok: true })
+    }
+    expect(await inShop()).toEqual(before)
+    await asBrowser(shopper, async () => expect((await getCart())!.lines).toHaveLength(1))
+  })
+
+  it('takes a size off in every colour, or in one, and keeps the ones never made when a colour is shown again', async () => {
+    const before = await inShop()
+    expect(await offer({ size: 'S' }, false)).toEqual({ ok: true, message: 'Size S is now hidden from the shop.' })
+    expect((await inShop()).sizes).toEqual(before.sizes.filter((s) => s !== 'S'))
+    const m = await variantOf(slug, 'White', 'M')
+    expect(await offer({ variantId: String(m.id) }, false)).toEqual({ ok: true, message: 'White, size M is now hidden from the shop.' })
+    const white = async () => (await getProduct(slug))!.variants.filter((v) => v.colourId === m.colourId).map((v) => v.size)
+    const some = before.sizes.filter((s) => s !== 'S' && s !== 'M')
+    expect(await white()).toEqual(some)
+    // M is still offered in the other colours, so the product still lists it.
+    expect((await inShop()).sizes).toContain('M')
+    await offer({ colourId: String(m.colourId) }, false)
+    await offer({ colourId: String(m.colourId) }, true)
+    expect(await white()).toEqual(some)
+    await offer({ variantId: String(m.id) }, true)
+    await offer({ size: 'S' }, true)
+    expect(await inShop()).toEqual(before)
+  })
+
+  it('sends a customer waiting for a size their message when it is shown with stock', async () => {
+    const m = await variantOf(slug, 'White', 'L')
+    await db.update(variants).set({ stock: 0 }).where(eq(variants.id, m.id))
+    await db.insert(notifyRequests).values({ variantId: m.id, contact: 'waiting@example.in' })
+    await offer({ size: 'L' }, false)
+    await db.update(variants).set({ stock: 4 }).where(eq(variants.id, m.id))
+    expect(await offer({ size: 'L' }, true)).toEqual({ ok: true, message: 'Size L is now shown in the shop. 1 customer was notified that it is in stock.' })
+  })
+
+  it('adds a colour to a product in the shop hidden, with its stock, until staff show it; a draft’s is shown', async () => {
+    const added = await as('manager', () => addColourAction(null, form({ product: slug, name: 'Clay', hex: '#B5694D', family: 'Brown', 'stock.M': '5', 'stock.L': '2' })))
+    expect(added).toEqual({ ok: true, message: 'Clay added in all 6 sizes, with 7 in stock. It is hidden from the shop: add its photographs, then choose Show.' })
+    expect((await inShop()).colours).not.toContain('Clay')
+    const clay = await variantOf(slug, 'Clay', 'M')
+    const [moved] = await db.select().from(stockMovements).where(eq(stockMovements.variantId, clay.id))
+    expect(moved).toMatchObject({ delta: 5, stockAfter: 5, reason: 'received', note: 'Opening stock' })
+    // It has stock, so it is hidden, not deleted.
+    expect(await remove({ colourId: String(clay.colourId) }, slug)).toEqual({ ok: false, message: 'Clay has been sold or is in stock, so it cannot be deleted. Hide it instead.' })
+    // Shown, the colour filter lists it as Brown.
+    expect(await offer({ colourId: String(clay.colourId) }, true)).toMatchObject({ ok: true })
+    expect((await inShop()).colours).toContain('Clay')
+    const listed = (await menListing()).find((i) => i.slug === slug)!.colours
+    expect(listed).toContainEqual({ slug: 'brown', name: 'Brown', hex: '#7A5638' })
+    expect(listed.map((c) => c.name)).not.toContain('Clay')
+    expect(await as('manager', () => updateColourAction(null, form({ product: slug, colourId: String(clay.colourId), name: 'Clay', hex: '#B5694D', family: '' })))).toMatchObject({ ok: true })
+    expect((await menListing()).find((i) => i.slug === slug)!.colours.map((c) => c.name)).toContain('Clay')
+    await db.update(variants).set({ stock: 0 }).where(eq(variants.colourId, clay.colourId))
+    expect(await remove({ colourId: String(clay.colourId) }, slug)).toEqual({ ok: true, message: 'Clay deleted.' })
+    expect((await getOfficeProduct(slug))!.colours.map((c) => c.name)).not.toContain('Clay')
+
+    const draft = await newDraft('the-offer-shirt', 'S, M')
+    await as('manager', () => addColourAction(null, form({ product: draft, name: 'Sage', hex: '#B7C4AE', 'stock.S': '1.5' }))).then((r) => expect(r).toMatchObject({ ok: false, fieldErrors: { 'stock.S': 'Enter a whole number, for example 3.' } }))
+    expect(await as('manager', () => addColourAction(null, form({ product: draft, name: 'Sage', hex: '#B7C4AE' })))).toEqual({ ok: true, message: 'Sage added in all 2 sizes, with 0 in stock.' })
+    expect((await getOfficeProduct(draft))!.colours.map((c) => c.hidden)).toEqual([false, false])
+  })
+
+  it('deletes a size added by mistake with its measurements, and never the last one or one that was sold', async () => {
+    const draft = await newDraft('the-mistaken-shirt', 'S, M')
+    const sky = (await getOfficeProduct(draft))!.colours[0]!.id
+    expect(await as('manager', () => addSizeAction(null, form({ product: draft, size: 'L', [`stock.${sky}`]: '3' })))).toEqual({ ok: true, message: 'Size L added, with 3 in stock.' })
+    const row = await productRow(draft)
+    await db.update(products).set({ details: { ...row.details, measurements: [{ label: 'Chest', point: 'pit to pit', bySize: { S: 50, M: 52 } }] } }).where(eq(products.id, row.id))
+    expect(await remove({ size: 'S' }, draft)).toEqual({ ok: true, message: 'Size S deleted.' })
+    expect((await productRow(draft)).details.measurements).toEqual([{ label: 'Chest', point: 'pit to pit', bySize: { M: 52 } }])
+    expect(await remove({ size: 'L' }, draft)).toMatchObject({ ok: false, message: expect.stringContaining('Hide it instead') })
+    expect((await getOfficeProduct(draft))!.sizeRows).toEqual([{ size: 'M', hidden: false, deletable: true }, { size: 'L', hidden: false, deletable: false }])
+    // Ordered once, and with none left, it still stays.
+    const l = await variantOf(draft, 'Sky', 'L')
+    await db.update(variants).set({ stock: 0 }).where(eq(variants.id, l.id))
+    await db.insert(stockMovements).values({ variantId: l.id, delta: -1, stockAfter: 0, reason: 'order' })
+    expect(await remove({ size: 'L' }, draft)).toMatchObject({ ok: false })
+    await remove({ size: 'M' }, draft)
+    expect(await remove({ size: 'L' }, draft)).toMatchObject({ ok: false, message: 'Size L is the only size of this product, so it cannot be deleted.' })
+  })
+
+  it('never leaves a published product without a size, a colour or a main photograph, nor lets an assistant change what is offered', async () => {
+    const office = (await getOfficeProduct(slug))!
+    const [first, ...others] = office.colours
+    for (const colour of others) expect(await offer({ colourId: String(colour.id) }, false)).toMatchObject({ ok: true })
+    expect(await offer({ colourId: String(first!.id) }, false)).toMatchObject({ ok: false, message: `${office.name} is published and needs at least one colour and size in the shop. Unpublish the product instead.` })
+    expect((await getOfficeProduct(slug))!.colours[0]!.hidden).toBe(false)
+    // The main photograph of the only colour left: another colour has to have one first.
+    await db.update(productImages).set({ role: 'gallery' }).where(and(eq(productImages.productId, office.id), eq(productImages.colourId, others[0]!.id)))
+    await offer({ colourId: String(others[0]!.id) }, true)
+    expect(await offer({ colourId: String(first!.id) }, false)).toMatchObject({ ok: false, message: `${office.name} is published and needs a main photograph of a colour in the shop. Add one to another colour first.` })
+    for (const colour of others) await offer({ colourId: String(colour.id) }, true)
+    expect(await as('assistant', () => setOfferedAction(null, form({ product: slug, size: 'S', offered: '0' })))).toMatchObject({ ok: false })
+    expect(await as('assistant', () => deletePartAction(null, form({ product: slug, size: 'S' })))).toMatchObject({ ok: false })
   })
 })

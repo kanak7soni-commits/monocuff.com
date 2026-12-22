@@ -5,9 +5,9 @@ import { cacheLife, cacheTag } from 'next/cache'
 import {
   cardStockLine,
   fabricOf,
+  filterColour,
   nameInSentence,
   runListing,
-  slugify,
   SPECIAL_COLLECTIONS,
   type CollectionKind,
   type ListingItem,
@@ -20,6 +20,7 @@ import type { Side } from '@/theme/store'
 import { getCategories, getCategory, listProducts, searchFor, sellableWhere, type ProductCardData } from './catalog'
 import { db } from './db/client'
 import { categories, fabrics, productColours, products, variants } from './db/schema'
+import { colourOffered, variantOffered } from './off-shop'
 import { getSizeCharts } from './site'
 import { getShopScope } from './site/sides'
 
@@ -125,18 +126,19 @@ async function listingItemsIn(side: Side, kind: CollectionKind, slug: string, st
   const ids = rows.map((r) => r.id)
   const [colourRows, variantRows] = await Promise.all([
     db
-      .select({ id: productColours.id, productId: productColours.productId, name: productColours.name, hex: productColours.hex })
+      .select({ id: productColours.id, productId: productColours.productId, name: productColours.name, hex: productColours.hex, family: productColours.family })
       .from(productColours)
-      .where(inArray(productColours.productId, ids))
+      .where(and(inArray(productColours.productId, ids), colourOffered))
       .orderBy(asc(productColours.sort), asc(productColours.id)),
     db
       .select({ productId: variants.productId, colourId: variants.colourId, size: variants.size, stock: variants.stock })
       .from(variants)
-      .where(inArray(variants.productId, ids))
+      .where(and(inArray(variants.productId, ids), variantOffered))
       .orderBy(asc(variants.sort), asc(variants.id)),
   ])
 
-  const colourSlug = new Map(colourRows.map((c) => [c.id, slugify(c.name)]))
+  // What the colour filter lists a colour under: its family when staff chose one, else its own name.
+  const filterColours = new Map(colourRows.map((c) => [c.id, filterColour(c)]))
   return rows.map((r) => ({
     id: r.id,
     slug: r.slug,
@@ -147,12 +149,10 @@ async function listingItemsIn(side: Side, kind: CollectionKind, slug: string, st
     createdAt: r.createdAt.getTime(),
     sizeSystem: asSizeSystem(r.sizeSystem, new Set(variantRows.filter((v) => v.productId === r.id).map((v) => v.size)).size),
     fabric: fabricOf(r.fabricSlug && r.fabricName ? { slug: r.fabricSlug, name: r.fabricName } : null, r.fabricLine),
-    colours: colourRows
-      .filter((c) => c.productId === r.id)
-      .map((c) => ({ slug: colourSlug.get(c.id)!, name: c.name, hex: c.hex })),
+    colours: [...new Map(colourRows.filter((c) => c.productId === r.id).map((c) => [filterColours.get(c.id)!.slug, filterColours.get(c.id)!])).values()],
     variants: variantRows
       .filter((v) => v.productId === r.id)
-      .map((v) => ({ colour: colourSlug.get(v.colourId) ?? '', size: v.size, stock: Math.max(0, v.stock) })),
+      .map((v) => ({ colour: filterColours.get(v.colourId)?.slug ?? '', size: v.size, stock: Math.max(0, v.stock) })),
   }))
 }
 

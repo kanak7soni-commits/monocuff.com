@@ -8,6 +8,7 @@
 
 import { z } from 'zod'
 import type { CareInstruction, NewProductDefaults } from '@/server/db/schema'
+import { COLOUR_FAMILY_NAMES } from './colours'
 import type { GstRule } from './gst'
 import type { Paise } from './money'
 import { garmentWord } from './product-page'
@@ -207,6 +208,11 @@ export const colourSchema = z.object({
     .trim()
     .regex(HEX_PATTERN, 'Choose a colour or enter its code, for example #BFD3E6.')
     .transform((v) => v.toUpperCase()),
+  /** "Filter as": the family the shop's colour filter lists it under; blank lists its own name. */
+  family: z
+    .union([z.literal(''), z.enum(COLOUR_FAMILY_NAMES, { error: 'Choose a colour from the list.' })])
+    .optional()
+    .transform((v) => v || null),
 })
 
 /** A stock-keeping unit: "OX-101-02-M". */
@@ -233,14 +239,18 @@ export type CareSymbolKey = CareInstruction['symbol']
  */
 export const CARE_SYMBOLS: readonly { symbol: CareSymbolKey; label: string }[] = [
   { symbol: 'machine-wash-30', label: 'Machine wash at 30 °C' },
+  { symbol: 'machine-wash-30-gentle', label: 'Machine wash at 30 °C on a gentle cycle' },
+  { symbol: 'machine-wash-40', label: 'Machine wash at 40 °C' },
   { symbol: 'hand-wash', label: 'Hand wash cold' },
   { symbol: 'do-not-wash', label: 'Do not wash' },
   { symbol: 'do-not-bleach', label: 'Do not bleach' },
   { symbol: 'do-not-tumble', label: 'Do not tumble dry' },
   { symbol: 'tumble-dry-low', label: 'Tumble dry low' },
   { symbol: 'line-dry-shade', label: 'Line dry in shade' },
+  { symbol: 'dry-flat', label: 'Dry flat' },
   { symbol: 'iron-medium', label: 'Iron at medium heat' },
   { symbol: 'iron-low', label: 'Iron at low heat' },
+  { symbol: 'do-not-iron', label: 'Do not iron' },
   { symbol: 'do-not-dry-clean', label: 'Do not dry clean' },
   { symbol: 'dry-clean', label: 'Dry clean only' },
 ]
@@ -643,6 +653,21 @@ export const sizesField = z
     return list
   })
 
+/**
+ * The opening stock typed with new sizes, from fields named `stock.<size or colour id>`: blank is
+ * none. `errors` names the fields that are not whole numbers.
+ */
+export function openingStockFrom(form: FormData): { stock: Record<string, number>; errors: Record<string, string> } {
+  const stock: Record<string, number> = {}
+  const errors: Record<string, string> = {}
+  for (const [field, value] of form.entries()) {
+    if (!field.startsWith('stock.') || typeof value !== 'string' || !value.trim()) continue
+    if (/^\d{1,4}$/.test(value.trim())) stock[field.slice('stock.'.length)] = Number(value.trim())
+    else errors[field] = 'Enter a whole number, for example 3.'
+  }
+  return { stock, errors }
+}
+
 /** The address of a product never published. */
 export const slugField = z
   .string({ error: 'Enter the web address, for example the-oxford-shirt.' })
@@ -768,14 +793,15 @@ export interface PublishProblem {
 }
 
 /**
- * What a product needs before it can be published; empty when it can be. Stock is not among them: a
+ * What a product needs before it can be published; empty when it can be: a main photograph of a
+ * colour offered in the shop, and at least one size offered. Stock is not among them: a
  * product with none is published as sold out, with Notify me, and the office says so.
  */
-export function publishProblems(product: { details: Parameters<typeof missingDetails>[0]; price: Paise; hasMainImage: boolean; sizes: number; colours: number }): PublishProblem[] {
+export function publishProblems(product: { details: Parameters<typeof missingDetails>[0]; price: Paise; hasMainImage: boolean; sizes: number }): PublishProblem[] {
   return [
     ...missingDetails(product.details).map((m) => ({ label: m.label, at: `/details#${DETAILS_FORM}-${m.field}` })),
     ...(product.price > 0 ? [] : [{ label: 'Price', at: '#price' }]),
-    ...(product.colours && product.sizes ? [] : [{ label: 'Colour with its sizes', at: '#colours' }]),
+    ...(product.sizes ? [] : [{ label: 'Colour with its sizes', at: '#colours' }]),
     ...(product.hasMainImage ? [] : [{ label: 'Main photograph', at: '#photographs' }]),
   ]
 }
@@ -796,6 +822,7 @@ export const STOCK_REASON_LABELS: Record<string, string> = {
   received: 'Received',
   correction: 'Stock count',
   damaged: 'Damaged or lost',
+  given_out: 'Sold elsewhere or given away',
   returned: 'Customer return',
   exchange: 'Exchange',
   order: 'Sold',
@@ -807,16 +834,25 @@ export const STOCK_REASON_LABELS: Record<string, string> = {
 export const ADJUST_REASONS = [
   { value: 'received', label: 'Received', quantityLabel: 'Quantity received', hint: 'Added to the current stock.' },
   { value: 'damaged', label: 'Damaged or lost', quantityLabel: 'Quantity damaged or lost', hint: 'Removed from the current stock.' },
+  { value: 'given_out', label: 'Sold elsewhere or given away', quantityLabel: 'Quantity sold or given away', hint: 'Removed from the current stock.' },
   { value: 'count', label: 'Stock count', quantityLabel: 'Quantity on the shelf', hint: 'Count every item on the shelf, including any sold and not yet packed.' },
 ] as const
 export type AdjustReason = (typeof ADJUST_REASONS)[number]['value']
 
 export const MAX_STOCK = 9999
 
+const adjustReason = z.enum(ADJUST_REASONS.map((r) => r.value) as [AdjustReason, ...AdjustReason[]], { error: 'Choose a reason.' })
+const adjustNote = z
+  .string()
+  .trim()
+  .max(300, 'Keep the note to 300 characters.')
+  .optional()
+  .transform((v) => v || null)
+
 export const stockAdjustSchema = z
   .object({
     variantId: z.coerce.number({ error: 'Please reload the page.' }).int('Please reload the page.').positive('Please reload the page.'),
-    reason: z.enum(['received', 'damaged', 'count'], { error: 'Choose a reason.' }),
+    reason: adjustReason,
     quantity: z
       .string({ error: 'Enter the quantity.' })
       .trim()
@@ -833,18 +869,44 @@ export const stockAdjustSchema = z
       .union([z.literal(''), z.coerce.number().int().min(0)])
       .optional()
       .transform((v) => (typeof v === 'number' ? v : null)),
-    note: z
-      .string()
-      .trim()
-      .max(300, 'Keep the note to 300 characters.')
-      .optional()
-      .transform((v) => v || null),
+    note: adjustNote,
   })
   .superRefine((value, ctx) => {
     if (value.reason !== 'count' && value.quantity < 1) ctx.addIssue({ code: 'custom', path: ['quantity'], message: 'Enter a quantity of 1 or more.' })
     if (value.quantity > MAX_STOCK) ctx.addIssue({ code: 'custom', path: ['quantity'], message: 'Enter a quantity of 9,999 or less.' })
   })
 export type StockAdjustInput = Omit<z.output<typeof stockAdjustSchema>, 'toPack'> & { toPack?: number | null }
+
+export interface ProductStockInput {
+  reason: AdjustReason
+  note: string | null
+  /** The sizes with a quantity typed, each with the stock and the pieces to pack its form showed. */
+  sizes: { variantId: number; quantity: number; expected: number | null; toPack: number | null }[]
+}
+
+/**
+ * Stock for a whole product at once: one reason and one note for every size with a quantity typed
+ * (`quantity.<variant id>`, with `expected.` and `toPack.` as the form showed them). Blank sizes
+ * are left as they are. Errors are by field name.
+ */
+export function productStockFrom(form: FormData): { ok: true; input: ProductStockInput } | { ok: false; errors: Record<string, string> } {
+  const text = (name: string) => String(form.get(name) ?? '').trim()
+  const whole = (name: string) => (/^\d+$/.test(text(name)) ? Number(text(name)) : null)
+  const errors: Record<string, string> = {}
+  const reason = adjustReason.safeParse(form.get('reason'))
+  if (!reason.success) errors.reason = 'Choose a reason.'
+  const note = adjustNote.safeParse(text('note'))
+  if (!note.success) errors.note = 'Keep the note to 300 characters.'
+  const sizes: ProductStockInput['sizes'] = []
+  for (const name of form.keys()) {
+    const [, id] = /^quantity\.(\d{1,9})$/.exec(name) ?? []
+    if (!id || !text(name)) continue
+    if (!/^\d{1,4}$/.test(text(name))) errors[name] = 'Enter a whole number.'
+    else if (Number(text(name)) > 0 || reason.data === 'count') sizes.push({ variantId: Number(id), quantity: Number(text(name)), expected: whole(`expected.${id}`), toPack: whole(`toPack.${id}`) })
+  }
+  if (!reason.success || !note.success || Object.keys(errors).length) return { ok: false, errors }
+  return { ok: true, input: { reason: reason.data, note: note.data, sizes } }
+}
 
 /**
  * The change in stock an adjustment makes, from the stock now. Stock is what can still be sold: it
@@ -853,7 +915,7 @@ export type StockAdjustInput = Omit<z.output<typeof stockAdjustSchema>, 'toPack'
  */
 export function stockDelta(reason: AdjustReason, quantity: number, current: number, toPack = 0): number {
   if (reason === 'received') return quantity
-  if (reason === 'damaged') return -quantity
+  if (reason !== 'count') return -quantity
   return Math.max(0, quantity - toPack) - current
 }
 
@@ -883,7 +945,7 @@ export function shortShelfLine(counted: number, toPack: ToPack): string | null {
 }
 
 /** The ledger reason an adjustment is written with. */
-export function ledgerReason(reason: AdjustReason): 'received' | 'damaged' | 'correction' {
+export function ledgerReason(reason: AdjustReason): 'received' | 'damaged' | 'given_out' | 'correction' {
   return reason === 'count' ? 'correction' : reason
 }
 

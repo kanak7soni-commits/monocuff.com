@@ -9,6 +9,7 @@ import {
   duplicateSchema,
   firstColourSchema,
   imageDetailsSchema,
+  openingStockFrom,
   priceSchema,
   productDetailsSchema,
   SLUG_PATTERN,
@@ -24,12 +25,14 @@ import {
   addColour,
   addSize,
   createProduct,
+  deletePart,
   deleteProduct,
   duplicateProduct,
   moveColour,
   moveSize,
   newProductStart,
   renameSize,
+  setOffered,
   setProductStatus,
   updateColour,
   updateProductDetails,
@@ -97,18 +100,20 @@ export async function createProductAction(_previous: AdminResult | null, form: F
   const slug = slugField.safeParse(fields.slug)
   const prices = fields.price || fields.salePrice ? priceSchema.safeParse(fields) : null
   const colour = fields.colourName ? firstColourSchema.safeParse(fields) : null
+  const opening = openingStockFrom(form)
   const problems = {
     ...(details.success ? {} : detailsInvalid(details.error, raw).fieldErrors),
     ...(slug.success ? {} : { slug: slug.error.issues[0]?.message ?? 'Please check the web address.' }),
     ...(!prices || prices.success ? {} : invalid(prices.error).fieldErrors),
     ...(!colour || colour.success ? {} : invalid(colour.error).fieldErrors),
+    ...opening.errors,
   }
-  if (!details.success || !slug.success || prices?.success === false || colour?.success === false) return { ok: false, message: 'Please check the details.', fieldErrors: problems }
+  if (!details.success || !slug.success || prices?.success === false || colour?.success === false || Object.keys(opening.errors).length) return { ok: false, message: 'Please check the details.', fieldErrors: problems }
   const result = await createProduct(access.staff, {
     details: details.data,
     slug: slug.data,
     prices: prices?.data ?? null,
-    colour: colour ? { name: colour.data.colourName, hex: colour.data.colourHex, sizes: colour.data.sizes } : null,
+    colour: colour ? { name: colour.data.colourName, hex: colour.data.colourHex, sizes: colour.data.sizes, stock: opening.stock } : null,
   })
   if (result.ok) refresh()
   return result
@@ -176,18 +181,20 @@ export async function setStatusAction(_previous: AdminResult | null, form: FormD
 
 const colourForm = colourSchema.extend({ product: productSlug })
 
-/** Adds a colour, with every size at no stock; the first brings the sizes typed with it. Owners and managers (products.edit). */
+/** Adds a colour in every size, with the stock typed for each (`stock.<size>`); the first brings the sizes typed with it. Owners and managers (products.edit). */
 export async function addColourAction(_previous: AdminResult | null, form: FormData): Promise<AdminResult> {
   const parsed = colourForm.extend({ sizes: sizesField.optional() }).safeParse(fieldsOf(form))
+  const { stock, errors } = openingStockFrom(form)
   if (!parsed.success) return invalid(parsed.error, 'Please check the colour.')
-  return change('products.edit', (staff) => addColour(staff, parsed.data.product, parsed.data))
+  if (Object.keys(errors).length) return { ok: false, message: 'Please check the stock.', fieldErrors: errors }
+  return change('products.edit', (staff) => addColour(staff, parsed.data.product, { ...parsed.data, stock }))
 }
 
-/** Renames a colour or changes its swatch. Owners and managers (products.edit). */
+/** Changes a colour's name, swatch or filter family. Owners and managers (products.edit). */
 export async function updateColourAction(_previous: AdminResult | null, form: FormData): Promise<AdminResult> {
   const parsed = colourForm.extend({ colourId: id }).safeParse(fieldsOf(form))
   if (!parsed.success) return invalid(parsed.error, 'Please check the colour.')
-  return change('products.edit', (staff) => updateColour(staff, parsed.data.product, parsed.data.colourId, { name: parsed.data.name, hex: parsed.data.hex }))
+  return change('products.edit', (staff) => updateColour(staff, parsed.data.product, parsed.data.colourId, { name: parsed.data.name, hex: parsed.data.hex, family: parsed.data.family }))
 }
 
 /** Moves a colour one place earlier or later. Owners and managers (products.edit). */
@@ -199,11 +206,36 @@ export async function moveColourAction(_previous: AdminResult | null, form: Form
 
 /* ───────────────────────── Sizes and SKUs ───────────────────────── */
 
-/** Adds a size in every colour, at no stock. Owners and managers (products.edit). */
+/** Adds a size in every colour, with the stock typed for each (`stock.<colour id>`). Owners and managers (products.edit). */
 export async function addSizeAction(_previous: AdminResult | null, form: FormData): Promise<AdminResult> {
   const parsed = z.object({ product: productSlug, size: sizeSchema }).safeParse(fieldsOf(form))
   if (!parsed.success) return invalid(parsed.error, 'Please check the size.')
-  return change('products.edit', (staff) => addSize(staff, parsed.data.product, parsed.data.size))
+  const { stock, errors } = openingStockFrom(form)
+  if (Object.keys(errors).length) return { ok: false, message: 'Please check the stock.', fieldErrors: errors }
+  return change('products.edit', (staff) => addSize(staff, parsed.data.product, parsed.data.size, stock))
+}
+
+/** The part of a product a button is about: `colourId`, `size` or `variantId` (one colour in one size). */
+const partSchema = z.object({ product: productSlug, colourId: id.optional(), size: z.string().min(1).optional(), variantId: id.optional(), offered: z.enum(['1', '0']).optional() })
+
+/** Shows or hides (`offered` 1 or 0) a colour, a size in every colour, or one colour in one size. Owners and managers (products.edit). */
+export async function setOfferedAction(_previous: AdminResult | null, form: FormData): Promise<AdminResult> {
+  const parsed = partSchema.safeParse(fieldsOf(form))
+  if (!parsed.success) return refused('Please reload the page.')
+  const { product, colourId, size, variantId, offered } = parsed.data
+  const part = colourId ? { colourId } : variantId ? { variantId } : size ? { size } : null
+  if (!part || !offered) return refused('Please reload the page.')
+  return change('products.edit', (staff) => setOffered(staff, product, part, offered === '1'))
+}
+
+/** Deletes a colour or a size never sold and with no stock. Owners and managers (products.edit). */
+export async function deletePartAction(_previous: AdminResult | null, form: FormData): Promise<AdminResult> {
+  const parsed = partSchema.safeParse(fieldsOf(form))
+  if (!parsed.success) return refused('Please reload the page.')
+  const { product, colourId, size } = parsed.data
+  const part = colourId ? { colourId } : size ? { size } : null
+  if (!part) return refused('Please reload the page.')
+  return change('products.edit', (staff) => deletePart(staff, product, part))
 }
 
 /** Renames a size in every colour (its stock and requests stay with it). Owners and managers (products.edit). */

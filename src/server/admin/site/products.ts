@@ -1,9 +1,10 @@
 import 'server-only'
 
-import { and, asc, eq, ilike, inArray, or } from 'drizzle-orm'
+import { and, asc, desc, eq, ilike, inArray, or } from 'drizzle-orm'
 import type { Paise } from '@/lib/money'
 import { db } from '../../db/client'
 import { categories, productImages, products } from '../../db/schema'
+import { photographOffered } from '../../off-shop'
 
 /**
  * Products for the office's product picker (a home page's look, the gifts, "Shop the story", a
@@ -31,7 +32,8 @@ async function withImages(rows: { id: number; slug: string; name: string; fabric
   const images = await db
     .select({ productId: productImages.productId, src: productImages.src, width: productImages.width, height: productImages.height, alt: productImages.alt })
     .from(productImages)
-    .where(and(inArray(productImages.productId, rows.map((r) => r.id)), eq(productImages.role, 'main')))
+    .where(and(inArray(productImages.productId, rows.map((r) => r.id)), eq(productImages.role, 'main'), photographOffered))
+    .orderBy(desc(productImages.sort), desc(productImages.id))
   const main = new Map(images.map((i) => [i.productId, i]))
   return rows.map((r) => {
     const image = main.get(r.id)
