@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState, useTransition, type FormEvent, type ReactNode } from 'react'
-import type { AdminResult } from '@/lib/admin-result'
+import { refusalSummary, type AdminResult } from '@/lib/admin-result'
 import { Button } from '@/ui/Button'
 import { Drawer } from '@/ui/Drawer'
 import { useWhenHidden } from '@/ui/admin/ResetWhenHidden'
@@ -144,11 +144,8 @@ function DialogForm({ confirmLabel, pendingLabel, cancelLabel, hidden, action, i
     })
   }
 
-  const known = new Set(fieldNames)
-  const announcedByFields = Object.keys(errors).some((name) => known.has(name))
-  const otherErrors = Object.entries(errors)
-    .filter(([name]) => !known.has(name))
-    .map(([, message]) => message)
+  const announcedByFields = fieldNames.some((name) => errors[name])
+  const summary = result && !result.ok ? refusalSummary(result, fieldNames) : null
 
   return (
     <form ref={formRef} className={styles.form} onSubmit={submit} noValidate aria-busy={pending || undefined}>
@@ -157,10 +154,10 @@ function DialogForm({ confirmLabel, pendingLabel, cancelLabel, hidden, action, i
       ))}
       {intro ? <div className={styles.intro}>{intro}</div> : null}
       <div className={styles.fields}>{children({ errors, pending })}</div>
-      {result && !result.ok ? (
+      {summary ? (
         <p ref={messageRef} tabIndex={-1} role={announcedByFields ? undefined : 'alert'} className={styles.alert}>
           <Icon name="alert" size={16} />
-          <span>{[result.message, ...otherErrors.filter((m) => m !== result.message)].join(' ')}</span>
+          <span>{summary}</span>
         </p>
       ) : null}
       <div className={styles.buttons}>

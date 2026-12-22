@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useId, useRef, useState, useTransition, type FormEvent, type ReactNode } from 'react'
-import type { AdminResult } from '@/lib/admin-result'
+import { refusalSummary, type AdminResult } from '@/lib/admin-result'
 import { Button } from '@/ui/Button'
 import { Drawer } from '@/ui/Drawer'
 import { useWhenHidden } from '@/ui/admin/ResetWhenHidden'
@@ -212,11 +212,9 @@ function ConfirmForm({ confirmLabel, pendingLabel, cancelLabel, fields, hidden, 
   }
 
   // Problems with the fields here are announced beside them; the summary is then read, not announced again.
-  const fieldNames = new Set(fields.map((f) => f.name))
-  const announcedByFields = Object.keys(errors).some((name) => fieldNames.has(name))
-  const otherErrors = Object.entries(errors)
-    .filter(([name]) => !fieldNames.has(name))
-    .map(([, message]) => message)
+  const fieldNames = fields.map((f) => f.name)
+  const announcedByFields = fieldNames.some((name) => errors[name])
+  const summary = result && !result.ok ? refusalSummary(result, fieldNames) : null
 
   return (
     <form ref={formRef} className={styles.form} onSubmit={submit} noValidate aria-busy={pending || undefined}>
@@ -240,10 +238,10 @@ function ConfirmForm({ confirmLabel, pendingLabel, cancelLabel, fields, hidden, 
         </div>
       ) : null}
 
-      {result && !result.ok ? (
+      {summary ? (
         <p ref={messageRef} tabIndex={-1} role={announcedByFields ? undefined : 'alert'} className={styles.alert}>
           <Icon name="alert" size={16} />
-          <span>{[result.message, ...otherErrors.filter((m) => m !== result.message)].join(' ')}</span>
+          <span>{summary}</span>
         </p>
       ) : null}
 

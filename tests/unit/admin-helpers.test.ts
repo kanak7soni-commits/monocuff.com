@@ -5,7 +5,7 @@ import { z } from 'zod'
 import { bodyForStaff, countLabel, formatDay, formatStamp } from '@/lib/admin-format'
 import { ADMIN_HOME, adminSignInHref, isAdminPath, isInSection, safeAdminPath } from '@/lib/admin-paths'
 import { dateParam, hrefWith, lastPage, oneOf, pageParam, pageWindow, param, sortParam } from '@/lib/admin-query'
-import { invalid, refused } from '@/lib/admin-result'
+import { invalid, refusalSummary, refused } from '@/lib/admin-result'
 import { decoyPasswordCheck, hashPassword, verifyPassword } from '@/lib/password'
 import { generateStaffPassword, staffEmailSchema, staffNameSchema, staffPasswordSchema, staffRoleSchema } from '@/lib/staff-account'
 import { statusChip, statusOptions, stockStatus } from '@/ui/admin/StatusChip'
@@ -193,6 +193,16 @@ describe('action results', () => {
       fieldErrors: { awb: 'Enter the AWB number.', amount: 'Enter an amount.' },
     })
     expect(refused('Order SF-0421 has already been shipped.')).toEqual({ ok: false, message: 'Order SF-0421 has already been shipped.' })
+  })
+
+  it('says each problem once: not again under the form when a field shows it', () => {
+    const reason = { reason: 'Choose a reason.' }
+    expect(refusalSummary({ ok: false, message: 'Choose a reason.', fieldErrors: reason }, ['reason'])).toBeNull()
+    expect(refusalSummary({ ok: false, message: 'Please check the details.', fieldErrors: reason }, ['reason'])).toBe('Please check the details.')
+    // A problem no field of the form shows is said under it, with the message.
+    expect(refusalSummary({ ok: false, message: 'Please check the details.', fieldErrors: { ...reason, number: 'This order is no longer here.' } }, ['reason'])).toBe('Please check the details. This order is no longer here.')
+    expect(refusalSummary({ ok: false, message: 'Choose a reason.', fieldErrors: reason }, [])).toBe('Choose a reason.')
+    expect(refusalSummary(refused('Order SF-0421 has already been shipped.'), ['reason'])).toBe('Order SF-0421 has already been shipped.')
   })
 })
 

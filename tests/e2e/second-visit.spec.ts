@@ -76,7 +76,7 @@ test('the account: a second return, an address added elsewhere, a saved message 
   await main(page).getByRole('combobox', { name: 'Reason for return' }).selectOption('Too big')
   await main(page).getByRole('button', { name: 'Request pickup' }).click()
   await expect(main(page).getByRole('status').filter({ hasText: 'Your pickup is booked' })).toBeVisible()
-  await main(page).getByRole('link', { name: 'Track your return' }).click()
+  await main(page).getByRole('link', { name: 'Track your return' }).first().click()
   await page.waitForURL((url) => url.pathname === `/account/orders/${person.order}`)
   await follow(page, `/account/orders/${person.order}/return`)
   await expect(main(page).getByRole('checkbox', { name: 'The Denim Shirt' })).toBeChecked()
@@ -133,13 +133,13 @@ test('the wishlist shows an item saved again after it was removed, and Track an 
   await expect(main(page).getByText('has been removed from your wishlist.')).toHaveCount(0)
 
   await follow(page, '/track')
-  await main(page).getByLabel('Order number').fill('SF-0322')
-  await main(page).getByLabel('Mobile number').fill('98200 41873')
+  await main(page).getByRole('textbox', { name: 'Order number' }).fill('SF-0322')
+  await main(page).getByRole('textbox', { name: 'Mobile number' }).fill('98200 41873')
   await main(page).getByRole('button', { name: /^Track/ }).click()
   await expect(main(page).getByRole('button', { name: 'Track another order' })).toBeVisible()
   await follow(page, '/wishlist')
   await follow(page, '/track')
-  await expect(main(page).getByLabel('Order number')).toBeVisible()
+  await expect(main(page).getByRole('textbox', { name: 'Order number' })).toHaveValue('')
 })
 
 test('the office opens an empty form after something was added', async ({ page }, info) => {

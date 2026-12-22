@@ -30,3 +30,14 @@ export function invalid(error: z.ZodError, message = 'Please check the details.'
 export function refused(message: string): AdminFailure {
   return { ok: false, message }
 }
+
+/**
+ * What a form says besides its fields' own errors: the refusal's message and the problems no field of
+ * the form shows, each once, and never one already written beside a field. Null when the fields say it all.
+ */
+export function refusalSummary(result: AdminFailure, fieldNames: readonly string[]): string | null {
+  const problems = Object.entries(result.fieldErrors ?? {})
+  const beside = new Set(problems.filter(([name]) => fieldNames.includes(name)).map(([, message]) => message))
+  const others = problems.filter(([name]) => !fieldNames.includes(name)).map(([, message]) => message)
+  return [...new Set([result.message, ...others])].filter((message) => !beside.has(message)).join(' ') || null
+}
