@@ -17,7 +17,7 @@ import {
   sizeCharts,
   storiesForSide,
 } from '@/content'
-import { blockStrings, linksIn, pageStrings, parseInline, plainText, readingMinutes, rowCells, storyStrings, wordCount } from '@/content/text'
+import { linksIn, pageStrings, parseInline, plainText, readingMinutes, rowCells, storyStrings, wordCount } from '@/content/text'
 import type { Block, ContentPage, JournalStory } from '@/content/types'
 
 /* ------------------------------------------------------------------------------------------ */
