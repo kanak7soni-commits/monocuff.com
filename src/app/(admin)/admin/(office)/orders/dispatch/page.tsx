@@ -4,6 +4,7 @@ import { Suspense } from 'react'
 import { carriers, istDateValue } from '@/lib/admin-orders'
 import type { SearchParamsRecord } from '@/lib/admin-query'
 import { numbersFrom } from '@/lib/office-orders'
+import { customersTold } from '@/lib/updates'
 import { ordersToDispatch } from '@/server/admin/orders-together'
 import { requireStaff } from '@/server/admin/session'
 import { getSettings } from '@/server/site'
@@ -42,5 +43,7 @@ async function Dispatch({ searchParams }: { searchParams: Promise<SearchParamsRe
       </p>
     )
   }
-  return <DispatchTable orders={orders} carriers={carriers(delivery.couriers)} askCode={delivery.deliveryCode === 'courier'} today={istDateValue(new Date())} />
+  const unreached = orders.filter((o) => !o.reached).map((o) => o.number)
+  const told = customersTold(orders.length, unreached, ['the tracking number', ...(delivery.deliveryCode === 'none' ? [] : ['the delivery code'])])
+  return <DispatchTable orders={orders} carriers={carriers(delivery.couriers)} askCode={delivery.deliveryCode === 'courier'} today={istDateValue(new Date())} told={told} />
 }

@@ -912,6 +912,8 @@ export interface TrackingEvent {
   at: string
   label: string
   location?: string
+  /** The delivery date staff changed with this update ("2026-10-29"), put back when it is removed. */
+  moved?: { from: string; to: string }
 }
 
 /** A parcel sent earlier for the same order, which came back or was lost before the order was sent again. */

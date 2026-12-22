@@ -34,6 +34,7 @@ import {
   orders,
   payments,
   products,
+  refunds,
   returns,
   shipments,
   users,
@@ -861,7 +862,6 @@ export const ANOTHER_WAY_TO_PAY = 'You chose another payment method'
 
 export type OrderView = NonNullable<Awaited<ReturnType<typeof getOrderForViewer>>>
 
-/** The order if the viewer placed it (signed in, or in this browser session). Request-time. */
 /** Whether an account asks for its order updates on WhatsApp: they then go there for all its orders, as the office sends them (src/server/admin/order-step.ts). */
 async function asksForWhatsapp(userId: string | null): Promise<boolean> {
   if (!userId) return false
@@ -869,6 +869,7 @@ async function asksForWhatsapp(userId: string | null): Promise<boolean> {
   return Boolean(user?.consent)
 }
 
+/** The order if the viewer placed it (signed in, or in this browser session). Request-time. */
 export async function getOrderForViewer(number: string) {
   const viewer = await getViewer()
   if (!viewer) return null
@@ -877,15 +878,25 @@ export async function getOrderForViewer(number: string) {
     : eq(orders.sessionId, viewer.sessionId)
   const [order] = await db.select().from(orders).where(and(eq(orders.number, number), owner)).limit(1)
   if (!order) return null
-  const [lines, paymentRows, shipmentRows, returnRows, [first]] = await Promise.all([
+  const [lines, paymentRows, refundRows, shipmentRows, returnRows, [first]] = await Promise.all([
     db.select().from(orderLines).where(eq(orderLines.orderId, order.id)).orderBy(asc(orderLines.id)),
     db.select().from(payments).where(eq(payments.orderId, order.id)).orderBy(desc(payments.createdAt)),
+    db.select().from(refunds).where(eq(refunds.orderId, order.id)).orderBy(asc(refunds.createdAt)),
     db.select().from(shipments).where(eq(shipments.orderId, order.id)),
     db.select().from(returns).where(eq(returns.orderId, order.id)),
     order.replacesOrderId ? db.select({ number: orders.number }).from(orders).where(eq(orders.id, order.replacesOrderId)) : [],
   ])
-  // `replaces`: the order a replacement was sent for.
-  return { ...order, whatsappUpdates: order.whatsappUpdates || (await asksForWhatsapp(order.userId)), lines, payments: paymentRows, shipment: shipmentRows[0] ?? null, returns: returnRows, replaces: first?.number ?? null }
+  return {
+    ...order,
+    whatsappUpdates: order.whatsappUpdates || (await asksForWhatsapp(order.userId)),
+    lines,
+    payments: paymentRows,
+    refunds: refundRows.map((refund) => ({ ...refund, returnNumber: returnRows.find((r) => r.id === refund.returnId)?.number ?? null })),
+    shipment: shipmentRows[0] ?? null,
+    returns: returnRows,
+    // The order a replacement was sent for.
+    replaces: first?.number ?? null,
+  }
 }
 
 export async function getPaymentForViewer(paymentId: string) {

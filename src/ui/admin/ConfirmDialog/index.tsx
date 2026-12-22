@@ -5,6 +5,7 @@ import { refusalSummary, type AdminResult } from '@/lib/admin-result'
 import { Button } from '@/ui/Button'
 import { Checkbox } from '@/ui/Checkbox'
 import { Drawer } from '@/ui/Drawer'
+import { ConflictNotice } from '@/ui/admin/DraftBar/ConflictNotice'
 import { useWhenHidden } from '@/ui/admin/ResetWhenHidden'
 import { Field } from '@/ui/Field'
 import { Icon } from '@/ui/Icon'
@@ -73,7 +74,9 @@ export interface ConfirmDialogProps {
  * 768 px; focus kept inside, Esc and Cancel close it, focus returns to the button that opened it.
  * The confirming button names the action ("Cancel order SF-0421"), shows that it is working,
  * and cannot be pressed twice. A refusal is announced inside the dialog, each field's problem
- * beside the field, and the dialog stays open with what was typed; success closes it.
+ * beside the field, and the dialog stays open with what was typed; success closes it. When someone
+ * else changed first what the dialog shows (`conflict`), it says who and when, with a button that
+ * opens the latest version.
  *
  *   <ConfirmDialog
  *     trigger={{ label: 'Cancel order', variant: 'secondary' }}
@@ -178,6 +181,9 @@ function ConfirmForm({ confirmLabel, pendingLabel, cancelLabel, fields, hidden, 
   const id = useId()
   const formRef = useRef<HTMLFormElement>(null)
   const messageRef = useRef<HTMLParagraphElement>(null)
+  const conflictRef = useRef<HTMLDivElement>(null)
+  // Kept as the dialog was opened, like its fields: the page behind it may be read again, and what it then shows (`seen`) was never read here.
+  const [opened] = useState(hidden)
   const [result, setResult] = useState<AdminResult | null>(null)
   const [pending, startTransition] = useTransition()
   const errors = result && !result.ok ? (result.fieldErrors ?? {}) : {}
@@ -186,7 +192,7 @@ function ConfirmForm({ confirmLabel, pendingLabel, cancelLabel, fields, hidden, 
   useEffect(() => {
     if (!result || result.ok) return
     const first = fields.find((f) => errors[f.name])
-    const target = first ? formRef.current?.querySelector<HTMLElement>(`[name="${CSS.escape(first.name)}"]`) : messageRef.current
+    const target = first ? formRef.current?.querySelector<HTMLElement>(`[name="${CSS.escape(first.name)}"]`) : (messageRef.current ?? conflictRef.current)
     target?.focus()
     // Only when a new result arrives.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -216,11 +222,12 @@ function ConfirmForm({ confirmLabel, pendingLabel, cancelLabel, fields, hidden, 
   // Problems with the fields here are announced beside them; the summary is then read, not announced again.
   const fieldNames = fields.map((f) => f.name)
   const announcedByFields = fieldNames.some((name) => errors[name])
-  const summary = result && !result.ok ? refusalSummary(result, fieldNames) : null
+  const conflict = result && !result.ok && result.conflict ? result.message : null
+  const summary = result && !result.ok && !conflict ? refusalSummary(result, fieldNames) : null
 
   return (
     <form ref={formRef} className={styles.form} onSubmit={submit} noValidate aria-busy={pending || undefined}>
-      {Object.entries(hidden).map(([name, value]) => (
+      {Object.entries(opened).map(([name, value]) => (
         <input key={name} type="hidden" name={name} value={value} />
       ))}
       {children ? <div className={styles.body}>{children}</div> : null}
@@ -240,6 +247,11 @@ function ConfirmForm({ confirmLabel, pendingLabel, cancelLabel, fields, hidden, 
         </div>
       ) : null}
 
+      {conflict ? (
+        <div ref={conflictRef} tabIndex={-1} className={styles.conflict}>
+          <ConflictNotice message={conflict} />
+        </div>
+      ) : null}
       {summary ? (
         <p ref={messageRef} tabIndex={-1} role={announcedByFields ? undefined : 'alert'} className={styles.alert}>
           <Icon name="alert" size={16} />

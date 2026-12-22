@@ -3,7 +3,6 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { connection } from 'next/server'
 import { Suspense } from 'react'
-import { usualCourier } from '@/lib/courier'
 import { formatDayMonth } from '@/lib/dates'
 import { pageMetadata } from '@/lib/metadata'
 import { DELIVERY_DELAYED, isDispatched, isInProgress, isInTransit, NOT_DELIVERED, notDeliveredNote, statusName } from '@/lib/order-status'
@@ -18,7 +17,7 @@ import { derivedSettings } from '@/lib/site/settings'
 import { Button } from '@/ui/Button'
 import { Icon } from '@/ui/Icon'
 import { formatINR } from '@/lib/money'
-import { CourierLine, deliveryCodeWords } from '@/ui/ParcelWords'
+import { CourierLine } from '@/ui/ParcelWords'
 import { Price } from '@/ui/Price'
 import { Selvedge } from '@/ui/Selvedge'
 import { Skeleton } from '@/ui/Skeleton'
@@ -27,7 +26,7 @@ import { TrackingTimeline } from '@/ui/TrackingTimeline'
 import { AccountFrame, Greeting } from './AccountFrame'
 import { accountOrder, isActiveReturn, type AccountOrder } from './orders-data'
 import { ReturnProgress } from './ReturnProgress'
-import { helpHref, isSwatchImage, LineItem, placedLabel, requireAccount, shortName } from './shared'
+import { helpHref, isSwatchImage, LineItem, orderCodeWords, placedLabel, requireAccount, shortName } from './shared'
 import shared from './account.module.css'
 import styles from './overview.module.css'
 
@@ -102,7 +101,7 @@ async function Overview() {
 async function FeaturedOrder({ order, mobile }: { order: AccountOrder; mobile: string | null }) {
   const settings = await getSettings()
   const care = derivedSettings(settings)
-  const codeWords = deliveryCodeWords({ kind: order.codeKind, code: order.deliveryCode, mobile, byEmail: order.codeByEmail })
+  const codeWords = orderCodeWords(order, mobile)
   const kickerId = `o-${order.number}-k`
   const headingId = `o-${order.number}`
   return (
@@ -120,7 +119,7 @@ async function FeaturedOrder({ order, mobile }: { order: AccountOrder; mobile: s
             <CourierLine parcel={order.parcel} status={order.status} className={styles.shipping} />
           ) : order.headline === NOT_DELIVERED ? null : (
             <p className={styles.shipping}>
-              {statusName(order.status)}. We will send your tracking number as soon as {usualCourier(settings.delivery)} collects your parcel.
+              {statusName(order.status)}. {order.trackingNote}
             </p>
           )}
           {order.headline === NOT_DELIVERED ? <p className={styles.shipping}>{notDeliveredNote(order.parcel.carrier !== null)}</p> : null}

@@ -2,7 +2,7 @@ import 'server-only'
 
 import { and, asc, eq, inArray } from 'drizzle-orm'
 import { z } from 'zod'
-import { addressInline } from '@/lib/address'
+import { addressInline, sameAddress } from '@/lib/address'
 import { countLabel } from '@/lib/admin-format'
 import { cancelReasonLabel, daysBetween, istDateValue, lineTitle } from '@/lib/admin-orders'
 import { invalid, refused, type AdminResult } from '@/lib/admin-result'
@@ -10,7 +10,7 @@ import { splitTax } from '@/lib/gst'
 import { orderSeller } from '@/lib/invoice'
 import { formatINR, type Paise } from '@/lib/money'
 import { isReplacement, needsReference, OFFICE_PAYMENTS, OFFICE_PROVIDER, type OfficePayment } from '@/lib/office-orders'
-import { lineLess, lineOf, orderFigures } from '@/lib/order-changes'
+import { detailsSeen, itemSeen, lineLess, lineOf, orderFigures } from '@/lib/order-changes'
 import { arrivalLabel, paidBy } from '@/lib/order-summary'
 import { refundDestination } from '@/lib/refunds'
 import { formatMobile, normaliseMobile } from '../auth'
@@ -26,16 +26,23 @@ import { checkDestination } from './order-address'
 import { officeItems } from './order-items'
 import {
   arrivalField,
+  changedSince,
+  CHECK_DETAILS,
   checkArrival,
   denied,
+  DETAIL_STEPS,
   fieldProblem,
+  ITEM_STEPS,
   lockOrder,
   ORDER_NOT_FOUND,
   orderIs,
   orderNumber,
   reasonField,
   recipientOf,
+  seenField,
   tickField,
+  toldAfter,
+  toldWhenAsked,
   type OrderRow,
 } from './order-step'
 import { can } from './permissions'
@@ -52,12 +59,18 @@ import { Refusal, transact } from './tx'
 
 type LineRow = typeof orderLines.$inferSelect
 
-/** The order, while it is still with us and has never left; a refusal otherwise ("…, so {soWhat}."). */
+/** The order, while it is with us: not dispatched yet, or to be sent again; a refusal otherwise ("…, so {soWhat}."). */
 async function beforeDispatch(tx: Tx, number: string, soWhat: string): Promise<{ ok: true; order: OrderRow } | { ok: false; result: AdminResult }> {
   const order = await lockOrder(tx, number)
   if (!order) return { ok: false, result: refused(ORDER_NOT_FOUND) }
   if (order.status !== 'confirmed' && order.status !== 'packed') return { ok: false, result: refused(`${orderIs(order)}, so ${soWhat}.`) }
   return { ok: true, order }
+}
+
+/** Whether a parcel of the order has left before: it came back, or was lost, and the order is to be sent again. */
+async function hasLeft(tx: Tx, order: OrderRow): Promise<boolean> {
+  const [sent] = await tx.select({ id: shipments.id }).from(shipments).where(eq(shipments.orderId, order.id)).limit(1)
+  return sent !== undefined
 }
 
 /**
@@ -73,6 +86,8 @@ async function isCredited(tx: Tx, order: OrderRow): Promise<boolean> {
 
 const detailsSchema = addressSchema.extend({
   number: orderNumber,
+  /** detailsSeen */
+  seen: seenField,
   mobile: z.string().refine((m) => !!normaliseMobile(m), MOBILE_PROBLEM),
   email: z.string().trim().toLowerCase().max(254, EMAIL_PROBLEM).email(EMAIL_PROBLEM).or(z.literal('')),
   billingName: z
@@ -92,13 +107,18 @@ interface Change {
   to: string
 }
 
-const sameAddress = (a: AddressSnapshot, b: AddressSnapshot) => a.pin === b.pin && a.line1 === b.line1 && a.line2 === b.line2 && (a.landmark ?? '') === (b.landmark ?? '') && a.city === b.city && a.stateCode === b.stateCode
+const invoiceSent = (what: string) => `The GST invoice for this order has been sent, so its ${what} can no longer be changed. Cancel the order and place a new one.`
 
 /**
  * Correct an order before it is dispatched: the name, mobile, address, email, billing name, GSTIN and
  * delivery date. The address follows checkout's rules (the PIN code, its state, where the shop, express
  * and cash on delivery go). An address in another state changes how the GST splits, which is worked out
- * again from the order's own GST; its prices and fees stay as charged. Needs orders.edit.
+ * again from the order's own GST; its prices and fees stay as charged. Refused from a page opened before
+ * someone else changed the details (`seen`), so theirs are never undone unseen.
+ *
+ * Its GST invoice went to the customer with the first parcel. For an order to be sent again it goes on
+ * reading as they received it: the state, the billing name and the GSTIN stay, and a corrected delivery
+ * name or address leaves the invoice made out to the first. Needs orders.edit.
  */
 export async function correctOrder(actor: Actor, raw: unknown, now = new Date()): Promise<AdminResult> {
   const no = denied(actor, 'orders.edit')
@@ -112,6 +132,7 @@ export async function correctOrder(actor: Actor, raw: unknown, now = new Date())
     const found = await beforeDispatch(tx, input.number, 'its details can no longer be changed')
     if (!found.ok) return found.result
     const { order } = found
+    if (input.seen !== undefined && input.seen !== detailsSeen(order)) return changedSince(tx, order, DETAIL_STEPS)
     const was = order.shippingAddress
     if (!input.email && order.email && order.source === 'shop') return fieldProblem('email', EMAIL_PROBLEM)
     if (input.arrives !== order.estimatedDelivery) {
@@ -127,11 +148,22 @@ export async function correctOrder(actor: Actor, raw: unknown, now = new Date())
     }
     // The billing address: the delivery address, or its own; a name of its own keeps the delivery address with it.
     const oldBilling = order.billingAddress
-    const billing: AddressSnapshot | null =
+    const gstin = input.gstin || null
+    const sent = !isReplacement(order) && (await hasLeft(tx, order))
+    let billing: AddressSnapshot | null =
       !input.billingName || (input.billingName === shipping.fullName && (!oldBilling || sameAddress(oldBilling, was)))
         ? null
         : { ...(oldBilling && !sameAddress(oldBilling, was) ? oldBilling : shipping), fullName: input.billingName, mobile }
-    const gstin = input.gstin || null
+    if (sent) {
+      const billedTo = oldBilling ?? was
+      const problems = {
+        ...(shipping.stateCode !== order.placeOfSupply ? { stateCode: invoiceSent('state') } : {}),
+        ...((input.billingName || (oldBilling ? '' : was.fullName)) !== billedTo.fullName ? { billingName: invoiceSent('billing name') } : {}),
+        ...((gstin ?? '') !== (order.gstin ?? '') ? { gstin: invoiceSent('GSTIN') } : {}),
+      }
+      if (Object.keys(problems).length) return { ok: false, message: CHECK_DETAILS, fieldErrors: problems }
+      billing = oldBilling ?? (moved || shipping.fullName !== was.fullName ? was : null)
+    }
 
     const changes: Change[] = []
     const note = (field: string, from: string | null, to: string | null) => {
@@ -142,9 +174,11 @@ export async function correctOrder(actor: Actor, raw: unknown, now = new Date())
     note('Email', order.email, input.email)
     note('Address', addressInline(was), addressInline(shipping))
     note('Landmark', was.landmark ?? null, shipping.landmark ?? null)
-    const billedTo = (b: AddressSnapshot | null) => (b ? b.fullName : 'Same as delivery')
-    note('Billing name', billedTo(oldBilling), billedTo(billing))
-    note('GSTIN', order.gstin, gstin)
+    if (!sent) {
+      const billedTo = (b: AddressSnapshot | null) => (b ? b.fullName : 'Same as delivery')
+      note('Billing name', billedTo(oldBilling), billedTo(billing))
+      note('GSTIN', order.gstin, gstin)
+    }
     note('Delivery date', arrivalLabel(order.estimatedDelivery), arrivalLabel(input.arrives))
     if (!changes.length) return refused('Nothing has been changed.')
 
@@ -163,6 +197,7 @@ export async function correctOrder(actor: Actor, raw: unknown, now = new Date())
     await recordAction(tx, actor, 'order.details_changed', 'order', order.number, { changes, told: input.tell })
 
     const changed = (field: string) => changes.some((c) => c.field === field)
+    const to = await recipientOf({ ...order, email: input.email, mobile }, tx)
     if (input.tell) {
       const sentences = [
         changed('Name') || changed('Address') || changed('Landmark') ? `It will be delivered to ${shipping.fullName}, ${addressInline(shipping)}${shipping.landmark ? ` (landmark: ${shipping.landmark})` : ''}.` : null,
@@ -170,10 +205,10 @@ export async function correctOrder(actor: Actor, raw: unknown, now = new Date())
         changed('Billing name') || changed('GSTIN') ? `The invoice will be made out to ${(billing ?? shipping).fullName}${gstin ? `, GSTIN ${gstin}` : ''}.` : null,
         changed('Delivery date') ? `It will arrive on ${arrivalLabel(input.arrives)}${daysBetween(order.estimatedDelivery, input.arrives) > 0 ? `, instead of ${arrivalLabel(order.estimatedDelivery)}` : ''}.` : null,
       ].filter((s) => s !== null)
-      await sendOrderUpdated({ ...(await recipientOf({ ...order, email: input.email, mobile }, tx)), changes: sentences }, tx)
+      await sendOrderUpdated({ ...to, changes: sentences }, tx)
     }
-    const reprint = order.status === 'packed' ? ` It is already packed: print its label${isReplacement(order) ? '' : ' and GST invoice'} again.` : ''
-    return { ok: true, message: `Order ${order.number} updated.${input.tell ? ' A message to the customer has been queued.' : ''}${reprint}` }
+    const reprint = order.status === 'packed' ? ` It is already packed: print its label${isReplacement(order) || sent ? '' : ' and GST invoice'} again.` : ''
+    return { ok: true, message: `Order ${order.number} updated.${await toldWhenAsked(input.tell, to)}${reprint}` }
   })
 }
 
@@ -187,22 +222,24 @@ const wholeNumber = (message: string) => z.string().trim().regex(/^\d{1,3}$/, me
 const cancelItemSchema = z.object({
   number: orderNumber,
   line: z.coerce.number().int().positive(),
+  /** itemSeen */
+  seen: seenField,
   quantity: wholeNumber('Enter how many to cancel.'),
   reason: z.enum(ITEM_CANCEL_REASONS, { message: 'Choose a reason.' }),
   restock: tickField,
 })
 
-/** The line and its order, while its items can still be changed: never dispatched. */
-async function changeableLine(tx: Tx, number: string, lineId: number): Promise<{ ok: true; order: OrderRow; lines: LineRow[]; line: LineRow } | { ok: false; result: AdminResult }> {
+/** The line and its order, while its items can still be changed (never dispatched), and the line is still as the page showed it (`seen`). */
+async function changeableLine(tx: Tx, number: string, lineId: number, seen: string | undefined): Promise<{ ok: true; order: OrderRow; lines: LineRow[]; line: LineRow } | { ok: false; result: AdminResult }> {
   const found = await beforeDispatch(tx, number, 'its items can no longer be changed')
   if (!found.ok) return found
   const { order } = found
-  const [sent] = await tx.select({ id: shipments.id }).from(shipments).where(eq(shipments.orderId, order.id)).limit(1)
-  if (sent) return { ok: false, result: refused(`Order ${order.number} has been dispatched before, so its items can no longer be changed. Send it again as it is, or cancel it.`) }
+  if (await hasLeft(tx, order)) return { ok: false, result: refused(`Order ${order.number} has been dispatched before, so its items can no longer be changed. Send it again as it is, or cancel it.`) }
   if (await isCredited(tx, order)) return { ok: false, result: refused(`A credit note has been issued for order ${order.number}, so its items can no longer be changed. Cancel the order and place a new one.`) }
   const lines = await tx.select().from(orderLines).where(eq(orderLines.orderId, order.id)).orderBy(asc(orderLines.id))
   const line = lines.find((l) => l.id === lineId)
   if (!line) return { ok: false, result: refused('This item is no longer in the order. Please reload the page.') }
+  if (seen !== undefined && seen !== itemSeen(line)) return { ok: false, result: await changedSince(tx, order, ITEM_STEPS) }
   return { ok: true, order, lines, line }
 }
 
@@ -238,7 +275,7 @@ export async function cancelItem(actor: Actor, raw: unknown): Promise<AdminResul
   if (!parsed.success) return invalid(parsed.error)
   const input = parsed.data
   return transact(async (tx): Promise<AdminResult> => {
-    const found = await changeableLine(tx, input.number, input.line)
+    const found = await changeableLine(tx, input.number, input.line, input.seen)
     if (!found.ok) return found.result
     const { order, lines, line } = found
     if (input.quantity > line.quantity) return fieldProblem('quantity', `The order has ${line.quantity} of this item.`)
@@ -271,9 +308,10 @@ export async function cancelItem(actor: Actor, raw: unknown): Promise<AdminResul
     })
     const what = `${input.quantity > 1 ? `${input.quantity} of ` : ''}${item.replace(/^The /, 'the ')}`
     const because = input.reason === 'customer' ? ' at your request' : input.reason === 'unavailable' ? `, as ${input.quantity > 1 ? 'they are' : 'it is'} no longer available` : ''
+    const to = await recipientOf(order, tx)
     await sendOrderItemsChanged(
       {
-        ...(await recipientOf(order, tx)),
+        ...to,
         change: `${input.reason === 'customer' ? 'We have cancelled' : 'We are sorry, but we have had to cancel'} ${what}${because}.`,
         total: total === order.total ? null : total,
         refund: back,
@@ -284,7 +322,7 @@ export async function cancelItem(actor: Actor, raw: unknown): Promise<AdminResul
     const money = back ? ` A refund of ${formatINR(back.amount)} is due. Pay it under Payment and refunds.` : order.paymentMethod === 'cod' ? ` The amount to collect is now ${formatINR(total)}.` : ''
     return {
       ok: true,
-      message: `${countLabel(input.quantity, 'item')} cancelled${restocked ? ' and returned to stock' : ', with nothing returned to stock'}.${money}${packAgain(order)} A message to the customer has been queued.`,
+      message: `${countLabel(input.quantity, 'item')} cancelled${restocked ? ' and returned to stock' : ', with nothing returned to stock'}.${money}${packAgain(order)} ${await toldAfter(to)}`,
     }
   })
 }
@@ -309,6 +347,8 @@ async function refundLess(tx: Tx, actor: Actor, order: OrderRow, amount: Paise):
 const sizeSchema = z.object({
   number: orderNumber,
   line: z.coerce.number().int().positive(),
+  /** itemSeen */
+  seen: seenField,
   variant: z.coerce.number({ message: 'Choose the new size.' }).int().positive('Choose the new size.'),
   quantity: wholeNumber('Enter how many to change.'),
   restock: tickField,
@@ -326,7 +366,7 @@ export async function changeItemSize(actor: Actor, raw: unknown): Promise<AdminR
   if (!parsed.success) return invalid(parsed.error)
   const input = parsed.data
   return transact(async (tx): Promise<AdminResult> => {
-    const found = await changeableLine(tx, input.number, input.line)
+    const found = await changeableLine(tx, input.number, input.line, input.seen)
     if (!found.ok) return found.result
     const { order, lines, line } = found
     if (input.quantity > line.quantity) return fieldProblem('quantity', `The order has ${line.quantity} of this item.`)
@@ -362,9 +402,10 @@ export async function changeItemSize(actor: Actor, raw: unknown): Promise<AdminR
 
     const product = `${line.name} in ${line.colourName}`
     await recordAction(tx, actor, 'order.size_changed', 'order', order.number, { item: product, quantity: input.quantity, from: line.size, to: next.size, restocked: input.restock })
+    const to = await recipientOf(order, tx)
     await sendOrderItemsChanged(
       {
-        ...(await recipientOf(order, tx)),
+        ...to,
         change: `Size ${line.size} has been changed to size ${next.size} for ${input.quantity > 1 ? `${input.quantity} of ` : ''}${product.replace(/^The /, 'the ')}.`,
         total: null,
         refund: null,
@@ -372,7 +413,7 @@ export async function changeItemSize(actor: Actor, raw: unknown): Promise<AdminR
       },
       tx,
     )
-    return { ok: true, message: `Size ${line.size} changed to size ${next.size}.${packAgain(order)} A message to the customer has been queued.` }
+    return { ok: true, message: `Size ${line.size} changed to size ${next.size}.${packAgain(order)} ${await toldAfter(to)}` }
   })
 }
 
@@ -460,7 +501,7 @@ export async function markPaidAnotherWay(actor: Actor, raw: unknown, now = new D
     await tx.update(orders).set(paid).where(eq(orders.id, order.id))
     await recordAction(tx, actor, 'order.paid_another_way', 'order', order.number, { method: input.paidBy, amount: order.total, ...(input.reference ? { reference: input.reference } : {}) })
     await confirmOrdered({ ...order, ...paid }, false, tx)
-    return { ok: true, message: `Order ${order.number} confirmed: ${formatINR(order.total)} paid ${paidBy(input.paidBy)}. A message to the customer has been queued.` }
+    return { ok: true, message: `Order ${order.number} confirmed: ${formatINR(order.total)} paid ${paidBy(input.paidBy)}. ${await toldAfter(await recipientOf(order, tx))}` }
   })
 }
 

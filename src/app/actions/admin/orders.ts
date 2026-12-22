@@ -28,7 +28,7 @@ import type { StaffViewer } from '@/server/admin/session'
  * Every action has the ConfirmDialog's shape: (previous result, the form's fields) → result.
  */
 
-const dispatchRows = z.array(z.object({ number: z.string(), carrier: z.string(), awb: z.string(), arrives: z.string(), code: z.string().optional() })).max(MOST_AT_ONCE)
+const dispatchRows = z.array(z.object({ number: z.string(), carrier: z.string(), awb: z.string(), arrives: z.string(), seen: z.string().optional(), code: z.string().optional() })).max(MOST_AT_ONCE)
 
 type Step = (staff: StaffViewer, input: Record<string, string>) => Promise<AdminResult>
 

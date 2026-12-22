@@ -7,7 +7,8 @@
 
 import type { z } from 'zod'
 
-export type AdminFailure = { ok: false; message: string; fieldErrors?: Record<string, string> }
+/** With `conflict`, someone else changed first what the form was opened with: it shows ConflictNotice (src/ui/admin/DraftBar), with who and when, and nothing is saved over their change. */
+export type AdminFailure = { ok: false; message: string; fieldErrors?: Record<string, string>; conflict?: true }
 export type AdminSuccess<Extra extends object = object> = { ok: true; message?: string } & Extra
 export type AdminResult<Extra extends object = object> = AdminSuccess<Extra> | AdminFailure
 

@@ -19,9 +19,11 @@ import { parseRupees } from '@/lib/refunds'
 import { limitedReturnsIn } from '@/lib/return-terms'
 import { shopRules } from '@/lib/shop-rules'
 import { stateByCode } from '@/lib/states'
+import { isReached } from '@/lib/updates'
 import { istDay } from '@/lib/working-days'
 import { formatMobile, normaliseMobile } from '../auth'
 import { codBlocked } from '../cod-blocks'
+import { customerReach } from '../customer-reach'
 import { db, type Tx } from '../db/client'
 import { addresses, orderLines, orders, payments, users, type AddressSnapshot } from '../db/schema'
 import { getOffers } from '../discounts'
@@ -36,7 +38,7 @@ import { recordAction } from './audit'
 import { checkDestination } from './order-address'
 import { recordOfficePayment } from './order-changes'
 import { officeItems, type OfficeItem } from './order-items'
-import { denied, fieldProblem, isUniqueViolation, lockOrder, orderNumber, recipientOf } from './order-step'
+import { denied, fieldProblem, isUniqueViolation, lockOrder, orderNumber, recipientOf, toldAfter } from './order-step'
 import { invoiceFor } from './orders'
 import type { Actor } from './refunds'
 import { Refusal, transact } from './tx'
@@ -336,11 +338,12 @@ export async function createOrder(actor: Actor, raw: unknown, now = new Date()):
     if (first) await recordAction(tx, actor, 'order.replacement_sent', 'order', first.number, { number })
 
     const returns = { limited: limitedReturnsIn(lines), fee: order.returnFee }
+    const to = await recipientOf(order, tx)
     if (handedOver && input.payment !== 'cod') {
       const [invoiced] = await tx.select().from(orders).where(eq(orders.id, order.id))
       await sendStallReceipt(
         {
-          ...(await recipientOf(order, tx)),
+          ...to,
           name: shipping.fullName,
           total: t.total,
           paid: paidBy(input.payment),
@@ -353,11 +356,8 @@ export async function createOrder(actor: Actor, raw: unknown, now = new Date()):
     } else {
       await sendOrderConfirmation(
         {
-          email: order.email,
-          mobile,
-          whatsapp: order.whatsappUpdates,
+          ...to,
           name: shipping.fullName,
-          orderNumber: number,
           total: t.total,
           discount: figures.discount,
           deliveryFee: t.deliveryFee,
@@ -370,7 +370,9 @@ export async function createOrder(actor: Actor, raw: unknown, now = new Date()):
         tx,
       )
     }
-    return { ok: true, number, message: `Order ${number} placed. A message to the customer has been queued.` }
+    // A customer at the stall has the items already: what a message would bring them is their invoice.
+    const told = handedOver && !isReached(customerReach(to, settings)) ? 'This order has no email address. Please print the GST invoice for the customer.' : await toldAfter(to)
+    return { ok: true, number, message: `Order ${number} placed. ${told}` }
   }).catch(async (error: unknown): Promise<NewOrderResult> => {
     // Sent twice at the same moment: the first one was written.
     if (!isUniqueViolation(error)) throw error

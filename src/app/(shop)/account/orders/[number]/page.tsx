@@ -7,12 +7,12 @@ import { onlineCancellation } from '@/lib/cancel-online'
 import { courierInSentence, usualCourier } from '@/lib/courier'
 import { formatDayMonth, formatWeekdayDate } from '@/lib/dates'
 import { pageMetadata } from '@/lib/metadata'
-import { receivedTooLate } from '@/lib/refunds'
 import { exceptClause, limitedOrderSentence, limitedReturnsIn, returnsAndExchangesPhrase, returnsPhrase, sentenceCase } from '@/lib/return-terms'
 import { DELIVERY_DELAYED, deliveryRow, isInTransit, NOT_DELIVERED, notDeliveredNote, statusName } from '@/lib/order-status'
-import { customerHasInvoice, handedOverAtStall, isReplacement, OFFICE_PROVIDER, paidOnDelivery } from '@/lib/office-orders'
+import { customerHasInvoice, handedOverAtStall, isReplacement } from '@/lib/office-orders'
+import { cancelledRefund, orderMoney } from '@/lib/order-payment'
 import { streetLines, townAndState } from '@/lib/address'
-import { arrivalLabel, orderDiscountLabel, orderTotals, paidBy, paymentMethodDetail, piecesInSentence } from '@/lib/order-summary'
+import { arrivalLabel, orderDiscountLabel, orderTotals, piecesInSentence } from '@/lib/order-summary'
 import { isOrderNumber } from '@/lib/ids'
 import { listAccountReturns } from '@/server/account'
 import { formatMobile } from '@/server/auth'
@@ -26,7 +26,7 @@ import { Breadcrumbs } from '@/ui/Breadcrumbs'
 import { Button } from '@/ui/Button'
 import { Icon } from '@/ui/Icon'
 import { OrderSummary } from '@/ui/OrderSummary'
-import { CourierLine, deliveryCodeWords } from '@/ui/ParcelWords'
+import { CourierLine } from '@/ui/ParcelWords'
 import { Price } from '@/ui/Price'
 import { Selvedge } from '@/ui/Selvedge'
 import { Skeleton } from '@/ui/Skeleton'
@@ -35,8 +35,9 @@ import { Typeset } from '@/ui/Typeset'
 import { AccountFrame } from '../../AccountFrame'
 import { accountOrder, isActiveReturn, type AccountOrder } from '../../orders-data'
 import { CancelOwnOrder } from './CancelOwnOrder'
+import { PaymentFact } from './PaymentFact'
 import { ReturnProgress } from '../../ReturnProgress'
-import { Amount, helpHref, requireAccount } from '../../shared'
+import { Amount, helpHref, orderCodeWords, requireAccount } from '../../shared'
 import shared from '../../account.module.css'
 import styles from './order.module.css'
 
@@ -117,8 +118,8 @@ async function OrderContent({ params }: { params: Params }) {
   const view = await accountOrder(order, returns, now)
   const cs = settings.contact.clientServices
   const { phoneHref, whatsappHref } = derivedSettings(settings)
-  const paid = order.payments.find((p) => p.status === 'captured') ?? null
-  const late = receivedTooLate(order.payments)
+  const { refundWindow } = settings.policies.promises
+  const money = orderMoney(order, refundWindow)
   const mobile = formatMobile(order.mobile)
   const address = order.shippingAddress
   const billing = order.billingAddress
@@ -127,7 +128,13 @@ async function OrderContent({ params }: { params: Params }) {
 
   return (
     <div className={styles.layout}>
-      <StatusPanel view={view} mobile={mobile} invoice={customerHasInvoice(order)} cancel={onlineCancellation(order, settings.policies)} />
+      <StatusPanel
+        view={view}
+        mobile={mobile}
+        invoice={customerHasInvoice(order)}
+        cancel={onlineCancellation(order, settings.policies, money)}
+        refund={cancelledRefund(money, refundWindow)}
+      />
 
       {view.status === 'cancelled' && !view.returns.length ? null : (
         <section aria-labelledby="h-returns" className={styles.section}>
@@ -221,39 +228,7 @@ async function OrderContent({ params }: { params: Params }) {
             <div className={styles.fact}>
               <dt className={styles.factLabel}>Payment</dt>
               <dd className={styles.factValue}>
-                {isReplacement(order) ? (
-                  <>
-                    Free of charge
-                    {order.replaces ? <span className={styles.factNote}>A replacement for order {order.replaces}</span> : null}
-                  </>
-                ) : order.paymentMethod === 'cod' ? (
-                  order.status === 'cancelled' ? (
-                    'Cash on delivery. You have not been charged.'
-                  ) : (
-                    <>
-                      {order.status === 'delivered' ? 'Paid' : 'Pay'} <Price amount={order.total} className={styles.inline} />{' '}
-                      {paidOnDelivery(order.payments)}
-                      {order.codFee ? (
-                        <span className={styles.factNote}>
-                          Includes the <Price amount={order.codFee} size="sm" className={styles.inline} /> cash on delivery fee
-                        </span>
-                      ) : null}
-                    </>
-                  )
-                ) : paid ? (
-                  <>
-                    Paid <Price amount={order.total} className={styles.inline} /> {paidBy(order.paymentMethod)}
-                  </>
-                ) : late ? (
-                  <>
-                    Your payment of <Price amount={late} className={styles.inline} /> was received after the order was cancelled, so it will be
-                    refunded in full.
-                  </>
-                ) : (
-                  // An order cancelled because the time to pay ran out: nothing was taken.
-                  'Not paid. You have not been charged.'
-                )}
-                {paid && paid.method !== 'cod' && paid.provider !== OFFICE_PROVIDER ? <span className={styles.factNote}>{paymentMethodDetail(paid)}</span> : null}
+                <PaymentFact order={order} refundWindow={refundWindow} />
               </dd>
             </div>
             {isReplacement(order) ? null : (
@@ -338,10 +313,10 @@ function ReviewsBlock({ orderNumber, lines }: { orderNumber: string; lines: Revi
 
 const REVIEW_STATES = { pending: 'Your review is being checked.', published: 'Your review is published.', rejected: 'Your review was not published.' } as const
 
-/** Where the order is: the delivery headline, carrier and AWB, the delivery code, and the tracking steps. */
-async function StatusPanel({ view, mobile, invoice, cancel }: { view: AccountOrder; mobile: string; invoice: boolean; cancel: string | null }) {
+/** Where the order is: the delivery headline, carrier and AWB, the delivery code, and the tracking steps. `refund`: what becomes of its payment once it is cancelled. */
+async function StatusPanel({ view, mobile, invoice, cancel, refund }: { view: AccountOrder; mobile: string; invoice: boolean; cancel: string | null; refund: string }) {
   const settings = await getSettings()
-  const codeWords = deliveryCodeWords({ kind: view.codeKind, code: view.deliveryCode, mobile, byEmail: view.codeByEmail })
+  const codeWords = orderCodeWords(view, mobile)
   return (
     <section aria-labelledby="h-status" className={styles.status}>
       <Selvedge />
@@ -351,12 +326,12 @@ async function StatusPanel({ view, mobile, invoice, cancel }: { view: AccountOrd
             {view.headline}
           </h2>
           {view.status === 'cancelled' ? (
-            <p>This order has been cancelled. Any payment made will be refunded to your original payment method within {settings.policies.promises.refundWindow}. If you have any questions, please contact customer care.</p>
+            <p>This order has been cancelled. {refund} If you have any questions, please contact customer care.</p>
           ) : view.parcel.carrier ? (
             <CourierLine parcel={view.parcel} status={view.status} />
           ) : view.status === 'delivered' || view.headline === NOT_DELIVERED ? null : (
             <p>
-              {statusName(view.status)}. We will send your tracking number as soon as {usualCourier(settings.delivery)} collects your parcel.
+              {statusName(view.status)}. {view.trackingNote}
             </p>
           )}
           {view.headline === NOT_DELIVERED ? <p>{notDeliveredNote(view.parcel.carrier !== null)}</p> : null}

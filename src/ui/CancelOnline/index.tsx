@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { Button } from '@/ui/Button'
 import { Drawer } from '@/ui/Drawer'
 import { Icon } from '@/ui/Icon'
+import { Typeset } from '@/ui/Typeset'
 import { useWhenHidden } from '@/ui/useWhenHidden'
 import styles from './CancelOnline.module.css'
 
@@ -62,7 +63,9 @@ export function CancelOnline({ number, money, cancel }: CancelOnlineProps) {
         }
       >
         <div className={styles.body}>
-          <p>All items in this order will be cancelled. {money}</p>
+          <p>
+            All items in this order will be cancelled. <Typeset text={money} />
+          </p>
           <p className={styles.note}>To change the order or cancel some of its items, please contact customer care.</p>
           {problem ? (
             <p role="alert" className={styles.problem}>

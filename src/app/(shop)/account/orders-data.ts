@@ -1,18 +1,19 @@
 import 'server-only'
 
-import { parcelCodeKind, parcelCourier, type ParcelCourier } from '@/lib/courier'
+import { parcelCodeKind, parcelCourier, usualCourier, type ParcelCourier } from '@/lib/courier'
 import { addDays } from '@/lib/dates'
 import { deliveryHeadline, packedOn, statusSentence, timelineFor, type OrderStatus } from '@/lib/order-status'
 import { orderReturnTerms } from '@/lib/invoice'
 import type { ReturnTerms } from '@/lib/return-terms'
 import type { DeliveryCodeKind } from '@/lib/site/settings'
 import type { TrackingEvent } from '@/lib/tracking'
+import { isReached, type Reach } from '@/lib/updates'
 import type { AccountReturn } from '@/server/account'
 import { getProductForOrder, getProductSlugs } from '@/server/catalog'
+import { customerReach } from '@/server/customer-reach'
 import { returnsThroughCare } from '@/lib/office-orders'
 import type { listOrdersForUser, OrderView } from '@/server/orders'
 import { deliveredOn, returnsCloseOn } from '@/server/returns'
-import { byMobile } from '@/server/senders/updates'
 import { getSettings } from '@/server/site'
 import type { LineItemData } from './shared'
 
@@ -52,9 +53,12 @@ export interface AccountOrder {
   /** Its courier, tracking number and the courier's own tracking page, once dispatched. */
   parcel: ParcelCourier
   deliveryCode: string | null
-  /** Whether and by whom this parcel's delivery code is sent, and whether by email (no message reaches the mobile number). */
+  /** Whether and by whom this parcel's delivery code is sent. */
   codeKind: DeliveryCodeKind
-  codeByEmail: boolean
+  /** Which of its messages reach the customer: none for an order taken by phone without an email address, while only emails are sent. */
+  reach: Reach
+  /** Before the courier has the parcel: "We will send your tracking number as soon as Delhivery collects your parcel." */
+  trackingNote: string
 }
 
 export async function accountOrder(order: AnyOrder, allReturns: readonly AccountReturn[], now = new Date()): Promise<AccountOrder> {
@@ -92,6 +96,7 @@ export async function accountOrder(order: AnyOrder, allReturns: readonly Account
   const deliveredAt = deliveredOn(order)
   const closes = returnsCloseOn(order)
   const state = { status: order.status, estimatedDelivery: order.estimatedDelivery, deliveredAt, parcel: order.shipment?.state }
+  const reach = customerReach({ email: order.email, whatsapp: order.whatsappUpdates }, settings)
   return {
     id: order.id,
     number: order.number,
@@ -121,7 +126,8 @@ export async function accountOrder(order: AnyOrder, allReturns: readonly Account
     parcel: parcelCourier(order.shipment, delivery),
     deliveryCode: order.shipment?.deliveryCode ?? null,
     codeKind: parcelCodeKind(order.shipment, delivery.deliveryCode),
-    codeByEmail: !byMobile(settings, order.whatsappUpdates),
+    reach,
+    trackingNote: `${isReached(reach) ? 'We will send your tracking number' : 'Your tracking number will be shown here'} as soon as ${usualCourier(delivery)} collects your parcel.`,
   }
 }
 

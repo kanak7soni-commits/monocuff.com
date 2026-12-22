@@ -26,26 +26,27 @@ import {
   istDateValue,
   lineTitle,
   nextOrderStep,
+  nothingToRefund,
   refundBackTo,
   refundReasonsFor,
   TRACKING_KINDS,
 } from '@/lib/admin-orders'
+import { asSeen } from '@/lib/admin-products'
 import { OWN_DELIVERY } from '@/lib/courier'
 import { formatINR } from '@/lib/money'
 import { COLLECTED_AS, hasInvoice, hrefForOrders, OFFICE_PAYMENTS } from '@/lib/office-orders'
+import { itemSeen, itemsSeen } from '@/lib/order-changes'
 import { arrivalLabel } from '@/lib/order-summary'
 import { isDispatched } from '@/lib/order-status'
-import { ATTEMPT_REASONS, removableScan } from '@/lib/parcels'
+import { ATTEMPT_REASONS, dateToPutBack, deliveryStays, removableScan } from '@/lib/parcels'
 import { listed } from '@/lib/pay-methods'
 import { rupeesInput } from '@/lib/refunds'
-import type { ByMobile } from '@/lib/updates'
+import { customerTold, isReached, type Reach } from '@/lib/updates'
 import type { OrderDetail } from '@/server/admin/orders'
-import { UNDO_DELIVERED_HOURS } from '@/server/admin/order-parcels'
 import type { OfficeItem } from '@/server/admin/order-items'
 import { can, type StaffRole } from '@/server/admin/permissions'
 import { paymentRefundDue, paymentTook, refundsBack } from '@/server/admin/refunds'
-import { reaches } from '@/server/senders'
-import { byMobile } from '@/server/senders/updates'
+import { customerReach } from '@/server/customer-reach'
 import { getSettings } from '@/server/site'
 import { ActionButton } from '@/ui/admin/ActionButton'
 import { CancelOrderDialog } from '@/ui/admin/CancelOrderDialog'
@@ -55,12 +56,14 @@ import { PrintMenu } from '@/ui/admin/PrintMenu'
 import { RefundDialog } from '@/ui/admin/RefundDialog'
 import { ReleaseOrderDialog } from '@/ui/admin/ReleaseOrderDialog'
 import { Button } from '@/ui/Button'
+import { Typeset } from '@/ui/Typeset'
 import styles from './order.module.css'
 
 /*
  * What staff can do with an order, by its state: the next step and the common ones under the page's
  * heading (OrderActions), and the rest beside what they change: the parcel's under Delivery
- * (DeliverySteps) and an item's in its row (ItemSteps). The server checks each again.
+ * (DeliverySteps) and an item's in its row (ItemSteps). The server checks each again. Whether the
+ * customer is told is always said by `customerTold` (src/lib/updates.ts).
  */
 
 type Payment = OrderDetail['payments'][number]
@@ -102,11 +105,27 @@ function paidNote(detail: OrderDetail): string {
 
 const reason = (hint?: string): ConfirmField => ({ name: 'reason', label: 'Reason', kind: 'textarea', maxLength: 300, hint: hint ?? 'Kept in the order’s history. Visible to staff only.' })
 
-/** What the customer receives when the order is marked as dispatched, and how. */
-function dispatchMessage({ email, toMobile, invoice, code }: { email: boolean; toMobile: ByMobile; invoice: boolean; code: boolean }): string {
-  if (!email && !toMobile) return 'This order has no email address, so no message is sent. Please give the customer the tracking number by phone.'
-  const written = ['the tracking number', invoice && email ? 'the GST invoice' : null, code && !(email && toMobile) ? 'the delivery code' : null].filter((part) => part !== null)
-  return `The customer receives ${listed(written, 'and')} ${email ? 'by email' : toMobile}${code && email && toMobile ? `, and the delivery code ${toMobile}` : ''}.`
+/** Which of the order's messages reach its customer. */
+export async function reachOf({ email, whatsappUpdates }: OrderDetail['order']): Promise<Reach> {
+  return customerReach({ email, whatsapp: whatsappUpdates }, await getSettings())
+}
+
+/** What the customer receives when the order is marked as dispatched, and how; or what staff are to give them by phone. */
+function dispatchMessage(reach: Reach, { invoice, code }: { invoice: boolean; code: boolean }): string {
+  const { email, mobile } = reach
+  if (!isReached(reach)) return customerTold(reach, [], ['the tracking number', ...(code ? ['the delivery code'] : [])])
+  const written = ['the tracking number', invoice && email ? 'the GST invoice' : null, code && !(email && mobile) ? 'the delivery code' : null].filter((part) => part !== null)
+  return `The customer receives ${listed(written, 'and')} ${email ? 'by email' : mobile}${code && email && mobile ? `, and the delivery code ${mobile}` : ''}.`
+}
+
+/** The tick for a message staff may leave out; none while no message can reach the customer. */
+function notify(reach: Reach, message?: readonly string[]): ConfirmField[] {
+  return isReached(reach) ? [{ name: 'tell', label: 'Notify the customer', hint: customerTold(reach, message), kind: 'checkbox', defaultValue: 'on' }] : []
+}
+
+/** The same for a refund that is paid. Its messages go by email and SMS, never on WhatsApp. */
+export async function refundTold(order: OrderDetail['order']): Promise<string> {
+  return customerTold(await reachOf({ ...order, whatsappUpdates: false }), ['the amount', 'when to expect it'])
 }
 
 /* ───────────────────────── Under the heading ───────────────────────── */
@@ -116,8 +135,7 @@ function dispatchMessage({ email, toMobile, invoice, code }: { email: boolean; t
  * Cancelling and refunding appear for managers and owners only (the server checks again).
  */
 export async function OrderActions({ detail, role, now }: { detail: OrderDetail; role: StaffRole; now: Date }) {
-  const settings = await getSettings()
-  const { couriers, deliveryCode } = settings.delivery
+  const { couriers, deliveryCode } = (await getSettings()).delivery
   const { order, money, shipment } = detail
   const n = order.number
   const held = order.heldAt !== null
@@ -128,9 +146,8 @@ export async function OrderActions({ detail, role, now }: { detail: OrderDetail;
   const arrives = daysBetween(today, order.estimatedDelivery) >= 0 ? order.estimatedDelivery : today
   const refund = refundsBack(ownPayment(detail))
   const papers = papersFor(detail)
-  // Where the dispatch message goes (src/server/senders).
-  const email = Boolean(order.email) && reaches('email')
-  const toMobile = byMobile(settings, order.whatsappUpdates)
+  const reach = await reachOf(order)
+  const reached = isReached(reach)
 
   return (
     <>
@@ -150,7 +167,7 @@ export async function OrderActions({ detail, role, now }: { detail: OrderDetail;
               ]}
             >
               <p>
-                Check that <Amount value={order.total} /> has reached the shop. The order is then confirmed, and a message is queued for the customer. The payment started at checkout is closed.
+                Check that <Amount value={order.total} /> has reached the shop. The order is then confirmed, and the payment started at checkout is closed. {customerTold(reach)}
               </p>
             </ConfirmDialog>
           ) : null}
@@ -168,26 +185,26 @@ export async function OrderActions({ detail, role, now }: { detail: OrderDetail;
           title={back ? 'Send again' : 'Mark as dispatched'}
           confirmLabel={`Mark order ${n} as dispatched`}
           pendingLabel="Saving"
-          hidden={{ number: n }}
+          hidden={{ number: n, seen: order.estimatedDelivery }}
           action={shipOrderAction}
           fields={[
             { name: 'carrier', label: 'Courier', kind: 'select', options: carriers(couriers).map((c) => ({ value: c, label: c })), defaultValue: carriers(couriers)[0] },
             { name: 'awb', label: back ? 'New AWB' : 'AWB', hint: `The tracking number on the courier’s label. Leave blank for ${OWN_DELIVERY}.`, autoComplete: 'off', maxLength: 40 },
             ...(deliveryCode === 'courier'
-              ? [{ name: 'code', label: 'Delivery code', optional: true, hint: `Enter only if the courier has provided one. It is sent to the customer ${toMobile ? `${toMobile} only` : 'by email'}.`, autoComplete: 'off', maxLength: 10 } as const]
+              ? [{ name: 'code', label: 'Delivery code', optional: true, hint: `Enter only if the courier has provided one. ${!reached ? 'Please give it to the customer by phone.' : `It is sent to the customer ${reach.mobile ? `${reach.mobile} only` : 'by email'}.`}`, autoComplete: 'off', maxLength: 10 } as const]
               : []),
             {
               name: 'arrives',
               label: 'Delivery date',
               kind: 'date',
               defaultValue: arrives,
-              hint: `The customer was given ${arrivalLabel(order.estimatedDelivery)}. The dispatch message states the date entered here.`,
+              hint: `The customer was given ${arrivalLabel(order.estimatedDelivery)}. ${reached ? 'The dispatch message states the date entered here.' : 'Please tell them by phone if it changes.'}`,
             },
             { name: 'collectedAt', label: 'Collected at', kind: 'datetime-local', optional: true, hint: 'When the courier collected it. Leave blank to use the current time.' },
           ]}
         >
           <p>
-            {dispatchMessage({ email, toMobile, invoice: order.source !== 'replacement', code: deliveryCode !== 'none' })}
+            {dispatchMessage(reach, { invoice: order.source !== 'replacement', code: deliveryCode !== 'none' })}
           </p>
         </ConfirmDialog>
       ) : null}
@@ -204,12 +221,14 @@ export async function OrderActions({ detail, role, now }: { detail: OrderDetail;
             action={addTrackingAction}
             fields={[
               { name: 'kind', label: 'Status', kind: 'select', options: TRACKING_KINDS, defaultValue: 'in_transit' },
-              { name: 'place', label: 'Location', optional: true, hint: `As shown in the courier’s tracking. If left blank when out for delivery, ${order.shippingAddress.city} is shown.`, maxLength: 80 },
+              { name: 'place', label: 'Location', hint: `As shown in the courier’s tracking. For Out for delivery it can be left blank: ${order.shippingAddress.city} is then shown.`, maxLength: 80 },
               { name: 'at', label: 'Date and time', kind: 'datetime-local', optional: true, hint: 'Leave blank to use the current time.' },
-              { name: 'arrives', label: 'New delivery date', kind: 'date', optional: true, hint: 'Enter only if the date has changed. A message is queued for the customer.' },
+              { name: 'arrives', label: 'New delivery date', kind: 'date', optional: true, hint: `Enter only if the date has changed.${reached ? ` ${customerTold(reach)}` : ''}` },
             ]}
           >
-            <p>The update appears in the customer’s order tracking. Out for delivery also sends the customer a message{shipment?.deliveryCode ? ' with their delivery code' : ''}.</p>
+            <p>
+              The update appears in the customer’s order tracking. {reached ? `Out for delivery also sends the customer a message${shipment?.deliveryCode ? ' with their delivery code' : ''}.` : customerTold(reach)}
+            </p>
           </ConfirmDialog>
           <ConfirmDialog
             trigger={{ label: 'Mark as delivered', variant: step === 'deliver' && !comingBack ? 'primary' : 'secondary' }}
@@ -228,7 +247,7 @@ export async function OrderActions({ detail, role, now }: { detail: OrderDetail;
                 : []),
             ]}
           >
-            <p>A message is queued for the customer, with the last date for returns.</p>
+            <p>{customerTold(reach, ['the last date for returns'])}</p>
           </ConfirmDialog>
         </>
       ) : null}
@@ -253,6 +272,7 @@ export async function OrderActions({ detail, role, now }: { detail: OrderDetail;
           action={cancelOrderAction}
           reasons={cancelReasonsFor({ parcel: shipment?.state ?? null })}
           lines={detail.lines.map((l) => ({ id: l.id, title: lineTitle(l), quantity: l.quantity }))}
+          seen={itemsSeen(detail.lines)}
         >
           <p>
             {money.refundable > 0 ? (
@@ -261,10 +281,10 @@ export async function OrderActions({ detail, role, now }: { detail: OrderDetail;
                 {order.deliveryFee || order.codFee ? ', including all fees,' : ''} will be due to {refundBackTo(ownPayment(detail))}.
               </>
             ) : (
-              'No payment was taken, so no refund is due.'
+              <Typeset text={nothingToRefund(money)} />
             )}
           </p>
-          <p>A message with the reason is queued for the customer. This cannot be undone.</p>
+          <p>This cannot be undone. {customerTold(reach, ['the reason'])}</p>
         </CancelOrderDialog>
       ) : null}
 
@@ -282,7 +302,7 @@ export async function OrderActions({ detail, role, now }: { detail: OrderDetail;
           original={refund.original}
           byHand={refund.byHand}
           reasons={refundReasonsFor(order)}
-          intro="The refund is processed immediately. A message is queued for the customer, with the amount and when to expect it."
+          intro={`The refund is processed immediately. ${await refundTold(order)}`}
         />
       ) : null}
 
@@ -320,12 +340,25 @@ export async function DeliverySteps({ detail, role, now }: { detail: OrderDetail
   const { order, shipment, money } = detail
   const n = order.number
   const { couriers } = (await getSettings()).delivery
+  const reach = await reachOf(order)
   const onItsWay = canMarkDelivered(order.status) && shipment !== null
   const back = order.status === 'packed' && shipment?.state === 'back'
   const last = shipment && (onItsWay || back) ? removableScan(shipment.events) : null
-  const deliveredAt = detail.history.find((h) => h.action === 'order.delivered')?.createdAt
-  const canUndoDelivered =
-    order.status === 'delivered' && shipment && deliveredAt && now.getTime() - deliveredAt.getTime() < UNDO_DELIVERED_HOURS * 3_600_000 && can(role, 'orders.edit') && !detail.refunds.length
+  const dateBack = last ? dateToPutBack(last, order.estimatedDelivery) : null
+  // One handed over at a stall never had a parcel.
+  const delivered = order.status === 'delivered' && shipment !== null && can(role, 'orders.edit')
+  const stays = delivered
+    ? deliveryStays(
+        {
+          number: n,
+          markedAt: detail.history.find((h) => h.action === 'order.delivered')?.createdAt ?? null,
+          refundedAt: detail.refunds.map((r) => r.createdAt),
+          returnNumber: detail.returns.find((r) => r.status !== 'cancelled')?.number ?? null,
+          courierPaid: detail.courierPayment !== null,
+        },
+        now,
+      )
+    : null
   const today = istDateValue(now)
   // A courier since switched off in Settings is still the one this parcel is with.
   const options = [...new Set([...(shipment ? [shipment.carrier] : []), ...carriers(couriers)])]
@@ -355,7 +388,7 @@ export async function DeliverySteps({ detail, role, now }: { detail: OrderDetail
           { name: 'arrives', label: 'New delivery date', kind: 'date', optional: true, hint: 'Enter the date if the courier has given one.' },
         ]}
       >
-        <p>The attempt and its reason appear in the customer’s order tracking, and a message is queued for the customer.</p>
+        <p>The attempt and its reason appear in the customer’s order tracking. {customerTold(reach)}</p>
       </ConfirmDialog>
     ) : null,
     onItsWay && shipment.state !== 'coming_back' && can(role, 'orders.fulfil') ? <ReturnedToUs key="back" number={n} /> : null,
@@ -366,7 +399,7 @@ export async function DeliverySteps({ detail, role, now }: { detail: OrderDetail
         title="Record the parcel as lost"
         confirmLabel="Record the parcel as lost"
         pendingLabel="Saving"
-        hidden={{ number: n }}
+        hidden={{ number: n, seen: order.estimatedDelivery }}
         action={reportLostAction}
         fields={[
           {
@@ -389,9 +422,11 @@ export async function DeliverySteps({ detail, role, now }: { detail: OrderDetail
               Cancelling makes a refund of <Amount value={money.refundable} /> due.
             </>
           ) : (
-            'Cancelling closes the order; no payment was taken.'
+            <>
+              Cancelling closes the order. <Typeset text={nothingToRefund(money)} />
+            </>
           )}{' '}
-          A message is queued for the customer either way.
+          {customerTold(reach)}
         </p>
       </ConfirmDialog>
     ) : null,
@@ -402,17 +437,19 @@ export async function DeliverySteps({ detail, role, now }: { detail: OrderDetail
         title="Change courier or AWB"
         confirmLabel="Save"
         pendingLabel="Saving"
-        hidden={{ number: n }}
+        hidden={{ number: n, seen: asSeen(shipment.carrier, shipment.awb) }}
         action={changeParcelAction}
         fields={[
           { name: 'carrier', label: 'Courier', kind: 'select', options: options.map((c) => ({ value: c, label: c })), defaultValue: shipment.carrier },
           { name: 'awb', label: 'AWB', hint: `Leave blank for ${OWN_DELIVERY}.`, defaultValue: shipment.awb ?? '', maxLength: 40 },
           reason(),
-          { name: 'tell', label: 'Notify the customer', hint: 'A message with the new tracking number is queued.', kind: 'checkbox', defaultValue: 'on' },
+          ...notify(reach, ['the new tracking number']),
         ]}
-      />
+      >
+        {isReached(reach) ? null : <p>{customerTold(reach, [], ['the new tracking number'])}</p>}
+      </ConfirmDialog>
     ) : null,
-    last && can(role, 'orders.fulfil') ? (
+    last && !order.heldAt && can(role, 'orders.fulfil') ? (
       <ConfirmDialog
         key="scan"
         trigger={{ label: 'Remove latest update', variant: 'secondary' }}
@@ -425,7 +462,8 @@ export async function DeliverySteps({ detail, role, now }: { detail: OrderDetail
       >
         <p>
           “{last.label}
-          {last.location ? `, ${last.location}` : ''}” is removed from the customer’s order tracking. Messages already sent are not withdrawn.
+          {last.location ? `, ${last.location}` : ''}” is removed from the customer’s order tracking.
+          {dateBack ? ` The delivery date is ${arrivalLabel(dateBack)} again.` : ''} Messages already sent are not withdrawn.
         </p>
       </ConfirmDialog>
     ) : null,
@@ -443,7 +481,7 @@ export async function DeliverySteps({ detail, role, now }: { detail: OrderDetail
         <p>No message is sent to the customer.</p>
       </ConfirmDialog>
     ) : null,
-    canUndoDelivered ? (
+    delivered && !stays ? (
       <ConfirmDialog
         key="delivered"
         trigger={{ label: 'Undo Delivered', variant: 'secondary' }}
@@ -452,10 +490,11 @@ export async function DeliverySteps({ detail, role, now }: { detail: OrderDetail
         pendingLabel="Saving"
         hidden={{ number: n }}
         action={undoDeliveredAction}
-        fields={[reason(), { name: 'tell', label: 'Notify the customer', hint: 'A message is queued, saying the order is still on its way.', kind: 'checkbox', defaultValue: 'on' }]}
+        fields={[reason(), ...notify(reach)]}
       >
         <p>
           The order is marked as on its way again{order.paymentMethod === 'cod' ? ', and its payment as still to be collected' : ''}. This can be done within a day of marking it as delivered.
+          {isReached(reach) ? '' : ` ${customerTold(reach)}`}
         </p>
       </ConfirmDialog>
     ) : null,
@@ -465,13 +504,19 @@ export async function DeliverySteps({ detail, role, now }: { detail: OrderDetail
       </Button>
     ) : null,
   ].filter((s) => s !== null)
-  return steps.length ? <div className={styles.steps}>{steps}</div> : null
+  const why = stays ?? (last && order.heldAt && can(role, 'orders.fulfil') ? `The latest update cannot be removed while order ${n} is on hold.` : null)
+  return steps.length || why ? (
+    <>
+      {steps.length ? <div className={styles.steps}>{steps}</div> : null}
+      {why ? <p className={styles.why}>{why}</p> : null}
+    </>
+  ) : null
 }
 
 /* ───────────────────────── An item ───────────────────────── */
 
 /** Cancel an item and change its size, in the item's row, until the order is dispatched for the first time. */
-export function ItemSteps({ detail, line, sizes, role }: { detail: OrderDetail; line: Line; sizes: readonly OfficeItem[]; role: StaffRole }) {
+export function ItemSteps({ detail, line, sizes, role, reach }: { detail: OrderDetail; line: Line; sizes: readonly OfficeItem[]; role: StaffRole; reach: Reach }) {
   const { order, shipment, money } = detail
   if (!canCancelOrder(order.status) || shipment) return null
   const only = detail.lines.length === 1 && line.quantity === 1
@@ -485,7 +530,7 @@ export function ItemSteps({ detail, line, sizes, role }: { detail: OrderDetail; 
           title="Change size"
           confirmLabel="Change size"
           pendingLabel="Changing size"
-          hidden={{ number: order.number, line: String(line.id), ...(line.quantity === 1 ? { quantity: '1' } : {}) }}
+          hidden={{ number: order.number, line: String(line.id), seen: itemSeen(line), ...(line.quantity === 1 ? { quantity: '1' } : {}) }}
           action={changeItemSizeAction}
           fields={[
             { name: 'variant', label: 'New size', kind: 'select', options: available.map((s) => ({ value: String(s.variantId), label: `${s.sizeLabel}, ${s.stock} in stock` })) },
@@ -494,23 +539,26 @@ export function ItemSteps({ detail, line, sizes, role }: { detail: OrderDetail; 
           ]}
         >
           <p>
-            {lineTitle(line)}. The price stays the same, and a message is queued for the customer.
-            {order.status === 'packed' ? ' The order goes back to To pack.' : ''}
+            {lineTitle(line)}. The price stays the same.{order.status === 'packed' ? ' The order goes back to To pack.' : ''} {customerTold(reach)}
           </p>
         </ConfirmDialog>
       ) : null}
       {can(role, 'orders.cancel') && !only ? (
-        <CancelItemDialog number={order.number} line={{ id: line.id, title: lineTitle(line), quantity: line.quantity }}>
+        <CancelItemDialog number={order.number} line={{ id: line.id, title: lineTitle(line), quantity: line.quantity, seen: itemSeen(line) }}>
           <p>
             {order.discount ? 'The items that stay keep their share of the discount already given, even if the order no longer meets its conditions. ' : ''}
             {order.deliveryFee || order.codFee ? 'The fees stay as charged. ' : ''}
-            {money.refundable > 0
-              ? `What was paid for the item${order.discount ? ', after its share of the discount,' : ''} becomes a refund to pay.`
-              : order.paymentMethod === 'cod'
-                ? 'The amount to collect on delivery is reduced.'
-                : ''}
+            {money.refundable > 0 ? (
+              `What was paid for the item${order.discount ? ', after its share of the discount,' : ''} becomes a refund to pay.`
+            ) : order.paymentMethod === 'cod' ? (
+              'The amount to collect on delivery is reduced.'
+            ) : (
+              <Typeset text={nothingToRefund(money)} />
+            )}
           </p>
-          <p>A message is queued for the customer. This cannot be undone.{order.status === 'packed' ? ' The order goes back to To pack.' : ''}</p>
+          <p>
+            This cannot be undone.{order.status === 'packed' ? ' The order goes back to To pack.' : ''} {customerTold(reach)}
+          </p>
         </CancelItemDialog>
       ) : null}
     </span>

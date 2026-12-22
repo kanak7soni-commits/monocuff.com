@@ -23,6 +23,7 @@ export const ATTEMPT_REASONS = [
 export type AttemptReason = (typeof ATTEMPT_REASONS)[number]['value']
 
 const ATTEMPTED = 'Delivery attempted'
+const OUT_FOR_DELIVERY = 'Out for delivery'
 
 /** "Delivery attempted: no one was available to receive the parcel". */
 export function attemptLabel(reason: AttemptReason): string {
@@ -52,7 +53,7 @@ export function dispatchScan(events: readonly TrackingEvent[]): TrackingEvent | 
 }
 
 /** The tracking updates staff add by hand: the latest one can be removed. The steps of the order itself have their own ways back. */
-const REMOVABLE = ['In transit', 'Out for delivery', ATTEMPTED, COMING_BACK_LABEL, BACK_LABEL]
+const REMOVABLE = ['In transit', OUT_FOR_DELIVERY, ATTEMPTED, COMING_BACK_LABEL, BACK_LABEL]
 
 /** The latest update of a parcel, when staff may remove it: null when it is a step of the order (dispatched, delivered, lost), or there is none. */
 export function removableScan(events: readonly TrackingEvent[]): TrackingEvent | null {
@@ -60,10 +61,50 @@ export function removableScan(events: readonly TrackingEvent[]): TrackingEvent |
   return last && REMOVABLE.some((label) => last.label.startsWith(label)) ? last : null
 }
 
-/** Where the parcel is once its latest update is removed: read from the updates left. */
+/**
+ * Where the parcel is once its latest update, or Delivered, is taken back: read from the updates left.
+ * One that has turned back is still coming back, whatever hubs it has passed since, until the courier
+ * takes it out for delivery or tries again.
+ */
 export function stateAfter(events: readonly TrackingEvent[]): { status: 'shipped' | 'out_for_delivery'; parcel: ParcelState } {
-  const label = events.at(-1)?.label
-  return { status: label === 'Out for delivery' ? 'out_for_delivery' : 'shipped', parcel: label === COMING_BACK_LABEL ? 'coming_back' : 'with_courier' }
+  const scans = currentScans(events)
+  const turnedBack = scans.findLastIndex((e) => e.label === COMING_BACK_LABEL)
+  const triedAgain = scans.findLastIndex((e) => e.label === OUT_FOR_DELIVERY || e.label.startsWith(ATTEMPTED))
+  return { status: scans.at(-1)?.label === OUT_FOR_DELIVERY ? 'out_for_delivery' : 'shipped', parcel: turnedBack > triedAgain ? 'coming_back' : 'with_courier' }
+}
+
+/** The delivery date an update replaced, to put back when the update is removed; null when it moved none, or the order has been given another date since. */
+export function dateToPutBack(event: TrackingEvent, estimatedDelivery: string): string | null {
+  return event.moved?.to === estimatedDelivery ? event.moved.from : null
+}
+
+/** How long after an order is marked as delivered the step can be undone. */
+const UNDO_DELIVERED_HOURS = 24
+
+/** What decides whether Delivered can still be undone. */
+export interface DeliveredOrder {
+  number: string
+  /** When staff marked it as delivered (the last time they did); null when that is not on record. */
+  markedAt: Date | null
+  /** When each refund was recorded. */
+  refundedAt: readonly Date[]
+  /** A return of it that has not been cancelled: "RT-0121". */
+  returnNumber: string | null
+  /** Its cash on delivery has been paid to the shop by the courier. */
+  courierPaid: boolean
+}
+
+/**
+ * Why Delivered cannot be undone, as its order's page says in place of the button and the server when
+ * it refuses; null while it can be. A refund recorded before the delivery (an item cancelled) says
+ * nothing about the delivery, so it does not count.
+ */
+export function deliveryStays({ number, markedAt, refundedAt, returnNumber, courierPaid }: DeliveredOrder, now: Date): string | null {
+  if (!markedAt || now.getTime() - markedAt.getTime() > UNDO_DELIVERED_HOURS * 3_600_000) return `Order ${number} was marked as delivered more than a day ago, so its delivery can no longer be undone.`
+  if (refundedAt.some((at) => at > markedAt)) return `A refund has been recorded on order ${number} since it was marked as delivered, so its delivery cannot be undone.`
+  if (returnNumber) return `Return ${returnNumber} has been requested for order ${number}, so its delivery cannot be undone.`
+  if (courierPaid) return `The courier’s payment for order ${number} has been recorded, so its delivery cannot be undone until that payment is removed.`
+  return null
 }
 
 /** Whether a parcel's courier and AWB are the ones its order is with now: not while the order waits to be sent again. */

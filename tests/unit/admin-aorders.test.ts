@@ -18,6 +18,7 @@ import {
   istDayStart,
   likePattern,
   nextOrderStep,
+  nothingToRefund,
   newSizeGone,
   newSizesToSend,
   nextReturnStep,
@@ -171,6 +172,13 @@ describe('refunds', () => {
     expect(over.paymentStatus).toBe('refunded')
   })
 
+  it('says why cancelling leaves nothing to refund, from what was paid', () => {
+    const full = { paymentId: 'p1', amount: 68_500_00 }
+    expect(nothingToRefund(refundSummary([{ ...card, taken: false }], []))).toBe('No payment was taken, so no refund is due.')
+    expect(nothingToRefund(refundSummary([card], [{ ...full, status: 'processed' }]))).toBe('The payment has already been refunded in full, so no further refund is due.')
+    expect(nothingToRefund(refundSummary([card], [{ ...full, status: 'pending' }]))).toBe('A refund of ₹68,500 is already due, so no further refund is added.')
+  })
+
   it('counts a payment taken after the order closed as owed back, apart from the order’s own', () => {
     const late = { id: 'p2', amount: 8_900_00, method: 'upi' as const, taken: true, refundDue: true }
     const failed = { id: 'p3', amount: 8_900_00, method: 'card' as const, taken: false, refundDue: false }
@@ -302,6 +310,7 @@ describe('the office’s words', () => {
     expect(auditDetail('return.received', { lines: [{ name: 'The Denim Shirt', restocked: false, note: 'Pulled thread' }] })).toBe('The Denim Shirt: not returned to stock. Pulled thread.')
     expect(auditDetail('return.picked_up', { handedOver: ['M'] })).toBe('Size M delivered at pickup.')
     expect(auditDetail('order.packed', {})).toBeNull()
+    expect(auditDetail('order.tracking_removed', { label: 'In transit', location: 'Pune hub', arrives: '2026-10-31', reason: 'wrong order' })).toBe('In transit, Pune hub. Delivery date Saturday 31 October again. Wrong order.')
     expect(inSentence('Today, 10:12 am')).toBe('today, 10:12 am')
     expect(inSentence('21 October, 6 pm')).toBe('21 October, 6 pm')
   })

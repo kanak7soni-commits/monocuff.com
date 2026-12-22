@@ -11,8 +11,10 @@ import { signInHref } from '@/lib/sign-in'
 import type { PaidWith } from '@/server/account'
 import { formatMobile } from '@/server/auth'
 import { getSignedInUser } from '@/server/session'
+import { deliveryCodeWords } from '@/ui/ParcelWords'
 import { Price } from '@/ui/Price'
 import { Typeset } from '@/ui/Typeset'
+import type { AccountOrder } from './orders-data'
 import styles from './account.module.css'
 
 /**
@@ -50,6 +52,11 @@ export async function requireAccount(next: string): Promise<AccountUser> {
 /** "The Oxford Shirt" → "Oxford Shirt", for "Return the Oxford Shirt" and "Oxford Shirt returned". */
 export function shortName(name: string): string {
   return name.replace(/^The /, '')
+}
+
+/** The delivery code of an order on its way: the code, and where it is also sent, which is nowhere while no message can reach the customer. A courier's own goes to the mobile number (`mobile`) whatever the shop sends. */
+export function orderCodeWords({ codeKind, deliveryCode, reach }: AccountOrder, mobile: string | null): ReactNode {
+  return deliveryCodeWords({ kind: codeKind, code: deliveryCode, mobile: deliveryCode && !reach.mobile ? null : mobile, byEmail: reach.email && !reach.mobile })
 }
 
 /** Customer care about an order: a WhatsApp chat that opens with the order number already written, or a call while WhatsApp is not offered. */

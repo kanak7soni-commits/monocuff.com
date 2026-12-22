@@ -10,11 +10,13 @@ import { REFUND_REASONS, auditDetail, canCancelOrder, inSentence, nextOrderStep,
 import { OWN_DELIVERY } from '@/lib/courier'
 import { isInterState, orderSeller } from '@/lib/invoice'
 import { formatINR } from '@/lib/money'
-import { collectedPhrase, handedOverAtStall } from '@/lib/office-orders'
+import { collectedPhrase, handedOverAtStall, isReplacement } from '@/lib/office-orders'
+import { billingShown, detailsSeen } from '@/lib/order-changes'
 import { arrivalLabel, orderDiscountLabel, paymentChoice, paymentMethodDetail } from '@/lib/order-summary'
-import { deliveryHeadline, packedOn, timelineFor } from '@/lib/order-status'
+import { deliveryHeadline, isInTransit, packedOn, timelineFor } from '@/lib/order-status'
 import { refundRouteForStaff } from '@/lib/refunds'
 import { stateByCode } from '@/lib/states'
+import { isReached } from '@/lib/updates'
 import type { CustomerNote } from '@/server/admin/customers'
 import type { MessageRow } from '@/server/admin/messages'
 import { officeItems, otherSizes, type OfficeItem } from '@/server/admin/order-items'
@@ -24,8 +26,6 @@ import { paymentRefundDue, refundsBack } from '@/server/admin/refunds'
 import { formatMobile } from '@/server/auth'
 import type { AddressSnapshot, PaymentEvent } from '@/server/db/schema'
 import { reaches } from '@/server/senders'
-import { byMobile } from '@/server/senders/updates'
-import { getSettings } from '@/server/site'
 import { AdminSection } from '@/ui/admin/AdminSection'
 import { ConfirmDialog } from '@/ui/admin/ConfirmDialog'
 import { DataTable } from '@/ui/admin/DataTable'
@@ -41,7 +41,7 @@ import { Chip, ReturnChip, StatusChip } from '@/ui/admin/StatusChip'
 import { Timeline, TrackingTimeline } from '@/ui/admin/Timeline'
 import { Notice } from '@/ui/Notice'
 import { Typeset } from '@/ui/Typeset'
-import { Amount, DeliverySteps, ItemSteps, ownPayment } from './steps'
+import { Amount, DeliverySteps, ItemSteps, ownPayment, reachOf, refundTold } from './steps'
 import styles from './order.module.css'
 
 type Line = OrderDetail['lines'][number]
@@ -62,6 +62,7 @@ export async function ItemsSection({ detail, role }: { detail: OrderDetail; role
   // The other sizes an item could change to, while the order has never been dispatched.
   const changeable = canCancelOrder(order.status) && !detail.shipment && can(role, 'orders.edit')
   const current = changeable ? await officeItems(lines.flatMap((l) => (l.variantId ? [l.variantId] : []))) : new Map<number, OfficeItem>()
+  const reach = await reachOf(order)
   const sizes = new Map(await Promise.all(lines.map(async (l) => [l.id, l.variantId && current.has(l.variantId) ? await otherSizes(current.get(l.variantId)!) : []] as const)))
   // CGST + SGST or IGST as the order was taxed (the seller kept with it; a GSTIN changed since applies to new orders only).
   const interState = isInterState(order, orderSeller(order))
@@ -90,7 +91,7 @@ export async function ItemsSection({ detail, role }: { detail: OrderDetail; role
                       SKU <span className="num">{skus[l.variantId]}</span>
                     </span>
                   ) : null}
-                  <ItemSteps detail={detail} line={l} sizes={sizes.get(l.id) ?? []} role={role} />
+                  <ItemSteps detail={detail} line={l} sizes={sizes.get(l.id) ?? []} role={role} reach={reach} />
                 </span>
               </span>
             ),
@@ -187,8 +188,9 @@ export async function ItemsSection({ detail, role }: { detail: OrderDetail; role
 
 /* ───────────────────────── Delivery ───────────────────────── */
 
-export function DeliverySection({ detail, role, now }: { detail: OrderDetail; role: StaffRole; now: Date }) {
+export async function DeliverySection({ detail, role, now }: { detail: OrderDetail; role: StaffRole; now: Date }) {
   const { order, shipment } = detail
+  const codeSent = isReached(await reachOf(order))
   const delivered = shipment?.events.find((e) => e.label === 'Delivered')
   const parcel = shipment?.state ?? null
   const atStall = handedOverAtStall({ ...order, shipment })
@@ -218,7 +220,13 @@ export function DeliverySection({ detail, role, now }: { detail: OrderDetail; ro
               {
                 label: 'Delivery code',
                 value: shipment?.deliveryCode ? <span className="num">{shipment.deliveryCode}</span> : null,
-                hint: shipment?.deliveryCode ? 'In the customer’s dispatch message, for the courier to verify on delivery.' : undefined,
+                hint: !shipment?.deliveryCode
+                  ? undefined
+                  : codeSent
+                    ? 'In the customer’s dispatch message, for the courier to verify on delivery.'
+                    : isInTransit(order.status)
+                      ? 'Please give it to the customer by phone. The courier asks for it on delivery.'
+                      : 'For the courier to verify on delivery.',
               },
               ...(shipment?.earlier.length
                 ? [
@@ -323,10 +331,11 @@ function codHint({ order, payments, shipment, courierPayment }: OrderDetail): st
   return `Collected ${collectedPhrase(paid.collectedAs)}.${waiting}`
 }
 
-export function PaymentSection({ detail, role, now }: { detail: OrderDetail; role: StaffRole; now: Date }) {
+export async function PaymentSection({ detail, role, now }: { detail: OrderDetail; role: StaffRole; now: Date }) {
   const { order, payments, refunds, creditNotes, money } = detail
   const manager = can(role, 'refunds.issue')
   const pending = refunds.filter((r) => r.status === 'pending')
+  const told = await refundTold(order)
   // One primary button per view: paying a refund leads only when the order has no next step.
   const payVariant = nextOrderStep(order.status) ? 'secondary' : 'primary'
   return (
@@ -355,6 +364,7 @@ export function PaymentSection({ detail, role, now }: { detail: OrderDetail; rol
                     variant={index === 0 ? payVariant : 'secondary'}
                     {...refundsBack(detail.payments.find((p) => p.id === refund.paymentId) ?? ownPayment(detail))}
                     cashOnDelivery={order.paymentMethod === 'cod' && !refund.paymentId}
+                    intro={told}
                   />
                   <ConfirmDialog
                     trigger={{ label: 'Withdraw refund', variant: 'text', hiddenText: ` of ${formatINR(refund.amount)}` }}
@@ -510,22 +520,28 @@ export function ReturnsSection({ detail, now }: { detail: OrderDetail; now: Date
 
 export async function CustomerSection({ detail, role }: { detail: OrderDetail; role: StaffRole }) {
   const { order, account } = detail
-  // Where its messages go (src/server/senders).
-  const toMobile = byMobile(await getSettings(), order.whatsappUpdates)
-  const updates = [order.email && reaches('email') ? 'Email' : null, toMobile?.replace(/^(on|by) /, '') ?? null].filter((way) => way !== null)
+  const reach = await reachOf(order)
+  const updates = [reach.email ? 'Email' : null, reach.mobile?.replace(/^(on|by) /, '') ?? null].filter((way) => way !== null)
+  const editable = canCancelOrder(order.status) && can(role, 'orders.edit')
   const billing = order.billingAddress
+  const billed = billingShown(order)
   const supply = stateByCode(order.placeOfSupply)
   return (
     <AdminSection
       title="Customer"
       actions={
-        canCancelOrder(order.status) && can(role, 'orders.edit') ? (
+        editable ? (
           <EditDetailsDialog
             number={order.number}
+            seen={detailsSeen(order)}
             address={{ ...order.shippingAddress, landmark: order.shippingAddress.landmark ?? '' }}
             mobile={formatMobile(order.mobile)}
             email={order.email}
-            billingName={billing && billing.fullName !== order.shippingAddress.fullName ? billing.fullName : ''}
+            emails={reaches('email')}
+            byMobile={reach.mobile}
+            billingName={billed.name}
+            billingAddress={billed.address}
+            invoiceSent={detail.shipment !== null && !isReplacement(order)}
             gstin={order.gstin ?? ''}
             arrives={order.estimatedDelivery}
           />
@@ -538,7 +554,7 @@ export async function CustomerSection({ detail, role }: { detail: OrderDetail; r
           { label: 'Name', value: order.shippingAddress.fullName },
           { label: 'Email', value: order.email ? <a href={`mailto:${order.email}`}>{order.email}</a> : null },
           { label: 'Mobile', value: <a href={`tel:${order.mobile}`} className="num">{formatMobile(order.mobile)}</a> },
-          { label: 'Order updates', value: updates.length ? updates.join(' and ') : 'Not sent', hint: updates.length ? undefined : 'Add an email address to send order updates.' },
+          { label: 'Order updates', value: updates.length ? updates.join(' and ') : 'Not sent', hint: updates.length || !editable ? undefined : 'Add an email address to send order updates.' },
           {
             label: 'Account',
             value: account ? (
