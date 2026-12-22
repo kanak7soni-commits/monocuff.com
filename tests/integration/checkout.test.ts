@@ -6,6 +6,7 @@ import { jar } from './setup'
 import { db } from '@/server/db/client'
 import { orders, outbox, payments, products, users, variants } from '@/server/db/schema'
 import { placeOrderAction, retryPaymentAction } from '@/app/actions/checkout'
+import { paymentStatusAction } from '@/app/actions/payments'
 import { addToBag, getCart } from '@/server/cart'
 import { getCheckoutDefaults, getDeliveryTotals } from '@/server/checkout-defaults'
 import { setOrderWhatsappUpdates } from '@/server/order-updates'
@@ -397,6 +398,10 @@ describe('checking out the same bag again', () => {
     const [late] = await db.select().from(payments).where(eq(payments.id, first.paymentId!))
     expect(late!.status).toBe('cancelled')
     expect(late!.events.map((e) => e.type)).toEqual(expect.arrayContaining(['captured', REFUND_DUE]))
+    // Its page says the payment will be refunded, and no longer that nothing was charged.
+    expect(await getPaymentPage(first.paymentId!)).toMatchObject({ status: 'cancelled', refundDue: true, order: { payable: false } })
+    expect(await paymentStatusAction(first.paymentId!)).toMatchObject({ status: 'cancelled', refundDue: true })
+    expect(await getPaymentPage(second.paymentId!)).toMatchObject({ refundDue: false })
   })
 
   it('keeps the earlier order open when the new one is refused', async () => {

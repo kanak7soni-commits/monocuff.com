@@ -154,7 +154,7 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
       { type: 'h2', text: 'Order tracking', id: 'tracking' },
       {
         type: 'p',
-        text: `Orders are delivered by ${f.carrier}. When your order is dispatched, we will send the tracking number (AWB) to your email address and mobile number. To track your order, sign in and open [Orders & returns](/account), or enter your order number and mobile number on the [Track an order](/track) page.`,
+        text: `Orders are delivered by ${f.couriers}. When your order is dispatched, we will send the tracking number (AWB) to your email address and mobile number. To track your order, sign in and open [Orders & returns](/account), or enter your order number and mobile number on the [Track an order](/track) page.`,
       },
 
       { type: 'h2', text: 'On the day of delivery', id: 'handover' },
@@ -179,7 +179,7 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
       { type: 'h2', text: 'Where we deliver', id: 'where' },
       {
         type: 'p',
-        text: `We currently deliver within India only. If ${f.carrier} cannot deliver to your address, we will notify you and refund your order in full.`,
+        text: `We currently deliver within India only. If the courier cannot deliver to your address, we will notify you and refund your order in full.`,
       },
       {
         type: 'p',

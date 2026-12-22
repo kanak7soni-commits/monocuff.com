@@ -3,22 +3,24 @@ import 'server-only'
 import { and, asc, desc, eq, inArray, ne, not, or, sql } from 'drizzle-orm'
 import { revalidateTag } from 'next/cache'
 import { z } from 'zod'
-import { sameLineSet, totalChangedRefusal } from '@/lib/checkout-changes'
+import { laterArrivalLine, laterArrivalRefusal, noReturnsRefusal, sameLineSet, totalChangedRefusal } from '@/lib/checkout-changes'
 import { MAX_INSTRUCTIONS } from '@/lib/order-limits'
-import { deliveryOptions, expressOffered, isRemote, pinListed } from '@/lib/delivery'
+import { deliveryOptions, dispatchDate, expressOffered, isRemote, pinListed } from '@/lib/delivery'
 import { formatWeekdayDate } from '@/lib/dates'
 import { orderNumberFor } from '@/lib/ids'
-import { sellerSnapshot } from '@/lib/invoice'
+import { orderSeller, sellerSnapshot } from '@/lib/invoice'
 import { formatINR } from '@/lib/money'
 import { orderTotals, paidInCash } from '@/lib/order-summary'
 import { codAtPin, PAY_METHOD_LABELS, type PayMethod } from '@/lib/pay-methods'
 import { priceLine, totals, type Totals } from '@/lib/pricing'
-import { noReturnsIn } from '@/lib/refunds'
+import { noReturnsIn, REFUND_DUE } from '@/lib/refunds'
 import { shopRules, type ShopRules } from '@/lib/shop-rules'
 import { stateByCode } from '@/lib/states'
 import { unavailableRefusal } from '@/lib/no-longer-available'
 import { sellableSides } from '@/lib/sides'
+import { ONE_SIZE } from '@/lib/sizes'
 import { offersWhatsapp } from '@/lib/site/settings'
+import { istDay } from '@/lib/working-days'
 import { inSentence } from '@/ui/ShopTheLook/words'
 import { formatMobile, normaliseMobile } from './auth'
 import { dropCode, emptyCart, getCart, type CartView } from './cart'
@@ -52,6 +54,8 @@ import { recordStockMovements } from './stock-movements'
 import { expireStaleOrders, releaseUnpaidOrdersOf, retryingTransaction } from './unpaid-orders'
 import { testGateway } from './payments/test-gateway'
 import { NETBANKING_BANKS, isUpiId, type NextStep, type PaymentChoice, type PaymentProvider } from './payments/types'
+
+export { REFUND_DUE }
 
 /**
  * Why an order cannot be paid for this way now, or null when it can (Settings, Policies): a way that
@@ -155,16 +159,21 @@ export const checkoutSchema = z.object({
   deliveryMethod: z.enum(['standard', 'express']),
   payment: paymentSchema,
   /**
-   * What the page showed: each line (variant and quantity) and the total in paise. When a piece
-   * shown has become unavailable since (spec/SIDES.md §13.3), the bag's lines have changed, or the
-   * total worked out now differs (a fee, limit or price changed in the office meanwhile), nothing is
-   * reserved or charged and the new total is returned instead, so the shopper is charged only what
-   * they saw.
+   * What the page showed: each line (variant and quantity, and whether it is sold as not
+   * returnable), the total in paise and the delivery date. When a piece shown has become unavailable
+   * since (spec/SIDES.md §13.3), the bag's lines have changed, or the total worked out now differs or
+   * the date is later (a fee, limit, price or holiday changed in the office meanwhile), nothing is
+   * reserved or charged and the page says what changed instead, so the shopper gets only what they
+   * agreed to.
    */
   expected: z
     .object({
-      lines: z.array(z.object({ variantId: z.number().int().positive(), quantity: z.number().int().positive() })).max(50),
+      lines: z
+        .array(z.object({ variantId: z.number().int().positive(), quantity: z.number().int().positive(), noReturns: z.boolean().optional() }))
+        // As many as the most items an order may be allowed (Settings, Policies).
+        .max(500),
       total: z.number().int().nonnegative(),
+      arrives: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
     })
     .optional(),
 })
@@ -188,6 +197,8 @@ export type PlaceOrderResult =
        * charged.
        */
       changed?: { total: number; lines?: true; reason?: string }
+      /** The delivery date is later than the page showed: the page asks for the dates again. Nothing was reserved or charged. */
+      laterArrival?: true
       /** The shop is not taking orders (Settings, Shop status): `message` is the shop's own. */
       notTaking?: true
       /** The bag is past a limit of an order (Settings, Policies): `message` says what to change. */
@@ -322,6 +333,9 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
     // The bag changed in another tab (a size swapped at the same price, a quantity), or a piece is
     // back on sale: the page is drawn again with the bag as it is.
     if (!sameLineSet(input.expected.lines, cart.lines)) return { ok: false, message: BAG_CHANGED, changed: { total: t.total, lines: true } }
+    // An item made not returnable in the office while checkout was open: the page is drawn again with its note.
+    const unsaid = cart.lines.filter((l) => l.noReturns && !input.expected!.lines.some((e) => e.variantId === l.variantId && e.noReturns))
+    if (unsaid.length) return { ok: false, message: noReturnsRefusal([...new Set(unsaid.map((l) => l.name))]), changed: { total: t.total, lines: true } }
   }
   // A code the bag applied that is not for this customer leaves the bag, with the reason and the
   // new total: nobody pays more than they were shown.
@@ -329,9 +343,17 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
     await dropCode(cart.id)
     return codeRefusedResult(code.message ?? '', t.total)
   }
-  // What the shopper agreed to is what is charged: a fee or price changed in the office while
-  // checkout was open is shown before anything is reserved or charged.
-  if (input.expected && input.expected.total !== t.total) return { ok: false, message: totalChangedRefusal(t.total).text, changed: { total: t.total } }
+  // What the shopper agreed to is what is charged and promised: a fee or price changed in the office
+  // while checkout was open, or a later delivery date (a holiday added there, or midnight or the
+  // cut-off passed on this page), is shown before anything is reserved or charged.
+  if (input.expected) {
+    const later = input.expected.arrives !== undefined && istDay(chosen.arrives) > input.expected.arrives ? formatWeekdayDate(chosen.arrives) : null
+    if (input.expected.total !== t.total) {
+      const reason = later ? laterArrivalLine(later) : undefined
+      return { ok: false, message: [reason, totalChangedRefusal(t.total).text].filter(Boolean).join(' '), changed: { total: t.total, ...(reason ? { reason } : {}) }, ...(later ? { laterArrival: true as const } : {}) }
+    }
+    if (later) return { ok: false, message: laterArrivalRefusal(later), laterArrival: true }
+  }
 
   const choice = input.payment
   const refusal = methodRefusal(choice.method, t, pinInfo.pin, rules)
@@ -400,12 +422,12 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
       if (!ok) {
         const [left] = await tx.select({ stock: variants.stock }).from(variants).where(eq(variants.id, line.variantId))
         const stock = left?.stock ?? 0
-        // "Size M (40)" and "One size" read in lower case inside the sentence.
-        const size = line.sizeLabel.replace(/^Size /, 'size ').replace(/^One size$/, 'one size')
+        // "Size M (40)" reads in lower case inside the sentence; an item in one size needs none.
+        const size = line.size === ONE_SIZE ? '' : ` in ${line.sizeLabel.replace(/^Size /, 'size ')}`
         throw new StockShortage(
           stock === 0
-            ? `${line.name} in ${size} is now sold out. Please remove it from your bag.`
-            : `Only ${stock} left of ${inSentence(line.name)} in ${size}. Please reduce the quantity in your bag.`,
+            ? `${line.name}${size} is now sold out. Please remove it from your bag.`
+            : `Only ${stock} left of ${inSentence(line.name)}${size}. Please reduce the quantity in your bag.`,
         )
       }
     }
@@ -446,7 +468,8 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
         gstin: input.gstin || null,
         deliveryInstructions: (settings.policies.deliveryNotesOn && input.deliveryInstructions) || null,
         whatsappUpdates,
-        estimatedDelivery: chosen.arrives.toISOString().slice(0, 10),
+        estimatedDelivery: istDay(chosen.arrives),
+        dispatchBy: istDay(dispatchDate(now, rules, chosen.method)),
         paymentDueBy: isCod ? null : new Date(now.getTime() + rules.holdMinutes * 60_000),
         placedAt: isCod ? now : null,
       })
@@ -608,9 +631,6 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
 
 /* ───────────────────────── Payment outcomes ───────────────────────── */
 
-/** Payment event marking money taken for an order that no longer exists; it must be refunded. */
-export const REFUND_DUE = 'refund_due'
-
 export type PaymentOutcome = { kind: 'captured'; detail?: string; cardLast4?: string } | { kind: 'failed'; reason: string } | { kind: 'cancelled' }
 
 /** Applies a provider's verdict. Idempotent: a payment already final is left alone. */
@@ -725,7 +745,8 @@ export async function retryPayment(orderNumber: string, raw: unknown, expectedTo
   const unpaid = orderTotals(order, rules)
   const refusal = methodRefusal(choice.method, unpaid, order.shippingAddress.pin, rules)
   if (refusal) return { ok: false, message: refusal, fieldErrors: { payment: refusal } }
-  if (choice.method === 'cod') return payInCash(order, paidInCash(unpaid, rules, order.placeOfSupply), expectedTotal)
+  // Its GST is split by the seller's state kept with the order, as its other rows were.
+  if (choice.method === 'cod') return payInCash(order, paidInCash(unpaid, { ...rules, sellerStateCode: orderSeller(order).stateCode }, order.placeOfSupply), expectedTotal)
   if (choice.method === 'upi' && choice.flow === 'collect' && !isUpiId(choice.upiId ?? '')) return { ok: false, message: 'Enter a UPI ID, for example name@okicici.', fieldErrors: { 'payment.upiId': 'Enter a UPI ID, for example name@okicici.' } }
   const paymentChoice: PaymentChoice =
     choice.method === 'upi' ? (choice.flow === 'collect' ? { method: 'upi', flow: 'collect', upiId: choice.upiId!.trim() } : { method: 'upi', flow: 'qr' }) : choice

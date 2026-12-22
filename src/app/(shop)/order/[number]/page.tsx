@@ -3,12 +3,11 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
 import { connection } from 'next/server'
-import { Suspense } from 'react'
-import { usualCourier } from '@/lib/courier'
-import { formatWeekdayDate } from '@/lib/dates'
+import { Suspense, type ReactNode } from 'react'
+import { courierInSentence, parcelCodeKind, parcelCourier, usualCourier } from '@/lib/courier'
 import { dispatchDate } from '@/lib/delivery'
 import { pageMetadata } from '@/lib/metadata'
-import { formatINR } from '@/lib/money'
+import { formatINR, type Paise } from '@/lib/money'
 import {
   arrivalLabel,
   deliveryRowLabel,
@@ -19,7 +18,7 @@ import {
   paymentMethodName,
   REPLACED_BY_NEW_ORDER,
 } from '@/lib/order-summary'
-import { NO_RETURNS_ORDER, noReturnsIn } from '@/lib/refunds'
+import { NO_RETURNS_ORDER, noReturnsIn, receivedTooLate } from '@/lib/refunds'
 import { cardImageSizes, lowStockOf, stockLine, type LowStock } from '@/lib/product-display'
 import { signInHref } from '@/lib/sign-in'
 import { isOrderNumber } from '@/lib/ids'
@@ -27,14 +26,18 @@ import { orderReturnDays } from '@/lib/invoice'
 import { shopRules } from '@/lib/shop-rules'
 import { derivedSettings } from '@/lib/site/settings'
 import { homeSide } from '@/lib/sides'
+import { deliveryHeadline, isDispatched } from '@/lib/order-status'
 import { railPlan } from '@/lib/rails'
+import { istDay } from '@/lib/working-days'
 import { getAllProductSlugs, getProduct, getProductSlugs, getStock, listProducts, type ProductCardData } from '@/server/catalog'
 import { formatMobile, getOrderForViewer, type OrderView } from '@/server/orders'
 import { getCompleteTheLook, sideOf } from '@/server/related'
+import { deliveredOn } from '@/server/returns'
 import { getSettings } from '@/server/site'
 import { getShopScope } from '@/server/site/sides'
 import { Button } from '@/ui/Button'
 import { OrderSummary } from '@/ui/OrderSummary'
+import { CourierLine } from '@/ui/ParcelWords'
 import { railParts, railSection } from '@/ui/RailForms'
 import { Price } from '@/ui/Price'
 import { ProductCard } from '@/ui/ProductCard'
@@ -92,7 +95,7 @@ async function OrderContent({ params }: { params: Params }) {
       : order.payments.some((p) => p.failureReason === REPLACED_BY_NEW_ORDER)
         ? 'replaced'
         : 'expired'
-    return <NotCompleted number={order.number} reason={reason} />
+    return <NotCompleted number={order.number} reason={reason} received={receivedTooLate(order.payments)} />
   }
   if (!PLACED.includes(order.status)) notFound()
 
@@ -106,12 +109,15 @@ async function Confirmation({ order }: { order: OrderView }) {
   const cs = contact.clientServices
   const { phoneHref, whatsappHref } = derivedSettings(settings)
   const rules = shopRules(settings)
-  const codeKind = settings.delivery.deliveryCode
+  // Once dispatched, the parcel's own courier and delivery code; before then, what the settings say now.
+  const parcel = isDispatched(order.status) ? order.shipment : null
+  const delivered = order.status === 'delivered'
+  const codeKind = parcelCodeKind(parcel, settings.delivery.deliveryCode)
   const firstName = order.shippingAddress.fullName.trim().split(/\s+/)[0] ?? ''
   const mobile = formatMobile(order.mobile)
   const arrives = arrivalLabel(order.estimatedDelivery)
   const placedAt = order.placedAt ?? order.createdAt
-  const dispatch = formatWeekdayDate(dispatchDate(placedAt, rules, order.deliveryMethod))
+  const dispatchBy = dispatchDay(order, dispatchDate(placedAt, rules, order.deliveryMethod))
   const isCod = order.paymentMethod === 'cod'
   const paid = order.payments.find((p) => p.status === 'captured') ?? null
   const signedIn = Boolean(order.userId)
@@ -147,6 +153,66 @@ async function Confirmation({ order }: { order: OrderView }) {
   if (paid?.providerRef) paymentLines.push(`Payment reference ${paid.providerRef}`)
   if (order.gstin) paymentLines.push(`Business invoice for GSTIN ${order.gstin}`)
 
+  const cash = formatINR(order.total)
+  const phoneNumber = <span className="num">{mobile}</span>
+  const steps: { title: string; body: ReactNode }[] = parcel
+    ? [
+        {
+          title: delivered ? 'Your order has been delivered' : 'Your order is on its way',
+          body: <CourierLine parcel={parcelCourier(parcel, settings.delivery)} status={order.status} />,
+        },
+      ]
+    : [
+        {
+          title: 'We prepare your order',
+          body: `${names} will be dispatched ${dispatchBy ? `on ${arrivalLabel(dispatchBy)}` : 'as soon as your order is ready'}.`,
+        },
+        {
+          title: 'Track your order',
+          body: `We will send your tracking number ${onWhatsapp ? 'on WhatsApp and by email' : 'by SMS and email'} as soon as ${usualCourier(settings.delivery)} collects your parcel.`,
+        },
+      ]
+  if (!delivered) {
+    steps.push(
+      codeKind === 'none'
+        ? {
+            title: 'Receive your parcel',
+            body: isCod ? `Please keep ${cash} ready in cash for the courier.` : <>The courier may call {phoneNumber} on the day of delivery.</>,
+          }
+        : {
+            title: 'Share the delivery code with the courier',
+            body:
+              codeKind === 'courier' ? (
+                <>
+                  The courier may send a delivery code to {phoneNumber}. Please share it only when your parcel arrives
+                  {isCod ? `, and pay ${cash} in cash` : ''}.
+                </>
+              ) : parcel ? (
+                <>
+                  We have sent a delivery code to {phoneNumber}. Please share it with the courier only when your parcel arrives
+                  {isCod ? `, and pay ${cash} in cash` : ''}.
+                </>
+              ) : (
+                <>
+                  We will send a delivery code to {phoneNumber} when your order is dispatched. Please share it with the courier
+                  {isCod ? ` and pay ${cash} in cash` : ''} to receive your parcel.
+                </>
+              ),
+          },
+    )
+  }
+  const days = orderReturnDays(order)
+  steps.push({
+    title: noReturns === 'all' ? 'If an item is faulty' : `Free returns and exchanges within ${days} days`,
+    body: `${
+      noReturns === 'all'
+        ? `${NO_RETURNS_ORDER} ${signedIn ? 'Request a return from your account' : 'Please contact customer care'} within ${days} days of delivery.`
+        : signedIn
+          ? 'If an item does not fit, request an exchange or a refund from your account and choose a date for doorstep pickup.'
+          : 'If an item does not fit, contact customer care to arrange an exchange or a refund, with doorstep pickup.'
+    }${noReturns === 'some' ? ' Items marked as not returnable can be returned only if they are faulty or not what you ordered.' : ''}`,
+  })
+
   return (
     <div className={styles.page}>
       <div className={styles.intro}>
@@ -171,9 +237,10 @@ async function Confirmation({ order }: { order: OrderView }) {
             <h2 id="f-delivery" className={styles.factLabel}>
               Delivery
             </h2>
-            <p className={styles.factValue}>Arrives {arrives}</p>
+            <p className={styles.factValue}>{deliveryHeadline({ status: order.status, estimatedDelivery: order.estimatedDelivery, deliveredAt: deliveredOn(order) })}</p>
             <p className={styles.factLine}>
-              {order.deliveryMethod === 'express' ? 'Express delivery' : 'Standard delivery'} with {usualCourier(settings.delivery)}
+              {order.deliveryMethod === 'express' ? 'Express delivery' : 'Standard delivery'} with{' '}
+              {courierInSentence(parcel?.carrier ?? usualCourier(settings.delivery))}
             </p>
           </section>
           <section aria-labelledby="f-address" className={styles.fact}>
@@ -202,7 +269,7 @@ async function Confirmation({ order }: { order: OrderView }) {
             <p className={styles.factValue}>
               {isCod ? (
                 <>
-                  Pay <Price amount={order.total} className={styles.inherit} /> on delivery
+                  {delivered ? 'Paid' : 'Pay'} <Price amount={order.total} className={styles.inherit} /> on delivery
                 </>
               ) : (
                 <>
@@ -219,7 +286,7 @@ async function Confirmation({ order }: { order: OrderView }) {
                       , including the <Price amount={order.codFee} size="sm" className={styles.inherit} /> fee
                     </>
                   ) : null}
-                  . Please keep the amount ready for the courier.
+                  .{delivered ? '' : ' Please keep the amount ready for the courier.'}
                 </>
               ) : null}
               {paymentLines.map((line) => (
@@ -239,74 +306,17 @@ async function Confirmation({ order }: { order: OrderView }) {
               What happens next
             </h2>
             <ol className={styles.steps}>
-              <li className={styles.step}>
-                <span className={`${styles.stepNumber} num`} aria-hidden="true">
-                  1
-                </span>
-                <span className={styles.stepText}>
-                  <span className={styles.stepTitle}>We prepare your order</span>
-                  <span className={styles.stepBody}>
-                    {names} will be dispatched on {dispatch}.
+              {steps.map((step, index) => (
+                <li key={step.title} className={styles.step}>
+                  <span className={`${styles.stepNumber} num`} aria-hidden="true">
+                    {index + 1}
                   </span>
-                </span>
-              </li>
-              <li className={styles.step}>
-                <span className={`${styles.stepNumber} num`} aria-hidden="true">
-                  2
-                </span>
-                <span className={styles.stepText}>
-                  <span className={styles.stepTitle}>Track your order</span>
-                  <span className={styles.stepBody}>
-                    We will send your tracking number {onWhatsapp ? 'on WhatsApp and by email' : 'by SMS and email'} as soon as{' '}
-                    {usualCourier(settings.delivery)} collects your parcel.
-                  </span>
-                </span>
-              </li>
-              <li className={styles.step}>
-                <span className={`${styles.stepNumber} num`} aria-hidden="true">
-                  3
-                </span>
-                <span className={styles.stepText}>
-                  <span className={styles.stepTitle}>{codeKind === 'none' ? 'Receive your parcel' : 'Share the delivery code with the courier'}</span>
-                  <span className={styles.stepBody}>
-                    {codeKind === 'none' ? (
-                      isCod ? (
-                        `Please keep ${formatINR(order.total)} ready in cash for the courier.`
-                      ) : (
-                        <>
-                          The courier may call <span className="num">{mobile}</span> on the day of delivery.
-                        </>
-                      )
-                    ) : codeKind === 'courier' ? (
-                      <>
-                        The courier may send a delivery code to <span className="num">{mobile}</span>. Please share it only when your parcel
-                        arrives{isCod ? `, and pay ${formatINR(order.total)} in cash` : ''}.
-                      </>
-                    ) : (
-                      <>
-                        We will send a delivery code to <span className="num">{mobile}</span> when your order is dispatched. Please share it with the
-                        courier{isCod ? ` and pay ${formatINR(order.total)} in cash` : ''} to receive your parcel.
-                      </>
-                    )}
-                  </span>
-                </span>
-              </li>
-              <li className={styles.step}>
-                <span className={`${styles.stepNumber} num`} aria-hidden="true">
-                  4
-                </span>
-                <span className={styles.stepText}>
-                  <span className={styles.stepTitle}>{noReturns === 'all' ? 'If an item is faulty' : `Free returns and exchanges within ${orderReturnDays(order)} days`}</span>
-                  <span className={styles.stepBody}>
-                    {noReturns === 'all'
-                      ? `${NO_RETURNS_ORDER} ${signedIn ? 'Request a return from your account' : 'Please contact customer care'} within ${orderReturnDays(order)} days of delivery.`
-                      : signedIn
-                        ? 'If an item does not fit, request an exchange or a refund from your account and choose a date for doorstep pickup.'
-                        : 'If an item does not fit, contact customer care to arrange an exchange or a refund, with doorstep pickup.'}
-                    {noReturns === 'some' ? ' Items marked as not returnable can be returned only if they are faulty or not what you ordered.' : ''}
-                  </span>
-                </span>
-              </li>
+                  <div className={styles.stepText}>
+                    <span className={styles.stepTitle}>{step.title}</span>
+                    <div className={styles.stepBody}>{step.body}</div>
+                  </div>
+                </li>
+              ))}
             </ol>
           </section>
 
@@ -319,8 +329,8 @@ async function Confirmation({ order }: { order: OrderView }) {
             </div>
             {signedIn ? (
               <p className={styles.small}>
-                Your GST invoice will be available to download from <Link href="/account">Orders &amp; returns</Link> once your order is
-                dispatched.
+                Your GST invoice {parcel ? 'is' : 'will be'} available to download from <Link href="/account">Orders &amp; returns</Link>
+                {parcel ? '' : ' once your order is dispatched'}.
               </p>
             ) : (
               <p className={styles.small}>
@@ -330,7 +340,7 @@ async function Confirmation({ order }: { order: OrderView }) {
           </div>
 
           {whatsappHref === null || order.whatsappUpdates || order.status === 'delivered' || order.status === 'cancelled' ? null : (
-            <WhatsappUpdates orderNumber={order.number} mobile={mobile} codeUsed={codeKind === 'shop'} />
+            <WhatsappUpdates orderNumber={order.number} mobile={mobile} codeUsed={!parcel && codeKind === 'shop'} />
           )}
 
           {signedIn ? null : (
@@ -367,7 +377,7 @@ async function Confirmation({ order }: { order: OrderView }) {
             totals={orderTotals(order, rules)}
             discountLabel={orderDiscountLabel(order)}
             deliveryLabel={deliveryRowLabel(order.deliveryMethod, arrives)}
-            note={isCod ? 'Payable in cash on delivery' : `Paid in full by ${paymentMethodName(order.paymentMethod)}`}
+            note={isCod ? `${delivered ? 'Paid' : 'Payable'} in cash on delivery` : `Paid in full by ${paymentMethodName(order.paymentMethod)}`}
           />
         </aside>
       </div>
@@ -407,6 +417,17 @@ async function Confirmation({ order }: { order: OrderView }) {
 }
 
 /**
+ * The day the order leaves the shop, for "will be dispatched on …": the one it was promised for
+ * (an order placed before that was kept with it: the day worked out now, when it comes before the
+ * delivery date it was given). Null once that day has passed and the order has not been dispatched.
+ */
+function dispatchDay(order: OrderView, worked: Date): string | null {
+  const earlier = istDay(worked)
+  const day = order.dispatchBy ?? (earlier < order.estimatedDelivery ? earlier : null)
+  return day && day >= istDay(new Date()) ? day : null
+}
+
+/**
  * Four pieces to go with the order: first those chosen to wear with what was bought ("Complete the
  * look" on their product pages), then others from the same side, never anything already ordered.
  */
@@ -436,10 +457,10 @@ async function youMayAlsoLike(order: OrderView, low: LowStock): Promise<{ produc
 
 /**
  * An order that will not be delivered: its payment window closed or the shopper checked out the
- * same bag again (nothing was charged and the items went back on sale), or it was cancelled
- * after it was placed.
+ * same bag again (nothing was charged and the items went back on sale; a payment `received` too late
+ * is refunded), or it was cancelled after it was placed.
  */
-async function NotCompleted({ number, reason }: { number: string; reason: 'expired' | 'replaced' | 'cancelled' }) {
+async function NotCompleted({ number, reason, received }: { number: string; reason: 'expired' | 'replaced' | 'cancelled'; received: Paise }) {
   const settings = await getSettings()
   const cs = settings.contact.clientServices
   const { phoneHref } = derivedSettings(settings)
@@ -453,6 +474,13 @@ async function NotCompleted({ number, reason }: { number: string; reason: 'expir
             <>
               Order {number} has been cancelled. Any payment made will be refunded to your original payment method within {refundWindow}.
               If you have any questions, please call customer care on <a href={phoneHref}>{cs.phone}</a>, {cs.hours}.
+            </>
+          ) : received ? (
+            <>
+              We received your payment of <Price amount={received} className={styles.inherit} /> after{' '}
+              {reason === 'replaced' ? 'you had placed a new order' : 'your payment session had expired'}, so order {number} has been cancelled.
+              The full amount will be refunded to your original payment method within {refundWindow}.
+              {reason === 'replaced' ? '' : ' You can place your order again from your bag.'}
             </>
           ) : (
             <>

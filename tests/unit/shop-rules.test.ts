@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { courierTrackingUrl, OWN_DELIVERY, parcelCodeKind, parcelCourier, usualCourier, withCourier } from '@/lib/courier'
+import { couriersOn, courierTrackingUrl, OWN_DELIVERY, parcelCodeKind, parcelCourier, usualCourier, withCourier } from '@/lib/courier'
 import { formatWeekdayDate } from '@/lib/dates'
 import { deliveryOptions, dispatchDate, isRemote } from '@/lib/delivery'
 import { overLimits } from '@/lib/order-limits'
@@ -37,14 +37,15 @@ describe('working days', () => {
     expect(formatWeekdayDate(addWorkingDays(thursday, 1, 'courier', { ...calendar, holidays: [diwali] }))).toBe('Tuesday 3 November')
   })
 
-  it('date dispatch, delivery and refunds together when a holiday is added', () => {
+  it('date dispatch and delivery together when a holiday is added, and refunds by the bank’s days, whatever the shop’s', () => {
     const rules = { ...STARTING_RULES, holidays: [diwali] }
     expect(formatWeekdayDate(dispatchDate(thursday, STARTING_RULES))).toBe('Friday 30 October')
     expect(formatWeekdayDate(dispatchDate(thursday, rules))).toBe('Tuesday 3 November')
     const metro = STARTING_RULES.standardDays.metro
     expect(deliveryOptions('400050', '27', thursday, rules)[0]!.arrives).toEqual(addWorkingDays(dispatchDate(thursday, rules), metro, 'courier', rules))
     const windows = { refundWindow: '5 working days', fastRefundWindow: '1 working day' }
-    expect(formatWeekdayDate(refundExpectedBy(thursday, 'fast', windows, rules))).toBe('Tuesday 3 November')
+    // Diwali weekend closes the shop, not the bank: Thursday and one working day is Friday.
+    expect(formatWeekdayDate(refundExpectedBy(thursday, 'fast', windows))).toBe('Friday 30 October')
   })
 
   it('dispatch the same day before the cut-off when an order takes no days to prepare', () => {
@@ -88,7 +89,7 @@ describe('the limits of an order', () => {
   const limits = { maxPerItem: 3, maxItems: 5, minOrder: 1_000_00 }
   it('say what to change, one thing at a time', () => {
     const oxford = { name: 'The Oxford Shirt', quantity: 4 }
-    expect(overLimits({ lines: [oxford], goods: 5_000_00 }, limits)).toBe('You can order up to 3 of each item. Please reduce the quantity of The Oxford Shirt to continue.')
+    expect(overLimits({ lines: [oxford], goods: 5_000_00 }, limits)).toBe('You can order up to 3 of each item. Please reduce the quantity of the Oxford Shirt to continue.')
     expect(overLimits({ lines: [{ ...oxford, quantity: 3 }, { name: 'B', quantity: 3 }], goods: 5_000_00 }, limits)).toBe('You can order up to 5 items at a time. Please remove 1 item to continue.')
     expect(overLimits({ lines: [{ ...oxford, quantity: 1 }], goods: 699_00 }, limits)).toBe('The minimum order value is ₹1,000. Please add items worth ₹301 or more to continue.')
     expect(overLimits({ lines: [{ ...oxford, quantity: 3 }], goods: 3_000_00 }, limits)).toBeNull()
@@ -116,6 +117,8 @@ describe('couriers', () => {
   it('keep a dispatched order’s own delivery code, and promise none to one sent without', () => {
     expect(parcelCodeKind(null, 'shop')).toBe('shop')
     expect(parcelCodeKind({ deliveryCode: '4821' }, 'none')).toBe('shop')
+    // Typed at dispatch and sent then, it is not one the courier may still send.
+    expect(parcelCodeKind({ deliveryCode: '4821' }, 'courier')).toBe('shop')
     expect(parcelCodeKind({ deliveryCode: null }, 'shop')).toBe('none')
     expect(parcelCodeKind({ deliveryCode: null }, 'courier')).toBe('courier')
   })
@@ -123,8 +126,18 @@ describe('couriers', () => {
     expect(courierTrackingUrl(couriers, 'Blue Dart', '7731 2')).toBe('https://track.example.in/7731%202?lang=en')
     expect(courierTrackingUrl(couriers, 'DTDC', '77312')).toBeNull()
     expect(courierTrackingUrl(couriers, 'Gone', '77312')).toBeNull()
+    // Renamed or removed since, the parcel keeps the address it was sent with; one in the list has the list's.
+    const sent = 'https://old.example.in/{number}'
+    expect(courierTrackingUrl(couriers, 'Gone', '77312', sent)).toBe('https://old.example.in/77312')
+    expect(courierTrackingUrl(couriers, 'Blue Dart', '77312', sent)).toBe('https://track.example.in/77312?lang=en')
+    expect(courierTrackingUrl(couriers, 'DTDC', '77312', sent)).toBeNull()
+    expect(parcelCourier({ carrier: 'Gone', awb: '77312', trackingAddress: sent }, { couriers }).trackingUrl).toBe('https://old.example.in/77312')
     expect(parcelCourier({ carrier: OWN_DELIVERY, awb: null }, { couriers })).toEqual({ carrier: OWN_DELIVERY, awb: null, trackingUrl: null })
     expect(usualCourier({ couriers })).toBe('DTDC')
+    expect(couriersOn({ couriers })).toEqual(['DTDC'])
+    expect(couriersOn({ couriers: couriers.map((c) => ({ ...c, on: true })) })).toEqual(['Blue Dart', 'DTDC'])
+    // None on (a hand-made document): the first is named rather than nobody.
+    expect(couriersOn({ couriers: [couriers[0]!] })).toEqual(['Blue Dart'])
     expect(withCourier('DTDC', '77312')).toBe('with DTDC (AWB 77312)')
     expect(withCourier(OWN_DELIVERY, null)).toBe('with our own delivery team')
   })
@@ -137,6 +150,10 @@ describe('the settings as they are stored and typed', () => {
     expect(now.couriers.map((c) => c.name)).toEqual(['Shree Maruti', 'Blue Dart', 'Delhivery', 'DTDC', 'India Post'])
     expect(now).toMatchObject({ dispatchDays: MONDAY_TO_SATURDAY, courierDays: MONDAY_TO_SATURDAY, holidays: [], prepareDays: 1, notServed: [], deliveryCode: 'shop' })
     expect(now).not.toHaveProperty('carrier')
+    // Named as one of the usual couriers in other letters, or delivering itself, it adds no second entry.
+    const named = (carrier: string) => deliverySettingsSchema.parse({ ...older, carrier }).couriers.map((c) => c.name)
+    expect(named('DELHIVERY')).toEqual(['DELHIVERY', 'Blue Dart', 'DTDC', 'India Post'])
+    expect(named('Own delivery')).toEqual(['Blue Dart', 'Delhivery', 'DTDC', 'India Post'])
   })
 
   it('travel through the office’s form unchanged', () => {
@@ -179,10 +196,10 @@ describe('the facts written pages use', () => {
   it('follow the working days, the delivery code and the GSTIN choice', () => {
     const facts = factValues({
       ...startingSettings,
-      delivery: delivery({ dispatchDays: [1, 2, 3, 4, 5], prepareDays: 2, deliveryCode: 'courier', couriers: [{ name: 'DTDC', trackingUrl: '', on: true }] }),
+      delivery: delivery({ dispatchDays: [1, 2, 3, 4, 5], prepareDays: 2, deliveryCode: 'courier', couriers: [{ name: 'DTDC', trackingUrl: '', on: true }, { name: 'India Post', trackingUrl: '', on: true }, { name: 'Blue Dart', trackingUrl: '', on: false }] }),
       policies: policies({ maxPerItem: 8, gstinOn: false }),
     })
-    expect(facts).toMatchObject({ dispatchTime: 'within 2 working days', dispatchDays: 'Monday to Friday', courierDays: 'Monday to Saturday', carrier: 'DTDC', maxPerItem: '8' })
+    expect(facts).toMatchObject({ dispatchTime: 'within 2 working days', dispatchDays: 'Monday to Friday', courierDays: 'Monday to Saturday', carrier: 'DTDC', couriers: 'DTDC and India Post', maxPerItem: '8' })
     expect(facts.deliveryCodeSent).toMatch(/^The courier may send/)
     expect(facts.businessInvoice).not.toMatch(/at checkout/)
   })
@@ -190,7 +207,7 @@ describe('the facts written pages use', () => {
   it('are listed beside the setting they follow', () => {
     expect(factsFollowing('delivery', 'dispatchDays', startingSettings)).toContain('dispatchDays')
     expect(factsFollowing('delivery', 'prepareDays', startingSettings)).toContain('dispatchTime')
-    expect(factsFollowing('delivery', 'couriers', startingSettings)).toContain('carrier')
+    expect(factsFollowing('delivery', 'couriers', startingSettings)).toEqual(expect.arrayContaining(['carrier', 'couriers']))
     expect(factsFollowing('delivery', 'deliveryCode', startingSettings)).toContain('deliveryCodeSent')
     expect(factsFollowing('policies', 'remoteFee', startingSettings)).not.toEqual([])
     expect(factsFollowing('policies', 'gstinOn', startingSettings)).toContain('businessInvoice')

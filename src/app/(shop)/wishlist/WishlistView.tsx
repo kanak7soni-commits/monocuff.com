@@ -9,6 +9,7 @@ import { restoreWishlistAction, setWishlistSizeAction, toggleWishlistAction } fr
 import type { Paise } from '@/lib/money'
 import { wishlistGroupSentence } from '@/lib/no-longer-available'
 import { cardImageSizes, sizeStockNote } from '@/lib/product-display'
+import { ONE_SIZE, startingSize } from '@/lib/sizes'
 import { useBag } from '@/ui/BagDrawer'
 import { Button } from '@/ui/Button'
 import { Icon } from '@/ui/Icon'
@@ -214,7 +215,8 @@ function WishlistCard({
   const id = useId()
   const { openBag } = useBag()
   const { low, notify: notifyOffered } = useShopChoices()
-  const [size, setSize] = useState<string | null>(piece.size)
+  const [picked, setPicked] = useState<string | null>(piece.size)
+  const size = picked ?? startingSize(piece.sizes)
   const [error, setError] = useState<string | null>(null)
   const [notify, setNotify] = useState(false)
   const [adding, setAdding] = useState(false)
@@ -226,7 +228,7 @@ function WishlistCard({
   const lowNote = chosen && !soldOut ? sizeStockNote(chosen.stock, low) : null
 
   function choose(next: string) {
-    setSize(next)
+    setPicked(next)
     setError(null)
     setNotify(false)
     // Remembered with the piece, so the bag page and the next visit start from it.
@@ -302,11 +304,13 @@ function WishlistCard({
 
       <p aria-live="polite" className={lowNote ? `${styles.stock} ${styles.low}` : styles.stock}>
         {allGone
-          ? 'Sold out in all sizes'
+          ? piece.sizes.length > 1
+            ? 'Sold out in all sizes'
+            : 'Sold out'
           : soldOut && chosen
             ? `Size ${chosen.size} is sold out`
             : lowNote && chosen
-              ? `${lowNote} in ${chosen.size}`
+              ? `${lowNote}${chosen.size === ONE_SIZE ? '' : ` in ${chosen.size}`}`
               : ''}
       </p>
 

@@ -4,12 +4,13 @@ import { refresh } from 'next/cache'
 import { formatWeekdayDate } from '@/lib/dates'
 import { deliveryOptions, isRemote, pinListed } from '@/lib/delivery'
 import { isOrderNumber } from '@/lib/ids'
-import { opensIn } from '@/lib/site/shop-status'
+import { opensIn, statusAt } from '@/lib/site/shop-status'
 import { placeOrder, retryPayment, type PlaceOrderResult } from '@/server/orders'
 import { lookupPinCode } from '@/server/pincode'
 import { getShopStatus } from '@/server/shop-status'
 import { getSettings } from '@/server/site'
 import { shopRules } from '@/lib/shop-rules'
+import { istDay } from '@/lib/working-days'
 
 export interface PinCheckResult {
   ok: boolean
@@ -21,11 +22,17 @@ export interface PinCheckResult {
   notServed?: string
   /** A remote PIN code, where standard delivery costs the remote fee when the store has one. */
   remote?: boolean
-  /** "Thursday 29 October" */
+  /**
+   * "Thursday 29 October", and the same day as "2026-10-29", which checkout sends with the order.
+   * Absent while the shop is not taking orders and no time is set for it to open again.
+   */
   standardArrives?: string
-  /** Present when next-day express delivery is offered at this PIN code (switched on, and an express city). */
-  /** `sameDay`: ordered now, it is dispatched today, so the cut-off is stated. */
-  express?: { arrives: string; fee: number; sameDay: boolean }
+  standardDay?: string
+  /**
+   * Present when next-day express delivery is offered at this PIN code (switched on, and an express
+   * city). `sameDay`: ordered now, it is dispatched today, so the cut-off is stated.
+   */
+  express?: { arrives: string; day: string; fee: number; sameDay: boolean }
   message?: string
 }
 
@@ -38,15 +45,19 @@ export async function checkPinAction(pin: string): Promise<PinCheckResult> {
   const [settings, status] = await Promise.all([getSettings(), getShopStatus()])
   const rules = shopRules(settings)
   if (pinListed(info.pin, rules.notServed)) return { ...place, notServed: settings.delivery.notServedMessage }
-  // While the shop is not taking orders until a set time, the dates count from that time.
+  const remote = isRemote(info.pin, rules)
+  // While the shop is not taking orders until a set time, the dates count from that time; with no
+  // time set there is no date to promise.
   const now = new Date()
-  const orderedAt = new Date(now.getTime() + (opensIn(status, now) ?? 0))
-  const [standard, express] = deliveryOptions(info.pin, info.state.code, orderedAt, rules)
+  const wait = opensIn(status, now)
+  if (statusAt(status, now).mode !== 'open' && wait === null) return { ...place, remote }
+  const [standard, express] = deliveryOptions(info.pin, info.state.code, new Date(now.getTime() + (wait ?? 0)), rules)
   return {
     ...place,
-    remote: isRemote(info.pin, rules),
+    remote,
     standardArrives: standard ? formatWeekdayDate(standard.arrives) : undefined,
-    express: express ? { arrives: formatWeekdayDate(express.arrives), fee: rules.expressFee, sameDay: express.sameDay } : undefined,
+    standardDay: standard ? istDay(standard.arrives) : undefined,
+    express: express ? { arrives: formatWeekdayDate(express.arrives), day: istDay(express.arrives), fee: rules.expressFee, sameDay: express.sameDay } : undefined,
   }
 }
 

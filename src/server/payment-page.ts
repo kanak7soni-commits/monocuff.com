@@ -1,5 +1,6 @@
 import 'server-only'
 
+import { orderSeller } from '@/lib/invoice'
 import type { Paise } from '@/lib/money'
 import {
   arrivalLabel,
@@ -15,6 +16,7 @@ import {
 import { codAtPin } from '@/lib/pay-methods'
 import type { Totals } from '@/lib/pricing'
 import { encodeQr, qrSvgPath } from '@/lib/qr'
+import { receivedTooLate } from '@/lib/refunds'
 import { shopRules, type ShopRules } from '@/lib/shop-rules'
 import { derivedSettings } from '@/lib/site/settings'
 import type { ShopStatus } from '@/lib/site/shop-status'
@@ -44,6 +46,8 @@ export interface PaymentPageView {
   /** The server's clock when the page was drawn (ISO), so countdowns do not depend on the device's clock. */
   serverNow: string
   failureReason: string | null
+  /** The money arrived after the order was given up, so it is refunded (receivedTooLate, src/lib/refunds.ts). */
+  refundDue: boolean
   cardLast4: string | null
   /** "UPI, ananyarao@okicici" */
   methodDetail: string
@@ -117,6 +121,7 @@ export async function getPaymentPage(paymentId: string, now = new Date()): Promi
     expiresAt: payment.expiresAt?.toISOString() ?? null,
     serverNow: now.toISOString(),
     failureReason: payment.failureReason,
+    refundDue: receivedTooLate([payment]) > 0,
     cardLast4: payment.cardLast4,
     methodDetail: paymentMethodDetail(payment),
     hostedPageUrl: payment.method === 'card' || payment.method === 'netbanking' ? (provider.hostedPageUrl?.(payment.id) ?? null) : null,
@@ -129,7 +134,7 @@ export async function getPaymentPage(paymentId: string, now = new Date()): Promi
       codFee: rules.codFee,
     },
     codAtPin: codAtPin(order.shippingAddress.pin, rules.codExcludedPins),
-    codTotals: paidInCash(onlineTotals, rules, order.placeOfSupply),
+    codTotals: paidInCash(onlineTotals, { ...rules, sellerStateCode: orderSeller(order).stateCode }, order.placeOfSupply),
     notTaking: shop.mode === 'open' ? null : shop,
     help: { whatsappHref, phone: settings.contact.clientServices.phone, phoneHref },
     refundWindow: settings.policies.promises.refundWindow,

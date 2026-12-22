@@ -2,6 +2,7 @@
 
 import { refresh } from 'next/cache'
 import { isUuid } from '@/lib/ids'
+import { receivedTooLate } from '@/lib/refunds'
 import { isTestPayments } from '@/server/env'
 import { applyPaymentOutcome, expireStaleOrders, getPaymentForViewer } from '@/server/orders'
 
@@ -10,6 +11,8 @@ export interface PaymentStatusView {
   orderNumber: string
   orderStatus: string
   failureReason: string | null
+  /** The money arrived after the order was given up, so it is refunded. */
+  refundDue: boolean
   expiresAt: string | null
 }
 
@@ -26,6 +29,7 @@ export async function paymentStatusAction(paymentId: string): Promise<PaymentSta
     orderNumber: order.number,
     orderStatus: order.status,
     failureReason: payment.failureReason,
+    refundDue: receivedTooLate([payment]) > 0,
     expiresAt: payment.expiresAt?.toISOString() ?? null,
   }
 }

@@ -8,10 +8,10 @@
  * lines, and the refunds of an order never add up to more than was paid.
  */
 
-import { formatINR, type Paise } from './money'
+import { formatINR, sum, type Paise } from './money'
 import type { PaymentMethod } from './order-summary'
 import type { Promises } from './site/settings'
-import { addWorkingDays, type WorkingCalendar } from './working-days'
+import { addWorkingDays, MONDAY_TO_SATURDAY, type WorkingCalendar } from './working-days'
 
 /** The refund times the store promises (Settings, Policies): "5 to 7 working days", "3 working days". */
 export type RefundWindows = Pick<Promises, 'refundWindow' | 'fastRefundWindow'>
@@ -123,9 +123,12 @@ export function windowDays(phrase: string): number {
   return Number(days)
 }
 
+/** The banks' working days, Monday to Saturday: a refund on its way does not wait for the shop's dispatch days or holidays. */
+const BANK_DAYS: WorkingCalendar = { dispatchDays: MONDAY_TO_SATURDAY, courierDays: MONDAY_TO_SATURDAY, holidays: [] }
+
 /** The day a refund made at `from` reaches the customer at the latest (noon IST on that day). */
-export function refundExpectedBy(from: Date, speed: RefundSpeed, windows: RefundWindows, calendar: WorkingCalendar): Date {
-  return addWorkingDays(from, windowDays(refundWindow(speed, windows)), 'shop', calendar)
+export function refundExpectedBy(from: Date, speed: RefundSpeed, windows: RefundWindows): Date {
+  return addWorkingDays(from, windowDays(refundWindow(speed, windows)), 'shop', BANK_DAYS)
 }
 
 /* ───────────────────────── Where it goes, in words ───────────────────────── */
@@ -263,6 +266,20 @@ export function feesToRefundByHand(
   const reasons = [...new Set(lines.filter((l) => !l.exchange && isFaultReason(l.reason)).map((l) => l.reason))]
   if (!list || !reasons.length) return null
   return { amount: fees.delivery + fees.cod, words: list.words, reasons }
+}
+
+/* ───────────────────────── Payments that came too late ───────────────────────── */
+
+/** Payment event marking money taken for an order that no longer wanted it: it is refunded. */
+export const REFUND_DUE = 'refund_due'
+
+/**
+ * What was received on payments that came too late (the time to pay had run out, a new order had
+ * replaced this one, or another payment had covered it), in paise: the customer's pages say it will be
+ * refunded, in place of "You have not been charged".
+ */
+export function receivedTooLate(payments: readonly { amount: Paise; events: readonly { type: string }[] }[]): Paise {
+  return sum(payments.filter((p) => p.events.some((e) => e.type === REFUND_DUE)).map((p) => p.amount))
 }
 
 /* ───────────────────────── Amounts typed by staff ───────────────────────── */

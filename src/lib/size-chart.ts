@@ -10,7 +10,7 @@
 
 import { sizeCharts as startingCharts } from '@/content/size-charts'
 import type { SizeChartKey } from '@/content/types'
-import { heightLabel, type SizeSystem } from './sizes'
+import { heightLabel, ONE_SIZE, type SizeSystem } from './sizes'
 import { STARTING_LOW_STOCK } from './product-display'
 
 /** A measurement staff added to a chart (Catalogue, Size guide): its name and unit. */
@@ -72,6 +72,16 @@ export function sizeLabel(system: SizeSystem, size: string, charts: BodyCharts):
   if (system === 'one-size' || /^one size$/i.test(size)) return 'One size'
   const indian = indianSize(system, size, charts)
   return indian ? `Size ${size} (${indian})` : `Size ${size}`
+}
+
+/**
+ * The size as the bag and an order write it for a product sold in packs (`details.piecesInPack`): "Size
+ * M (40), pack of 3"; "Pack of 3" for one that comes in one size. The order keeps these words, so its
+ * summary, messages and invoice all say what one of the item is.
+ */
+export function packedSizeLabel(label: string, piecesInPack: number | undefined): string {
+  if (!piecesInPack) return label
+  return label === ONE_SIZE ? `Pack of ${piecesInPack}` : `${label}, pack of ${piecesInPack}`
 }
 
 /** The measurements staff added to a system's chart, with each size's value in centimetres. */
@@ -185,7 +195,7 @@ export function sizeRangeLine(system: SizeSystem, sizes: readonly string[], char
 /** "The model is 5 ft 10 in (177 cm) and wears size S." */
 export function modelNote(model: { heightCm: number; size: string } | null | undefined): string | null {
   if (!model) return null
-  return `The model is ${heightLabel(model.heightCm)} and wears size ${model.size}.`
+  return `The model is ${heightLabel(model.heightCm)}${model.size === ONE_SIZE ? '' : ` and wears size ${model.size}`}.`
 }
 
 /* ───────────────────────── The size guide table ───────────────────────── */

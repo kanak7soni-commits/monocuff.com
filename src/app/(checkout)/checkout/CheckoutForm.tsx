@@ -229,6 +229,7 @@ export function CheckoutForm({
   // Cash on delivery adds its fee; every other payment method is the order without it.
   const totals = method === 'cod' ? priced.cod : priced.online
   const arrives = deliveryMethod === 'express' ? pinInfo?.express?.arrives : pinInfo?.standardArrives
+  const arrivesDay = deliveryMethod === 'express' ? pinInfo?.express?.day : pinInfo?.standardDay
   const deliveryLabel = arrives ? deliveryRowLabel(deliveryMethod, arrives) : deliveryMethod === 'express' ? 'Express delivery' : 'Delivery'
 
   function clearError(...keys: string[]) {
@@ -324,8 +325,8 @@ export function CheckoutForm({
       deliveryInstructions: words.instructions ? instructions.trim() || null : null,
       deliveryMethod,
       payment: paymentInput(payment, method),
-      // What this page shows, so a piece that became unavailable meanwhile is caught before anything is charged (§13.3).
-      expected: { lines: cart.lines.map((l) => ({ variantId: l.variantId, quantity: l.quantity })), total: totals.total },
+      // What this page shows, so a piece that became unavailable, or a date that moved, meanwhile is caught before anything is charged (§13.3).
+      expected: { lines: cart.lines.map((l) => ({ variantId: l.variantId, quantity: l.quantity, noReturns: l.noReturns })), total: totals.total, arrives: arrivesDay },
     }
     startPlacing(async () => {
       // Only cash on delivery empties the bag at once (see EmptyBag).
@@ -338,6 +339,8 @@ export function CheckoutForm({
       }
       if (!result.ok) {
         markOrderPlaced(false)
+        // The date shown is asked for again, so the page says the one that applies now.
+        if (result.laterArrival) void delivery.check(address.pin)
         if (result.fieldErrors && Object.keys(result.fieldErrors).length) {
           showErrors(result.fieldErrors, result.message)
         } else if (result.unavailable) {

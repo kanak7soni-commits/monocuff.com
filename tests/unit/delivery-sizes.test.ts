@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { deliveryOptions, dispatchDate, expressOffered, isExpressEligible } from '@/lib/delivery'
 import { formatWeekdayDate, formatTime } from '@/lib/dates'
-import { sizeLabel, STARTING_BODY_CHARTS } from '@/lib/size-chart'
-import { asSizeSystem, heightLabel } from '@/lib/sizes'
+import { modelNote, packedSizeLabel, sizeLabel, STARTING_BODY_CHARTS } from '@/lib/size-chart'
+import { asSizeSystem, heightLabel, sizeAfterColour, startingSize } from '@/lib/sizes'
 import { STARTING_RULES as R } from '@/lib/shop-rules'
 
 describe('delivery', () => {
@@ -78,5 +78,23 @@ describe('sizes', () => {
     expect(heightLabel(172)).toBe('5 ft 8 in (172 cm)')
     // A whole number of feet is said as people say it, not "6 ft 0 in".
     expect(heightLabel(183)).toBe('6 ft (183 cm)')
+  })
+})
+
+describe('one size, and packs', () => {
+  it('starts a product in one size with it, and leaves the choice of any other to the customer', () => {
+    expect(startingSize([{ size: 'One size' }])).toBe('One size')
+    expect(startingSize([{ size: 'Free size' }], 'one-size')).toBe('Free size')
+    expect(startingSize([{ size: 'M' }])).toBeNull()
+    expect(startingSize([{ size: 'S' }, { size: 'M' }], 'shirt')).toBeNull()
+    expect(startingSize([])).toBeNull()
+    expect(modelNote({ heightCm: 178, size: 'One size' })).toBe('The model is 5 ft 10 in (178 cm).')
+  })
+
+  it('says what one of an item sold in packs is, after its size', () => {
+    expect(packedSizeLabel('Size M (40)', 3)).toBe('Size M (40), pack of 3')
+    expect(packedSizeLabel('Size M (40)', undefined)).toBe('Size M (40)')
+    expect(sizeAfterColour(packedSizeLabel('One size', 3))).toBe('pack of 3')
+    expect(sizeAfterColour('One size')).toBe('one size')
   })
 })

@@ -175,14 +175,14 @@ export function SizePicker({
         <NotifyMe key={chosen.variantId} variantId={chosen.variantId} size={chosen.size} autoFocus={notifyFocus} className={styles.notify} />
       ) : notify && soldOut.length === 1 && soldOut[0] ? (
         <p className={styles.soldOutLine}>
-          <span>Size {soldOut[0].size} is sold out.</span>
+          <span>{system === 'one-size' ? 'This item' : `Size ${soldOut[0].size}`} is sold out.</span>
           <button type="button" className={styles.textButton} onClick={() => choose(soldOut[0]!.size, true)}>
-            Notify me<span className="visually-hidden"> when size {soldOut[0].size} is back in stock</span>
+            Notify me<span className="visually-hidden"> when {system === 'one-size' ? 'this item' : `size ${soldOut[0].size}`} is back in stock</span>
           </button>
         </p>
       ) : !notify && chosen && chosen.stock <= 0 ? (
         <p className={styles.soldOutLine} role="status">
-          <span>Size {chosen.size} is sold out.</span>
+          <span>{system === 'one-size' ? 'This item' : `Size ${chosen.size}`} is sold out.</span>
         </p>
       ) : null}
     </div>

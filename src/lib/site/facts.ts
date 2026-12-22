@@ -12,8 +12,8 @@
 
 import { hourLabel } from '@/content/facts'
 import { formatINR } from '@/lib/money'
-import { payByPhrase } from '@/lib/pay-methods'
-import { usualCourier } from '@/lib/courier'
+import { listed, payByPhrase } from '@/lib/pay-methods'
+import { couriersOn, usualCourier } from '@/lib/courier'
 import { cashOnDeliveryPhrase, deliveryChargesPhrase, expressChargePhrase, freeDeliveryPhrase } from '@/lib/product-display'
 import { dispatchPhrase, weekdaysPhrase } from '@/lib/working-days'
 import { store } from '@/theme/store'
@@ -160,7 +160,8 @@ export const FACTS = [
   { name: 'inactiveAccountYears', label: 'Years before an inactive account is deleted', description: 'The number of years without a sign-in or an order after which an account is deleted.', group: 'Service promises', compute: (s) => String(s.policies.promises.inactiveAccountYears) },
 
   // Delivery
-  { name: 'carrier', label: 'Courier', description: 'The courier that delivers orders and collects returns.', group: 'Delivery', compute: (s) => usualCourier(s.delivery) },
+  { name: 'carrier', label: 'Courier', description: 'The first courier in your list, used for most orders.', group: 'Delivery', compute: (s) => usualCourier(s.delivery) },
+  { name: 'couriers', label: 'All couriers', description: 'Every courier that is turned on, for example Delhivery and Blue Dart.', group: 'Delivery', compute: (s) => listed(couriersOn(s.delivery), 'and') },
   {
     name: 'deliveryCodeSent',
     label: 'Delivery code wording',

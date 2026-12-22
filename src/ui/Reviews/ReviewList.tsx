@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, useTransition } from 'react'
 import { moreReviewsAction } from '@/app/actions/reviews'
 import { formatFullDate } from '@/lib/dates'
 import { FIT_LABELS } from '@/lib/reviews'
+import { sizeAfterColour } from '@/lib/sizes'
 import type { ReviewPage, ReviewView } from '@/server/reviews'
 import { Button } from '@/ui/Button'
 import { Icon } from '@/ui/Icon'
@@ -72,7 +73,7 @@ export function ReviewList({ slug, first }: { slug: string; first: ReviewPage })
 }
 
 function Review({ review }: { review: ReviewView }) {
-  const bought = [`${review.colourName}, ${review.sizeLabel.replace(/^Size /, 'size ').replace(/^One size$/, 'one size')}`, review.fit ? FIT_LABELS[review.fit] : null].filter(Boolean)
+  const bought = [`${review.colourName}, ${sizeAfterColour(review.sizeLabel)}`, review.fit ? FIT_LABELS[review.fit] : null].filter(Boolean)
   return (
     <article tabIndex={-1} data-review={review.id} className={styles.review}>
       <div className={styles.about}>

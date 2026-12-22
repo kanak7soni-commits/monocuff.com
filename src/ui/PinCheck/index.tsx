@@ -86,10 +86,13 @@ export function PinCheck({ initialPin, delivery, className }: PinCheckProps) {
   const [spoken, setSpoken] = useState('')
   /** Where focus goes after the next render, when the control that had it has gone. */
   const focusNext = useRef<'input' | 'change' | null>(null)
-  /** The promise's last line: the fee at a remote PIN code that has its own; else express while it is switched on; otherwise what makes delivery free. */
+  /**
+   * The promise's last line: the fee at a remote PIN code that has its own; else express while it is
+   * switched on; otherwise, and while the shop gives no dates, what makes delivery free.
+   */
   const lastLine = (found: PinCheckResult) => {
     if (found.remote && delivery.remoteFee !== null) return remoteDeliveryLine({ ...delivery, remoteFee: delivery.remoteFee })
-    return delivery.express ? expressText(found, new Date(), delivery.express.cutoffHour, delivery.express.freeFrom) : freeDeliveryLine(delivery)
+    return delivery.express && found.standardArrives ? expressText(found, new Date(), delivery.express.cutoffHour, delivery.express.freeFrom) : freeDeliveryLine(delivery)
   }
 
   const phase: Phase =

@@ -59,12 +59,15 @@ export function retryAfterSeconds(status: ShopStatus, now: Date): number {
 
 /**
  * The first parts of the addresses that keep answering while the shop is closed: what a customer
- * needs for an order already placed (its payment, the account, tracking, invoices, sign-in), and
- * files and endpoints. Everything else is the closed page.
+ * needs for an order already placed (its payment, the account, tracking, invoices, sign-in), the
+ * help and legal pages those refer to (returns, the terms, the privacy policy), and files and
+ * endpoints. Everything else is the closed page.
  */
 const OPEN_WHILE_CLOSED = new Set([
   'account',
+  'help',
   'invoice',
+  'legal',
   'order',
   'pay',
   'sign-in',

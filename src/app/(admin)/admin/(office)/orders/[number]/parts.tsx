@@ -150,7 +150,7 @@ export async function OrderActions({ detail, role, now }: { detail: OrderDetail;
               { name: 'arrives', label: 'New delivery date', kind: 'date', optional: true, hint: 'Enter only if the date has changed. A message is queued for the customer.' },
             ]}
           >
-            <p>The update appears in the customer’s order tracking. Out for delivery also sends the customer a message{deliveryCode === 'none' ? '' : ' with their delivery code'}.</p>
+            <p>The update appears in the customer’s order tracking. Out for delivery also sends the customer a message{detail.shipment?.deliveryCode ? ' with their delivery code' : ''}.</p>
           </ConfirmDialog>
           <ConfirmDialog
             trigger={{ label: 'Mark as delivered', variant: step === 'deliver' ? 'primary' : 'secondary' }}

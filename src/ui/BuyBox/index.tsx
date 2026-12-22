@@ -5,12 +5,13 @@ import { useEffect, useRef, useState, useSyncExternalStore, type RefObject } fro
 import { addToBagAction } from '@/app/actions/bag'
 import type { Paise } from '@/lib/money'
 import type { GarmentMeasurement } from '@/lib/size-chart'
-import type { SizeSystem } from '@/lib/sizes'
+import { startingSize, type SizeSystem } from '@/lib/sizes'
 import { useBag } from '@/ui/BagDrawer'
 import { Button } from '@/ui/Button'
 import { ColourPicker } from '@/ui/ColourPicker'
 import { Icon } from '@/ui/Icon'
 import { SizeGuideDrawer, type SizeHelp } from '@/ui/SizeGuideDrawer'
+import { ShopStatusNotice, useNotTakingOrders } from '@/ui/ShopStatus'
 import { SizePicker, type SizeOption, type SizePickerHandle } from '@/ui/SizePicker'
 import { useWhenHidden } from '@/ui/useWhenHidden'
 import { WishlistButton } from '@/ui/WishlistButton'
@@ -98,6 +99,7 @@ function prefersReducedMotion() {
 function BuyBoxBody({ product, stock, inWishlist = false, help, preview = false, className, choice }: BuyBoxProps & { choice: ProductChoice }) {
   const { colourId, setColourId, size, setSize, guideOpen, setGuideOpen } = choice
   const { openBag } = useBag()
+  const notTaking = useNotTakingOrders()
   const picker = useRef<SizePickerHandle>(null)
   const sizesRef = useRef<HTMLDivElement>(null)
   const actionsRef = useRef<HTMLDivElement>(null)
@@ -118,7 +120,7 @@ function BuyBoxBody({ product, stock, inWishlist = false, help, preview = false,
       return variant ? [{ size: s, variantId: variant.id, stock: stockOf(variant.id) }] : []
     })
   const sizes = sizesFor(colour?.id)
-  const chosen = sizes.find((s) => s.size === size) ?? null
+  const chosen = sizes.find((s) => s.size === (size ?? startingSize(sizes, product.sizeSystem))) ?? null
   const colours = product.colours.map((c) => ({
     ...c,
     soldOut: stock !== null && sizesFor(c.id).every((s) => s.stock <= 0),
@@ -214,6 +216,7 @@ function BuyBoxBody({ product, stock, inWishlist = false, help, preview = false,
             {refusal}
           </p>
         ) : null}
+        {notTaking && !preview ? <ShopStatusNotice status={notTaking} /> : null}
         {preview ? null : (
           <WishlistButton
             productId={product.id}

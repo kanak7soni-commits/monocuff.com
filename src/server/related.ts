@@ -122,8 +122,10 @@ async function alsoLikeFor(product: ProductData, limit: number, scope: ShopScope
     getCategories(side, scope),
     rules.topUp ? listProducts({ side, sort: 'new', limit: 24 }, scope) : Promise.resolve([] as ProductCardData[]),
   ])
-  // Chosen by hand (Catalogue, Products), the rail holds those; with none of them on sale, the shop chooses.
-  const picked = chosen.length ? [...chosen, ...lone] : [...lone, ...inCategory.filter((c) => !exclude.has(c.slug)), ...newest.filter((c) => !exclude.has(c.slug))]
+  // Chosen by hand (Catalogue, Products), the rail holds those not already shown in Complete the look; with none of them on sale, the shop chooses.
+  const shown = new Set(look.length < LOOK_MINIMUM ? [] : look.map((piece) => piece.slug))
+  const byHand = chosen.filter((c) => !shown.has(c.slug))
+  const picked = byHand.length ? [...byHand, ...lone] : [...lone, ...inCategory.filter((c) => !exclude.has(c.slug)), ...newest.filter((c) => !exclude.has(c.slug))]
   const items: ProductCardData[] = []
   const seen = new Set<string>()
   const max = Math.max(0, limit)

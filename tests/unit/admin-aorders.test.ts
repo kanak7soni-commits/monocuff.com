@@ -166,7 +166,7 @@ describe('refunds', () => {
     expect(windowDays('3 working days')).toBe(3)
     // Friday 30 October plus three working days skips Sunday 1 November.
     expect(formatWeekdayDate(addWorkingDays(new Date('2026-10-30T06:30:00Z'), 3, 'shop', STARTING_RULES))).toBe('Tuesday 3 November')
-    expect(formatWeekdayDate(refundExpectedBy(new Date('2026-10-30T06:30:00Z'), 'slow', { refundWindow: '5 to 7 working days', fastRefundWindow: '3 working days' }, STARTING_RULES))).toBe('Saturday 7 November')
+    expect(formatWeekdayDate(refundExpectedBy(new Date('2026-10-30T06:30:00Z'), 'slow', { refundWindow: '5 to 7 working days', fastRefundWindow: '3 working days' }))).toBe('Saturday 7 November')
   })
 
   it('names where the money goes, for the customer and for staff, never showing a whole account number', () => {

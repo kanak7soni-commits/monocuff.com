@@ -268,13 +268,14 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
         type: 'list',
         items: [
           'Contact details: your name, mobile number and email address.',
-          'Addresses: your delivery and billing addresses, including a business’s name if you give one as the billing address, and your GSTIN if you provide it.',
+          'Addresses: your delivery and billing addresses, including a business’s name if you give one as the billing address, any delivery instructions you give us, and your GSTIN if you provide it.',
           'Order details: your orders, returns and exchanges, including any reasons and comments on fit that you give us.',
           'Payment details: the payment method you used, the last four digits of your card or your UPI ID, and the transaction reference. Your full card number is handled by your bank and our payment partner, and we never see it.',
           'Refund details: for a cash on delivery refund, the UPI ID or bank account you give us to receive it.',
           'Messages: the messages you send us by phone, on WhatsApp or by email.',
           'Reviews: the reviews you write of items you have bought.',
-          'Bag and wishlist: the items you have added, and any request to be notified when a sold-out size is back in stock.',
+          'Bag and wishlist: the items you have added.',
+          { text: 'Notification requests: the sold-out sizes you have asked to be notified about.', offered: 'notify' },
           'Technical data: your IP address, browser and device type, and the times of your visits, which we use to keep the website and your account secure.',
         ],
       },
@@ -320,7 +321,7 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
       {
         type: 'list',
         items: [
-          `${f.carrier}, our courier, to deliver orders and collect returns: your name, address and mobile number.`,
+          `${f.couriers}, to deliver orders and collect returns: your name, address and mobile number.`,
           'Our payment partner and your bank, to process payments and refunds.',
           'The service providers that send emails, SMS and WhatsApp messages on our behalf.',
           'The service providers that host our website and store our data.',

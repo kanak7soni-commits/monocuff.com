@@ -19,6 +19,7 @@ import {
   withIllustrationNotes,
 } from '@/lib/product-page'
 import { modelNote, type BodyCharts } from '@/lib/size-chart'
+import { ONE_SIZE } from '@/lib/sizes'
 import { brandOf, derivedSettings, type SiteSettings } from '@/lib/site/settings'
 import type { ShopScope } from '@/lib/sides'
 import { breadcrumbJsonLd, productJsonLd } from '@/lib/structured-data'
@@ -138,7 +139,7 @@ export async function ProductView({ product, look, alsoLike, settings, charts, s
             colourOrder={product.colours.map((c) => c.id)}
             modelNote={modelNote(model)}
             measurements={measurements}
-            measuredSize={model?.size ?? product.sizes[Math.floor((product.sizes.length - 1) / 2)] ?? null}
+            measuredSize={measuredSizeOf(product)}
             className={styles.gallery}
           />
 
@@ -330,6 +331,12 @@ async function SavedPinCheck({ delivery }: { delivery: PinCheckDelivery }) {
   return <PinCheck initialPin={pin} delivery={delivery} />
 }
 
+/** The size whose measurements are shown until one is chosen: the one the model wears while it is offered, otherwise the middle one. */
+function measuredSizeOf(product: ProductData): string | null {
+  const worn = product.details.model?.size
+  return worn && product.sizes.includes(worn) ? worn : (product.sizes[Math.floor((product.sizes.length - 1) / 2)] ?? null)
+}
+
 /** Description, Fabric & care, Size & fit, Delivery & returns and Product details (Product board). */
 function accordionItems(product: ProductData, garment: string, settings: SiteSettings, charts: BodyCharts): AccordionItem[] {
   const { contact } = settings
@@ -337,7 +344,7 @@ function accordionItems(product: ProductData, garment: string, settings: SiteSet
   const d = product.details
   const model = d.model
   const measurements = d.measurements ?? []
-  const measuredSize = model?.size ?? product.sizes[Math.floor((product.sizes.length - 1) / 2)]
+  const measuredSize = measuredSizeOf(product)
   const measured = measuredSize ? measurements.filter((m) => m.bySize[measuredSize] != null) : []
   const care = careSummary(d.care)
   const items: AccordionItem[] = [
@@ -429,7 +436,8 @@ function accordionItems(product: ProductData, garment: string, settings: SiteSet
               {measured.map((m) => (
                 <div key={m.point} className={styles.measure}>
                   <dt>
-                    {m.label}, size {measuredSize}
+                    {m.label}
+                    {measuredSize === ONE_SIZE ? '' : `, size ${measuredSize}`}
                   </dt>
                   <dd>
                     <Measure value={m.bySize[measuredSize]} /> cm
@@ -540,5 +548,6 @@ function accordionItems(product: ProductData, garment: string, settings: SiteSet
       ),
     },
   ]
-  return items
+  // An item in one size, with no model, fit or measurements to describe, has nothing to say of its size.
+  return model || d.fit || measured.length || product.sizeSystem !== 'one-size' ? items : items.filter((item) => item.id !== 'size-fit')
 }

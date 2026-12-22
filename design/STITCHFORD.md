@@ -661,8 +661,8 @@ rules below are the ones a builder must keep; the screens' own words say the res
   optional time to open again (Indian time). Not taking orders keeps browsing, the wishlist and the
   bag; the server refuses new orders and new payments, and a payment already begun may finish.
   Closed answers every shop page with 503 and one page (the wordmark, the message, customer care),
-  while signing in, the account, order tracking and payment callbacks keep working. Signed-in staff
-  see the shop with a bar that says so.
+  while signing in, the account, order tracking, payment callbacks and the help and legal pages keep
+  working. Signed-in staff see the shop with a bar that says so.
 - **Payment methods** can each be offered or not, and put in order; one at least is always offered.
   Checkout, the payment page, the bag, product pages, help and legal words and the footer's marks
   follow, and the server refuses a method that is not offered.
@@ -673,8 +673,10 @@ rules below are the ones a builder must keep; the screens' own words say the res
   stock is read, and from the Overview.
 - **Working days.** The weekdays of dispatch and of the courier, the days an order takes to prepare
   (one to start with; none means the same day before a cut-off hour) and named holidays. Every date
-  customers read is counted in them (`src/lib/working-days.ts`): dispatch, delivery, return pickups and
-  refunds. A placed order keeps the date it was given.
+  customers read is counted in them (`src/lib/working-days.ts`): dispatch, delivery and return pickups.
+  Refunds count the bank's days, Monday to Saturday. A placed order keeps the dates it was given, and
+  one whose delivery date has become later since checkout showed it is placed only once the customer has
+  seen the new date.
 - **Where the shop delivers.** PIN codes, or their first digits, can be left out, with the message
   customers read in the delivery check, at checkout and in the address book; the server refuses an
   order there. A billing address may be anywhere in India. PIN codes the shop does not know can be
@@ -685,8 +687,8 @@ rules below are the ones a builder must keep; the screens' own words say the res
 - **Couriers.** A list, with the address of each one's tracking page; the first one offered is the
   usual one, named before dispatch. "Own delivery" is always there and needs no tracking number (an AWB
   has 6 to 30 letters and digits). The
-  delivery code is made by the shop, given by the courier, or not used; a parcel keeps the code it was
-  dispatched with whatever the setting says later.
+  delivery code is made by the shop, given by the courier, or not used; a parcel keeps the code and the
+  tracking address it was dispatched with whatever the settings say later.
 - **Limits of an order.** The most of one item (5 to start with), the most items in all and a minimum
   order value. The minimum counts the items at their prices, before any discount, so a code never takes
   a bag below it. A bag past a limit says what to change in place of the checkout buttons.

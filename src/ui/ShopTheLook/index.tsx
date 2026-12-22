@@ -7,6 +7,7 @@ import { cropStyle } from '@/lib/images'
 import { addToBagAction } from '@/app/actions/bag'
 import { lookStockAction } from '@/app/actions/editorial'
 import { formatINR, sum } from '@/lib/money'
+import { startingSize } from '@/lib/sizes'
 import { useBag } from '@/ui/BagDrawer'
 import { Button } from '@/ui/Button'
 import { ColourPicker } from '@/ui/ColourPicker'
@@ -115,6 +116,11 @@ export function ShopTheLook({ pieces, title, label, appearance = 'text', fallbac
   const soldOut = (piece: LookPiece) => stock.status === 'ready' && piece.variants.every((v) => stockOf(v.id) <= 0)
   const pending = pieces.filter((p) => !state[p.id]?.added && !soldOut(p))
   const pendingTotal = sum(pending.map((p) => p.price))
+  /** The size chosen for a piece; one that comes in one size has it from the start. */
+  const sizeOf = (piece: LookPiece) => {
+    const chosen = state[piece.id]
+    return chosen?.size ?? startingSize(piece.variants.filter((v) => v.colourId === chosen?.colourId), piece.sizeSystem)
+  }
 
   function update(id: number, patch: Partial<PieceState>) {
     setState((current) => ({ ...current, [id]: { ...current[id]!, ...patch } }))
@@ -123,7 +129,7 @@ export function ShopTheLook({ pieces, title, label, appearance = 'text', fallbac
   async function addAll() {
     if (busy || stock.status !== 'ready') return
     setNotice(null)
-    const missing = pending.filter((p) => !state[p.id]?.size)
+    const missing = pending.filter((p) => !sizeOf(p))
     if (missing.length) {
       setState((current) => {
         const next = { ...current }
@@ -139,7 +145,7 @@ export function ShopTheLook({ pieces, title, label, appearance = 'text', fallbac
     const failed: string[] = []
     for (const piece of pending) {
       const chosen = state[piece.id]!
-      const variant = piece.variants.find((v) => v.colourId === chosen.colourId && v.size === chosen.size)
+      const variant = piece.variants.find((v) => v.colourId === chosen.colourId && v.size === sizeOf(piece))
       if (!variant) continue
       const result = await addToBagAction(variant.id).catch(() => null)
       if (result?.ok) {
@@ -266,7 +272,7 @@ export function ShopTheLook({ pieces, title, label, appearance = 'text', fallbac
                         }}
                         sizes={sizes}
                         system={piece.sizeSystem}
-                        value={chosen.size}
+                        value={sizeOf(piece)}
                         error={chosen.error}
                         onChange={(size) => update(piece.id, { size, error: null })}
                         guideHref="/help/size-guide"

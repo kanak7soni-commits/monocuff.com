@@ -2,6 +2,7 @@
 
 import { refresh } from 'next/cache'
 import { isRowId } from '@/lib/ids'
+import { LONGEST_SIZE } from '@/lib/sizes'
 import { addToWishlist, setWishlistSize, toggleWishlistChange } from '@/server/wishlist'
 
 /**
@@ -17,7 +18,7 @@ export async function toggleWishlistAction(productId: number): Promise<boolean> 
 }
 
 export async function setWishlistSizeAction(productId: number, size: string | null): Promise<void> {
-  if (!isRowId(productId) || (size !== null && (typeof size !== 'string' || size.length > 8))) return
+  if (!isRowId(productId) || (size !== null && (typeof size !== 'string' || size.length > LONGEST_SIZE))) return
   await setWishlistSize(productId, size)
 }
 
@@ -32,7 +33,7 @@ export async function restoreWishlistAction(
 ): Promise<boolean> {
   if (!isRowId(productId)) return false
   const colourId = isRowId(options?.colourId) ? options.colourId : null
-  const size = typeof options?.size === 'string' && options.size.length <= 8 ? options.size : null
+  const size = typeof options?.size === 'string' && options.size.length <= LONGEST_SIZE ? options.size : null
   if (!(await addToWishlist(productId, { colourId, size }))) return false
   refresh()
   return true

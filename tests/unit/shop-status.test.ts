@@ -49,11 +49,11 @@ describe('whether the shop is open', () => {
     expect(retryAfterSeconds({ ...closed, opensAt: null }, before)).toBe(3600)
   })
 
-  it('keeps what an order already placed needs, and the office, while closed', () => {
-    for (const path of ['/account', '/account/orders/SF-0419', '/track', '/order/SF-0419', '/invoice/SF-0419', '/sign-in', '/pay/x', '/checkout/pay/x', '/admin/orders', '/api/cron/expire-orders', '/images/a.jpg', '/robots.txt']) {
+  it('keeps what an order already placed needs, the help and legal pages, and the office, while closed', () => {
+    for (const path of ['/account', '/account/orders/SF-0419', '/track', '/order/SF-0419', '/invoice/SF-0419', '/sign-in', '/pay/x', '/checkout/pay/x', '/admin/orders', '/api/cron/expire-orders', '/images/a.jpg', '/robots.txt', '/help/returns', '/help/contact', '/legal/terms', '/legal/privacy']) {
       expect(answersWhileClosed(path), path).toBe(true)
     }
-    for (const path of ['/', '/men/oxford-shirts', '/products/the-oxford-shirt', '/bag', '/wishlist', '/checkout', '/help/returns', '/journal', '/nothing']) {
+    for (const path of ['/', '/men/oxford-shirts', '/products/the-oxford-shirt', '/bag', '/wishlist', '/checkout', '/helpful', '/journal', '/nothing']) {
       expect(answersWhileClosed(path), path).toBe(false)
     }
   })

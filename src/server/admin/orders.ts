@@ -29,7 +29,7 @@ import { addDays, formatFullDate, formatWeekdayDate } from '@/lib/dates'
 import { isOrderNumber } from '@/lib/ids'
 import { invoiceNumber, isInterState, orderReturnDays, orderSeller } from '@/lib/invoice'
 import { formatINR, type Paise } from '@/lib/money'
-import { arrivalLabel } from '@/lib/order-summary'
+import { arrivalDate, arrivalLabel } from '@/lib/order-summary'
 import { listed } from '@/lib/pay-methods'
 import { noReturnsIn, refundDestination, refundSummary, type RefundSummary } from '@/lib/refunds'
 import { stateByCode } from '@/lib/states'
@@ -384,18 +384,24 @@ function stampFrom(raw: string | undefined, now: Date, notBefore: Date | null, f
   return { ok: true, at }
 }
 
-/** A delivery date typed by staff: from today to 30 days ahead. */
+/** A delivery date typed by staff (checkArrival says how far ahead it may be). */
 const arrivalField = z
   .string()
   .trim()
   .refine((v) => istDayStart(v) !== null, 'Enter the delivery date, for example 31 October.')
 
-function checkArrival(value: string, now: Date, field = 'arrives'): AdminResult | null {
+/** The most days staff may put a delivery date ahead: after today, or after the date the customer was given when that is later. */
+const ARRIVAL_DAYS = 30
+
+/** Why a delivery date typed by staff cannot be saved for an order due on `estimated` ("2026-10-29"), or null when it can. */
+function checkArrival(value: string, now: Date, estimated: string, field = 'arrives'): AdminResult | null {
+  const wrong = (message: string): AdminResult => ({ ok: false, message: 'Please check the details.', fieldErrors: { [field]: message } })
   const today = istDateValue(now)
-  const ahead = daysBetween(today, value)
-  if (ahead < 0) return { ok: false, message: 'Please check the details.', fieldErrors: { [field]: 'The delivery date cannot be in the past.' } }
-  if (ahead > 30) return { ok: false, message: 'Please check the details.', fieldErrors: { [field]: 'Enter a date within the next 30 days.' } }
-  return null
+  if (daysBetween(today, value) < 0) return wrong('The delivery date cannot be in the past.')
+  const toCome = daysBetween(today, estimated) > 0
+  const from = toCome ? estimated : today
+  if (daysBetween(from, value) <= ARRIVAL_DAYS) return null
+  return wrong(toCome ? `Enter a date no later than ${formatWeekdayDate(addDays(arrivalDate(from), ARRIVAL_DAYS))}.` : `Enter a date within the next ${ARRIVAL_DAYS} days.`)
 }
 
 /** When the courier collected the parcel: the "Dispatched with…" scan ("Shipped with…" in orders sent before the wording changed). */
@@ -502,14 +508,16 @@ export async function shipOrder(actor: Actor, raw: unknown, now = new Date()): P
   const { couriers, deliveryCode: codes } = settings.delivery
   const awb = input.carrier === OWN_DELIVERY ? null : input.awb
   if (!carriers(couriers).includes(input.carrier)) return { ok: false, message: 'Please check the details.', fieldErrors: { carrier: 'Choose the courier.' } }
-  const late = checkArrival(input.arrives, now)
-  if (late) return late
+  // The courier's tracking page as it is now, kept with the parcel: its link stays when the courier is renamed or removed.
+  const trackingAddress = couriers.find((c) => c.name === input.carrier)?.trackingUrl || null
 
   return transact(async (tx): Promise<AdminResult> => {
     const order = await lockOrder(tx, input.number)
     if (!order) return refused('This order could not be found. Please reload the page.')
     if (order.status === 'confirmed') return refused(`Order ${order.number} has not been packed yet. Mark it as packed first.`)
     if (order.status !== 'packed') return refused(`${orderIs(order)}, so it cannot be marked as dispatched.`)
+    const wrong = checkArrival(input.arrives, now, order.estimatedDelivery)
+    if (wrong) return wrong
     const [existing] = await tx.select({ id: shipments.id }).from(shipments).where(eq(shipments.orderId, order.id)).limit(1)
     if (existing) return refused(`Order ${order.number} has already been dispatched. Please reload the page.`)
     const [taken] = awb
@@ -529,7 +537,7 @@ export async function shipOrder(actor: Actor, raw: unknown, now = new Date()): P
       { at: now.toISOString(), label: `Dispatched with ${courierInSentence(input.carrier)}` },
     ]
     try {
-      await tx.insert(shipments).values({ orderId: order.id, carrier: input.carrier, awb, deliveryCode, events })
+      await tx.insert(shipments).values({ orderId: order.id, carrier: input.carrier, awb, trackingAddress, deliveryCode, events })
     } catch (error) {
       // Another order was shipped with this AWB a moment ago (shipments_carrier_awb_unique).
       if (isUniqueViolation(error)) {
@@ -549,7 +557,7 @@ export async function shipOrder(actor: Actor, raw: unknown, now = new Date()): P
     await sendOrderDispatched(
       {
         ...(await recipientOf(order, tx)),
-        ...parcelCourier({ carrier: input.carrier, awb }, settings.delivery),
+        ...parcelCourier({ carrier: input.carrier, awb, trackingAddress }, settings.delivery),
         carrier: input.carrier,
         deliveryCode,
         arrives: arrivalLabel(input.arrives),
@@ -609,17 +617,14 @@ export async function addTrackingEvent(actor: Actor, raw: unknown, now = new Dat
   const parsed = trackingSchema.safeParse(raw)
   if (!parsed.success) return invalid(parsed.error)
   const input = parsed.data
-  if (input.arrives) {
-    const late = checkArrival(input.arrives, now)
-    if (late) return late
-  }
-
   const { delivery } = await getSettings()
   return transact(async (tx): Promise<AdminResult> => {
     const order = await lockOrder(tx, input.number)
     if (!order) return refused('This order could not be found. Please reload the page.')
     const [shipment] = await tx.select().from(shipments).where(eq(shipments.orderId, order.id)).limit(1)
     if (!canMarkDelivered(order.status) || !shipment) return refused(`${orderIs(order)}, so tracking updates cannot be added.`)
+    const wrong = input.arrives ? checkArrival(input.arrives, now, order.estimatedDelivery) : null
+    if (wrong) return wrong
     const stamp = stampFrom(input.at, now, shippedAt(shipment), 'at')
     if (!stamp.ok) return stamp.result
 

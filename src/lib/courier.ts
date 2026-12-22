@@ -23,9 +23,20 @@ export function usualCourier(delivery: { couriers: readonly Courier[] }): string
   return (delivery.couriers.find((c) => c.on) ?? delivery.couriers[0])?.name ?? 'the courier'
 }
 
-/** The courier's own tracking page for a parcel, when the list gives it an address (one turned off keeps its links). */
-export function courierTrackingUrl(couriers: readonly Courier[], carrier: string | null, number: string | null): string | null {
-  const address = couriers.find((c) => c.name === carrier)?.trackingUrl
+/** The names of the couriers that are on, in their order: whom orders may be sent with (the {{couriers}} detail of the pages). */
+export function couriersOn(delivery: { couriers: readonly Courier[] }): string[] {
+  const on = delivery.couriers.filter((c) => c.on).map((c) => c.name)
+  return on.length ? on : [usualCourier(delivery)]
+}
+
+/**
+ * The courier's own tracking page for a parcel, when there is an address for it: the list's, by the
+ * courier's name (one turned off keeps its links, and one corrected corrects them); for a courier
+ * renamed or removed since, `dispatched`, the address the parcel was sent with.
+ */
+export function courierTrackingUrl(couriers: readonly Courier[], carrier: string | null, number: string | null, dispatched: string | null = null): string | null {
+  const listed = couriers.find((c) => c.name === carrier)
+  const address = listed ? listed.trackingUrl : dispatched
   return address && number ? address.replaceAll(TRACKING_PLACE, encodeURIComponent(number)) : null
 }
 
@@ -36,11 +47,12 @@ export function deliveryMobileHint(codeUsed: boolean): string {
 
 /**
  * What applies to one parcel, whatever Settings, Delivery says since: an order already dispatched keeps
- * its own delivery code, and one dispatched without the shop's code will not be sent one.
+ * its own delivery code, which the shop has sent (its own, or the courier's as typed at dispatch), and
+ * one dispatched without a code will not be sent one by the shop.
  */
 export function parcelCodeKind(shipment: { deliveryCode: string | null } | null | undefined, kind: DeliveryCodeKind): DeliveryCodeKind {
   if (!shipment) return kind
-  if (shipment.deliveryCode) return kind === 'courier' ? 'courier' : 'shop'
+  if (shipment.deliveryCode) return 'shop'
   return kind === 'courier' ? 'courier' : 'none'
 }
 
@@ -54,9 +66,12 @@ export interface ParcelCourier {
   trackingUrl: string | null
 }
 
-export function parcelCourier(shipment: { carrier: string; awb: string | null } | null | undefined, delivery: { couriers: readonly Courier[] }): ParcelCourier {
+export function parcelCourier(
+  shipment: { carrier: string; awb: string | null; trackingAddress?: string | null } | null | undefined,
+  delivery: { couriers: readonly Courier[] },
+): ParcelCourier {
   if (!shipment) return { carrier: null, awb: null, trackingUrl: null }
-  return { carrier: shipment.carrier, awb: shipment.awb, trackingUrl: courierTrackingUrl(delivery.couriers, shipment.carrier, shipment.awb) }
+  return { carrier: shipment.carrier, awb: shipment.awb, trackingUrl: courierTrackingUrl(delivery.couriers, shipment.carrier, shipment.awb, shipment.trackingAddress) }
 }
 
 /** The courier inside a sentence, after "with" or "by": "Blue Dart", or "our own delivery team". */

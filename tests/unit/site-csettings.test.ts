@@ -164,8 +164,8 @@ describe('refunds and the product page follow the promises', () => {
     const windows = { refundWindow: '2 to 4 working days', fastRefundWindow: '1 working day' }
     expect(refundWindow('slow', windows)).toBe('2 to 4 working days')
     // Friday 30 October plus four working days skips Sunday.
-    expect(formatWeekdayDate(refundExpectedBy(new Date('2026-10-30T06:30:00Z'), 'slow', windows, STARTING_RULES))).toBe('Wednesday 4 November')
-    expect(formatWeekdayDate(refundExpectedBy(new Date('2026-10-30T06:30:00Z'), 'fast', windows, STARTING_RULES))).toBe('Saturday 31 October')
+    expect(formatWeekdayDate(refundExpectedBy(new Date('2026-10-30T06:30:00Z'), 'slow', windows))).toBe('Wednesday 4 November')
+    expect(formatWeekdayDate(refundExpectedBy(new Date('2026-10-30T06:30:00Z'), 'fast', windows))).toBe('Saturday 31 October')
   })
 
   it('states the delivery, returns and cash-on-delivery words with the values set', () => {

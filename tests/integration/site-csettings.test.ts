@@ -20,7 +20,8 @@ import { getDeliveryTotals } from '@/server/checkout-defaults'
 import { db } from '@/server/db/client'
 import { contentPages, contentRevisions, orders, outbox, products, rateLimitHits, siteDocuments, staffActions, variants } from '@/server/db/schema'
 import { checkPinAction } from '@/app/actions/checkout'
-import { placeOrder } from '@/server/orders'
+import { placeOrder, retryPayment } from '@/server/orders'
+import { getPaymentPage } from '@/server/payment-page'
 import { getSettings, getShopRules } from '@/server/site'
 import { loadStartingContent } from '@/server/site/load'
 
@@ -588,6 +589,18 @@ describe('the shop follows the settings at once', () => {
     expect(second!.igst).toBe(0)
     expect(second!.cgst + second!.sgst).toBe(second!.taxTotal)
     expect(second!.returnDays).toBe(21)
+  })
+
+  it('splits the GST of an order moved to cash on delivery by its own seller, whatever the GSTIN is by then', async () => {
+    await bagWith('the-oxford-shirt', 'L')
+    const placed = await placeOrder(checkout({ method: 'card' }))
+    if (!placed.ok) throw new Error(placed.message)
+    expect((await saveSettings('owner', 'contact', { gstin: '29ABCDE1234F1Z5' })).ok).toBe(true)
+    const { codTotals } = (await getPaymentPage(placed.paymentId!))!
+    expect(codTotals.split).toMatchObject({ cgst: 0, sgst: 0 })
+    expect(await retryPayment(placed.orderNumber, { method: 'cod' }, codTotals.total)).toMatchObject({ ok: true })
+    const [order] = await db.select().from(orders).where(eq(orders.number, placed.orderNumber))
+    expect(order).toMatchObject({ status: 'confirmed', cgst: 0, sgst: 0, igst: order!.taxTotal })
   })
 
   it('keeps an order placed before sellers were kept to the starting seller and return window', async () => {

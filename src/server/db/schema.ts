@@ -629,6 +629,8 @@ export const orders = pgTable(
     returnDays: integer('return_days'),
     whatsappUpdates: boolean('whatsapp_updates').notNull().default(false),
     estimatedDelivery: date('estimated_delivery').notNull(),
+    /** The day it is to be dispatched, worked out with the delivery date when it was placed; null in orders placed before this was kept. */
+    dispatchBy: date('dispatch_by'),
     /** Stock is held until this time while the payment is open. */
     paymentDueBy: timestamp('payment_due_by', { withTimezone: true }),
     placedAt: timestamp('placed_at', { withTimezone: true }),
@@ -744,6 +746,8 @@ export const shipments = pgTable(
     carrier: text('carrier').notNull(),
     /** The courier's tracking number; null for the shop's own delivery (src/lib/courier.ts). */
     awb: text('awb'),
+    /** The courier's tracking address (Settings, Delivery) as the parcel was dispatched, with {number} in it: used once the courier has been renamed or removed. */
+    trackingAddress: text('tracking_address'),
     events: jsonb('events').$type<TrackingEvent[]>().notNull().default([]),
     deliveryCode: text('delivery_code'),
     createdAt: createdAt(),

@@ -6,7 +6,7 @@ import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { requestReturnAction } from '@/app/actions/returns'
 import { misfitOf, suggestedExchangeSize } from '@/lib/exchange-size'
 import { formatINR } from '@/lib/money'
-import { isFaultReason, NO_RETURNS_NOTE, returnFeesNote, type OrderFees } from '@/lib/refunds'
+import { isFaultReason, NO_RETURNS_NOTE, returnFeesNote, returnsLine, type OrderFees } from '@/lib/refunds'
 import { Button } from '@/ui/Button'
 import { Field } from '@/ui/Field'
 import { Icon } from '@/ui/Icon'
@@ -704,7 +704,7 @@ function ReturnForm({ onBooked, ...props }: ReturnRequestProps & { onBooked: () 
           </ol>
         </section>
         <p className={styles.policy}>
-          Free returns within {props.returnDays} days, with doorstep pickup. <Link href="/help/returns">Read our returns policy</Link> or{' '}
+          {returnsLine(props.returnDays, props.lines)}. <Link href="/help/returns">Read our returns policy</Link> or{' '}
           <a href={props.helpHref}>{helpInSentence}</a>.
         </p>
       </aside>

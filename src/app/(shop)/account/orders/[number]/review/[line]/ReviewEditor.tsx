@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { removeReviewAction, submitReviewAction } from '@/app/actions/reviews'
 import { BODY_MAX, FIT_LABELS, FITS, RATING_WORDS, RATINGS, TITLE_MAX, type Fit, type Rating, type ReviewInput } from '@/lib/reviews'
+import { sizeAfterColour } from '@/lib/sizes'
 import type { ReviewForm } from '@/server/reviews'
 import { Button } from '@/ui/Button'
 import { Field } from '@/ui/Field'
@@ -110,7 +111,7 @@ function Editor({ form, onSent }: { form: ReviewForm; onSent: () => void }) {
           </span>
           <span className={styles.itemFabric}>{form.fabricLine}</span>
           <span className={styles.small}>
-            {form.colourName}, {form.sizeLabel.replace(/^Size /, 'size ').replace(/^One size$/, 'one size')}
+            {form.colourName}, {sizeAfterColour(form.sizeLabel)}
           </span>
         </p>
       </div>

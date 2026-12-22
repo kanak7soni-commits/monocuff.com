@@ -8,7 +8,7 @@ import type { ShopRules } from '@/lib/shop-rules'
 import type { Paise } from '@/lib/money'
 import { leadPhotographs } from '@/lib/product-page'
 import { isOnSale, type ShopScope } from '@/lib/sides'
-import { sizeLabel } from '@/lib/size-chart'
+import { packedSizeLabel, sizeLabel } from '@/lib/size-chart'
 import { asSizeSystem } from '@/lib/sizes'
 import { sellableWhere } from './catalog'
 import { db, type Tx } from './db/client'
@@ -18,7 +18,7 @@ import { variantOffered } from './off-shop'
 import { getViewer, requireViewer, type Viewer } from './session'
 import { getShopRules, getSizeCharts } from './site'
 import { getShopScope } from './site/sides'
-import { releaseOverdueQuietly } from './unpaid-orders'
+import { heldByUnpaidOrders, releaseOverdueQuietly } from './unpaid-orders'
 import { addToWishlist } from './wishlist'
 import { NO_LONGER_AVAILABLE } from '@/lib/no-longer-available'
 
@@ -156,7 +156,11 @@ async function loadCart(cart: typeof carts.$inferSelect, viewer: Viewer, rules: 
         .from(productImages)
         .where(and(inArray(productImages.productId, productIds), eq(productImages.role, 'main')))
     : []
+  // What the customer's own order still waiting for its payment holds is theirs: checking out again
+  // releases it first, so the bag never tells them that items they have reserved are sold out.
+  const held = rows.some((r) => r.variant.stock < r.line.quantity) ? await heldByUnpaidOrders(viewer) : new Map<number, number>()
   const views = rows.map(({ line, variant, product, colour, sizeCount }): CartLineView => {
+    const stock = variant.stock + (held.get(variant.id) ?? 0)
     // The colour in the bag, photographed in that colour when it has its own photographs.
     const img = leadPhotographs(
       images.filter((i) => i.productId === product.id),
@@ -173,10 +177,10 @@ async function loadCart(cart: typeof carts.$inferSelect, viewer: Viewer, rules: 
       fabricLine: product.fabricLine,
       colourName: colour.name,
       size: variant.size,
-      sizeLabel: sizeLabel(asSizeSystem(product.sizeSystem, sizeCount), variant.size, charts),
+      sizeLabel: packedSizeLabel(sizeLabel(asSizeSystem(product.sizeSystem, sizeCount), variant.size, charts), product.details.piecesInPack),
       quantity: line.quantity,
-      maxQuantity: Math.min(rules.maxPerItem, Math.max(variant.stock, line.quantity)),
-      stock: variant.stock,
+      maxQuantity: Math.min(rules.maxPerItem, Math.max(stock, line.quantity)),
+      stock,
       unitPrice: product.price,
       lineTotal: product.price * line.quantity,
       discount: 0,
@@ -277,7 +281,7 @@ async function itemsIn(cartId: string, scope: ShopScope): Promise<number> {
     .from(cartLines)
     .innerJoin(variants, eq(variants.id, cartLines.variantId))
     .innerJoin(products, eq(products.id, variants.productId))
-    .where(and(eq(cartLines.cartId, cartId), sellableWhere(scope)))
+    .where(and(eq(cartLines.cartId, cartId), variantOffered, sellableWhere(scope)))
   return row?.count ?? 0
 }
 
@@ -312,11 +316,15 @@ export async function setLineQuantity(lineId: number, quantity: number): Promise
     // Only Remove is offered for a piece no longer available (SIDES.md §13.1).
     return { ok: false, message: NO_LONGER_AVAILABLE }
   } else {
-    const allowed = Math.min(rules.maxPerItem, owned.stock)
-    if (quantity > allowed) {
-      return { ok: false, message: owned.stock < rules.maxPerItem ? `Only ${owned.stock} left in this size.` : perItemLimit(rules) }
-    }
     const more = quantity - owned.line.quantity
+    // Fewer is always taken: a bag filled before a limit was lowered, or before the last ones sold,
+    // comes down one press at a time, and cannot be ordered until it is within them (`refusal`).
+    if (more > 0) {
+      const stock = quantity > owned.stock ? owned.stock + ((await heldByUnpaidOrders(owned.viewer)).get(owned.line.variantId) ?? 0) : owned.stock
+      if (quantity > Math.min(rules.maxPerItem, stock)) {
+        return { ok: false, message: stock < rules.maxPerItem ? `Only ${stock} left in this size.` : perItemLimit(rules) }
+      }
+    }
     if (more > 0 && rules.maxItems !== null && (await itemsIn(owned.cart.id, await getShopScope())) + more > rules.maxItems) {
       return { ok: false, message: itemsLimit(rules.maxItems) }
     }

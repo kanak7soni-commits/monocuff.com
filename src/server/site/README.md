@@ -444,14 +444,18 @@ the courier as they are now; their wording is fixed in code (below).
 the message in place of their buttons (`ShopStatusNotice`), and `placeOrder` and `retryPayment` refuse with
 `notTaking` (`notTakingOrders`, read from the database each time); a payment already begun may finish.
 *Closed*: src/proxy.ts answers every page with `/closed` (src/app/(closed)), status 503 with Retry-After and
-no-store, except the office, `/account`, `/track`, `/order`, the payment pages, `/api`, `robots.txt` and files
+no-store, except the office, `/account`, `/track`, `/order`, the payment pages, the help and legal pages, `/api`, `robots.txt` and files
 (`answersWhileClosed`), and except to signed-in staff, whose pages carry `StaffBar`. The proxy keeps the
 status for two seconds and forgets it when it is saved in this process. While "Opens again on" is set,
-delivery dates count from it, Retry-After gives it, and past it `statusAt` says open with nothing saved.
+delivery dates count from it, Retry-After gives it, and past it `statusAt` says open with nothing saved;
+with no time set, no delivery date is given.
 
 **Working days** (src/lib/working-days.ts, pure) are counted in one place: `addWorkingDays(from, days,
-'shop' | 'courier', calendar)` with the holidays left out of both, for dispatch and delivery dates, return
-pickups (the courier's days) and refunds (the shop's). `ShopRules` is a calendar.
+'shop' | 'courier', calendar)` with the holidays left out of both, for dispatch and delivery dates and return
+pickups (the courier's days). Refunds count the bank's days (`BANK_DAYS`: Monday to Saturday), whatever the
+shop's are. `ShopRules` is a calendar. An order keeps both dates it was given, `dispatchBy` and
+`estimatedDelivery`; `placeOrder` refuses once, saying the new date, when the one worked out is later than
+checkout showed (`expected.arrives`). Staff may move a delivery date to 30 days after it (or after today).
 
 **Where the shop delivers.** `lookupPinCode` reads the office's own PIN codes before the country's table.
 At a PIN code in `delivery.notServed` the delivery check says `notServedMessage`, and a saved address, checkout
@@ -461,8 +465,9 @@ code is known (`cart.remoteTotals`, `getDeliveryTotals().remote`).
 
 **Couriers and the delivery code** (src/lib/courier.ts, pure). An order is shipped with a courier that is on, or
 with Own delivery, which has no AWB; `CourierLine` (src/ui/ParcelWords) and the dispatch message link to the
-courier's tracking page when it has one. `delivery.deliveryCode` is `none`, `courier` (typed when shipped, optional) or
-`shop` (made then).
+courier's tracking page when it has one: the list's address by the courier's name, or, once the courier is
+renamed or removed, the one kept with the parcel (`shipments.tracking_address`). `delivery.deliveryCode` is `none`,
+`courier` (typed when shipped, optional) or `shop` (made then).
 
 **The limits of an order** (src/lib/order-limits.ts, pure): `overLimits` gives the one sentence that says what to
 change, as `cart.refusal`: shown in place of the bag's and checkout's buttons, and what `placeOrder` refuses with.

@@ -832,7 +832,15 @@ export async function updateProductDetails(
     // Until a product has been in the shop, its SKUs follow the style code they were made from.
     if (!everOut && input.styleCode !== product.details.styleCode) await renameSkus(tx, product.id, product.details.styleCode, input.styleCode)
     // Moved to a hidden category it leaves the shop, and to one that is shown it goes on sale: its record of prices follows.
-    if (columns.categoryId !== product.categoryId) await recordOffering(tx, { ...product, categoryId: columns.categoryId })
+    // On sale again, customers who asked to be notified about a size now in stock hear of it, as when it is published.
+    let notified = 0
+    if (columns.categoryId !== product.categoryId) {
+      await recordOffering(tx, { ...product, categoryId: columns.categoryId })
+      if (product.status === 'active' && (await hiddenCategoryOf(tx, product.categoryId))) {
+        const { sizes: offered } = await offeredNow(tx, product.id)
+        notified = await notifyBackInStock(tx, offered.filter((v) => v.stock > 0).map((v) => v.id))
+      }
+    }
     if (nextSlug !== slug) {
       // Other products' Complete the look and You may also like follow the new address.
       for (const list of CHOSEN_LISTS) {
@@ -847,8 +855,9 @@ export async function updateProductDetails(
       productId: product.id,
       changed,
       ...(nextSlug !== slug ? { slug: { from: slug, to: nextSlug } } : {}),
+      ...(notified ? { notified } : {}),
     })
-    return { ok: true as const, slug: nextSlug, message: `${input.name} saved.` }
+    return { ok: true as const, slug: nextSlug, message: `${input.name} saved.${notified ? ` ${queuedMessages(notified)} to say it is in stock.` : ''}` }
   })
 }
 

@@ -10,7 +10,7 @@ import styles from './status.module.css'
 const MODES: readonly { value: ShopMode; label: string; hint: string }[] = [
   { value: 'open', label: 'Open', hint: 'Customers can browse and place orders.' },
   { value: 'paused', label: 'Not taking orders', hint: 'Customers can browse and use their bag and wishlist, but cannot check out.' },
-  { value: 'closed', label: 'Closed', hint: 'Customers see your message instead of the shop, and can still sign in and track their orders. Signed-in staff can still see the shop.' },
+  { value: 'closed', label: 'Closed', hint: 'Customers see your message instead of the shop. They can still sign in, track their orders and read the help and legal pages. Signed-in staff can still see the shop.' },
 ]
 
 export interface StatusEditorProps {
@@ -40,6 +40,8 @@ function StatusFields() {
   function choose(next: ShopMode) {
     set('mode', next)
     if (next !== 'open' && isStandard(doc.value.message)) set('message', STANDARD_MESSAGES[next])
+    // The message is not shown while the shop is open, so one left blank cannot stop it opening.
+    if (next === 'open' && !doc.value.message?.trim()) set('message', STANDARD_MESSAGES.paused)
   }
 
   return (

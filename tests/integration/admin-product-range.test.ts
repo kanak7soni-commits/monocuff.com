@@ -43,6 +43,8 @@ import { categories, fabrics, notifyRequests, orderLines, orders, outbox, produc
 import { countSearchResults, getListingItems } from '@/server/listing'
 import { placeOrder } from '@/server/orders'
 import { getCompleteTheLook, getYouMayAlsoLike } from '@/server/related'
+import { getShopRules } from '@/server/site'
+import { getDeliveryTotals } from '@/server/checkout-defaults'
 import { getReturnable, requestReturn } from '@/server/returns'
 import { getWishlistView } from '@/server/shopper'
 import { addToWishlist } from '@/server/wishlist'
@@ -444,6 +446,24 @@ describe('a product that leaves the shop', () => {
     } finally {
       await db.update(categories).set({ hidden: false }).where(eq(categories.slug, 'linen-shirts'))
       expect(await status('the-linen-shirt', 'active')).toMatchObject({ ok: true })
+    }
+  })
+
+  it('tells the customers waiting for a size when it moves to a category that is shown', async () => {
+    const slug = await newDraft('the-moved-shirt', 'S, M', { styleCode: 'MV-1' })
+    await db.update(products).set({ status: 'active' }).where(eq(products.slug, slug))
+    const m = await variantOf(slug, 'Sky', 'M')
+    await db.update(variants).set({ stock: 3 }).where(eq(variants.id, m.id))
+    await db.update(categories).set({ hidden: true }).where(eq(categories.slug, 'cuban-collar-shirts'))
+    try {
+      await db.insert(notifyRequests).values({ variantId: m.id, contact: 'moved@example.in' })
+      const fields = { ...(await detailsFields({ name: 'The Moved Shirt', styleCode: 'MV-1' })), product: slug, categoryId: String(await categoryId('oxford-shirts')) }
+      expect(await saveDetails('manager', fields)).toMatchObject({ ok: true, message: 'The Moved Shirt saved. 1 message has been queued for a customer to say it is in stock.' })
+      // Between two categories that are shown, or saved again, there is nobody left to tell.
+      expect(await saveDetails('manager', { ...fields, summary: 'A light half-sleeved shirt.' })).toMatchObject({ ok: true, message: 'The Moved Shirt saved.' })
+    } finally {
+      await db.update(categories).set({ hidden: false }).where(eq(categories.slug, 'cuban-collar-shirts'))
+      await db.update(products).set({ status: 'archived' }).where(eq(products.slug, slug))
     }
   })
 
@@ -951,6 +971,18 @@ describe('what a product page can say of its own', () => {
     expect(row.details).toMatchObject({ facts: [{ label: 'Collar', text: 'Button-down' }], maker: { name: 'Kaveri Garments', address: '14 Mill Road, Tiruppur 641601' }, piecesInPack: 3, sharing: { title: 'Shirts in a pack' } })
     const changed = async () => (await db.select({ detail: staffActions.detail }).from(staffActions).where(and(eq(staffActions.action, 'product.updated'), eq(staffActions.entityId, slug))).orderBy(desc(staffActions.id)).limit(1))[0]!.detail as { changed: string[] }
     expect((await changed()).changed.sort()).toEqual(['facts', 'gstRule', 'label', 'maker', 'piecesInPack', 'sharing'])
+    // The bag and the order say what one of the item is; the order keeps the words it was placed with.
+    await db.update(products).set({ status: 'active' }).where(eq(products.slug, slug))
+    const m = await variantOf(slug, 'Sky', 'M')
+    await db.update(variants).set({ stock: 5 }).where(eq(variants.id, m.id))
+    await asBrowser(newBrowser(), async () => {
+      await addToBag(m.id)
+      expect((await getCart())!.lines[0]).toMatchObject({ size: 'M', sizeLabel: 'Size M (40), pack of 3' })
+      const placed = await placeOrder(checkoutDetails)
+      if (!placed.ok) throw new Error(placed.message)
+      const [line] = await db.select({ size: orderLines.size, sizeLabel: orderLines.sizeLabel }).from(orderLines).innerJoin(orders, eq(orders.id, orderLines.orderId)).where(eq(orders.number, placed.orderNumber))
+      expect(line).toEqual({ size: 'M', sizeLabel: 'Size M (40), pack of 3' })
+    })
     // Cleared, they leave the product as it was, and History says so.
     expect(await saveDetails('manager', { ...(await detailsFields({ name: 'The Pack Shirt', styleCode: 'PK-1' })), product: slug })).toMatchObject({ ok: true })
     const { details, gstRule } = await productRow(slug)
@@ -970,8 +1002,13 @@ describe('what a product page can say of its own', () => {
       expect((await getProduct(slug))!.details.noReturns).toBe(true)
       const number = await asBrowser(shopper, async () => {
         await addToBag(m.id)
-        expect((await getCart())!.lines[0]).toMatchObject({ noReturns: true })
-        const placed = await placeOrder(checkoutDetails)
+        const bag = (await getCart())!
+        expect(bag.lines[0]).toMatchObject({ noReturns: true })
+        // Checkout opened before it was made so did not say it: the customer is told before anything is placed.
+        const total = (await getDeliveryTotals(bag, await getShopRules())).standard.cod.total
+        const asShown = (noReturns?: true) => ({ ...checkoutDetails, expected: { lines: [{ variantId: m.id, quantity: 1, noReturns }], total } })
+        expect(await placeOrder(asShown())).toMatchObject({ ok: false, changed: { lines: true }, message: expect.stringContaining('The Denim Shirt is now sold as not returnable, unless faulty or not what you ordered.') })
+        const placed = await placeOrder(asShown(true))
         if (!placed.ok) throw new Error(placed.message)
         return placed.orderNumber
       })
@@ -1003,6 +1040,11 @@ describe('products shown with another', () => {
     try {
       await save(['the-linen-shirt', 'the-denim-shirt'])
       expect(await slugs()).toEqual(['the-linen-shirt', 'the-denim-shirt'])
+      // What Complete the look already shows on the page is not shown again here.
+      await db.update(products).set({ details: { ...before, completeTheLook: ['the-linen-shirt', 'the-chambray-shirt'], alsoLike: ['the-linen-shirt', 'the-denim-shirt'] } }).where(eq(products.slug, slug))
+      expect((await getCompleteTheLook(slug)).map((p) => p.slug)).toEqual(['the-linen-shirt', 'the-chambray-shirt'])
+      expect(await slugs()).toEqual(['the-denim-shirt'])
+      await save(['the-linen-shirt', 'the-denim-shirt'])
       expect(await status('the-linen-shirt', 'archived')).toMatchObject({ ok: true })
       expect(await slugs()).toEqual(['the-denim-shirt'])
       await save(['the-linen-shirt'])

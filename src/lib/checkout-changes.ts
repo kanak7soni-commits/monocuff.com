@@ -1,11 +1,14 @@
 /**
- * What checkout showed against what placing the order would charge (src/server/orders.ts
- * `placeOrder`): the form posts the lines and the total it showed, and the order is placed only
- * when they are still what the bag and the live settings give. Pure; amounts are passed back
- * separately so the page sets them in a `.price` span.
+ * What checkout showed against what placing the order would charge and promise (src/server/orders.ts
+ * `placeOrder`): the form posts the lines, the total and the delivery date it showed, and the order
+ * is placed only when they are still what the bag and the live settings give. Pure; amounts are
+ * passed back separately so the page sets them in a `.price` span.
  */
 
+import { inSentence, pieceList } from '@/ui/ShopTheLook/words'
 import { formatINR, type Paise } from './money'
+
+const PLACE_AGAIN = 'You have not been charged. Please review your order and place it again.'
 
 type Line = { variantId: number; quantity: number }
 
@@ -25,6 +28,22 @@ export function sameLineSet(a: readonly Line[], b: readonly Line[]): boolean {
  */
 export function totalChangedRefusal(total: Paise): { lead: string; total: Paise; tail: string; text: string } {
   const lead = 'Your total is now '
-  const tail = '. You have not been charged. Please review your order and place it again.'
+  const tail = `. ${PLACE_AGAIN}`
   return { lead, total, tail, text: `${lead}${formatINR(total)}${tail}` }
+}
+
+/** "Your order will now arrive on Wednesday 6 January.": the delivery date is later than checkout showed. */
+export function laterArrivalLine(arrives: string): string {
+  return `Your order will now arrive on ${arrives}.`
+}
+
+/** The refusal on Pay when only the delivery date is later: the settings changed, or midnight or the cut-off passed, with checkout open. */
+export function laterArrivalRefusal(arrives: string): string {
+  return `${laterArrivalLine(arrives)} ${PLACE_AGAIN}`
+}
+
+/** The refusal on Pay when items have become not returnable since checkout was shown: "The Striped Oxford is now sold as not returnable, unless faulty or not what you ordered. …" */
+export function noReturnsRefusal(names: readonly string[]): string {
+  const [first = '', ...rest] = names
+  return `${pieceList([first, ...rest.map(inSentence)])} ${names.length > 1 ? 'are' : 'is'} now sold as not returnable, unless faulty or not what you ordered. ${PLACE_AGAIN}`
 }

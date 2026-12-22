@@ -6,11 +6,12 @@ import { saveSettingsAction } from '@/app/actions/admin/site/settings'
 import { checkPinAction } from '@/app/actions/checkout'
 import { notifyMeAction } from '@/app/actions/subscriptions'
 import { addDays, formatWeekdayDate, istNoon, istParts } from '@/lib/dates'
+import { dispatchDate } from '@/lib/delivery'
 import type { DeliverySettings, PoliciesSettings } from '@/lib/site/settings'
 import { deliveryToForm, policiesToForm } from '@/lib/site/settings-forms'
 import { addWorkingDays, istDay } from '@/lib/working-days'
 import { signInStaff } from '@/server/admin/auth'
-import { shipOrder } from '@/server/admin/orders'
+import { addTrackingEvent, shipOrder } from '@/server/admin/orders'
 import { stockCounts } from '@/server/admin/stock'
 import { readDocument } from '@/server/admin/site/documents'
 import { addToBag, enterCode, getCart, setLineQuantity } from '@/server/cart'
@@ -97,6 +98,40 @@ describe('working days', () => {
     expect(page).toContain('We deliver across India, and orders are dispatched within 2 working days.')
     expect(page).toContain('Our working days are Monday to Friday, except holidays.')
   })
+
+  it('are agreed at checkout: a date made later while it was open is shown before the order is placed, and kept with it', async () => {
+    const variant = await bagOf()
+    const shown = await checkPinAction('560001')
+    const total = (await getDeliveryTotals(await getCart(), await getShopRules())).standard.cod.total
+    const expected = { lines: [{ variantId: variant, quantity: 1 }], total, arrives: shown.standardDay }
+    const stock = async () => (await db.select({ stock: variants.stock }).from(variants).where(eq(variants.id, variant)))[0]!.stock
+    const before = await stock()
+    const p = istParts(new Date())
+    const today = istNoon(p.year, p.month, p.day)
+    await setDelivery({ holidays: [{ name: 'Stocktaking', from: istDay(today), to: istDay(addDays(today, 7)) }] })
+    const now = await checkPinAction('560001')
+    expect(now.standardDay! > shown.standardDay!).toBe(true)
+    expect(await placeOrder(checkout({ expected }))).toEqual({
+      ok: false,
+      laterArrival: true,
+      message: `Your order will now arrive on ${now.standardArrives}. You have not been charged. Please review your order and place it again.`,
+    })
+    expect(await stock()).toBe(before)
+    // The total has changed as well: both are said, and the new total is passed on for the page.
+    await setPolicies({ codFee: 60_00 })
+    const both = await placeOrder(checkout({ expected }))
+    expect(both).toMatchObject({ ok: false, laterArrival: true, changed: { reason: `Your order will now arrive on ${now.standardArrives}.` } })
+    if (both.ok) return
+    const placed = await placeOrder(checkout({ expected: { ...expected, total: both.changed!.total, arrives: now.standardDay } }))
+    if (!placed.ok) throw new Error(placed.message)
+    const rules = await getShopRules()
+    expect(await getOrderForViewer(placed.orderNumber)).toMatchObject({ estimatedDelivery: now.standardDay, dispatchBy: istDay(dispatchDate(new Date(), rules)) })
+    // An earlier date than the one shown is no reason to stop.
+    await setDelivery({ holidays: [] })
+    await bagOf()
+    const total2 = (await getDeliveryTotals(await getCart(), await getShopRules())).standard.cod.total
+    expect(await placeOrder(checkout({ expected: { ...expected, total: total2, arrives: now.standardDay } }))).toMatchObject({ ok: true })
+  })
 })
 
 describe('where the shop delivers', () => {
@@ -162,6 +197,28 @@ describe('couriers and the delivery code', () => {
     expect(sent).toContain('https://track.example.in/88312045001')
     expect(sent).toContain('AB12')
     expect(JSON.stringify(await getPage('/help/delivery'))).toContain('The courier may send a delivery code')
+    // The code typed has been sent: tracking does not promise another. Renamed or removed, the courier leaves the parcel's link as it was.
+    expect(tracked.ok && tracked.order.codeKind).toBe('shop')
+    await setDelivery({ couriers: [{ name: 'Shree Maruti Express', trackingUrl: 'https://new.example.in/{number}', on: true }] })
+    const later = await trackOrder(number, '9900012345')
+    expect(later.ok && later.order.parcel).toEqual({ carrier: 'Shree Maruti', awb: '88312045001', trackingUrl: 'https://track.example.in/88312045001' })
+  })
+
+  it('may move a delivery date up to 30 days past the one the customer was given, however far away that is', async () => {
+    const number = await packedOrder()
+    const p = istParts(new Date())
+    const today = istNoon(p.year, p.month, p.day)
+    const promised = istDay(addDays(today, 40))
+    await db.update(orders).set({ estimatedDelivery: promised }).where(eq(orders.number, number))
+    const parcel = { number, carrier: 'Delhivery', awb: '88312045002' }
+    expect(await shipOrder(await actor(), { ...parcel, arrives: istDay(addDays(today, 71)) })).toMatchObject({ ok: false, fieldErrors: { arrives: `Enter a date no later than ${formatWeekdayDate(addDays(today, 70))}.` } })
+    expect(await shipOrder(await actor(), { ...parcel, arrives: promised })).toMatchObject({ ok: true })
+    const update = (arrives: string) => (async () => addTrackingEvent(await actor(), { number, kind: 'in_transit', place: 'Bhiwandi', arrives }))()
+    expect(await update(istDay(addDays(today, -1)))).toMatchObject({ ok: false, fieldErrors: { arrives: 'The delivery date cannot be in the past.' } })
+    expect(await update(istDay(addDays(today, 45)))).toMatchObject({ ok: true })
+    // Near its date, the limit counts from today.
+    await db.update(orders).set({ estimatedDelivery: istDay(today) }).where(eq(orders.number, number))
+    expect(await update(istDay(addDays(today, 31)))).toMatchObject({ ok: false, fieldErrors: { arrives: 'Enter a date within the next 30 days.' } })
   })
 
   it('are not needed when the shop delivers an order itself, and no code is made or mentioned when codes are not used', async () => {
@@ -181,18 +238,46 @@ describe('couriers and the delivery code', () => {
 
 describe('the limits of an order', () => {
   it('hold in the bag, and a bag past a limit lowered since cannot be ordered', async () => {
-    const variant = await bagOf('M', 3)
+    const variant = await bagOf('M', 4)
     await setPolicies({ maxPerItem: 2, maxItems: 3 })
-    const refusal = 'You can order up to 2 of each item. Please reduce the quantity of The Oxford Shirt to continue.'
+    const refusal = 'You can order up to 2 of each item. Please reduce the quantity of the Oxford Shirt to continue.'
     expect((await getCart()).refusal).toBe(refusal)
     expect(await placeOrder(checkout())).toEqual({ ok: false, message: refusal, overLimit: true })
     expect(await addToBag(variant)).toMatchObject({ ok: false, message: expect.stringContaining('up to 2 of each item') })
     const [line] = (await getCart()).lines
+    // It comes down one press at a time, past the limit too, and never goes up again beyond it.
+    expect(await setLineQuantity(line!.id, 3)).toMatchObject({ ok: true })
+    expect(await setLineQuantity(line!.id, 4)).toMatchObject({ ok: false, message: expect.stringContaining('up to 2 of each item') })
     expect(await setLineQuantity(line!.id, 2)).toMatchObject({ ok: true })
     expect((await getCart()).refusal).toBeNull()
     await bagOf('L', 1)
     expect(await addToBag(await variantOf('the-oxford-shirt', 'L'))).toMatchObject({ ok: false, message: expect.stringContaining('up to 3 items at a time') })
+    // An item no longer offered stays in the bag and is not counted: another can take its place.
+    await db.update(variants).set({ hidden: true }).where(eq(variants.id, variant))
+    try {
+      expect(await addToBag(await variantOf('the-oxford-shirt', 'L'))).toMatchObject({ ok: true })
+    } finally {
+      await db.update(variants).set({ hidden: false }).where(eq(variants.id, variant))
+    }
+    const [large] = (await getCart()).lines.filter((l) => l.size === 'L')
+    await setLineQuantity(large!.id, 1)
     expect(await placeOrder(checkout())).toMatchObject({ ok: true })
+  })
+
+  it('leave the customer’s own reserved items in their bag, while anyone else finds them sold out', async () => {
+    const variant = await bagOf('M', 2)
+    await db.update(variants).set({ stock: 2 }).where(eq(variants.id, variant))
+    const waiting = await placeOrder(checkout({ payment: { method: 'card' } }))
+    if (!waiting.ok) throw new Error(waiting.message)
+    const mine = await getCart()
+    expect(mine.lines[0]).toMatchObject({ stock: 2, quantity: 2, maxQuantity: 2 })
+    expect(await setLineQuantity(mine.lines[0]!.id, 1)).toMatchObject({ ok: true })
+    expect(await setLineQuantity(mine.lines[0]!.id, 2)).toMatchObject({ ok: true })
+    expect(await setLineQuantity(mine.lines[0]!.id, 3)).toMatchObject({ ok: false, message: 'Only 2 left in this size.' })
+    expect(await asBrowser(newBrowser(), () => addToBag(variant))).toMatchObject({ ok: false, message: 'Size M is sold out.' })
+    // Placed again, the first order gives its items to the second.
+    expect(await placeOrder(checkout())).toMatchObject({ ok: true })
+    expect((await db.select({ stock: variants.stock }).from(variants).where(eq(variants.id, variant)))[0]!.stock).toBe(0)
   })
 
   it('refuse an order below the smallest value set', async () => {

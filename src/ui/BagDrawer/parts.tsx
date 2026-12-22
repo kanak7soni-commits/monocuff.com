@@ -189,7 +189,8 @@ export function useBagDelivery(active: boolean): BagDelivery {
     let current = true
     checkPinAction(pin).then(
       (result) => {
-        if (current && result.ok && result.standardArrives) setDelivery({ label: `Delivery, arrives ${result.standardArrives}`, remote: Boolean(result.remote) })
+        if (!current || !result.ok || result.notServed) return
+        setDelivery({ label: result.standardArrives ? `Delivery, arrives ${result.standardArrives}` : NOT_CHECKED.label, remote: Boolean(result.remote) })
       },
       () => {},
     )

@@ -46,7 +46,7 @@ export function DeliveryEditor({ homeState, now, ...props }: DeliveryEditorProps
       <Section
         id="delivery-days"
         title="Working days"
-        description="Dispatch, delivery, return pickup and refund dates are counted in working days. Orders already placed keep their delivery dates."
+        description="Dispatch, delivery and return pickup dates are counted in working days. Orders already placed keep their delivery dates."
       >
         <WeekdaysField name="dispatchDays" legend="Orders are dispatched on" />
         <WeekdaysField name="courierDays" legend="The courier delivers and collects on" />

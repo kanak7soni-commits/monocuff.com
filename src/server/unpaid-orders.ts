@@ -106,12 +106,29 @@ export async function expireStaleOrders(): Promise<number> {
   return released
 }
 
+type OrderedBy = { sessionId: string; userId: string | null }
+
+/** The orders still waiting for payment that this browser or account placed. */
+const unpaidOrdersOf = (viewer: OrderedBy) =>
+  and(
+    eq(orders.status, 'pending_payment'),
+    viewer.userId ? or(eq(orders.userId, viewer.userId), eq(orders.sessionId, viewer.sessionId)) : eq(orders.sessionId, viewer.sessionId),
+  )
+
+/** How many of each size (by variant) the shopper's own orders still waiting for payment hold for them. */
+export async function heldByUnpaidOrders(viewer: OrderedBy): Promise<Map<number, number>> {
+  const rows = await db
+    .select({ variantId: orderLines.variantId, quantity: sql<number>`sum(${orderLines.quantity})::int` })
+    .from(orderLines)
+    .innerJoin(orders, eq(orders.id, orderLines.orderId))
+    .where(unpaidOrdersOf(viewer))
+    .groupBy(orderLines.variantId)
+  return new Map(rows.flatMap((r) => (r.variantId === null ? [] : [[r.variantId, r.quantity]])))
+}
+
 /** Cancels the shopper's orders still waiting for payment (this browser's, or the account's) and puts their stock back. */
-export async function releaseUnpaidOrdersOf(viewer: { sessionId: string; userId: string | null }, tx: Tx): Promise<number> {
-  const owner = viewer.userId
-    ? or(eq(orders.userId, viewer.userId), eq(orders.sessionId, viewer.sessionId))
-    : eq(orders.sessionId, viewer.sessionId)
-  const open = await tx.select({ id: orders.id }).from(orders).where(and(eq(orders.status, 'pending_payment'), owner)).orderBy(asc(orders.id))
+export async function releaseUnpaidOrdersOf(viewer: OrderedBy, tx: Tx): Promise<number> {
+  const open = await tx.select({ id: orders.id }).from(orders).where(unpaidOrdersOf(viewer)).orderBy(asc(orders.id))
   let released = 0
   for (const { id } of open) if ((await releaseWithin(tx, id, 'cancelled')) !== null) released++
   return released

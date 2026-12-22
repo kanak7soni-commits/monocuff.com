@@ -30,6 +30,9 @@ import {
 import styles from './payment.module.css'
 
 const POLL_MS = 3000
+/** Once the time to approve has run out, the bank's answer may still come: the page asks for ten minutes more. */
+const LATE_POLL_MS = 10_000
+const LATE_POLLS = 60
 const UPI_WINDOW_SECONDS = 5 * 60
 
 type Status = PaymentStatusView['status']
@@ -51,6 +54,7 @@ export function PaymentView({ view, testMode, netbankingBanks }: PaymentViewProp
   const router = useRouter()
   const [status, setStatus] = useState<Status>(view.status)
   const [failureReason, setFailureReason] = useState(view.failureReason)
+  const [refundDue, setRefundDue] = useState(view.refundDue)
   const [orderPayable, setOrderPayable] = useState(view.order.payable)
   const [expiresAt, setExpiresAt] = useState(view.expiresAt)
   const [choosing, setChoosing] = useState(false)
@@ -83,6 +87,7 @@ export function PaymentView({ view, testMode, netbankingBanks }: PaymentViewProp
       if (result.orderStatus === 'cancelled') setOrderPayable(false)
       setExpiresAt(result.expiresAt)
       setFailureReason(result.failureReason)
+      setRefundDue(result.refundDue)
       setStatus((previous) => {
         if (previous !== result.status) changed.current = true
         return result.status
@@ -99,12 +104,18 @@ export function PaymentView({ view, testMode, netbankingBanks }: PaymentViewProp
     }
   }, [apply, view.paymentId])
 
-  // Poll while the payment is open and the page is in view.
+  // Poll while the payment is open and the page is in view, and for a while after its time has run out.
+  const late = status === 'expired' && !refundDue
   useEffect(() => {
-    if (!open) return
+    if (!open && !late) return
     let timer: ReturnType<typeof setInterval> | null = null
+    let left = open ? Infinity : LATE_POLLS
     const start = () => {
-      if (!timer && document.visibilityState === 'visible') timer = setInterval(() => void poll(), POLL_MS)
+      if (timer || document.visibilityState !== 'visible') return
+      timer = setInterval(() => {
+        if (left-- > 0) void poll()
+        else stop()
+      }, open ? POLL_MS : LATE_POLL_MS)
     }
     const stop = () => {
       if (timer) clearInterval(timer)
@@ -122,7 +133,7 @@ export function PaymentView({ view, testMode, netbankingBanks }: PaymentViewProp
       stop()
       document.removeEventListener('visibilitychange', onVisibility)
     }
-  }, [open, poll])
+  }, [open, late, poll])
 
   // The countdown, once a second; when it reaches zero the server is asked at once.
   useEffect(() => {
@@ -148,7 +159,7 @@ export function PaymentView({ view, testMode, netbankingBanks }: PaymentViewProp
       changed.current = false
       headingRef.current?.focus()
     }
-  }, [status, choosing])
+  }, [status, refundDue, choosing])
 
   function retry(payment: unknown, expectedTotal?: number) {
     setRetryError(null)
@@ -239,6 +250,24 @@ export function PaymentView({ view, testMode, netbankingBanks }: PaymentViewProp
         <Link href={`/order/${view.order.number}`} className={styles.textLink}>
           View your order
         </Link>
+      </Panel>
+    )
+  } else if (!orderPayable && refundDue) {
+    const replaced = failureReason === REPLACED_BY_NEW_ORDER
+    panel = (
+      <Panel headingRef={headingRef} title="Your payment will be refunded">
+        <p className={styles.p}>
+          We received your payment of {amount} after{' '}
+          {replaced ? 'you had placed a new order' : 'your payment session had expired'}, so order {view.order.number} has been cancelled. The
+          full amount will be refunded to your original payment method within {view.refundWindow}.
+        </p>
+        {replaced ? null : <p className={styles.p}>Your items are still in your bag. Please return to checkout to place your order again.</p>}
+        <div className={styles.actions}>
+          <Button href="/checkout" fullWidth>
+            Return to checkout
+          </Button>
+        </div>
+        {help}
       </Panel>
     )
   } else if (!orderPayable && failureReason === REPLACED_BY_NEW_ORDER) {

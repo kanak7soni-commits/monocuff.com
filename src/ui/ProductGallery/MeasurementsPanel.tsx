@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import type { GarmentMeasurement } from '@/lib/size-chart'
+import { ONE_SIZE } from '@/lib/sizes'
 import { Measure } from '@/ui/Typeset/Measure'
 import styles from './ProductGallery.module.css'
 
@@ -21,7 +22,7 @@ export function MeasurementsPanel({ size, measurements, action }: MeasurementsPa
   if (!rows.length) return null
   return (
     <div className={styles.measure}>
-      <p className={styles.measureTitle}>Measurements, size {size}</p>
+      <p className={styles.measureTitle}>{size === ONE_SIZE ? 'Measurements' : `Measurements, size ${size}`}</p>
       <dl className={styles.measureList}>
         {rows.map((m) => (
           <div key={m.point} className={styles.measureRow}>

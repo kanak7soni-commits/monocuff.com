@@ -2,7 +2,8 @@
  * Working days: the one place that says which days the shop dispatches orders and the courier
  * delivers and collects (Settings, Delivery, Working days), with its holidays left out. Every date
  * the shop states is counted here: dispatch and delivery (src/lib/delivery.ts), return pickups
- * (src/server/returns.ts) and refunds (src/lib/refunds.ts). Days are calendar days in India.
+ * (src/server/returns.ts) and refunds (src/lib/refunds.ts, on the banks' own days). Days are calendar
+ * days in India.
  * Pure: the shop, the server, the office and the tests share it.
  */
 
@@ -32,7 +33,7 @@ export interface WorkingCalendar {
   holidays: readonly Holiday[]
 }
 
-/** Whose days are counted: the shop's (dispatch, refunds) or the courier's (delivery, pickup). */
+/** Whose days are counted: the shop's (dispatch) or the courier's (delivery, pickup). */
 export type DaysOf = 'shop' | 'courier'
 
 /** "2026-10-29": the calendar day in India. */

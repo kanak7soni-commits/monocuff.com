@@ -10,6 +10,23 @@ export type SizeSystem = 'shirt' | 't-shirt' | 'one-size'
 
 export const SIZE_SYSTEM_VALUES = ['shirt', 't-shirt', 'one-size'] as const satisfies readonly SizeSystem[]
 
+/** The most characters of a size's name ("XL", "3XL", "One size"): what a size button holds. */
+export const LONGEST_SIZE = 12
+
+/** The size of a product that comes in one. */
+export const ONE_SIZE = 'One size'
+
+/** A size's words after the colour, in lower case: "White, size M (40)", "White, pack of 3". */
+export function sizeAfterColour(label: string): string {
+  return label.charAt(0).toLowerCase() + label.slice(1)
+}
+
+/** The size a product is shown with: the only one of a product in one size, so the customer is not asked to choose; otherwise none yet. */
+export function startingSize(sizes: readonly { size: string }[], system?: SizeSystem): string | null {
+  const [only] = sizes
+  return only && (system === 'one-size' || (sizes.length === 1 && only.size === ONE_SIZE)) ? only.size : null
+}
+
 /**
  * A size system as stored: the systems of the shop this one was built from (women's letter sizes,
  * men's chest sizes and letter sizes, gloves) read as shirts, so a row written before the change

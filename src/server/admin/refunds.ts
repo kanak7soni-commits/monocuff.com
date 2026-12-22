@@ -256,9 +256,8 @@ async function settle(
 
   const speed = refundSpeed(refund.method, payment?.method ?? order.paymentMethod)
   // The refund times the store promises now (Settings, Policies).
-  const { policies, delivery } = await getSettings()
-  const windows = policies.promises
-  const expectedBy = refundExpectedBy(now, speed, windows, delivery)
+  const windows = (await getSettings()).policies.promises
+  const expectedBy = refundExpectedBy(now, speed, windows)
   let returnNumber: string | null = null
   if (refund.returnId) {
     const [ret] = await tx

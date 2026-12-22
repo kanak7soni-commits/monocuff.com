@@ -368,7 +368,7 @@ export const policiesSettingsSchema = z.preprocess(
     codFee: paise('the cash on delivery fee', 1_000),
     /** How long an order waiting for its payment keeps its items. */
     holdMinutes: count('the time to reserve items', 10, 60),
-    /** The smallest order: the goods after any discount (₹0: any order). */
+    /** The smallest order: the goods before any discount (₹0: any order). */
     minOrder: paise('the minimum order value', 5_00_000),
     /** The most of one size and colour in an order, and of all items together (null: no limit). */
     maxPerItem: count('the maximum quantity of one item', 1, 20),
@@ -415,9 +415,14 @@ const prefixes = (what: string, min: number) =>
 /** The couriers a shop starts with after its own: the ones the office always offered. */
 const OTHER_COURIERS = ['Blue Dart', 'Delhivery', 'DTDC', 'India Post']
 
-/** The starting list: the usual courier first, then the others, without tracking addresses. */
+/**
+ * The starting list: the usual courier first, as it is spelled, then the others, without tracking
+ * addresses. A shop whose courier was its own delivery starts with the others: its own is always offered.
+ */
 export function startingCouriers(usual: string): Courier[] {
-  return [...new Set([usual, ...OTHER_COURIERS])].map((name) => ({ name, trackingUrl: '', on: true }))
+  const same = (name: string) => name.toLowerCase() === usual.toLowerCase()
+  const names = !usual || same(OWN_DELIVERY) ? OTHER_COURIERS : [usual, ...OTHER_COURIERS.filter((name) => !same(name))]
+  return names.map((name) => ({ name, trackingUrl: '', on: true }))
 }
 
 const courierSchema = z.object({

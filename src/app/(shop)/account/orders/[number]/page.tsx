@@ -7,7 +7,7 @@ import { courierInSentence, usualCourier } from '@/lib/courier'
 import { formatDayMonth, formatWeekdayDate } from '@/lib/dates'
 import { pageMetadata } from '@/lib/metadata'
 import { invoiceNumber } from '@/lib/invoice'
-import { NO_RETURNS_ORDER, noReturnsIn } from '@/lib/refunds'
+import { NO_RETURNS_ORDER, noReturnsIn, receivedTooLate } from '@/lib/refunds'
 import { DELIVERY_DELAYED, isDispatched, isInTransit, statusName } from '@/lib/order-status'
 import { arrivalLabel, deliveryRowLabel, orderDiscountLabel, orderTotals, paymentMethodDetail, paymentMethodName, piecesInSentence } from '@/lib/order-summary'
 import { isOrderNumber } from '@/lib/ids'
@@ -108,6 +108,7 @@ async function OrderContent({ params }: { params: Params }) {
   const cs = settings.contact.clientServices
   const { phoneHref, whatsappHref } = derivedSettings(settings)
   const paid = order.payments.find((p) => p.status === 'captured') ?? null
+  const late = receivedTooLate(order.payments)
   const mobile = formatMobile(order.mobile)
   const address = order.shippingAddress
   const billing = order.billingAddress
@@ -224,6 +225,11 @@ async function OrderContent({ params }: { params: Params }) {
                 ) : paid ? (
                   <>
                     Paid <Price amount={order.total} className={styles.inline} /> by {paymentMethodName(order.paymentMethod)}
+                  </>
+                ) : late ? (
+                  <>
+                    Your payment of <Price amount={late} className={styles.inline} /> was received after the order was cancelled, so it will be
+                    refunded in full
                   </>
                 ) : (
                   // An order cancelled because the time to pay ran out: nothing was taken.

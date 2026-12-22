@@ -83,7 +83,7 @@ test.describe('Shop status', () => {
     await save(page, 'Shop status')
 
     const shopper = await shopperOf(page)
-    for (const path of ['/', '/products/the-oxford-shirt', '/help/delivery', '/bag']) {
+    for (const path of ['/', '/products/the-oxford-shirt', '/journal', '/bag']) {
       const answer = await shopper.goto(path)
       expect(answer?.status(), path).toBe(503)
       expect(answer?.headers()['retry-after'], path).toBeTruthy()
@@ -93,6 +93,8 @@ test.describe('Shop status', () => {
     await shopper.getByRole('link', { name: 'Track your order' }).click()
     await expect(shopper).toHaveURL(/\/track$/)
     await expect(main(shopper).getByRole('button', { name: 'Track order' })).toBeVisible()
+    // Customers with an order can still read what they agreed to.
+    for (const path of ['/help/returns', '/legal/terms']) expect((await shopper.goto(path))?.status(), path).toBe(200)
 
     // Signed-in staff see the shop, under a line that says why.
     expect((await page.goto('/products/the-oxford-shirt'))?.status()).toBe(200)

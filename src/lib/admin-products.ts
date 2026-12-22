@@ -12,7 +12,7 @@ import { COLOUR_FAMILY_NAMES } from './colours'
 import type { GstRule } from './gst'
 import type { Paise } from './money'
 import { garmentWord } from './product-page'
-import { SIZE_SYSTEM_VALUES, type SizeSystem } from './sizes'
+import { LONGEST_SIZE, SIZE_SYSTEM_VALUES, type SizeSystem } from './sizes'
 
 /* ───────────────────────── Money ───────────────────────── */
 
@@ -187,13 +187,13 @@ export function sizesFor(system: SizeSystem, charts?: ChartSizeNames): readonly 
 }
 
 /** A size as it is written on the size buttons: "M", "3XL", "40", "One size". */
-export const SIZE_PATTERN = /^[A-Za-z0-9][A-Za-z0-9 ./½-]{0,11}$/
+export const SIZE_PATTERN = /^[A-Za-z0-9][A-Za-z0-9 ./½-]*$/
 
 export const sizeSchema = z
   .string()
   .trim()
   .min(1, 'Enter the size, for example M or 3XL.')
-  .max(12, 'Keep the size to 12 characters, for example XL or 3XL.')
+  .max(LONGEST_SIZE, `Keep the size to ${LONGEST_SIZE} characters, for example XL or 3XL.`)
   .regex(SIZE_PATTERN, 'Use letters and numbers only, for example M, 3XL or 40.')
 
 /** "S, M, L, XL" → ["S", "M", "L", "XL"]. */
