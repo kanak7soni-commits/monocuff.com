@@ -209,7 +209,7 @@ describe('Before you open', () => {
     expect(await openingList()).toBeNull()
     expect(await pageFor('owner', OverviewPage)).not.toContain('Before you open')
     const settings = await pageFor('owner', SettingsPage)
-    expect(settings).toMatch(new RegExp(`${left} still to do before your first order\\. The list was hidden today at .* by Priya Nair\\.`))
+    expect(settings).toMatch(new RegExp(`${left} steps to complete before your first order\\. The list was hidden today at .* by Priya Nair\\.`))
     expect(settings).toContain('Show the list on Overview')
     expect(await pageFor('manager', SettingsPage)).not.toContain('Show the list on Overview')
 
