@@ -386,6 +386,12 @@ another category.
   the same browser with it. What was only typed signs no one in: an email address in the account's
   details is where confirmations go, and a mobile number given at checkout stays with the order. Nor
   does it show whether that address receives the newsletter, unless it joined from this account.
+- An account without a name, an email address or a saved address takes them from the latest order that joins
+  it on signing in. That email address only receives messages until a code confirms it, and is left out when
+  another account has it. What the account has already is never changed.
+- An order placed without signing in, in another browser, is added in the account with its order number, when
+  its mobile number or email address is one that signs the customer in. Every refusal reads the same, and
+  tries are limited as in Track an order.
 - Signing in ends every code sent to that number or address before it.
 - The number or address that signs in is shown in the account's details and changed by customer care.
 
@@ -421,6 +427,8 @@ another category.
     shown as "was".
   - The office says what customers will see before a price is saved, and lists every price a shirt was
     offered at (Prices in the shop). The terms and the Sale page say what "was" means.
+  - The percentage off may stand beside a sale price (Settings, Policies, Sale prices; off to start
+    with): worked out from that "was" price, rounded down to a whole percent, and left out below 1%.
 - **GST on the delivery and COD fees**: charged by the seller with the goods, so part of the value
   of the supply (CGST Act s.15(2)(c)): taxed at the goods' rate, the highest GST rate among the
   order's lines (5% for shirts). Invoices show each fee with its taxable value and GST. To be
@@ -451,25 +459,44 @@ another category.
   keep the prefix, PAN, signatory and note of their day. For the owner's accountant to confirm (§11).
 - **The GST rates on clothing** are settings with the day they began. New rates can be entered ahead
   of time with the day they begin; an order keeps the rates it was placed with.
-- Owners and managers change the money rules (Settings, Policies; the `settings.policies`
-  permission); assistants see them; every change is in the audit log with its versions.
+- Owners and managers change the money rules and the delivery terms (Settings, Policies and Settings,
+  Delivery; the `settings.policies` permission); assistants see them; every change is in the audit log
+  with its versions. What the shop has taken (the Overview's amounts, Sales figures, what a customer has
+  spent) is for owners and managers (`figures.view`).
 
 ## 6. Discount codes and offers (new)
 
 **Codes** (entered by the customer):
-- Percent off or a fixed amount off the goods; optional minimum goods value; optional cap on a
-  percent code; first order only (no earlier placed order for the mobile number); start and end
-  times; total usage limit; per-customer limit; active switch; eligible categories (none = all);
-  Sale items excluded unless included.
+- First order only (no earlier placed order for the mobile number); total usage limit; per-customer
+  limit.
+- **Shown in the shop** (off to start with): the code is then listed on the pages of the products it
+  covers, and under the code field in the bag and at checkout with an Apply button, only for customers
+  who can use it now.
 
-**Offers** (applied automatically):
-- "Any N for ₹X" (bundle price) and "N or more, P% off"; eligible categories; dates; active.
+**Offers** (applied automatically).
+
+**Both**
+- Types: a percentage off, with an optional cap; an amount off the goods; "Any N for ₹X" (bundle price);
+  "N or more, P% off"; "Buy N, get M free"; free standard delivery.
+- An optional minimum goods value; start and end times; an active switch; Sale items excluded unless
+  included.
+- **What it covers:** all items, chosen categories, one hand-picked collection, or chosen products. A
+  category or collection that a discount covers cannot be removed until the discount is changed.
+- **What the items are called** follows what is covered (the category's or the collection's name,
+  "shirts", "items", or "eligible items" for a selection) until the owner types a word.
+- **Online payment only:** the label says so, checkout takes the discount off for cash on delivery with a
+  sentence, and an unpaid order moved to cash on delivery is priced again without it.
 
 **Rules**
-- One discount per order: the larger saving of the best eligible offer and the entered code. The
-  bag says which applied, and why the other did not ("WELCOME10 saves less than Any 2 for ₹1,799").
+- One discount per order: the larger saving of the best eligible offer and the entered code, being what
+  the customer pays less in all, any change to the delivery fee counted. The bag says which applied, and
+  why the other did not ("Any 2 shirts for ₹1,799 saves you more, so WELCOME10 was not used.").
 - Bundles group the dearest eligible units first; each full group of N saves (sum − X) when
   positive.
+- Buy N, get M free groups them the same way: the M lowest priced of each full group of N + M are free, and
+  the saving is shared across the group.
+- Free delivery makes standard delivery free, never express, and is worth the fee it saves. Papers show
+  the delivery as Free, with no discount.
 - The saving is allocated down to units in whole paise (proportional to price, remainder to the
   dearest units) and stored per order line; GST is worked out per unit on the discounted value.
   Invoices show price, discount, taxable value and GST.
@@ -479,7 +506,7 @@ another category.
 - Usage counts from the moment an order is placed; an unpaid order that expires or is cancelled
   before payment releases its use.
 - Codes are matched case-insensitively, stored upper case; wrong or expired codes get a plain
-  reason ("This code ended on Sunday 3 January.").
+  reason ("This code expired on Sunday 3 January.").
 
 **Office**: a Discounts section (Shop group): list with usage, new, edit, pause; owners and
 managers edit, assistants view; every change in the audit log.
@@ -653,7 +680,8 @@ rules below are the ones a builder must keep; the screens' own words say the res
   or 6 below it (one row from 1280 px, rows of three before); up to six can be chosen, in order, and
   the newest fill any places left.
 - **New in is newest first everywhere** (home page, menus, search, the New in page): by the day an
-  item first had a price in the shop, or the day it was entered. Ties keep the catalogue's order.
+  item first had a price in the shop, or the day it was entered. Ties keep the catalogue's order, and
+  sold-out items follow the others while the owner has them last (§13.8).
 - **Sections** follow in the owner's order. The shop's five (Shop by category, Featured fabric, Why
   choose us, Services, From the journal) can be hidden and moved, never removed. Up to eight more can
   be added, of two kinds: Photograph and text, and Row of products (3 to 6 chosen products, or the newest
@@ -689,8 +717,10 @@ rules below are the ones a builder must keep; the screens' own words say the res
 - **Manufacturer.** One name and address for the whole shop, when another company makes the clothing
   (Settings, Contact and legal): every product page made in India names it, and the terms of sale say the
   clothing is manufactured for the shop. A product may name its own; imported goods name their importer.
-- **Announcement.** The short text and the link are optional. It may have a first and a last day
-  (Indian time), and may show at checkout, without its link.
+- **Announcement.** There is a usual announcement and one for certain days (Indian time), each with its
+  own words, an optional short text and an optional link. The one for certain days takes the place of the
+  usual one from its first day to the end of its last, even while the usual one is hidden; the usual one
+  then returns by itself. Either may show at checkout, without its link.
 - **Menus.** Each link shows on computers and phones, on one of them, or is hidden. The panel a menu
   link opens on computers shows nothing beside it, the category's first product, a chosen product or a
   photograph with words. Item counts and the newsletter can each be turned off, and up to six social
@@ -704,18 +734,22 @@ rules below are the ones a builder must keep; the screens' own words say the res
 
 ### 13.3 The shop's rules (Settings, Shop status, Policies, Delivery)
 
-- **Shop status**, for managers and owners: Open, Not taking orders or Closed, with a message and an
-  optional time to open again (Indian time). Not taking orders keeps browsing, the wishlist and the
+- **Shop status**, for managers and owners: Open, Not taking orders or Closed, with a message, an optional
+  time to begin and an optional time to open again (Indian time). Until it begins the shop is open, and
+  the Overview says when it will change. Not taking orders keeps browsing, the wishlist and the
   bag; the server refuses new orders and new payments, and a payment already begun may finish.
-  Closed answers every shop page with 503 and one page (the wordmark, the message, customer care),
-  while signing in, the account, order tracking, payment callbacks and the help and legal pages keep
+  Closed answers every shop page with 503 and one page (the wordmark, a heading of the owner's, the
+  message, when the shop opens again, customer care), which Preview shows before it is saved, while
+  signing in, the account, order tracking, payment callbacks and the help and legal pages keep
   working. Signed-in staff see the shop with a bar that says so.
 - **Payment methods** can each be offered or not, and put in order; one at least is always offered.
   Checkout, the payment page, the bag, product pages, help and legal words and the footer's marks
   follow, and the server refuses a method that is not offered.
 - **Cash on delivery** has an optional lowest and highest order value and optional PIN codes where it
   is not offered. After a failed online payment it is offered on the payment page when the order
-  allows it, with its fee in the total first.
+  allows it, with its fee in the total first. Orders may wait on hold until staff have confirmed them with
+  the customer: none (to start with), a customer's first, or all. Releasing the order is the confirmation;
+  the promised dates do not change, and orders taken by staff are not held.
 - **Unpaid orders** hold their items for 10 to 60 minutes, as set. Overdue ones give them back when
   stock is read, and from the Overview.
 - **Working days.** The weekdays of dispatch and of the courier, the days an order takes to prepare
@@ -735,7 +769,8 @@ rules below are the ones a builder must keep; the screens' own words say the res
   usual one, named before dispatch. "Own delivery" is always there and needs no tracking number (an AWB
   has 6 to 30 letters and digits). The
   delivery code is made by the shop, given by the courier, or not used; a parcel keeps the code and the
-  tracking address it was dispatched with whatever the settings say later.
+  tracking address it was dispatched with whatever the settings say later. A tracking address can be tried
+  with a tracking number before it is saved.
 - **Limits of an order.** The most of one item (5 to start with), the most items in all and a minimum
   order value. The minimum counts the items at their prices, before any discount, so a code never takes
   a bag below it. A bag past a limit says what to change in place of the checkout buttons.
@@ -824,8 +859,9 @@ rules below are the ones a builder must keep; the screens' own words say the res
   an AWB for each parcel.
 - **Paper.** The GST invoice prints in the office from Packed, and customers open theirs from dispatch,
   and keep it while a parcel that came back or was lost waits to be sent again.
-  Packing slips carry no amounts, address labels print four A6 to an A4 sheet, and the picking list
-  leaves out orders on hold.
+  Packing slips carry no amounts, and may carry a note of the shop's. Address labels print four A6 to an A4
+  sheet, or one to a label of 100 by 150 mm. GST invoices print together for up to 100 orders, one to a
+  sheet. The picking list leaves out orders on hold, which the Overview lists with the reason for each.
 - **Customers can cancel online** (off to start with): the whole order, until it is packed. The items
   return to stock and a refund due is recorded. The FAQs and the terms follow the setting. A replacement
   is cancelled by customer care.
@@ -861,12 +897,17 @@ rules below are the ones a builder must keep; the screens' own words say the res
   payment given back has none.
 - **GST for a month** lists the invoices and credit notes issued in it, each by its own date, and leaves
   out test payments and replacements.
+- **The invoice's fixed lines.** Every tax invoice is marked "Original for recipient" under its title (CGST
+  Rules 2017, rule 48). With an authorised signatory it has a line to sign on above the name; without one it
+  says that it is computer-generated and needs no signature.
 
 ### 13.7 Customers, complaints and staff (Shop; Settings, Staff, Office notices, History)
 
 - **Customers** lists accounts and guests, a guest by mobile number. Managers and owners correct a
   customer's details, stop cash on delivery for one, withdraw a consent at the customer's request,
-  write to them and download a copy of their data. A consent is given only by the customer.
+  write to them and download a copy of their data. A consent is given only by the customer. They can also
+  add an order placed without signing in to the customer's account, after checking its name, date and total
+  with them.
 - **Erasing** a customer keeps orders, payments, invoices and answered complaints, as the law asks, and
   waits for anything still open. History keeps their number and address masked. A number or address that
   another customer has too stays with them, and only messages about the erased customer's own orders and
@@ -892,7 +933,17 @@ rules below are the ones a builder must keep; the screens' own words say the res
 - **The order of products** is one order for the whole shop: every category, All products and search
   follow it, and a new product starts first. New in opens with the newest and Sale with the largest
   reduction until the owner orders them by hand. Products not shown now (unpublished, or in a hidden
-  category) keep their places when others are moved.
+  category) keep their places when others are moved. A product can be moved first, up, down or straight
+  to a position.
+- **Sold-out items last.** Every collection, category, search result, fabric page and row the shop fills
+  itself shows them after the others, whatever order the customer chooses, until the owner turns this off.
+  An item is sold out when every size is (every size in the chosen colours, where a list is filtered by
+  colour). It returns to its place with the stock, and products picked by hand keep their order.
+- **Several products at once,** ticked in the list: a new price (by a percentage or an amount, to the rupee
+  or to a price ending in 9), a badge, how they are returned, a hand-picked collection, and New in with or
+  without the badge. Each change is shown before it is made and reported product by product. A new price
+  changes the regular price only: a sale price, running or planned, stays, and "was" stays the lowest
+  price of the 30 days before the sale (§5).
 - **Filters.** Any filter can be turned off, and each collection has a default sort order. Price ranges are
   two to four round bands worked out from the collection's prices, colours are grouped by the family
   the owner gives them, and a filter with one choice is not shown.
@@ -931,8 +982,9 @@ rules below are the ones a builder must keep; the screens' own words say the res
 - **Taking something off the shop** says first what links to it. A page still linked to can be
   unpublished, not removed. About and Credits can be unpublished once nothing links to them; the other
   fixed pages can be neither unpublished, removed nor moved.
-- **Web addresses** of pages, stories, products, categories and fabrics can be changed: links follow, and the
-  old address sends visitors to the new one (Old addresses, where the owner adds others).
+- **Web addresses** of pages, stories, products, categories, hand-picked collections and fabrics can be
+  changed: links follow, and the old address sends visitors to the new one (Old addresses, where the owner
+  adds others).
 - **Earlier versions** can be viewed and restored; a removed page or story comes back as a draft.
 - **The journal** can be hidden as a whole, its story categories are the owner's list (Fit, Fabric and Care
   to start with), and "Read next" is optional.
@@ -967,3 +1019,17 @@ rules below are the ones a builder must keep; the screens' own words say the res
   owner's. The address emails come from is set in the hosting (`EMAIL_FROM`).
 - In an email only the GST invoice is set apart in small type between hairlines; any other paragraph keeps
   its line breaks as typed.
+
+### 13.11 The office itself (Overview, Sales figures, Find a setting)
+
+- **Before you open** stands at the top of the Overview, for managers and owners, until everything on it is
+  done or an owner hides it (Settings shows it again). Each line leads to its screen, and a contact or
+  legal detail that is still the one the shop started with is marked Sample.
+- **Sales figures** counts orders between any two dates (Indian time), by day or by month and by product
+  with its colours and sizes: on the day an order was placed, at what it came to; refunds on the day they
+  were paid. Cancelled orders, replacements and orders paid in test mode are left out, and the page says
+  so. Downloads are recorded in History.
+- **The menu** opens one group at a time. **Find a setting**, in the header of every screen, leads from the
+  owner's own words to the field itself (`src/lib/office-finder.ts` lists every section; a test keeps the
+  list complete).
+- **A form waits until its page is ready** (`OfficeForm`), so nothing typed early is lost.

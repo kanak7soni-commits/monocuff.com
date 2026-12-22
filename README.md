@@ -68,6 +68,32 @@ You need **Node.js 22** (22.9 or later) and **PostgreSQL 16**.
 The staff office ("Stitchford office") is at <http://localhost:3000/admin>. Staff accounts are separate from customer accounts: their own sign-in page, cookie and sessions, so a customer who is signed in to the shop is never signed in to the office.
 
 - **Try it:** after `npm run db:seed`, sign in with **priya@stitchford.com** (owner), **arjun@stitchford.com** (manager) or **neha@stitchford.com** (assistant), password **stitchford-office-2026**. These three accounts are added only by `npm run db:seed` on your own computer, never on a hosted site (their password is public); on a host the first owner comes from `ADMIN_EMAIL` (see "Putting it online").
+- **What you can change, and where.** Everything below is changed in the office and appears on the shop without a deployment. **Find a setting**, in the header of every office page, leads from a word such as "logo" or "return days" to the right field.
+
+  | To change | Open |
+  |---|---|
+  | The home page: photograph, headline, sections and their order | Site, Home page |
+  | The bar at the top of every page, also for certain days only | Site, Announcement |
+  | Menus, the footer and social media links | Site, Menus and footer |
+  | Collections: introduction, picture, filters, order of the products, products picked by hand | Site, Collections |
+  | Help, legal, About and campaign pages; journal stories | Site, Pages; Site, Journal |
+  | Page not found, the empty bag, the error page | Site, Standard wording |
+  | Photographs used across the site | Site, Photographs |
+  | Products, prices, sales with dates, photographs, sizes | Catalogue, Products |
+  | Stock | Catalogue, Stock |
+  | Categories: names, order, shown or hidden. **T-shirts are ready and hidden: press Show beside T-shirts when you sell them** | Catalogue, Categories |
+  | Fabrics, size charts, customer reviews | Catalogue, Fabrics, Size guide, Reviews |
+  | Discount codes and offers | Shop, Discounts |
+  | The words of every email and SMS, and which are sent | Shop, Messages, Wording |
+  | Store name, logo, icon, what search engines and shared links show | Settings, Store details |
+  | Telephone, WhatsApp, email, company details, GST invoices | Settings, Contact and legal |
+  | Colours and heading font | Settings, Appearance |
+  | Payment methods, cash on delivery, delivery fees, returns and exchanges, order limits | Settings, Policies |
+  | Working days and holidays, delivery times and areas, PIN codes, couriers | Settings, Delivery |
+  | Open the shop, stop taking orders, or close it, now or from a set time | Settings, Shop status |
+  | Staff accounts, and who changed what | Settings, Staff; Settings, History |
+
+  What stays fixed in code, and why, is listed in `src/server/site/README.md`.
 - **Roles:** everyone can see orders, returns, products, stock, customers and messages, pack and send orders, receive returns and adjust stock, and read every Site and Settings screen, Categories, Fabrics and Size guide. Managers and owners can also see the shop's takings (the figures on Overview, Sales figures, and what each customer spent), cancel orders, issue refunds, edit products and prices, and publish them; edit the site (home pages, collections, pages, journal, menus and footer, the announcement, photographs) and the catalogue's categories, fabrics and size charts; see, export and remove newsletter subscribers; and open or close the shop, change the money rules (Settings, Policies: the delivery and cash on delivery fees, free delivery, express, the payment limits and the return window) and how orders are delivered (Settings, Delivery: holidays, delivery times, PIN codes and couriers). Only owners manage staff accounts and change the store's other settings (store details, contact and legal, appearance). `src/server/admin/permissions.ts` is the table.
 - **Create an account** (the first owner on a new site, or anyone from the command line):
 
@@ -75,7 +101,7 @@ The staff office ("Stitchford office") is at <http://localhost:3000/admin>. Staf
   npm run admin:create -- --email priya@example.in --name "Priya Nair" --role owner
   ```
 
-  In a terminal it asks for the password twice without showing it. Leave it empty for a temporary password, printed once; the staff member chooses their own the first time they sign in. On a server, set `DATABASE_URL` in its environment (the `npm run db:…` and `admin:create` scripts read `.env.local` only when it exists).
+  In a terminal it asks for the password twice without showing it. Leave it blank for a temporary password, printed once; the staff member chooses their own the first time they sign in. On a server, set `DATABASE_URL` in its environment (the `npm run db:…` and `admin:create` scripts read `.env.local` only when it exists).
 - **Forgotten password:** an owner resets it from Staff; if no owner can sign in, `npm run admin:create -- --email … --reset-password` gives the account a new password and signs it out everywhere.
 - **Security:** passwords are hashed with scrypt; sign-in is limited to five wrong passwords per email address (and twenty attempts per network address) in fifteen minutes, after which the address is locked for fifteen minutes; a session lasts twelve hours from the last page opened, and seven days at most. The office is kept out of search engines.
 - **Photographs** uploaded in Products are saved as 2,000 px wide JPEGs. On Vercel they go to Vercel Blob (connect a Blob store under Storage; that sets `BLOB_READ_WRITE_TOKEN` and the shop uses it automatically). Elsewhere they are saved under `public/uploads` (set `UPLOAD_DIR` to keep them elsewhere; they are left out of git), which suits one server with a lasting disk; `src/server/storage/index.ts` explains other object storage.
