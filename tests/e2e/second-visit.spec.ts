@@ -26,6 +26,8 @@ test.afterAll(async () => {
 })
 
 const main = (page: Page) => page.getByRole('main')
+/** Words a person can see: the pages kept behind this one may say the same (the order page tells of the pickup too). */
+const seen = (page: Page, words: string) => main(page).getByText(words).filter({ visible: true })
 
 /** Moves within the shop, as a link does. */
 async function follow(page: Page, path: string) {
@@ -81,7 +83,7 @@ test('the account: a second return, an address added elsewhere, a saved message 
   await follow(page, `/account/orders/${person.order}/return`)
   await expect(main(page).getByRole('checkbox', { name: 'The Denim Shirt' })).toBeChecked()
   await expect(main(page).getByRole('checkbox', { name: 'The Linen Shirt' })).toBeDisabled()
-  await expect(main(page).getByText('Your pickup is booked')).toHaveCount(0)
+  await expect(seen(page, 'Your pickup is booked')).toHaveCount(0)
   await main(page).getByRole('combobox', { name: 'Reason for return' }).selectOption('Too small')
   await main(page).getByRole('button', { name: 'Request pickup' }).click()
   await expect(main(page).getByRole('status').filter({ hasText: 'Your pickup is booked' })).toBeVisible()
@@ -102,7 +104,7 @@ test('the account: a second return, an address added elsewhere, a saved message 
   await follow(page, '/account')
   await follow(page, '/account/details')
   await expect(main(page).getByLabel('Full name')).toHaveValue('Meera R Iyer')
-  await expect(main(page).getByText('Your details have been saved.')).toHaveCount(0)
+  await expect(seen(page, 'Your details have been saved.')).toHaveCount(0)
 
   // Signing out loads the shop anew: nothing typed or shown before is in the document.
   await page.evaluate(() => Object.assign(window, { before: true }))
@@ -130,7 +132,7 @@ test('the wishlist shows an item saved again after it was removed, and Track an 
   await expect(heart).toHaveAttribute('aria-pressed', 'true')
   await follow(page, '/wishlist')
   await expect(main(page).getByRole('link', { name: /The Pinstripe Shirt/ }).first()).toBeVisible()
-  await expect(main(page).getByText('has been removed from your wishlist.')).toHaveCount(0)
+  await expect(seen(page, 'has been removed from your wishlist.')).toHaveCount(0)
 
   await follow(page, '/track')
   await main(page).getByRole('textbox', { name: 'Order number' }).fill('SF-0322')
@@ -150,7 +152,7 @@ test('the office opens an empty form after something was added', async ({ page }
   await page.getByLabel('Password', { exact: true }).fill('stitchford-office-2026')
   await page.getByRole('button', { name: 'Sign in', exact: true }).click()
   await page.waitForURL((url) => url.pathname === '/admin/categories/new')
-  const field = main(page).getByLabel('Name', { exact: true })
+  const field = main(page).getByLabel('Name', { exact: true }).filter({ visible: true })
 
   // Left half-way, what was typed is still there.
   await field.fill('Half a name')
