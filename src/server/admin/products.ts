@@ -15,6 +15,7 @@ import {
   skuFor,
   storedPrices,
   styleCodeFor,
+  type DuplicateInput,
   type PriceInput,
   type ProductDetailsInput,
   type ProductStatus,
@@ -47,6 +48,7 @@ import { auditLabel, recordAction, type AuditEntry } from './audit'
 import { givePhotographsTo } from './images'
 import { can, type Permission } from './permissions'
 import { refusalFor, type StaffViewer } from './session'
+import { placesSentence, whereProductShown } from './site/usage'
 import { notifyBackInStock, piecesToPack } from './stock'
 
 /*
@@ -351,7 +353,7 @@ export async function getOfficeProduct(slug: string): Promise<OfficeProduct | nu
     variants: variantRows.map((v) => ({ ...v, toPack: toPack.get(v.id) ?? { quantity: 0, orders: [] } })),
     images: imageRows.map((i) => ({ id: i.id, src: i.src, width: i.width, height: i.height, alt: i.alt, caption: i.caption, role: i.role, colourId: i.colourId, credit: i.credit, sort: i.sort })),
     stockTotal: stock,
-    everPublished: p.status !== 'draft' || sold.length > 0 || published,
+    everPublished: p.status === 'active' || sold.length > 0 || published,
     publishProblems: problemsOf(p, { hasMainImage: imageRows.some((i) => i.role === 'main'), sizes: sizes.length, colours: colourRows.length }),
   }
 }
@@ -362,10 +364,11 @@ function problemsOf(p: typeof products.$inferSelect, parts: { hasMainImage: bool
   return publishProblems({ details: { fabricLine: p.fabricLine, summary: p.summary, description, composition, countryOfOrigin, hsn: p.hsn }, price: p.price, ...parts })
 }
 
-/** Whether the audit log says the product was ever published (a draft now, but once in the shop). */
+/** Whether the product was ever published (a draft or archived now, but once in the shop): the audit log says so, or it was offered at a price. */
 async function wasPublished(productId: number, conn: Tx | typeof db = db): Promise<boolean> {
   const rows = await conn.execute<{ found: number }>(
-    sql`select 1 as found from staff_actions where entity = 'product' and action = 'product.published' and detail->>'productId' = ${String(productId)} limit 1`,
+    sql`select 1 as found from staff_actions where entity = 'product' and (action = 'product.published' or (action in ('product.archived', 'product.unpublished') and detail->>'from' = 'active')) and detail->>'productId' = ${String(productId)}
+        union all select 1 from product_prices where product_id = ${productId} limit 1`,
   )
   return rows.length > 0
 }
@@ -634,7 +637,7 @@ export async function updateProductDetails(staff: Staff, slug: string, input: Pr
     if (!input.styleCode) errors.styleCode = 'Enter the style code, for example OX-101.'
     let nextSlug = slug
     const newDetails = (input.newSlug && input.newSlug !== slug) || input.styleCode !== product.details.styleCode
-    const everOut = newDetails && (product.status !== 'draft' || (await wasOrdered(tx, product.id)) || (await wasPublished(product.id, tx)))
+    const everOut = newDetails && (product.status === 'active' || (await wasOrdered(tx, product.id)) || (await wasPublished(product.id, tx)))
     if (input.newSlug && input.newSlug !== slug) {
       if (everOut) {
         errors.slug = 'The web address cannot be changed once the product has been published.'
@@ -750,7 +753,7 @@ export async function setProductStatus(staff: Staff, slug: string, status: Produ
         : status === 'active'
           ? `${product.name} published.${soldOut ? ' It shows as sold out until stock is added.' : ''}${notified ? ` ${notified === 1 ? '1 customer was' : `${notified} customers were`} notified that it is in stock.` : ''}`
         : status === 'archived'
-          ? `${product.name} archived. It is no longer visible to customers.`
+          ? `${product.name} archived.${product.status === 'active' ? ' It is no longer visible to customers.' : ''}`
           : product.status === 'active'
             ? `${product.name} unpublished. It is no longer visible to customers.`
             : `${product.name} moved to draft.`
@@ -766,6 +769,89 @@ async function hiddenCategoryOf(tx: Tx, categoryId: number): Promise<string | nu
 
 function statusWords(status: ProductStatus): string {
   return status === 'active' ? 'published' : status === 'archived' ? 'archived' : 'a draft'
+}
+
+/* ───────────────────────── Duplicating and deleting ───────────────────────── */
+
+/**
+ * Adds a draft with a product's words, regular price, colours, sizes, measurements, care, GST and
+ * Complete the look, under a name, an address and a style code of its own; no stock, sale price or
+ * badge, and its photographs only when asked for (the files are shared, their descriptions take the
+ * new name). Needs products.create and products.price.
+ */
+export async function duplicateProduct(staff: Staff, slug: string, input: DuplicateInput): Promise<AdminResult<{ slug: string }>> {
+  const refusal = denied(staff, 'products.create') ?? denied(staff, 'products.price')
+  if (refusal) return refusal
+  return db.transaction(async (tx) => {
+    const product = await lockProduct(tx, slug)
+    if (!product) return refused(NOT_FOUND)
+    const [taken] = await tx.select({ id: products.id }).from(products).where(eq(products.slug, input.slug))
+    if (taken) return { ok: false as const, message: 'Please check the details.', fieldErrors: { slug: 'This web address is already in use. Please choose another.' } }
+    const [{ next } = { next: 0 }] = await tx.select({ next: sql<number>`coalesce(max(${products.sort}), 0) + 1` }).from(products)
+    const styleCode = input.styleCode || (await freeStyleCode(tx, input.name, next))
+    const { fabricLine, side, categoryId, fabricId, gstRule, hsn, sizeSystem, summary, searchWords, details } = product
+    const [copy] = await tx
+      .insert(products)
+      .values({
+        ...{ fabricLine, side, categoryId, fabricId, gstRule, hsn, sizeSystem, summary, searchWords },
+        slug: input.slug,
+        name: input.name,
+        price: officePrices(product).price,
+        details: { ...details, styleCode },
+        isNew: true,
+        status: 'draft',
+        sort: next,
+      })
+      .returning({ id: products.id })
+    const colours = await tx.select().from(productColours).where(eq(productColours.productId, product.id)).orderBy(asc(productColours.sort), asc(productColours.id))
+    const sizes = await sizesOf(tx, product.id)
+    const colourIds = new Map<number, number>()
+    for (const [place, colour] of colours.entries()) colourIds.set(colour.id, await insertColour(tx, { id: copy!.id, styleCode }, colour, place, sizes))
+    if (input.photographs) {
+      const images = await tx.select().from(productImages).where(eq(productImages.productId, product.id)).orderBy(asc(productImages.sort), asc(productImages.id))
+      // "The Oxford Shirt" at the start of a description, "the Oxford Shirt" inside one.
+      const lower = (name: string) => name.replace(/^The /, 'the ')
+      const named = (text: string) => text.replaceAll(product.name, input.name).replaceAll(lower(product.name), lower(input.name))
+      if (images.length) {
+        await tx.insert(productImages).values(
+          images.map(({ src, width, height, role, credit, sort, ...image }) => ({
+            ...{ src, width, height, role, credit, sort },
+            productId: copy!.id,
+            colourId: image.colourId == null ? null : (colourIds.get(image.colourId) ?? null),
+            alt: named(image.alt),
+            caption: image.caption && named(image.caption),
+          })),
+        )
+      }
+    }
+    await recordAction(tx, staff, 'product.duplicated', 'product', input.slug, { productId: copy!.id, name: input.name, from: { productId: product.id, slug, name: product.name }, photographs: input.photographs })
+    return { ok: true as const, slug: input.slug, message: `${input.name} saved as a draft, copied from ${product.name}.` }
+  })
+}
+
+/**
+ * Deletes a product that was never published or ordered, with its colours, sizes, stock and
+ * photographs; its history stays in the audit log. Refused while a page of the site shows it; other
+ * products' Complete the look simply leave it out. Needs products.create.
+ */
+export async function deleteProduct(staff: Staff, slug: string): Promise<AdminResult> {
+  const refusal = denied(staff, 'products.create')
+  if (refusal) return refusal
+  const places = await whereProductShown(slug)
+  return db.transaction(async (tx) => {
+    const product = await lockProduct(tx, slug)
+    if (!product) return refused(NOT_FOUND)
+    if (product.status === 'active' || (await wasOrdered(tx, product.id)) || (await wasPublished(product.id, tx))) {
+      return refused(`${product.name} has been published, so it cannot be deleted. Archive it instead.`)
+    }
+    if (places.length) return refused(`${product.name} cannot be deleted while it is chosen in ${placesSentence(places)}. Remove it there first.`)
+    await tx.execute(sql`
+      update products set details = jsonb_set(details, '{completeTheLook}', (details->'completeTheLook') - ${slug}::text)
+      where details->'completeTheLook' ? ${slug}::text`)
+    await tx.delete(products).where(eq(products.id, product.id))
+    await recordAction(tx, staff, 'product.deleted', 'product', slug, { productId: product.id, name: product.name, styleCode: product.details.styleCode })
+    return { ok: true as const, message: `${product.name} deleted.` }
+  })
 }
 
 /* ───────────────────────── Colours and sizes ───────────────────────── */

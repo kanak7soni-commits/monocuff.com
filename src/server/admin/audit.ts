@@ -62,6 +62,8 @@ const LABELS: Record<string, string> = {
   'return.exchanged': 'Marked as exchanged',
   'return.cancelled': 'Return cancelled',
   'product.created': 'Product added',
+  'product.duplicated': 'Product added',
+  'product.deleted': 'Product deleted',
   'product.updated': 'Details changed',
   'product.price_changed': 'Price changed',
   'product.published': 'Published',

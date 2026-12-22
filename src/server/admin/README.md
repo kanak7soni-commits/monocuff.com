@@ -84,7 +84,7 @@ needs content.view.
 | `products.edit` | yes | yes | no | Words, images, colours, sizes |
 | `products.price` | yes | yes | no | Price and sale price |
 | `products.publish` | yes | yes | no | Draft, active, archived |
-| `products.create` | yes | yes | no | New products |
+| `products.create` | yes | yes | no | New products; duplicate a product; delete one never published or ordered |
 | `staff.manage` | yes | no | no | Add, change role, deactivate, reset password |
 | `content.view` | yes | yes | yes | Every Site and Settings screen, Categories, Fabrics, Size guide, previews of drafts |
 | `content.edit` | yes | yes | no | Home page, collections, pages, journal, menus and footer, announcement, categories, fabrics, size charts, photographs; restoring their versions |
@@ -199,6 +199,10 @@ export async function markPackedAction(_previous: AdminResult | null, form: Form
   `addColour` (a product's first colour brings its sizes), `updateColour`, `moveColour`, `addSize`, `renameSize`, `moveSize`, `updateSku`;
   `productHistory(productId)` reads its audit trail by id (whole after a draft's address changes,
   SKU changes included).
+  `duplicateProduct` (a draft with another product's words, regular price, colours, sizes and
+  measurements, under its own name, address and style code; no stock, sale price or badge, its
+  photographs only when ticked) and `deleteProduct` (only one never published or ordered, and not
+  while a page of the site shows it; its history stays). Drafts can be archived too.
   `/admin/products/new` is reserved: no product can take the address `new`.
 - **Prices in the shop** (`src/server/price-history.ts`, `src/lib/prior-price.ts`; STITCHFORD.md §5):
   never update a product's `price`, `compare_at_price` or `status` directly. `recordPrice`,

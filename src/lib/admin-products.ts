@@ -653,6 +653,18 @@ export const slugField = z
   .regex(SLUG_PATTERN, 'Use lower-case letters, numbers and single hyphens, for example the-oxford-shirt.')
   .refine((slug) => !RESERVED_SLUGS.includes(slug), 'This web address is reserved. Please choose another, for example the product’s name.')
 
+/** A copy of a product: the name, address and style code that must be its own. */
+export const duplicateSchema = z.object({
+  name: productDetailsSchema.shape.name,
+  slug: slugField,
+  styleCode: productDetailsSchema.shape.styleCode,
+  photographs: z
+    .string()
+    .optional()
+    .transform((v) => v != null),
+})
+export type DuplicateInput = z.output<typeof duplicateSchema>
+
 /** A new product's first colour and its sizes. */
 export const firstColourSchema = z.object({ colourName: colourSchema.shape.name, colourHex: colourSchema.shape.hex, sizes: sizesField })
 

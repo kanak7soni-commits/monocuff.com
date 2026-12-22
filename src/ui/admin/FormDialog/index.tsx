@@ -36,6 +36,8 @@ export interface FormDialogProps {
   children: (props: FormDialogFieldsProps) => ReactNode
   /** The names of the fields, in order, so focus can go to the first one with a problem. */
   fieldNames: readonly string[]
+  /** After the action succeeds and the dialog has closed. By default its `message` is shown as a toast. */
+  onDone?: (result: Extract<AdminResult, { ok: true }>) => void
 }
 
 /**
@@ -54,6 +56,7 @@ export function FormDialog({
   intro,
   children,
   fieldNames,
+  onDone,
 }: FormDialogProps) {
   const [open, setOpen] = useState(false)
   const [generation, setGeneration] = useState(0)
@@ -86,7 +89,8 @@ export function FormDialog({
             onCancel={() => setOpen(false)}
             onSuccess={(result) => {
               setOpen(false)
-              if (result.message) toast({ message: result.message })
+              if (onDone) onDone(result)
+              else if (result.message) toast({ message: result.message })
             }}
           >
             {children}

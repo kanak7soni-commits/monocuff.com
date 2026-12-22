@@ -6,7 +6,7 @@ import { and, eq, sql } from 'drizzle-orm'
 import sharp from 'sharp'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { asBrowser, newBrowser, type Browser } from './setup'
-import { addColourAction, createProductAction, setStatusAction, updateDetailsAction } from '@/app/actions/admin/products'
+import { addColourAction, createProductAction, deleteProductAction, duplicateProductAction, setStatusAction, updateDetailsAction } from '@/app/actions/admin/products'
 import { addCategoryAction, removeCategoryAction, updateCategoryAction } from '@/app/actions/admin/site/categories'
 import { saveDocumentAction } from '@/app/actions/admin/site/documents'
 import { searchAction } from '@/app/actions/search'
@@ -22,7 +22,7 @@ import { whereProductShown } from '@/server/admin/site/usage'
 import { addToBag, getCart } from '@/server/cart'
 import { getCategories, getProduct, getProductForOrder, searchProducts } from '@/server/catalog'
 import { db } from '@/server/db/client'
-import { categories, fabrics, orderLines, orders, productColours, productImages, products, rateLimitHits, staff, variants } from '@/server/db/schema'
+import { categories, fabrics, orderLines, orders, productColours, productImages, products, rateLimitHits, staff, staffActions, variants } from '@/server/db/schema'
 import { countSearchResults } from '@/server/listing'
 import { placeOrder } from '@/server/orders'
 import { getWishlistView } from '@/server/shopper'
@@ -471,8 +471,55 @@ describe('a category’s settings for new products', () => {
     const own = await detailsFields({ name: 'The Linen Shirt', categoryId: String(id), styleCode: 'LN-201', genericName: 'Overshirt' })
     expect(await as('manager', () => updateDetailsAction(null, form({ ...own, product: 'the-linen-shirt' })))).toMatchObject({ ok: true })
     expect((await getProduct('the-linen-shirt'))!.itemName).toBe('Overshirt')
-    await db.update(products).set({ ...before, search: undefined }).where(eq(products.id, before.id))
     await db.update(categories).set({ itemName: null, newProduct: null }).where(eq(categories.id, id))
     expect(await updateProductPrice(manager, 'the-long-kurta', { price: 1_499_00, salePrice: null })).toMatchObject({ ok: true })
+  })
+})
+
+/* ───────────────────────── Duplicating, archiving and deleting ───────────────────────── */
+
+describe('a product copied, set aside or deleted', () => {
+  it('copies a product into a draft of its own, with no stock and its photographs only when asked', async () => {
+    const copied = await as('manager', () => duplicateProductAction(null, form({ product: 'the-oxford-shirt', name: 'The Oxford Overshirt', slug: 'the-oxford-overshirt', styleCode: 'OV-1', photographs: 'on' })))
+    expect(copied).toEqual({ ok: true, slug: 'the-oxford-overshirt', message: 'The Oxford Overshirt saved as a draft, copied from The Oxford Shirt.' })
+    const [from, copy] = [(await getOfficeProduct('the-oxford-shirt'))!, (await getOfficeProduct('the-oxford-overshirt'))!]
+    expect(copy).toMatchObject({ status: 'draft', price: from.price, salePrice: null, label: null, categoryId: from.categoryId, hsn: from.hsn, summary: from.summary, sizes: from.sizes, stockTotal: 0, everPublished: false })
+    expect(copy.details).toEqual({ ...from.details, styleCode: 'OV-1' })
+    expect(copy.colours.map((c) => [c.name, c.hex])).toEqual(from.colours.map((c) => [c.name, c.hex]))
+    expect(copy.variants).toHaveLength(from.variants.length)
+    expect(copy.variants.map((v) => v.sku)).toContain('OV-1-01-M')
+    expect(from.images.some((i) => i.alt.includes('the Oxford Shirt'))).toBe(true)
+    // Each photograph follows its colour, and is described with the new name.
+    const colour = (p: typeof copy, id: number | null) => p.colours.find((c) => c.id === id)?.name
+    expect(copy.images.map((i) => [i.src, i.role, colour(copy, i.colourId)])).toEqual(from.images.map((i) => [i.src, i.role, colour(from, i.colourId)]))
+    expect(copy.images.some((i) => /the oxford shirt/i.test(i.alt))).toBe(false)
+
+    expect(await as('manager', () => duplicateProductAction(null, form({ product: 'the-oxford-shirt', name: 'The Plain Copy', slug: 'the-plain-copy', styleCode: '' })))).toMatchObject({ ok: true })
+    expect(await getOfficeProduct('the-plain-copy')).toMatchObject({ images: [], details: { styleCode: expect.stringMatching(/^PC-\d+$/) } })
+    expect(await as('manager', () => duplicateProductAction(null, form({ product: 'the-oxford-shirt', name: 'Again', slug: 'the-plain-copy', styleCode: '' })))).toMatchObject({ ok: false, fieldErrors: { slug: expect.stringContaining('already in use') } })
+    expect(await as('assistant', () => duplicateProductAction(null, form({ product: 'the-oxford-shirt', name: 'Again', slug: 'again', styleCode: '' })))).toMatchObject({ ok: false })
+  })
+
+  it('archives a draft, and deletes only a product never published or ordered', async () => {
+    await newDraft('the-short-lived', 'S', { styleCode: 'SL-1' })
+    expect(await status('the-short-lived', 'archived')).toMatchObject({ ok: true, message: 'The Short Lived archived.' })
+    expect(await getOfficeProduct('the-short-lived')).toMatchObject({ status: 'archived', everPublished: false })
+    // Another product's look leaves it out once it is gone.
+    const other = await productRow('the-denim-shirt')
+    await db.update(products).set({ details: { ...other.details, completeTheLook: ['the-short-lived', 'the-oxford-shirt'] } }).where(eq(products.id, other.id))
+    const remove = (slug: string, role: StaffRole = 'manager') => as(role, () => deleteProductAction(null, form({ product: slug })))
+    expect(await remove('the-short-lived', 'assistant')).toMatchObject({ ok: false })
+    expect(await remove('the-short-lived')).toEqual({ ok: true, message: 'The Short Lived deleted.' })
+    expect(await getOfficeProduct('the-short-lived')).toBeNull()
+    expect((await productRow('the-denim-shirt')).details.completeTheLook).toEqual(['the-oxford-shirt'])
+    const [kept] = await db.select().from(staffActions).where(and(eq(staffActions.action, 'product.deleted'), eq(staffActions.entityId, 'the-short-lived')))
+    expect(kept!.detail).toMatchObject({ name: 'The Short Lived', styleCode: 'SL-1' })
+    await db.update(products).set({ details: other.details }).where(eq(products.id, other.id))
+
+    // Once in the shop, a product is archived, never deleted, even one published before the office kept its history.
+    expect(await status('the-poplin-shirt', 'draft')).toMatchObject({ ok: true })
+    expect(await getOfficeProduct('the-poplin-shirt')).toMatchObject({ status: 'draft', everPublished: true })
+    expect(await remove('the-poplin-shirt')).toEqual({ ok: false, message: 'The Poplin Shirt has been published, so it cannot be deleted. Archive it instead.' })
+    expect(await status('the-poplin-shirt', 'active')).toMatchObject({ ok: true })
   })
 })

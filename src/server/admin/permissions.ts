@@ -32,7 +32,7 @@ const OWNERS: readonly StaffRole[] = ['owner']
  *   Owners and managers: the product page is what customers buy from and carries legal details.
  * - `products.price`: price and sale price.
  * - `products.publish`: draft, active or archived.
- * - `products.create`: add a product.
+ * - `products.create`: add a product, duplicate one, or delete one never published or ordered.
  * - `stock.adjust`: change a size's stock with a reason (received, correction, damaged…).
  * - `staff.manage`: add staff, change roles, deactivate, reset passwords.
  * - `content.view`: open every Site and Settings screen, and Categories, Fabrics and Size guide

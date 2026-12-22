@@ -6,6 +6,7 @@ import {
   colourSchema,
   detailsFieldName,
   detailsFromForm,
+  duplicateSchema,
   firstColourSchema,
   imageDetailsSchema,
   priceSchema,
@@ -23,6 +24,8 @@ import {
   addColour,
   addSize,
   createProduct,
+  deleteProduct,
+  duplicateProduct,
   moveColour,
   moveSize,
   newProductStart,
@@ -109,6 +112,21 @@ export async function createProductAction(_previous: AdminResult | null, form: F
   })
   if (result.ok) refresh()
   return result
+}
+
+/** Copies a product into a new draft: `product`, `name`, `slug`, `styleCode`, `photographs` (ticked). Owners and managers (products.create). Answers with the copy's address. */
+export async function duplicateProductAction(_previous: AdminResult | null, form: FormData): Promise<AdminResult<{ slug?: string }>> {
+  const parsed = duplicateSchema.extend({ product: productSlug }).safeParse(fieldsOf(form))
+  if (!parsed.success) return invalid(parsed.error, 'Please check the details.')
+  const { product, ...input } = parsed.data
+  return change('products.create', (staff) => duplicateProduct(staff, product, input))
+}
+
+/** Deletes a product never published or ordered: `product`. Owners and managers (products.create). */
+export async function deleteProductAction(_previous: AdminResult | null, form: FormData): Promise<AdminResult> {
+  const product = productSlug.safeParse(form.get('product'))
+  if (!product.success) return refused('Please reload the page.')
+  return change('products.create', (staff) => deleteProduct(staff, product.data))
 }
 
 /* ───────────────────────── Words, price, status ───────────────────────── */

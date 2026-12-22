@@ -27,6 +27,7 @@ import { Button } from '@/ui/Button'
 import { Price } from '@/ui/Price'
 import { Skeleton } from '@/ui/Skeleton'
 import { priceInHistory, priceInShop, type RecordedChange } from '../price-words'
+import { DeleteProduct, DuplicateProduct } from './CopyAndDelete'
 import { Photographs } from './Photographs'
 import { ColourForm, ColourList, PriceForm, SizeForm, SizeList, SkuForm } from './ProductParts'
 import styles from './product.module.css'
@@ -70,6 +71,7 @@ async function ProductOffice({ params }: { params: Params }) {
   // Its side off (spec/SIDES.md §20.7): kept and editable, not on sale until the side is on again.
   const closed = scope.closed && product.side === scope.closed ? scope.closed : null
   const may = {
+    create: can(staff.role, 'products.create'),
     edit: can(staff.role, 'products.edit'),
     price: can(staff.role, 'products.price'),
     publish: can(staff.role, 'products.publish'),
@@ -104,6 +106,7 @@ async function ProductOffice({ params }: { params: Params }) {
                 Edit details
               </Button>
             ) : null}
+            {may.create ? <DuplicateProduct slug={product.slug} name={product.name} photographs={product.images.length} /> : null}
           </>
         }
       />
@@ -117,7 +120,7 @@ async function ProductOffice({ params }: { params: Params }) {
       <div className={styles.layout}>
         <div className={styles.aside}>
           <AdminSection title="Status">
-            <StatusPanel product={product} mayEdit={may.edit} mayPublish={may.publish} closed={closed} places={places} />
+            <StatusPanel product={product} mayEdit={may.edit} mayPublish={may.publish} mayDelete={may.create && !product.everPublished} closed={closed} places={places} />
           </AdminSection>
           <AdminSection id="price" title="Price" description={may.price ? undefined : 'Only managers and owners can change prices.'}>
             <div className={styles.stack}>
@@ -225,7 +228,7 @@ async function ProductOffice({ params }: { params: Params }) {
 
 /* ───────────────────────── Status ───────────────────────── */
 
-function StatusPanel({ product, mayEdit, mayPublish, closed, places }: { product: OfficeProduct; mayEdit: boolean; mayPublish: boolean; closed: Side | null; places: readonly Place[] }) {
+function StatusPanel({ product, mayEdit, mayPublish, mayDelete, closed, places }: { product: OfficeProduct; mayEdit: boolean; mayPublish: boolean; mayDelete: boolean; closed: Side | null; places: readonly Place[] }) {
   const waitingInStock = product.variants.filter((v) => v.stock > 0).reduce((sum, v) => sum + v.waiting, 0)
   const statusLine =
     product.status === 'active'
@@ -296,7 +299,7 @@ function StatusPanel({ product, mayEdit, mayPublish, closed, places }: { product
               <ShownIn places={places} />
             </ConfirmDialog>
           ) : null}
-          {product.status === 'active' ? (
+          {product.status !== 'archived' ? (
             <ConfirmDialog
               trigger={{ label: 'Archive', variant: 'text' }}
               title={`Archive ${product.name}?`}
@@ -305,11 +308,18 @@ function StatusPanel({ product, mayEdit, mayPublish, closed, places }: { product
               hidden={{ product: product.slug, status: 'archived' }}
               action={setStatusAction}
             >
-              <p>It will no longer be visible to customers. Its orders, returns and history are kept.</p>
-              <p>{AFTER_SHOP}</p>
+              {product.status === 'active' ? (
+                <>
+                  <p>It will no longer be visible to customers. Its orders, returns and history are kept.</p>
+                  <p>{AFTER_SHOP}</p>
+                </>
+              ) : (
+                <p>It will be kept with its details, photographs and history. You can move it back to draft or publish it at any time.</p>
+              )}
               <ShownIn places={places} />
             </ConfirmDialog>
           ) : null}
+          {mayDelete ? <DeleteProduct slug={product.slug} name={product.name} /> : null}
         </div>
       ) : (
         <p className={styles.muted}>Only managers and owners can publish or archive products.</p>
@@ -467,6 +477,8 @@ function historyDetail(entry: AuditEntry): string | undefined {
     }
     case 'product.created':
       return [d.price ? formatINR(Number(d.price)) : '', d.colour ? `in ${String(d.colour)}, sizes ${((d.sizes as string[] | undefined) ?? []).join(', ')}` : ''].filter(Boolean).join(', ') || undefined
+    case 'product.duplicated':
+      return `Copied from ${(d.from as { name: string }).name}`
     case 'product.updated': {
       const changed = (d.changed as string[] | undefined) ?? []
       const slug = d.slug as { from: string; to: string } | undefined
