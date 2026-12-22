@@ -51,7 +51,7 @@ export function AddOrder({ quiet = false }: { quiet?: boolean }) {
       <h2 id={`${id}-title`} className={styles.title}>
         {quiet ? 'Is an order missing?' : 'Add an order'}
       </h2>
-      <p className={styles.text}>If you placed an order without signing in, you can add it to your account with its order number. The order must have the mobile number or email address you sign in with.</p>
+      <p className={styles.text}>If you placed an order without signing in, add it to your account with its order number. The order must have the mobile number or email address you sign in with.</p>
       {open ? (
         <form onSubmit={submit} noValidate className={styles.form} aria-busy={pending || undefined}>
           <Field id={`${id}-number`} label="Order number" error={error ?? undefined} className={styles.field}>

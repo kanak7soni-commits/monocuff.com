@@ -266,7 +266,7 @@ function MessagesLink({ to, label }: { to: string; label: string }) {
 }
 
 function ordersLine(customer: CustomerDetail) {
-  if (customer.kind === 'account' && !customer.totals.orders) return 'Orders placed while signed in.'
+  if (customer.kind === 'account' && !customer.totals.orders) return 'Orders placed while signed in, or added to the account.'
   return (
     <>
       Total spent <span className="price">{formatPaise(customer.totals.spent)}</span>, excluding cancelled orders
