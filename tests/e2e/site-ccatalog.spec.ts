@@ -108,7 +108,7 @@ function toast(page: Page, text: string | RegExp) {
  * about unsaved changes, which goes once the saved version has come back, is awaited too.
  */
 async function save(page: Page, confirmation: string | RegExp) {
-  const unsaved = page.getByText(/Changes not saved yet/)
+  const unsaved = page.getByText(/^Unsaved changes\./)
   await expect(unsaved).toBeVisible()
   await page.getByRole('button', { name: 'Save changes', exact: true }).click()
   await expect(unsaved).toHaveCount(0)
@@ -135,8 +135,8 @@ async function putBack(browser: Browser, path: string) {
 async function moveProduct(page: Page, slug: string, category: string) {
   await page.goto(`/admin/products/${slug}/details`)
   const form = page.getByRole('form', { name: 'Product details' })
-  await form.getByLabel('Category').selectOption({ label: category })
-  await form.getByRole('button', { name: 'Save details' }).click()
+  await form.getByLabel('Category', { exact: true }).selectOption({ label: category })
+  await form.getByRole('button', { name: 'Save changes', exact: true }).click()
   await expect(toast(page, /saved|changed/i).first()).toBeVisible()
 }
 
@@ -318,7 +318,8 @@ test('a size chart: a measurement out of order explained, a change and a measure
   await keepOfficeOffShop(page)
   await signIn(page, 'manager', '/admin/size-guide')
   await expect(page.getByRole('heading', { level: 1, name: 'Size guide' })).toBeVisible()
-  const from = page.getByRole('textbox', { name: 'Fits chest from, in centimetres, size M' })
+  const shirts = page.getByRole('region', { name: 'Shirts', exact: true })
+  const from = shirts.getByRole('textbox', { name: 'Fits chest from, in centimetres, size M' })
   await expect(from).toHaveValue('98')
   await from.fill('90')
   await from.blur()

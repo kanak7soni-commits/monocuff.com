@@ -66,12 +66,12 @@ export function BuyBoxDemo({ product }: { product: DemoProduct }) {
   async function addToBag() {
     setAdded(null)
     if (!chosen) {
-      setError('Choose a size first.')
+      setError('Please choose a size.')
       picker.current?.focus()
       return
     }
     if (chosen.stock <= 0) {
-      setError('That size is sold out. Choose another.')
+      setError('Sold out. Please choose another size.')
       picker.current?.focus()
       return
     }

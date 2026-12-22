@@ -51,6 +51,18 @@ async function categoryCounts() {
 }
 
 /**
+ * The fabrics on the shop, in order (src/server/catalog.ts, getFabrics): one whose items on sale are
+ * all in a hidden category is hidden with them (Cotton jersey, while the T-shirts are hidden).
+ */
+async function shownFabrics() {
+  return db<{ slug: string; name: string }[]>`
+    select f.slug, f.name from fabrics f
+    where not exists (select 1 from products p where p.fabric_id = f.id and p.status = 'active')
+      or exists (select 1 from products p join categories c on c.id = p.category_id where p.fabric_id = f.id and p.status = 'active' and not c.hidden)
+    order by f.sort`
+}
+
+/**
  * Every link inside the page's main content must lead somewhere. Product pages are built by
  * another part of the site; until their route exists, links to them are left for that build.
  */
@@ -105,7 +117,7 @@ test('the home page shows the real catalogue, and every link in it resolves', as
 
   // New in: the three newest shirts beside the headline, and the count of all of them. Phones keep to
   // full rows of two, so an odd last one is left to "Shop all new arrivals".
-  const [newRow] = await db<{ count: number }[]>`select count(*)::int as count from products where is_new and status = 'active' and side = 'men'`
+  const [newRow] = await db<{ count: number }[]>`select count(*)::int as count from products p join categories c on c.id = p.category_id where p.is_new and p.status = 'active' and p.side = 'men' and not c.hidden`
   const newCount = newRow!.count
   await expect(main.getByRole('link', { name: `Shop all new arrivals (${newCount})` })).toHaveAttribute('href', '/men/new-in')
   const newIn = main.getByRole('list', { name: 'New in' })
@@ -120,14 +132,13 @@ test('the home page shows the real catalogue, and every link in it resolves', as
   }
 
   // The featured fabric: its own words and facts from the catalogue, and its products one link away.
-  const [fabricCount] = await db<{ count: number }[]>`select count(*)::int as count from fabrics`
   const fabric = main.getByRole('region', { name: storyFabric!.name, exact: true })
   await expect(fabric.getByRole('img')).toHaveAttribute('alt', /\S/)
   // Under the swatch, never on it: the generated swatch says it is an illustration.
   await expect(fabric.locator('figcaption')).toHaveText(`${storyFabric!.name}, close up. Image for illustration purposes only.`)
   await expect(fabric.getByText(storyFabric!.origin, { exact: true })).toBeVisible()
   await expect(fabric.getByRole('link', { name: `Shop ${storyFabric!.name} (${storyFabric!.count})` })).toHaveAttribute('href', `/fabrics/${storyFabric!.slug}`)
-  await expect(fabric.getByRole('link', { name: `All fabrics (${fabricCount!.count})` })).toHaveAttribute('href', '/fabrics')
+  await expect(fabric.getByRole('link', { name: `All fabrics (${(await shownFabrics()).length})` })).toHaveAttribute('href', '/fabrics')
 
   // The quality band: three reasons on the dark ground, with the lay plan of a shirt's pieces on its marker paper.
   const making = main.getByRole('region', { name: 'Why choose Stitchford' })
@@ -255,7 +266,8 @@ test('a journal story reads as on the Journal board and offers its pieces', asyn
 test('the fabrics show where each is woven and the pieces made in it', async ({ page }) => {
   await page.goto('/fabrics', { waitUntil: 'networkidle' })
   await expect(page.getByRole('heading', { level: 1, name: 'Fabrics' })).toBeVisible()
-  const fabrics = await db<{ slug: string; name: string }[]>`select slug, name from fabrics order by sort`
+  const fabrics = await shownFabrics()
+  await expect(page.locator('main').getByRole('heading', { level: 2 })).toHaveText(fabrics.map((f) => f.name))
   for (const f of fabrics) await expect(page.locator('main').getByRole('link', { name: f.name, exact: true })).toHaveAttribute('href', `/fabrics/${f.slug}`)
   await expectProfessionalCopy(page)
   await axe(page)

@@ -424,7 +424,7 @@ async function SizeStates({ oxford, linen, cuban, denim }: { oxford: ProductData
         <SizePickerState sizes={oxfordSizes} system={oxford.sizeSystem} fitNote="Relaxed, boxy fit. We recommend your usual size, or one size down for a closer fit." />
       </Demo>
       <Demo caption="Add to bag was pressed before a size was chosen">
-        <SizePickerState sizes={oxfordSizes} system={oxford.sizeSystem} error="Choose a size first." />
+        <SizePickerState sizes={oxfordSizes} system={oxford.sizeSystem} error="Please choose a size." />
       </Demo>
       <Demo caption="A size is chosen">
         <SizePickerState sizes={oxfordSizes} system={oxford.sizeSystem} initial="S" fitNote="Relaxed, boxy fit. We recommend your usual size, or one size down for a closer fit." />

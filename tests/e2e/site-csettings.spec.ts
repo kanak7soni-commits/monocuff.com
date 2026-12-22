@@ -62,7 +62,7 @@ function toast(page: Page, text: string | RegExp) {
  * newest.
  */
 async function save(page: Page, label: string) {
-  const unsaved = page.getByText(/Changes not saved yet/)
+  const unsaved = page.getByText(/^Unsaved changes\./)
   await expect(unsaved).toBeVisible()
   await page.getByRole('button', { name: 'Save changes', exact: true }).click()
   await expect(unsaved).toHaveCount(0)
@@ -264,7 +264,7 @@ test('express: switched on in Policies with its fee changed, followed by the pro
 test('the store’s name and wordmark: changed in Store details, followed by the header, the browser tab and the footer', async ({ page, browser }) => {
   await signIn(page, 'owner', '/admin/settings/store')
   await expect(page.getByRole('heading', { level: 1, name: 'Store details' })).toBeVisible()
-  await page.getByLabel('Store name').fill('Loom')
+  await page.getByLabel('Store name', { exact: true }).fill('Loom')
   await page.getByLabel('Wordmark').fill('LOOM')
   await save(page, 'Store details')
 
