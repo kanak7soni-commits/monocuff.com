@@ -24,7 +24,7 @@ export async function generateMetadata(): Promise<Metadata> {
   })
 }
 
-/** Account details: name and email address, the mobile number used to sign in, and communication choices. */
+/** Account details: name and email address, the number or address used to sign in, and communication choices. */
 export default function DetailsPage() {
   return (
     <AccountFrame current="details" heading={<TitleBlock title="Account details" next="/account/details" />}>

@@ -1035,7 +1035,7 @@ describe('notes, lists and the outbox', () => {
     await db.insert(outbox).values({ channel: 'sms', recipient: '+919900188888', template: 'sign-in-code', body: '482913 is your Stitchford sign-in code. It expires in 10 minutes. Do not share it with anyone.' })
     const listed = await listMessages({ q: '99001 88888' })
     expect(listed.rows).toHaveLength(1)
-    expect(listed.rows[0]!.body).toBe('•••••• is your Stitchford sign-in code. It expires in •• minutes. Do not share it with anyone.')
+    expect(listed.rows[0]!.body).toBe('•••••• is your Stitchford sign-in code. It expires in 10 minutes. Do not share it with anyone.')
     expect((await listMessages({ q: '482913' })).total).toBe(0)
 
     const order = await place([{ id: (await variant('the-poplin-shirt', 'White', 'L')).id }])

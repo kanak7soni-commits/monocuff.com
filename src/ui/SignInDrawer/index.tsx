@@ -32,14 +32,14 @@ const TITLE = 'Sign in or create an account'
 
 /**
  * The SignIn board: "Sign in or create an account" in a drawer from the right (a full-width
- * sheet on phones). The mobile number step shows who an account is for and how to track a
+ * sheet on phones). The first step shows who an account is for and how to track a
  * guest order; the footer offers "Continue as a guest" and the terms. Signing in without `next`
  * ends on "You are signed in" with the way to the account; with `next` the drawer closes and the
  * page moves there.
  */
 export function SignInDrawer({ open, onClose, next, firstName, returnFocusRef }: SignInDrawerProps) {
   const brand = useBrand()
-  const [step, setStep] = useState<SignInStep>('mobile')
+  const [step, setStep] = useState<SignInStep>('address')
   const [done, setDone] = useState<SignInSuccess | null>(null)
   const [latest, setLatest] = useState<LatestOrderNote | null>(null)
   const [wasOpen, setWasOpen] = useState(open)
@@ -51,7 +51,7 @@ export function SignInDrawer({ open, onClose, next, firstName, returnFocusRef }:
     if (open && done) {
       setDone(null)
       setLatest(null)
-      setStep('mobile')
+      setStep('address')
     }
   }
 
@@ -149,7 +149,7 @@ export function SignInDrawer({ open, onClose, next, firstName, returnFocusRef }:
       ) : (
         <div className={styles.content}>
           <SignInForm variant="drawer" next={returnPath ?? undefined} onSuccess={onSuccess} onStepChange={setStep} />
-          {step === 'mobile' ? (
+          {step === 'address' ? (
             <>
               <NewCustomerNote storeName={brand.name} />
               <GuestOrderNote onNavigate={closeOnNavigate} />

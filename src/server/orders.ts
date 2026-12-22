@@ -519,23 +519,17 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
       })
       .returning()
 
-    // Keep the customer's details for next time. An email address or mobile number that belongs
-    // to another account (a family member's, say) is used for this order but not kept.
+    // Keep the customer's details for next time. The email address is kept to write to, never to sign
+    // in with; the mobile number stays with the order and the saved address, because a number on the
+    // account signs in to it and this one may be a family member's (src/server/auth.ts).
     if (viewer.userId) {
       const [user] = await tx.select().from(users).where(eq(users.id, viewer.userId))
       if (user) {
-        const [emailTaken] = user.email
-          ? []
-          : await tx.select({ id: users.id }).from(users).where(and(eq(users.email, input.email), ne(users.id, user.id))).limit(1)
-        const [mobileTaken] = user.mobile
-          ? []
-          : await tx.select({ id: users.id }).from(users).where(and(eq(users.mobile, mobile), ne(users.id, user.id))).limit(1)
         await tx
           .update(users)
           .set({
             name: user.name ?? input.address.fullName,
-            email: user.email ?? (emailTaken ? null : input.email),
-            mobile: user.mobile ?? (mobileTaken ? null : mobile),
+            email: user.email ?? input.email,
             marketingWhatsappConsentAt: whatsappUpdates ? (user.marketingWhatsappConsentAt ?? now) : user.marketingWhatsappConsentAt,
           })
           .where(eq(users.id, user.id))

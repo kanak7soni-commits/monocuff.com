@@ -341,17 +341,26 @@ export const users = pgTable(
   'users',
   {
     id: uuid('id').primaryKey().defaultRandom(),
-    /** E.164, for example +919820041873. */
+    /** E.164, for example +919820041873. It signs the customer in, so it is kept only once a code sent to it has been confirmed; a number given at checkout stays on the order. */
     mobile: text('mobile').unique(),
-    email: text('email').unique(),
+    /** Where order confirmations go. Until a code sent to it has been confirmed it is only that: it signs no one in, and other accounts may give the same address. */
+    email: text('email'),
+    /** When a code sent to `email` was confirmed: from then on the address signs the customer in, and belongs to this account alone. */
+    emailVerifiedAt: timestamp('email_verified_at', { withTimezone: true }),
     name: text('name'),
+    /** No longer read: customers sign in with a one-time code. */
     passwordHash: text('password_hash'),
     marketingEmailConsentAt: timestamp('marketing_email_consent_at', { withTimezone: true }),
     marketingWhatsappConsentAt: timestamp('marketing_whatsapp_consent_at', { withTimezone: true }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
-  (t) => [index('users_created_idx').on(t.createdAt)],
+  (t) => [
+    index('users_created_idx').on(t.createdAt),
+    uniqueIndex('users_email_verified_idx')
+      .on(t.email)
+      .where(sql`${t.emailVerifiedAt} is not null`),
+  ],
 )
 
 export const sessions = pgTable(
@@ -371,14 +380,20 @@ export const otpChallenges = pgTable(
   'otp_challenges',
   {
     id: uuid('id').primaryKey().defaultRandom(),
-    mobile: text('mobile').notNull(),
+    /** Where the code went: a mobile number (E.164) or an email address (lower case). */
+    mobile: text('mobile'),
+    email: text('email'),
     codeHash: text('code_hash').notNull(),
     attempts: integer('attempts').notNull().default(0),
     expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
     consumedAt: timestamp('consumed_at', { withTimezone: true }),
     createdAt: createdAt(),
   },
-  (t) => [index('otp_mobile_idx').on(t.mobile, t.createdAt)],
+  (t) => [
+    index('otp_mobile_idx').on(t.mobile, t.createdAt),
+    index('otp_email_idx').on(t.email, t.createdAt),
+    check('otp_one_address', sql`num_nonnulls(${t.mobile}, ${t.email}) = 1`),
+  ],
 )
 
 export const addresses = pgTable('addresses', {

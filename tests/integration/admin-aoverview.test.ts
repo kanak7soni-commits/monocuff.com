@@ -348,7 +348,7 @@ describe('customers', () => {
     const guest = await insertOrder({ placedAt: ist('2026-10-01T10:00:00'), total: 5_000_00, email: 'Ananya.Rao@Gmail.com', mobile: '+919999999999' })
 
     const customer = (await getCustomer(user.id))!
-    expect(customer).toMatchObject({ name: 'Ananya Rao', email: 'ananya.rao@gmail.com', mobile: '+919820041873', hasPassword: false })
+    expect(customer).toMatchObject({ name: 'Ananya Rao', email: 'ananya.rao@gmail.com', mobile: '+919820041873', emailSignsIn: false })
     expect(customer.consents.whatsappUpdates).toEqual({ since })
     expect(customer.consents.newsletter).toMatchObject({ subscribed: true, source: 'checkout' })
     expect(customer.addresses).toHaveLength(1)

@@ -33,7 +33,7 @@ export function NewCustomerNote({ headingLevel = 3, className, storeName }: Note
       <Heading id={id} className={styles.title}>
         New to {storeName}?
       </Heading>
-      <p className={styles.text}>We will create your account when you confirm your mobile number. With an account you can:</p>
+      <p className={styles.text}>We will create your account when you enter your code. With an account you can:</p>
       <ul className={styles.benefits}>
         {ACCOUNT_BENEFITS.map((benefit) => (
           <li key={benefit}>{benefit}</li>

@@ -3,8 +3,8 @@ import { and, count, eq, sql } from 'drizzle-orm'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { asBrowser, cookieOptions, jar, newBrowser } from './setup'
 import { db } from '@/server/db/client'
-import { cartLines, notifyRequests, orders, otpChallenges, outbox, payments, products, rateLimitHits, sessions, users, variants, wishlistItems } from '@/server/db/schema'
-import { hashPassword, sendCode, signInWithPassword } from '@/server/auth'
+import { cartLines, notifyRequests, orders, otpChallenges, outbox, payments, products, sessions, users, variants, wishlistItems } from '@/server/db/schema'
+import { sendCode, sendEmailCode, verifyCode } from '@/server/auth'
 import { addToBag, getCart, moveLineToWishlist, removeLine, setLineQuantity } from '@/server/cart'
 import { placeOrder } from '@/server/orders'
 import { takeRate } from '@/server/rate-limit'
@@ -12,7 +12,7 @@ import { getViewer, requireViewer, SESSION_COOKIE, signInAs, signOut } from '@/s
 
 /*
  * Security: who can change what, the session cookie, and the limits on things that can be tried
- * over and over (sign-in codes, passwords), including requests sent all at the same moment.
+ * over and over (sign-in codes), including requests sent all at the same moment.
  */
 
 const env = { ...process.env }
@@ -252,26 +252,23 @@ describe('limits on what can be tried again and again', () => {
     expect(texts!.n).toBe(1)
   })
 
-  it('counts wrong passwords sent all at once, and gives back the attempt that signs in', async () => {
-    const id = await userId(KABIR)
-    await db.update(users).set({ passwordHash: await hashPassword('correct horse battery') }).where(eq(users.id, id))
+  it('gives five guesses at a code, also when they are sent all at once', async () => {
+    await sendCode('98450 33445')
+    const [text] = await db.select({ body: outbox.body }).from(outbox).where(eq(outbox.recipient, '+919845033445'))
+    const right = text!.body.slice(0, 6)
+    const wrong = right === '000000' ? '111111' : '000000'
+    const guesses = await Promise.all(Array.from({ length: 12 }, () => asBrowser(newBrowser(), () => verifyCode('98450 33445', wrong))))
+    expect(guesses.filter((g) => !g.ok && g.message.startsWith('Incorrect code.'))).toHaveLength(4)
+    expect(guesses.filter((g) => !g.ok && g.message === 'Too many attempts. Please request a new code.')).toHaveLength(8)
+    // Even the right code is refused then.
+    expect((await verifyCode('98450 33445', right)).ok).toBe(false)
+  })
 
-    const attempts = await Promise.all(
-      Array.from({ length: 14 }, () => asBrowser(newBrowser(), () => signInWithPassword('kabir.mehta@gmail.com', 'wrong password'))),
-    )
-    const wrong = attempts.filter((a) => !a.ok && a.message === 'Incorrect email address or password.')
-    const limited = attempts.filter((a) => !a.ok && a.message.startsWith('Too many sign-in attempts.'))
-    expect(wrong).toHaveLength(10)
-    expect(limited).toHaveLength(4)
-    // Even the right password waits until the window has passed; the mobile number still works.
-    expect(await signInWithPassword('kabir.mehta@gmail.com', 'correct horse battery')).toMatchObject({ ok: false })
-
-    await db.delete(rateLimitHits).where(eq(rateLimitHits.bucket, 'password:email'))
-    const browser = newBrowser({ 'x-real-ip': '203.0.113.7' })
-    expect(await asBrowser(browser, () => signInWithPassword('kabir.mehta@gmail.com', 'correct horse battery'))).toEqual({ ok: true, isNewCustomer: false })
-    // A right password is not held against the network address it came from.
-    const [fromAddress] = await db.select({ n: count() }).from(rateLimitHits).where(eq(rateLimitHits.bucket, 'password:address'))
-    expect(fromAddress!.n).toBe(0)
-    expect(await asBrowser(browser, getViewer)).toMatchObject({ userId: id })
+  it('sends one browser codes for at most ten numbers and email addresses an hour', async () => {
+    await requireViewer()
+    const asked = []
+    for (let i = 0; i < 12; i++) asked.push(await (i % 2 ? sendEmailCode(`list-${i}@example.in`) : sendCode(`98450 7${String(i).padStart(4, '0')}`)))
+    expect(asked.filter((a) => a.ok)).toHaveLength(10)
+    expect(asked.at(-1)).toMatchObject({ ok: false, message: expect.stringMatching(/^Too many sign-in codes have been requested\. Please try again in /) })
   })
 })

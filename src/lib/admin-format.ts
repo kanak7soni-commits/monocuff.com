@@ -46,5 +46,5 @@ export const SECRET_TEMPLATES: ReadonlySet<string> = new Set(['sign-in-code'])
  * ("•••••• is your sign-in code…"), so nobody in the office can use it to sign in as the customer.
  */
 export function bodyForStaff(template: string, body: string): string {
-  return SECRET_TEMPLATES.has(template) ? body.replace(/\d/g, '•') : body
+  return SECRET_TEMPLATES.has(template) ? body.replace(/\d{6}/g, '••••••') : body
 }

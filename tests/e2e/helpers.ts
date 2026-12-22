@@ -3,15 +3,15 @@ import postgres from 'postgres'
 
 const sql = postgres(process.env.TEST_DATABASE_URL ?? 'postgres://tenter:tenter@127.0.0.1:5432/tenter_test', { max: 1 })
 
-/** The latest one-time code sent to a mobile number (read from the message outbox). */
-export async function latestCode(mobileE164: string): Promise<string> {
+/** The latest one-time code sent to a mobile number (E.164) or an email address (read from the message outbox). */
+export async function latestCode(recipient: string): Promise<string> {
   for (let i = 0; i < 20; i++) {
-    const rows = await sql<{ body: string }[]>`select body from outbox where recipient = ${mobileE164} and template = 'sign-in-code' order by created_at desc limit 1`
-    const code = rows[0]?.body.match(/^\d{6}/)?.[0]
+    const rows = await sql<{ body: string }[]>`select body from outbox where recipient = ${recipient} and template = 'sign-in-code' order by created_at desc limit 1`
+    const code = rows[0]?.body.match(/\d{6}/)?.[0]
     if (code) return code
     await new Promise((r) => setTimeout(r, 250))
   }
-  throw new Error(`No sign-in code for ${mobileE164}`)
+  throw new Error(`No sign-in code for ${recipient}`)
 }
 
 /**

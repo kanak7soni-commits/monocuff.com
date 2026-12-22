@@ -159,9 +159,9 @@ function MessagesLink({ to, label }: { to: string; label: string }) {
 }
 
 function signInWays(customer: CustomerDetail): string {
-  if (customer.mobile && customer.hasPassword) return 'Mobile code, or email address and password'
-  if (customer.hasPassword) return 'Email address and password'
-  return customer.mobile ? 'Mobile code' : 'Not set up'
+  if (customer.mobile && customer.emailSignsIn) return 'Code by SMS or email'
+  if (customer.emailSignsIn) return 'Code by email'
+  return customer.mobile ? 'Code by SMS' : 'Not set up'
 }
 
 function ordersLine(customer: CustomerDetail) {

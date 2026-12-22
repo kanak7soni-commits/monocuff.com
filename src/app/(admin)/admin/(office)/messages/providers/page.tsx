@@ -38,7 +38,7 @@ export default function ProvidersPage() {
 /** What a channel without a provider means for customers. */
 const WITHOUT: Record<MessageChannel, string> = {
   email: 'Order confirmations and other emails are saved in Messages and are not sent.',
-  sms: 'Sign-in codes are sent by SMS, so customers cannot sign in or open an account until it is connected. They can order as a guest.',
+  sms: 'Until it is connected, customers sign in with a code sent to their email address, and order updates are sent by email only.',
   whatsapp: 'Order updates by WhatsApp are saved in Messages and are not sent.',
 }
 

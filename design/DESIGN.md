@@ -453,7 +453,7 @@ The Components board on the canvas is the reference; build from it.
   The button reads "Pay ₹2,198". The order summary sits alongside.
 - **Payment screens:** approve in your UPI app (with countdown), scan a QR code, choose an EMI plan (Tenter only: Stitchford offers no EMI), confirming your payment, and payment failed (with "You have not been charged").
 - **Order confirmation:** "Thank you, Ananya", the order number, delivery date, address, payment, order summary, what happens next, "Track your order", and the GST invoice.
-- **Sign in:** mobile number and a 6-digit one-time code; email and password as the alternative; "Continue as a guest".
+- **Sign in:** mobile number and a 6-digit one-time code; an email address and a code as the alternative (STITCHFORD.md §4.7); "Continue as a guest".
 - **Wishlist:** cards with size and "Add to bag", "Notify me" for sold-out sizes, "Share your wishlist" (not built yet; when it is, it shares the shirts on sale only), then "You may also like". Shirts that can no longer be ordered sit below the cards in a quiet "No longer available" group (SIDES.md §14).
 - **Account:**
   - Orders & returns first. Tracking shows the date, progress, carrier and AWB, history, contents and actions.

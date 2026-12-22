@@ -31,24 +31,19 @@ function fieldErrorsOf(issues: readonly { path: readonly PropertyKey[]; message:
   return out
 }
 
-function isUniqueViolation(error: unknown): boolean {
-  const code = (error as { code?: string; cause?: { code?: string } } | null)?.code ?? (error as { cause?: { code?: string } } | null)?.cause?.code
-  return code === '23505'
-}
-
 /* ───────────────────────── Details and communication choices ───────────────────────── */
 
 export interface AccountDetails {
   name: string
   email: string
+  /** The customer signs in with this email address (a code sent to it was confirmed), so it cannot be changed here. */
+  emailSignsIn: boolean
   /** E.164: the number the customer signs in with. */
   mobile: string | null
   /** Order and delivery updates on WhatsApp instead of SMS. */
   whatsappUpdates: boolean
   /** The newsletter by email ("Join our newsletter"). */
   newsletter: boolean
-  /** Signs in with an email address and password as well as by code. */
-  hasPassword: boolean
 }
 
 async function subscribed(email: string | null): Promise<boolean> {
@@ -61,18 +56,21 @@ async function subscribed(email: string | null): Promise<boolean> {
   return Boolean(row)
 }
 
-/** The signed-in customer's details, or null when no one is signed in. Request-time. */
-export async function getAccountDetails(): Promise<AccountDetails | null> {
-  const user = await getSignedInUser()
-  if (!user) return null
+async function detailsOf(user: typeof users.$inferSelect): Promise<AccountDetails> {
   return {
     name: user.name ?? '',
     email: user.email ?? '',
+    emailSignsIn: Boolean(user.email && user.emailVerifiedAt),
     mobile: user.mobile,
     whatsappUpdates: Boolean(user.marketingWhatsappConsentAt),
     newsletter: await subscribed(user.email),
-    hasPassword: Boolean(user.passwordHash),
   }
+}
+
+/** The signed-in customer's details, or null when no one is signed in. Request-time. */
+export async function getAccountDetails(): Promise<AccountDetails | null> {
+  const user = await getSignedInUser()
+  return user ? detailsOf(user) : null
 }
 
 const detailsSchema = z.object({
@@ -112,60 +110,43 @@ export async function updateDetails(raw: unknown, now = new Date()): Promise<Det
   // The same for the newsletter (Site, Menus and footer): a subscriber keeps it or leaves it.
   if (input.newsletter && !wasSubscribed && !settings.menus.footer.newsletter.on) return { ok: false, message: NEWSLETTER_OFF }
   const newsletter = input.newsletter ?? wasSubscribed
-  if (!email && user.passwordHash) {
-    return { ok: false, message: 'Some details are missing or incorrect.', fieldErrors: { email: 'You use this email address to sign in. To change it, enter another email address.' } }
+  if (user.emailVerifiedAt && email !== user.email) {
+    return {
+      ok: false,
+      message: 'Some details are missing or incorrect.',
+      fieldErrors: { email: `You sign in with this email address. To change it, please call customer care on ${settings.contact.clientServices.phone}.` },
+    }
   }
   if (newsletter && !email) {
     return { ok: false, message: 'Please add your email address to receive our newsletter.', fieldErrors: { email: 'Enter an email address to receive our newsletter.' } }
   }
 
-  try {
-    await db.transaction(async (tx) => {
-      await tx
-        .update(users)
-        .set({
-          name: input.name ?? user.name,
-          email,
-          marketingWhatsappConsentAt:
-            input.whatsappUpdates === undefined ? user.marketingWhatsappConsentAt : input.whatsappUpdates ? (user.marketingWhatsappConsentAt ?? now) : null,
-          marketingEmailConsentAt: newsletter ? (wasSubscribed && email === user.email ? (user.marketingEmailConsentAt ?? now) : now) : null,
-        })
-        .where(eq(users.id, user.id))
+  const updated = await db.transaction(async (tx) => {
+    const [row] = await tx
+      .update(users)
+      .set({
+        name: input.name ?? user.name,
+        email,
+        marketingWhatsappConsentAt:
+          input.whatsappUpdates === undefined ? user.marketingWhatsappConsentAt : input.whatsappUpdates ? (user.marketingWhatsappConsentAt ?? now) : null,
+        marketingEmailConsentAt: newsletter ? (wasSubscribed && email === user.email ? (user.marketingEmailConsentAt ?? now) : now) : null,
+      })
+      .where(eq(users.id, user.id))
+      .returning()
 
-      // The newsletter list is kept by email address: unsubscribe the old address when it changes.
-      if (user.email && (!newsletter || email !== user.email) && wasSubscribed) {
-        await tx.update(newsletterSubscribers).set({ unsubscribedAt: now }).where(eq(newsletterSubscribers.email, user.email))
-      }
-      if (newsletter && email) {
-        await tx
-          .insert(newsletterSubscribers)
-          .values({ email, source: 'account', consentAt: now })
-          .onConflictDoUpdate({ target: newsletterSubscribers.email, set: { unsubscribedAt: null, consentAt: now } })
-      }
-    })
-  } catch (error) {
-    if (isUniqueViolation(error)) {
-      return {
-        ok: false,
-        message: 'Some details are missing or incorrect.',
-        fieldErrors: { email: 'This email address is already registered to another account. Sign in to that account, or enter a different email address.' },
-      }
+    // The newsletter list is kept by email address: unsubscribe the old address when it changes.
+    if (user.email && (!newsletter || email !== user.email) && wasSubscribed) {
+      await tx.update(newsletterSubscribers).set({ unsubscribedAt: now }).where(eq(newsletterSubscribers.email, user.email))
     }
-    throw error
-  }
-
-  const [updated] = await db.select().from(users).where(eq(users.id, user.id)).limit(1)
-  return {
-    ok: true,
-    details: {
-      name: updated?.name ?? '',
-      email: updated?.email ?? '',
-      mobile: updated?.mobile ?? null,
-      whatsappUpdates: Boolean(updated?.marketingWhatsappConsentAt),
-      newsletter: await subscribed(updated?.email ?? null),
-      hasPassword: Boolean(updated?.passwordHash),
-    },
-  }
+    if (newsletter && email) {
+      await tx
+        .insert(newsletterSubscribers)
+        .values({ email, source: 'account', consentAt: now })
+        .onConflictDoUpdate({ target: newsletterSubscribers.email, set: { unsubscribedAt: null, consentAt: now } })
+    }
+    return row
+  })
+  return updated ? { ok: true, details: await detailsOf(updated) } : NOT_SIGNED_IN
 }
 
 /* ───────────────────────── Saved addresses ───────────────────────── */

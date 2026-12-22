@@ -20,7 +20,6 @@ vi.mock('next/navigation', () => ({
 vi.mock('@/app/actions/auth', () => ({
   sendCodeAction: vi.fn(),
   verifyCodeAction: vi.fn(),
-  passwordSignInAction: vi.fn(),
   signOutAction: vi.fn(),
 }))
 
@@ -33,6 +32,8 @@ const inShop = (child: ReturnType<typeof h>) =>
     contact: { phone: '+91 22 6900 0418', phoneHref: 'tel:+912269000418' },
     children: child,
   })
+const { ShopChoicesProvider } = await import('@/ui/ShopChoices')
+const { STARTING_LOW_STOCK } = await import('@/lib/product-display')
 const { AccountButton } = await import('@/ui/AccountButton')
 const { SignInLink } = await import('@/ui/SignInDrawer/SignInLink')
 
@@ -172,7 +173,7 @@ describe('sign-in components, as first drawn', () => {
     expect(html).toMatch(/type="tel"[^>]*inputMode="numeric"[^>]*autoComplete="tel-national"/)
     expect(html).toContain('We will send a 6-digit code by SMS.')
     expect(html).toMatch(/<button[^>]*type="submit"[^>]*>.*Send code/)
-    expect(html).toMatch(/<button[^>]*type="button"[^>]*>Use email and password instead<\/button>/)
+    expect(html).toMatch(/<button[^>]*type="button"[^>]*>Use your email address instead<\/button>/)
     // A form action, not a plain form: pressed before the page is interactive, React keeps the
     // press for later instead of the browser sending the number in the address.
     expect(html).toMatch(/<form[^>]*action="javascript:throw/)
@@ -180,6 +181,15 @@ describe('sign-in components, as first drawn', () => {
     // The page lets the browser place focus; only the drawer marks its first field.
     expect(html).not.toContain('data-autofocus')
     expect(renderToStaticMarkup(inShop(h(SignInForm, { variant: 'drawer' })))).toContain('data-autofocus')
+  })
+
+  it('starts with the email address, and offers nothing else, while the shop sends no SMS', () => {
+    const choices = { low: STARTING_LOW_STOCK, notify: true, guests: true, codes: { sms: false, email: true } }
+    const html = renderToStaticMarkup(inShop(h(ShopChoicesProvider, { choices, children: h(SignInForm, { variant: 'page' }) })))
+    expect(html).toContain('>Email address</label>')
+    expect(html).toMatch(/type="email"[^>]*autoComplete="email"/)
+    expect(html).toContain('We will send a 6-digit code to this address.')
+    expect(html).not.toMatch(/SMS|[Mm]obile number|\+91/)
   })
 
   it('draws Account alike signed out (a button for the drawer) and signed in (a link)', () => {

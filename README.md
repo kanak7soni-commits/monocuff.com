@@ -53,7 +53,7 @@ You need **Node.js 22** (22.9 or later) and **PostgreSQL 16**.
   - **UPI:** the payment page has a "Test payment" panel with Approve and Decline.
   - **Card:** `4111 1111 1111 1111` succeeds, `4000 0000 0000 0002` is declined; any future expiry and any CVV; the one-time password is `123456`.
   - **Cash on delivery:** confirms at once, on orders up to ₹3,000, for a fee of ₹49 (Settings, Policies).
-- **Sign in** as the sample customer Ananya Rao with mobile **98200 41873**. No SMS is sent: messages are stored in the `outbox` table (the office lists them under Messages, with sign-in codes hidden), so read the code with:
+- **Sign in** as the sample customer Ananya Rao with mobile **98200 41873**. No SMS is sent: messages are stored in the `outbox` table (the office lists them under Messages, with sign-in codes hidden), so read the code (or the one sent to an email address) with:
 
   ```bash
   psql postgres://tenter:tenter@127.0.0.1:5432/tenter -c "select body from outbox order by created_at desc limit 1"
@@ -144,7 +144,7 @@ Order confirmations, dispatch, delivery and refund emails are written from the f
 
 Give preview deployments no key (choose only the Production environment for these settings), so a test order never emails anyone. Resend's free plan limits the emails sent in a day and in a month; an email over the limit waits, and is given up after a day.
 
-**SMS and WhatsApp are not connected.** India's mobile operators carry an SMS only from a business registered with them (DLT), in words they have approved, and WhatsApp only templates it has approved, so both need registrations in the business's own name. Until an SMS provider is connected, sign-in codes do not reach customers, so nobody can sign in or open an account; everyone can order as a guest and follow the order at `/track`. `src/server/admin/README.md`, "Sending messages", explains how a provider is added.
+**SMS and WhatsApp are not connected.** India's mobile operators carry an SMS only from a business registered with them (DLT), in words they have approved, and WhatsApp only templates it has approved, so both need registrations in the business's own name. Until an SMS provider is connected, customers sign in with a code sent to their email address, and the sign-in form asks for it first; order updates go by email alone. `src/server/admin/README.md`, "Sending messages", explains how a provider is added.
 
 ### Before taking real orders
 

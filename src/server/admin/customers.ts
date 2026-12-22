@@ -158,8 +158,8 @@ export interface CustomerDetail {
   email: string | null
   mobile: string | null
   joinedAt: Date
-  /** Signs in with an email address and password as well as by a code to the mobile. */
-  hasPassword: boolean
+  /** Signs in with a code sent to the email address (the mobile number, when there is one, always does). */
+  emailSignsIn: boolean
   consents: {
     /** Order and delivery updates on WhatsApp instead of SMS (the account's switch). */
     whatsappUpdates: Consent | null
@@ -275,7 +275,7 @@ export async function getCustomer(id: string): Promise<CustomerDetail | null> {
     email: user.email,
     mobile: user.mobile,
     joinedAt: user.createdAt,
-    hasPassword: Boolean(user.passwordHash),
+    emailSignsIn: Boolean(user.email && user.emailVerifiedAt),
     consents: {
       whatsappUpdates: user.marketingWhatsappConsentAt ? { since: user.marketingWhatsappConsentAt } : null,
       newsletter:

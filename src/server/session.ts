@@ -1,7 +1,7 @@
 import 'server-only'
 
 import { createHash, randomBytes } from 'node:crypto'
-import { and, eq, gt, isNull, sql } from 'drizzle-orm'
+import { and, eq, gt, isNull, or, sql } from 'drizzle-orm'
 import { cookies } from 'next/headers'
 import { cache } from 'react'
 import { db, type Tx } from './db/client'
@@ -80,7 +80,7 @@ export async function requireViewer(): Promise<Viewer> {
 /**
  * Attach the browser to an account. The token is rotated (no session fixation) and the
  * anonymous bag and wishlist are merged into the account's, as are orders placed as a guest in
- * this browser with the account's own mobile number.
+ * this browser with the mobile number or email address the account signs in with.
  */
 export async function signInAs(userId: string): Promise<void> {
   const previous = await getViewer()
@@ -141,12 +141,16 @@ async function mergeIntoUser(tx: Tx, sessionId: string, userId: string, maxPerIt
   await tx.delete(wishlistItems).where(and(eq(wishlistItems.sessionId, sessionId), isNull(wishlistItems.userId)))
 
   // The session is deleted on sign-in, so a guest order would otherwise be out of reach (its
-  // confirmation, payment and tracking). Only orders given the account's mobile number move.
-  const [user] = await tx.select({ mobile: users.mobile }).from(users).where(eq(users.id, userId)).limit(1)
-  if (user?.mobile) {
+  // confirmation, payment and tracking). Only orders given the number or address that signs in move.
+  const [user] = await tx.select({ mobile: users.mobile, email: users.email, confirmed: users.emailVerifiedAt }).from(users).where(eq(users.id, userId)).limit(1)
+  const own = [
+    user?.mobile ? eq(orders.mobile, user.mobile) : undefined,
+    user?.email && user.confirmed ? eq(sql`lower(${orders.email})`, user.email) : undefined,
+  ].filter((match) => match !== undefined)
+  if (own.length) {
     await tx
       .update(orders)
       .set({ userId })
-      .where(and(eq(orders.sessionId, sessionId), isNull(orders.userId), eq(orders.mobile, user.mobile)))
+      .where(and(eq(orders.sessionId, sessionId), isNull(orders.userId), or(...own)))
   }
 }

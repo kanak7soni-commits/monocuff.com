@@ -14,7 +14,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const { store } = await getSettings()
   return pageMetadata({
     title: 'Sign in',
-    description: `Sign in to ${store.name} or create an account with your mobile number, to track orders and returns and keep your wishlist.`,
+    description: `Sign in to ${store.name} or create an account to track orders and returns and keep your wishlist.`,
     path: '/sign-in',
     noIndex: true,
     store,

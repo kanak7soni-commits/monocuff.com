@@ -1,13 +1,12 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import postgres from 'postgres'
-import { expectProfessionalCopy, forgetSignInCodeLimits, latestCode } from './helpers'
+import { expectNoOverflow, expectProfessionalCopy, forgetSignInCodeLimits, latestCode } from './helpers'
 
 /*
  * Signing in: the /sign-in page (phones, links, no JavaScript) and the drawer the header's
- * Account button opens (desktop). A 6-digit code by SMS, read here from the message outbox;
- * email and password as the alternative. Runs in both projects; the header drawer only from
- * 1080 px.
+ * Account button opens (desktop). A 6-digit code by SMS, read here from the message outbox, or by
+ * email. Runs in both projects; the header drawer only from 1080 px.
  */
 
 const db = postgres(process.env.TEST_DATABASE_URL ?? 'postgres://tenter:tenter@127.0.0.1:5432/tenter_test', { max: 1 })
@@ -30,7 +29,6 @@ function freshMobile() {
   return { typed: digits, e164: `+91${digits}`, shown: `+91 ${digits.slice(0, 5)} ${digits.slice(5)}` }
 }
 
-/** Forget earlier codes for a seeded customer, so the 30-second resend wait from another test does not apply. */
 /**
  * A fresh start for a number: no codes outstanding, and no earlier code left in the outbox for
  * latestCode() to read before the new one has been written.
@@ -216,41 +214,68 @@ test.describe('the sign-in page', () => {
     await expect(page).toHaveURL(/\/men\/new-in$/)
   })
 
-  test('email and password: missing details and a wrong password are explained', async ({ page }) => {
-    await page.goto('/sign-in')
-    await page.getByRole('button', { name: 'Use email and password instead' }).click()
-    const email = page.locator('main').getByLabel('Email address', { exact: true })
+  test('signs in with a code by email, which opens an account of its own', async ({ page }) => {
+    const address = `asha.${Date.now()}@example.in`
+    await page.goto('/sign-in?next=/account/details')
+    await page.getByRole('button', { name: 'Use your email address instead' }).click()
+    const main = page.getByRole('main')
+    const email = main.getByLabel('Email address', { exact: true })
     await expect(email).toBeFocused()
     await expect(email).toHaveAttribute('autocomplete', 'email')
-    await expect(page.getByLabel('Password')).toHaveAttribute('autocomplete', 'current-password')
+    await expect(main.getByText('We will send a 6-digit code to this address.')).toBeVisible()
+    await expect(main.getByLabel('Mobile number')).toHaveCount(0)
 
-    await page.getByRole('button', { name: 'Sign in', exact: true }).click()
-    await expect(page.getByRole('main').getByRole('alert').first()).toHaveText('Please enter your email address.')
-    await expect(email).toBeFocused()
-
-    // Not an email address: said before anything is sent.
-    await email.fill('ananya.rao')
-    await page.getByLabel('Password').fill('not-her-password')
-    await page.getByRole('button', { name: 'Sign in', exact: true }).click()
-    await expect(page.getByRole('main').getByRole('alert')).toHaveText('Enter an email address, for example name@example.in.')
+    // Not an email address: explained by the field.
+    await email.fill('asha')
+    await page.getByRole('button', { name: 'Send code' }).click()
+    await expect(main.getByRole('alert')).toHaveText('Enter an email address, for example name@example.in.')
     await expect(email).toBeFocused()
     await expect(email).toHaveAttribute('aria-invalid', 'true')
-
-    await email.fill('ananya.rao@gmail.com')
-    await page.getByRole('button', { name: 'Sign in', exact: true }).click()
-    await expect(page.getByRole('main').getByRole('alert')).toHaveText('Incorrect email address or password.')
-    await expect(page.getByLabel('Password')).toBeFocused()
-    await expect(page.getByLabel('Password')).toHaveAttribute('aria-invalid', 'true')
     await expectProfessionalCopy(page)
     await axe(page, 'main')
 
-    // An unknown address gets exactly the same answer.
-    await email.fill('no-one@example.com')
-    await page.getByRole('button', { name: 'Sign in', exact: true }).click()
-    await expect(page.getByRole('main').getByRole('alert')).toHaveText('Incorrect email address or password.')
+    await email.fill(address)
+    await page.getByRole('button', { name: 'Send code' }).click()
+    const code = page.getByLabel('6-digit code')
+    await expect(code).toBeFocused()
+    await expect(main.getByText(`Sent to ${address}`)).toBeVisible()
+    await expect(main).toContainText('Check the address above and your spam folder, or sign in with your mobile number.')
+    await expectNoOverflow(page, 'Sign in, the code by email')
+    await axe(page, 'main')
 
-    await page.getByRole('button', { name: 'Use mobile number instead' }).click()
+    // Change email address goes back with the address kept.
+    await page.getByRole('button', { name: 'Change email address' }).click()
+    await expect(email).toBeFocused()
+    await expect(email).toHaveValue(address)
+    // The code sent moments ago still works: the form returns to it.
+    await page.getByRole('button', { name: 'Send code' }).click()
+    await code.fill(await latestCode(address))
+    await page.getByRole('button', { name: 'Verify and sign in' }).click()
+
+    // The address signs in, so the account shows it and does not let it be changed there.
+    await expect(page).toHaveURL(/\/account\/details$/)
+    await expect(main).toContainText(`You sign in with this email address, and we send your order confirmations to it. To change it, please call customer care on`)
+    await expect(main.getByText(address, { exact: true })).toBeVisible()
+    await expect(main.getByRole('textbox', { name: 'Email address' })).toHaveCount(0)
+    // Only what is on the screen: the sign-in page is kept, hidden, with its number field.
+    await expect(main.getByText('Mobile number', { exact: true }).filter({ visible: true })).toHaveCount(0)
+    await main.getByRole('textbox', { name: 'Full name' }).fill('Asha Menon')
+    await main.getByRole('button', { name: 'Save changes' }).click()
+    await expect(main.getByRole('status').filter({ hasText: 'Your details have been saved.' })).toBeVisible()
+    await expectProfessionalCopy(page)
+    await expectNoOverflow(page, 'Account details, signed in by email')
+  })
+
+  test('the two ways to receive a code lead to each other, from either step', async ({ page }) => {
+    const mobile = freshMobile()
+    await page.goto('/sign-in')
+    await sendCode(page, mobile)
+    await expect(page.getByLabel('6-digit code')).toBeFocused()
+    await page.getByRole('button', { name: 'Use your email address instead' }).click()
+    await expect(page.getByRole('main').getByLabel('Email address', { exact: true })).toBeFocused()
+    await page.getByRole('button', { name: 'Use your mobile number instead' }).click()
     await expect(page.getByLabel('Mobile number')).toBeFocused()
+    await expect(page.getByLabel('Mobile number')).toHaveValue(`${mobile.typed.slice(0, 5)} ${mobile.typed.slice(5)}`)
   })
 })
 
@@ -285,7 +310,7 @@ test.describe('the sign-in drawer', () => {
     await expect(drawer.getByLabel('Mobile number')).toBeFocused()
     await expect(drawer.getByText('We will send a 6-digit code by SMS.')).toBeVisible()
     await expect(drawer.getByRole('button', { name: 'Send code' })).toBeVisible()
-    await expect(drawer.getByRole('button', { name: 'Use email and password instead' })).toBeVisible()
+    await expect(drawer.getByRole('button', { name: 'Use your email address instead' })).toBeVisible()
     await expect(drawer.getByRole('heading', { name: 'New to Stitchford?' })).toBeVisible()
     await expect(drawer.getByRole('listitem')).toHaveText(['Track orders and returns', 'Keep your wishlist on every device', 'Check out faster'])
     await expect(drawer.getByRole('heading', { name: 'Ordered as a guest?' })).toBeVisible()

@@ -33,6 +33,13 @@
   white-space: nowrap;
 }
 
+/* An email address may be long: it breaks where it must, never out of a phone's page. */
+.email {
+  color: var(--ink);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
 /* "Resend code in 0:24" and "Change number" share a row; messages about a new code sit under it. */
 .codeMeta {
   display: flex;

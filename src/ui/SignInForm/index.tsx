@@ -2,19 +2,21 @@
 
 import { useRouter } from 'next/navigation'
 import { useEffect, useId, useRef, useState, useTransition, type FormEvent } from 'react'
-import { passwordSignInAction, sendCodeAction, verifyCodeAction } from '@/app/actions/auth'
+import { sendCodeAction, verifyCodeAction } from '@/app/actions/auth'
 import { displayMobile, formatCountdown, formatMobileInput, mobileDigits, safeReturnPath } from '@/lib/sign-in'
 import { useBrand } from '@/ui/Brand'
 import { Button } from '@/ui/Button'
 import { Field } from '@/ui/Field'
 import { Icon } from '@/ui/Icon'
+import { useShopChoices } from '@/ui/ShopChoices'
 import { TextInput } from '@/ui/TextInput'
 import { useFreshVisit } from '@/ui/useWhenHidden'
 import styles from './SignInForm.module.css'
 
-export type SignInStep = 'mobile' | 'code' | 'email'
+/** The number or address is asked for first, then the code sent to it. */
+export type SignInStep = 'address' | 'code'
 
-/** What a successful sign-in reports: a first sign-in with a mobile number creates the account. */
+/** What a successful sign-in reports: the first sign-in with a number or address creates the account. */
 export interface SignInSuccess {
   isNewCustomer: boolean
 }
@@ -29,27 +31,32 @@ export interface SignInFormProps {
   onSuccess?: (result: SignInSuccess) => void
   /** `drawer` focuses the first field when the drawer opens; `page` replaces the history entry on success. */
   variant?: 'drawer' | 'page'
-  /** Told when the form moves between the mobile number, the code and email and password. */
+  /** Told when the form moves between the number or address and the code. */
   onStepChange?: (step: SignInStep) => void
   className?: string
 }
 
-type Busy = 'send' | 'resend' | 'verify' | 'password' | null
-type FocusTarget = 'mobile' | 'code' | 'email' | 'password'
+/** How the code reaches the customer: by SMS to a mobile number, or by email. */
+type Way = 'mobile' | 'email'
+type Busy = 'send' | 'resend' | 'verify' | null
+type FocusTarget = 'address' | 'code'
 type Message = { tone: 'status' | 'alert'; text: string }
 
 /** When the shop cannot be reached, with the store's name now. */
 const offline = (storeName: string) => `We could not connect to ${storeName}. Please check your internet connection and try again.`
 
-/** Enough of an email address to be worth asking the server about: something@something.something. */
-const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+/** As the server compares it, so that a code sent moments ago is recognised however the address is typed. */
+const addressKey = (way: Way, typed: string) => (way === 'mobile' ? mobileDigits(typed) : typed.trim().toLowerCase() || null)
+/** "+91 98200 41873", or the email address as typed. */
+const shown = (way: Way, typed: string) => (way === 'mobile' ? displayMobile(typed) : typed.trim()) ?? typed
 
 /**
- * Sign in or create an account (the SignIn board): a mobile number and a 6-digit code sent by
- * SMS, with email and password as the alternative. Each step is its own form, so Enter submits
- * it; errors from the server sit by the field they concern and are announced; focus moves to the
- * field that needs attention. A first sign-in with a mobile number creates the account. Once signed
- * in, nothing typed (a mobile number, a password) stays in the page it was typed in.
+ * Sign in or create an account (the SignIn board): a mobile number and a 6-digit code sent by SMS,
+ * or an email address and a code sent there (STITCHFORD.md §4.7). The email address comes first
+ * while the shop sends no SMS. Each step is its own form, so Enter submits it; errors from the
+ * server sit by the field they concern and are announced; focus moves to the field that needs
+ * attention. The first sign-in creates the account. Once signed in, nothing typed stays in the page
+ * it was typed in.
  */
 export function SignInForm(props: SignInFormProps) {
   const { visit, finish } = useFreshVisit()
@@ -60,38 +67,35 @@ function Steps({ next, onSuccess, variant = 'page', onStepChange, className, onS
   const router = useRouter()
   const id = useId()
   const brand = useBrand()
+  const { codes } = useShopChoices()
   const [isPending, startTransition] = useTransition()
   const [busy, setBusy] = useState<Busy>(null)
 
-  const [step, setStep] = useState<SignInStep>('mobile')
-  const [mobile, setMobile] = useState('')
-  const [mobileError, setMobileError] = useState<string | null>(null)
-  const [sentTo, setSentTo] = useState<string | null>(null)
+  const [step, setStep] = useState<SignInStep>('address')
+  const [way, setWay] = useState<Way>(codes.sms ? 'mobile' : 'email')
+  const [typed, setTyped] = useState<Record<Way, string>>({ mobile: '', email: '' })
+  const [addressError, setAddressError] = useState<string | null>(null)
+  const [sentTo, setSentTo] = useState<{ way: Way; address: string } | null>(null)
   const [code, setCode] = useState('')
   const [codeError, setCodeError] = useState<string | null>(null)
   const [codeMessage, setCodeMessage] = useState<Message | null>(null)
   const [resendAt, setResendAt] = useState<number | null>(null)
   const [secondsLeft, setSecondsLeft] = useState(0)
-  const [email, setEmail] = useState('')
-  const [emailError, setEmailError] = useState<string | null>(null)
-  const [password, setPassword] = useState('')
-  const [passwordError, setPasswordError] = useState<string | null>(null)
 
-  const mobileRef = useRef<HTMLInputElement>(null)
+  const addressRef = useRef<HTMLInputElement>(null)
   const codeRef = useRef<HTMLInputElement>(null)
-  const emailRef = useRef<HTMLInputElement>(null)
-  const passwordRef = useRef<HTMLInputElement>(null)
   const focusNext = useRef<{ target: FocusTarget; select?: boolean } | null>(null)
 
   const loading = (kind: Busy) => isPending && busy === kind
+  const other: Way = way === 'mobile' ? 'email' : 'mobile'
+  const otherOffered = other === 'mobile' ? codes.sms : codes.email
 
   // Move focus once the step or error it belongs to is on screen. A render that commits before
   // the new step does (effects left over from hydrating the page, say) leaves the request in place.
   useEffect(() => {
     const request = focusNext.current
     if (!request) return
-    const refs = { mobile: mobileRef, code: codeRef, email: emailRef, password: passwordRef }
-    const element = refs[request.target].current
+    const element = (request.target === 'address' ? addressRef : codeRef).current
     if (!element) return
     focusNext.current = null
     element.focus()
@@ -102,12 +106,12 @@ function Steps({ next, onSuccess, variant = 'page', onStepChange, className, onS
     onStepChange?.(step)
   }, [step, onStepChange])
 
-  // On the sign-in page the field is drawn before the page is interactive. A number typed (or
-  // filled in by the browser) by then is in the field but not yet in state: take it up, so the
+  // On the sign-in page the field is drawn before the page is interactive. A number or address typed
+  // (or filled in by the browser) by then is in the field but not yet in state: take it up, so the
   // next render does not clear it.
   useEffect(() => {
-    const typed = mobileRef.current?.value
-    if (typed) setMobile((current) => current || typed)
+    const field = addressRef.current
+    if (field?.value) setTyped((current) => ({ ...current, [field.name as Way]: current[field.name as Way] || field.value }))
   }, [])
 
   // The resend countdown. Only whole-second changes re-render.
@@ -121,11 +125,6 @@ function Steps({ next, onSuccess, variant = 'page', onStepChange, className, onS
     const timer = window.setInterval(tick, 250)
     return () => window.clearInterval(timer)
   }, [resendAt])
-
-  function goTo(nextStep: SignInStep, target: FocusTarget) {
-    focusNext.current = { target }
-    setStep(nextStep)
-  }
 
   function startCountdown(seconds: number) {
     setSecondsLeft(Math.max(0, Math.ceil(seconds)))
@@ -157,60 +156,75 @@ function Steps({ next, onSuccess, variant = 'page', onStepChange, className, onS
     })
   }
 
-  /* ───────── Step 1: mobile number ───────── */
+  /* ───────── Step 1: the mobile number or email address ───────── */
 
-  function sendCode(kind: 'send' | 'resend', typed: string = mobile) {
-    const number = kind === 'resend' && sentTo ? sentTo : typed
-    const digits = mobileDigits(number)
-    if (kind === 'send') setMobileError(null)
+  function goToCode() {
+    focusNext.current = { target: 'code' }
+    setStep('code')
+  }
+
+  function sendCode(kind: 'send' | 'resend', by: Way, address: string) {
+    const key = addressKey(by, address)
+    if (kind === 'send') setAddressError(null)
     setCodeMessage(null)
 
     run(
       kind,
       async () => {
-        const result = await sendCodeAction(number)
+        const result = await sendCodeAction(by, address)
         if (result.ok) {
-          setSentTo(digits)
-          setMobile(formatMobileInput(number))
+          setSentTo({ way: by, address })
+          if (by === 'mobile') setTyped((current) => ({ ...current, mobile: formatMobileInput(address) }))
           startCountdown(result.resendInSeconds)
           setCode('')
           setCodeError(null)
           if (kind === 'resend') {
-            setCodeMessage({ tone: 'status', text: `We have sent a new code to ${displayMobile(number)}.` })
+            setCodeMessage({ tone: 'status', text: `We have sent a new code to ${shown(by, address)}.` })
             focusNext.current = { target: 'code' }
           } else {
-            goTo('code', 'code')
+            goToCode()
           }
           return
         }
-        // A code went to this number moments ago and still works: return to it rather than refuse.
-        if (kind === 'send' && result.retryInSeconds && digits && digits === sentTo) {
+        // A code was sent there moments ago and still works: return to it rather than refuse.
+        if (kind === 'send' && result.retryInSeconds && key && sentTo?.way === by && key === addressKey(by, sentTo.address)) {
           startCountdown(result.retryInSeconds)
-          goTo('code', 'code')
+          goToCode()
           return
         }
         if (result.retryInSeconds) startCountdown(result.retryInSeconds)
         if (kind === 'resend') {
           setCodeMessage({ tone: result.retryInSeconds ? 'status' : 'alert', text: result.message })
         } else {
-          setMobileError(result.message)
-          focusNext.current = { target: 'mobile', select: true }
+          setAddressError(result.message)
+          focusNext.current = { target: 'address', select: true }
         }
       },
-      (message) => (kind === 'resend' ? setCodeMessage({ tone: 'alert', text: message }) : setMobileError(message)),
+      (message) => (kind === 'resend' ? setCodeMessage({ tone: 'alert', text: message }) : setAddressError(message)),
     )
   }
 
   /**
-   * The mobile step is a form action rather than a submit handler: pressed before the page is
+   * The first step is a form action rather than a submit handler: pressed before the page is
    * interactive, the form is not sent the browser's way (which would put the number in the
    * address and lose `?next=`); React keeps the press and replays it once the page is ready.
    */
-  function onMobileAction(formData: FormData) {
+  function onAddressAction(formData: FormData) {
     if (isPending) return
-    const typed = String(formData.get('mobile') ?? mobile)
-    setMobile(typed)
-    sendCode('send', typed)
+    const address = String(formData.get(way) ?? typed[way])
+    setTyped((current) => ({ ...current, [way]: address }))
+    sendCode('send', way, address)
+  }
+
+  /** The other way to receive a code, from either step. */
+  function changeWay() {
+    setAddressError(null)
+    setCode('')
+    setCodeError(null)
+    setCodeMessage(null)
+    setWay(other)
+    focusNext.current = { target: 'address' }
+    setStep('address')
   }
 
   /* ───────── Step 2: the code ───────── */
@@ -229,7 +243,7 @@ function Steps({ next, onSuccess, variant = 'page', onStepChange, className, onS
     run(
       'verify',
       async () => {
-        const result = await verifyCodeAction(sentTo, code)
+        const result = await verifyCodeAction(sentTo.way, sentTo.address, code)
         if (result.ok) {
           succeed(result)
           return
@@ -241,63 +255,23 @@ function Steps({ next, onSuccess, variant = 'page', onStepChange, className, onS
     )
   }
 
-  function changeNumber() {
+  function changeAddress() {
     setCode('')
     setCodeError(null)
     setCodeMessage(null)
-    focusNext.current = { target: 'mobile', select: true }
-    setStep('mobile')
-  }
-
-  /* ───────── Email and password ───────── */
-
-  function onPasswordSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (isPending) return
-    const trimmed = email.trim()
-    const emailProblem = !trimmed
-      ? 'Please enter your email address.'
-      : EMAIL_SHAPE.test(trimmed)
-        ? null
-        : 'Enter an email address, for example name@example.in.'
-    const passwordProblem = password ? null : 'Please enter your password.'
-    setEmailError(emailProblem)
-    setPasswordError(passwordProblem)
-    if (emailProblem || passwordProblem) {
-      ;(emailProblem ? emailRef : passwordRef).current?.focus()
-      return
-    }
-    run(
-      'password',
-      async () => {
-        const result = await passwordSignInAction(email, password)
-        if (result.ok) {
-          succeed(result)
-          return
-        }
-        setPasswordError(result.message)
-        focusNext.current = { target: 'password', select: true }
-      },
-      (message) => setPasswordError(message),
-    )
-  }
-
-  function switchToEmail() {
-    setMobileError(null)
-    goTo('email', 'email')
-  }
-
-  function switchToMobile() {
-    setEmailError(null)
-    setPasswordError(null)
-    goTo('mobile', 'mobile')
+    focusNext.current = { target: 'address', select: true }
+    setStep('address')
   }
 
   const autofocus = variant === 'drawer' ? { 'data-autofocus': true } : {}
   // The drawer's title is an h2; on the page the h1 is the title and sections are h2.
   const Heading = variant === 'drawer' ? 'h3' : 'h2'
-  const sentToLabel = sentTo ? displayMobile(sentTo) : null
   const rootClass = className ? `${styles.root} ${className}` : styles.root
+  const useOther = otherOffered ? (
+    <button type="button" className={styles.textButton} onClick={changeWay}>
+      {other === 'email' ? 'Use your email address instead' : 'Use your mobile number instead'}
+    </button>
+  ) : null
 
   if (step === 'code' && sentTo) {
     return (
@@ -309,7 +283,7 @@ function Steps({ next, onSuccess, variant = 'page', onStepChange, className, onS
             error={codeError ?? undefined}
             hint={
               <>
-                Sent to <span className={styles.number}>{sentToLabel}</span>
+                Sent to <span className={sentTo.way === 'mobile' ? styles.number : styles.email}>{shown(sentTo.way, sentTo.address)}</span>
               </>
             }
           >
@@ -341,7 +315,7 @@ function Steps({ next, onSuccess, variant = 'page', onStepChange, className, onS
                 type="button"
                 className={styles.textButton}
                 disabled={secondsLeft > 0 || loading('resend')}
-                onClick={() => sendCode('resend')}
+                onClick={() => sendCode('resend', sentTo.way, sentTo.address)}
               >
                 {secondsLeft > 0 ? (
                   <span>
@@ -353,8 +327,8 @@ function Steps({ next, onSuccess, variant = 'page', onStepChange, className, onS
                   'Resend code'
                 )}
               </button>
-              <button type="button" className={styles.textButton} onClick={changeNumber}>
-                Change number
+              <button type="button" className={styles.textButton} onClick={changeAddress}>
+                {sentTo.way === 'mobile' ? 'Change number' : 'Change email address'}
               </button>
             </div>
             <p role="status" className={styles.message}>
@@ -378,101 +352,52 @@ function Steps({ next, onSuccess, variant = 'page', onStepChange, className, onS
             Not received your code?
           </Heading>
           <p className={styles.helpText}>
-            Codes usually arrive within a minute. Check the number above, or sign in with your email address.
+            {sentTo.way === 'mobile'
+              ? `Codes usually arrive within a minute. Check the number above${otherOffered ? ', or sign in with your email address' : ''}.`
+              : `Codes usually arrive within a minute. Check the address above and your spam folder${otherOffered ? ', or sign in with your mobile number' : ''}.`}
           </p>
-          <button type="button" className={styles.textButton} onClick={switchToEmail}>
-            Use email and password instead
-          </button>
+          {useOther}
         </section>
       </div>
     )
   }
 
-  if (step === 'email') {
-    return (
-      <div className={rootClass} data-sign-in-form="">
-        <form className={styles.form} onSubmit={onPasswordSubmit} noValidate>
-          <Field id={`${id}-email`} label="Email address" error={emailError ?? undefined}>
-            {(field) => (
-              <TextInput
-                {...field}
-                {...autofocus}
-                ref={emailRef}
-                name="email"
-                type="email"
-                className={styles.input}
-                autoComplete="email"
-                inputMode="email"
-                spellCheck={false}
-                autoCapitalize="none"
-                value={email}
-                onChange={(event) => {
-                  setEmail(event.target.value)
-                  if (emailError) setEmailError(null)
-                }}
-              />
-            )}
-          </Field>
-          <Field id={`${id}-password`} label="Password" error={passwordError ?? undefined}>
-            {(field) => (
-              <TextInput
-                {...field}
-                ref={passwordRef}
-                name="password"
-                type="password"
-                className={styles.input}
-                autoComplete="current-password"
-                enterKeyHint="go"
-                value={password}
-                onChange={(event) => {
-                  setPassword(event.target.value)
-                  if (passwordError) setPasswordError(null)
-                }}
-              />
-            )}
-          </Field>
-          <Button type="submit" size="lg" fullWidth loading={loading('password')} loadingLabel="Signing you in">
-            Sign in
-          </Button>
-          <button type="button" className={styles.textButton} onClick={switchToMobile}>
-            Use mobile number instead
-          </button>
-        </form>
-      </div>
-    )
-  }
-
+  const byMobile = way === 'mobile'
   return (
     <div className={rootClass} data-sign-in-form="">
-      <form className={styles.form} action={onMobileAction} noValidate>
-        <Field id={`${id}-mobile`} label="Mobile number" hint="We will send a 6-digit code by SMS." error={mobileError ?? undefined}>
+      <form className={styles.form} action={onAddressAction} noValidate>
+        <Field
+          key={way}
+          id={`${id}-${way}`}
+          label={byMobile ? 'Mobile number' : 'Email address'}
+          hint={byMobile ? 'We will send a 6-digit code by SMS.' : 'We will send a 6-digit code to this address.'}
+          error={addressError ?? undefined}
+        >
           {(field) => (
             <TextInput
               {...field}
               {...autofocus}
-              ref={mobileRef}
-              prefix="+91"
-              name="mobile"
-              type="tel"
+              {...(byMobile
+                ? { prefix: '+91', type: 'tel', inputMode: 'numeric' as const, autoComplete: 'tel-national' }
+                : { type: 'email', inputMode: 'email' as const, autoComplete: 'email', autoCapitalize: 'none', spellCheck: false, maxLength: 254 })}
+              ref={addressRef}
+              name={way}
               className={styles.input}
-              inputMode="numeric"
-              autoComplete="tel-national"
               enterKeyHint="send"
-              value={mobile}
+              value={typed[way]}
               onChange={(event) => {
-                setMobile(event.target.value)
-                if (mobileError) setMobileError(null)
+                const { value } = event.target
+                setTyped((current) => ({ ...current, [way]: value }))
+                if (addressError) setAddressError(null)
               }}
-              onBlur={() => setMobile((value) => formatMobileInput(value))}
+              onBlur={byMobile ? () => setTyped((current) => ({ ...current, mobile: formatMobileInput(current.mobile) })) : undefined}
             />
           )}
         </Field>
         <Button type="submit" size="lg" fullWidth loading={loading('send')} loadingLabel="Sending your code">
           Send code
         </Button>
-        <button type="button" className={styles.textButton} onClick={switchToEmail}>
-          Use email and password instead
-        </button>
+        {useOther}
       </form>
     </div>
   )

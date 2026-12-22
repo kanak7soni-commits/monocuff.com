@@ -1,7 +1,7 @@
 import { Suspense, type ReactNode } from 'react'
 import { offeredMethods } from '@/lib/pay-methods'
-import { lowStockOf } from '@/lib/product-display'
 import type { ShopScope } from '@/lib/sides'
+import { getShopChoices } from '@/server/shop-choices'
 import { getShopStatus } from '@/server/shop-status'
 import { getSettings } from '@/server/site'
 import { getShopScope } from '@/server/site/sides'
@@ -39,12 +39,12 @@ export function ShopFrame({ children, deferPath = false, scope }: ShopFrameProps
 async function Frame({ children, scope: given }: { children: ReactNode; scope?: ShopScope }) {
   // The shop's scope is in the static shell (it reads no request); the Client Components under the
   // frame (the menus, search, the bag drawer) take it from <ShopScopeProvider>, never from the cookie.
-  const [{ policies }, live, status] = await Promise.all([getSettings(), getShopScope(), getShopStatus()])
+  const [{ policies }, live, status, choices] = await Promise.all([getSettings(), getShopScope(), getShopStatus(), getShopChoices()])
   const scope = given ?? live
   return (
     <ShopScopeProvider scope={scope}>
     <ShopStatusProvider status={status.mode === 'open' ? null : status}>
-    <ShopChoicesProvider choices={{ low: lowStockOf(policies), notify: policies.notifyOn, guests: policies.guestOn }}>
+    <ShopChoicesProvider choices={choices}>
     <BagProvider
       promises={{
         returnDays: policies.returnDays,

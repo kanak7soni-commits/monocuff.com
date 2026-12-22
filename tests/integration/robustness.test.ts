@@ -207,24 +207,28 @@ describe('a double click on Add to bag', () => {
 })
 
 describe('checking out with another account’s details', () => {
-  it('places the order with a family member’s email address, and keeps the account’s own', async () => {
+  it('places the order with a family member’s email address, which the account never signs in with', async () => {
     const [kabir] = await db.select().from(users).where(eq(users.mobile, '+919811027364'))
-    // Kabir signs in by mobile and has no email address on his account yet.
+    const order = (email: string) =>
+      asBrowser(newBrowser(), async () => {
+        await signInAs(kabir!.id)
+        const added = await addToBag((await variantOf('the-poplin-shirt', 'L')).id)
+        if (!added.ok) throw new Error(added.message)
+        const result = await placeOrder(checkout('Kabir Mehta', '98110 27364', { method: 'card' }, email))
+        if (!result.ok) throw new Error(result.message)
+        return (await db.select({ email: orders.email }).from(orders).where(eq(orders.number, result.orderNumber)))[0]!.email
+      })
+    const kept = async () => (await db.select({ email: users.email, confirmed: users.emailVerifiedAt }).from(users).where(eq(users.id, kabir!.id)))[0]
+
+    // An account that signs in by mobile and has no address keeps this one to write to, and only for that.
     await db.update(users).set({ email: null }).where(eq(users.id, kabir!.id))
-    const browser = newBrowser()
-    const result = await asBrowser(browser, async () => {
-      await signInAs(kabir!.id)
-      const added = await addToBag((await variantOf('the-poplin-shirt', 'L')).id)
-      if (!added.ok) throw new Error(added.message)
-      return placeOrder(checkout('Kabir Mehta', '98110 27364', { method: 'card' }, 'ananya.rao@gmail.com'))
-    })
-    expect(result.ok).toBe(true)
-    const [after] = await db.select({ email: users.email }).from(users).where(eq(users.id, kabir!.id))
-    expect(after!.email).toBeNull()
-    if (result.ok) {
-      const [order] = await db.select({ email: orders.email }).from(orders).where(eq(orders.number, result.orderNumber))
-      expect(order!.email).toBe('ananya.rao@gmail.com')
-    }
+    expect(await order('ananya.rao@gmail.com')).toBe('ananya.rao@gmail.com')
+    expect(await kept()).toEqual({ email: 'ananya.rao@gmail.com', confirmed: null })
+
+    // Its own address stays as it is, whatever an order was given.
+    await db.update(users).set({ email: 'kabir.mehta@gmail.com' }).where(eq(users.id, kabir!.id))
+    expect(await order('ananya.rao@gmail.com')).toBe('ananya.rao@gmail.com')
+    expect(await kept()).toEqual({ email: 'kabir.mehta@gmail.com', confirmed: null })
   })
 })
 

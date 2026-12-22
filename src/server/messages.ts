@@ -102,6 +102,22 @@ export async function sendSignInCode(mobile: string, code: string) {
   )
 }
 
+export async function sendSignInCodeByEmail(email: string, code: string) {
+  const s = await getSettings()
+  await queue(
+    'email',
+    email,
+    'sign-in-code',
+    emailOf(
+      s,
+      `Your sign-in code is ${code}.`,
+      `Enter it on the sign-in page within 10 minutes. Please do not share it with anyone: we will never ask you for this code.`,
+      `If you did not request a code, you can ignore this email.`,
+    ),
+    `Your ${s.store.name} sign-in code`,
+  )
+}
+
 export async function sendOrderConfirmation(input: {
   email: string
   mobile: string

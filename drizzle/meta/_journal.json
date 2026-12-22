@@ -190,6 +190,13 @@
       "when": 1797938192670,
       "tag": "0026_message_sending",
       "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1797940874550,
+      "tag": "0027_sign_in_by_email",
+      "breakpoints": true
     }
   ]
 }

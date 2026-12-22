@@ -20,7 +20,6 @@ import {
   signOutStaff,
   staffForToken,
 } from '@/server/admin/session'
-import { signInWithPassword } from '@/server/auth'
 import { addToBag } from '@/server/cart'
 import { db } from '@/server/db/client'
 import { orderLines, orders, products, rateLimitHits, returnLines, returns, staff, staffActions, staffSessions, stockMovements, users, variants } from '@/server/db/schema'
@@ -391,11 +390,10 @@ describe('customers and staff', () => {
     expect(await getViewer()).toBeNull()
   })
 
-  it('a customer’s email and password never sign in to the office, nor a staff member’s to the shop', async () => {
+  it('a customer’s email address never signs in to the office', async () => {
     const customer = await ananya()
     await db.update(users).set({ passwordHash: await hashPassword('ananya-password-1') }).where(eq(users.id, customer.id))
     expect(await signInStaff(customer.email, 'ananya-password-1')).toEqual({ ok: false, message: STAFF_SIGN_IN_FAILED })
-    expect((await signInWithPassword(PRIYA, PASSWORD)).ok).toBe(false)
     expect(jar.has(STAFF_COOKIE)).toBe(false)
   })
 })

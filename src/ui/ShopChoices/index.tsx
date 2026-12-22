@@ -11,11 +11,13 @@ export interface ShopChoices {
   notify: boolean
   /** Customers can order without signing in. */
   guests: boolean
+  /** Where a sign-in code can be sent: both while the shop is tried out, and only by email while no SMS is sent (src/server/senders). */
+  codes: { sms: boolean; email: boolean }
 }
 
-const Context = createContext<ShopChoices>({ low: STARTING_LOW_STOCK, notify: true, guests: true })
+const Context = createContext<ShopChoices>({ low: STARTING_LOW_STOCK, notify: true, guests: true, codes: { sms: true, email: true } })
 
-/** Given by ShopFrame, from the store's settings, so the size buttons, the size guide, the wishlist and the sign-in drawer follow them. */
+/** Given by ShopFrame and the checkout's layout (src/server/shop-choices.ts), so the size buttons, the size guide, the wishlist and the sign-in drawer follow them. */
 export function ShopChoicesProvider({ choices, children }: { choices: ShopChoices; children: ReactNode }) {
   return <Context.Provider value={choices}>{children}</Context.Provider>
 }

@@ -14,14 +14,16 @@ import styles from '../forms.module.css'
 export interface DetailsValue {
   name: string
   email: string
+  /** The customer signs in with this email address: it is shown, not edited. */
+  emailSignsIn: boolean
   whatsappUpdates: boolean
   newsletter: boolean
-  hasPassword: boolean
 }
 
 /**
  * The customer's name and email address (saved together), and the two communication choices,
- * each saved as soon as it is switched. Consent is never on until the customer turns it on.
+ * each saved as soon as it is switched. Consent is never on until the customer turns it on. The
+ * number or address they sign in with is changed by customer care, who checks who is asking.
  */
 /** What the form states from the store's settings: customer care's number and the newsletter. */
 export interface DetailsWords {
@@ -78,7 +80,7 @@ export function DetailsForm({ initial, mobile, words }: { initial: DetailsValue;
     }
     setPending(true)
     try {
-      const result = await updateDetailsAction({ name, email })
+      const result = await updateDetailsAction(initial.emailSignsIn ? { name } : { name, email })
       if (result.ok) {
         setSaved({ ...result.details })
         setName(result.details.name)
@@ -156,32 +158,29 @@ export function DetailsForm({ initial, mobile, words }: { initial: DetailsValue;
               />
             )}
           </Field>
-          <Field id="ad-email" label="Email address" error={errors.email} hint="Used for order confirmations, GST invoices and signing in with a password.">
-            {(p) => (
-              <TextInput
-                {...p}
-                ref={emailRef}
-                type="email"
-                inputMode="email"
-                autoComplete="email"
-                spellCheck={false}
-                value={email}
-                onChange={(e) => {
-                  setEmail(e.currentTarget.value)
-                  setStatus(null)
-                }}
-                maxLength={254}
-              />
-            )}
-          </Field>
-          <div className={styles.readOnly}>
-            <span className={styles.readOnlyLabel}>Mobile number</span>
-            <span className={`${styles.readOnlyValue} num`}>{mobile ?? 'Not added'}</span>
-            <span className={styles.hint}>
-              You sign in with this number. To change it, please call customer care on{' '}
-              <a href={words.phoneHref}>{words.phone}</a>.
-            </span>
-          </div>
+          {initial.emailSignsIn ? (
+            <SignInDetail label="Email address" value={initial.email} hint="You sign in with this email address, and we send your order confirmations to it." words={words} />
+          ) : (
+            <Field id="ad-email" label="Email address" error={errors.email} hint="Used for order confirmations and GST invoices.">
+              {(p) => (
+                <TextInput
+                  {...p}
+                  ref={emailRef}
+                  type="email"
+                  inputMode="email"
+                  autoComplete="email"
+                  spellCheck={false}
+                  value={email}
+                  onChange={(e) => {
+                    setEmail(e.currentTarget.value)
+                    setStatus(null)
+                  }}
+                  maxLength={254}
+                />
+              )}
+            </Field>
+          )}
+          {mobile ? <SignInDetail label="Mobile number" value={mobile} number hint="You sign in with this number." words={words} /> : null}
           <div className={styles.formActions}>
             <Button type="submit" loading={pending} loadingLabel="Saving">
               Save changes
@@ -242,6 +241,19 @@ export function DetailsForm({ initial, mobile, words }: { initial: DetailsValue;
           Our <Link href="/legal/privacy">privacy policy</Link> explains how we use and protect your personal data.
         </p>
       </section>
+    </div>
+  )
+}
+
+/** The number or address the customer signs in with, and how to have it changed. */
+function SignInDetail({ label, value, hint, number = false, words }: { label: string; value: string; hint: string; number?: boolean; words: DetailsWords }) {
+  return (
+    <div className={styles.readOnly}>
+      <span className={styles.readOnlyLabel}>{label}</span>
+      <span className={number ? `${styles.readOnlyValue} num` : styles.readOnlyValue}>{value}</span>
+      <span className={styles.hint}>
+        {hint} To change it, please call customer care on <a href={words.phoneHref}>{words.phone}</a>.
+      </span>
     </div>
   )
 }

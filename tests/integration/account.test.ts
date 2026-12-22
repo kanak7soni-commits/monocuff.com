@@ -107,11 +107,6 @@ describe('account details', () => {
     expect(bad.ok).toBe(false)
     if (!bad.ok) expect(bad.fieldErrors?.email).toMatch(/^Enter an email address/)
 
-    // Another customer's address cannot be taken over.
-    const taken = await updateDetails({ email: 'kabir.mehta@gmail.com' })
-    expect(taken.ok).toBe(false)
-    if (!taken.ok) expect(taken.fieldErrors?.email).toMatch(/^This email address is already registered to another account\./)
-
     // The newsletter needs somewhere to go.
     const noEmail = await updateDetails({ email: '', newsletter: true })
     expect(noEmail.ok).toBe(false)

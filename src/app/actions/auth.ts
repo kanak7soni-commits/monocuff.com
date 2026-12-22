@@ -2,22 +2,17 @@
 
 import { refresh } from 'next/cache'
 import type { LatestOrderNote } from '@/lib/latest-order'
-import { sendCode, signInWithPassword, verifyCode, type SendCodeResult, type VerifyResult } from '@/server/auth'
+import { sendCode, sendEmailCode, verifyCode, verifyEmailCode, type SendCodeResult, type VerifyResult } from '@/server/auth'
 import { getLatestOrderNote } from '@/server/latest-order'
 import { signOut } from '@/server/session'
 
-export async function sendCodeAction(mobile: string): Promise<SendCodeResult> {
-  return sendCode(mobile)
+/** Sends a one-time sign-in code to a mobile number (`mobile`) or an email address (`email`). */
+export async function sendCodeAction(by: 'mobile' | 'email', to: string): Promise<SendCodeResult> {
+  return by === 'email' ? sendEmailCode(to) : sendCode(to)
 }
 
-export async function verifyCodeAction(mobile: string, code: string): Promise<VerifyResult> {
-  const result = await verifyCode(mobile, code)
-  if (result.ok) refresh()
-  return result
-}
-
-export async function passwordSignInAction(email: string, password: string): Promise<VerifyResult> {
-  const result = await signInWithPassword(email, password)
+export async function verifyCodeAction(by: 'mobile' | 'email', to: string, code: string): Promise<VerifyResult> {
+  const result = await (by === 'email' ? verifyEmailCode(to, code) : verifyCode(to, code))
   if (result.ok) refresh()
   return result
 }

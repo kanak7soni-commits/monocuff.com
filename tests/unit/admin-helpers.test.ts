@@ -114,7 +114,7 @@ describe('words', () => {
   })
 
   it('never shows staff a customer’s sign-in code', () => {
-    expect(bodyForStaff('sign-in-code', '482913 is your sign-in code. It expires in 10 minutes.')).toBe('•••••• is your sign-in code. It expires in •• minutes.')
+    expect(bodyForStaff('sign-in-code', '482913 is your sign-in code. It expires in 10 minutes.')).toBe('•••••• is your sign-in code. It expires in 10 minutes.')
     expect(bodyForStaff('order-confirmation', 'Your order SF-0421 is confirmed.')).toBe('Your order SF-0421 is confirmed.')
   })
 })

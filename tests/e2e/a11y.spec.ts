@@ -722,7 +722,7 @@ test.describe('performance', () => {
     await settled(page)
     const loaded = async () => {
       const bodies = await Promise.all(scripts.map((url) => page.request.get(url).then((r) => r.text())))
-      return bodies.some((body) => body.includes('Use email and password instead'))
+      return bodies.some((body) => body.includes('Use your email address instead'))
     }
     expect(await loaded()).toBe(false)
     const account = page.getByRole('button', { name: 'Account' })

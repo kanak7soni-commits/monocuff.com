@@ -370,6 +370,18 @@ another category.
 - The rest of the site already says "item", "product" or "order" where the words cover the whole
   range (§2.5), so nothing on it becomes untrue on the day they are shown.
 
+### 4.7 Signing in
+
+- A 6-digit one-time code, sent by SMS to a mobile number or by email to an email address. The
+  boards' email address and password are gone: no screen let a customer choose a password.
+- The mobile number comes first, with "Use your email address instead" below it. While emails are
+  sent and SMS is not (§10), the email address comes first and SMS is not mentioned.
+- A confirmed code proves that the number or address is the customer's: it opens the account that
+  number or address signs in to, or creates one, and brings along the orders placed as a guest in
+  the same browser with it. What was only typed signs no one in: an email address in the account's
+  details is where confirmations go, and a mobile number given at checkout stays with the order.
+- The number or address that signs in is shown in the account's details and changed by customer care.
+
 ## 5. Money rules (defaults; all editable in the office)
 
 | Rule | Default |
@@ -526,7 +538,8 @@ WELCOME10 (10% off a first order, up to ₹200).
 - SMS and WhatsApp for one-time codes and order updates (MSG91 or similar): India's operators carry an
   SMS only from a sender, and in words, registered with them (DLT), and WhatsApp only templates it has
   approved, so both need registrations in the store's own name. Until then these messages are kept in
-  the office (Messages). Emails are sent once a Resend account is connected (README, "Send emails").
+  the office (Messages) and customers sign in with a code by email (§4.7). Emails are sent once a
+  Resend account is connected (README, "Send emails").
 - A courier connection (Delhivery or Shiprocket) for live serviceability and tracking.
 - Analytics and ad pixels (Meta, Google), with consent.
 

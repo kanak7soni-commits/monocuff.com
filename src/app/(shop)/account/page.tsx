@@ -69,13 +69,14 @@ async function Overview() {
   const others = inProgress.filter((v) => v !== featured)
   const earlier = views.filter((v) => !isInProgress(v.status))
   const active = returns.filter((r) => isActiveReturn(r, now))
-  const mobile = user.mobile ? formatMobile(user.mobile) : null
+  // The number given with the order: its delivery code goes there, whoever's account it is.
+  const mobile = orders.find((o) => o.number === featured?.number)?.mobile
 
   return (
     <>
       {featured ? (
         <div className={styles.current}>
-          <FeaturedOrder order={featured} mobile={mobile} />
+          <FeaturedOrder order={featured} mobile={mobile ? formatMobile(mobile) : null} />
           {others.map((order) => (
             <OrderRow key={order.id} order={order} />
           ))}

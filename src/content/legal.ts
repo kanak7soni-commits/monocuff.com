@@ -194,7 +194,7 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
       { type: 'h2', text: 'Your account', id: 'account' },
       {
         type: 'p',
-        text: 'You can sign in to your account with a one-time code sent to your mobile number, or with your email address and password. Please keep these details confidential. We will never ask you for a sign-in code, a UPI PIN or a card one-time password by phone, on WhatsApp or by email.',
+        text: 'You sign in to your account with a one-time code sent to your mobile number or your email address. Please do not share this code with anyone. We will never ask you for a sign-in code, a UPI PIN or a card one-time password by phone, on WhatsApp or by email.',
       },
 
       { type: 'h2', text: 'Website content', id: 'content' },

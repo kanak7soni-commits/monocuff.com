@@ -15,6 +15,8 @@ import { addToBag, db, fillCheckout, main, openCheckout, openOffice, placeInCash
 const PORT = Number(process.env.E2E_PORT ?? 3200) + 1000
 const SHOP = `http://localhost:${PORT}`
 test.use({ baseURL: SHOP })
+// The second shop starts with nothing kept from earlier visits, so its first pages take longer.
+test.slow()
 
 interface Email {
   to: string[]
@@ -146,10 +148,24 @@ test('an email the provider could not take waits, and staff send it once the tro
   await office.context().close()
 })
 
+test('customers sign in with a code by email while no SMS is sent', async ({ page }) => {
+  await page.goto('/sign-in')
+  // Only the email address is asked for. (The build knew of no provider, so its page asks for a mobile number until it is interactive.)
+  await main(page).getByLabel('Email address', { exact: true }).fill(SHOPPER.email)
+  await expect(page.getByLabel('Mobile number')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Use your mobile number instead' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Send code' }).click()
+  await expect.poll(() => taken.length).toBe(1)
+  expect(taken[0]).toMatchObject({ to: [SHOPPER.email], subject: 'Your Stitchford sign-in code' })
+  await page.getByLabel('6-digit code').fill(taken[0]!.text.match(/\d{6}/)![0])
+  await page.getByRole('button', { name: 'Verify and sign in' }).click()
+  await expect(page).toHaveURL(/\/account$/)
+})
+
 test('the owner sees which providers are connected and tests the email', async ({ page }) => {
   await openOffice(page, '/admin/messages/providers')
   await expect(main(page)).toContainText('Sent by Resend from orders@stitchford.com. Replies go to care@stitchford.com.')
-  await expect(main(page)).toContainText('Sign-in codes are sent by SMS, so customers cannot sign in or open an account until it is connected.')
+  await expect(main(page)).toContainText('Until it is connected, customers sign in with a code sent to their email address, and order updates are sent by email only.')
   await expect(page.getByRole('heading', { name: 'How to connect email' })).toHaveCount(0)
   await expectProfessionalCopy(page)
   await expectNoOverflow(page, 'Providers')
