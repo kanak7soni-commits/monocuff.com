@@ -1,10 +1,11 @@
 # shirtgen
 
-Studio flat-lay images of shirts for Stitchford, made from a JSON catalogue until the shirts are
-photographed. Each shirt lies flat on seamless paper (`#E1E5E2`, falling off about 4% towards the
+Studio flat-lay images of shirts and T-shirts for Stitchford, made from a JSON catalogue until the
+products are photographed. Each one lies flat on seamless paper (`#E1E5E2`, falling off about 4% towards the
 lower right), lit by one large soft source from the upper left with a fill from the right, and casts
 a soft contact shadow below and to the right. The cloth is woven procedurally to the colourway's
-hex, so the picture matches the swatch. Construction follows a real size M shirt with a 40 collar.
+hex, so the picture matches the swatch. Construction follows a real size M shirt with a 40 collar,
+and a real size M T-shirt.
 
 The same model also draws the technical flat for each product (line-only SVG with the A to D
 measures) and a 1200 x 1200 macro swatch for each fabric.
@@ -14,13 +15,13 @@ measures) and a 1200 x 1200 macro swatch for each fabric.
 From the repository root:
 
 ```sh
-node scripts/shirtgen/shirtgen.mjs      # render (about 3 minutes; writes beside the script)
+node scripts/shirtgen/shirtgen.mjs      # render (about 4 minutes; writes beside the script)
 node scripts/shirtgen/publish.mjs       # check and copy into public/images, record sizes
 npm run db:seed                         # load the catalogue with its photographs
 ```
 
-`shirtgen.mjs` renders the whole catalogue in `catalogue.json`: 10 products in 28 colourways,
-112 product images, 10 technical drawings and 5 fabric swatches. It needs Node 22 and `sharp`
+`shirtgen.mjs` renders the whole catalogue in `catalogue.json`: 10 shirts in 28 colourways and
+3 T-shirts in 9, which make 148 product images, 13 technical drawings and 6 fabric swatches. It needs Node 22 and `sharp`
 (with libvips, librsvg and mozjpeg), which it loads from the repository's own `node_modules`
 (`lib/raster.mjs`). Nothing else is installed and no browser is used. What it writes (`out/`,
 `flats/`, `fabrics/`, `sheets/`) is ignored by git: the shop serves the copies in `public/images`.
@@ -30,7 +31,7 @@ npm run db:seed                         # load the catalogue with its photograph
 - `out/<slug>/<colour-slug>-<view>.jpg` to `public/images/products/<slug>/<colour-slug>-<view>.jpg`,
 - `flats/<slug>.svg` to `public/images/products/<slug>/flat.svg`,
 - `fabrics/<cloth>.jpg` to `public/images/fabrics/<fabric slug>.jpg` (oxford is `oxford-cotton`,
-  poplin `cotton-poplin`; the others keep their name),
+  poplin `cotton-poplin`, jersey `cotton-jersey`; the others keep their name),
 
 and writes each file's width and height into `src/data/images.json` with the credit `Stitchford`
 (the store's own images, which the credits page leaves out). The seed (`src/server/data/catalogue.ts`)
@@ -107,6 +108,17 @@ Style options (`products[].style`):
 | `fit` | `regular`, `boxy` | Default: boxy for a Cuban collar (wider, shorter), otherwise regular. |
 | `backPleat` | `box`, `side`, `none` | Default box. |
 
+A T-shirt (`"garment": "t-shirt"`) has a style of its own:
+
+| Key | Values | Notes |
+|---|---|---|
+| `neck` | `crew` | A rib band, `rib` centimetres wide (1 to 3, default 2). |
+| `sleeve`, `hem` | `short`; `straight` | Both hems are sewn with a twin needle. |
+| `fit` | `regular`, `relaxed` | Relaxed: wider, with a dropped shoulder and longer sleeves. |
+| `fabric` | `jersey` | Knitted (`lib/knit.mjs`): stitches from the right side, loops inside the neck, a 1 by 1 rib. |
+| `weight` | 120 to 320 | Grams per square metre, default 180: a heavier jersey folds less. |
+| `pattern` | `plain`, `stripe` | Stripes run across the body, 8 mm on a 24 mm repeat. |
+
 Colour options (`products[].colours[]`): `name` (the colour slug is the name lower-cased and
 hyphenated: "Light blue" is `light-blue`), `hex` (the cloth, or the ground of a stripe), `stripe`
 (stripe colour), and optionally `buttonColour`, `stitchColour` (default: a tone of the cloth; contrast
@@ -118,7 +130,7 @@ gold on denim) and `cuffThread` (default madras green `#1A6047`).
 out/<product-slug>/<colour-slug>-front.jpg    whole shirt, buttoned, sleeves beside the body
 out/<product-slug>/<colour-slug>-back.jpg     yoke and its seam, box pleat (and locker loop), collar from behind, cuffs
 out/<product-slug>/<colour-slug>-collar.jpg   close crop of the collar: points, stand, buttons, lapels or band
-out/<product-slug>/<colour-slug>-cuff.jpg     full sleeve: the cuff on its own (see below); half sleeve: the hem and its turn-up on the shirt
+out/<product-slug>/<colour-slug>-cuff.jpg     full sleeve: the cuff on its own (see below); half sleeve and T-shirt: the sleeve's hem on the garment
 out/manifest.json                             every file with its size and SHA-256, product measures (cm, size M)
 flats/<product-slug>.svg                      technical drawing, 340 x 440, A chest, B length, C sleeve, D shoulder
 fabrics/<fabric>.jpg                          1200 x 1200 macro swatch (60 mm across)
@@ -142,6 +154,9 @@ left of centre, with the sleeve placket and its small button above and two pleat
   placket buttons under a Cuban collar), sleeves, cuffs and plackets, pockets, gussets or vents. Each
   cloth piece carries its grain, so stripes run down the body, along the sleeves and across the
   yoke, cuffs and plackets, and round the collar. Folds, pleats, seams and top-stitching are strokes.
+- `lib/tshirt.mjs` builds a T-shirt on the same axes: body, short sleeves, the rib band standing a
+  little proud, a taped neck seam, twin-needle hems that roll slightly, and round, soft folds. There
+  is no placket, button, yoke or pocket. `lib/knit.mjs` knits its jersey.
 - `lib/fabric.mjs` weaves the cloth: oxford (paired warp, white weft, basket heather), poplin
   (fine, smooth, a little sheen), cotton-linen (slubs both ways, creases), denim (3/1 twill, indigo
   warp on an ecru weft, washed towards white on every ridge, gold top-stitching) and chambray (soft
@@ -173,11 +188,14 @@ left of centre, with the sleeve placket and its small button above and two pleat
 | The Pinstripe Shirt | 2 | 8 | 247.9 KB | 185 to 276 KB |
 | The Denim Shirt | 2 | 8 | 190.8 KB | 100 to 294 KB |
 | The Chambray Shirt | 2 | 8 | 168.7 KB | 85 to 253 KB |
+| The Crew Neck T-Shirt | 4 | 16 | 80.5 KB | 38 to 231 KB |
+| The Heavyweight T-Shirt | 3 | 12 | 85.8 KB | 37 to 259 KB |
+| The Striped T-Shirt | 2 | 8 | 210.4 KB | 165 to 259 KB |
 
-112 images, 16.3 MB in all. Average per 1600 x 2000 image: **148.9 KB** (budget 200 KB). The
+148 images, 20.2 MB in all. Average per 1600 x 2000 image: **139.7 KB** (budget 200 KB). The
 technical drawings are about 11 KB each; the swatches 282 to 832 KB (see Known limits).
 
-Render time for the whole catalogue (127 jobs: 112 images, 10 drawings and 5 swatches, on 4
+Render time for the shirts alone (127 jobs: 112 images, 10 drawings and 5 swatches, on 4
 worker threads, 4 CPUs shared with other work on the machine): **173 s** wall clock, contact
 sheets included. One product with two colourways takes about 23 s.
 
@@ -219,4 +237,4 @@ published again in one go.
   them for each page, but the files in `public/images/fabrics` are large.
 - Rendering is CPU-bound and single-machine: about 3 minutes for the catalogue on 4 workers.
 - A colourway is a hex (and a stripe hex). Prints, checks, textured weaves other than the five
-  cloths, contrast collars and embroidery are not modelled.
+  cloths, contrast collars and embroidery are not modelled, nor polo, V-neck or long-sleeve T-shirts.

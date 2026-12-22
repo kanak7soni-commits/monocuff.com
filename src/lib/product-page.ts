@@ -43,9 +43,9 @@ export interface Crumb {
 /**
  * The product page's breadcrumbs, as on the Product board, with the product last and unlinked:
  * "Home / Oxford shirts / The Oxford Shirt". The collection paths are /men/oxford-shirts and so on.
- * A category hidden in Catalogue, Categories (`shown: false`) has no collection on the shop, so its
- * crumb is left out ("Home / The Oxford Shirt") rather than leading to "not found"; the piece stays
- * on sale.
+ * A category hidden in Catalogue, Categories (`shown: false`) has no collection on the shop, nor its
+ * products, so its crumb is left out of the page staff look at before showing it ("Home / The Oxford
+ * Shirt").
  */
 export function productCrumbs(
   product: {
