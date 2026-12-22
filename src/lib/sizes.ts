@@ -1,28 +1,28 @@
 /** Size systems, and how a size reads in the bag and on orders. */
 
 /**
- * How a product is sized: 'shirt', letter sizes charted in Catalogue, Size guide (the chest each
- * fits, and the Indian size, the chest in inches a size is named for: M is a 40), or 'one-size',
- * with nothing to choose. The chart's sizes are where a new product starts; each product keeps
- * its own list.
+ * How a product is sized: 'shirt' and 't-shirt', letter sizes charted in Catalogue, Size guide (the
+ * chest each fits, and the Indian size, the chest in inches a size is named for: M is a 40), each
+ * with its own chart because the two are cut differently; or 'one-size', with nothing to choose. The
+ * chart's sizes are where a new product starts; each product keeps its own list.
  */
-export type SizeSystem = 'shirt' | 'one-size'
+export type SizeSystem = 'shirt' | 't-shirt' | 'one-size'
 
-export const SIZE_SYSTEM_VALUES = ['shirt', 'one-size'] as const satisfies readonly SizeSystem[]
+export const SIZE_SYSTEM_VALUES = ['shirt', 't-shirt', 'one-size'] as const satisfies readonly SizeSystem[]
 
 /**
  * A size system as stored: the systems of the shop this one was built from (women's letter sizes,
  * men's chest sizes and letter sizes, gloves) read as shirts, so a row written before the change
- * still shows its sizes; only one size stays one size.
+ * still shows its sizes; T-shirts and only one size are kept as they are.
  */
 export function asSizeSystem(value: string): SizeSystem {
-  return value === 'one-size' ? 'one-size' : 'shirt'
+  return value === 'one-size' || value === 't-shirt' ? value : 'shirt'
 }
 
 /**
- * The Indian size of each starting shirt size, the chest in inches it is named for: S is a 38, 3XL
- * a 48 (the starting size chart, src/content/size-charts.ts, uses the same figures). A size staff
- * add later has none here and reads by its name alone.
+ * The Indian size of each starting size, shirts and T-shirts alike, the chest in inches it is named
+ * for: S is a 38, 3XL a 48 (the starting size charts, src/content/size-charts.ts, use the same
+ * figures). A size staff add later has none here and reads by its name alone.
  */
 export const SHIRT_INDIAN_SIZES: Readonly<Record<string, number>> = { S: 38, M: 40, L: 42, XL: 44, XXL: 46, '3XL': 48 }
 

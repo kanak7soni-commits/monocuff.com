@@ -430,7 +430,7 @@ export function SectionForm({ block, index, blocks, update, errors, id, anchorFo
 
     case 'product': {
       const picked: PickedProduct[] = block.slug
-        ? [tools.products[block.slug] ?? { slug: block.slug, name: block.slug, fabricLine: '', price: 0 as PickedProduct['price'], side: 'unisex', image: null, inShop: false }]
+        ? [tools.products[block.slug] ?? { slug: block.slug, name: block.slug, fabricLine: '', price: 0 as PickedProduct['price'], side: 'unisex', image: null, inShop: false, hiddenWith: null }]
         : []
       return (
         <>

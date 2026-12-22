@@ -87,7 +87,10 @@ async function productsFor(slugs: readonly string[]): Promise<Record<string, Pic
 
 /** The products shown on the shop now, by address (uncached: the office reads fresh). */
 async function shownProductSlugsNow(state: ReturnType<typeof scopeOf>): Promise<string[]> {
-  const rows = await db.select({ slug: products.slug, status: products.status, side: products.side }).from(products)
+  const rows = await db
+    .select({ slug: products.slug, status: products.status, side: products.side, categoryHidden: categories.hidden })
+    .from(products)
+    .innerJoin(categories, eq(categories.id, products.categoryId))
   return rows.filter((row) => isProductShown(row, state)).map((row) => row.slug)
 }
 
@@ -146,7 +149,7 @@ async function fabricStoryChoices(): Promise<FabricChoice[]> {
     .select({
       slug: fabrics.slug,
       name: fabrics.name,
-      shirts: sql<number>`(select count(*)::int from ${products} p where p.fabric_id = ${fabrics}.${sql.identifier('id')} and p.status = 'active')`,
+      shirts: sql<number>`(select count(*)::int from ${products} p join ${categories} c on c.id = p.category_id where p.fabric_id = ${fabrics}.${sql.identifier('id')} and p.status = 'active' and not c.hidden)`,
     })
     .from(fabrics)
     .orderBy(asc(fabrics.sort), asc(fabrics.id))

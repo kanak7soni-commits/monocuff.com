@@ -33,8 +33,8 @@ const HISTORY: HistoryRow[] = [
 ]
 
 const PRODUCTS: PickedProduct[] = [
-  { slug: 'the-oxford-shirt', name: 'The Oxford Shirt', fabricLine: 'in Oxford cotton', price: 999_00 as PickedProduct['price'], side: 'men', image: { src: '/images/products/the-oxford-shirt/white-front.jpg', width: 1600, height: 2000, alt: '' }, inShop: true },
-  { slug: 'the-seersucker-shirt', name: 'The Seersucker Shirt', fabricLine: 'in cotton seersucker', price: 899_00 as PickedProduct['price'], side: 'men', image: null, inShop: false },
+  { slug: 'the-oxford-shirt', name: 'The Oxford Shirt', fabricLine: 'in Oxford cotton', price: 999_00 as PickedProduct['price'], side: 'men', image: { src: '/images/products/the-oxford-shirt/white-front.jpg', width: 1600, height: 2000, alt: '' }, inShop: true, hiddenWith: null },
+  { slug: 'the-seersucker-shirt', name: 'The Seersucker Shirt', fabricLine: 'in cotton seersucker', price: 899_00 as PickedProduct['price'], side: 'men', image: null, inShop: false, hiddenWith: null },
 ]
 
 /** The site editors' shared parts, each in a working state, for /styleguide/admin. */

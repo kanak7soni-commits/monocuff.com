@@ -38,9 +38,9 @@ export const GRID_ID = 'collection-grid'
 /* ───────────────────────── The count under the heading ───────────────────────── */
 
 /** "5 items": how many items the view shows, filters included. Reads the address, so it streams. */
-export async function ViewCount({ collection, searchParams }: { collection: Collection; searchParams: SearchParams }) {
+export async function ViewCount({ collection, searchParams, scope }: { collection: Collection; searchParams: SearchParams; scope?: ShopScope }) {
   const query = parseListingQuery(await searchParams)
-  const items = await getListingItems(collection.side, collection.kind, collection.slug)
+  const items = await getListingItems(collection.side, collection.kind, collection.slug, scope)
   return <>{itemCount(runListing(items, query, collection.kind).total)}</>
 }
 
@@ -58,14 +58,14 @@ export interface CollectionResultsProps {
   renderLook: RenderLook | null
   /** The collection words (Site, Collections): published, or the draft in the staff preview. */
   words: CollectionWords
-  /** What the shop sells now. */
+  /** What the shop sells now (with the hidden categories too, in the staff preview of one). */
   scope: ShopScope
 }
 
 /** Filters, applied filters, the grid and "Load more" for the view the address describes. */
 export async function CollectionResults({ collection, searchParams, renderLook, words, scope }: CollectionResultsProps) {
   const requested = parseListingQuery(await searchParams)
-  const view = await getListingPage(collection, requested)
+  const view = await getListingPage(collection, requested, scope)
   const { query, facets, total, cards, collectionTotal } = view
   if (collectionTotal === 0) return <EmptyCollection collection={collection} words={words} scope={scope} />
   const shown = cards.length

@@ -80,18 +80,20 @@ export async function getCollection(sideParam: string, slug: string, scope?: Sho
 /**
  * Every product on sale in a collection, with what the filters need: sizes and stock by colour,
  * colours, fabric, price and order. Unisex pieces appear on every side open; a side that is off
- * has none. Cached for a minute.
+ * has none, nor has a category hidden from the shop (the office's preview passes a scope that
+ * counts it as shown). Cached for a minute.
  */
 export async function getListingItems(side: Side, kind: CollectionKind, slug: string, scope?: ShopScope): Promise<ListingItem[]> {
-  return listingItemsIn(side, kind, slug, (scope ?? (await getShopScope())).state)
+  const { state, hiddenToo } = scope ?? (await getShopScope())
+  return listingItemsIn(side, kind, slug, state, hiddenToo === true)
 }
 
-async function listingItemsIn(side: Side, kind: CollectionKind, slug: string, state: ShopState): Promise<ListingItem[]> {
+async function listingItemsIn(side: Side, kind: CollectionKind, slug: string, state: ShopState, hiddenToo: boolean): Promise<ListingItem[]> {
   'use cache'
   cacheLife('minutes')
   cacheTag('catalog', 'stock')
 
-  const scope = scopeForState(state)
+  const scope = scopeForState(state, hiddenToo)
   if (!scope.open.includes(side)) return []
   const where: SQL[] = [sellableWhere(scope), or(eq(products.side, side), eq(products.side, 'unisex'))!]
   if (kind === 'category') where.push(eq(categories.slug, slug))

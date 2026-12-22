@@ -32,7 +32,7 @@ import {
   wishlistItems,
   type ProductDetails,
 } from '../db/schema'
-import { priceStateOf, recordedPrices, recordPrice, recordPublished, recordWithdrawn, type RecordedPrice } from '../price-history'
+import { priceStateOf, recordedPrices, recordOffering, recordPrice, recordPublished, recordWithdrawn, type RecordedPrice } from '../price-history'
 import { getSizeCharts } from '../site'
 import { auditLabel, recordAction, type AuditEntry } from './audit'
 import { can, type Permission } from './permissions'
@@ -88,6 +88,8 @@ export interface ProductListRow {
   fabricLine: string
   side: 'women' | 'men' | 'unisex'
   category: string
+  /** Whether its category is hidden (Catalogue, Categories): a published product is then not on sale (STITCHFORD.md §4.6). */
+  categoryHidden: boolean
   status: ProductStatus
   /** What customers pay now. */
   price: Paise
@@ -156,6 +158,7 @@ export async function listOfficeProducts(filter: ProductListFilter): Promise<{ r
         fabricLine: products.fabricLine,
         side: products.side,
         category: categories.name,
+        categoryHidden: categories.hidden,
         status: products.status,
         price: products.price,
         priorPrice: products.priorPrice,
@@ -229,13 +232,14 @@ export interface OfficeProduct {
   fabricLine: string
   side: 'women' | 'men' | 'unisex'
   categoryId: number
-  category: { id: number; side: 'women' | 'men' | 'unisex'; slug: string; name: string }
+  /** `hidden`: hidden from the shop (Catalogue, Categories), and the product with it (STITCHFORD.md §4.6). */
+  category: { id: number; side: 'women' | 'men' | 'unisex'; slug: string; name: string; hidden: boolean }
   fabricId: number | null
   /** The regular price: the MRP the product page declares. */
   price: Paise
   /** What customers pay while a sale price is set. */
   salePrice: Paise | null
-  /** The "was" price customers see beside the sale price now, or would once it is published; null when none is shown. */
+  /** The "was" price customers see beside the sale price now, or would once it is on sale; null when none is shown. */
   priorPrice: Paise | null
   /** The lowest price it was offered at in the last 30 days, which a new sale price is judged against; null when it was not in the shop. */
   lowestRecentPrice: Paise | null
@@ -306,11 +310,11 @@ export async function getOfficeProduct(slug: string): Promise<OfficeProduct | nu
     fabricLine: p.fabricLine,
     side: p.side,
     categoryId: p.categoryId,
-    category: { id: row.category.id, side: row.category.side, slug: row.category.slug, name: row.category.name },
+    category: { id: row.category.id, side: row.category.side, slug: row.category.slug, name: row.category.name, hidden: row.category.hidden },
     fabricId: p.fabricId,
     price: prices.price,
     salePrice: prices.salePrice,
-    priorPrice: p.status === 'active' ? p.priorPrice : (reductionOnPublish(priceStateOf(p), recorded, now)?.priorPrice ?? null),
+    priorPrice: p.status === 'active' && !row.category.hidden ? p.priorPrice : (reductionOnPublish(priceStateOf(p), recorded, now)?.priorPrice ?? null),
     lowestRecentPrice: lowestPriceBefore(recorded, now),
     recordedPrices: recorded.reverse(),
     gstRule: p.gstRule,
@@ -570,6 +574,8 @@ export async function updateProductDetails(staff: Staff, slug: string, input: Pr
       .update(products)
       .set({ ...columns, slug: nextSlug })
       .where(eq(products.id, product.id))
+    // Moved to a hidden category it leaves the shop, and to one that is shown it goes on sale: its record of prices follows.
+    if (columns.categoryId !== product.categoryId) await recordOffering(tx, { ...product, categoryId: columns.categoryId })
     if (nextSlug !== slug) {
       // Other products' Complete the look follow the new address.
       await tx.execute(sql`
@@ -600,8 +606,10 @@ export async function updateProductPrice(staff: Staff, slug: string, input: Pric
     const before = officePrices(product)
     if (before.price === input.price && before.salePrice === input.salePrice) return { ok: true as const, message: 'No changes to save.' }
     const reduction = await recordPrice(tx, product, storedPrices(input.price, input.salePrice))
-    // The "was" price each side showed, while the product was in the shop to show it.
-    const was = product.status === 'active' ? { from: { priorPrice: product.priorPrice }, to: { priorPrice: reduction?.priorPrice ?? null } } : { from: {}, to: {} }
+    const hiddenWith = await hiddenCategoryOf(tx, product.categoryId)
+    const onSale = product.status === 'active' && !hiddenWith
+    // The "was" price each side showed, while the product was on sale to show it.
+    const was = onSale ? { from: { priorPrice: product.priorPrice }, to: { priorPrice: reduction?.priorPrice ?? null } } : { from: {}, to: {} }
     await recordAction(tx, staff, 'product.price_changed', 'product', slug, {
       productId: product.id,
       from: { price: before.price, salePrice: before.salePrice, ...was.from },
@@ -609,7 +617,10 @@ export async function updateProductPrice(staff: Staff, slug: string, input: Pric
     })
     const now = formatINR(input.salePrice ?? input.price)
     if (input.salePrice == null) return { ok: true as const, message: `Price saved. ${product.name} is now ${now}.` }
-    if (product.status !== 'active') return { ok: true as const, message: `Price saved. ${product.name} is now ${now}. Its “was” price is calculated when it is published.` }
+    if (!onSale) {
+      const when = product.status === 'active' ? `when ${hiddenWith} is shown on the shop` : 'when it is published'
+      return { ok: true as const, message: `Price saved. ${product.name} is now ${now}. Its “was” price is calculated ${when}.` }
+    }
     return {
       ok: true as const,
       message: reduction ? `Price saved. ${product.name} is now ${now}, was ${formatINR(reduction.priorPrice)}, and appears in Sale.` : `Price saved. ${product.name} is now ${now}, with no “was” price.`,
@@ -620,7 +631,8 @@ export async function updateProductPrice(staff: Staff, slug: string, input: Pric
 /**
  * Moves a product between draft, active (in the shop) and archived. Needs products.publish. A
  * product goes in the shop only with a main photograph and a size in stock; once it does, the
- * Notify me requests for sizes that are in stock are sent (they could not buy it before).
+ * Notify me requests for sizes that are in stock are sent (they could not buy it before). In a
+ * hidden category it is published and ready, and goes on sale when the category is shown.
  */
 export async function setProductStatus(staff: Staff, slug: string, status: ProductStatus): Promise<AdminResult<{ notified: number }>> {
   const refusal = denied(staff, 'products.publish')
@@ -630,6 +642,7 @@ export async function setProductStatus(staff: Staff, slug: string, status: Produ
     if (!product) return refused(NOT_FOUND)
     if (product.status === status) return { ok: true as const, notified: 0, message: `${product.name} is already ${statusWords(status)}.` }
     let notified = 0
+    let hiddenWith: string | null = null
     if (status === 'active') {
       const [images, variantRows, colours] = await Promise.all([
         tx.select({ id: productImages.id }).from(productImages).where(and(eq(productImages.productId, product.id), eq(productImages.role, 'main'))).limit(1),
@@ -643,7 +656,8 @@ export async function setProductStatus(staff: Staff, slug: string, status: Produ
         colours: colours.length,
       })
       if (problems.length) return refused(`${product.name} cannot be published yet. ${problems.join(' ')}`)
-      await recordPublished(tx, product)
+      const { offered } = await recordPublished(tx, product)
+      if (!offered) hiddenWith = await hiddenCategoryOf(tx, product.categoryId)
       notified = await notifyBackInStock(
         tx,
         variantRows.filter((v) => v.stock > 0).map((v) => v.id),
@@ -654,8 +668,10 @@ export async function setProductStatus(staff: Staff, slug: string, status: Produ
     const action = status === 'active' ? 'product.published' : status === 'archived' ? 'product.archived' : 'product.unpublished'
     await recordAction(tx, staff, action, 'product', slug, { productId: product.id, from: product.status, to: status, ...(notified ? { notified } : {}) })
     const message =
-      status === 'active'
-        ? `${product.name} published.${notified ? ` ${notified === 1 ? '1 customer was' : `${notified} customers were`} notified that it is in stock.` : ''}`
+      status === 'active' && hiddenWith
+        ? `${product.name} published. It goes on sale when ${hiddenWith} is shown on the shop.`
+        : status === 'active'
+          ? `${product.name} published.${notified ? ` ${notified === 1 ? '1 customer was' : `${notified} customers were`} notified that it is in stock.` : ''}`
         : status === 'archived'
           ? `${product.name} archived. It is no longer visible to customers.`
           : product.status === 'active'
@@ -663,6 +679,12 @@ export async function setProductStatus(staff: Staff, slug: string, status: Produ
             : `${product.name} moved to draft.`
     return { ok: true as const, notified, message }
   })
+}
+
+/** The name of a product's category while it is hidden from the shop, or null while it is shown. */
+async function hiddenCategoryOf(tx: Tx, categoryId: number): Promise<string | null> {
+  const [category] = await tx.select({ name: categories.name, hidden: categories.hidden }).from(categories).where(eq(categories.id, categoryId))
+  return category?.hidden ? category.name : null
 }
 
 function statusWords(status: ProductStatus): string {

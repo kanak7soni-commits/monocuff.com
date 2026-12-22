@@ -1,7 +1,7 @@
 import { Suspense } from 'react'
 import { collectionIntroduction, lookRowFor, type CollectionWords } from '@/content/collections'
 import { itemCount, PAGE_SIZE } from '@/lib/listing'
-import { breadcrumbRoot, scopeOf } from '@/lib/sides'
+import { breadcrumbRoot, scopeOf, type ShopScope } from '@/lib/sides'
 import type { SiteSettings } from '@/lib/site/settings'
 import { breadcrumbJsonLd } from '@/lib/structured-data'
 import { getListingItems, type Collection } from '@/server/listing'
@@ -19,6 +19,8 @@ export interface CollectionViewProps {
   words: CollectionWords
   settings: Pick<SiteSettings, 'sides'>
   searchParams: SearchParams
+  /** What counts as on the shop, when it is not the live scope: the staff preview of a hidden category (`withHidden`). */
+  scope?: ShopScope
 }
 
 /**
@@ -28,9 +30,9 @@ export interface CollectionViewProps {
  * searchParams and streams in behind a placeholder of the same shape, with the "shop the look" row
  * after the first full row.
  */
-export async function CollectionView({ collection, words, settings, searchParams }: CollectionViewProps) {
-  const scope = scopeOf(settings.sides)
-  const items = await getListingItems(collection.side, collection.kind, collection.slug)
+export async function CollectionView({ collection, words, settings, searchParams, scope: previewed }: CollectionViewProps) {
+  const scope = previewed ?? scopeOf(settings.sides)
+  const items = await getListingItems(collection.side, collection.kind, collection.slug, previewed)
   const intro = collectionIntroduction(collection.side, collection.kind, collection.slug, collection.description, words)
   const look = lookRowFor(collection.side, collection.kind, collection.slug, words)
   const renderLook: RenderLook | null = look ? (copy, eager) => <LookRow look={look} side={collection.side} copy={copy} eager={eager} /> : null
@@ -50,7 +52,7 @@ export async function CollectionView({ collection, words, settings, searchParams
               itemCount(0)
             ) : (
               <Suspense fallback={itemCount(items.length)}>
-                <ViewCount collection={collection} searchParams={searchParams} />
+                <ViewCount collection={collection} searchParams={searchParams} scope={previewed} />
               </Suspense>
             )}
           </p>

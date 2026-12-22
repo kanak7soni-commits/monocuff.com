@@ -34,7 +34,7 @@ const KEY = 'collections'
 type LookRow = CollectionsDocument['lookRows'][number]
 
 function productFor(known: Record<string, PickedProduct>, slug: string): PickedProduct {
-  return known[slug] ?? { slug, name: slug, fabricLine: '', price: 0 as PickedProduct['price'], side: 'unisex', image: null, inShop: false }
+  return known[slug] ?? { slug, name: slug, fabricLine: '', price: 0 as PickedProduct['price'], side: 'unisex', image: null, inShop: false, hiddenWith: null }
 }
 
 export interface CollectionEditorProps {

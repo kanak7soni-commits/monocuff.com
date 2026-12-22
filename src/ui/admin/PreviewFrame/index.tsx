@@ -19,6 +19,8 @@ export interface PreviewFrameProps {
    * then says so rather than calling it a draft.
    */
   current?: boolean
+  /** The page belongs to a category hidden from the shop (STITCHFORD.md §4.6): the band says so, whatever draft is waiting. */
+  hidden?: boolean
   /** The shop page itself, rendered with the draft. */
   children: ReactNode
   /** A band of its own in place of the Preview band (the staff preview of a side turned off or on, spec/SIDES.md §20.8). */
@@ -40,13 +42,13 @@ export interface PreviewFrameProps {
  *     <ContentPage page={draftPage} />
  *   </PreviewFrame>
  */
-export async function PreviewFrame({ what, backHref, shopHref, current, children, band, scope }: PreviewFrameProps) {
+export async function PreviewFrame({ what, backHref, shopHref, current, hidden, children, band, scope }: PreviewFrameProps) {
   // The office keeps its own palette (data-palette on its frame); the preview shows the shop's (Settings, Appearance).
   const book = getDyeBook()
   const palette = book ? appearanceStyle((await getSettings()).appearance, book) : {}
   return (
     <>
-      {band ?? <PreviewBand what={what} backHref={backHref} shopHref={shopHref} current={current} />}
+      {band ?? <PreviewBand what={what} backHref={backHref} shopHref={shopHref} current={current} hidden={hidden} />}
       <div data-palette="shop" style={palette as CSSProperties} className={styles.shop}>
         <ShopFrame scope={scope}>{children}</ShopFrame>
       </div>
@@ -55,12 +57,14 @@ export async function PreviewFrame({ what, backHref, shopHref, current, children
 }
 
 /** The band alone (the style guide shows it; PreviewFrame puts it above the shop's frame). */
-export function PreviewBand({ what, backHref, shopHref, current = false }: Omit<PreviewFrameProps, 'children'>) {
+export function PreviewBand({ what, backHref, shopHref, current = false, hidden = false }: Omit<PreviewFrameProps, 'children'>) {
   return (
     <div className={styles.band} role="region" aria-label="Preview">
       <p className={styles.mark}>Preview</p>
       <p className={styles.text}>
-        {current ? `This is ${what}. It has no draft waiting, so customers see the same on the shop.` : `This is ${what}, as customers will see it once it is published. It is not on the shop yet.`}
+        {hidden
+          ? `This is ${what}, as customers will see it once its category is shown on the shop. It is hidden now.`
+          : current ? `This is ${what}. It has no draft waiting, so customers see the same on the shop.` : `This is ${what}, as customers will see it once it is published. It is not on the shop yet.`}
       </p>
       <p className={styles.links}>
         <Link href={backHref} className={styles.link}>

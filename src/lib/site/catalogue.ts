@@ -11,7 +11,7 @@ import { slugify, SPECIAL_COLLECTIONS } from '@/lib/listing'
 import { oneSide, type ShopState } from '@/lib/sides'
 import type { CopyField } from './copy-checks'
 import { ADDRESS_PART, altSchema, line, photoSrcSchema } from './fields'
-import type { MenusSettings } from './settings'
+import type { AnnouncementSettings, MenusSettings } from './settings'
 
 /* ───────────────────────── Categories ───────────────────────── */
 
@@ -99,15 +99,19 @@ export function menuWithCategory(items: MenusSettings['nav']['men'], link: { lab
   return [...items.slice(0, at), { label: link.label, href: link.href }, ...items.slice(at)]
 }
 
+/** Whether a link leads to an address off the shop ("/men/t-shirts?sort=new" while T-shirts is hidden). */
+const leadsTo = (href: string, hiddenPaths: ReadonlySet<string>) => hiddenPaths.has(href.split(/[?#]/)[0]!.replace(/\/+$/, ''))
+
 /**
- * The menus as the shop shows them while some categories are hidden: every link to a hidden
- * category's collection is left out (the menu, the phone menu and the footer's columns; the
- * dormant second menu too, so it never brings one back). The stored menus keep the links, so showing the category again brings
- * them back. A footer column left with no link is left out too.
+ * The menus as the shop shows them while some categories are hidden: every link to what is off the
+ * shop with one (its collection, its products, its fabric) is left out (the menu, the phone menu
+ * and the footer's columns; the dormant second menu too, so it never brings one back). The stored
+ * menus keep the links, so showing the category again brings them back. A footer column left with
+ * no link is left out too.
  */
 export function menusWithout(menus: MenusSettings, hiddenPaths: ReadonlySet<string>): MenusSettings {
   if (!hiddenPaths.size) return menus
-  const open = <T extends { href: string }>(links: readonly T[]) => links.filter((link) => !hiddenPaths.has(link.href.split(/[?#]/)[0]!.replace(/\/+$/, '')))
+  const open = <T extends { href: string }>(links: readonly T[]) => links.filter((link) => !leadsTo(link.href, hiddenPaths))
   return {
     ...menus,
     nav: { women: open(menus.nav.women), men: open(menus.nav.men) },
@@ -117,6 +121,11 @@ export function menusWithout(menus: MenusSettings, hiddenPaths: ReadonlySet<stri
       columns: menus.footer.columns.map((column) => ({ ...column, links: open(column.links) })).filter((column) => column.links.length > 0),
     },
   }
+}
+
+/** The announcement as the shop shows it while some categories are hidden: its words stay, and a link to what is off the shop is left out (the bar shows no link without an address). */
+export function announcementWithout(announcement: AnnouncementSettings, hiddenPaths: ReadonlySet<string>): AnnouncementSettings {
+  return leadsTo(announcement.link.href, hiddenPaths) ? { ...announcement, link: { ...announcement.link, href: '' } } : announcement
 }
 
 /* ───────────────────────── Fabrics ───────────────────────── */

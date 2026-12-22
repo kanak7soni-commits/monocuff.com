@@ -7,7 +7,7 @@ import { checkCopy } from '@/lib/site/copy-checks'
 import { factValues } from '@/lib/site/facts'
 import { conflictMessage, GONE_MESSAGE } from '@/lib/site/versions'
 import { db, type Tx } from '../../db/client'
-import { fabrics, products, type FabricOneSide } from '../../db/schema'
+import { categories, fabrics, products, type FabricOneSide } from '../../db/schema'
 import { readStoredSettings } from '../../site/stored'
 import { recordAction } from '../audit'
 import { can } from '../permissions'
@@ -41,8 +41,10 @@ export interface OfficeFabric {
   version: number
   /** Products made in it, whatever their status (one holds it back from removal). */
   products: { slug: string; name: string; status: string }[]
-  /** Active items made in it (the count the shop shows with both sides open). */
+  /** Items on sale made in it: published, in categories shown on the shop (the count the shop shows). */
   onSale: number
+  /** The hidden categories that hold all its published products, by name: it is hidden from the shop with them (STITCHFORD.md §4.6). Empty while it is on the shop. */
+  hiddenWith: string[]
   /** The sides of its active items ('women', 'men', 'unisex'): a fabric only a closed side's pieces use is hidden with it (spec/SIDES.md §9). */
   activeSides: string[]
   updatedAt: Date
@@ -53,11 +55,13 @@ export interface OfficeFabric {
 export async function listOfficeFabrics(): Promise<OfficeFabric[]> {
   const [rows, made] = await Promise.all([
     db.select().from(fabrics).orderBy(asc(fabrics.sort), asc(fabrics.id)),
-    db.select({ fabricId: products.fabricId, slug: products.slug, name: products.name, status: products.status, side: products.side }).from(products).where(sql`${products.fabricId} is not null`).orderBy(asc(products.name)),
+    db.select({ fabricId: products.fabricId, slug: products.slug, name: products.name, status: products.status, side: products.side, category: categories.name, categoryHidden: categories.hidden }).from(products).innerJoin(categories, eq(categories.id, products.categoryId)).where(sql`${products.fabricId} is not null`).orderBy(asc(products.name)),
   ])
   const names = await staffNames(rows.map((r) => r.updatedBy))
   return rows.map((row) => {
     const own = made.filter((p) => p.fabricId === row.id)
+    const published = own.filter((p) => p.status === 'active')
+    const shown = published.filter((p) => !p.categoryHidden)
     return {
       id: row.id,
       slug: row.slug,
@@ -71,8 +75,9 @@ export async function listOfficeFabrics(): Promise<OfficeFabric[]> {
       sort: row.sort,
       version: row.version,
       products: own.map(({ slug, name, status }) => ({ slug, name, status })),
-      onSale: own.filter((p) => p.status === 'active').length,
-      activeSides: [...new Set(own.filter((p) => p.status === 'active').map((p) => p.side))],
+      onSale: shown.length,
+      hiddenWith: shown.length ? [] : [...new Set(published.map((p) => p.category))],
+      activeSides: [...new Set(published.map((p) => p.side))],
       updatedAt: row.updatedAt,
       updatedBy: row.updatedBy ? (names.get(row.updatedBy) ?? null) : null,
     }

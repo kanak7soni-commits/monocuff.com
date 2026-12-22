@@ -2,20 +2,19 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { Suspense } from 'react'
-import { setCategoryHiddenAction } from '@/app/actions/admin/site/categories'
 import { countLabel } from '@/lib/admin-format'
 import { listActions } from '@/server/admin/audit'
 import { can } from '@/server/admin/permissions'
 import { requireStaff } from '@/server/admin/session'
 import { categoryLinks, getOfficeCategory, menuLinksTo } from '@/server/admin/site/categories'
 import { placesSentence, type Place } from '@/server/admin/site/usage'
-import { ActionButton } from '@/ui/admin/ActionButton'
 import { AdminSection } from '@/ui/admin/AdminSection'
-import { ConfirmDialog } from '@/ui/admin/ConfirmDialog'
 import { Chip } from '@/ui/admin/StatusChip'
 import { Timeline } from '@/ui/admin/Timeline'
+import { Button } from '@/ui/Button'
 import { Skeleton } from '@/ui/Skeleton'
 import { SiteScreenHeader } from '../../_shell/SiteScreen'
+import { CategoryVisibility } from '../../_catalogue/CategoryVisibility'
 import styles from '../../_catalogue/catalogue.module.css'
 import { CategoryDetailsForm } from '../CategoryForm'
 import { CategoryRemoved } from './CategoryRemoved'
@@ -24,8 +23,9 @@ export const metadata: Metadata = { title: 'Category' }
 
 /**
  * /admin/categories/<id>: one category: its name and description (saved at once), its address
- * (fixed), whether it is on the shop (hide and show), its products, Remove (only when no product
- * is in it) and what was changed. Everyone in the office reads it; managers and owners change it.
+ * (fixed), whether it is on the shop (show or hide the whole section, its products included), its
+ * preview, its products, Remove (only when no product is in it) and what was changed. Everyone in
+ * the office reads it; managers and owners change it.
  */
 export default function CategoryScreen({ params }: { params: Promise<{ id: string }> }) {
   return (
@@ -45,6 +45,7 @@ async function Screen({ params }: { params: Promise<{ id: string }> }) {
   const canEdit = can(staff.role, 'content.edit')
   const [links, menus, history] = await Promise.all([categoryLinks(category), category.path ? menuLinksTo(category.path) : Promise.resolve([]), listActions({ entity: 'category', entityId: id }, { limit: 30 })])
   const onShop = !category.hidden
+  const published = category.published.length
   const productsHref = `/admin/products?category=${category.id}`
 
   return (
@@ -76,54 +77,39 @@ async function Screen({ params }: { params: Promise<{ id: string }> }) {
         />
       </AdminSection>
 
-      <AdminSection title="On the shop">
+      <AdminSection title="Show or hide">
         <div className={styles.stack}>
           {category.hidden ? (
-            <>
-              <p className={styles.note}>
-                Hidden. Its page at {category.path} answers “not found”, and it is left out of the menu, Shop by category, search and the sitemap. Its products are still on sale on their own pages, in New
-                in, Sale and search.
-              </p>
-              {links.length ? (
-                <p className={styles.note} data-testid="hidden-category-links">
-                  {links.length === 1 ? 'A link' : 'Links'} to it in the words of <PlaceLinks places={links} /> {links.length === 1 ? 'leads' : 'lead'} to “not found” while it is hidden. Change{' '}
-                  {links.length === 1 ? 'that link' : 'those links'}, or show the category again.
-                </p>
-              ) : null}
-            </>
+            <p className={styles.note} data-testid="hidden-category-note">
+              Hidden from the shop. Customers cannot see its page at {category.path}, its links or {published === 0 ? 'any product you publish in it' : published === 1 ? 'its product' : `its ${published} published products`}. Prepare it here for as long as you
+              need, then show it: everything goes on the shop together.
+            </p>
           ) : (
             <p className={styles.note}>
               On the shop at <a href={category.path!} target="_blank" rel="noopener" className={styles.inlineLink}>{category.path}<span className="visually-hidden"> (opens in a new tab)</span></a>
               {menus.length ? `, linked from ${menus.join(', ').replace(/, ([^,]*)$/, ' and $1')}` : ', not linked from the menus'}.
             </p>
           )}
-          {canEdit ? (
-            category.hidden ? (
-              <ActionButton label="Show on the shop" pendingLabel="Showing it on the shop" action={setCategoryHiddenAction} hidden={{ id: String(category.id), hidden: 'false' }} variant="secondary" />
-            ) : (
-              <ConfirmDialog
-                title={`Hide ${category.name}?`}
-                confirmLabel={`Hide ${category.name}`}
-                pendingLabel="Hiding the category"
-                trigger={{ label: 'Hide from the shop', variant: 'secondary' }}
-                hidden={{ id: String(category.id), hidden: 'true' }}
-                action={setCategoryHiddenAction}
-              >
-                <p>
-                  Its page at {category.path} will answer “not found” at once, and it leaves the menu, Shop by category, search and the sitemap. Its {countLabel(category.onSale, 'item')} stay on sale on
-                  their own pages, in New in, Sale and search. Nothing is deleted: show it again at any time and everything comes back as it was.
-                </p>
-                {links.length ? <p>{placesSentence(links)} {links.length === 1 ? 'links' : 'link'} to it in the words of the page; those links will lead to “not found” while it is hidden.</p> : null}
-              </ConfirmDialog>
-            )
+          {links.length ? (
+            <p className={styles.note} data-testid="category-links">
+              Also linked from <PlaceLinks places={links} />. {category.hidden ? `${links.length === 1 ? 'That link is' : 'Those links are'} left out of the shop while the category is hidden.` : ''}
+            </p>
           ) : null}
+          <div className={styles.buttons}>
+            {canEdit ? <CategoryVisibility category={category} /> : null}
+            <Button href={`/admin/preview/collections/${category.side}/${category.slug}?from=category`} variant="text">
+              Preview the page
+            </Button>
+          </div>
         </div>
       </AdminSection>
 
       <AdminSection title="Products">
         <p className={styles.note}>
-          {category.products === 0 ? `No product is in ${category.name} yet. Choose it as a product’s category in Products.` : `${countLabel(category.products, 'product')} ${category.products === 1 ? 'is' : 'are'} in ${category.name}, ${countLabel(category.onSale, 'item')} on sale in its collection.`}{' '}
-          <Link href={category.products === 0 ? '/admin/products' : productsHref}>{category.products === 0 ? 'Open Products' : `See ${category.products === 1 ? 'it' : `the ${category.products}`} in Products`}</Link>
+          {category.products === 0
+            ? `No product is in ${category.name} yet. To add one, choose ${category.name} as its category.`
+            : `${countLabel(category.products, 'product')} ${category.products === 1 ? 'is' : 'are'} in ${category.name}, ${published === category.products ? (published === 1 ? 'and it is published' : 'all published') : `${published} published`}${category.hidden && published ? `. ${published === 1 ? 'It goes' : 'They go'} on sale when you show ${category.name}` : ''}.`}{' '}
+          <Link href={category.products === 0 ? '/admin/products/new' : productsHref}>{category.products === 0 ? 'Add a product' : `Open ${category.products === 1 ? 'it' : `the ${category.products}`} in Products`}</Link>
         </p>
       </AdminSection>
 

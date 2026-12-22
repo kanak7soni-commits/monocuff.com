@@ -232,32 +232,37 @@ export function storyFor(story: JournalStory, state: ShopState): JournalStory {
   }
 }
 
-/* ───────────────────────── With a side off (SIDES.md §11.2, §12.5) ───────────────────────── */
+/* ───────────────────────── Without what is off the shop (SIDES.md §11.2, §12.5; STITCHFORD.md §4.6) ───────────────────────── */
 
-/** What is hidden while a side is off: the products of that side, their own photographs, and the addresses that no longer answer. */
-export interface ClosedSide {
-  /** The addresses (slugs) of the products hidden with the side. */
+/** What is off the shop with a side that is off or a hidden category: their products, those products' own photographs, the addresses that no longer answer, and the page parts tied to the category. */
+export interface OffShop {
+  /** Whether a category is on the shop, by its address ("t-shirts"): a part that shows only with one it does not find is left out. */
+  categoryShown: (slug: string) => boolean
+  /** The addresses (slugs) of the products hidden with the side or the category. */
   products: ReadonlySet<string>
   /** The photographs (`src`) that are a hidden product's own (`product_images.src`). */
   photographs: ReadonlySet<string>
-  /** Whether a link still leads somewhere open (src/lib/sides.ts `linkIsOpen`). */
+  /** Whether a link still leads somewhere on the shop (src/lib/sides.ts `linkIsOpen`). */
   linkIsOpen: (href: string) => boolean
 }
 
 /** Running text with the links to hidden addresses taken out, their words kept, so a sentence never breaks (§12.5). */
-export function withOpenLinks(text: string, closed: Pick<ClosedSide, 'linkIsOpen'>): string {
-  return text.replace(LINK, (whole, label: string, href: string) => (isSitePath(href) && !closed.linkIsOpen(href) ? label : whole))
+export function withOpenLinks(text: string, off: Pick<OffShop, 'linkIsOpen'>): string {
+  return text.replace(LINK, (whole, label: string, href: string) => (isSitePath(href) && !off.linkIsOpen(href) ? label : whole))
 }
 
 /**
- * The sections without what a side that is off hides (§11.2): a product section of a hidden piece,
- * a photograph that is one of a hidden piece's own (a gallery left with one becomes a photograph
- * beside the text, as for a condition), and the links to hidden addresses (their words stay).
+ * The sections without what is off the shop (§11.2): the sections, points, rows and gallery
+ * photographs that show only with a category that is hidden; a product section of a hidden piece; a
+ * photograph that is one of a hidden piece's own (a gallery left with one becomes a photograph
+ * beside the text, as for a condition); and the links to hidden addresses (their words stay).
  */
-export function blocksWithoutClosedSide(blocks: readonly Block[], closed: ClosedSide): Block[] {
-  const text = (value: string) => withOpenLinks(value, closed)
+export function blocksOnShop(blocks: readonly Block[], off: OffShop): Block[] {
+  const text = (value: string) => withOpenLinks(value, off)
+  const shown = (part: { category?: string }) => part.category === undefined || off.categoryShown(part.category)
   const figure = <F extends Figure>(f: F): F => ({ ...f, ...(f.caption === undefined ? {} : { caption: text(f.caption) }) })
   return blocks.flatMap((block): Block[] => {
+    if (!shown(block)) return []
     switch (block.type) {
       case 'p':
       case 'h2':
@@ -265,20 +270,24 @@ export function blocksWithoutClosedSide(blocks: readonly Block[], closed: Closed
       case 'note':
       case 'quote':
         return [{ ...block, text: text(block.text) }]
-      case 'list':
-        return [{ ...block, items: block.items.map((item) => (typeof item === 'string' ? text(item) : { ...item, text: text(item.text) })) }]
-      case 'table':
-        return [{ ...block, rows: block.rows.map((row) => (Array.isArray(row) ? row.map(text) : { ...row, cells: row.cells.map(text) })) }]
+      case 'list': {
+        const items = block.items.filter((item) => typeof item === 'string' || shown(item)).map((item) => (typeof item === 'string' ? text(item) : { ...item, text: text(item.text) }))
+        return items.length ? [{ ...block, items }] : []
+      }
+      case 'table': {
+        const rows = block.rows.filter((row) => Array.isArray(row) || shown(row)).map((row) => (Array.isArray(row) ? row.map(text) : { ...row, cells: row.cells.map(text) }))
+        return rows.length ? [{ ...block, rows }] : []
+      }
       case 'dl':
         return [{ ...block, items: block.items.map((item) => ({ ...item, text: text(item.text) })) }]
       case 'faq':
         return [{ ...block, items: block.items.map((item) => ({ ...item, answer: text(item.answer) })) }]
       case 'product':
-        return closed.products.has(block.slug) ? [] : [block]
+        return off.products.has(block.slug) ? [] : [block]
       case 'image':
-        return closed.photographs.has(block.src) ? [] : [figure(block)]
+        return off.photographs.has(block.src) ? [] : [figure(block)]
       case 'gallery': {
-        const images = block.images.filter((f) => !closed.photographs.has(f.src)).map(figure)
+        const images = block.images.filter((f) => shown(f) && !off.photographs.has(f.src)).map(figure)
         if (!images.length) return []
         if (images.length === 1) return [{ type: 'image', layout: 'aside', ...images[0]!, shownWhen: block.shownWhen }]
         return [{ ...block, images }]
@@ -289,18 +298,18 @@ export function blocksWithoutClosedSide(blocks: readonly Block[], closed: Closed
   })
 }
 
-/** A written page without what a side that is off hides: its sections, the links in its introduction, and a button to a hidden address. */
-export function pageWithoutClosedSide(page: ContentPage, closed: ClosedSide): ContentPage {
+/** A written page without what is off the shop: its sections, the links in its introduction, and a button to a hidden address. */
+export function pageOnShop(page: ContentPage, off: OffShop): ContentPage {
   return {
     ...page,
-    ...(page.intro === undefined ? {} : { intro: withOpenLinks(page.intro, closed) }),
-    ...(page.actions ? { actions: page.actions.filter((action) => !isSitePath(action.href) || closed.linkIsOpen(action.href)) } : {}),
-    blocks: blocksWithoutClosedSide(page.blocks, closed),
+    ...(page.intro === undefined ? {} : { intro: withOpenLinks(page.intro, off) }),
+    ...(page.actions ? { actions: page.actions.filter((action) => !isSitePath(action.href) || off.linkIsOpen(action.href)) } : {}),
+    blocks: blocksOnShop(page.blocks, off),
   }
 }
 
-/** A journal story without what a side that is off hides; Shop the story keeps the pieces on sale, and its reading time follows what is left. */
-export function storyWithoutClosedSide(story: JournalStory, closed: ClosedSide): JournalStory {
-  const blocks = blocksWithoutClosedSide(story.blocks, closed)
-  return { ...story, blocks, productSlugs: story.productSlugs.filter((slug) => !closed.products.has(slug)), readMinutes: readingMinutes(blocks) }
+/** A journal story without what is off the shop; Shop the story keeps the pieces on sale, and its reading time follows what is left. */
+export function storyOnShop(story: JournalStory, off: OffShop): JournalStory {
+  const blocks = blocksOnShop(story.blocks, off)
+  return { ...story, blocks, productSlugs: story.productSlugs.filter((slug) => !off.products.has(slug)), readMinutes: readingMinutes(blocks) }
 }

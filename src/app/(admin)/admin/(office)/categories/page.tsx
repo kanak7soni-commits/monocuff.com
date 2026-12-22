@@ -13,6 +13,7 @@ import { Button } from '@/ui/Button'
 import { Icon } from '@/ui/Icon'
 import { Skeleton } from '@/ui/Skeleton'
 import { SiteScreenHeader } from '../_shell/SiteScreen'
+import { CategoryVisibility } from '../_catalogue/CategoryVisibility'
 import { MoveButtons } from '../_catalogue/MoveButtons'
 import styles from '../_catalogue/catalogue.module.css'
 
@@ -21,10 +22,10 @@ export const metadata: Metadata = { title: 'Categories' }
 const PATH = '/admin/categories'
 
 /**
- * /admin/categories: the shop's categories (the shirt types) in their order, shown or hidden, with
- * the items each collection holds. Everyone in the office reads it; managers and owners add,
- * change, reorder, hide and remove them. The words beside a collection's heading are written in
- * Site, Collections.
+ * /admin/categories: the shop's categories (Oxford shirts, T-shirts…) in their order, shown or
+ * hidden, with the published products in each. Everyone in the office reads it; managers and owners
+ * add, change, reorder, show or hide (a whole section with its products, STITCHFORD.md §4.6) and
+ * remove them. The words beside a collection's heading are written in Site, Collections.
  */
 export default function CategoriesScreen() {
   return (
@@ -56,7 +57,10 @@ async function CategoriesList() {
           </Button>
         ) : null}
       </div>
-      <AdminSection title="Shirt types" description="The categories of the menu’s panel, the home page’s Shop by category, and search. Each is a collection at /men/ and its address.">
+      <AdminSection
+        title="Categories"
+        description="Each category is a page of the shop with its own products. Hide one to take the whole section off the shop, its products included, and show it again whenever you are ready to sell it."
+      >
         <DataTable<OfficeCategory>
           caption="Categories"
           rows={rows}
@@ -67,7 +71,7 @@ async function CategoriesList() {
             {
               key: 'name',
               header: 'Category',
-              width: '28%',
+              width: '22%',
               phone: 'title',
               cell: (row) => (
                 <Link href={`${PATH}/${row.id}`} className={styles.name}>
@@ -75,16 +79,17 @@ async function CategoriesList() {
                 </Link>
               ),
             },
-            { key: 'path', header: 'Address', width: '24%', cell: (row) => <span className={styles.address}>{row.path}</span> },
+            { key: 'path', header: 'Address', width: '20%', cell: (row) => <span className={styles.address}>{row.path}</span> },
             {
               key: 'state',
               header: 'On the shop',
-              width: '18%',
+              width: '16%',
               cell: (row) => (row.hidden ? <Chip tone="neutral">Hidden</Chip> : <Chip tone="positive">On the shop</Chip>),
             },
-            { key: 'items', header: 'Items on sale', width: '14%', cell: (row) => countLabel(row.onSale, 'item') },
+            { key: 'items', header: 'Published products', width: '14%', cell: (row) => countLabel(row.published.length, 'product') },
             ...(canEdit
               ? [
+                  { key: 'visibility', header: 'Show or hide', cell: (row: OfficeCategory) => <CategoryVisibility category={row} compact /> },
                   {
                     key: 'order',
                     header: 'Order',

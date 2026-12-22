@@ -2,10 +2,10 @@ import 'server-only'
 
 import { desc } from 'drizzle-orm'
 import { cacheLife, cacheTag } from 'next/cache'
-import { pageFor, pageWithoutClosedSide, storyFor, storyWithoutClosedSide, type ClosedSide } from '@/content/text'
+import { pageFor, pageOnShop, storyFor, storyOnShop, type OffShop } from '@/content/text'
 import type { ContentPage, ContentSection, JournalStory } from '@/content/types'
 import { toContentPage, toJournalStory } from '@/lib/site/content'
-import { menusWithout } from '@/lib/site/catalogue'
+import { announcementWithout, menusWithout } from '@/lib/site/catalogue'
 import { CATEGORIES_TAG, documentDefinition, documentTag, MEDIA_TAG, PAGES_TAG, pageTag, SETTINGS_TAG, SIDES_TAG, STORIES_TAG, storyTag, type DocumentKey, type DocumentValue } from '@/lib/site/documents'
 import { factValues, resolveFacts, settingsWithFacts, type FactValues } from '@/lib/site/facts'
 import type { SiteSettings } from '@/lib/site/settings'
@@ -13,10 +13,12 @@ import { isStorySideOpen, linkIsOpen, scopeOf, type ShopScope } from '@/lib/side
 import { istParts } from '@/lib/dates'
 import { shopRules, type ShopRules } from '@/lib/shop-rules'
 import type { SizeCharts } from '@/lib/site/size-charts'
-import { and, eq, inArray, sql } from 'drizzle-orm'
+import { and, eq, inArray, or, sql } from 'drizzle-orm'
 import { db } from '../db/client'
-import { fabrics, media, productImages, products } from '../db/schema'
-import { readHiddenCollectionPaths } from '../listing-paths'
+import { categories, fabrics, media, productImages, products } from '../db/schema'
+import { readFabricPlaces } from '../fabric-places'
+import { readCollectionSlugs } from '../listing-paths'
+import { readOffShopPaths } from '../off-shop'
 import { getSidesChanges } from './sides'
 import { readPublishedPages, readPublishedStories, readStoredDocument, readStoredSettings } from './stored'
 
@@ -39,16 +41,18 @@ const LIFE = 'hours'
 
 /**
  * Every setting the shop reads (store details, contact, policies, delivery, announcement, menus,
- * appearance, sides), with the facts in the announcement and menus filled in, and the menus without
- * the links to categories hidden in Catalogue, Categories (they come back when it is shown again).
+ * appearance, sides), with the facts in the announcement and menus filled in, and without the links
+ * to what is off the shop with a category hidden in Catalogue, Categories (its collection, its
+ * products, its fabric): they come back when it is shown again.
  */
 export async function getSettings(): Promise<SiteSettings> {
   'use cache'
   cacheLife(LIFE)
-  cacheTag(SETTINGS_TAG, CATEGORIES_TAG)
-  const [stored, hidden] = await Promise.all([readStoredSettings(), readHiddenCollectionPaths()])
+  // The catalogue too: a product published in a hidden category is off the shop with it.
+  cacheTag(SETTINGS_TAG, CATEGORIES_TAG, 'catalog')
+  const [stored, hidden] = await Promise.all([readStoredSettings(), readOffShopPaths()])
   const settings = settingsWithFacts(stored)
-  return hidden.size ? { ...settings, menus: menusWithout(settings.menus, hidden) } : settings
+  return hidden.size ? { ...settings, menus: menusWithout(settings.menus, hidden), announcement: announcementWithout(settings.announcement, hidden) } : settings
 }
 
 /**
@@ -85,63 +89,65 @@ export async function getSizeCharts(): Promise<SizeCharts> {
 /*
  * Pages and stories are shown as the shop sells now (src/lib/sides.ts, spec/SIDES.md §12): parts
  * whose "Show this when the shop sells" leaves out the state are left out and one-side wording
- * replaces the words. With both sides open (the starting content's setting) they read as stored.
- * The state comes from settings.sides, so these reads carry SETTINGS_TAG already.
+ * replaces the words; what is off the shop with a side or a hidden category (STITCHFORD.md §4.6)
+ * is left out of both. The state comes from settings.sides, so these reads carry SETTINGS_TAG
+ * already; the categories shown come with CATEGORIES_TAG.
  */
 async function publishedPages(): Promise<ContentPage[]> {
   'use cache'
   cacheLife(LIFE)
-  cacheTag(PAGES_TAG, SETTINGS_TAG, SIDES_TAG)
+  cacheTag(PAGES_TAG, SETTINGS_TAG, SIDES_TAG, CATEGORIES_TAG)
   const [pages, facts, settings, sides] = await Promise.all([readPublishedPages(), getFacts(), getSettings(), getSidesChanges()])
   const scope = scopeOf(settings.sides)
-  const closed = await closedSideOf(scope)
+  const off = await offShop(scope)
   const sidesChanged = sides.changedAt ? isoDayInIndia(sides.changedAt) : null
   return pages.map((row) => {
     const page = pageFor(toContentPage(row, resolveFacts(row.document, facts)), scope.state)
-    return withSidesDate(closed ? pageWithoutClosedSide(page, closed) : page, sidesChanged)
+    return withSidesDate(pageOnShop(page, off), sidesChanged)
   })
 }
 
 /**
- * What a side that is off hides from the written pages and stories (SIDES.md §11.2, §12.5): its
- * products' sections and own photographs, and the links to its addresses (the words stay). Null
- * while both sides are open, when nothing is hidden. Read inside the cached reads of the pages and
- * stories, which are tagged with the catalogue and the sides through it.
+ * What is off the shop, for the written pages and stories (SIDES.md §11.2, §12.5; STITCHFORD.md
+ * §4.6): the products of a side that is off and of the categories hidden in Catalogue, Categories,
+ * with their own photographs; the links to addresses that no longer answer (the words stay); and
+ * the parts that show only with a hidden category. Read inside the cached reads of the pages and
+ * stories, which are tagged with the catalogue through it.
  */
-async function closedSideOf(scope: ShopScope): Promise<ClosedSide | null> {
-  if (!scope.closed) return null
-  // What it hides follows the catalogue (a product moved to the open side, a photograph added).
+async function offShop(scope: ShopScope): Promise<OffShop> {
+  // What it hides follows the catalogue (a product moved to a category shown, a photograph added).
   cacheTag('catalog')
   const closedSide = scope.closed
-  const [hiddenRows, stories, fabricRows] = await Promise.all([
-    db.select({ id: products.id, slug: products.slug }).from(products).where(and(eq(products.status, 'active'), eq(products.side, closedSide))),
-    readPublishedStories(),
+  const [hiddenPaths, shownCategories, hiddenRows, stories, fabricRows] = await Promise.all([
+    readOffShopPaths(),
+    readCollectionSlugs(),
     db
-      .select({ slug: fabrics.slug, sides: sql<string[]>`coalesce((select array_agg(distinct p.side::text) from ${products} p where p.fabric_id = ${fabrics}.${sql.identifier('id')} and p.status = 'active'), '{}')` })
-      .from(fabrics),
+      .select({ id: products.id, slug: products.slug })
+      .from(products)
+      .innerJoin(categories, eq(categories.id, products.categoryId))
+      .where(and(eq(products.status, 'active'), closedSide ? or(eq(products.side, closedSide), eq(categories.hidden, true)) : eq(categories.hidden, true))),
+    closedSide ? readPublishedStories() : [],
+    closedSide ? readFabricPlaces() : [],
   ])
   const photos = hiddenRows.length ? await db.select({ src: productImages.src }).from(productImages).where(inArray(productImages.productId, hiddenRows.map((r) => r.id))) : []
-  const hidden = {
-    products: new Set(hiddenRows.map((r) => r.slug)),
-    stories: new Set(stories.filter((story) => story.document.side === closedSide).map((story) => story.slug)),
-    fabrics: new Set(fabricRows.filter((row) => row.sides.length === 1 && row.sides[0] === closedSide).map((row) => row.slug)),
-  }
+  const offProducts = new Set(hiddenRows.map((r) => r.slug))
+  // Only the addresses hidden with the side or the category lose their links: its pages, its
+  // products, its stories and its fabrics. A link to an archived product or a story taken off
+  // reads as it always did (the office's checks see to those).
+  const closedPaths = new Set([
+    ...hiddenPaths,
+    ...hiddenRows.map((r) => `/products/${r.slug}`),
+    ...stories.filter((story) => story.document.side === closedSide).map((story) => `/journal/${story.slug}`),
+    ...fabricRows.filter((fabric) => fabric.side === closedSide).map((fabric) => `/fabrics/${fabric.slug}`),
+  ])
+  const open = new Set(scope.open.flatMap((side) => shownCategories[side]))
   return {
-    products: hidden.products,
+    categoryShown: (slug) => open.has(slug),
+    products: offProducts,
     photographs: new Set(photos.map((p) => p.src)),
-    // Only the closed side's own addresses lose their links: its pages, its products, its stories
-    // and its fabrics. A link to an archived product or a story taken off reads as it always did
-    // (the office's checks see to those).
-    linkIsOpen: (href) => {
-      const [first, second] = href.split(/[?#]/)[0]!.split('/').filter(Boolean)
-      if (first === 'products' && second) return !hidden.products.has(second)
-      if (first === 'journal' && second) return !hidden.stories.has(second)
-      if (first === 'fabrics' && second) return !hidden.fabrics.has(second)
-      return linkIsOpen(href, scope)
-    },
+    linkIsOpen: (href) => !closedPaths.has(href.split(/[?#]/)[0]!.replace(/\/+$/, '')) && linkIsOpen(href, scope),
   }
 }
-
 
 /** "2026-10-31": the calendar day in India of a moment. */
 function isoDayInIndia(at: Date): string {
@@ -181,15 +187,12 @@ export async function listPages(section?: ContentSection): Promise<ContentPage[]
 export async function listStories({ everySide = false }: { everySide?: boolean } = {}): Promise<JournalStory[]> {
   'use cache'
   cacheLife(LIFE)
-  cacheTag(STORIES_TAG, SETTINGS_TAG, SIDES_TAG)
+  cacheTag(STORIES_TAG, SETTINGS_TAG, SIDES_TAG, CATEGORIES_TAG)
   const [stories, facts, settings] = await Promise.all([readPublishedStories(), getFacts(), getSettings()])
   const scope = scopeOf(settings.sides)
-  const closed = await closedSideOf(scope)
+  const off = await offShop(scope)
   // The reading time is worked out from what shows (storyFor), as the office's editor shows it.
-  const all = stories.map((row) => {
-    const story = storyFor(toJournalStory(row.slug, resolveFacts(row.document, facts), 0), scope.state)
-    return closed ? storyWithoutClosedSide(story, closed) : story
-  })
+  const all = stories.map((row) => storyOnShop(storyFor(toJournalStory(row.slug, resolveFacts(row.document, facts), 0), scope.state), off))
   return everySide ? all : all.filter((story) => isStorySideOpen(story.side, scope))
 }
 

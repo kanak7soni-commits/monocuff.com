@@ -60,7 +60,7 @@ function labelFor(path: string): string {
 
 /** The product a list names, from what the page knows of it (a placeholder until the server sends it). */
 function productFor(known: Record<string, PickedProduct>, slug: string): PickedProduct {
-  return known[slug] ?? { slug, name: slug, fabricLine: '', price: 0 as PickedProduct['price'], side: 'unisex', image: null, inShop: false }
+  return known[slug] ?? { slug, name: slug, fabricLine: '', price: 0 as PickedProduct['price'], side: 'unisex', image: null, inShop: false, hiddenWith: null }
 }
 
 /** The value as sent: the one-side words, and a neck label left empty (it then names the season), left out where nothing is written. */

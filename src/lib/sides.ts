@@ -5,9 +5,10 @@
  *
  * - **The scope** (`scopeOf`): `both`, `women` (Women only) or `men` (Men only), with the sides open,
  *   the one side open (`only`) and the side that is off (`closed`).
- * - **The sellable rule** (§2.4, `sellableSides`, `isSideOpen`): a product is sold while it is active
- *   and its side is open; a unisex piece while either side is. The catalogue reads in
- *   src/server/catalog.ts apply it in SQL, the "shown" rules in src/lib/site/shown.ts in code.
+ * - **The sellable rule** (§2.4 and STITCHFORD.md §4.6; `sellableSides`, `isSideOpen`, `isOnSale`): a
+ *   product is sold while it is active, its side is open (a unisex piece while either side is) and
+ *   its category is shown on the shop. The catalogue reads in src/server/catalog.ts apply it in
+ *   SQL, the "shown" rules in src/lib/site/shown.ts in code.
  * - **"Show this when the shop sells"** (`shownWhen`, `shownIn`) and **"Wording for one side"**
  *   (`oneSide`): stored words carry their own conditions (§12).
  * - **Addresses** (`sideOfPath`, `linkIsOpen`, §12.5, §17): which side an address belongs to, and
@@ -37,6 +38,11 @@ export interface ShopScope {
   only: Side | null
   /** The side that is off, or null when both are open. */
   closed: Side | null
+  /**
+   * Categories hidden from the shop (Catalogue, Categories) count as shown, with what is in them:
+   * the office's previews and the after-sales reads only, never a page a customer sees.
+   */
+  hiddenToo?: boolean
 }
 
 /** The other side. */
@@ -51,9 +57,15 @@ export function scopeOf(sides: SidesSettings): ShopScope {
   return { state: 'both', open: ['women', 'men'], only: null, closed: null }
 }
 
-/** The scope of a state ('women': Women only). */
-export function scopeForState(state: ShopState): ShopScope {
-  return scopeOf({ women: state !== 'men', men: state !== 'women' })
+/** The scope of a state ('women': Women only); with `hiddenToo`, hidden categories count as shown. */
+export function scopeForState(state: ShopState, hiddenToo = false): ShopScope {
+  const scope = scopeOf({ women: state !== 'men', men: state !== 'women' })
+  return hiddenToo ? withHidden(scope) : scope
+}
+
+/** The same scope with the categories hidden from the shop counted as shown (the office's previews). */
+export function withHidden(scope: ShopScope): ShopScope {
+  return { ...scope, hiddenToo: true }
 }
 
 /** Both sides open: the shop this one was built from, as it always was. */
@@ -71,9 +83,18 @@ export function sidesWith(scope: ShopScope, side: Side, open: boolean): SidesSet
   return { ...now, [side]: open }
 }
 
-/** Whether a product of this side is on sale in this state: unisex pieces while either side is open. */
+/** Whether a product of this side can be on sale in this state: unisex pieces while either side is open. */
 export function isSideOpen(side: ProductSide, scope: ShopScope): boolean {
   return side === 'unisex' || scope.open.includes(side)
+}
+
+/**
+ * Whether an active product is on sale: its side is open and its category is shown on the shop
+ * (STITCHFORD.md §4.6: hidden means hidden, products included). The same rule in SQL is
+ * `sellableWhere` (src/server/catalog.ts).
+ */
+export function isOnSale(product: { side: ProductSide; categoryHidden: boolean }, scope: ShopScope): boolean {
+  return isSideOpen(product.side, scope) && (!product.categoryHidden || scope.hiddenToo === true)
 }
 
 /** The product sides on sale in this state (the sellable rule's SQL filter: `products.side in (…)`). */

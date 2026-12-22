@@ -128,7 +128,7 @@ export function StoryEditor(props: StoryEditorProps) {
   )
   const set = (next: Partial<StoryDocument>) => setValue((current) => ({ ...current, ...next }))
   const picked: PickedProduct[] = value.productSlugs.map(
-    (slug) => known[slug] ?? { slug, name: slug, fabricLine: '', price: 0 as PickedProduct['price'], side: 'unisex', image: null, inShop: false },
+    (slug) => known[slug] ?? { slug, name: slug, fabricLine: '', price: 0 as PickedProduct['price'], side: 'unisex', image: null, inShop: false, hiddenWith: null },
   )
   const descriptionLength = withFacts(value.description, values).length
   const minutes = readingMinutes(blocksFor(resolveFacts(value.blocks as Block[], values), props.shopState))

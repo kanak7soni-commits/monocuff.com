@@ -6,6 +6,7 @@ import type { Paise } from '@/lib/money'
 import { store } from '@/theme/store'
 import { db } from '../db/client'
 import { notifyRequests, orders, productColours, products, returns, variants } from '../db/schema'
+import { categoryShown } from '../off-shop'
 import { listOrders, type OrderListRow } from './orders'
 import { listRefundsOwed, type RefundOwed } from './refunds'
 import { listReturns, type ReturnListRow } from './returns'
@@ -133,7 +134,7 @@ export interface OverviewWork {
 const waitingCount = sql<number>`(select count(*) from ${notifyRequests} n where n.variant_id = ${variants.id} and n.notified_at is null)::int`
 const colourCount = sql<number>`(select count(*) from ${productColours} c where c.product_id = ${products.id})::int`
 
-/** Sizes of products in the shop matching `where`, ordered, with how many there are. */
+/** Sizes of products on sale (published, their category shown) matching `where`, ordered, with how many there are. */
 async function stockWork(where: SQL | undefined, order: SQL[], limit: number): Promise<WorkList<StockWorkRow>> {
   const [rows, [counted]] = await Promise.all([
     db
@@ -151,14 +152,14 @@ async function stockWork(where: SQL | undefined, order: SQL[], limit: number): P
       .from(variants)
       .innerJoin(products, eq(products.id, variants.productId))
       .innerJoin(productColours, eq(productColours.id, variants.colourId))
-      .where(and(eq(products.status, 'active'), where))
+      .where(and(eq(products.status, 'active'), categoryShown, where))
       .orderBy(...order, asc(products.name), asc(productColours.sort), asc(variants.sort), asc(variants.id))
       .limit(limit),
     db
       .select({ n: count() })
       .from(variants)
       .innerJoin(products, eq(products.id, variants.productId))
-      .where(and(eq(products.status, 'active'), where)),
+      .where(and(eq(products.status, 'active'), categoryShown, where)),
   ])
   return { total: counted?.n ?? 0, rows: rows.map((r) => ({ ...r, colours: Number(r.colours), waiting: Number(r.waiting) })) }
 }
@@ -192,7 +193,7 @@ async function unpaidWork(limit: number): Promise<WorkList<UnpaidRow>> {
  * The lists of work waiting, the first `limit` of each (the one to do first at the top) and how
  * many there are: orders to pack (oldest first), unpaid checkouts, money owed back, returns to
  * pick up (earliest pickup first) and to receive, sizes running low, and sold-out sizes customers
- * are waiting for. Sizes count only for products in the shop.
+ * are waiting for. Sizes count only for products on sale.
  */
 export async function overviewWork(limit = OVERVIEW_LIST_SIZE): Promise<OverviewWork> {
   const oldestFirst = { key: 'placed', dir: 'asc' } as const

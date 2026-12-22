@@ -24,6 +24,14 @@
   gap: var(--s-3);
 }
 
+/* Buttons side by side (Show or hide, and Preview the page). */
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2) var(--s-4);
+}
+
 .note a,
 .inlineLink {
   color: var(--ink);

@@ -12,7 +12,7 @@ const FACTS = factOptions(startingFacts)
 const PATHS = [...FIXED_SHOP_PATHS, '/help/delivery', '/help/returns', '/help/contact', '/legal/cookies', '/help/size-guide', '/products/the-oxford-shirt']
 
 const PRODUCTS: Record<string, PickedProduct> = {
-  'the-oxford-shirt': { slug: 'the-oxford-shirt', name: 'The Oxford Shirt', fabricLine: 'in Oxford cotton', price: 999_00 as PickedProduct['price'], side: 'men', image: { src: '/images/products/the-oxford-shirt/white-front.jpg', width: 1600, height: 2000, alt: '' }, inShop: true },
+  'the-oxford-shirt': { slug: 'the-oxford-shirt', name: 'The Oxford Shirt', fabricLine: 'in Oxford cotton', price: 999_00 as PickedProduct['price'], side: 'men', image: { src: '/images/products/the-oxford-shirt/white-front.jpg', width: 1600, height: 2000, alt: '' }, inShop: true, hiddenWith: null },
 }
 
 /** A page's sections in each state: conditions, one-side wording, a table, questions, a photograph and a product, with a problem and house-style notes. */

@@ -87,10 +87,10 @@ describe('the sellable rule (§2.4)', () => {
     for (const state of SHOP_STATES) {
       for (const side of ['women', 'men', 'unisex'] as const) {
         expect(isSideOpen(side, scopeForState(state)), `${side} in ${state}`).toBe(table[state][side])
-        expect(isProductShown({ status: 'active', side }, scopeForState(state))).toBe(table[state][side])
+        expect(isProductShown({ status: 'active', side, categoryHidden: false }, scopeForState(state))).toBe(table[state][side])
         // An archived or draft piece is never sold, whatever the sides.
-        expect(isProductShown({ status: 'archived', side }, scopeForState(state))).toBe(false)
-        expect(isProductShown({ status: 'draft', side }, scopeForState(state))).toBe(false)
+        expect(isProductShown({ status: 'archived', side, categoryHidden: false }, scopeForState(state))).toBe(false)
+        expect(isProductShown({ status: 'draft', side, categoryHidden: false }, scopeForState(state))).toBe(false)
       }
     }
     expect(sellableSides(both)).toEqual(['women', 'men', 'unisex'])

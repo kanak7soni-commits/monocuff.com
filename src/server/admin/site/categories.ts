@@ -1,6 +1,6 @@
 import 'server-only'
 
-import { asc, count, eq, sql } from 'drizzle-orm'
+import { and, asc, count, eq, gt, inArray, sql } from 'drizzle-orm'
 import { refused } from '@/lib/admin-result'
 import {
   categoryAddressProblem,
@@ -16,36 +16,44 @@ import { CATEGORIES_TAG } from '@/lib/site/documents'
 import { factValues } from '@/lib/site/facts'
 import { conflictMessage, GONE_MESSAGE } from '@/lib/site/versions'
 import type { MenusSettings } from '@/lib/site/settings'
+import { notifyBackInStock } from '../../back-in-stock'
 import { db, type Tx } from '../../db/client'
-import { categories, products } from '../../db/schema'
+import { categories, products, variants } from '../../db/schema'
+import { recordOffering } from '../../price-history'
 import { readStoredSettings } from '../../site/stored'
 import { recordAction } from '../audit'
 import { can } from '../permissions'
 import { refusalFor } from '../session'
 import { expireSiteContent } from '../shop-cache'
+import { transact } from '../tx'
 import { readDocument, saveDocument } from './documents'
 import { staffNames, type Actor, type SiteFailure, type SiteResult } from './engine'
 import { placesSentence, whereLinked, type Place } from './usage'
 
 /*
- * Catalogue, Categories: the shop's categories (the shirt types under /men/), as the office adds,
- * renames, describes, reorders, shows or hides and removes them (content.edit; everyone on staff
- * reads them). The address is fixed once a category exists: collections, menus, pages and search
- * engines link to it. The shop sells men's shirts only, so the office lists and adds men's
+ * Catalogue, Categories: the shop's categories (Oxford shirts, T-shirts… under /men/), as the office
+ * adds, renames, describes, reorders, shows or hides and removes them (content.edit; everyone on
+ * staff reads them). The address is fixed once a category exists: collections, menus, pages and
+ * search engines link to it. The shop sells to men only, so the office lists and adds men's
  * categories alone.
  *
- * - A hidden category leaves the shop at once: its collection answers 404 (the proxy's collections
- *   list and getCategory()), and it leaves the menus (getSettings()), Shop by category, search's
- *   category columns and the sitemap (getCategories()). Its products stay on sale through their
- *   own pages, New in, Sale and search.
+ * - **Hidden means hidden** (STITCHFORD.md §4.6). Hiding a category takes the whole section off the
+ *   shop at once: its collection answers 404 (the proxy's collections list and getCategory()); it
+ *   leaves the menus (getSettings()), Shop by category, search and the sitemap (getCategories());
+ *   and its products leave with it, pages and cards, New in, Sale, looks and Notify me (`sellableWhere`
+ *   in src/server/catalog.ts, `readProductPaths`), with a fabric nothing else uses. Nothing is
+ *   deleted: a bag or a wishlist keeps the items, marked as no longer available, orders already
+ *   placed carry on, and showing it again brings everything back, tells the customers waiting
+ *   for a size that is in stock, and starts a new period in each product's record of prices
+ *   (src/server/price-history.ts), which holds only prices customers could pay.
  * - "Add to the menu" adds a link to the menu through the engine (settings.menus), so the
  *   change is versioned and audited like any menu change.
  * - Removing is refused while any product uses it; its menu links go with it; a link in a page,
  *   story or home page holds it back (said where, as for pages).
  *
  * Every change writes an audit entry (entity `category`, id the category's id) in its transaction,
- * then expires the catalogue's tag and CATEGORIES_TAG (the menus) and tells the proxy to reread its
- * collections list.
+ * then expires the catalogue's tag and CATEGORIES_TAG (the menus, pages and stories) and tells the
+ * proxy to reread its lists of addresses.
  */
 
 export interface OfficeCategory {
@@ -61,8 +69,8 @@ export interface OfficeCategory {
   path: string | null
   /** Products assigned to it, whatever their status (a product in it holds it back from removal). */
   products: number
-  /** Items its collection shows on the shop now (active, unisex pieces included). */
-  onSale: number
+  /** Products published in it, by name: on the shop while it is shown, and with it as soon as it is. */
+  published: { slug: string; name: string }[]
   updatedAt: Date
   updatedBy: string | null
 }
@@ -82,7 +90,7 @@ export async function listOfficeCategories(): Promise<OfficeCategory[]> {
       updatedAt: categories.updatedAt,
       updatedBy: categories.updatedBy,
       products: sql<number>`(select count(*)::int from ${products} p where p.category_id = ${categories}.${sql.identifier('id')})`,
-      onSale: sql<number>`(select count(*)::int from ${products} p join ${categories} c2 on c2.id = p.category_id where c2.slug = ${categories}.${sql.identifier('slug')} and p.status = 'active' and (${categories}.${sql.identifier('side')} = 'unisex' or p.side = ${categories}.${sql.identifier('side')} or p.side = 'unisex'))`,
+      published: sql<{ slug: string; name: string }[]>`(select coalesce(json_agg(json_build_object('slug', p.slug, 'name', p.name) order by p.sort, p.id), '[]'::json) from ${products} p where p.category_id = ${categories}.${sql.identifier('id')} and p.status = 'active')`,
     })
     .from(categories)
     .where(eq(categories.side, 'men'))
@@ -117,9 +125,9 @@ function permitted(actor: Actor): SiteFailure | null {
   return can(actor.role, 'content.edit') ? null : refused(refusalFor('content.edit'))
 }
 
-/** After any change: the catalogue's reads, the menus' hidden links, and the proxy's collections list. */
+/** After any change: the catalogue's reads, the menus, pages and stories, and the proxy's lists (a hidden category takes its products and its fabric with it). */
 function expire(): void {
-  expireSiteContent(['catalog', CATEGORIES_TAG], ['collections'])
+  expireSiteContent(['catalog', CATEGORIES_TAG], ['collections', 'products', 'editorial'])
 }
 
 /** The words checked before saving: a problem (an amount in the house face, a stray brace) refuses; house-style notes come back. */
@@ -275,33 +283,69 @@ export async function updateCategory(actor: Actor, id: number, input: unknown, v
   return done
 }
 
+/** "its 3 products", "its product": what goes with a category. Empty while it has none published. */
+function withProducts(n: number): string {
+  return n === 0 ? '' : n === 1 ? 'its product' : `its ${n} products`
+}
+
+/** "its page, its 3 products and its links" */
+const listed = (parts: readonly string[]) => (parts.length < 2 ? (parts[0] ?? '') : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`)
+
 /**
- * Shows a category on the shop or hides it (its collection answers 404 and it leaves the menus and
- * lists at once; its products stay on sale). Pressing it twice does no harm, so it carries no
- * version: the version guards the category's words, which someone may be typing meanwhile.
+ * Shows a category on the shop or hides it, with everything in it (STITCHFORD.md §4.6; the note at
+ * the top of this file). Pressing it twice does no harm, so it carries no version: the version
+ * guards the category's words, which someone may be typing meanwhile.
+ *
+ * In one transaction: its published products are locked (in the order the product screens lock
+ * them, product then category), the category changes, each product's record of prices opens or
+ * closes, and, when it is shown, the customers waiting for a size that is in stock are written to.
  */
 export async function setCategoryHidden(actor: Actor, id: number, hidden: boolean): Promise<SiteResult> {
   const denied = permitted(actor)
   if (denied) return denied
-  const result = await db.transaction(async (tx): Promise<SiteResult> => {
+  const result = await transact(async (tx): Promise<SiteResult> => {
+    await tx.select({ id: products.id }).from(products).where(eq(products.categoryId, id)).orderBy(asc(products.id)).for('update')
     const row = await lockCategory(tx, id)
     if (!row) return refused(GONE_MESSAGE)
     if (row.hidden === hidden) return { ok: true, version: row.version, message: hidden ? `${row.name} is already hidden.` : `${row.name} is already on the shop.` }
-    const next = row.version
     await tx.update(categories).set({ hidden, updatedAt: new Date(), updatedBy: actor.id }).where(eq(categories.id, id))
-    await recordAction(tx, actor, hidden ? 'category.hidden' : 'category.shown', 'category', id, { side: row.side, slug: row.slug, name: row.name })
+
+    // Read again under the category's lock: a product may have joined it since the first read.
+    const published = await tx.select().from(products).where(and(eq(products.categoryId, id), eq(products.status, 'active'))).orderBy(asc(products.id)).for('update')
+    for (const product of published) await recordOffering(tx, product)
+    let notified = 0
+    if (!hidden && published.length) {
+      const inStock = await tx
+        .select({ id: variants.id })
+        .from(variants)
+        .where(and(inArray(variants.productId, published.map((p) => p.id)), gt(variants.stock, 0)))
+      notified = await notifyBackInStock(tx, inStock.map((v) => v.id))
+    }
+
+    await recordAction(tx, actor, hidden ? 'category.hidden' : 'category.shown', 'category', id, {
+      side: row.side,
+      slug: row.slug,
+      name: row.name,
+      products: published.map((p) => p.slug),
+      ...(notified ? { notified } : {}),
+    })
     const path = categoryPath(row.side, row.slug)
+    const parts = [withProducts(published.length)].filter(Boolean)
     return {
       ok: true,
-      version: next,
+      version: row.version,
       message: hidden
-        ? `${row.name} is hidden. Its page and menu links are off the shop; its products are still on sale.`
-        : `${row.name} is on the shop again${path ? ` at ${path}` : ''}, with its menu links.`,
+        ? `${row.name}: hidden from the shop. ${capital(listed(['its page', ...parts, 'its links']))} are no longer visible to customers.`
+        : `${row.name}: now on the shop${path ? ` at ${path}` : ''}, with ${listed([...parts, 'its menu links'])}.${
+            notified ? ` ${notified === 1 ? 'One customer who asked was' : `${notified} customers who asked were`} told that a size is in stock.` : ''
+          }`,
     }
   })
   if (result.ok) expire()
   return result
 }
+
+const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
 
 /** Moves a category up or down the list (Shop by category, the menu's category panel and search follow this order). */
 export async function moveCategory(actor: Actor, id: number, direction: 'up' | 'down'): Promise<SiteResult> {

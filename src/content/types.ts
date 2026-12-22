@@ -41,6 +41,12 @@ export interface OneSideWording {
  */
 export interface Conditional {
   shownWhen?: ShopState[]
+  /**
+   * "Show only while this category is on the shop" (STITCHFORD.md §4.6): the address of a category
+   * ("t-shirts", for /men/t-shirts). The part is left out while the category is hidden in Catalogue,
+   * Categories, so a page never speaks of what customers cannot see. Absent means always.
+   */
+  category?: string
 }
 
 /** A point of a list with a condition or one-side wording (a plain string otherwise). */
@@ -74,6 +80,8 @@ export interface Figure {
   captionOneSide?: OneSideWording
   /** In a gallery: the states this photograph shows in (an image section's own condition otherwise). */
   shownWhen?: ShopState[]
+  /** In a gallery: the category it shows with (`Conditional.category`). */
+  category?: string
 }
 
 export type Block = (
@@ -114,11 +122,11 @@ export type Block = (
    */
   | { type: 'sizeChart'; chart: SizeChartKey; unit?: 'cm' | 'in' }
 ) &
-  /** Every section can say when it shows (SIDES.md §12.1). */
+  /** Every section can say when it shows (SIDES.md §12.1, STITCHFORD.md §4.6). */
   Conditional
 
-/** The size charts: one, for shirts. */
-export type SizeChartKey = 'shirts'
+/** The size charts: shirts, and T-shirts, which are cut and sized differently (STITCHFORD.md §4.6). */
+export type SizeChartKey = 'shirts' | 'tShirts'
 
 export type BlockType = Block['type']
 

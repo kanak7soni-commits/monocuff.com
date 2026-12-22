@@ -1,5 +1,6 @@
 import 'server-only'
 
+import { eq } from 'drizzle-orm'
 import { cacheLife, cacheTag } from 'next/cache'
 import type { JournalStory } from '@/content/types'
 import { SPECIAL_COLLECTIONS } from '@/lib/listing'
@@ -9,17 +10,17 @@ import { isProductShown, isStoryShown } from '@/lib/site/shown'
 import { scopeForState, type ShopScope, type ShopState } from '@/lib/sides'
 import { getCategories } from '../catalog'
 import { db } from '../db/client'
-import { products } from '../db/schema'
+import { categories, products } from '../db/schema'
 import { listStories } from './index'
 import { getShopScope } from './sides'
 
 /*
  * What the shop shows now, for an editor's picks (a home page's look, gifts, the photograph beside
  * Shop by category, its links and journal band; a collection's shop-the-look row): each decided by
- * src/lib/site/shown.ts (`isProductShown`, `isStoryShown`: the sellable rule of spec/SIDES.md §2.4)
- * in the shop's scope, the live one unless another is given (the office's preview of a side turned
- * off or on). Cached in the static shell, tagged with the catalogue, the settings and the sides (and
- * the stories), so a product archived, a story taken off or a side turned off changes the picks at once.
+ * src/lib/site/shown.ts (`isProductShown`, `isStoryShown`: the sellable rule of spec/SIDES.md §2.4 and
+ * STITCHFORD.md §4.6) in the shop's scope, the live one unless another is given. Cached in the static
+ * shell, tagged with the catalogue, the settings and the sides (and the stories), so a product
+ * archived, a category hidden, a story taken off or a side turned off changes the picks at once.
  */
 
 /** The addresses of the products shown on the shop in this scope (the live one by default). */
@@ -31,7 +32,10 @@ async function shownProductSlugsIn(state: ShopState): Promise<string[]> {
   'use cache'
   cacheLife('hours')
   cacheTag('catalog', SETTINGS_TAG, SIDES_TAG)
-  const rows = await db.select({ slug: products.slug, status: products.status, side: products.side }).from(products)
+  const rows = await db
+    .select({ slug: products.slug, status: products.status, side: products.side, categoryHidden: categories.hidden })
+    .from(products)
+    .innerJoin(categories, eq(categories.id, products.categoryId))
   const scope = scopeForState(state)
   return rows.filter((row) => isProductShown(row, scope)).map((row) => row.slug)
 }

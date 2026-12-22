@@ -6,8 +6,9 @@ import { refused, type AdminResult } from '@/lib/admin-result'
 import { ledgerReason, stockDelta, variantTitle, type StockAdjustInput } from '@/lib/admin-products'
 import type { SizeSystem } from '@/lib/sizes'
 import { db } from '../db/client'
-import { notifyRequests, orders, productColours, products, returns, staff, stockMovements, variants, type StockReason } from '../db/schema'
+import { categories, notifyRequests, orders, productColours, products, returns, staff, stockMovements, variants, type StockReason } from '../db/schema'
 import { notifyBackInStock } from '../back-in-stock'
+import { categoryShown } from '../off-shop'
 import { moveStock } from '../stock-movements'
 import { recordAction } from './audit'
 import { can } from './permissions'
@@ -41,7 +42,7 @@ export interface StockFilter {
   side?: 'women' | 'men' | 'unisex'
   /** One product's sizes, by its address. */
   product?: string
-  /** Include draft and archived products (left out by default: their stock is not on sale). */
+  /** Include draft and archived products and those of hidden categories (left out by default: their stock is not on sale). */
   all?: boolean
   sort?: SortState<StockSort>
   page?: number
@@ -55,6 +56,8 @@ export interface StockRow {
   productStatus: 'draft' | 'active' | 'archived'
   /** The product's side: a size of a side that is off waits for it (spec/SIDES.md §20.7). */
   productSide: 'women' | 'men' | 'unisex'
+  /** The name of its category while that is hidden from the shop, and the product with it (STITCHFORD.md §4.6); null while it is shown. */
+  hiddenWith: string | null
   sizeSystem: SizeSystem
   colourName: string
   colourHex: string
@@ -74,10 +77,11 @@ export interface StockRow {
 const variantIdColumn = sql`${variants}.${sql.identifier('id')}`
 const waitingCount = sql<number>`(select count(*) from ${notifyRequests} n where n.variant_id = ${variantIdColumn} and n.notified_at is null)::int`
 const colourCount = sql<number>`(select count(*) from ${productColours} c where c.product_id = ${products}.${sql.identifier('id')})::int`
+const hiddenWith = sql<string | null>`(select hc.name from ${categories} hc where hc.id = ${products}.${sql.identifier('category_id')} and hc.hidden)`
 
 function stockWhere(filter: StockFilter): SQL | undefined {
   const where: SQL[] = []
-  if (!filter.all && !filter.product) where.push(eq(products.status, 'active'))
+  if (!filter.all && !filter.product) where.push(eq(products.status, 'active'), categoryShown)
   const q = filter.q?.trim()
   if (q) {
     const like = `%${q.replace(/[%_\\]/g, (c) => `\\${c}`)}%`
@@ -109,6 +113,7 @@ export async function listStock(filter: StockFilter): Promise<{ rows: StockRow[]
         productName: products.name,
         productStatus: products.status,
         productSide: products.side,
+        hiddenWith,
         sizeSystem: products.sizeSystem,
         colourName: productColours.name,
         colourHex: productColours.hex,
@@ -137,7 +142,7 @@ export async function listStock(filter: StockFilter): Promise<{ rows: StockRow[]
   return { rows, total: totals?.total ?? 0 }
 }
 
-/** How many sizes are low, sold out, and waited for, among products in the shop: for the filter's labels. */
+/** How many sizes are low, sold out, and waited for, among products on sale: for the filter's labels. */
 export async function stockCounts(): Promise<Record<StockState, number>> {
   const [row] = await db
     .select({
@@ -147,7 +152,7 @@ export async function stockCounts(): Promise<Record<StockState, number>> {
     })
     .from(variants)
     .innerJoin(products, eq(products.id, variants.productId))
-    .where(eq(products.status, 'active'))
+    .where(and(eq(products.status, 'active'), categoryShown))
   return { low: row?.low ?? 0, sold_out: row?.soldOut ?? 0, waiting: row?.waiting ?? 0 }
 }
 
@@ -181,6 +186,7 @@ export async function getStockVariant(variantId: number): Promise<StockVariant |
       productName: products.name,
       productStatus: products.status,
       productSide: products.side,
+      hiddenWith,
       sizeSystem: products.sizeSystem,
       colourName: productColours.name,
       colourHex: productColours.hex,

@@ -1,10 +1,10 @@
 import 'server-only'
 
 import { and, desc, eq } from 'drizzle-orm'
-import { isSideOpen } from '@/lib/sides'
+import { isOnSale } from '@/lib/sides'
 import { sellableWhere } from './catalog'
 import { db } from './db/client'
-import { productColours, products, wishlistItems } from './db/schema'
+import { categories, productColours, products, wishlistItems } from './db/schema'
 import { getViewer, requireViewer, type Viewer } from './session'
 import { getShopScope } from './site/sides'
 
@@ -19,29 +19,31 @@ export interface WishlistEntry {
 }
 
 /**
- * Everything the viewer saved, most recent first, with whether its side is open (spec/SIDES.md
- * §2.4, §14): a piece of a side that is off is kept, apart, until the customer removes it. (An
- * archived piece is left out of the wishlist page as it always was.) Request-time.
+ * Everything the viewer saved, most recent first, with whether it is on sale (its side open,
+ * spec/SIDES.md §2.4, §14, and its category shown, STITCHFORD.md §4.6): a piece taken off the shop
+ * with either is kept, apart, until the customer removes it. (An archived piece is left out of the
+ * wishlist page as it always was.) Request-time.
  */
 export async function getWishlistEntries(): Promise<(WishlistEntry & { sellable: boolean })[]> {
   const viewer = await getViewer()
   if (!viewer) return []
   const [rows, scope] = await Promise.all([
     db
-      .select({ productId: wishlistItems.productId, colourId: wishlistItems.colourId, size: wishlistItems.size, side: products.side })
+      .select({ productId: wishlistItems.productId, colourId: wishlistItems.colourId, size: wishlistItems.size, side: products.side, categoryHidden: categories.hidden })
       .from(wishlistItems)
       .innerJoin(products, eq(products.id, wishlistItems.productId))
+      .innerJoin(categories, eq(categories.id, products.categoryId))
       .where(ownerFilter(viewer))
       .orderBy(desc(wishlistItems.createdAt)),
     getShopScope(),
   ])
-  return rows.map(({ side, ...entry }) => ({ ...entry, sellable: isSideOpen(side, scope) }))
+  return rows.map(({ side, categoryHidden, ...entry }) => ({ ...entry, sellable: isOnSale({ side, categoryHidden }, scope) }))
 }
 
 /**
- * The pieces saved of the sides open, most recent first: what the header counts ("Wishlist (2)")
- * and every heart shows. A piece of a side that is off stays saved (getWishlistEntries) and is
- * listed apart on the wishlist page. Request-time.
+ * The pieces saved that are on sale, most recent first: what the header counts ("Wishlist (2)")
+ * and every heart shows. A piece taken off the shop with its side or its category stays saved
+ * (getWishlistEntries) and is listed apart on the wishlist page. Request-time.
  */
 export async function getWishlist(): Promise<WishlistEntry[]> {
   return (await getWishlistEntries()).filter((entry) => entry.sellable).map(({ productId, colourId, size }) => ({ productId, colourId, size }))
@@ -54,7 +56,7 @@ export async function getWishlistProductIds(): Promise<number[]> {
 /**
  * Saves a product (with the colour, if it is one of the product's, and size). False when there is
  * no such product or it is not on sale (`sellableWhere`: a draft or archived piece, or one whose
- * side is off, SIDES.md §2.4), so a saved heart never confirms that an unreleased piece exists.
+ * side is off or category hidden), so a saved heart never confirms that an unreleased piece exists.
  */
 export async function addToWishlist(productId: number, options: { colourId?: number | null; size?: string | null } = {}): Promise<boolean> {
   const scope = await getShopScope()
@@ -92,9 +94,9 @@ export async function toggleWishlist(productId: number): Promise<boolean> {
 }
 
 /**
- * `toggleWishlist`, saying also whether anything changed: a piece that cannot be saved (its side is
- * off, on a page drawn before the change; SIDES.md §18.4) changes nothing, so the page that asked is
- * left as it is, with its refusal, instead of being drawn again.
+ * `toggleWishlist`, saying also whether anything changed: a piece that cannot be saved (taken off the
+ * shop since the page was drawn; SIDES.md §18.4) changes nothing, so the page that asked is left as
+ * it is, with its refusal, instead of being drawn again.
  */
 export async function toggleWishlistChange(productId: number): Promise<{ saved: boolean; changed: boolean }> {
   // Read without starting a session: a browser with none has saved nothing, and a refused save
