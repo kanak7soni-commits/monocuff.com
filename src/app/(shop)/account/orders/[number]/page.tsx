@@ -12,6 +12,7 @@ import { isOrderNumber } from '@/lib/ids'
 import { listAccountReturns } from '@/server/account'
 import { formatMobile } from '@/server/auth'
 import { getOrderForViewer } from '@/server/orders'
+import { reviewableLines, type ReviewableLine } from '@/server/reviews'
 import { shopRules } from '@/lib/shop-rules'
 import { derivedSettings } from '@/lib/site/settings'
 import { getSettings } from '@/server/site'
@@ -23,6 +24,7 @@ import { Price } from '@/ui/Price'
 import { Selvedge } from '@/ui/Selvedge'
 import { Skeleton } from '@/ui/Skeleton'
 import { TrackingTimeline } from '@/ui/TrackingTimeline'
+import { Typeset } from '@/ui/Typeset'
 import { AccountFrame } from '../../AccountFrame'
 import { accountOrder, isActiveReturn, type AccountOrder } from '../../orders-data'
 import { ReturnProgress } from '../../ReturnProgress'
@@ -98,7 +100,7 @@ async function OrderContent({ params }: { params: Params }) {
   const order = await loadOrder(params)
   await connection()
   const now = new Date()
-  const [returns, settings] = await Promise.all([listAccountReturns(), getSettings()])
+  const [returns, settings, reviewable] = await Promise.all([listAccountReturns(), getSettings(), order.status === 'delivered' && order.userId ? reviewableLines(order.userId, order.number) : []])
   const view = await accountOrder(order, returns, now)
   const cs = settings.contact.clientServices
   const { phoneHref, whatsappHref } = derivedSettings(settings)
@@ -144,6 +146,8 @@ async function OrderContent({ params }: { params: Params }) {
           </ul>
         ) : null}
       </section>
+
+      {reviewable.length ? <ReviewsBlock orderNumber={order.number} lines={reviewable} /> : null}
 
       <div className={styles.split}>
         <OrderSummary
@@ -261,6 +265,34 @@ async function OrderContent({ params }: { params: Params }) {
     </div>
   )
 }
+
+/** What the customer may say of each item delivered (STITCHFORD.md §7), and what became of what they wrote. */
+function ReviewsBlock({ orderNumber, lines }: { orderNumber: string; lines: ReviewableLine[] }) {
+  return (
+    <section aria-labelledby="h-reviews" className={styles.section}>
+      <h2 id="h-reviews" className={shared.h2}>
+        Reviews
+      </h2>
+      <p className={shared.muted}>Tell other customers about the fabric, the fit and the finish.</p>
+      <ul className={styles.reviews}>
+        {lines.map(({ orderLineId, name, review }) => (
+          <li key={orderLineId} className={styles.review}>
+            <span>
+              <Typeset text={name} />
+              {review ? <span className={styles.factNote}>{REVIEW_STATES[review.status]}</span> : null}
+            </span>
+            <Link href={`/account/orders/${orderNumber}/review/${orderLineId}`} className={shared.textLink}>
+              {review ? 'Edit your review' : 'Write a review'}
+              <span className="visually-hidden"> of {name.replace(/^The /, 'the ')}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+const REVIEW_STATES = { pending: 'Your review is being checked.', published: 'Your review is published.', rejected: 'Your review was not published.' } as const
 
 /** Where the order is: the delivery headline, carrier and AWB, the delivery code, and the tracking steps. */
 async function StatusPanel({ view, mobile }: { view: AccountOrder; mobile: string }) {

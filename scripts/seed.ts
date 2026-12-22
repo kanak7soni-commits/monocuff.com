@@ -18,6 +18,7 @@ import { sellerSnapshot } from '../src/lib/invoice'
 import { orderNumberFor, returnNumberFor } from '../src/lib/ids'
 import { hashPassword } from '../src/lib/password'
 import { priceLine, totals } from '../src/lib/pricing'
+import { averageTenths, reviewerName } from '../src/lib/reviews'
 import { STARTING_RULES } from '../src/lib/shop-rules'
 import { startingSettings } from '../src/lib/site/starting-settings'
 import { rupees } from '../src/lib/money'
@@ -60,7 +61,7 @@ async function reset() {
   const tables = [
     'staff_actions', 'staff_sessions', 'stock_movements', 'order_notes', 'refunds', 'staff',
     'return_lines', 'returns', 'shipments', 'payments', 'order_lines', 'orders', 'discounts', 'outbox', 'newsletter_subscribers',
-    'notify_requests', 'wishlist_items', 'cart_lines', 'carts', 'addresses', 'otp_challenges', 'rate_limit_hits', 'sessions', 'users',
+    'reviews', 'notify_requests', 'wishlist_items', 'cart_lines', 'carts', 'addresses', 'otp_challenges', 'rate_limit_hits', 'sessions', 'users',
     'variants', 'product_images', 'product_colours', 'product_prices', 'products', 'fabrics', 'categories',
   ]
   await db.execute(sql.raw(`TRUNCATE ${tables.map((t) => `"${t}"`).join(', ')} RESTART IDENTITY CASCADE`))
@@ -378,7 +379,7 @@ async function seedCustomers(variantIndex: Map<string, { id: number; productId: 
     return { order: o, lines: lineRows, payment: payment! }
   }
 
-  await order({
+  const sf0287 = await order({
     number: orderNumberFor(287),
     placed: '2026-06-03T11:20:00',
     status: 'delivered',
@@ -386,7 +387,7 @@ async function seedCustomers(variantIndex: Map<string, { id: number; productId: 
     lines: [lineFromCatalogue('the-cuban-collar-shirt', 'Ecru', 'L')],
     estimated: '2026-06-06',
   })
-  await order({
+  const sf0322 = await order({
     number: orderNumberFor(322),
     placed: '2026-08-14T16:05:00',
     status: 'delivered',
@@ -494,6 +495,68 @@ async function seedCustomers(variantIndex: Map<string, { id: number; productId: 
         createdAt: refundedAt,
       },
     ])
+  }
+
+  // Reviews of what the sample customer bought, for trying the shop and the office on a developer's
+  // computer: two published and one to check. Like the sample staff, who checked them, they are
+  // never loaded on a host: a review there may only come from a customer who bought the item
+  // (Consumer Protection (E-Commerce) Rules 2020; STITCHFORD.md §7).
+  if (refunder) {
+    const sample = [
+      {
+        line: sf0322.lines.find((l) => l.name === 'The Oxford Shirt')!,
+        written: '2026-08-30T10:15:00',
+        rating: 5,
+        title: 'Keeps its shape',
+        body: 'The fabric feels thick without being heavy, and the collar stays neat under a jacket. I have washed it several times and the colour and shape have not changed.',
+        fit: 'true',
+        published: true,
+      },
+      {
+        line: sf0322.lines.find((l) => l.name === 'The Poplin Shirt')!,
+        written: '2026-08-30T10:32:00',
+        rating: 4,
+        title: null,
+        body: 'Light and comfortable through a full day at the office. It creases a little by the evening, but it irons easily.',
+        fit: 'true',
+        published: true,
+      },
+      {
+        line: sf0287.lines[0]!,
+        written: '2026-10-25T21:05:00',
+        rating: 3,
+        title: 'Comfortable, but one button was loose',
+        body: 'Relaxed and cool in the heat. It is roomier than I expected, so consider a size down if you prefer a closer fit. One button was loose when it arrived, and I had to sew it on again.',
+        fit: 'large',
+        published: false,
+      },
+    ] as const
+    for (const { line, written, rating, title, body, fit, published } of sample) {
+      const checkedAt = new Date(ist(written).getTime() + 18 * 3_600_000)
+      const [review] = await db
+        .insert(s.reviews)
+        .values({
+          productId: line.productId!,
+          userId: ananya.id,
+          orderLineId: line.id,
+          rating,
+          title,
+          body,
+          fit,
+          name: reviewerName(ananya.name!),
+          city: ananyaAddress.city,
+          sizeLabel: line.sizeLabel,
+          colourName: line.colourName,
+          writtenAt: ist(written),
+          createdAt: ist(written),
+          ...(published ? { status: 'published' as const, decidedAt: checkedAt, decidedBy: refunder } : {}),
+        })
+        .returning()
+      if (!published) continue
+      // As recountReviews (src/server/reviews.ts) works it out: one review, so its rating is the average.
+      await db.update(s.products).set({ rating: averageTenths([rating]), reviewCount: 1 }).where(sql`${s.products.id} = ${line.productId}`)
+      await db.insert(s.staffActions).values({ staffId: refunder, action: 'review.published', entity: 'review', entityId: String(review!.id), detail: { name: line.name, rating }, createdAt: checkedAt })
+    }
   }
 }
 

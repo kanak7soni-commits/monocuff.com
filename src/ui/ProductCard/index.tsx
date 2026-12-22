@@ -2,8 +2,10 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { coverSizes } from '@/lib/images'
 import { cardImageSizes, cardLabel, colourSummary } from '@/lib/product-display'
+import { ratingSentence, ratingText } from '@/lib/reviews'
 import type { ProductCardData } from '@/server/catalog'
 import { Price } from '@/ui/Price'
+import { Star } from '@/ui/Stars'
 import { Typeset } from '@/ui/Typeset'
 import { WishlistButton } from '@/ui/WishlistButton'
 import { WovenLabel } from '@/ui/WovenLabel'
@@ -128,6 +130,18 @@ export function ProductCard({
             </span>
           ) : null}
         </span>
+        {product.rating !== null && product.reviewCount > 0 ? (
+          <span className={styles.rating}>
+            <Star filled={1} size={13} />
+            <span className="visually-hidden">{ratingSentence(product.rating, product.reviewCount)}</span>
+            <span aria-hidden="true">
+              <span className="num">{ratingText(product.rating)}</span>{' '}
+              <span className={styles.reviewCount}>
+                (<span className="num">{product.reviewCount.toLocaleString('en-IN')}</span>)
+              </span>
+            </span>
+          </span>
+        ) : null}
         {stockLine ? <span className={styles.stock}>{stockLine}</span> : null}
       </Link>
       <WishlistButton

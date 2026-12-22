@@ -134,6 +134,8 @@ export const OVERVIEW_LINKS = {
   lowStock: '/admin/stock?state=low&sort=stock&dir=asc',
   /** Sizes with Notify me requests waiting, most requests first. */
   waiting: '/admin/stock?state=waiting&sort=waiting&dir=desc',
+  /** Reviews waiting to be checked, oldest first. */
+  reviews: '/admin/reviews?status=pending&sort=written&dir=asc',
 } as const
 
 /** The Orders screen for orders placed between two IST days (inclusive): "/admin/orders?from=2026-10-24&to=2026-10-30". */

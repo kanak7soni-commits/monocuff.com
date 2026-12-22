@@ -143,7 +143,7 @@ export function DiscountEditor({ id, value: stored, version, options, readOnly }
             <fieldset className={own.choices} aria-describedby={errors.categoryIds ? `${formId}-categories-error` : undefined}>
               <legend>Categories</legend>
               <Radio name="everyCategory" value="every" checked={value.everyCategory} onChange={() => set('everyCategory', true)} label="All categories" hint="Including any you add later." />
-              <Radio name="everyCategory" value="chosen" checked={!value.everyCategory} onChange={() => set('everyCategory', false)} label="Selected categories" />
+              <Radio name="everyCategory" value="chosen" checked={!value.everyCategory} onChange={() => set('everyCategory', false)} label="Specific categories" />
               {value.everyCategory ? null : (
                 <div className={own.categories}>
                   {options.categories.map((category) => (

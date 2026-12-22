@@ -28,6 +28,7 @@ import { getAllProductSlugs, getProduct, getStock, type ProductCardData, type Pr
 import { getOfferLines } from '@/server/discounts'
 import { getCardStock } from '@/server/editorial'
 import { getCompleteTheLook, getImageColours, getYouMayAlsoLike } from '@/server/related'
+import { getProductReviews, type ReviewView } from '@/server/reviews'
 import { getSavedPin } from '@/server/shopper'
 import { getSettings, getSizeCharts } from '@/server/site'
 import { getShopScope } from '@/server/site/sides'
@@ -46,6 +47,7 @@ import { ProductGrid } from '@/ui/ProductGrid'
 import { Typeset } from '@/ui/Typeset'
 import { Measure } from '@/ui/Typeset/Measure'
 import { railParts, railSection } from '@/ui/RailForms'
+import { RatingLink, Reviews } from '@/ui/Reviews'
 import type { SizeHelp } from '@/ui/SizeGuideDrawer'
 import { Wordmark } from '@/ui/Wordmark'
 import { WovenLabel } from '@/ui/WovenLabel'
@@ -104,11 +106,13 @@ export default async function ProductPage({ params }: { params: Params }) {
   const help: SizeHelp = { whatsappHref, charts }
   const delivery = pinCheckDelivery(settings)
 
-  const [look, alsoLike, imageColours, offers] = await Promise.all([
+  const rated = product.rating !== null && product.reviewCount > 0
+  const [look, alsoLike, imageColours, offers, reviews] = await Promise.all([
     getCompleteTheLook(product.slug),
     getYouMayAlsoLike(product.slug),
     getImageColours(product.id),
     getOfferLines(product.id),
+    rated ? getProductReviews(product.id) : null,
   ])
   // The short-row rule (SIDES.md §7.1): a rail never leaves an empty column. Complete the look
   // follows it in every shop, both sides open or one (three pieces on a phone: the first across both
@@ -196,6 +200,7 @@ export default async function ProductPage({ params }: { params: Params }) {
                 <Price amount={product.price} was={product.priorPrice} size="lg" className={styles.price} />
                 <span className={styles.small}>Inclusive of all taxes</span>
               </p>
+              {rated ? <RatingLink rating={product.rating!} count={product.reviewCount} className={styles.rating} /> : null}
               {offers.length ? (
                 <div className={styles.offers}>
                   {offers.map((offer) => (
@@ -209,7 +214,7 @@ export default async function ProductPage({ params }: { params: Params }) {
             </div>
 
             <Suspense fallback={<BuyBox product={box} stock={null} help={help} />}>
-              <LiveBuyBox product={product} box={box} help={help} settings={settings} />
+              <LiveBuyBox product={product} box={box} help={help} settings={settings} reviews={reviews?.reviews ?? []} />
             </Suspense>
 
             <section aria-label="Delivery and returns" className={styles.service}>
@@ -236,6 +241,12 @@ export default async function ProductPage({ params }: { params: Params }) {
             <OpenOnDesktop ids={['fabric-care', 'size-fit']} />
           </div>
         </div>
+
+        {rated && reviews ? (
+          <div className={styles.rail}>
+            <Reviews slug={product.slug} rating={product.rating!} count={product.reviewCount} reviews={reviews} />
+          </div>
+        ) : null}
 
         {look.length ? (
           <section
@@ -323,7 +334,7 @@ function RailCard({ card, stock, sizes }: { card: ProductCardData; stock: Awaite
  * cannot be read (the database out of reach for a moment), the buy box stays as it was drawn
  * before them: every size offered, with the bag checking stock when something is added.
  */
-async function LiveBuyBox({ product, box, help, settings }: { product: ProductData; box: BuyBoxProduct; help: SizeHelp; settings: SiteSettings }) {
+async function LiveBuyBox({ product, box, help, settings, reviews }: { product: ProductData; box: BuyBoxProduct; help: SizeHelp; settings: SiteSettings; reviews: ReviewView[] }) {
   const live = await Promise.all([getStock(product.id), getWishlistProductIds()]).catch((error: unknown) => {
     unstable_rethrow(error)
     console.error('[product] could not read live stock', error)
@@ -333,8 +344,7 @@ async function LiveBuyBox({ product, box, help, settings }: { product: ProductDa
   const [stock, saved] = live
   return (
     <>
-      {/* No reviews are published on the page, so no rating is claimed for it either. */}
-      <JsonLd data={productJsonLd({ ...product, rating: null, reviewCount: 0 }, settings, { stock })} />
+      <JsonLd data={productJsonLd(product, settings, { stock, reviews })} />
       <BuyBox product={box} stock={stock} inWishlist={saved.includes(product.id)} help={help} />
     </>
   )

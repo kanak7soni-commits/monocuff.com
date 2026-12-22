@@ -25,6 +25,7 @@ import {
 import type { DiscountRule } from '@/lib/discounts'
 import type { GstRule } from '@/lib/gst'
 import type { PaymentMethod } from '@/lib/order-summary'
+import type { Fit, RejectionReason } from '@/lib/reviews'
 import type { SizeSystem } from '@/lib/sizes'
 
 const tsvector = customType<{ data: string }>({ dataType: () => 'tsvector' })
@@ -746,6 +747,63 @@ export const returnLines = pgTable(
   (t) => [index('return_lines_return_idx').on(t.returnId)],
 )
 
+/* ───────────────────────── Reviews ───────────────────────── */
+
+export const reviewStatusEnum = pgEnum('review_status', ['pending', 'published', 'rejected'])
+
+/**
+ * A customer's review of a product they bought (STITCHFORD.md §7): one for each product and
+ * customer, waiting for staff (`pending`) until it is published or not. A change by the customer
+ * goes back to `pending`. Staff never change a customer's words. `products.rating_tenths` and
+ * `review_count` follow the published ones (src/server/reviews.ts `recountReviews`).
+ */
+export const reviews = pgTable(
+  'reviews',
+  {
+    id: serial('id').primaryKey(),
+    productId: integer('product_id')
+      .notNull()
+      .references(() => products.id, { onDelete: 'cascade' }),
+    /** Removed with the account: the words are the customer's personal data. */
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    /** The delivered line that makes it a verified purchase. */
+    orderLineId: integer('order_line_id')
+      .notNull()
+      .references(() => orderLines.id, { onDelete: 'cascade' }),
+    rating: integer('rating').notNull(),
+    title: text('title'),
+    body: text('body').notNull(),
+    fit: text('fit').$type<Fit>(),
+    /** As it is signed: "Meera I.", "Bengaluru", and what was bought, as on the order. */
+    name: text('name').notNull(),
+    city: text('city').notNull(),
+    sizeLabel: text('size_label').notNull(),
+    colourName: text('colour_name').notNull(),
+    status: reviewStatusEnum('status').notNull().default('pending'),
+    /** Why it was not published (src/lib/reviews.ts REJECTION_REASONS). */
+    rejection: text('rejection').$type<RejectionReason>(),
+    /** When the customer last wrote it: the date shown with it. */
+    writtenAt: timestamp('written_at', { withTimezone: true }).notNull().defaultNow(),
+    decidedAt: timestamp('decided_at', { withTimezone: true }),
+    decidedBy: uuid('decided_by').references(() => staff.id),
+    /** Moves with every change, so staff never publish words they have not read. */
+    version: integer('version').notNull().default(1),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex('reviews_product_user_idx').on(t.productId, t.userId),
+    // The product page's newest first, and the office's queue.
+    index('reviews_product_idx').on(t.productId, t.status, t.writtenAt),
+    index('reviews_status_idx').on(t.status, t.writtenAt),
+    index('reviews_order_line_idx').on(t.orderLineId),
+    check('reviews_rating', sql`${t.rating} between 1 and 5`),
+    check('reviews_fit', sql`${t.fit} in ('small', 'true', 'large')`),
+    check('reviews_rejected_with_reason', sql`(${t.status} = 'rejected') = (${t.rejection} is not null)`),
+  ],
+)
+
 /* ───────────────────────── Messages and newsletter ───────────────────────── */
 
 export const messageChannelEnum = pgEnum('message_channel', ['sms', 'whatsapp', 'email'])
@@ -849,7 +907,7 @@ export const staffSessions = pgTable(
  * What an audit entry is about. `document`, `page`, `story` and `media` are the site's words and
  * photographs (src/server/admin/site); `category`, `fabric` and `subscriber` are for the catalogue
  * lists and the newsletter (their entity ids: the category's id, the fabric's slug, the subscriber's id);
- * `discount` for codes and offers (the discount's id).
+ * `discount` for codes and offers (the discount's id); `review` for customers' reviews (the review's id).
  */
 export type AuditEntity =
   | 'order'
@@ -865,6 +923,7 @@ export type AuditEntity =
   | 'category'
   | 'fabric'
   | 'discount'
+  | 'review'
   | 'subscriber'
   /** The shop as a whole: which sides are open (entity id `settings.sides`, spec/SIDES.md §20.6). */
   | 'site'

@@ -24,7 +24,7 @@ import { store } from '@/theme/store'
 import { telHref } from './facts'
 import type { ContentPage, IsoDate } from './types'
 
-/** When the pages last changed: on the 22nd every one took the shop's new name and addresses and its professional wording (design/brand/voice.md), and the terms the words on sale prices. */
+/** When the pages last changed: on the 22nd every one took the shop's new name and addresses and its professional wording (design/brand/voice.md), and the terms the words on sale prices, discounts and customer reviews. */
 const UPDATED: IsoDate = '2026-12-22'
 
 /** The legal pages, with each fact's value from `f` (src/lib/site/facts.ts). */
@@ -66,6 +66,16 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
       {
         type: 'p',
         text: 'If we have shown an incorrect price, we will notify you before your order is dispatched, and you may confirm the order at the correct price or cancel it for a full refund.',
+      },
+
+      { type: 'h2', text: 'Discount codes and offers', id: 'offers' },
+      {
+        type: 'p',
+        text: 'Some discounts apply automatically in your bag, and others require a code, which you can enter in your bag or at checkout. One discount applies to an order: the one that saves you more. Unless we state otherwise, discounts do not apply to sale items, delivery charges or the cash on delivery fee, and cannot be exchanged for cash. Any conditions, such as a minimum order value, an end date or one use per customer, are shown with the discount or when you enter the code.',
+      },
+      {
+        type: 'p',
+        text: 'If you return an item bought with a discount, we refund the amount you paid for it after the discount.',
       },
 
       { type: 'h2', text: 'GST invoices', id: 'invoices' },
@@ -188,6 +198,20 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
         text: 'The text, images and designs on this website are owned by us or by our licensors, and may not be copied for commercial use without permission. Photographs and typefaces are credited on our [Credits](/credits) page.',
       },
 
+      { type: 'h2', text: 'Customer reviews', id: 'reviews' },
+      {
+        type: 'p',
+        text: 'Only customers who have bought an item from us and received it can review it. We check each review before publishing it, and we publish every review that follows these guidelines, whatever its rating.',
+      },
+      {
+        type: 'p',
+        text: 'A review should be about the item, in your own words and based on your own use of it. We do not publish reviews that contain personal information, offensive language, advertising or links, or that are not about the item. If we do not publish your review, we tell you why in your account, and you can change it and submit it again.',
+      },
+      {
+        type: 'p',
+        text: 'We do not edit reviews. You can change or remove your review at any time from your order. By submitting a review, you allow us to show it on this website with your first name, the initial of your surname and your city.',
+      },
+
       { type: 'h2', text: 'Governing law and disputes', id: 'law' },
       {
         type: 'p',
@@ -244,6 +268,7 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
           'Payment details: the payment method you used, the last four digits of your card or your UPI ID, and the transaction reference. Your full card number is handled by your bank and our payment partner, and we never see it.',
           'Refund details: for a cash on delivery refund, the UPI ID or bank account you give us to receive it.',
           'Messages: the messages you send us by phone, on WhatsApp or by email.',
+          'Reviews: the reviews you write of items you have bought.',
           'Bag and wishlist: the items you have added, and any request to be notified when a sold-out size is back in stock.',
           'Technical data: your IP address, browser and device type, and the times of your visits, which we use to keep the website and your account secure.',
         ],
@@ -266,6 +291,7 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
           ['Processing returns, exchanges and refunds', 'Order details, payment details and refund details', 'Provided by you for this purpose'],
           ['Notifying you when a sold-out size is back in stock', 'Email address or mobile number', 'Provided by you for this purpose'],
           ['Responding to your questions and complaints', 'Contact details and messages', 'Provided by you for this purpose'],
+          ['Publishing your reviews on the website', 'Reviews, your first name, the initial of your surname, your city, and the size and colour you bought', 'Provided by you for this purpose'],
           ['Sending our newsletter about new arrivals, collections and offers', 'Email address', 'Your consent'],
           ['Keeping tax and accounting records', 'Invoices and payment records', 'Required by law'],
         ],
@@ -314,6 +340,7 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
           ['Orders, invoices and payment records', '8 years from the end of the financial year, as required by company and tax law'],
           ['Returns and exchanges', '3 years after the return is completed'],
           ['Messages with customer care', '2 years'],
+          ['Reviews', 'Until you remove them or we close your account'],
           ['Marketing consent', 'Until you withdraw it. We then keep a record that you have opted out, so that we do not contact you again.'],
           ['Security and access logs', '1 year, as required by the rules made under the Act'],
         ],

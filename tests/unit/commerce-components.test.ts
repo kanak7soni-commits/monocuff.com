@@ -37,6 +37,8 @@ const inkCoat = {
     { name: 'Olive', hex: '#5B5E45' },
     { name: 'Tobacco', hex: '#9A7A55' },
   ],
+  rating: null,
+  reviewCount: 0,
 }
 
 const count = (html: string, pattern: RegExp) => (html.match(pattern) ?? []).length
@@ -68,6 +70,15 @@ describe('ProductCard', () => {
     expect(html).toContain('alt="The Pinstripe Shirt in navy, laid flat, seen from the front"')
     expect(html).toContain('alt=""')
     expect(html).toMatch(/sizes="\(min-width: 1440px\) 422px/)
+  })
+
+  it('shows its customers’ average once there are reviews, read as a sentence', () => {
+    expect(html).not.toContain('Rated')
+    const rated = renderToStaticMarkup(h(ProductCard, { product: { ...inkCoat, rating: 46, reviewCount: 1_204 }, stockLine: 'Only 2 left in M' }))
+    const link = rated.slice(rated.indexOf('<a '), rated.indexOf('</a>'))
+    expect(link.replace(/<[^>]+>/g, '')).toMatch(/3 colours\s*Rated 4\.6 out of 5 from 1,204 reviews\s*4\.6 \(1,204\)\s*Only 2 left in M$/)
+    // The figures beside the star are drawn for the eye: the sentence says them.
+    expect(link).toMatch(/<span aria-hidden="true"><span class="num">4\.6<\/span>/)
   })
 
   it('reads a sale as "Sale price ₹47,950, was ₹68,500"', () => {

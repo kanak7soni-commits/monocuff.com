@@ -29,7 +29,7 @@ export const metadata: Metadata = { title: 'Overview' }
  * /admin: the overview. Today and the last seven days (orders, sales including and excluding GST,
  * the average order value), from the orders' stored totals by the day in India, and what needs
  * attention: orders to pack, refunds due, returns to pick up and to receive, low stock and
- * out-of-stock sizes with Notify me requests, unpaid orders. Each list shows the first few and leads to its
+ * out-of-stock sizes with Notify me requests, unpaid orders, reviews to check. Each list shows the first few and leads to its
  * filtered list (OVERVIEW_LINKS).
  */
 export default function OverviewPage() {
@@ -426,6 +426,30 @@ function WorkLists({ work, now, closed }: { work: OverviewWork; now: Date; close
             />
           )
         })}
+      </WorkSection>
+
+      <WorkSection
+        title="Reviews to check"
+        total={work.reviews.total}
+        shown={work.reviews.rows.length}
+        description="Customer reviews waiting to be published, oldest first."
+        href={OVERVIEW_LINKS.reviews}
+        noun={['review to check', 'reviews to check']}
+        empty="No reviews to check."
+      >
+        {work.reviews.rows.map((r) => (
+          <WorkRow
+            key={r.id}
+            href={`/admin/reviews/${r.id}`}
+            title={r.productName}
+            meta={`${r.name}, ${r.city}. Written ${stamp(r.writtenAt)}.`}
+            end={
+              <>
+                <span className="num">{r.rating}</span> out of 5
+              </>
+            }
+          />
+        ))}
       </WorkSection>
     </div>
   )

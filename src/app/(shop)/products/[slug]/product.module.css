@@ -91,6 +91,10 @@
   color: var(--ink-muted);
 }
 
+.rating {
+  margin-top: 10px;
+}
+
 .priceBlock {
   display: flex;
   flex-direction: column;

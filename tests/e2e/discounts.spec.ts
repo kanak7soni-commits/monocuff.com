@@ -151,7 +151,8 @@ test.describe('on the shop', () => {
     await placeButton(page).click()
     await expect(main(page).getByRole('alert').filter({ hasText: 'This code is for a first order only.' })).toBeVisible()
     await expect(page).toHaveURL(/\/checkout/)
-    await expect(page.getByText('WELCOME10 applied')).toHaveCount(0)
+    // The bag's drawer stays in the page, closed, as it was; it reads the bag again when it opens.
+    await expect(page.getByText('WELCOME10 applied').filter({ visible: true })).toHaveCount(0)
     await check(page)
   })
 })

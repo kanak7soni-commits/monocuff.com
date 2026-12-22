@@ -79,13 +79,13 @@ test.describe('product page', () => {
     await expect(page.getByRole('list', { name: 'You may also like' }).getByRole('listitem')).toHaveCount(4)
     await expect(page.getByRole('link', { name: 'All Oxford shirts (16)', exact: true })).toHaveAttribute('href', '/men/oxford-shirts')
 
-    // Structured data: the product with live availability (no rating, as no reviews are shown) and the breadcrumb.
+    // Structured data: the product with live availability and the rating of its one sample review, and the breadcrumb.
     const ld = (await page.locator('script[type="application/ld+json"]').allTextContents()).map((text) => JSON.parse(text))
     const product = ld.find((d) => d['@type'] === 'Product')
     expect(product.name).toBe('The Oxford Shirt')
     expect(product.offers.price).toBe('999.00')
     expect(product.offers.availability).toBe('https://schema.org/InStock')
-    expect(product.aggregateRating).toBeUndefined()
+    expect(product.aggregateRating).toMatchObject({ ratingValue: '5.0', reviewCount: 1 })
     const crumbs = ld.find((d) => d['@type'] === 'BreadcrumbList')
     expect(crumbs.itemListElement.map((i: { name: string }) => i.name)).toEqual(['Home', 'Oxford shirts', 'The Oxford Shirt'])
     await expect(page.locator('meta[property="og:image"]')).toHaveAttribute('content', /white-front\.jpg$/)

@@ -93,6 +93,8 @@ needs content.view.
 | `newsletter.manage` | yes | yes | no | Newsletter subscribers (see, export, remove) |
 | `discounts.view` | yes | yes | yes | The Discounts section: codes, offers, their dates and the orders that used them |
 | `discounts.edit` | yes | yes | no | Add, change, pause, resume and remove discount codes and offers |
+| `reviews.view` | yes | yes | yes | The Reviews section: what customers wrote, and what became of it |
+| `reviews.moderate` | yes | yes | no | Publish a review, or say why it is not published |
 
 Hiding a button is a courtesy; the check is always on the server.
 
@@ -308,6 +310,23 @@ use a code is `src/server/discounts.ts`; the office only writes the terms.
 - `discountEffect` works one order out beside the form ("2 × The Linen Shirt: ₹1,799 instead of
   ₹2,398, a saving of ₹599"), with the same rules the bag uses.
 - A category a discount names cannot be removed (`discountsOfCategory`, src/server/admin/site/categories.ts).
+
+## Reviews (reviews.ts, src/lib/reviews.ts)
+
+Catalogue, Reviews (STITCHFORD.md §7): what customers wrote about items delivered to them, waiting to
+be read. Writing one, and what the shop shows, is `src/server/reviews.ts`.
+
+- `listReviews` (those to check first, then the newest; found by product, customer, order number or
+  words), `reviewsWaiting`, `getReviewDetail`.
+- `publishReview` and `rejectReview` decide on the **version that was read**: a review its customer
+  changed meanwhile is refused, never published unread. Each writes its audit entry
+  (`review.published`, `review.rejected`), works the product's average out again
+  (`recountReviews`, src/server/reviews.ts) and expires the `reviews` and `catalog` tags.
+- A review is not published only for one of `REJECTION_REASONS`, which its customer is told in
+  their account. A low rating or an unfavourable opinion is never one (Consumer Protection
+  (E-Commerce) Rules 2020; IS 19000:2022), and nobody in the office can change a customer's words.
+- Reviews go with the customer's account. Code that removes customers calls `recountReviews` for each
+  product they had a published review of.
 
 ## The site: settings, pages, journal, photographs (src/server/admin/site)
 

@@ -10,6 +10,7 @@ import { categoryShown } from '../off-shop'
 import { listOrders, type OrderListRow } from './orders'
 import { listRefundsOwed, type RefundOwed } from './refunds'
 import { listReturns, type ReturnListRow } from './returns'
+import { listReviews, type ReviewRow } from './reviews'
 import { LOW_STOCK } from './stock'
 
 /*
@@ -129,6 +130,8 @@ export interface OverviewWork {
   lowStock: WorkList<StockWorkRow>
   /** Sold-out sizes with Notify me requests waiting. */
   soldOutWaiting: WorkList<StockWorkRow>
+  /** Customers' reviews waiting to be checked and published. */
+  reviews: WorkList<ReviewRow>
 }
 
 const waitingCount = sql<number>`(select count(*) from ${notifyRequests} n where n.variant_id = ${variants.id} and n.notified_at is null)::int`
@@ -192,13 +195,13 @@ async function unpaidWork(limit: number): Promise<WorkList<UnpaidRow>> {
 /**
  * The lists of work waiting, the first `limit` of each (the one to do first at the top) and how
  * many there are: orders to pack (oldest first), unpaid checkouts, money owed back, returns to
- * pick up (earliest pickup first) and to receive, sizes running low, and sold-out sizes customers
- * are waiting for. Sizes count only for products on sale.
+ * pick up (earliest pickup first) and to receive, sizes running low, sold-out sizes customers are
+ * waiting for, and reviews to check (oldest first). Sizes count only for products on sale.
  */
 export async function overviewWork(limit = OVERVIEW_LIST_SIZE): Promise<OverviewWork> {
   const oldestFirst = { key: 'placed', dir: 'asc' } as const
   const byPickup = { key: 'pickup', dir: 'asc' } as const
-  const [toPack, [toShip], unpaid, owed, toPickUp, [requested], toReceive, lowStock, soldOutWaiting] = await Promise.all([
+  const [toPack, [toShip], unpaid, owed, toPickUp, [requested], toReceive, lowStock, soldOutWaiting, reviews] = await Promise.all([
     listOrders({ status: 'confirmed', sort: oldestFirst, pageSize: limit }),
     db.select({ n: count() }).from(orders).where(eq(orders.status, 'packed')),
     unpaidWork(limit),
@@ -208,6 +211,7 @@ export async function overviewWork(limit = OVERVIEW_LIST_SIZE): Promise<Overview
     listReturns({ status: 'picked_up', sort: byPickup, pageSize: limit }),
     stockWork(and(gt(variants.stock, 0), lte(variants.stock, LOW_STOCK)), [asc(variants.stock)], limit),
     stockWork(and(lte(variants.stock, 0), sql`${waitingCount} > 0`), [sql`${waitingCount} desc`], limit),
+    listReviews({ status: 'pending', sort: { key: 'written', dir: 'asc' }, pageSize: limit }),
   ])
   return {
     toPack: { total: toPack.total, rows: toPack.rows },
@@ -219,5 +223,6 @@ export async function overviewWork(limit = OVERVIEW_LIST_SIZE): Promise<Overview
     toReceive: { total: toReceive.total, rows: toReceive.rows },
     lowStock,
     soldOutWaiting,
+    reviews,
   }
 }

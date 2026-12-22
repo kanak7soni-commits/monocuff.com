@@ -170,6 +170,23 @@
   color: var(--thread-text);
 }
 
+/* Its customers' average, once a review is published: one star, "4.6" and "(12)". */
+.rating {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: var(--fs-small);
+  line-height: 1.4;
+}
+
+.rating > span:first-child {
+  color: var(--thread);
+}
+
+.reviewCount {
+  color: var(--ink-muted);
+}
+
 /*
  * Doubled, as SearchDialog's .cardHeart is: WishlistButton's own .icon sets `position: relative`
  * with the same weight, and which of the two stylesheets a build loads last is not fixed, so a

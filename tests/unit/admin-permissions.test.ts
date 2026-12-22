@@ -54,6 +54,9 @@ const EXPECTED: Record<Permission, StaffRole[]> = {
   'products.price': managers,
   'products.publish': managers,
   'products.create': managers,
+  // Customers' reviews (STITCHFORD.md §7): everyone reads them, managers and owners publish them
+  'reviews.view': everyone,
+  'reviews.moderate': managers,
   // Staff accounts
   'staff.manage': ['owner'],
   // The site (CONTENT.md, Permissions): every Site and Settings screen can be seen by everyone
@@ -134,7 +137,7 @@ describe('the navigation', () => {
     const shape = (role: StaffRole) => groupsFor(role).map((g) => `${g.label}: ${g.sections.map((s) => s.label).join(', ')}`)
     expect(shape('owner')).toEqual([
       'Shop: Overview, Orders, Returns, Customers, Discounts, Newsletter, Messages',
-      'Catalogue: Products, Stock, Categories, Fabrics, Size guide',
+      'Catalogue: Products, Stock, Reviews, Categories, Fabrics, Size guide',
       'Site: Home page, Collections, Pages, Journal, Menus and footer, Announcement, Photographs',
       'Settings: Store details, Contact and legal, Policies, Delivery, Appearance, Staff',
     ])

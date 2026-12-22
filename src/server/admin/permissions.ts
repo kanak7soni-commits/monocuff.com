@@ -31,6 +31,9 @@ const OWNERS: readonly StaffRole[] = ['owner']
  * - `discounts.view`: open Discounts and see each code and offer, its uses and its orders.
  * - `discounts.edit`: add, change, pause and remove discount codes and offers (owners and managers:
  *   they change what customers pay, as prices do).
+ * - `reviews.view`: open Reviews and read what customers wrote.
+ * - `reviews.moderate`: publish a review, or say why it is not published (owners and managers).
+ *   Nobody can change a customer's words.
  * - `products.edit`: a product's words, images, colours and sizes (not its price or status).
  *   Owners and managers: the product page is what customers buy from and carries legal details.
  * - `products.price`: price and sale price.
@@ -70,6 +73,8 @@ export const PERMISSIONS = {
   'products.price': MANAGERS,
   'products.publish': MANAGERS,
   'products.create': MANAGERS,
+  'reviews.view': EVERYONE,
+  'reviews.moderate': MANAGERS,
   'messages.view': EVERYONE,
   'staff.manage': OWNERS,
   'content.view': EVERYONE,
@@ -126,7 +131,7 @@ export const ROLE_LABELS: Record<StaffRole, string> = {
 /** What each role can do, in a sentence, for the staff screen's role choice. */
 export const ROLE_DESCRIPTIONS: Record<StaffRole, string> = {
   owner: 'Full access, including staff accounts and all settings.',
-  manager: 'Cancels orders, issues refunds, manages products, prices and discounts, and edits site content, policies and fees. Cannot manage staff accounts or change other settings.',
+  manager: 'Cancels orders, issues refunds, manages products, prices and discounts, publishes customer reviews, and edits site content, policies and fees. Cannot manage staff accounts or change other settings.',
   assistant: 'Packs and dispatches orders, processes returns and adjusts stock. Can view site content and settings but not change them. Cannot cancel orders, issue refunds, or change products, prices and discounts.',
 }
 
@@ -171,6 +176,7 @@ export const ADMIN_SECTIONS = [
   { key: 'messages', group: 'shop', label: 'Messages', href: '/admin/messages', permission: 'messages.view' },
   { key: 'products', group: 'catalogue', label: 'Products', href: '/admin/products', permission: 'products.view' },
   { key: 'stock', group: 'catalogue', label: 'Stock', href: '/admin/stock', permission: 'stock.view' },
+  { key: 'reviews', group: 'catalogue', label: 'Reviews', href: '/admin/reviews', permission: 'reviews.view', description: 'Reviews by customers who bought a product, published once they have been checked.' },
   { key: 'categories', group: 'catalogue', label: 'Categories', href: '/admin/categories', permission: 'content.view', description: 'Product categories: names, order and visibility.', shopHref: '/' },
   { key: 'fabrics', group: 'catalogue', label: 'Fabrics', href: '/admin/fabrics', permission: 'content.view', description: 'Fabric pages, and the fabrics in menus, search and Shop by fabric.', shopHref: '/fabrics' },
   { key: 'size-guide', group: 'catalogue', label: 'Size guide', href: '/admin/size-guide', permission: 'content.view', description: 'Size charts on the size guide page and product pages.', shopHref: '/help/size-guide' },

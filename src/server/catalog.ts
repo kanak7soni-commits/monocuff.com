@@ -78,6 +78,9 @@ export interface ProductCardData {
   image: ImageData
   hoverImage: ImageData | null
   colours: { name: string; hex: string }[]
+  /** The average of its published reviews, in tenths, and how many there are (src/server/reviews.ts); null and 0 without any. */
+  rating: number | null
+  reviewCount: number
 }
 
 export type SortKey = 'recommended' | 'new' | 'price-asc' | 'price-desc'
@@ -137,6 +140,8 @@ async function listProductsIn(filter: ListFilter, ...key: ScopeKey): Promise<Pro
       price: products.price,
       priorPrice: products.priorPrice,
       label: products.label,
+      rating: products.rating,
+      reviewCount: products.reviewCount,
     })
     .from(products)
     .innerJoin(categories, eq(categories.id, products.categoryId))
@@ -149,7 +154,7 @@ async function listProductsIn(filter: ListFilter, ...key: ScopeKey): Promise<Pro
 }
 
 async function withCardExtras(
-  rows: { id: number; slug: string; name: string; fabricLine: string; side: 'women' | 'men' | 'unisex'; price: number; priorPrice: number | null; label: string | null }[],
+  rows: { id: number; slug: string; name: string; fabricLine: string; side: 'women' | 'men' | 'unisex'; price: number; priorPrice: number | null; label: string | null; rating: number | null; reviewCount: number }[],
   keepOrderOf?: string[],
 ): Promise<ProductCardData[]> {
   if (!rows.length) return []
@@ -191,6 +196,8 @@ async function withCardExtras(
       image: toImage(main),
       hoverImage: alt ? toImage(alt) : null,
       colours: own.map((c) => ({ name: c.name, hex: c.hex })),
+      rating: r.rating,
+      reviewCount: r.reviewCount,
     }
   })
   if (keepOrderOf?.length) cards.sort((a, b) => keepOrderOf.indexOf(a.slug) - keepOrderOf.indexOf(b.slug))
@@ -489,6 +496,8 @@ async function searchProductsIn(query: string, limit: number, state: ShopState):
       price: products.price,
       priorPrice: products.priorPrice,
       label: products.label,
+      rating: products.rating,
+      reviewCount: products.reviewCount,
     })
     .from(products)
     .leftJoin(fabrics, eq(fabrics.id, products.fabricId))

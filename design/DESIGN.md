@@ -377,6 +377,7 @@ The Components board on the canvas is the reference; build from it.
   Both have:
   - A 4 : 5 image, with at most one neck (woven) label at the top left.
   - Price at the left and the colour count at the right.
+  - Once customers have reviewed it, one madras-green star, the average and the count: "4.6 (12)".
   - An optional stock line in words.
 - **Filters (collection):**
   - Toolbar: Size, Colour, Fabric, Price, Sale, Sort.
@@ -398,6 +399,11 @@ The Components board on the canvas is the reference; build from it.
   - Errors: bengal-red border, an icon and a specific sentence ("Enter a 6-digit PIN code, for example 400050").
   - Correct `autocomplete` and `inputmode` attributes.
 - **Accordions** (product details): vertical, never tabs. The first section is open.
+- **Reviews** (src/ui/Reviews, src/ui/Stars; Stitchford only, STITCHFORD.md §7): nothing at all until a review is published.
+  - Under the price: five stars in madras green, the average and the count, one link to the reviews.
+  - Below the product: "Customer reviews" with the average in large figures, what customers say of the fit once three have said, and a line on how reviews are published; beside it the newest five, ruled by hairlines, and "Show more reviews".
+  - Each review: its stars, "Meera I.", the city and "Verified buyer"; the title and the words as written; the date, the colour, the size and the fit. Never a photograph, a badge or a chart of the ratings.
+  - Stars are drawn for the eye; the rating is always in words too ("Rated 4.6 out of 5 from 12 reviews").
 - **Messages:** a madras-green success panel (`role=status`); a toast "Added to your bag". Empty states put the text on poplin, with marker paper only behind the drawing.
 - **Icons:** 1.3 px strokes on a 20 px grid, square ends, beside a word in the header. Set: search, account, wishlist (heart), bag, size guide, delivery, returns, secure, filter (the boards' alterations, repairs and fitting icons stay in the set as scissors, needle and calendar, but nothing in Stitchford offers those services).
 
@@ -425,7 +431,7 @@ The Components board on the canvas is the reference; build from it.
   - Sticky buy box:
     - name and fabric;
     - price and "Inclusive of all taxes" (the board adds "No-cost EMI from ₹11,417 a month"; Stitchford offers no EMI);
-    - rating;
+    - rating, once there are reviews;
     - named colours;
     - size buttons with the conversion line and the guide;
     - "Add to bag" and "Add to wishlist";
@@ -649,7 +655,7 @@ Example prices on the canvas, in rupees:
 - The size chart (STITCHFORD.md §4.4): the chest each size fits steps 5 cm, so a regular shirt gives 5 to 9 cm of room and a Cuban collar shirt 9 to 13 cm in every size, as the size guide, the fit guide and each product's size note say in plain words. The owner's pattern maker confirms the figures; a regraded chart needs those words changed with it.
 - The money rules of STITCHFORD.md §5 (free delivery threshold, delivery and cash-on-delivery fees and limits, the return window), the express price and cut-off times; all are editable in the office.
 - The Chambray Shirt's sale (₹899, was ₹1,049) and the record the seed writes for it: offered at ₹1,049 for eleven weeks and at ₹899 for the last two. A real shop's record starts with its first published shirt, so take the shirt off sale, or replace it, before launch: a "was" price must be a price the shop really offered.
-- The sample offer and code (STITCHFORD.md §6) and the sample reviews (§7), once built.
+- The sample offer and code (STITCHFORD.md §6): pause or change them in the office before launch. The sample reviews (§7) are loaded on a developer's computer only.
 
 **Company details:**
 - Seller name: Stitchford Clothing Private Limited.

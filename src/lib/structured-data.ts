@@ -242,6 +242,18 @@ export interface ProductLdOptions {
   stock?: number | Readonly<Record<number, number>>
   /** The product page's path; defaults to /products/<slug>. */
   path?: string
+  /** The published reviews the page shows; left out of the data while there are none. */
+  reviews?: readonly ReviewLdInput[]
+}
+
+/** The parts of a published review that structured data states, as the page shows them. */
+export interface ReviewLdInput {
+  rating: number
+  title: string | null
+  body: string
+  /** "Meera I." */
+  name: string
+  writtenAt: Date
 }
 
 const GENDER = { women: 'female', men: 'male', unisex: 'unisex' } as const
@@ -344,6 +356,17 @@ export function productJsonLd(product: ProductLdInput, settings: OfferSettings, 
           reviewCount: product.reviewCount,
         }
       : undefined,
+    review:
+      rated && options.reviews?.length
+        ? options.reviews.map((review) => ({
+            '@type': 'Review',
+            reviewRating: { '@type': 'Rating', ratingValue: String(review.rating), bestRating: '5', worstRating: '1' },
+            author: { '@type': 'Person', name: review.name },
+            datePublished: new Date(review.writtenAt).toISOString(),
+            name: review.title ?? undefined,
+            reviewBody: review.body,
+          }))
+        : undefined,
   }
 }
 

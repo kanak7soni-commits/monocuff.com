@@ -288,6 +288,10 @@ describe('the overview’s work waiting', () => {
     expect(work.soldOutWaiting.rows.find((s) => s.variantId === soldOut!.id)).toMatchObject({ stock: 0, waiting: 2 })
     expect(work.soldOutWaiting.rows.every((s) => s.stock <= 0 && s.waiting > 0)).toBe(true)
 
+    // The sample customer's review that is still to be checked.
+    expect(work.reviews.rows.map((r) => [r.productName, r.name, r.rating])).toEqual([['The Cuban Collar Shirt', 'Ananya R.', 3]])
+    expect(work.reviews.total).toBe(1)
+
     // The first few only, with the total.
     const few = await overviewWork(1)
     expect(few.toPack.rows).toHaveLength(1)

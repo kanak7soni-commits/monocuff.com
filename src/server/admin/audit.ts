@@ -121,6 +121,8 @@ const LABELS: Record<string, string> = {
   'discount.paused': 'Paused',
   'discount.resumed': 'Resumed',
   'discount.removed': 'Discount removed',
+  'review.published': 'Published',
+  'review.rejected': 'Not published',
   'subscriber.removed': 'Subscriber removed',
   'subscriber.exported': 'Subscribers exported',
   'media.changed': 'Photograph details changed',

@@ -239,6 +239,32 @@ describe('productJsonLd', () => {
     expect(get(productJsonLd({ ...oxfordShirt, rating: null, reviewCount: 0 }, S), 'aggregateRating')).toBeUndefined()
     expect(get(productJsonLd({ ...oxfordShirt, rating: 45, reviewCount: 0 }, S), 'aggregateRating')).toBeUndefined()
   })
+  it('lists the published reviews the page shows, signed as the page signs them', () => {
+    const reviews = [
+      { rating: 5, title: 'Keeps its shape', body: 'The collar stays neat after several washes.', name: 'Meera I.', writtenAt: new Date('2026-11-02T04:30:00Z') },
+      { rating: 3, title: null, body: 'Comfortable, but one button was loose.', name: 'Rohan D.', writtenAt: new Date('2026-10-02T04:30:00Z') },
+    ]
+    expect(get(productJsonLd(oxfordShirt, S, { reviews }), 'review')).toEqual([
+      {
+        '@type': 'Review',
+        reviewRating: { '@type': 'Rating', ratingValue: '5', bestRating: '5', worstRating: '1' },
+        author: { '@type': 'Person', name: 'Meera I.' },
+        datePublished: '2026-11-02T04:30:00.000Z',
+        name: 'Keeps its shape',
+        reviewBody: 'The collar stays neat after several washes.',
+      },
+      {
+        '@type': 'Review',
+        reviewRating: { '@type': 'Rating', ratingValue: '3', bestRating: '5', worstRating: '1' },
+        author: { '@type': 'Person', name: 'Rohan D.' },
+        datePublished: '2026-10-02T04:30:00.000Z',
+        reviewBody: 'Comfortable, but one button was loose.',
+      },
+    ])
+    expect(get(productJsonLd(oxfordShirt, S), 'review')).toBeUndefined()
+    // Without an average there is nothing to claim, whatever is passed.
+    expect(get(productJsonLd({ ...oxfordShirt, rating: null, reviewCount: 0 }, S, { reviews }), 'review')).toBeUndefined()
+  })
   it('follows live stock for availability', () => {
     expect(get(productJsonLd(oxfordShirt, S, { stock: { 1: 0, 2: 0 } }), 'offers', 'availability')).toBe('https://schema.org/OutOfStock')
     expect(get(productJsonLd(oxfordShirt, S, { stock: { 1: 2, 2: 0 } }), 'offers', 'availability')).toBe(
