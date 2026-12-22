@@ -65,13 +65,29 @@ describe('the wordmark', () => {
 })
 
 describe('the mark and the icons drawn from it', () => {
-  it('is a poplin button on madras green, the palette’s own colours', () => {
-    const mark = read('design', 'brand', 'logo-mark.svg').toString()
-    const named = (name: string) => new RegExp(`--c-${name}:\\s*(#[0-9a-f]{6});`).exec(tokens)![1]
-    expect(/<rect[^>]*fill="([^"]+)"/.exec(mark)![1]!.toLowerCase()).toBe(named('madras-green'))
-    expect(/<path fill="([^"]+)"/.exec(mark)![1]!.toLowerCase()).toBe(named('poplin'))
+  const named = (name: string) => new RegExp(`--c-${name}:\\s*(#[0-9a-f]{6});`).exec(tokens)![1]
+  const fills = (svg: string) => [...svg.matchAll(/fill="(#[0-9A-Fa-f]{6})"/g)].map((m) => m[1]!.toLowerCase())
+  const file = (name: string) => read('design', 'brand', name).toString()
+
+  it('is an S in sky crossing the edge between two greens, in the palette’s own colours', () => {
+    const mark = file('logo-mark.svg')
+    expect(fills(mark)).toEqual([named('madras-green-deep'), named('madras-green'), named('sky')])
+    // The edge lies halfway down, between two pixel rows of a 16 px icon.
+    expect(mark).toContain('<rect width="512" height="256"')
     // icon.svg is the mark itself.
     expect(read('src', 'app', 'icon.svg').toString()).toBe(mark)
+  })
+
+  it('adds a row of sprig stitches along the edge from 64 px, and keeps the S clear of a launcher’s crop', () => {
+    const letter = (svg: string) => /<path fill="#D9E5F0"[^>]* d="([^"]+)"/.exec(svg)![1]
+    const [small, large, maskable] = ['logo-mark.svg', 'logo-mark-large.svg', 'logo-mark-maskable.svg'].map(file) as [string, string, string]
+    // One S in all three.
+    expect(letter(large)).toBe(letter(small))
+    expect(letter(maskable)).toBe(letter(small))
+    expect(fills(small)).not.toContain(named('sprig'))
+    for (const svg of [large, maskable]) expect(fills(svg)).toEqual([named('madras-green-deep'), named('madras-green'), named('sprig'), named('sky')])
+    // The S is drawn in the middle 80 % of the maskable icon.
+    expect(maskable).toContain('scale(0.8)')
   })
 
   it('gives the favicon 16, 32 and 48 px images, the Apple icon 180 px and the manifest its sizes', () => {

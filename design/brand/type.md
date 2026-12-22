@@ -11,7 +11,7 @@ Both are SIL Open Font Licence. Albert Sans: "Copyright 2021 The Albert Sans Pro
 
 ## Why these two
 
-**Albert Sans for the house.** A geometric sans with a near-circular o and c, so the cuff button can stand in for an o in the wordmark without looking pasted in, and headings and logo come from the same hand. It is exact without being cold: open counters, plain terminals, nothing quirky, which suits shirts at ₹600 to ₹1,200 better than a luxury serif. It has a true italic, which keeps Selvedge's two-line product name working with no component change ("Oxford button-down" in roman, "in two-ply cotton Oxford" in italic beneath). It is not on the avoid list (Inter, Poppins, Montserrat, Space Grotesk and the serif defaults). SemiBold holds up at 34 px on a phone and at 60 to 80 px on a desktop hero.
+**Albert Sans for the house.** A geometric sans with level, square-cut crossbars and a near-circular o and c, so one thread can cross the wordmark from bar to bar in a straight line, and headings and logo come from the same hand. It is exact without being cold: open counters, plain terminals, nothing quirky, which suits shirts at ₹600 to ₹1,200 better than a luxury serif. It has a true italic, which keeps Selvedge's two-line product name working with no component change ("Oxford button-down" in roman, "in two-ply cotton Oxford" in italic beneath). It is not on the avoid list (Inter, Poppins, Montserrat, Space Grotesk and the serif defaults). SemiBold holds up at 34 px on a phone and at 60 to 80 px on a desktop hero.
 
 **Schibsted Grotesk stays for the shop.** DESIGN.md section 15 says the interface face stays, and it already carries every price in the build. It is a sturdy grotesque with tabular figures for sizes and order numbers. Against Albert Sans the pair contrasts round and open (house) with upright and compact (shop), so headings and the shop counter still read as two voices without a serif.
 
@@ -47,7 +47,7 @@ Albert Sans SemiBold sets wider and darker than Baskervville at the same size, s
 | editorial | 20 / 18 | 400 | 0 |
 | body, small, label | unchanged, Schibsted Grotesk | | |
 
-Sentence case everywhere. Capitals only on woven (neck) labels, set in Schibsted Grotesk 500 at 11 px with 0.09em tracking as now.
+Sentence case everywhere. Capitals only on neck labels, set in Schibsted Grotesk 500 at 11 px with 0.09em tracking as now. The name is "Stitchford" wherever it is typed; only the drawn wordmark is in lower case.
 
 ## Changes in the build
 

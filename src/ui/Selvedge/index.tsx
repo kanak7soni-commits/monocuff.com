@@ -7,10 +7,10 @@ export interface SelvedgeProps {
 }
 
 /**
- * The signature edge: a 5 px band of 1 px ink, 2 px poplin, 1 px thread and 1 px poplin. Selvedge
- * named it after a cloth's selvedge; Stitchford reads it as a cuff's folded edge and its one row of
- * edge-stitching in madras green (design/brand/motifs.md). Tops every page, drawer and menu, and
- * the footer. Never a section divider.
+ * The signature edge: a 5 px band, 1 px of ink with a row of stitches in madras green under it, as a
+ * garment's edge is finished with topstitching (design/brand/motifs.md). It is the wordmark's own
+ * thread (src/theme/logo.ts). Tops every page, drawer and menu, and the footer. Never a section
+ * divider. The component keeps the name the design system gave it.
  */
 export function Selvedge({ inverse = false, className }: SelvedgeProps) {
   const classes = [styles.selvedge, inverse ? styles.inverse : null, className].filter(Boolean).join(' ')

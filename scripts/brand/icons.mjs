@@ -1,23 +1,24 @@
 #!/usr/bin/env node
 /*
  * Stitchford's icons and share image, rendered from the brand's drawings in design/brand
- * (STITCHFORD.md §2.2). Run it after changing logo-mark.svg or share.svg:
+ * (STITCHFORD.md §2.2). Run it after changing a logo-mark file or share.svg:
  *
  *   node scripts/brand/icons.mjs
  *
  * It writes
- *   src/app/favicon.ico                       the mark at 16, 32 and 48 px, for /favicon.ico
- *   src/app/icon.svg                          the mark, for browsers that take an SVG icon
- *   src/app/apple-icon.png                    the mark at 180 px, for iPhone and iPad home screens
- *   public/images/brand/icon-192.png          the web app manifest's icons (src/app/manifest.ts)
+ *   src/app/favicon.ico                       logo-mark.svg at 16, 32 and 48 px, for /favicon.ico
+ *   src/app/icon.svg                          logo-mark.svg, for browsers that take an SVG icon
+ *   src/app/apple-icon.png                    logo-mark-large.svg at 180 px, for iPhone and iPad home screens
+ *   public/images/brand/icon-192.png          logo-mark-large.svg, the web app manifest's icons (src/app/manifest.ts)
  *   public/images/brand/icon-512.png
- *   public/images/brand/icon-maskable-512.png the button inside the safe zone, for launchers that crop
+ *   public/images/brand/icon-maskable-512.png logo-mark-maskable.svg, for launchers that crop
  *   public/images/brand/share.png             1200 x 630, the share image (src/lib/metadata.ts)
  * and records the share image's size in src/data/images.json (credit "Stitchford", so it is never
  * credited as a photograph).
  *
- * The mark is drawn on a 32-unit grid, so each size is rendered from the drawing at that size
- * rather than scaled down from a large picture: the holes and the rim stay on whole pixels.
+ * The small mark is drawn on a 32-unit grid, so each size is rendered from the drawing at that size
+ * rather than scaled down from a large picture: the edge and the S stay on whole pixels. From 64 px
+ * the mark carries the row of stitches, which would blur below it.
  */
 
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -32,6 +33,8 @@ const sharp = require('sharp')
 
 const at = (...parts) => path.join(ROOT, ...parts)
 const markSvg = readFileSync(at('design', 'brand', 'logo-mark.svg'), 'utf8')
+const largeSvg = readFileSync(at('design', 'brand', 'logo-mark-large.svg'), 'utf8')
+const maskableSvg = readFileSync(at('design', 'brand', 'logo-mark-maskable.svg'), 'utf8')
 const shareSvg = readFileSync(at('design', 'brand', 'share.svg'), 'utf8')
 
 /** The mark as drawn on its 512-unit square, at `size` px. */
@@ -40,17 +43,6 @@ async function markPng(svg, size) {
     .resize(size, size)
     .png({ compressionLevel: 9 })
     .toBuffer()
-}
-
-/**
- * The maskable icon: launchers crop it to a circle or a rounded square of their own, keeping only
- * the middle 80 %, so the button is drawn at three quarters of its size on the full green square.
- */
-function maskableSvg() {
-  const ground = /<rect[^>]*fill="([^"]+)"/.exec(markSvg)?.[1]
-  const button = /<path[^>]*\/>/.exec(markSvg)?.[0]
-  if (!ground || !button) throw new Error('logo-mark.svg should be a rect and one path')
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512"><rect width="512" height="512" fill="${ground}"/><g transform="translate(256 256) scale(0.75) translate(-256 -256)">${button}</g></svg>`
 }
 
 /** A Windows icon file holding PNG images, smallest first. */
@@ -82,10 +74,10 @@ mkdirSync(at('public', 'images', 'brand'), { recursive: true })
 const favicon = await Promise.all([16, 32, 48].map(async (size) => ({ size, png: await markPng(markSvg, size) })))
 writeFileSync(at('src', 'app', 'favicon.ico'), ico(favicon))
 writeFileSync(at('src', 'app', 'icon.svg'), markSvg)
-writeFileSync(at('src', 'app', 'apple-icon.png'), await markPng(markSvg, 180))
-writeFileSync(at('public', 'images', 'brand', 'icon-192.png'), await markPng(markSvg, 192))
-writeFileSync(at('public', 'images', 'brand', 'icon-512.png'), await markPng(markSvg, 512))
-writeFileSync(at('public', 'images', 'brand', 'icon-maskable-512.png'), await markPng(maskableSvg(), 512))
+writeFileSync(at('src', 'app', 'apple-icon.png'), await markPng(largeSvg, 180))
+writeFileSync(at('public', 'images', 'brand', 'icon-192.png'), await markPng(largeSvg, 192))
+writeFileSync(at('public', 'images', 'brand', 'icon-512.png'), await markPng(largeSvg, 512))
+writeFileSync(at('public', 'images', 'brand', 'icon-maskable-512.png'), await markPng(maskableSvg, 512))
 
 const share = await sharp(Buffer.from(shareSvg)).png({ compressionLevel: 9 }).toBuffer()
 const { width, height } = await sharp(share).metadata()

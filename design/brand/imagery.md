@@ -1,6 +1,8 @@
-# Stitchford imagery: stand-in illustrations and the home hero
+# Stitchford imagery: product images and the home page's photograph
 
-Until the shirts are photographed, every product and the home hero use generated illustrations made to one brief, so the shop looks like one shop and the photographs can replace them one for one. The mocks (`mock-desktop.png`, `mock-phone.png`) follow this brief.
+Until the clothes are photographed, every product image is a generated illustration made to one brief, so the
+shop looks like one shop and photographs can replace them one for one. The home page and the journal use
+free-licence photographs of people, shirts and fabric, credited under each picture.
 
 ## Principles
 
@@ -35,28 +37,36 @@ Until the shirts are photographed, every product and the home hero use generated
 
 ## Illustration style (until photographs)
 
-- Clean vector flat-lay with real fabric cues: one flat colour per colourway, one soft cylindrical shade (about +16% light on the left, -16% on the right), and a fine grain (8 to 12%) so the cloth is not plastic.
-- Visible construction: topstitching as fine dashes along the hem, placket, pocket and cuff; four-hole buttons drawn like the mark (holes on a square, offset a third of the radius); collar points, pocket and pleats where the shirt has them.
+- Clean vector flat-lay with real fabric cues: one flat colour per colourway, one soft cylindrical shade (about +16% light on the left, -16% on the right), and a fine grain (8 to 12%) so the fabric does not look like plastic.
+- Visible construction: topstitching as fine dashes along the hem, placket, pocket and cuff; four-hole buttons (holes on a square, offset a third of the radius); collar points, pocket and pleats where the shirt has them.
 - Patterns at true scale: a Bengal stripe is about 3 mm (1/8 in) per stripe; a madras check repeat is 3 to 6 cm. Draw them to scale against a 40 collar, not enlarged for effect.
-- Outline at 50 to 60% of a darker tone of the cloth, 1 px at 1600 px wide, so the shape reads on small cards.
+- Outline at 50 to 60% of a darker tone of the fabric, 1 px at 1600 px wide, so the shape reads on small cards.
 - No people, faces, hands or mannequins; no hangers; no logos, text or labels in the image; no extra pockets or buttons.
 
-## The home hero
+## The home page's photograph
 
-- **One detail, large: the cuff.** A sleeve enters from the top edge at about 9 degrees, closed with its single button; the sleeve placket and its small button above; two pleats where the sleeve meets the cuff. The cuff button is white, sewn on with the madras-green thread `#1A6047` in a cross through its four holes, the one place the brand colour touches the product.
-- Cloth: chambray or a sky Oxford, so the white button and green thread read. Same backdrop and light as the products.
-- Composition: the button on the lower-third line, left of centre; the upper right left calm. Desktop 4:5 beside the headline; phones crop to about 1.7:1 around the cuff, and the button must stay whole in both crops (the mock uses two crops of one drawing).
-- Text never sits on the image; the headline sits beside it (desktop) or below it (phone), with a caption under the image.
+- **One person, wearing the clothes well.** Waist up, relaxed, against a plain pale wall, in natural light. The
+  shirt is the largest area of colour in the frame, in a deep, quiet colour of the range (madras green, navy,
+  olive), so it is what a visitor sees first and it sits well with the palette.
+- **Format:** 4:5 beside the headline on wide screens; on phones a slightly wide frame (1 : 1.08), full width under the header.
+  Keep the head and the whole upper body inside both crops. The office sets the point of the photograph that
+  every crop keeps.
+- **No text on the photograph.** The headline sits beside it, or below it on phones, with a caption that says what
+  is shown and then the photographer.
+- **Honest.** Until the photograph shows a Stitchford garment, its caption describes the clothes in general words
+  and neither names a product nor links to one: goods must match how they are advertised (E-Commerce Rules 2020,
+  rule 7(3)). Once the shop has its own photographs, the caption names the product and links to it.
+- Not used: crowds, props with logos, city landmarks, hard flash, heavy colour effects.
 
 ## Prompt template for an image model
 
-> A [colour] [shirt type] in [cloth], laid flat and photographed from directly above, front view, collar buttoned, sleeves angled slightly outward, on seamless pale grey-green paper (#E1E5E2), soft window light from the upper left, soft contact shadow, true-to-life colour, sharp fabric texture, 4:5 portrait.
+> A [colour] [garment] in [fabric], laid flat and photographed from directly above, front view, collar buttoned, sleeves angled slightly outward, on seamless pale grey-green paper (#E1E5E2), soft window light from the upper left, soft contact shadow, true-to-life colour, sharp fabric texture, 4:5 portrait.
 >
 > Avoid: people, mannequin, hanger, props, text, logo, watermark, extra pockets or buttons, heavy wrinkles, vignette, warm colour cast, coloured background.
 
 ## Grade (to match the photographs later)
 
-Neutral white balance (no warm cast), desaturate about 5%, lift blacks to about 3%, gentle highlight roll-off, a fine luminance grain (sigma about 1%). Swatches are photographed from the real cloth at the same scale and light.
+Neutral white balance (no warm cast), desaturate about 5%, lift blacks to about 3%, gentle highlight roll-off, a fine luminance grain (sigma about 1%). Swatches are photographed from the real fabric at the same scale and light.
 
 ## Alt text and captions
 

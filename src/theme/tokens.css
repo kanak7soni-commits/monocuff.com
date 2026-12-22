@@ -65,7 +65,7 @@
   --ink-muted: var(--c-graphite);
   --line: var(--c-pencil);
   --hairline: var(--c-rule);
-  /* The cuff edge's thread (the band at the top of every page and drawer). */
+  /* The stitched edge's thread (the band at the top of every page and drawer). */
   --thread: var(--c-madras-green);
   /*
    * The thread's colour where it is text, an icon or a small mark (link and button hovers, "Only 2

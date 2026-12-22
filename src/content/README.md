@@ -70,7 +70,7 @@ Every page has `title` (the H1, and the document title before " | Stitchford"), 
 | `faq` | `Accordion`, all closed, plus FAQPage structured data built from `plainText()`. |
 | `image` | `<figure>` with `next/image` and `staticImage(src)` (a technical drawing, an SVG, is served as it is). `title` is italic, followed by `caption`, and a generated stand-in's caption ends "Image for illustration purposes only." (`figureCaption`). `layout`: `full` (page width), `wide` (text grid) or `aside` (right-hand column beside the following paragraphs; stacks on phones). |
 | `gallery` | Two figures side by side, each with its own caption; stacked on phones. |
-| `quote` | Pull quote with the running stitch down its side; `cite` below it. |
+| `quote` | Pull quote with a row of stitches down its side; `cite` below it. |
 | `product` | The product card for that catalogue slug, with "Shop the Oxford Shirt" (full-scope link). |
 | `sizeChart` | `{ chart: 'shirts'; unit?: 'cm' \| 'in' }`: the shirt chart as a table, drawn by `ContentPage` from the live size charts (Catalogue, Size guide; `getSizeCharts()`). |
 
@@ -119,10 +119,10 @@ These are standard terms written so that the site reads as finished. Each one is
 
 **House, home and journal**
 - About names no city of making, no workshop and no founders: none is known (DESIGN.md §16). It states the price range (₹699 to ₹1,199) as words, not a fact: change it with the range.
-- The making band's three facts are true of the whole starting catalogue (cotton and linen only, one size chart, made in India). The brand package's facts (two-ply yarn, single-needle side seams, the green-thread cuff button) wait for the owner (DESIGN.md §16, STITCHFORD.md §2.6).
+- The three facts under "Why choose Stitchford" are true of the whole starting catalogue (cotton and linen, one size chart, made in India). The green thread on the clothes is not mentioned until production does it (STITCHFORD.md §2.6).
 - The journal's fabric guide repeats the catalogue's weights (140, 110 and 150 g per square metre) and the blend of 55% linen and 45% cotton; change it with the catalogue.
 - Delivery times by zone come from `store.delivery.standardDays` (3, 3, 5 and 7 working days).
-- Pictures: About's "Our range" and each journal guide open with an editorial photograph of shirts or shirt fabric (`public/images/editorial`, graded by `scripts/images/grade.mjs`); /credits lists every photograph from `src/data/images.json` with its photographer, the page it came from and its licence, and each photograph's caption ends with its photographer's name. The home page's hero is the drawn cuff and the help page's How to measure the shirt with the tape across A, drawings in `src/lib/drawings` written to `public/images/drawings` by `scripts/drawings/write.ts`. tests/unit/starting-images.test.ts checks every picture the starting content shows.
+- Pictures: About's "Our range" and each journal guide open with an editorial photograph of shirts or shirt fabric (`public/images/editorial`, graded by `scripts/images/grade.mjs`); /credits lists every photograph from `src/data/images.json` with its photographer, the page it came from and its licence, and each photograph's caption ends with its photographer's name. The home page opens with a photograph of a person in a green shirt (Thirdman, Pexels), and the help page's How to measure shows the shirt with the tape across A, a drawing in `src/lib/drawings` written to `public/images/drawings` by `scripts/drawings/write.ts`. tests/unit/starting-images.test.ts checks every picture the starting content shows.
 
 ## Differences from the boards
 

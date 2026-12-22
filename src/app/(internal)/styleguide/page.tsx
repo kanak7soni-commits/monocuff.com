@@ -528,13 +528,13 @@ export default function StyleguidePage() {
         <div className={styles.split}>
           <Section
             id="chalk"
-            title="Running stitch"
-            lede="The one hand-made mark: a running stitch, madras green on light grounds and sprig on dark ones. One per screen at most, in editorial moments only; never on product, bag or checkout pages."
+            title="Underlined word"
+            lede="A row of stitches under one word of a headline, madras green on light grounds and sprig on dark ones. One per screen at most, in editorial moments only; never on product, bag or checkout pages."
             bare
           >
             <div className={styles.chalkRow}>
               <p className={styles.chalkLine}>
-                We <ChalkUnderline>only</ChalkUnderline> make shirts.
+                Shirts for <ChalkUnderline>every</ChalkUnderline> occasion
               </p>
               <div className={`${styles.chalkInverse} inverse`}>
                 <p className={styles.chalkLine}>

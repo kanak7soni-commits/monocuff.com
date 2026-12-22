@@ -1,11 +1,12 @@
 # Stitchford: the build spec
 
-Stitchford (stitchford.com) is an Indian online shop that sells **only men's shirts**: five shirt types
-to start, **₹699 to ₹1,199** a shirt, prices in ₹ including GST. It is built on the Tenter
-storefront (the Selvedge design system in `design/DESIGN.md`, the 29 boards in `design/boards/`),
-reskinned and reshaped for a direct-to-consumer shirt brand. The original Tenter repository is
-untouched. This file records every decision for that change. Where it and DESIGN.md disagree, this
-file wins for Stitchford, and DESIGN.md is updated to match.
+Stitchford (stitchford.com) is an Indian online shop for **men's clothing**: five types of shirt to
+start, **₹699 to ₹1,199** each, with T-shirts prepared as the next section (§4.6), prices in ₹
+including GST. It is built on the Tenter storefront (the Selvedge design system in
+`design/DESIGN.md`, the 29 boards in `design/boards/`), reskinned and reshaped for a
+direct-to-consumer clothing brand. The original Tenter repository is untouched. This file records
+every decision for that change. Where it and DESIGN.md disagree, this file wins for Stitchford, and
+DESIGN.md is updated to match.
 
 **The name.** The shop was built as monocuff and became Stitchford on 21 December 2026, when the
 owner bought stitchford.com. Everything a customer or a member of staff reads changed with it: the
@@ -40,47 +41,56 @@ are listed in DESIGN.md §16 and must be replaced before launch.
 
 ## 2. Brand
 
-Two designers proposed identities; design B ("modern") was chosen. Its package is in
-`design/brand/` (README there): the logo files, `palette.json`, `type.md`, `voice.md`,
-`motifs.md`, `imagery.md` and the mocks of the home page at 1440 and 390 px, which are the
-target look. DESIGN.md describes how the build uses it.
+The package is in `design/brand/` (README there): the logo files, `palette.json`, `type.md`,
+`voice.md`, `motifs.md`, `imagery.md` and the home page as built at 1440 and 390 px. DESIGN.md
+describes how the build uses it. The palette, the two typefaces and the page's layout are those of
+the design chosen for monocuff; the wordmark, the icon, the neck label and the voice were made new
+for the name Stitchford.
 
 - The store's name is written **Stitchford**, with a capital, in running text; `stitchford` only in
   addresses and technical names (stitchford.com, `stitchford_session`).
   The legal entity is a stand-in: Stitchford Clothing Private Limited.
 - The reskin follows DESIGN.md §15: named colours in `src/theme/tokens.css` feed the roles;
   components keep using role variables. DESIGN.md §3 ("What we avoid on purpose") still holds.
-- Where a sample in the package states a fact (Bengaluru, collar sizes 38 to 46, "any three for
-  ₹2,799", the 2 pm cut-off, 140 g per square metre), this file's facts win: sizes S to 3XL by
-  chest in inches (§4.4), "Any 2 shirts for ₹1,799" (§6), the money rules (§5).
 
 ### 2.1 Concept
 
-Stitchford only makes shirts, so the identity is cut from a shirt and nothing else: the cuff
-button, the edge-stitching of a cuff, the woven label inside the collar, the cutting-room marker,
-the shirting book. Modern and plain rather than heritage: a geometric sans for headings, a pale
-Oxford-grey ground that lets each shirt's colour read true, and one brand colour, **madras
-green**, used the way a thread is used (an edge, a stitch, a small mark), never as a fill behind
-a product. Red is kept for Sale and errors only, so the brand colour never reads as a discount.
+**The crossing.** A ford is a crossing, and a stitch crosses from one piece of fabric to the next
+and joins them. One thread crosses the whole name; in the icon an S crosses the edge between two
+fabrics; and a row of the same stitches finishes the top of every page, as topstitching finishes
+the edge of a garment. Nothing in it belongs to shirts alone, so it holds for T-shirts and whatever
+the shop sells next. The rest is modern and plain rather than heritage: a geometric sans for
+headings, a pale Oxford-grey ground that lets each colour read true, and one brand colour,
+**madras green**, used the way a thread is used (an edge, a stitch, a small mark), never as a fill
+behind a product. Red is kept for Sale and errors, so the brand colour never reads as a discount.
 
-### 2.2 Wordmark and mark
+### 2.2 Wordmark and icon
 
-- **Wordmark**: "Stitchford" in lower case, cut from Albert Sans SemiBold and re-spaced; the second
-  o is a four-hole cuff button (holes cut through), the ff crossbars joined. One colour
-  (`currentColor`): ink on light grounds, the inverse text colour on dark ones. At least 18 px
-  tall; clear space of one button's width on every side. In the header it is 27 px tall from
-  1080 px and 21 px below. The drawing is `src/theme/logo.ts` (per store, like the tokens) and
-  `src/ui/Wordmark` draws it inline: inside the link home the link carries the accessible name
-  "Stitchford, home"; elsewhere (footer, invoice) it is an image named "Stitchford". The drawing
-  spells the starting wordmark only: if staff change the wordmark in Settings, Store details,
-  their text is set in the house face instead. Emails keep the text.
-- **Mark**: the one cuff button, poplin with four holes cut through to a madras-green square,
-  drawn on a 32-unit grid so it stays sharp at 16 px. It is the favicon (`favicon.ico` at 16, 32
-  and 48 px, and `icon.svg`), the Apple touch icon (180 px), the manifest's icons (192 and
-  512 px, and a maskable 512 px with the button inside the safe zone) and the social avatar.
-  `scripts/brand/icons.mjs` renders them from `design/brand/logo-mark.svg`.
-- **Share image**: 1200 × 630, the wordmark over "We only make shirts." on the page ground; the
-  share image of every page without a photograph of its own (`src/lib/metadata.ts`).
+- **Wordmark**: "stitchford" in lower case, drawn on Albert Sans SemiBold. One thread crosses the
+  name at the height of the small letters: behind s, i, c, h, o and d, and in front as the crossbar
+  of t, t and f and the arm of r. One path in one colour (`currentColor`): ink on light grounds,
+  the inverse text colour on dark ones. At least 18 px tall; clear space of one x-height on every
+  side. In the header it is 27 px tall from 1080 px and 21 px below; one drawing serves every size.
+  The drawing is `src/theme/logo.ts` (per store, like the tokens) and `src/ui/Wordmark` draws it
+  inline: inside the link home the link carries the accessible name "Stitchford, home"; elsewhere
+  (footer, invoice) it is an image named "Stitchford". The drawing spells the starting wordmark
+  only ("stitchford", in Settings, Store details): if staff change it, their text is set in the
+  house face instead. In sentences, titles and emails the name is "Stitchford".
+- **Icon**: an S in sky crossing the edge between madras green and madras green deep. Up to 48 px
+  it is that alone (`logo-mark.svg`, on a 32-unit grid so the edge falls between two rows of pixels
+  at 16 px); from 64 px a row of sprig stitches runs along the edge and stops either side of the S
+  (`logo-mark-large.svg`); launchers that crop have their own file (`logo-mark-maskable.svg`). It is
+  the favicon (`favicon.ico` at 16, 32 and 48 px, and `icon.svg`), the Apple touch icon (180 px),
+  the manifest's icons (192 and 512 px, and a maskable 512 px) and the social profile picture.
+  `scripts/brand/icons.mjs` renders them. It never stands beside the wordmark in one row.
+- **Neck label** (`logo-label.svg`): the name in ink on sky, madras-green stitches running up to it
+  from both sides. For the label maker and for packaging.
+- **Share image**: 1200 × 630, the stitched edge, the wordmark and "Menswear, made in India" on the
+  page ground; the share image of every page without a photograph of its own (`src/lib/metadata.ts`).
+- **Why these.** Routes built on a button, a seam and a set of initials were drawn too, and judged at
+  the sizes customers meet them (a 27 px header, a 16 px tab, a round profile picture). A button says
+  shirts and nothing else, and a seam reads as a crack at small sizes. The crossing reads as the name
+  first, holds one drawing from 18 px to a shop sign, and gives the page its stitches.
 
 ### 2.3 Palette
 
@@ -92,18 +102,18 @@ truncated to two decimals; tests/unit/theme.test.ts and the office check the pai
 | Named colour | Hex | Roles | Contrast |
 |---|---|---|---|
 | oxford | #EEF0EE | `--ground` (the page; `store.themeColor`) | ink 15.69, graphite 7.16, madras green 6.52, bengal red 6.42, pencil 3.5 |
-| poplin | #FBFCFB | `--surface` (panels, drawers, fields; the mark's button) | ink 17.48, graphite 7.97, madras green 7.27, bengal red 7.15, pencil 3.9 |
+| poplin | #FBFCFB | `--surface` (panels, drawers, fields) | ink 17.48, graphite 7.97, madras green 7.27, bengal red 7.15, pencil 3.9 |
 | oxford deep | #E1E5E2 | `--surface-sunk` (behind images; the backdrop of product images) | ink 14.13, graphite 6.44 |
-| sky | #D9E5F0 | `--tag` (the neck label, the cuff ticket) | ink 14.05, graphite 6.41 |
+| sky | #D9E5F0 | `--tag` (the neck label, the price ticket); the S of the icon | ink 14.05, graphite 6.41 |
 | rule | #D0D6D2 | `--hairline` (decorative only) | 1.28 on oxford |
 | pencil | #78817C | `--line` (edges of fields, sizes and swatches) | 3.5 on oxford, 3.9 on poplin |
 | ink | #121816 | `--ink`, `--focus`; filled buttons; the scrim and shadows | poplin on ink 17.48 |
 | graphite | #48514D | `--ink-muted` | above |
-| madras green | #1A6047 | `--thread` (the cuff edge), `--thread-text`, `--positive`, `--chalk` (the running stitch); the mark's ground | 6.52 on oxford, 7.27 on poplin |
+| madras green | #1A6047 | `--thread` (the stitched edge), `--thread-text`, `--positive`, `--chalk` (the underlined word); the icon's upper half | 6.52 on oxford, 7.27 on poplin |
 | bengal red | #A3261F | `--sale`, `--negative` | 6.42 on oxford, 7.15 on poplin, 5.75 on sky |
 | marker paper | #F3F5F2 | `--pattern-paper` (illustrations only, never behind text) | 1.04 on oxford |
-| madras green deep | #0D3226 | `--inverse` (footer, dark bands; the primary button's hover) | poplin 13.6 |
-| sprig | #86C8A6 | `--inverse-thread`, `--focus-inverse`, `--chalk-inverse` | 7.21 on madras green deep |
+| madras green deep | #0D3226 | `--inverse` (footer, dark bands; the primary button's hover); the icon's lower half | poplin 13.6 |
+| sprig | #86C8A6 | `--inverse-thread`, `--focus-inverse`, `--chalk-inverse`; the large icon's stitches | 7.21 on madras green deep |
 | inv text, inv body, inv muted, inv small | #F6F8F6, #D5E2DA, #B4CBBF, #9DB7AA | text on the inverse ground | 13.1, 10.47, 8.14, 6.51 |
 | inv line, inv hairline | #6F9583, #2C5544 | edges and hairlines on the inverse ground | 4.19, 1.65 (decorative) |
 
@@ -145,22 +155,20 @@ found it unprofessional.
 
 ### 2.6 Motifs
 
-Each Selvedge motif keeps its component and its rules and is re-cut from shirt-making
-(`motifs.md`; DESIGN.md §7):
+Each detail of the design system keeps its component and its rules (`motifs.md`; DESIGN.md §7):
 
-| Slot | Stitchford |
+| Detail | Stitchford |
 |---|---|
-| Signature edge | **The cuff edge**: the same 5 px band, its thread madras green (sprig on dark grounds); the thread still runs along the bag drawer's edge when something is added |
-| Fact label | **The neck label**: sky twill, ink capitals (New in, Low stock, Sale, Made in India) |
-| Hand mark | **The running stitch**: 2 px madras-green dashes under one word of an editorial headline |
-| Working paper | **Marker paper**: a 1 cm dot grid on marker paper, for drawings and empty states, never behind text |
-| Measure | **The tape**, kept, in the chest measurements of the shirt chart |
-| Swing tag | **The cuff ticket**: sky, clipped corners, for Sale prices and price changes |
-| Inverse band | **The making band** on madras green deep (home and about) |
+| Signature edge | **The stitched edge**: a 5 px band, 1 px of ink over a row of madras-green stitches (12 px on, 6 px off; sprig on dark grounds); it is sewn along the bag drawer's edge from left to right when something is added |
+| Fact label | **The neck label**: sky twill, ink capitals (New season, Low stock, Sale, Made in India) |
+| Hand mark | **The underlined word**: a row of stitches under one word of an editorial headline, passing behind the tail of a letter that hangs below the line |
+| Working paper | **Marker paper**: a 1 cm dot grid, for drawings and empty states, never behind text |
+| Measure | **The tape**, in the size guide's chest measurements and a collection's progress |
+| Price ticket | Sky, clipped corners, for price changes in the bag |
+| Inverse band | Three facts on madras green deep (home and about) |
 
-The one green thread: the brand colour is meant to be sewn on the product too (the cuff button
-of every long-sleeve shirt, cross-stitched in madras green). Until the owner agrees and
-production does it, no customer copy mentions it.
+The green thread is meant to be on the clothes too: the neck label's stitches, one short row inside
+the hem and, on shirts, the cuff button. Until production does it, no customer copy mentions it.
 
 ### 2.7 Imagery
 
@@ -171,10 +179,10 @@ production does it, no customer copy mentions it.
 - Every shirt at one scale, collar top at about 10% of the frame and hem at about 90%. Colour
   accuracy over mood: each colourway matches its swatch.
 - Until photography: the generated flat-lays of §4.5; captions say a frame is an illustration.
-  The home hero, when drawn, is one detail large: the cuff, its white button sewn in madras green.
-  Until production sews that thread (§2.6), the drawing is the brand's and not a picture of a shirt
-  on sale: its caption ("A shirt cuff, closed with one button.") names no shirt and links to none,
-  as goods must match how they are advertised (E-Commerce Rules 2020, rule 7(3)).
+- **The home page's photograph** shows one person wearing the clothes well: waist up, relaxed, plain
+  pale wall, natural light, the shirt the largest area of colour in the frame. Until it shows a
+  Stitchford garment its caption names no product and links to none, as goods must match how they are
+  advertised (E-Commerce Rules 2020, rule 7(3)).
 - Alt text says what is in the frame ("The Oxford Shirt in sky, laid flat, seen from the front").
 
 ## 3. The shop: men only
@@ -299,11 +307,11 @@ care). Women's and luxury fabrics go.
   `editorial/shirting-button-and-buttonhole.jpg` (the fabric guide; Marek Ruczaj). Each carries its
   alt text, photographer, source page and licence; its caption ends "Photograph by …", and
   /credits lists them all.
-- Drawings (the store's own, never captioned as illustrations): the home hero's cuff
-  (`public/images/drawings/shirt-cuff.svg`), the shirt with the tape across A for the help page's
-  How to measure (`public/images/drawings/measuring-a-shirt.svg`), both drawn by `src/lib/drawings`
-  in tokens.css's colours and written by `scripts/drawings/write.ts`; the making band's lay plan
-  (`src/ui/LayPlan`) and the 404's collar pieces (`src/ui/NotFoundBody`) are drawn on the page.
+- Drawings (the store's own, never captioned as illustrations): the shirt with the tape across A for
+  the help page's How to measure (`public/images/drawings/measuring-a-shirt.svg`), drawn by
+  `src/lib/drawings` in tokens.css's colours and written by `scripts/drawings/write.ts`; the home
+  band's lay plan (`src/ui/LayPlan`) and the 404's collar pieces (`src/ui/NotFoundBody`) are drawn on
+  the page.
 
 ### 4.6 Sections shown or hidden, and T-shirts
 

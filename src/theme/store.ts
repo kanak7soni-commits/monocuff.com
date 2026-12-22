@@ -23,7 +23,7 @@ const PHONE = '+91 22 6900 0418'
 export const store = {
   name: NAME,
   /** The name as the header and footer write it; src/theme/logo.ts draws this word (src/ui/Wordmark). */
-  wordmark: 'Stitchford',
+  wordmark: 'stitchford',
   /** For search engines and link previews when a page has no description of its own (at most 160 characters). */
   description:
     'Shop men’s shirts in Oxford cotton, linen, poplin and denim. Free delivery on orders of ₹999 or more, free returns within 15 days and cash on delivery.',

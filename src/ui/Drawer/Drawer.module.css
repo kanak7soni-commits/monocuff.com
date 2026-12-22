@@ -55,10 +55,9 @@
   animation: slide-out var(--dur-quick) var(--ease) both;
 }
 
-/* The selvedge on the leading (top) edge. After the slide, the thread runs along it like a seam. */
+/* The stitched edge on the leading (top) edge. After the slide, it is sewn from left to right. */
 .edge {
   flex: none;
-  transform-origin: left center;
 }
 
 .dialog[data-state='open'] .edge {
@@ -257,9 +256,14 @@
   }
 }
 
+/* Uncovered rather than stretched, so the stitches keep their length. */
 @keyframes thread {
   from {
-    transform: scaleX(0);
+    clip-path: inset(0 100% 0 0);
+  }
+
+  to {
+    clip-path: inset(0);
   }
 }
 

@@ -1,6 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-labelledby="stitchford-mark-title">
   <title id="stitchford-mark-title">Stitchford</title>
-  <!-- The mark: a cuff button. Ground madras green #1A6047; button poplin #FBFCFB; the four holes are cut through to the ground. Drawn on a 32-unit grid (one pixel at 16 px): button radius 192, hole offset 64, hole radius 32. -->
-  <rect width="512" height="512" fill="#1A6047"/>
-  <path fill="#FBFCFB" fill-rule="evenodd" d="M64 256A192 192 0 1 1 448 256A192 192 0 1 1 64 256ZM160 192A32 32 0 1 0 224 192A32 32 0 1 0 160 192ZM288 192A32 32 0 1 0 352 192A32 32 0 1 0 288 192ZM288 320A32 32 0 1 0 352 320A32 32 0 1 0 288 320ZM160 320A32 32 0 1 0 224 320A32 32 0 1 0 160 320Z"/>
+  <!-- The mark for 16 to 48 px: an S crossing the edge between two fabrics, madras green above and madras green deep below, the S in sky. On a 32-unit grid (one pixel at 16 px), so the edge falls between two pixel rows. -->
+  <rect width="512" height="512" fill="#0D3226"/>
+  <rect width="512" height="256" fill="#1A6047"/>
+  <path fill="#D9E5F0" d="M332.3 163.3C325.5 143.5 293.2 131.9 255.2 131.9C216.1 131.9 175 144.2 175 165.9C175 218.6 416 207.3 416 343.3C416 427.9 322.9 448 251.9 448C195.6 448 118.1 435.3 96.5 372.4L171.3 346.8C178.4 367.8 212.4 380.1 252.4 380.1C293.6 380.1 337 366.9 337 343.3C337 287.5 96 301 96 166.2C96 83.7 186.4 64 255.8 64C310.7 64 385.9 76.3 407 137.7Z"/>
 </svg>

@@ -89,7 +89,7 @@ export async function NotFoundBody({ className, scope: given }: NotFoundBodyProp
  * A shirt's collar as it lies on the cutting table: the collar and its band, cut out, with their
  * dashed seam allowances, grain lines, notches at the centre back and the band's buttonhole and
  * button marks, and a loose four-hole button beside them, its thread still through it. Every line is
- * ink or pencil; the thread is the madras green the cuff button is sewn with (design/brand/motifs.md).
+ * ink or pencil; the thread is the brand's madras green (design/brand/motifs.md).
  */
 function CollarPieces() {
   return (

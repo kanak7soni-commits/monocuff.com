@@ -204,7 +204,7 @@ export async function renderView(scene, view, o) {
   const threadLin = o.stitchColour ? hexToLin(o.stitchColour) : defaultStitch(mainLin, st.fabric);
   const btnLin = o.buttonColour ? hexToLin(o.buttonColour) : defaultButton(mainLin, st.fabric);
   const btnThread = o.buttonThread ? hexToLin(o.buttonThread) : (st.fabric === 'denim' ? threadLin : threadLin.map((c, i) => c * 0.7 + btnLin[i] * 0.3));
-  // the one place the brand colour touches the product: the cuff button is sewn in madras green
+  // the brand's thread on the product: the cuff button is sewn in madras green (design/brand/motifs.md)
   const cuffThread = hexToLin(o.cuffThread || '#1A6047');
   const bgLin = hexToLin(o.background || '#E1E5E2');
   const shadowK = o.shadow ?? 1;

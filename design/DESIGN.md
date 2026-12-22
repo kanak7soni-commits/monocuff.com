@@ -3,7 +3,7 @@
 **Status:** design only, no build yet. The visual design lives on the canvas:
 https://claude.ai/artifact/LNoQvaKi2GaGtkRGj9id7L (29 boards across four pages: System, Desktop pages, Mobile, Other stores).
 
-**Brand:** *Stitchford*, an Indian shop that sells only men's shirts, in Indian rupees (design/STITCHFORD.md). The boards were drawn for *Tenter*, a stand-in luxury label; the build now wears Stitchford's brand (design B, `design/brand/`, STITCHFORD.md §2): its palette, Albert Sans as the house voice, the drawn wordmark and the button mark, and the motifs re-cut from shirt-making. Where this file and the boards differ on colour, type or motif, this file (and STITCHFORD.md) wins. Every name, price, policy, address and date is stand-in content to replace (see §16).
+**Brand:** *Stitchford*, an Indian shop for men's clothing, in Indian rupees (design/STITCHFORD.md). The boards were drawn for *Tenter*, a stand-in luxury label; the build wears Stitchford's brand (`design/brand/`, STITCHFORD.md §2): its palette, Albert Sans as the house voice, the drawn wordmark and icon, and its own details. Where this file and the boards differ on colour, type or motif, this file (and STITCHFORD.md) wins. Every name, price, policy, address and date is stand-in content to replace (see §16).
 
 **Scope:**
 - A luxury clothing store for women and men, with a Women / Men switch while both are open; either can be turned off (SIDES.md). **Stitchford sells men's shirts only** (design/STITCHFORD.md §3): the switch, the closed-side page and every Women choice are gone, and the shop reads as the one-side state below, for good.
@@ -39,14 +39,14 @@ A garment is judged at its edges. Selvedge applies the same idea to a shop:
 - Each of those details is borrowed from how clothes are actually made and sold.
 - Each one carries real information, and each has a short list of places where it is allowed.
 
-The palette is a shirt. **Oxford** grey is the cloth, **poplin** the white of a cuff, **ink** the stitching that holds it, and a single **madras-green** thread is the brand's signature, run along the cuff's edge. Stitchford reads the selvedge edge as that cuff (§7).
+The palette is a shirt. **Oxford** grey is the fabric, **poplin** the white of a cuff, **ink** the stitching that holds it, and a single **madras-green** thread is the brand's signature: a row of stitches along the top of every page, as topstitching finishes the edge of a garment (§7).
 
 ## 2. Principles
 
 1. **Calm pages, crafted edges.** Use space and quiet type everywhere. Put the detail at edges, labels and seams.
 2. **Every detail is information.** Labels say where a piece was made, swatches name the fabric, and captions give the model's height and size. Nothing is ornament alone.
 3. **Shopping stays familiar.** Navigation, filters, the buy box, the bag and checkout follow tested patterns (Baymard, NN/g) and the conventions Indian shoppers expect. The editorial voice lives in stories and campaigns.
-4. **The shirt carries the colour.** Oxford, poplin and ink frame the pictures, so a sky Oxford or an olive linen reads true. Madras green appears only as a thread (the edge, the running stitch, a small mark) and for "In stock"; bengal red only for errors and Sale; neither is ever a wash, and the green never sits behind a product.
+4. **The clothes carry the colour.** Oxford, poplin and ink frame the pictures, so a sky Oxford or an olive linen reads true. Madras green appears only as a thread (the edge, the underlined word, a small mark) and for "In stock"; bengal red only for errors and Sale; neither is ever a wash, and the green never sits behind a product.
 5. **One system, many stores.** Change the colours, the display typeface and the motifs, and the same pages sell ceramics, skincare or coffee.
 
 ## 3. What we avoid on purpose
@@ -111,17 +111,17 @@ Staff can change each in Settings, Appearance, which refuses a palette that fail
 |---|---|---|
 | Oxford | `#EEF0EE` | Page ground, with a 2–3% grain overlay; the phone's browser bar (`store.themeColor`) |
 | Oxford deep | `#E1E5E2` | Sunk panels, image placeholders, the seamless backdrop of product images |
-| Poplin | `#FBFCFB` | Surfaces: drawers, menus, inputs, order summary, text panels; the mark's button |
-| Sky | `#D9E5F0` | Neck labels (woven labels), cuff tickets (swing tags), the tape, text selection |
+| Poplin | `#FBFCFB` | Surfaces: drawers, menus, inputs, order summary, text panels |
+| Sky | `#D9E5F0` | Neck labels (woven labels), price tickets (swing tags), the tape, text selection; the S of the icon |
 | Rule | `#D0D6D2` | Decorative hairlines only; the dots of marker paper |
 | Pencil | `#78817C` | Control borders (inputs, sizes, swatches) |
 | Ink | `#121816` | Text, icons, primary buttons, chosen states, the focus ring; the scrim and shadows, made transparent |
 | Graphite | `#48514D` | Secondary text, captions, metadata |
-| Madras green | `#1A6047` | The thread (the cuff edge), its text and small marks, "In stock" and "Delivered", the running stitch; the mark's ground |
+| Madras green | `#1A6047` | The thread (the stitched edge), its text and small marks, "In stock" and "Delivered", the underlined word; the icon's upper half |
 | Bengal red | `#A3261F` | Error text, Sale prices and the Sale nav item; never the thread |
 | Marker paper | `#F3F5F2` | The working paper behind drawings, never behind text |
-| Madras green deep | `#0D3226` | Inverse grounds: footer, the making band, the primary button's hover |
-| Sprig | `#86C8A6` | On dark grounds: the thread, the running stitch and the focus ring |
+| Madras green deep | `#0D3226` | Inverse grounds: footer, the inverse band, the primary button's hover; the icon's lower half |
+| Sprig | `#86C8A6` | On dark grounds: the thread, the underlined word and the focus ring; the large icon's stitches |
 
 **Inverse-only tokens** (on madras green deep):
 - Headings on dark `#F6F8F6`.
@@ -150,7 +150,7 @@ uses one yet, so it is not a token.
 | `thread-text` | Madras green: the thread's colour where it is text or a small mark (link hovers, "Only 2 left" and its corner, the letters on a drawing). Madras green reads at 6.5 : 1, so it is the thread itself; another store points it at a darker colour when its edge is too light for text (§15) |
 | `positive` | Madras green |
 | `negative`, `sale` | Bengal red |
-| `chalk`, `chalk-inverse` | Madras green; sprig on dark grounds (the running stitch, §7) |
+| `chalk`, `chalk-inverse` | Madras green; sprig on dark grounds (the underlined word, §7) |
 | `pattern-paper` | Marker paper |
 | `inverse` | Madras green deep |
 | `focus` | Ink, 2 px ring with a 2 px offset; sprig on inverse grounds |
@@ -232,8 +232,8 @@ The rust theme also uses caption `#6B5A4E` (5.4 : 1). On the canvas, the men's j
 | House voice | **Albert Sans** (variable, 100–900, with italic): 600 for display, h1, h2 and the product page's name; 500 for h3 and names on cards and lines; 400 for editorial text and the italic fabric line | OFL | Display, headings, product names, editorial text at 18 px and up, captions in italic. The wordmark is cut from its SemiBold |
 | Shop voice | **Schibsted Grotesk**, 400 / 500 / 600, subsets `latin` and `latin-ext` (which carries ₹) | OFL | Navigation, **every price and amount**, sizes, forms, body text below 20 px, all UI |
 
-Albert Sans is geometric, with a near-circular o (so the cuff button can stand in for one in the
-wordmark) and open, plain terminals: exact without being cold, which suits shirts at ₹699 to
+Albert Sans is geometric, with level, square-cut crossbars (so one thread can cross the wordmark
+from bar to bar) and open, plain terminals: exact without being cold, which suits shirts at ₹699 to
 ₹1,199 better than a luxury serif. Against it Schibsted Grotesk is upright and compact, so the
 house and the shop still read as two voices without a serif (design/brand/type.md).
 
@@ -313,32 +313,32 @@ above and below (design/brand/imagery.md).
 
 ## 7. Signature details: the finishing
 
-Stitchford keeps every slot, its component and its rules, and re-cuts each from shirt-making
-(design/brand/motifs.md). What changes is colour, label text and, in two slots, the drawing.
+Stitchford keeps every detail, its component and its rules (design/brand/motifs.md). What is its own is
+the colour, the label text and, in three details, the drawing.
 
 | Detail | What it is | Allowed on | Never |
 |---|---|---|---|
-| **The cuff edge** (the selvedge edge) | 5 px band, top to bottom: 1 px ink, 2 px poplin, 1 px madras-green thread, 1 px poplin: a cuff's folded edge and its one row of edge-stitching. Inverse: a light line and a sprig thread. When something is added to the bag the thread runs along the drawer's edge (320 ms), as if the cuff were being stitched. | Top of every page, the leading edge of drawers and menus, the top of the footer | As a section divider, under headings, or in a second colour |
+| **The stitched edge** (the selvedge edge) | 5 px band, top to bottom: 1 px ink, 2 px poplin, a row of stitches 1 px thick in madras green (12 px on, 6 px off, repeated from the left), 1 px poplin: a garment's edge finished with topstitching. Inverse: a light line over sprig stitches. When something is added to the bag the row is sewn along the drawer's edge from left to right (320 ms). | Top of every page, the leading edge of drawers and menus, the top of the footer | As a section divider, under headings, or in a second colour |
 | **The neck label** (woven label) | Sky twill (135° hairline weave), folded ends (3 px inset shade), 11 px ink caps, like the label inside a collar. Labels in use: New season, Bestseller, Low stock, Sale (red text), Made in India. | Product cards (one at most), the product page, the bag | Slogans, buttons, offers |
-| **Shirting swatch** | A *photographed* cut of the cloth with a pinked (zigzag) lower edge, named beneath, as in a shirting book; at true scale, so a stripe shows its real width | Colour choice, "Shop by fabric" | Unnamed colour dots on the product page |
-| **The fit and fabric card** (care label) | Narrow poplin label: composition, origin, ISO care symbols (each with a text name), style code, the wordmark | Once, in the product page's "Fabric & care" section | Anywhere else |
-| **The cuff ticket** (swing tag) | Sky, clipped top corners, punched hole, a string up to the cuff button | Sale prices, a price change in the bag (the boards add gift cards; Stitchford sells none) | Ordinary product cards |
-| **The running stitch** (hand mark) | A short hand-sewn line under one word: 2 px dashes, 6 on and 4 off, with a slight wander; madras green on light grounds, sprig on dark. A stitch is the shirt-maker's mark, as chalk is the tailor's. | One per screen at most, editorial moments only: the home headline, a pull quote, the making band | Product, bag or checkout pages; anywhere it could be taken for a link |
+| **The fabric swatch** | A *photographed* cut of the fabric with a pinked (zigzag) lower edge, named beneath, as in a swatch book; at true scale, so a stripe shows its real width | Colour choice, "Shop by fabric" | Unnamed colour dots on the product page |
+| **The care label** | Narrow poplin label: composition, origin, ISO care symbols (each with a text name), style code, the wordmark | Once, in the product page's "Fabric and care" section | Anywhere else |
+| **The price ticket** (swing tag) | Sky, clipped top corners, punched hole, a string | A price change in the bag (the boards add gift cards; Stitchford sells none) | Ordinary product cards |
+| **The underlined word** (hand mark) | A row of stitches under one word: two lengths of thread to one of gap, at least 2 px thick, a whole number of stitches, passing behind the tail of a letter that hangs below the line; madras green on light grounds, sprig on dark. A pull quote carries the same row down its side. | One per screen at most, editorial moments only: the home headline, a pull quote | Product, bag or checkout pages; anywhere it could be taken for a link |
 | **Marker paper** (working paper) | The cutting room's lay plan: a dot every centimetre, in rule grey on marker paper | Drawings: the size guide, technical flats, empty states, 404 | Behind any text |
-| **Technical flat** | Line drawing of the shirt with A chest, B length, C sleeve, D shoulder | Product gallery (last frame), size guide | Decoration |
+| **Technical flat** | Line drawing of the garment with A chest, B length, C sleeve, D shoulder | Product gallery (last frame), size guide | Decoration |
 | **Order summary** (internally "the docket") | Ruled rows, a perforation before the total, the total with "Includes GST of ₹…" beneath. Customers only ever see "Order summary"; the order number first appears on the confirmation. | Bag, checkout, confirmation, payment screens | Product cards |
 | **Tape measure** | A real scale on sky with ticks every 10 and every 50; the size guide reads the chest in inches | Collection progress ("Showing 6 of 18 items"), size guide | Spinners, decorative dividers |
 | **Informing captions** | What the frame shows, then (once there are models) height, chest and size ("Rohan is 5 ft 10 in (178 cm) with a 96 cm chest and wears 40 (M)"), then the credit. An illustration says it is one. | Every editorial and product image | Numbering images that are not a real sequence |
-| **The making band** (inverse band) | On madras green deep: three plain facts about how the shirts are made, with one drawing on marker paper beside it | Home, About | Product, bag, checkout |
+| **The inverse band** | On madras green deep: three plain facts about the clothes, with one drawing on marker paper beside them | Home, About | Product, bag, checkout |
 
-**The one green thread.** The brand colour is meant to be on the product too: the cuff button of
-every long-sleeve shirt sewn on with madras-green thread, cross-stitched through its four holes.
-Until the owner agrees and production does it, no customer copy mentions it.
+**The thread on the clothes.** The green thread is meant to be on the product too: the neck label's
+stitches, one short row inside the hem and, on shirts, the cuff button. Until production does it, no
+customer copy mentions it.
 
 **Production notes for the build:**
 - Swatches should be photographed from the real shirtings at the same scale and light.
 - The neck label's twill should be scanned from a real woven label.
-- Built so far: the cuff edge, the neck label, the cuff ticket and the tape take the new colours from the tokens; the running stitch and the marker paper's dot grid are drawn. The making band is built on the home page with its words (three plain facts true of every shirt, edited in Site, Home pages, Our services) and, on its marker paper, the lay plan of a shirt's pieces in pencil, nested so that no two pieces meet (`src/ui/LayPlan`, geometry in `src/lib/drawings/lay-plan.ts`). The home hero is the drawn cuff (`src/lib/drawings/cuff.ts`, served as `public/images/drawings/shirt-cuff.svg`): a sky Oxford cuff, its white button cross-stitched in madras green, in ink on marker paper; until production sews that thread, its caption ("A shirt cuff, closed with one button.") names and links no shirt on sale (STITCHFORD.md §2.7). The 404 draws a collar and its band as cut pieces with a loose button (`src/ui/NotFoundBody`). The tape lies across the chest at A in the size guide drawer and on the help page's How to measure (`src/lib/drawings/shirt-flat.ts`). Still to do: the shirt pieces nested on the marker paper in empty states (the grid alone stands in), the fit and fabric card's extra rows (collar and point length, cuff, fit with the chest per size: the catalogue holds the fit line and measurements, the card lists composition, origin and care) and captions with models.
+- Built: the stitched edge, the neck label, the price ticket and the tape take their colours from the tokens; the underlined word (`src/ui/ChalkUnderline`) and the marker paper's dot grid are drawn. The inverse band stands on the home page with three facts true of every item (edited in Site, Home page) and, on its marker paper, the lay plan of a shirt's pieces in pencil, nested so that no two pieces meet (`src/ui/LayPlan`, geometry in `src/lib/drawings/lay-plan.ts`). The 404 draws a collar and its band as cut pieces with a loose button (`src/ui/NotFoundBody`). The tape lies across the chest at A in the size guide drawer and on the help page's How to measure (`src/lib/drawings/shirt-flat.ts`). Still to do: pieces nested on the marker paper in empty states (the grid alone stands in), the care label's extra rows (collar and point length, cuff, fit with the chest per size: the catalogue holds the fit line and measurements, the label lists composition, origin and care) and captions with models.
 
 ## 8. Components
 
@@ -403,15 +403,15 @@ The Components board on the canvas is the reference; build from it.
 
 ## 9. Page blueprints
 
-- **Home** (Stitchford follows the brand's mocks, design/brand/mock-desktop.png and mock-phone.png, rather than the Home board):
-  - The picture beside the headline: a 4 : 5 frame in the first column from 768 px, across the page in a wide crop right under the header on phones, captioned with what it shows (an illustration says so). It is the drawn cuff, whose caption names and links no shirt while its green thread is not sewn on the shirts (STITCHFORD.md §2.6, §2.7).
-  - Beside it: the neck label "Made in India", "We only make shirts." with the running stitch under "only", a short factual paragraph (the cloths, the sizes by chest, made in India), "Shop Oxford shirts" and "Find your size".
-  - New in: the three newest shirts, under the words in the second column from 1080 px, under both before; fewer leave no column empty.
-  - "Shop by category": a typographic index with counts, the photograph of one shirt beside it from 768 px.
-  - The fabric story: one cloth chosen in the office (the first with shirts on sale otherwise), its swatch, its own words from the catalogue, where it is woven, its weight, what we make from it, and its shirts one link away.
-  - The making band (§7), on madras green deep: three plain facts and the marker paper for its drawing.
-  - Our services: delivery and returns as the settings have them (the facts word themselves at ₹0), each opening its help page, and help with size with the WhatsApp link.
-  - The journal's guides: the newest leads, the others beside it.
+- **Home** (design/brand/mock-desktop.png and mock-phone.png show it as built; it does not follow the Home board):
+  - The photograph beside the headline: a 4 : 5 frame in the first column from 768 px, across the page in a slightly wide frame (1 : 1.08) right under the header on phones, captioned with what it shows and its photographer. It names no product until it shows one of the shop's own (STITCHFORD.md §2.7).
+  - Beside it: the neck label "Made in India", "Shirts for every occasion" with "every" underlined, a short paragraph (the fabrics, where to wear them, the sizes), "Shop new arrivals" and "Size guide".
+  - New in: the three newest products, under the words in the second column from 1080 px, under both before; fewer leave no column empty.
+  - "Shop by category": a typographic index with counts, the photograph of one product beside it from 768 px.
+  - Featured fabric: one fabric chosen in the office (the first with products on sale otherwise), its swatch, its own words from the catalogue, where it is woven, its weight, what it is used for, and its products one link away.
+  - "Why choose Stitchford" on the inverse band (§7): three plain facts and the marker paper for its drawing.
+  - "Shop with confidence": delivery and returns as the settings have them (the facts word themselves at ₹0), each opening its help page, and size assistance with the WhatsApp link.
+  - "From the journal": the newest guide leads, the others beside it.
   - Not in Stitchford: the campaign band of the boards, the inverse atelier band, "Diwali gifts" and gift cards (STITCHFORD.md §5, §8).
 - **Collection:**
   - Breadcrumb, H1 with count.
@@ -456,7 +456,7 @@ The Components board on the canvas is the reference; build from it.
 - **Return request:** choose items and reason, refund or exchange, a doorstep pickup date, and where the refund goes.
 - **404:** "Page not found", search, and four routes back.
 - **Closed-side page** (Tenter only; in Stitchford every /women address is the ordinary 404) (an old link to the side that is off, SIDES.md §10.4): the 404 layout, with status 404, "This page is not available", "We are not selling men's clothing at present. Orders already placed are delivered, returned and repaired as usual.", search, and four routes: Shop women's clothing, Gift cards, Track an order, Contact client services (Stitchford's 404 offers New in, the first category with items, Track an order and Contact customer care).
-- **Journal:** in the rust theme. Full-bleed hero, title and byline, editorial text at 20 px with a drop cap, a pull quote with a running stitch down its side, captioned images, "Shop the story" (with "Add all three to bag") and "Read next".
+- **Journal:** in the rust theme. Full-bleed hero, title and byline, editorial text at 20 px with a drop cap, a pull quote with a row of stitches down its side, captioned images, "Shop the story" (with "Add all three to bag") and "Read next".
   - On the index the tiles' photographs stay shorter than the lead's: square for three tiles, 3 : 2 for two (SIDES.md §11.1).
 - **Phone:**
   - Menu with categories first, the switch (while both sides are open), Wishlist, Track an order and WhatsApp.
@@ -596,11 +596,11 @@ Stitchford's brief is design/brand/imagery.md. In short:
 - **Crop and scale:** a flat-lay from directly above, collar buttoned, placket straight, sleeves angled about 15° out. Collar top at 9–11% of the frame, hem at 88–92%. Every shirt at one scale, so a boxy Cuban collar and a long office shirt compare honestly.
 - **Shots per product:** front, back, the collar and the cuff close up, then the technical flat; once photographed, also on the body (chin to mid-thigh) and the fabric up close.
 - **Rules:** one product, one image set, checked against the garment (collar, pocket count, buttons, cuff, colour), not the file name; colour accuracy over mood: each colourway matches its swatch.
-- **Until photography:** the generated flat-lays (`scripts/shirtgen`, STITCHFORD.md §4.5) follow this brief: one flat colour per colourway with a soft cylindrical shade and a fine grain, visible topstitching, four-hole buttons drawn like the mark, patterns at true scale. No people, hands, mannequins, hangers, logos or text.
-- **The home hero, when drawn:** one detail large, the cuff, closed with its white button sewn on in madras green; the headline beside it on desktops and below it on phones, never on the image.
+- **Until photography:** the generated flat-lays (`scripts/shirtgen`, STITCHFORD.md §4.5) follow this brief: one flat colour per colourway with a soft cylindrical shade and a fine grain, visible topstitching, four-hole buttons, patterns at true scale. No people, hands, mannequins, hangers, logos or text.
+- **The home page's photograph:** one person wearing the clothes well, waist up, relaxed, against a plain pale wall in natural light, the shirt the largest area of colour in the frame; the headline beside it on desktops and below it on phones, never on the photograph (design/brand/imagery.md).
 - **House grade** (for the photographs to come): neutral white balance, desaturate about 5%, lift blacks to about 3%, a gentle highlight roll-off and a fine luminance grain (σ ≈ 1%).
 - **Alt text and captions:** alt text says what is in the frame ("The Oxford Shirt in sky, laid flat, seen from the front"); captions give what the frame shows, then the model's height, chest and size once there are models, then the credit; an illustration says it is one.
-- **Stand-in images:** the product images and fabric swatches are generated (credit "Stitchford" in `src/data/images.json`, never credited as photographs); their captions say they are illustrations. The editorial photographs are free-licence Pexels photographs of shirts and shirt fabric, without faces, logos or text (`public/images/editorial`: folded shirts on shelves beside About's "Our range", and the journal guides' opening photographs: a turned-back double cuff being fastened, linen shirts on shaped hangers, shirting close up with a button and buttonhole). `scripts/images/grade.mjs` downloads each at a pinned width, crops it to its slot (4 : 5 at 1600 × 2000 upright, 3 : 2 wide) and gives it the house grade above, with a gentle lean towards ink in the shadows and sky in the light parts; `src/data/images.json` keeps each one's alt text, photographer, source page and licence. Their captions end "Photograph by …" and /credits lists them. The drawings (the home hero's cuff, the shirt with the tape) are the store's own and carry no note.
+- **Stand-in images:** the product images and fabric swatches are generated (credit "Stitchford" in `src/data/images.json`, never credited as photographs); their captions say they are illustrations. The editorial photographs are free-licence Pexels photographs of people, shirts and shirt fabric, without logos or text (`public/images/editorial`: folded shirts on shelves beside About's "Our range", and the journal guides' opening photographs: a turned-back double cuff being fastened, linen shirts on shaped hangers, shirting close up with a button and buttonhole). `scripts/images/grade.mjs` downloads each at a pinned width, crops it to its slot (4 : 5 at 1600 × 2000 upright, 3 : 2 wide) and gives it the house grade above, with a gentle lean towards ink in the shadows and sky in the light parts; `src/data/images.json` keeps each one's alt text, photographer, source page and licence. Their captions end "Photograph by …" and /credits lists them. The drawings (the shirt with the tape, the lay plan, the 404's pieces) are the store's own and carry no note.
 
 ## 15. Re-skinning for another store
 
@@ -639,11 +639,10 @@ Example prices on the canvas, in rupees:
 
 ## 16. Stand-in content to replace
 
-**Brand (design B, STITCHFORD.md §2):**
+**Brand (STITCHFORD.md §2):**
 - The wordmark, the mark, the palette, the typefaces and the motifs are the chosen design, not stand-ins.
-- Stand-ins in the brand package's samples and mocks, to confirm with the owner before any reaches customer copy: shirts cut and sewn in Bengaluru; collar sizes 38 to 46 (the shop sizes S to 3XL by chest, STITCHFORD.md §4.4); "Any three shirts for ₹2,799" (the starting offer is "Any 2 shirts for ₹1,799", §6); "Free delivery across India" in the mocks' announcement (delivery is free from ₹999, STITCHFORD.md §5); two-ply Oxford at 140 g per square metre, washed before cutting; single-needle side seams; the model in a caption (Rohan, 5 ft 10 in, 96 cm chest, wears 40 (M)); the labels Pre-washed and Easy iron.
-- The one green thread: cuff buttons sewn on in madras green, never mentioned until production does it.
-- The share image's line, "We only make shirts.", follows the home headline; change both together.
+- The green thread on the clothes (§7): never mentioned to customers until production does it.
+- The share image's line, "Menswear, made in India", holds while every item is made in India; change `design/brand/share.svg` with it.
 
 **Products, prices and policies:**
 - Every product name, price, colour, size range, fabric fact and garment measurement: the 10 shirts in 28 colourways of STITCHFORD.md §4.2, from ₹699 to ₹1,199, and the two off-catalogue shirts in Ananya Rao's order SF-0371. The product images and swatches are generated illustrations (§14).
@@ -661,8 +660,8 @@ Example prices on the canvas, in rupees:
 - Customer care: care@stitchford.com, +91 22 6900 0418, and WhatsApp on the same number.
 - UPI ID: stitchford@icici.
 - The office's name, "Stitchford office", and the names of the cookies and browser storage the shop keeps (`stitchford_session`, `stitchford_pin`, `stitchford_staff`; the cookie policy lists them).
-- About names no city of making, no workshop and no founders (none is known); it states the price range, ₹699 to ₹1,199, as words. The making band's three facts are true of the starting catalogue; the brand package's (two-ply yarn, single-needle side seams, the green-thread cuff button) wait for the owner. The journal's fabric guide repeats the catalogue's fabric weights and blend. The atelier, its address and its pages are gone.
-- The editorial photographs: four free-licence Pexels photographs of shirts and shirt fabric by Magda Ehlers, Pew Nguyen, Caleb Oquendo and Marek Ruczaj (`scripts/images/manifest.json`), credited on /credits and under each photograph, until the shop's own photographs replace them (STITCHFORD.md §4.5). None shows Stitchford's own shirts: the fit guide's shows a double cuff, which Stitchford does not make, and its alt text says so.
+- About names no city of making, no workshop and no founders (none is known); it states the price range, ₹699 to ₹1,199, as words. The inverse band's three facts are true of the starting catalogue. The journal's fabric guide repeats the catalogue's fabric weights and blend. The atelier, its address and its pages are gone.
+- The editorial photographs: free-licence Pexels photographs by Thirdman, Magda Ehlers, Pew Nguyen, Caleb Oquendo and Marek Ruczaj (`scripts/images/manifest.json`), credited on /credits and under each photograph, until the shop's own photographs replace them (STITCHFORD.md §4.5). None shows Stitchford's own shirts: the fit guide's shows a double cuff, which Stitchford does not make, and its alt text says so.
 
 **Sample people:**
 - Customers: Ananya Rao (Bandra West, Mumbai) and Kabir Mehta (Panchsheel Park, New Delhi).

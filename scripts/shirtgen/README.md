@@ -131,8 +131,7 @@ scale (16.3 px/cm) with the collar top at the same height, so a short boxy Cuban
 curved-hem shirt compare honestly, and every shirt stays inside the centre 1333 px, so the shop's
 current 2:3 card never cuts a sleeve.
 
-The cuff close-up of a long sleeve follows the home-hero brief: the sleeve enters from the top at
-about 9 degrees, the cuff button (white, sewn with a madras-green cross) sits on the lower third
+In the cuff close-up of a long sleeve, the sleeve enters from the top at about 9 degrees, the cuff button (white, sewn with a madras-green cross) sits on the lower third
 left of centre, with the sleeve placket and its small button above and two pleats into the cuff.
 
 ## How it works
