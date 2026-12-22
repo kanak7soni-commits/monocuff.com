@@ -590,7 +590,7 @@ itself, and is guarded:
   gives a customer's orders and contacts: a number or address of theirs is their own when they sign in
   with it, or when nobody else has it (`contacts`); of one that somebody else has too (`shared`) only
   the messages and complaints that name one of their orders or returns are theirs. `users.former_contacts`
-  keeps the numbers and addresses an account had before, written wherever they change (`changedContacts`,
+  keeps the numbers and addresses an account had before, written wherever they change (`formerContactsAfter`,
   src/lib/former-contacts.ts).
 - **Changes to a customer** (`customer-changes.ts`, `customers.edit`): name, mobile and email. What a
   customer signs in with (`users.mobile`, or `users.email` once `email_verified_at` is set) can be
