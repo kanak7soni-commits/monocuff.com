@@ -156,9 +156,9 @@ export function CategoryDetailsForm({ id: categoryId, value: stored, fabrics, ve
           </Field>
           <Field
             id={`${id}-itemName`}
-            label="One item is called"
+            label="Product type"
             optional
-            hint={`Used in the size guide, delivery information and Product details, for example Shirt or Kurta. Left blank, each item is called ${garmentWord(stored.slug, start.sizeSystem)}.`}
+            hint={`Used in the size guide, delivery information and Product details, for example Shirt or Kurta. Leave blank to use ${garmentWord(stored.slug, start.sizeSystem)}.`}
             error={form.errors.itemName}
           >
             {(p) => <TextInput {...p} name="itemName" defaultValue={stored.itemName ?? ''} maxLength={30} autoComplete="off" />}

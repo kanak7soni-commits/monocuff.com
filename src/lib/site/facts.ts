@@ -112,12 +112,12 @@ export const FACTS = [
   { name: 'deliveryFee', label: 'Standard delivery fee', description: 'The fee for standard delivery on orders below the free delivery amount, for example ₹79.', group: 'Policies', compute: (s) => formatINR(s.policies.standardFee) },
   { name: 'freeDeliveryPromise', label: 'Free delivery wording', description: 'A phrase to start a sentence, for example “Free delivery on orders of ₹999 or more”, or “Free delivery across India” when standard delivery is free on every order.', group: 'Policies', compute: (s) => freeDeliveryPhrase(s.policies) },
   { name: 'deliveryCharges', label: 'Delivery charges wording', description: 'A phrase to complete “Standard delivery is …”, for example “free on orders of ₹999 or more, and ₹79 below that”, or “free on every order” when there is no delivery fee.', group: 'Policies', compute: (s) => deliveryChargesPhrase(s.policies) },
-  { name: 'expressFee', label: 'Express delivery fee', description: 'The fee for next-day express delivery, when it is offered, for example ₹149, or ₹149 (free on orders of ₹2,999 or more) when it is free from an amount.', group: 'Policies', express: true, compute: (s) => expressChargePhrase(s.policies) },
+  { name: 'expressFee', label: 'Express delivery fee', description: 'The fee for next-day express delivery, when it is offered, for example ₹149, or ₹149 (free on orders of ₹2,999 or more) when larger orders have free express delivery.', group: 'Policies', express: true, compute: (s) => expressChargePhrase(s.policies) },
   { name: 'expressCutoff', label: 'Express cut-off time', description: 'Express orders placed before this time are dispatched the same day, for example 1 pm.', group: 'Policies', express: true, compute: (s) => hourLabel(s.policies.expressCutoffHour) },
   {
     name: 'paymentMethods',
     label: 'Payment methods',
-    description: 'To complete “You can pay by …”, for example “UPI, credit or debit card, net banking or cash on delivery”. It lists only the methods you offer.',
+    description: 'A phrase to complete “You can pay by …”, for example “UPI, credit or debit card, net banking or cash on delivery”. It lists only the methods you offer.',
     group: 'Policies',
     compute: (s) => payByPhrase(s.policies),
   },
@@ -127,11 +127,11 @@ export const FACTS = [
   {
     name: 'cashOnDelivery',
     label: 'Cash on delivery wording',
-    description: 'A phrase to start a sentence, for example “Cash on delivery is available on orders up to ₹3,000, for a fee of ₹49”, or “Cash on delivery is free on orders up to ₹3,000” when there is no fee.',
+    description: 'A phrase to start a sentence, for example “Cash on delivery is available on orders up to ₹3,000, for a fee of ₹49”, or “Cash on delivery is available on orders up to ₹3,000, free of charge” when there is no fee.',
     group: 'Policies',
     compute: (s) => cashOnDeliveryPhrase(s.policies),
   },
-  { name: 'maxPerItem', label: 'Maximum quantity of one item', description: 'The most of one item a customer can order, for example 5.', group: 'Policies', compute: (s) => String(s.policies.maxPerItem) },
+  { name: 'maxPerItem', label: 'Maximum quantity of one item', description: 'The maximum quantity of one item in an order, for example 5.', group: 'Policies', compute: (s) => String(s.policies.maxPerItem) },
   {
     name: 'businessInvoice',
     label: 'Business invoice wording',
@@ -173,7 +173,7 @@ export const FACTS = [
           ? 'The courier may send a delivery code to the mobile number on the order.'
           : 'When your order is dispatched, we will send a delivery code to the mobile number on the order.',
   },
-  { name: 'dispatchTime', label: 'Dispatch time', description: 'To complete “Orders are dispatched …”, for example “on the next working day” or “within 3 working days”.', group: 'Delivery', compute: (s) => dispatchPhrase(s.delivery) },
+  { name: 'dispatchTime', label: 'Dispatch time', description: 'A phrase to complete “Orders are dispatched …”, for example “on the next working day” or “within 3 working days”.', group: 'Delivery', compute: (s) => dispatchPhrase(s.delivery) },
   { name: 'dispatchDays', label: 'Working days', description: 'The days on which orders are dispatched, for example Monday to Saturday.', group: 'Delivery', compute: (s) => weekdaysPhrase(s.delivery.dispatchDays) },
   { name: 'courierDays', label: 'Delivery days', description: 'The days on which the courier delivers and collects returns, for example Monday to Saturday.', group: 'Delivery', compute: (s) => weekdaysPhrase(s.delivery.courierDays) },
   { name: 'expressCities', label: 'Express cities', description: 'The cities covered by the express PIN codes, for example Mumbai, Delhi NCR and Bengaluru. They have their own standard delivery time, and express delivery when it is offered.', group: 'Delivery', compute: (s) => s.delivery.expressCities },

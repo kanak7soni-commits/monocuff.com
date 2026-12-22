@@ -39,14 +39,14 @@ async function Preview({ params, searchParams }: { params: Params; searchParams:
   const { look, alsoLike } = await getPreviewRails(product, scope)
   const live = status === 'active'
   const where = changes
-    ? `You are viewing ${product.name} with the changes you have not saved. Customers will see them once you save${live ? '' : ' and publish'}.`
+    ? `You are viewing ${product.name} with your unsaved changes. Customers will see them once you save${live ? '' : ' and publish'}.`
     : live
       ? `You are viewing ${product.name}, as saved.`
       : `You are viewing ${product.name}, as saved. Customers cannot see it until it is published.`
   return (
     <PreviewFrame
       what={product.name}
-      text={`${where} Buying is switched off in the preview.`}
+      text={`${where} Items cannot be ordered from the preview.`}
       backHref={`/admin/products/${product.slug}`}
       backLabel="Back to product"
       shopHref={live && product.category.shown && scope.closed !== product.side ? `/products/${product.slug}` : null}

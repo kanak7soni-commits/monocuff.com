@@ -10,7 +10,7 @@ import styles from './status.module.css'
 const MODES: readonly { value: ShopMode; label: string; hint: string }[] = [
   { value: 'open', label: 'Open', hint: 'Customers can browse and place orders.' },
   { value: 'paused', label: 'Not taking orders', hint: 'Customers can browse and use their bag and wishlist, but cannot check out.' },
-  { value: 'closed', label: 'Closed', hint: 'Every page shows your message. Signed-in staff can still see the shop, and customers can still track orders.' },
+  { value: 'closed', label: 'Closed', hint: 'Customers see your message instead of the shop, and can still sign in and track their orders. Signed-in staff can still see the shop.' },
 ]
 
 export interface StatusEditorProps {
@@ -62,7 +62,7 @@ function StatusFields() {
       ) : (
         <Section id="status-message" title="What customers see">
           <SettingField name="message" label="Message" kind="lines" maxLength={300} />
-          <SettingField name="opensAt" label="Opens again on" kind="datetime" optional hint="Indian time. The shop opens automatically at this time, and customers see the date." />
+          <SettingField name="opensAt" label="Opens again on" kind="datetime" optional hint="Indian time. The shop opens automatically at this time, and customers see the date and time. Leave blank to open it yourself." />
         </Section>
       )}
     </>

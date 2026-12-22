@@ -225,14 +225,14 @@ export function remoteDeliveryLine(rules: DeliveryRule & { remoteFee: number }):
 /**
  * Cash on delivery as the help pages and the terms state it, reading right whatever its settings
  * (the {{cashOnDelivery}} fact, to start a sentence): "Cash on delivery is available on orders up to
- * ₹3,000, for a fee of ₹49"; "Cash on delivery is free on orders up to ₹3,000" while its fee is ₹0,
+ * ₹3,000, for a fee of ₹49"; "…, free of charge" while its fee is ₹0,
  * never "a fee of ₹0"; "on orders from ₹500 to ₹3,000" once it has a smallest order; "in most PIN
  * codes" while some are without it; and "Cash on delivery is currently unavailable" while it is off.
  */
 export function cashOnDeliveryPhrase(policies: PayPolicies & Pick<PoliciesSettings, 'codMinOrder' | 'codFee' | 'codExcludedPins'>): string {
   if (!offeredMethods(policies).includes('cod')) return 'Cash on delivery is currently unavailable'
   const orders = `${policies.codExcludedPins.length ? 'in most PIN codes ' : ''}on orders ${policies.codMinOrder > 0 ? `from ${formatINR(policies.codMinOrder)} to` : 'up to'} ${formatINR(policies.codMaxOrder)}`
-  return policies.codFee > 0 ? `Cash on delivery is available ${orders}, for a fee of ${formatINR(policies.codFee)}` : `Cash on delivery is free ${orders}`
+  return policies.codFee > 0 ? `Cash on delivery is available ${orders}, for a fee of ${formatINR(policies.codFee)}` : `Cash on delivery is available ${orders}, free of charge`
 }
 
 /**

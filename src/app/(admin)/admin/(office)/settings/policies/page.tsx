@@ -37,7 +37,7 @@ const PARTS = [
 
 const RELATED = [
   { href: '/admin/settings/delivery#delivery-days', label: 'Working days and holidays' },
-  { href: '/admin/settings/delivery#delivery-areas', label: 'Delivery areas' },
+  { href: '/admin/settings/delivery#delivery-areas', label: 'PIN codes not served' },
   { href: '/admin/settings/delivery#delivery-couriers', label: 'Couriers' },
   { href: '/admin/settings/contact', label: 'UPI ID' },
   { href: '/admin/settings/status', label: 'Shop status' },

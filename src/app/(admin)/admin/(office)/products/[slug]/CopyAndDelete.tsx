@@ -48,7 +48,7 @@ function DuplicateFields({ errors, pending, photographs }: FormDialogFieldsProps
           <TextInput {...f} name="slug" prefix="/products/" value={slug ?? slugify(name)} onChange={(e) => setSlug(e.currentTarget.value)} maxLength={80} autoComplete="off" autoCapitalize="none" spellCheck={false} disabled={pending} />
         )}
       </Field>
-      <Field id={`${id}-styleCode`} label="Style code" optional hint="Starts the SKU of every size. Created from the name if left blank." error={errors.styleCode}>
+      <Field id={`${id}-styleCode`} label="Style code" optional hint="Used to create the SKU of every size. Leave blank to create it from the name." error={errors.styleCode}>
         {(f) => <TextInput {...f} name="styleCode" maxLength={20} autoComplete="off" autoCapitalize="characters" spellCheck={false} disabled={pending} />}
       </Field>
       {photographs ? <Checkbox name="photographs" label="Copy the photographs" hint="Replace any that do not show the new product." disabled={pending} /> : null}

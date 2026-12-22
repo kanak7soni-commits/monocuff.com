@@ -84,7 +84,7 @@ describe('the way an order can be paid for', () => {
 describe('what the shop says about paying', () => {
   it('words cash on delivery with its smallest order and the PIN codes without it', () => {
     expect(cashOnDeliveryPhrase({ ...policies, codMinOrder: 500_00 })).toBe('Cash on delivery is available on orders from ₹500 to ₹3,000, for a fee of ₹49')
-    expect(cashOnDeliveryPhrase({ ...policies, codExcludedPins: ['79'], codFee: 0 })).toBe('Cash on delivery is free in most PIN codes on orders up to ₹3,000')
+    expect(cashOnDeliveryPhrase({ ...policies, codExcludedPins: ['79'], codFee: 0 })).toBe('Cash on delivery is available in most PIN codes on orders up to ₹3,000, free of charge')
     expect(cashOnDeliveryPhrase(only('upi'))).toBe('Cash on delivery is currently unavailable')
   })
 

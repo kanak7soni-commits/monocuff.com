@@ -30,8 +30,8 @@ const HOURS = CUTOFF_HOURS.map((hour) => ({ value: String(hour), label: hourLabe
 
 const CODES = [
   { value: 'none', label: 'Not used' },
-  { value: 'courier', label: 'The courier’s own' },
-  { value: 'shop', label: 'Made by the shop' },
+  { value: 'courier', label: 'Provided by the courier' },
+  { value: 'shop', label: 'Provided by the shop' },
 ]
 
 /**
@@ -46,7 +46,7 @@ export function DeliveryEditor({ homeState, now, ...props }: DeliveryEditorProps
       <Section
         id="delivery-days"
         title="Working days"
-        description="Every date shown to customers is counted in these days: dispatch, delivery, return pickups and refunds. Changes apply to new orders."
+        description="Dispatch, delivery, return pickup and refund dates are counted in working days. Orders already placed keep their delivery dates."
       >
         <WeekdaysField name="dispatchDays" legend="Orders are dispatched on" />
         <WeekdaysField name="courierDays" legend="The courier delivers and collects on" />
@@ -110,7 +110,7 @@ export function DeliveryEditor({ homeState, now, ...props }: DeliveryEditorProps
         />
       </Section>
 
-      <Section id="delivery-areas" title="Where the shop does not deliver" description="Orders to these PIN codes are not accepted. Customers read the message in the delivery check, at checkout and when they save an address.">
+      <Section id="delivery-areas" title="Where the shop does not deliver" description="Orders to these PIN codes are not accepted. Customers see the message below when they check delivery, at checkout and when they save an address.">
         <SettingField
           name="notServed"
           label="PIN codes not served"
@@ -122,7 +122,7 @@ export function DeliveryEditor({ homeState, now, ...props }: DeliveryEditorProps
         <SettingField name="notServedMessage" label="Message for these PIN codes" hint="Up to 160 characters." maxLength={160} wide />
       </Section>
 
-      <Section id="delivery-pins" title="PIN codes added or corrected" description="The shop knows the PIN codes of India. Add one that customers report as missing, or correct its town or state.">
+      <Section id="delivery-pins" title="PIN codes added or corrected" description="PIN codes across India are already included. Add one that is missing, or enter an existing one to correct its town or state.">
         <RowsField<{ pin: string; town: string; state: string }>
           name="pinCodes"
           legend="PIN codes"
@@ -155,7 +155,7 @@ export function DeliveryEditor({ homeState, now, ...props }: DeliveryEditorProps
       <Section
         id="delivery-couriers"
         title="Couriers"
-        description={`Offered when staff mark an order as dispatched, with ${OWN_DELIVERY} for orders the shop delivers itself. The first courier that is on is the usual one, named in order confirmations and on the help pages.`}
+        description={`Staff choose one of these when they mark an order as dispatched, or ${OWN_DELIVERY} for orders the shop delivers itself. The first courier offered is named in order confirmations and on the help pages.`}
       >
         <RowsField<Courier>
           name="couriers"
@@ -180,7 +180,7 @@ export function DeliveryEditor({ homeState, now, ...props }: DeliveryEditorProps
           name="deliveryCode"
           label="Delivery code"
           options={CODES}
-          hint="Made by the shop: a 4-digit code is sent to the customer’s mobile when the order is dispatched. The courier’s own: staff can enter it when they mark the order as dispatched."
+          hint="If the courier provides the code, staff can enter it when they mark the order as dispatched. If the shop provides it, a 4-digit code is sent to the customer’s mobile when the order is dispatched."
         />
       </Section>
     </SettingsForm>
@@ -224,7 +224,7 @@ function CourierRow({
 function SameDayCutoff() {
   const values = useFormValues()
   if (Number(values.prepareDays) !== 0 || !values.prepareDays?.trim()) return <input type="hidden" name="dispatchCutoffHour" value={values.dispatchCutoffHour ?? ''} />
-  return <ChoiceField name="dispatchCutoffHour" label="Same-day cut-off time" hint="Orders placed before this time (IST) are dispatched the same day." options={HOURS} />
+  return <ChoiceField name="dispatchCutoffHour" label="Same-day cut-off time" hint="Standard orders placed before this time (IST) on a working day are dispatched the same day." options={HOURS} />
 }
 
 /** What the working days mean for an order placed now, from what is typed. */

@@ -540,7 +540,7 @@ export function CheckoutForm({
                   label="Delivery instructions"
                   optional
                   error={errors.deliveryInstructions}
-                  hint="For the courier, for example leave the parcel with the security desk"
+                  hint="For the courier, for example “Please leave the parcel with the security desk”"
                 >
                   {(control) => (
                     <Textarea
@@ -625,7 +625,7 @@ export function CheckoutForm({
                   checked={deliveryMethod === 'standard'}
                   onChange={() => setDeliveryChoice('standard')}
                   title="Standard delivery"
-                  description={pinInfo?.standardArrives ? `Arrives ${pinInfo.standardArrives}` : pinInfo?.notServed ? 'Unavailable for this PIN code' : 'Enter your PIN code to see the delivery date'}
+                  description={pinInfo?.standardArrives ? `Arrives ${pinInfo.standardArrives}` : pinInfo?.notServed ? 'Not available for this PIN code' : 'Enter your PIN code to see the delivery date'}
                   aside={<Price amount={standardTotals.online.deliveryFee} />}
                 />
                 {pinInfo?.express && expressTotals ? (

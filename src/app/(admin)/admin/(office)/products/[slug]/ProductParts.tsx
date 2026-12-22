@@ -262,7 +262,7 @@ function ColourRow({ slug, colour, editable, first, last }: { slug: string; colo
               <ShowOrHide slug={slug} part={{ colourId: String(colour.id) }} name={colour.name} hidden={colour.hidden} />
               {colour.deletable ? (
                 <DeletePart slug={slug} part={{ colourId: String(colour.id) }} name={colour.name}>
-                  Its sizes and photographs are deleted with it. It has never been sold and has no stock.
+                  Its sizes and photographs will also be deleted. This cannot be undone. It has never been sold and has no stock.
                 </DeletePart>
               ) : null}
               <MoveButtons action={moveColourAction} fields={{ product: slug, colourId: String(colour.id) }} label={colour.name} first={first} last={last} />
@@ -339,7 +339,7 @@ export function ColourForm({
           </span>
         )}
       </Field>
-      <Field id={`${id}-family`} label="Filter as" optional hint="The colour customers choose in the colour filter to find it." error={form.errors.family}>
+      <Field id={`${id}-family`} label="Filter as" optional hint="The colour it is listed under in the shop’s colour filter." error={form.errors.family}>
         {(field) => (
           <Select {...field} name="family" defaultValue={colour?.family ?? ''} disabled={form.pending}>
             <option value="">Its own name</option>
@@ -414,7 +414,7 @@ function SizeRow({ slug, item, editable, first, last }: { slug: string; item: Si
               <ShowOrHide slug={slug} part={{ size }} name={`size ${size}`} hidden={hidden} />
               {deletable ? (
                 <DeletePart slug={slug} part={{ size }} name={`size ${size}`}>
-                  It is deleted in every colour, with its garment measurements. It has never been sold and has no stock.
+                  It will be deleted from every colour, with its garment measurements. This cannot be undone. It has never been sold and has no stock.
                 </DeletePart>
               ) : null}
               <MoveButtons action={moveSizeAction} fields={{ product: slug, size }} label={`size ${size}`} first={first} last={last} />

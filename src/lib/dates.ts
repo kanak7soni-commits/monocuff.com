@@ -35,6 +35,7 @@ export function formatTime(date: Date): string {
   const hour = parts.find((p) => p.type === 'hour')?.value ?? ''
   const minute = parts.find((p) => p.type === 'minute')?.value ?? '00'
   const period = (parts.find((p) => p.type === 'dayPeriod')?.value ?? '').toLowerCase().replace(/\./g, '')
+  if (hour === '12' && minute === '00' && period === 'pm') return '12 noon'
   return minute === '00' ? `${hour} ${period}` : `${hour}:${minute} ${period}`
 }
 

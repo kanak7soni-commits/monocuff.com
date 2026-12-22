@@ -78,7 +78,7 @@ export function RelatedProducts({ look: startLook, alsoLike: startAlso, result, 
         legend="You may also like"
         hint={
           alsoLike.length
-            ? 'These products are shown, in this order. Remove them all to let the shop choose.'
+            ? 'These products are shown, in this order. Remove them all to have products chosen automatically.'
             : `Chosen automatically from the same category. To choose them yourself, add up to ${LOOK_SLOTS} products.`
         }
         name="alsoLike"

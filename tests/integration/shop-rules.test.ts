@@ -94,7 +94,7 @@ describe('working days', () => {
     expect((await getOrderForViewer(placed.orderNumber))?.estimatedDelivery).toBe(istDay(arrives))
 
     const page = JSON.stringify(await getPage('/help/delivery'))
-    expect(page).toContain('Orders are dispatched within 2 working days and delivered across India.')
+    expect(page).toContain('We deliver across India, and orders are dispatched within 2 working days.')
     expect(page).toContain('Our working days are Monday to Friday, except holidays.')
   })
 })

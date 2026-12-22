@@ -16,8 +16,8 @@ export const SEND_BYTES = 4 * 1024 * 1024
 /** What the file chooser offers: the types the shop saves, and an iPhone's own, which Safari can open. */
 export const PHOTO_ACCEPT = [...IMAGE_TYPES, 'image/heic', 'image/heif'].join(',')
 
-const UNREADABLE = 'This file could not be opened as a photograph. Please save it as a JPEG and choose it again.'
-const STILL_TOO_LARGE = 'This photograph is still larger than 4 MB after it was reduced. Please save it as a JPEG at a smaller size and choose it again.'
+const UNREADABLE = 'This file could not be opened as a photograph. Please save it as a JPEG and upload the new file.'
+const STILL_TOO_LARGE = 'This photograph is still larger than 4 MB after it was reduced. Please save it as a JPEG at a smaller size and upload the new file.'
 
 export type PreparedPhotograph = { ok: true; file: File; width: number; height: number } | { ok: false; message: string }
 

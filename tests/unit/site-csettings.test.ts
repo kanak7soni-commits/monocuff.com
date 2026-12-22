@@ -192,7 +192,7 @@ describe('refunds and the product page follow the promises', () => {
     // Standard delivery free whatever the order, express off and no fee for cash: nothing said of them.
     const plain = settingsWith({ policies: { freeDeliveryFrom: 0, expressOn: false, codFee: 0 } })
     expect(deliveryParagraphs(699_00, 'Shirt', plain)[0]).toBe('Standard delivery is free on every order. Orders are dispatched on the next working day. Delivery to most PIN codes takes 3 to 5 working days from dispatch.')
-    expect(deliveryParagraphs(699_00, 'Shirt', plain)[2]).toBe('Cash on delivery is free on orders up to ₹3,000.')
+    expect(deliveryParagraphs(699_00, 'Shirt', plain)[2]).toBe('Cash on delivery is available on orders up to ₹3,000, free of charge.')
   })
 })
 

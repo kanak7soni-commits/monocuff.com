@@ -167,8 +167,8 @@ describe('pages that state delivery in fixed words, with migration 0024', () => 
   })
 
   it('keep the owner’s own words', async () => {
-    const own = 'Orders are dispatched within two working days and delivered across India.'
-    await put('/help/delivery', 'Orders are dispatched {{dispatchTime}} and delivered across India.', own)
+    const own = 'We dispatch orders within two working days and deliver across India.'
+    await put('/help/delivery', 'We deliver across India, and orders are dispatched {{dispatchTime}}.', own)
     await put('/about', 'Orders are dispatched {{dispatchTime}}.', 'We dispatch every order from Mumbai.')
     const before = [await published('/help/delivery'), await published('/about')]
     await run('0024_delivery_words')

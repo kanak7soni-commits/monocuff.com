@@ -155,7 +155,7 @@ export function UploadPhotographs({ slug, colours, images }: { slug: string; col
       </h3>
       {images.some((i) => i.role === 'main') ? null : <p className={styles.preview}>Add a main photograph to publish this product. It appears on product cards and first on the product page.</p>}
       {colours.length > 1 ? (
-        <Field id={`${id}-colour`} label="Colour" hint="For all the photographs chosen. Shown when a customer chooses this colour.">
+        <Field id={`${id}-colour`} label="Colour" hint="Applies to all the photographs in this upload. They are shown when a customer chooses this colour.">
           {(field) => (
             <Select {...field} value={colourId} onChange={(event) => setPicked(event.currentTarget.value)} disabled={Boolean(working)}>
               <option value="">All colours</option>
@@ -171,7 +171,7 @@ export function UploadPhotographs({ slug, colours, images }: { slug: string; col
       <Field
         id={`${id}-files`}
         label="Photographs"
-        hint={`JPEG, PNG or WebP, at least ${IMAGE_MIN_WIDTH.toLocaleString('en-IN')} pixels wide. Several can be chosen at once. A large photograph is reduced before it is sent.`}
+        hint={`JPEG, PNG or WebP, at least ${IMAGE_MIN_WIDTH.toLocaleString('en-IN')} pixels wide. You can choose several at once. Large photographs are resized automatically.`}
         error={problem ?? undefined}
       >
         {(field) => (

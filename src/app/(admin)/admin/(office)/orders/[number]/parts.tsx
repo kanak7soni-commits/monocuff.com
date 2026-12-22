@@ -119,14 +119,14 @@ export async function OrderActions({ detail, role, now }: { detail: OrderDetail;
             { name: 'carrier', label: 'Courier', kind: 'select', options: carriers(couriers).map((c) => ({ value: c, label: c })), defaultValue: carriers(couriers)[0] },
             { name: 'awb', label: 'AWB', hint: `The tracking number on the courier’s label. Leave blank for ${OWN_DELIVERY}.`, autoComplete: 'off', maxLength: 40 },
             ...(deliveryCode === 'courier'
-              ? [{ name: 'code', label: 'Delivery code', optional: true, hint: 'If the courier gave one. It is sent to the customer’s mobile only.', autoComplete: 'off', maxLength: 10 } as const]
+              ? [{ name: 'code', label: 'Delivery code', optional: true, hint: 'Enter only if the courier has provided one. It is sent to the customer’s mobile only.', autoComplete: 'off', maxLength: 10 } as const]
               : []),
             {
               name: 'arrives',
               label: 'Delivery date',
               kind: 'date',
               defaultValue: arrives,
-              hint: `Estimated at checkout: ${arrivalLabel(order.estimatedDelivery)}. A message is queued for the customer if it changes.`,
+              hint: `Estimated at checkout: ${arrivalLabel(order.estimatedDelivery)}. The customer receives this date in the dispatch message.`,
             },
           ]}
         >

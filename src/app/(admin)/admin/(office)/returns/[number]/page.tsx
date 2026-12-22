@@ -384,7 +384,7 @@ function ReturnActions({ detail, role }: { detail: ReturnDetail; role: StaffRole
             { name: 'note', label: 'Note', kind: 'textarea', optional: true, hint: 'Visible to staff only.', maxLength: 500 },
           ]}
         >
-          <p>The pickup is cancelled and a message is queued for the customer. They can return the items again within the return window.</p>
+          <p>The pickup is cancelled and a message is queued for the customer. They can request a new return within the return window.</p>
         </ConfirmDialog>
       ) : null}
     </>

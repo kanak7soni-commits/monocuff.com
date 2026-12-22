@@ -318,13 +318,13 @@ export function ProductDetailsForm({ initial, options, slug: currentSlug, versio
             <Field id={`${id}-importMonth`} label="Month of import" optional hint="For imported goods only, for example September 2026." error={e.importMonth}>
               {(f) => <TextInput {...f} name="importMonth" defaultValue={initial.importMonth} maxLength={20} autoComplete="off" />}
             </Field>
-            <Field id={`${id}-styleCode`} label="Style code" hint={slugEditable ? 'For example OX-101. The SKUs made from it change with it until the product is published.' : 'For example OX-101. Used to create SKUs for new sizes.'} error={e.styleCode}>
+            <Field id={`${id}-styleCode`} label="Style code" hint={slugEditable ? 'For example OX-101. Until the product is published, changing it also changes the SKUs created from it.' : 'For example OX-101. Used to create SKUs for new sizes.'} error={e.styleCode}>
               {(f) => <TextInput {...f} name="styleCode" defaultValue={initial.styleCode} maxLength={20} autoComplete="off" autoCapitalize="characters" spellCheck={false} />}
             </Field>
             <Field id={`${id}-hsn`} label="HSN code" hint="4, 6 or 8 digits, for example 62052000 for cotton shirts." error={e.hsn}>
               {(f) => <TextInput {...f} name="hsn" defaultValue={initial.hsn} inputMode="numeric" maxLength={12} autoComplete="off" className={styles.short} />}
             </Field>
-            <Field id={`${id}-piecesInPack`} label="Pieces in a pack" optional hint="For a product sold as a pack, for example 3. The product page then shows the price of each piece, and the clothing GST rate follows it." error={e.piecesInPack}>
+            <Field id={`${id}-piecesInPack`} label="Pieces in a pack" optional hint="For a product sold as a pack, for example 3. The product page then shows the price of each piece, and the clothing GST rate is based on that price." error={e.piecesInPack}>
               {(f) => <TextInput {...f} name="piecesInPack" defaultValue={initial.piecesInPack} inputMode="numeric" maxLength={3} autoComplete="off" className={styles.short} />}
             </Field>
           </div>
@@ -332,19 +332,19 @@ export function ProductDetailsForm({ initial, options, slug: currentSlug, versio
             <GstFields id={id} kind={initial.gstKind} rate={initial.gstRate} errors={e} />
             <Field
               id={`${id}-genericName`}
-              label="One item is called"
+              label="Product type"
               optional
-              hint="The generic name in Product details, for example Kurta. Left blank, the category’s word is used."
+              hint="Shown as Product in Product details, for example Kurta. Leave blank to use the category’s product type."
               error={e.genericName}
             >
               {(f) => <TextInput {...f} name="genericName" defaultValue={initial.genericName} maxLength={30} autoComplete="off" />}
             </Field>
           </div>
           <div className={styles.grid}>
-            <Field id={`${id}-makerName`} label="Manufacturer or packer" optional hint="Only when another company makes or packs the product. Left blank, the store’s own details are shown." error={e.makerName}>
+            <Field id={`${id}-makerName`} label="Manufacturer or packer" optional hint="Enter only if another company makes or packs the product. Leave blank to show the store’s own details." error={e.makerName}>
               {(f) => <TextInput {...f} name="makerName" defaultValue={initial.makerName} maxLength={120} autoComplete="off" />}
             </Field>
-            <Field id={`${id}-makerAddress`} label="Manufacturer’s address" optional hint="With the city, state and PIN code. For imported goods, enter the importer." error={e.makerAddress}>
+            <Field id={`${id}-makerAddress`} label="Manufacturer’s address" optional hint="Include the city, state and PIN code. For imported goods, enter the importer’s name and address in these two fields." error={e.makerAddress}>
               {(f) => <TextInput {...f} name="makerAddress" defaultValue={initial.makerAddress} maxLength={300} autoComplete="off" />}
             </Field>
           </div>
@@ -361,7 +361,7 @@ export function ProductDetailsForm({ initial, options, slug: currentSlug, versio
           <RelatedProducts look={look} alsoLike={alsoLike} result={form.result} errors={e} onEdit={edited} />
         </Section>
 
-        <Section title="Search engines and shared links" description="How the product appears in search results and when its link is shared. Left blank, its name, summary and main photograph are used.">
+        <Section title="Search engines and shared links" description="How the product appears in search results and when its link is shared. Leave blank to use its name, summary and main photograph.">
           <div className={styles.grid}>
             <Field id={`${id}-shareTitle`} label="Title" optional hint="Up to 70 characters. The store’s name is added after it." error={e.shareTitle}>
               {(f) => <TextInput {...f} name="shareTitle" defaultValue={initial.shareTitle} maxLength={70} autoComplete="off" />}

@@ -102,7 +102,7 @@ describe('words', () => {
     expect(formatStamp(new Date('2026-10-29T04:42:00Z'), now)).toBe('Today, 10:12 am')
     expect(formatStamp(new Date('2026-10-28T11:05:00Z'), now)).toBe('Yesterday, 4:35 pm')
     expect(formatStamp(new Date('2026-10-27T08:20:00Z'), now)).toBe('Tuesday 27 October, 1:50 pm')
-    expect(formatStamp(new Date('2026-10-02T06:30:00Z'), now)).toBe('2 October, 12 pm')
+    expect(formatStamp(new Date('2026-10-02T06:30:00Z'), now)).toBe('2 October, 12 noon')
     expect(formatStamp(new Date('2025-06-03T05:30:00Z'), now)).toBe('3 June 2025, 11 am')
     expect(formatDay(new Date('2026-10-28T20:00:00Z'), now)).toBe('Today')
   })

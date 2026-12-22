@@ -533,7 +533,7 @@ export const deliverySettingsSchema = z.preprocess(
     couriers: z
       .array(courierSchema)
       .max(20, 'Keep the list to 20 couriers.')
-      .refine((couriers) => couriers.some((c) => c.on), 'Keep at least one courier on.')
+      .refine((couriers) => couriers.some((c) => c.on), 'Offer at least one courier to staff.')
       .superRefine((couriers, ctx) => {
         couriers.forEach((courier, i) => {
           if (couriers.findIndex((c) => c.name.toLowerCase() === courier.name.toLowerCase()) < i) ctx.addIssue({ code: 'custom', path: [i, 'name'], message: 'This courier is already in the list.' })

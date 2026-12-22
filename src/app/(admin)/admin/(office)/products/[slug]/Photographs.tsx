@@ -56,7 +56,7 @@ export function Photographs({ slug, productName, images, colours, editable, inSh
         <ul className={styles.photoNotes} aria-label="Colours without photographs">
           {without.map(({ colour, shows }) => (
             <li key={colour}>
-              {colour} has no photographs. {shows ? `Customers who choose it see ${shows}, with the words “Shown in ${shows}.”` : 'Customers who choose it see the photographs for all colours.'}
+              {colour} has no photographs. {shows ? `Customers who choose it see the photographs of ${shows}, with the words “Shown in ${shows}.”` : 'Customers who choose it see the photographs for all colours.'}
             </li>
           ))}
         </ul>
@@ -196,7 +196,7 @@ function ReplaceFile({ slug, imageId, name }: { slug: string; imageId: number; n
       <input ref={input} type="file" accept={PHOTO_ACCEPT} hidden aria-label={`New file for ${name}`} onChange={(event) => replace(event.currentTarget.files?.[0])} />
       <Button variant="text" onClick={() => input.current?.click()} disabled={pending} aria-busy={pending || undefined}>
         {pending ? 'Replacing' : 'Replace'}
-        <span className="visually-hidden"> the file of {name}</span>
+        <span className="visually-hidden"> {name}</span>
       </Button>
       {problem ? (
         <p role="alert" className={styles.photoProblem}>
@@ -265,7 +265,7 @@ function ImageForm({ slug, image, place, count, colours, onDone }: { slug: strin
         {(field) => <TextInput {...field} name="caption" defaultValue={image.caption ?? ''} maxLength={200} autoComplete="off" disabled={form.pending} />}
       </Field>
       {count > 1 ? (
-        <Field id={`${id}-place`} label="Place" error={form.errors.place}>
+        <Field id={`${id}-place`} label="Position on the product page" error={form.errors.place}>
           {(field) => (
             <Select {...field} name="place" defaultValue={String(place)} disabled={form.pending}>
               {Array.from({ length: count }, (_, index) => (

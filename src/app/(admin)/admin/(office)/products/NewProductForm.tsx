@@ -65,7 +65,7 @@ export function NewProductForm({ categories, chartSizes, categoryId }: NewProduc
             <Field id={`${id}-name`} label="Name" hint="For example The Oxford Shirt." error={e.name}>
               {(f) => <TextInput {...f} name="name" value={name} onChange={(event) => setName(event.currentTarget.value)} maxLength={80} autoComplete="off" />}
             </Field>
-            <Field id={`${id}-category`} label="Category" hint="The collection the product is listed in. The product starts with its size system, HSN code, GST, fabric and care." error={e.categoryId}>
+            <Field id={`${id}-category`} label="Category" hint="The collection the product is listed in. It also sets the product’s starting size system, HSN code, GST, fabric and care." error={e.categoryId}>
               {(f) => (
                 <Select {...f} name="categoryId" value={category} onChange={(event) => setCategory(event.currentTarget.value)}>
                   <option value="">Choose a category</option>
@@ -82,7 +82,7 @@ export function NewProductForm({ categories, chartSizes, categoryId }: NewProduc
                 <TextInput {...f} name="slug" value={address} onChange={(event) => setSlug(event.currentTarget.value)} maxLength={80} autoComplete="off" autoCapitalize="none" spellCheck={false} />
               )}
             </Field>
-            <Field id={`${id}-styleCode`} label="Style code" optional hint="Starts the SKU of every size, for example OX-101. Created from the name if left blank." error={e.styleCode}>
+            <Field id={`${id}-styleCode`} label="Style code" optional hint="Used to create the SKU of every size, for example OX-101. Leave blank to create it from the name." error={e.styleCode}>
               {(f) => <TextInput {...f} name="styleCode" maxLength={20} autoComplete="off" autoCapitalize="characters" spellCheck={false} />}
             </Field>
           </div>

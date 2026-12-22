@@ -35,7 +35,7 @@ export function WhatsappUpdates({ orderNumber, mobile, codeUsed }: { orderNumber
         <p role="status" className={styles.muted}>
           {done
             ? `We will send your ${sent} to ${mobile} on WhatsApp.`
-            : `We will send your ${sent} to ${mobile} by SMS. You can choose to receive them on WhatsApp instead.`}
+            : `We will send your ${sent} to ${mobile} by SMS. You can choose to receive updates on WhatsApp instead.`}
         </p>
         {error ? (
           <p role="alert" className={styles.error}>

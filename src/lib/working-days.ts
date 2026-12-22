@@ -80,10 +80,10 @@ export function weekdaysPhrase(days: readonly number[]): string {
 
 /**
  * When a standard order is dispatched, to complete "Orders are dispatched …": "on the next working
- * day" as the shop starts; "within 3 working days" when an order takes longer to prepare; "the same
- * day, or on the next working day when placed after 2 pm" when it takes none.
+ * day" as the shop starts; "within 3 working days" when an order takes longer to prepare; "on the
+ * same working day if placed before 2 pm, or on the next working day" when it takes none.
  */
 export function dispatchPhrase(rules: { prepareDays: number; dispatchCutoffHour: number }): string {
-  if (rules.prepareDays === 0) return `the same day, or on the next working day when placed after ${hourLabel(rules.dispatchCutoffHour)}`
+  if (rules.prepareDays === 0) return `on the same working day if placed before ${hourLabel(rules.dispatchCutoffHour)}, or on the next working day`
   return rules.prepareDays === 1 ? 'on the next working day' : `within ${rules.prepareDays} working days`
 }

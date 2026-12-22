@@ -231,7 +231,7 @@ export async function replaceImage(staff: Staff, slug: string, imageId: number, 
     await tx.update(productImages).set({ src: url, width, height, credit: null, position: null }).where(eq(productImages.id, image.id))
     await touch(tx, product.id)
     await recordAction(tx, staff, 'product.image_replaced', 'product', slug, { productId: product.id, imageId, from: image.src, to: url })
-    return { ok: true as const, message: image.position ? 'Photograph replaced. It is cropped at the centre again.' : 'Photograph replaced.' }
+    return { ok: true as const, message: image.position ? 'Photograph replaced. Its position in the frame has been reset to the centre.' : 'Photograph replaced.' }
   })
   if (!result.ok)
     await fileStorage()
@@ -281,7 +281,7 @@ export async function updateImage(staff: Staff, slug: string, imageId: number, d
       ...(image.position !== position ? { position: true } : {}),
       ...(to !== from ? { place: { from, to } } : {}),
     })
-    return { ok: true as const, message: !chosen || to === from ? 'Photograph saved.' : `Photograph saved and moved to place ${to} of ${order.length}.` }
+    return { ok: true as const, message: !chosen || to === from ? 'Photograph saved.' : `Photograph saved and moved to position ${to} of ${order.length}.` }
   })
 }
 

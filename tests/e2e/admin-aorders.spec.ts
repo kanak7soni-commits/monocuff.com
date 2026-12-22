@@ -174,7 +174,7 @@ test.describe('orders in the office', () => {
     await expect(neha.getByRole('status').filter({ hasText: `Order ${order.number} marked as packed.` })).toBeVisible()
     await expect(chips(neha)).toContainText('Packed')
 
-    // Mark as shipped: the AWB is asked for, and a missing one is said beside the field.
+    // Mark as dispatched: the AWB is asked for, and a missing one is said beside the field.
     await main(neha).getByRole('button', { name: 'Mark as dispatched' }).click()
     const ship = neha.getByRole('dialog', { name: 'Mark as dispatched' })
     await expect(ship.getByLabel('Courier')).toHaveValue('Delhivery')

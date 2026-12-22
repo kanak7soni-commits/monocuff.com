@@ -51,7 +51,7 @@ export function ProductStockForm({ slug, colours }: ProductStockFormProps) {
   function under({ variantId, stock, toPack }: StockSize): string {
     const now = `${number(stock)} in stock`
     const quantity = typed[variantId]?.trim() ?? ''
-    const sold = reason === 'count' && toPack ? `, ${number(toPack)} sold and not packed` : ''
+    const sold = reason === 'count' && toPack ? `, ${number(toPack)} sold and not yet packed` : ''
     if (!/^\d{1,4}$/.test(quantity)) return now + sold
     const after = stock + stockDelta(reason, Number(quantity), stock, toPack)
     return after < 0 ? `Only ${now}` : `${number(stock)} to ${number(after)}${sold}`
@@ -72,7 +72,7 @@ export function ProductStockForm({ slug, colours }: ProductStockFormProps) {
             </Select>
           )}
         </Field>
-        <Field id={`${id}-note`} label="Note" optional hint="For example a delivery note number. Kept with every size changed." error={form.errors.note}>
+        <Field id={`${id}-note`} label="Note" optional hint="For example a delivery note number. Saved with the change to each size." error={form.errors.note}>
           {(f) => <TextInput {...f} name="note" value={note} onChange={(event) => setNote(event.currentTarget.value)} maxLength={300} autoComplete="off" disabled={form.pending} />}
         </Field>
       </div>

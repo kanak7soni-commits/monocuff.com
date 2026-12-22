@@ -115,7 +115,7 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
     section: 'help',
     title: 'Delivery',
     description: `Standard delivery across India is ${f.deliveryCharges}. See dispatch and delivery times, and how to track your order.`,
-    intro: `Orders are dispatched ${f.dispatchTime} and delivered across India. Enter your PIN code on any product page or at checkout to see your delivery date.`,
+    intro: `We deliver across India, and orders are dispatched ${f.dispatchTime}. Enter your PIN code on any product page or at checkout to see your delivery date.`,
     blocks: [
       { type: 'h2', text: 'Delivery charges', id: 'charges' },
       {

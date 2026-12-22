@@ -148,7 +148,7 @@ describe('delivery promise', () => {
   it('words cash on delivery from its limit and fee, never "a fee of ₹0" or "orders up to ₹0"', () => {
     const terms = startingSettings.policies
     expect(cashOnDeliveryPhrase(terms)).toBe('Cash on delivery is available on orders up to ₹3,000, for a fee of ₹49')
-    expect(cashOnDeliveryPhrase({ ...terms, codFee: 0 })).toBe('Cash on delivery is free on orders up to ₹3,000')
+    expect(cashOnDeliveryPhrase({ ...terms, codFee: 0 })).toBe('Cash on delivery is available on orders up to ₹3,000, free of charge')
     expect(cashOnDeliveryPhrase({ ...terms, codMaxOrder: 0 })).toBe('Cash on delivery is currently unavailable')
   })
   it('gives the delivery check its rules: express only while it is switched on', () => {

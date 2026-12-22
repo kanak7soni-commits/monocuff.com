@@ -37,12 +37,12 @@ export function historyDetail(entry: Pick<AuditEntry, 'action' | 'detail'>): str
     case 'product.image_changed': {
       const role = d.role as { to: string } | undefined
       const place = d.place as { from: number; to: number } | undefined
-      const parts = [d.alt ? 'description' : '', d.caption ? 'caption' : '', d.colourId ? 'colour' : '', d.position ? 'position in the frame' : '', role ? `now ${roleWords(role.to)}` : '', place ? `moved from place ${place.from} to ${place.to}` : '']
+      const parts = [d.alt ? 'description' : '', d.caption ? 'caption' : '', d.colourId ? 'colour' : '', d.position ? 'position in the frame' : '', role ? `now ${roleWords(role.to)}` : '', place ? `moved from position ${place.from} to ${place.to}` : '']
       return sentence(parts.filter(Boolean)) || undefined
     }
     case 'product.images_reordered': {
       const moved = d.moved as { from: number; to: number } | undefined
-      return moved ? `Moved from place ${moved.from} to ${moved.to}` : undefined
+      return moved ? `Moved from position ${moved.from} to ${moved.to}` : undefined
     }
     case 'product.part_shown':
     case 'product.part_hidden':
@@ -86,7 +86,7 @@ export const FIELD_WORDS: Record<ProductField, string> = {
   searchWords: 'search words',
   sizeSystem: 'size system',
   hsn: 'HSN',
-  genericName: 'what one item is called',
+  genericName: 'product type',
   gstRule: 'GST',
   label: 'badge',
   isNew: 'New in',

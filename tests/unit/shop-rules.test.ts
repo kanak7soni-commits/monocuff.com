@@ -63,7 +63,7 @@ describe('working days', () => {
     expect(weekdaysPhrase([3])).toBe('Wednesday')
     expect(dispatchPhrase({ prepareDays: 1, dispatchCutoffHour: 12 })).toBe('on the next working day')
     expect(dispatchPhrase({ prepareDays: 3, dispatchCutoffHour: 12 })).toBe('within 3 working days')
-    expect(dispatchPhrase({ prepareDays: 0, dispatchCutoffHour: 14 })).toBe('the same day, or on the next working day when placed after 2 pm')
+    expect(dispatchPhrase({ prepareDays: 0, dispatchCutoffHour: 14 })).toBe('on the same working day if placed before 2 pm, or on the next working day')
   })
 })
 
@@ -157,10 +157,10 @@ describe('the settings as they are stored and typed', () => {
     expect(refusals({ holidays: listText([{ name: 'Holi', from: '2027-03-22', to: '2027-03-20' }]) })).toEqual({ 'holidays.0.to': 'Enter a last day on or after the first day.' })
     expect(refusals({ couriers: listText([{ name: 'A courier', trackingUrl: 'http://x.example/{number}', on: true }]) })['couriers.0.trackingUrl']).toMatch(/starts with https/)
     expect(refusals({ couriers: listText([{ name: 'own delivery', trackingUrl: '', on: true }]) })['couriers.0.name']).toMatch(/Own delivery is always offered/)
-    expect(refusals({ couriers: listText([{ name: 'A', trackingUrl: '', on: false }]) })).toEqual({ couriers: 'Keep at least one courier on.' })
+    expect(refusals({ couriers: listText([{ name: 'A', trackingUrl: '', on: false }]) })).toEqual({ couriers: 'Offer at least one courier to staff.' })
     expect(refusals({ pinCodes: listText([{ pin: '12', town: 'Mumbai', state: 'XX' }]) })).toMatchObject({ 'pinCodes.0.pin': expect.any(String), 'pinCodes.0.state': 'Choose the state.' })
     expect(refusals({ holidays: listText([{ name: 'Holi', from: '', to: '' }]) })).toEqual({ 'holidays.0.from': 'Enter the first day.' })
-    expect(refusals({ couriers: '[null]' })).toEqual({ couriers: 'Keep at least one courier on.' })
+    expect(refusals({ couriers: '[null]' })).toEqual({ couriers: 'Offer at least one courier to staff.' })
     expect(refusals({ notServed: '79, abc' })).toHaveProperty('notServed')
   })
 

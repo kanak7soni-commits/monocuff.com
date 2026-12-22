@@ -120,7 +120,7 @@ describe('helpers', () => {
       opens: '10:00',
       closes: '19:00',
     })
-    expect(parseOpeningHours('Saturday to Monday, 9.30 am to 12 pm')).toEqual({
+    expect(parseOpeningHours('Saturday to Monday, 9.30 am to 12 noon')).toEqual({
       dayOfWeek: ['Saturday', 'Sunday', 'Monday'],
       opens: '09:30',
       closes: '12:00',

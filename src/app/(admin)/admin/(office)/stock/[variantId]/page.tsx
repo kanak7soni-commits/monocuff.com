@@ -82,7 +82,7 @@ async function StockVariant({ params }: { params: Params }) {
                 value: variant.toPack.quantity ? <span className="num">{variant.toPack.quantity.toLocaleString('en-IN')}</span> : null,
                 hint: variant.toPack.quantity ? (
                   <>
-                    On the shelf, and no longer for sale. Orders:{' '}
+                    Still on the shelf, but not included in the stock figure. Orders:{' '}
                     {variant.toPack.orders.map((number, index) => (
                       <span key={number}>
                         {index ? ', ' : ''}

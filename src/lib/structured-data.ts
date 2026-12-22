@@ -86,18 +86,18 @@ const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Satur
 
 function to24h(hour: string, minutes: string | undefined, meridiem: string): string {
   let h = Number(hour) % 12
-  if (meridiem.toLowerCase() === 'pm') h += 12
+  if (meridiem.toLowerCase() !== 'am') h += 12
   return `${String(h).padStart(2, '0')}:${minutes ?? '00'}`
 }
 
 /**
  * Opening hours from the house-style sentence in the settings' customer care hours:
- * "Monday to Saturday, 10 am to 7 pm IST" → Monday…Saturday, 10:00 to 19:00.
+ * "Monday to Saturday, 10 am to 7 pm IST" → Monday…Saturday, 10:00 to 19:00 ("12 noon" is 12:00).
  * Returns null when the sentence is in another form, so the hours are simply left out.
  */
 export function parseOpeningHours(text: string): { dayOfWeek: string[]; opens: string; closes: string } | null {
   const day = WEEKDAYS.join('|')
-  const time = '(\\d{1,2})(?:[.:](\\d{2}))?\\s*(am|pm)'
+  const time = '(\\d{1,2})(?:[.:](\\d{2}))?\\s*(am|pm|noon)'
   const match = new RegExp(`^(${day}) to (${day}),?\\s+${time} to ${time}`, 'i').exec(text.trim())
   if (!match) return null
   const [, from, to, oh, om, omer, ch, cm, cmer] = match

@@ -98,7 +98,7 @@ export function PoliciesEditor(props: PoliciesEditorProps) {
           label="Fee for remote areas"
           kind="rupees"
           optional
-          hint="Charged instead of the standard fee to the remote PIN codes in Settings, Delivery. Leave blank to charge the same fee everywhere."
+          hint="Charged instead of the standard fee for delivery to the remote PIN codes in Settings, Delivery. Leave blank to charge the same fee everywhere."
         />
         <ChoiceField
           name="expressOn"
@@ -111,7 +111,7 @@ export function PoliciesEditor(props: PoliciesEditorProps) {
         <ChoiceField
           name="expressCutoffHour"
           label="Express cut-off time"
-          hint="Express orders placed before this time (IST) are dispatched the same day. Working days for standard orders are in Settings, Delivery."
+          hint="Express orders placed before this time (IST) on a working day are dispatched the same day. Working days are in Settings, Delivery."
           options={HOURS}
         />
         <SettingField name="promises.deliveryAttempts" label="Delivery attempts" kind="number" unit="attempts" />
@@ -127,7 +127,7 @@ export function PoliciesEditor(props: PoliciesEditorProps) {
         <SettingField name="holdMinutes" label="Time to pay online" kind="number" unit="minutes" hint="How long items are reserved while a customer pays, 10 to 60 minutes. An order not paid for in this time is cancelled and its items return to stock." />
       </Section>
 
-      <Section id="policies-cod" title="Cash on delivery" description="These limits apply while cash on delivery is on. The items and delivery are compared, excluding the cash on delivery fee.">
+      <Section id="policies-cod" title="Cash on delivery" description="The minimum and maximum apply to the order total, including delivery but not the cash on delivery fee.">
         <SettingField name="codMinOrder" label="Minimum cash on delivery order" kind="rupees" hint="Enter ₹0 for no minimum." />
         <SettingField name="codMaxOrder" label="Maximum cash on delivery order" kind="rupees" />
         <SettingField name="codFee" label="Cash on delivery fee" kind="rupees" hint="Added to the order. Includes GST at the items’ rate. Up to ₹1,000." />
@@ -153,13 +153,13 @@ export function PoliciesEditor(props: PoliciesEditorProps) {
         <SettingField name="lowStockSize" label="Low stock in a size" kind="number" unit="left" hint="Shown to customers at this number or fewer." />
         <SettingField name="lowStockProduct" label="Low stock in a product" kind="number" unit="left" hint="All sizes together, on product cards." />
         <SettingField name="officeLowStock" label="Low stock for staff" kind="number" unit="left" hint="For the lists on Overview, Stock and Products. Customers do not see it." />
-        <ChoiceField name="notifyOn" label="Notify me" hint="Customers can ask to be told when a sold-out size is back in stock. Requests already made are still answered." options={OFFERED} />
+        <ChoiceField name="notifyOn" label="Notify me" hint="Customers can ask to be notified when a sold-out size is back in stock. If not offered, customers who have already asked are still notified." options={OFFERED} />
       </Section>
 
       <Section id="policies-checkout" title="Checkout" description="The optional parts of checkout.">
         <ChoiceField name="guestOn" label="Ordering without an account" hint="If not offered, customers sign in before checkout." options={OFFERED} />
         <ChoiceField name="deliveryNotesOn" label="Delivery instructions" hint="A field for the courier, up to 200 characters. Shown on the order in the office." options={OFFERED} />
-        <ChoiceField name="gstinOn" label="GSTIN for business invoices" hint="The FAQs and the terms of sale follow this choice." options={OFFERED} />
+        <ChoiceField name="gstinOn" label="GSTIN for business invoices" hint="The FAQs and the terms of sale are updated to match." options={OFFERED} />
         <ChoiceField name="newsletterTickOn" label="Newsletter" hint="A tick box, never ticked in advance." options={OFFERED} />
       </Section>
 

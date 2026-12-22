@@ -660,6 +660,6 @@ export async function cancelReturn(actor: Actor, raw: unknown, now = new Date())
       },
       tx,
     )
-    return { ok: true, message: `Return ${ret.number} cancelled. The pickup is cancelled. A message to the customer has been queued.` }
+    return { ok: true, message: `Return ${ret.number} and its pickup cancelled. A message to the customer has been queued.` }
   })
 }

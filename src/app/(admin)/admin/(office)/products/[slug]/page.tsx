@@ -281,7 +281,7 @@ function StatusPanel({ product, mayEdit, mayPublish, mayDelete, closed, places }
             </>
           )}
         </p>
-        {product.stockTotal === 0 ? <p>No size is in stock. It will show as sold out, with Notify me, until stock is added.</p> : null}
+        {product.stockTotal === 0 ? <p>No size is in stock. It will show as sold out until stock is added.</p> : null}
         {waitingInStock ? (
           <p>
             A message will be queued for {waitingInStock === 1 ? '1 customer' : `${waitingInStock} customers`} whose size is in stock.
@@ -360,7 +360,7 @@ function ShownIn({ places }: { places: readonly Place[] }) {
   if (!places.length) return null
   return (
     <>
-      <p>It is shown in or linked from these parts of the site, which will leave it out. A link in the text of a page or story will no longer open.</p>
+      <p>These parts of the site show this product or link to it. It will be left out of them, and links in the text of a page or story will no longer open.</p>
       <ul className={styles.places}>
         {places.map((place) => (
           <li key={place.officeHref + place.label}>

@@ -122,10 +122,10 @@ describe('publishing', () => {
       { label: 'Country of origin', at: '/details#product-countryOfOrigin' },
       { label: 'HSN code', at: '/details#product-hsn' },
       { label: 'Price', at: '#price' },
-      { label: 'Colour with its sizes', at: '#colours' },
+      { label: 'Colour with sizes', at: '#colours' },
       { label: 'Main photograph', at: '#photographs' },
     ])
-    expect(notReadyLine('The Camp Shirt', bare.slice(5))).toBe('The Camp Shirt cannot be published yet. Please add its HSN code, price, colour with its sizes and main photograph.')
+    expect(notReadyLine('The Camp Shirt', bare.slice(5))).toBe('The Camp Shirt cannot be published yet. Please add its HSN code, price, colour with sizes and main photograph.')
   })
 })
 

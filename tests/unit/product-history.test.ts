@@ -27,7 +27,7 @@ describe('a product’s history', () => {
   })
 
   it('says what became of a photograph, a colour and a size', () => {
-    expect(historyDetail({ action: 'product.image_changed', detail: { alt: true, position: true, place: { from: 3, to: 1 } } })).toBe('Description, position in the frame and moved from place 3 to 1')
+    expect(historyDetail({ action: 'product.image_changed', detail: { alt: true, position: true, place: { from: 3, to: 1 } } })).toBe('Description, position in the frame and moved from position 3 to 1')
     expect(historyDetail({ action: 'product.part_hidden', detail: { part: 'Size L' } })).toBe('Size L')
     expect(historyDetail({ action: 'product.colour_changed', detail: { from: { name: 'Sky', hex: '#abc', family: null }, to: { name: 'Sky', hex: '#abc', family: 'Blue' } } })).toBe('Sky, listed under Blue in the colour filter')
   })

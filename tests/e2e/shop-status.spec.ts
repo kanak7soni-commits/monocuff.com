@@ -55,7 +55,7 @@ test.describe('Shop status', () => {
     await openOffice(page, SCREENS['settings.status'])
     await main(page).getByRole('radio', { name: 'Not taking orders' }).check({ force: true })
     const message = page.getByLabel('Message', { exact: true })
-    await expect(message).toHaveValue(/^New orders are paused/)
+    await expect(message).toHaveValue(/^We are not currently accepting new orders/)
     await message.fill('We are counting our stock and will take orders again on Monday.')
     await save(page, 'Shop status')
     await page.goto('/admin')
@@ -330,12 +330,12 @@ test.describe('Delivery', () => {
     const ship = async (number: string, courier: string, awb: string) => {
       await page.goto(`/admin/orders/${number}`)
       await main(page).getByRole('button', { name: 'Mark as packed' }).click()
-      await main(page).getByRole('button', { name: 'Mark as shipped' }).click()
-      const dialog = page.getByRole('dialog', { name: 'Mark as shipped' })
+      await main(page).getByRole('button', { name: 'Mark as dispatched' }).click()
+      const dialog = page.getByRole('dialog', { name: 'Mark as dispatched' })
       await dialog.getByLabel('Courier').selectOption(courier)
       await dialog.getByLabel('AWB').fill(awb)
       await expect(dialog.getByLabel('Delivery code')).toHaveCount(0)
-      await dialog.getByRole('button', { name: `Mark order ${number} as shipped` }).click()
+      await dialog.getByRole('button', { name: `Mark order ${number} as dispatched` }).click()
       await expect(dialog).toBeHidden()
     }
 
@@ -350,7 +350,7 @@ test.describe('Delivery', () => {
 
     await ship(orders[1]!, 'Own delivery', '')
     await track(orders[1]!)
-    await expect(main(shopper).getByText('Shipped with our own delivery team', { exact: true })).toBeVisible()
+    await expect(main(shopper).getByText('Dispatched with our own delivery team', { exact: true })).toBeVisible()
     await expect(main(shopper).getByRole('link', { name: /^Track with/ })).toHaveCount(0)
     await expect(main(shopper)).not.toContainText('AWB')
   })

@@ -163,7 +163,7 @@ export async function ProductView({ product, look, alsoLike, settings, charts, s
                 {product.price > 0 ? (
                   <>
                     <Price amount={product.price} was={product.priorPrice} size="lg" className={styles.price} />
-                    <span className={styles.small}>{product.details.piecesInPack ? `Pack of ${product.details.piecesInPack}. Inclusive of all taxes` : 'Inclusive of all taxes'}</span>
+                    <span className={styles.small}>{product.details.piecesInPack ? `Pack of ${product.details.piecesInPack}, inclusive of all taxes` : 'Inclusive of all taxes'}</span>
                   </>
                 ) : (
                   <span className={styles.small}>The price has not been set.</span>

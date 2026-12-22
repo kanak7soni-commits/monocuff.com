@@ -366,7 +366,7 @@ export const careField = z
 export const itemNameField = z
   .string()
   .trim()
-  .max(30, 'Keep the word to 30 characters.')
+  .max(30, 'Keep the product type to 30 characters.')
   .regex(/^[^{}[\]]*$/, 'Use letters only, for example Kurta.')
   .default('')
   .transform((v) => (v ? v.charAt(0).toUpperCase() + v.slice(1) : null))
@@ -460,7 +460,7 @@ export const productDetailsSchema = z
     facts: z
       .array(
         z.object({
-          label: z.string().trim().min(2, 'Enter what the detail is, for example Collar, or remove the row.').max(40, 'Keep this to 40 characters.'),
+          label: z.string().trim().min(2, 'Enter a name for the detail, for example Collar, or remove the row.').max(40, 'Keep the name to 40 characters.'),
           text: z.string().trim().min(1, 'Enter the detail, or remove the row.').max(200, 'Keep the detail to 200 characters.'),
         }),
       )
@@ -853,7 +853,7 @@ export function publishProblems(product: { details: Parameters<typeof missingDet
   return [
     ...missingDetails(product.details).map((m) => ({ label: m.label, at: `/details#${DETAILS_FORM}-${m.field}` })),
     ...(product.price > 0 ? [] : [{ label: 'Price', at: '#price' }]),
-    ...(product.sizes ? [] : [{ label: 'Colour with its sizes', at: '#colours' }]),
+    ...(product.sizes ? [] : [{ label: 'Colour with sizes', at: '#colours' }]),
     ...(product.hasMainImage ? [] : [{ label: 'Main photograph', at: '#photographs' }]),
   ]
 }

@@ -292,7 +292,7 @@ describe('a photograph’s frame, place and file', () => {
       expect((await getCart())!.lines[0]!.image).toMatchObject({ position: '50% 20%' })
     })
 
-    expect(await updateImage(manager, slug, cuff!.id, { ...words('cuff'), role: 'gallery', colourId: null, place: 2 })).toEqual({ ok: true, message: 'Photograph saved and moved to place 2 of 3.' })
+    expect(await updateImage(manager, slug, cuff!.id, { ...words('cuff'), role: 'gallery', colourId: null, place: 2 })).toEqual({ ok: true, message: 'Photograph saved and moved to position 2 of 3.' })
     expect((await getOfficeProduct(slug))!.images.map((i) => i.id)).toEqual([front!.id, cuff!.id, back!.id])
     // A main photograph moved on purpose is not put first again.
     expect(await updateImage(manager, slug, front!.id, { ...words('front'), role: 'main', colourId: null, position: '50% 20%', place: 3 })).toMatchObject({ ok: true })
@@ -302,7 +302,7 @@ describe('a photograph’s frame, place and file', () => {
     expect(await replaceImage(manager, slug, front!.id, small)).toMatchObject({ ok: false, message: expect.stringContaining('600 pixels wide') })
     expect(await replaceImage(await actor('assistant'), slug, front!.id, await photograph())).toMatchObject({ ok: false })
     const wide = await sharp({ create: { width: 1400, height: 1750, channels: 3, background: '#998877' } }).jpeg().toBuffer()
-    expect(await replaceImage(manager, slug, front!.id, wide)).toEqual({ ok: true, message: 'Photograph replaced. It is cropped at the centre again.' })
+    expect(await replaceImage(manager, slug, front!.id, wide)).toEqual({ ok: true, message: 'Photograph replaced. Its position in the frame has been reset to the centre.' })
     const after = (await getOfficeProduct(slug))!.images[2]!
     expect(after).toMatchObject({ id: front!.id, ...words('front'), role: 'main', width: 1400, height: 1750, position: null })
     expect(after.src).not.toBe(front!.src)
@@ -454,7 +454,7 @@ describe('adding a product step by step', () => {
     // It starts as its category says, with a style code made from its name.
     expect(draft).toMatchObject({ status: 'draft', price: 0, hsn: '61091000', sizeSystem: 't-shirt', gstRule: { kind: 'apparel' }, colours: [], variants: [] })
     expect(draft.details.styleCode).toMatch(/^SS-\d+$/)
-    expect(draft.publishProblems.map((p) => p.label)).toEqual(['Fabric line', 'Summary', 'Description', 'Composition', 'Price', 'Colour with its sizes', 'Main photograph'])
+    expect(draft.publishProblems.map((p) => p.label)).toEqual(['Fabric line', 'Summary', 'Description', 'Composition', 'Price', 'Colour with sizes', 'Main photograph'])
     expect(await setProductStatus(manager, 'the-step-shirt', 'active')).toMatchObject({ ok: false, message: expect.stringContaining('The Step Shirt cannot be published yet. Please add its fabric line, summary') })
 
     // Its details may be saved half done, and its SKUs follow the style code until it is published.

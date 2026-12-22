@@ -364,7 +364,7 @@ function judge(
     return {
       ok: false,
       message: 'Orders were packed before your count was saved. Please count again.',
-      problem: `${toPack.quantity} sold and not yet packed now. Enter the new quantity on the shelf.`,
+      problem: `Now ${toPack.quantity} sold and not yet packed. Enter the new quantity on the shelf.`,
     }
   }
   const delta = stockDelta(input.reason, input.quantity, stock, toPack.quantity)

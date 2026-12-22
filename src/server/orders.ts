@@ -151,7 +151,7 @@ export const checkoutSchema = z.object({
     .nullable()
     .or(z.literal('')),
   /** Asked for only while Settings, Policies offers it; dropped otherwise. */
-  deliveryInstructions: z.string().trim().max(MAX_INSTRUCTIONS, `Keep the instructions to ${MAX_INSTRUCTIONS} characters.`).optional().nullable(),
+  deliveryInstructions: z.string().trim().max(MAX_INSTRUCTIONS, `Please keep the delivery instructions to ${MAX_INSTRUCTIONS} characters.`).optional().nullable(),
   deliveryMethod: z.enum(['standard', 'express']),
   payment: paymentSchema,
   /**
