@@ -379,6 +379,14 @@ Track an order read the order at request time and show the new state on their ne
   nothing is saved: `changedSince` (order-step.ts) answers `conflict: true` with who and when, and the
   dialog shows it with Open latest version. So an old page never puts an old value back, or takes an item
   away twice.
+- **Whether the customer is told** is said by one helper, in every dialog before a step and in every
+  answer after it: `customerTold` (src/lib/updates.ts; `customersTold` for orders dispatched together;
+  in the steps `toldAfter`, and `toldWhenAsked` where Notify the customer can be unticked, order-step.ts).
+  "A message is queued for the customer.", with what it holds; or, when none can reach them
+  (`customerReach`, src/server/customer-reach.ts: an order taken without an email address while nothing
+  is sent to mobile numbers), "This order has no email address. Please tell the customer by phone.", with
+  what to give them there: the tracking number, the delivery code. A sentence written by hand would let
+  staff believe that a customer has been told of a cancellation or a new date when nobody has.
 - **Items before dispatch** (src/lib/order-changes.ts): the items that stay keep the share of the
   discount they were given and the fees stay as charged, so what leaves is refunded at what was
   paid for it. These steps end with the first dispatch (`shipments` has a row); after it, an order is

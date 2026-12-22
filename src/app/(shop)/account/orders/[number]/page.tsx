@@ -26,7 +26,7 @@ import { Breadcrumbs } from '@/ui/Breadcrumbs'
 import { Button } from '@/ui/Button'
 import { Icon } from '@/ui/Icon'
 import { OrderSummary } from '@/ui/OrderSummary'
-import { CourierLine, deliveryCodeWords } from '@/ui/ParcelWords'
+import { CourierLine } from '@/ui/ParcelWords'
 import { Price } from '@/ui/Price'
 import { Selvedge } from '@/ui/Selvedge'
 import { Skeleton } from '@/ui/Skeleton'
@@ -37,7 +37,7 @@ import { accountOrder, isActiveReturn, type AccountOrder } from '../../orders-da
 import { CancelOwnOrder } from './CancelOwnOrder'
 import { PaymentFact } from './PaymentFact'
 import { ReturnProgress } from '../../ReturnProgress'
-import { Amount, helpHref, requireAccount } from '../../shared'
+import { Amount, helpHref, orderCodeWords, requireAccount } from '../../shared'
 import shared from '../../account.module.css'
 import styles from './order.module.css'
 
@@ -316,7 +316,7 @@ const REVIEW_STATES = { pending: 'Your review is being checked.', published: 'Yo
 /** Where the order is: the delivery headline, carrier and AWB, the delivery code, and the tracking steps. `refund`: what becomes of its payment once it is cancelled. */
 async function StatusPanel({ view, mobile, invoice, cancel, refund }: { view: AccountOrder; mobile: string; invoice: boolean; cancel: string | null; refund: string }) {
   const settings = await getSettings()
-  const codeWords = deliveryCodeWords({ kind: view.codeKind, code: view.deliveryCode, mobile, byEmail: view.codeByEmail })
+  const codeWords = orderCodeWords(view, mobile)
   return (
     <section aria-labelledby="h-status" className={styles.status}>
       <Selvedge />
@@ -331,7 +331,7 @@ async function StatusPanel({ view, mobile, invoice, cancel, refund }: { view: Ac
             <CourierLine parcel={view.parcel} status={view.status} />
           ) : view.status === 'delivered' || view.headline === NOT_DELIVERED ? null : (
             <p>
-              {statusName(view.status)}. We will send your tracking number as soon as {usualCourier(settings.delivery)} collects your parcel.
+              {statusName(view.status)}. {view.trackingNote}
             </p>
           )}
           {view.headline === NOT_DELIVERED ? <p>{notDeliveredNote(view.parcel.carrier !== null)}</p> : null}

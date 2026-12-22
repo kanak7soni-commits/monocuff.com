@@ -204,6 +204,22 @@ describe('New order', () => {
     expect(await createOrder(arjun, { ...order, id: randomUUID(), reference: '1', discountReason: 'Goodwill', amountOff: '99999' })).toMatchObject({ ok: false, fieldErrors: { amountOff: expect.stringContaining('Enter that amount or less') } })
   })
 
+  it('without an email address is told of by SMS, and nobody says that its invoice was sent', async () => {
+    const m = await size('the-poplin-shirt', 'White', 'M')
+    await setStock(m.id, 3)
+    const who = contact()
+    const made = await createOrder(await actor(), input({ lines: [{ variantId: m.id, quantity: 1 }], mobile: who.typed, payment: 'cash', waiveFees: true, expectedTotal: m.price }))
+    const number = made.ok ? made.number! : ''
+    expect(made).toMatchObject({ ok: true, message: `Order ${number} placed. A message is queued for the customer.` })
+    const [neha, awb] = [await actor('assistant'), nextAwb()]
+    expect(await markPacked(neha, { number })).toMatchObject({ ok: true })
+    expect(await shipOrder(neha, { number, carrier: 'Delhivery', awb, arrives: (await orderOf(number)).estimatedDelivery })).toEqual({
+      ok: true,
+      message: `Order ${number} marked as dispatched with Delhivery, AWB ${awb}. A message is queued for the customer, with the tracking number and the delivery code.`,
+    })
+    expect((await said(who.mobile, 'order-dispatched'))[0]).not.toMatch(/invoice/i)
+  })
+
   it('goes past the shop’s limits, never past stock, and shows a price that changed before placing anything', async () => {
     const m = await size('the-poplin-shirt', 'White', 'M')
     await setStock(m.id, 7)

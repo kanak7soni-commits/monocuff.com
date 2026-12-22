@@ -41,6 +41,8 @@ import {
   recipientOf,
   seenField,
   tickField,
+  toldAfter,
+  toldWhenAsked,
   type OrderRow,
 } from './order-step'
 import { can } from './permissions'
@@ -195,6 +197,7 @@ export async function correctOrder(actor: Actor, raw: unknown, now = new Date())
     await recordAction(tx, actor, 'order.details_changed', 'order', order.number, { changes, told: input.tell })
 
     const changed = (field: string) => changes.some((c) => c.field === field)
+    const to = await recipientOf({ ...order, email: input.email, mobile }, tx)
     if (input.tell) {
       const sentences = [
         changed('Name') || changed('Address') || changed('Landmark') ? `It will be delivered to ${shipping.fullName}, ${addressInline(shipping)}${shipping.landmark ? ` (landmark: ${shipping.landmark})` : ''}.` : null,
@@ -202,10 +205,10 @@ export async function correctOrder(actor: Actor, raw: unknown, now = new Date())
         changed('Billing name') || changed('GSTIN') ? `The invoice will be made out to ${(billing ?? shipping).fullName}${gstin ? `, GSTIN ${gstin}` : ''}.` : null,
         changed('Delivery date') ? `It will arrive on ${arrivalLabel(input.arrives)}${daysBetween(order.estimatedDelivery, input.arrives) > 0 ? `, instead of ${arrivalLabel(order.estimatedDelivery)}` : ''}.` : null,
       ].filter((s) => s !== null)
-      await sendOrderUpdated({ ...(await recipientOf({ ...order, email: input.email, mobile }, tx)), changes: sentences }, tx)
+      await sendOrderUpdated({ ...to, changes: sentences }, tx)
     }
     const reprint = order.status === 'packed' ? ` It is already packed: print its label${isReplacement(order) || sent ? '' : ' and GST invoice'} again.` : ''
-    return { ok: true, message: `Order ${order.number} updated.${input.tell ? ' A message to the customer has been queued.' : ''}${reprint}` }
+    return { ok: true, message: `Order ${order.number} updated.${await toldWhenAsked(input.tell, to)}${reprint}` }
   })
 }
 
@@ -305,9 +308,10 @@ export async function cancelItem(actor: Actor, raw: unknown): Promise<AdminResul
     })
     const what = `${input.quantity > 1 ? `${input.quantity} of ` : ''}${item.replace(/^The /, 'the ')}`
     const because = input.reason === 'customer' ? ' at your request' : input.reason === 'unavailable' ? `, as ${input.quantity > 1 ? 'they are' : 'it is'} no longer available` : ''
+    const to = await recipientOf(order, tx)
     await sendOrderItemsChanged(
       {
-        ...(await recipientOf(order, tx)),
+        ...to,
         change: `${input.reason === 'customer' ? 'We have cancelled' : 'We are sorry, but we have had to cancel'} ${what}${because}.`,
         total: total === order.total ? null : total,
         refund: back,
@@ -318,7 +322,7 @@ export async function cancelItem(actor: Actor, raw: unknown): Promise<AdminResul
     const money = back ? ` A refund of ${formatINR(back.amount)} is due. Pay it under Payment and refunds.` : order.paymentMethod === 'cod' ? ` The amount to collect is now ${formatINR(total)}.` : ''
     return {
       ok: true,
-      message: `${countLabel(input.quantity, 'item')} cancelled${restocked ? ' and returned to stock' : ', with nothing returned to stock'}.${money}${packAgain(order)} A message to the customer has been queued.`,
+      message: `${countLabel(input.quantity, 'item')} cancelled${restocked ? ' and returned to stock' : ', with nothing returned to stock'}.${money}${packAgain(order)} ${await toldAfter(to)}`,
     }
   })
 }
@@ -398,9 +402,10 @@ export async function changeItemSize(actor: Actor, raw: unknown): Promise<AdminR
 
     const product = `${line.name} in ${line.colourName}`
     await recordAction(tx, actor, 'order.size_changed', 'order', order.number, { item: product, quantity: input.quantity, from: line.size, to: next.size, restocked: input.restock })
+    const to = await recipientOf(order, tx)
     await sendOrderItemsChanged(
       {
-        ...(await recipientOf(order, tx)),
+        ...to,
         change: `Size ${line.size} has been changed to size ${next.size} for ${input.quantity > 1 ? `${input.quantity} of ` : ''}${product.replace(/^The /, 'the ')}.`,
         total: null,
         refund: null,
@@ -408,7 +413,7 @@ export async function changeItemSize(actor: Actor, raw: unknown): Promise<AdminR
       },
       tx,
     )
-    return { ok: true, message: `Size ${line.size} changed to size ${next.size}.${packAgain(order)} A message to the customer has been queued.` }
+    return { ok: true, message: `Size ${line.size} changed to size ${next.size}.${packAgain(order)} ${await toldAfter(to)}` }
   })
 }
 
@@ -496,7 +501,7 @@ export async function markPaidAnotherWay(actor: Actor, raw: unknown, now = new D
     await tx.update(orders).set(paid).where(eq(orders.id, order.id))
     await recordAction(tx, actor, 'order.paid_another_way', 'order', order.number, { method: input.paidBy, amount: order.total, ...(input.reference ? { reference: input.reference } : {}) })
     await confirmOrdered({ ...order, ...paid }, false, tx)
-    return { ok: true, message: `Order ${order.number} confirmed: ${formatINR(order.total)} paid ${paidBy(input.paidBy)}. A message to the customer has been queued.` }
+    return { ok: true, message: `Order ${order.number} confirmed: ${formatINR(order.total)} paid ${paidBy(input.paidBy)}. ${await toldAfter(await recipientOf(order, tx))}` }
   })
 }
 

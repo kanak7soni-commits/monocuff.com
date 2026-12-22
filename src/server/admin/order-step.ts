@@ -9,17 +9,20 @@ import { isOrderNumber } from '@/lib/ids'
 import { arrivalDate, arrivalLabel } from '@/lib/order-summary'
 import { dispatchScan } from '@/lib/parcels'
 import { whenPhrase } from '@/lib/site/versions'
+import { customerTold, isReached } from '@/lib/updates'
+import { customerReach } from '../customer-reach'
 import { db, type Tx } from '../db/client'
 import { orders, staff, staffActions, users, type TrackingEvent } from '../db/schema'
 import type { OrderRecipient } from '../messages'
+import { getSettings } from '../site'
 import { can, type Permission } from './permissions'
 import type { Actor } from './refunds'
 import { refusalFor } from './session'
 
 /*
  * What every step of an order shares (orders.ts, order-parcels.ts, order-changes.ts, new-order.ts,
- * courier-money.ts): the permission check, the lock, who the customer's message goes to, and the
- * dates staff type.
+ * courier-money.ts): the permission check, the lock, who the customer's message goes to and what the
+ * office answers of it, and the dates staff type.
  */
 
 export type OrderRow = typeof orders.$inferSelect
@@ -103,6 +106,16 @@ export async function recipientOf(order: OrderRow, tx: Tx | typeof db = db): Pro
     whatsapp = Boolean(user?.consent)
   }
   return { email: order.email, mobile: order.mobile, whatsapp, orderNumber: order.number }
+}
+
+/** The end of a step's answer: its message is queued, or none can reach this customer and staff are to tell them by phone (`customerTold`, src/lib/updates.ts). */
+export async function toldAfter(to: OrderRecipient, message?: readonly string[], byPhone?: readonly string[]): Promise<string> {
+  return customerTold(customerReach(to, await getSettings()), message, byPhone)
+}
+
+/** The same after a step whose message staff may leave out (`tell`): blank for one left out, unless none could reach the customer anyway. */
+export async function toldWhenAsked(tell: boolean, to: OrderRecipient, message?: readonly string[], byPhone?: readonly string[]): Promise<string> {
+  return tell || !isReached(customerReach(to, await getSettings())) ? ` ${await toldAfter(to, message, byPhone)}` : ''
 }
 
 /** The earliest a typed time may be, and what happened then: "Enter a time after Thursday 29 October, when the order was packed." */

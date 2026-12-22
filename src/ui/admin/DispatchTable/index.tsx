@@ -23,6 +23,8 @@ export interface DispatchTableProps {
   askCode: boolean
   /** Today in India: the earliest delivery date. */
   today: string
+  /** Whether their customers are told, and which of them are to be told by phone (`customersTold`, src/lib/updates.ts). */
+  told: string
 }
 
 interface Typed {
@@ -38,7 +40,7 @@ interface Typed {
  * so a scanner can read one label after another. A problem is shown beside its own row; the rows that
  * went through leave the table.
  */
-export function DispatchTable({ orders, carriers, askCode, today }: DispatchTableProps) {
+export function DispatchTable({ orders, carriers, askCode, today, told }: DispatchTableProps) {
   const [usual, setUsual] = useState(carriers[0]!)
   const [typed, setTyped] = useState<Record<string, Typed>>({})
   const [errors, setErrors] = useState<Record<string, Record<string, string>>>({})
@@ -200,7 +202,8 @@ export function DispatchTable({ orders, carriers, askCode, today }: DispatchTabl
           {ready ? `Mark ${countLabel(ready, 'order')} as dispatched` : 'Mark as dispatched'}
         </Button>
         <p className={styles.meta}>
-          {ready < orders.length ? 'Orders without an AWB stay in Packed. ' : ''}A message is queued for each customer.
+          {ready < orders.length ? 'Orders without an AWB stay in Packed. ' : ''}
+          {told}
         </p>
       </div>
     </form>

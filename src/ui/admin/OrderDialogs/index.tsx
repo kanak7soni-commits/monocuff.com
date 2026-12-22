@@ -3,6 +3,7 @@
 import { useId, useState, type ReactNode } from 'react'
 import { cancelItemAction, correctOrderAction, payRefundAction } from '@/app/actions/admin/orders'
 import { formatINR, type Paise } from '@/lib/money'
+import { customerTold, isReached, type ByMobile } from '@/lib/updates'
 import { FormDialog } from '@/ui/admin/FormDialog'
 import { OfficeAddress, type AddressValue } from '@/ui/admin/OfficeAddress'
 import { REFUND_ROUTE_FIELDS, RefundRoute, type RefundWay } from '@/ui/admin/RefundDialog'
@@ -105,12 +106,12 @@ export interface PayRefundDialogProps {
   cashOnDelivery: boolean
   /** The office recorded the payment itself (UPI, a bank transfer or cash), so staff send it back themselves. */
   byHand: 'transfer' | 'cash' | null
-  /** What the dialog says first, in place of its usual sentence. */
-  intro?: string
+  /** What the dialog says first: whether the customer is told, and what else happens. */
+  intro: string
 }
 
 /** Pay a refund recorded as due: back the way the customer paid, or to a UPI ID or bank account instead. */
-export function PayRefundDialog({ refundId, amount, variant, original, cashOnDelivery, byHand, intro = 'A message will be queued for the customer, with the amount and when to expect it.' }: PayRefundDialogProps) {
+export function PayRefundDialog({ refundId, amount, variant, original, cashOnDelivery, byHand, intro }: PayRefundDialogProps) {
   const id = useId()
   const [way, setWay] = useState<RefundWay>(cashOnDelivery ? 'upi' : 'original')
   return (
@@ -137,6 +138,9 @@ export interface EditDetailsDialogProps {
   /** "98200 41873" */
   mobile: string
   email: string
+  /** Whether the shop's emails are sent, and how its messages reach the customer's mobile number (src/server/customer-reach.ts). */
+  emails: boolean
+  byMobile: ByMobile
   /** Blank while the invoice is made out to the delivery name and address (billingShown). */
   billingName: string
   /** The billing address, when it is another one than the delivery address: shown, not changed here. */
@@ -178,7 +182,9 @@ export function EditDetailsDialog({ number, seen, address, ...details }: EditDet
 function DetailFields({
   address,
   mobile,
-  email,
+  email: emailWas,
+  emails,
+  byMobile,
   billingName,
   billingAddress,
   invoiceSent,
@@ -191,6 +197,9 @@ function DetailFields({
   const billedTo = billingAddress ? `The billing address is ${billingAddress}.` : ''
   const blank = invoiceSent ? '' : `Leave blank to use the name ${billingAddress ? 'and address ' : ''}above.`
   const [value, setValue] = useState(address)
+  // An address typed here is the one the message goes to.
+  const [email, setEmail] = useState(emailWas)
+  const reach = { email: emails && email.trim() !== '', mobile: byMobile }
   return (
     <>
       <OfficeAddress idPrefix={`${id}-address`} value={value} onChange={(patch) => setValue((now) => ({ ...now, ...patch }))} errors={errors} />
@@ -198,7 +207,7 @@ function DetailFields({
         {(p) => <TextInput {...p} name="mobile" type="tel" inputMode="tel" autoComplete="off" defaultValue={mobile} disabled={pending} />}
       </Field>
       <Field id={`${id}-email`} label="Email" error={errors.email}>
-        {(p) => <TextInput {...p} name="email" type="email" inputMode="email" autoComplete="off" defaultValue={email} disabled={pending} />}
+        {(p) => <TextInput {...p} name="email" type="email" inputMode="email" autoComplete="off" value={email} onChange={(event) => setEmail(event.currentTarget.value)} disabled={pending} />}
       </Field>
       <Field id={`${id}-billing`} label="Billing name" optional hint={[billedTo, blank].filter(Boolean).join(' ') || undefined} error={errors.billingName}>
         {(p) => <TextInput {...p} name="billingName" autoComplete="off" maxLength={80} defaultValue={billingName} disabled={pending} />}
@@ -209,7 +218,7 @@ function DetailFields({
       <Field id={`${id}-arrives`} label="Delivery date" error={errors.arrives}>
         {(p) => <TextInput {...p} name="arrives" type="date" defaultValue={arrives} disabled={pending} />}
       </Field>
-      <Checkbox name="tell" label="Notify the customer" hint="A message with the changes is queued." defaultChecked disabled={pending} />
+      {isReached(reach) ? <Checkbox name="tell" label="Notify the customer" hint={customerTold(reach, ['the changes'])} defaultChecked disabled={pending} /> : <p>{customerTold(reach)}</p>}
     </>
   )
 }

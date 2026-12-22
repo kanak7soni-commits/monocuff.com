@@ -49,6 +49,8 @@ import {
   seenField,
   stampFrom,
   tickField,
+  toldAfter,
+  toldWhenAsked,
   type OrderRow,
 } from './order-step'
 import type { Actor } from './refunds'
@@ -130,13 +132,14 @@ export async function recordAttempt(actor: Actor, raw: unknown, now = new Date()
       ...(comingBack ? { comingBack } : {}),
       ...(moved ? { arrives: moved, estimateWas: order.estimatedDelivery } : {}),
     })
+    const to = await recipientOf(order, tx)
     await sendDeliveryAttempted(
-      { ...(await recipientOf(order, tx)), because: ATTEMPT_REASONS.find((r) => r.value === input.reason)!.line, comingBack, arrives: moved ? arrivalLabel(moved) : null },
+      { ...to, because: ATTEMPT_REASONS.find((r) => r.value === input.reason)!.line, comingBack, arrives: moved ? arrivalLabel(moved) : null },
       tx,
     )
     return {
       ok: true,
-      message: `Delivery attempt recorded for order ${order.number}.${comingBack ? ' Its parcel is being returned to us.' : ''} A message to the customer has been queued.`,
+      message: `Delivery attempt recorded for order ${order.number}.${comingBack ? ' Its parcel is being returned to us.' : ''} ${await toldAfter(to)}`,
     }
   })
 }
@@ -230,8 +233,9 @@ export async function reportLost(actor: Actor, raw: unknown, now = new Date()): 
       .set({ status: 'confirmed', packedAt: null, estimatedDelivery: input.arrives! })
       .where(eq(orders.id, order.id))
     await recordAction(tx, actor, 'order.lost', 'order', order.number, { ...lost, next: 'again', arrives: input.arrives!, estimateWas: order.estimatedDelivery })
-    await sendOrderSentAgain({ ...(await recipientOf(order, tx)), arrives: arrivalLabel(input.arrives!) }, tx)
-    return { ok: true, message: `Order ${order.number} is ready to pack again. A message to the customer has been queued.` }
+    const to = await recipientOf(order, tx)
+    await sendOrderSentAgain({ ...to, arrives: arrivalLabel(input.arrives!) }, tx)
+    return { ok: true, message: `Order ${order.number} is ready to pack again. ${await toldAfter(to)}` }
   })
 }
 
@@ -319,12 +323,12 @@ export async function changeParcel(actor: Actor, raw: unknown): Promise<AdminRes
       reason: input.reason,
       told: input.tell,
     })
-    if (input.tell) {
-      await sendParcelChanged({ ...(await recipientOf(order, tx)), ...parcelCourier({ carrier: input.carrier, awb, trackingAddress }, delivery), carrier: input.carrier }, tx)
-    }
+    const to = await recipientOf(order, tx)
+    if (input.tell) await sendParcelChanged({ ...to, ...parcelCourier({ carrier: input.carrier, awb, trackingAddress }, delivery), carrier: input.carrier }, tx)
+    const number = awb ? ['the new tracking number'] : []
     return {
       ok: true,
-      message: `Order ${order.number} is now with ${courierInSentence(input.carrier)}${awb ? `, AWB ${awb}` : ''}.${input.tell ? ' A message to the customer has been queued.' : ''}`,
+      message: `Order ${order.number} is now with ${courierInSentence(input.carrier)}${awb ? `, AWB ${awb}` : ''}.${await toldWhenAsked(input.tell, to, number, number)}`,
     }
   })
 }
@@ -421,7 +425,8 @@ export async function undoDelivered(actor: Actor, raw: unknown, now = new Date()
       .set({ status: after.status, ...(cod ? { paymentStatus: 'cash_on_delivery' as const } : {}) })
       .where(eq(orders.id, order.id))
     await recordAction(tx, actor, 'order.delivery_undone', 'order', order.number, { reason: input.reason, ...(cod ? { cashCollected: cod.amount } : {}), told: input.tell })
-    if (input.tell) await sendDeliveredWithdrawn(await recipientOf(order, tx), tx)
-    return { ok: true, message: `Order ${order.number} is ${after.parcel === 'coming_back' ? 'being returned to us' : 'on its way'} again.${input.tell ? ' A message to the customer has been queued.' : ''}` }
+    const to = await recipientOf(order, tx)
+    if (input.tell) await sendDeliveredWithdrawn(to, tx)
+    return { ok: true, message: `Order ${order.number} is ${after.parcel === 'coming_back' ? 'being returned to us' : 'on its way'} again.${await toldWhenAsked(input.tell, to)}` }
   })
 }
