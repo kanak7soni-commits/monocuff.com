@@ -172,15 +172,16 @@ test('an unknown detail and a missing order number are not published; a draft ke
   await expect(text).toHaveAccessibleDescription(/“Refund amount” is a detail this text does not have\. Remove it, or choose another with Insert a detail\./)
 
   // A detail that does not apply to every order would leave a hole beside the order number.
+  const least = main(page).getByText('Leave out the details that do not always apply', { exact: true })
   await text.fill('Thank you. You saved {{discount}} on your order {{orderNumber}}.')
   await press()
   await expect(text).toHaveAccessibleDescription(/“Discount amount” does not always apply\. Put it in a sentence of its own, or in brackets, so that it can be left out\./)
   await text.fill('Thank you. Order {{orderNumber}} is confirmed. You saved {{discount}}.')
   await expect(text).not.toHaveAttribute('aria-invalid', 'true')
   await expect(email(page).getByText('Thank you. Order SF-0419 is confirmed. You saved ₹200.')).toBeVisible()
-  await main(page).getByLabel('Leave out the details that do not always apply').check()
+  await least.click()
   await expect(email(page).getByText('Thank you. Order SF-0419 is confirmed.', { exact: true })).toBeVisible()
-  await main(page).getByLabel('Leave out the details that do not always apply').uncheck()
+  await least.click()
 
   await text.fill('Thank you, {firstName}. Order {{orderNumber}} is confirmed.')
   await press()
