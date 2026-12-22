@@ -24,7 +24,7 @@ describe('a complaint', () => {
     expect(await recordComplaint(neha, input({ email: '' }))).toMatchObject({ ok: false, fieldErrors: { mobile: expect.stringContaining('Enter a mobile number or an email address') } })
     expect(await recordComplaint(neha, input({ order: 'SF-9999', received: istDateTimeValue(new Date(Date.now() + 86_400_000)) }))).toMatchObject({
       ok: false,
-      fieldErrors: { order: 'This order could not be found.', received: 'Enter a time that has passed.' },
+      fieldErrors: { order: 'This order could not be found.', received: 'The date and time cannot be in the future.' },
     })
     expect((await listComplaints()).total).toBe(0)
   })

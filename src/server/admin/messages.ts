@@ -11,7 +11,7 @@ import { db } from '../db/client'
 import { complaints, orders, outbox, returns, users } from '../db/schema'
 import { env } from '../env'
 import { sendWritten, writeTestEmail } from '../messages'
-import { sendDueMessages, sendMessageNow } from '../send-messages'
+import { sendAfterResponse, sendDueMessages, sendMessageNow } from '../send-messages'
 import { senderFor, type SendOutcome } from '../senders'
 import { getSettings } from '../site'
 import { recordAction } from './audit'
@@ -266,9 +266,10 @@ function answerFor(outcome: SendOutcome, recipient: string, what: string): Admin
   return refused([`${what} not sent.`, problemWords(outcome.problem), reply ? `The provider replied: “${reply}”` : null].filter(Boolean).join(' '))
 }
 
-/** Tries every waiting message now, whatever its next try was: for when the trouble at the service is over. */
+/** Tries every waiting message now, whatever its next try was: for when the trouble at the service is over. What the time of an answer is too short for goes on after it. */
 export async function sendWaitingMessages(actor: { id: string }): Promise<AdminResult> {
   const { sent, waiting, trouble } = await sendDueMessages({ now: true, budgetMs: 20_000 })
+  if (waiting && !trouble) sendAfterResponse()
   await recordAction(db, actor, 'message.waiting_sent', 'message', 'waiting', { sent, waiting })
   const done = sent ? `${countLabel(sent, 'message')} sent.` : null
   if (trouble) return refused([done, problemWords(trouble), waiting ? `${countLabel(waiting, 'message')} still waiting.` : null].filter(Boolean).join(' '))
