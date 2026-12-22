@@ -3,10 +3,13 @@ import {
   altTextProblem,
   detailsFieldName,
   detailsFromForm,
+  firstColourSchema,
+  hsnField,
   imageDetailsSchema,
   ledgerReason,
   lines,
-  newProductSchema,
+  newProductValues,
+  notReadyLine,
   officePrices,
   paragraphs,
   productDetailsSchema,
@@ -15,11 +18,13 @@ import {
   sizeList,
   sizesFor,
   skuFor,
+  slugField,
   slugify,
   sniffImageType,
   stockAdjustSchema,
   stockDelta,
   storedPrices,
+  styleCodeFor,
   typedNumber,
   variantTitle,
 } from '@/lib/admin-products'
@@ -69,10 +74,17 @@ describe('sizes and SKUs', () => {
 
   it('refuses the address the office uses and repeated sizes', () => {
     const base = { colourName: 'Sky', colourHex: '#a9c1d9', sizes: 'S, M' }
-    expect(newProductSchema.safeParse({ ...base, slug: 'new' }).success).toBe(false)
-    expect(newProductSchema.safeParse({ ...base, slug: 'The Oxford Shirt' }).success).toBe(false)
-    expect(newProductSchema.safeParse({ ...base, slug: 'the-oxford-shirt', sizes: 'S, s' }).error!.issues[0]!.message).toBe('Enter each size only once.')
-    expect(newProductSchema.parse({ ...base, slug: 'the-oxford-shirt' })).toEqual({ slug: 'the-oxford-shirt', colourName: 'Sky', colourHex: '#A9C1D9', sizes: ['S', 'M'] })
+    expect(slugField.safeParse('new').success).toBe(false)
+    expect(slugField.safeParse('The Oxford Shirt').success).toBe(false)
+    expect(slugField.parse('the-oxford-shirt')).toBe('the-oxford-shirt')
+    expect(firstColourSchema.safeParse({ ...base, sizes: 'S, s' }).error!.issues[0]!.message).toBe('Enter each size only once.')
+    expect(firstColourSchema.parse(base)).toEqual({ colourName: 'Sky', colourHex: '#A9C1D9', sizes: ['S', 'M'] })
+  })
+
+  it('makes a style code from the name when none is typed', () => {
+    expect(styleCodeFor('The Oxford Shirt', 14)).toBe('OS-14')
+    expect(styleCodeFor('Kurta', 3)).toBe('KU-3')
+    expect(styleCodeFor('The', 3)).toBe('P-3')
   })
 })
 
@@ -97,9 +109,23 @@ describe('photographs', () => {
 
 describe('publishing', () => {
   it('says what is missing before a product can be published', () => {
-    expect(publishProblems({ hasMainImage: false, stockTotal: 0, sizes: 3, colours: 1 })).toEqual(['Add a main photograph.', 'Add stock for at least one size.'])
-    expect(publishProblems({ hasMainImage: true, stockTotal: 0, sizes: 0, colours: 0 })).toEqual(['Add a colour and its sizes.'])
-    expect(publishProblems({ hasMainImage: true, stockTotal: 2, sizes: 3, colours: 1 })).toEqual([])
+    const details = { fabricLine: 'in Oxford cotton', summary: 'A classic button-down in Oxford cotton.', description: ['One.'], composition: '100% cotton', countryOfOrigin: 'India', hsn: '62052000' }
+    const ready = { details, price: 999_00, hasMainImage: true, sizes: 3 }
+    expect(publishProblems(ready)).toEqual([])
+    // Each line leads to where it is added in the office.
+    const bare = publishProblems({ details: { fabricLine: '', summary: 'Too short', description: [], composition: '', countryOfOrigin: '', hsn: '' }, price: 0, hasMainImage: false, sizes: 0 })
+    expect(bare).toEqual([
+      { label: 'Fabric line', at: '/details#product-fabricLine' },
+      { label: 'Summary', at: '/details#product-summary' },
+      { label: 'Description', at: '/details#product-description' },
+      { label: 'Composition', at: '/details#product-composition' },
+      { label: 'Country of origin', at: '/details#product-countryOfOrigin' },
+      { label: 'HSN code', at: '/details#product-hsn' },
+      { label: 'Price', at: '#price' },
+      { label: 'Colour with its sizes', at: '#colours' },
+      { label: 'Main photograph', at: '#photographs' },
+    ])
+    expect(notReadyLine('The Camp Shirt', bare.slice(5))).toBe('The Camp Shirt cannot be published yet. Please add its HSN code, price, colour with its sizes and main photograph.')
   })
 })
 
@@ -109,6 +135,11 @@ describe('stock adjustments', () => {
     expect(stockDelta('damaged', 2, 5)).toBe(-2)
     expect(stockDelta('count', 2, 5)).toBe(-3)
     expect(stockDelta('count', 7, 5)).toBe(2)
+    // Pieces sold and not yet packed are on the shelf too, and are never put back on sale.
+    expect(stockDelta('count', 10, 7, 3)).toBe(0)
+    expect(stockDelta('count', 12, 7, 3)).toBe(2)
+    expect(stockDelta('count', 2, 7, 3)).toBe(-7)
+    expect(stockDelta('received', 3, 5, 3)).toBe(3)
     expect(ledgerReason('count')).toBe('correction')
     expect(ledgerReason('received')).toBe('received')
   })
@@ -147,7 +178,7 @@ describe('the details form', () => {
         'measurements.0.point': 'a',
         'measurements.0.size.S': '53',
         'measurements.0.size.M': '55,5',
-        'look.1': 'the-oxford-shirt',
+        look: 'the-oxford-shirt',
         isNew: 'on',
       }),
     )
@@ -219,6 +250,55 @@ describe('the details form', () => {
   })
 })
 
+describe('a product’s own badge, facts, maker, pack and sharing', () => {
+  const parse = (extra: Record<string, unknown>) =>
+    productDetailsSchema.safeParse({ name: 'The Shirt', categoryId: 1, description: [], features: [], sizeSystem: 'shirt', gstKind: 'apparel', isNew: false, care: [], measurements: [], completeTheLook: [], ...extra })
+  const problem = (extra: Record<string, unknown>) => parse(extra).error?.issues.map((i) => [i.path.join('.'), i.message])
+
+  it('takes a badge of up to 16 characters, and never the shop’s own', () => {
+    expect(parse({ label: ' limited  edition ' }).data?.label).toBe('Limited edition')
+    expect(parse({ label: '' }).data?.label).toBeNull()
+    expect(problem({ label: 'Made for the monsoon' })).toEqual([['label', 'Keep the badge to 16 characters.']])
+    for (const label of ['Sale', 'low stock', 'Sold out']) expect(problem({ label })).toEqual([['label', 'Sale, Low stock and Sold out badges are added automatically. Enter another badge.']])
+  })
+
+  it('asks for both parts of a fact and of a maker, and for whole pieces', () => {
+    expect(problem({ facts: [{ label: 'Collar', text: '' }] })).toEqual([['facts.0.text', 'Enter the detail, or remove the row.']])
+    expect(problem({ facts: Array.from({ length: 7 }, () => ({ label: 'Collar', text: 'Spread' })) })).toEqual([['facts', 'Enter up to 6 details.']])
+    expect(problem({ makerName: 'Kaveri Garments' })).toEqual([['makerAddress', 'Enter the address, or clear the name.']])
+    expect(problem({ piecesInPack: '2.5' })?.[0]?.[0]).toBe('piecesInPack')
+    expect(parse({ piecesInPack: '1' }).data?.piecesInPack).toBeUndefined()
+    expect(parse({ piecesInPack: '3' }).data?.piecesInPack).toBe(3)
+  })
+
+  it('reads the facts and the chosen products from the form in their order', () => {
+    const data = new FormData()
+    for (const [name, value] of [['facts.0.label', 'Collar'], ['facts.0.text', 'Spread'], ['alsoLike', 'the-linen-shirt'], ['alsoLike', 'the-oxford-shirt'], ['noReturns', 'on']]) data.append(name!, value!)
+    expect(detailsFromForm(data)).toMatchObject({ facts: [{ label: 'Collar', text: 'Spread' }], alsoLike: ['the-linen-shirt', 'the-oxford-shirt'], noReturns: true })
+    expect(problem({ alsoLike: ['the-linen-shirt', 'the-linen-shirt'] })).toEqual([['alsoLike', 'Choose each product only once.']])
+  })
+})
+
+describe('a new product', () => {
+  it('starts with its category’s settings, or the range’s', () => {
+    expect(newProductValues({ slug: 'oxford-shirts', newProduct: null })).toMatchObject({ hsn: '62052000', gstKind: 'apparel', sizeSystem: 'shirt', fabricId: null, care: [] })
+    expect(newProductValues({ slug: 't-shirts', newProduct: null })).toMatchObject({ hsn: '61091000', sizeSystem: 't-shirt' })
+    expect(newProductValues({ slug: 'kurtas', newProduct: { hsn: '6211', gstRule: { kind: 'fixed', ratePercent: 12 }, sizeSystem: 'one-size', fabricId: 2 } })).toMatchObject({
+      hsn: '6211',
+      gstKind: 'fixed',
+      gstRate: 12,
+      sizeSystem: 'one-size',
+      fabricId: 2,
+    })
+  })
+
+  it('takes an HSN code typed with spaces', () => {
+    expect(hsnField.parse('6205 20 00')).toBe('62052000')
+    expect(hsnField.parse(undefined)).toBe('')
+    expect(hsnField.safeParse('620').success).toBe(false)
+  })
+})
+
 describe('men’s clothing', () => {
   function form(fields: Record<string, string>) {
     const data = new FormData()
@@ -241,9 +321,10 @@ describe('men’s clothing', () => {
 
   it('starts a new product with the live chart’s sizes, or the starting ones', () => {
     expect(sizesFor('shirt')).toEqual(['S', 'M', 'L', 'XL', 'XXL', '3XL'])
-    expect(sizesFor('shirt', ['S', 'M', 'L', 'XL', 'XXL', '3XL', '4XL'])).toEqual(['S', 'M', 'L', 'XL', 'XXL', '3XL', '4XL'])
-    expect(sizesFor('shirt', [])).toEqual(['S', 'M', 'L', 'XL', 'XXL', '3XL'])
-    expect(sizesFor('one-size', ['S'])).toEqual(['One size'])
+    expect(sizesFor('shirt', { shirt: ['S', 'M', 'L', 'XL', 'XXL', '3XL', '4XL'] })).toEqual(['S', 'M', 'L', 'XL', 'XXL', '3XL', '4XL'])
+    expect(sizesFor('shirt', { shirt: [] })).toEqual(['S', 'M', 'L', 'XL', 'XXL', '3XL'])
+    expect(sizesFor('t-shirt', { shirt: ['S'], 't-shirt': ['M', 'L'] })).toEqual(['M', 'L'])
+    expect(sizesFor('one-size', { shirt: ['S'] })).toEqual(['One size'])
   })
 
   it('lists every product for men, and refuses any other side', () => {

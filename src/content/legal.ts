@@ -57,7 +57,7 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
       { type: 'h2', text: 'Prices and GST', id: 'prices' },
       {
         type: 'p',
-        text: `All prices are in Indian rupees and include GST. The price on a product page is the maximum retail price (MRP), inclusive of all taxes, and is the price you pay unless the item has a sale price. The “was” price beside a sale price is the lowest price at which we offered the item in the 30 days before the reduction. The MRP is stated under Product details. Standard delivery is ${f.deliveryCharges}. ${f.cashOnDelivery}. Any delivery charge and cash on delivery fee are shown separately at checkout, include GST and are taxed at the same rate as the goods.`,
+        text: `All prices are in Indian rupees and include GST. The price on a product page is the maximum retail price (MRP), inclusive of all taxes, and is the price you pay unless the item has a sale price. The “was” price beside a sale price is the lowest price at which we offered the item in the 30 days before the reduction. The MRP is stated under Product details. Standard delivery is ${f.deliveryCharges}. Any delivery charge or payment fee is shown separately at checkout, includes GST and is taxed at the same rate as the goods.`,
       },
       {
         type: 'p',
@@ -81,7 +81,7 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
       { type: 'h2', text: 'GST invoices', id: 'invoices' },
       {
         type: 'p',
-        text: 'We issue a GST invoice for every order when it is dispatched, and you can download it from [Orders & returns](/account). If you are buying for a registered business, please add your GSTIN at checkout and give the business’s name and address as the billing address, so that these details appear on the invoice. We cannot add or change a GSTIN once an invoice has been issued.',
+        text: `We issue a GST invoice for every order when it is dispatched, and you can download it from [Orders & returns](/account). ${f.businessInvoice}`,
       },
 
       { type: 'h2', text: 'Your order', id: 'orders' },
@@ -101,7 +101,7 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
       { type: 'h2', text: 'Cancelling an order', id: 'cancelling' },
       {
         type: 'p',
-        text: 'You may cancel an order free of charge until it is dispatched, usually on the next working day. To cancel, please call or message customer care as soon as possible. We do not charge a cancellation fee, and a cancelled order is refunded in full, including any delivery charge. Once an order has been dispatched, you may refuse the delivery or return the order under our returns policy.',
+        text: `You may cancel an order free of charge until it is dispatched, usually ${f.dispatchTime}. To cancel, please call or message customer care as soon as possible. We do not charge a cancellation fee, and a cancelled order is refunded in full, including any delivery charge. Once an order has been dispatched, you may refuse the delivery or return the order under our returns policy.`,
       },
 
       { type: 'h2', text: 'Payment', id: 'payment' },
@@ -109,10 +109,10 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
       {
         type: 'list',
         items: [
-          `UPI, on orders up to ${f.upiMax}`,
-          'Credit and debit cards: RuPay, Visa, Mastercard and American Express',
-          'Net banking with all major Indian banks',
-          f.cashOnDelivery,
+          { text: `UPI, on orders up to ${f.upiMax}`, offered: 'upi' },
+          { text: 'Credit and debit cards: RuPay, Visa, Mastercard and American Express', offered: 'card' },
+          { text: 'Net banking with all major Indian banks', offered: 'netbanking' },
+          { text: f.cashOnDelivery, offered: 'cod' },
         ],
       },
       {
@@ -121,13 +121,13 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
       },
       {
         type: 'p',
-        text: `If a payment fails but your account has been debited, your bank will reverse the amount within ${f.refundWindow}. Except for cash on delivery, an order is placed only once payment has been confirmed. If you dispute a card payment with your bank, please also inform us, so that we can help to resolve the matter.`,
+        text: `If a payment fails but your account has been debited, your bank will reverse the amount within ${f.refundWindow}. An order paid for online is placed only once payment has been confirmed. If you dispute a card payment with your bank, please also inform us, so that we can help to resolve the matter.`,
       },
 
       { type: 'h2', text: 'Delivery', id: 'delivery' },
       {
         type: 'p',
-        text: `We deliver within India only. Standard delivery is ${f.deliveryCharges}. Orders are dispatched on the next working day, and the delivery date for your PIN code is shown at checkout. If your order is going to arrive later than this date, we will notify you. Our [Delivery](/help/delivery) page gives further details.`,
+        text: `We deliver within India only. Standard delivery is ${f.deliveryCharges}. Orders are dispatched ${f.dispatchTime}, and the delivery date for your PIN code is shown at checkout. If your order is going to arrive later than this date, we will notify you. Our [Delivery](/help/delivery) page gives further details.`,
       },
       {
         type: 'p',
@@ -135,7 +135,12 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
       },
       {
         type: 'p',
-        text: 'When your order is dispatched, we send a delivery code to the mobile number on the order, and the courier hands over the parcel when you provide this code. You are responsible for the items from the time they are delivered to you, or to a person you have authorised, at the delivery address. Ownership of the items passes to you once we have received payment in full.',
+        text: `${f.deliveryCodeSent} The courier hands over the parcel when you provide this code.`,
+        offered: 'deliveryCode',
+      },
+      {
+        type: 'p',
+        text: 'You are responsible for the items from the time they are delivered to you, or to a person you have authorised, at the delivery address. Ownership of the items passes to you once we have received payment in full.',
       },
 
       { type: 'h2', text: 'Returns and exchanges', id: 'returns' },
@@ -289,7 +294,7 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
           ['Sending order updates on WhatsApp', 'Name and mobile number', 'Your consent'],
           ['Signing you in and keeping your account secure', 'Mobile number, email address and technical data', 'Provided by you for this purpose'],
           ['Processing returns, exchanges and refunds', 'Order details, payment details and refund details', 'Provided by you for this purpose'],
-          ['Notifying you when a sold-out size is back in stock', 'Email address or mobile number', 'Provided by you for this purpose'],
+          { cells: ['Notifying you when a sold-out size is back in stock', 'Email address or mobile number', 'Provided by you for this purpose'], offered: 'notify' },
           ['Responding to your questions and complaints', 'Contact details and messages', 'Provided by you for this purpose'],
           ['Publishing your reviews on the website', 'Reviews, your first name, the initial of your surname, your city, and the size and colour you bought', 'Provided by you for this purpose'],
           ['Sending our newsletter about new arrivals, collections and offers', 'Email address', 'Your consent'],

@@ -3,6 +3,8 @@
 import Image from 'next/image'
 import Link from 'next/link'
 import { useState, useTransition } from 'react'
+import { cropStyle } from '@/lib/images'
+import { NO_RETURNS_NOTE } from '@/lib/refunds'
 import { moveToWishlistAction, removeLineAction, setQuantityAction } from '@/app/actions/bag'
 import type { BagResult, CartLineView, CartView } from '@/server/cart'
 import { Icon } from '@/ui/Icon'
@@ -68,7 +70,7 @@ export function BagLine({ line, onChange, variant = 'drawer' }: BagLineProps) {
   return (
     <div className={`${styles.line} ${styles[variant]}`} aria-busy={pending || undefined} data-pending={pending || undefined}>
       <Link href={line.href} tabIndex={-1} aria-hidden="true" className={styles.imageLink}>
-        <Image src={line.image.src} alt="" {...imageSize} className={styles.image} />
+        <Image src={line.image.src} style={cropStyle(line.image)} alt="" {...imageSize} className={styles.image} />
       </Link>
 
       <div className={styles.text}>
@@ -79,6 +81,7 @@ export function BagLine({ line, onChange, variant = 'drawer' }: BagLineProps) {
           <span className={styles.fabric}>{line.fabricLine}</span>
         </Link>
         <span className={styles.meta}>{lineDetail(line)}</span>
+        {line.noReturns ? <span className={styles.meta}>{NO_RETURNS_NOTE}</span> : null}
         {stockNote ? <span className={styles.stock}>{stockNote}</span> : null}
         <QuantityStepper
           value={line.quantity}

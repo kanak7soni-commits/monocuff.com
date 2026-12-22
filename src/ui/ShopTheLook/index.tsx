@@ -3,6 +3,7 @@
 import Image from 'next/image'
 import Link from 'next/link'
 import { useId, useRef, useState, useSyncExternalStore } from 'react'
+import { cropStyle } from '@/lib/images'
 import { addToBagAction } from '@/app/actions/bag'
 import { lookStockAction } from '@/app/actions/editorial'
 import { formatINR, sum } from '@/lib/money'
@@ -15,6 +16,7 @@ import { Notice } from '@/ui/Notice'
 import { Price } from '@/ui/Price'
 import { SizePicker, type SizePickerHandle } from '@/ui/SizePicker'
 import { Skeleton } from '@/ui/Skeleton'
+import { useShopChoices } from '@/ui/ShopChoices'
 import { Typeset } from '@/ui/Typeset'
 import type { LookPiece } from './types'
 import { addAllLabel, inSentence, pieceList } from './words'
@@ -60,6 +62,7 @@ export function ShopTheLook({ pieces, title, label, appearance = 'text', fallbac
     () => true,
     () => false,
   )
+  const { notify } = useShopChoices()
   const [open, setOpen] = useState(false)
   const [stock, setStock] = useState<StockState>({ status: 'idle' })
   const [state, setState] = useState<Record<number, PieceState>>(() => initialState(pieces))
@@ -215,7 +218,7 @@ export function ShopTheLook({ pieces, title, label, appearance = 'text', fallbac
               <li key={piece.id} className={styles.piece} aria-labelledby={headingId}>
                 <div className={styles.summary}>
                   <Link href={piece.href} className={styles.thumb} tabIndex={-1} aria-hidden="true">
-                    <Image src={piece.image.src} width={piece.image.width} height={piece.image.height} alt="" sizes="96px" quality={75} />
+                    <Image src={piece.image.src} style={cropStyle(piece.image)} width={piece.image.width} height={piece.image.height} alt="" sizes="96px" quality={75} />
                   </Link>
                   <div className={styles.words}>
                     <h3 id={headingId} className={styles.name}>
@@ -235,10 +238,15 @@ export function ShopTheLook({ pieces, title, label, appearance = 'text', fallbac
                   </p>
                 ) : soldOut(piece) ? (
                   <p className={styles.soldOut}>
-                    Sold out.{' '}
-                    <Link href={piece.href}>
-                      Notify me<span className="visually-hidden"> when {inSentence(piece.name)} is back in stock</span>
-                    </Link>
+                    Sold out.
+                    {notify ? (
+                      <>
+                        {' '}
+                        <Link href={piece.href}>
+                          Notify me<span className="visually-hidden"> when {inSentence(piece.name)} is back in stock</span>
+                        </Link>
+                      </>
+                    ) : null}
                   </p>
                 ) : (
                   <div className={styles.choices}>

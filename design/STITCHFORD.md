@@ -587,6 +587,7 @@ editorial photographs, sample reviews, sample offer and code, carrier.
 | Sale prices (5) | Done: every price a shirt is offered at is recorded with the change that made it (migration 0013; publishing, archiving and the seed included), the "was" price on every card, page, search result, the bag's wishlist and the structured data is worked out from the record, Sale holds only reductions the rule allows, the office says what a price will show before it is saved and lists the prices in the shop, and the terms and the Sale page say what "was" means (migration 0015 for a database loaded earlier, whose record starts at each shirt's current price) |
 | Discounts (6) | Done: codes and automatic offers (a percentage with an optional cap, an amount off, any N for a price, a percentage off N or more), the rules and their split across the lines in src/lib/discounts.ts, who may use a code in src/server/discounts.ts, one discount an order (the larger saving, the offer when both save the same) with the reason when a code is not used; shown in the bag, its drawer, checkout, the payment page, the order, the messages, the invoice (its own column) and, for offers, on the pages of the products they cover; GST, the free-delivery threshold and the COD and UPI limits follow the discounted value; a refund returns what was paid, to the paisa, however the items come back; Shop, Discounts in the office (managers and owners) with the worked example beside the form and every change in the audit log (migration 0016). The seed starts with the offer and the code of this section, both stand-ins; a shop already loaded starts with none |
 | Reviews (7) | Done: written from a delivered order in the account, one for each product and customer, and changed or removed there at any time (src/server/reviews.ts, src/lib/reviews.ts); read and published by managers and owners in Catalogue, Reviews, on the version they read, with the reason a customer is told when one is not published; the average, the fit, the newest five with more a button away and the structured data on the product page, the average on every card, all following a decision at once; reviews to check on the office overview; the guidelines on the terms page and what is kept in the privacy policy (migration 0017) |
+| What the owner controls (13) | The home page, the shop's identity and menus, the shop's rules and products: done (13.1 to 13.4, migrations 0018 to 0024). To do: orders, returns, customers, staff and invoices; categories and collections; pages, journal and photographs; the words of messages |
 | Verification and docs | To do |
 
 ## 13. What the owner controls
@@ -653,3 +654,86 @@ rules below are the ones a builder must keep; the screens' own words say the res
   page, on panels and on dark backgrounds (4.5 to 1 for text, 3 to 1 for borders). A filled button may
   be any colour that stands out from what is behind it, so a yellow is allowed and a pale grey is not
   (`src/lib/site/contrast.ts`).
+
+### 13.3 The shop's rules (Settings, Shop status, Policies, Delivery)
+
+- **Shop status**, for managers and owners: Open, Not taking orders or Closed, with a message and an
+  optional time to open again (Indian time). Not taking orders keeps browsing, the wishlist and the
+  bag; the server refuses new orders and new payments, and a payment already begun may finish.
+  Closed answers every shop page with 503 and one page (the wordmark, the message, customer care),
+  while signing in, the account, order tracking and payment callbacks keep working. Signed-in staff
+  see the shop with a bar that says so.
+- **Payment methods** can each be offered or not, and put in order; one at least is always offered.
+  Checkout, the payment page, the bag, product pages, help and legal words and the footer's marks
+  follow, and the server refuses a method that is not offered.
+- **Cash on delivery** has an optional lowest and highest order value and optional PIN codes where it
+  is not offered. After a failed online payment it is offered on the payment page when the order
+  allows it, with its fee in the total first.
+- **Unpaid orders** hold their items for 10 to 60 minutes, as set. Overdue ones give them back when
+  stock is read, and from the Overview.
+- **Working days.** The weekdays of dispatch and of the courier, the days an order takes to prepare
+  (one to start with; none means the same day before a cut-off hour) and named holidays. Every date
+  customers read is counted in them (`src/lib/working-days.ts`): dispatch, delivery, return pickups and
+  refunds. A placed order keeps the date it was given.
+- **Where the shop delivers.** PIN codes, or their first digits, can be left out, with the message
+  customers read in the delivery check, at checkout and in the address book; the server refuses an
+  order there. A billing address may be anywhere in India. PIN codes the shop does not know can be
+  added, and wrong towns corrected.
+- **Delivery fees.** Remote areas may have a fee of their own in place of the standard one, which the bag
+  and checkout use once the PIN code is known; the order value for free delivery is the same everywhere.
+  Express delivery may be free from an amount.
+- **Couriers.** A list, with the address of each one's tracking page; the first one offered is the
+  usual one, named before dispatch. "Own delivery" is always there and needs no tracking number (an AWB
+  has 6 to 30 letters and digits). The
+  delivery code is made by the shop, given by the courier, or not used; a parcel keeps the code it was
+  dispatched with whatever the setting says later.
+- **Limits of an order.** The most of one item (5 to start with), the most items in all and a minimum
+  order value. The minimum counts the items at their prices, before any discount, so a code never takes
+  a bag below it. A bag past a limit says what to change in place of the checkout buttons.
+- **Stock messages.** Whether customers read that stock is low, and from how many; the number staff see
+  as low is separate, and Sold out always shows. Notify me can be turned off; requests already made
+  are still answered.
+- **Checkout's optional parts:** ordering without an account, a GSTIN and the newsletter tick (on to
+  start with), and delivery instructions (off to start with).
+- **Words follow the rules.** A sentence of a page may show only while a payment method, a delivery
+  code, Notify me or a limited delivery area applies (`offered`), and details such as
+  `{{dispatchTime}}` state the setting. Migrations 0022 and 0024 brought earlier pages to these.
+- **An exchange** suggests the next size up for "Too small" and the next down for "Too big".
+- **Fixed pages** (About, credits, terms, privacy, delivery, returns, contact, the size guide) can be
+  edited, never removed or unpublished, because checkout and the products link to them.
+- While payments are in test mode the Overview, Orders and Policies say so, and a test payment is
+  marked on its order. A message is said to be queued until a service that sends it is connected.
+
+### 13.4 Products (Catalogue, Products, Categories; Orders and Returns for stock)
+
+- **A stock count is the number on the shelf.** The office takes off the pieces sold and not yet
+  packed. Cancelling an order or receiving a return asks which items go back into stock.
+- **Add product** needs a name and a category. The product's page then lists what publishing still
+  needs, each line a link to its field: the fabric line, summary, description, composition, country of
+  origin, HSN code, a price, a colour with sizes and a main photograph. Stock is not needed: a
+  product can be published sold out.
+- **A category sets what its new products start with** (HSN code, GST, size chart, fabric, care) and
+  what one item is called; a product may have a word of its own.
+- **Duplicate** makes a draft with a new name, address and style code and no stock. **Delete** is only
+  for a product never published or ordered; anything else is archived, and stays on its orders.
+- **Photographs** belong to the only colour a product has. When a second is added, those without a
+  colour go to the first (migration 0021 for products stored earlier); drawings stay for every colour.
+- **One size** is only for a product with a single size. Indian sizes come from the live size charts;
+  a placed order keeps the label it was placed with.
+- **Search** matches the name, fabric line, summary, colours, fabric, category and search words
+  together, so "white shirt" finds white shirts.
+- **Colours and sizes** can be hidden from the shop, one by one or in one step across the product,
+  and shown again: a hidden one is not sold, counted, filtered or searched. One never sold and without
+  stock can be deleted. A colour may be listed under another name in the colour filter.
+- **Product details** may hold up to six lines of the owner’s own, the pieces in a pack (the page then
+  shows the price of each, and GST on clothing follows it), and a manufacturer or packer of another
+  name. A product may be marked as not returnable: customers read it on the page, in the bag and at
+  checkout, a faulty or wrong item can still be sent back, and the order keeps what was true when it
+  was placed.
+- **You may also like** can be chosen by hand; left alone, the shop chooses. Search results and shared
+  links may have a title, description and picture of their own.
+- **Preview** shows the page with the changes not yet saved. Details saved by someone else in the
+  meantime are never overwritten.
+- A product that leaves the shop is marked and left out wherever the site's words show it (the home
+  page, Shop the look, stories, menus) and never stops those screens from saving. Customers can still
+  exchange it while another size is in stock.

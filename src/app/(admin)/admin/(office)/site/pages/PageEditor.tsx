@@ -64,7 +64,7 @@ export interface PageEditorProps {
   /** The page's address (fixed once added); null while adding. */
   href: string | null
   section: ContentSection
-  /** One of the four fixed pages: edited, never taken off the shop, removed or moved. */
+  /** One of the fixed pages (FIXED_PAGES): edited, never taken off the shop, removed or moved. */
   fixed: boolean
   value: PageDocument
   version: number

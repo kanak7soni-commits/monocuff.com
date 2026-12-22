@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from 'react'
 import { adjustStockAction } from '@/app/actions/admin/stock'
-import { ADJUST_REASONS, MAX_STOCK, stockDelta, type AdjustReason } from '@/lib/admin-products'
+import { ADJUST_REASONS, MAX_STOCK, shortShelfLine, stockDelta, toPackLine, type AdjustReason, type ToPack } from '@/lib/admin-products'
 import { Button } from '@/ui/Button'
 import { Field } from '@/ui/Field'
 import { Select } from '@/ui/Select'
@@ -16,6 +16,8 @@ export interface StockAdjustProps {
   variantId: number
   /** The stock now (a count is refused if it has changed by the time it is saved). */
   stock: number
+  /** Pieces sold and still on the shelf: a count of the shelf finds them, and they are not for sale. */
+  toPack: ToPack
   /** "The Oxford Shirt in Sky, size M": names the buttons for screen readers. */
   title: string
   /** Notify me requests waiting for this size. */
@@ -40,9 +42,10 @@ function pieces(n: number) {
  * A stock adjustment: why (received, damaged or lost, or a count of the shelf), how many, and an
  * optional note. Each reason says which way the stock goes, so a sign can never be typed wrong,
  * and the form says what will happen before it is saved ("Stock goes from 0 to 3. 2 customers who
- * asked will be told it is back."). Saved to the stock ledger by adjustStockAction.
+ * asked will be told it is back."). A count names the pieces sold and not yet packed, which are on
+ * the shelf but no longer for sale. Saved to the stock ledger by adjustStockAction.
  */
-export function StockAdjust({ variantId, stock, title, waiting, inShop = true, variant = 'disclosure' }: StockAdjustProps) {
+export function StockAdjust({ variantId, stock, toPack, title, waiting, inShop = true, variant = 'disclosure' }: StockAdjustProps) {
   const id = useId()
   const detailsRef = useRef<HTMLDetailsElement>(null)
   const summaryRef = useRef<HTMLElement>(null)
@@ -76,12 +79,17 @@ export function StockAdjust({ variantId, stock, title, waiting, inShop = true, v
   })
   const chosen = ADJUST_REASONS.find((r) => r.value === reason) ?? ADJUST_REASONS[0]
   const typed = /^\d{1,4}$/.test(quantity.trim()) ? Number(quantity.trim()) : null
-  const delta = typed == null ? null : stockDelta(reason, typed, stock)
+  const delta = typed == null ? null : stockDelta(reason, typed, stock, toPack.quantity)
   const after = delta == null ? null : stock + delta
-  const preview =
+  const short = reason === 'count' && typed != null ? shortShelfLine(typed, toPack) : null
+  const change =
     after == null || delta === 0
       ? reason === 'count'
-        ? `Current stock: ${pieces(stock)}.`
+        ? delta === 0
+          ? `The stock is already ${stock.toLocaleString('en-IN')}.`
+          : toPack.quantity
+            ? null
+            : `Current stock: ${pieces(stock)}.`
         : null
       : after < 0
         ? stock <= 0
@@ -89,14 +97,19 @@ export function StockAdjust({ variantId, stock, title, waiting, inShop = true, v
           : `Only ${pieces(stock)} in stock.`
         : `Stock will change from ${stock.toLocaleString('en-IN')} to ${after.toLocaleString('en-IN')}.${
             after > 0 && waiting > 0
-              ? ` ${waiting === 1 ? '1 customer' : `${waiting} customers`} will be notified${inShop ? '' : ' once the product is published'}.`
+              ? ` A message will be queued for ${waiting === 1 ? '1 customer' : `${waiting} customers`}${inShop ? '' : ' once the product is published'}.`
               : ''
           }`
+  const preview =
+    reason === 'count' && toPack.quantity
+      ? [`Count every item on the shelf. ${toPackLine(toPack)} will be deducted.`, change, short].filter(Boolean).join(' ')
+      : change
 
   const body = (
     <form onSubmit={form.onSubmit} noValidate className={styles.form} aria-label={`Adjust the stock of ${title}`}>
       <input type="hidden" name="variantId" value={variantId} />
       <input type="hidden" name="expected" value={stock} />
+      <input type="hidden" name="toPack" value={toPack.quantity} />
       <Field id={`${id}-reason`} label="Reason" error={form.errors.reason}>
         {(field) => (
           <Select {...field} name="reason" value={reason} onChange={(e) => setReason(e.currentTarget.value as AdjustReason)} disabled={form.pending}>

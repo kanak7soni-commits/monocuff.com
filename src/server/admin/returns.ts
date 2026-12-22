@@ -424,7 +424,7 @@ export async function markPickedUp(actor: Actor, raw: unknown): Promise<AdminRes
     )
     return {
       ok: true,
-      message: `Return ${ret.number} marked as picked up.${handed.length ? ` ${countLabel(handed.length, 'exchange item')} deducted from stock.` : ''} The customer has been notified.`,
+      message: `Return ${ret.number} marked as picked up.${handed.length ? ` ${countLabel(handed.length, 'exchange item')} deducted from stock.` : ''} A message to the customer has been queued.`,
     }
   })
 }
@@ -660,6 +660,6 @@ export async function cancelReturn(actor: Actor, raw: unknown, now = new Date())
       },
       tx,
     )
-    return { ok: true, message: `Return ${ret.number} cancelled. The pickup is cancelled and the customer has been notified.` }
+    return { ok: true, message: `Return ${ret.number} cancelled. The pickup is cancelled. A message to the customer has been queued.` }
   })
 }

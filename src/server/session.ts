@@ -7,6 +7,7 @@ import { cache } from 'react'
 import { db, type Tx } from './db/client'
 import { cartLines, carts, orders, sessions, users, wishlistItems } from './db/schema'
 import { env } from './env'
+import { getSettings } from './site'
 import { store } from '@/theme/store'
 
 /**
@@ -83,8 +84,9 @@ export async function requireViewer(): Promise<Viewer> {
  */
 export async function signInAs(userId: string): Promise<void> {
   const previous = await getViewer()
+  const { maxPerItem } = (await getSettings()).policies
   await db.transaction(async (tx) => {
-    if (previous) await mergeIntoUser(tx, previous.sessionId, userId)
+    if (previous) await mergeIntoUser(tx, previous.sessionId, userId, maxPerItem)
     await createSession(userId, tx)
     if (previous) await tx.delete(sessions).where(eq(sessions.id, previous.sessionId))
   })
@@ -107,7 +109,7 @@ export async function signOut(): Promise<void> {
   }
 }
 
-async function mergeIntoUser(tx: Tx, sessionId: string, userId: string) {
+async function mergeIntoUser(tx: Tx, sessionId: string, userId: string, maxPerItem: number) {
   const [anonCart] = await tx.select().from(carts).where(eq(carts.sessionId, sessionId)).limit(1)
   if (anonCart) {
     const [userCart] = await tx.select().from(carts).where(eq(carts.userId, userId)).limit(1)
@@ -121,7 +123,7 @@ async function mergeIntoUser(tx: Tx, sessionId: string, userId: string) {
           .values({ cartId: userCart.id, variantId: line.variantId, quantity: line.quantity })
           .onConflictDoUpdate({
             target: [cartLines.cartId, cartLines.variantId],
-            set: { quantity: sql`least(${cartLines.quantity} + excluded.quantity, 5)` },
+            set: { quantity: sql`least(${cartLines.quantity} + excluded.quantity, ${maxPerItem}::int)` },
           })
       }
       // The code entered last is the one to keep, as the bag in this browser is.

@@ -1,7 +1,8 @@
 'use client'
 
-import { type ReactNode } from 'react'
+import { Fragment, type ReactNode } from 'react'
 import { formatINR } from '@/lib/money'
+import type { PayMethod } from '@/lib/pay-methods'
 import type { Totals } from '@/lib/pricing'
 import type { ShopRules } from '@/lib/shop-rules'
 import { Button } from '@/ui/Button'
@@ -13,8 +14,8 @@ import { Select } from '@/ui/Select'
 import { TextInput } from '@/ui/TextInput'
 import styles from './payment-options.module.css'
 
-/** The payment methods the shop accepts. EMI is not one of them (STITCHFORD.md §5). */
-export type PaymentMethodKey = 'upi' | 'card' | 'netbanking' | 'cod'
+/** The payment methods the shop can accept; the owner chooses which it does (Settings, Policies). EMI is not one of them (STITCHFORD.md §5). */
+export type PaymentMethodKey = PayMethod
 
 /** Everything the shopper has chosen about paying, kept together so switching methods loses nothing. */
 export interface PaymentState {
@@ -24,28 +25,25 @@ export interface PaymentState {
   bank: string
 }
 
-/** The store's payment limits and the cash on delivery fee (Settings, Policies), as the server gives them (`shopRules`). */
-export type PaymentRules = Pick<ShopRules, 'upiMaxPerTransaction' | 'codMaxOrder' | 'codFee'>
+/** The ways to pay, their limits and the cash on delivery fee (Settings, Policies), as the server gives them (`shopRules`). */
+export type PaymentRules = Pick<ShopRules, 'payMethods' | 'upiMaxPerTransaction' | 'codMaxOrder' | 'codMinOrder' | 'codFee'>
 
 /**
- * Which methods the order allows, as its totals say (src/lib/pricing.ts: UPI up to ₹1,00,000 a
- * payment; cash on delivery while the goods and delivery come to ₹3,000 or less, to start with).
- * Order placement checks the same.
+ * The methods this order can use, in the owner's order: those offered, UPI and cash on delivery within
+ * their limits (`totals()`: UPI up to ₹1,00,000 a payment, cash on delivery up to ₹3,000, to start
+ * with), and cash on delivery at the PIN codes that have it. Order placement checks the same.
  */
-export function methodAvailability(totals: Pick<Totals, 'upiAvailable' | 'codAvailable'>, allowCod: boolean): Record<PaymentMethodKey, boolean> {
-  return {
-    upi: totals.upiAvailable,
-    card: true,
-    netbanking: true,
-    cod: allowCod && totals.codAvailable,
-  }
+export function usableMethods(rules: PaymentRules, totals: Pick<Totals, 'upiAvailable' | 'codAvailable'>, codAtPin: boolean): PaymentMethodKey[] {
+  return rules.payMethods.filter((m) => (m === 'upi' ? totals.upiAvailable : m === 'cod' ? codAtPin && totals.codAvailable : true))
 }
 
-/** The chosen method, or the first one this amount allows when it no longer allows the chosen one. */
-export function effectiveMethod(state: PaymentState, available: Record<PaymentMethodKey, boolean>): PaymentMethodKey {
-  if (available[state.method]) return state.method
-  return (['upi', 'card'] as const).find((m) => available[m]) ?? 'card'
+/** The chosen method, or the first the order can use when it cannot use that one; null when it can use none. */
+export function effectiveMethod(state: Pick<PaymentState, 'method'>, usable: readonly PaymentMethodKey[]): PaymentMethodKey | null {
+  return usable.includes(state.method) ? state.method : (usable[0] ?? null)
 }
+
+/** Said in place of the button when the order can use none of the methods offered. */
+export const NO_METHOD = 'None of our payment methods is available for this order. Please change the items in your bag or contact customer care.'
 
 /** A UPI ID such as name@okicici (mirrors the server's own check, so the field can say so at once). */
 export function looksLikeUpiId(value: string): boolean {
@@ -73,8 +71,8 @@ export interface PaymentOptionsProps {
   totals: Totals
   /** The order paid in cash on delivery, with its fee: the amount to keep ready. */
   codTotals?: Totals
-  /** Cash on delivery is offered at checkout, not once an order has been placed. */
-  allowCod: boolean
+  /** Whether cash on delivery is available at the order's PIN code (`codAtPin`). */
+  codAtPin: boolean
   netbankingBanks: readonly string[]
   errors?: Record<string, string>
   /** Distinguishes ids when a page has two sets of options. */
@@ -87,8 +85,8 @@ export interface PaymentOptionsProps {
 
 /**
  * The payment choices from the Checkout boards: UPI (a UPI ID, or a QR code to scan from 768 px),
- * credit or debit card, net banking and cash on delivery. Methods the amount does not allow stay in
- * the list, shown unavailable with the reason. Card and net banking details are entered on the
+ * credit or debit card, net banking and cash on delivery, those the owner offers in the owner's order.
+ * Methods the amount or the PIN code does not allow stay in the list, shown unavailable with the reason. Card and net banking details are entered on the
  * payment partner's secure page, never here.
  */
 export function PaymentOptions({
@@ -96,27 +94,27 @@ export function PaymentOptions({
   onChange,
   totals,
   codTotals,
-  allowCod,
+  codAtPin,
   netbankingBanks,
   errors = {},
   idPrefix,
   legend,
   rules,
 }: PaymentOptionsProps) {
-  const available = methodAvailability(totals, allowCod)
-  const method = effectiveMethod(value, available)
+  const usable = usableMethods(rules, totals, codAtPin)
+  const method = effectiveMethod(value, usable)
   const set = (patch: Partial<PaymentState>) => onChange({ ...value, ...patch })
   const radio = (key: PaymentMethodKey) => ({
     id: `${idPrefix}-pm-${key}`,
     name: `${idPrefix}-payment`,
     value: key,
     checked: method === key,
-    disabled: !available[key],
+    disabled: !usable.includes(key),
     onChange: () => set({ method: key }),
   })
 
-  return (
-    <RadioCardGroup legend={legend} error={errors.payment} className={styles.group}>
+  const cards: Record<PaymentMethodKey, ReactNode> = {
+    upi: (
       <RadioCard
         {...radio('upi')}
         title={<span className={styles.method}>UPI</span>}
@@ -171,7 +169,8 @@ export function PaymentOptions({
           </div>
         </div>
       </RadioCard>
-
+    ),
+    card: (
       <RadioCard
         {...radio('card')}
         title={<span className={styles.method}>Credit or debit card</span>}
@@ -185,7 +184,8 @@ export function PaymentOptions({
           </span>
         </p>
       </RadioCard>
-
+    ),
+    netbanking: (
       <RadioCard
         {...radio('netbanking')}
         title={<span className={styles.method}>Net banking</span>}
@@ -211,28 +211,41 @@ export function PaymentOptions({
           </Field>
         </div>
       </RadioCard>
+    ),
+    cod: (
+      <RadioCard
+        {...radio('cod')}
+        title={<span className={styles.method}>Cash on delivery</span>}
+        description={
+          rules.codFee > 0 ? (
+            <>
+              Pay in cash when your order arrives. A fee of <span className="price">{formatINR(rules.codFee)}</span> applies.
+            </>
+          ) : (
+            'Pay in cash when your order arrives'
+          )
+        }
+        disabledReason={
+          !codAtPin
+            ? 'Not available for this PIN code'
+            : totals.total < rules.codMinOrder
+              ? `Available on orders of ${formatINR(rules.codMinOrder)} or more`
+              : `Not available on orders above ${formatINR(rules.codMaxOrder)}`
+        }
+      >
+        <p className={styles.note}>
+          Please keep <Price amount={(codTotals ?? totals).total} size="sm" className={styles.inlinePrice} /> ready for the courier.
+          Your order will be confirmed as soon as you place it.
+        </p>
+      </RadioCard>
+    ),
+  }
 
-      {allowCod ? (
-        <RadioCard
-          {...radio('cod')}
-          title={<span className={styles.method}>Cash on delivery</span>}
-          description={
-            rules.codFee > 0 ? (
-              <>
-                Pay in cash when your order arrives. A fee of <span className="price">{formatINR(rules.codFee)}</span> applies.
-              </>
-            ) : (
-              'Pay in cash when your order arrives'
-            )
-          }
-          disabledReason={`Not available on orders above ${formatINR(rules.codMaxOrder)}`}
-        >
-          <p className={styles.note}>
-            Please keep <Price amount={(codTotals ?? totals).total} size="sm" className={styles.inlinePrice} /> ready for the courier.
-            Your order will be confirmed as soon as you place it.
-          </p>
-        </RadioCard>
-      ) : null}
+  return (
+    <RadioCardGroup legend={legend} error={errors.payment} className={styles.group}>
+      {rules.payMethods.map((key) => (
+        <Fragment key={key}>{cards[key]}</Fragment>
+      ))}
     </RadioCardGroup>
   )
 }

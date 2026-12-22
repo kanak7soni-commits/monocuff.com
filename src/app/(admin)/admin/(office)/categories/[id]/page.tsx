@@ -7,6 +7,7 @@ import { listActions } from '@/server/admin/audit'
 import { can } from '@/server/admin/permissions'
 import { requireStaff } from '@/server/admin/session'
 import { categoryLinks, getOfficeCategory, menuLinksTo } from '@/server/admin/site/categories'
+import { listOfficeFabrics } from '@/server/admin/site/fabrics'
 import { placesSentence, type Place } from '@/server/admin/site/usage'
 import { AdminSection } from '@/ui/admin/AdminSection'
 import { Chip } from '@/ui/admin/StatusChip'
@@ -22,7 +23,8 @@ import { CategoryRemoved } from './CategoryRemoved'
 export const metadata: Metadata = { title: 'Category' }
 
 /**
- * /admin/categories/<id>: one category: its name and description (saved at once), its address
+ * /admin/categories/<id>: one category: its name and description, what its items are called and what
+ * a new product in it starts with (saved at once), its address
  * (fixed), whether it is on the shop (show or hide the whole section, its products included), its
  * preview, its products, Remove (only when no product is in it) and what was changed. Everyone in
  * the office reads it; managers and owners change it.
@@ -43,7 +45,7 @@ async function Screen({ params }: { params: Promise<{ id: string }> }) {
   const category = await getOfficeCategory(id)
   if (!category) notFound()
   const canEdit = can(staff.role, 'content.edit')
-  const [links, menus, history] = await Promise.all([categoryLinks(category), category.path ? menuLinksTo(category.path) : Promise.resolve([]), listActions({ entity: 'category', entityId: id }, { limit: 30 })])
+  const [links, menus, history, fabrics] = await Promise.all([categoryLinks(category), category.path ? menuLinksTo(category.path) : Promise.resolve([]), listActions({ entity: 'category', entityId: id }, { limit: 30 }), listOfficeFabrics()])
   const onShop = !category.hidden
   const published = category.published.length
   const productsHref = `/admin/products?category=${category.id}`
@@ -71,7 +73,8 @@ async function Screen({ params }: { params: Promise<{ id: string }> }) {
         <CategoryDetailsForm
           key={category.id}
           id={category.id}
-          value={{ name: category.name, description: category.description }}
+          value={category}
+          fabrics={fabrics}
           version={category.version}
           readOnly={canEdit ? null : 'You can view this category. Only managers and owners can edit it.'}
         />
@@ -109,7 +112,7 @@ async function Screen({ params }: { params: Promise<{ id: string }> }) {
           {category.products === 0
             ? `No products in ${category.name} yet. To add one, choose ${category.name} as the product’s category.`
             : `${countLabel(category.products, 'product')} in ${category.name}, ${published === category.products ? (published === 1 ? 'published' : 'all published') : `${published} published`}${category.hidden && published ? `. ${published === 1 ? 'It will' : 'They will'} appear in the shop when you show ${category.name}` : ''}.`}{' '}
-          <Link href={category.products === 0 ? '/admin/products/new' : productsHref}>{category.products === 0 ? 'Add product' : `View ${category.products === 1 ? 'it' : 'them'} in Products`}</Link>
+          <Link href={category.products === 0 ? `/admin/products/new?category=${category.id}` : productsHref}>{category.products === 0 ? 'Add product' : `View ${category.products === 1 ? 'it' : 'them'} in Products`}</Link>
         </p>
       </AdminSection>
 

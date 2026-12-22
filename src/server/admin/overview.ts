@@ -6,12 +6,12 @@ import type { Paise } from '@/lib/money'
 import { store } from '@/theme/store'
 import { db } from '../db/client'
 import { notifyRequests, orders, productColours, products, returns, variants } from '../db/schema'
-import { categoryShown } from '../off-shop'
+import { categoryShown, variantOffered } from '../off-shop'
 import { listOrders, type OrderListRow } from './orders'
 import { listRefundsOwed, type RefundOwed } from './refunds'
 import { listReturns, type ReturnListRow } from './returns'
 import { listReviews, type ReviewRow } from './reviews'
-import { LOW_STOCK } from './stock'
+import { officeLowStock } from './stock'
 
 /*
  * The office overview (ADMIN.md, screen 2): the figures for today and the last seven days, and the
@@ -128,6 +128,8 @@ export interface OverviewWork {
   requested: number
   toReceive: WorkList<ReturnListRow>
   lowStock: WorkList<StockWorkRow>
+  /** The office's low stock number (Settings, Policies). */
+  lowStockAt: number
   /** Sold-out sizes with Notify me requests waiting. */
   soldOutWaiting: WorkList<StockWorkRow>
   /** Customers' reviews waiting to be checked and published. */
@@ -155,14 +157,14 @@ async function stockWork(where: SQL | undefined, order: SQL[], limit: number): P
       .from(variants)
       .innerJoin(products, eq(products.id, variants.productId))
       .innerJoin(productColours, eq(productColours.id, variants.colourId))
-      .where(and(eq(products.status, 'active'), categoryShown, where))
+      .where(and(eq(products.status, 'active'), categoryShown, variantOffered, where))
       .orderBy(...order, asc(products.name), asc(productColours.sort), asc(variants.sort), asc(variants.id))
       .limit(limit),
     db
       .select({ n: count() })
       .from(variants)
       .innerJoin(products, eq(products.id, variants.productId))
-      .where(and(eq(products.status, 'active'), categoryShown, where)),
+      .where(and(eq(products.status, 'active'), categoryShown, variantOffered, where)),
   ])
   return { total: counted?.n ?? 0, rows: rows.map((r) => ({ ...r, colours: Number(r.colours), waiting: Number(r.waiting) })) }
 }
@@ -199,6 +201,7 @@ async function unpaidWork(limit: number): Promise<WorkList<UnpaidRow>> {
  * waiting for, and reviews to check (oldest first). Sizes count only for products on sale.
  */
 export async function overviewWork(limit = OVERVIEW_LIST_SIZE): Promise<OverviewWork> {
+  const low = await officeLowStock()
   const oldestFirst = { key: 'placed', dir: 'asc' } as const
   const byPickup = { key: 'pickup', dir: 'asc' } as const
   const [toPack, [toShip], unpaid, owed, toPickUp, [requested], toReceive, lowStock, soldOutWaiting, reviews] = await Promise.all([
@@ -209,7 +212,7 @@ export async function overviewWork(limit = OVERVIEW_LIST_SIZE): Promise<Overview
     listReturns({ status: 'pickup_scheduled', sort: byPickup, pageSize: limit }),
     db.select({ n: count() }).from(returns).where(eq(returns.status, 'requested')),
     listReturns({ status: 'picked_up', sort: byPickup, pageSize: limit }),
-    stockWork(and(gt(variants.stock, 0), lte(variants.stock, LOW_STOCK)), [asc(variants.stock)], limit),
+    stockWork(and(gt(variants.stock, 0), lte(variants.stock, low)), [asc(variants.stock)], limit),
     stockWork(and(lte(variants.stock, 0), sql`${waitingCount} > 0`), [sql`${waitingCount} desc`], limit),
     listReviews({ status: 'pending', sort: { key: 'written', dir: 'asc' }, pageSize: limit }),
   ])
@@ -222,6 +225,7 @@ export async function overviewWork(limit = OVERVIEW_LIST_SIZE): Promise<Overview
     requested: requested?.n ?? 0,
     toReceive: { total: toReceive.total, rows: toReceive.rows },
     lowStock,
+    lowStockAt: low,
     soldOutWaiting,
     reviews,
   }

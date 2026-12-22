@@ -2,6 +2,7 @@
 
 import Image from 'next/image'
 import { useState, useTransition } from 'react'
+import { cropStyle } from '@/lib/images'
 import { NO_LONGER_AVAILABLE_HEADING } from '@/lib/no-longer-available'
 import { Icon } from '@/ui/Icon'
 import styles from './NoLongerAvailable.module.css'
@@ -21,7 +22,7 @@ export interface UnavailableRow {
   fabricLine: string
   /** "Sky, size M (40)" in a bag, the colour alone in a wishlist (null when none was saved). */
   detail: string | null
-  image: { src: string; width: number; height: number }
+  image: { src: string; width: number; height: number; position?: string }
 }
 
 export interface NoLongerAvailableProps {
@@ -96,7 +97,7 @@ function Row({ row, onRemove }: { row: UnavailableRow; onRemove: NoLongerAvailab
 
   return (
     <div className={styles.row} aria-busy={pending || undefined}>
-      <Image src={row.image.src} alt="" width={48} height={60} sizes="48px" className={styles.image} />
+      <Image src={row.image.src} style={cropStyle(row.image)} alt="" width={48} height={60} sizes="48px" className={styles.image} />
       <div className={styles.text}>
         <span className={styles.name}>{row.name}</span>
         <span className={styles.fabric}>{row.fabricLine}</span>

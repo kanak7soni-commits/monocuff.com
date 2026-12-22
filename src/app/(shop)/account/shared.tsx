@@ -106,6 +106,8 @@ export interface LineItemData {
   image: { src: string; alt: string }
   /** The product page, while the piece is still sold. */
   href?: string | null
+  /** Sold as not returnable. */
+  noReturns?: boolean
 }
 
 /**

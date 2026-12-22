@@ -4,7 +4,7 @@ import { readTimeLabel } from '@/content/text'
 import type { JournalStory } from '@/content/types'
 import { editorialImage, storyHeroSizes } from '@/lib/images'
 import { formatINR, sum } from '@/lib/money'
-import { cardImageSizes, stockLine } from '@/lib/product-display'
+import { cardImageSizes, lowStockOf, stockLine } from '@/lib/product-display'
 import { articleJsonLd, breadcrumbJsonLd } from '@/lib/structured-data'
 import { listProducts } from '@/server/catalog'
 import { getCardStock, getLookPieces } from '@/server/editorial'
@@ -66,6 +66,7 @@ export async function StoryArticle({ story, next }: StoryArticleProps) {
   const bySlug = Object.fromEntries(cards.map((c) => [c.slug, c]))
   const shopCards = story.productSlugs.flatMap((slug) => (bySlug[slug] ? [bySlug[slug]] : []))
   const stock = await getCardStock(shopCards.map((c) => c.id))
+  const low = lowStockOf(settings.policies)
   const total = sum(pieces.map((p) => p.price))
   const columns = { phone: 2, tablet: 3, desktop: shopCards.length >= 4 ? 4 : 3 } as const
   // Shop the story by count (SIDES.md §11.3) while the shop sells one side: one or two pieces sit
@@ -172,7 +173,7 @@ export async function StoryArticle({ story, next }: StoryArticleProps) {
             <div className={styles.shopCardsShort}>
               <ProductGrid columns={shopCards.length === 2 ? { phone: 2, tablet: 2, desktop: 2 } : { phone: 1, tablet: 1, desktop: 1 }} label="Shop the story">
                 {shopCards.map((card) => (
-                  <ProductCard key={card.id} product={card} stockLine={stock[card.id] ? stockLine(stock[card.id]!) : null} sizes={plan.sizes} />
+                  <ProductCard key={card.id} product={card} stockLine={stock[card.id] ? stockLine(stock[card.id]!, low) : null} sizes={plan.sizes} />
                 ))}
               </ProductGrid>
             </div>
@@ -191,7 +192,7 @@ export async function StoryArticle({ story, next }: StoryArticleProps) {
                   <ProductCard
                     key={card.id}
                     product={card}
-                    stockLine={stock[card.id] ? stockLine(stock[card.id]!) : null}
+                    stockLine={stock[card.id] ? stockLine(stock[card.id]!, low) : null}
                     // From 1080 px Read next takes a column as wide as a card beside them.
                     sizes={cardSizes(index)}
                   />

@@ -194,17 +194,20 @@
   }
 }
 
+/* Two equal halves while both fit; the longer words take what they need first. */
 .quick {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
+  display: flex;
   gap: 8px;
 }
 
 .footer .quickLink {
   display: flex;
+  flex: 1 1 0;
   align-items: center;
   justify-content: center;
+  min-width: max-content;
   min-height: var(--control-h);
+  padding: 0 12px;
   border: 1px solid var(--inverse-line);
   font-size: var(--fs-ui);
   text-align: center;

@@ -2,16 +2,15 @@
 
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type KeyboardEvent } from 'react'
 import { checkPinAction, type PinCheckResult } from '@/app/actions/checkout'
-import { hourLabel } from '@/content/facts'
-import { addDays, formatWeekdayDate, istParts } from '@/lib/dates'
-import { formatINR } from '@/lib/money'
-import { expressDeliveryLine, freeDeliveryLine, standardDeliveryLine, type PinCheckDelivery } from '@/lib/product-display'
+import { addDays, formatWeekdayDate, hourLabel } from '@/lib/dates'
+import { expressChargePhrase, expressDeliveryLine, freeDeliveryLine, remoteDeliveryLine, standardDeliveryLine, type PinCheckDelivery } from '@/lib/product-display'
 import { store } from '@/theme/store'
 import { Button } from '@/ui/Button'
 import { Field } from '@/ui/Field'
 import { Icon } from '@/ui/Icon'
 import { Skeleton } from '@/ui/Skeleton'
 import { TextInput } from '@/ui/TextInput'
+import { Typeset } from '@/ui/Typeset'
 import styles from './PinCheck.module.css'
 
 /** Where the shopper's PIN code is remembered, so checkout can fill it in. */
@@ -38,12 +37,12 @@ function rememberPin(pin: string) {
   }
 }
 
-/** The express sentence for a result, judged against the time in India now and the store's cut-off hour. */
-function expressText(result: PinCheckResult, now: Date, cutoffHour: number): string {
-  const ist = istParts(now)
-  return expressDeliveryLine(result.express ? { arrives: result.express.arrives, fee: formatINR(result.express.fee) } : null, {
+/** The express sentence for a result, with the store's cut-off hour while it has not passed. */
+function expressText(result: PinCheckResult, now: Date, cutoffHour: number, freeFrom: number | null): string {
+  const { express } = result
+  return expressDeliveryLine(express ? { arrives: express.arrives, fee: expressChargePhrase({ expressFee: express.fee, expressFreeFrom: freeFrom }) } : null, {
     tomorrow: formatWeekdayDate(addDays(now, 1)),
-    beforeCutoff: ist.weekday !== 0 && ist.hour < cutoffHour,
+    beforeCutoff: Boolean(express?.sameDay),
     cutoff: hourLabel(cutoffHour),
   })
 }
@@ -87,8 +86,11 @@ export function PinCheck({ initialPin, delivery, className }: PinCheckProps) {
   const [spoken, setSpoken] = useState('')
   /** Where focus goes after the next render, when the control that had it has gone. */
   const focusNext = useRef<'input' | 'change' | null>(null)
-  /** The promise's last line: express while it is switched on, otherwise what makes delivery free. */
-  const lastLine = (found: PinCheckResult) => (delivery.express ? expressText(found, new Date(), delivery.express.cutoffHour) : freeDeliveryLine(delivery))
+  /** The promise's last line: the fee at a remote PIN code that has its own; else express while it is switched on; otherwise what makes delivery free. */
+  const lastLine = (found: PinCheckResult) => {
+    if (found.remote && delivery.remoteFee !== null) return remoteDeliveryLine({ ...delivery, remoteFee: delivery.remoteFee })
+    return delivery.express ? expressText(found, new Date(), delivery.express.cutoffHour, delivery.express.freeFrom) : freeDeliveryLine(delivery)
+  }
 
   const phase: Phase =
     editing || (!result && (startPin === null || lookupFailed)) ? 'editing' : result ? 'showing' : 'starting'
@@ -138,7 +140,7 @@ export function PinCheck({ initialPin, delivery, className }: PinCheckProps) {
       setEditing(false)
       focusNext.current = 'change'
       setSpoken(
-        [
+        found.notServed ? `${place(found)}. ${found.notServed}` : [
           `Delivering to ${place(found)}.`,
           found.standardArrives ? standardDeliveryLine(found.standardArrives) : '',
           lastLine(found),
@@ -194,7 +196,7 @@ export function PinCheck({ initialPin, delivery, className }: PinCheckProps) {
         {phase === 'showing' && result ? (
           <div className={styles.head}>
             <span>
-              Delivering to <b className={styles.place}>{place(result)}</b>
+              {result.notServed ? 'PIN code' : 'Delivering to'} <b className={styles.place}>{place(result)}</b>
             </span>
             <button ref={changeRef} type="button" className={styles.change} onClick={edit}>
               Change<span className="visually-hidden"> the PIN code</span>
@@ -230,7 +232,11 @@ export function PinCheck({ initialPin, delivery, className }: PinCheckProps) {
           </Field>
         ) : null}
 
-        {result && phase !== 'starting' ? (
+        {result?.notServed && phase !== 'starting' ? (
+          <span>
+            <Typeset text={result.notServed} />
+          </span>
+        ) : result && phase !== 'starting' ? (
           <>
             {result.standardArrives ? <span>{standardDeliveryLine(result.standardArrives)}</span> : null}
             <span className={styles.muted}>{lastLine(result)}</span>

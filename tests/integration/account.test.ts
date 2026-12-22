@@ -282,8 +282,7 @@ describe('guest order tracking', () => {
       status: 'shipped',
       statusName: 'On its way',
       headline: 'Arrives Tuesday 27 October',
-      carrier: 'Delhivery',
-      awb: '77312045881',
+      parcel: { carrier: 'Delhivery', awb: '77312045881', trackingUrl: null },
       deliverTo: 'Mumbai, Maharashtra',
       mobileEnding: '873',
     })

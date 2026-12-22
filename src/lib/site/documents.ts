@@ -19,7 +19,7 @@ import { STORE_PATHS_WITH_FACTS } from './facts'
 import { SETTINGS_SCHEMAS, type SettingsGroup } from './settings'
 import { sizeChartsSchema } from './size-charts'
 
-/** Who may edit: managers and owners (the site's words; the Policies screen), or owners only (src/server/admin/permissions.ts). */
+/** Who may edit: managers and owners (the site's words; the Policies and Shop status screens), or owners only (src/server/admin/permissions.ts). */
 export type EditPermission = 'content.edit' | 'settings.policies' | 'settings.edit'
 
 export interface DocumentDefinition<Schema extends z.ZodTypeAny = z.ZodTypeAny> {
@@ -75,7 +75,7 @@ export const DOCUMENTS = {
   }),
   'settings.policies': settings('policies', {
     label: 'Policies',
-    changes: 'The return window, delivery fees, express delivery, cash on delivery, payment limits and reply times.',
+    changes: 'The return window, delivery fees, express delivery, payment methods and their limits, and reply times.',
     shopHref: '/help/returns',
     // The money rules are owners' and managers' to change (STITCHFORD.md §5).
     edit: 'settings.policies',
@@ -83,10 +83,17 @@ export const DOCUMENTS = {
   }),
   'settings.delivery': settings('delivery', {
     label: 'Delivery settings',
-    changes: 'Express delivery areas, standard delivery times, remote areas and the courier.',
+    changes: 'Working days and holidays, delivery times and areas, PIN codes, couriers and the delivery code.',
     shopHref: '/help/delivery',
     edit: 'settings.edit',
     officeHref: '/admin/settings/delivery',
+  }),
+  'settings.status': settings('status', {
+    label: 'Shop status',
+    changes: 'Whether the shop is open, and the message customers see when it is not.',
+    shopHref: '/',
+    edit: 'settings.policies',
+    officeHref: '/admin/settings/status',
   }),
   'settings.announcement': {
     ...settings('announcement', {

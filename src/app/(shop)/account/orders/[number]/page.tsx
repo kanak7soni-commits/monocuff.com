@@ -3,9 +3,11 @@ import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
 import { connection } from 'next/server'
 import { cache, Suspense } from 'react'
+import { courierInSentence, usualCourier } from '@/lib/courier'
 import { formatDayMonth, formatWeekdayDate } from '@/lib/dates'
 import { pageMetadata } from '@/lib/metadata'
 import { invoiceNumber } from '@/lib/invoice'
+import { NO_RETURNS_ORDER, noReturnsIn } from '@/lib/refunds'
 import { DELIVERY_DELAYED, isDispatched, isInTransit, statusName } from '@/lib/order-status'
 import { arrivalLabel, deliveryRowLabel, orderDiscountLabel, orderTotals, paymentMethodDetail, paymentMethodName, piecesInSentence } from '@/lib/order-summary'
 import { isOrderNumber } from '@/lib/ids'
@@ -20,6 +22,7 @@ import { Breadcrumbs } from '@/ui/Breadcrumbs'
 import { Button } from '@/ui/Button'
 import { Icon } from '@/ui/Icon'
 import { OrderSummary } from '@/ui/OrderSummary'
+import { CourierLine, deliveryCodeWords } from '@/ui/ParcelWords'
 import { Price } from '@/ui/Price'
 import { Selvedge } from '@/ui/Selvedge'
 import { Skeleton } from '@/ui/Skeleton'
@@ -189,7 +192,7 @@ async function OrderContent({ params }: { params: Params }) {
             <div className={styles.fact}>
               <dt className={styles.factLabel}>Delivery</dt>
               <dd className={styles.factValue}>
-                {order.deliveryMethod === 'express' ? 'Express delivery' : 'Standard delivery'} with {view.carrier ?? settings.delivery.carrier}
+                {order.deliveryMethod === 'express' ? 'Express delivery' : 'Standard delivery'} with {courierInSentence(view.parcel.carrier ?? usualCourier(settings.delivery))}
                 <span className={styles.factNote}>
                   {order.deliveryFee ? (
                     <>
@@ -304,6 +307,7 @@ const REVIEW_STATES = { pending: 'Your review is being checked.', published: 'Yo
 /** Where the order is: the delivery headline, carrier and AWB, the delivery code, and the tracking steps. */
 async function StatusPanel({ view, mobile }: { view: AccountOrder; mobile: string }) {
   const settings = await getSettings()
+  const codeWords = deliveryCodeWords({ kind: view.codeKind, code: view.deliveryCode, mobile })
   return (
     <section aria-labelledby="h-status" className={styles.status}>
       <Selvedge />
@@ -314,14 +318,11 @@ async function StatusPanel({ view, mobile }: { view: AccountOrder; mobile: strin
           </h2>
           {view.status === 'cancelled' ? (
             <p>This order has been cancelled. Any payment made will be refunded to your original payment method within {settings.policies.promises.refundWindow}. If you have any questions, please contact customer care.</p>
-          ) : view.carrier && view.awb ? (
-            <p>
-              {view.status === 'delivered' ? 'Delivered by' : view.status === 'out_for_delivery' ? 'Out for delivery with' : 'Dispatched with'}{' '}
-              {view.carrier}, AWB <span className="num">{view.awb}</span>
-            </p>
+          ) : view.parcel.carrier ? (
+            <CourierLine parcel={view.parcel} status={view.status} />
           ) : view.status === 'delivered' ? null : (
             <p>
-              {statusName(view.status)}. We will send your tracking number as soon as {settings.delivery.carrier} collects your parcel.
+              {statusName(view.status)}. We will send your tracking number as soon as {usualCourier(settings.delivery)} collects your parcel.
             </p>
           )}
           {view.headline === DELIVERY_DELAYED ? (
@@ -329,22 +330,10 @@ async function StatusPanel({ view, mobile }: { view: AccountOrder; mobile: strin
           ) : null}
         </div>
 
-        {isInTransit(view.status) ? (
+        {isInTransit(view.status) && codeWords ? (
           <p className={`${shared.note} ${styles.code}`}>
             <Icon name="mobile" className={shared.noteIcon} />
-            <span>
-              {view.deliveryCode ? (
-                <>
-                  Your delivery code is <strong className="num">{view.deliveryCode}</strong>. Please share it with the courier only when your parcel
-                  arrives. We will also send it to <span className="num">{mobile}</span> on the day of delivery.
-                </>
-              ) : (
-                <>
-                  On the day of delivery, we will send a delivery code to <span className="num">{mobile}</span>. Please share it with the courier to
-                  receive your parcel.
-                </>
-              )}
-            </span>
+            <span>{codeWords}</span>
           </p>
         ) : null}
 
@@ -370,10 +359,11 @@ async function StatusPanel({ view, mobile }: { view: AccountOrder; mobile: strin
 /** Return or exchange while the window is open (with its closing date), and the day it closed once it has. */
 function ReturnsBlock({ view }: { view: AccountOrder }) {
   if (view.status === 'cancelled') return null
+  const noReturns = noReturnsIn(view.lines)
   if (!view.deliveredAt) {
     return (
       <p className={styles.body}>
-        Free returns within {view.returnDays} days of delivery, with doorstep pickup. Once your order arrives, you can
+        {noReturns === 'all' ? NO_RETURNS_ORDER : `Free returns within ${view.returnDays} days of delivery, with doorstep pickup${noReturns ? ', except on items marked as not returnable' : ''}.`} Once your order arrives, you can
         request a return or exchange here.
       </p>
     )
@@ -382,7 +372,9 @@ function ReturnsBlock({ view }: { view: AccountOrder }) {
     return (
       <div className={styles.returnOpen}>
         <p className={styles.body}>
-          Free returns and exchanges until {formatWeekdayDate(view.returnsCloseOn!)}, with doorstep pickup.
+          {noReturns === 'all'
+            ? `${NO_RETURNS_ORDER} Please request a return by ${formatWeekdayDate(view.returnsCloseOn!)}.`
+            : `Free returns and exchanges until ${formatWeekdayDate(view.returnsCloseOn!)}, with doorstep pickup${noReturns ? ', except on items marked as not returnable' : ''}.`}
         </p>
         <Button href={`/account/orders/${view.number}/return`}>Return or exchange</Button>
       </div>

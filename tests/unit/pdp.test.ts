@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import { PRODUCTS } from '@/server/data/catalogue'
-import { recommendSize, lengthNote, measurePointNote } from '@/lib/size-chart'
+import { chartMeasurements, recommendSize, lengthNote, measurePointNote, STARTING_BODY_CHARTS } from '@/lib/size-chart'
 import {
   careLabelLines,
   careSummary,
@@ -15,6 +15,8 @@ import {
   leadPhotographs,
   madeInLabel,
   genericName,
+  itemWord,
+  makerRows,
   netQuantity,
   sizesDeclaration,
   productCrumbs,
@@ -30,6 +32,16 @@ describe('madeInLabel', () => {
     expect(madeInLabel('Sri Lanka')).toBe('Made in Sri Lanka')
     expect(madeInLabel('Italy')).toBe('Made in Italy')
     expect(madeInLabel('United Kingdom')).toBe('Made in the UK')
+  })
+})
+
+describe('itemWord', () => {
+  it('takes the product’s own word, then its category’s, then what the category and the sizes say', () => {
+    const category = { slug: 'oxford-shirts', itemName: null }
+    expect(itemWord('Overshirt', { ...category, itemName: 'Kurta' }, 'shirt')).toBe('Overshirt')
+    expect(itemWord(undefined, { ...category, itemName: 'Kurta' }, 'shirt')).toBe('Kurta')
+    expect(itemWord(undefined, category, 'shirt')).toBe('Shirt')
+    expect(genericName('men', 'Kurta')).toBe('Men’s kurta')
   })
 })
 
@@ -216,9 +228,15 @@ describe('deliveryParagraphs', () => {
     expect(deliveryParagraphs(3_001_00, 'Shirt', startingSettings)[2]).toBe('Cash on delivery is not available on orders above ₹3,000.')
     expect(deliveryParagraphs(999_00, 'Garment', startingSettings)[1]).toContain('after we receive the item.')
     expect(deliveryParagraphs(599_00, 'T-shirt', startingSettings)[1]).toContain('after we receive the T-shirt.')
-    // Cash on delivery switched off (a limit of ₹0): the words never name "orders above ₹0".
+    // Cash on delivery not offered (off, or a limit of ₹0): nothing is said about it.
     const noCash = { ...startingSettings, policies: { ...startingSettings.policies, codMaxOrder: 0 } }
-    expect(deliveryParagraphs(699_00, 'Shirt', noCash)[2]).toBe('Cash on delivery is currently unavailable.')
+    expect(deliveryParagraphs(699_00, 'Shirt', noCash)).toHaveLength(2)
+  })
+
+  it('says first that an item cannot be returned, and how long the refund of a faulty one takes', () => {
+    expect(deliveryParagraphs(699_00, 'Shirt', startingSettings, true)[1]).toBe(
+      'This item cannot be returned or exchanged, unless it is faulty or not what you ordered. Refunds are made to your original payment method within 5 to 7 working days after we receive the shirt.',
+    )
   })
 
   it('states express while it is switched on', () => {
@@ -231,9 +249,41 @@ describe('deliveryParagraphs', () => {
   })
 })
 
+describe('makerRows', () => {
+  const contact = { legalName: 'Stitchford Clothing Private Limited', registeredOffice: '1 Mill Road, Mumbai 400013' }
+  const store = 'Stitchford Clothing Private Limited, 1 Mill Road, Mumbai 400013'
+  it('names the store as maker or importer, unless the product names another company', () => {
+    expect(makerRows({ manufactureMonth: 'October 2026' }, contact)).toEqual([{ term: 'Manufactured and marketed by', text: store }])
+    expect(makerRows({ importMonth: 'October 2026' }, contact)).toEqual([{ term: 'Imported and marketed by', text: store }])
+    const maker = { name: 'Kaveri Garments', address: '14 Mill Road, Tiruppur 641601' }
+    expect(makerRows({ maker }, contact)).toEqual([
+      { term: 'Manufactured or packed by', text: 'Kaveri Garments, 14 Mill Road, Tiruppur 641601' },
+      { term: 'Marketed by', text: store },
+    ])
+    expect(makerRows({ maker, importMonth: 'October 2026' }, contact)[0]!.term).toBe('Imported by')
+  })
+})
+
+describe('chartMeasurements', () => {
+  it('gives the garment’s measurements for the sizes the chart has, laid flat', () => {
+    const rows = chartMeasurements('shirt', ['M', 'L', 'Made to measure'], STARTING_BODY_CHARTS)
+    expect(rows.map((r) => [r.point, r.label])).toEqual([
+      ['A', 'Chest, laid flat'],
+      ['B', 'Length, centre back'],
+      ['C', 'Sleeve, from the shoulder seam'],
+      ['D', 'Shoulder, seam to seam'],
+    ])
+    expect(rows[0]!.bySize).toEqual({ M: 53.5, L: 56 })
+    expect(rows.every((r) => Object.keys(r.bySize).join() === 'M,L')).toBe(true)
+    expect(chartMeasurements('t-shirt', ['M'], STARTING_BODY_CHARTS)[1]!.label).toBe('Length, from the shoulder')
+    expect(chartMeasurements('shirt', ['One size'], STARTING_BODY_CHARTS)).toEqual([])
+  })
+})
+
 describe('netQuantity', () => {
   it('writes a count as the Legal Metrology rules do', () => {
     expect(netQuantity()).toBe('1 N')
+    expect(netQuantity(3)).toBe('3 N')
   })
 })
 
@@ -245,12 +295,16 @@ describe('the Legal Metrology declarations beside the net quantity', () => {
   })
 
   it('declares the sizes sold, each with its chest size in inches', () => {
-    expect(sizesDeclaration('shirt', ['S', 'M', 'L', 'XL', 'XXL', '3XL'])).toBe('S (38), M (40), L (42), XL (44), XXL (46) and 3XL (48). The number in brackets is the chest size in inches.')
-    expect(sizesDeclaration('shirt', ['M'])).toBe('M (40). The number in brackets is the chest size in inches.')
+    expect(sizesDeclaration('shirt', ['S', 'M', 'L', 'XL', 'XXL', '3XL'], STARTING_BODY_CHARTS)).toBe('S (38), M (40), L (42), XL (44), XXL (46) and 3XL (48). The number in brackets is the chest size in inches.')
+    expect(sizesDeclaration('shirt', ['M'], STARTING_BODY_CHARTS)).toBe('M (40). The number in brackets is the chest size in inches.')
     // A size staff add later reads by its name alone.
-    expect(sizesDeclaration('shirt', ['M', '4XL'])).toBe('M (40) and 4XL. The number in brackets is the chest size in inches.')
-    expect(sizesDeclaration('shirt', ['4XL'])).toBe('4XL')
-    expect(sizesDeclaration('one-size', [])).toBe('One size')
+    expect(sizesDeclaration('shirt', ['M', '4XL'], STARTING_BODY_CHARTS)).toBe('M (40) and 4XL. The number in brackets is the chest size in inches.')
+    expect(sizesDeclaration('shirt', ['4XL'], STARTING_BODY_CHARTS)).toBe('4XL')
+    // The numbers are the live chart's: an Indian size staff change is declared at once.
+    const charts = { ...STARTING_BODY_CHARTS, shirts: STARTING_BODY_CHARTS.shirts.map((row) => (row.size === 'M' ? { ...row, chestIn: 39 } : row)) }
+    expect(sizesDeclaration('shirt', ['S', 'M'], charts)).toBe('S (38) and M (39). The number in brackets is the chest size in inches.')
+    expect(sizesDeclaration('t-shirt', ['S', 'M'], charts)).toBe('S (38) and M (40). The number in brackets is the chest size in inches.')
+    expect(sizesDeclaration('one-size', [], STARTING_BODY_CHARTS)).toBe('One size')
   })
 })
 

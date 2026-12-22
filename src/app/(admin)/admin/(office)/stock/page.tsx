@@ -3,16 +3,17 @@ import Link from 'next/link'
 import { Suspense } from 'react'
 import { countLabel } from '@/lib/admin-format'
 import { hrefWith, oneOf, pageParam, param, sortParam, type SearchParamsRecord } from '@/lib/admin-query'
-import { variantTitle } from '@/lib/admin-products'
+import { toPackLine, variantTitle } from '@/lib/admin-products'
 import { can } from '@/server/admin/permissions'
 import { requireStaff } from '@/server/admin/session'
-import { listStock, STOCK_PAGE_SIZE, STOCK_SORTS, STOCK_STATES, stockCounts, type StockRow, type StockState } from '@/server/admin/stock'
+import { listStock, officeLowStock, STOCK_PAGE_SIZE, STOCK_SORTS, STOCK_STATES, stockCounts, type StockRow, type StockState } from '@/server/admin/stock'
 import { DataTable } from '@/ui/admin/DataTable'
 import { FilterSearch, FilterSelect, FiltersBar } from '@/ui/admin/FiltersBar'
 import { PageHeader } from '@/ui/admin/PageHeader'
 import { Pagination } from '@/ui/admin/Pagination'
-import { StatusChip, stockStatus } from '@/ui/admin/StatusChip'
+import { Chip, StatusChip, stockStatus } from '@/ui/admin/StatusChip'
 import { StockAdjust } from '@/ui/admin/StockAdjust'
+import { Button } from '@/ui/Button'
 import { Skeleton } from '@/ui/Skeleton'
 import styles from './stock.module.css'
 import { waitingForLine } from '@/lib/admin-sides'
@@ -30,13 +31,21 @@ const VIEWS: { state: StockState | null; label: string }[] = [
 
 /**
  * /admin/stock (ADMIN.md, screen 6): every size of the products in the shop with its stock and
- * the Notify me requests waiting for it; views for low stock (3 or fewer), out of stock and sizes
+ * the Notify me requests waiting for it; views for low stock (Settings, Policies), out of stock and sizes
  * customers are waiting for; an adjustment in place on each row; each size's history one link away.
  */
 export default function StockPage({ searchParams }: { searchParams: Promise<SearchParamsRecord> }) {
   return (
     <>
-      <PageHeader title="Stock" description="Stock for every size. Adjust the quantity when a delivery arrives, after a stock count or when an item is damaged." />
+      <PageHeader
+        title="Stock"
+        description="Stock for every size. Adjust the quantity when a delivery arrives, after a stock count or when an item is damaged."
+        actions={
+          <Button href="/admin/stock/movements" variant="secondary">
+            Stock changes
+          </Button>
+        }
+      />
       <Suspense fallback={<Skeleton lines={10} />}>
         <StockList searchParams={searchParams} />
       </Suspense>
@@ -53,7 +62,7 @@ async function StockList({ searchParams }: { searchParams: Promise<SearchParamsR
   const all = param(params, 'all') === '1'
   const sort = sortParam(params, STOCK_SORTS, { key: 'product', dir: 'asc' })
   const page = pageParam(params)
-  const [{ rows, total }, counts, scope] = await Promise.all([listStock({ q, state, product, all, sort, page }), stockCounts(), getShopScope()])
+  const [{ rows, total }, counts, scope, low] = await Promise.all([listStock({ q, state, product, all, sort, page }), stockCounts(), getShopScope(), officeLowStock()])
   const mayAdjust = can(staff.role, 'stock.adjust')
   const active = [q, all ? 'all' : null].filter(Boolean).length
   const count = (view: StockState | null) => (view ? ` (${counts[view].toLocaleString('en-IN')})` : '')
@@ -93,7 +102,7 @@ async function StockList({ searchParams }: { searchParams: Promise<SearchParamsR
         rows={rows}
         rowKey={(r) => r.variantId}
         sort={{ state: sort, path: PATH, params }}
-        isMuted={(r) => r.productStatus !== 'active'}
+        isMuted={(r) => r.productStatus !== 'active' || !r.offered}
         columns={[
           {
             key: 'product',
@@ -104,7 +113,7 @@ async function StockList({ searchParams }: { searchParams: Promise<SearchParamsR
               <span className={styles.product}>
                 <Link href={`/admin/products/${r.productSlug}`}>{r.productName}</Link>
                 {r.colours > 1 ? <span className={styles.muted}>{r.colourName}</span> : null}
-                {r.productStatus !== 'active' ? <StatusChip kind="product" status={r.productStatus} /> : null}
+                {r.productStatus !== 'active' ? <StatusChip kind="product" status={r.productStatus} /> : r.offered ? null : <Chip tone="neutral">Hidden</Chip>}
               </span>
             ),
           },
@@ -116,10 +125,13 @@ async function StockList({ searchParams }: { searchParams: Promise<SearchParamsR
             sort: 'stock',
             align: 'end',
             cell: (r) => (
-              <span className={styles.stock}>
-                <span className="num">{r.stock.toLocaleString('en-IN')}</span>
-                {stockStatus(r.stock) === 'in_stock' ? null : <StatusChip kind="stock" status={stockStatus(r.stock)} />}
-              </span>
+              <>
+                <span className={styles.stock}>
+                  <span className="num">{r.stock.toLocaleString('en-IN')}</span>
+                  {stockStatus(r.stock, low) === 'in_stock' ? null : <StatusChip kind="stock" status={stockStatus(r.stock, low)} />}
+                </span>
+                {r.toPack.quantity ? <span className={styles.toPack}>{toPackLine(r.toPack)}</span> : null}
+              </>
             ),
           },
           {
@@ -155,13 +167,19 @@ async function StockList({ searchParams }: { searchParams: Promise<SearchParamsR
                   header: 'Adjust',
                   width: '13rem',
                   cell: (r: StockRow) => (
+                    <span className={styles.adjustCell}>
                     <StockAdjust
                       variantId={r.variantId}
                       stock={r.stock}
+                      toPack={r.toPack}
                       waiting={r.waiting}
-                      inShop={r.productStatus === 'active'}
+                      inShop={r.productStatus === 'active' && r.offered}
                       title={variantTitle(r.productName, r.size, r.colours > 1 ? r.colourName : null)}
                     />
+                      <Link href={`/admin/products/${r.productSlug}/stock`} prefetch={false} className={styles.oneWord}>
+                        All sizes<span className="visually-hidden"> of {r.productName}</span>
+                      </Link>
+                    </span>
                   ),
                 },
               ]

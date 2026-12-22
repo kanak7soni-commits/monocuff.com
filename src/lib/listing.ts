@@ -12,8 +12,9 @@
  * `page=2` shows the first two pages, so "Load more" works as a plain link.
  */
 
+import { COLOUR_FAMILIES } from './colours'
 import { formatINR, type Paise } from './money'
-import { stockLine, type SizeStock } from './product-display'
+import { stockLine, type LowStock, type SizeStock } from './product-display'
 import { SHIRT_INDIAN_SIZES, type SizeSystem } from './sizes'
 
 /** Items per page; a multiple of 2, 3 and 4 so only the last row of a collection can be short. */
@@ -212,6 +213,7 @@ export interface ListingItem {
   firstOffered: number
   sizeSystem: SizeSystem
   fabric: { slug: string; name: string }
+  /** As the filter lists them (`filterColour`): two blues of one product are one Blue. */
   colours: { slug: string; name: string; hex: string }[]
   /** Every size in every colour, with its stock. */
   variants: { colour: string; size: string; stock: number }[]
@@ -243,6 +245,12 @@ export function slugify(text: string): string {
     .replace(/&/g, ' and ')
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
+}
+
+/** What the colour filter lists a colour under: the family staff chose for it, else its own name. */
+export function filterColour(colour: { name: string; hex: string; family?: string | null }): { slug: string; name: string; hex: string } {
+  const family = COLOUR_FAMILIES.find((f) => f.name === colour.family)
+  return family ? { slug: slugify(family.name), name: family.name, hex: family.hex } : { slug: slugify(colour.name), name: colour.name, hex: colour.hex }
 }
 
 /**
@@ -345,10 +353,10 @@ export function sizeOrder(chart: ChartSizes | undefined): (a: string, b: string)
   }
 }
 
-/** The line beside a size in the Size filter: "40-inch chest", the Indian size of a shirt size from the chart. */
+/** The line beside a size in the Size filter: "40-inch chest", the Indian size of a shirt size from the chart (the starting one where none is given). */
 export function sizeNote(system: SizeSystem, size: string, chart?: ChartSizes): string | undefined {
   if (system !== 'shirt') return undefined
-  const chestIn = chart?.find((row) => row.size === size)?.chestIn ?? SHIRT_INDIAN_SIZES[size]
+  const chestIn = chart ? chart.find((row) => row.size === size)?.chestIn : SHIRT_INDIAN_SIZES[size]
   return chestIn ? `${chestIn}-inch chest` : undefined
 }
 
@@ -536,10 +544,10 @@ export function appliedFilters(query: ListingQuery, facets: Facets): AppliedFilt
  * The low-stock line under a card, for the size the shopper filtered by when there is exactly one,
  * counting only the colours chosen when the view is filtered by colour (as the filters do).
  */
-export function cardStockLine(item: ListingItem, query: ListingQuery): string | null {
+export function cardStockLine(item: ListingItem, query: ListingQuery, low: LowStock): string | null {
   const inColour = query.colours.length ? item.variants.filter((v) => query.colours.includes(v.colour)) : item.variants
   const rows: SizeStock[] = inColour.map((v) => ({ size: v.size, stock: v.stock }))
-  return stockLine(rows, {
+  return stockLine(rows, low, {
     size: query.sizes.length === 1 ? query.sizes[0] : null,
     oneSize: item.sizeSystem === 'one-size',
   })

@@ -8,14 +8,18 @@ import {
   type OrderSummaryRow,
   orderSummaryRows,
   orderTotals,
+  paidInCash,
   type PaymentMethod,
   paymentMethodDetail,
 } from '@/lib/order-summary'
+import { codAtPin } from '@/lib/pay-methods'
 import type { Totals } from '@/lib/pricing'
 import { encodeQr, qrSvgPath } from '@/lib/qr'
 import { shopRules, type ShopRules } from '@/lib/shop-rules'
 import { derivedSettings } from '@/lib/site/settings'
+import type { ShopStatus } from '@/lib/site/shop-status'
 import { getPaymentForViewer, paymentProvider } from './orders'
+import { readShopStatus } from './shop-status'
 import { getSettings } from './site'
 
 /**
@@ -46,8 +50,13 @@ export interface PaymentPageView {
   /** The provider's secure page, for card and net banking. */
   hostedPageUrl: string | null
   payee: string
-  /** The store's payment limits now (Settings, Policies), for choosing another payment method. */
-  rules: Pick<ShopRules, 'upiMaxPerTransaction' | 'codMaxOrder' | 'codFee'>
+  /** The ways to pay and their limits now (Settings, Policies), for choosing another payment method. */
+  rules: Pick<ShopRules, 'payMethods' | 'upiMaxPerTransaction' | 'codMaxOrder' | 'codMinOrder' | 'codFee'>
+  /** Whether cash on delivery is available at the order's PIN code, and the order's totals if it is paid that way (with its fee). */
+  codAtPin: boolean
+  codTotals: Totals
+  /** Why the shop is not taking orders (Settings, Shop status), or null: this payment may finish, but no other is started. */
+  notTaking: ShopStatus | null
   /** "Need help?": customer care on WhatsApp (null while it is not offered) and by telephone. */
   help: { whatsappHref: string | null; phone: string; phoneHref: string }
   /** "5 to 7 working days": how long a bank takes to reverse a deduction for a failed payment. */
@@ -78,7 +87,7 @@ export async function getPaymentPage(paymentId: string, now = new Date()): Promi
   if (!found) return null
   const { payment, order } = found
   const provider = paymentProvider()
-  const settings = await getSettings()
+  const [settings, shop] = await Promise.all([getSettings(), readShopStatus(now)])
   const payee = { upiId: settings.contact.upiPayee, name: settings.contact.legalName }
   const rules = shopRules(settings)
   const { whatsappHref, phoneHref } = derivedSettings(settings)
@@ -95,6 +104,7 @@ export async function getPaymentPage(paymentId: string, now = new Date()): Promi
     qr = { path: qrSvgPath(code), viewBox: code.size + 8, payload }
   }
 
+  const onlineTotals = orderTotals(order, rules)
   const arrives = arrivalLabel(order.estimatedDelivery)
   return {
     paymentId: payment.id,
@@ -112,10 +122,15 @@ export async function getPaymentPage(paymentId: string, now = new Date()): Promi
     hostedPageUrl: payment.method === 'card' || payment.method === 'netbanking' ? (provider.hostedPageUrl?.(payment.id) ?? null) : null,
     payee: payee.name,
     rules: {
+      payMethods: rules.payMethods,
       upiMaxPerTransaction: rules.upiMaxPerTransaction,
       codMaxOrder: rules.codMaxOrder,
+      codMinOrder: rules.codMinOrder,
       codFee: rules.codFee,
     },
+    codAtPin: codAtPin(order.shippingAddress.pin, rules.codExcludedPins),
+    codTotals: paidInCash(onlineTotals, rules, order.placeOfSupply),
+    notTaking: shop.mode === 'open' ? null : shop,
     help: { whatsappHref, phone: settings.contact.clientServices.phone, phoneHref },
     refundWindow: settings.policies.promises.refundWindow,
     order: {
@@ -130,7 +145,7 @@ export async function getPaymentPage(paymentId: string, now = new Date()): Promi
       arrives,
       deliveryLabel: deliveryRowLabel(order.deliveryMethod, arrives),
       lines: orderSummaryRows(order.lines, { link: false }),
-      totals: orderTotals({ ...order, lines: order.lines }, rules),
+      totals: onlineTotals,
       discountLabel: orderDiscountLabel(order),
     },
   }

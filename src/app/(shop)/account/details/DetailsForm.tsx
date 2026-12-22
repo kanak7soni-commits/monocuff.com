@@ -31,6 +31,8 @@ export interface DetailsWords {
   newsletter: { on: boolean; title: string; text: string }
   /** Whether order updates on WhatsApp are offered (Settings, Contact and legal). */
   whatsapp: boolean
+  /** A delivery code is sent by mobile (Settings, Delivery). */
+  codeUsed: boolean
 }
 
 export function DetailsForm({ initial, mobile, words }: { initial: DetailsValue; mobile: string | null; words: DetailsWords }) {
@@ -215,7 +217,7 @@ export function DetailsForm({ initial, mobile, words }: { initial: DetailsValue;
               checked={saved.whatsappUpdates}
               onChange={(on) => setConsent('whatsappUpdates', on)}
               label="Order updates on WhatsApp"
-              description="Receive delivery updates and your delivery code on WhatsApp instead of by SMS."
+              description={`Receive delivery updates${words.codeUsed ? ' and your delivery code' : ''} on WhatsApp instead of by SMS.`}
             />
           ) : null}
           {newsletterShown ? (

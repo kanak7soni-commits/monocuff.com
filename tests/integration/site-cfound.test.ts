@@ -233,7 +233,7 @@ describe('settings and permissions', () => {
   it('falls back to the starting value for a stored group that fails its checks, and logs it', async () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => {})
     const [row] = await db.select().from(siteDocuments).where(eq(siteDocuments.key, 'settings.delivery'))
-    await db.update(siteDocuments).set({ published: { carrier: '' } }).where(eq(siteDocuments.key, 'settings.delivery'))
+    await db.update(siteDocuments).set({ published: { deliveryCode: 'pigeon' } }).where(eq(siteDocuments.key, 'settings.delivery'))
     try {
       expect((await readStoredSettings()).delivery).toEqual(startingSettings.delivery)
       expect(error).toHaveBeenCalledWith(expect.stringMatching(/settings \(delivery\)/))
@@ -343,9 +343,9 @@ describe('written pages and the proxy’s lists', () => {
     expect(removed.ok).toBe(true)
     expect(await db.select().from(contentPages).where(eq(contentPages.href, '/help/size-exchanges'))).toEqual([])
 
-    const returns = (await db.select().from(contentPages).where(eq(contentPages.href, '/help/returns')))[0]!
-    expect((await whereLinked('/help/returns')).map((p) => p.label)).toContain('Menus and footer')
-    const refused = await removePage(manager, returns.id, returns.version)
+    const faqs = (await db.select().from(contentPages).where(eq(contentPages.href, '/help/faqs')))[0]!
+    expect((await whereLinked('/help/faqs')).map((p) => p.label)).toContain('Menus and footer')
+    const refused = await removePage(manager, faqs.id, faqs.version)
     expect(refused.ok).toBe(false)
     expect(refused.message).toMatch(/cannot be removed while .*Menus and footer/)
     const fixed = (await db.select().from(contentPages).where(eq(contentPages.href, '/about')))[0]!

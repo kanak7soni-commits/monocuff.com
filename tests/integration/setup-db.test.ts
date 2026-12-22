@@ -114,9 +114,15 @@ describe('every deployment’s database setup', () => {
     await db.update(productImages).set({ alt: earlier })
     const [oxford] = await db.select().from(products).where(eq(products.slug, 'the-oxford-shirt'))
     const [linen] = await db.select().from(products).where(eq(products.slug, 'the-linen-shirt'))
+    const [poplin] = await db.select().from(products).where(eq(products.slug, 'the-poplin-shirt'))
+    const [denim] = await db.select().from(products).where(eq(products.slug, 'the-denim-shirt'))
+    const [chambray] = await db.select().from(products).where(eq(products.slug, 'the-chambray-shirt'))
     await db.insert(staffActions).values([
       { staffId: owner!.id, action: 'product.updated', entity: 'product', entityId: oxford!.slug, detail: { productId: oxford!.id } },
       { staffId: owner!.id, action: 'product.price_changed', entity: 'product', entityId: linen!.slug, detail: { productId: linen!.id } },
+      { staffId: owner!.id, action: 'variant.updated', entity: 'product', entityId: poplin!.slug, detail: { productId: poplin!.id, size: { from: 'XL', to: 'Extra large' } } },
+      { staffId: owner!.id, action: 'product.part_deleted', entity: 'product', entityId: denim!.slug, detail: { productId: denim!.id, part: 'Size XXL' } },
+      { staffId: owner!.id, action: 'variant.updated', entity: 'product', entityId: chambray!.slug, detail: { productId: chambray!.id, sku: { from: 'CH-1', to: 'CH-2' } } },
     ])
 
     expect(setup()).toMatch(/Brought to this version’s words, as nobody has changed them in the office: \d+ settings, pages and stories, and \d+ categories, fabrics and products\./)
@@ -149,6 +155,10 @@ describe('every deployment’s database setup', () => {
     expect((await fabric('chambray')).description).toBe(earlier)
     expect((await product('the-oxford-shirt')).summary).toBe(earlier)
     expect(new Set(await alts(oxford!.id))).toEqual(new Set([earlier]))
+    // A size renamed or deleted changes the details, which name each size; a new SKU does not.
+    expect((await product('the-poplin-shirt')).summary).toBe(earlier)
+    expect((await product('the-denim-shirt')).summary).toBe(earlier)
+    expect((await product('the-chambray-shirt')).summary).toBe(PRODUCTS.find((p) => p.slug === 'the-chambray-shirt')!.summary)
 
     // Once is enough; and a version older than the database leaves its words alone.
     expect(setup()).not.toContain('Brought to this version’s words')

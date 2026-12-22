@@ -1,8 +1,10 @@
 import Image from 'next/image'
 import Link from 'next/link'
 import type { ReactNode } from 'react'
+import { cropStyle } from '@/lib/images'
 import type { Paise } from '@/lib/money'
 import type { Totals } from '@/lib/pricing'
+import { NO_RETURNS_NOTE } from '@/lib/refunds'
 import { Price } from '@/ui/Price'
 import { Typeset } from '@/ui/Typeset'
 import styles from './OrderSummary.module.css'
@@ -22,7 +24,9 @@ export interface SummaryLine {
   lineTotal?: Paise
   /** The product page; the name links to it when given. */
   href?: string
-  image: { src: string; alt: string; width?: number; height?: number }
+  image: { src: string; alt: string; width?: number; height?: number; position?: string }
+  /** Sold as not returnable: said under the item. */
+  noReturns?: boolean
 }
 
 export interface OrderSummaryProps<L extends SummaryLine = SummaryLine> {
@@ -202,7 +206,7 @@ function SummaryRow({ line }: { line: SummaryLine }) {
   )
   return (
     <div className={styles.line}>
-      <Image src={line.image.src} alt={line.image.alt} width={64} height={80} sizes="64px" className={styles.image} />
+      <Image src={line.image.src} style={cropStyle(line.image)} alt={line.image.alt} width={64} height={80} sizes="64px" className={styles.image} />
       <div className={styles.text}>
         {line.href ? (
           <Link href={line.href} className={styles.nameLink}>
@@ -216,6 +220,7 @@ function SummaryRow({ line }: { line: SummaryLine }) {
         <span className={styles.meta}>
           Qty <span className="num">{line.quantity}</span>
         </span>
+        {line.noReturns ? <span className={styles.meta}>{NO_RETURNS_NOTE}</span> : null}
       </div>
       <div className={styles.prices}>
         <Price amount={total} />

@@ -2,18 +2,19 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { Suspense } from 'react'
-import { countLabel, formatDay, formatStamp } from '@/lib/admin-format'
-import { STOCK_REASON_LABELS, variantTitle } from '@/lib/admin-products'
+import { countLabel, formatDay } from '@/lib/admin-format'
+import { variantTitle } from '@/lib/admin-products'
 import { can } from '@/server/admin/permissions'
 import { requireStaff } from '@/server/admin/session'
-import { getStockVariant, type StockMovementEntry } from '@/server/admin/stock'
+import { getStockVariant, officeLowStock, type StockMovementEntry } from '@/server/admin/stock'
 import { AdminSection } from '@/ui/admin/AdminSection'
 import { DataTable } from '@/ui/admin/DataTable'
 import { KeyValue } from '@/ui/admin/KeyValue'
 import { PageHeader } from '@/ui/admin/PageHeader'
-import { StatusChip, stockStatus } from '@/ui/admin/StatusChip'
+import { Chip, StatusChip, stockStatus } from '@/ui/admin/StatusChip'
 import { StockAdjust } from '@/ui/admin/StockAdjust'
 import { Skeleton } from '@/ui/Skeleton'
+import { movementColumns } from '../movement-columns'
 import styles from '../stock.module.css'
 
 type Params = Promise<{ variantId: string }>
@@ -56,8 +57,9 @@ async function StockVariant({ params }: { params: Params }) {
         title={title}
         status={
           <>
-            <StatusChip kind="stock" status={stockStatus(variant.stock)} />
+            <StatusChip kind="stock" status={stockStatus(variant.stock, await officeLowStock())} />
             {variant.productStatus !== 'active' ? <StatusChip kind="product" status={variant.productStatus} /> : null}
+            {variant.offered ? null : <Chip tone="neutral">Hidden</Chip>}
           </>
         }
         description={
@@ -76,15 +78,33 @@ async function StockVariant({ params }: { params: Params }) {
               { label: 'Colour', value: variant.colourName },
               { label: 'Size', value: variant.size },
               {
+                label: 'Sold and not yet packed',
+                value: variant.toPack.quantity ? <span className="num">{variant.toPack.quantity.toLocaleString('en-IN')}</span> : null,
+                hint: variant.toPack.quantity ? (
+                  <>
+                    On the shelf, and no longer for sale. Orders:{' '}
+                    {variant.toPack.orders.map((number, index) => (
+                      <span key={number}>
+                        {index ? ', ' : ''}
+                        <Link href={`/admin/orders/${number}`} prefetch={false}>
+                          {number}
+                        </Link>
+                      </span>
+                    ))}
+                    .
+                  </>
+                ) : undefined,
+              },
+              {
                 label: 'Notify me requests',
                 value: variant.waiting ? countLabel(variant.waiting, 'customer waiting', 'customers waiting') : null,
-                hint: variant.waitingSince ? `First request: ${formatDay(variant.waitingSince, now)}. Customers are notified when the size is back in stock.` : undefined,
+                hint: variant.waitingSince ? `First request: ${formatDay(variant.waitingSince, now)}. A message is queued for each customer when the size is back in stock.` : undefined,
               },
             ]}
           />
           {can(staff.role, 'stock.adjust') ? (
             <AdminSection title="Adjust stock">
-              <StockAdjust variant="open" variantId={variant.variantId} stock={variant.stock} waiting={variant.waiting} inShop={variant.productStatus === 'active'} title={title} />
+              <StockAdjust variant="open" variantId={variant.variantId} stock={variant.stock} toPack={variant.toPack} waiting={variant.waiting} inShop={variant.productStatus === 'active' && variant.offered} title={title} />
             </AdminSection>
           ) : null}
         </div>
@@ -93,45 +113,7 @@ async function StockVariant({ params }: { params: Params }) {
             caption={`Stock history of ${title}`}
             rows={variant.movements}
             rowKey={(m) => m.id}
-            columns={[
-              { key: 'when', header: 'When', phone: 'title', cell: (m) => formatStamp(m.createdAt, now) },
-              {
-                key: 'change',
-                header: 'Change',
-                align: 'end',
-                phone: 'title',
-                cell: (m) => (
-                  <span className={styles.change}>
-                    {m.delta > 0 ? '+' : '−'}
-                    <span className="num">{Math.abs(m.delta).toLocaleString('en-IN')}</span>
-                  </span>
-                ),
-              },
-              { key: 'after', header: 'Stock after', align: 'end', cell: (m) => <span className="num">{m.stockAfter.toLocaleString('en-IN')}</span> },
-              {
-                key: 'why',
-                header: 'Reason',
-                cell: (m) => (
-                  <>
-                    {STOCK_REASON_LABELS[m.reason] ?? m.reason}
-                    {m.orderNumber ? (
-                      <>
-                        {', '}
-                        <Link href={`/admin/orders/${m.orderNumber}`}>order {m.orderNumber}</Link>
-                      </>
-                    ) : null}
-                    {m.returnNumber ? (
-                      <>
-                        {', '}
-                        <Link href={`/admin/returns/${m.returnNumber}`}>return {m.returnNumber}</Link>
-                      </>
-                    ) : null}
-                  </>
-                ),
-              },
-              { key: 'by', header: 'By', cell: (m) => m.staff ?? (m.orderNumber ? 'Online order' : <span className={styles.muted}>Not recorded</span>) },
-              { key: 'note', header: 'Note', cell: (m) => m.note ?? <span className={styles.muted}>None</span> },
-            ]}
+            columns={movementColumns(now)}
             empty="No changes yet."
           />
           {variant.moreMovements ? <p className={styles.more}>{countLabel(variant.moreMovements, 'earlier change')} not shown.</p> : null}

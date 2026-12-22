@@ -1,0 +1,20 @@
+.bar {
+  padding: 10px var(--gutter);
+  background: var(--ink);
+  color: var(--surface);
+  font-size: var(--fs-small);
+  line-height: 1.5;
+  text-align: center;
+}
+
+.bar a {
+  display: inline-block;
+  padding: 4px 0;
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.bar a:focus-visible {
+  outline-color: var(--surface);
+}

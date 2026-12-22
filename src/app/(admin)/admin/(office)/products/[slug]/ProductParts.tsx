@@ -4,23 +4,30 @@ import { useId, useState, useTransition } from 'react'
 import {
   addColourAction,
   addSizeAction,
+  deletePartAction,
   moveColourAction,
   moveSizeAction,
   renameSizeAction,
+  setOfferedAction,
   updateColourAction,
   updatePriceAction,
   updateSkuAction,
 } from '@/app/actions/admin/products'
-import { DEFAULT_SWATCH, parseRupees, rupeesForField } from '@/lib/admin-products'
+import { DEFAULT_SWATCH, parseRupees, rupeesForField, sizeList } from '@/lib/admin-products'
 import type { AdminResult } from '@/lib/admin-result'
+import { COLOUR_FAMILIES } from '@/lib/colours'
 import type { Paise } from '@/lib/money'
 import { wasPriceIfSaved } from '@/lib/prior-price'
 import { FormAlert, useAdminForm } from '@/ui/admin/AdminForm'
+import { ConfirmDialog } from '@/ui/admin/ConfirmDialog'
+import { Chip } from '@/ui/admin/StatusChip'
 import { Button } from '@/ui/Button'
 import { Field } from '@/ui/Field'
 import { Icon } from '@/ui/Icon'
+import { Select } from '@/ui/Select'
 import { TextInput } from '@/ui/TextInput'
 import { toast } from '@/ui/Toast'
+import { OpeningStock } from '../OpeningStock'
 import { priceOutcome } from '../price-words'
 import styles from './product.module.css'
 
@@ -52,7 +59,8 @@ export function PriceForm({
 }) {
   const id = useId()
   const form = useAdminForm(updatePriceAction)
-  const [priceText, setPriceText] = useState(rupeesForField(price))
+  // A draft without a price yet starts with an empty field.
+  const [priceText, setPriceText] = useState(price ? rupeesForField(price) : '')
   const [saleText, setSaleText] = useState(rupeesForField(salePrice))
   const full = parseRupees(priceText)
   const sale = saleText.trim() ? parseRupees(saleText) : null
@@ -117,9 +125,58 @@ export function PriceForm({
   )
 }
 
-/* ───────────────────────── Moving up and down ───────────────────────── */
+/* ───────────────────────── Actions beside a row ───────────────────────── */
 
-type MoveAction = (previous: AdminResult | null, form: FormData) => Promise<AdminResult>
+type RowAction = (previous: AdminResult | null, form: FormData) => Promise<AdminResult>
+
+/** Runs an action that needs no form or question, from a button beside a row, and says the outcome in a toast. */
+function useRowAction(action: RowAction) {
+  const [pending, startTransition] = useTransition()
+  function run(fields: Record<string, string>) {
+    const data = new FormData()
+    for (const [name, value] of Object.entries(fields)) data.set(name, value)
+    startTransition(async () => {
+      let result: AdminResult
+      try {
+        result = await action(null, data)
+      } catch {
+        result = { ok: false, message: 'Your changes could not be saved. Please check your connection and try again.' }
+      }
+      if (result.message) toast({ message: result.message, tone: result.ok ? 'success' : 'info' })
+    })
+  }
+  return { pending, run }
+}
+
+/**
+ * Hide or Show for a colour, a size in every colour, or one colour in one size (`part`:
+ * `colourId`, `size` or `variantId`). Hidden, it is nowhere in the shop and keeps its stock here.
+ */
+export function ShowOrHide({ slug, part, name, hidden }: { slug: string; part: Record<string, string>; name: string; hidden: boolean }) {
+  const { pending, run } = useRowAction(setOfferedAction)
+  return (
+    <Button variant="text" disabled={pending} onClick={() => run({ product: slug, ...part, offered: hidden ? '1' : '0' })}>
+      {hidden ? 'Show' : 'Hide'}
+      <span className="visually-hidden"> {name}</span>
+    </Button>
+  )
+}
+
+/** Delete, with a confirmation, for a colour or a size never sold and with no stock. */
+function DeletePart({ slug, part, name, children }: { slug: string; part: Record<string, string>; name: string; children: string }) {
+  return (
+    <ConfirmDialog
+      trigger={{ label: 'Delete', variant: 'text', hiddenText: ` ${name}` }}
+      title={`Delete ${name}?`}
+      confirmLabel={`Delete ${name}`}
+      pendingLabel="Deleting"
+      hidden={{ product: slug, ...part }}
+      action={deletePartAction}
+    >
+      <p>{children}</p>
+    </ConfirmDialog>
+  )
+}
 
 /**
  * Earlier and Later for an item in an order (a colour, a size, a photograph): two 44 px buttons
@@ -133,7 +190,7 @@ export function MoveButtons({
   last,
   horizontal = false,
 }: {
-  action: MoveAction
+  action: RowAction
   fields: Record<string, string>
   /** What moves, in the buttons' names: "Ink", "size M", "the photograph". */
   label: string
@@ -142,21 +199,8 @@ export function MoveButtons({
   /** Photographs move left and right; lists move up and down. */
   horizontal?: boolean
 }) {
-  const [pending, startTransition] = useTransition()
-  function move(direction: 'up' | 'down') {
-    const data = new FormData()
-    for (const [name, value] of Object.entries(fields)) data.set(name, value)
-    data.set('direction', direction)
-    startTransition(async () => {
-      let result: AdminResult
-      try {
-        result = await action(null, data)
-      } catch {
-        result = { ok: false, message: 'Your changes could not be saved. Please check your connection and try again.' }
-      }
-      if (result.message) toast({ message: result.message, tone: result.ok ? 'success' : 'info' })
-    })
-  }
+  const { pending, run } = useRowAction(action)
+  const move = (direction: 'up' | 'down') => run({ ...fields, direction })
   return (
     <span className={styles.move}>
       <button type="button" className={styles.iconButton} onClick={() => move('up')} disabled={first || pending} aria-label={`Move ${label} earlier`}>
@@ -175,9 +219,15 @@ export interface ColourItem {
   id: number
   name: string
   hex: string
+  /** What the shop's colour filter lists it under; null is its own name. */
+  family: string | null
+  hidden: boolean
+  deletable: boolean
+  /** Hidden, with photographs and stock of its own: ready to be shown. */
+  ready: boolean
 }
 
-/** The product's colours in order: edit (name and swatch colour) and move each. */
+/** The product's colours in order: edit (name, swatch and filter colour), hide or show, delete and move each. */
 export function ColourList({ slug, colours, editable }: { slug: string; colours: ColourItem[]; editable: boolean }) {
   return (
     <ul className={styles.list} aria-label="Colours">
@@ -198,13 +248,23 @@ function ColourRow({ slug, colour, editable, first, last }: { slug: string; colo
         <>
           <span className={styles.swatch} style={{ backgroundColor: colour.hex }} aria-hidden="true" />
           <span className={styles.rowName}>
-            {colour.name} <span className={styles.muted}>{colour.hex}</span>
+            <span>
+              {colour.name} <span className={styles.muted}>{colour.family && colour.family !== colour.name ? `Filtered as ${colour.family}` : colour.hex}</span>
+            </span>
+            {colour.hidden ? <Chip tone="neutral">Hidden</Chip> : null}
+            {colour.ready ? <span className={styles.muted}>It has photographs and stock. Choose Show to offer it in the shop.</span> : null}
           </span>
           {editable ? (
             <span className={styles.rowActions}>
               <Button variant="text" onClick={() => setEditing(true)}>
                 Edit<span className="visually-hidden"> {colour.name}</span>
               </Button>
+              <ShowOrHide slug={slug} part={{ colourId: String(colour.id) }} name={colour.name} hidden={colour.hidden} />
+              {colour.deletable ? (
+                <DeletePart slug={slug} part={{ colourId: String(colour.id) }} name={colour.name}>
+                  Its sizes and photographs are deleted with it. It has never been sold and has no stock.
+                </DeletePart>
+              ) : null}
               <MoveButtons action={moveColourAction} fields={{ product: slug, colourId: String(colour.id) }} label={colour.name} first={first} last={last} />
             </span>
           ) : null}
@@ -214,15 +274,39 @@ function ColourRow({ slug, colour, editable, first, last }: { slug: string; colo
   )
 }
 
-/** A colour's name and swatch colour: adding one (no `colour`) or changing one. */
-export function ColourForm({ slug, colour, onDone }: { slug: string; colour?: ColourItem; onDone?: () => void }) {
+/**
+ * A colour's name and swatch colour: adding one (no `colour`) or changing one. `firstSizes`: the
+ * product has no sizes yet, so its first colour brings them, starting from these. A new colour takes
+ * its opening stock with it, a box for each of `sizes`.
+ */
+export function ColourForm({
+  slug,
+  colour,
+  sizes = [],
+  firstSizes,
+  inShop = false,
+  onDone,
+}: {
+  slug: string
+  colour?: ColourItem
+  sizes?: string[]
+  firstSizes?: string
+  /** The product is published: a new colour starts hidden. */
+  inShop?: boolean
+  onDone?: () => void
+}) {
   const id = useId()
   const [hex, setHex] = useState(colour?.hex ?? DEFAULT_SWATCH)
+  const [name, setName] = useState('')
+  const [typedSizes, setTypedSizes] = useState(firstSizes ?? '')
   const form = useAdminForm(colour ? updateColourAction : addColourAction, {
     resetOnSuccess: !colour,
     onSuccess: (result) => {
       if (result.message) toast({ message: result.message })
-      if (!colour) setHex(DEFAULT_SWATCH)
+      if (!colour) {
+        setHex(DEFAULT_SWATCH)
+        setName('')
+      }
       onDone?.()
     },
   })
@@ -230,8 +314,14 @@ export function ColourForm({ slug, colour, onDone }: { slug: string; colour?: Co
     <form onSubmit={form.onSubmit} noValidate className={styles.inlineForm} aria-label={colour ? `Edit ${colour.name}` : 'Add colour'}>
       <input type="hidden" name="product" value={slug} />
       {colour ? <input type="hidden" name="colourId" value={colour.id} /> : null}
-      <Field id={`${id}-name`} label={colour ? 'Name' : 'New colour'} hint={colour ? undefined : 'Added in every size, with 0 in stock.'} error={form.errors.name}>
-        {(field) => <TextInput {...field} name="name" defaultValue={colour?.name} maxLength={30} autoComplete="off" disabled={form.pending} autoFocus={Boolean(colour)} />}
+      <Field id={`${id}-name`} label={colour ? 'Name' : 'New colour'} hint={colour ? undefined : inShop ? 'Added in every size and hidden from the shop until you choose Show.' : 'For example Sky.'} error={form.errors.name}>
+        {(field) =>
+          colour ? (
+            <TextInput {...field} name="name" defaultValue={colour.name} maxLength={30} autoComplete="off" disabled={form.pending} autoFocus />
+          ) : (
+            <TextInput {...field} name="name" value={name} onChange={(e) => setName(e.currentTarget.value)} maxLength={30} autoComplete="off" disabled={form.pending} />
+          )
+        }
       </Field>
       <Field id={`${id}-hex`} label="Swatch colour" error={form.errors.hex}>
         {(field) => (
@@ -249,6 +339,26 @@ export function ColourForm({ slug, colour, onDone }: { slug: string; colour?: Co
           </span>
         )}
       </Field>
+      <Field id={`${id}-family`} label="Filter as" optional hint="The colour customers choose in the colour filter to find it." error={form.errors.family}>
+        {(field) => (
+          <Select {...field} name="family" defaultValue={colour?.family ?? ''} disabled={form.pending}>
+            <option value="">Its own name</option>
+            {COLOUR_FAMILIES.map((family) => (
+              <option key={family.name} value={family.name}>
+                {family.name}
+              </option>
+            ))}
+          </Select>
+        )}
+      </Field>
+      {firstSizes === undefined ? null : (
+        <Field id={`${id}-sizes`} label="Sizes" hint="In display order, separated by commas." error={form.errors.sizes}>
+          {(field) => <TextInput {...field} name="sizes" value={typedSizes} onChange={(e) => setTypedSizes(e.currentTarget.value)} autoComplete="off" disabled={form.pending} />}
+        </Field>
+      )}
+      {!colour && name.trim() ? (
+        <OpeningStock id={id} items={(firstSizes === undefined ? sizes : sizeList(typedSizes)).map((size) => ({ key: size, label: size }))} errors={form.errors} disabled={form.pending} />
+      ) : null}
       <FormAlert form={form} />
       <span className={styles.formButtons}>
         <Button type="submit" variant="secondary" loading={form.pending} loadingLabel={colour ? 'Saving the colour' : 'Adding the colour'}>
@@ -266,18 +376,25 @@ export function ColourForm({ slug, colour, onDone }: { slug: string; colour?: Co
 
 /* ───────────────────────── Sizes ───────────────────────── */
 
-/** The product's sizes in order (the same in every colour): rename and move each. */
-export function SizeList({ slug, sizes, editable }: { slug: string; sizes: string[]; editable: boolean }) {
+export interface SizeItem {
+  size: string
+  hidden: boolean
+  deletable: boolean
+}
+
+/** The product's sizes in order (the same in every colour): rename, hide or show, delete and move each. */
+export function SizeList({ slug, sizes, editable }: { slug: string; sizes: SizeItem[]; editable: boolean }) {
   return (
     <ul className={styles.list} aria-label="Sizes">
-      {sizes.map((size, index) => (
-        <SizeRow key={size} slug={slug} size={size} editable={editable} first={index === 0} last={index === sizes.length - 1} />
+      {sizes.map((item, index) => (
+        <SizeRow key={item.size} slug={slug} item={item} editable={editable} first={index === 0} last={index === sizes.length - 1} />
       ))}
     </ul>
   )
 }
 
-function SizeRow({ slug, size, editable, first, last }: { slug: string; size: string; editable: boolean; first: boolean; last: boolean }) {
+function SizeRow({ slug, item, editable, first, last }: { slug: string; item: SizeItem; editable: boolean; first: boolean; last: boolean }) {
+  const { size, hidden, deletable } = item
   const [editing, setEditing] = useState(false)
   return (
     <li className={styles.row}>
@@ -285,12 +402,21 @@ function SizeRow({ slug, size, editable, first, last }: { slug: string; size: st
         <SizeForm slug={slug} from={size} onDone={() => setEditing(false)} />
       ) : (
         <>
-          <span className={styles.rowName}>{size === 'One size' ? size : `Size ${size}`}</span>
+          <span className={styles.rowName}>
+            <span>{size === 'One size' ? size : `Size ${size}`}</span>
+            {hidden ? <Chip tone="neutral">Hidden</Chip> : null}
+          </span>
           {editable ? (
             <span className={styles.rowActions}>
               <Button variant="text" onClick={() => setEditing(true)}>
                 Rename<span className="visually-hidden"> size {size}</span>
               </Button>
+              <ShowOrHide slug={slug} part={{ size }} name={`size ${size}`} hidden={hidden} />
+              {deletable ? (
+                <DeletePart slug={slug} part={{ size }} name={`size ${size}`}>
+                  It is deleted in every colour, with its garment measurements. It has never been sold and has no stock.
+                </DeletePart>
+              ) : null}
               <MoveButtons action={moveSizeAction} fields={{ product: slug, size }} label={`size ${size}`} first={first} last={last} />
             </span>
           ) : null}
@@ -300,13 +426,15 @@ function SizeRow({ slug, size, editable, first, last }: { slug: string; size: st
   )
 }
 
-/** Adding a size (no `from`) or renaming one in every colour. */
-export function SizeForm({ slug, from, onDone }: { slug: string; from?: string; onDone?: () => void }) {
+/** Adding a size (no `from`), with its opening stock in each of `colours`, or renaming one in every colour. */
+export function SizeForm({ slug, from, colours = [], onDone }: { slug: string; from?: string; colours?: { id: number; name: string }[]; onDone?: () => void }) {
   const id = useId()
+  const [size, setSize] = useState(from ?? '')
   const form = useAdminForm(from ? renameSizeAction : addSizeAction, {
     resetOnSuccess: !from,
     onSuccess: (result) => {
       if (result.message) toast({ message: result.message })
+      if (!from) setSize('')
       onDone?.()
     },
   })
@@ -317,11 +445,14 @@ export function SizeForm({ slug, from, onDone }: { slug: string; from?: string; 
       <Field
         id={`${id}-size`}
         label={from ? `New name for size ${from}` : 'New size'}
-        hint={from ? 'Stock and Notify me requests are kept. Past orders keep the old name.' : 'Added in every colour, with 0 in stock. For example XXL or 48.'}
+        hint={from ? 'Stock and Notify me requests are kept. Past orders keep the old name.' : 'Added in every colour. For example XXL or 48.'}
         error={form.errors.size}
       >
-        {(field) => <TextInput {...field} name="size" defaultValue={from} maxLength={12} autoComplete="off" autoCapitalize="characters" disabled={form.pending} autoFocus={Boolean(from)} />}
+        {(field) => <TextInput {...field} name="size" value={size} onChange={(e) => setSize(e.currentTarget.value)} maxLength={12} autoComplete="off" autoCapitalize="characters" disabled={form.pending} autoFocus={Boolean(from)} />}
       </Field>
+      {!from && size.trim() ? (
+        <OpeningStock id={id} items={colours.map((c) => ({ key: String(c.id), label: colours.length > 1 ? c.name : size.trim() }))} errors={form.errors} disabled={form.pending} />
+      ) : null}
       <FormAlert form={form} />
       <span className={styles.formButtons}>
         <Button type="submit" variant="secondary" loading={form.pending} loadingLabel={from ? 'Saving the size' : 'Adding the size'}>

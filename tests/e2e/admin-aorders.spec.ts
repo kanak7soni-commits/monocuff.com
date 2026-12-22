@@ -243,7 +243,7 @@ test.describe('orders in the office', () => {
 
     await main(arjun).getByRole('button', { name: 'Cancel order' }).click()
     const cancel = arjun.getByRole('dialog', { name: `Cancel order ${order.number}?` })
-    await expect(cancel).toContainText('1 item will be returned to stock')
+    await expect(cancel.getByRole('checkbox', { name: /^The Denim Shirt/ })).toBeChecked()
     await expect(cancel).toContainText('the card ending 1111')
     await cancel.getByLabel('Reason').selectOption('customer')
     await cancel.getByRole('button', { name: `Cancel order ${order.number}` }).click()
@@ -280,7 +280,7 @@ test.describe('returns in the office', () => {
     // Picking up messages the customer, so it is confirmed first.
     await main(neha).getByRole('button', { name: 'Mark as picked up' }).click()
     const pickUp = neha.getByRole('dialog', { name: `Mark return ${number} as picked up?` })
-    await expect(pickUp).toContainText('The customer is notified by email and SMS.')
+    await expect(pickUp).toContainText('An email and an SMS are queued for the customer.')
     await pickUp.getByRole('button', { name: `Mark return ${number} as picked up` }).click()
     await expect(pickUp).toBeHidden()
     await expect(chips(neha)).toContainText('Picked up')

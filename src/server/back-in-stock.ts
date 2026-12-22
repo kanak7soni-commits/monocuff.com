@@ -5,7 +5,7 @@ import { scopeOf, sellableSides, type ShopScope } from '@/lib/sides'
 import type { Tx } from './db/client'
 import { notifyRequests, productColours, products, siteDocuments, variants } from './db/schema'
 import { sendBackInStock } from './messages'
-import { categoryShown } from './off-shop'
+import { categoryShown, coloursOffered, variantOffered } from './off-shop'
 import { checked } from './site/stored'
 import { sidesSettingsSchema } from '@/lib/site/settings'
 
@@ -16,7 +16,8 @@ import { sidesSettingsSchema } from '@/lib/site/settings'
  * brought the size back and never twice. Only sizes in stock now, of products on sale: a draft's or
  * archived product's requests wait until it is published, those of a side that is off until the side
  * is turned on again (spec/SIDES.md §16), and those of a hidden category until it is shown
- * (STITCHFORD.md §4.6; showing it answers them in its own transaction).
+ * (STITCHFORD.md §4.6; showing it answers them in its own transaction), and those of a colour or a
+ * size not offered until it is again.
  *
  * Called wherever a size can come back: the office's stock adjustments, restocked returns,
  * cancelled orders, publishing and a category shown again (src/server/admin), and the order engine
@@ -27,7 +28,6 @@ export async function notifyBackInStock(tx: Tx, variantIds: readonly number[], s
   if (!variantIds.length) return 0
   // The sides open as this transaction sees them (the toggle passes the scope it is writing).
   const sides = sellableSides(scope ?? (await sidesIn(tx)))
-  const colourCount = sql<number>`(select count(*) from ${productColours} c where c.product_id = ${products}.${sql.identifier('id')})::int`
   const sizes = await tx
     .select({
       variantId: variants.id,
@@ -35,12 +35,12 @@ export async function notifyBackInStock(tx: Tx, variantIds: readonly number[], s
       colourName: productColours.name,
       productName: products.name,
       slug: products.slug,
-      colours: colourCount,
+      colours: coloursOffered,
     })
     .from(variants)
     .innerJoin(products, eq(products.id, variants.productId))
     .innerJoin(productColours, eq(productColours.id, variants.colourId))
-    .where(and(inArray(variants.id, [...new Set(variantIds)]), gt(variants.stock, 0), eq(products.status, 'active'), inArray(products.side, sides), categoryShown))
+    .where(and(inArray(variants.id, [...new Set(variantIds)]), gt(variants.stock, 0), eq(products.status, 'active'), inArray(products.side, sides), categoryShown, variantOffered))
   if (!sizes.length) return 0
   // Marked under the row locks of the update, so two changes at the same moment cannot both send.
   const requests = await tx
@@ -65,6 +65,11 @@ export async function notifyBackInStock(tx: Tx, variantIds: readonly number[], s
     })
   }
   return sent.size
+}
+
+/** "2 messages have been queued for customers", in the office's answers: they are sent once a provider is connected (Messages). */
+export function queuedMessages(count: number): string {
+  return count === 1 ? '1 message has been queued for a customer' : `${count} messages have been queued for customers`
 }
 
 /** Which sides are open, read in the transaction (never cached): a change committed just before is seen. */

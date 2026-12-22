@@ -17,15 +17,17 @@ import { Price } from '@/ui/Price'
 import { Skeleton } from '@/ui/Skeleton'
 import styles from './products.module.css'
 import { notOnSaleLine } from '@/lib/admin-sides'
+import { officeLowStock } from '@/server/admin/stock'
 import { getShopScope } from '@/server/site/sides'
 
 export const metadata: Metadata = { title: 'Products' }
 
 const PATH = '/admin/products'
-const STOCK = [
-  { value: 'sold_out', label: 'Has sizes out of stock' },
-  { value: 'low', label: 'Low stock (3 or fewer in total)' },
-] as const
+const stockChoices = (low: number) =>
+  [
+    { value: 'sold_out', label: 'Has sizes out of stock' },
+    { value: 'low', label: `Low stock (${low} or fewer in total)` },
+  ] as const
 
 /**
  * /admin/products (ADMIN.md, screen 5): the catalogue as a table, with its side and category,
@@ -68,7 +70,7 @@ async function ProductsList({ searchParams }: { searchParams: Promise<SearchPara
   const page = pageParam(params)
   const options = await productFormOptions()
   const categoryId = options.categories.some((c) => c.id === categoryParam) ? categoryParam : undefined
-  const [{ rows, total }, scope] = await Promise.all([listOfficeProducts({ q, status, stock, categoryId, sort, page }), getShopScope()])
+  const [{ rows, total }, scope, low] = await Promise.all([listOfficeProducts({ q, status, stock, categoryId, sort, page }), getShopScope(), officeLowStock()])
   const active = [q, status, stock, categoryId].filter(Boolean).length
   const now = new Date()
 
@@ -83,7 +85,7 @@ async function ProductsList({ searchParams }: { searchParams: Promise<SearchPara
           defaultValue={categoryId ? String(categoryId) : undefined}
         />
         <FilterSelect name="status" label="Status" options={statusOptions('product')} defaultValue={status} />
-        <FilterSelect name="stock" label="Stock" options={STOCK} defaultValue={stock} allLabel="Any" />
+        <FilterSelect name="stock" label="Stock" options={stockChoices(low)} defaultValue={stock} allLabel="Any" />
       </FiltersBar>
       <DataTable<ProductListRow>
         caption="Products"
@@ -124,7 +126,7 @@ async function ProductsList({ searchParams }: { searchParams: Promise<SearchPara
             ),
           },
           { key: 'category', header: 'Category', cell: (p) => p.category },
-          { key: 'price', header: 'Price', sort: 'price', firstDir: 'desc', align: 'end', cell: (p) => <Price amount={p.price} was={p.priorPrice} size="sm" /> },
+          { key: 'price', header: 'Price', sort: 'price', firstDir: 'desc', align: 'end', cell: (p) => (p.price ? <Price amount={p.price} was={p.priorPrice} size="sm" /> : <span className={styles.fabric}>Not set</span>) },
           {
             key: 'stock',
             header: 'Stock',

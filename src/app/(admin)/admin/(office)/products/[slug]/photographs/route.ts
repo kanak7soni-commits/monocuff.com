@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { IMAGE_MAX_BYTES, SLUG_PATTERN, imageDetailsSchema } from '@/lib/admin-products'
 import { invalid, type AdminResult } from '@/lib/admin-result'
-import { addImage } from '@/server/admin/images'
+import { addImage, replaceImage } from '@/server/admin/images'
 import { authorizeStaff } from '@/server/admin/session'
 import { expireCatalogue } from '@/server/admin/shop-cache'
 import { fromThisSite, readBody } from '@/server/admin/uploads'
@@ -12,6 +12,8 @@ import { fromThisSite, readBody } from '@/server/admin/uploads'
  * Server Action, because a photograph can be up to 15 MB and Server Actions take 1 MB (raising
  * that limit would raise it for every action in the shop). src/proxy.ts leaves this address out,
  * so the body is not held in memory twice; the staff session and the role are checked here.
+ *
+ * With `replaces` (a photograph's id) and the file alone, the file takes that photograph's place.
  *
  * Answers with an AdminResult as JSON, as the office's Server Actions do: `{ ok: true, id,
  * message }`, or `{ ok: false, message, fieldErrors }` with the problem by field name (file,
@@ -58,6 +60,13 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     const message = 'Choose a photograph to upload.'
     return answer({ ok: false, message, fieldErrors: { file: message } })
   }
+  const bytes = new Uint8Array(await file.arrayBuffer())
+  const replaces = Number(form.get('replaces') ?? 0)
+  if (replaces) {
+    const replaced = await replaceImage(access.staff, slug, replaces, bytes)
+    if (replaced.ok) expireCatalogue()
+    return answer(replaced)
+  }
   const details = imageDetailsSchema.safeParse({
     alt: form.get('alt') ?? '',
     caption: form.get('caption') ?? undefined,
@@ -66,7 +75,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   })
   if (!details.success) return answer(invalid(details.error))
 
-  const result = await addImage(access.staff, slug, new Uint8Array(await file.arrayBuffer()), details.data)
+  const result = await addImage(access.staff, slug, bytes, details.data)
   if (result.ok) expireCatalogue()
   return answer(result)
 }

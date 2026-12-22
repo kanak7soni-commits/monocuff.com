@@ -109,7 +109,7 @@ export function housePagesWith(f: FactValues): ContentPage[] {
       { type: 'h2', text: 'Delivery and returns', id: 'service' },
       {
         type: 'p',
-        text: `Standard delivery is ${f.deliveryCharges}. Orders are dispatched on the next working day. You can pay by UPI, credit or debit card, or net banking. ${f.cashOnDelivery}.`,
+        text: `Standard delivery is ${f.deliveryCharges}. Orders are dispatched ${f.dispatchTime}. You can pay by ${f.paymentMethods}.`,
       },
       {
         type: 'p',

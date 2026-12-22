@@ -48,7 +48,7 @@ describe('what Stitchford does not offer (STITCHFORD.md §8)', () => {
   it('leaves no page, fact, setting or rule behind them', () => {
     const pages = [...housePagesWith(f), ...helpPagesWith(f), ...legalPagesWith(f)].map((page) => page.href)
     for (const href of ['/services/fittings', '/about/atelier', '/about/careers']) expect(pages).not.toContain(href)
-    expect(FIXED_PAGES).toEqual(['/about', '/credits'])
+    for (const href of ['/services/fittings', '/about/atelier', '/about/careers']) expect(FIXED_PAGES).not.toContain(href)
     expect(JOURNAL_CATEGORIES).not.toContain('Fittings')
     const names = FACTS.map((fact) => fact.name as string)
     for (const name of ['alterationDays', 'alterationTurnaround', 'fittingLength', 'careersEmail', 'atelierName', 'atelierAddress', 'atelierShortAddress', 'atelierArea', 'atelierCity']) {

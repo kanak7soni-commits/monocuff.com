@@ -2,16 +2,17 @@ import type { Metadata } from 'next'
 import { notFound, redirect } from 'next/navigation'
 import { connection } from 'next/server'
 import { Suspense } from 'react'
+import { usualCourier } from '@/lib/courier'
 import { formatDayMonth, formatWeekdayDate } from '@/lib/dates'
 import { pageMetadata } from '@/lib/metadata'
-import { sizeLabel } from '@/lib/sizes'
+import { sizeLabel } from '@/lib/size-chart'
 import { isOrderNumber } from '@/lib/ids'
 import { derivedSettings, type Promises } from '@/lib/site/settings'
 import { listAccountReturns, type AccountReturn, type PaidWith } from '@/server/account'
 import { formatMobile } from '@/server/auth'
 import { getProductForOrder, getStock } from '@/server/catalog'
 import { deliveredOn, getReturnable, RETURN_REASONS, type ReturnableLine } from '@/server/returns'
-import { getSettings } from '@/server/site'
+import { getSettings, getSizeCharts } from '@/server/site'
 import { Breadcrumbs } from '@/ui/Breadcrumbs'
 import { Button } from '@/ui/Button'
 import { Skeleton } from '@/ui/Skeleton'
@@ -153,7 +154,7 @@ async function ReturnContent({ params }: { params: Params }) {
         pickupHours={promises.pickupHours}
         checkDays={promises.returnCheckDays}
         returnDays={info.returnDays}
-        carrier={settings.delivery.carrier}
+        carrier={usualCourier(settings.delivery)}
         helpHref={help}
         helpLabel={helpLabel}
         fees={{ delivery: order.deliveryFee, cod: order.codFee }}
@@ -166,19 +167,23 @@ type OrderLine = NonNullable<Awaited<ReturnType<typeof getReturnable>>>['order']
 
 /** Each line with the sizes it could be exchanged for: the same colour, in stock now, other than the size bought. */
 async function lineOptions(lines: ReturnableLine[], orderLines: OrderLine[]): Promise<Omit<ReturnLineOption, 'note'>[]> {
+  const charts = await getSizeCharts()
   return Promise.all(
     lines.map(async (line) => {
       const ordered = orderLines.find((l) => l.id === line.orderLineId)
       let exchangeSizes: ReturnLineOption['exchangeSizes'] = []
+      let sizeOrder: string[] = []
       let exchangeNote: string | null = 'This item is no longer available, so it cannot be exchanged. You can return it for a refund.'
       if (ordered?.productId && ordered.variantId) {
-        // The after-sales read: a shirt bought keeps its exchange sizes whatever the sides open (spec/SIDES.md §15).
-        const [product, stock] = await Promise.all([getProductForOrder(ordered.productSlug), getStock(ordered.productId)])
+        // The after-sales read: an item bought keeps its exchange sizes whether or not it is still sold (spec/SIDES.md §15).
+        const [product, stock] = await Promise.all([getProductForOrder(ordered.productSlug), getStock(ordered.productId, { exchange: true })])
         const variant = product?.variants.find((v) => v.id === ordered.variantId)
         if (product && variant) {
-          exchangeSizes = product.variants
-            .filter((v) => v.colourId === variant.colourId && v.size !== ordered.size && (stock[v.id] ?? 0) > 0)
-            .map((v) => ({ size: v.size, label: sizeLabel(product.sizeSystem, v.size) }))
+          const inColour = product.variants.filter((v) => v.colourId === variant.colourId)
+          sizeOrder = inColour.map((v) => v.size)
+          exchangeSizes = inColour
+            .filter((v) => v.size !== ordered.size && (stock[v.id] ?? 0) > 0)
+            .map((v) => ({ size: v.size, label: sizeLabel(product.sizeSystem, v.size, charts) }))
           exchangeNote =
             product.sizeSystem === 'one-size'
               ? 'This item is available in one size only, so it cannot be exchanged. You can return it for a refund.'
@@ -201,8 +206,10 @@ async function lineOptions(lines: ReturnableLine[], orderLines: OrderLine[]): Pr
         available: line.quantity,
         ordered: ordered?.quantity ?? line.quantity,
         image: { src: line.imageSrc, alt: line.imageAlt, swatch: isSwatchImage(line.imageSrc) },
+        sizeOrder,
         exchangeSizes,
         exchangeNote,
+        noReturns: line.noReturns,
       }
     }),
   )

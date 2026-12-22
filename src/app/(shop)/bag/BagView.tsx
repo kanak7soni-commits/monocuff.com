@@ -3,11 +3,12 @@
 import Image from 'next/image'
 import Link from 'next/link'
 import { useState, useTransition } from 'react'
+import { cropStyle } from '@/lib/images'
 import { addToBagAction } from '@/app/actions/bag'
 import { toggleWishlistAction } from '@/app/actions/wishlist'
 import type { Paise } from '@/lib/money'
 import type { CartView } from '@/server/cart'
-import { BagNotice, CheckoutActions, EmptyBag, UnavailableLines, useBagEditor, useDeliveryLabel } from '@/ui/BagDrawer'
+import { BagNotice, CheckoutActions, EmptyBag, UnavailableLines, useBagEditor, useBagDelivery } from '@/ui/BagDrawer'
 import { BagLine, inSentence } from '@/ui/BagLine'
 import { DiscountCode } from '@/ui/DiscountCode'
 import { Icon } from '@/ui/Icon'
@@ -25,7 +26,7 @@ export interface BagWishlistItem {
   detail: string
   price: Paise
   was: Paise | null
-  image: { src: string; width: number; height: number; alt: string }
+  image: { src: string; width: number; height: number; alt: string; position?: string }
   /** The saved colour and size, when one was saved; otherwise the size is chosen on the product page. */
   variantId: number | null
   soldOut: boolean
@@ -42,7 +43,7 @@ export function BagView({ initialCart, wishlist }: { initialCart: CartView; wish
     setCart(initialCart)
   }
   const editor = useBagEditor(cart, setCart)
-  const deliveryLabel = useDeliveryLabel(true)
+  const delivery = useBagDelivery(true)
   const hasItems = cart.lines.length > 0
   const count = cart.totals.itemCount
 
@@ -81,15 +82,15 @@ export function BagView({ initialCart, wishlist }: { initialCart: CartView; wish
           <OrderSummary
             id="bag-page-summary"
             lines={[]}
-            totals={cart.totals}
+            totals={(delivery.remote && cart.remoteTotals) || cart.totals}
             discountLabel={cart.discount?.label}
-            deliveryLabel={deliveryLabel}
+            deliveryLabel={delivery.label}
             freeDeliveryProgress
             offerProgress={cart.nextOffer}
             footer={<DiscountCode id="bag-page" code={cart.code} onCart={setCart} />}
           />
           <div className={styles.checkout}>
-            <CheckoutActions totals={cart.totals} />
+            <CheckoutActions totals={cart.totals} lines={cart.lines} refusal={cart.refusal} />
           </div>
         </div>
       ) : null}
@@ -158,7 +159,7 @@ function WishlistRow({ item, onMoved }: { item: BagWishlistItem; onMoved: (cart:
   return (
     <div className={styles.wishRow} aria-busy={pending || undefined}>
       <Link href={item.href} tabIndex={-1} aria-hidden="true" className={styles.wishImage}>
-        <Image src={item.image.src} alt="" width={64} height={80} sizes="64px" />
+        <Image src={item.image.src} style={cropStyle(item.image)} alt="" width={64} height={80} sizes="64px" />
       </Link>
       <div className={styles.wishText}>
         <Link href={item.href} className={styles.wishName}>

@@ -9,6 +9,7 @@ import type { LookPiece } from '@/ui/ShopTheLook/types'
 import { getProduct, sellableWhere } from './catalog'
 import { db } from './db/client'
 import { categories, products, variants } from './db/schema'
+import { variantOffered } from './off-shop'
 import { getShopScope } from './site/sides'
 
 /**
@@ -46,7 +47,7 @@ export async function getCardStock(productIds: number[]): Promise<Record<number,
     })
     .from(variants)
     .innerJoin(products, eq(products.id, variants.productId))
-    .where(and(inArray(variants.productId, ids), eq(products.status, 'active')))
+    .where(and(inArray(variants.productId, ids), eq(products.status, 'active'), variantOffered))
     .groupBy(variants.productId, variants.size)
     .orderBy(variants.productId, sql`min(${variants.sort})`)
 
@@ -93,7 +94,7 @@ export async function getVariantStock(productIds: number[]): Promise<Record<numb
     .innerJoin(products, eq(products.id, variants.productId))
     // Pieces on sale only (SIDES.md §2.4): a look or a story drawn before a side was turned off asks
     // for nothing of that side's.
-    .where(and(inArray(variants.productId, ids), sellableWhere(await getShopScope())))
+    .where(and(inArray(variants.productId, ids), variantOffered, sellableWhere(await getShopScope())))
   return Object.fromEntries(rows.map((r) => [r.id, Math.max(0, r.stock)]))
 }
 
@@ -119,7 +120,7 @@ export async function getLookPieces(slugs: readonly string[], scope?: ShopScope)
         price: product.price,
         priorPrice: product.priorPrice,
         sizeSystem: product.sizeSystem,
-        image: { src: image.src, width: image.width, height: image.height, alt: image.alt },
+        image: { src: image.src, width: image.width, height: image.height, alt: image.alt, ...(image.position ? { position: image.position } : {}) },
         swatchImage: product.fabric?.swatchImage ?? null,
         colours: product.colours.map((c) => ({ id: c.id, name: c.name, hex: c.hex })),
         variants: product.variants.map((v) => ({ id: v.id, colourId: v.colourId, size: v.size })),

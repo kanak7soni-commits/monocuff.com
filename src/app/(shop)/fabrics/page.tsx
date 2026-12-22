@@ -3,7 +3,7 @@ import Link from 'next/link'
 import { pageMetadata } from '@/lib/metadata'
 import { fabricIndexForm, fabricIndexSizes } from '@/lib/site/catalogue'
 import { getFabrics } from '@/server/catalog'
-import { getSettings } from '@/server/site'
+import { getSettings, getStory } from '@/server/site'
 import { FabricCard } from '@/ui/FabricCard'
 import styles from './fabrics.module.css'
 
@@ -20,6 +20,9 @@ export async function generateMetadata(): Promise<Metadata> {
   })
 }
 
+/** The story the closing line links to; the line goes while the story is not on the shop. */
+const FABRIC_GUIDE = 'oxford-poplin-or-linen'
+
 /*
  * The swatch grid follows how many fabrics there are (SIDES.md §9, decision 30, and
  * `fabricIndexForm`): two columns on phones whatever the count; five in one row from 768 px;
@@ -30,7 +33,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /** Shop by fabric: every fabric we use, as photographed swatches, each leading to its page. */
 export default async function FabricsPage() {
-  const fabrics = await getFabrics()
+  const [fabrics, guide] = await Promise.all([getFabrics(), getStory(FABRIC_GUIDE)])
   const form = fabricIndexForm(fabrics.length)
   const sizes = fabricIndexSizes(form)
   const formClass = form.kind === 'columns' ? styles[`columns${form.columns}`] : form.kind === 'beside' ? styles.beside : ''
@@ -50,10 +53,12 @@ export default async function FabricsPage() {
             </li>
           ))}
         </ul>
-        <p className={styles.footnote}>
-          Need help choosing? Our guide to <Link href="/journal/oxford-poplin-or-linen">Oxford, poplin and linen</Link> compares their
-          weight and feel, and explains when to wear each.
-        </p>
+        {guide ? (
+          <p className={styles.footnote}>
+            Need help choosing? Our guide to <Link href={guide.href}>Oxford, poplin and linen</Link> compares their weight and feel, and
+            explains when to wear each.
+          </p>
+        ) : null}
       </div>
     </div>
   )

@@ -9,7 +9,9 @@ import { mobileDigits } from '@/lib/sign-in'
 import { Button } from '@/ui/Button'
 import { Field } from '@/ui/Field'
 import { Icon } from '@/ui/Icon'
+import { NO_RETURNS_ORDER } from '@/lib/refunds'
 import { lineDetail } from '@/ui/OrderSummary'
+import { CourierLine, deliveryCodeWords } from '@/ui/ParcelWords'
 import { Selvedge } from '@/ui/Selvedge'
 import { TextInput } from '@/ui/TextInput'
 import { TrackingTimeline } from '@/ui/TrackingTimeline'
@@ -92,6 +94,7 @@ function Form({ phone, phoneHref, whatsappHref, onFound }: TrackFormProps & { on
 
   if (order) {
     const inTransit = order.status === 'shipped' || order.status === 'out_for_delivery'
+    const codeWords = deliveryCodeWords({ kind: order.codeKind, code: null, mobile: order.mobileEnding, ending: true })
     return (
       <section aria-labelledby="track-result" className={styles.result}>
         <Selvedge />
@@ -103,11 +106,8 @@ function Form({ phone, phoneHref, whatsappHref, onFound }: TrackFormProps & { on
             <h2 id="track-result" ref={resultRef} tabIndex={-1} className={styles.headline}>
               {order.headline}
             </h2>
-            {order.carrier && order.awb ? (
-              <p>
-                {order.status === 'delivered' ? 'Delivered by' : order.status === 'out_for_delivery' ? 'Out for delivery with' : 'Dispatched with'}{' '}
-                {order.carrier}, AWB <span className="num">{order.awb}</span>
-              </p>
+            {order.parcel.carrier ? (
+              <CourierLine parcel={order.parcel} status={order.status} />
             ) : order.status === 'cancelled' || order.status === 'delivered' || order.status === 'pending_payment' ? null : (
               // The headline already gives the date, so this line says what comes next (as in the account).
               <p>
@@ -153,18 +153,15 @@ function Form({ phone, phoneHref, whatsappHref, onFound }: TrackFormProps & { on
               ))}
             </ul>
 
-            {inTransit ? (
+            {inTransit && codeWords ? (
               <p className={styles.code}>
                 <Icon name="mobile" className={styles.codeIcon} />
-                <span>
-                  We have sent a delivery code to the mobile number ending{' '}
-                  <span className="num">{order.mobileEnding}</span>. Please share it with the courier only when your parcel arrives.
-                </span>
+                <span>{codeWords}</span>
               </p>
             ) : null}
             {order.status === 'delivered' ? (
               <p className={styles.muted}>
-                Free returns within {order.returnDays} days of delivery, with doorstep pickup. To arrange a return, sign in to your account or{' '}
+                {order.noReturns === 'all' ? NO_RETURNS_ORDER : `Free returns within ${order.returnDays} days of delivery, with doorstep pickup${order.noReturns ? ', except on items marked as not returnable' : ''}.`} To arrange a return, sign in to your account or{' '}
                 {whatsappHref ? <a href={whatsappHref}>chat with us on WhatsApp</a> : <a href={phoneHref}>call {phone}</a>}.
               </p>
             ) : null}

@@ -5,7 +5,7 @@ import { cacheLife, cacheTag } from 'next/cache'
 import { nameInSentence } from '@/lib/listing'
 import { listedSide, MEN_ONLY, scopeForState, type ProductSide, type ShopScope, type ShopState } from '@/lib/sides'
 import type { Side } from '@/theme/store'
-import { getCategories, getProduct, listProducts, type ProductCardData } from './catalog'
+import { getCategories, getProduct, listProducts, type ProductCardData, type ProductData } from './catalog'
 import { db } from './db/client'
 import { productImages } from './db/schema'
 import { getShopScope } from './site/sides'
@@ -19,7 +19,7 @@ import { getShopScope } from './site/sides'
  * Both follow the sellable rule (spec/SIDES.md §2.4, §7): a piece whose side is off leaves them.
  * Complete the look needs two pieces: with one left, that piece leads You may also like instead.
  * While one side is open, You may also like is topped up with that side's newest pieces (decision
- * 29) and its category link shows only when the category holds a piece other than this one. With
+ * 29), unless staff chose its pieces themselves (`details.alsoLike`), and its category link shows only when the category holds a piece other than this one. With
  * both sides open the rails are exactly as they always were (the assignment's overriding rule:
  * `railRules(scope)` is the one switch to apply decision 29 in every state).
  */
@@ -48,14 +48,13 @@ export function railRules(scope: ShopScope): { topUp: boolean; linkNeedsAnother:
   return { topUp: oneSide, linkNeedsAnother: oneSide }
 }
 
-/** The pieces chosen to wear with this product that are on sale, in the order given (before the minimum). */
-async function lookPieces(slug: string, state: ShopState): Promise<ProductCardData[]> {
-  const scope = scopeForState(state)
-  const product = await getProduct(slug, scope)
-  const slugs = [...new Set(product?.details.completeTheLook ?? [])].filter((s) => s !== slug)
-  if (!product || slugs.length === 0) return []
-  return listProducts({ slugs }, scope)
+/** The pieces chosen to wear with a product that are on sale, in the order given (before the minimum). */
+async function lookPieces(product: ProductData, scope: ShopScope): Promise<ProductCardData[]> {
+  const slugs = [...new Set(product.details.completeTheLook ?? [])].filter((s) => s !== product.slug)
+  return slugs.length ? listProducts({ slugs }, scope) : []
 }
+
+const enough = (pieces: ProductCardData[]) => (pieces.length >= LOOK_MINIMUM ? pieces : [])
 
 /** The pieces chosen to wear with this product, in the order given, leaving out any not on sale; none when fewer than two are left. */
 export async function getCompleteTheLook(slug: string, scope?: ShopScope): Promise<ProductCardData[]> {
@@ -66,8 +65,15 @@ async function completeTheLookIn(slug: string, state: ShopState): Promise<Produc
   'use cache'
   cacheLife('minutes')
   cacheTag('catalog', 'stock', `product:${slug}`)
-  const pieces = await lookPieces(slug, state)
-  return pieces.length >= LOOK_MINIMUM ? pieces : []
+  const scope = scopeForState(state)
+  const product = await getProduct(slug, scope)
+  return product ? enough(await lookPieces(product, scope)) : []
+}
+
+/** Both rails of a product the office previews, whatever its status. Read afresh each time. */
+export async function getPreviewRails(product: ProductData, scope: ShopScope): Promise<{ look: ProductCardData[]; alsoLike: AlsoLike }> {
+  const [look, alsoLike] = await Promise.all([lookPieces(product, scope), alsoLikeFor(product, ALSO_LIKE_LIMIT, scope)])
+  return { look: enough(look), alsoLike }
 }
 
 export interface CategoryLink {
@@ -100,22 +106,28 @@ async function youMayAlsoLikeIn(slug: string, limit: number, state: ShopState): 
 
   const scope = scopeForState(state)
   const product = await getProduct(slug, scope)
-  if (!product) return { items: [], category: null }
+  return product ? alsoLikeFor(product, limit, scope) : { items: [], category: null }
+}
+
+async function alsoLikeFor(product: ProductData, limit: number, scope: ShopScope): Promise<AlsoLike> {
   const side = sideOf(product.side, scope)
   const rules = railRules(scope)
-  const look = await lookPieces(slug, state)
+  const chosenSlugs = [...new Set(product.details.alsoLike ?? [])].filter((s) => s !== product.slug)
+  const [look, chosen] = await Promise.all([lookPieces(product, scope), chosenSlugs.length ? listProducts({ slugs: chosenSlugs }, scope) : []])
   // A look of one is not shown on its own: its piece leads this rail (decision 18).
   const lone = look.length < LOOK_MINIMUM ? look : []
-  const exclude = new Set([slug, ...(product.details.completeTheLook ?? [])])
+  const exclude = new Set([product.slug, ...(product.details.completeTheLook ?? [])])
   const [inCategory, categories, newest] = await Promise.all([
     listProducts({ side, category: product.category.slug }, scope),
     getCategories(side, scope),
     rules.topUp ? listProducts({ side, sort: 'new', limit: 24 }, scope) : Promise.resolve([] as ProductCardData[]),
   ])
+  // Chosen by hand (Catalogue, Products), the rail holds those; with none of them on sale, the shop chooses.
+  const picked = chosen.length ? [...chosen, ...lone] : [...lone, ...inCategory.filter((c) => !exclude.has(c.slug)), ...newest.filter((c) => !exclude.has(c.slug))]
   const items: ProductCardData[] = []
   const seen = new Set<string>()
   const max = Math.max(0, limit)
-  for (const card of [...lone, ...inCategory.filter((c) => !exclude.has(c.slug)), ...newest.filter((c) => !exclude.has(c.slug))]) {
+  for (const card of picked) {
     if (items.length >= max) break
     if (seen.has(card.slug)) continue
     seen.add(card.slug)

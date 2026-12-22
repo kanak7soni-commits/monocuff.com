@@ -19,6 +19,12 @@ describe('GST on apparel', () => {
     const second = inclusiveBreakdown(apparel, rupees(19_800), 1)
     expect(Math.round((first.tax + second.tax) / 100)).toBe(13_469)
   })
+  it('goes by the value of one piece in a pack', () => {
+    // Three shirts for ₹5,997 are ₹1,999 each: 5%, though the pack is above the threshold.
+    expect(gstRatePercent({ kind: 'apparel', pieces: 3 }, rupees(5_997))).toBe(5)
+    expect(gstRatePercent(apparel, rupees(5_997))).toBe(18)
+    expect(gstRatePercent({ kind: 'apparel', pieces: 2 }, rupees(5_997))).toBe(18)
+  })
   it('keeps taxable + tax equal to the price', () => {
     const b = inclusiveBreakdown(apparel, rupees(59_500), 2)
     expect(b.taxable + b.tax).toBe(rupees(1_19_000))

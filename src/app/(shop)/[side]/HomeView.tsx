@@ -2,7 +2,7 @@ import type { CSSProperties } from 'react'
 import Image, { getImageProps } from 'next/image'
 import Link from 'next/link'
 import { coverSizes, editorialImage } from '@/lib/images'
-import { cardImageSizes, stockLine, type GridColumns } from '@/lib/product-display'
+import { cardImageSizes, lowStockOf, stockLine, type GridColumns, type LowStock } from '@/lib/product-display'
 import type { HomeDocument } from '@/lib/site/content'
 import { heroModelLine, homeWords, itemsRowForm, NEW_IN_SHOWN, splitHeadline, type HomeWord } from '@/lib/site/home'
 import type { SiteSettings } from '@/lib/site/settings'
@@ -69,6 +69,7 @@ export async function HomeView({ side, home, settings }: HomeViewProps) {
     photographCredit(home.phoneHero.src, settings.store.name),
   ])
   const label = home.label ?? settings.store.season
+  const low = lowStockOf(settings.policies)
   // The model's height and size end the owner's caption; with none written, only the credit is said.
   const modelLine = home.heroTitle ? heroModelLine(lead?.details.model) : null
   const hasCaption = Boolean(home.heroTitle || heroCredit || phoneCredit || lookPieces.length)
@@ -142,7 +143,7 @@ export async function HomeView({ side, home, settings }: HomeViewProps) {
           ) : null}
         </div>
 
-        {newShown.length ? <NewIn side={side} shown={newShown} chosen={Boolean(home.newIn?.picks?.length)} words={words} season={settings.store.season} scope={scope} /> : null}
+        {newShown.length ? <NewIn side={side} shown={newShown} chosen={Boolean(home.newIn?.picks?.length)} words={words} season={settings.store.season} scope={scope} low={low} /> : null}
       </section>
 
       {/* ───────── The sections, in the owner's order ───────── */}
@@ -161,7 +162,7 @@ export async function HomeView({ side, home, settings }: HomeViewProps) {
           case 'words':
             return <WordsSection key={index} id={`home-section-${index + 1}`} band={section} />
           case 'items':
-            return <ItemsSection key={index} id={`home-section-${index + 1}`} row={section} />
+            return <ItemsSection key={index} id={`home-section-${index + 1}`} row={section} low={low} />
         }
       })}
     </div>
@@ -169,7 +170,7 @@ export async function HomeView({ side, home, settings }: HomeViewProps) {
 }
 
 /** New in: the newest products (or the owner's choice) beside the headline, or across the page when there are more than three, with the link to every new arrival. */
-async function NewIn({ side, shown: newShown, chosen, words, season, scope }: { side: Side; shown: ProductCardData[]; chosen: boolean; words: Record<HomeWord, string>; season: string; scope: ShopScope }) {
+async function NewIn({ side, shown: newShown, chosen, words, season, scope, low }: { side: Side; shown: ProductCardData[]; chosen: boolean; words: Record<HomeWord, string>; season: string; scope: ShopScope; low: LowStock }) {
   // A single new arrival is shown beside a second photograph of it, so the row reads as a feature.
   const [newCount, stock, newFeature] = await Promise.all([
     countNewArrivals(side, scope),
@@ -233,7 +234,7 @@ async function NewIn({ side, shown: newShown, chosen, words, season, scope }: { 
           <ProductCard
             key={product.id}
             product={product}
-            stockLine={stock[product.id] ? stockLine(stock[product.id]!) : null}
+            stockLine={stock[product.id] ? stockLine(stock[product.id]!, low) : null}
             // In the hero's second column from 1080 px: a third of it.
             sizes={six ? '(min-width: 1440px) 199px, (min-width: 1280px) 16vw, (min-width: 768px) 31vw, 46vw' : wide ? cardImageSizes(cardColumns) : '(min-width: 1440px) 230px, (min-width: 1080px) 16vw, (min-width: 768px) 30vw, 46vw'}
           />

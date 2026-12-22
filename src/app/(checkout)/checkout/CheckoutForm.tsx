@@ -5,12 +5,15 @@ import { useRouter } from 'next/navigation'
 import { useEffect, useRef, useState, useTransition, type FormEvent, type KeyboardEvent } from 'react'
 
 import { placeOrderAction, type PinCheckResult } from '@/app/actions/checkout'
-import { addDays, formatWeekdayDate, istParts } from '@/lib/dates'
+import { addDays, formatWeekdayDate, hourLabel } from '@/lib/dates'
+import { deliveryMobileHint } from '@/lib/courier'
+import { MAX_INSTRUCTIONS } from '@/lib/order-limits'
 import { deliveryRowLabel } from '@/lib/order-summary'
+import { codAtPin } from '@/lib/pay-methods'
+import { returnsLine } from '@/lib/refunds'
 import { formatMobileInput } from '@/lib/sign-in'
 import type { CartView } from '@/server/cart'
 import type { CheckoutDefaults, CheckoutTotals } from '@/server/checkout-defaults'
-import { hourLabel } from '@/content/facts'
 import type { ShopRules } from '@/lib/shop-rules'
 import { notIncludedNote, unavailableRefusal } from '@/lib/no-longer-available'
 import { totalChangedRefusal } from '@/lib/checkout-changes'
@@ -25,6 +28,7 @@ import { Price } from '@/ui/Price'
 import { PIN_STORAGE_KEY, readRememberedPin } from '@/ui/PinCheck'
 import { RadioCard, RadioCardGroup } from '@/ui/RadioCard'
 import { SignInLink } from '@/ui/SignInDrawer/SignInLink'
+import { Textarea } from '@/ui/Textarea'
 import { TextInput } from '@/ui/TextInput'
 import { Typeset } from '@/ui/Typeset'
 import { useWhenHidden } from '@/ui/useWhenHidden'
@@ -33,17 +37,17 @@ import { markOrderPlaced } from './EmptyBag'
 import {
   effectiveMethod,
   looksLikeUpiId,
-  methodAvailability,
+  NO_METHOD,
   paymentInput,
   PaymentOptions,
   UPI_ID_ERROR,
+  usableMethods,
   type PaymentMethodKey,
   type PaymentState,
 } from './PaymentOptions'
 import pageStyles from './checkout-page.module.css'
 import styles from './checkout-form.module.css'
 
-export type { PaymentMethodKey }
 
 export interface CheckoutFormProps {
   cart: CartView
@@ -70,10 +74,15 @@ export interface CheckoutFormProps {
 export interface CheckoutWords {
   /** "Free returns within 15 days" */
   returnDays: number
-  /** The newsletter's name and its line (Site, Menus and footer), as the footer and the account state them; null while it is not offered. */
+  /** The newsletter's name and its line (Site, Menus and footer), as the footer and the account state them; null while it is not offered here. */
   newsletter: { title: string; text: string } | null
   /** Whether order updates on WhatsApp are offered (Settings, Contact and legal). */
   whatsapp: boolean
+  /** The delivery code comes by mobile (Settings, Delivery). */
+  codeUsed: boolean
+  /** The optional parts offered (Settings, Policies): delivery instructions, and a GSTIN. */
+  instructions: boolean
+  gstin: boolean
 }
 
 /** Server field error keys in the order the fields appear, with the element each one focuses and its label. */
@@ -95,6 +104,7 @@ const FIELDS: readonly { key: string; id: string; label: string }[] = [
   { key: 'billingAddress.city', id: 'bill-city', label: 'Billing city' },
   { key: 'billingAddress.stateCode', id: 'bill-state', label: 'Billing state' },
   { key: 'gstin', id: 'co-gstin', label: 'GSTIN' },
+  { key: 'deliveryInstructions', id: 'co-instructions', label: 'Delivery instructions' },
   { key: 'deliveryMethod', id: 'co-dm-standard', label: 'Delivery method' },
   { key: 'payment', id: 'co-pm-', label: 'Payment method' },
   { key: 'payment.method', id: 'co-pm-', label: 'Payment method' },
@@ -103,10 +113,8 @@ const FIELDS: readonly { key: string; id: string; label: string }[] = [
 ]
 
 /** "Arrives tomorrow, Monday 26 October, when you order by 1 pm" (Checkout board), with the store's cut-off hour. */
-function expressDescription(arrives: string, now: Date, cutoffHour: number): string {
-  const ist = istParts(now)
-  const beforeCutoff = ist.weekday !== 0 && ist.hour < cutoffHour
-  if (!beforeCutoff) return `Arrives ${arrives}`
+function expressDescription({ arrives, sameDay }: { arrives: string; sameDay: boolean }, now: Date, cutoffHour: number): string {
+  if (!sameDay) return `Arrives ${arrives}`
   const cutoff = hourLabel(cutoffHour)
   if (arrives === formatWeekdayDate(addDays(now, 1))) return `Arrives tomorrow, ${arrives}, when you order by ${cutoff}`
   return `Arrives ${arrives}, when you order by ${cutoff}`
@@ -148,10 +156,11 @@ export function CheckoutForm({
   const [billing, setBilling] = useState<AddressValue>(EMPTY_ADDRESS)
   const [gstOpen, setGstOpen] = useState(false)
   const [gstin, setGstin] = useState('')
+  const [instructions, setInstructions] = useState('')
   const [deliveryChoice, setDeliveryChoice] = useState<'standard' | 'express'>('standard')
 
   const [payment, setPayment] = useState<PaymentState>({
-    method: initialMethod ?? 'upi',
+    method: initialMethod ?? rules.payMethods[0] ?? 'card',
     upiFlow: 'collect',
     upiId: '',
     bank: netbankingBanks[0] ?? '',
@@ -211,9 +220,12 @@ export function CheckoutForm({
   // Express only while it is switched on (the server priced it) and offered at this PIN code.
   const expressTotals = pinInfo?.express ? totalsByMethod.express : null
   const deliveryMethod = deliveryChoice === 'express' && expressTotals ? 'express' : 'standard'
-  const priced = deliveryMethod === 'express' && expressTotals ? expressTotals : totalsByMethod.standard
-  const available = methodAvailability(priced.online, true)
-  const method = effectiveMethod(payment, available)
+  // A remote PIN code may have a delivery fee of its own, once it is known.
+  const standardTotals = (pinInfo?.remote && totalsByMethod.remote) || totalsByMethod.standard
+  const priced = deliveryMethod === 'express' && expressTotals ? expressTotals : standardTotals
+  const cashAtPin = codAtPin(address.pin, rules.codExcludedPins)
+  // Null when the order can use none of the methods offered: the page says so in place of the button.
+  const method = effectiveMethod(payment, usableMethods(rules, priced.online, cashAtPin))
   // Cash on delivery adds its fee; every other payment method is the order without it.
   const totals = method === 'cod' ? priced.cod : priced.online
   const arrives = deliveryMethod === 'express' ? pinInfo?.express?.arrives : pinInfo?.standardArrives
@@ -286,7 +298,7 @@ export function CheckoutForm({
     if (address.pin && address.pin.length < 6) merged['address.pin'] ??= PIN_FORMAT_ERROR
     if (merged.gstin) setGstOpen(true)
     const listed = FIELDS.filter((f) => merged[f.key]).map((f) => ({
-      id: f.id.endsWith('pm-') ? `${f.id}${method}` : f.id,
+      id: f.id.endsWith('pm-') ? `${f.id}${method ?? rules.payMethods[0]}` : f.id,
       label: f.label,
     }))
     const unique = listed.filter((f, i) => listed.findIndex((g) => g.label === f.label) === i)
@@ -298,7 +310,7 @@ export function CheckoutForm({
   function placeOrder(event: FormEvent<HTMLFormElement>) {
     if (event.target !== event.currentTarget) return
     event.preventDefault()
-    if (placing) return
+    if (placing || !method) return
     setFormError(null)
     const input = {
       mobile,
@@ -309,6 +321,7 @@ export function CheckoutForm({
       billingSame,
       billingAddress: billingSame ? null : { ...billing, landmark: billing.landmark.trim() || null },
       gstin: gstOpen && gstin.trim() ? gstin.trim() : null,
+      deliveryInstructions: words.instructions ? instructions.trim() || null : null,
       deliveryMethod,
       payment: paymentInput(payment, method),
       // What this page shows, so a piece that became unavailable meanwhile is caught before anything is charged (§13.3).
@@ -352,7 +365,7 @@ export function CheckoutForm({
     })
   }
 
-  const recapReady = address.fullName.trim() && address.line1.trim() && pinInfo
+  const recapReady = address.fullName.trim() && address.line1.trim() && pinInfo && !pinInfo.notServed
   // "Pay ₹88,300" (Checkout and MCheckout boards, DESIGN.md §9); cash on delivery has nothing to pay now.
   const payLabel =
     method === 'cod' ? (
@@ -435,7 +448,7 @@ export function CheckoutForm({
                   id="co-mobile"
                   label="Mobile number"
                   error={errors.mobile}
-                  hint={<span className={styles.balance}>For delivery updates and your delivery code</span>}
+                  hint={<span className={styles.balance}>{deliveryMobileHint(words.codeUsed)}</span>}
                 >
                   {(control) => (
                     <TextInput
@@ -521,6 +534,29 @@ export function CheckoutForm({
                 errors={errors}
               />
 
+              {words.instructions ? (
+                <Field
+                  id="co-instructions"
+                  label="Delivery instructions"
+                  optional
+                  error={errors.deliveryInstructions}
+                  hint="For the courier, for example leave the parcel with the security desk"
+                >
+                  {(control) => (
+                    <Textarea
+                      {...control}
+                      rows={2}
+                      maxLength={MAX_INSTRUCTIONS}
+                      value={instructions}
+                      onChange={(event) => {
+                        setInstructions(event.target.value)
+                        clearError('deliveryInstructions')
+                      }}
+                    />
+                  )}
+                </Field>
+              ) : null}
+
               <div className={styles.extras}>
                 <Checkbox
                   id="co-billing-same"
@@ -546,35 +582,39 @@ export function CheckoutForm({
                   </div>
                 )}
 
-                <button
-                  type="button"
-                  className={styles.disclosure}
-                  aria-expanded={gstOpen}
-                  aria-controls="co-gst"
-                  onClick={() => setGstOpen((open) => !open)}
-                >
-                  <Icon name={gstOpen ? 'minus' : 'plus'} size={14} />
-                  <span className={styles.disclosureLabel}>Add a GSTIN for a business invoice</span>
-                  <span className={styles.muted}>(optional)</span>
-                </button>
-                <div id="co-gst" hidden={!gstOpen} className={styles.gst}>
-                  <Field id="co-gstin" label="GSTIN" error={errors.gstin} hint="15 characters, as shown on your GST certificate">
-                    {(control) => (
-                      <TextInput
-                        {...control}
-                        value={gstin}
-                        onChange={(event) => {
-                          setGstin(event.target.value.toUpperCase().replace(/\s/g, ''))
-                          clearError('gstin')
-                        }}
-                        autoComplete="off"
-                        autoCapitalize="characters"
-                        spellCheck={false}
-                        maxLength={15}
-                      />
-                    )}
-                  </Field>
-                </div>
+                {words.gstin ? (
+                  <>
+                    <button
+                      type="button"
+                      className={styles.disclosure}
+                      aria-expanded={gstOpen}
+                      aria-controls="co-gst"
+                      onClick={() => setGstOpen((open) => !open)}
+                    >
+                      <Icon name={gstOpen ? 'minus' : 'plus'} size={14} />
+                      <span className={styles.disclosureLabel}>Add a GSTIN for a business invoice</span>
+                      <span className={styles.muted}>(optional)</span>
+                    </button>
+                    <div id="co-gst" hidden={!gstOpen} className={styles.gst}>
+                      <Field id="co-gstin" label="GSTIN" error={errors.gstin} hint="15 characters, as shown on your GST certificate">
+                        {(control) => (
+                          <TextInput
+                            {...control}
+                            value={gstin}
+                            onChange={(event) => {
+                              setGstin(event.target.value.toUpperCase().replace(/\s/g, ''))
+                              clearError('gstin')
+                            }}
+                            autoComplete="off"
+                            autoCapitalize="characters"
+                            spellCheck={false}
+                            maxLength={15}
+                          />
+                        )}
+                      </Field>
+                    </div>
+                  </>
+                ) : null}
               </div>
 
               <RadioCardGroup legend="Delivery method" error={errors.deliveryMethod} className={styles.methods}>
@@ -585,8 +625,8 @@ export function CheckoutForm({
                   checked={deliveryMethod === 'standard'}
                   onChange={() => setDeliveryChoice('standard')}
                   title="Standard delivery"
-                  description={pinInfo?.standardArrives ? `Arrives ${pinInfo.standardArrives}` : 'Enter your PIN code to see the delivery date'}
-                  aside={<Price amount={totalsByMethod.standard.online.deliveryFee} />}
+                  description={pinInfo?.standardArrives ? `Arrives ${pinInfo.standardArrives}` : pinInfo?.notServed ? 'Unavailable for this PIN code' : 'Enter your PIN code to see the delivery date'}
+                  aside={<Price amount={standardTotals.online.deliveryFee} />}
                 />
                 {pinInfo?.express && expressTotals ? (
                   <RadioCard
@@ -596,7 +636,7 @@ export function CheckoutForm({
                     checked={deliveryMethod === 'express'}
                     onChange={() => setDeliveryChoice('express')}
                     title="Express delivery"
-                    description={expressDescription(pinInfo.express.arrives, now, rules.expressCutoffHour)}
+                    description={expressDescription(pinInfo.express, now, rules.expressCutoffHour)}
                     aside={<Price amount={expressTotals.online.deliveryFee} />}
                   />
                 ) : null}
@@ -612,20 +652,22 @@ export function CheckoutForm({
                 Payment
               </h2>
               <PaymentOptions
-                value={{ ...payment, method }}
+                value={payment}
                 onChange={(next) => {
                   setPayment(next)
                   clearError('payment', 'payment.upiId', 'payment.bank', 'payment.method')
                 }}
                 totals={priced.online}
                 codTotals={priced.cod}
-                allowCod
+                codAtPin={cashAtPin}
                 netbankingBanks={netbankingBanks}
                 errors={errors}
                 idPrefix="co"
                 legend={<span className="visually-hidden">Payment method</span>}
                 rules={rules}
               />
+
+              {method ? null : <Notice tone="error">{NO_METHOD}</Notice>}
 
               {recapReady ? (
                 <dl className={styles.recap}>
@@ -684,8 +726,8 @@ export function CheckoutForm({
 
             {/* Below 1080 px the button stays at the foot of the screen while the form is in view (MCheckout board). */}
             <div className={styles.payBar}>
-              {formError?.unavailable && formError.unavailable.total === null ? (
-                // Nothing left to order (§13.3): the way back to the bag instead of Pay.
+              {!method || (formError?.unavailable && formError.unavailable.total === null) ? (
+                // Nothing left to order (§13.3), or no way to pay for it: the way back to the bag instead of Pay.
                 <Button href="/bag" variant="secondary" size="lg" fullWidth>
                   Back to bag
                 </Button>
@@ -713,7 +755,7 @@ export function CheckoutForm({
             {note(pageStyles.notIncluded)}
             <p className={pageStyles.returns}>
               <Icon name="return" size={16} />
-              Free returns within {words.returnDays} days, with doorstep pickup
+              {returnsLine(words.returnDays, cart.lines)}
             </p>
           </aside>
         </div>

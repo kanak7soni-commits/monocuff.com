@@ -265,7 +265,7 @@ describe('getPaymentPage', () => {
     expect((await getPaymentPage(placed.paymentId!))!.status).toBe('expired')
   })
 
-  it('draws the QR code for a UPI QR payment, with the amount in the link', async () => {
+  it('draws the QR code for a UPI QR payment, which holds no payment link while payments are tests', async () => {
     const shirt = await variantId('the-oxford-shirt', 'L')
     await addToBag(shirt.id)
     const placed = await placeOrder(checkout({ method: 'upi', flow: 'qr' }))
@@ -274,7 +274,8 @@ describe('getPaymentPage', () => {
     const view = await getPaymentPage(placed.paymentId!)
     expect(view!.flow).toBe('qr')
     expect(view!.qr!.payload).toBe(placed.next.qrPayload)
-    expect(view!.qr!.payload).toContain('am=999.00')
+    expect(view!.qr!.payload).toMatch(new RegExp(`^Test payment for order ${placed.orderNumber} .*No money is taken\\.$`))
+    expect(view!.qr!.payload).not.toContain('upi:')
     expect(view!.qr!.path).toMatch(/^M4 4h7v1h-7z/)
     expect(view!.qr!.viewBox).toBeGreaterThan(21)
   })
@@ -484,12 +485,12 @@ describe('the fees on a placed order (STITCHFORD.md §5)', () => {
     expect(kept).toEqual({ fee: 0, tax: 0 })
   })
 
-  it('offers no cash on delivery for another way to pay once an order is placed, and keeps its total', async () => {
+  it('does not change an order to cash on delivery before its total with the fee has been shown, and keeps the total of another online payment', async () => {
     const cuban = await variantId('the-cuban-collar-shirt', 'XXL')
     await addToBag(cuban.id)
     const placed = await placeOrder(checkout({ method: 'upi', flow: 'qr' }))
     if (!placed.ok) throw new Error(placed.message)
-    expect(await retryPaymentAction(placed.orderNumber, { method: 'cod' })).toEqual({ ok: false, message: 'Cash on delivery is not available once an order has been placed. Please choose another payment method.' })
+    expect(await retryPaymentAction(placed.orderNumber, { method: 'cod' })).toMatchObject({ ok: false, changed: { total: 827_00 } })
     const retried = await retryPaymentAction(placed.orderNumber, { method: 'card' })
     if (!retried.ok) throw new Error(retried.message)
     const [payment] = await db.select().from(payments).where(eq(payments.id, retried.paymentId!))

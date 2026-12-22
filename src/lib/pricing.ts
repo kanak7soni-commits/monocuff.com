@@ -9,7 +9,8 @@
  *     discount (src/lib/discounts.ts decides which), shared between its lines and their units in
  *     whole paise; each unit's GST is worked out on what it costs after its share;
  *   delivery: standard is free when the goods after discount reach the free-delivery threshold and
- *     costs the standard fee below it; express costs the express fee;
+ *     costs the standard fee below it (the remote fee at a remote PIN code, when there is one);
+ *     express costs the express fee, or nothing from its own threshold;
  *   the cash on delivery fee, only when the payment method is cash on delivery;
  *   total = goods after discount + delivery fee + cash on delivery fee.
  *
@@ -19,7 +20,7 @@
  * §17).
  *
  * The payment choices follow the money after the discount: cash on delivery while the goods after
- * discount and the delivery come to at most its limit (its own fee does not count towards it); UPI
+ * discount and the delivery come to its smallest order at least and its largest at most (its own fee does not count towards them); UPI
  * while the total paid by UPI (which never carries the cash on delivery fee) is at most its limit.
  */
 
@@ -32,7 +33,7 @@ import type { ShopRules } from './shop-rules'
 /** What totals follow: the delivery fees and threshold, the cash on delivery fee, the payment limits and the seller's GST state (live settings). */
 export type PricingRules = Pick<
   ShopRules,
-  'sellerStateCode' | 'freeDeliveryFrom' | 'standardFee' | 'expressFee' | 'codFee' | 'upiMaxPerTransaction' | 'codMaxOrder'
+  'sellerStateCode' | 'freeDeliveryFrom' | 'standardFee' | 'remoteFee' | 'expressFee' | 'expressFreeFrom' | 'codFee' | 'upiMaxPerTransaction' | 'codMaxOrder' | 'codMinOrder'
 >
 
 export type DeliveryMethod = 'standard' | 'express'
@@ -93,13 +94,15 @@ export interface Totals {
   split: TaxSplit | null
   /** UPI can pay this order: its total without a cash on delivery fee is within the UPI limit. */
   upiAvailable: boolean
-  /** Cash on delivery is offered: the goods after discount and the delivery are within its limit. */
+  /** Cash on delivery can pay this order: the goods after discount and the delivery are within its limits. */
   codAvailable: boolean
 }
 
 export interface TotalsOptions {
   /** Standard unless express is chosen (checkout offers express only while it is switched on). */
   delivery?: DeliveryMethod
+  /** The PIN code is in a remote area, where standard delivery may have a fee of its own (once it is known). */
+  remote?: boolean
   /** The way to pay, once chosen: cash on delivery adds its fee. */
   payment?: PaymentMethod | null
   /** The state the goods go to: CGST + SGST within the seller's state, IGST elsewhere. */
@@ -126,10 +129,21 @@ export function feeBreakdown(amount: Paise, ratePercent: number): FeeBreakdown {
   return { amount, taxable, tax: amount - taxable }
 }
 
-/** The delivery fee for goods worth `goods` after discount: express its fee; standard free from the threshold, the standard fee below it. */
-export function deliveryFeeFor(method: DeliveryMethod, goods: Paise, rules: Pick<PricingRules, 'freeDeliveryFrom' | 'standardFee' | 'expressFee'>): Paise {
-  if (method === 'express') return rules.expressFee
-  return goods >= rules.freeDeliveryFrom ? 0 : rules.standardFee
+/** The delivery fee for goods worth `goods` after discount: each method free from its threshold; below it, express its fee, standard the standard or the remote fee. */
+export function deliveryFeeFor(
+  method: DeliveryMethod,
+  goods: Paise,
+  rules: Pick<PricingRules, 'freeDeliveryFrom' | 'standardFee' | 'remoteFee' | 'expressFee' | 'expressFreeFrom'>,
+  remote = false,
+): Paise {
+  if (method === 'express') return rules.expressFreeFrom !== null && goods >= rules.expressFreeFrom ? 0 : rules.expressFee
+  if (goods >= rules.freeDeliveryFrom) return 0
+  return remote ? (rules.remoteFee ?? rules.standardFee) : rules.standardFee
+}
+
+/** Whether an amount (the goods after discount and the delivery) is within cash on delivery's smallest and largest order. */
+export function withinCodLimits(amount: Paise, rules: Pick<PricingRules, 'codMaxOrder' | 'codMinOrder'>): boolean {
+  return amount >= rules.codMinOrder && amount <= rules.codMaxOrder
 }
 
 /**
@@ -143,7 +157,7 @@ export function totals(lines: readonly PricedLineInput[], rules: PricingRules, o
   const discount = priced.reduce((t, l) => t + l.discount, 0)
   const goods = subtotal - discount
   const delivery = options.delivery ?? 'standard'
-  const deliveryFee = itemCount > 0 ? deliveryFeeFor(delivery, goods, rules) : 0
+  const deliveryFee = itemCount > 0 ? deliveryFeeFor(delivery, goods, rules, options.remote) : 0
   const codFee = itemCount > 0 && options.payment === 'cod' ? rules.codFee : 0
   const rate = feeGstRate(priced)
   const deliveryFeeTax = feeBreakdown(deliveryFee, rate).tax
@@ -168,6 +182,6 @@ export function totals(lines: readonly PricedLineInput[], rules: PricingRules, o
     total,
     split: options.placeOfSupplyStateCode ? splitTax(tax, rules.sellerStateCode, options.placeOfSupplyStateCode) : null,
     upiAvailable: beforeCodFee <= rules.upiMaxPerTransaction,
-    codAvailable: beforeCodFee <= rules.codMaxOrder,
+    codAvailable: withinCodLimits(beforeCodFee, rules),
   }
 }

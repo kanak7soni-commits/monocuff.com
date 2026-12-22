@@ -3,7 +3,7 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { coverSizes, editorialImage, ILLUSTRATION_NOTE, isIllustration } from '@/lib/images'
 import { nameInSentence } from '@/lib/listing'
-import { cardImageSizes, stockLine } from '@/lib/product-display'
+import { cardImageSizes, stockLine, type LowStock } from '@/lib/product-display'
 import { swatchAlt, swatchCaption } from '@/lib/site/catalogue'
 import type { HomeDocument } from '@/lib/site/content'
 import { fabricStoryFor, itemsRowForm, type HomeWord } from '@/lib/site/home'
@@ -376,7 +376,7 @@ export function WordsSection({ band, id }: { band: WordsBand; id: string }) {
 }
 
 /** Row of products: a heading, a line and a link over the cards, no row ever part empty (itemsRowForm). */
-export async function ItemsSection({ row, id }: { row: ItemsRow; id: string }) {
+export async function ItemsSection({ row, id, low }: { row: ItemsRow; id: string; low: LowStock }) {
   const { heading, text, link, products } = row
   const stock = await getCardStock(products.map((p) => p.id))
   const form = itemsRowForm(products.length)
@@ -409,7 +409,7 @@ export async function ItemsSection({ row, id }: { row: ItemsRow; id: string }) {
         className={[styles.newCards, form.phone < products.length ? styles.phoneFull : null, form.tablet < products.length ? styles.tabletFull : null].filter(Boolean).join(' ')}
       >
         {products.map((product) => (
-          <ProductCard key={product.id} product={product} stockLine={stock[product.id] ? stockLine(stock[product.id]!) : null} sizes={cardImageSizes(form.columns)} />
+          <ProductCard key={product.id} product={product} stockLine={stock[product.id] ? stockLine(stock[product.id]!, low) : null} sizes={cardImageSizes(form.columns)} />
         ))}
       </ProductGrid>
     </section>

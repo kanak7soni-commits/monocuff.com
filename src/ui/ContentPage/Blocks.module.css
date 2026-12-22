@@ -243,8 +243,8 @@
   white-space: nowrap;
 }
 
-/* Measurements: as wide as the columns need, so a table that fits a phone does not scroll. */
-.table.measurements {
+/* Measurements, and two columns of words: as wide as the columns need, so a table that fits a phone does not scroll. */
+.table.natural {
   min-width: 0;
 }
 

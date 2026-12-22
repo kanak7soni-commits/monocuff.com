@@ -3,7 +3,8 @@ import 'server-only'
 import { and, asc, desc, eq, gt, ilike, inArray, isNotNull, ne, or, sql, type SQL } from 'drizzle-orm'
 import { cacheLife, cacheTag } from 'next/cache'
 import type { Paise } from '@/lib/money'
-import { leadPhotographs } from '@/lib/product-page'
+import { lowStockOf } from '@/lib/product-display'
+import { itemWord, leadPhotographs } from '@/lib/product-page'
 import { asSizeSystem, type SizeSystem } from '@/lib/sizes'
 import type { GstRule } from '@/lib/gst'
 import { fabricWording } from '@/lib/site/catalogue'
@@ -21,8 +22,10 @@ import {
   variants,
   type ProductDetails,
 } from './db/schema'
-import { categoryShown } from './off-shop'
+import { categoryShown, colourOffered, exchangeOffered, photographOffered, variantOffered } from './off-shop'
+import { getSettings } from './site'
 import { getShopScope } from './site/sides'
+import { releaseOverdueQuietly } from './unpaid-orders'
 
 /**
  * Catalogue reads. Product content is cached (tag "catalog") and becomes part of the static
@@ -70,6 +73,8 @@ export interface ImageData {
   height: number
   alt: string
   caption?: string | null
+  /** The point kept in view where a frame crops it ("50% 20%"); absent is the centre. Use `cropStyle` (src/lib/images). */
+  position?: string
 }
 
 export interface ProductCardData {
@@ -106,8 +111,6 @@ export interface ListFilter {
   sort?: SortKey
   limit?: number
 }
-
-const LOW_STOCK_TOTAL = 3
 
 /** Product cards on sale, filtered and sorted: a side's (with unisex pieces), a category's, new, on sale, a fabric's, or by address. */
 export async function listProducts(filter: ListFilter, scope?: ShopScope): Promise<ProductCardData[]> {
@@ -170,17 +173,18 @@ async function withCardExtras(
 ): Promise<ProductCardData[]> {
   if (!rows.length) return []
   const ids = rows.map((r) => r.id)
+  const low = lowStockOf((await getSettings()).policies).product
   const [images, colours, stock] = await Promise.all([
     db
       .select()
       .from(productImages)
-      .where(and(inArray(productImages.productId, ids), inArray(productImages.role, ['main', 'alternate'])))
+      .where(and(inArray(productImages.productId, ids), inArray(productImages.role, ['main', 'alternate']), photographOffered))
       .orderBy(asc(productImages.sort)),
-    db.select().from(productColours).where(inArray(productColours.productId, ids)).orderBy(asc(productColours.sort)),
+    db.select().from(productColours).where(and(inArray(productColours.productId, ids), colourOffered)).orderBy(asc(productColours.sort)),
     db
       .select({ productId: variants.productId, total: sql<number>`sum(${variants.stock})::int` })
       .from(variants)
-      .where(inArray(variants.productId, ids))
+      .where(and(inArray(variants.productId, ids), variantOffered))
       .groupBy(variants.productId),
   ])
   const cards = rows.map((r): ProductCardData => {
@@ -193,7 +197,7 @@ async function withCardExtras(
     if (!main) throw new Error(`Product ${r.slug} has no main image`)
     const total = stock.find((s) => s.productId === r.id)?.total ?? 0
     const label =
-      total > 0 && total <= LOW_STOCK_TOTAL ? 'Low stock' : r.priorPrice != null ? 'Sale' : (r.label ?? null)
+      total > 0 && total <= low ? 'Low stock' : r.priorPrice != null ? 'Sale' : (r.label ?? null)
     return {
       id: r.id,
       slug: r.slug,
@@ -215,8 +219,9 @@ async function withCardExtras(
   return cards
 }
 
-function toImage(i: typeof productImages.$inferSelect): ImageData {
-  return { src: i.src, width: i.width, height: i.height, alt: i.alt, caption: i.caption }
+/** A product's photograph as pages read it. */
+export function toImage(i: typeof productImages.$inferSelect): ImageData {
+  return { src: i.src, width: i.width, height: i.height, alt: i.alt, caption: i.caption, ...(i.position ? { position: i.position } : {}) }
 }
 
 export interface ProductData {
@@ -240,12 +245,14 @@ export interface ProductData {
   reviewCount: number
   /** `shown`: whether the collection the breadcrumb links to is on the shop (a category hidden in Catalogue, Categories is not: only its products' previews and after-sales pages are drawn). */
   category: { side: 'women' | 'men' | 'unisex'; slug: string; name: string; shown: boolean }
+  /** What one item is called: "Shirt", "T-shirt", "Kurta" (Catalogue, Categories, or the product's own word). */
+  itemName: string
   fabric: { slug: string; name: string; origin: string; weight: string | null; description: string; swatchImage: string } | null
   colours: { id: number; name: string; hex: string }[]
-  /** Sizes in display order (from the first colour). */
+  /** The sizes offered, in display order (a colour may come in fewer of them). */
   sizes: string[]
   variants: { id: number; colourId: number; size: string; sku: string }[]
-  images: (ImageData & { role: string })[]
+  images: (ImageData & { id: number; role: string })[]
 }
 
 /**
@@ -257,44 +264,79 @@ export async function getProduct(slug: string, scope?: ShopScope): Promise<Produ
 }
 
 /**
- * The after-sales read (SIDES.md §2.5, §15): an active product whatever the sides open and the
+ * The after-sales read (SIDES.md §2.5, §15): a product whatever its status, the sides open and the
  * categories shown, for what a customer bought (exchange sizes on a return request, invoices and
- * the office). Null only for a product archived, made a draft again or removed.
+ * the office). Archiving a product or hiding its category never stops an exchange while another
+ * size is in stock. Null only when there is no such product.
  */
 export async function getProductForOrder(slug: string): Promise<ProductData | null> {
-  return productIn(slug, ...keyOf(withHidden(BOTH_OPEN)))
+  return productIn(slug, ...keyOf(withHidden(BOTH_OPEN)), 'order')
 }
 
-async function productIn(slug: string, ...key: ScopeKey): Promise<ProductData | null> {
+/**
+ * The office's preview (/admin/preview/products/<slug>): a product whatever its status, as the shop
+ * would show it now, or, with `changes`, with the details last sent with Preview changes in place
+ * of the saved ones. Read afresh each time.
+ */
+export async function getProductPreview(slug: string, changes: boolean): Promise<{ product: ProductData; status: 'draft' | 'active' | 'archived' } | null> {
+  const [product, [row]] = await Promise.all([
+    readProduct(slug, withHidden(await scopeOr()), changes ? 'changes' : 'preview'),
+    db.select({ status: products.status }).from(products).where(eq(products.slug, slug)),
+  ])
+  return product && row ? { product, status: row.status } : null
+}
+
+/** What is read of a product: on sale; as a customer bought it; or as the office previews it, saved or with its changes. */
+type ProductRead = 'sale' | 'order' | 'preview' | 'changes'
+
+async function productIn(slug: string, state: ShopState, hiddenToo: boolean, read: ProductRead = 'sale'): Promise<ProductData | null> {
   'use cache'
   cacheLife('hours')
   cacheTag('catalog', `product:${slug}`)
+  return readProduct(slug, scopeForState(state, hiddenToo), read)
+}
 
-  const scope = scopeForState(...key)
-  const [row] = await db
+/** The category and fabric a changed product would have. */
+async function changedPlaces(categoryId: number, fabricId: number | null) {
+  const [[category], [fabric]] = await Promise.all([
+    db.select().from(categories).where(eq(categories.id, categoryId)),
+    fabricId ? db.select().from(fabrics).where(eq(fabrics.id, fabricId)) : [],
+  ])
+  return category ? { category, fabric: fabric ?? null } : null
+}
+
+async function readProduct(slug: string, scope: ShopScope, read: ProductRead): Promise<ProductData | null> {
+  const [found] = await db
     .select({ product: products, category: categories, fabric: fabrics })
     .from(products)
     .innerJoin(categories, eq(categories.id, products.categoryId))
     .leftJoin(fabrics, eq(fabrics.id, products.fabricId))
-    .where(and(eq(products.slug, slug), sellableWhere(scope)))
+    .where(and(eq(products.slug, slug), read === 'sale' ? sellableWhere(scope) : undefined))
     .limit(1)
-  if (!row) return null
+  if (!found) return null
+  let row = found
+  if (read === 'changes' && found.product.previewDetails) {
+    const product = { ...found.product, ...(found.product.previewDetails as Partial<typeof found.product>) }
+    row = { ...found, product, ...(await changedPlaces(product.categoryId, product.fabricId)) }
+  }
   const p = row.product
   // The breadcrumb links to the collection at its side's address (a unisex piece's, the side open:
   // the women's while both are); a category hidden in Catalogue, Categories has none on the shop,
   // so a preview or an after-sales page leaves the link out.
   const crumbSide = listedSide(p.side, scope)
+  // What a customer bought keeps its colour and sizes after they are taken off the shop.
+  const offered = (rule: SQL) => (read === 'order' ? undefined : rule)
   const [colourRows, variantRows, imageRows, shownRows] = await Promise.all([
-    db.select().from(productColours).where(eq(productColours.productId, p.id)).orderBy(asc(productColours.sort)),
-    db.select().from(variants).where(eq(variants.productId, p.id)).orderBy(asc(variants.colourId), asc(variants.sort)),
-    db.select().from(productImages).where(eq(productImages.productId, p.id)).orderBy(asc(productImages.sort)),
+    db.select().from(productColours).where(and(eq(productColours.productId, p.id), offered(colourOffered))).orderBy(asc(productColours.sort)),
+    db.select().from(variants).where(and(eq(variants.productId, p.id), offered(variantOffered))).orderBy(asc(variants.colourId), asc(variants.sort)),
+    db.select().from(productImages).where(and(eq(productImages.productId, p.id), offered(photographOffered))).orderBy(asc(productImages.sort)),
     db
       .select({ id: categories.id })
       .from(categories)
       .where(and(eq(categories.side, crumbSide), eq(categories.slug, row.category.slug), eq(categories.hidden, false)))
       .limit(1),
   ])
-  const firstColour = colourRows[0]?.id
+  const sizeSystem = asSizeSystem(p.sizeSystem, new Set(variantRows.map((v) => v.size)).size)
   return {
     id: p.id,
     slug: p.slug,
@@ -306,13 +348,14 @@ async function productIn(slug: string, ...key: ScopeKey): Promise<ProductData | 
     mrp: p.compareAtPrice ?? p.price,
     gstRule: p.gstRule,
     hsn: p.hsn,
-    sizeSystem: asSizeSystem(p.sizeSystem),
+    sizeSystem,
     summary: p.summary,
     details: p.details,
     label: p.label,
     rating: p.rating,
     reviewCount: p.reviewCount,
     category: { side: row.category.side, slug: row.category.slug, name: row.category.name, shown: shownRows.length > 0 },
+    itemName: itemWord(p.details.genericName, row.category, sizeSystem),
     fabric: row.fabric
       ? {
           slug: row.fabric.slug,
@@ -324,18 +367,23 @@ async function productIn(slug: string, ...key: ScopeKey): Promise<ProductData | 
         }
       : null,
     colours: colourRows.map((c) => ({ id: c.id, name: c.name, hex: c.hex })),
-    sizes: variantRows.filter((v) => v.colourId === firstColour).map((v) => v.size),
+    sizes: [...new Set([...variantRows].sort((a, b) => a.sort - b.sort).map((v) => v.size))],
     variants: variantRows.map((v) => ({ id: v.id, colourId: v.colourId, size: v.size, sku: v.sku })),
-    images: imageRows.map((i) => ({ ...toImage(i), role: i.role })),
+    images: imageRows.map((i) => ({ ...toImage(i), id: i.id, role: i.role })),
   }
 }
 
-/** Live stock by variant id. Request-time: call inside a Suspense boundary. */
-export async function getStock(productId: number): Promise<Record<number, number>> {
+/**
+ * Live stock by variant id, of the sizes offered (`exchange`: those an exchange may send), once the
+ * items of orders whose time to pay has run out are back in it. Request-time: call inside a Suspense
+ * boundary.
+ */
+export async function getStock(productId: number, { exchange = false } = {}): Promise<Record<number, number>> {
+  await releaseOverdueQuietly()
   const rows = await db
     .select({ id: variants.id, stock: variants.stock })
     .from(variants)
-    .where(eq(variants.productId, productId))
+    .where(and(eq(variants.productId, productId), exchange ? exchangeOffered : variantOffered))
   return Object.fromEntries(rows.map((r) => [r.id, r.stock]))
 }
 
@@ -344,7 +392,7 @@ export async function productIdsInSize(size: string): Promise<number[]> {
   const rows = await db
     .selectDistinct({ productId: variants.productId })
     .from(variants)
-    .where(and(eq(variants.size, size), gt(variants.stock, 0)))
+    .where(and(eq(variants.size, size), gt(variants.stock, 0), variantOffered))
   return rows.map((r) => r.productId)
 }
 
@@ -412,6 +460,7 @@ async function categoriesIn(side: 'women' | 'men', state: ShopState) {
     .select({
       slug: categories.slug,
       name: categories.name,
+      searchWords: categories.searchWords,
       count: sql<number>`(select count(*)::int from ${products} p join ${categories} c2 on c2.id = p.category_id where c2.slug = ${categories}.${sql.identifier('slug')} and p.status = 'active' and (p.side = ${side} or p.side = 'unisex'))`,
     })
     .from(categories)
@@ -466,19 +515,48 @@ async function fabricsIn(state: ShopState) {
 }
 
 /**
- * What a search's words are matched against (SIDES.md §8.1): a piece's name, fabric line and
- * summary; with one side open, its category's name too. "Men’s linen" in a men's shop looks for
- * "linen" once its side word is dropped, and finds the linen shirts, as the category row "Men’s
- * linen shirts" answered it while both sides were open. With both open: as always.
+ * What a search's words are matched against together (SIDES.md §8.1): a piece's name, fabric line
+ * and summary, its colours, its fabric and the search words staff gave it; with one side open, its
+ * category's name and search words too. So "white shirt" finds a shirt in white, and "men’s linen"
+ * in a men's shop looks for "linen" once its side word is dropped, and finds the linen shirts.
+ * `names` leaves out the colours, the fabric and the search words, for the order of the results.
  */
-export function searchVector(scope: ShopScope): SQL {
-  if (!scope.only) return sql`${products.search}`
-  return sql`(${products.search} || to_tsvector('english', coalesce((select c.name from ${categories} c where c.id = ${products}.${sql.identifier('category_id')}), '')))`
+function searchVectors(scope: ShopScope): { all: SQL; names: SQL } {
+  const category = (column: SQL) => sql`coalesce((select ${column} from ${categories} c where c.id = ${products}.${sql.identifier('category_id')}), '')`
+  const names = scope.only ? sql`(${products.search} || to_tsvector('english', ${category(sql`c.name`)}))` : sql`${products.search}`
+  const colours = sql`(select string_agg(pc.name, ' ') from ${productColours} pc where pc.product_id = ${products}.${sql.identifier('id')} and not pc.hidden)`
+  const fabric = sql`(select f.name from ${fabrics} f where f.id = ${products}.${sql.identifier('fabric_id')})`
+  const words = sql`concat_ws(' ', ${colours}, ${fabric}, ${products.searchWords}, ${scope.only ? category(sql`c.search_words`) : sql`''`})`
+  return { all: sql`(${names} || to_tsvector('english', ${words}))`, names }
 }
 
 /**
- * Full-text search across names, fabric lines and summaries, with a substring fallback, among the
- * pieces on sale. With one side open, the open side's own words are dropped from the query first
+ * The products a search finds, and the order they come in: every word together, or the phrase as
+ * typed in a name, a fabric, a colour or the search words. The one rule for the search dialog, the
+ * results page and their count (countSearchResults in listing.ts).
+ */
+export function searchFor(q: string, scope: ShopScope): { where: SQL; order: SQL[] } {
+  const tsQuery = sql`websearch_to_tsquery('english', ${q})`
+  const like = `%${q.replace(/[%_]/g, '')}%`
+  const { all, names } = searchVectors(scope)
+  const where = and(
+    sellableWhere(scope),
+    or(
+      sql`${all} @@ ${tsQuery}`,
+      ilike(products.name, like),
+      ilike(products.fabricLine, like),
+      ilike(products.searchWords, like),
+      sql`exists (select 1 from ${fabrics} f where f.id = ${products}.${sql.identifier('fabric_id')} and f.name ilike ${like})`,
+      sql`exists (select 1 from ${productColours} pc where pc.product_id = ${products}.${sql.identifier('id')} and not pc.hidden and pc.name ilike ${like})`,
+    ),
+  )!
+  // Shirts named for the words come first ("denim" lists the Denim Shirt before a shirt "to wear
+  // with denim"), then the closest matches in their names, fabric lines, summaries and category, then in all their words.
+  return { where, order: [sql`${products.name} ilike ${like} desc`, sql`ts_rank(${names}, ${tsQuery}) desc`, sql`ts_rank(${all}, ${tsQuery}) desc`, asc(products.sort)] }
+}
+
+/**
+ * The products a search finds among the pieces on sale (`searchFor`). With one side open, the open side's own words are dropped from the query first
  * ("men’s linen" looks for "linen"), and a query made only of them lists every shirt on sale,
  * newest first (SIDES.md §8.1).
  */
@@ -495,8 +573,7 @@ async function searchProductsIn(query: string, limit: number, state: ShopState):
   if (terms.everything) return listProductsIn({ sort: 'new', limit }, state, false)
   const q = terms.text.slice(0, 80)
   if (q.length < 2) return []
-  const tsQuery = sql`websearch_to_tsquery('english', ${q})`
-  const like = `%${q.replace(/[%_]/g, '')}%`
+  const { where, order } = searchFor(q, scope)
   const rows = await db
     .select({
       id: products.id,
@@ -511,22 +588,8 @@ async function searchProductsIn(query: string, limit: number, state: ShopState):
       reviewCount: products.reviewCount,
     })
     .from(products)
-    .leftJoin(fabrics, eq(fabrics.id, products.fabricId))
-    .where(
-      and(
-        sellableWhere(scope),
-        or(
-          sql`${searchVector(scope)} @@ ${tsQuery}`,
-          ilike(products.name, like),
-          ilike(products.fabricLine, like),
-          ilike(fabrics.name, like),
-          sql`exists (select 1 from ${productColours} pc where pc.product_id = ${products}.${sql.identifier('id')} and pc.name ilike ${like})`,
-        ),
-      ),
-    )
-    // Shirts named for the words come first ("denim" lists the Denim Shirt before a shirt "to wear
-    // with denim"), then the closest matches in their names, fabric lines and summaries.
-    .orderBy(sql`${products.name} ilike ${like} desc`, sql`ts_rank(${searchVector(scope)}, ${tsQuery}) desc`, asc(products.sort))
+    .where(where)
+    .orderBy(...order)
     .limit(limit)
   return withCardExtras(rows)
 }

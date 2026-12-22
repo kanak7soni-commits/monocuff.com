@@ -123,7 +123,7 @@ export function servicesWith(f: FactValues) {
   return {
     title: 'Shop with confidence',
     rows: [
-      { name: 'Delivery', text: `Standard delivery is ${f.deliveryCharges}. Orders are dispatched on the next working day.`, href: '/help/delivery' },
+      { name: 'Delivery', text: `Standard delivery is ${f.deliveryCharges}. Orders are dispatched ${f.dispatchTime}.`, href: '/help/delivery' },
       { name: 'Returns and exchanges', text: `Free returns and size exchanges within ${f.returnDays}\u00a0days of delivery, with doorstep pickup.`, href: '/help/returns' },
     ],
     assistance: { shown: true, text: 'Unsure of your size? Our customer care team will help you choose.', whatsappLink: 'Chat with us on WhatsApp' },

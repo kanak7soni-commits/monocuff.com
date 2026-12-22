@@ -93,8 +93,8 @@ export function statusOptions<K extends StatusKind>(kind: K): { value: StatusOf<
   return Object.entries(STATUSES[kind]).map(([value, [label]]) => ({ value: value as StatusOf<K>, label }))
 }
 
-/** Stock in words for a size: out of stock at 0 or below, low at 3 or fewer (ADMIN.md, Overview). */
-export function stockStatus(stock: number, lowAt = 3): StatusOf<'stock'> {
+/** Stock in words for a size: out of stock at 0 or below, low at the office's number or fewer (Settings, Policies). */
+export function stockStatus(stock: number, lowAt: number): StatusOf<'stock'> {
   if (stock <= 0) return 'sold_out'
   return stock <= lowAt ? 'low' : 'in_stock'
 }

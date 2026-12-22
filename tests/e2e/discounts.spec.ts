@@ -95,6 +95,7 @@ test.describe('on the shop', () => {
     await fillAddress(page, guestMobile(info.project.name, 1))
     await placeButton(page).click()
     await page.waitForURL(/\/order\/SF-\d+$/)
+    await expect(page.getByRole('heading', { level: 1, name: /^Thank you/ })).toBeVisible()
     const total = page.getByRole('region', { name: 'Order summary' }).filter({ visible: true }).first()
     await expect(total).toContainText('Any 2 shirts for ₹1,799')
     await expect(total).toContainText('−₹199')

@@ -6,14 +6,17 @@ import {
   colourSchema,
   detailsFieldName,
   detailsFromForm,
+  duplicateSchema,
+  firstColourSchema,
   imageDetailsSchema,
-  newProductSchema,
+  openingStockFrom,
   priceSchema,
   productDetailsSchema,
-  RESERVED_SLUGS,
   SLUG_PATTERN,
   sizeSchema,
+  sizesField,
   skuSchema,
+  slugField,
 } from '@/lib/admin-products'
 import { invalid, refused, type AdminFailure, type AdminResult } from '@/lib/admin-result'
 import { moveImage, removeImage, updateImage } from '@/server/admin/images'
@@ -22,9 +25,15 @@ import {
   addColour,
   addSize,
   createProduct,
+  deletePart,
+  deleteProduct,
+  duplicateProduct,
   moveColour,
   moveSize,
+  newProductStart,
+  previewProductDetails,
   renameSize,
+  setOffered,
   setProductStatus,
   updateColour,
   updateProductDetails,
@@ -76,55 +85,67 @@ function fieldsOf(form: FormData): Form {
 /* ───────────────────────── Adding a product ───────────────────────── */
 
 /**
- * Adds a product as a draft with its first colour and sizes (no stock yet). Owners and managers
- * (products.create; its price needs products.price). Answers with the new product's address.
+ * Adds a product as a draft. A name, a category and its web address are enough; a price, and a first
+ * colour with its sizes, are saved when they are typed. Any detail not sent starts as the category
+ * says (Catalogue, Categories). Owners and managers (products.create; its price needs
+ * products.price). Answers with the new product's address.
  */
 export async function createProductAction(_previous: AdminResult | null, form: FormData): Promise<AdminResult<{ slug?: string }>> {
   const access = await authorizeStaff('products.create')
   if (!access.ok) return refused(access.message)
-  const raw = detailsFromForm(form)
-  const details = productDetailsSchema.safeParse(raw)
   const fields = fieldsOf(form)
-  const extra = newProductSchema.safeParse(fields)
-  const prices = priceSchema.safeParse(fields)
-  if (!details.success || !extra.success || !prices.success) {
-    const fieldErrors: Record<string, string> = {
-      ...(details.success ? {} : detailsInvalid(details.error, raw).fieldErrors),
-      ...(extra.success ? {} : invalid(extra.error).fieldErrors),
-      ...(prices.success ? {} : invalid(prices.error).fieldErrors),
-    }
-    return { ok: false, message: 'Please check the details.', fieldErrors }
+  const typed = detailsFromForm(form)
+  const start = await newProductStart(Number(typed.categoryId))
+  const raw: Record<string, unknown> = { countryOfOrigin: 'India', ...start, ...Object.fromEntries(Object.entries(typed).filter(([key, value]) => value !== undefined && !(key === 'care' && Array.isArray(value) && !value.length))) }
+  const details = productDetailsSchema.safeParse(raw)
+  const slug = slugField.safeParse(fields.slug)
+  const prices = fields.price || fields.salePrice ? priceSchema.safeParse(fields) : null
+  const colour = fields.colourName ? firstColourSchema.safeParse(fields) : null
+  const opening = openingStockFrom(form)
+  const problems = {
+    ...(details.success ? {} : detailsInvalid(details.error, raw).fieldErrors),
+    ...(slug.success ? {} : { slug: slug.error.issues[0]?.message ?? 'Please check the web address.' }),
+    ...(!prices || prices.success ? {} : invalid(prices.error).fieldErrors),
+    ...(!colour || colour.success ? {} : invalid(colour.error).fieldErrors),
+    ...opening.errors,
   }
+  if (!details.success || !slug.success || prices?.success === false || colour?.success === false || Object.keys(opening.errors).length) return { ok: false, message: 'Please check the details.', fieldErrors: problems }
   const result = await createProduct(access.staff, {
     details: details.data,
-    slug: extra.data.slug,
-    prices: prices.data,
-    colour: { name: extra.data.colourName, hex: extra.data.colourHex },
-    sizes: extra.data.sizes,
+    slug: slug.data,
+    prices: prices?.data ?? null,
+    colour: colour ? { name: colour.data.colourName, hex: colour.data.colourHex, sizes: colour.data.sizes, stock: opening.stock } : null,
   })
   if (result.ok) refresh()
   return result
 }
 
+/** Copies a product into a new draft: `product`, `name`, `slug`, `styleCode`, `photographs` (ticked). Owners and managers (products.create). Answers with the copy's address. */
+export async function duplicateProductAction(_previous: AdminResult | null, form: FormData): Promise<AdminResult<{ slug?: string }>> {
+  const parsed = duplicateSchema.extend({ product: productSlug }).safeParse(fieldsOf(form))
+  if (!parsed.success) return invalid(parsed.error, 'Please check the details.')
+  const { product, ...input } = parsed.data
+  return change('products.create', (staff) => duplicateProduct(staff, product, input))
+}
+
+/** Deletes a product never published or ordered: `product`. Owners and managers (products.create). */
+export async function deleteProductAction(_previous: AdminResult | null, form: FormData): Promise<AdminResult> {
+  const product = productSlug.safeParse(form.get('product'))
+  if (!product.success) return refused('Please reload the page.')
+  return change('products.create', (staff) => deleteProduct(staff, product.data))
+}
+
 /* ───────────────────────── Words, price, status ───────────────────────── */
 
-const newSlug = z
-  .string()
-  .trim()
-  .toLowerCase()
-  .optional()
-  .transform((v) => v || undefined)
-  .refine((v) => v === undefined || (SLUG_PATTERN.test(v) && v.length <= 80), 'Use lower-case letters, numbers and single hyphens, for example the-oxford-shirt.')
-  .refine((v) => v === undefined || !RESERVED_SLUGS.includes(v), 'This web address is reserved. Please choose another, for example the product’s name.')
-
 /** Saves a product's words and settings. Owners and managers (products.edit). Answers with its address, which can change while it is a draft. */
-export async function updateDetailsAction(_previous: AdminResult | null, form: FormData): Promise<AdminResult<{ slug?: string }>> {
+export async function updateDetailsAction(_previous: AdminResult | null, form: FormData): Promise<AdminResult<{ slug?: string }> & { conflict?: true }> {
   const fields = fieldsOf(form)
   const product = productSlug.safeParse(fields.product)
   if (!product.success) return refused('Please reload the page.')
   const raw = detailsFromForm(form)
   const details = productDetailsSchema.safeParse(raw)
-  const slug = newSlug.safeParse(fields.slug)
+  // Sent while the address can still change.
+  const slug = slugField.optional().safeParse(fields.slug)
   if (!details.success || !slug.success) {
     return {
       ok: false,
@@ -135,7 +156,19 @@ export async function updateDetailsAction(_previous: AdminResult | null, form: F
       },
     }
   }
-  return change('products.edit', (staff) => updateProductDetails(staff, product.data, { ...details.data, newSlug: slug.data }))
+  return change('products.edit', (staff) => updateProductDetails(staff, product.data, { ...details.data, newSlug: slug.data }, Number(fields.version)))
+}
+
+/** Keeps the details as typed for Preview changes; nothing in the shop or on the office page changes. Owners and managers (products.edit). */
+export async function previewDetailsAction(form: FormData): Promise<AdminResult> {
+  const product = productSlug.safeParse(form.get('product'))
+  if (!product.success) return refused('Please reload the page.')
+  const access = await authorizeStaff('products.edit')
+  if (!access.ok) return refused(access.message)
+  const raw = detailsFromForm(form)
+  const details = productDetailsSchema.safeParse(raw)
+  if (!details.success) return detailsInvalid(details.error, raw)
+  return previewProductDetails(access.staff, product.data, details.data)
 }
 
 /** Sets the price and the sale price, typed in rupees. Owners and managers (products.price). */
@@ -161,18 +194,20 @@ export async function setStatusAction(_previous: AdminResult | null, form: FormD
 
 const colourForm = colourSchema.extend({ product: productSlug })
 
-/** Adds a colour, with every size at no stock. Owners and managers (products.edit). */
+/** Adds a colour in every size, with the stock typed for each (`stock.<size>`); the first brings the sizes typed with it. Owners and managers (products.edit). */
 export async function addColourAction(_previous: AdminResult | null, form: FormData): Promise<AdminResult> {
-  const parsed = colourForm.safeParse(fieldsOf(form))
+  const parsed = colourForm.extend({ sizes: sizesField.optional() }).safeParse(fieldsOf(form))
+  const { stock, errors } = openingStockFrom(form)
   if (!parsed.success) return invalid(parsed.error, 'Please check the colour.')
-  return change('products.edit', (staff) => addColour(staff, parsed.data.product, { name: parsed.data.name, hex: parsed.data.hex }))
+  if (Object.keys(errors).length) return { ok: false, message: 'Please check the stock.', fieldErrors: errors }
+  return change('products.edit', (staff) => addColour(staff, parsed.data.product, { ...parsed.data, stock }))
 }
 
-/** Renames a colour or changes its swatch. Owners and managers (products.edit). */
+/** Changes a colour's name, swatch or filter family. Owners and managers (products.edit). */
 export async function updateColourAction(_previous: AdminResult | null, form: FormData): Promise<AdminResult> {
   const parsed = colourForm.extend({ colourId: id }).safeParse(fieldsOf(form))
   if (!parsed.success) return invalid(parsed.error, 'Please check the colour.')
-  return change('products.edit', (staff) => updateColour(staff, parsed.data.product, parsed.data.colourId, { name: parsed.data.name, hex: parsed.data.hex }))
+  return change('products.edit', (staff) => updateColour(staff, parsed.data.product, parsed.data.colourId, { name: parsed.data.name, hex: parsed.data.hex, family: parsed.data.family }))
 }
 
 /** Moves a colour one place earlier or later. Owners and managers (products.edit). */
@@ -184,11 +219,36 @@ export async function moveColourAction(_previous: AdminResult | null, form: Form
 
 /* ───────────────────────── Sizes and SKUs ───────────────────────── */
 
-/** Adds a size in every colour, at no stock. Owners and managers (products.edit). */
+/** Adds a size in every colour, with the stock typed for each (`stock.<colour id>`). Owners and managers (products.edit). */
 export async function addSizeAction(_previous: AdminResult | null, form: FormData): Promise<AdminResult> {
   const parsed = z.object({ product: productSlug, size: sizeSchema }).safeParse(fieldsOf(form))
   if (!parsed.success) return invalid(parsed.error, 'Please check the size.')
-  return change('products.edit', (staff) => addSize(staff, parsed.data.product, parsed.data.size))
+  const { stock, errors } = openingStockFrom(form)
+  if (Object.keys(errors).length) return { ok: false, message: 'Please check the stock.', fieldErrors: errors }
+  return change('products.edit', (staff) => addSize(staff, parsed.data.product, parsed.data.size, stock))
+}
+
+/** The part of a product a button is about: `colourId`, `size` or `variantId` (one colour in one size). */
+const partSchema = z.object({ product: productSlug, colourId: id.optional(), size: z.string().min(1).optional(), variantId: id.optional(), offered: z.enum(['1', '0']).optional() })
+
+/** Shows or hides (`offered` 1 or 0) a colour, a size in every colour, or one colour in one size. Owners and managers (products.edit). */
+export async function setOfferedAction(_previous: AdminResult | null, form: FormData): Promise<AdminResult> {
+  const parsed = partSchema.safeParse(fieldsOf(form))
+  if (!parsed.success) return refused('Please reload the page.')
+  const { product, colourId, size, variantId, offered } = parsed.data
+  const part = colourId ? { colourId } : variantId ? { variantId } : size ? { size } : null
+  if (!part || !offered) return refused('Please reload the page.')
+  return change('products.edit', (staff) => setOffered(staff, product, part, offered === '1'))
+}
+
+/** Deletes a colour or a size never sold and with no stock. Owners and managers (products.edit). */
+export async function deletePartAction(_previous: AdminResult | null, form: FormData): Promise<AdminResult> {
+  const parsed = partSchema.safeParse(fieldsOf(form))
+  if (!parsed.success) return refused('Please reload the page.')
+  const { product, colourId, size } = parsed.data
+  const part = colourId ? { colourId } : size ? { size } : null
+  if (!part) return refused('Please reload the page.')
+  return change('products.edit', (staff) => deletePart(staff, product, part))
 }
 
 /** Renames a size in every colour (its stock and requests stay with it). Owners and managers (products.edit). */

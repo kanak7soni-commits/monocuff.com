@@ -26,3 +26,6 @@ export const env = schema.parse({ ...process.env, DATABASE_URL: databaseUrl(), S
 
 /** True when payments go through the built-in test gateway (no money moves). */
 export const isTestPayments = env.PAYMENT_PROVIDER === 'test'
+
+/** True while messages are only written to the outbox (no SMS, WhatsApp or email is sent). */
+export const isTestMessages = env.MESSAGE_PROVIDER === 'outbox'

@@ -5,7 +5,7 @@ import { notFound } from 'next/navigation'
 import { coverSizes, editorialImage } from '@/lib/images'
 import { otherFabricsForm, swatchAlt, swatchCaption } from '@/lib/site/catalogue'
 import { pageMetadata } from '@/lib/metadata'
-import { cardImageSizes, stockLine } from '@/lib/product-display'
+import { cardImageSizes, lowStockOf, stockLine } from '@/lib/product-display'
 import { nameInSentence } from '@/lib/listing'
 import { slugParams } from '@/lib/static-params'
 import { breadcrumbJsonLd } from '@/lib/structured-data'
@@ -81,6 +81,7 @@ export default async function FabricPage({ params }: { params: Promise<{ slug: s
   const fabric = fabrics.find((f) => f.slug === slug)
   if (!fabric) notFound()
   const stock = await getCardStock(products.map((p) => p.id))
+  const low = lowStockOf(settings.policies)
   const others = fabrics.filter((f) => f.slug !== fabric.slug)
   const othersForm = otherFabricsForm(others.length, { designed: scope.only !== null })
   const swatch = swatchOf(fabric)
@@ -155,7 +156,7 @@ export default async function FabricPage({ params }: { params: Promise<{ slug: s
               <ProductCard
                 key={product.id}
                 product={product}
-                stockLine={stock[product.id] ? stockLine(stock[product.id]!) : null}
+                stockLine={stock[product.id] ? stockLine(stock[product.id]!, low) : null}
                 sizes={cardImageSizes(COLUMNS)}
               />
             ))}

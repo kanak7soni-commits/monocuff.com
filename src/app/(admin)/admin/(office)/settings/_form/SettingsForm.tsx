@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { createContext, useContext, useRef, type FormEvent, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useRef, type FormEvent, type ReactNode } from 'react'
 import { restoreDocumentAction } from '@/app/actions/admin/site/documents'
 import { saveSettingsAction } from '@/app/actions/admin/site/settings'
 import { withFacts, type FactOption, type FactValues } from '@/lib/site/facts'
@@ -20,7 +20,7 @@ import { toast } from '@/ui/Toast'
 import styles from './settings-form.module.css'
 
 /*
- * The owner's settings screens (Store details, Contact and legal, Policies, Delivery) share one
+ * The owner's settings screens (Shop status, Store details, Contact and legal, Policies, Delivery) share one
  * form: every value is a field named by its path in the settings document, held as text while staff
  * type (src/lib/site/settings-forms.ts), sent as named fields to saveSettingsAction with the group
  * and the version the screen was opened at. It publishes on save, refuses a save over a newer
@@ -46,7 +46,8 @@ interface FormContext {
 
 const Context = createContext<FormContext | null>(null)
 
-function useSettingsForm(): FormContext {
+/** The form's state and `set`, for a screen's own controls (the choice of status, the payment methods). */
+export function useSettingsForm(): FormContext {
   const context = useContext(Context)
   if (!context) throw new Error('Settings fields render inside SettingsForm.')
   return context
@@ -112,8 +113,17 @@ export function SettingsForm({ group, documentKey, fields, version, state, histo
       if (result.message) toast({ message: result.message })
     },
   })
+  // A link from another screen to a part of this one arrives before the form does, so the form goes to its part.
+  useEffect(() => {
+    const part = window.location.hash.slice(1)
+    if (part) document.getElementById(part)?.scrollIntoView()
+  }, [])
   const failed = form.result && !form.result.ok ? form.result : null
-  const set = (name: string, value: string) => doc.setValue((current) => ({ ...current, [name]: value }))
+  const set = (name: string, value: string) => {
+    doc.setValue((current) => ({ ...current, [name]: value }))
+    // A switch pressed or a row added, moved or removed is a change too, though no field says so (useUnsavedChanges).
+    formRef.current?.dispatchEvent(new Event('site-edit'))
+  }
 
   return (
     <Context.Provider value={{ formId, doc, errors: form.errors, readOnly: Boolean(readOnly), stated, facts, set }}>
@@ -170,8 +180,8 @@ export interface SettingFieldProps {
   name: string
   label: string
   hint?: ReactNode
-  /** Text (default), a whole number, an amount in rupees, or several lines. */
-  kind?: 'text' | 'number' | 'rupees' | 'lines' | 'email' | 'tel'
+  /** Text (default), a whole number, an amount in rupees, several lines, or a date and time (IST). */
+  kind?: 'text' | 'number' | 'rupees' | 'lines' | 'email' | 'tel' | 'datetime'
   /** Characters at most (also shown in the hint by the caller). */
   maxLength?: number
   /** "days", "hours", "months": said after a number. */
@@ -208,7 +218,7 @@ export function SettingField({ name, label, hint, kind = 'text', maxLength, unit
                 onChange={(event) => set(name, event.target.value)}
                 prefix={kind === 'rupees' ? '₹' : undefined}
                 inputMode={kind === 'number' ? 'numeric' : kind === 'rupees' ? 'decimal' : kind === 'tel' ? 'tel' : kind === 'email' ? 'email' : undefined}
-                type={kind === 'email' ? 'email' : kind === 'tel' ? 'tel' : 'text'}
+                type={kind === 'email' ? 'email' : kind === 'tel' ? 'tel' : kind === 'datetime' ? 'datetime-local' : 'text'}
                 autoComplete={autoComplete ?? 'off'}
                 maxLength={maxLength}
                 spellCheck={numeric ? false : undefined}

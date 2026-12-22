@@ -2,10 +2,13 @@
 
 import { useRouter } from 'next/navigation'
 import { useId, useMemo, useState } from 'react'
+import { newProductValues } from '@/lib/admin-products'
+import { garmentWord } from '@/lib/product-page'
 import { addCategoryAction, updateCategoryAction } from '@/app/actions/admin/site/categories'
 import { CATEGORY_ADDRESS_MAX, categoryAddressProblem, categoryFields, suggestedCategoryAddress } from '@/lib/site/catalogue'
 import { checkCopy } from '@/lib/site/copy-checks'
 import type { FactValues } from '@/lib/site/facts'
+import type { OfficeCategory } from '@/server/admin/site/categories'
 import type { SiteResult } from '@/server/admin/site/engine'
 import { FormAlert, useAdminForm } from '@/ui/admin/AdminForm'
 import { CopyNotes } from '@/ui/admin/CopyNotes'
@@ -13,8 +16,11 @@ import { ConflictNotice, DraftBar, useDocumentState } from '@/ui/admin/DraftBar'
 import { Button } from '@/ui/Button'
 import { Checkbox } from '@/ui/Checkbox'
 import { Field } from '@/ui/Field'
+import { Select } from '@/ui/Select'
+import { Textarea } from '@/ui/Textarea'
 import { TextInput } from '@/ui/TextInput'
 import { toast } from '@/ui/Toast'
+import { CareFields, GstFields, SizeSystemField } from '../products/ProductFields'
 import styles from '../_catalogue/catalogue.module.css'
 
 const LABELS: Record<string, string> = { name: 'Name', description: 'Description', slug: 'Web address' }
@@ -107,16 +113,22 @@ export function NewCategoryForm({ taken }: NewCategoryFormProps) {
 
 export interface CategoryDetailsFormProps {
   id: number
-  value: { name: string; description: string | null }
+  value: Pick<OfficeCategory, 'slug' | 'name' | 'description' | 'searchWords' | 'itemName' | 'newProduct'>
+  fabrics: readonly { id: number; name: string }[]
   version: number
   readOnly: string | null
 }
 
-/** A category's name and description, saved at once (the shop's menus, collection heading and lists follow). */
-export function CategoryDetailsForm({ id: categoryId, value: stored, version, readOnly }: CategoryDetailsFormProps) {
+/**
+ * A category's name and description, saved at once (the shop's menus, collection heading and lists
+ * follow), with what its items are called and what a new product in it starts with.
+ */
+export function CategoryDetailsForm({ id: categoryId, value: stored, fabrics, version, readOnly }: CategoryDetailsFormProps) {
   const id = useId()
-  const doc = useDocumentState({ name: stored.name, description: stored.description ?? '' }, version)
+  const doc = useDocumentState({ name: stored.name, description: stored.description ?? '', searchWords: stored.searchWords ?? '' }, version)
   const { value, setValue } = doc
+  const start = newProductValues(stored)
+  const [sizeSystem, setSizeSystem] = useState(start.sizeSystem)
   const form = useAdminForm<SiteResult>(updateCategoryAction, {
     onSuccess: (result) => {
       doc.saved(result)
@@ -139,6 +151,43 @@ export function CategoryDetailsForm({ id: categoryId, value: stored, version, re
           <Field id={`${id}-description`} label="Description" optional hint="One sentence, shown beside the collection heading unless an introduction is added in Site, Collections. Up to 200 characters." error={form.errors.description}>
             {(p) => <TextInput {...p} name="description" value={value.description} maxLength={200} onChange={(e) => setValue((v) => ({ ...v, description: e.target.value }))} />}
           </Field>
+          <Field id={`${id}-searchWords`} label="Search words" optional hint="Other words customers may type for these products, separated by commas, for example kurta, collarless. Not shown to customers." error={form.errors.searchWords}>
+            {(p) => <TextInput {...p} name="searchWords" value={value.searchWords} maxLength={200} autoComplete="off" onChange={(e) => setValue((v) => ({ ...v, searchWords: e.target.value }))} />}
+          </Field>
+          <Field
+            id={`${id}-itemName`}
+            label="One item is called"
+            optional
+            hint={`Used in the size guide, delivery information and Product details, for example Shirt or Kurta. Left blank, each item is called ${garmentWord(stored.slug, start.sizeSystem)}.`}
+            error={form.errors.itemName}
+          >
+            {(p) => <TextInput {...p} name="itemName" defaultValue={stored.itemName ?? ''} maxLength={30} autoComplete="off" />}
+          </Field>
+          <div className={styles.group}>
+            <h3 className={styles.groupTitle}>New products</h3>
+            <p className={styles.note}>A product added to {stored.name} starts with these. Each can be changed on the product, and products already added keep their own.</p>
+            <SizeSystemField id={id} value={sizeSystem} error={form.errors.sizeSystem} onChange={setSizeSystem} />
+            <Field id={`${id}-hsn`} label="HSN code" hint="4, 6 or 8 digits, for example 62052000 for cotton shirts." error={form.errors.hsn}>
+              {(p) => <TextInput {...p} name="hsn" defaultValue={start.hsn} inputMode="numeric" maxLength={12} autoComplete="off" />}
+            </Field>
+            <GstFields id={id} kind={start.gstKind} rate={start.gstRate === undefined ? '' : String(start.gstRate)} errors={form.errors} />
+            <Field id={`${id}-fabric`} label="Fabric" optional error={form.errors.fabricId}>
+              {(p) => (
+                <Select {...p} name="fabricId" defaultValue={start.fabricId ? String(start.fabricId) : ''}>
+                  <option value="">None</option>
+                  {fabrics.map((fabric) => (
+                    <option key={fabric.id} value={fabric.id}>
+                      {fabric.name}
+                    </option>
+                  ))}
+                </Select>
+              )}
+            </Field>
+            <CareFields id={id} initial={start.care} errors={form.errors} />
+            <Field id={`${id}-careNote`} label="Care note" optional hint="Additional care advice, shown in Fabric & care." error={form.errors.careNote}>
+              {(p) => <Textarea {...p} name="careNote" defaultValue={start.careNote} maxLength={400} rows={2} />}
+            </Field>
+          </div>
         </fieldset>
         {failed?.conflict ? <ConflictNotice message={failed.message} /> : <FormAlert form={form} summary />}
         <CopyNotes notes={notes} labelFor={(path) => LABELS[path] ?? path} />

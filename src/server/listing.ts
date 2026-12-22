@@ -1,26 +1,28 @@
 import 'server-only'
 
-import { and, asc, eq, ilike, inArray, isNotNull, or, sql, type SQL } from 'drizzle-orm'
+import { and, asc, eq, inArray, isNotNull, or, sql, type SQL } from 'drizzle-orm'
 import { cacheLife, cacheTag } from 'next/cache'
 import {
   cardStockLine,
   fabricOf,
+  filterColour,
   nameInSentence,
   runListing,
-  slugify,
   SPECIAL_COLLECTIONS,
   type CollectionKind,
   type ListingItem,
   type ListingQuery,
   type ListingResult,
 } from '@/lib/listing'
+import { lowStockOf } from '@/lib/product-display'
 import { MEN_ONLY, scopeForState, searchTerms, type ShopScope, type ShopState } from '@/lib/sides'
 import { asSizeSystem } from '@/lib/sizes'
 import type { Side } from '@/theme/store'
-import { firstOffered, getCategories, getCategory, listProducts, searchVector, sellableWhere, type ProductCardData } from './catalog'
+import { firstOffered, getCategories, getCategory, listProducts, searchFor, sellableWhere, type ProductCardData } from './catalog'
 import { db } from './db/client'
 import { categories, fabrics, productColours, products, variants } from './db/schema'
-import { getSizeCharts } from './site'
+import { colourOffered, variantOffered } from './off-shop'
+import { getSettings, getSizeCharts } from './site'
 import { getShopScope } from './site/sides'
 
 /**
@@ -125,18 +127,19 @@ async function listingItemsIn(side: Side, kind: CollectionKind, slug: string, st
   const ids = rows.map((r) => r.id)
   const [colourRows, variantRows] = await Promise.all([
     db
-      .select({ id: productColours.id, productId: productColours.productId, name: productColours.name, hex: productColours.hex })
+      .select({ id: productColours.id, productId: productColours.productId, name: productColours.name, hex: productColours.hex, family: productColours.family })
       .from(productColours)
-      .where(inArray(productColours.productId, ids))
+      .where(and(inArray(productColours.productId, ids), colourOffered))
       .orderBy(asc(productColours.sort), asc(productColours.id)),
     db
       .select({ productId: variants.productId, colourId: variants.colourId, size: variants.size, stock: variants.stock })
       .from(variants)
-      .where(inArray(variants.productId, ids))
+      .where(and(inArray(variants.productId, ids), variantOffered))
       .orderBy(asc(variants.sort), asc(variants.id)),
   ])
 
-  const colourSlug = new Map(colourRows.map((c) => [c.id, slugify(c.name)]))
+  // What the colour filter lists a colour under: its family when staff chose one, else its own name.
+  const filterColours = new Map(colourRows.map((c) => [c.id, filterColour(c)]))
   return rows.map((r) => ({
     id: r.id,
     slug: r.slug,
@@ -145,14 +148,12 @@ async function listingItemsIn(side: Side, kind: CollectionKind, slug: string, st
     isNew: r.isNew,
     sort: r.sort,
     firstOffered: r.firstOffered.getTime(),
-    sizeSystem: asSizeSystem(r.sizeSystem),
+    sizeSystem: asSizeSystem(r.sizeSystem, new Set(variantRows.filter((v) => v.productId === r.id).map((v) => v.size)).size),
     fabric: fabricOf(r.fabricSlug && r.fabricName ? { slug: r.fabricSlug, name: r.fabricName } : null, r.fabricLine),
-    colours: colourRows
-      .filter((c) => c.productId === r.id)
-      .map((c) => ({ slug: colourSlug.get(c.id)!, name: c.name, hex: c.hex })),
+    colours: [...new Map(colourRows.filter((c) => c.productId === r.id).map((c) => [filterColours.get(c.id)!.slug, filterColours.get(c.id)!])).values()],
     variants: variantRows
       .filter((v) => v.productId === r.id)
-      .map((v) => ({ colour: colourSlug.get(v.colourId) ?? '', size: v.size, stock: Math.max(0, v.stock) })),
+      .map((v) => ({ colour: filterColours.get(v.colourId)?.slug ?? '', size: v.size, stock: Math.max(0, v.stock) })),
   }))
 }
 
@@ -166,7 +167,8 @@ export interface ListingPage extends ListingResult {
 /** One view of a collection: filtered, counted, sorted and paged, with its product cards. */
 export async function getListingPage(collection: Pick<Collection, 'side' | 'kind' | 'slug'>, query: ListingQuery, scope?: ShopScope): Promise<ListingPage> {
   const live = scope ?? (await getShopScope())
-  const [items, charts] = await Promise.all([getListingItems(collection.side, collection.kind, collection.slug, live), getSizeCharts()])
+  const [items, charts, settings] = await Promise.all([getListingItems(collection.side, collection.kind, collection.slug, live), getSizeCharts(), getSettings()])
+  const low = lowStockOf(settings.policies)
   const result = runListing(items, query, collection.kind, charts.shirts)
   const slugs = result.shown.map((item) => item.slug)
   const cards = slugs.length ? await listProducts({ slugs, limit: slugs.length }, live) : []
@@ -176,15 +178,14 @@ export async function getListingPage(collection: Pick<Collection, 'side' | 'kind
     collectionTotal: items.length,
     cards: result.shown.flatMap((item) => {
       const product = bySlug.get(item.slug)
-      return product ? [{ product, stockLine: cardStockLine(item, result.query) }] : []
+      return product ? [{ product, stockLine: cardStockLine(item, result.query, low) }] : []
     }),
   }
 }
 
 /**
- * How many products a search finds, by the same rules as searchProducts in catalog.ts (full text
- * across names, fabric lines and summaries, then names, fabric lines, fabric and colour names, among
- * the pieces on sale, the open side's own words dropped, SIDES.md §8.1). The search dialog uses it
+ * How many products a search finds, by the rule searchProducts in catalog.ts reads (`searchFor`, the
+ * open side's own words dropped, SIDES.md §8.1). The search dialog uses it
  * for "See all 12 results" and the results page for its heading.
  */
 export async function countSearchResults(query: string, scope?: ShopScope): Promise<number> {
@@ -203,24 +204,7 @@ async function countSearchResultsIn(query: string, state: ShopState): Promise<nu
   }
   const q = terms.text.slice(0, 80)
   if (q.length < 2) return 0
-  const tsQuery = sql`websearch_to_tsquery('english', ${q})`
-  const like = `%${q.replace(/[%_]/g, '')}%`
-  const [row] = await db
-    .select({ count: sql<number>`count(*)::int` })
-    .from(products)
-    .leftJoin(fabrics, eq(fabrics.id, products.fabricId))
-    .where(
-      and(
-        sellableWhere(scope),
-        or(
-          sql`${searchVector(scope)} @@ ${tsQuery}`,
-          ilike(products.name, like),
-          ilike(products.fabricLine, like),
-          ilike(fabrics.name, like),
-          sql`exists (select 1 from ${productColours} pc where pc.product_id = ${products}.${sql.identifier('id')} and pc.name ilike ${like})`,
-        ),
-      ),
-    )
+  const [row] = await db.select({ count: sql<number>`count(*)::int` }).from(products).where(searchFor(q, scope).where)
   return row?.count ?? 0
 }
 

@@ -1,8 +1,14 @@
 import { Suspense, type ReactNode } from 'react'
+import { offeredMethods } from '@/lib/pay-methods'
+import { lowStockOf } from '@/lib/product-display'
 import type { ShopScope } from '@/lib/sides'
+import { getShopStatus } from '@/server/shop-status'
 import { getSettings } from '@/server/site'
 import { getShopScope } from '@/server/site/sides'
 import { BagDrawer, BagProvider } from '@/ui/BagDrawer'
+import { ShopChoicesProvider } from '@/ui/ShopChoices'
+import { ShopStatusProvider } from '@/ui/ShopStatus'
+import { StaffBar } from '@/ui/ShopStatus/StaffBar'
 import { SiteFooter } from '@/ui/SiteFooter'
 import { SiteHeader } from '@/ui/SiteHeader'
 import { DeferPath, ShopScopeProvider } from '@/ui/SideSwitch/side'
@@ -33,13 +39,16 @@ export function ShopFrame({ children, deferPath = false, scope }: ShopFrameProps
 async function Frame({ children, scope: given }: { children: ReactNode; scope?: ShopScope }) {
   // The shop's scope is in the static shell (it reads no request); the Client Components under the
   // frame (the menus, search, the bag drawer) take it from <ShopScopeProvider>, never from the cookie.
-  const [{ policies }, live] = await Promise.all([getSettings(), getShopScope()])
+  const [{ policies }, live, status] = await Promise.all([getSettings(), getShopScope(), getShopStatus()])
   const scope = given ?? live
   return (
     <ShopScopeProvider scope={scope}>
+    <ShopStatusProvider status={status.mode === 'open' ? null : status}>
+    <ShopChoicesProvider choices={{ low: lowStockOf(policies), notify: policies.notifyOn, guests: policies.guestOn }}>
     <BagProvider
       promises={{
         returnDays: policies.returnDays,
+        payMethods: offeredMethods(policies),
         upiMaxPerTransaction: policies.upiMaxPerTransaction,
         freeDeliveryFrom: policies.freeDeliveryFrom,
         standardFee: policies.standardFee,
@@ -49,6 +58,12 @@ async function Frame({ children, scope: given }: { children: ReactNode; scope?: 
         <a href="#main" className="skip-link">
           Skip to content
         </a>
+        {/* Only staff see the shop while it is closed (src/proxy.ts), so the bar is drawn only then. */}
+        {status.mode === 'closed' ? (
+          <Suspense fallback={null}>
+            <StaffBar />
+          </Suspense>
+        ) : null}
         <SiteHeader scope={scope} />
         <main id="main" tabIndex={-1} className={styles.main}>
           {children}
@@ -60,6 +75,8 @@ async function Frame({ children, scope: given }: { children: ReactNode; scope?: 
       </Suspense>
       <ToastRegion />
     </BagProvider>
+    </ShopChoicesProvider>
+    </ShopStatusProvider>
     </ShopScopeProvider>
   )
 }

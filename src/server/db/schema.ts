@@ -52,6 +52,12 @@ export const categories = pgTable(
     name: text('name').notNull(),
     description: text('description'),
     sort: integer('sort').notNull().default(0),
+    /** Other words customers may type for it, read only by the shop's search. */
+    searchWords: text('search_words'),
+    /** What one item in it is called, "Shirt", "T-shirt": the products' generic name and the size guide's; null works it out from the category's address. */
+    itemName: text('item_name'),
+    /** What a new product in it starts with (Catalogue, Categories). */
+    newProduct: jsonb('new_product').$type<NewProductDefaults>(),
     /** Hidden from the shop (its menu, collection page and lists) while staff prepare it; products keep it. */
     hidden: boolean('hidden').notNull().default(false),
     /** Catalogue, Categories: the version a form was opened at is checked on saving (no silent overwrite). */
@@ -97,20 +103,36 @@ export interface CareInstruction {
   /** ISO 3758 symbol key, drawn by the CareSymbol component. */
   symbol:
     | 'machine-wash-30'
+    | 'machine-wash-30-gentle'
+    | 'machine-wash-40'
     | 'hand-wash'
     | 'do-not-wash'
     | 'do-not-bleach'
     | 'do-not-tumble'
     | 'tumble-dry-low'
     | 'line-dry-shade'
+    | 'dry-flat'
     | 'iron-medium'
     | 'iron-low'
+    | 'do-not-iron'
     | 'do-not-dry-clean'
     | 'dry-clean'
   label: string
 }
 
+/** What a category gives a new product to start with; staff may change each on the product. */
+export interface NewProductDefaults {
+  hsn?: string
+  gstRule?: GstRule
+  sizeSystem?: SizeSystem
+  fabricId?: number
+  care?: CareInstruction[]
+  careNote?: string
+}
+
 export interface ProductDetails {
+  /** What one item is called ("Kurta"), when it differs from its category's word (`categories.item_name`). */
+  genericName?: string
   composition: string
   /** The fabric in full, for "Fabric & care": "100% cotton Oxford, woven in Ahmedabad, Gujarat, 140 g per square metre". */
   outer?: string
@@ -140,6 +162,18 @@ export interface ProductDetails {
   measurements?: { label: string; point: string; bySize: Record<string, number> }[]
   /** "Complete the look": slugs of pieces chosen to wear with this one, in order. */
   completeTheLook?: string[]
+  /** "You may also like", chosen by hand, in order; absent, the shop chooses. */
+  alsoLike?: string[]
+  /** Who made or packed it, when that is not the store itself: "Product details" then names both. */
+  maker?: { name: string; address: string }
+  /** How many pieces one item holds, from 2 (a pack); absent for a single piece. */
+  piecesInPack?: number
+  /** More facts for "Product details", in order. */
+  facts?: { label: string; text: string }[]
+  /** Cannot be returned or exchanged for a change of mind: said before buying, and kept with each order. */
+  noReturns?: boolean
+  /** For search engines and shared links, each in place of what the page says by itself; `imageId` is one of its photographs. */
+  sharing?: { title?: string; description?: string; imageId?: number }
 }
 
 export const products = pgTable(
@@ -179,6 +213,8 @@ export const products = pgTable(
     hsn: text('hsn').notNull(),
     sizeSystem: text('size_system').$type<SizeSystem>().notNull(),
     summary: text('summary').notNull(),
+    /** Other words customers may type for it, read only by the shop's search. */
+    searchWords: text('search_words'),
     details: jsonb('details').$type<ProductDetails>().notNull(),
     /** One woven label at most on cards: "New season", "Bestseller". Stock labels are derived. */
     label: text('label'),
@@ -187,6 +223,10 @@ export const products = pgTable(
     rating: integer('rating_tenths'),
     reviewCount: integer('review_count').notNull().default(0),
     sort: integer('sort').notNull().default(0),
+    /** Its details form: the version it was opened at is checked on saving (no silent overwrite). */
+    version: integer('version').notNull().default(1),
+    /** Its details form as last sent with Preview changes (the columns a save would write); null once saved. Read by the office's preview only. */
+    previewDetails: jsonb('preview_details').$type<Record<string, unknown>>(),
     search: tsvector('search').generatedAlwaysAs(
       sql`to_tsvector('english', coalesce(name,'') || ' ' || coalesce(fabric_line,'') || ' ' || coalesce(summary,''))`,
     ),
@@ -247,6 +287,10 @@ export const productColours = pgTable('product_colours', {
     .references(() => products.id, { onDelete: 'cascade' }),
   name: text('name').notNull(),
   hex: text('hex').notNull(),
+  /** The colour family the shop's colour filter lists it under ("Blue"); null lists its own name. */
+  family: text('family'),
+  /** Not offered in the shop: nowhere on it, and kept for orders and history. */
+  hidden: boolean('hidden').notNull().default(false),
   sort: integer('sort').notNull().default(0),
 })
 
@@ -263,6 +307,8 @@ export const productImages = pgTable('product_images', {
   alt: text('alt').notNull(),
   caption: text('caption'),
   credit: text('credit'),
+  /** The point kept in view in a 4:5 frame, as a CSS position ("50% 20%"); null is the centre. */
+  position: text('position'),
   sort: integer('sort').notNull().default(0),
 })
 
@@ -279,6 +325,10 @@ export const variants = pgTable(
     size: text('size').notNull(),
     sku: text('sku').notNull().unique(),
     stock: integer('stock').notNull().default(0),
+    /** This colour in this size is not offered in the shop (the size may be in other colours). */
+    hidden: boolean('hidden').notNull().default(false),
+    /** The size is not offered in any colour: the same on every row of the product's size. */
+    sizeHidden: boolean('size_hidden').notNull().default(false),
     sort: integer('sort').notNull().default(0),
   },
   (t) => [uniqueIndex('variants_product_colour_size').on(t.productId, t.colourId, t.size)],
@@ -568,6 +618,8 @@ export const orders = pgTable(
     shippingAddress: jsonb('shipping_address').$type<AddressSnapshot>().notNull(),
     billingAddress: jsonb('billing_address').$type<AddressSnapshot>(),
     gstin: text('gstin'),
+    /** What the customer asked of the delivery at checkout, while Settings, Policies offers it: for staff and the courier's label. */
+    deliveryInstructions: text('delivery_instructions'),
     /** Who sold it (null for orders placed before the office managed the seller's details). */
     seller: jsonb('seller').$type<SellerSnapshot>(),
     /**
@@ -625,6 +677,8 @@ export const orderLines = pgTable(
     taxable: integer('taxable').notNull(),
     tax: integer('tax').notNull(),
     hsn: text('hsn').notNull(),
+    /** Sold as an item that cannot be returned (`products.details.noReturns` when the order was placed). */
+    noReturns: boolean('no_returns').notNull().default(false),
   },
   (t) => [
     index('order_lines_order_idx').on(t.orderId),
@@ -688,7 +742,8 @@ export const shipments = pgTable(
       .notNull()
       .references(() => orders.id, { onDelete: 'cascade' }),
     carrier: text('carrier').notNull(),
-    awb: text('awb').notNull(),
+    /** The courier's tracking number; null for the shop's own delivery (src/lib/courier.ts). */
+    awb: text('awb'),
     events: jsonb('events').$type<TrackingEvent[]>().notNull().default([]),
     deliveryCode: text('delivery_code'),
     createdAt: createdAt(),
@@ -962,6 +1017,7 @@ export const stockReasonEnum = pgEnum('stock_reason', [
   'received',
   'correction',
   'damaged',
+  'given_out',
   'returned',
   'exchange',
   'order',

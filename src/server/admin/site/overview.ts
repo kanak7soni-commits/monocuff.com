@@ -35,6 +35,7 @@ export const SECTION_SOURCES: Partial<Record<AdminSectionKey, readonly Source[]>
   'site-menus': [{ entity: 'document', ids: ['settings.menus'] }],
   'site-announcement': [{ entity: 'document', ids: ['settings.announcement'] }],
   'site-photographs': [{ entity: 'media' }],
+  'settings-status': [{ entity: 'document', ids: ['settings.status'] }],
   'settings-store': [{ entity: 'document', ids: ['settings.store'] }],
   'settings-contact': [{ entity: 'document', ids: ['settings.contact'] }],
   'settings-policies': [{ entity: 'document', ids: ['settings.policies'] }],

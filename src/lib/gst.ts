@@ -12,14 +12,15 @@
 
 import type { Paise } from './money'
 
-export type GstRule = { kind: 'apparel' } | { kind: 'fixed'; ratePercent: number }
+/** `pieces`: how many one item holds, when it is a pack (the clothing rate goes by the value of a piece). */
+export type GstRule = { kind: 'apparel'; pieces?: number } | { kind: 'fixed'; ratePercent: number }
 
 export const APPAREL_THRESHOLD: Paise = 2_500_00
 
 export function gstRatePercent(rule: GstRule, unitPriceInclusive: Paise): number {
   if (rule.kind === 'fixed') return rule.ratePercent
   // The threshold applies to the value before tax. Test the lower slab first.
-  const valueAtLowerSlab = (unitPriceInclusive * 100) / 105
+  const valueAtLowerSlab = (unitPriceInclusive * 100) / 105 / (rule.pieces ?? 1)
   return valueAtLowerSlab <= APPAREL_THRESHOLD ? 5 : 18
 }
 

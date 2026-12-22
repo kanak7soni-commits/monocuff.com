@@ -4,6 +4,7 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { createContext, useContext, useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
+import { cropStyle } from '@/lib/images'
 import { searchAction } from '@/app/actions/search'
 import type { ProductCardData } from '@/server/catalog'
 import type { Brand } from '@/lib/site/settings'
@@ -28,6 +29,8 @@ export interface SearchCategory {
   href: string
   /** The number of items, while the owner shows it (Site, Menus and footer). */
   count?: number
+  /** Other words customers may type for it (Catalogue, Categories), matched as its name is. */
+  searchWords?: string | null
 }
 
 export interface SearchFabric {
@@ -406,7 +409,7 @@ function Found({
 }) {
   const words = tokens(results.query)
   const matchWords = tokens(matchQuery)
-  const matchingCategories = categories.filter((c) => matchesWords(c.label, matchWords)).slice(0, 4)
+  const matchingCategories = categories.filter((c) => matchesWords(`${c.label} ${c.searchWords ?? ''}`, matchWords)).slice(0, 4)
   const matchingFabrics = fabrics.filter((f) => matchesWords(f.name, matchWords)).slice(0, 3)
   const seeAll = `/search?q=${encodeURIComponent(results.query)}`
 
@@ -594,7 +597,7 @@ function ResultCard({ product, words }: { product: ProductCardData; words: strin
       <div className={styles.cardMedia}>
         <Link href={product.href} tabIndex={-1} aria-hidden="true" className={styles.cardImageLink}>
           <Image
-            src={product.image.src}
+            src={product.image.src} style={cropStyle(product.image)}
             alt={product.image.alt}
             width={product.image.width}
             height={product.image.height}
@@ -628,7 +631,7 @@ function ResultCard({ product, words }: { product: ProductCardData; words: strin
 function ResultRow({ product, words }: { product: ProductCardData; words: string[] }) {
   return (
     <Link href={product.href} className={styles.resultRow}>
-      <Image src={product.image.src} alt="" width={64} height={80} sizes="64px" className={styles.rowImage} />
+      <Image src={product.image.src} style={cropStyle(product.image)} alt="" width={64} height={80} sizes="64px" className={styles.rowImage} />
       <span className={styles.rowText}>
         <span className={styles.rowName}>
           <Typeset text={product.name} />

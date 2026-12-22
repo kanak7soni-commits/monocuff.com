@@ -1,13 +1,14 @@
 import 'server-only'
 
 import { linksIn } from '@/content/text'
+import type { CollectionsDocument } from '@/lib/site/content'
 import { documentDefinition, isDocumentKey } from '@/lib/site/documents'
 import { linkKind } from '@/lib/site/fields'
 import { pagePath } from '@/lib/site/links'
 import { stringsIn } from '@/lib/site/checks'
 import { factsIn } from '@/lib/site/facts'
 import { db } from '../../db/client'
-import { contentPages, fabrics, journalStories, siteDocuments } from '../../db/schema'
+import { categories, contentPages, fabrics, journalStories, siteDocuments } from '../../db/schema'
 import { currentFacts, readableTitle } from './engine'
 
 /*
@@ -88,6 +89,34 @@ export async function whereLinked(href: string, except?: { kind: 'page' | 'story
   }
   return places
 }
+
+/**
+ * Everything on the site that shows a product or links to it, published or in a draft: the home
+ * page's look, a collection's Shop the look (named by its collection), stories, pages and links.
+ * Said before the product leaves the shop, which then leaves it out of them.
+ */
+export async function whereProductShown(slug: string): Promise<Place[]> {
+  const path = `/products/${slug}`
+  const [items, categoryRows] = await Promise.all([scanSite(), db.select({ side: categories.side, slug: categories.slug, name: categories.name }).from(categories)])
+  const shows = (value: unknown) => stringsIn(value).some((s) => (s.text === slug && PRODUCT_FIELDS.some((field) => s.path.split('.').includes(field))) || linkedPaths(s.path, s.text).includes(path))
+  return items.flatMap((item): Place[] => {
+    if (item.owner.kind !== 'document' || item.owner.ref !== 'collections') return shows(item.value) ? [item.place] : []
+    const places: Place[] = []
+    for (const words of item.value as (Partial<CollectionsDocument> | null)[]) {
+      for (const row of words?.lookRows ?? []) {
+        if (!shows(row)) continue
+        const name = categoryRows.find((c) => c.side === row.side && c.slug === row.slug)?.name ?? (row.slug === 'sale' ? 'Sale' : 'New in')
+        const place = { label: `Shop the look on ${name}`, officeHref: `/admin/site/collections/${row.side}/${row.slug}` }
+        if (!places.some((p) => p.label === place.label)) places.push(place)
+      }
+      if (shows(words?.introductions ?? {}) && !places.some((p) => p.officeHref === item.place.officeHref)) places.push(item.place)
+    }
+    return places
+  })
+}
+
+/** The fields that hold a product's address: a look, "Shop the story", New in's own list, the products of a section or page, and those beside the categories and in a menu's panel. */
+const PRODUCT_FIELDS = ['look', 'productSlugs', 'newIn', 'categoryFeature', 'blocks', 'sections', 'panel']
 
 /** Everything that offers a journal story by its address: "Read next" of other stories, and the home page's journal section. */
 export async function whereStoryChosen(slug: string, exceptStoryId?: number): Promise<Place[]> {

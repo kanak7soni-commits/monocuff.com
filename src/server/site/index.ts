@@ -3,10 +3,11 @@ import 'server-only'
 import { and, desc, eq, inArray, or } from 'drizzle-orm'
 import { cacheLife, cacheTag } from 'next/cache'
 import { pageFor, pageOnShop, storyFor, storyOnShop, type OffShop } from '@/content/text'
-import type { ContentPage, ContentSection, JournalStory } from '@/content/types'
+import type { ContentPage, ContentSection, JournalStory, OfferedKey } from '@/content/types'
 import { toContentPage, toJournalStory } from '@/lib/site/content'
 import { announcementWithout, menusWithout } from '@/lib/site/catalogue'
 import { CATEGORIES_TAG, documentDefinition, documentTag, MEDIA_TAG, PAGES_TAG, pageTag, SETTINGS_TAG, SIDES_TAG, STORIES_TAG, storyTag, type DocumentKey, type DocumentValue } from '@/lib/site/documents'
+import { marksOffered, offeredMethods } from '@/lib/pay-methods'
 import { factValues, settingsWithFacts, wordsOnShop, type FactValues } from '@/lib/site/facts'
 import { announcementChangesAt, announcementLife, announcementStage } from '@/lib/site/announcement'
 import type { AnnouncementSettings, SiteSettings } from '@/lib/site/settings'
@@ -44,7 +45,8 @@ const LIFE = 'hours'
  * Every setting the shop reads (store details, contact, policies, delivery, announcement, menus,
  * appearance, sides), with the facts in the announcement and menus filled in, and without the links
  * to what is off the shop with a category hidden in Catalogue, Categories (its collection, its
- * products, its fabric): they come back when it is shown again.
+ * products, its fabric): they come back when it is shown again. The footer's payment marks are those
+ * of the ways to pay that are on.
  */
 export async function getSettings(): Promise<SiteSettings> {
   'use cache'
@@ -52,7 +54,10 @@ export async function getSettings(): Promise<SiteSettings> {
   // The catalogue too: a product published in a hidden category is off the shop with it.
   cacheTag(SETTINGS_TAG, CATEGORIES_TAG, 'catalog')
   const [stored, hidden] = await Promise.all([readStoredSettings(), readOffShopPaths()])
-  const settings = settingsWithFacts(stored)
+  const resolved = settingsWithFacts(stored)
+  // The footer's payment marks follow the ways to pay that are on (Settings, Policies).
+  const { footer } = resolved.menus
+  const settings = { ...resolved, menus: { ...resolved.menus, footer: { ...footer, ...marksOffered(footer, offeredMethods(stored.policies)) } } }
   return hidden.size ? { ...settings, menus: menusWithout(settings.menus, hidden), announcement: announcementWithout(settings.announcement, hidden) } : settings
 }
 
@@ -118,7 +123,7 @@ async function publishedPages(): Promise<ContentPage[]> {
   const [pages, settings, sides] = await Promise.all([readPublishedPages(), readStoredSettings(), getSidesChanges()])
   const facts = factValues(settings)
   const scope = scopeOf(settings.sides)
-  const off = await offShop(scope)
+  const off = await offShop(scope, settings)
   const sidesChanged = sides.changedAt ? isoDayInIndia(sides.changedAt) : null
   return pages.flatMap((row) => {
     const document = wordsOnShop(row.document, settings, facts)
@@ -132,10 +137,11 @@ async function publishedPages(): Promise<ContentPage[]> {
  * What is off the shop, for the written pages and stories (SIDES.md §11.2, §12.5; STITCHFORD.md
  * §4.6): the products of a side that is off and of the categories hidden in Catalogue, Categories,
  * with their own photographs; the links to addresses that no longer answer (the words stay); and
- * the parts that show only with a hidden category. Read inside the cached reads of the pages and
- * stories, which are tagged with the catalogue through it.
+ * the parts that show only with a hidden category, or with something Settings has turned off (a way
+ * to pay, the delivery code, Notify me). Read inside the cached reads of the pages and stories, which
+ * are tagged with the catalogue through it.
  */
-async function offShop(scope: ShopScope): Promise<OffShop> {
+async function offShop(scope: ShopScope, { policies, delivery }: Pick<SiteSettings, 'policies' | 'delivery'>): Promise<OffShop> {
   // What it hides follows the catalogue (a product moved to a category shown, a photograph added).
   cacheTag('catalog')
   const closedSide = scope.closed
@@ -162,8 +168,15 @@ async function offShop(scope: ShopScope): Promise<OffShop> {
     ...fabricRows.filter((fabric) => fabric.side === closedSide).map((fabric) => `/fabrics/${fabric.slug}`),
   ])
   const open = new Set(scope.open.flatMap((side) => shownCategories[side]))
+  const offered: OfferedKey[] = [
+    ...offeredMethods(policies),
+    ...(delivery.deliveryCode === 'none' ? [] : (['deliveryCode'] as const)),
+    ...(policies.notifyOn ? (['notify'] as const) : []),
+    ...(delivery.notServed.length ? (['limitedArea'] as const) : []),
+  ]
   return {
     categoryShown: (slug) => open.has(slug),
+    isOffered: (key) => offered.includes(key),
     products: offProducts,
     photographs: new Set(photos.map((p) => p.src)),
     linkIsOpen: (href) => !closedPaths.has(href.split(/[?#]/)[0]!.replace(/\/+$/, '')) && linkIsOpen(href, scope),
@@ -212,7 +225,7 @@ export async function listStories({ everySide = false }: { everySide?: boolean }
   const [stories, settings] = await Promise.all([readPublishedStories(), readStoredSettings()])
   const facts = factValues(settings)
   const scope = scopeOf(settings.sides)
-  const off = await offShop(scope)
+  const off = await offShop(scope, settings)
   // The reading time is worked out from what shows (storyFor), as the office's editor shows it.
   const all = stories.flatMap((row) => {
     const document = wordsOnShop(row.document, settings, facts)

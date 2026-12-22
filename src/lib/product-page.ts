@@ -5,15 +5,19 @@
  * from the components so the wording is tested once.
  */
 
-import { hourLabel } from '@/content/facts'
-import type { CareInstruction } from '@/server/db/schema'
+import type { CareInstruction, ProductDetails } from '@/server/db/schema'
+import { hourLabel } from './dates'
 import { nameInSentence } from './listing'
 import { formatINR } from './money'
 import { totals } from './pricing'
-import { cashOnDeliveryPhrase, deliveryChargesPhrase } from './product-display'
+import { offeredMethods } from './pay-methods'
+import { cashOnDeliveryPhrase, deliveryChargesPhrase, expressChargePhrase } from './product-display'
+import { NO_RETURNS_SENTENCE } from './refunds'
 import { shopRules } from './shop-rules'
 import type { SiteSettings } from './site/settings'
-import { SHIRT_INDIAN_SIZES, type SizeSystem } from './sizes'
+import { indianSize, type BodyCharts } from './size-chart'
+import type { SizeSystem } from './sizes'
+import { dispatchPhrase } from './working-days'
 import { breadcrumbRoot, listedSide, MEN_ONLY, type ShopScope } from './sides'
 
 /** The woven label on the buy box: "Made in India" (and "Made in the UK", "Made in the USA" with their article). */
@@ -33,6 +37,11 @@ export function madeInLabel(country: string): string {
 export function garmentWord(categorySlug: string, sizeSystem: SizeSystem): string {
   if (/(^|-)t-shirts?\b/.test(categorySlug)) return 'T-shirt'
   return sizeSystem === 'shirt' || /shirt/.test(categorySlug) ? 'Shirt' : 'Garment'
+}
+
+/** What one item is called, for the size guide, delivery and Product details: the product's own word, else its category's, else what the category and the sizes say (`garmentWord`). */
+export function itemWord(own: string | undefined, category: { slug: string; itemName: string | null }, sizeSystem: SizeSystem): string {
+  return own || category.itemName || garmentWord(category.slug, sizeSystem)
 }
 
 export interface Crumb {
@@ -164,8 +173,25 @@ export function withIllustrationNotes<T extends { src: string; role?: string | n
 }
 
 /** The net quantity for "Product details", as the Legal Metrology rules write a count: "1 N" (one number). */
-export function netQuantity(): string {
-  return '1 N'
+export function netQuantity(pieces = 1): string {
+  return `${pieces} N`
+}
+
+/**
+ * Who made, packed or imported a product and who sells it, for Product details (Legal Metrology:
+ * goods made in India name their manufacturer, imported goods their importer). The store itself
+ * is both, unless the product names someone else; a maker for the whole store (Settings, Contact)
+ * would be read here, before the store.
+ */
+export function makerRows(details: Pick<ProductDetails, 'maker' | 'manufactureMonth' | 'importMonth'>, contact: Pick<SiteSettings['contact'], 'legalName' | 'registeredOffice'>): { term: string; text: string }[] {
+  const imported = Boolean(details.importMonth && !details.manufactureMonth)
+  const store = `${contact.legalName}, ${contact.registeredOffice}`
+  const { maker } = details
+  if (!maker) return [{ term: imported ? 'Imported and marketed by' : 'Manufactured and marketed by', text: store }]
+  return [
+    { term: imported ? 'Imported by' : 'Manufactured or packed by', text: `${maker.name}, ${maker.address}` },
+    { term: 'Marketed by', text: store },
+  ]
 }
 
 /**
@@ -180,14 +206,15 @@ export function genericName(side: 'women' | 'men' | 'unisex', garment: string): 
 /**
  * The sizes a product is sold in, for "Product details" (the Legal Metrology rules count a garment's
  * size among its declarations): "S (38), M (40), L (42), XL (44), XXL (46) and 3XL (48). The number in
- * brackets is the chest size in inches.", each with the Indian size where the chart has one; "One
+ * brackets is the chest size in inches.", each with the Indian size where the live chart has one; "One
  * size" when there is nothing to choose.
  */
-export function sizesDeclaration(system: SizeSystem, sizes: readonly string[]): string {
+export function sizesDeclaration(system: SizeSystem, sizes: readonly string[], charts: BodyCharts): string {
   if (system === 'one-size' || sizes.length === 0) return 'One size'
-  const named = sizes.map((size) => (SHIRT_INDIAN_SIZES[size] ? `${size} (${SHIRT_INDIAN_SIZES[size]})` : size))
+  const numbers = sizes.map((size) => indianSize(system, size, charts))
+  const named = sizes.map((size, index) => (numbers[index] ? `${size} (${numbers[index]})` : size))
   const list = named.length === 1 ? named[0]! : `${named.slice(0, -1).join(', ')} and ${named.at(-1)}`
-  return sizes.some((size) => SHIRT_INDIAN_SIZES[size]) ? `${list}. The number in brackets is the chest size in inches.` : list
+  return numbers.some(Boolean) ? `${list}. The number in brackets is the chest size in inches.` : list
 }
 
 /**
@@ -198,19 +225,20 @@ export function sizesDeclaration(system: SizeSystem, sizes: readonly string[]): 
  * Every figure is the store's live settings (Settings, Policies and Delivery); whether one piece can
  * be paid in cash is worked out by totals(), as checkout does.
  */
-export function deliveryParagraphs(price: number, garment: string, settings: Pick<SiteSettings, 'policies' | 'delivery' | 'contact'>): string[] {
+export function deliveryParagraphs(price: number, garment: string, settings: Pick<SiteSettings, 'policies' | 'delivery' | 'contact'>, noReturns = false): string[] {
   const { policies, delivery } = settings
   const days = delivery.standardDays
   const piece = garment === 'Garment' ? 'the item' : `the ${nameInSentence(garment)}`
   const one = totals([{ unitPrice: price, quantity: 1, gstRule: { kind: 'apparel' } }], shopRules(settings))
   const express = policies.expressOn
-    ? ` Express next-day delivery is available in ${delivery.expressCities} for ${formatINR(policies.expressFee)} when you order by ${hourLabel(policies.expressCutoffHour)}.`
+    ? ` Express next-day delivery is available in ${delivery.expressCities} for ${expressChargePhrase(policies)} when you order by ${hourLabel(policies.expressCutoffHour)}.`
     : ''
-  // A limit of ₹0 is cash on delivery switched off, which the phrase says; "above ₹0" would read oddly.
-  const cash = one.codAvailable || policies.codMaxOrder <= 0
+  const tooMuch = one.goods + one.deliveryFee > policies.codMaxOrder
+  // Nothing about cash on delivery while it is not offered.
+  const cash = !offeredMethods(policies).includes('cod') ? [] : [tooMuch ? `Cash on delivery is not available on orders above ${formatINR(policies.codMaxOrder)}.` : `${cashOnDeliveryPhrase(policies)}.`]
   return [
-    `Standard delivery is ${deliveryChargesPhrase(policies)}. Orders are dispatched on the next working day. Delivery to most PIN codes takes ${days.metro} to ${days.rest} working days from dispatch.${express}`,
-    `Free returns within ${policies.returnDays} days, with doorstep pickup. Refunds are made to your original payment method within ${policies.promises.refundWindow} after we receive ${piece}.`,
-    cash ? `${cashOnDeliveryPhrase(policies)}.` : `Cash on delivery is not available on orders above ${formatINR(policies.codMaxOrder)}.`,
+    `Standard delivery is ${deliveryChargesPhrase(policies)}. Orders are dispatched ${dispatchPhrase(delivery)}. Delivery to most PIN codes takes ${days.metro} to ${days.rest} working days from dispatch.${express}`,
+    `${noReturns ? NO_RETURNS_SENTENCE : `Free returns within ${policies.returnDays} days, with doorstep pickup.`} Refunds are made to your original payment method within ${policies.promises.refundWindow} after we receive ${piece}.`,
+    ...cash,
   ]
 }

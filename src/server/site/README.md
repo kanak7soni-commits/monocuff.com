@@ -35,8 +35,10 @@ src/ui/README.md ("Site editors") first.
 - `site_documents` (key, published, draft, version, updated_at/by, published_at/by): one row per
   `DOCUMENTS` key. Settings and lists keep `draft` null (they publish on save).
 - `content_pages` (href unique, section `help | legal | house`, slug, fixed, sort, published, draft,
-  status `draft | published`, version, created/updated/published at and by). The two fixed pages
-  (`FIXED_PAGES`: /about, /credits) can be edited, never removed or moved. The gift cards page went
+  status `draft | published`, version, created/updated/published at and by). The fixed pages
+  (`FIXED_PAGES`, those the shop's own code links to: /about, /credits, the Terms, the Privacy
+  policy, Delivery, Returns, Contact and the size guide) can be edited, never unpublished, removed
+  or moved; the list counts by address (`isFixedPage`), whatever an older row's `fixed` says. The gift cards page went
   with gift cards (STITCHFORD.md §5): migration 0010 removes a stored copy of it. The fittings page
   (/services/fittings, once a fixed page), /about/atelier, /about/careers and the story "What happens
   at a fitting" went with what they offered (§8): migration 0012 removes stored copies of them and
@@ -137,6 +139,7 @@ content stored with token facts, resolved with the starting settings, is exactly
 
 | Key | Screen | Drafts | Edit permission | Facts |
 |---|---|---|---|---|
+| `settings.status` | Settings, Shop status (open, not taking orders or closed, its message and when it opens again) | no | settings.policies | no |
 | `settings.store` | Settings, Store details | no | settings.edit | no |
 | `settings.contact` | Settings, Contact and legal | no | settings.edit | no |
 | `settings.policies` | Settings, Policies (the money rules and every service promise) | no | settings.policies | no |
@@ -180,7 +183,7 @@ the new words, also from the upload route handler; and `notePathsChanged('editor
 | Journal (`stories.ts`) | `listOfficeStories`, `readStory`, `storyHistory`, `createStory`, `saveStory`, `publishStory`, `discardStoryDraft`, `unpublishStory`, `removeStory` (refused while Read next or the home page's journal section offers it), `restoreStory` |
 | Photographs (`media.ts`) | `listLibrary({ q, kind })` (with where each is used), `getUploadedPhotograph(id)`, `uploadPhotograph(actor, bytes, details)` (processPhotograph: 2,000 px JPEG, stored by src/server/storage), `updatePhotograph`, `removePhotograph` (refused while used) |
 | Where things are used (`usage.ts`) | `whereLinked(href, except?)`, `whereStoryChosen(slug)`, `photographUsage()`, `placesSentence(places)` |
-| Checks (`engine.ts`, `paths.ts`) | `checkForSave(schema, input, { copy, factsAllowed })` (schema, facts, copy checks; problems by field path), `checkContext()`, `sitePathIndex()` (every address that answers), `shopProductSlugs()`, `conflictFor`, `changedPaths`; `currentFacts()` and `readableTitle(value, facts)` for any stored title staff read in a list, a usage line or a refusal ("About Stitchford", never "About {{name}}") |
+| Checks (`engine.ts`, `paths.ts`) | `checkForSave(schema, input, { copy, factsAllowed })` (schema, facts, copy checks; problems by field path), `checkContext()`, `sitePathIndex()` (every address that answers), `shopProductSlugs()`, `offShopProducts()`, `conflictFor`, `changedPaths`; `currentFacts()` and `readableTitle(value, facts)` for any stored title staff read in a list, a usage line or a refusal ("About Stitchford", never "About {{name}}") |
 | Editors (`editor.ts`) | `editorContext()` (facts with values now, site addresses), `loadDocumentEditor(key)` (document, history, context) |
 | Pickers (`products.ts`) | `searchShopProducts(q)`, `pickedProducts(slugs)` (names, prices and photographs for ProductPicker) |
 | Screens (`overview.ts`) | `lastChange(section)`, `lastChanges(sections)`, `SECTION_SOURCES` |
@@ -225,7 +228,7 @@ twice). Each action's first argument is typed `unknown` so it fits `useAdminForm
 |---|---|---|---|---|
 | `content.view` | yes | yes | yes | Every Site and Settings screen, Categories, Fabrics, Size guide, previews |
 | `content.edit` | yes | yes | no | Home page, collections, pages, journal, menus and footer, announcement, categories, fabrics, size charts, photographs; restoring their versions |
-| `settings.policies` | yes | yes | no | Policies: the money rules (free delivery, the delivery and cash on delivery fees, express, the payment limits), the return window and the service promises; restoring its versions (STITCHFORD.md §5) |
+| `settings.policies` | yes | yes | no | Shop status; Policies: the money rules (free delivery, the delivery and cash on delivery fees, express, the payment methods and their limits), the return window and the service promises; restoring its versions (STITCHFORD.md §5) |
 | `settings.edit` | yes | no | no | Store details, contact and legal, delivery, appearance; restoring their versions |
 | `newsletter.manage` | yes | yes | no | Newsletter subscribers |
 
@@ -259,7 +262,9 @@ a conflict instead of writing over someone else's change.
 draft, fills in facts from `readStoredSettings()` (fresh), and renders the shop's own component inside
 `<PreviewFrame what="the draft of …" backHref shopHref>`, which adds the Preview band and the shop's
 frame (`current` when nothing is waiting to be published, so the band does not call it a draft). Office pages are noindex (layout metadata and the proxy's X-Robots-Tag). Worked example:
-`/admin/preview/pages/[id]`. The editor's `DraftBar previewHref` links to it (new tab).
+`/admin/preview/pages/[id]`. The editor's `DraftBar previewHref` links to it (new tab). A product's preview,
+`/admin/preview/products/[slug]`, needs only `products.view`: `getProductPreview` (catalog.ts) reads any
+product, with the details kept by Preview changes when `?changes=1`, into the shop's own `ProductView`.
 
 ## Worked example: the announcement, end to end
 
@@ -293,7 +298,7 @@ frame (`current` when nothing is waiting to be published, so the band does not c
 | Route | Reads | Notes |
 |---|---|---|
 | `/help/[slug]`, `/legal/[slug]`, `/about/[slug]` | `getPage(href)`; `generateStaticParams` from `listPages(section)` | A page published later renders on its first visit (dynamic params, no rebuild); `notFound()` when there is none. `instant = false`, as the side home. |
-| `/about`, `/credits` | `getPage(href)` | The two fixed pages (`FIXED_PAGES`): never removed or moved. |
+| `/about`, `/credits` | `getPage(href)` | Two of the fixed pages (`FIXED_PAGES`): never removed or moved. |
 | `/journal` | `getDocument('journal.index')`, `listStories()` | `JournalIndexView` (shared with the journal page's preview) |
 | `/journal/[slug]` | `getStory(slug)`, `listStories()` for Read next; `generateStaticParams` from `listStories()` | `StoryArticle` (shared with the story preview); Read next is `readNextFor(story, stories)` (read-next.ts): the story chosen, or the newest other story on the journal when it has gone |
 | home page journal section (`[side]/HomeSections.tsx`) | `shownStories()` through `homePicks()`: the stories chosen in Site, Home page, or this side's newest leading, then the next three | see "Home page and collections" below |
@@ -377,9 +382,9 @@ Components and server modules call `getSettings()` (cached in the static shell, 
 or `getShopRules()`; the pure functions that used to read store.ts take what they need as an
 argument: `deliveryOptions(pin, state, now, rules)` (express only while `rules.expressOn`),
 `isExpressEligible(pin, rules)`, `expressOffered(pin, rules)`, `zoneFor`, `dispatchDate(now,
-rules, method)` (src/lib/delivery.ts: standard orders leave the next working day, express ones the
-same day before the cut-off), `totals(lines, rules, { delivery, payment, placeOfSupplyStateCode })`
-(pricing.ts: the goods, the discount, the delivery fee, free from the threshold, the cash on
+rules, method)` (src/lib/delivery.ts: standard orders leave after the days it takes to prepare them, express ones the
+same day before the cut-off), `totals(lines, rules, { delivery, remote, payment, placeOfSupplyStateCode })`
+(pricing.ts: the goods, the discount, the delivery fee, or the remote one, free from its threshold, the cash on
 delivery fee when cash is chosen, the GST inside each fee at the highest rate among the lines, the
 total, and the UPI and cash-on-delivery limits), the refund dates
 (`refundWindow(speed, windows)`, `refundExpectedBy`, refunds.ts), `deliveryParagraphs(price,
@@ -427,13 +432,53 @@ the courier as they are now; their wording is fixed in code (below).
 
 | Screen | Document | Who changes it | What it holds |
 |---|---|---|---|
+| `/admin/settings/status` | `settings.status` | managers and owners | Open, Not taking orders or Closed (radio cards); the message customers read; "Opens again on", a date and time in India after which the shop is open by itself (a time already past is refused). See "Shop status" |
 | `/admin/settings/store` | `settings.store` | owners | Name, wordmark, the office's name; the logo for light and dark backgrounds and the icon (`BrandFileField`: uploaded as they are chosen to `settings/store/upload`, shown in the shop once saved); the home page's title words and description for search engines, facts allowed, with a search-result preview; the verification codes from Google and Meta (`verification`, the code or the whole tag; `siteMetadata` writes the tags on every page); how a text wordmark fits the header (`WordmarkPreview`); the picture for shared links (`SharePictureField`); the season; the wording while one side is closed |
 | `/admin/settings/contact` | `settings.contact` | owners | Customer care (telephone: a landline, a mobile or a toll-free 1800 or 1860 number, src/lib/site/telephone.ts; email; hours), WhatsApp (offered or not, and its own number), the company (CIN, optional; legal name, registered office (returns sent by courier go there), GSTIN with the GST state it implies, and that a new one applies to new orders only; the UPI ID for payments), the Grievance Officer |
-| `/admin/settings/policies` | `settings.policies` | managers and owners | Returns and refunds; delivery: free standard delivery from (rupees), the standard fee, express offered or not (a choice), its fee and cut-off hour; paying: the UPI and cash-on-delivery limits and the cash on delivery fee in rupees; and every service promise (refund times, reply times, pickup hours…). No alteration window, alteration time, fitting length or careers address: Stitchford offers none of them (STITCHFORD.md §8) |
-| `/admin/settings/delivery` | `settings.delivery` | owners | Express PIN code prefixes and the cities phrase customers read, standard working days by zone, remote prefixes, the carrier |
+| `/admin/settings/policies` | `settings.policies` | managers and owners | Returns and refunds; delivery fees: free standard delivery from (rupees), the standard fee, a fee for remote areas (optional), express offered or not (a choice), its fee, the amount it is free from (optional) and its cut-off hour; payment: each way to pay on or off and in the owner's order (one field, `payMethodsText`), the UPI limit and the minutes an unpaid order keeps its items (10 to 60); cash on delivery: its smallest and largest order, its fee and the PIN codes (or their first digits) without it; orders and stock: the most of one item and of all items in an order, the smallest order, low stock shown to customers or not and from how many, the office's own low stock number, Notify me; checkout: ordering without an account, delivery instructions, the GSTIN field, the newsletter tick; and every service promise (refund times, reply times, pickup hours…). No alteration window, alteration time, fitting length or careers address: Stitchford offers none of them (STITCHFORD.md §8) |
+| `/admin/settings/delivery` | `settings.delivery` | owners | Working days (the weekdays of dispatch and of the courier, days to prepare an order, the same-day cut-off, holidays); standard working days by zone; express PIN code prefixes and the cities phrase customers read; remote prefixes; PIN codes not served and their message; PIN codes added or corrected; the couriers with their tracking addresses, the usual one first; the delivery code. Its lists of rows are each one hidden field (`listText`, `rowsFrom`; settings/_form/lists.tsx) |
 | `/admin/site/menus` | `settings.menus` | managers and owners | The navigation (order, sale emphasis; where each link shows: computers and phones, one of them, or hidden; the panel a category's link opens on computers: none, with its first product, with a chosen product or with a photograph and words; the number of items beside the categories, on or off; the two-sided shop's Women menu, if one is stored, is kept unread), the phone menu's links, popular searches, the store's pages on social media (up to 6; `SocialLinks` in the footer and the phone menu, `sameAs` in the structured data), the footer's newsletter (offered or not: switched off, the footer, checkout, account and the order page stop offering it and sign-ups are refused; its title and line), its columns and links, the payment marks and the optional sentence and region line; every address checked with LinkField |
 
-Owners edit the four Settings screens; managers edit Policies (`settings.policies`: the money rules
+**Shop status** (`settings.status`; src/lib/site/shop-status.ts, pure; src/server/shop-status.ts).
+*Not taking orders*: browsing, the wishlist and the bag go on; the bag, checkout and the payment page show
+the message in place of their buttons (`ShopStatusNotice`), and `placeOrder` and `retryPayment` refuse with
+`notTaking` (`notTakingOrders`, read from the database each time); a payment already begun may finish.
+*Closed*: src/proxy.ts answers every page with `/closed` (src/app/(closed)), status 503 with Retry-After and
+no-store, except the office, `/account`, `/track`, `/order`, the payment pages, `/api`, `robots.txt` and files
+(`answersWhileClosed`), and except to signed-in staff, whose pages carry `StaffBar`. The proxy keeps the
+status for two seconds and forgets it when it is saved in this process. While "Opens again on" is set,
+delivery dates count from it, Retry-After gives it, and past it `statusAt` says open with nothing saved.
+
+**Working days** (src/lib/working-days.ts, pure) are counted in one place: `addWorkingDays(from, days,
+'shop' | 'courier', calendar)` with the holidays left out of both, for dispatch and delivery dates, return
+pickups (the courier's days) and refunds (the shop's). `ShopRules` is a calendar.
+
+**Where the shop delivers.** `lookupPinCode` reads the office's own PIN codes before the country's table.
+At a PIN code in `delivery.notServed` the delivery check says `notServedMessage`, and a saved address, checkout
+and `placeOrder` refuse it as a delivery address (a billing address may be anywhere). The remote fee is
+charged by `totals(…, { remote })` where `isRemote(pin, rules)`; the bag and checkout show it once the PIN
+code is known (`cart.remoteTotals`, `getDeliveryTotals().remote`).
+
+**Couriers and the delivery code** (src/lib/courier.ts, pure). An order is shipped with a courier that is on, or
+with Own delivery, which has no AWB; `CourierLine` (src/ui/ParcelWords) and the dispatch message link to the
+courier's tracking page when it has one. `delivery.deliveryCode` is `none`, `courier` (typed when shipped, optional) or
+`shop` (made then).
+
+**The limits of an order** (src/lib/order-limits.ts, pure): `overLimits` gives the one sentence that says what to
+change, as `cart.refusal`: shown in place of the bag's and checkout's buttons, and what `placeOrder` refuses with.
+
+**Ways to pay** (src/lib/pay-methods.ts, pure). `policies.payMethods` holds the four ways in order, each on
+or off, at least one on; `offeredMethods(policies)` (also `ShopRules.payMethods`) is those on whose
+limit is above ₹0, and everything follows it: checkout and the payment page (`usableMethods`: offered, within its
+limits, and cash on delivery only where `codAtPin`), the bag's UPI button, the product page's cash on
+delivery paragraph, the footer's marks and sentence (`marksOffered`, in `getSettings`), the fact
+`{{paymentMethods}}`, and any part of a page with `offered: 'upi' | 'card' | 'netbanking' | 'cod'`, or `'deliveryCode' | 'notify' |
+'limitedArea'` for the other choices of Settings (src/content/types.ts `Conditional`: sections, points, table rows and questions; kept by the editor, which shows the
+line under it). The server refuses the rest (`methodRefusal`, orders.ts). An unpaid order may become cash on
+delivery (`retryPayment` with `cod` and the total shown): the fee is added, the open attempt withdrawn and the
+order confirmed.
+
+Owners edit the other Settings screens; managers edit Shop status and Policies (`settings.policies`: the money rules
 are theirs to change too, STITCHFORD.md §5) and see the other three read-only ("You can see these
 settings but not change them. Only owners can."); assistants read every screen ("Only managers and
 owners can." on Policies). Each value's
@@ -460,7 +505,7 @@ screen; `loadSettingsScreen(group, path, statedPaths)` reads the document, its v
 change it and where each value is stated. One primary button (Save, in `DraftBar drafts={false}`),
 `ConflictNotice` on a newer version, `VersionHistory` with Restore.
 
-**Actions.** `saveSettingsAction` (src/app/actions/admin/site/settings.ts: `group` = store |
+**Actions.** `saveSettingsAction` (src/app/actions/admin/site/settings.ts: `group` = status | store |
 contact | policies | delivery, `version`, the named fields; `authorizeStaff` with the screen's own
 permission from src/lib/site/documents.ts (`settings.policies` or `settings.edit`), then
 `saveDocument(…, { publish: true })`). The menus are saved whole with `saveDocumentAction`
@@ -494,7 +539,9 @@ Besides store.ts, these are fixed in code on purpose:
 - **The size systems** (`SIZE_SYSTEMS`, src/lib/admin-products.ts): which chart a product's size
   guide, size finder and conversion line ("M (40) fits a chest of 38½ to 40 in (98 to 102 cm).") use.
   The charts' measurements are edited in Catalogue, Size guide, and a product may be sold in any size
-  typed, but a new kind of sizing needs its own chart, finder rules and conversion in code.
+  typed, but a new kind of sizing needs its own chart, finder rules and conversion in code. One size
+  is refused for a product with several sizes, and one stored so before reads as shirt sizes
+  (`asSizeSystem`), so the size chosen is always named.
 - **The woven labels** (`PRODUCT_LABELS`: New season, Bestseller): a DESIGN.md component (the neck
   label) with its own capitals and sky colouring, each word checked to fit the label.
 - **The kinds of journal story** (`JOURNAL_CATEGORIES`: Fit, Fabric, Care, in
@@ -510,9 +557,11 @@ Besides store.ts, these are fixed in code on purpose:
   (scripts/brand/icons.mjs): the drawing shows until the owner uploads a logo, while the wordmark in Settings, Store details is the
   word it spells; a wordmark typed instead is set as text, so changing the name never leaves an old
   drawing in the header. A new drawing, mark or share image means editing those files.
-- **The two fixed pages** (`FIXED_PAGES`: /about, /credits): the
-  header, footer and other pages link to them by address, so they can be edited but never removed or
-  moved.
+- **The fixed pages** (`FIXED_PAGES`): /about and /credits, /legal/terms, /legal/privacy,
+  /help/delivery, /help/returns, /help/contact and /help/size-guide. Checkout, sign in, the bag,
+  product pages and other screens link to them by address, so they can be edited but never
+  unpublished, removed or moved. The Fabrics page's closing line links to one journal story
+  (`oxford-poplin-or-linen`) and goes while that story is not published.
 
 Two places keep the starting content as a fallback rather than a live read: the global error page
 (`src/app/global-error.tsx` replaces the root layout when it fails, perhaps reading the settings, so
@@ -588,9 +637,11 @@ src/content/campaign.ts and collections.ts):
   with it parses and drops it.
 
 Every check before saving applies (schema limits, facts, links, alt
-text, the description's 160 characters); besides: each product address must be in the shop
-(`shopProductSlugs()`), each journal pick must be a published story (copy check kind `story`), a row of
-items' category must exist (kind `category`), a
+text, the description's 160 characters); besides: each product address must be a
+product's (`shopProductSlugs()`); one archived or made a draft since is noted, not refused
+(`offShopProducts()`): the shop leaves it out, and the rest of the words still save; each journal pick
+must be a published story (copy check kind `story`), a row of items' category must exist (kind
+`category`), a
 piece or story only once, one look row per collection, and the word with the running stitch
 (stored as `headline.chalk`) must be one of the headline's words. Problems come back by path (`look.1`, `journal.0`, `headline.chalk`,
 `lookRows.2.productSlugs.0`).
@@ -703,7 +754,7 @@ gives Irish linen its Men-only "Used for" ("Shirts", SIDES.md §9), as the seed 
 | `getSettings()` (tags `site:settings`, `site:categories`) | The menus without any link to a hidden category's collection (`menusWithout`, src/lib/site/catalogue.ts); the stored menus keep the links, so showing it again brings them back. |
 | `getFabrics()` (tags `catalog`, `site:settings`) | Order, words, swatch (built-in or from the library, with its size and description) and "Used for" and the description in the wording for the sides open now (`fabricWording`; as stored with both open). /fabrics, /fabrics/[slug] (a fabric added renders on its first visit), Shop by fabric, the mega menu and search read it. |
 | `readEditorialPathsWithSides()` | Each fabric page with the side of all its active products (Oxford cotton: men; a fabric with nothing on sale, and a fabric with pieces on both sides: null), so the proxy answers a fabric only a closed side uses with the closed-side page. |
-| `getSizeCharts()` | The size guide page (`sizeChart` sections) and, through the product page (`SizeHelp.charts`), the size guide drawer, its size finder and the lines under the size buttons (`conversionLine`, `sizeRangeLine`, `usualSizeOptions`, `sizeGuideTable` take the charts; `STARTING_BODY_CHARTS` for the styleguide and tests). The product page reads them together with its address (`Promise.all([params, getSizeCharts()])`), so the shared shell `/products/[slug]` carries `site:doc:size-charts` and the drawer shows a saved chart on the first visit after it (read after the address, the first visit drew the old chart; see "Publishing shows at once: the route's shared shell" above). |
+| `getSizeCharts()` | The size guide page (`sizeChart` sections) and, through the product page (`SizeHelp.charts`), the size guide drawer, its size finder and the lines under the size buttons (`conversionLine`, `sizeRangeLine`, `usualSizeOptions`, `sizeGuideTable` take the charts), the sizes declared in Product details (`sizesDeclaration`), and the size's name in the bag, the wishlist and the exchange form (`sizeLabel`, `indianSize`): an order keeps the name it was placed with (`order_lines.size_label`). (`STARTING_BODY_CHARTS` for the styleguide and tests). The product page reads them together with its address (`Promise.all([params, getSizeCharts()])`), so the shared shell `/products/[slug]` carries `site:doc:size-charts` and the drawer shows a saved chart on the first visit after it (read after the address, the first visit drew the old chart; see "Publishing shows at once: the route's shared shell" above). |
 | Root layout (src/app/layout.tsx) | `appearanceStyle(settings.appearance, getDyeBook())` on `<html style>`: only the named colours, house face and wordmark spacing that differ from tokens.css, so the starting appearance sets nothing (no `style` attribute) and every page is exactly as before. `generateViewport` gives `themeColor` the page background (`themeColourOf`). |
 
 **The appearance, how it works.** `getDyeBook()` (src/server/site/dye-book.ts) reads tokens.css
@@ -750,7 +801,7 @@ the tags and path lists):
 |---|---|---|
 | `listOfficeCategories()`, `getOfficeCategory(id)`, `categoryLinks(category)`, `menuLinksTo(path)` | content.view | Every category by side and order, with its products (any status) and items on sale; where its collection is linked from |
 | `addCategory(actor, input)` | content.edit | Name, address (`categoryAddressProblem`: its form, New in and Sale, an address the side has, hidden ones included; one addition at a time), description, shown or hidden; "Add to the menu" saves the side's menu through the engine (`settings.menus`, versioned and audited; `menuWithCategory` puts it after the side's last category link). Expires `catalog`, `site:categories`, the proxy's `collections` |
-| `updateCategory(actor, id, input, version)` | content.edit | Rename, describe; a menu link that read the old name follows; a stale form is refused with who saved |
+| `updateCategory(actor, id, input, newProduct, version)` | content.edit | Rename, describe, search words, what one item is called (`item_name`, read by `itemWord()` in src/lib/product-page.ts), and what a new product in it starts with (`new_product`, read by `newProductValues()` in src/lib/admin-products.ts; null leaves it); a menu link that read the old name follows; a stale form is refused with who saved |
 | `setCategoryHidden(actor, id, hidden)` | content.edit | Hide or show (no version: pressing twice does no harm) |
 | `moveCategory(actor, id, 'up' \| 'down')` | content.edit | Within its side; the side keeps the places in the shared order it had |
 | `removeCategory(actor, id, version)` | content.edit | Refused while products use it ("Oxford shirts cannot be removed: 2 products are in it…", counted again inside the transaction under the category's lock) or a page, story or the home page links to it or shows a row of its items; its menu links go with it |
@@ -832,8 +883,8 @@ run also stores the starting seller and return window with any order that has no
 |---|---|---|
 | `name`, `wordmark`, `logo`, `logoDark`, `icon`, `sharePicture`, `description`, `titleLine`, `oneSide` (the description and title words while one side is open), `season`, `office.name` | Settings, Store details | |
 | `legalName`, `registeredOffice`, `gstin`, `cin` (starts empty), `upiPayee`, `clientServices` (customer care: phone, email, hours), `whatsapp` (starts on, on the telephone number), `grievanceOfficer` | Settings, Contact and legal | the call and WhatsApp links follow the numbers, written once (`telHref`, `whatsappHref`; the phone menu's WhatsApp link in store.ts too); the seller's GST state follows the GSTIN's first two digits (`sellerStateCode`) |
-| `policies.*` (the return window; the money rules: `freeDeliveryFrom`, `standardFee`, `expressOn`, `expressFee`, `expressCutoffHour`, `upiMaxPerTransaction`, `codMaxOrder`, `codFee`) and every `standIn` promise in src/content/facts.ts | Settings, Policies | amounts in paise, GST inclusive; the fees, threshold and switch have defaults, so a document saved before them parses with the starting values (only a key missing altogether is filled in: a field the form sends empty is refused under its name) |
-| `delivery.*`, the express cities phrase | Settings, Delivery | |
+| `policies.*` (the return window; the money rules: `freeDeliveryFrom`, `standardFee`, `expressOn`, `expressFee`, `expressCutoffHour`, `payMethods`, `upiMaxPerTransaction`, `codMinOrder`, `codMaxOrder`, `codExcludedPins`, `codFee`; `holdMinutes`; the order limits, stock messages and checkout's optional parts) and every `standIn` promise in src/content/facts.ts | Settings, Policies | amounts in paise, GST inclusive; the fees, threshold and switch have defaults, so a document saved before them parses with the starting values (only a key missing altogether is filled in: a field the form sends empty is refused under its name) |
+| `delivery.*`, the express cities phrase | Settings, Delivery | keys added later are filled in when missing; a document stored with one `carrier` reads it as the first of `couriers` |
 | `announcement` | Site, Announcement | live on the shop |
 | `nav`, `services`, `menuLinks`, `popularSearches`, `footer` | Site, Menus and footer | |
 | tokens.css named colours, `--tracking-wordmark`, the house face; `themeColor` follows the ground | Settings, Appearance | |
@@ -889,7 +940,7 @@ from `unavailable`; totals and the payment limits from `lines` only), the wishli
 of a look or a story (`getVariantStock`), Notify me, `notifyBackInStock`, `placeOrder` (the
 in-transaction guard reads the sides in the transaction) and `messagesReadyToSend`. Each cached read
 takes the scope's state as part of its key. Reads that are deliberately not filtered:
-`getProductForOrder` (after-sales: returns, exchanges, invoices), `getAllProductSlugs`,
+`getProductForOrder` (after-sales: returns, exchanges, invoices; whatever the product's status), `getAllProductSlugs`,
 `getCollectionParams({ everySide: true })`, `listStories({ everySide: true })` and
 `listFabrics(BOTH_OPEN)` (`generateStaticParams`). tests/integration/sides-catalogue.test.ts and
 sides-customers.test.ts insert a women's category, fabric, product and story
@@ -898,7 +949,9 @@ sides-customers.test.ts insert a women's category, fabric, product and story
 **Search.** "men", "men's" and "gents" are the shop's own words: dropped from the query, so "men's
 shirts" finds what "shirts" finds, and a query with no other word lists every product in the shop.
 The women's words are kept, so "women's shirts" finds nothing and the page offers the newest products
-instead. A product is also found by its category's name (`searchVector`).
+instead. A product is found by its name, fabric line, summary, colours, fabric, its category's name,
+and the Search words staff may add to it and to its category, all matched together (`searchFor` in
+src/server/catalog.ts, which the dialog, the results page and their count share).
 
 **Written words.** The store's description and title, `{{sidesPhrase}}` ("men") and
 `{{clothingPhrase}}` ("men's clothing"), a fabric's "Used for" and the home page's words are the
@@ -935,6 +988,8 @@ is left with an empty column:
 | `tests/integration/site-identity.test.ts` | The store's identity against a real database: logos, icon and shared picture stored and refused; WhatsApp, telephone numbers and CIN; social pages; the announcement's days and checkout; hidden links, panels and the newsletter switch; the home page's search words with facts, the verification codes, and `drizzle/0019_search_words.sql`, which carries the home page's earlier title and description to Store details (run once at the deployment that brings them) |
 | `tests/e2e/site-identity.spec.ts` | On a production build, at 1440 and 390 px: each of these changed in the office, seen on the shop, and restored; a long wordmark clear of the header's buttons from 320 px; the buttons' colour typed as its code |
 | `tests/unit/site-csettings.test.ts` | The pure functions with settings passed in: express only while switched on, where the prefixes say, at the fee set; express sent the same day before the cut-off hour, standard the next working day, zones and days; the delivery and cash on delivery fees and the free-delivery amount set; the money rules' starting values, filled in for a document saved without them, and refused out of range in plain words; the UPI and cash-on-delivery limits, and no EMI; a Policies document stored before EMI was taken out (STITCHFORD.md §5) still parsing with its other values; the GST state from the GSTIN (CGST + SGST or IGST, the seller kept with an order); refund dates by the window set; the product page's delivery, returns and cash-on-delivery words; the store's name, company and courier in metadata and structured data; the description and default title per open side; the side facts; the settings forms both ways (rupees, lists) for every screen, problems under list fields; which facts follow a setting |
+| `tests/unit/shop-rules.test.ts`, `tests/integration/shop-rules.test.ts` | Working days and holidays; PIN codes not served, added or remote and their fee; couriers, own delivery and the delivery code; the limits of an order; low stock and Notify me; checkout's optional parts; the older documents and the forms of all of them |
+| `tests/unit/shop-status.test.ts`, `tests/unit/pay-methods.test.ts`, `tests/integration/taking-orders.test.ts` | The shop's status through its opening time, the paths that answer while it is closed, and the proxy's 503; orders and new payments refused while it is not open, a payment begun allowed to finish; the ways to pay in the owner's order, refused and unnamed when off, the footer's marks, `offered` parts of pages; cash on delivery's smallest order and PIN codes, and taking over a failed online payment |
 | `tests/integration/site-csettings.test.ts` | Every settings screen saved per role (owners; managers for Policies only; assistants refused) and the menus (managers and owners); a manager changing the fees and the express switch, audited; express refused while off and charged at the fee set once on; the delivery and cash on delivery fees set charged to new orders only; problems under their fields with nothing saved; rupees as typed; every menu link checked, an unknown fact refused; the conflict refusal naming who saved; restore as a new version; the audit entry and `site:settings` expired; Pages that use this value; a Policies document stored before EMI was taken out read, saved and restored with its other values; checkout and order placement following a changed cash-on-delivery and UPI limit, EMI refused whatever the form sends, the express fee; express PIN code prefixes and standard days changed in Delivery, followed by the PIN check and order placement; Pay refused, with nothing reserved and the new total, when the express fee, a price or the bag changed while checkout was open, and cash on delivery when its limit was lowered; a new GSTIN for new orders only, each order keeping its seller and return window (and an order placed before they were kept, the starting content's); messages with the store's name and courier now |
 | `tests/e2e/site-csettings.spec.ts` | On a production build, at 1440 and 390 px: the cash-on-delivery limit lowered below a shirt's price and checkout refusing it with the reason (then back, and offered again); customer care's telephone changed and followed by the footer, the contact page and the WhatsApp links; a link added to the menu by a manager, in the static shell's navigation placeholder, the header and the phone menu at once; express switched on with its fee changed and followed by the product page's delivery check and words and checkout's order summary, the fee then put back while the shopper is paying, and Pay refused with the new total, and express switched off again with nothing promising it; the store's name and wordmark changed and followed by the browser tab, the header (static shell) and the footer; a manager changes the Policies and reads the other settings without changing them; everything restored afterwards |
 | `tests/unit/site-cpages.test.ts` | The shop's state (`scopeOf`, `shownIn`, `oneSide`, `shownWhenLine`, `normaliseShownWhen`); the starting content read as stored with both sides open, and the size guide's parts per side; a gallery left with one photograph; the side notes (headings left empty, photographs paired badly, words that pair the sides); the section editor's helpers (every kind fresh and refused until filled in, heading addresses, names and excerpts, plain storage of points and rows, table columns, products); Read next |

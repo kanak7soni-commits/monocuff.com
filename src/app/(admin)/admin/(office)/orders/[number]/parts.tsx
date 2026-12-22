@@ -4,7 +4,6 @@ import { addNoteAction, addTrackingAction, cancelOrderAction, issueRefundAction,
 import { countLabel, formatStamp } from '@/lib/admin-format'
 import { templateLabel, CHANNEL_LABELS, recipientLabel } from '@/lib/admin-messages'
 import {
-  CANCEL_REASONS,
   carriers,
   REFUND_REASONS,
   TRACKING_KINDS,
@@ -14,10 +13,12 @@ import {
   daysBetween,
   inSentence,
   istDateValue,
+  lineTitle,
   nextOrderStep,
   refundBackTo,
   refundReasonsFor,
 } from '@/lib/admin-orders'
+import { OWN_DELIVERY } from '@/lib/courier'
 import { isInterState, orderSeller } from '@/lib/invoice'
 import { formatINR } from '@/lib/money'
 import { arrivalLabel, orderDiscountLabel, paymentChoice, paymentMethodDetail } from '@/lib/order-summary'
@@ -34,6 +35,7 @@ import type { AddressSnapshot, PaymentEvent } from '@/server/db/schema'
 import { getSettings } from '@/server/site'
 import { ActionButton } from '@/ui/admin/ActionButton'
 import { AdminSection } from '@/ui/admin/AdminSection'
+import { CancelOrderDialog } from '@/ui/admin/CancelOrderDialog'
 import { ConfirmDialog } from '@/ui/admin/ConfirmDialog'
 import { DataTable } from '@/ui/admin/DataTable'
 import { KeyValue } from '@/ui/admin/KeyValue'
@@ -93,14 +95,12 @@ function paidNote(detail: OrderDetail): string {
  * Cancelling and refunding appear for managers and owners only (the server checks again).
  */
 export async function OrderActions({ detail, role, now }: { detail: OrderDetail; role: StaffRole; now: Date }) {
-  // The store's own courier first (Settings, Delivery), then the others it can use.
-  const storeCarrier = (await getSettings()).delivery.carrier
+  const { couriers, deliveryCode } = (await getSettings()).delivery
   const { order, money } = detail
   const n = order.number
   const step = nextOrderStep(order.status)
   const today = istDateValue(now)
   const arrives = daysBetween(today, order.estimatedDelivery) >= 0 ? order.estimatedDelivery : today
-  const lines = detail.lines.reduce((t, l) => t + l.quantity, 0)
   const pay = paidWith(detail)
 
   return (
@@ -116,18 +116,21 @@ export async function OrderActions({ detail, role, now }: { detail: OrderDetail;
           hidden={{ number: n }}
           action={shipOrderAction}
           fields={[
-            { name: 'carrier', label: 'Courier', kind: 'select', options: carriers(storeCarrier).map((c) => ({ value: c, label: c })), defaultValue: storeCarrier },
-            { name: 'awb', label: 'AWB', hint: 'The tracking number on the courier’s label.', autoComplete: 'off', maxLength: 30 },
+            { name: 'carrier', label: 'Courier', kind: 'select', options: carriers(couriers).map((c) => ({ value: c, label: c })), defaultValue: carriers(couriers)[0] },
+            { name: 'awb', label: 'AWB', hint: `The tracking number on the courier’s label. Leave blank for ${OWN_DELIVERY}.`, autoComplete: 'off', maxLength: 40 },
+            ...(deliveryCode === 'courier'
+              ? [{ name: 'code', label: 'Delivery code', optional: true, hint: 'If the courier gave one. It is sent to the customer’s mobile only.', autoComplete: 'off', maxLength: 10 } as const]
+              : []),
             {
               name: 'arrives',
               label: 'Delivery date',
               kind: 'date',
               defaultValue: arrives,
-              hint: `Estimated at checkout: ${arrivalLabel(order.estimatedDelivery)}. The customer is notified of any change.`,
+              hint: `Estimated at checkout: ${arrivalLabel(order.estimatedDelivery)}. A message is queued for the customer if it changes.`,
             },
           ]}
         >
-          <p>The customer receives the tracking number and GST invoice by email, and the delivery code on their mobile.</p>
+          <p>The customer receives the tracking number and GST invoice by email{deliveryCode === 'none' ? '' : ', and the delivery code on their mobile'}.</p>
         </ConfirmDialog>
       ) : null}
 
@@ -144,10 +147,10 @@ export async function OrderActions({ detail, role, now }: { detail: OrderDetail;
               { name: 'kind', label: 'Status', kind: 'select', options: TRACKING_KINDS, defaultValue: 'in_transit' },
               { name: 'place', label: 'Location', optional: true, hint: `As shown in the courier’s tracking. If left blank when out for delivery, ${order.shippingAddress.city} is shown.`, maxLength: 80 },
               { name: 'at', label: 'Date and time', kind: 'datetime-local', optional: true, hint: 'Leave blank to use the current time.' },
-              { name: 'arrives', label: 'New delivery date', kind: 'date', optional: true, hint: 'Enter only if the date has changed. The customer is notified.' },
+              { name: 'arrives', label: 'New delivery date', kind: 'date', optional: true, hint: 'Enter only if the date has changed. A message is queued for the customer.' },
             ]}
           >
-            <p>The update appears in the customer’s order tracking. Out for delivery also resends the delivery code.</p>
+            <p>The update appears in the customer’s order tracking. Out for delivery also sends the customer a message{deliveryCode === 'none' ? '' : ' with their delivery code'}.</p>
           </ConfirmDialog>
           <ConfirmDialog
             trigger={{ label: 'Mark as delivered', variant: step === 'deliver' ? 'primary' : 'secondary' }}
@@ -163,27 +166,14 @@ export async function OrderActions({ detail, role, now }: { detail: OrderDetail;
                 <Amount value={order.total} /> will be recorded as collected in cash.
               </p>
             ) : null}
-            <p>The customer is notified, with the last date for returns.</p>
+            <p>A message is queued for the customer, with the last date for returns.</p>
           </ConfirmDialog>
         </>
       ) : null}
 
       {can(role, 'orders.cancel') && canCancelOrder(order.status) ? (
-        <ConfirmDialog
-          trigger={{ label: 'Cancel order', variant: 'secondary' }}
-          title={`Cancel order ${n}?`}
-          confirmLabel={`Cancel order ${n}`}
-          pendingLabel="Cancelling order"
-          cancelLabel="Keep order"
-          hidden={{ number: n }}
-          action={cancelOrderAction}
-          fields={[
-            { name: 'reason', label: 'Reason', kind: 'select', options: CANCEL_REASONS },
-            { name: 'note', label: 'Note', kind: 'textarea', optional: true, hint: 'Visible to staff only.', maxLength: 500 },
-          ]}
-        >
+        <CancelOrderDialog number={n} action={cancelOrderAction} lines={detail.lines.map((l) => ({ id: l.id, title: lineTitle(l), quantity: l.quantity }))}>
           <p>
-            {countLabel(lines, 'item')} will be returned to stock.{' '}
             {money.refundable > 0 ? (
               <>
                 A refund of <Amount value={money.refundable} />
@@ -193,8 +183,8 @@ export async function OrderActions({ detail, role, now }: { detail: OrderDetail;
               'No payment was taken, so no refund is due.'
             )}
           </p>
-          <p>The customer is notified of the reason by email and on their mobile. This cannot be undone.</p>
-        </ConfirmDialog>
+          <p>An email and a mobile message with the reason are queued for the customer. This cannot be undone.</p>
+        </CancelOrderDialog>
       ) : null}
 
       {can(role, 'refunds.issue') && money.refundable > 0 && order.status !== 'pending_payment' ? (
@@ -210,7 +200,7 @@ export async function OrderActions({ detail, role, now }: { detail: OrderDetail;
           paidBy={pay.method}
           original={`${pay.words}, through the payment provider`}
           reasons={refundReasonsFor(order)}
-          intro="The refund is processed immediately, and the customer is notified of the amount and when to expect it."
+          intro="The refund is processed immediately. A message is queued for the customer, with the amount and when to expect it."
         />
       ) : null}
 
@@ -370,20 +360,26 @@ export async function DeliverySection({ detail, now }: { detail: OrderDetail; no
             { label: 'Method', value: order.deliveryMethod === 'express' ? 'Express' : 'Standard', hint: order.deliveryFee ? formatINR(order.deliveryFee) : 'Free' },
             { label: 'Delivery date', value: arrivalLabel(order.estimatedDelivery) },
             { label: 'Courier', value: shipment?.carrier ?? null },
-            { label: 'AWB', value: shipment ? <span className="num">{shipment.awb}</span> : null },
+            { label: 'AWB', value: shipment?.awb ? <span className="num">{shipment.awb}</span> : null },
             {
               label: 'Delivery code',
               value: shipment?.deliveryCode ? <span className="num">{shipment.deliveryCode}</span> : null,
-              hint: shipment?.deliveryCode ? 'Sent to the customer’s mobile for the courier to verify on delivery.' : undefined,
+              hint: shipment?.deliveryCode ? 'In the customer’s dispatch message, for the courier to verify on delivery.' : undefined,
             },
           ]}
-          empty="Not yet available"
+          empty={shipment ? 'None' : 'Not yet available'}
         />
         <div>
           <p className={styles.address}>
             <strong>Deliver to</strong>
             <AddressLines address={order.shippingAddress} />
           </p>
+          {order.deliveryInstructions ? (
+            <p className={styles.address}>
+              <strong>Delivery instructions</strong>
+              <span className={styles.instructions}>{order.deliveryInstructions}</span>
+            </p>
+          ) : null}
         </div>
       </div>
       {timeline ? (
@@ -483,7 +479,7 @@ export function PaymentSection({ detail, role, now }: { detail: OrderDetail; rol
                   >
                     <p>
                       <Amount value={refund.amount} /> will be paid to {refundBackTo(detail.payments.find((p) => p.id === refund.paymentId) ?? ownPayment(detail))} through the payment
-                      provider, and the customer will be notified.
+                      provider, and a message will be queued for the customer.
                     </p>
                   </ConfirmDialog>
                 </span>
@@ -504,6 +500,7 @@ export function PaymentSection({ detail, role, now }: { detail: OrderDetail; rol
               <p className={styles.attemptHead}>
                 <StatusChip kind="attempt" status={payment.status} />
                 {due ? <StatusChip kind="attempt" status={owed > 0 ? 'refund_due' : 'captured'} /> : null}
+                {payment.provider === 'test' && payment.method !== 'cod' ? <Chip>Test</Chip> : null}
                 <span>{paymentMethodDetail(payment)}</span>
                 <Amount value={payment.amount} />
                 {payment.providerRef ? <span className={styles.muted}>Reference {payment.providerRef}</span> : null}

@@ -16,6 +16,7 @@ import {
 } from '@/lib/admin-products'
 import { db, type Tx } from '../db/client'
 import { productColours, productImages, products } from '../db/schema'
+import { photographOffered } from '../off-shop'
 import { fileStorage } from '../storage'
 import { recordAction } from './audit'
 import { can } from './permissions'
@@ -30,7 +31,9 @@ import { refusalFor, type StaffViewer } from './session'
  * a JPEG at quality 86 with no camera metadata (no location), through the file storage
  * (src/server/storage). The width and height stored are the saved file's.
  *
- * Photographs belong to the colour they show (design/STITCHFORD.md §4.5), or to every colour. Each
+ * Photographs belong to the colour they show (design/STITCHFORD.md §4.5), or to every colour. While
+ * a product has one colour they are that colour's, whatever the form says, so a second colour never
+ * shows them as its own; a technical drawing stays for every colour. Each
  * colour, and the product for every colour, has one main photograph (cards, the bag, and the first
  * of that colour's gallery) and one second view; choosing either for a photograph moves the previous
  * one of the same colour to the gallery. While a product is in the shop its last main photograph
@@ -80,6 +83,27 @@ async function colourProblem(tx: Tx, productId: number, colourId: number | null)
   return colour ? null : 'Choose one of the product’s colours, or All colours.'
 }
 
+/** The colour a photograph is saved with: the product's only colour, when it has one (a technical drawing stays for every colour), else the colour chosen. */
+async function colourToSave(tx: Tx, productId: number, { role, colourId }: Pick<ImageDetailsInput, 'role' | 'colourId'>): Promise<number | null> {
+  if (role === 'flat' || colourId != null) return colourId
+  const colours = await tx.select({ id: productColours.id }).from(productColours).where(eq(productColours.productId, productId)).limit(2)
+  return colours.length === 1 ? colours[0]!.id : null
+}
+
+/**
+ * Gives a product's photographs without a colour to one of its colours, before a second colour is
+ * added (./products.ts): they show the colour there was. A technical drawing stays for every colour.
+ * Answers how many.
+ */
+export async function givePhotographsTo(tx: Tx, productId: number, colourId: number): Promise<number> {
+  const unassigned = and(eq(productImages.productId, productId), isNull(productImages.colourId), ne(productImages.role, 'flat'))
+  const rows = await tx.select({ role: productImages.role }).from(productImages).where(unassigned)
+  // Product cards show the main photograph for every colour first: it stays the main one.
+  for (const role of SINGLE_ROLES) if (rows.some((r) => r.role === role)) await freeRole(tx, productId, role, colourId, null)
+  if (rows.length) await tx.update(productImages).set({ colourId }).where(unassigned)
+  return rows.length
+}
+
 /**
  * Moves the colour's other photographs out of a role each colour has only one of (main, second
  * view); `colourId` null is the photographs for every colour.
@@ -99,12 +123,12 @@ async function freeRole(tx: Tx, productId: number, role: ImageDetailsInput['role
     )
 }
 
-/** Whether the product has a main photograph besides this one (another colour's counts): it then stays on its cards. */
+/** Whether the product has a main photograph besides this one (that of another colour in the shop counts): it then stays on its cards. */
 async function hasOtherMain(tx: Tx, productId: number, imageId: number): Promise<boolean> {
   const [other] = await tx
     .select({ id: productImages.id })
     .from(productImages)
-    .where(and(eq(productImages.productId, productId), eq(productImages.role, 'main'), ne(productImages.id, imageId)))
+    .where(and(eq(productImages.productId, productId), eq(productImages.role, 'main'), ne(productImages.id, imageId), photographOffered))
     .limit(1)
   return Boolean(other)
 }
@@ -133,7 +157,8 @@ export async function addImage(staff: Staff, slug: string, bytes: Uint8Array, de
       if (!locked) return refused(NOT_FOUND)
       const problem = await colourProblem(tx, locked.id, details.colourId)
       if (problem) return { ok: false as const, message: 'Please check the details.', fieldErrors: { colourId: problem } }
-      await freeRole(tx, locked.id, details.role, details.colourId, null)
+      const colourId = await colourToSave(tx, locked.id, details)
+      await freeRole(tx, locked.id, details.role, colourId, null)
       const [{ next } = { next: 0 }] = await tx
         .select({ next: sql<number>`coalesce(max(${productImages.sort}), -1)::int + 1` })
         .from(productImages)
@@ -142,7 +167,7 @@ export async function addImage(staff: Staff, slug: string, bytes: Uint8Array, de
         .insert(productImages)
         .values({
           productId: locked.id,
-          colourId: details.colourId,
+          colourId,
           role: details.role,
           src: url,
           width: processed.photo.width,
@@ -152,7 +177,8 @@ export async function addImage(staff: Staff, slug: string, bytes: Uint8Array, de
           sort: next,
         })
         .returning({ id: productImages.id })
-      if (details.role === 'main') await putFirst(tx, locked.id, row!.id)
+      // The main photograph leads the gallery.
+      if (details.role === 'main') await putAt(tx, await placesOf(tx, locked.id), row!.id, 1)
       await touch(tx, locked.id)
       await recordAction(tx, staff, 'product.image_added', 'product', slug, { productId: locked.id, imageId: row!.id, role: details.role, src: url })
       return { ok: true as const, id: row!.id, message: addedMessage(details.role) }
@@ -171,18 +197,50 @@ function addedMessage(role: ImageDetailsInput['role']): string {
   return `${IMAGE_ROLE_NAMES[role]} added.`
 }
 
-/** The main photograph leads the gallery (the shop shows photographs in this order). */
-async function putFirst(tx: Tx, productId: number, imageId: number) {
-  const images = await tx
-    .select({ id: productImages.id })
-    .from(productImages)
-    .where(eq(productImages.productId, productId))
-    .orderBy(asc(productImages.sort), asc(productImages.id))
-  const order = [imageId, ...images.map((i) => i.id).filter((id) => id !== imageId)]
+/** The ids of a product's photographs in the order the shop shows them. */
+async function placesOf(tx: Tx, productId: number): Promise<number[]> {
+  const images = await tx.select({ id: productImages.id }).from(productImages).where(eq(productImages.productId, productId)).orderBy(asc(productImages.sort), asc(productImages.id))
+  return images.map((i) => i.id)
+}
+
+/** Puts a photograph at a place, from 1, and the others round it. */
+async function putAt(tx: Tx, places: readonly number[], imageId: number, place: number) {
+  const order = places.filter((id) => id !== imageId)
+  order.splice(place - 1, 0, imageId)
   for (const [sort, id] of order.entries()) await tx.update(productImages).set({ sort }).where(eq(productImages.id, id))
 }
 
-/** Changes what a photograph is for, its colour and its words. Needs products.edit. */
+/**
+ * Puts another file in a photograph's place: its use, colour, description, caption and order stay,
+ * and it is cropped at the centre again, as the old position was chosen for the old file. That file
+ * is kept: orders and copies of the product still show it. Needs products.edit.
+ */
+export async function replaceImage(staff: Staff, slug: string, imageId: number, bytes: Uint8Array): Promise<AdminResult> {
+  if (!can(staff.role, 'products.edit')) return refused(refusalFor('products.edit'))
+  const [found] = await db.select({ productId: products.id }).from(productImages).innerJoin(products, eq(products.id, productImages.productId)).where(and(eq(products.slug, slug), eq(productImages.id, imageId)))
+  if (!found) return refused(NO_PHOTO)
+  const processed = await processPhotograph(bytes)
+  if (!processed.ok) return refused(processed.message)
+  const { data, width, height } = processed.photo
+  const key = `products/${found.productId}/${randomUUID()}.jpg`
+  const { url } = await fileStorage().put(key, data, 'image/jpeg')
+  const result = await db.transaction(async (tx) => {
+    const product = await lockProduct(tx, slug)
+    const [image] = product ? await tx.select().from(productImages).where(and(eq(productImages.id, imageId), eq(productImages.productId, product.id))) : []
+    if (!product || !image) return refused(NO_PHOTO)
+    await tx.update(productImages).set({ src: url, width, height, credit: null, position: null }).where(eq(productImages.id, image.id))
+    await touch(tx, product.id)
+    await recordAction(tx, staff, 'product.image_replaced', 'product', slug, { productId: product.id, imageId, from: image.src, to: url })
+    return { ok: true as const, message: image.position ? 'Photograph replaced. It is cropped at the centre again.' : 'Photograph replaced.' }
+  })
+  if (!result.ok)
+    await fileStorage()
+      .remove(key)
+      .catch(() => {})
+  return result
+}
+
+/** Changes what a photograph is for, its colour, its words, its position in the frame and its place. Needs products.edit. */
 export async function updateImage(staff: Staff, slug: string, imageId: number, details: ImageDetailsInput): Promise<AdminResult> {
   if (!can(staff.role, 'products.edit')) return refused(refusalFor('products.edit'))
   return db.transaction(async (tx) => {
@@ -199,12 +257,19 @@ export async function updateImage(staff: Staff, slug: string, imageId: number, d
         fieldErrors: { role: 'Set another photograph as the main one first.' },
       }
     }
-    await freeRole(tx, product.id, details.role, details.colourId, image.id)
+    const colourId = await colourToSave(tx, product.id, details)
+    const position = details.position ?? null
+    await freeRole(tx, product.id, details.role, colourId, image.id)
     await tx
       .update(productImages)
-      .set({ role: details.role, colourId: details.colourId, alt: details.alt, caption: details.caption })
+      .set({ role: details.role, colourId, alt: details.alt, caption: details.caption, position })
       .where(eq(productImages.id, image.id))
-    if (details.role === 'main' && image.role !== 'main') await putFirst(tx, product.id, image.id)
+    const order = await placesOf(tx, product.id)
+    const from = order.indexOf(image.id) + 1
+    // A new main photograph leads the gallery, unless another place was chosen for it.
+    const chosen = details.place !== undefined && details.place !== from
+    const to = chosen ? Math.min(details.place!, order.length) : details.role === 'main' && image.role !== 'main' ? 1 : from
+    if (to !== from) await putAt(tx, order, image.id, to)
     await touch(tx, product.id)
     await recordAction(tx, staff, 'product.image_changed', 'product', slug, {
       productId: product.id,
@@ -212,9 +277,11 @@ export async function updateImage(staff: Staff, slug: string, imageId: number, d
       ...(image.role !== details.role ? { role: { from: image.role, to: details.role } } : {}),
       ...(image.alt !== details.alt ? { alt: true } : {}),
       ...(image.caption !== details.caption ? { caption: true } : {}),
-      ...(image.colourId !== details.colourId ? { colourId: { from: image.colourId, to: details.colourId } } : {}),
+      ...(image.colourId !== colourId ? { colourId: { from: image.colourId, to: colourId } } : {}),
+      ...(image.position !== position ? { position: true } : {}),
+      ...(to !== from ? { place: { from, to } } : {}),
     })
-    return { ok: true as const, message: 'Photograph saved.' }
+    return { ok: true as const, message: !chosen || to === from ? 'Photograph saved.' : `Photograph saved and moved to place ${to} of ${order.length}.` }
   })
 }
 
@@ -224,20 +291,14 @@ export async function moveImage(staff: Staff, slug: string, imageId: number, dir
   return db.transaction(async (tx) => {
     const product = await lockProduct(tx, slug)
     if (!product) return refused(NOT_FOUND)
-    const images = await tx
-      .select({ id: productImages.id })
-      .from(productImages)
-      .where(eq(productImages.productId, product.id))
-      .orderBy(asc(productImages.sort), asc(productImages.id))
-    const index = images.findIndex((i) => i.id === imageId)
+    const images = await placesOf(tx, product.id)
+    const index = images.indexOf(imageId)
     if (index < 0) return refused(NO_PHOTO)
     const target = direction === 'up' ? index - 1 : index + 1
     if (target < 0 || target >= images.length) return { ok: true as const, message: `This photograph is already ${direction === 'up' ? 'first' : 'last'}.` }
-    const order = [...images]
-    ;[order[index], order[target]] = [order[target]!, order[index]!]
-    for (const [sort, image] of order.entries()) await tx.update(productImages).set({ sort }).where(eq(productImages.id, image.id))
+    await putAt(tx, images, imageId, target + 1)
     await touch(tx, product.id)
-    await recordAction(tx, staff, 'product.images_reordered', 'product', slug, { productId: product.id, order: order.map((i) => i.id) })
+    await recordAction(tx, staff, 'product.images_reordered', 'product', slug, { productId: product.id, moved: { from: index + 1, to: target + 1 } })
     return { ok: true as const, message: `Photograph moved to position ${target + 1} of ${images.length}.` }
   })
 }

@@ -141,6 +141,41 @@
       "when": 1797927357961,
       "tag": "0019_search_words",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1797929966174,
+      "tag": "0020_products",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1797929968226,
+      "tag": "0021_photograph_colours",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1797929969756,
+      "tag": "0022_payment_words",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1797929971441,
+      "tag": "0023_t_shirts",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1797929973168,
+      "tag": "0024_delivery_words",
+      "breakpoints": true
     }
   ]
 }

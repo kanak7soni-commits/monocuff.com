@@ -3,17 +3,18 @@
 import Image from 'next/image'
 import Link from 'next/link'
 import { useId, useRef, useState, type CSSProperties } from 'react'
+import { cropStyle } from '@/lib/images'
 import { addToBagAction } from '@/app/actions/bag'
 import { restoreWishlistAction, setWishlistSizeAction, toggleWishlistAction } from '@/app/actions/wishlist'
 import type { Paise } from '@/lib/money'
 import { wishlistGroupSentence } from '@/lib/no-longer-available'
 import { cardImageSizes, sizeStockNote } from '@/lib/product-display'
-import { SHIRT_INDIAN_SIZES, type SizeSystem } from '@/lib/sizes'
 import { useBag } from '@/ui/BagDrawer'
 import { Button } from '@/ui/Button'
 import { Icon } from '@/ui/Icon'
 import { NoLongerAvailable, type UnavailableRow } from '@/ui/NoLongerAvailable'
 import { NotifyMe } from '@/ui/NotifyMe'
+import { useShopChoices } from '@/ui/ShopChoices'
 import { Price } from '@/ui/Price'
 import { SignInLink } from '@/ui/SignInDrawer/SignInLink'
 import { Typeset } from '@/ui/Typeset'
@@ -29,10 +30,10 @@ export interface WishlistCardData {
   fabricLine: string
   price: Paise
   priorPrice: Paise | null
-  sizeSystem: SizeSystem
-  image: { src: string; width: number; height: number; alt: string }
+  image: { src: string; width: number; height: number; alt: string; position?: string }
   colour: { id: number; name: string; hex: string }
-  sizes: { size: string; variantId: number; stock: number }[]
+  /** `indian`: the size's number in the live size chart, the chest in inches it is named for. */
+  sizes: { size: string; indian: number | null; variantId: number; stock: number }[]
   size: string | null
 }
 
@@ -42,7 +43,7 @@ export interface WishlistUnavailableData {
   name: string
   fabricLine: string
   colourName: string | null
-  image: { src: string; width: number; height: number; alt: string }
+  image: { src: string; width: number; height: number; alt: string; position?: string }
 }
 
 export interface WishlistViewProps {
@@ -212,6 +213,7 @@ function WishlistCard({
 }) {
   const id = useId()
   const { openBag } = useBag()
+  const { low, notify: notifyOffered } = useShopChoices()
   const [size, setSize] = useState<string | null>(piece.size)
   const [error, setError] = useState<string | null>(null)
   const [notify, setNotify] = useState(false)
@@ -221,7 +223,7 @@ function WishlistCard({
   const soldOut = chosen !== null && chosen.stock <= 0
   const allGone = piece.sizes.every((s) => s.stock <= 0)
   const groupLabel = `Size, ${shortName(piece.name)}`
-  const lowNote = chosen && !soldOut ? sizeStockNote(chosen.stock) : null
+  const lowNote = chosen && !soldOut ? sizeStockNote(chosen.stock, low) : null
 
   function choose(next: string) {
     setSize(next)
@@ -259,7 +261,7 @@ function WishlistCard({
     <article className={styles.card} aria-labelledby={`${id}-name`}>
       <div className={styles.media}>
         <Image
-          src={piece.image.src}
+          src={piece.image.src} style={cropStyle(piece.image)}
           width={piece.image.width}
           height={piece.image.height}
           alt={piece.image.alt}
@@ -315,10 +317,8 @@ function WishlistCard({
         style={{ '--size-cols': `repeat(${Math.min(piece.sizes.length, 6)}, minmax(0, 1fr))` } as CSSProperties}
       >
         {piece.sizes.map((option) => {
-          const note = sizeStockNote(option.stock)
+          const note = sizeStockNote(option.stock, low)
           const pressed = option.size === size
-          // A shirt size is read with its Indian size, the chest in inches it is named for.
-          const indian = piece.sizeSystem === 'shirt' ? SHIRT_INDIAN_SIZES[option.size] : undefined
           return (
             <button
               key={option.variantId}
@@ -328,7 +328,7 @@ function WishlistCard({
               }}
               type="button"
               aria-pressed={pressed}
-              aria-label={[option.size, indian ? `Indian size ${indian}` : null, note?.toLowerCase()]
+              aria-label={[option.size, option.indian ? `Indian size ${option.indian}` : null, note?.toLowerCase()]
                 .filter(Boolean)
                 .join(', ')}
               onClick={() => choose(option.size)}
@@ -340,8 +340,8 @@ function WishlistCard({
         })}
       </div>
 
-      <Button variant="secondary" fullWidth loading={adding} loadingLabel="Adding to your bag" onClick={() => void act()}>
-        {soldOut ? 'Notify me' : 'Add to bag'}
+      <Button variant="secondary" fullWidth loading={adding} loadingLabel="Adding to your bag" disabled={soldOut && !notifyOffered} onClick={() => void act()}>
+        {soldOut ? (notifyOffered ? 'Notify me' : 'Sold out') : 'Add to bag'}
       </Button>
 
       {error ? (

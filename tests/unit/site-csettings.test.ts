@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { methodAvailability } from '@/app/(checkout)/checkout/PaymentOptions'
+import { usableMethods } from '@/app/(checkout)/checkout/PaymentOptions'
 import { carriers } from '@/lib/admin-orders'
 import { formatWeekdayDate } from '@/lib/dates'
 import { deliveryOptions, dispatchDate, isExpressEligible, zoneFor } from '@/lib/delivery'
@@ -111,8 +111,8 @@ describe('the payment limits and totals follow the Policies settings', () => {
     const rules = shopRules(settingsWith({ policies: { upiMaxPerTransaction: 60_000_00, codMaxOrder: 70_000_00 } }))
     const t = totals([{ unitPrice: 68_500_00, quantity: 1, gstRule: apparel }], rules)
     expect(t).toMatchObject({ upiAvailable: false, codAvailable: true })
-    expect(methodAvailability(t, true)).toEqual({ upi: false, card: true, netbanking: true, cod: true })
-    expect(methodAvailability(t, false).cod).toBe(false)
+    expect(usableMethods(rules, t, true)).toEqual(['card', 'netbanking', 'cod'])
+    expect(usableMethods(rules, t, false)).toEqual(['card', 'netbanking'])
     const stored = { subtotal: 68_500_00, discount: 0, deliveryMethod: 'standard' as const, deliveryFee: 0, codFee: 0, feeGstRate: 18, deliveryFeeTax: 0, codFeeTax: 0, taxTotal: 7_339_29, total: 68_500_00, lines: [{ quantity: 1 }] }
     expect(orderTotals(stored, rules)).toMatchObject({ upiAvailable: false, codAvailable: true })
   })
@@ -164,8 +164,8 @@ describe('refunds and the product page follow the promises', () => {
     const windows = { refundWindow: '2 to 4 working days', fastRefundWindow: '1 working day' }
     expect(refundWindow('slow', windows)).toBe('2 to 4 working days')
     // Friday 30 October plus four working days skips Sunday.
-    expect(formatWeekdayDate(refundExpectedBy(new Date('2026-10-30T06:30:00Z'), 'slow', windows))).toBe('Wednesday 4 November')
-    expect(formatWeekdayDate(refundExpectedBy(new Date('2026-10-30T06:30:00Z'), 'fast', windows))).toBe('Saturday 31 October')
+    expect(formatWeekdayDate(refundExpectedBy(new Date('2026-10-30T06:30:00Z'), 'slow', windows, STARTING_RULES))).toBe('Wednesday 4 November')
+    expect(formatWeekdayDate(refundExpectedBy(new Date('2026-10-30T06:30:00Z'), 'fast', windows, STARTING_RULES))).toBe('Saturday 31 October')
   })
 
   it('states the delivery, returns and cash-on-delivery words with the values set', () => {
@@ -204,7 +204,7 @@ describe('the store’s details everywhere', () => {
     const product = { slug: 'x', name: 'The Shirt', fabricLine: 'in cotton', summary: 'A shirt.', side: 'women', price: 100_00, priorPrice: null, rating: null, reviewCount: 0, category: { name: 'Coats' }, fabric: null, colours: [], details: { styleCode: '1', countryOfOrigin: 'India' }, images: [] } as unknown as ProductLdInput
     const offer = (productJsonLd(product, settingsWith({ policies: { returnDays: 15 } })) as Record<string, unknown>).offers as Record<string, Record<string, unknown>>
     expect(offer.hasMerchantReturnPolicy!.merchantReturnDays).toBe(15)
-    expect(carriers('Blue Dart')[0]).toBe('Blue Dart')
+    expect(carriers([{ name: 'Blue Dart', trackingUrl: '', on: true }])[0]).toBe('Blue Dart')
   })
 
   it('words the description and the default title for the sides open now (SIDES.md §12.4)', () => {
@@ -288,8 +288,8 @@ describe('a Policies document stored before EMI, gift notes, gift cards, alterat
     const parsed = policiesSettingsSchema.parse(older)
     for (const key of REMOVED) expect(parsed).not.toHaveProperty(key)
     for (const key of REMOVED_PROMISES) expect(parsed.promises).not.toHaveProperty(key)
-    // Saved before the fees and the express switch too: they take the starting values (STITCHFORD.md §5).
-    expect(parsed).toEqual({ ...omit(older, REMOVED), ...STARTING_FEES, promises: omit(older.promises, REMOVED_PROMISES) })
+    // Saved before the fees, the express switch, the order limits and checkout's choices too: they take the starting values (STITCHFORD.md §5).
+    expect(parsed).toEqual({ ...omit(older, REMOVED), ...STARTING_FEES, ...STARTING_PAY, ...STARTING_ORDERS, promises: omit(older.promises, REMOVED_PROMISES) })
   })
 
   it('gives the shop its rules from the values it keeps, with nothing for EMI', () => {
@@ -344,6 +344,37 @@ describe('contact and menus documents stored before the atelier and the services
 
 /** The money rules a Policies document saved before them starts with (src/theme/store.ts). */
 const STARTING_FEES = { freeDeliveryFrom: 999_00, standardFee: 79_00, expressOn: false, codFee: 49_00 }
+
+/** The order limits, stock messages and checkout's choices, as the shop did without them. */
+const STARTING_ORDERS = {
+  remoteFee: null,
+  expressFreeFrom: null,
+  minOrder: 0,
+  maxPerItem: 5,
+  maxItems: null,
+  lowStockShown: true,
+  lowStockSize: 2,
+  lowStockProduct: 3,
+  officeLowStock: 3,
+  notifyOn: true,
+  deliveryNotesOn: false,
+  newsletterTickOn: true,
+  gstinOn: true,
+  guestOn: true,
+}
+
+/** The ways to pay, cash on delivery's other rules and the time items are held, for a document saved before them. */
+const STARTING_PAY = {
+  payMethods: [
+    { method: 'upi', on: true },
+    { method: 'card', on: true },
+    { method: 'netbanking', on: true },
+    { method: 'cod', on: true },
+  ],
+  codMinOrder: 0,
+  codExcludedPins: [],
+  holdMinutes: 15,
+}
 
 describe('the money rules in a Policies document (STITCHFORD.md §5)', () => {
   const current = startingSettings.policies
@@ -443,7 +474,7 @@ describe('which facts follow a setting (Pages that use this value)', () => {
     expect(factsFollowing('policies', 'standardFee')).toEqual(['deliveryFee', 'freeDeliveryPromise', 'deliveryCharges'])
     // {{cashOnDelivery}} words the cash on delivery terms from both: "free" at a fee of ₹0, "not available" at a limit of ₹0.
     expect(factsFollowing('policies', 'codFee')).toEqual(['codFee', 'cashOnDelivery'])
-    expect(factsFollowing('policies', 'codMaxOrder')).toEqual(['codMax', 'cashOnDelivery'])
+    expect(factsFollowing('policies', 'codMaxOrder')).toEqual(['paymentMethods', 'codMax', 'cashOnDelivery'])
     expect(factsFollowing('contact', 'clientServices.phone')).toEqual(['phone', 'phoneHref', 'phoneLink', 'whatsappHref'])
     expect(factsFollowing('contact', 'gstin')).toEqual(['gstin', 'homeState', 'standardTimes'])
     expect(factsFollowing('delivery', 'expressCities')).toEqual(['expressCities', 'standardTimes'])

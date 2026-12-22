@@ -39,7 +39,7 @@ export function CategoryVisibility({ category, compact = false }: CategoryVisibi
           Customers will see the page at {path}, its links in the menus, Shop by category and search{published.length ? `, and its ${products}: ${productNames(published)}.` : '.'}
         </p>
         {published.length ? (
-          <p>Customers who asked to be notified about a size that is in stock will be notified now.</p>
+          <p>A message will be queued for each customer who asked to be notified about a size that is now in stock.</p>
         ) : (
           <p>
             <strong>{name} has no published products, so its page will be empty.</strong> Publish products first, and they will appear in the shop when you show {name}.

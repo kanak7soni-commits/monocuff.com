@@ -1,11 +1,14 @@
 import 'server-only'
 
 import { and, asc, eq, ne } from 'drizzle-orm'
+import { parcelCodeKind, parcelCourier, usualCourier, type ParcelCourier } from '@/lib/courier'
 import { formatWeekdayDate } from '@/lib/dates'
 import { orderReturnDays } from '@/lib/invoice'
+import { noReturnsIn } from '@/lib/refunds'
 import { EXAMPLE_ORDER_NUMBER, ORDER_PREFIX, orderNumberFor } from '@/lib/ids'
 import { arrivalLabel } from '@/lib/order-summary'
 import { deliveryHeadline, mobileEnding, statusName, statusSentence, timelineFor, type OrderStatus } from '@/lib/order-status'
+import type { DeliveryCodeKind } from '@/lib/site/settings'
 import type { TrackingEvent } from '@/lib/tracking'
 import { normaliseMobile } from './auth'
 import { db } from './db/client'
@@ -70,8 +73,10 @@ export interface TrackedOrder {
   /** "Tuesday 27 October" */
   estimated: string
   deliveryMethod: 'standard' | 'express'
-  carrier: string | null
-  awb: string | null
+  /** Its courier, tracking number and the courier's own tracking page, once dispatched. */
+  parcel: ParcelCourier
+  /** Whether and by whom its delivery code is sent (never the code). */
+  codeKind: DeliveryCodeKind
   events: TrackingEvent[]
   upcoming: string[] | null
   lines: TrackedLine[]
@@ -83,6 +88,8 @@ export interface TrackedOrder {
   storeCarrier: string
   /** Days it can be returned in after delivery: the window promised with the order, else the store's now. */
   returnDays: number
+  /** All or some of its items are sold as not returnable. */
+  noReturns?: 'all' | 'some'
 }
 
 export type TrackResult =
@@ -161,8 +168,8 @@ export async function trackOrder(rawNumber: unknown, rawMobile: unknown, now = n
       sentence: statusSentence(state, now),
       estimated: arrivalLabel(order.estimatedDelivery),
       deliveryMethod: order.deliveryMethod,
-      carrier: shipment?.carrier ?? null,
-      awb: shipment?.awb ?? null,
+      parcel: parcelCourier(shipment, settings.delivery),
+      codeKind: parcelCodeKind(shipment, settings.delivery.deliveryCode),
       events: timeline?.events ?? [],
       upcoming: timeline?.upcoming ?? null,
       lines: lines.map((l) => ({
@@ -176,8 +183,9 @@ export async function trackOrder(rawNumber: unknown, rawMobile: unknown, now = n
       })),
       deliverTo: `${order.shippingAddress.city}, ${order.shippingAddress.stateName}`,
       mobileEnding: mobileEnding(order.mobile),
-      storeCarrier: settings.delivery.carrier,
+      storeCarrier: usualCourier(settings.delivery),
       returnDays: orderReturnDays(order),
+      noReturns: noReturnsIn(lines),
     },
   }
 }

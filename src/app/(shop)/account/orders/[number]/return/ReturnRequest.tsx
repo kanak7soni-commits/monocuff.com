@@ -4,8 +4,9 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { requestReturnAction } from '@/app/actions/returns'
+import { misfitOf, suggestedExchangeSize } from '@/lib/exchange-size'
 import { formatINR } from '@/lib/money'
-import { returnFeesNote, type OrderFees } from '@/lib/refunds'
+import { isFaultReason, NO_RETURNS_NOTE, returnFeesNote, type OrderFees } from '@/lib/refunds'
 import { Button } from '@/ui/Button'
 import { Field } from '@/ui/Field'
 import { Icon } from '@/ui/Icon'
@@ -35,10 +36,14 @@ export interface ReturnLineOption {
   /** How many were ordered. */
   ordered: number
   image: { src: string; alt: string; swatch: boolean }
-  /** Sizes in stock in the same colour, in size order. */
+  /** Every size of the item in its colour, in the product's own order. */
+  sizeOrder: string[]
+  /** Sizes in stock in the same colour, in that order. */
   exchangeSizes: { size: string; label: string }[]
   /** Why there is no exchange, when there is none. */
   exchangeNote: string | null
+  /** Sold as not returnable: only the reasons that make it faulty or wrong are offered. */
+  noReturns?: boolean
   /** Why the line cannot be chosen (already in a return), with a link to track it. */
   note: { text: string; link: { label: string; href: string } | null } | null
 }
@@ -87,24 +92,15 @@ interface Done {
   rows: { line: ReturnLineOption; choice: Choice }[]
 }
 
-const LETTER_ORDER = ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL']
-
-/** Sizes in order: letters by the usual run, numbers by value. */
-function sizeRank(size: string): number {
-  const letter = LETTER_ORDER.indexOf(size.toUpperCase())
-  if (letter >= 0) return letter
-  const n = Number.parseFloat(size)
-  return Number.isFinite(n) ? n : 0
+/** The size to offer first for an exchange. */
+function suggestedSize(line: ReturnLineOption, reason: string): string | null {
+  return suggestedExchangeSize(line.sizeOrder, line.size, line.exchangeSizes.map((s) => s.size), reason)
 }
 
-/** The size to offer first for an exchange: smaller for "Too big", larger for "Too small". */
-function suggestedSize(line: ReturnLineOption, reason: string): string | null {
-  const sizes = line.exchangeSizes
-  if (!sizes.length) return null
-  const own = sizeRank(line.size)
-  if (reason === 'Too big') return [...sizes].reverse().find((s) => sizeRank(s.size) < own)?.size ?? sizes[0]!.size
-  if (reason === 'Too small') return sizes.find((s) => sizeRank(s.size) > own)?.size ?? sizes.at(-1)!.size
-  return sizes.length === 1 ? sizes[0]!.size : null
+/** Said beside the sizes when none is smaller or larger, as the reason asks. */
+function noSuchSize(line: ReturnLineOption, reason: string): string | undefined {
+  const wanted = misfitOf(reason)
+  return wanted && !suggestedSize(line, reason) ? `No ${wanted} size is available. You can choose another size or a refund.` : undefined
 }
 
 function sizeName(line: ReturnLineOption, size: string | null): string {
@@ -171,6 +167,10 @@ function ReturnForm({ onBooked, ...props }: ReturnRequestProps & { onBooked: () 
   // reason puts the fault with us (damaged, not as described, the wrong item): then they are refunded too.
   const feesNote = returnFeesNote(props.fees, refunds.map((r) => r.choice.reason))
   const exchanges = rows.filter((r) => r.choice.resolution === 'exchange')
+  // "size M of the Oxford Shirt and size L of the Poplin Shirt"; "the new size" until every size is chosen.
+  const newSizes = exchanges.every((r) => r.choice.exchangeSize) ? exchanges.map((r) => ({ size: sizeName(r.line, r.choice.exchangeSize), of: r.line.shortName })) : null
+  const anySize = exchanges.length > 1 ? 'new sizes' : 'new size'
+  const exchangeItems = newSizes ? newSizes.map((n) => `size ${n.size}${newSizes.length > 1 ? ` of the ${n.of}` : ''}`).join(' and ') : `the ${anySize}`
   const refundTotal = refunds.reduce((t, r) => t + refundOf(r.line, r.choice.quantity), 0)
   const pickupLabel = done?.pickup ?? pickupDates.find((d) => d.value === pickup)?.label ?? ''
   const allExchange = rows.length > 0 && exchanges.length === rows.length
@@ -227,10 +227,10 @@ function ReturnForm({ onBooked, ...props }: ReturnRequestProps & { onBooked: () 
       const before = current[id]
       if (!before) return current
       const next = { ...before, ...change }
-      // A new reason suggests the size to exchange for, unless one was picked already.
-      if (change.reason !== undefined && next.resolution === 'exchange' && !before.exchangeSize) {
+      // A new reason suggests the size to exchange for, unless the customer picked one of their own.
+      if (change.reason !== undefined && next.resolution === 'exchange') {
         const line = lines.find((l) => l.orderLineId === id)
-        if (line) next.exchangeSize = suggestedSize(line, next.reason)
+        if (line && (!before.exchangeSize || before.exchangeSize === suggestedSize(line, before.reason))) next.exchangeSize = suggestedSize(line, next.reason)
       }
       return { ...current, [id]: next }
     })
@@ -377,6 +377,7 @@ function ReturnForm({ onBooked, ...props }: ReturnRequestProps & { onBooked: () 
                           {line.available < line.ordered ? ` of ${line.ordered} available to return` : null}
                         </span>
                       )}
+                      {line.noReturns && !disabled ? <span className={styles.itemNote}>{NO_RETURNS_NOTE}</span> : null}
                       {line.note ? (
                         <span id={noteId} className={styles.itemNote}>
                           {line.note.text} {line.note.link ? <Link href={line.note.link.href}>{line.note.link.label}</Link> : null}
@@ -408,7 +409,7 @@ function ReturnForm({ onBooked, ...props }: ReturnRequestProps & { onBooked: () 
                             <option value="" disabled>
                               Choose a reason
                             </option>
-                            {props.reasons.map((reason) => (
+                            {props.reasons.filter((reason) => !line.noReturns || isFaultReason(reason)).map((reason) => (
                               <option key={reason} value={reason}>
                                 {reason}
                               </option>
@@ -464,8 +465,8 @@ function ReturnForm({ onBooked, ...props }: ReturnRequestProps & { onBooked: () 
                           disabled={line.exchangeSizes.length === 0}
                           disabledReason={line.exchangeNote ?? undefined}
                         >
-                          {choice.resolution === 'exchange' && line.exchangeSizes.length > 1 ? (
-                            <Field id={`${uid}-size-${line.orderLineId}`} label="New size" error={lineErrors[`${line.orderLineId}-size`]}>
+                          {choice.resolution === 'exchange' && (line.exchangeSizes.length > 1 || !suggestedSize(line, choice.reason)) ? (
+                            <Field id={`${uid}-size-${line.orderLineId}`} label="New size" hint={noSuchSize(line, choice.reason)} error={lineErrors[`${line.orderLineId}-size`]}>
                               {(p) => (
                                 <Select
                                   {...p}
@@ -554,14 +555,7 @@ function ReturnForm({ onBooked, ...props }: ReturnRequestProps & { onBooked: () 
           </h2>
           {allExchange ? (
             <p className={styles.panel}>
-              The courier will deliver{' '}
-              {exchanges.map((r, i) => (
-                <span key={r.line.orderLineId}>
-                  {i > 0 ? ' and ' : ''}size {sizeName(r.line, r.choice.exchangeSize)}
-                  {exchanges.length > 1 ? ` of the ${r.line.shortName}` : ''}
-                </span>
-              ))}{' '}
-              when collecting {exchanges.length > 1 ? 'the original items' : pieces}, free of charge. If the new size does not fit, please call or message customer care within {props.returnDays} days of the first delivery, and we will arrange its return.
+              {`The courier will deliver ${exchangeItems} when collecting ${exchanges.length > 1 ? 'the original items' : pieces}, free of charge. If the new size does not fit, please call or message customer care within ${props.returnDays} days of the first delivery, and we will arrange its return.`}
             </p>
           ) : (
             <div className={styles.panel}>
@@ -639,7 +633,7 @@ function ReturnForm({ onBooked, ...props }: ReturnRequestProps & { onBooked: () 
           {rows.length ? (
             <p className={styles.totalNote}>
               {allExchange
-                ? `${exchanges.map((r) => `Size ${sizeName(r.line, r.choice.exchangeSize)}`).join(' and ')}, delivered when the courier collects ${pieces}.`
+                ? `${newSizes ? newSizes.map((n) => `Size ${n.size}`).join(' and ') : `The ${anySize}`}, delivered when the courier collects ${pieces}.`
                 : `To ${refund.destination}, ${refund.timing}.${exchanges.length ? ' Exchanges are free.' : ''}`}
             </p>
           ) : null}

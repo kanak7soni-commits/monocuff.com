@@ -1,14 +1,16 @@
 import 'server-only'
 
-import { asc, desc, eq, inArray } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray } from 'drizzle-orm'
 import { cache } from 'react'
 import type { Paise } from '@/lib/money'
 import { leadPhotographs } from '@/lib/product-page'
-import type { SizeSystem } from '@/lib/sizes'
+import { indianSize } from '@/lib/size-chart'
 import { getProduct, type ImageData } from './catalog'
 import { db } from './db/client'
 import { addresses, productColours, productImages, products, variants } from './db/schema'
+import { photographOffered } from './off-shop'
 import { getSignedInUser } from './session'
+import { getSizeCharts } from './site'
 import { getWishlistEntries } from './wishlist'
 
 /**
@@ -32,6 +34,8 @@ export async function getSavedPin(): Promise<string | null> {
 
 export interface WishlistSize {
   size: string
+  /** Its Indian size in the live size chart, the chest in inches; null when the chart does not have it. */
+  indian: number | null
   variantId: number
   /** Live stock in the colour saved. */
   stock: number
@@ -45,7 +49,6 @@ export interface WishlistPiece {
   fabricLine: string
   price: Paise
   priorPrice: Paise | null
-  sizeSystem: SizeSystem
   /** The full-length photograph, as on the cards. */
   image: ImageData
   /** The colour saved with the piece, else the colour photographed. */
@@ -87,14 +90,15 @@ export const getWishlistView = cache(async (): Promise<WishlistView> => {
   if (entries.length === 0) return { signedIn, pieces: [], unavailable }
 
   const ids = entries.map((e) => e.productId)
-  const [slugRows, stockRows, imageRows] = await Promise.all([
+  const [slugRows, stockRows, imageRows, charts] = await Promise.all([
     db.select({ id: products.id, slug: products.slug }).from(products).where(inArray(products.id, ids)),
     db
       .select({ id: variants.id, stock: variants.stock })
       .from(variants)
       .where(inArray(variants.productId, ids))
       .orderBy(asc(variants.id)),
-    db.select().from(productImages).where(inArray(productImages.productId, ids)).orderBy(asc(productImages.sort)),
+    db.select().from(productImages).where(and(inArray(productImages.productId, ids), photographOffered)).orderBy(asc(productImages.sort)),
+    getSizeCharts(),
   ])
   const stock = new Map(stockRows.map((r) => [r.id, Math.max(0, r.stock)]))
   const slugs = new Map(slugRows.map((r) => [r.id, r.slug]))
@@ -115,7 +119,7 @@ export const getWishlistView = cache(async (): Promise<WishlistView> => {
       if (!colour || !image) return null
       const sizes = product.sizes.flatMap((size): WishlistSize[] => {
         const variant = product.variants.find((v) => v.colourId === colour.id && v.size === size)
-        return variant ? [{ size, variantId: variant.id, stock: stock.get(variant.id) ?? 0 }] : []
+        return variant ? [{ size, indian: indianSize(product.sizeSystem, size, charts), variantId: variant.id, stock: stock.get(variant.id) ?? 0 }] : []
       })
       return {
         productId: product.id,
@@ -125,8 +129,7 @@ export const getWishlistView = cache(async (): Promise<WishlistView> => {
         fabricLine: product.fabricLine,
         price: product.price,
         priorPrice: product.priorPrice,
-        sizeSystem: product.sizeSystem,
-        image: { src: image.src, width: image.width, height: image.height, alt: image.alt },
+        image: { src: image.src, width: image.width, height: image.height, alt: image.alt, ...(image.position ? { position: image.position } : {}) },
         colour,
         sizes,
         size: entry.size && sizes.some((s) => s.size === entry.size) ? entry.size : null,
@@ -162,7 +165,7 @@ async function unavailablePieces(entries: readonly { productId: number; colourId
         fabricLine: product.fabricLine,
         // The colour saved with the piece, else the colour photographed (as the grid's cards do).
         colourName: (colours.find((c) => c.id === entry.colourId) ?? colours.find((c) => c.productId === entry.productId))?.name ?? null,
-        image: { src: image.src, width: image.width, height: image.height, alt: image.alt },
+        image: { src: image.src, width: image.width, height: image.height, alt: image.alt, ...(image.position ? { position: image.position } : {}) },
       },
     ]
   })

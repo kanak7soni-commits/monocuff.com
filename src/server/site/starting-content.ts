@@ -16,7 +16,7 @@ import { contentPagesWith } from '@/content'
 import { buildJournalStories, journalIndexWith } from '@/content/journal'
 import { sizeCharts } from '@/content/size-charts'
 import type { ContentSection } from '@/content/types'
-import { FIXED_PAGES, pageDocumentOf, storyDocumentOf, type PageDocument, type StoryDocument } from '@/lib/site/content'
+import { isFixedPage, pageDocumentOf, storyDocumentOf, type PageDocument, type StoryDocument } from '@/lib/site/content'
 import { DOCUMENT_KEYS, type DocumentKey, type DocumentValue } from '@/lib/site/documents'
 import { startingFacts, tokenFacts } from '@/lib/site/facts'
 import { NAMED_COLOURS, SETTINGS_GROUPS, type AppearanceSettings, type MenusSettings, type SettingsGroup, type SiteSettings } from '@/lib/site/settings'
@@ -100,7 +100,7 @@ export function startingPages(): StartingPage[] {
       href: page.href,
       section: page.section,
       slug: page.slug,
-      fixed: (FIXED_PAGES as readonly string[]).includes(page.href),
+      fixed: isFixedPage(page.href),
       sort,
       document: copy(pageDocumentOf(page)),
     }

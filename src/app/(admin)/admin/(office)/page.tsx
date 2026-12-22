@@ -8,6 +8,7 @@ import { variantTitle } from '@/lib/admin-products'
 import { formatTime } from '@/lib/dates'
 import { formatINR } from '@/lib/money'
 import { overviewFigures, overviewWork, type DayFigures, type OverviewWork, type StockWorkRow } from '@/server/admin/overview'
+import { can } from '@/server/admin/permissions'
 import { requireStaff } from '@/server/admin/session'
 import { AdminSection } from '@/ui/admin/AdminSection'
 import { DataTable } from '@/ui/admin/DataTable'
@@ -18,7 +19,13 @@ import { Icon } from '@/ui/Icon'
 import styles from './overview.module.css'
 import { waitingForLine } from '@/lib/admin-sides'
 import type { Side } from '@/lib/sides'
+import { TestModeNotice } from './_shell/TestModeNotice'
+import { opensAtWords } from '@/lib/site/shop-status'
+import { readShopStatus } from '@/server/shop-status'
 import { getShopScope } from '@/server/site/sides'
+import { ConfirmDialog } from '@/ui/admin/ConfirmDialog'
+import { Notice } from '@/ui/Notice'
+import { releaseUnpaidOrderAction } from '@/app/actions/admin/orders'
 
 /** A figure that adds up many orders, to the rupee. */
 const rupees = (amount: number) => formatINR(nearestRupee(amount))
@@ -55,11 +62,20 @@ function OverviewSkeleton() {
 }
 
 async function Overview() {
-  await requireStaff('overview.view', '/admin')
+  const staff = await requireStaff('overview.view', '/admin')
   const now = new Date()
-  const [figures, work, scope] = await Promise.all([overviewFigures(now), overviewWork(), getShopScope()])
+  const [figures, work, scope, status] = await Promise.all([overviewFigures(now), overviewWork(), getShopScope(), readShopStatus(now)])
   return (
     <>
+      <div className={styles.notices}>
+        <TestModeNotice />
+        {status.mode === 'open' ? null : (
+          <Notice tone="info" title={status.mode === 'closed' ? 'The shop is closed.' : 'The shop is not taking orders.'}>
+            {status.opensAt ? `It opens automatically on ${opensAtWords(status.opensAt)}. ` : 'This applies until you open it. '}
+            <Link href="/admin/settings/status">Change the shop status</Link>
+          </Notice>
+        )}
+      </div>
       <div className={styles.periods}>
         <AdminSection
           title="Today"
@@ -90,7 +106,7 @@ async function Overview() {
       </p>
 
       <h2 className={styles.workTitle}>Needs attention</h2>
-      <WorkLists work={work} now={now} closed={scope.closed} />
+      <WorkLists work={work} now={now} closed={scope.closed} canRelease={can(staff.role, 'orders.cancel')} />
     </>
   )
 }
@@ -209,8 +225,8 @@ function WorkSection({ title, total, shown, description, href, noun, empty, chil
   )
 }
 
-/** One item in a list: what it is (a link), a muted line, and a figure at the end. */
-function WorkRow({ href, title, meta, end, chips }: { href: string; title: ReactNode; meta?: ReactNode; end?: ReactNode; chips?: ReactNode }) {
+/** One item in a list: what it is (a link), a muted line, a step to take there and a figure at the end. */
+function WorkRow({ href, title, meta, end, chips, action }: { href: string; title: ReactNode; meta?: ReactNode; end?: ReactNode; chips?: ReactNode; action?: ReactNode }) {
   return (
     <li className={styles.row}>
       <div className={styles.rowText}>
@@ -221,6 +237,7 @@ function WorkRow({ href, title, meta, end, chips }: { href: string; title: React
           {chips}
         </p>
         {meta ? <p className={styles.rowMeta}>{meta}</p> : null}
+        {action ? <div>{action}</div> : null}
       </div>
       {end ? <div className={styles.rowEnd}>{end}</div> : null}
     </li>
@@ -231,7 +248,7 @@ function stockTitle(row: StockWorkRow): string {
   return variantTitle(row.productName, row.size, row.colours > 1 ? row.colourName : null)
 }
 
-function WorkLists({ work, now, closed }: { work: OverviewWork; now: Date; closed: Side | null }) {
+function WorkLists({ work, now, closed, canRelease }: { work: OverviewWork; now: Date; closed: Side | null; canRelease: boolean }) {
   const today = istDateValue(now)
   const stamp = (at: Date) => inSentence(formatStamp(at, now))
   return (
@@ -360,7 +377,7 @@ function WorkLists({ work, now, closed }: { work: OverviewWork; now: Date; close
         title="Low stock"
         total={work.lowStock.total}
         shown={work.lowStock.rows.length}
-        description="Sizes with 3 or fewer in stock, lowest first."
+        description={`Sizes with ${work.lowStockAt} or fewer in stock, lowest first.`}
         href={OVERVIEW_LINKS.lowStock}
         noun={['low-stock size', 'low-stock sizes']}
         empty="No low-stock sizes."
@@ -384,7 +401,7 @@ function WorkLists({ work, now, closed }: { work: OverviewWork; now: Date; close
         title="Out of stock, with Notify me requests"
         total={work.soldOutWaiting.total}
         shown={work.soldOutWaiting.rows.length}
-        description="Most requested first. Customers are notified automatically when stock is added."
+        description="Most requested first. A message is queued for each customer when stock is added."
         href={OVERVIEW_LINKS.waiting}
         noun={['requested size', 'requested sizes']}
         empty="No requests for out-of-stock sizes."
@@ -423,6 +440,23 @@ function WorkLists({ work, now, closed }: { work: OverviewWork; now: Date; close
                 due ? (open ? `Items reserved until ${due.replace(/^at /, '')}.` : `Payment deadline passed ${due}.`) : 'No payment deadline.'
               }`}
               end={<span className="price">{formatINR(o.total)}</span>}
+              action={
+                canRelease ? (
+                  <ConfirmDialog
+                    trigger={{ label: 'Release the items', variant: 'text', hiddenText: ` of order ${o.number}` }}
+                    title={`Release the items of order ${o.number}?`}
+                    confirmLabel="Release the items"
+                    pendingLabel="Releasing the items"
+                    hidden={{ number: o.number }}
+                    action={releaseUnpaidOrderAction}
+                  >
+                    <p>
+                      The order is cancelled and its items return to stock.
+                      {open ? ' The customer may still be paying.' : null} A payment that arrives later is marked as a refund due.
+                    </p>
+                  </ConfirmDialog>
+                ) : null
+              }
             />
           )
         })}

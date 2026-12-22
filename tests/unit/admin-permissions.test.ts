@@ -114,7 +114,7 @@ describe('the permission table', () => {
     expect(can('manager', 'settings.policies')).toBe(true)
     expect(can('manager', 'settings.edit')).toBe(false)
     expect(intro).toMatch(/Owners can change all settings/)
-    expect(intro).toMatch(/managers can change Policies/)
+    expect(intro).toMatch(/managers can change Shop status and Policies/)
     expect(intro).not.toMatch(/Only owners/)
     expect(PERMISSIONS['content.view']).toEqual(everyone)
     expect(intro).toMatch(/all staff can view them/)
@@ -139,7 +139,7 @@ describe('the navigation', () => {
       'Shop: Overview, Orders, Returns, Customers, Discounts, Newsletter, Messages',
       'Catalogue: Products, Stock, Reviews, Categories, Fabrics, Size guide',
       'Site: Home page, Collections, Pages, Journal, Menus and footer, Announcement, Photographs',
-      'Settings: Store details, Contact and legal, Policies, Delivery, Appearance, Staff',
+      'Settings: Shop status, Store details, Contact and legal, Policies, Delivery, Appearance, Staff',
     ])
     expect(ADMIN_SECTIONS.map((s) => s.label)).toEqual(groupsFor('owner').flatMap((g) => g.sections.map((s) => s.label)))
     expect(sectionsFor('manager').map((s) => s.key)).not.toContain('staff')

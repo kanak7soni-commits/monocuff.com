@@ -11,7 +11,7 @@
 import { sizeCharts as startingCharts } from '@/content/size-charts'
 import type { SizeChartKey } from '@/content/types'
 import { heightLabel, type SizeSystem } from './sizes'
-import { LOW_SIZE_STOCK } from './product-display'
+import { STARTING_LOW_STOCK } from './product-display'
 
 /** A measurement staff added to a chart (Catalogue, Size guide): its name and unit. */
 export interface AddedMeasurement {
@@ -58,6 +58,22 @@ export function chartSizes(system: SizeSystem, charts: BodyCharts = STARTING_BOD
 
 const chartRow = (system: SizeSystem, size: string, charts: BodyCharts) => chartRows(system, charts).find((row) => row.size === size)
 
+/** The Indian size of a size, the chest in inches it is named for, from the live chart; null when the chart does not have the size. */
+export function indianSize(system: SizeSystem, size: string, charts: BodyCharts): number | null {
+  return chartRow(system, size, charts)?.chestIn ?? null
+}
+
+/**
+ * How a chosen size reads in the bag, on orders and in returns: "Size M (40)", "Size 4XL" for a size
+ * the chart does not have, "One size". The number is the live chart's (Catalogue, Size guide); an
+ * order keeps the words it was placed with (`order_lines.size_label`).
+ */
+export function sizeLabel(system: SizeSystem, size: string, charts: BodyCharts): string {
+  if (system === 'one-size' || /^one size$/i.test(size)) return 'One size'
+  const indian = indianSize(system, size, charts)
+  return indian ? `Size ${size} (${indian})` : `Size ${size}`
+}
+
 /** The measurements staff added to a system's chart, with each size's value in centimetres. */
 function addedMeasurements(system: SizeSystem, charts: BodyCharts): { label: string; cmBySize: Record<string, number> }[] {
   const key = CHART_OF[system]
@@ -72,6 +88,22 @@ function addedMeasurements(system: SizeSystem, charts: BodyCharts): { label: str
       }),
     ),
   }))
+}
+
+/**
+ * A product's own measurements as its size chart gives them, laid flat, for the sizes the chart has:
+ * half the garment's chest, its length, sleeve and shoulder, lettered as on the technical drawings.
+ */
+export function chartMeasurements(system: SizeSystem, sizes: readonly string[], charts: BodyCharts): GarmentMeasurement[] {
+  const rows = chartRows(system, charts).filter((row) => sizes.includes(row.size))
+  if (!rows.length) return []
+  const bySize = (value: (row: BodyChartRow) => number) => Object.fromEntries(rows.map((row) => [row.size, value(row)]))
+  return [
+    { label: 'Chest, laid flat', point: 'A', bySize: bySize((r) => Math.round(r.chestCm * 5) / 10) },
+    { label: system === 't-shirt' ? 'Length, from the shoulder' : 'Length, centre back', point: 'B', bySize: bySize((r) => r.lengthCm) },
+    { label: 'Sleeve, from the shoulder seam', point: 'C', bySize: bySize((r) => r.sleeveCm) },
+    { label: 'Shoulder, seam to seam', point: 'D', bySize: bySize((r) => r.shoulderCm) },
+  ]
 }
 
 /** The charts the shop started with, for callers without the live ones (the styleguide, tests). */
@@ -370,11 +402,14 @@ export function recommendSize({
   usual,
   fit,
   stock,
+  lowSize = STARTING_LOW_STOCK.size,
 }: {
   sizes: readonly string[]
   usual: string
   fit: FitPreference
   stock?: Readonly<Record<string, number>> | null
+  /** "Only 2 left." from this many left in the size (0: never said). */
+  lowSize?: number
 }): SizeRecommendation | null {
   const from = sizes.indexOf(usual)
   if (from < 0) return null
@@ -383,7 +418,7 @@ export function recommendSize({
   const left = (index: number) => (stock ? Math.max(0, stock[sizes[index]!] ?? 0) : Infinity)
   const lowNote = (index: number) => {
     const count = left(index)
-    return count <= LOW_SIZE_STOCK ? ` Only ${count} left.` : ''
+    return count <= lowSize ? ` Only ${count} left.` : ''
   }
 
   if (left(ideal) > 0) {

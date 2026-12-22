@@ -2,43 +2,7 @@ import { asSizeSystem } from '@/lib/sizes'
 import type { OfficeProduct } from '@/server/admin/products'
 import type { ProductFormValues } from './ProductDetailsForm'
 
-/** A new product's form: shirt sizes, the clothing GST rate, made in India as the range is (HSN 6205 20 00, cotton shirts). */
-export function blankValues(): ProductFormValues {
-  return {
-    name: '',
-    fabricLine: '',
-    slug: '',
-    categoryId: '',
-    fabricId: '',
-    summary: '',
-    description: '',
-    features: '',
-    composition: '',
-    outer: '',
-    lining: '',
-    care: [],
-    careNote: '',
-    countryOfOrigin: 'India',
-    manufactureMonth: '',
-    importMonth: '',
-    styleCode: '',
-    sizeSystem: 'shirt',
-    fit: '',
-    guideNote: '',
-    modelHeight: '',
-    modelSize: '',
-    modelNote: '',
-    measurements: [],
-    hsn: '62052000',
-    gstKind: 'apparel',
-    gstRate: '',
-    label: '',
-    isNew: true,
-    look: [],
-  }
-}
-
-/** An existing product's form, from what the office reads. */
+/** The details form of a product, from what the office reads. */
 export function valuesFor(product: OfficeProduct): ProductFormValues {
   const d = product.details
   return {
@@ -48,6 +12,7 @@ export function valuesFor(product: OfficeProduct): ProductFormValues {
     categoryId: String(product.categoryId),
     fabricId: product.fabricId ? String(product.fabricId) : '',
     summary: product.summary,
+    searchWords: product.searchWords ?? '',
     description: d.description.join('\n\n'),
     features: (d.features ?? []).join('\n'),
     composition: d.composition,
@@ -59,7 +24,7 @@ export function valuesFor(product: OfficeProduct): ProductFormValues {
     manufactureMonth: d.manufactureMonth ?? '',
     importMonth: d.importMonth ?? '',
     styleCode: d.styleCode,
-    sizeSystem: asSizeSystem(product.sizeSystem),
+    sizeSystem: asSizeSystem(product.sizeSystem, product.sizes.length),
     fit: d.fit ?? '',
     guideNote: d.guideNote ?? '',
     modelHeight: d.model ? String(d.model.heightCm) : '',
@@ -73,8 +38,16 @@ export function valuesFor(product: OfficeProduct): ProductFormValues {
     hsn: product.hsn,
     gstKind: product.gstRule.kind,
     gstRate: product.gstRule.kind === 'fixed' ? String(product.gstRule.ratePercent) : '',
+    genericName: d.genericName ?? '',
     label: product.label ?? '',
     isNew: product.isNew,
-    look: d.completeTheLook ?? [],
+    facts: d.facts ?? [],
+    makerName: d.maker?.name ?? '',
+    makerAddress: d.maker?.address ?? '',
+    piecesInPack: d.piecesInPack ? String(d.piecesInPack) : '',
+    noReturns: d.noReturns ?? false,
+    shareTitle: d.sharing?.title ?? '',
+    shareDescription: d.sharing?.description ?? '',
+    shareImageId: d.sharing?.imageId ? String(d.sharing.imageId) : '',
   }
 }

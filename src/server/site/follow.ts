@@ -12,8 +12,8 @@
  *   the office raises the version and names its editor). The first version in its history follows too;
  * - a category or a fabric: version 1 and no editor. Its words only: whether a category is shown, its
  *   place and its address stay as they are;
- * - a product of the starting catalogue: the office's log has no change of its details or its
- *   photographs. Its words and those of its photographs only, never its price, sizes or stock.
+ * - a product of the starting catalogue: the office's log has no change of its details, of the name
+ *   of a size or of its photographs. Its words and those of its photographs only, never its price, sizes or stock.
  *
  * Nothing is added or removed here. Like the rest of a deployment, deploying an older version again
  * brings its words back.
@@ -121,12 +121,15 @@ async function followCatalogue(tx: Tx): Promise<number> {
     changed += 1
   }
 
-  // Every change to a product is in the office's log with the product's id; a new price, new stock or
-  // a change of what is published leaves its words as they were.
+  // Every change to a product is in the office's log with the product's id. A size renamed or deleted
+  // is one of its details, which name each size it is measured in; a new price, new stock or a change
+  // of what is published leaves its words as they were.
   const edited = await tx
     .selectDistinct({ id: sql<string>`${staffActions.detail}->>'productId'` })
     .from(staffActions)
-    .where(sql`${staffActions.entity} = 'product' and (${staffActions.action} in ('product.created', 'product.updated') or ${staffActions.action} like 'product.image%')`)
+    .where(
+      sql`${staffActions.entity} = 'product' and (${staffActions.action} in ('product.created', 'product.updated', 'product.part_deleted') or ${staffActions.action} like 'product.image%' or (${staffActions.action} = 'variant.updated' and ${staffActions.detail} ? 'size'))`,
+    )
   const touched = new Set(edited.map((e) => Number(e.id)))
   for (const row of await tx.select().from(products)) {
     const start = PRODUCTS.find((p) => p.slug === row.slug)

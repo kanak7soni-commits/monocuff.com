@@ -59,6 +59,11 @@ export interface CopyContext {
   /** Product addresses that exist; without it, products are not looked up. */
   productSlugs?: ReadonlySet<string>
   /**
+   * Products not in the shop now, by address: their names. The shop leaves each out of the row or
+   * band it was chosen for, so one is noted and never stops the rest of the words from being saved.
+   */
+  offShop?: ReadonlyMap<string, string>
+  /**
    * Whether express delivery is switched on (Settings, Policies). While it is off, words that state
    * an express fact are refused: the shop then offers no express delivery, and no page may promise
    * it (STITCHFORD.md §5). Left out, express facts are not judged.
@@ -77,6 +82,16 @@ function hrefProblem(href: string, ctx: CopyContext): string | null {
   }
   return null
 }
+
+/** The note for a product, or a link to one, that is not in the shop now ("/products/the-linen-shirt" or its address part); null for anything else. */
+function offShopNote(slug: string, ctx: CopyContext, link = false): string | null {
+  const name = ctx.offShop?.get(slug)
+  if (!name) return null
+  return link ? `${name} is not in the shop. The link does not open until the product is published.` : `${name} is not in the shop. It is left out until it is published.`
+}
+
+/** The product a site address leads to: "/products/the-linen-shirt?colour=2" → "the-linen-shirt". */
+const productIn = (href: string) => /^\/products\/([^/?#]+)/.exec(href.trim())?.[1] ?? ''
 
 /** A photograph the shop cannot show: a built-in one that does not exist, or an uploaded one without its size. */
 function photoProblem(src: string, size: CopyField['photo']): string | null {
@@ -188,8 +203,10 @@ export function checkCopy(fields: readonly CopyField[], ctx: CopyContext): CopyR
       case 'href': {
         if (!text.trim()) break
         // Facts inside the address are judged as written: a fact's value may change after this check.
-        const message = addressFactsProblem(raw) ?? hrefProblem(text, ctx)
+        const off = offShopNote(productIn(text), ctx, true)
+        const message = addressFactsProblem(raw) ?? (off ? null : hrefProblem(text, ctx))
         if (message) problem(field.path, message)
+        else if (off) notes.push({ path: field.path, message: off })
         break
       }
       case 'alt': {
@@ -203,7 +220,9 @@ export function checkCopy(fields: readonly CopyField[], ctx: CopyContext): CopyR
         break
       }
       case 'product': {
-        if (ctx.productSlugs && !ctx.productSlugs.has(text.trim())) problem(field.path, 'This product is not in the shop. Choose a product from the list.')
+        const off = offShopNote(text.trim(), ctx)
+        if (off) notes.push({ path: field.path, message: off })
+        else if (ctx.productSlugs && !ctx.productSlugs.has(text.trim())) problem(field.path, 'This product is not in the shop. Choose a product from the list.')
         break
       }
       case 'story': {
@@ -221,7 +240,9 @@ export function checkCopy(fields: readonly CopyField[], ctx: CopyContext): CopyR
         }
         if (field.links) {
           const written = linksIn(raw).map((link) => ({ link, message: addressFactsProblem(link.href) }))
-          const checked = linksIn(text).map((link) => ({ link, message: hrefProblem(link.href, ctx) }))
+          const off = linksIn(text).flatMap((link) => offShopNote(productIn(link.href), ctx, true) ?? [])
+          for (const message of off) notes.push({ path: field.path, message })
+          const checked = linksIn(text).map((link) => ({ link, message: offShopNote(productIn(link.href), ctx, true) ? null : hrefProblem(link.href, ctx) }))
           const found = [...written, ...checked].find((entry) => entry.message)
           if (found?.message) problem(field.path, `The link “${found.link.text}”: ${found.message.charAt(0).toLowerCase()}${found.message.slice(1)}`)
         } else if (/\[[^\]]+\]\([^)]*\)/.test(text)) {

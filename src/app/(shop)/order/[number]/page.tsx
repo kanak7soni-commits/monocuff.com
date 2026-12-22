@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
 import { connection } from 'next/server'
 import { Suspense } from 'react'
+import { usualCourier } from '@/lib/courier'
 import { formatWeekdayDate } from '@/lib/dates'
 import { dispatchDate } from '@/lib/delivery'
 import { pageMetadata } from '@/lib/metadata'
@@ -18,7 +19,8 @@ import {
   paymentMethodName,
   REPLACED_BY_NEW_ORDER,
 } from '@/lib/order-summary'
-import { cardImageSizes, stockLine } from '@/lib/product-display'
+import { NO_RETURNS_ORDER, noReturnsIn } from '@/lib/refunds'
+import { cardImageSizes, lowStockOf, stockLine, type LowStock } from '@/lib/product-display'
 import { signInHref } from '@/lib/sign-in'
 import { isOrderNumber } from '@/lib/ids'
 import { orderReturnDays } from '@/lib/invoice'
@@ -104,6 +106,7 @@ async function Confirmation({ order }: { order: OrderView }) {
   const cs = contact.clientServices
   const { phoneHref, whatsappHref } = derivedSettings(settings)
   const rules = shopRules(settings)
+  const codeKind = settings.delivery.deliveryCode
   const firstName = order.shippingAddress.fullName.trim().split(/\s+/)[0] ?? ''
   const mobile = formatMobile(order.mobile)
   const arrives = arrivalLabel(order.estimatedDelivery)
@@ -113,6 +116,7 @@ async function Confirmation({ order }: { order: OrderView }) {
   const paid = order.payments.find((p) => p.status === 'captured') ?? null
   const signedIn = Boolean(order.userId)
   const a = order.shippingAddress
+  const noReturns = noReturnsIn(order.lines)
   const [rows, active, onSale] = await Promise.all([orderSummaryRows(order.lines), getAllProductSlugs(), getProductSlugs()])
   // Order lines are what was sold and always show; a piece whose side is turned off keeps its
   // photograph, name and price, without a link to a page that is not on the shop (§13.4). (Other
@@ -126,7 +130,7 @@ async function Confirmation({ order }: { order: OrderView }) {
   const updatesBy = onWhatsapp ? 'on WhatsApp' : 'by SMS'
 
   const [recommendations, scope] = await Promise.all([
-    youMayAlsoLike(order),
+    youMayAlsoLike(order, lowStockOf(settings.policies)),
     getShopScope(),
   ])
   // While the shop sells one side a short rail takes the short-row rule's forms (SIDES.md §7.1, §13.4).
@@ -169,7 +173,7 @@ async function Confirmation({ order }: { order: OrderView }) {
             </h2>
             <p className={styles.factValue}>Arrives {arrives}</p>
             <p className={styles.factLine}>
-              {order.deliveryMethod === 'express' ? 'Express delivery' : 'Standard delivery'} with {settings.delivery.carrier}
+              {order.deliveryMethod === 'express' ? 'Express delivery' : 'Standard delivery'} with {usualCourier(settings.delivery)}
             </p>
           </section>
           <section aria-labelledby="f-address" className={styles.fact}>
@@ -254,7 +258,7 @@ async function Confirmation({ order }: { order: OrderView }) {
                   <span className={styles.stepTitle}>Track your order</span>
                   <span className={styles.stepBody}>
                     We will send your tracking number {onWhatsapp ? 'on WhatsApp and by email' : 'by SMS and email'} as soon as{' '}
-                    {settings.delivery.carrier} collects your parcel.
+                    {usualCourier(settings.delivery)} collects your parcel.
                   </span>
                 </span>
               </li>
@@ -263,10 +267,27 @@ async function Confirmation({ order }: { order: OrderView }) {
                   3
                 </span>
                 <span className={styles.stepText}>
-                  <span className={styles.stepTitle}>Share the delivery code with the courier</span>
+                  <span className={styles.stepTitle}>{codeKind === 'none' ? 'Receive your parcel' : 'Share the delivery code with the courier'}</span>
                   <span className={styles.stepBody}>
-                    We will send a delivery code to <span className="num">{mobile}</span> when your order is dispatched. Please share it with the
-                    courier{isCod ? ` and pay ${formatINR(order.total)} in cash` : ''} to receive your parcel.
+                    {codeKind === 'none' ? (
+                      isCod ? (
+                        `Please keep ${formatINR(order.total)} ready in cash for the courier.`
+                      ) : (
+                        <>
+                          The courier may call <span className="num">{mobile}</span> on the day of delivery.
+                        </>
+                      )
+                    ) : codeKind === 'courier' ? (
+                      <>
+                        The courier may send a delivery code to <span className="num">{mobile}</span>. Please share it only when your parcel
+                        arrives{isCod ? `, and pay ${formatINR(order.total)} in cash` : ''}.
+                      </>
+                    ) : (
+                      <>
+                        We will send a delivery code to <span className="num">{mobile}</span> when your order is dispatched. Please share it with the
+                        courier{isCod ? ` and pay ${formatINR(order.total)} in cash` : ''} to receive your parcel.
+                      </>
+                    )}
                   </span>
                 </span>
               </li>
@@ -275,11 +296,14 @@ async function Confirmation({ order }: { order: OrderView }) {
                   4
                 </span>
                 <span className={styles.stepText}>
-                  <span className={styles.stepTitle}>Free returns and exchanges within {orderReturnDays(order)} days</span>
+                  <span className={styles.stepTitle}>{noReturns === 'all' ? 'If an item is faulty' : `Free returns and exchanges within ${orderReturnDays(order)} days`}</span>
                   <span className={styles.stepBody}>
-                    {signedIn
-                      ? 'If an item does not fit, request an exchange or a refund from your account and choose a date for doorstep pickup.'
-                      : 'If an item does not fit, contact customer care to arrange an exchange or a refund, with doorstep pickup.'}
+                    {noReturns === 'all'
+                      ? `${NO_RETURNS_ORDER} ${signedIn ? 'Request a return from your account' : 'Please contact customer care'} within ${orderReturnDays(order)} days of delivery.`
+                      : signedIn
+                        ? 'If an item does not fit, request an exchange or a refund from your account and choose a date for doorstep pickup.'
+                        : 'If an item does not fit, contact customer care to arrange an exchange or a refund, with doorstep pickup.'}
+                    {noReturns === 'some' ? ' Items marked as not returnable can be returned only if they are faulty or not what you ordered.' : ''}
                   </span>
                 </span>
               </li>
@@ -306,7 +330,7 @@ async function Confirmation({ order }: { order: OrderView }) {
           </div>
 
           {whatsappHref === null || order.whatsappUpdates || order.status === 'delivered' || order.status === 'cancelled' ? null : (
-            <WhatsappUpdates orderNumber={order.number} mobile={mobile} />
+            <WhatsappUpdates orderNumber={order.number} mobile={mobile} codeUsed={codeKind === 'shop'} />
           )}
 
           {signedIn ? null : (
@@ -386,7 +410,7 @@ async function Confirmation({ order }: { order: OrderView }) {
  * Four pieces to go with the order: first those chosen to wear with what was bought ("Complete the
  * look" on their product pages), then others from the same side, never anything already ordered.
  */
-async function youMayAlsoLike(order: OrderView): Promise<{ product: ProductCardData; stock: string | null }[]> {
+async function youMayAlsoLike(order: OrderView, low: LowStock): Promise<{ product: ProductCardData; stock: string | null }[]> {
   const slugs = [...new Set(order.lines.map((l) => l.productSlug))]
   const [ordered, looks, scope] = await Promise.all([listProducts({ slugs }), Promise.all(slugs.map((slug) => getCompleteTheLook(slug))), getShopScope()])
   // The side of the pieces bought while it is open; with one side open, always that side (an order
@@ -405,7 +429,7 @@ async function youMayAlsoLike(order: OrderView): Promise<{ product: ProductCardD
     candidates.map(async (product) => {
       const [detail, stock] = await Promise.all([getProduct(product.slug), getStock(product.id)])
       const rows = detail ? detail.variants.map((v) => ({ size: v.size, stock: stock[v.id] ?? 0 })) : []
-      return { product, stock: stockLine(rows, { oneSize: detail?.sizeSystem === 'one-size' }) }
+      return { product, stock: stockLine(rows, low, { oneSize: detail?.sizeSystem === 'one-size' }) }
     }),
   )
 }

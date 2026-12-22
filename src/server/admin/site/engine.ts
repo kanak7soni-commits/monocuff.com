@@ -10,7 +10,7 @@ import type { z } from 'zod'
 import { db, type Tx } from '../../db/client'
 import { contentRevisions, staff as staffTable } from '../../db/schema'
 import { readStoredSettings } from '../../site/stored'
-import { sitePathIndex, shopProductSlugs } from './paths'
+import { offShopProducts, sitePathIndex, shopProductSlugs } from './paths'
 
 /*
  * What the office's site editors share (src/server/admin/site/documents.ts, pages.ts, stories.ts):
@@ -147,11 +147,11 @@ export function readableTitle(value: unknown, facts: FactValues): string | null 
 
 /**
  * What the copy checks need: the facts' values from the settings on the shop, the addresses that
- * answer on the shop and the products in the shop. Read fresh (the office is request-time).
+ * answer on the shop, and the products in the shop and out of it. Read fresh (the office is request-time).
  */
 export async function checkContext(): Promise<CopyContext> {
-  const [settings, sitePaths, productSlugs] = await Promise.all([readStoredSettings(), sitePathIndex(), shopProductSlugs()])
-  return { facts: factValues(settings), sitePaths, productSlugs, expressOn: settings.policies.expressOn }
+  const [settings, sitePaths, productSlugs, offShop] = await Promise.all([readStoredSettings(), sitePathIndex(), shopProductSlugs(), offShopProducts()])
+  return { facts: factValues(settings), sitePaths, productSlugs, offShop, expressOn: settings.policies.expressOn }
 }
 
 /** Runs every check before a save; a refusal carries each problem by its field's name. */

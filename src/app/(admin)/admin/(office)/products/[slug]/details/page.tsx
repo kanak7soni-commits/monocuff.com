@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation'
 import { Suspense } from 'react'
 import { getOfficeProduct, productFormOptions } from '@/server/admin/products'
 import { requireStaff } from '@/server/admin/session'
+import { pickedProducts } from '@/server/admin/site/products'
 import { PageHeader } from '@/ui/admin/PageHeader'
 import { StatusChip } from '@/ui/admin/StatusChip'
 import { Skeleton } from '@/ui/Skeleton'
@@ -38,15 +39,28 @@ async function Details({ params }: { params: Params }) {
   await requireStaff('products.edit', `/admin/products/${raw}/details`)
   const [product, options] = await Promise.all([getOfficeProduct(slug), productFormOptions()])
   if (!product) notFound()
+  const [look, alsoLike] = await Promise.all([pickedProducts(product.details.completeTheLook ?? []), pickedProducts(product.details.alsoLike ?? [])])
   return (
     <>
       <PageHeader
         breadcrumbs={[{ label: 'Products', href: '/admin/products' }, { label: product.name, href: `/admin/products/${product.slug}` }, { label: 'Details' }]}
         title={product.name}
         status={<StatusChip kind="product" status={product.status} />}
-        description={product.status === 'active' ? 'Changes appear in the shop as soon as you save.' : 'Changes appear in the shop once the product is published.'}
+        description={product.status === 'active' ? 'Changes appear in the shop as soon as you save.' : 'You can save at any time. Changes appear in the shop once the product is published.'}
       />
-      <ProductDetailsForm mode="edit" slug={product.slug} sizes={product.sizes} slugEditable={!product.everPublished} initial={valuesFor(product)} options={options} />
+      {/* A version saved since (here, or by someone else once this page is opened again) starts the form afresh. */}
+      <ProductDetailsForm
+        key={product.version}
+        version={product.version}
+        slug={product.slug}
+        sizes={product.sizes}
+        images={product.images.map(({ id, alt }) => ({ id, alt }))}
+        look={look}
+        alsoLike={alsoLike}
+        slugEditable={!product.everPublished}
+        initial={valuesFor(product)}
+        options={options}
+      />
     </>
   )
 }

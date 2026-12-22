@@ -6,7 +6,8 @@
  */
 
 import { plainText } from '@/content/text'
-import type { Block, ListItem, TableRow } from '@/content/types'
+import { OTHER_OFFERS, type Block, type Conditional, type ListItem, type OfferedKey, type TableRow } from '@/content/types'
+import { PAY_BY_WORDS, type PayMethod } from '@/lib/pay-methods'
 import { normaliseShownWhen, shownWhenLine } from '@/lib/sides'
 import { BLOCK_LABELS } from './content'
 
@@ -140,9 +141,21 @@ export function blockName(block: Block, index: number, productName?: (slug: stri
   return excerpt ? `${BLOCK_LABELS[block.type]}: ${excerpt}` : `${BLOCK_LABELS[block.type]} ${index + 1}`
 }
 
+const OFFER_LINES: Record<(typeof OTHER_OFFERS)[number], string> = {
+  deliveryCode: 'Shown only while a delivery code is used',
+  notify: 'Shown only while Notify me is on',
+  limitedArea: 'Shown only while some PIN codes are not served',
+}
+
+/** "Shown only while customers can pay by UPI", for a part that follows a choice in Settings; null for the rest. */
+export function offeredLine(offered: OfferedKey | undefined): string | null {
+  if (!offered) return null
+  return offered in OFFER_LINES ? OFFER_LINES[offered as keyof typeof OFFER_LINES] : `Shown only while customers can pay by ${PAY_BY_WORDS[offered as PayMethod]}`
+}
+
 /** When a section shows, in the list's muted line; null when it always does. */
 export function blockWhenLine(block: Block): string | null {
-  return shownWhenLine(normaliseShownWhen(block.shownWhen))
+  return [shownWhenLine(normaliseShownWhen(block.shownWhen)), offeredLine(block.offered)].filter(Boolean).join('. ') || null
 }
 
 /**
@@ -176,12 +189,17 @@ export function asListItem(item: string | ListItem): ListItem {
   return typeof item === 'string' ? { text: item } : item
 }
 
+/** The conditions the editor does not change, kept with a point or row it stores again. */
+function kept({ category, offered }: Conditional): Conditional {
+  return { ...(category ? { category } : {}), ...(offered ? { offered } : {}) }
+}
+
 /** A point as stored: a plain string when it has no condition and no one-side wording. */
 export function storedListItem(item: ListItem): string | ListItem {
   const shownWhen = normaliseShownWhen(item.shownWhen)
   const oneSide = item.oneSide && (item.oneSide.women || item.oneSide.men) ? item.oneSide : undefined
-  if (!shownWhen && !oneSide) return item.text
-  return { text: item.text, ...(oneSide ? { oneSide } : {}), ...(shownWhen ? { shownWhen } : {}) }
+  if (!shownWhen && !oneSide && !item.category && !item.offered) return item.text
+  return { text: item.text, ...(oneSide ? { oneSide } : {}), ...(shownWhen ? { shownWhen } : {}), ...kept(item) }
 }
 
 /** A row as the editor holds it (always an object). */
@@ -192,7 +210,7 @@ export function asTableRow(row: string[] | TableRow): TableRow {
 /** A row as stored: plain cells when it has no condition. */
 export function storedTableRow(row: TableRow): string[] | TableRow {
   const shownWhen = normaliseShownWhen(row.shownWhen)
-  return shownWhen ? { cells: row.cells, shownWhen } : row.cells
+  return shownWhen || row.category || row.offered ? { cells: row.cells, ...(shownWhen ? { shownWhen } : {}), ...kept(row) } : row.cells
 }
 
 type Table = Extract<Block, { type: 'table' }>

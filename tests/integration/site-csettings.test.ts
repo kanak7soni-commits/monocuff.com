@@ -8,7 +8,7 @@ import { saveSettingsAction } from '@/app/actions/admin/site/settings'
 import type { Block } from '@/content/types'
 import { isInterState, orderReturnDays, orderSeller, sellerSnapshot } from '@/lib/invoice'
 import { formatINR } from '@/lib/money'
-import { contactToForm, deliveryToForm, policiesToForm, storeToForm, type FlatForm, type FormGroup } from '@/lib/site/settings-forms'
+import { contactToForm, deliveryToForm, policiesToForm, statusToForm, storeToForm, type FlatForm, type FormGroup } from '@/lib/site/settings-forms'
 import { startingSettings } from '@/lib/site/starting-settings'
 import { signInStaff } from '@/server/admin/auth'
 import type { StaffRole } from '@/server/admin/permissions'
@@ -48,7 +48,7 @@ vi.mock('next/cache', () => ({
 const PASSWORD = 'stitchford-office-2026'
 const EMAIL: Record<StaffRole, string> = { owner: 'priya@stitchford.com', manager: 'arjun@stitchford.com', assistant: 'neha@stitchford.com' }
 const office: Partial<Record<StaffRole, Browser>> = {}
-const TO_FORM = { store: storeToForm, contact: contactToForm, policies: policiesToForm, delivery: deliveryToForm } as const
+const TO_FORM = { store: storeToForm, contact: contactToForm, policies: policiesToForm, delivery: deliveryToForm, status: statusToForm } as const
 
 beforeAll(async () => {
   execFileSync('sh', ['-c', 'npx tsx scripts/migrate.ts && npx tsx scripts/seed.ts'], { env: process.env, stdio: 'pipe' })
@@ -117,19 +117,21 @@ async function bagWith(slug: string, size: string) {
 }
 
 describe('who may change the settings', () => {
-  it('lets owners save every settings screen, and refuses managers and assistants all but Policies', async () => {
+  it('lets owners save every settings screen, and refuses managers and assistants all but Policies and Shop status', async () => {
     const changes: Record<FormGroup, FlatForm> = {
       store: { season: 'Spring 2027' },
       contact: { 'clientServices.hours': 'Monday to Sunday, 10 am to 8 pm IST' },
       policies: { returnDays: '45' },
-      delivery: { carrier: 'Blue Dart' },
+      delivery: { couriers: JSON.stringify([{ name: 'Blue Dart', trackingUrl: '', on: true }]) },
+      status: { mode: 'paused' },
     }
     for (const group of Object.keys(changes) as FormGroup[]) {
-      // The money rules are owners' and managers' (STITCHFORD.md §5); the rest of the settings are owners'.
-      const refusedRoles = group === 'policies' ? (['assistant'] as const) : (['manager', 'assistant'] as const)
+      // The money rules and the shop's status are owners' and managers' (STITCHFORD.md §5); the rest of the settings are owners'.
+      const managers = group === 'policies' || group === 'status'
+      const refusedRoles = managers ? (['assistant'] as const) : (['manager', 'assistant'] as const)
       for (const role of refusedRoles) {
         const refused = await saveSettings(role, group, changes[group])
-        expect(refused, `${role} ${group}`).toMatchObject({ ok: false, message: group === 'policies' ? 'Only managers and owners can do this.' : 'Only owners can do this.' })
+        expect(refused, `${role} ${group}`).toMatchObject({ ok: false, message: managers ? 'Only managers and owners can do this.' : 'Only owners can do this.' })
       }
       const before = await readDocument(`settings.${group}`)
       const saved = await saveSettings('owner', group, changes[group])
@@ -139,7 +141,7 @@ describe('who may change the settings', () => {
     expect(settings.store.season).toBe('Spring 2027')
     expect(settings.contact.clientServices.hours).toBe('Monday to Sunday, 10 am to 8 pm IST')
     expect(settings.policies.returnDays).toBe(45)
-    expect(settings.delivery.carrier).toBe('Blue Dart')
+    expect(settings.delivery.couriers).toEqual([{ name: 'Blue Dart', trackingUrl: '', on: true }])
   })
 
   it('lets a manager change the fees and the express switch, audited, and an assistant only look', async () => {
@@ -217,7 +219,7 @@ describe('the checks before saving', () => {
     if (!store.ok) expect(store.fieldErrors!.description).toMatch(/at least 50 characters/)
 
     // Nothing was saved.
-    for (const group of ['store', 'contact', 'policies', 'delivery'] as const) expect((await readDocument(`settings.${group}`)).info.version).toBe(1)
+    for (const group of ['store', 'contact', 'policies', 'delivery', 'status'] as const) expect((await readDocument(`settings.${group}`)).info.version).toBe(1)
     expect(cache.tags).toEqual([])
   })
 
@@ -369,7 +371,7 @@ describe('Pages that use this value', () => {
     expect(stated.returnDays!.facts.map((f) => f.name)).toEqual(['returnDays'])
     expect(stated.returnDays!.places.map((p) => p.label)).toEqual(expect.arrayContaining([expect.stringMatching(/Returns/)]))
     for (const place of stated.returnDays!.places) expect(place.officeHref).toMatch(/^\/admin\//)
-    expect(stated.codMaxOrder!.facts.map((f) => f.name)).toEqual(['codMax', 'cashOnDelivery'])
+    expect(stated.codMaxOrder!.facts.map((f) => f.name)).toEqual(['paymentMethods', 'codMax', 'cashOnDelivery'])
     expect(stated['promises.faultMonths']!.places.length).toBeGreaterThan(0)
     // Returns sent by courier go to the registered office, now that there is no atelier (STITCHFORD.md §8).
     const contact = await whereSettingsStated('contact', ['registeredOffice'])
@@ -642,7 +644,7 @@ describe('the shop follows the settings at once', () => {
 
   it('writes messages with the store’s name and courier as they are now', async () => {
     expect((await saveSettings('owner', 'store', { name: 'Loom & Co' })).ok).toBe(true)
-    expect((await saveSettings('owner', 'delivery', { carrier: 'Blue Dart' })).ok).toBe(true)
+    expect((await saveSettings('owner', 'delivery', { couriers: JSON.stringify([{ name: 'Blue Dart', trackingUrl: '', on: true }]) })).ok).toBe(true)
     await bagWith('the-oxford-shirt', 'L')
     const placed = await placeOrder(checkout({ method: 'cod' }))
     expect(placed.ok).toBe(true)

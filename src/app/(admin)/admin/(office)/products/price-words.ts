@@ -49,8 +49,9 @@ export interface RecordedChange {
   priorPrice?: number | null
 }
 
-/** A price in a product's history: "₹899, was ₹1,049", "₹899 (sale price, MRP ₹1,049)", "₹1,049". */
+/** A price in a product's history: "₹899, was ₹1,049", "₹899 (sale price, MRP ₹1,049)", "₹1,049"; "no price" before a draft had one. */
 export function priceInHistory({ price = 0, salePrice, priorPrice }: RecordedChange): string {
+  if (!price) return 'no price'
   if (salePrice == null) return formatINR(price)
   return priorPrice != null ? `${formatINR(salePrice)}, was ${formatINR(priorPrice)}` : `${formatINR(salePrice)} (sale price, MRP ${formatINR(price)})`
 }

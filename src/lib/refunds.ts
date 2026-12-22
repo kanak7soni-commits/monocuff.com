@@ -8,10 +8,10 @@
  * lines, and the refunds of an order never add up to more than was paid.
  */
 
-import { istNoon, istParts } from './dates'
 import { formatINR, type Paise } from './money'
 import type { PaymentMethod } from './order-summary'
 import type { Promises } from './site/settings'
+import { addWorkingDays, type WorkingCalendar } from './working-days'
 
 /** The refund times the store promises (Settings, Policies): "5 to 7 working days", "3 working days". */
 export type RefundWindows = Pick<Promises, 'refundWindow' | 'fastRefundWindow'>
@@ -123,21 +123,9 @@ export function windowDays(phrase: string): number {
   return Number(days)
 }
 
-/** Monday to Saturday count as working days (as for delivery and pickups); Sundays do not. */
-export function addWorkingDays(from: Date, days: number): Date {
-  const start = istParts(from)
-  let day = istNoon(start.year, start.month, start.day)
-  let left = Math.max(0, Math.floor(days))
-  while (left > 0) {
-    day = new Date(day.getTime() + 86_400_000)
-    if (istParts(day).weekday !== 0) left--
-  }
-  return day
-}
-
 /** The day a refund made at `from` reaches the customer at the latest (noon IST on that day). */
-export function refundExpectedBy(from: Date, speed: RefundSpeed, windows: RefundWindows): Date {
-  return addWorkingDays(from, windowDays(refundWindow(speed, windows)))
+export function refundExpectedBy(from: Date, speed: RefundSpeed, windows: RefundWindows, calendar: WorkingCalendar): Date {
+  return addWorkingDays(from, windowDays(refundWindow(speed, windows)), 'shop', calendar)
 }
 
 /* ───────────────────────── Where it goes, in words ───────────────────────── */
@@ -205,6 +193,30 @@ export const FAULT_REASONS: readonly ReturnReason[] = ['Not as described', 'Arri
 
 export function isFaultReason(reason: string | null | undefined): boolean {
   return (FAULT_REASONS as readonly string[]).includes(reason ?? '')
+}
+
+/* Items sold as not returnable (Catalogue, Products, Edit details): a faulty or wrong item can always come back. */
+
+/** On the product page, and the refusal of any other reason on the return page. */
+export const NO_RETURNS_SENTENCE = 'This item cannot be returned or exchanged, unless it is faulty or not what you ordered.'
+
+/** Under the item in the bag, at checkout and on the order. */
+export const NO_RETURNS_NOTE = 'Not returnable unless faulty or not what you ordered.'
+
+/** For an order of such items only: on the order's pages and in its messages. */
+export const NO_RETURNS_ORDER = 'The items in this order can be returned only if they are faulty or not what you ordered.'
+
+/** Whether all, or some, of an order's or a bag's items are sold as not returnable. */
+export function noReturnsIn(lines: readonly { noReturns?: boolean }[]): 'all' | 'some' | undefined {
+  const kept = lines.filter((l) => l.noReturns).length
+  return kept === 0 ? undefined : kept === lines.length ? 'all' : 'some'
+}
+
+/** The bag's and checkout's line on returns, for the items in it: "Free returns within 15 days, with doorstep pickup". */
+export function returnsLine(days: number, lines: readonly { noReturns?: boolean }[]): string {
+  const kept = noReturnsIn(lines)
+  if (kept === 'all') return 'Returns are accepted if an item is faulty or not what you ordered'
+  return `Free returns within ${days} days, with doorstep pickup${kept ? ', except where stated' : ''}`
 }
 
 /** The delivery and cash on delivery fees an order was charged (paise; 0 for a fee not charged). */

@@ -44,6 +44,7 @@ async function Details() {
     phoneHref: derivedSettings(settings).phoneHref,
     newsletter: settings.menus.footer.newsletter,
     whatsapp: offersWhatsapp(settings),
+    codeUsed: settings.delivery.deliveryCode === 'shop',
   }
   return <DetailsForm initial={details} mobile={details.mobile ? formatMobile(details.mobile) : null} words={words} />
 }

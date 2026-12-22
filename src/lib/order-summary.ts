@@ -7,7 +7,8 @@
 import { formatWeekdayDate } from './dates'
 import { discountRowLabel } from './discounts'
 import { formatINR, type Paise } from './money'
-import type { Totals } from './pricing'
+import { splitTax } from './gst'
+import { feeBreakdown, withinCodLimits, type Totals } from './pricing'
 import type { ShopRules } from './shop-rules'
 
 export interface StoredOrderLine {
@@ -21,6 +22,8 @@ export interface StoredOrderLine {
   productSlug: string
   imageSrc: string
   imageAlt: string
+  /** Sold as not returnable. */
+  noReturns?: boolean
 }
 
 /** A row for OrderSummary (the `SummaryLine` shape). */
@@ -34,6 +37,7 @@ export interface OrderSummaryRow {
   unitPrice: Paise
   href?: string
   image: { src: string; alt: string }
+  noReturns?: boolean
 }
 
 /** Summary rows for an order's lines. `link: false` on the payment page, where leaving is not invited. */
@@ -49,6 +53,7 @@ export function orderSummaryRows(lines: readonly StoredOrderLine[], options: { l
     unitPrice: l.unitPrice,
     ...(link ? { href: `/products/${l.productSlug}` } : {}),
     image: { src: l.imageSrc, alt: l.imageAlt },
+    ...(l.noReturns ? { noReturns: true } : {}),
   }))
 }
 
@@ -76,7 +81,7 @@ export function orderTotals(
     total: Paise
     lines: readonly { quantity: number }[]
   },
-  rules: Pick<ShopRules, 'upiMaxPerTransaction' | 'codMaxOrder'>,
+  rules: Pick<ShopRules, 'upiMaxPerTransaction' | 'codMaxOrder' | 'codMinOrder'>,
 ): Totals {
   // Paid any way but cash on delivery, the order carries no cash on delivery fee.
   const beforeCodFee = order.total - order.codFee
@@ -96,8 +101,18 @@ export function orderTotals(
     total: order.total,
     split: null,
     upiAvailable: beforeCodFee <= rules.upiMaxPerTransaction,
-    codAvailable: beforeCodFee <= rules.codMaxOrder,
+    codAvailable: withinCodLimits(beforeCodFee, rules),
   }
+}
+
+/**
+ * An order not yet paid for, paid in cash instead: the same goods and delivery with the cash on
+ * delivery fee and the GST inside it added, as totals() adds them at checkout.
+ */
+export function paidInCash(online: Totals, rules: Pick<ShopRules, 'codFee' | 'sellerStateCode'>, placeOfSupplyStateCode: string): Totals {
+  const codFeeTax = feeBreakdown(rules.codFee, online.feeGstRate).tax
+  const tax = online.tax + codFeeTax
+  return { ...online, codFee: rules.codFee, codFeeTax, tax, total: online.total + rules.codFee, split: splitTax(tax, rules.sellerStateCode, placeOfSupplyStateCode) }
 }
 
 /**

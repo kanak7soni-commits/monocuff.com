@@ -1,5 +1,5 @@
 /**
- * The office's settings forms (Settings: Store details, Contact and legal, Policies, Delivery) as
+ * The office's settings forms (Settings: Store details, Contact and legal, Policies, Delivery, Shop status) as
  * flat lists of fields, one per value, named by the value's path in its settings document
  * ("returnDays", "promises.refundWindow", "standardDays.metro"), so a problem the schema finds comes
  * back under the very name of the field that shows it.
@@ -14,7 +14,9 @@
  */
 
 import type { Paise } from '@/lib/money'
+import { PAY_METHODS, type PayMethodSetting } from '@/lib/pay-methods'
 import type { ContactSettings, DeliverySettings, PoliciesSettings, Promises, SettingsGroup, StoreSettings } from './settings'
+import { istDateTimeFrom, istDateTimeValue, type ShopStatus } from './shop-status'
 
 /** A form's fields by name. */
 export type FlatForm = Record<string, string>
@@ -57,7 +59,22 @@ export function listFrom(value: string): string[] {
 }
 
 
-/** The hours offered for the express cut-off (24-hour clock, IST): 8 am to 8 pm, the schema's range. */
+/** A list of rows (holidays, couriers, PIN codes) as its one hidden field holds it. */
+export function listText(rows: readonly object[]): string {
+  return JSON.stringify(rows)
+}
+
+/** The rows again; anything that is not a list reads as an empty one, and the schema then says what is missing. */
+export function rowsFrom<T = unknown>(value: string): T[] {
+  try {
+    const rows: unknown = JSON.parse(value)
+    return Array.isArray(rows) ? (rows.filter((row) => row && typeof row === 'object') as T[]) : []
+  } catch {
+    return []
+  }
+}
+
+/** The hours offered for the cut-off times of express and same-day dispatch (24-hour clock, IST): 8 am to 8 pm, the schema's range. */
 export const CUTOFF_HOURS = Array.from({ length: 13 }, (_, i) => i + 8)
 
 /** A wording for one side: kept only when written. */
@@ -159,11 +176,13 @@ export function contactFromForm(form: Readonly<Record<string, unknown>>): unknow
 /* ───────────────────────── Policies and service promises ───────────────────────── */
 
 /** The policies kept as amounts of money (entered in rupees). */
-export const POLICY_AMOUNTS = ['freeDeliveryFrom', 'standardFee', 'expressFee', 'upiMaxPerTransaction', 'codMaxOrder', 'codFee'] as const
-/** The policies kept as whole numbers (days, an hour). */
-export const POLICY_COUNTS = ['returnDays', 'expressCutoffHour'] as const
+export const POLICY_AMOUNTS = ['freeDeliveryFrom', 'standardFee', 'expressFee', 'upiMaxPerTransaction', 'codMinOrder', 'codMaxOrder', 'codFee', 'minOrder'] as const
+/** Amounts that may be left empty, for "none". */
+export const POLICY_OPTIONAL_AMOUNTS = ['remoteFee', 'expressFreeFrom'] as const
+/** The policies kept as whole numbers (days, an hour, minutes, items). */
+export const POLICY_COUNTS = ['returnDays', 'expressCutoffHour', 'holdMinutes', 'maxPerItem', 'lowStockSize', 'lowStockProduct', 'officeLowStock'] as const
 /** The policies kept as a choice of on or off. */
-export const POLICY_SWITCHES = ['expressOn'] as const
+export const POLICY_SWITCHES = ['expressOn', 'lowStockShown', 'notifyOn', 'deliveryNotesOn', 'newsletterTickOn', 'gstinOn', 'guestOn'] as const
 
 /** A switch as its field holds it: "on" or "off". */
 export function switchText(on: boolean): 'on' | 'off' {
@@ -179,11 +198,29 @@ export const PROMISE_COUNTS = ['returnCheckDays', 'damageReportHours', 'faultMon
 /** The promises kept as words. */
 export const PROMISE_WORDS = ['refundWindow', 'fastRefundWindow', 'whatsappReply', 'pickupHours', 'emailReply'] as const satisfies readonly (keyof Promises)[]
 
+/** The ways to pay as their one field holds them: "upi:on, card:on, netbanking:off, cod:on", in the order customers see. */
+export function payMethodsText(ways: PoliciesSettings['payMethods']): string {
+  return ways.map((way) => `${way.method}:${switchText(way.on)}`).join(', ')
+}
+
+/** Its methods again; anything else in the field is left out, and the schema then says what is missing. */
+export function payMethodsFrom(value: string): PayMethodSetting[] {
+  return listFrom(value).flatMap((way) => {
+    const [name, on] = way.split(':')
+    const method = PAY_METHODS.find((m) => m === name)
+    return method ? [{ method, on: on === 'on' }] : []
+  })
+}
+
 export function policiesToForm(p: PoliciesSettings): FlatForm {
   const form: FlatForm = {
     'promises.selfShipCap': rupeesText(p.promises.selfShipCap),
   }
   for (const name of POLICY_AMOUNTS) form[name] = rupeesText(p[name])
+  for (const name of POLICY_OPTIONAL_AMOUNTS) form[name] = p[name] === null ? '' : rupeesText(p[name])
+  form.maxItems = p.maxItems === null ? '' : String(p.maxItems)
+  form.payMethods = payMethodsText(p.payMethods)
+  form.codExcludedPins = p.codExcludedPins.join(', ')
   for (const name of POLICY_COUNTS) form[name] = String(p[name])
   for (const name of POLICY_SWITCHES) form[name] = switchText(p[name])
   for (const name of PROMISE_COUNTS) form[`promises.${name}`] = String(p.promises[name])
@@ -196,8 +233,10 @@ export function policiesFromForm(form: Readonly<Record<string, unknown>>): unkno
   const promises: Record<string, unknown> = { selfShipCap: paiseFrom(t('promises.selfShipCap')) }
   for (const name of PROMISE_COUNTS) promises[name] = wholeNumber(t(`promises.${name}`))
   for (const name of PROMISE_WORDS) promises[name] = t(`promises.${name}`)
-  const value: Record<string, unknown> = { promises }
+  const value: Record<string, unknown> = { promises, payMethods: payMethodsFrom(t('payMethods')), codExcludedPins: listFrom(t('codExcludedPins')) }
   for (const name of POLICY_AMOUNTS) value[name] = paiseFrom(t(name))
+  for (const name of POLICY_OPTIONAL_AMOUNTS) value[name] = paiseFrom(t(name)) ?? null
+  value.maxItems = wholeNumber(t('maxItems')) ?? null
   for (const name of POLICY_COUNTS) value[name] = wholeNumber(t(name))
   for (const name of POLICY_SWITCHES) value[name] = switchFrom(t(name))
   return value
@@ -214,7 +253,16 @@ export function deliveryToForm(d: DeliverySettings): FlatForm {
     'standardDays.rest': String(d.standardDays.rest),
     'standardDays.remote': String(d.standardDays.remote),
     remotePrefixes: d.remotePrefixes.join(', '),
-    carrier: d.carrier,
+    dispatchDays: d.dispatchDays.join(', '),
+    courierDays: d.courierDays.join(', '),
+    holidays: listText(d.holidays),
+    prepareDays: String(d.prepareDays),
+    dispatchCutoffHour: String(d.dispatchCutoffHour),
+    notServed: d.notServed.join(', '),
+    notServedMessage: d.notServedMessage,
+    pinCodes: listText(d.pinCodes),
+    couriers: listText(d.couriers),
+    deliveryCode: d.deliveryCode,
   }
 }
 
@@ -230,14 +278,35 @@ export function deliveryFromForm(form: Readonly<Record<string, unknown>>): unkno
       remote: wholeNumber(t('standardDays.remote')),
     },
     remotePrefixes: listFrom(t('remotePrefixes')),
-    carrier: t('carrier'),
+    dispatchDays: listFrom(t('dispatchDays')).map(Number),
+    courierDays: listFrom(t('courierDays')).map(Number),
+    holidays: rowsFrom(t('holidays')),
+    prepareDays: wholeNumber(t('prepareDays')),
+    dispatchCutoffHour: wholeNumber(t('dispatchCutoffHour')),
+    notServed: listFrom(t('notServed')),
+    notServedMessage: t('notServedMessage'),
+    pinCodes: rowsFrom(t('pinCodes')),
+    couriers: rowsFrom(t('couriers')),
+    deliveryCode: t('deliveryCode'),
   }
 }
 
-/* ───────────────────────── All four ───────────────────────── */
+/* ───────────────────────── Shop status ───────────────────────── */
+
+export function statusToForm(status: ShopStatus): FlatForm {
+  return { mode: status.mode, message: status.message, opensAt: status.opensAt ? istDateTimeValue(status.opensAt) : '' }
+}
+
+export function statusFromForm(form: Readonly<Record<string, unknown>>): unknown {
+  const mode = text(form, 'mode')
+  // An open shop has no time to open again: one left in the field is dropped.
+  return { mode, message: text(form, 'message'), opensAt: mode === 'open' ? null : istDateTimeFrom(text(form, 'opensAt')) }
+}
+
+/* ───────────────────────── All of them ───────────────────────── */
 
 /** The settings groups edited as forms of fields (the menus are edited as a whole, the announcement has its own). */
-export const FORM_GROUPS = ['store', 'contact', 'policies', 'delivery'] as const satisfies readonly SettingsGroup[]
+export const FORM_GROUPS = ['store', 'contact', 'policies', 'delivery', 'status'] as const satisfies readonly SettingsGroup[]
 export type FormGroup = (typeof FORM_GROUPS)[number]
 
 export function isFormGroup(value: unknown): value is FormGroup {
@@ -252,11 +321,12 @@ export const SETTINGS_FORMS: {
   contact: { fromForm: contactFromForm },
   policies: { fromForm: policiesFromForm },
   delivery: { fromForm: deliveryFromForm },
+  status: { fromForm: statusFromForm },
 }
 
 /**
- * The field a problem belongs to: the schema's path as it is, or its list's field for a problem with
- * one item ("expressPrefixes.2" → "expressPrefixes", "remotePrefixes.0" → "remotePrefixes").
+ * The field a problem belongs to: the schema's path as it is ("holidays.0.name" is a field of a row),
+ * or its list's field for a problem with one item ("expressPrefixes.2" → "expressPrefixes").
  */
 export function fieldOf(path: string): string {
   return path.replace(/\.\d+$/, '')

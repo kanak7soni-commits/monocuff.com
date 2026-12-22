@@ -3,6 +3,7 @@ import 'server-only'
 import { and, asc, desc, eq, inArray, isNull } from 'drizzle-orm'
 import { z } from 'zod'
 import type { PaymentMethod } from '@/lib/order-summary'
+import { pinListed } from '@/lib/delivery'
 import { NEWSLETTER_OFF, offersWhatsapp } from '@/lib/site/settings'
 import { stateByCode } from '@/lib/states'
 import { normaliseMobile } from './auth'
@@ -241,11 +242,14 @@ export async function saveAddress(raw: unknown): Promise<AddressesResult> {
   if (!parsed.success) return { ok: false, message: 'Some details are missing or incorrect.', fieldErrors: fieldErrorsOf(parsed.error.issues) }
   const input = parsed.data
 
-  const pinInfo = lookupPinCode(input.pin)
+  const pinInfo = await lookupPinCode(input.pin)
   if (!pinInfo) return { ok: false, message: 'Some details are missing or incorrect.', fieldErrors: { pin: 'We could not find this PIN code. Please check it and try again.' } }
   if (pinInfo.state.code !== input.stateCode) {
     return { ok: false, message: 'Some details are missing or incorrect.', fieldErrors: { stateCode: `PIN code ${pinInfo.pin} is in ${pinInfo.state.name}.` } }
   }
+
+  const { delivery } = await getSettings()
+  if (pinListed(pinInfo.pin, delivery.notServed)) return { ok: false, message: 'Some details are missing or incorrect.', fieldErrors: { pin: delivery.notServedMessage } }
 
   const existing = await ownAddresses(user.id)
   if (input.id && !existing.some((a) => a.id === input.id)) return { ok: false, message: 'We could not find this address. Please reload the page and try again.' }

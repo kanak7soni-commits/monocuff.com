@@ -13,6 +13,7 @@ import { readFileSync } from 'node:fs'
 import { sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/postgres-js'
 import postgres from 'postgres'
+import { usualCourier } from '@/lib/courier'
 import type { GstRule } from '../src/lib/gst'
 import { sellerSnapshot } from '../src/lib/invoice'
 import { orderNumberFor, returnNumberFor } from '../src/lib/ids'
@@ -22,7 +23,8 @@ import { averageTenths, reviewerName } from '../src/lib/reviews'
 import { STARTING_RULES } from '../src/lib/shop-rules'
 import { startingSettings } from '../src/lib/site/starting-settings'
 import { rupees } from '../src/lib/money'
-import { sizeLabel, type SizeSystem } from '../src/lib/sizes'
+import { sizeLabel, STARTING_BODY_CHARTS } from '../src/lib/size-chart'
+import type { SizeSystem } from '../src/lib/sizes'
 import { directDatabaseUrl, MISSING_DATABASE_URL } from '../src/lib/hosting'
 import { stateByCode } from '../src/lib/states'
 import * as s from '../src/server/db/schema'
@@ -351,7 +353,7 @@ async function seedCustomers(variantIndex: Map<string, { id: number; productId: 
             fabricLine: l.fabricLine,
             colourName: l.colour,
             size: l.size,
-            sizeLabel: sizeLabel(l.sizeSystem, l.size),
+            sizeLabel: sizeLabel(l.sizeSystem, l.size, STARTING_BODY_CHARTS),
             imageSrc: l.imageSrc,
             imageAlt: l.imageAlt,
             unitPrice: price,
@@ -413,7 +415,7 @@ async function seedCustomers(variantIndex: Map<string, { id: number; productId: 
   })
 
   // Sent with the store's own courier (Settings, Delivery), as the office offers first.
-  const carrier = startingSettings.delivery.carrier
+  const carrier = usualCourier(startingSettings.delivery)
   await db.insert(s.shipments).values([
     {
       orderId: sf0371.order.id,

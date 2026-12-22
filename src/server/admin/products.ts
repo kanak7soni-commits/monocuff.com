@@ -2,20 +2,32 @@ import 'server-only'
 
 import { and, asc, count, desc, eq, ilike, inArray, ne, or, sql, type SQL } from 'drizzle-orm'
 import { pageWindow, type SortState } from '@/lib/admin-query'
-import { refused, type AdminFailure, type AdminResult } from '@/lib/admin-result'
+import { refused, type AdminFailure, type AdminResult, type AdminSuccess } from '@/lib/admin-result'
 import {
+  gstRuleOf,
   MAX_PRICE,
+  missingDetails,
+  newProductValues,
+  notReadyLine,
   officePrices,
+  oneSizeProblem,
+  PRODUCT_LABELS,
   publishProblems,
   skuFor,
   storedPrices,
+  styleCodeFor,
+  type DuplicateInput,
   type PriceInput,
   type ProductDetailsInput,
   type ProductStatus,
+  type PublishProblem,
+  type ToPack,
 } from '@/lib/admin-products'
 import { formatINR, type Paise } from '@/lib/money'
 import type { GstRule } from '@/lib/gst'
 import { lowestPriceBefore, reductionOnPublish } from '@/lib/prior-price'
+import { chartSizes, type GarmentMeasurement } from '@/lib/size-chart'
+import { conflictMessage } from '@/lib/site/versions'
 import type { SizeSystem } from '@/lib/sizes'
 import { db, type Tx } from '../db/client'
 import {
@@ -28,16 +40,23 @@ import {
   products,
   staff as staffMembers,
   staffActions,
+  stockMovements,
   variants,
   wishlistItems,
   type ProductDetails,
 } from '../db/schema'
 import { priceStateOf, recordedPrices, recordOffering, recordPrice, recordPublished, recordWithdrawn, type RecordedPrice } from '../price-history'
-import { getSizeCharts } from '../site'
+import { photographOffered, variantOffered } from '../off-shop'
+import { getSettings, getSizeCharts } from '../site'
 import { auditLabel, recordAction, type AuditEntry } from './audit'
+import { givePhotographsTo } from './images'
 import { can, type Permission } from './permissions'
+import { Refusal, transact } from './tx'
 import { refusalFor, type StaffViewer } from './session'
-import { notifyBackInStock } from './stock'
+import { queuedMessages } from '../back-in-stock'
+import { placesSentence, whereProductShown } from './site/usage'
+import { moveStock } from '../stock-movements'
+import { notifyBackInStock, piecesToPack } from './stock'
 
 /*
  * The office's products (ADMIN.md, screen 5): the list, a product's page, adding a product, its
@@ -75,7 +94,7 @@ export interface ProductListFilter {
   side?: 'women' | 'men' | 'unisex'
   categoryId?: number
   status?: ProductStatus
-  /** Products with a size sold out, or with low stock (3 or fewer in all). */
+  /** Products with a size sold out, or with low stock (the office's number or fewer in all). */
   stock?: 'sold_out' | 'low'
   sort?: SortState<ProductSort>
   page?: number
@@ -109,11 +128,13 @@ export interface ProductListRow {
  * would be the subquery's own row's id.
  */
 const productId = sql`${products}.${sql.identifier('id')}`
-const stockTotal = sql<number>`coalesce((select sum(v.stock) from ${variants} v where v.product_id = ${productId}), 0)::int`
-const sizeCount = sql<number>`(select count(*) from ${variants} v where v.product_id = ${productId})::int`
-const soldOutCount = sql<number>`(select count(*) from ${variants} v where v.product_id = ${productId} and v.stock <= 0)::int`
+// The product's colours and sizes offered in the shop (../off-shop.ts, variantOffered, for `v`).
+const offeredSizes = sql`from ${variants} v join ${productColours} c on c.id = v.colour_id where v.product_id = ${productId} and not v.hidden and not v.size_hidden and not c.hidden`
+const stockTotal = sql<number>`coalesce((select sum(v.stock) ${offeredSizes}), 0)::int`
+const sizeCount = sql<number>`(select count(*) ${offeredSizes})::int`
+const soldOutCount = sql<number>`(select count(*) ${offeredSizes} and v.stock <= 0)::int`
 
-function listWhere(filter: ProductListFilter): SQL | undefined {
+function listWhere(filter: ProductListFilter, low: number): SQL | undefined {
   const where: SQL[] = []
   const q = filter.q?.trim()
   if (q) {
@@ -131,13 +152,13 @@ function listWhere(filter: ProductListFilter): SQL | undefined {
   if (filter.side) where.push(eq(products.side, filter.side))
   if (filter.categoryId) where.push(eq(products.categoryId, filter.categoryId))
   if (filter.status) where.push(eq(products.status, filter.status))
-  if (filter.stock === 'sold_out') where.push(sql`exists (select 1 from ${variants} v where v.product_id = ${productId} and v.stock <= 0)`)
-  if (filter.stock === 'low') where.push(sql`${stockTotal} between 1 and 3`)
+  if (filter.stock === 'sold_out') where.push(sql`exists (select 1 ${offeredSizes} and v.stock <= 0)`)
+  if (filter.stock === 'low') where.push(sql`${stockTotal} between 1 and ${low}`)
   return where.length ? and(...where) : undefined
 }
 
 export async function listOfficeProducts(filter: ProductListFilter): Promise<{ rows: ProductListRow[]; total: number }> {
-  const where = listWhere(filter)
+  const where = listWhere(filter, (await getSettings()).policies.officeLowStock)
   const sort = filter.sort ?? { key: 'name', dir: 'asc' }
   const direction = sort.dir === 'desc' ? desc : asc
   const order =
@@ -201,15 +222,34 @@ export interface OfficeVariant {
   sku: string
   stock: number
   sort: number
+  /** This colour in this size is not offered in the shop. */
+  hidden: boolean
+  /** Offered in the shop: neither it, its size nor its colour is hidden. */
+  offered: boolean
   /** Notify me requests still waiting for this size. */
   waiting: number
+  /** Pieces sold and still on the shelf, for the count (./stock.ts). */
+  toPack: ToPack
 }
 
 export interface OfficeColour {
   id: number
   name: string
   hex: string
+  /** The family the shop's colour filter lists it under; null lists its own name. */
+  family: string | null
+  /** Not offered in the shop. */
+  hidden: boolean
+  /** Never sold and with no stock: it can be deleted rather than hidden. */
+  deletable: boolean
   sort: number
+}
+
+export interface OfficeSize {
+  size: string
+  /** Not offered in the shop, in any colour. */
+  hidden: boolean
+  deletable: boolean
 }
 
 export interface OfficeImage {
@@ -222,6 +262,8 @@ export interface OfficeImage {
   role: 'main' | 'alternate' | 'gallery' | 'detail' | 'flat'
   colourId: number | null
   credit: string | null
+  /** The point kept in view in a 4:5 frame ("50% 20%"); null is the centre. */
+  position: string | null
   sort: number
 }
 
@@ -249,6 +291,8 @@ export interface OfficeProduct {
   hsn: string
   sizeSystem: SizeSystem
   summary: string
+  /** Other words customers may type for it, read only by the shop's search. */
+  searchWords: string | null
   details: ProductDetails
   label: string | null
   isNew: boolean
@@ -256,15 +300,19 @@ export interface OfficeProduct {
   createdAt: Date
   updatedAt: Date
   colours: OfficeColour[]
-  /** Sizes in their order (every colour has each). */
+  /** Sizes in their order (every colour has each), hidden ones too. */
   sizes: string[]
+  sizeRows: OfficeSize[]
   variants: OfficeVariant[]
   images: OfficeImage[]
+  /** In stock and offered in the shop. */
   stockTotal: number
+  /** The details form's version: one saved since the form was opened refuses it. */
+  version: number
   /** Whether the product has ever been in the shop (sold, or a customer could have linked to it): its address no longer changes. */
   everPublished: boolean
-  /** What stands in the way of publishing it. */
-  publishProblems: string[]
+  /** What it still needs before it can be published, each with where to add it. */
+  publishProblems: PublishProblem[]
 }
 
 /** Everything the office shows and edits for one product, by its address; null when there is none. */
@@ -287,6 +335,9 @@ export async function getOfficeProduct(slug: string): Promise<OfficeProduct | nu
         sku: variants.sku,
         stock: variants.stock,
         sort: variants.sort,
+        hidden: variants.hidden,
+        sizeHidden: variants.sizeHidden,
+        sold: variantSold,
         // "variants"."id" in full: in this query on one table a bare "id" would be the request's own.
         waiting: sql<number>`(select count(*) from ${notifyRequests} n where n.variant_id = ${variants}.${sql.identifier('id')} and n.notified_at is null)::int`,
       })
@@ -298,9 +349,15 @@ export async function getOfficeProduct(slug: string): Promise<OfficeProduct | nu
     wasPublished(p.id),
     recordedPrices(db, p.id),
   ])
+  const toPack = await piecesToPack(
+    db,
+    variantRows.map((v) => v.id),
+  )
   const sizes: string[] = []
   for (const v of variantRows) if (!sizes.includes(v.size)) sizes.push(v.size)
-  const stock = variantRows.reduce((sum, v) => sum + Math.max(0, v.stock), 0)
+  const hiddenColours = new Set(colourRows.filter((c) => c.hidden).map((c) => c.id))
+  const offered = (v: (typeof variantRows)[number]) => !v.hidden && !v.sizeHidden && !hiddenColours.has(v.colourId)
+  const kept = (rows: typeof variantRows) => rows.some((v) => v.sold || v.stock > 0)
   const prices = officePrices(p)
   const now = new Date()
   return {
@@ -321,26 +378,52 @@ export async function getOfficeProduct(slug: string): Promise<OfficeProduct | nu
     hsn: p.hsn,
     sizeSystem: p.sizeSystem,
     summary: p.summary,
+    searchWords: p.searchWords,
     details: p.details,
     label: p.label,
     isNew: p.isNew,
     status: p.status,
     createdAt: p.createdAt,
     updatedAt: p.updatedAt,
-    colours: colourRows.map((c) => ({ id: c.id, name: c.name, hex: c.hex, sort: c.sort })),
+    colours: colourRows.map((c) => ({
+      ...{ id: c.id, name: c.name, hex: c.hex, family: c.family, hidden: c.hidden, sort: c.sort },
+      deletable: colourRows.length > 1 && !kept(variantRows.filter((v) => v.colourId === c.id)),
+    })),
     sizes,
-    variants: variantRows,
-    images: imageRows.map((i) => ({ id: i.id, src: i.src, width: i.width, height: i.height, alt: i.alt, caption: i.caption, role: i.role, colourId: i.colourId, credit: i.credit, sort: i.sort })),
-    stockTotal: stock,
-    everPublished: p.status !== 'draft' || sold.length > 0 || published,
-    publishProblems: publishProblems({ hasMainImage: imageRows.some((i) => i.role === 'main'), stockTotal: stock, sizes: sizes.length, colours: colourRows.length }),
+    sizeRows: sizes.map((size) => {
+      const rows = variantRows.filter((v) => v.size === size)
+      return { size, hidden: rows.every((v) => v.sizeHidden), deletable: sizes.length > 1 && !kept(rows) }
+    }),
+    variants: variantRows.map((v) => ({
+      ...{ id: v.id, colourId: v.colourId, size: v.size, sku: v.sku, stock: v.stock, sort: v.sort, waiting: v.waiting, hidden: v.hidden },
+      offered: offered(v),
+      toPack: toPack.get(v.id) ?? { quantity: 0, orders: [] },
+    })),
+    images: imageRows.map((i) => ({ id: i.id, src: i.src, width: i.width, height: i.height, alt: i.alt, caption: i.caption, role: i.role, colourId: i.colourId, credit: i.credit, position: i.position, sort: i.sort })),
+    stockTotal: variantRows.filter(offered).reduce((sum, v) => sum + Math.max(0, v.stock), 0),
+    version: p.version,
+    everPublished: p.status === 'active' || sold.length > 0 || published,
+    publishProblems: problemsOf(p, {
+      hasMainImage: imageRows.some((i) => i.role === 'main' && (i.colourId == null || variantRows.some((v) => v.colourId === i.colourId && offered(v)))),
+      sizes: variantRows.filter(offered).length,
+    }),
   }
 }
 
-/** Whether the audit log says the product was ever published (a draft now, but once in the shop). */
-async function wasPublished(productId: number): Promise<boolean> {
-  const rows = await db.execute<{ found: number }>(
-    sql`select 1 as found from staff_actions where entity = 'product' and action = 'product.published' and detail->>'productId' = ${String(productId)} limit 1`,
+/** What a stored product still needs before it can be published. */
+function problemsOf(p: typeof products.$inferSelect, parts: { hasMainImage: boolean; sizes: number }): PublishProblem[] {
+  const { description, composition, countryOfOrigin } = p.details
+  return publishProblems({ details: { fabricLine: p.fabricLine, summary: p.summary, description, composition, countryOfOrigin, hsn: p.hsn }, price: p.price, ...parts })
+}
+
+/** Whether a size was ever on an order or sent in an exchange: it then stays for them, hidden if need be. */
+const variantSold = sql<boolean>`(exists (select 1 from ${orderLines} l where l.variant_id = ${variants}.${sql.identifier('id')}) or exists (select 1 from ${stockMovements} m where m.variant_id = ${variants}.${sql.identifier('id')} and m.reason in ('order', 'exchange')))`
+
+/** Whether the product was ever published (a draft or archived now, but once in the shop): the audit log says so, or it was offered at a price. */
+async function wasPublished(productId: number, conn: Tx | typeof db = db): Promise<boolean> {
+  const rows = await conn.execute<{ found: number }>(
+    sql`select 1 as found from staff_actions where entity = 'product' and (action = 'product.published' or (action in ('product.archived', 'product.unpublished') and detail->>'from' = 'active')) and detail->>'productId' = ${String(productId)}
+        union all select 1 from product_prices where product_id = ${productId} limit 1`,
   )
   return rows.length > 0
 }
@@ -381,25 +464,40 @@ export async function productHistory(productId: number, limit = 40): Promise<Aud
 
 /**
  * The choices the product form offers: the categories (with whether each is hidden from the shop,
- * Catalogue, Categories), fabrics, the products for Complete the look, and the live shirt chart's
- * sizes, which a new product starts with.
+ * Catalogue, Categories), fabrics, the products for Complete the look, and the live size
+ * charts' sizes, which a new product starts with.
  */
 export async function productFormOptions() {
   const [categoryRows, fabricRows, productRows, charts] = await Promise.all([
     db
-      .select({ id: categories.id, slug: categories.slug, name: categories.name, hidden: categories.hidden })
+      .select({ id: categories.id, slug: categories.slug, name: categories.name, hidden: categories.hidden, newProduct: categories.newProduct })
       .from(categories)
       .where(eq(categories.side, 'men'))
       .orderBy(asc(categories.sort), asc(categories.id)),
     db.select({ id: fabrics.id, name: fabrics.name }).from(fabrics).orderBy(asc(fabrics.sort)),
     db
-      .select({ slug: products.slug, name: products.name, fabricLine: products.fabricLine, status: products.status })
+      .select({
+        slug: products.slug,
+        name: products.name,
+        fabricLine: products.fabricLine,
+        label: products.label,
+        measurements: sql<GarmentMeasurement[] | null>`${products.details}->'measurements'`,
+      })
       .from(products)
       .where(ne(products.status, 'archived'))
       .orderBy(asc(products.name)),
     getSizeCharts(),
   ])
-  return { categories: categoryRows, fabrics: fabricRows, products: productRows, chartSizes: charts.shirts.map((row) => row.size) }
+  return {
+    // Every badge in use, to suggest beside the shop's usual ones.
+    labels: [...new Set([...PRODUCT_LABELS, ...productRows.flatMap((p) => (p.label ? [p.label] : []))])],
+    charts,
+    // `sizeSystem`: the size chart a new product in the category starts with.
+    categories: categoryRows.map(({ newProduct, ...c }) => ({ ...c, sizeSystem: newProductValues({ slug: c.slug, newProduct }).sizeSystem })),
+    fabrics: fabricRows,
+    products: productRows.map(({ slug, name, fabricLine, measurements }) => ({ slug, name, fabricLine, measurements: measurements ?? [] })),
+    chartSizes: { shirt: chartSizes('shirt', charts), 't-shirt': chartSizes('t-shirt', charts) },
+  }
 }
 
 /* ───────────────────────── Writing ───────────────────────── */
@@ -416,6 +514,7 @@ function detailsColumns(input: ProductDetailsInput, previous?: ProductDetails) {
   const details: ProductDetails = {
     // Fields the office does not edit (yet) are kept as they were.
     ...(previous ?? {}),
+    genericName: input.genericName ?? undefined,
     description: input.description,
     features: input.features.length ? input.features : undefined,
     composition: input.composition,
@@ -432,10 +531,15 @@ function detailsColumns(input: ProductDetailsInput, previous?: ProductDetails) {
     model: input.modelHeight !== undefined && input.modelSize ? { heightCm: input.modelHeight, size: input.modelSize, note: input.modelNote } : undefined,
     measurements: input.measurements.length ? input.measurements : undefined,
     completeTheLook: input.completeTheLook.length ? input.completeTheLook : undefined,
+    alsoLike: input.alsoLike.length ? input.alsoLike : undefined,
+    maker: input.makerName && input.makerAddress ? { name: input.makerName, address: input.makerAddress } : undefined,
+    piecesInPack: input.piecesInPack,
+    facts: input.facts.length ? input.facts : undefined,
+    noReturns: input.noReturns || undefined,
+    sharing: input.shareTitle || input.shareDescription || input.shareImageId ? { title: input.shareTitle, description: input.shareDescription, imageId: input.shareImageId ?? undefined } : undefined,
   }
   // Undefined keys are left out of the stored JSON.
   for (const key of Object.keys(details) as (keyof ProductDetails)[]) if (details[key] === undefined) delete details[key]
-  const gstRule: GstRule = input.gstKind === 'fixed' ? { kind: 'fixed', ratePercent: input.gstRate ?? 18 } : { kind: 'apparel' }
   return {
     name: input.name,
     fabricLine: input.fabricLine,
@@ -443,82 +547,150 @@ function detailsColumns(input: ProductDetailsInput, previous?: ProductDetails) {
     categoryId: input.categoryId,
     fabricId: input.fabricId,
     summary: input.summary,
+    searchWords: input.searchWords,
     sizeSystem: input.sizeSystem,
     hsn: input.hsn,
-    gstRule,
+    gstRule: gstRuleOf(input),
     label: input.label,
     isNew: input.isNew,
     details,
   }
 }
 
-/** Problems with the choices that need the database: the category (one of the shop's), the fabric, the products for Complete the look. */
-async function checkChoices(tx: Tx, input: ProductDetailsInput, ownSlug: string | null): Promise<Record<string, string>> {
+/** The lists of other products a product keeps by their address. */
+const CHOSEN_LISTS = ['completeTheLook', 'alsoLike'] as const
+
+/** Problems with the choices that need the database: the category (one of the shop's), the fabric, the products for Complete the look; and with its sizes: the size system and the model's size. */
+async function checkChoices(tx: Tx, input: ProductDetailsInput, sizes: readonly string[], ownSlug: string): Promise<Record<string, string>> {
   const errors: Record<string, string> = {}
+  const oneSize = oneSizeProblem(input.sizeSystem, sizes.length)
+  if (oneSize) errors.sizeSystem = oneSize
+  if (input.modelSize && !sizes.includes(input.modelSize)) errors.modelSize = 'Choose one of the product’s sizes.'
   const [category] = await tx.select({ side: categories.side }).from(categories).where(eq(categories.id, input.categoryId))
   if (!category || category.side !== input.side) errors.categoryId = 'Choose a category.'
   if (input.fabricId) {
     const [fabric] = await tx.select({ id: fabrics.id }).from(fabrics).where(eq(fabrics.id, input.fabricId))
     if (!fabric) errors.fabricId = 'Choose a fabric from the list, or None.'
   }
-  if (input.completeTheLook.length) {
-    if (ownSlug && input.completeTheLook.includes(ownSlug)) errors['look.0'] = 'Choose a product other than this one.'
-    const found = await tx.select({ slug: products.slug }).from(products).where(inArray(products.slug, input.completeTheLook))
-    const missing = input.completeTheLook.findIndex((slug) => !found.some((f) => f.slug === slug))
-    if (missing >= 0) errors[`look.${missing}`] = 'Choose a product from the list.'
+  if (input.shareImageId) {
+    const [image] = await tx
+      .select({ id: productImages.id })
+      .from(productImages)
+      .innerJoin(products, eq(products.id, productImages.productId))
+      .where(and(eq(productImages.id, input.shareImageId), eq(products.slug, ownSlug)))
+    if (!image) errors.shareImageId = 'Choose one of the product’s photographs.'
+  }
+  const chosen = [...input.completeTheLook, ...input.alsoLike]
+  const found = chosen.length ? await tx.select({ slug: products.slug }).from(products).where(inArray(products.slug, chosen)) : []
+  for (const [field, slugs] of [['look', input.completeTheLook], ['alsoLike', input.alsoLike]] as const) {
+    slugs.forEach((slug, index) => {
+      if (slug === ownSlug) errors[`${field}.${index}`] = 'Choose a product other than this one.'
+      else if (!found.some((f) => f.slug === slug)) errors[`${field}.${index}`] = 'Choose a product from the list.'
+    })
   }
   return errors
 }
 
+/** What a new product in a category starts with (Catalogue, Categories); null when there is no such category. */
+export async function newProductStart(categoryId: number) {
+  if (!Number.isSafeInteger(categoryId) || categoryId < 1 || categoryId > MAX_ID) return null
+  const [category] = await db.select({ slug: categories.slug, newProduct: categories.newProduct }).from(categories).where(eq(categories.id, categoryId))
+  return category ? newProductValues(category) : null
+}
+const MAX_ID = 2_147_483_647
+
 export interface NewProductInput {
+  /** Its name and category, and any other details already known. */
   details: ProductDetailsInput
   slug: string
-  prices: PriceInput
-  colour: { name: string; hex: string }
-  sizes: string[]
+  /** Null when the price is set later. */
+  prices: PriceInput | null
+  /** The first colour with its sizes and what is in stock of each; null when they are added later. */
+  colour: { name: string; hex: string; sizes: string[]; stock?: OpeningStock } | null
 }
 
 /**
- * Adds a product as a draft, with its first colour and its sizes (no stock yet): staff then add
- * photographs and stock and publish it. Needs products.create (and products.price for its price).
+ * Adds a product as a draft, with no stock: a name and a category are enough, and the rest may
+ * follow before it is published. A style code left blank is made from the name. Needs
+ * products.create (and products.price for its price).
  */
 export async function createProduct(staff: Staff, input: NewProductInput): Promise<AdminResult<{ slug: string }>> {
-  const refusal = denied(staff, 'products.create') ?? denied(staff, 'products.price') ?? priceRefusal(input.prices)
+  const refusal = denied(staff, 'products.create') ?? (input.prices ? (denied(staff, 'products.price') ?? priceRefusal(input.prices)) : null)
   if (refusal) return refusal
   return db.transaction(async (tx) => {
     const [taken] = await tx.select({ id: products.id }).from(products).where(eq(products.slug, input.slug))
     if (taken) return { ok: false as const, message: 'Please check the details.', fieldErrors: { slug: 'This web address is already in use. Please choose another.' } }
-    const errors = await checkChoices(tx, input.details, input.slug)
-    if (input.details.modelSize && !input.sizes.includes(input.details.modelSize)) errors.modelSize = 'Choose one of the product’s sizes.'
+    const errors = await checkChoices(tx, input.details, input.colour?.sizes ?? [], input.slug)
     if (Object.keys(errors).length) return { ok: false as const, message: 'Please check the details.', fieldErrors: errors }
     const [{ next } = { next: 0 }] = await tx.select({ next: sql<number>`coalesce(max(${products.sort}), 0) + 1` }).from(products)
+    const details = { ...input.details, styleCode: input.details.styleCode || (await freeStyleCode(tx, input.details.name, next)) }
     const [product] = await tx
       .insert(products)
-      .values({
-        slug: input.slug,
-        ...detailsColumns(input.details),
-        ...storedPrices(input.prices.price, input.prices.salePrice),
-        status: 'draft',
-        sort: next,
-      })
+      // A price still to come is kept as 0, which only a draft has (publishProblems asks for it).
+      .values({ slug: input.slug, ...detailsColumns(details), ...storedPrices(input.prices?.price ?? 0, input.prices?.salePrice ?? null), status: 'draft', sort: next })
       .returning({ id: products.id })
-    const [colour] = await tx.insert(productColours).values({ productId: product!.id, name: input.colour.name, hex: input.colour.hex, sort: 0 }).returning({ id: productColours.id })
-    const skus = await uniqueSkus(
-      tx,
-      input.sizes.map((size) => skuFor(input.details.styleCode, 0, size)),
-    )
-    await tx.insert(variants).values(input.sizes.map((size, index) => ({ productId: product!.id, colourId: colour!.id, size, sku: skus[index]!, stock: 0, sort: index })))
+    if (input.colour) {
+      const colourId = await insertColour(tx, { id: product!.id, styleCode: details.styleCode }, input.colour, 0, input.colour.sizes.map((size, sort) => ({ size, sort })))
+      await addOpeningStock(tx, staff, (await variantsOf(tx, colourId)).map((v) => ({ id: v.id, quantity: input.colour!.stock?.[v.size] })))
+    }
     await recordAction(tx, staff, 'product.created', 'product', input.slug, {
       productId: product!.id,
-      name: input.details.name,
-      price: input.prices.price,
-      salePrice: input.prices.salePrice,
-      sizes: input.sizes,
-      colour: input.colour.name,
+      name: details.name,
+      ...(input.prices ?? {}),
+      ...(input.colour ? { sizes: input.colour.sizes, colour: input.colour.name } : {}),
     })
-    return { ok: true as const, slug: input.slug, message: `${input.details.name} saved as a draft. Add photographs and stock to publish it.` }
+    return { ok: true as const, slug: input.slug, message: `${details.name} saved as a draft.` }
   })
 }
+
+/** A style code no product has, made from a new product's name. */
+async function freeStyleCode(tx: Tx, name: string, from: number): Promise<string> {
+  for (let n = from; ; n++) {
+    const code = styleCodeFor(name, n)
+    const [used] = await tx.select({ id: products.id }).from(products).where(sql`upper(${products.details}->>'styleCode') = ${code}`).limit(1)
+    if (!used) return code
+  }
+}
+
+/** Writes a colour with each size at no stock, and SKUs from the style code and the colour's place. */
+async function insertColour(
+  tx: Tx,
+  product: { id: number; styleCode: string },
+  colour: { name: string; hex: string; family?: string | null; hidden?: boolean },
+  place: number,
+  sizes: readonly { size: string; sort: number; hidden?: boolean; sizeHidden?: boolean }[],
+  sort = place,
+) {
+  const { name, hex, family, hidden } = colour
+  const [row] = await tx.insert(productColours).values({ productId: product.id, name, hex, family, hidden, sort }).returning({ id: productColours.id })
+  const skus = await uniqueSkus(
+    tx,
+    sizes.map((s) => skuFor(product.styleCode, place, s.size)),
+  )
+  if (sizes.length) await tx.insert(variants).values(sizes.map((s, index) => ({ productId: product.id, colourId: row!.id, size: s.size, sku: skus[index]!, stock: 0, hidden: s.hidden, sizeHidden: s.sizeHidden, sort: s.sort })))
+  return row!.id
+}
+
+/** What is in stock when a colour or a size is added, by size (for a new colour) or by the colour's id (for a new size). */
+export type OpeningStock = Readonly<Record<string, number>>
+
+/** Writes the stock typed with new sizes to the ledger, as received. Answers how many pieces. */
+async function addOpeningStock(tx: Tx, staff: Staff, sizes: readonly { id: number; quantity: number | undefined }[]): Promise<number> {
+  let total = 0
+  for (const { id, quantity } of sizes) {
+    if (!quantity) continue
+    await moveStock(tx, { variantId: id, delta: quantity, reason: 'received', staffId: staff.id, note: 'Opening stock' })
+    total += quantity
+  }
+  return total
+}
+
+async function variantsOf(tx: Tx, colourId: number) {
+  return tx.select({ id: variants.id, size: variants.size, colourId: variants.colourId }).from(variants).where(eq(variants.colourId, colourId)).orderBy(asc(variants.sort))
+}
+
+/** ", with 0 in stock" or ", with 12 in stock". */
+const inStockWords = (quantity: number) => `, with ${quantity.toLocaleString('en-IN')} in stock`
 
 /** SKUs that are free: a wanted SKU already in use gets -2, -3… */
 async function uniqueSkus(tx: Tx, wanted: string[]): Promise<string[]> {
@@ -538,28 +710,100 @@ async function uniqueSkus(tx: Tx, wanted: string[]): Promise<string[]> {
   return result
 }
 
+/** Gives the SKUs made from a style code the new one, "OS-14-01-M" → "OX-101-01-M"; SKUs typed by staff stay. */
+async function renameSkus(tx: Tx, productId: number, from: string, to: string) {
+  const rows = (await tx.select({ id: variants.id, sku: variants.sku }).from(variants).where(eq(variants.productId, productId)).orderBy(asc(variants.id))).filter((v) => v.sku.startsWith(`${from}-`))
+  const skus = await uniqueSkus(
+    tx,
+    rows.map((v) => to + v.sku.slice(from.length)),
+  )
+  for (const [index, row] of rows.entries()) await tx.update(variants).set({ sku: skus[index]! }).where(eq(variants.id, row.id))
+}
+
+/** Whether the product is on any order. */
+async function wasOrdered(tx: Tx, productId: number): Promise<boolean> {
+  return (await tx.select({ id: orderLines.id }).from(orderLines).where(eq(orderLines.productId, productId)).limit(1)).length > 0
+}
+
 /** Which details changed, by field, for the audit log. */
 function changedFields(before: Record<string, unknown>, after: Record<string, unknown>): string[] {
-  return Object.keys(after).filter((key) => JSON.stringify(before[key] ?? null) !== JSON.stringify(after[key] ?? null))
+  return Object.keys(after).filter((key) => inOrder(before[key]) !== inOrder(after[key]))
+}
+
+/** A value as text to compare, its keys in order (the database keeps an object's keys in an order of its own). */
+function inOrder(value: unknown): string {
+  return JSON.stringify(value ?? null, (_, v: unknown) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v))
+}
+
+/** The refusal when the product's details were saved after the form was opened: who saved them, and when. */
+async function conflictOn(tx: Tx, productId: number): Promise<AdminFailure & { conflict: true }> {
+  const [last] = await tx
+    .select({ name: staffMembers.name, at: staffActions.createdAt })
+    .from(staffActions)
+    .innerJoin(staffMembers, eq(staffMembers.id, staffActions.staffId))
+    .where(
+      and(
+        sql`${staffActions.detail}->>'productId' = ${String(productId)}`,
+        or(inArray(staffActions.action, ['product.updated', 'product.part_deleted']), and(eq(staffActions.action, 'variant.updated'), sql`${staffActions.detail} ? 'size'`)),
+      ),
+    )
+    .orderBy(desc(staffActions.createdAt), desc(staffActions.id))
+    .limit(1)
+  return { ok: false, conflict: true, message: conflictMessage(last?.name ?? null, last?.at ?? new Date()) }
+}
+
+/**
+ * Keeps the details form as it is typed, for Preview changes: the shop, and the product itself, do
+ * not change. The next save clears it. Needs products.edit.
+ */
+export async function previewProductDetails(staff: Staff, slug: string, input: ProductDetailsInput): Promise<AdminResult> {
+  const refusal = denied(staff, 'products.edit')
+  if (refusal) return refusal
+  return db.transaction(async (tx) => {
+    const product = await lockProduct(tx, slug)
+    if (!product) return refused(NOT_FOUND)
+    const sizes = (await sizesOf(tx, product.id)).map((s) => s.size)
+    const errors = await checkChoices(tx, input, sizes, slug)
+    if (Object.keys(errors).length) return { ok: false as const, message: 'Please check the details.', fieldErrors: errors }
+    await tx
+      .update(products)
+      .set({ previewDetails: detailsColumns(input, product.details) })
+      .where(eq(products.id, product.id))
+    return { ok: true as const }
+  })
 }
 
 /**
  * Saves a product's words and settings (not its price or status). Needs products.edit. The
  * web address can change only while the product has never been in the shop.
  */
-export async function updateProductDetails(staff: Staff, slug: string, input: ProductDetailsInput & { newSlug?: string }): Promise<AdminResult<{ slug: string }>> {
+export async function updateProductDetails(
+  staff: Staff,
+  slug: string,
+  input: ProductDetailsInput & { newSlug?: string },
+  version: number,
+): Promise<AdminSuccess<{ slug: string }> | (AdminFailure & { conflict?: true })> {
   const refusal = denied(staff, 'products.edit')
   if (refusal) return refusal
   return db.transaction(async (tx) => {
     const product = await lockProduct(tx, slug)
     if (!product) return refused(NOT_FOUND)
-    const errors = await checkChoices(tx, input, slug)
-    const sizeRows = await tx.selectDistinct({ size: variants.size }).from(variants).where(eq(variants.productId, product.id))
-    if (input.modelSize && !sizeRows.some((r) => r.size === input.modelSize)) errors.modelSize = 'Choose one of the product’s sizes.'
+    if (product.version !== version) return conflictOn(tx, product.id)
+    const sizes = await sizesOf(tx, product.id)
+    const errors = await checkChoices(
+      tx,
+      input,
+      sizes.map((s) => s.size),
+      slug,
+    )
+    // A published product keeps everything the shop shows; a draft may be saved half done.
+    if (product.status === 'active') for (const missing of missingDetails(input)) errors[missing.field] ??= missing.message
+    if (!input.styleCode) errors.styleCode = 'Enter the style code, for example OX-101.'
     let nextSlug = slug
+    const newDetails = (input.newSlug && input.newSlug !== slug) || input.styleCode !== product.details.styleCode
+    const everOut = newDetails && (product.status === 'active' || (await wasOrdered(tx, product.id)) || (await wasPublished(product.id, tx)))
     if (input.newSlug && input.newSlug !== slug) {
-      const sold = await tx.select({ id: orderLines.id }).from(orderLines).where(eq(orderLines.productId, product.id)).limit(1)
-      if (product.status !== 'draft' || sold.length || (await wasPublished(product.id))) {
+      if (everOut) {
         errors.slug = 'The web address cannot be changed once the product has been published.'
       } else {
         const [taken] = await tx.select({ id: products.id }).from(products).where(eq(products.slug, input.newSlug))
@@ -569,20 +813,26 @@ export async function updateProductDetails(staff: Staff, slug: string, input: Pr
     }
     if (Object.keys(errors).length) return { ok: false as const, message: 'Please check the details.', fieldErrors: errors }
     const columns = detailsColumns(input, product.details)
-    const changed = changedFields({ ...product, details: undefined, ...product.details } as Record<string, unknown>, { ...columns, details: undefined, ...columns.details } as Record<string, unknown>).filter((k) => k !== 'details')
+    // A detail cleared is a change too, though the stored details no longer name it.
+    const cleared = Object.fromEntries(Object.keys(product.details).map((key) => [key, undefined]))
+    const changed = changedFields({ ...product, ...product.details }, { ...columns, ...cleared, ...columns.details }).filter((key) => key !== 'details')
     await tx
       .update(products)
-      .set({ ...columns, slug: nextSlug })
+      .set({ ...columns, slug: nextSlug, previewDetails: null, ...(changed.length || nextSlug !== slug ? { version: product.version + 1 } : {}) })
       .where(eq(products.id, product.id))
+    // Until a product has been in the shop, its SKUs follow the style code they were made from.
+    if (!everOut && input.styleCode !== product.details.styleCode) await renameSkus(tx, product.id, product.details.styleCode, input.styleCode)
     // Moved to a hidden category it leaves the shop, and to one that is shown it goes on sale: its record of prices follows.
     if (columns.categoryId !== product.categoryId) await recordOffering(tx, { ...product, categoryId: columns.categoryId })
     if (nextSlug !== slug) {
-      // Other products' Complete the look follow the new address.
-      await tx.execute(sql`
-        update products set details = jsonb_set(details, '{completeTheLook}', (
-          select coalesce(jsonb_agg(case when value = to_jsonb(${slug}::text) then to_jsonb(${nextSlug}::text) else value end), '[]'::jsonb)
-          from jsonb_array_elements(details->'completeTheLook')))
-        where details ? 'completeTheLook' and details->'completeTheLook' @> to_jsonb(array[${slug}::text])`)
+      // Other products' Complete the look and You may also like follow the new address.
+      for (const list of CHOSEN_LISTS) {
+        await tx.execute(sql`
+          update products set details = jsonb_set(details, array[${list}]::text[], (
+            select coalesce(jsonb_agg(case when value = to_jsonb(${slug}::text) then to_jsonb(${nextSlug}::text) else value end), '[]'::jsonb)
+            from jsonb_array_elements(details->${list}::text)))
+          where details->${list}::text @> to_jsonb(array[${slug}::text])`)
+      }
     }
     await recordAction(tx, staff, 'product.updated', 'product', nextSlug, {
       productId: product.id,
@@ -630,9 +880,10 @@ export async function updateProductPrice(staff: Staff, slug: string, input: Pric
 
 /**
  * Moves a product between draft, active (in the shop) and archived. Needs products.publish. A
- * product goes in the shop only with a main photograph and a size in stock; once it does, the
- * Notify me requests for sizes that are in stock are sent (they could not buy it before). In a
- * hidden category it is published and ready, and appears in the shop when the category is shown.
+ * product goes in the shop only with what `publishProblems` asks for (with no stock it shows as sold
+ * out); once it does, the Notify me requests for sizes that are in stock are sent (they could not buy
+ * it before). In a hidden category it is published and ready, and appears in the shop when the
+ * category is shown.
  */
 export async function setProductStatus(staff: Staff, slug: string, status: ProductStatus): Promise<AdminResult<{ notified: number }>> {
   const refusal = denied(staff, 'products.publish')
@@ -643,19 +894,12 @@ export async function setProductStatus(staff: Staff, slug: string, status: Produ
     if (product.status === status) return { ok: true as const, notified: 0, message: `${product.name} is already ${statusWords(status)}.` }
     let notified = 0
     let hiddenWith: string | null = null
+    let soldOut = false
     if (status === 'active') {
-      const [images, variantRows, colours] = await Promise.all([
-        tx.select({ id: productImages.id }).from(productImages).where(and(eq(productImages.productId, product.id), eq(productImages.role, 'main'))).limit(1),
-        tx.select({ id: variants.id, stock: variants.stock }).from(variants).where(eq(variants.productId, product.id)),
-        tx.select({ id: productColours.id }).from(productColours).where(eq(productColours.productId, product.id)),
-      ])
-      const problems = publishProblems({
-        hasMainImage: images.length > 0,
-        stockTotal: variantRows.reduce((sum, v) => sum + Math.max(0, v.stock), 0),
-        sizes: variantRows.length,
-        colours: colours.length,
-      })
-      if (problems.length) return refused(`${product.name} cannot be published yet. ${problems.join(' ')}`)
+      const { hasMainImage, sizes: variantRows } = await offeredNow(tx, product.id)
+      const problems = problemsOf(product, { hasMainImage, sizes: variantRows.length })
+      if (problems.length) return refused(notReadyLine(product.name, problems))
+      soldOut = !variantRows.some((v) => v.stock > 0)
       const { offered } = await recordPublished(tx, product)
       if (!offered) hiddenWith = await hiddenCategoryOf(tx, product.categoryId)
       notified = await notifyBackInStock(
@@ -671,14 +915,23 @@ export async function setProductStatus(staff: Staff, slug: string, status: Produ
       status === 'active' && hiddenWith
         ? `${product.name} published. It will appear in the shop when you show ${hiddenWith}.`
         : status === 'active'
-          ? `${product.name} published.${notified ? ` ${notified === 1 ? '1 customer was' : `${notified} customers were`} notified that it is in stock.` : ''}`
+          ? `${product.name} published.${soldOut ? ' It shows as sold out until stock is added.' : ''}${notified ? ` ${queuedMessages(notified)} to say it is in stock.` : ''}`
         : status === 'archived'
-          ? `${product.name} archived. It is no longer visible to customers.`
+          ? `${product.name} archived.${product.status === 'active' ? ' It is no longer visible to customers.' : ''}`
           : product.status === 'active'
             ? `${product.name} unpublished. It is no longer visible to customers.`
             : `${product.name} moved to draft.`
     return { ok: true as const, notified, message }
   })
+}
+
+/** What the shop would show of a product: whether a main photograph is of a colour offered, and the sizes offered with their stock. */
+async function offeredNow(tx: Tx, productId: number) {
+  const [images, sizes] = await Promise.all([
+    tx.select({ id: productImages.id }).from(productImages).where(and(eq(productImages.productId, productId), eq(productImages.role, 'main'), photographOffered)).limit(1),
+    tx.select({ id: variants.id, stock: variants.stock }).from(variants).where(and(eq(variants.productId, productId), variantOffered)),
+  ])
+  return { hasMainImage: images.length > 0, sizes }
 }
 
 /** The name of a product's category while it is hidden from the shop, or null while it is shown. */
@@ -691,10 +944,103 @@ function statusWords(status: ProductStatus): string {
   return status === 'active' ? 'published' : status === 'archived' ? 'archived' : 'a draft'
 }
 
+/* ───────────────────────── Duplicating and deleting ───────────────────────── */
+
+/**
+ * Adds a draft with a product's words, regular price, colours, sizes, measurements, care, GST and
+ * Complete the look, under a name, an address and a style code of its own; no stock, sale price or
+ * badge, and its photographs only when asked for (the files are shared, their descriptions take the
+ * new name). Needs products.create and products.price.
+ */
+export async function duplicateProduct(staff: Staff, slug: string, input: DuplicateInput): Promise<AdminResult<{ slug: string }>> {
+  const refusal = denied(staff, 'products.create') ?? denied(staff, 'products.price')
+  if (refusal) return refusal
+  return db.transaction(async (tx) => {
+    const product = await lockProduct(tx, slug)
+    if (!product) return refused(NOT_FOUND)
+    const [taken] = await tx.select({ id: products.id }).from(products).where(eq(products.slug, input.slug))
+    if (taken) return { ok: false as const, message: 'Please check the details.', fieldErrors: { slug: 'This web address is already in use. Please choose another.' } }
+    const [{ next } = { next: 0 }] = await tx.select({ next: sql<number>`coalesce(max(${products.sort}), 0) + 1` }).from(products)
+    const styleCode = input.styleCode || (await freeStyleCode(tx, input.name, next))
+    const { fabricLine, side, categoryId, fabricId, gstRule, hsn, sizeSystem, summary, searchWords, details } = product
+    const [copy] = await tx
+      .insert(products)
+      .values({
+        ...{ fabricLine, side, categoryId, fabricId, gstRule, hsn, sizeSystem, summary, searchWords },
+        slug: input.slug,
+        name: input.name,
+        price: officePrices(product).price,
+        // Its title and picture for search engines are the first product's own.
+        details: { ...details, styleCode, sharing: undefined },
+        isNew: true,
+        status: 'draft',
+        sort: next,
+      })
+      .returning({ id: products.id })
+    const colours = await tx.select().from(productColours).where(eq(productColours.productId, product.id)).orderBy(asc(productColours.sort), asc(productColours.id))
+    const sizes = await tx.select().from(variants).where(eq(variants.productId, product.id)).orderBy(asc(variants.sort), asc(variants.id))
+    const colourIds = new Map<number, number>()
+    for (const [place, colour] of colours.entries()) {
+      colourIds.set(colour.id, await insertColour(tx, { id: copy!.id, styleCode }, colour, place, sizes.filter((v) => v.colourId === colour.id)))
+    }
+    if (input.photographs) {
+      const images = await tx.select().from(productImages).where(eq(productImages.productId, product.id)).orderBy(asc(productImages.sort), asc(productImages.id))
+      // "The Oxford Shirt" at the start of a description, "the Oxford Shirt" inside one.
+      const lower = (name: string) => name.replace(/^The /, 'the ')
+      const named = (text: string) => text.split(product.name).map((part) => part.split(lower(product.name)).join(lower(input.name))).join(input.name)
+      if (images.length) {
+        await tx.insert(productImages).values(
+          images.map(({ src, width, height, role, credit, position, sort, ...image }) => ({
+            ...{ src, width, height, role, credit, position, sort },
+            productId: copy!.id,
+            colourId: image.colourId == null ? null : (colourIds.get(image.colourId) ?? null),
+            alt: named(image.alt),
+            caption: image.caption && named(image.caption),
+          })),
+        )
+      }
+    }
+    await recordAction(tx, staff, 'product.duplicated', 'product', input.slug, { productId: copy!.id, name: input.name, from: { productId: product.id, slug, name: product.name }, photographs: input.photographs })
+    return { ok: true as const, slug: input.slug, message: `${input.name} saved as a draft, copied from ${product.name}.` }
+  })
+}
+
+/**
+ * Deletes a product that was never published or ordered, with its colours, sizes, stock and
+ * photographs; its history stays in the audit log. Refused while a page of the site shows it; other
+ * products' Complete the look and You may also like simply leave it out. Needs products.create.
+ */
+export async function deleteProduct(staff: Staff, slug: string): Promise<AdminResult> {
+  const refusal = denied(staff, 'products.create')
+  if (refusal) return refusal
+  const places = await whereProductShown(slug)
+  return db.transaction(async (tx) => {
+    const product = await lockProduct(tx, slug)
+    if (!product) return refused(NOT_FOUND)
+    if (product.status === 'active' || (await wasOrdered(tx, product.id)) || (await wasPublished(product.id, tx))) {
+      return refused(`${product.name} has been published, so it cannot be deleted. Archive it instead.`)
+    }
+    if (places.length) return refused(`${product.name} cannot be deleted while it is chosen in ${placesSentence(places)}. Remove it there first.`)
+    for (const list of CHOSEN_LISTS) {
+      await tx.execute(sql`
+        update products set details = jsonb_set(details, array[${list}]::text[], (details->${list}::text) - ${slug}::text)
+        where details->${list}::text ? ${slug}::text`)
+    }
+    await tx.delete(products).where(eq(products.id, product.id))
+    await recordAction(tx, staff, 'product.deleted', 'product', slug, { productId: product.id, name: product.name, styleCode: product.details.styleCode })
+    return { ok: true as const, message: `${product.name} deleted.` }
+  })
+}
+
 /* ───────────────────────── Colours and sizes ───────────────────────── */
 
-/** Adds a colour with every size the product has (no stock yet). Needs products.edit. */
-export async function addColour(staff: Staff, slug: string, colour: { name: string; hex: string }): Promise<AdminResult> {
+/**
+ * Adds a colour with every size the product has, and the stock typed for each; a product's first
+ * colour brings its sizes. Photographs without a colour go to the colour there was, so the new one
+ * does not show them as its own. On a published product it starts hidden, so that customers never
+ * meet it sold out and without photographs: staff show it when it is ready. Needs products.edit.
+ */
+export async function addColour(staff: Staff, slug: string, colour: { name: string; hex: string; family?: string | null; sizes?: string[]; stock?: OpeningStock }): Promise<AdminResult> {
   const refusal = denied(staff, 'products.edit')
   if (refusal) return refusal
   return db.transaction(async (tx) => {
@@ -705,26 +1051,26 @@ export async function addColour(staff: Staff, slug: string, colour: { name: stri
       return { ok: false as const, message: 'Please check the colour.', fieldErrors: { name: `This product already has the colour ${colour.name}.` } }
     }
     if (colours.length >= 12) return refused('A product can have up to 12 colours.')
-    const sizes = await sizesOf(tx, product.id)
-    const [row] = await tx
-      .insert(productColours)
-      .values({ productId: product.id, name: colour.name, hex: colour.hex, sort: (colours.at(-1)?.sort ?? -1) + 1 })
-      .returning({ id: productColours.id })
-    if (sizes.length) {
-      const skus = await uniqueSkus(
-        tx,
-        sizes.map((s) => skuFor(product.details.styleCode, colours.length, s.size)),
-      )
-      await tx.insert(variants).values(sizes.map((s, index) => ({ productId: product.id, colourId: row!.id, size: s.size, sku: skus[index]!, stock: 0, sort: s.sort })))
+    let sizes: { size: string; sort: number; sizeHidden?: boolean }[] = await sizesOf(tx, product.id)
+    if (!sizes.length) {
+      if (!colour.sizes?.length) return { ok: false as const, message: 'Please check the sizes.', fieldErrors: { sizes: 'Enter the sizes, separated by commas, for example S, M, L, XL, XXL, 3XL.' } }
+      sizes = colour.sizes.map((size, sort) => ({ size, sort }))
+      const oneSize = oneSizeProblem(product.sizeSystem, sizes.length)
+      if (oneSize) return { ok: false as const, message: 'Please check the sizes.', fieldErrors: { sizes: 'This product is sold in one size. Enter a single size, or choose Shirt sizes or T-shirt sizes under Edit details, Size and fit.' } }
     }
+    if (colours.length === 1) await givePhotographsTo(tx, product.id, colours[0]!.id)
+    const hidden = product.status === 'active'
+    const colourId = await insertColour(tx, { id: product.id, styleCode: product.details.styleCode }, { ...colour, hidden }, colours.length, sizes, (colours.at(-1)?.sort ?? -1) + 1)
+    const stock = await addOpeningStock(tx, staff, (await variantsOf(tx, colourId)).map((v) => ({ id: v.id, quantity: colour.stock?.[v.size] })))
     await touch(tx, product.id)
-    await recordAction(tx, staff, 'product.colour_added', 'product', slug, { productId: product.id, colour: colour.name, hex: colour.hex })
-    return { ok: true as const, message: `${colour.name} added in ${sizes.length === 1 ? '1 size' : `all ${sizes.length} sizes`}, with 0 in stock.` }
+    await recordAction(tx, staff, 'product.colour_added', 'product', slug, { productId: product.id, colour: colour.name, hex: colour.hex, ...(stock ? { stock } : {}) })
+    const later = hidden ? ' It is hidden from the shop: add its photographs, then choose Show.' : ''
+    return { ok: true as const, message: `${colour.name} added in ${sizes.length === 1 ? '1 size' : `all ${sizes.length} sizes`}${inStockWords(stock)}.${later}` }
   })
 }
 
-/** Renames a colour or changes its swatch colour. Needs products.edit. */
-export async function updateColour(staff: Staff, slug: string, colourId: number, colour: { name: string; hex: string }): Promise<AdminResult> {
+/** Changes a colour's name, its swatch and the family the colour filter lists it under. Needs products.edit. */
+export async function updateColour(staff: Staff, slug: string, colourId: number, colour: { name: string; hex: string; family: string | null }): Promise<AdminResult> {
   const refusal = denied(staff, 'products.edit')
   if (refusal) return refusal
   return db.transaction(async (tx) => {
@@ -736,13 +1082,13 @@ export async function updateColour(staff: Staff, slug: string, colourId: number,
     if (colours.some((c) => c.id !== colourId && c.name.toLowerCase() === colour.name.toLowerCase())) {
       return { ok: false as const, message: 'Please check the colour.', fieldErrors: { name: `This product already has the colour ${colour.name}.` } }
     }
-    if (current.name === colour.name && current.hex === colour.hex) return { ok: true as const, message: 'No changes to save.' }
-    await tx.update(productColours).set({ name: colour.name, hex: colour.hex }).where(eq(productColours.id, colourId))
+    if (current.name === colour.name && current.hex === colour.hex && current.family === colour.family) return { ok: true as const, message: 'No changes to save.' }
+    await tx.update(productColours).set({ name: colour.name, hex: colour.hex, family: colour.family }).where(eq(productColours.id, colourId))
     await touch(tx, product.id)
     await recordAction(tx, staff, 'product.colour_changed', 'product', slug, {
       productId: product.id,
-      from: { name: current.name, hex: current.hex },
-      to: colour,
+      from: { name: current.name, hex: current.hex, family: current.family },
+      to: { name: colour.name, hex: colour.hex, family: colour.family },
     })
     return { ok: true as const, message: current.name === colour.name ? `${colour.name} saved.` : `${current.name} renamed to ${colour.name}.` }
   })
@@ -769,13 +1115,13 @@ export async function moveColour(staff: Staff, slug: string, colourId: number, d
   })
 }
 
-async function sizesOf(tx: Tx, productId: number): Promise<{ size: string; sort: number }[]> {
-  const rows = await tx.select({ size: variants.size, sort: sql<number>`min(${variants.sort})::int` }).from(variants).where(eq(variants.productId, productId)).groupBy(variants.size)
+async function sizesOf(tx: Tx, productId: number): Promise<{ size: string; sort: number; sizeHidden: boolean }[]> {
+  const rows = await tx.select({ size: variants.size, sort: sql<number>`min(${variants.sort})::int`, sizeHidden: sql<boolean>`bool_and(${variants.sizeHidden})` }).from(variants).where(eq(variants.productId, productId)).groupBy(variants.size)
   return rows.sort((a, b) => a.sort - b.sort)
 }
 
-/** Adds a size to every colour (no stock yet), after the others. Needs products.edit. */
-export async function addSize(staff: Staff, slug: string, size: string): Promise<AdminResult> {
+/** Adds a size to every colour, after the others, with the stock typed for each. Needs products.edit. */
+export async function addSize(staff: Staff, slug: string, size: string, stock: OpeningStock = {}): Promise<AdminResult> {
   const refusal = denied(staff, 'products.edit')
   if (refusal) return refusal
   return db.transaction(async (tx) => {
@@ -784,6 +1130,7 @@ export async function addSize(staff: Staff, slug: string, size: string): Promise
     const sizes = await sizesOf(tx, product.id)
     if (sizes.some((s) => s.size.toLowerCase() === size.toLowerCase())) return { ok: false as const, message: 'Please check the size.', fieldErrors: { size: `This product already has size ${size}.` } }
     if (sizes.length >= 12) return refused('A product can have up to 12 sizes.')
+    if (sizes.length && product.sizeSystem === 'one-size') return refused('This product is sold in one size. To add more, first choose Shirt sizes or T-shirt sizes under Edit details, Size and fit.')
     const colours = await tx.select().from(productColours).where(eq(productColours.productId, product.id)).orderBy(asc(productColours.sort), asc(productColours.id))
     if (!colours.length) return refused('Add a colour before adding sizes.')
     const sort = (sizes.at(-1)?.sort ?? -1) + 1
@@ -791,10 +1138,14 @@ export async function addSize(staff: Staff, slug: string, size: string): Promise
       tx,
       colours.map((_, index) => skuFor(product.details.styleCode, index, size)),
     )
-    await tx.insert(variants).values(colours.map((c, index) => ({ productId: product.id, colourId: c.id, size, sku: skus[index]!, stock: 0, sort })))
+    const added = await tx
+      .insert(variants)
+      .values(colours.map((c, index) => ({ productId: product.id, colourId: c.id, size, sku: skus[index]!, stock: 0, sort })))
+      .returning({ id: variants.id, colourId: variants.colourId })
+    const total = await addOpeningStock(tx, staff, added.map((v) => ({ id: v.id, quantity: stock[String(v.colourId)] })))
     await touch(tx, product.id)
-    await recordAction(tx, staff, 'variant.created', 'product', slug, { productId: product.id, size, colours: colours.length })
-    return { ok: true as const, message: `Size ${size} added${colours.length > 1 ? ` in all ${colours.length} colours` : ''}, with 0 in stock.` }
+    await recordAction(tx, staff, 'variant.created', 'product', slug, { productId: product.id, size, colours: colours.length, ...(total ? { stock: total } : {}) })
+    return { ok: true as const, message: `Size ${size} added${colours.length > 1 ? ` in all ${colours.length} colours` : ''}${inStockWords(total)}.` }
   })
 }
 
@@ -825,7 +1176,11 @@ export async function renameSize(staff: Staff, slug: string, from: string, to: s
       })
     }
     if (details.model?.size === from) details.model = { ...details.model, size: to }
-    await tx.update(products).set({ details }).where(eq(products.id, product.id))
+    // The details form names every size: one opened before this is refused rather than bringing the old name back.
+    await tx
+      .update(products)
+      .set({ details, version: product.version + 1 })
+      .where(eq(products.id, product.id))
     await recordAction(tx, staff, 'variant.updated', 'product', slug, { productId: product.id, size: { from, to } })
     return { ok: true as const, message: `Size ${from} renamed to ${to}.` }
   })
@@ -851,6 +1206,98 @@ export async function moveSize(staff: Staff, slug: string, size: string, directi
     await touch(tx, product.id)
     await recordAction(tx, staff, 'product.sizes_reordered', 'product', slug, { productId: product.id, order })
     return { ok: true as const, message: `Size ${size} moved to position ${target + 1} of ${sizes.length}.` }
+  })
+}
+
+/** A colour, a size in every colour, or one colour in one size. */
+export type OfferedPart = { colourId: number } | { size: string } | { variantId: number }
+
+/** Refuses (and undoes) a change that would leave a published product with nothing to show or to buy. */
+async function keepOnShow(tx: Tx, product: { id: number; name: string; status: ProductStatus }) {
+  if (product.status !== 'active') return
+  const { hasMainImage, sizes } = await offeredNow(tx, product.id)
+  if (!sizes.length) throw new Refusal(refused(`${product.name} is published and needs at least one colour and size in the shop. Unpublish the product instead.`))
+  if (!hasMainImage) throw new Refusal(refused(`${product.name} is published and needs a main photograph of a colour in the shop. Add one to another colour first.`))
+}
+
+/**
+ * Shows or hides a colour, a size in every colour, or one colour in one size (../off-shop.ts). Hidden,
+ * it is nowhere in the shop and stays in the office with its stock, for orders and history; shown
+ * again, customers waiting for a size in stock are notified. Needs products.edit.
+ */
+export async function setOffered(staff: Staff, slug: string, part: OfferedPart, offered: boolean): Promise<AdminResult> {
+  const refusal = denied(staff, 'products.edit')
+  if (refusal) return refusal
+  return transact(async (tx) => {
+    const product = await lockProduct(tx, slug)
+    if (!product) return refused(NOT_FOUND)
+    const rows = await tx
+      .select({ id: variants.id, size: variants.size, stock: variants.stock, colourId: productColours.id, colour: productColours.name })
+      .from(variants)
+      .innerJoin(productColours, eq(productColours.id, variants.colourId))
+      .where(eq(variants.productId, product.id))
+    const own = rows.filter((v) => ('colourId' in part ? v.colourId === part.colourId : 'size' in part ? v.size === part.size : v.id === part.variantId))
+    if (!own.length) return refused('This colour or size could not be found. Please reload the page.')
+    const ids = own.map((v) => v.id)
+    const hidden = !offered
+    if ('colourId' in part) await tx.update(productColours).set({ hidden }).where(eq(productColours.id, part.colourId))
+    else await tx.update(variants).set('size' in part ? { sizeHidden: hidden } : { hidden }).where(inArray(variants.id, ids))
+    await keepOnShow(tx, product)
+    const notified = offered ? await notifyBackInStock(tx, own.filter((v) => v.stock > 0).map((v) => v.id)) : 0
+    const { colour, size } = own[0]!
+    const name = 'colourId' in part ? colour : 'size' in part ? `Size ${size}` : `${colour}, size ${size}`
+    await touch(tx, product.id)
+    await recordAction(tx, staff, offered ? 'product.part_shown' : 'product.part_hidden', 'product', slug, { productId: product.id, part: name, ...(notified ? { notified } : {}) })
+    const told = notified ? ` ${queuedMessages(notified)} to say it is in stock.` : ''
+    const message =
+      product.status === 'active'
+        ? `${name} is now ${offered ? 'shown in' : 'hidden from'} the shop.${told}`
+        : `${name} will ${offered ? 'be shown in the shop' : 'stay hidden'} when the product is published.`
+    return { ok: true as const, message }
+  })
+}
+
+/**
+ * Deletes a colour (with its photographs) or a size in every colour, when none of its pieces was
+ * ever sold and none is in stock: a mistake, or something never made. Anything else is hidden
+ * instead, and kept for its orders. Needs products.edit.
+ */
+export async function deletePart(staff: Staff, slug: string, part: { colourId: number } | { size: string }): Promise<AdminResult> {
+  const refusal = denied(staff, 'products.edit')
+  if (refusal) return refusal
+  return transact(async (tx) => {
+    const product = await lockProduct(tx, slug)
+    if (!product) return refused(NOT_FOUND)
+    const rows = await tx
+      .select({ id: variants.id, size: variants.size, stock: variants.stock, sold: variantSold, colourId: productColours.id, colour: productColours.name })
+      .from(variants)
+      .innerJoin(productColours, eq(productColours.id, variants.colourId))
+      .where(eq(variants.productId, product.id))
+      .for('update', { of: variants })
+    const own = rows.filter((v) => ('colourId' in part ? v.colourId === part.colourId : v.size === part.size))
+    if (!own.length) return refused('This colour or size could not be found. Please reload the page.')
+    const name = 'colourId' in part ? own[0]!.colour : `Size ${part.size}`
+    if (own.length === rows.length) return refused(`${name} is the only ${'colourId' in part ? 'colour' : 'size'} of this product, so it cannot be deleted.`)
+    if (own.some((v) => v.sold || v.stock > 0)) return refused(`${name} has been sold or is in stock, so it cannot be deleted. Hide it instead.`)
+    if ('colourId' in part) {
+      await tx.delete(productImages).where(eq(productImages.colourId, part.colourId))
+      await tx.delete(productColours).where(eq(productColours.id, part.colourId))
+    } else {
+      if (product.details.model?.size === part.size) return refused(`The model wears size ${part.size}. Choose another size under Edit details, Size and fit, first.`)
+      const measurements = product.details.measurements?.flatMap((m) => {
+        const kept = Object.entries(m.bySize).filter(([size]) => size !== part.size)
+        return kept.length ? [{ ...m, bySize: Object.fromEntries(kept) }] : []
+      })
+      await tx.delete(variants).where(inArray(variants.id, own.map((v) => v.id)))
+      await tx
+        .update(products)
+        .set({ details: measurements ? { ...product.details, measurements } : product.details, version: product.version + 1 })
+        .where(eq(products.id, product.id))
+    }
+    await keepOnShow(tx, product)
+    await touch(tx, product.id)
+    await recordAction(tx, staff, 'product.part_deleted', 'product', slug, { productId: product.id, part: name })
+    return { ok: true as const, message: `${name} deleted.` }
   })
 }
 

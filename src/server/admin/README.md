@@ -47,7 +47,7 @@ office page stays in memory for the next person at a shared computer.
   expires_at, user_agent).
 - `staff_actions`, the audit log (staff_id, action, entity, entity_id, detail jsonb, created_at).
 - `stock_movements` (variant_id, delta ≠ 0, `stock_after`, reason `received | correction | damaged |
-  returned | exchange | order | order_cancelled | order_expired`, staff_id, order_id, return_id,
+  given_out | returned | exchange | order | order_cancelled | order_expired`, staff_id, order_id, return_id,
   note). Each size's history starts with its opening stock as `received` ("Opening stock"): the
   migration writes it for sizes that had stock before the office existed, and the seed for its own.
 - `order_notes` (order_id, staff_id, body), never shown to customers.
@@ -85,7 +85,7 @@ needs content.view.
 | `products.edit` | yes | yes | no | Words, images, colours, sizes |
 | `products.price` | yes | yes | no | Price and sale price |
 | `products.publish` | yes | yes | no | Draft, active, archived |
-| `products.create` | yes | yes | no | New products |
+| `products.create` | yes | yes | no | New products; duplicate a product; delete one never published or ordered |
 | `staff.manage` | yes | no | no | Add, change role, deactivate, reset password |
 | `content.view` | yes | yes | yes | Every Site and Settings screen, Categories, Fabrics, Size guide, previews of drafts |
 | `content.edit` | yes | yes | no | Home page, collections, pages, journal, menus and footer, announcement, categories, fabrics, size charts, photographs; restoring their versions |
@@ -189,16 +189,43 @@ export async function markPackedAction(_previous: AdminResult | null, form: Form
 
 - **Products** (`src/server/admin/products.ts`, actions in `src/app/actions/admin/products.ts`):
   `listOfficeProducts`, `getOfficeProduct(slug)`, `productFormOptions()`; `createProduct` (a draft
-  with its first colour and sizes at no stock; SKUs from the style code), `updateProductDetails`
-  (the web address changes only while the product has never been in the shop),
+  from a name, a category and a web address, with a price and a first colour with its sizes when they
+  are given; a style code left blank is made from the name, and the details not given start as the
+  category says, `newProductStart`), `updateProductDetails`
+  (a draft may be saved half done, a published product keeps what `missingDetails` asks for; the web
+  address changes only while the product has never been in the shop, and until then the SKUs made
+  from the style code follow it; given the `version` the form was opened with, details someone saved
+  meanwhile are refused with `{ conflict: true }`, naming who and when), `previewProductDetails`
+  (checks the same details and keeps them in `products.preview_details` for Preview changes; the
+  next save clears them),
   `updateProductPrice` (rupees typed, paise kept: the price customers pay is `products.price`, the
-  regular price, which is the MRP, waits in `compare_at_price` while a sale price is set),
-  `setProductStatus` (active needs a main photograph and a size in stock; publishing answers the
-  Notify me requests of sizes in stock),
-  `addColour`, `updateColour`, `moveColour`, `addSize`, `renameSize`, `moveSize`, `updateSku`;
+  regular price, which is the MRP, waits in `compare_at_price` while a sale price is set; 0 is a
+  draft's price still to come),
+  `setProductStatus` (active needs everything in `publishProblems`, src/lib/admin-products.ts, which
+  the product's page lists with a link to each field; with no stock it is published as sold out;
+  publishing answers the Notify me requests of sizes in stock),
+  `addColour` (a product's first colour brings its sizes), `updateColour`, `moveColour`, `addSize`, `renameSize`, `moveSize`, `updateSku`
+  (a new colour or size may come with its opening stock; a colour added to a product in the shop
+  starts hidden), `setOffered` (shows or hides a colour, a size, or one colour in one size: nowhere in
+  the shop, kept for orders; a published product always keeps something to show and to buy) and
+  `deletePart` (only a colour or size never ordered);
   `productHistory(productId)` reads its audit trail by id (whole after a draft's address changes,
   SKU changes included).
+  `duplicateProduct` (a draft with another product's words, regular price, colours, sizes and
+  measurements, under its own name, address and style code; no stock, sale price or badge, its
+  photographs only when ticked) and `deleteProduct` (only one never published or ordered, and not
+  while a page of the site shows it; its history stays). Drafts can be archived too.
   `/admin/products/new` is reserved: no product can take the address `new`.
+  A field added to the details needs its words in `history-words.ts` (the type check and
+  tests/unit/product-history.test.ts ask for them).
+- **What a product can say of its own** (`ProductDetails`, all optional): `facts` (more lines of
+  Product details), `maker` (Manufacturer or packer; `makerRows` in src/lib/product-page.ts is where a
+  maker for the whole store would be read), `piecesInPack` (net quantity, price of each piece, and the
+  clothing GST rate by the value of a piece, `GstRule.pieces`), `noReturns` (said on the product page,
+  in the bag, at checkout, on the order and in its messages; copied to `order_lines.no_returns` when
+  the order is placed; `requestReturn` then takes only `FAULT_REASONS`), `sharing` (title,
+  description and photograph for search engines and shared links), `completeTheLook` and `alsoLike`
+  (src/server/related.ts; an empty `alsoLike` lets the shop choose).
 - **Prices in the shop** (`src/server/price-history.ts`, `src/lib/prior-price.ts`; STITCHFORD.md §5):
   never update a product's `price`, `compare_at_price` or `status` directly. `recordPrice`,
   `recordPublished` and `recordWithdrawn` store the change and the record of prices offered
@@ -214,11 +241,19 @@ export async function markPackedAction(_previous: AdminResult | null, form: Form
   (`fileStorage()`: local disk under public/uploads, or `UPLOAD_DIR`; served by
   `src/app/uploads/[...path]/route.ts` once a production server is running). Alt text is required
   and checked (`altTextProblem`). The main photograph leads the gallery; a product in the shop keeps
-  one. Removing a photograph never deletes the file: orders show what they were sold with.
+  one. Removing a photograph never deletes the file: orders show what they were sold with. While a
+  product has one colour its photographs are that colour's (a technical drawing stays for every
+  colour); adding a second colour first gives it any without a colour (`givePhotographsTo`), and
+  the product's page says which colours have none and what customers see instead. The browser reduces
+  a large photograph before it is sent (src/lib/photo-file.ts); `position` keeps a point of it in
+  view in the 4:5 frame; `replaceImage` changes the file and keeps its words and its place.
 - **Stock** (`stock.ts`, action in `src/app/actions/admin/stock.ts`): `listStock`, `stockCounts`,
-  `getStockVariant(id)` (with its ledger), `adjustStock` (received, damaged or lost, or a count,
-  refused when the stock moved since the form was opened; any adjustment that leaves the size in
-  stock answers its waiting Notify me requests). **`notifyBackInStock(tx, variantIds)`**
+  `getStockVariant(id)` (with its ledger), `adjustStock` (received, damaged or lost, given out, or a count,
+  from which the pieces sold and still to
+  be packed are taken off; refused when the stock, or what is still to be packed, moved since the form
+  was opened; any adjustment that leaves the size in
+  stock answers its waiting Notify me requests), `adjustProductStock` (one reason and note for every
+  size of a product, all or nothing) and `listMovements` (every change, filtered). **`notifyBackInStock(tx, variantIds)`**
   (src/server/back-in-stock.ts, re-exported by stock.ts) sends the back-in-stock message
   (`sendBackInStock` in src/server/messages.ts) once per customer and size to the waiting Notify me
   requests of those sizes that are in stock now and in the shop, and marks them notified, in the
@@ -250,10 +285,11 @@ Track an order read the order at request time and show the new state on their ne
 | Step | Function | Permission | Status | Stock | Message |
 |---|---|---|---|---|---|
 | Mark as packed | `markPacked` | `orders.fulfil` | confirmed → packed | | |
-| Mark as dispatched | `shipOrder` (carrier, AWB, delivery date) | `orders.fulfil` | packed → shipped; shipment, 4-digit delivery code, first scans | | `order-dispatched`: AWB, /track, GST invoice (and its link with an account); code to the mobile only |
+| Mark as dispatched | `shipOrder` (a courier from Settings, Delivery and its AWB, or Own delivery without one; the courier's delivery code when it gives one; delivery date) | `orders.fulfil` | packed → shipped; shipment, delivery code as Settings, Delivery says (a 4-digit one made here to start with), first scans | | `order-dispatched`: AWB, the courier's tracking page or /track, GST invoice (and its link with an account); code to the mobile only |
 | Add tracking update | `addTrackingEvent` (in transit at a place, or out for delivery; new date) | `orders.fulfil` | shipped ⇄ out_for_delivery | | `out-for-delivery` (code again), `delivery-date-changed` |
 | Mark as delivered | `markDelivered` (date and time) | `orders.fulfil` | → delivered; cash on delivery captured | | `order-delivered` with the last day to return |
-| Cancel order | `cancelOrder` (reason, note) | `orders.cancel` | confirmed or packed → cancelled | `order_cancelled`, Notify me | `order-cancelled`; a paid order leaves a pending refund |
+| Cancel order | `cancelOrder` (reason, note, `restock`: the lines that go back into stock) | `orders.cancel` | confirmed or packed → cancelled | `order_cancelled`, Notify me | `order-cancelled`; a paid order leaves a pending refund |
+| Release the items | `releaseUnpaidOrder` (Overview, Unpaid orders) | `orders.cancel` | pending_payment → cancelled | `order_expired`, Notify me | |
 | Issue refund | `issueRefund` (amount in rupees, method, payee, reference) | `refunds.issue` | payment status follows | | `refund-issued` with amount, where, and the day by |
 | Pay a refund due | `payRefund` | `refunds.issue` | pending → processed | | `refund-issued` |
 | Add note | `addOrderNote` | `orders.note` | | | |
@@ -263,6 +299,14 @@ Track an order read the order at request time and show the new state on their ne
 | Mark as exchanged | `markExchanged` | `returns.process` | received → exchanged | | |
 | Cancel return | `cancelReturn` | `returns.cancel` | before pickup → cancelled | | `return-cancelled` |
 
+- **Unpaid orders** (src/server/unpaid-orders.ts) hold their items until `payment_due_by`, the time
+  set in Settings, Policies (`holdMinutes`, 10 to 60). `releaseOverdueOrders()` gives up those past it:
+  `getStock()` and the bag call it as they read the stock, the scheduled job and new checkouts through
+  `expireStaleOrders()`, which refreshes the cached cards too.
+- **Test mode**: while `PAYMENT_PROVIDER` or `MESSAGE_PROVIDER` is not a live one (`isTestPayments`,
+  `isTestMessages`, src/server/env.ts) `TestModeNotice` says so on the Overview, Orders and Policies,
+  and a payment taken by the test gateway is marked Test on its order. A message is said to be
+  queued, never sent: the outbox is written with the change and the provider delivers it later.
 - **Refunds** (`refunds.ts`, sums in src/lib/refunds.ts): recorded against one payment, never more
   than that payment took less its refunds, nor than the order's paid less refunded, nor (a return)
   than the items sent back for a refund. A return refunds the items only: the order's delivery and
@@ -386,7 +430,7 @@ itself, and is guarded:
   and counted apart; a checkout never paid for has no `placed_at`. `overviewWork(limit?)` gives the
   first few of each list of work waiting and how many there are: orders to pack (oldest first),
   packed orders waiting for the courier, unpaid checkouts (still open first), refunds owed
-  (`listRefundsOwed`), returns to pick up and to receive (earliest pickup first), low stock (1 to 3,
+  (`listRefundsOwed`), returns to pick up and to receive (earliest pickup first), low stock (1 to `officeLowStock()`, Settings, Policies;
   products in the shop) and sold-out sizes with Notify me requests waiting.
 - **Customers** (`customers.ts`, read-only, `customers.view`): `listCustomers({ q, sort, page })`
   finds accounts by name, mobile number however typed, email address or one of their order numbers
@@ -423,6 +467,7 @@ staff would have chosen there. Changing a filter returns to page 1 (`hrefWith`).
 | `/admin/orders` | `q` (number, name, mobile, email), `status` (an order status), `payment` (a payment status or `refund_due`), `from`, `to` (`YYYY-MM-DD`, day placed in India), `sort` `placed` \| `total`, `dir` `asc` \| `desc`, `page` |
 | `/admin/returns` | `q`, `status` (a return status), `from`, `to`, `sort` `requested` \| `pickup` \| `amount`, `dir`, `page` |
 | `/admin/stock` | `q`, `state` `low` \| `sold_out` \| `waiting`, `side`, `product` (slug), `all=1` (drafts and archived too), `sort` `product` \| `stock` \| `waiting`, `dir`, `page` |
+| `/admin/stock/movements` | `q` (product, colour or SKU), `reason`, `by` (a staff id), `page` |
 | `/admin/customers` | `q` (name, mobile, email, order number), `sort` `joined` \| `name` \| `orders` \| `spent` \| `last`, `dir`, `page` |
 | `/admin/messages` | `q` (recipient or words), `channel`, `template`, `state` `waiting` \| `sent`, `page` |
 

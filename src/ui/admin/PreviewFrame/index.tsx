@@ -23,6 +23,10 @@ export interface PreviewFrameProps {
   hidden?: boolean
   /** The shop page itself, rendered with the draft. */
   children: ReactNode
+  /** Said in place of the band's usual sentence, for a page that is not a draft of the site's words (a product). */
+  text?: string
+  /** The words of the way back ("Back to editor"). */
+  backLabel?: string
   /** A band of its own in place of the Preview band (the staff preview of a side turned off or on, spec/SIDES.md §20.8). */
   band?: ReactNode
   /** The scope the shop's frame is drawn in, when it is not the live one. */
@@ -42,13 +46,13 @@ export interface PreviewFrameProps {
  *     <ContentPage page={draftPage} />
  *   </PreviewFrame>
  */
-export async function PreviewFrame({ what, backHref, shopHref, current, hidden, children, band, scope }: PreviewFrameProps) {
+export async function PreviewFrame({ what, backHref, shopHref, current, hidden, text, backLabel, children, band, scope }: PreviewFrameProps) {
   // The office keeps its own palette (data-palette on its frame); the preview shows the shop's (Settings, Appearance).
   const book = getDyeBook()
   const palette = book ? appearanceStyle((await getSettings()).appearance, book) : {}
   return (
     <>
-      {band ?? <PreviewBand what={what} backHref={backHref} shopHref={shopHref} current={current} hidden={hidden} />}
+      {band ?? <PreviewBand what={what} backHref={backHref} shopHref={shopHref} current={current} hidden={hidden} text={text} backLabel={backLabel} />}
       <div data-palette="shop" style={palette as CSSProperties} className={styles.shop}>
         <ShopFrame scope={scope}>{children}</ShopFrame>
       </div>
@@ -57,18 +61,20 @@ export async function PreviewFrame({ what, backHref, shopHref, current, hidden, 
 }
 
 /** The band alone (the style guide shows it; PreviewFrame puts it above the shop's frame). */
-export function PreviewBand({ what, backHref, shopHref, current = false, hidden = false }: Omit<PreviewFrameProps, 'children'>) {
+export function PreviewBand({ what, backHref, shopHref, current = false, hidden = false, text, backLabel = 'Back to editor' }: Omit<PreviewFrameProps, 'children'>) {
   return (
     <div className={styles.band} role="region" aria-label="Preview">
       <p className={styles.mark}>Preview</p>
       <p className={styles.text}>
-        {hidden
-          ? `You are viewing ${what}. Customers cannot see it while its category is hidden.`
-          : current ? `You are viewing ${what}, as customers see it now. There are no unpublished changes.` : `You are viewing ${what}. Customers cannot see it until it is published.`}
+        {text
+          ? text
+          : hidden
+            ? `You are viewing ${what}. Customers cannot see it while its category is hidden.`
+            : current ? `You are viewing ${what}, as customers see it now. There are no unpublished changes.` : `You are viewing ${what}. Customers cannot see it until it is published.`}
       </p>
       <p className={styles.links}>
         <Link href={backHref} className={styles.link}>
-          Back to editor
+          {backLabel}
         </Link>
         {shopHref ? (
           <a href={shopHref} target="_blank" rel="noopener" className={styles.link}>

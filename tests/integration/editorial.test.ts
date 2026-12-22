@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { and, eq, sql } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { lookStockAction } from '@/app/actions/editorial'
-import { stockLine } from '@/lib/product-display'
+import { STARTING_LOW_STOCK, stockLine } from '@/lib/product-display'
 import { getProduct, getStock } from '@/server/catalog'
 import { PRODUCTS } from '@/server/data/catalogue'
 import { db } from '@/server/db/client'
@@ -44,7 +44,7 @@ describe('getCardStock', () => {
     const [first] = await db.select({ id: variants.id }).from(variants).where(eq(variants.productId, oxford)).limit(1)
     await db.update(variants).set({ stock: 1 }).where(eq(variants.id, first!.id))
     const stock = await getCardStock([oxford])
-    const line = stockLine(stock[oxford]!)
+    const line = stockLine(stock[oxford]!, STARTING_LOW_STOCK)
     expect(line).toMatch(/^Only 1 left in (S|M|L|XL|XXL|3XL)$/)
     execSync('npx tsx scripts/seed.ts', { env: process.env, stdio: 'pipe' })
   })

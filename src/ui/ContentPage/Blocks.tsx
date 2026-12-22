@@ -342,13 +342,13 @@ async function LiveSizeChart({ chart, unit }: { chart: SizeChartKey; unit?: 'cm'
 function ContentTable({ block }: { block: Extract<Block, { type: 'table' }> }) {
   const captionId = `table-${slugify(block.caption)}`
   const numeric = (i: number) => Boolean(block.numeric?.[i])
-  // A table of measurements keeps its natural width, so it scrolls on a phone only when its
-  // columns do not fit; a table of sentences keeps a minimum width so its columns stay readable.
-  const measurements = block.numeric?.some(Boolean) ?? false
+  // A table of measurements or of two columns keeps its natural width, so it scrolls on a phone only
+  // when its columns do not fit; more columns of sentences keep a minimum width to stay readable.
+  const natural = block.head.length < 3 || (block.numeric?.some(Boolean) ?? false)
   return (
     // A region that can be scrolled with the keyboard, named by the table's caption.
     <div className={styles.tableScroll} role="region" aria-labelledby={captionId} tabIndex={0}>
-      <table className={measurements ? `${styles.table} ${styles.measurements}` : styles.table}>
+      <table className={natural ? `${styles.table} ${styles.natural}` : styles.table}>
         <caption id={captionId} className={styles.caption}>
           {block.caption}
         </caption>

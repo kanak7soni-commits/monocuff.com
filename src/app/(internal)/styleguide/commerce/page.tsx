@@ -4,7 +4,7 @@ import { notFound } from 'next/navigation'
 import { Suspense, type ReactNode } from 'react'
 import { pageMetadata } from '@/lib/metadata'
 import { staticImage } from '@/lib/images'
-import { cardImageSizes, pinCheckDelivery, stockLine } from '@/lib/product-display'
+import { cardImageSizes, pinCheckDelivery, STARTING_LOW_STOCK, stockLine } from '@/lib/product-display'
 import { galleryForColour } from '@/lib/product-page'
 import { startingSettings } from '@/lib/site/starting-settings'
 import { modelNote } from '@/lib/size-chart'
@@ -341,10 +341,6 @@ function variantFor(product: ProductData, size: string, colourIndex = 0): number
   return product.variants.find((v) => v.colourId === colour && v.size === size)?.id ?? -1
 }
 
-function garmentFor(product: ProductData): string {
-  return product.sizeSystem === 'shirt' ? 'Shirt' : 'Garment'
-}
-
 function demoProduct(product: ProductData, stock: Record<number, number>): DemoProduct {
   return {
     id: product.id,
@@ -358,7 +354,7 @@ function demoProduct(product: ProductData, stock: Record<number, number>): DemoP
     fitNote: product.details.fit ?? null,
     model: product.details.model ? { heightCm: product.details.model.heightCm, size: product.details.model.size } : null,
     measurements: product.details.measurements ?? null,
-    garment: garmentFor(product),
+    garment: product.itemName,
     image: product.images[0]?.src ?? '',
   }
 }
@@ -383,6 +379,7 @@ async function LowStockCard({
   const stock = await getStock(product.id)
   const line = stockLine(
     variants.map((v) => ({ size: v.size, stock: stock[v.id] ?? 0 })),
+    STARTING_LOW_STOCK,
     { size },
   )
   return (
@@ -401,7 +398,7 @@ function lowestLine(variants: ProductData['variants'], stock: Record<number, num
     .map((v) => ({ size: v.size, stock: stock[v.id] ?? 0 }))
     .filter((v) => v.stock > 0)
     .sort((a, b) => a.stock - b.stock)[0]
-  return low ? stockLine([low], { size: low.size }) : null
+  return low ? stockLine([low], STARTING_LOW_STOCK, { size: low.size }) : null
 }
 
 async function SizeStates({ oxford, linen, cuban, denim }: { oxford: ProductData; linen: ProductData; cuban: ProductData; denim: ProductData }) {
@@ -510,6 +507,7 @@ function boardGallery(product: ProductData, colours: Record<string, number | nul
     ...byRole('detail'),
     {
       ...staticImage(LANDSCAPE),
+      id: 0,
       alt: 'Grey striped shirting with a pale blue placket, close up, with a four-hole button and a buttonhole',
       caption: 'An editorial photograph across both columns.',
       role: 'gallery',

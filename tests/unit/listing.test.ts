@@ -2,6 +2,7 @@
  * The collection rules: reading and writing the address, matching, facet counts that agree with
  * the grid, sorting, paging, the applied-filter chips and the words around them.
  */
+import { STARTING_LOW_STOCK } from '@/lib/product-display'
 import { describe, expect, it } from 'vitest'
 import {
   appliedFilters,
@@ -304,9 +305,9 @@ describe('words', () => {
   })
 
   it('says how few are left in the size the shopper filtered by', () => {
-    expect(cardStockLine(poplinShirt, q({ sizes: ['S'] }))).toBe('Only 1 left in S')
-    expect(cardStockLine(oxfordShirt, q({ sizes: ['M'] }))).toBeNull()
-    expect(cardStockLine(poplinShirt, EMPTY_QUERY)).toBe('Only 2 left, in S and L')
+    expect(cardStockLine(poplinShirt, q({ sizes: ['S'] }), STARTING_LOW_STOCK)).toBe('Only 1 left in S')
+    expect(cardStockLine(oxfordShirt, q({ sizes: ['M'] }), STARTING_LOW_STOCK)).toBeNull()
+    expect(cardStockLine(poplinShirt, EMPTY_QUERY, STARTING_LOW_STOCK)).toBe('Only 2 left, in S and L')
     // Filtered by colour too, the line counts that colour only: one left in L in Olive, five in White.
     const lShirt = item({
       id: 9,
@@ -316,9 +317,9 @@ describe('words', () => {
         { colour: 'olive', size: 'L', stock: 1 },
       ],
     })
-    expect(cardStockLine(lShirt, q({ sizes: ['L'] }))).toBeNull()
-    expect(cardStockLine(lShirt, q({ sizes: ['L'], colours: ['olive'] }))).toBe('Only 1 left in L')
-    expect(cardStockLine(lShirt, q({ sizes: ['L'], colours: ['white', 'olive'] }))).toBeNull()
+    expect(cardStockLine(lShirt, q({ sizes: ['L'] }), STARTING_LOW_STOCK)).toBeNull()
+    expect(cardStockLine(lShirt, q({ sizes: ['L'], colours: ['olive'] }), STARTING_LOW_STOCK)).toBe('Only 1 left in L')
+    expect(cardStockLine(lShirt, q({ sizes: ['L'], colours: ['white', 'olive'] }), STARTING_LOW_STOCK)).toBeNull()
   })
 
   it('matches category names to a search, allowing plurals', () => {

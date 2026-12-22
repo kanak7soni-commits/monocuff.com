@@ -1,6 +1,6 @@
 import 'server-only'
 
-import { eq } from 'drizzle-orm'
+import { eq, ne } from 'drizzle-orm'
 import { SPECIAL_COLLECTIONS } from '@/lib/listing'
 import type { SitePathIndex } from '@/lib/site/links'
 import { db } from '../../db/client'
@@ -35,4 +35,10 @@ export async function sitePathIndex(): Promise<SitePathIndex> {
 export async function shopProductSlugs(): Promise<Set<string>> {
   const rows = await db.select({ slug: products.slug }).from(products).where(eq(products.status, 'active'))
   return new Set(rows.map((r) => r.slug))
+}
+
+/** The products not in the shop now (archived, or a draft), by address, with their names: noted in the words that use them, never a reason to refuse a save. */
+export async function offShopProducts(): Promise<Map<string, string>> {
+  const rows = await db.select({ slug: products.slug, name: products.name }).from(products).where(ne(products.status, 'active'))
+  return new Map(rows.map((r) => [r.slug, r.name]))
 }

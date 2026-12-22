@@ -56,6 +56,11 @@ sells one side: a block's `text`, a page's `descriptionOneSide` and `introOneSid
 or story as it reads in a state; with both sides open it reads exactly as written. The size guide,
 privacy and cookie policies, About and the journal carry the settings SIDES.md §12.4 lists.
 
+**While a way to pay is off** (Settings, Policies). A section, point, row or question about one way to pay says
+so (`offered: 'upi' | 'card' | 'netbanking' | 'cod'`) and shows only while it is offered; a sentence that
+lists them all uses `f.paymentMethods` ("You can pay by …"). What concerns orders already placed (refunds for
+cash on delivery) carries no condition.
+
 Every page has `title` (the H1, and the document title before " | Stitchford"), `description` (meta, at most 160 characters), an optional `intro` (standfirst), optional `updated` (legal pages: show "Last updated 18 December 2026" with `formatFullDate` from `@/lib/dates`) and optional `actions` (buttons after the intro: the first is the one filled button on the page).
 
 ## Rendering blocks

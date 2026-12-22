@@ -5,17 +5,22 @@ import { createContext, useContext, useEffect, useRef, useState, useTransition, 
 import { addToBagAction, removeLineAction } from '@/app/actions/bag'
 import { checkPinAction } from '@/app/actions/checkout'
 import { formatINR, type Paise } from '@/lib/money'
+import { payOnlineInstead, type PayMethod } from '@/lib/pay-methods'
 import { bagGroupSentence, justUnavailable } from '@/lib/no-longer-available'
 import type { Totals } from '@/lib/pricing'
+import { returnsLine } from '@/lib/refunds'
 import type { CartLineView, CartView } from '@/server/cart'
 import type { Side } from '@/theme/store'
 import { inSentence, type BagLineChange } from '@/ui/BagLine'
 import { Button } from '@/ui/Button'
 import { Icon } from '@/ui/Icon'
 import { NoLongerAvailable, type UnavailableRow } from '@/ui/NoLongerAvailable'
+import { Notice } from '@/ui/Notice'
 import { lineDetail } from '@/ui/OrderSummary'
 import { readRememberedPin } from '@/ui/PinCheck'
+import { ShopStatusNotice, useNotTakingOrders } from '@/ui/ShopStatus'
 import { useOnlySide } from '@/ui/SideSwitch/side'
+import { Typeset } from '@/ui/Typeset'
 import { useWhenHidden } from '@/ui/useWhenHidden'
 import styles from './BagDrawer.module.css'
 
@@ -24,9 +29,11 @@ import styles from './BagDrawer.module.css'
  * checkout buttons, the empty state and the "No longer available" group.
  */
 
-/** What the bag promises, from the store's live settings (Settings, Policies): the return window, the UPI limit and free delivery. */
+/** What the bag promises, from the store's live settings (Settings, Policies): the return window, the ways to pay, the UPI limit and free delivery. */
 export interface BagPromises {
   returnDays: number
+  /** The ways to pay offered, in order: without UPI, nothing about it. */
+  payMethods: readonly PayMethod[]
   upiMaxPerTransaction: Paise
   /** Standard delivery is free from this much in goods, and costs `standardFee` below it. */
   freeDeliveryFrom: Paise
@@ -160,12 +167,21 @@ export function UnavailableLines({ cart, editor, id, headingLevel = 2, className
   )
 }
 
+export interface BagDelivery {
+  label: string
+  /** A remote PIN code, so the bag shows the totals with its delivery fee (`cart.remoteTotals`). */
+  remote: boolean
+}
+
+const NOT_CHECKED: BagDelivery = { label: 'Delivery', remote: false }
+
 /**
  * "Delivery, arrives Thursday 29 October" once the shopper has checked a PIN code (remembered by
- * the product page's delivery check); plain "Delivery" until then, rather than a date we cannot promise.
+ * the product page's delivery check), and whether its delivery fee is the remote one; plain
+ * "Delivery" until then, rather than a date we cannot promise.
  */
-export function useDeliveryLabel(active: boolean): string {
-  const [label, setLabel] = useState('Delivery')
+export function useBagDelivery(active: boolean): BagDelivery {
+  const [delivery, setDelivery] = useState(NOT_CHECKED)
   useEffect(() => {
     if (!active) return
     const pin = readRememberedPin()
@@ -173,7 +189,7 @@ export function useDeliveryLabel(active: boolean): string {
     let current = true
     checkPinAction(pin).then(
       (result) => {
-        if (current && result.ok && result.standardArrives) setLabel(`Delivery, arrives ${result.standardArrives}`)
+        if (current && result.ok && result.standardArrives) setDelivery({ label: `Delivery, arrives ${result.standardArrives}`, remote: Boolean(result.remote) })
       },
       () => {},
     )
@@ -181,7 +197,7 @@ export function useDeliveryLabel(active: boolean): string {
       current = false
     }
   }, [active])
-  return label
+  return delivery
 }
 
 export function BagNotice({ editor }: { editor: BagEditor }) {
@@ -219,25 +235,38 @@ export function BagNotice({ editor }: { editor: BagEditor }) {
 }
 
 
-export function CheckoutActions({ totals }: { totals: Totals }) {
-  const { returnDays, upiMaxPerTransaction } = useBagPromises()
+/**
+ * The way to checkout. In its place: the shop's message while it is not taking orders (Settings, Shop
+ * status), or what to change while the bag is past a limit of an order (Settings, Policies).
+ */
+export function CheckoutActions({ totals, lines, refusal }: { totals: Totals; lines: CartView['lines']; refusal: string | null }) {
+  const { returnDays, payMethods, upiMaxPerTransaction } = useBagPromises()
+  const notTaking = useNotTakingOrders()
+  if (notTaking) return <ShopStatusNotice status={notTaking} />
+  if (refusal) {
+    return (
+      <Notice tone="info">
+        <Typeset text={refusal} />
+      </Notice>
+    )
+  }
   return (
     <div className={styles.actions}>
       <Button href="/checkout" size="lg" fullWidth icon={<Icon name="lock" size={16} />}>
         Go to checkout
       </Button>
-      {totals.upiAvailable ? (
+      {!payMethods.includes('upi') ? null : totals.upiAvailable ? (
         <Button href="/checkout?pay=upi" variant="secondary" size="lg" fullWidth className={styles.inkOutline}>
           Pay with UPI
         </Button>
       ) : (
         <p className={styles.upiNote}>
-          UPI is available on orders up to {formatINR(upiMaxPerTransaction)}. Please pay by card or net banking.
+          UPI is available on orders up to {formatINR(upiMaxPerTransaction)}. {payOnlineInstead(payMethods)}
         </p>
       )}
       <p className={styles.policy}>
         <Icon name="return" size={16} />
-        Free returns within {returnDays} days, with doorstep pickup
+        {returnsLine(returnDays, lines)}
       </p>
     </div>
   )

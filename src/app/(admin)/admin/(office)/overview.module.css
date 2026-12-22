@@ -239,3 +239,13 @@
     border-left: 1px solid var(--hairline);
   }
 }
+
+/* What the shop's owner should know first: it is not open, or payments are in test mode. */
+.notices {
+  display: grid;
+  gap: var(--s-3);
+}
+
+.notices:not(:empty) {
+  margin-bottom: var(--s-5);
+}

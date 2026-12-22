@@ -3,6 +3,7 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { connection } from 'next/server'
 import { Suspense } from 'react'
+import { usualCourier } from '@/lib/courier'
 import { formatDayMonth } from '@/lib/dates'
 import { pageMetadata } from '@/lib/metadata'
 import { DELIVERY_DELAYED, isDispatched, isInProgress, isInTransit, statusName } from '@/lib/order-status'
@@ -16,6 +17,7 @@ import { derivedSettings } from '@/lib/site/settings'
 import { Button } from '@/ui/Button'
 import { Icon } from '@/ui/Icon'
 import { formatINR } from '@/lib/money'
+import { CourierLine, deliveryCodeWords } from '@/ui/ParcelWords'
 import { Price } from '@/ui/Price'
 import { Selvedge } from '@/ui/Selvedge'
 import { Skeleton } from '@/ui/Skeleton'
@@ -97,6 +99,7 @@ async function Overview() {
 async function FeaturedOrder({ order, mobile }: { order: AccountOrder; mobile: string | null }) {
   const settings = await getSettings()
   const care = derivedSettings(settings)
+  const codeWords = deliveryCodeWords({ kind: order.codeKind, code: order.deliveryCode, mobile })
   const kickerId = `o-${order.number}-k`
   const headingId = `o-${order.number}`
   return (
@@ -110,16 +113,13 @@ async function FeaturedOrder({ order, mobile }: { order: AccountOrder; mobile: s
           <h2 id={headingId} className={styles.headline}>
             {order.headline}
           </h2>
-          <p className={styles.shipping}>
-            {order.carrier && order.awb ? (
-              <>
-                {order.status === 'out_for_delivery' ? 'Out for delivery' : 'Dispatched'} with {order.carrier}, AWB{' '}
-                <span className="num">{order.awb}</span>
-              </>
-            ) : (
-              `${statusName(order.status)}. We will send your tracking number as soon as ${settings.delivery.carrier} collects your parcel.`
-            )}
-          </p>
+          {order.parcel.carrier ? (
+            <CourierLine parcel={order.parcel} status={order.status} className={styles.shipping} />
+          ) : (
+            <p className={styles.shipping}>
+              {statusName(order.status)}. We will send your tracking number as soon as {usualCourier(settings.delivery)} collects your parcel.
+            </p>
+          )}
           {order.headline === DELIVERY_DELAYED ? (
             <p className={shared.muted}>
               We are sorry for the delay. Your order was expected on {arrivalLabel(order.estimatedDelivery)}. For an update, please{' '}
@@ -141,28 +141,10 @@ async function FeaturedOrder({ order, mobile }: { order: AccountOrder; mobile: s
             ))}
           </ul>
 
-          {isInTransit(order.status) ? (
+          {isInTransit(order.status) && codeWords ? (
             <p className={shared.note}>
               <Icon name="mobile" className={shared.noteIcon} />
-              <span>
-                {order.deliveryCode ? (
-                  <>
-                    Your delivery code is <strong className="num">{order.deliveryCode}</strong>. Please share it with the courier only when your
-                    parcel arrives.
-                    {mobile ? (
-                      <>
-                        {' '}
-                        We will also send it to <span className="num">{mobile}</span> on the day of delivery.
-                      </>
-                    ) : null}
-                  </>
-                ) : (
-                  <>
-                    On the day of delivery, we will send a delivery code{mobile ? <> to <span className="num">{mobile}</span></> : null}. Please
-                    share it with the courier to receive your parcel.
-                  </>
-                )}
-              </span>
+              <span>{codeWords}</span>
             </p>
           ) : null}
 

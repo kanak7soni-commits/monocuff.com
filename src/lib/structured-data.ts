@@ -18,6 +18,7 @@ import { store } from '@/theme/store'
 import { absoluteUrl, canonicalUrl } from './metadata'
 import { assertPaise, type Paise } from './money'
 import { deliveryFeeFor } from './pricing'
+import { lowStockOf } from './product-display'
 import type { SiteSettings } from './site/settings'
 
 /** The settings the organisation and website nodes describe. */
@@ -66,9 +67,6 @@ export function paiseToDecimal(amount: Paise): string {
   return `${amount < 0 ? '-' : ''}${Math.floor(abs / 100)}.${String(abs % 100).padStart(2, '0')}`
 }
 
-/** At or below this many units in total, a product is offered as limited availability ("Low stock"). */
-export const LOW_STOCK_UNITS = 3
-
 export type Availability = 'InStock' | 'LimitedAvailability' | 'OutOfStock'
 
 /** Total units from a count or from `getStock()`'s map of variant id to units. */
@@ -77,8 +75,8 @@ export function stockUnits(stock: number | Readonly<Record<number, number>>): nu
   return Object.values(stock).reduce((total, units) => total + Math.max(0, units), 0)
 }
 
-/** OutOfStock at 0 units, LimitedAvailability up to LOW_STOCK_UNITS, otherwise InStock. */
-export function availabilityFor(units: number, lowStock = LOW_STOCK_UNITS): Availability {
+/** OutOfStock at 0 units, LimitedAvailability up to `lowStock` (what customers are told is low; 0 for never), otherwise InStock. */
+export function availabilityFor(units: number, lowStock: number): Availability {
   if (units <= 0) return 'OutOfStock'
   if (units <= lowStock) return 'LimitedAvailability'
   return 'InStock'
@@ -232,7 +230,7 @@ export interface ProductLdInput {
   category: { name: string }
   fabric: { name: string } | null
   colours: readonly { name: string }[]
-  details: { styleCode: string; countryOfOrigin: string }
+  details: { styleCode: string; countryOfOrigin: string; noReturns?: boolean }
   images: readonly { src: string; role: string }[]
 }
 
@@ -269,7 +267,8 @@ function productImageUrls(images: ProductLdInput['images']): string[] {
 }
 
 /** Free returns within the return window, with doorstep pickup. */
-export function returnPolicyNode(settings: Pick<SiteSettings, 'policies'>): JsonLdNode {
+export function returnPolicyNode(settings: Pick<SiteSettings, 'policies'>, noReturns = false): JsonLdNode {
+  if (noReturns) return { '@type': 'MerchantReturnPolicy', applicableCountry: 'IN', returnPolicyCategory: `${SCHEMA}/MerchantReturnNotPermitted` }
   return {
     '@type': 'MerchantReturnPolicy',
     applicableCountry: 'IN',
@@ -282,8 +281,8 @@ export function returnPolicyNode(settings: Pick<SiteSettings, 'policies'>): Json
 
 /**
  * Standard delivery across India for one piece at this price: free from the free-delivery threshold,
- * the standard fee below it (src/lib/pricing.ts); dispatched the next working day, then the standard
- * transit times.
+ * the standard fee below it (src/lib/pricing.ts); dispatched after the days it takes to prepare an order,
+ * then the standard transit times.
  */
 export function shippingDetailsNode(settings: Pick<SiteSettings, 'delivery' | 'policies'>, price: Paise): JsonLdNode {
   const days = Object.values(settings.delivery.standardDays)
@@ -293,7 +292,8 @@ export function shippingDetailsNode(settings: Pick<SiteSettings, 'delivery' | 'p
     shippingDestination: { '@type': 'DefinedRegion', addressCountry: 'IN' },
     deliveryTime: {
       '@type': 'ShippingDeliveryTime',
-      handlingTime: { '@type': 'QuantitativeValue', minValue: 1, maxValue: 1, unitCode: 'DAY' },
+      // Prepared in no time, an order placed after the cut-off still leaves the next working day.
+      handlingTime: { '@type': 'QuantitativeValue', minValue: settings.delivery.prepareDays, maxValue: Math.max(1, settings.delivery.prepareDays), unitCode: 'DAY' },
       transitTime: { '@type': 'QuantitativeValue', minValue: Math.min(...days), maxValue: Math.max(...days), unitCode: 'DAY' },
     },
   }
@@ -326,10 +326,10 @@ export function productJsonLd(product: ProductLdInput, settings: OfferSettings, 
     priceCurrency: CURRENCY,
     price: paiseToDecimal(product.price),
     priceSpecification,
-    availability: options.stock === undefined ? undefined : `${SCHEMA}/${availabilityFor(stockUnits(options.stock))}`,
+    availability: options.stock === undefined ? undefined : `${SCHEMA}/${availabilityFor(stockUnits(options.stock), lowStockOf(settings.policies).product)}`,
     itemCondition: `${SCHEMA}/NewCondition`,
     seller: organizationRef(settings.store.name),
-    hasMerchantReturnPolicy: returnPolicyNode(settings),
+    hasMerchantReturnPolicy: returnPolicyNode(settings, product.details.noReturns),
     shippingDetails: shippingDetailsNode(settings, product.price),
   }
 

@@ -7,6 +7,7 @@ import { conversionLine, sizeRangeLine, type BodyCharts } from '@/lib/size-chart
 import type { SizeSystem } from '@/lib/sizes'
 import { Icon } from '@/ui/Icon'
 import { NotifyMe } from '@/ui/NotifyMe'
+import { useShopChoices } from '@/ui/ShopChoices'
 import styles from './SizePicker.module.css'
 
 export interface SizeOption {
@@ -35,7 +36,7 @@ export interface SizePickerProps {
   guideHref?: string
   /** The product's fit, in muted text under the conversion line ("Regular fit. We recommend your usual size."). */
   fitNote?: string | null
-  /** Offer "Notify me" for a sold-out size (default true). */
+  /** Whether Notify me may be offered here at all, where the store offers it: not in the office's preview of a product. */
   notify?: boolean
   /** The size charts as edited in the office, for the conversion line; the starting ones when left out. */
   charts?: BodyCharts
@@ -47,7 +48,8 @@ export interface SizePickerProps {
  * Size buttons in a fieldset ("Size: S"), as on the Product and Components boards: "Only 2 left"
  * under a low size with a corner in the thread's colour, a sold-out size dashed and struck through with
  * "Sold out", the conversion line under the row ("M (40) fits a chest of 38½ to 40 in (98 to 102 cm).")
- * and the size guide beside it. Choosing a sold-out size opens Notify me in place.
+ * and the size guide beside it. Choosing a sold-out size opens Notify me in place, where
+ * the store offers it.
  */
 export function SizePicker({
   sizes,
@@ -58,12 +60,14 @@ export function SizePicker({
   onGuide,
   guideHref,
   fitNote,
-  notify = true,
+  notify: here = true,
   charts,
   ref,
   className,
 }: SizePickerProps) {
   const id = useId()
+  const { low, notify: offered } = useShopChoices()
+  const notify = offered && here
   const buttons = useRef(new Map<string, HTMLButtonElement>())
   const [notifyFocus, setNotifyFocus] = useState(false)
 
@@ -134,7 +138,7 @@ export function SizePicker({
       <div className={error ? `${styles.grid} ${styles.invalid}` : styles.grid} style={style} data-count={Math.min(count, 6)}>
         {sizes.map((option) => {
           const pressed = option.size === chosen?.size
-          const note = sizeStockNote(option.stock)
+          const note = sizeStockNote(option.stock, low)
           const classes = [
             styles.size,
             pressed ? styles.pressed : null,
@@ -175,6 +179,10 @@ export function SizePicker({
           <button type="button" className={styles.textButton} onClick={() => choose(soldOut[0]!.size, true)}>
             Notify me<span className="visually-hidden"> when size {soldOut[0].size} is back in stock</span>
           </button>
+        </p>
+      ) : !notify && chosen && chosen.stock <= 0 ? (
+        <p className={styles.soldOutLine} role="status">
+          <span>Size {chosen.size} is sold out.</span>
         </p>
       ) : null}
     </div>
