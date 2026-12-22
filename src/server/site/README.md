@@ -218,7 +218,7 @@ the new words, also from the upload route handler; and `notePathsChanged('editor
 | Where things are used (`usage.ts`) | `whereLinked(href, except?)`, `linkedPlaces()` (every address at once, for lists), `whereProductShown(slug)`, `whereStoryChosen(slug)` (the home page's journal section), `photographUsage()`, `placesSentence(places)` |
 | Checks (`engine.ts`, `paths.ts`) | `checkForSave(schema, input, { copy, factsAllowed })` (schema, facts, copy checks; problems by field path), `checkForDraft` (what an unfinished draft may not hold), `checkContext()`, `linkChoices()` (everything a link can open, by name and group, marked when it is hidden or not published), `sitePathIndex()` (the same as addresses), `shopProductSlugs()`, `offShopProducts()`, `conflictFor`, `changedPaths`; `currentFacts()` and `readableTitle(value, facts)` for any stored title staff read in a list, a usage line or a refusal ("About Stitchford", never "About {{name}}") |
 | Editors (`editor.ts`) | `editorContext()` (facts with values now, `linkChoices`), `loadDocumentEditor(key)` (document, history, context) |
-| Pickers (`products.ts`) | `searchShopProducts(q)`, `pickedProducts(slugs)` (names, prices and photographs for ProductPicker) |
+| Pickers (`products.ts`) | `searchShopProducts(q, from)` (twenty from there, with how many there are), `pickedProducts(slugs)` (names, prices and photographs for ProductPicker) |
 | Screens (`overview.ts`) | `lastChange(section)`, `lastChanges(sections)`, `SECTION_SOURCES` |
 
 **Histories and what was removed**: `revisionsOf` marks the versions that hold the words in the shop
@@ -260,7 +260,7 @@ reads them), `unscheduleDocumentAction`, `publishDocumentAction`, `discardDocume
 `restoreDocumentAction` (+ `revision`). `announcement.ts`: `saveAnnouncementAction` (named fields).
 `photographs.ts`: `updatePhotographAction`, `savePhotographDetailsAction` (several at once),
 `replacePhotographAction`, `removePhotographAction`, `pickerPhotographsAction(q, { products, from })`.
-`products.ts`: `pickerProductsAction(q)`. Uploads: `POST /admin/site/photographs/upload` (multipart
+`products.ts`: `pickerProductsAction(q, from)`. Uploads: `POST /admin/site/photographs/upload` (multipart
 `file`, reduced in the browser first by src/lib/photo-file.ts, `name`, `alt`, `credit`; content.edit; left out of the proxy so the body is not buffered
 twice). Each action's first argument is typed `unknown` so it fits `useAdminForm`, `ConfirmDialog`,
 `DraftBar` and `VersionHistory` alike. Add your area's actions as a new file here.

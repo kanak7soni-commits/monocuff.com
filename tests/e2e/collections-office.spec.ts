@@ -91,13 +91,26 @@ test('a collection picked by hand: named, filled in order, shown with its menu l
   expect((await shop.goto(`/men/${slug}`))?.status()).toBe(404)
 
   const picker = page.getByRole('group', { name: 'Products in The Office Edit' }).first()
+  // Both ticked in one visit, each from its own search, and added in the order they were ticked.
+  await picker.getByRole('button', { name: 'Add products' }).click()
+  const drawer = page.getByRole('dialog', { name: 'Add products' })
+  await expect(drawer.getByText('200 places left.')).toBeVisible()
+  await expect(drawer.getByRole('button', { name: 'Add products' })).toBeDisabled()
   for (const name of ['The Poplin Shirt', 'The Oxford Shirt']) {
-    await picker.getByRole('button', { name: 'Add product' }).click()
-    const drawer = page.getByRole('dialog', { name: 'Add product' })
     await drawer.getByLabel('Search products').fill(name)
-    await drawer.getByRole('button', { name: new RegExp(name) }).first().click()
-    await expect(drawer).toHaveCount(0)
+    await drawer.getByRole('checkbox', { name: new RegExp(`^${name}`) }).check({ force: true })
   }
+  await expect(drawer.getByText('198 places left.')).toBeVisible()
+  await drawer.getByRole('button', { name: 'Add 2 products' }).click()
+  await expect(drawer).toHaveCount(0)
+  await expect(picker.getByRole('button', { name: 'Add products' })).toBeFocused()
+  // Opened again, those in the list are marked and cannot be added twice.
+  await picker.getByRole('button', { name: 'Add products' }).click()
+  await drawer.getByLabel('Search products').fill('The Oxford Shirt')
+  await expect(drawer.getByRole('checkbox', { name: /^The Oxford Shirt Already added/ })).toBeDisabled()
+  await expectNoOverflow(page, 'Add products')
+  await page.keyboard.press('Escape')
+  await expect(drawer).toHaveCount(0)
   await page.getByRole('button', { name: 'Save products' }).click()
   await expect(toast(page, 'Products of The Office Edit saved.')).toBeVisible()
   await expectNoOverflow(page, 'The Office Edit in the office')

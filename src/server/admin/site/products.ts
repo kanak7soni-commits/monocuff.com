@@ -57,19 +57,30 @@ async function withImages(rows: { id: number; slug: string; name: string; fabric
 
 const columns = { id: products.id, slug: products.slug, name: products.name, fabricLine: products.fabricLine, price: products.price, priorPrice: products.priorPrice, side: products.side, status: products.status, category: categories.name, categoryHidden: categories.hidden }
 
-/** Published products, then drafts, whose name, fabric or address matches `q` (the first 20 by name when empty). */
-export async function searchShopProducts(q: string): Promise<PickedProduct[]> {
+/** Products found at a time. */
+const FOUND = 20
+
+/**
+ * Published products, then drafts, whose name, fabric or address matches `q` (all of them when
+ * empty), by name: twenty from place `from`, with how many there are.
+ */
+export async function searchShopProducts(q: string, from = 0): Promise<{ products: PickedProduct[]; total: number }> {
   await settleSales()
   const term = q.trim()
   const like = `%${term.replace(/[%_\\]/g, (c) => `\\${c}`)}%`
-  const rows = await db
-    .select(columns)
-    .from(products)
-    .innerJoin(categories, eq(categories.id, products.categoryId))
-    .where(and(ne(products.status, 'archived'), term ? or(ilike(products.name, like), ilike(products.fabricLine, like), ilike(products.slug, like)) : undefined))
-    .orderBy(asc(sql`${products.status} <> 'active'`), asc(products.name))
-    .limit(20)
-  return withImages(rows)
+  const matching = and(ne(products.status, 'archived'), term ? or(ilike(products.name, like), ilike(products.fabricLine, like), ilike(products.slug, like)) : undefined)
+  const [rows, total] = await Promise.all([
+    db
+      .select(columns)
+      .from(products)
+      .innerJoin(categories, eq(categories.id, products.categoryId))
+      .where(matching)
+      .orderBy(asc(sql`${products.status} <> 'active'`), asc(products.name), asc(products.id))
+      .limit(FOUND)
+      .offset(from),
+    db.$count(products, matching),
+  ])
+  return { products: await withImages(rows), total }
 }
 
 /** The products chosen in a document, in the order given (any no longer in the shop marked so). */

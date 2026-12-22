@@ -8,8 +8,12 @@
   justify-self: stretch;
 }
 
+.picker:focus {
+  outline: none;
+}
+
 .product,
-.result {
+.found {
   display: grid;
   grid-template-columns: 56px minmax(0, 1fr) auto;
   gap: var(--s-3);
@@ -21,11 +25,26 @@
 }
 
 .result {
-  width: 100%;
-  min-height: var(--target-min);
-  padding: var(--s-2) var(--s-1);
-  border: 0;
   border-bottom: 1px solid var(--hairline);
+}
+
+/* A product to tick: the whole row is the target, without reaching into its neighbours. */
+.tick,
+.one {
+  padding: var(--s-2) var(--s-1);
+}
+
+.result .tick {
+  align-items: center;
+}
+
+.tick label::after {
+  inset: 0;
+}
+
+.one {
+  width: 100%;
+  border: 0;
   background: none;
   color: var(--ink);
   font: inherit;
@@ -33,16 +52,17 @@
   cursor: pointer;
 }
 
-.result:hover:not(:disabled) {
+.tick:hover:not(:has(:disabled)),
+.one:hover:not(:disabled) {
   background: var(--surface-sunk);
 }
 
-.result:disabled {
+.one:disabled {
   color: var(--ink-muted);
   cursor: default;
 }
 
-.result:focus-visible {
+.one:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: -2px;
 }
@@ -72,7 +92,8 @@
 }
 
 .meta,
-.count {
+.count,
+.places {
   color: var(--ink-muted);
   font-size: var(--fs-small);
 }
@@ -94,4 +115,16 @@
   padding: 0;
   list-style: none;
   border-top: 1px solid var(--hairline);
+}
+
+.more {
+  margin-top: var(--s-4);
+}
+
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2) var(--s-4);
+  align-items: center;
+  justify-content: space-between;
 }
