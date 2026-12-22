@@ -8,6 +8,7 @@ import { streetLines, townAndState } from '@/lib/address'
 import { customerRef, guestRef } from '@/lib/admin-customers'
 import { countLabel, formatStamp } from '@/lib/admin-format'
 import { auditDetail, canCancelReturn, capitalise, inSentence, isReturnNumber, lineTitle, newSizesToSend, nextReturnStep } from '@/lib/admin-orders'
+import { asSeen } from '@/lib/admin-products'
 import { formatWeekdayDate } from '@/lib/dates'
 import { formatINR } from '@/lib/money'
 import { courierTrackingUrl } from '@/lib/courier'
@@ -253,7 +254,7 @@ async function ReturnOffice({ params }: { params: Params }) {
                               title="Change outcome"
                               confirmLabel="Change outcome"
                               pendingLabel="Saving"
-                              hidden={{ number: ret.number, lineId: String(l.id) }}
+                              hidden={{ number: ret.number, lineId: String(l.id), seen: asSeen(l.exchangeSize) }}
                               action={changeReturnItemAction}
                               fields={[{ name: 'outcome', label: 'Outcome', kind: 'select', options: changes.get(l.id)! }]}
                             >

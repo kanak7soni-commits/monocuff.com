@@ -465,6 +465,12 @@ Track an order read the order at request time and show the new state on their ne
   `listRefundsOwed()` lists pending refunds and payments marked `refund_due` not yet covered,
   oldest first (for the Overview); `refundOwedCondition()` is the same test in SQL (the orders
   list's "Refund due" filter, which also shows a checkout never placed whose payment arrived late).
+- **Two people at one return, or one customer**: Change pickup, The customer sends it, an item's outcome and
+  Edit customer send back what their page showed (`seen`: `pickupSeen`, `asSeen`), which is compared under the
+  lock. When it has been changed since, nothing is saved (`conflict: true`; the dialog offers Open latest
+  version), so an old page never puts an old address or mobile number back. A return's refusal says who
+  changed it and when (`changedSince`, return-changes.ts); a customer's names nobody, as customers change
+  their details in their account too.
 - **Reads**: `listOrders`, `orderQueueCounts`, `getOrderDetail` (lines with HSN and GST, payments
   and events, shipment, returns, refunds and what is left, notes, audit, account, SKUs);
   `listReturns`, `returnQueueCounts`, `getReturnDetail`; `listMessages`, `sentTemplates`,
@@ -614,7 +620,7 @@ itself, and is guarded:
   gives a customer's orders and contacts: a number or address of theirs is their own when they sign in
   with it, or when nobody else has it (`contacts`); of one that somebody else has too (`shared`) only
   the messages and complaints that name one of their orders or returns are theirs. `users.former_contacts`
-  keeps the numbers and addresses an account had before, written wherever they change (`changedContacts`,
+  keeps the numbers and addresses an account had before, written wherever they change (`formerContactsAfter`,
   src/lib/former-contacts.ts).
 - **Changes to a customer** (`customer-changes.ts`, `customers.edit`): name, mobile and email. What a
   customer signs in with (`users.mobile`, or `users.email` once `email_verified_at` is set) can be

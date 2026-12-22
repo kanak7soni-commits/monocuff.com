@@ -120,6 +120,7 @@ export async function exportReturns(filter: ReturnFilter): Promise<ReturnCells[]
     })),
     pickupDate: ret.pickupDate,
     refundAmount: ret.status === 'cancelled' ? 0 : ret.refundAmount,
-    refundedAt: ret.refundedAt,
+    // Received again for one more item to be refunded, the amount is what is still due.
+    refundedAt: ret.status === 'refunded' ? ret.refundedAt : null,
   }))
 }

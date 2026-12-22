@@ -4,6 +4,7 @@ import { and, eq, isNotNull, ne, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { customerRef, guestRef, maskedMobile } from '@/lib/admin-customers'
 import { maskedEmail } from '@/lib/admin-newsletter'
+import { asSeen } from '@/lib/admin-products'
 import { invalid, refused, type AdminResult } from '@/lib/admin-result'
 import { formerContactsAfter } from '@/lib/former-contacts'
 import { normaliseMobile } from '../auth'
@@ -55,6 +56,8 @@ const whoIs = (person: { mobile: string | null; email: string | null }) => (pers
 
 const editSchema = z.object({
   customer,
+  /** The name, number and address the form was opened with (`asSeen`): the customer's page always sends them. */
+  seen: z.string().optional(),
   name: z.string().trim().max(80, 'Use 80 characters or fewer.'),
   mobile: z
     .string()
@@ -83,17 +86,22 @@ const beside = (field: string, message: string) => new Refusal({ ok: false, mess
  * was confirmed) can be changed but not removed, and belongs to one account; an address that only
  * receives messages may be given on several. Changing either signs the customer out everywhere, and
  * they are told at the old and the new one. What they had before is kept with the account, and erased with it.
+ * Refused when the details have changed since the page was opened (`seen`), by a colleague or by the
+ * customer in their account: an old page would put the old number back.
  */
 export async function editCustomer(actor: Actor, raw: unknown): Promise<AdminResult> {
   const no = denied(actor, 'customers.edit')
   if (no) return no
   const parsed = editSchema.safeParse(raw)
   if (!parsed.success) return invalid(parsed.error)
-  const { name, mobile, email, reason } = parsed.data
+  const { seen, name, mobile, email, reason } = parsed.data
   return transact(async (tx): Promise<AdminResult> => {
     const person = await find(tx, parsed.data.customer)
     if (!person.userId) return refused('A guest has no account to edit.')
     const [user] = await tx.select().from(users).where(eq(users.id, person.userId))
+    if (seen !== undefined && seen !== asSeen(user!.name, user!.mobile, user!.email)) {
+      return { ok: false, conflict: true, message: 'These details have been changed since you opened them. Open the latest version to see the changes.' }
+    }
     if (user!.mobile && !mobile) throw beside('mobile', 'Enter the mobile number. The customer uses it to sign in.')
     const emailSignsIn = Boolean(user!.email && user!.emailVerifiedAt)
     if (emailSignsIn && !email) throw beside('email', 'Enter the email address. The customer uses it to sign in.')

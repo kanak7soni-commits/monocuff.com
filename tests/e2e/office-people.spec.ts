@@ -39,6 +39,23 @@ test('a customer: details corrected, cash on delivery stopped, a note and an ema
   await confirm(edit, 'Save changes')
   await expect(page.getByRole('heading', { level: 1, name: 'Meera Iyer-Nair' })).toBeVisible()
   expect((await latestMessage(customer.email, 'email-changed')).body).toContain('email')
+  // The address they had before is kept with the account, and finds it.
+  await expect(main(page).getByText('Previous contact details')).toBeVisible()
+  await expect(main(page).getByText(customer.email, { exact: true }).first()).toBeVisible()
+  const list = await page.context().newPage()
+  await openOffice(list, `/admin/customers?q=${encodeURIComponent(customer.email)}`, 'manager')
+  await expect(main(list).getByRole('link', { name: 'Meera Iyer-Nair' })).toHaveCount(1)
+  await list.close()
+
+  // The customer's name changes in their account meanwhile: this page, opened before, does not put the old one back.
+  await db`update users set name = 'Meera Nair' where id = ${customer.id}`
+  const old = await dialog(page, 'Edit customer', 'Edit customer')
+  await old.getByLabel('Reason').fill('Requested by phone')
+  await old.getByRole('button', { name: 'Save changes' }).click()
+  const refusal = old.getByRole('alert').filter({ hasText: 'Your changes were not saved.' })
+  await expect(refusal).toContainText('These details have been changed since you opened them. Open the latest version to see the changes.')
+  await refusal.getByRole('button', { name: 'Open latest version' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Meera Nair', exact: true })).toBeVisible()
 
   // Checkout offers the other ways to pay, and cash again once it is allowed.
   await confirm(await dialog(page, 'Stop cash on delivery', 'Stop cash on delivery?'), 'Stop cash on delivery')
