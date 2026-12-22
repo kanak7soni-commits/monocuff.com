@@ -8,13 +8,14 @@ import { drawableStory } from '@/lib/site/drafts'
 import { wordsOnShop } from '@/lib/site/facts'
 import { scopeOf } from '@/lib/sides'
 import { requireStaff } from '@/server/admin/session'
+import { currentFacts, readableTitle } from '@/server/admin/site/engine'
 import { readStory } from '@/server/admin/site/stories'
 import { viewedVersion } from '@/server/admin/site/viewed'
 import { listStories, offShop } from '@/server/site'
 import { readStoredSettings } from '@/server/site/stored'
 import { readNextFor } from '@/app/(shop)/journal/read-next'
 import { StoryArticle } from '@/app/(shop)/journal/StoryArticle'
-import { PreviewFrame } from '@/ui/admin/PreviewFrame'
+import { offWithoutWhatsapp, PreviewFrame } from '@/ui/admin/PreviewFrame'
 import { Skeleton } from '@/ui/Skeleton'
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>
@@ -48,8 +49,10 @@ async function Preview({ params, searchParams }: { params: Promise<{ id: string 
   const scope = scopeOf(settings.sides)
   const draft = storyOnShop(storyFor(toJournalStory(row.slug, resolved, readingMinutes(resolved.blocks)), scope.state), await offShop(scope, settings))
   const current = !row.info.hasDraft && row.info.isPublished
+  // As for a page: no title, and off the shop, while it is about WhatsApp and the shop does not offer it.
+  const name = draft.title || readableTitle(viewed?.value ?? row.value, await currentFacts()) || draft.href
   return (
-    <PreviewFrame what={current || viewed ? draft.title : `the draft of ${draft.title}`} current={current} version={viewed?.version} backHref={`/admin/site/journal/${row.id}`} shopHref={row.info.isPublished ? draft.href : null}>
+    <PreviewFrame what={current || viewed ? name : `the draft of ${name}`} current={current} version={viewed?.version} backHref={`/admin/site/journal/${row.id}`} shopHref={row.info.isPublished && draft.title ? draft.href : null} text={draft.title ? undefined : offWithoutWhatsapp(name)}>
       <StoryArticle story={draft} next={readNextFor(draft, stories)} />
     </PreviewFrame>
   )

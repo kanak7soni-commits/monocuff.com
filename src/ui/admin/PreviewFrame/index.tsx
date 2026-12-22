@@ -72,6 +72,9 @@ export async function PreviewFrame({ what, backHref, shopHref, current, hidden, 
   )
 }
 
+/** Said of a page or story about WhatsApp, which the shop leaves out while it does not offer it (src/lib/site/whatsapp.ts). */
+export const offWithoutWhatsapp = (name: string) => `You are viewing ${name}. Customers cannot see it while the shop does not offer WhatsApp.`
+
 /** The band alone (the style guide shows it; PreviewFrame puts it above the shop's frame). */
 export function PreviewBand({ what, backHref, shopHref, current = false, hidden = false, version, text, backLabel = 'Back to editor' }: Omit<PreviewFrameProps, 'children'>) {
   return (

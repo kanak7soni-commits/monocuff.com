@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { and, eq } from 'drizzle-orm'
+import { and, eq, sql } from 'drizzle-orm'
 import type { ReactElement } from 'react'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { asBrowser, newBrowser, type Browser } from './setup'
@@ -31,6 +31,7 @@ import { istDay } from '@/lib/dates'
 import { getDocument, getPage, getSettings, getStory, listPages, listStories } from '@/server/site'
 import { loadStartingContent } from '@/server/site/load'
 import { startingPages, startingStories } from '@/server/site/starting-content'
+import type { PreviewFrameProps } from '@/ui/admin/PreviewFrame'
 import { productsFilter } from '@/ui/ContentPage/Blocks'
 import { ShopContentPage } from '@/ui/ContentPage/ShopContentPage'
 
@@ -702,11 +703,11 @@ describe('the journal’s own choices', () => {
 describe('a staff preview shows what customers get', () => {
   /** What a preview gives the shop's own component inside its frame, or the shop's page gives it: read, not drawn. */
   type Drawn = ReactElement<Record<string, unknown>>
-  const previewed = async (preview: ReactElement) => {
+  const frameOf = async (preview: ReactElement) => {
     const { type, props } = (preview as ReactElement<{ children: Drawn }>).props.children
-    const frame = await as('assistant', () => (type as (given: unknown) => Promise<ReactElement<{ children: Drawn }>>)(props))
-    return frame.props.children.props
+    return as('assistant', () => (type as (given: unknown) => Promise<ReactElement<PreviewFrameProps & { children: Drawn }>>)(props))
   }
+  const previewed = async (preview: ReactElement) => (await frameOf(preview)).props.children.props
   /** A table's rows as they are drawn: a row may be stored as its cells alone, or with what it shows with. */
   const asDrawn = (page: unknown) => ({ ...(page as ContentPage), blocks: (page as ContentPage).blocks.map((block) => (block.type === 'table' ? { ...block, rows: block.rows.map(rowCells) } : block)) })
   const samePage = async (href: string) => {
@@ -743,6 +744,33 @@ describe('a staff preview shows what customers get', () => {
       await db.delete(staffActions).where(eq(staffActions.action, 'sides.turned_on'))
     }
     expect(await as('manager', () => saveDocumentAction(null, form({ key: 'size-charts', version: info.version + 1, value: JSON.stringify(value) })))).toMatchObject({ ok: true })
+  })
+
+  it('and says so of a page and a story about WhatsApp, off the shop while it is not offered', async () => {
+    const title = 'Chat with us on WhatsApp'
+    const [source] = await db.select().from(journalStories).where(eq(journalStories.slug, 'oxford-poplin-or-linen'))
+    const added = await as('manager', () => savePageAction(null, form({ section: 'help', slug: 'chat', version: 0, value: JSON.stringify({ ...care, title }), intent: 'publish' })))
+    const told = await as('manager', () => saveStoryAction(null, form({ slug: 'chat', version: 0, value: JSON.stringify({ ...(source!.published as object), title }), intent: 'publish' })))
+    if (!added.ok || !told.ok) throw new Error('not added')
+    const offered = (on: boolean) => db.execute(sql`update site_documents set published = jsonb_set(published, '{whatsapp,on}', ${on ? 'true' : 'false'}::jsonb) where key = 'settings.contact'`)
+    const bands = async () => {
+      const [page, story] = [await frameOf(PagePreview({ params: Promise.resolve({ id: String(added.id) }), searchParams: Promise.resolve({}) })), await frameOf(StoryPreview({ params: Promise.resolve({ id: String(told.id) }), searchParams: Promise.resolve({}) }))]
+      return [page, story].map(({ props: { what, text, shopHref } }) => ({ what, text, shopHref }))
+    }
+    try {
+      expect(await bands()).toEqual([
+        { what: title, text: undefined, shopHref: '/help/chat' },
+        { what: title, text: undefined, shopHref: '/journal/chat' },
+      ])
+      await offered(false)
+      expect([await getPage('/help/chat'), await getStory('chat')]).toEqual([null, null])
+      const off = { what: title, text: `You are viewing ${title}. Customers cannot see it while the shop does not offer WhatsApp.`, shopHref: null }
+      expect(await bands()).toEqual([off, off])
+    } finally {
+      await offered(true)
+    }
+    expect(await as('manager', () => removePageAction(null, form({ id: added.id!, version: added.version })))).toMatchObject({ ok: true })
+    expect(await as('manager', () => removeStoryAction(null, form({ id: told.id!, version: told.version })))).toMatchObject({ ok: true })
   })
 
   it('for every story', async () => {
