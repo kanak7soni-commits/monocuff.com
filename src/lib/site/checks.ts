@@ -24,8 +24,15 @@ export function stringsIn(value: unknown, path = ''): { path: string; text: stri
   return []
 }
 
+/**
+ * Where a document's words may hold facts: everywhere, nowhere, or only at the paths listed. `own`: they
+ * hold details of the document's own in the same braces (the shop's messages), which it checks itself.
+ */
+export type FactsAllowed = boolean | readonly string[] | 'own'
+
 /** Facts that do not exist anywhere in the value, or any fact where facts cannot be used. */
-export function factProblems(value: unknown, { allowed }: { allowed: boolean | readonly string[] }): CopyIssue[] {
+export function factProblems(value: unknown, { allowed }: { allowed: FactsAllowed }): CopyIssue[] {
+  if (allowed === 'own') return []
   const problems: CopyIssue[] = []
   const mayHoldFacts = (path: string) => (typeof allowed === 'boolean' ? allowed : allowed.some((at) => path === at || path.startsWith(`${at}.`)))
   for (const { path, text } of stringsIn(value)) {
@@ -51,7 +58,7 @@ export interface CheckOptions<Value> {
   /** Which words are which, for the copy checks. */
   copy?: (value: Value) => CopyField[]
   /** Whether facts may be used in its words, or the paths where they may. */
-  factsAllowed: boolean | readonly string[]
+  factsAllowed: FactsAllowed
   /** The facts' values, and the site's addresses and products to check links against. */
   context: CopyContext
 }

@@ -12,10 +12,12 @@
  */
 
 import type { z } from 'zod'
+import type { FactsAllowed } from './checks'
 import { collectionsDocumentSchema, fabricsIndexSchema, homeDocumentSchema, journalIndexSchema } from './content'
 import type { CopyField } from './copy-checks'
 import { announcementFields, collectionsFields, fabricsIndexFields, homeFields, journalIndexFields, menusFields, storeFields, wordingFields } from './copy-fields'
 import { STORE_PATHS_WITH_FACTS } from './facts'
+import { messageSettingsSchema } from './messages'
 import { SETTINGS_SCHEMAS, type SettingsGroup } from './settings'
 import { sizeChartsSchema } from './size-charts'
 
@@ -34,9 +36,10 @@ export interface DocumentDefinition<Schema extends z.ZodTypeAny = z.ZodTypeAny> 
   /**
    * Its words may hold facts ({{returnDays}}): all of them, none, or only those at the paths
    * listed. Off for the settings that facts are worked out from (store details but for its words
-   * for search engines, contact, policies, delivery), so a fact never refers to itself.
+   * for search engines, contact, policies, delivery), so a fact never refers to itself. The shop's
+   * messages hold details of their own instead (src/lib/site/messages.ts).
    */
-  facts: boolean | readonly string[]
+  facts: FactsAllowed
   edit: EditPermission
   schema: Schema
   /** Its words, for the copy checks (a method, so each document's own value type fits the table). */
@@ -212,6 +215,16 @@ export const DOCUMENTS = {
     edit: 'content.edit',
     schema: sizeChartsSchema,
     officeHref: '/admin/size-guide',
+  },
+  messages: {
+    label: 'Message wording',
+    changes: 'The wording of the shop’s emails and text messages, which of them are sent, and how every email is signed.',
+    shopHref: '/',
+    drafts: false,
+    facts: 'own',
+    edit: 'content.edit',
+    schema: messageSettingsSchema,
+    officeHref: '/admin/messages/wording',
   },
 } as const satisfies Record<string, DocumentDefinition>
 

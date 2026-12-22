@@ -4,6 +4,7 @@ import { and, asc, count, eq, isNotNull, isNull, sql } from 'drizzle-orm'
 import { db } from './db/client'
 import { orders, outbox, sessions, users } from './db/schema'
 import { customerPerson, eraseCustomer, stillNeeded } from './customer-data'
+import { CLOSING_NOTICE_HOURS } from './message-details'
 import { sendClosingNotice } from './messages'
 import { expireReviews } from './reviews'
 import { getSettings } from './site'
@@ -14,7 +15,6 @@ import { getSettings } from './site'
  * same steps as a customer's own request. Run by the scheduled job (/api/cron/expire-orders).
  */
 
-export const CLOSING_NOTICE_HOURS = 48
 /** The most accounts one run writes to, and closes. */
 const BATCH = 100
 

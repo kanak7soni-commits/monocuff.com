@@ -1,0 +1,886 @@
+/**
+ * The words of the shop's messages (Messages, Wording; the `messages` document): every kind of message with
+ * its group, when it is sent, its channels, the details it may hold and whether it may be switched off;
+ * what the owner has changed; and how a text is put together from words and details. Pure, so the office's
+ * preview writes exactly what the shop sends (src/server/messages.ts).
+ *
+ * The stored document holds only what differs from the starting words (src/content/messages.ts), so new
+ * starting words reach every shop that has not changed them.
+ *
+ * A text names its details in double braces ({{orderNumber}}). `compose` fills them in, and leaves out a
+ * sentence, or words in brackets, with a detail that does not apply to the order.
+ */
+
+import { z } from 'zod'
+import { MESSAGE_ENDS, MESSAGE_WORDS, type MessageWords } from '@/content/messages'
+import type { MessageChannel } from '@/lib/admin-messages'
+import { line, prose } from './fields'
+
+/* ───────────────────────── Details ───────────────────────── */
+
+export interface DetailDefinition {
+  /** What the office calls it: "Order number". */
+  label: string
+  /** What it reads like in a message. */
+  example: string
+  /** A whole sentence, or several, worked out for the order; empty when there is nothing to say. */
+  sentence?: true
+  /** An address: a sentence may end with it, without a full stop. */
+  link?: true
+  /** Not for the subject, and why: several lines, or a secret the office must not read in its list of messages. */
+  textOnly?: true
+  /** Words that join a sentence without carrying it: when there are none, the sentence stays without them. */
+  joins?: true
+  /** Written with a small letter within a sentence and a capital at the start of one: "the Oxford Shirt". */
+  phrase?: true
+}
+
+/** The store's own details, for any message, the closing words and the line at the foot of every email. */
+export const SHOP_DETAILS = {
+  storeName: { label: 'Store name', example: 'Stitchford' },
+  callUs: { label: 'How to call or WhatsApp customer care', example: 'call or WhatsApp us on +91 22 6900 0418' },
+  carePhone: { label: 'Customer care telephone', example: '+91 22 6900 0418' },
+  careEmail: { label: 'Customer care email address', example: 'care@stitchford.com' },
+  careHours: { label: 'Opening hours', example: 'Monday to Saturday, 10 am to 7 pm IST' },
+  shopPage: { label: 'Address of the shop', example: 'https://stitchford.com', link: true },
+  legalName: { label: 'Legal name', example: 'Stitchford Clothing Private Limited' },
+  registeredOffice: { label: 'Registered office', example: '4 Mill Lane, Lower Parel, Mumbai 400013' },
+} as const satisfies Record<string, DetailDefinition>
+
+/** The details of single messages. A name means the same in every message that has it. */
+const MESSAGE_DETAILS = {
+  code: { label: 'Sign-in code', example: '418207', textOnly: true },
+  firstName: { label: 'Customer’s first name', example: 'Ananya', joins: true },
+
+  orderNumber: { label: 'Order number', example: 'SF-0419' },
+  replacedOrder: { label: 'Number of the order replaced', example: 'SF-0418' },
+  deliveryDate: { label: 'Delivery date', example: 'Thursday 29 October' },
+  previousDate: { label: 'Delivery date given before', example: 'Tuesday 27 October' },
+  deliveredOn: { label: 'Day of delivery', example: 'Thursday 29 October' },
+  usualCourier: { label: 'Your usual courier', example: 'Delhivery', phrase: true },
+  total: { label: 'Order total', example: '₹1,598' },
+  totalSentence: { label: 'The total, or the cash to keep ready', example: 'The total is ₹1,598, with free delivery.', sentence: true },
+  discount: { label: 'Discount amount', example: '₹199' },
+  discountName: { label: 'Discount name', example: 'any 2 shirts for ₹1,799' },
+  paidBy: { label: 'How it was paid', example: 'by UPI', joins: true },
+  howToReturn: {
+    label: 'How to return or exchange an item',
+    example: 'If an item does not fit, you can exchange it for another size or return it within 15 days of delivery. Both are free, with doorstep pickup.',
+    sentence: true,
+  },
+  returnRequestSentence: { label: 'Where to request a return', example: 'To request a return or exchange, visit your account at https://stitchford.com/account/orders/SF-0419', sentence: true },
+  invoiceSentence: {
+    label: 'Introduction to the GST invoice',
+    example: 'Your GST tax invoice is included below. You can also view and print it from your account at https://stitchford.com/invoice/SF-0419',
+    sentence: true,
+  },
+  invoice: { label: 'GST invoice', example: 'The full GST tax invoice', textOnly: true },
+  changes: { label: 'What has changed', example: 'Size M has been changed to size L for the Oxford Shirt in Sky.', sentence: true },
+  newTotalSentence: { label: 'New total and any refund', example: 'The new total is ₹799. We will refund ₹799 to your card ending 4417 within 5 to 7 working days.', sentence: true },
+  cancelReason: { label: 'Reason for the cancellation', example: 'because an item in it is no longer available', joins: true },
+
+  courier: { label: 'Courier', example: 'Delhivery', phrase: true },
+  trackingNumber: { label: 'Tracking number (AWB)', example: '77312045881' },
+  trackingLink: { label: 'Tracking link', example: 'The courier’s tracking page, or Track an order in the shop', link: true },
+  trackingPage: { label: 'Address of Track an order', example: 'https://stitchford.com/track', link: true },
+  courierPage: { label: 'Courier and its tracking page', example: 'Delhivery at https://www.delhivery.com/track/package/77312045881', link: true },
+  courierLink: { label: 'Courier’s tracking page', example: 'https://www.delhivery.com/track/package/77312045881', link: true },
+  arrivalSentence: { label: 'When it will arrive, and any delay', example: 'It will arrive on Thursday 29 October.', sentence: true },
+  deliveryCodeSentence: { label: 'Delivery code', example: 'Your delivery code is 4821. Please share it with the courier only at the time of delivery.', sentence: true, textOnly: true },
+  attemptReason: { label: 'Why it could not be delivered', example: 'no one was available to receive the parcel', joins: true },
+  nextStep: { label: 'What happens next', example: 'The courier will try again on Saturday 31 October. Please keep your phone nearby.', sentence: true },
+
+  refundAmount: { label: 'Refund amount', example: '₹1,598' },
+  refundTo: { label: 'Where the refund is paid', example: 'your card ending 4417', phrase: true },
+  refundDate: { label: 'When the refund arrives', example: 'Monday 2 November, depending on your bank' },
+  refundSentence: { label: 'Refund, or that nothing was charged', example: 'We will refund ₹1,598 to your card ending 4417.', sentence: true },
+  lowerReason: { label: 'Reason for a lower refund', example: 'a button is missing' },
+  courierCharge: { label: 'Courier charge reimbursed', example: '₹85' },
+
+  returnKind: { label: '“return” or “exchange”', example: 'return' },
+  returnNumber: { label: 'Return number', example: 'RT-0120' },
+  handoverSentence: { label: 'When the parcel is collected, or where to send it', example: 'The courier will collect your parcel on Friday 30 October, between 10 am and 6 pm.', sentence: true },
+  newSizeSentence: { label: 'When a new size is dispatched', example: 'We will dispatch size L once the courier has collected your parcel.', sentence: true },
+  checkTime: { label: 'Time to check a return', example: '2 working days' },
+  pickupDate: { label: 'Pickup date', example: 'Friday 30 October' },
+  pickupHours: { label: 'Pickup hours', example: 'between 10 am and 6 pm' },
+  pickupAddress: { label: 'Pickup address', example: '12 Hill Road, Bandra West, Mumbai 400050' },
+  returnAddress: { label: 'Address for returns', example: 'Stitchford Clothing Private Limited, 4 Mill Lane, Lower Parel, Mumbai 400013' },
+  andDelivered: { label: '“and delivered” with the new size', example: 'and delivered size L', joins: true },
+  notAccepted: { label: 'Items missing or not accepted', example: 'We could not accept the Oxford Shirt in Sky, size M: the shirt has been worn. We will send this item back to you and share the tracking details.', sentence: true },
+  newSizes: { label: 'New size', example: 'size L', phrase: true },
+  newSizeHas: { label: '“new size has” or “new sizes have”', example: 'new size has' },
+  andPickupHave: { label: '“has” or “and its pickup have”', example: 'and its pickup have', joins: true },
+  andPickup: { label: '“and its pickup”, when there was one', example: 'and its pickup', joins: true },
+  returnWindowSentence: { label: 'Until when a return can be requested', example: 'You can still request a return or exchange until Friday 13 November.', sentence: true },
+
+  item: { label: 'Item, with its colour and size', example: 'the Oxford Shirt in Sky, size M,', phrase: true },
+  productLink: { label: 'Address of the product', example: 'https://stitchford.com/products/the-oxford-shirt', link: true },
+
+  mobileEnding: { label: 'Last digits of the mobile number', example: '1873' },
+  signInSentence: { label: 'That the address is used to sign in', example: 'Please use it to sign in. You have been signed out on all devices.', sentence: true },
+  unusedYears: { label: 'How long the account was not used', example: '3 years' },
+  noticeTime: { label: 'Time until the account is closed', example: '48 hours' },
+  signInPage: { label: 'Address of the sign-in page', example: 'https://stitchford.com/sign-in', link: true },
+
+  complaintNumber: { label: 'Complaint number', example: 'CN-0007' },
+  answerDate: { label: 'Date of the answer', example: '29 November 2026' },
+  complaint: { label: 'Complaint as recorded', example: 'The parcel arrived open.', textOnly: true },
+  answer: { label: 'Your answer', example: 'We have sent you a new shirt.', textOnly: true },
+} as const satisfies Record<string, DetailDefinition>
+
+export type ShopDetailName = keyof typeof SHOP_DETAILS
+export type DetailName = ShopDetailName | keyof typeof MESSAGE_DETAILS
+const DETAILS: Readonly<Record<string, DetailDefinition>> = { ...SHOP_DETAILS, ...MESSAGE_DETAILS }
+const SHOP_DETAIL_NAMES = Object.keys(SHOP_DETAILS) as ShopDetailName[]
+
+export const detailDefinition = (name: DetailName): DetailDefinition => DETAILS[name]!
+
+/** What the details of one message say; one that is absent or empty does not apply. */
+export type Details = Partial<Record<DetailName, string>>
+
+/* ───────────────────────── Kinds ───────────────────────── */
+
+export const MESSAGE_GROUPS = ['Signing in', 'Orders', 'Delivery', 'Returns and refunds', 'Back in stock', 'Accounts', 'Complaints'] as const
+export type MessageGroup = (typeof MESSAGE_GROUPS)[number]
+
+export type MessageKindKey = keyof typeof MESSAGE_WORDS
+
+/** Where a text for the mobile number goes: by SMS alone, or on WhatsApp for customers who asked for order updates there. */
+const BY_SMS = ['email', 'sms'] as const
+const BY_SMS_OR_WHATSAPP = ['email', 'sms', 'whatsapp'] as const
+const BY_EMAIL = ['email'] as const
+
+export interface MessageKind {
+  key: MessageKindKey
+  /** What it is listed as in Messages once written (src/lib/admin-messages.ts): some templates have words for each case. */
+  template: string
+  label: string
+  group: MessageGroup
+  /** When it is sent, for the owner. */
+  when: string
+  channels: readonly MessageChannel[]
+  /** Its own details, in the order they are offered; the store's (`SHOP_DETAILS`) come after them. */
+  details: readonly DetailName[]
+  /** Those that must stay wherever the starting words have them. */
+  keep: readonly DetailName[]
+  /** Why it is always sent; null for one that may be switched off, `without` then says what customers miss. */
+  always: string | null
+  without: string | null
+}
+
+type KindDefinition = Pick<MessageKind, 'label' | 'group' | 'when' | 'details' | 'keep'> & { template?: string; channels?: readonly MessageChannel[] } & ({ always: string } | { without: string })
+
+const PROMISED = 'The shop’s pages promise this message.'
+const ASKED = 'The customer has asked for this message.'
+const MONEY = 'It confirms a payment or a refund.'
+const SECURITY = 'It protects the customer’s account.'
+const RETURN_FACTS = ['returnNumber', 'returnKind'] as const
+const PARCEL = ['courier', 'trackingNumber'] as const
+
+const KINDS: Record<MessageKindKey, KindDefinition> = {
+  'sign-in-code': {
+    label: 'Sign-in code',
+    group: 'Signing in',
+    when: 'When a customer asks for a code to sign in.',
+    channels: BY_SMS,
+    details: ['code'],
+    keep: ['code'],
+    always: 'Customers cannot sign in without it.',
+  },
+
+  'order-confirmed': {
+    label: 'Order confirmed',
+    group: 'Orders',
+    when: 'When an order is paid for, or placed with cash on delivery.',
+    details: ['firstName', 'orderNumber', 'deliveryDate', 'totalSentence', 'total', 'discount', 'discountName', 'usualCourier', 'howToReturn'],
+    keep: ['orderNumber'],
+    always: PROMISED,
+  },
+  'replacement-confirmed': {
+    label: 'Replacement confirmed',
+    group: 'Orders',
+    when: 'When you send a replacement for an order, free of charge.',
+    details: ['firstName', 'orderNumber', 'replacedOrder', 'deliveryDate', 'usualCourier'],
+    keep: ['orderNumber', 'replacedOrder'],
+    always: 'It gives the number of the new order.',
+  },
+  'stall-receipt': {
+    label: 'Stall receipt',
+    group: 'Orders',
+    when: 'When you record a sale at a stall.',
+    details: ['firstName', 'orderNumber', 'total', 'paidBy', 'howToReturn', 'invoiceSentence', 'invoice'],
+    keep: ['orderNumber', 'total', 'invoice'],
+    always: 'It is the customer’s receipt and GST invoice.',
+  },
+  'order-updated': {
+    label: 'Order details updated',
+    group: 'Orders',
+    when: 'When you correct an order’s details and choose to notify the customer.',
+    details: ['orderNumber', 'changes'],
+    keep: ['orderNumber', 'changes'],
+    always: 'You choose each time whether to send it.',
+  },
+  'order-items-changed': {
+    label: 'Order items changed',
+    group: 'Orders',
+    when: 'When you cancel an item of an order or change its size.',
+    details: ['orderNumber', 'changes', 'newTotalSentence'],
+    keep: ['orderNumber', 'changes', 'newTotalSentence'],
+    always: 'It tells the customer what they pay and receive.',
+  },
+  'order-cancelled': {
+    label: 'Order cancelled by the customer',
+    group: 'Orders',
+    when: 'When an order is cancelled at the customer’s request.',
+    details: ['orderNumber', 'refundSentence'],
+    keep: ['orderNumber', 'refundSentence'],
+    always: PROMISED,
+  },
+  'order-cancelled-by-shop': {
+    template: 'order-cancelled',
+    label: 'Order cancelled by the shop',
+    group: 'Orders',
+    when: 'When you cancel an order for any other reason.',
+    details: ['orderNumber', 'cancelReason', 'refundSentence'],
+    keep: ['orderNumber', 'refundSentence'],
+    always: PROMISED,
+  },
+
+  'order-dispatched': {
+    label: 'Order dispatched',
+    group: 'Delivery',
+    when: 'When an order is marked as dispatched.',
+    details: ['orderNumber', ...PARCEL, 'arrivalSentence', 'deliveryCodeSentence', 'trackingLink', 'trackingPage', 'courierPage', 'invoiceSentence', 'invoice'],
+    keep: ['orderNumber', 'trackingNumber', 'deliveryCodeSentence', 'invoice'],
+    always: PROMISED,
+  },
+  'delivery-date-changed': {
+    label: 'Delivery delayed',
+    group: 'Delivery',
+    when: 'When an order will arrive later than the date given before.',
+    details: ['orderNumber', 'deliveryDate', 'previousDate', 'trackingPage'],
+    keep: ['orderNumber', 'deliveryDate'],
+    always: 'The terms of sale promise this message.',
+  },
+  'delivery-date-earlier': {
+    template: 'delivery-date-changed',
+    label: 'Delivery earlier than expected',
+    group: 'Delivery',
+    when: 'When an order will arrive earlier than the date given before.',
+    details: ['orderNumber', 'deliveryDate', 'previousDate', 'trackingPage'],
+    keep: ['orderNumber', 'deliveryDate'],
+    always: PROMISED,
+  },
+  'out-for-delivery': {
+    label: 'Out for delivery',
+    group: 'Delivery',
+    when: 'On the day of delivery, when an order is marked as out for delivery.',
+    details: ['orderNumber', ...PARCEL, 'deliveryCodeSentence', 'trackingLink', 'trackingPage'],
+    keep: ['orderNumber', 'deliveryCodeSentence'],
+    without: 'Customers are not told on the day of delivery, and the delivery code is not sent a second time.',
+  },
+  'parcel-changed': {
+    label: 'New tracking details',
+    group: 'Delivery',
+    when: 'When you change the courier or tracking number of an order and choose to notify the customer.',
+    details: ['orderNumber', ...PARCEL, 'trackingLink', 'trackingPage'],
+    keep: ['orderNumber', 'trackingNumber'],
+    always: 'You choose each time whether to send it.',
+  },
+  'delivery-attempted': {
+    label: 'Delivery attempted',
+    group: 'Delivery',
+    when: 'When the courier could not deliver an order.',
+    details: ['orderNumber', 'attemptReason', 'nextStep'],
+    keep: ['orderNumber'],
+    always: 'The customer may have to do something to receive the order.',
+  },
+  'order-sent-again': {
+    label: 'Order sent again',
+    group: 'Delivery',
+    when: 'When a parcel is lost and you send the items again.',
+    details: ['orderNumber', 'deliveryDate'],
+    keep: ['orderNumber', 'deliveryDate'],
+    always: 'The order arrives later than promised.',
+  },
+  'order-delivered': {
+    label: 'Order delivered',
+    group: 'Delivery',
+    when: 'When an order is marked as delivered.',
+    details: ['orderNumber', 'deliveredOn', 'howToReturn', 'returnRequestSentence'],
+    keep: ['orderNumber'],
+    without: 'Customers are not told that their order was delivered, nor the last day to return it. The order’s page still shows both.',
+  },
+  'delivery-corrected': {
+    label: 'Delivery corrected',
+    group: 'Delivery',
+    when: 'When an order was marked as delivered by mistake and you choose to notify the customer.',
+    details: ['orderNumber', 'trackingPage'],
+    keep: ['orderNumber'],
+    always: 'You choose each time whether to send it.',
+  },
+
+  'refund-issued': {
+    label: 'Refund issued',
+    group: 'Returns and refunds',
+    when: 'When a refund for an order is paid.',
+    channels: BY_SMS,
+    details: ['orderNumber', 'refundAmount', 'refundTo', 'refundDate', 'lowerReason', 'courierCharge'],
+    keep: ['orderNumber', 'refundAmount'],
+    always: MONEY,
+  },
+  'return-refunded': {
+    label: 'Return refunded',
+    group: 'Returns and refunds',
+    when: 'When the refund for a return is paid.',
+    channels: BY_SMS,
+    details: ['returnNumber', 'orderNumber', 'refundAmount', 'refundTo', 'refundDate', 'lowerReason', 'courierCharge'],
+    keep: ['returnNumber', 'refundAmount'],
+    always: MONEY,
+  },
+  'return-scheduled': {
+    label: 'Return booked',
+    group: 'Returns and refunds',
+    when: 'When a return or an exchange is booked.',
+    channels: BY_SMS,
+    details: [...RETURN_FACTS, 'handoverSentence', 'newSizeSentence', 'checkTime'],
+    keep: ['returnNumber', 'handoverSentence'],
+    always: PROMISED,
+  },
+  'return-changed': {
+    label: 'Return updated',
+    group: 'Returns and refunds',
+    when: 'When you change an item from an exchange to a refund, or its new size.',
+    channels: BY_SMS,
+    details: [...RETURN_FACTS, 'changes', 'refundSentence'],
+    keep: ['returnNumber', 'changes'],
+    always: 'It tells the customer what they will receive.',
+  },
+  'return-pickup-changed': {
+    label: 'Pickup changed',
+    group: 'Returns and refunds',
+    when: 'When the day, address or mobile number of a pickup changes.',
+    channels: BY_SMS,
+    details: [...RETURN_FACTS, 'pickupDate', 'pickupHours', 'pickupAddress'],
+    keep: ['returnNumber', 'pickupDate'],
+    always: 'The customer has to be there for the pickup.',
+  },
+  'return-pickup-booked': {
+    template: 'return-pickup-changed',
+    label: 'Pickup booked',
+    group: 'Returns and refunds',
+    when: 'When you book a pickup for a parcel the customer was going to send.',
+    channels: BY_SMS,
+    details: [...RETURN_FACTS, 'pickupDate', 'pickupHours', 'pickupAddress'],
+    keep: ['returnNumber', 'pickupDate'],
+    always: 'The customer has to be there for the pickup.',
+  },
+  'return-to-send': {
+    template: 'return-sent-by-customer',
+    label: 'Where to send a return',
+    group: 'Returns and refunds',
+    when: 'When a pickup is replaced by a parcel the customer sends.',
+    channels: BY_SMS,
+    details: [...RETURN_FACTS, 'returnAddress'],
+    keep: ['returnNumber', 'returnAddress'],
+    always: 'The customer needs the address.',
+  },
+  'return-sent-by-customer': {
+    label: 'Return sent by the customer',
+    group: 'Returns and refunds',
+    when: 'When you record the courier of a parcel the customer has sent.',
+    channels: BY_SMS,
+    details: [...RETURN_FACTS, ...PARCEL, 'checkTime'],
+    keep: ['returnNumber'],
+    always: 'It confirms the parcel the customer has sent.',
+  },
+  'return-picked-up': {
+    label: 'Return picked up',
+    group: 'Returns and refunds',
+    when: 'When the courier has collected a return.',
+    channels: BY_SMS,
+    details: [...RETURN_FACTS, 'andDelivered', 'newSizeSentence', 'refundSentence', 'checkTime'],
+    keep: ['returnNumber'],
+    without: 'Customers are not told that their return was collected. The order’s page still shows it.',
+  },
+  'exchange-completed': {
+    template: 'return-picked-up',
+    label: 'Exchange completed',
+    group: 'Returns and refunds',
+    when: 'When the courier has collected an exchange and handed over the new size.',
+    channels: BY_SMS,
+    details: ['returnNumber', 'andDelivered'],
+    keep: ['returnNumber'],
+    without: 'Customers are not told that their exchange is complete. The order’s page still shows it.',
+  },
+  'return-received': {
+    label: 'Return received',
+    group: 'Returns and refunds',
+    when: 'When a return arrives complete and its refund follows.',
+    channels: BY_SMS,
+    details: ['returnNumber', 'checkTime', 'refundAmount', 'refundTo', 'newSizeSentence'],
+    keep: ['returnNumber'],
+    without: 'Customers are not told that their return has arrived. They still receive the message about the refund.',
+  },
+  'exchange-received': {
+    template: 'return-received',
+    label: 'Exchange received',
+    group: 'Returns and refunds',
+    when: 'When a parcel arrives complete and nothing is to be refunded.',
+    channels: BY_SMS,
+    details: [...RETURN_FACTS, 'nextStep'],
+    keep: ['returnNumber'],
+    without: 'Customers are not told that their parcel has arrived. They still receive the message about the new size.',
+  },
+  'return-not-accepted': {
+    template: 'return-received',
+    label: 'Return items missing or not accepted',
+    group: 'Returns and refunds',
+    when: 'When items are missing from a return, or you do not accept them.',
+    channels: BY_SMS,
+    details: [...RETURN_FACTS, 'notAccepted', 'refundSentence', 'newSizeSentence'],
+    keep: ['returnNumber', 'notAccepted'],
+    always: 'The customer must be told why an item is not refunded.',
+  },
+  'return-new-size-sent': {
+    label: 'New size dispatched',
+    group: 'Returns and refunds',
+    when: 'When the new size of an exchange is dispatched.',
+    channels: BY_SMS,
+    details: [...RETURN_FACTS, 'newSizes', 'newSizeHas', ...PARCEL, 'courierLink'],
+    keep: ['returnNumber', 'trackingNumber'],
+    always: 'Other messages promise these tracking details.',
+  },
+  'return-sent-back': {
+    label: 'Items sent back',
+    group: 'Returns and refunds',
+    when: 'When items that were not accepted are dispatched back to the customer.',
+    channels: BY_SMS,
+    details: [...RETURN_FACTS, 'item', ...PARCEL, 'courierLink'],
+    keep: ['returnNumber', 'trackingNumber'],
+    always: 'Other messages promise these tracking details.',
+  },
+  'return-cancelled': {
+    label: 'Return cancelled by the customer',
+    group: 'Returns and refunds',
+    when: 'When a return is cancelled at the customer’s request.',
+    channels: BY_SMS,
+    details: [...RETURN_FACTS, 'andPickupHave', 'returnWindowSentence'],
+    keep: ['returnNumber'],
+    always: 'It confirms that nobody will come for the parcel.',
+  },
+  'return-cancelled-by-shop': {
+    template: 'return-cancelled',
+    label: 'Return cancelled by the shop',
+    group: 'Returns and refunds',
+    when: 'When you cancel a return for any other reason.',
+    channels: BY_SMS,
+    details: [...RETURN_FACTS, 'andPickup', 'returnWindowSentence'],
+    keep: ['returnNumber'],
+    always: 'It tells the customer that the return has ended.',
+  },
+
+  'notify-me': {
+    label: 'Notify me request',
+    group: 'Back in stock',
+    when: 'When a customer asks to be notified about a sold-out size.',
+    channels: BY_SMS,
+    details: ['item'],
+    keep: ['item'],
+    always: ASKED,
+  },
+  'back-in-stock': {
+    label: 'Back in stock',
+    group: 'Back in stock',
+    when: 'When a size a customer asked about is back in stock.',
+    channels: BY_SMS,
+    details: ['item', 'productLink'],
+    keep: ['item', 'productLink'],
+    always: ASKED,
+  },
+
+  'mobile-changed': {
+    label: 'Mobile number changed',
+    group: 'Accounts',
+    when: 'When an account’s mobile number is changed. The text message goes to the old number.',
+    channels: BY_SMS,
+    details: ['mobileEnding'],
+    keep: ['mobileEnding'],
+    always: SECURITY,
+  },
+  'mobile-added': {
+    template: 'mobile-changed',
+    label: 'New mobile number',
+    group: 'Accounts',
+    when: 'The text message goes to the new number of an account. The email is sent when the account had no number before.',
+    channels: BY_SMS,
+    details: ['mobileEnding'],
+    keep: ['mobileEnding'],
+    always: SECURITY,
+  },
+  'email-changed': {
+    label: 'Email address changed',
+    group: 'Accounts',
+    when: 'Sent to the old address when an account’s email address is changed.',
+    channels: BY_EMAIL,
+    details: [],
+    keep: [],
+    always: SECURITY,
+  },
+  'email-added': {
+    template: 'email-changed',
+    label: 'New email address',
+    group: 'Accounts',
+    when: 'Sent to the new address when an account’s email address is changed or added.',
+    channels: BY_EMAIL,
+    details: ['signInSentence'],
+    keep: [],
+    always: SECURITY,
+  },
+  'account-closing': {
+    label: 'Account closing notice',
+    group: 'Accounts',
+    when: 'Before an account that has not been used for years is closed.',
+    channels: BY_SMS,
+    details: ['unusedYears', 'noticeTime', 'signInPage'],
+    keep: ['noticeTime', 'signInPage'],
+    always: 'Customers must be told before their data is deleted.',
+  },
+  'account-closed': {
+    label: 'Account closed',
+    group: 'Accounts',
+    when: 'When an account is closed and its personal data deleted.',
+    channels: BY_SMS,
+    details: [],
+    keep: [],
+    always: 'It confirms that the personal data was deleted.',
+  },
+  'data-deleted': {
+    template: 'account-closed',
+    label: 'Personal data deleted',
+    group: 'Accounts',
+    when: 'When the personal data of a customer without an account is deleted.',
+    channels: BY_SMS,
+    details: [],
+    keep: [],
+    always: 'It confirms that the personal data was deleted.',
+  },
+
+  'complaint-acknowledged': {
+    label: 'Complaint acknowledged',
+    group: 'Complaints',
+    when: 'When a complaint is recorded. It is sent by SMS if there is no email address.',
+    channels: BY_SMS,
+    details: ['complaintNumber', 'answerDate', 'complaint'],
+    keep: ['complaintNumber', 'answerDate', 'complaint'],
+    always: 'The law requires a complaint to be acknowledged.',
+  },
+  'complaint-answered': {
+    label: 'Complaint answered',
+    group: 'Complaints',
+    when: 'When you answer a complaint. It is sent by SMS if there is no email address.',
+    channels: BY_SMS,
+    details: ['complaintNumber', 'answer'],
+    keep: ['complaintNumber', 'answer'],
+    always: 'The law requires a complaint to be answered.',
+  },
+}
+
+/** Every kind of message whose words the owner can change, in the order the office lists them. */
+export const MESSAGE_KINDS: readonly MessageKind[] = (Object.entries(KINDS) as [MessageKindKey, KindDefinition][])
+  .map(([key, kind]) => ({
+    key,
+    template: kind.template ?? key,
+    label: kind.label,
+    group: kind.group,
+    when: kind.when,
+    channels: kind.channels ?? BY_SMS_OR_WHATSAPP,
+    details: kind.details,
+    keep: kind.keep,
+    always: 'always' in kind ? kind.always : null,
+    without: 'without' in kind ? kind.without : null,
+  }))
+  .sort((a, b) => MESSAGE_GROUPS.indexOf(a.group) - MESSAGE_GROUPS.indexOf(b.group))
+
+const BY_KEY = new Map(MESSAGE_KINDS.map((kind) => [kind.key, kind]))
+
+export const isMessageKind = (key: string): key is MessageKindKey => Object.hasOwn(MESSAGE_WORDS, key)
+export const messageKind = (key: MessageKindKey): MessageKind => BY_KEY.get(key)!
+
+/** The texts of a message, as the owner edits them. */
+export const MESSAGE_FIELDS = ['subject', 'email', 'mobile'] as const
+export type MessageField = (typeof MESSAGE_FIELDS)[number]
+export const startingWords = (key: MessageKindKey): MessageWords => MESSAGE_WORDS[key]
+/** The texts a kind has: no text for the mobile number in one that goes by email only. */
+export const fieldsOf = (key: MessageKindKey): MessageField[] => MESSAGE_FIELDS.filter((field) => startingWords(key)[field] !== undefined)
+
+/** The details that may be inserted in a text, the message's own first. */
+export function detailsFor(key: MessageKindKey, field: MessageField): DetailName[] {
+  return [...messageKind(key).details, ...SHOP_DETAIL_NAMES].filter((name) => field !== 'subject' || !detailDefinition(name).textOnly)
+}
+
+/** The details that must stay in a text: those of `keep` its starting words have. The subject may lose any. */
+export function detailsToKeep(key: MessageKindKey, field: MessageField): DetailName[] {
+  if (field === 'subject') return []
+  const starting = namesIn(startingWords(key)[field] ?? '')
+  return messageKind(key).keep.filter((name) => starting.includes(name))
+}
+
+/* ───────────────────────── What is stored ───────────────────────── */
+
+export const MESSAGE_LIMITS = { subject: 120, email: 4000, mobile: 1000, signOff: 600, senderName: 60, footer: 300 } as const
+
+const withPlainBreaks = (value: unknown) => (typeof value === 'string' ? value.replace(/\r\n?/g, '\n') : value)
+const words = (what: string, max: number) => z.preprocess(withPlainBreaks, prose(what, max)).optional()
+/** A setting that follows the shop's own when it is left blank. */
+const orBlank = <Schema extends z.ZodType>(schema: Schema) => z.preprocess((value) => (typeof value === 'string' && !value.trim() ? undefined : withPlainBreaks(value)), schema.optional())
+
+const kindSchema = z.object({
+  off: z.boolean({ error: 'Choose whether this message is sent.' }).optional(),
+  subject: line('the subject', MESSAGE_LIMITS.subject).optional(),
+  email: words('the email text', MESSAGE_LIMITS.email),
+  mobile: words('the text message', MESSAGE_LIMITS.mobile),
+})
+
+/** What the owner has changed of one kind. */
+export interface ChangedMessage {
+  off?: true
+  subject?: string
+  email?: string
+  mobile?: string
+}
+
+export interface MessageSettings {
+  kinds: Partial<Record<MessageKindKey, ChangedMessage>>
+  signOff?: string
+  senderName?: string
+  replyTo?: string
+  footer?: string
+}
+
+/** Only what differs from the starting words, so the rest follows them; a kind the shop no longer has is dropped. */
+function onlyChanged(value: Omit<MessageSettings, 'kinds'> & { kinds: Record<string, z.output<typeof kindSchema>> }): MessageSettings {
+  const kinds: MessageSettings['kinds'] = {}
+  for (const [key, kind] of Object.entries(value.kinds)) {
+    if (!isMessageKind(key)) continue
+    const changed: ChangedMessage = {}
+    if (kind.off) changed.off = true
+    for (const field of fieldsOf(key)) if (kind[field] !== undefined && kind[field] !== startingWords(key)[field]) changed[field] = kind[field]
+    if (Object.keys(changed).length) kinds[key] = changed
+  }
+  const { signOff, senderName, replyTo, footer } = value
+  return {
+    kinds,
+    ...(signOff && signOff !== MESSAGE_ENDS.signOff ? { signOff } : {}),
+    ...(senderName ? { senderName } : {}),
+    ...(replyTo ? { replyTo } : {}),
+    ...(footer && footer !== MESSAGE_ENDS.footer ? { footer } : {}),
+  }
+}
+
+/**
+ * The stored document. It checks lengths only: whether the details in the words are right is asked as it
+ * is saved (`messageProblems`), so a detail the code renames later never costs the owner the rest of the
+ * document (`wordsFor` then falls back to that text's starting words).
+ */
+export const messageSettingsSchema = z
+  .object({
+    kinds: z.record(z.string(), kindSchema).default({}),
+    signOff: orBlank(prose('the closing words', MESSAGE_LIMITS.signOff)),
+    senderName: orBlank(line('the sender’s name', MESSAGE_LIMITS.senderName)),
+    replyTo: orBlank(z.email('Enter an email address, such as care@example.com.').max(254, 'Enter a shorter email address.')),
+    footer: orBlank(line('the line at the foot', MESSAGE_LIMITS.footer)),
+  })
+  .transform(onlyChanged)
+
+/** The document with one kind changed: its switch, or any of its texts (undefined: the original words). */
+export function withMessage(settings: MessageSettings, key: MessageKindKey, change: { off?: boolean; subject?: string; email?: string; mobile?: string }): MessageSettings {
+  const kept = Object.fromEntries(Object.entries({ ...settings.kinds[key], ...change }).filter(([, value]) => value !== undefined && value !== false)) as ChangedMessage
+  const kinds = { ...settings.kinds, [key]: kept }
+  if (!Object.keys(kept).length) delete kinds[key]
+  return { ...settings, kinds }
+}
+
+/** The texts a kind is written with: the owner's, or the starting words where there are none, or where theirs name a detail the message no longer has. */
+export function wordsFor(settings: MessageSettings, key: MessageKindKey): MessageWords {
+  const changed = settings.kinds[key]
+  if (!changed) return startingWords(key)
+  const usable = fieldsOf(key).filter((field) => changed[field] !== undefined && !wordsProblem(changed[field]!, detailsFor(key, field), detailsToKeep(key, field)))
+  return { ...startingWords(key), ...Object.fromEntries(usable.map((field) => [field, changed[field]!])) }
+}
+
+/** Whether the owner's words are used in a kind (its switch does not count). */
+export const isReworded = (settings: MessageSettings, key: MessageKindKey): boolean => MESSAGE_FIELDS.some((field) => settings.kinds[key]?.[field] !== undefined)
+
+/** Whether a kind is sent. One that is always sent is, whatever is stored. */
+export const isMessageOn = (settings: MessageSettings, key: MessageKindKey): boolean => messageKind(key).always !== null || !settings.kinds[key]?.off
+
+/** The closing words of every email, and the line at its foot, the owner's or the starting ones. */
+export function messageEnds(settings: MessageSettings): { signOff: string; footer: string } {
+  const usable = (own: string | undefined, starting: string) => (own && !wordsProblem(own, SHOP_DETAIL_NAMES) ? own : starting)
+  return { signOff: usable(settings.signOff, MESSAGE_ENDS.signOff), footer: usable(settings.footer, MESSAGE_ENDS.footer) }
+}
+
+/* ───────────────────────── The checks of a text ───────────────────────── */
+
+const TOKEN = /\{\{\s*([a-zA-Z][a-zA-Z0-9]*)\s*\}\}/g
+/** "{{orderNumber}}", as Insert a detail puts it in a text. */
+export const detailToken = (name: DetailName) => `{{${name}}}`
+/** The details a text names, each once. */
+export const namesIn = (text: string): string[] => [...new Set([...text.matchAll(TOKEN)].map((match) => match[1]!))]
+
+/** A text with each detail as its name in quotation marks, for reading in the office: “Order number”. */
+export const withDetailNames = (text: string): string => text.replace(TOKEN, (_, name: string) => `“${DETAILS[name]?.label ?? name}”`)
+
+const quoted = (names: readonly string[]) => names.map((name) => `“${name}”`).join(names.length > 2 ? ', ' : ' and ')
+
+/** What stops a text from being saved, with what to do about it, or null. */
+export function wordsProblem(text: string, allowed: readonly DetailName[], keep: readonly DetailName[] = []): string | null {
+  const names = namesIn(text)
+  const misplaced = names.filter((name) => !(allowed as readonly string[]).includes(name))
+  if (misplaced.length) {
+    const several = misplaced.length > 1
+    return `${quoted(misplaced.map((name) => DETAILS[name]?.label ?? name))} ${several ? 'are details' : 'is a detail'} this text does not have. Remove ${several ? 'them' : 'it'}, or choose another with Insert a detail.`
+  }
+  if (/\{\{|\}\}/.test(text.replace(TOKEN, ''))) return 'Remove the curly brackets, or use Insert a detail.'
+  const missing = keep.filter((name) => !names.includes(name))
+  if (missing.length) return `${quoted(missing.map((name) => detailDefinition(name).label))} must stay in this text. Use Insert a detail to put ${missing.length > 1 ? 'them' : 'it'} back.`
+  return null
+}
+
+/** Every problem of the document's words, by the field's path ("kinds.order-confirmed.email", "signOff"). */
+export function messageProblems(settings: MessageSettings): Record<string, string> {
+  const problems: Record<string, string> = {}
+  for (const [key, changed] of Object.entries(settings.kinds) as [MessageKindKey, ChangedMessage][]) {
+    const { always, label } = messageKind(key)
+    if (changed.off && always) problems[`kinds.${key}.off`] = `${label} cannot be switched off. ${always}`
+    for (const field of fieldsOf(key)) {
+      const problem = changed[field] === undefined ? null : wordsProblem(changed[field], detailsFor(key, field), detailsToKeep(key, field))
+      if (problem) problems[`kinds.${key}.${field}`] = problem
+    }
+  }
+  for (const field of ['signOff', 'footer'] as const) {
+    const problem = settings[field] === undefined ? null : wordsProblem(settings[field], SHOP_DETAIL_NAMES)
+    if (problem) problems[field] = problem
+  }
+  return problems
+}
+
+/** The details for the closing words and the line at the foot. */
+export const detailsForEnds = (): ShopDetailName[] => SHOP_DETAIL_NAMES
+
+/* ───────────────────────── Putting a text together ───────────────────────── */
+
+/** Where one sentence of a line ends and the next begins: after a full stop, a detail that is a sentence of its own, or an address. */
+function sentencesOf(text: string): string[] {
+  const sentences: string[] = []
+  let from = 0
+  for (const gap of text.matchAll(/\s+/g)) {
+    const [before, after] = [text.slice(from, gap.index), text.slice(gap.index + gap[0].length)]
+    const last = /\{\{([a-zA-Z0-9]+)\}\}$/.exec(before)?.[1]
+    const ends = /[.!?][)”’"]*$/.test(before) || (last !== undefined && (DETAILS[last]?.sentence || DETAILS[last]?.link))
+    if (!ends || !/^(?:[\p{Lu}“"(]|\{\{)/u.test(after)) continue
+    sentences.push(before)
+    // The space belongs to the sentence after it, and goes with it.
+    from = gap.index
+  }
+  return [...sentences, text.slice(from)]
+}
+
+/** The details that must stay in some message: a sentence that states one is never left out. */
+const CARRYING = new Set<string>(MESSAGE_KINDS.flatMap((kind) => kind.keep))
+
+/**
+ * A text with its details filled in. A sentence, or words in brackets, with a detail that does not
+ * apply (it is empty) is left out, and a line of which nothing remains with it, so no blank line is left
+ * double. A sentence that also states what must stay (the order number) is kept, as is one whose empty
+ * detail only joins it ("because…"): the detail then takes the space, comma or colon before it. What a
+ * detail says is never read as words of the text: a customer's own words may hold anything.
+ */
+export function compose(text: string, details: Details): string {
+  const value = (name: string) => (details[name as DetailName] ?? '').trim()
+  const leftOut = (part: string) => {
+    const names = namesIn(part)
+    return names.some((name) => !value(name) && !DETAILS[name]?.joins) && !names.some((name) => value(name) && CARRYING.has(name))
+  }
+  const sentence = (written: string) => {
+    const kept = written.replace(/\s*\([^()]*\)/g, (brackets) => (namesIn(brackets).some((name) => !value(name)) && !namesIn(brackets).some(value) ? '' : brackets))
+    return leftOut(kept) ? '' : kept.replace(/[,:;]?[^\S\n]*\{\{([a-zA-Z0-9]+)\}\}/g, (found, name: string) => (value(name) ? found : ''))
+  }
+  const lines = text
+    .replace(TOKEN, '{{$1}}')
+    .split('\n')
+    .flatMap((written) => {
+      const kept = sentencesOf(written).map(sentence).join('').trim()
+      return written.trim() && !kept ? [] : [kept]
+    })
+  return filled(lines.join('\n').replace(/\n{3,}/g, '\n\n').trim(), value)
+}
+
+/**
+ * The values in their places. One that ends as a sentence takes the full stop after it, one that ends
+ * with a comma keeps it only before more words, and one that starts a sentence starts with a capital.
+ */
+function filled(text: string, value: (name: string) => string): string {
+  let out = ''
+  let from = 0
+  for (const token of text.matchAll(TOKEN)) {
+    out += text.slice(from, token.index)
+    from = token.index + token[0].length
+    const next = text.slice(from)
+    let said = value(token[1]!)
+    if (said.endsWith(',') && !/^[^\S\n]*[^\s.,:;!?)]/.test(next)) said = said.slice(0, -1)
+    if (DETAILS[token[1]!]?.phrase && /(?:^|[.!?]\s+|\n)$/.test(out)) said = said.charAt(0).toUpperCase() + said.slice(1)
+    if (/[.!?]$/.test(said) && next.startsWith('.')) from += 1
+    out += said
+  }
+  return out + text.slice(from)
+}
+
+/** A message as it goes out: the texts of its kind with their details, each email ending with the closing words. */
+export function composeMessage(settings: MessageSettings, key: MessageKindKey, details: { email: Details; mobile: Details }): { subject: string; email: string; mobile: string | null } {
+  const words = wordsFor(settings, key)
+  return {
+    subject: compose(words.subject, details.email).replace(/\s+/g, ' '),
+    email: `${compose(words.email, details.email)}\n\n${compose(messageEnds(settings).signOff, details.email)}`,
+    mobile: words.mobile === undefined ? null : compose(words.mobile, details.mobile),
+  }
+}
+
+/* ───────────────────────── The length of an SMS ───────────────────────── */
+
+/** The characters an SMS counts as one (3GPP TS 23.038), and those it counts as two. */
+const GSM = new Set('@£$¥èéùìòÇ\nØø\rÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ !"#¤%&\'()*+,-./0123456789:;<=>?¡ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÑÜ§¿abcdefghijklmnopqrstuvwxyzäöñüà')
+const GSM_DOUBLE = new Set('^{}\\[~]|€\f')
+
+export interface SmsLength {
+  /** As an SMS counts: a character of the second table is two. */
+  characters: number
+  parts: number
+  /** The most characters a message of this many parts holds. */
+  room: number
+  /** The characters outside the SMS alphabet, each once ("₹", "’"): one of them makes every part shorter. */
+  special: string[]
+}
+
+/** How long an SMS is and how many parts it is sent, and charged, in: 160 characters, then 153 a part; with a character outside the SMS alphabet 70, then 67. */
+export function smsLength(text: string): SmsLength {
+  const written = [...text]
+  const special = [...new Set(written.filter((c) => !GSM.has(c) && !GSM_DOUBLE.has(c)))]
+  const [one, each] = special.length ? [70, 67] : [160, 153]
+  const sizes = written.map((c) => (special.length ? c.length : GSM_DOUBLE.has(c) ? 2 : 1))
+  const characters = sizes.reduce((sum, size) => sum + size, 0)
+  if (characters <= one) return { characters, parts: characters ? 1 : 0, room: one, special }
+  // A character of two is never divided between two parts.
+  let parts = 1
+  let inPart = 0
+  for (const size of sizes) {
+    if (inPart + size > each) {
+      parts += 1
+      inPart = 0
+    }
+    inPart += size
+  }
+  return { characters, parts, room: parts * each, special }
+}

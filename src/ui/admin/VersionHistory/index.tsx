@@ -107,7 +107,7 @@ export function VersionHistory({ versions, of, viewHref, restore, outcome, title
                   <p>
                     {row.sentence}, will be restored as a new version. {outcome} The current version stays in the history.
                   </p>
-                  {of.ref.startsWith('settings.') || of.ref === 'size-charts' ? <RestoreChanges documentKey={of.ref} revision={row.id} /> : null}
+                  {of.ref.startsWith('settings.') || of.ref === 'size-charts' || of.ref === 'messages' ? <RestoreChanges documentKey={of.ref} revision={row.id} /> : null}
                 </ConfirmDialog>
               ) : null}
             </div>
