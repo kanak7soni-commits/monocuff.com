@@ -13,6 +13,7 @@ import { policiesFromForm, policiesToForm } from '@/lib/site/settings-forms'
 import type { PoliciesSettings } from '@/lib/site/settings'
 import { listAccountReturns } from '@/server/account'
 import { eraseByStaff } from '@/server/admin/customer-changes'
+import { exportReturns } from '@/server/admin/order-export'
 import { navigationCounts, overviewWork } from '@/server/admin/overview'
 import { issueRefund } from '@/server/admin/refunds'
 import {
@@ -460,6 +461,8 @@ describe('a return with an item to refund and a new size to send', () => {
     expect(await retOf(number)).toMatchObject({ status: 'received', refundAmount: second })
     expect((await sent(order.email, 'return-changed'))[0]!.body).toContain(`We will refund ${formatINR(second)} to your card ending 1111.`)
     expect(await theirs()).toMatchObject({ status: 'received', refundAmount: first + second, refundedBefore: first, refundExpectedBy: null, refundedAt: null, lines: [{ inRefund: false }, { inRefund: true }] })
+    // Nor does the download say that the amount still due was refunded with the first.
+    expect(await exportReturns({ q: number })).toMatchObject([{ status: 'Received', refundAmount: second, refundedAt: null }])
     expect(await sendNewSize(neha, parcel)).toMatchObject({ ok: false, message: `Return ${number} has no new size to send.` })
     const pay = (amount: number) => refundReturn(arjun, { number, amount: inRupees(amount), method: 'original' })
     expect(await pay(first + second)).toMatchObject({ ok: false, fieldErrors: { amount: `The maximum refund for this return is ${formatINR(second)}, the value of the items returned for a refund.` } })
@@ -467,6 +470,7 @@ describe('a return with an item to refund and a new size to send', () => {
     expect(await retOf(number)).toMatchObject({ status: 'refunded', refundAmount: first + second })
     expect((await orderOf(order.number)).paymentStatus).toBe('refunded')
     expect(await theirs()).toMatchObject({ status: 'refunded', refundAmount: first + second, refundedBefore: first })
+    expect(await exportReturns({ q: number })).toMatchObject([{ status: 'Refunded', refundAmount: first + second, refundedAt: expect.any(Date) }])
     expect(isActiveReturn(await theirs(), later)).toBe(false)
     // Each refund's credit note is for its own item.
     expect((await creditNotesOf(order.id)).map((note) => [note.amount, note.rows.map((r) => [r.row, r.quantity, r.total])])).toEqual([
