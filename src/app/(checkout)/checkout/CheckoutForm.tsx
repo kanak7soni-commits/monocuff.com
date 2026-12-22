@@ -7,6 +7,7 @@ import { useEffect, useRef, useState, useTransition, type FormEvent, type Keyboa
 import { placeOrderAction, type PinCheckResult } from '@/app/actions/checkout'
 import { addDays, formatWeekdayDate, istParts } from '@/lib/dates'
 import { deliveryRowLabel } from '@/lib/order-summary'
+import { codAtPin } from '@/lib/pay-methods'
 import { formatMobileInput } from '@/lib/sign-in'
 import type { CartView } from '@/server/cart'
 import type { CheckoutDefaults, CheckoutTotals } from '@/server/checkout-defaults'
@@ -30,17 +31,17 @@ import { markOrderPlaced } from './EmptyBag'
 import {
   effectiveMethod,
   looksLikeUpiId,
-  methodAvailability,
+  NO_METHOD,
   paymentInput,
   PaymentOptions,
   UPI_ID_ERROR,
+  usableMethods,
   type PaymentMethodKey,
   type PaymentState,
 } from './PaymentOptions'
 import pageStyles from './checkout-page.module.css'
 import styles from './checkout-form.module.css'
 
-export type { PaymentMethodKey }
 
 export interface CheckoutFormProps {
   cart: CartView
@@ -146,7 +147,7 @@ export function CheckoutForm({
   const [deliveryChoice, setDeliveryChoice] = useState<'standard' | 'express'>('standard')
 
   const [payment, setPayment] = useState<PaymentState>({
-    method: initialMethod ?? 'upi',
+    method: initialMethod ?? rules.payMethods[0] ?? 'card',
     upiFlow: 'collect',
     upiId: '',
     bank: netbankingBanks[0] ?? '',
@@ -198,8 +199,9 @@ export function CheckoutForm({
   const expressTotals = pinInfo?.express ? totalsByMethod.express : null
   const deliveryMethod = deliveryChoice === 'express' && expressTotals ? 'express' : 'standard'
   const priced = deliveryMethod === 'express' && expressTotals ? expressTotals : totalsByMethod.standard
-  const available = methodAvailability(priced.online, true)
-  const method = effectiveMethod(payment, available)
+  const cashAtPin = codAtPin(address.pin, rules.codExcludedPins)
+  // Null when the order can use none of the methods offered: the page says so in place of the button.
+  const method = effectiveMethod(payment, usableMethods(rules, priced.online, cashAtPin))
   // Cash on delivery adds its fee; every other payment method is the order without it.
   const totals = method === 'cod' ? priced.cod : priced.online
   const arrives = deliveryMethod === 'express' ? pinInfo?.express?.arrives : pinInfo?.standardArrives
@@ -272,7 +274,7 @@ export function CheckoutForm({
     if (address.pin && address.pin.length < 6) merged['address.pin'] ??= PIN_FORMAT_ERROR
     if (merged.gstin) setGstOpen(true)
     const listed = FIELDS.filter((f) => merged[f.key]).map((f) => ({
-      id: f.id.endsWith('pm-') ? `${f.id}${method}` : f.id,
+      id: f.id.endsWith('pm-') ? `${f.id}${method ?? rules.payMethods[0]}` : f.id,
       label: f.label,
     }))
     const unique = listed.filter((f, i) => listed.findIndex((g) => g.label === f.label) === i)
@@ -284,7 +286,7 @@ export function CheckoutForm({
   function placeOrder(event: FormEvent<HTMLFormElement>) {
     if (event.target !== event.currentTarget) return
     event.preventDefault()
-    if (placing) return
+    if (placing || !method) return
     setFormError(null)
     const input = {
       mobile,
@@ -583,20 +585,22 @@ export function CheckoutForm({
                 Payment
               </h2>
               <PaymentOptions
-                value={{ ...payment, method }}
+                value={payment}
                 onChange={(next) => {
                   setPayment(next)
                   clearError('payment', 'payment.upiId', 'payment.bank', 'payment.method')
                 }}
                 totals={priced.online}
                 codTotals={priced.cod}
-                allowCod
+                codAtPin={cashAtPin}
                 netbankingBanks={netbankingBanks}
                 errors={errors}
                 idPrefix="co"
                 legend={<span className="visually-hidden">Payment method</span>}
                 rules={rules}
               />
+
+              {method ? null : <Notice tone="error">{NO_METHOD}</Notice>}
 
               {recapReady ? (
                 <dl className={styles.recap}>
@@ -655,8 +659,8 @@ export function CheckoutForm({
 
             {/* Below 1080 px the button stays at the foot of the screen while the form is in view (MCheckout board). */}
             <div className={styles.payBar}>
-              {formError?.unavailable && formError.unavailable.total === null ? (
-                // Nothing left to order (§13.3): the way back to the bag instead of Pay.
+              {!method || (formError?.unavailable && formError.unavailable.total === null) ? (
+                // Nothing left to order (§13.3), or no way to pay for it: the way back to the bag instead of Pay.
                 <Button href="/bag" variant="secondary" size="lg" fullWidth>
                   Back to bag
                 </Button>

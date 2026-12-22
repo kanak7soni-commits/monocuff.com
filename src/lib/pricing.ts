@@ -17,7 +17,7 @@
  * §17).
  *
  * The payment choices follow the money after the discount: cash on delivery while the goods after
- * discount and the delivery come to at most its limit (its own fee does not count towards it); UPI
+ * discount and the delivery come to its smallest order at least and its largest at most (its own fee does not count towards them); UPI
  * while the total paid by UPI (which never carries the cash on delivery fee) is at most its limit.
  */
 
@@ -29,7 +29,7 @@ import type { ShopRules } from './shop-rules'
 /** What totals follow: the delivery fees and threshold, the cash on delivery fee, the payment limits and the seller's GST state (live settings). */
 export type PricingRules = Pick<
   ShopRules,
-  'sellerStateCode' | 'freeDeliveryFrom' | 'standardFee' | 'expressFee' | 'codFee' | 'upiMaxPerTransaction' | 'codMaxOrder'
+  'sellerStateCode' | 'freeDeliveryFrom' | 'standardFee' | 'expressFee' | 'codFee' | 'upiMaxPerTransaction' | 'codMaxOrder' | 'codMinOrder'
 >
 
 export type DeliveryMethod = 'standard' | 'express'
@@ -85,7 +85,7 @@ export interface Totals {
   split: TaxSplit | null
   /** UPI can pay this order: its total without a cash on delivery fee is within the UPI limit. */
   upiAvailable: boolean
-  /** Cash on delivery is offered: the goods after discount and the delivery are within its limit. */
+  /** Cash on delivery can pay this order: the goods after discount and the delivery are within its limits. */
   codAvailable: boolean
 }
 
@@ -127,6 +127,11 @@ export function deliveryFeeFor(method: DeliveryMethod, goods: Paise, rules: Pick
   return goods >= rules.freeDeliveryFrom ? 0 : rules.standardFee
 }
 
+/** Whether an amount (the goods after discount and the delivery) is within cash on delivery's smallest and largest order. */
+export function withinCodLimits(amount: Paise, rules: Pick<PricingRules, 'codMaxOrder' | 'codMinOrder'>): boolean {
+  return amount >= rules.codMinOrder && amount <= rules.codMaxOrder
+}
+
 /**
  * The totals of some lines under the store's rules, for a delivery method and (once chosen) a way to
  * pay. With no lines there is nothing to deliver, so no fee either.
@@ -166,6 +171,6 @@ export function totals(lines: readonly PricedLineInput[], rules: PricingRules, o
     total,
     split: options.placeOfSupplyStateCode ? splitTax(tax, rules.sellerStateCode, options.placeOfSupplyStateCode) : null,
     upiAvailable: beforeCodFee <= rules.upiMaxPerTransaction,
-    codAvailable: beforeCodFee <= rules.codMaxOrder,
+    codAvailable: withinCodLimits(beforeCodFee, rules),
   }
 }

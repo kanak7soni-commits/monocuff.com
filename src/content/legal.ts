@@ -57,7 +57,7 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
       { type: 'h2', text: 'Prices and GST', id: 'prices' },
       {
         type: 'p',
-        text: `All prices are in Indian rupees and include GST. The price on a product page is the maximum retail price (MRP), inclusive of all taxes, and is the price you pay unless the item has a sale price. The “was” price beside a sale price is the lowest price at which we offered the item in the 30 days before the reduction. The MRP is stated under Product details. Standard delivery is ${f.deliveryCharges}. ${f.cashOnDelivery}. Any delivery charge and cash on delivery fee are shown separately at checkout, include GST and are taxed at the same rate as the goods.`,
+        text: `All prices are in Indian rupees and include GST. The price on a product page is the maximum retail price (MRP), inclusive of all taxes, and is the price you pay unless the item has a sale price. The “was” price beside a sale price is the lowest price at which we offered the item in the 30 days before the reduction. The MRP is stated under Product details. Standard delivery is ${f.deliveryCharges}. Any delivery charge or payment fee is shown separately at checkout, includes GST and is taxed at the same rate as the goods.`,
       },
       {
         type: 'p',
@@ -99,10 +99,10 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
       {
         type: 'list',
         items: [
-          `UPI, on orders up to ${f.upiMax}`,
-          'Credit and debit cards: RuPay, Visa, Mastercard and American Express',
-          'Net banking with all major Indian banks',
-          f.cashOnDelivery,
+          { text: `UPI, on orders up to ${f.upiMax}`, offered: 'upi' },
+          { text: 'Credit and debit cards: RuPay, Visa, Mastercard and American Express', offered: 'card' },
+          { text: 'Net banking with all major Indian banks', offered: 'netbanking' },
+          { text: f.cashOnDelivery, offered: 'cod' },
         ],
       },
       {
@@ -111,7 +111,7 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
       },
       {
         type: 'p',
-        text: `If a payment fails but your account has been debited, your bank will reverse the amount within ${f.refundWindow}. Except for cash on delivery, an order is placed only once payment has been confirmed. If you dispute a card payment with your bank, please also inform us, so that we can help to resolve the matter.`,
+        text: `If a payment fails but your account has been debited, your bank will reverse the amount within ${f.refundWindow}. An order paid for online is placed only once payment has been confirmed. If you dispute a card payment with your bank, please also inform us, so that we can help to resolve the matter.`,
       },
 
       { type: 'h2', text: 'Delivery', id: 'delivery' },

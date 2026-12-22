@@ -12,6 +12,8 @@ import { STATES } from '@/lib/states'
 import { oneSide, scopeOf } from '@/lib/sides'
 import { HOUSE_FACES, type HouseFaceKey } from '@/theme/faces'
 import { store } from '@/theme/store'
+import { ALL_PAY_METHODS, offeredMethods, PAY_METHODS } from '@/lib/pay-methods'
+import { SHOP_MODES } from './shop-status'
 import { count, hexSchema, hrefSchema, line, linkSchema, paise, prose } from './fields'
 
 /* ───────────────────────── Store details ───────────────────────── */
@@ -173,8 +175,9 @@ export type Promises = z.output<typeof promisesSchema>
 
 /*
  * The money rules (STITCHFORD.md §5). Every amount is in paise and includes GST. The fees, the
- * free-delivery threshold and the express switch came after the first stored documents, so a
- * document saved before them reads them as their starting values (src/theme/store.ts) and is saved
+ * free-delivery threshold, the express switch, the ways to pay, cash on delivery's other rules and the
+ * time items are held came after the first stored documents, so a
+ * document saved before them reads them as their starting values (src/theme/store.ts, or what the shop did without them) and is saved
  * again with them. Only a key missing altogether is filled in, as it is in such a document: a field
  * the office's form sends empty arrives as the key with no value, and is refused under its own name
  * ("Enter the standard delivery fee in rupees."), never quietly saved as the starting amount. A zod
@@ -185,6 +188,10 @@ const POLICIES_ADDED_LATER = {
   standardFee: store.policies.standardFee,
   expressOn: store.policies.expressOn,
   codFee: store.policies.codFee,
+  payMethods: ALL_PAY_METHODS,
+  codMinOrder: 0,
+  codExcludedPins: [] as string[],
+  holdMinutes: 15,
 } as const
 
 /** A stored Policies document with the keys added after it was saved, at their starting values. */
@@ -207,12 +214,34 @@ export const policiesSettingsSchema = z.preprocess(
     expressFee: paise('the express delivery fee', 10_000),
     /** Express orders placed before this hour (24-hour clock, IST) go out the same day. */
     expressCutoffHour: count('the express cut-off time', 8, 20),
+    /** The ways to pay, each on or off, in the order customers see them (src/lib/pay-methods.ts). */
+    payMethods: z
+      .array(z.object({ method: z.enum(PAY_METHODS), on: z.boolean() }))
+      .refine((ways) => PAY_METHODS.every((m) => ways.filter((w) => w.method === m).length === 1), 'Choose whether each payment method is offered.')
+      .refine((ways) => ways.some((w) => w.on), 'Turn on at least one payment method.'),
     upiMaxPerTransaction: paise('the maximum UPI payment', 5_00_000),
     /** Cash on delivery for orders up to this: the goods after any discount and the delivery, not its own fee. */
     codMaxOrder: paise('the maximum cash on delivery order', 5_00_000),
+    /** The smallest order it is offered on, compared in the same way (₹0: any order). */
+    codMinOrder: paise('the minimum cash on delivery order', 5_00_000),
+    /** PIN codes, or their first digits, where cash on delivery is not offered. */
+    codExcludedPins: z
+      .array(z.string().trim().regex(/^[1-9]\d{0,5}$/, 'Enter each PIN code in full, or its first digits, for example 400 or 400050.'))
+      .max(300, 'Enter up to 300 PIN codes.')
+      .refine((values) => new Set(values).size === values.length, 'Enter each PIN code only once.'),
     /** Added to an order paid in cash on delivery. */
     codFee: paise('the cash on delivery fee', 1_000),
+    /** How long an order waiting for its payment keeps its items. */
+    holdMinutes: count('the time to reserve items', 10, 60),
     promises: promisesSchema,
+  })
+  .superRefine((value, ctx) => {
+    if (value.payMethods.some((w) => w.on) && !offeredMethods(value).length) {
+      ctx.addIssue({ code: 'custom', path: ['payMethods'], message: 'Turn on another payment method. UPI and cash on delivery are not offered while their maximum is ₹0.' })
+    }
+    if (value.codMaxOrder > 0 && value.codMinOrder > value.codMaxOrder) {
+      ctx.addIssue({ code: 'custom', path: ['codMinOrder'], message: 'Enter an amount no higher than the maximum cash on delivery order.' })
+    }
   }),
 )
 export type PoliciesSettings = z.output<typeof policiesSettingsSchema>
@@ -248,6 +277,19 @@ export const deliverySettingsSchema = z
     if (both.length) ctx.addIssue({ code: 'custom', path: ['remotePrefixes'], message: `${both.join(', ')} cannot be both express and remote.` })
   })
 export type DeliverySettings = z.output<typeof deliverySettingsSchema>
+
+/* ───────────────────────── Shop status ───────────────────────── */
+
+/**
+ * Whether the shop is open, not taking orders or closed (src/lib/site/shop-status.ts), with the
+ * message customers read and the moment it opens by itself. A time already past is kept: the shop
+ * has opened. The office refuses one when it is saved (src/server/admin/site/documents.ts).
+ */
+export const statusSettingsSchema = z.object({
+  mode: z.enum(SHOP_MODES, { error: 'Choose whether the shop is open.' }),
+  message: prose('the message', 300, { min: 10 }).refine((v) => !/[\r\n]/.test(v), 'Keep the message in one paragraph.'),
+  opensAt: z.iso.datetime({ error: 'Enter the date and time, or leave the field empty.' }).nullable(),
+})
 
 /* ───────────────────────── Announcement ───────────────────────── */
 
@@ -379,6 +421,7 @@ export const SETTINGS_SCHEMAS = {
   contact: contactSettingsSchema,
   policies: policiesSettingsSchema,
   delivery: deliverySettingsSchema,
+  status: statusSettingsSchema,
   announcement: announcementSettingsSchema,
   menus: menusSettingsSchema,
   appearance: appearanceSettingsSchema,

@@ -5,6 +5,7 @@ import { createContext, useContext, useEffect, useRef, useState, useTransition, 
 import { addToBagAction, removeLineAction } from '@/app/actions/bag'
 import { checkPinAction } from '@/app/actions/checkout'
 import { formatINR, type Paise } from '@/lib/money'
+import { payOnlineInstead, type PayMethod } from '@/lib/pay-methods'
 import { bagGroupSentence, justUnavailable } from '@/lib/no-longer-available'
 import type { Totals } from '@/lib/pricing'
 import type { CartLineView, CartView } from '@/server/cart'
@@ -15,6 +16,7 @@ import { Icon } from '@/ui/Icon'
 import { NoLongerAvailable, type UnavailableRow } from '@/ui/NoLongerAvailable'
 import { lineDetail } from '@/ui/OrderSummary'
 import { readRememberedPin } from '@/ui/PinCheck'
+import { ShopStatusNotice, useNotTakingOrders } from '@/ui/ShopStatus'
 import { useOnlySide } from '@/ui/SideSwitch/side'
 import styles from './BagDrawer.module.css'
 
@@ -23,9 +25,11 @@ import styles from './BagDrawer.module.css'
  * checkout buttons, the empty state and the "No longer available" group.
  */
 
-/** What the bag promises, from the store's live settings (Settings, Policies): the return window, the UPI limit and free delivery. */
+/** What the bag promises, from the store's live settings (Settings, Policies): the return window, the ways to pay, the UPI limit and free delivery. */
 export interface BagPromises {
   returnDays: number
+  /** The ways to pay offered, in order: without UPI, nothing about it. */
+  payMethods: readonly PayMethod[]
   upiMaxPerTransaction: Paise
   /** Standard delivery is free from this much in goods, and costs `standardFee` below it. */
   freeDeliveryFrom: Paise
@@ -213,20 +217,23 @@ export function BagNotice({ editor }: { editor: BagEditor }) {
 }
 
 
+/** The way to checkout; while the shop is not taking orders, its message instead (Settings, Shop status). */
 export function CheckoutActions({ totals }: { totals: Totals }) {
-  const { returnDays, upiMaxPerTransaction } = useBagPromises()
+  const { returnDays, payMethods, upiMaxPerTransaction } = useBagPromises()
+  const notTaking = useNotTakingOrders()
+  if (notTaking) return <ShopStatusNotice status={notTaking} />
   return (
     <div className={styles.actions}>
       <Button href="/checkout" size="lg" fullWidth icon={<Icon name="lock" size={16} />}>
         Go to checkout
       </Button>
-      {totals.upiAvailable ? (
+      {!payMethods.includes('upi') ? null : totals.upiAvailable ? (
         <Button href="/checkout?pay=upi" variant="secondary" size="lg" fullWidth className={styles.inkOutline}>
           Pay with UPI
         </Button>
       ) : (
         <p className={styles.upiNote}>
-          UPI is available on orders up to {formatINR(upiMaxPerTransaction)}. Please pay by card or net banking.
+          UPI is available on orders up to {formatINR(upiMaxPerTransaction)}. {payOnlineInstead(payMethods)}
         </p>
       )}
       <p className={styles.policy}>

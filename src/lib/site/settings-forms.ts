@@ -1,5 +1,5 @@
 /**
- * The office's settings forms (Settings: Store details, Contact and legal, Policies, Delivery) as
+ * The office's settings forms (Settings: Store details, Contact and legal, Policies, Delivery, Shop status) as
  * flat lists of fields, one per value, named by the value's path in its settings document
  * ("returnDays", "promises.refundWindow", "standardDays.metro"), so a problem the schema finds comes
  * back under the very name of the field that shows it.
@@ -14,7 +14,9 @@
  */
 
 import type { Paise } from '@/lib/money'
+import { PAY_METHODS, type PayMethodSetting } from '@/lib/pay-methods'
 import type { ContactSettings, DeliverySettings, PoliciesSettings, Promises, SettingsGroup, StoreSettings } from './settings'
+import { istDateTimeFrom, istDateTimeValue, type ShopStatus } from './shop-status'
 
 /** A form's fields by name. */
 export type FlatForm = Record<string, string>
@@ -128,9 +130,9 @@ export function contactFromForm(form: Readonly<Record<string, unknown>>): unknow
 /* ───────────────────────── Policies and service promises ───────────────────────── */
 
 /** The policies kept as amounts of money (entered in rupees). */
-export const POLICY_AMOUNTS = ['freeDeliveryFrom', 'standardFee', 'expressFee', 'upiMaxPerTransaction', 'codMaxOrder', 'codFee'] as const
-/** The policies kept as whole numbers (days, an hour). */
-export const POLICY_COUNTS = ['returnDays', 'expressCutoffHour'] as const
+export const POLICY_AMOUNTS = ['freeDeliveryFrom', 'standardFee', 'expressFee', 'upiMaxPerTransaction', 'codMinOrder', 'codMaxOrder', 'codFee'] as const
+/** The policies kept as whole numbers (days, an hour, minutes). */
+export const POLICY_COUNTS = ['returnDays', 'expressCutoffHour', 'holdMinutes'] as const
 /** The policies kept as a choice of on or off. */
 export const POLICY_SWITCHES = ['expressOn'] as const
 
@@ -148,11 +150,27 @@ export const PROMISE_COUNTS = ['returnCheckDays', 'damageReportHours', 'faultMon
 /** The promises kept as words. */
 export const PROMISE_WORDS = ['refundWindow', 'fastRefundWindow', 'whatsappReply', 'pickupHours', 'emailReply'] as const satisfies readonly (keyof Promises)[]
 
+/** The ways to pay as their one field holds them: "upi:on, card:on, netbanking:off, cod:on", in the order customers see. */
+export function payMethodsText(ways: PoliciesSettings['payMethods']): string {
+  return ways.map((way) => `${way.method}:${switchText(way.on)}`).join(', ')
+}
+
+/** Its methods again; anything else in the field is left out, and the schema then says what is missing. */
+export function payMethodsFrom(value: string): PayMethodSetting[] {
+  return listFrom(value).flatMap((way) => {
+    const [name, on] = way.split(':')
+    const method = PAY_METHODS.find((m) => m === name)
+    return method ? [{ method, on: on === 'on' }] : []
+  })
+}
+
 export function policiesToForm(p: PoliciesSettings): FlatForm {
   const form: FlatForm = {
     'promises.selfShipCap': rupeesText(p.promises.selfShipCap),
   }
   for (const name of POLICY_AMOUNTS) form[name] = rupeesText(p[name])
+  form.payMethods = payMethodsText(p.payMethods)
+  form.codExcludedPins = p.codExcludedPins.join(', ')
   for (const name of POLICY_COUNTS) form[name] = String(p[name])
   for (const name of POLICY_SWITCHES) form[name] = switchText(p[name])
   for (const name of PROMISE_COUNTS) form[`promises.${name}`] = String(p.promises[name])
@@ -165,7 +183,7 @@ export function policiesFromForm(form: Readonly<Record<string, unknown>>): unkno
   const promises: Record<string, unknown> = { selfShipCap: paiseFrom(t('promises.selfShipCap')) }
   for (const name of PROMISE_COUNTS) promises[name] = wholeNumber(t(`promises.${name}`))
   for (const name of PROMISE_WORDS) promises[name] = t(`promises.${name}`)
-  const value: Record<string, unknown> = { promises }
+  const value: Record<string, unknown> = { promises, payMethods: payMethodsFrom(t('payMethods')), codExcludedPins: listFrom(t('codExcludedPins')) }
   for (const name of POLICY_AMOUNTS) value[name] = paiseFrom(t(name))
   for (const name of POLICY_COUNTS) value[name] = wholeNumber(t(name))
   for (const name of POLICY_SWITCHES) value[name] = switchFrom(t(name))
@@ -203,10 +221,22 @@ export function deliveryFromForm(form: Readonly<Record<string, unknown>>): unkno
   }
 }
 
-/* ───────────────────────── All four ───────────────────────── */
+/* ───────────────────────── Shop status ───────────────────────── */
+
+export function statusToForm(status: ShopStatus): FlatForm {
+  return { mode: status.mode, message: status.message, opensAt: status.opensAt ? istDateTimeValue(status.opensAt) : '' }
+}
+
+export function statusFromForm(form: Readonly<Record<string, unknown>>): unknown {
+  const mode = text(form, 'mode')
+  // An open shop has no time to open again: one left in the field is dropped.
+  return { mode, message: text(form, 'message'), opensAt: mode === 'open' ? null : istDateTimeFrom(text(form, 'opensAt')) }
+}
+
+/* ───────────────────────── All of them ───────────────────────── */
 
 /** The settings groups edited as forms of fields (the menus are edited as a whole, the announcement has its own). */
-export const FORM_GROUPS = ['store', 'contact', 'policies', 'delivery'] as const satisfies readonly SettingsGroup[]
+export const FORM_GROUPS = ['store', 'contact', 'policies', 'delivery', 'status'] as const satisfies readonly SettingsGroup[]
 export type FormGroup = (typeof FORM_GROUPS)[number]
 
 export function isFormGroup(value: unknown): value is FormGroup {
@@ -221,6 +251,7 @@ export const SETTINGS_FORMS: {
   contact: { fromForm: contactFromForm },
   policies: { fromForm: policiesFromForm },
   delivery: { fromForm: deliveryFromForm },
+  status: { fromForm: statusFromForm },
 }
 
 /**

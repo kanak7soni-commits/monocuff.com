@@ -1,8 +1,12 @@
 'use client'
 
-import { CUTOFF_HOURS, policiesToForm, type FlatForm } from '@/lib/site/settings-forms'
+import { PAY_METHOD_LABELS, PAY_METHODS } from '@/lib/pay-methods'
+import { CUTOFF_HOURS, payMethodsFrom, payMethodsText, policiesToForm, type FlatForm } from '@/lib/site/settings-forms'
 import type { HistoryRow } from '@/lib/site/versions'
-import { ChoiceField, Section, SettingField, SettingsForm, type StatedIn } from '../_form/SettingsForm'
+import { RepeatList } from '@/ui/admin/RepeatList'
+import { Switch } from '@/ui/Switch'
+import { ChoiceField, LiveNote, Section, SettingField, SettingsForm, StatedLine, useSettingsForm, type StatedIn } from '../_form/SettingsForm'
+import formStyles from '../_form/settings-form.module.css'
 
 export interface PoliciesEditorProps {
   fields: FlatForm
@@ -26,6 +30,33 @@ const EXPRESS = [
   { value: 'off', label: 'Not offered' },
   { value: 'on', label: 'Offered' },
 ]
+
+/** The payment methods, each on or off, in the order customers see them; one field in the form (payMethodsText). */
+function PayMethodsField() {
+  const { doc, errors, readOnly, set, stated } = useSettingsForm()
+  const ways = payMethodsFrom(doc.value.payMethods ?? '')
+  const codOff = ways.some((way) => way.method === 'cod' && !way.on)
+  return (
+    <div className={formStyles.wide}>
+      <input type="hidden" name="payMethods" value={doc.value.payMethods ?? ''} />
+      <RepeatList
+        legend="Payment methods"
+        hint="In the order customers see them at checkout. The first one available is chosen for them."
+        items={ways}
+        onChange={(next) => set('payMethods', payMethodsText(next))}
+        itemLabel={(way) => PAY_METHOD_LABELS[way.method]}
+        min={PAY_METHODS.length}
+        movable={!readOnly}
+        error={errors.payMethods}
+        render={(way, _index, update) => (
+          <Switch label={PAY_METHOD_LABELS[way.method]} checked={way.on} disabled={readOnly} onChange={(on) => update({ ...way, on })} />
+        )}
+      />
+      {codOff ? <LiveNote>If the description in Settings, Store details mentions cash on delivery, please update it as well.</LiveNote> : null}
+      <StatedLine stated={stated.payMethods} />
+    </div>
+  )
+}
 
 /**
  * Settings, Policies: every limit, fee and service promise the shop states and follows, grouped as
@@ -82,13 +113,25 @@ export function PoliciesEditor(props: PoliciesEditorProps) {
       <Section
         id="policies-paying"
         title="Payment"
-        description="Each payment method is available only within these limits, in the bag, at checkout and on the payment pages."
+        description="Changes apply in the bag, at checkout, on the payment pages, in the footer and wherever a page lists the payment methods."
       >
+        <PayMethodsField />
         <SettingField name="upiMaxPerTransaction" label="Maximum UPI payment" kind="rupees" />
-        <SettingField name="codMaxOrder" label="Maximum cash on delivery order" kind="rupees" hint="Items and delivery, excluding the cash on delivery fee." />
-        <SettingField name="codFee" label="Cash on delivery fee" kind="rupees" hint="Added to cash on delivery orders. Includes GST at the items’ rate. Up to ₹1,000." />
+        <SettingField name="holdMinutes" label="Time to pay online" kind="number" unit="minutes" hint="Items are reserved for this long, then returned to stock if the order is not paid for. 10 to 60." />
       </Section>
 
+      <Section id="policies-cod" title="Cash on delivery" description="These limits apply while cash on delivery is on. The items and delivery are compared, excluding the cash on delivery fee.">
+        <SettingField name="codMinOrder" label="Minimum order" kind="rupees" hint="Enter ₹0 for no minimum." />
+        <SettingField name="codMaxOrder" label="Maximum order" kind="rupees" />
+        <SettingField name="codFee" label="Cash on delivery fee" kind="rupees" hint="Added to the order. Includes GST at the items’ rate. Up to ₹1,000." />
+        <SettingField
+          name="codExcludedPins"
+          label="PIN codes without cash on delivery"
+          kind="lines"
+          optional
+          hint="Full PIN codes or their first digits, separated by commas. For example, 79 covers every PIN code that begins with 79."
+        />
+      </Section>
 
       <Section id="policies-service" title="Customer care" description="Shown in the footer and on the contact and help pages.">
         <SettingField name="promises.whatsappReply" label="WhatsApp reply time" hint="For example within one hour during opening hours." maxLength={80} wide />

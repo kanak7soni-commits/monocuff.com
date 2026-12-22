@@ -15,13 +15,15 @@ import { Notice } from '@/ui/Notice'
 import { itemCountLabel, OrderSummary } from '@/ui/OrderSummary'
 import { Price } from '@/ui/Price'
 import { Selvedge } from '@/ui/Selvedge'
+import { ShopStatusNotice } from '@/ui/ShopStatus'
 import {
   effectiveMethod,
   looksLikeUpiId,
-  methodAvailability,
+  NO_METHOD,
   paymentInput,
   PaymentOptions,
   UPI_ID_ERROR,
+  usableMethods,
   type PaymentState,
 } from '../../PaymentOptions'
 import styles from './payment.module.css'
@@ -140,10 +142,10 @@ export function PaymentView({ view, testMode, netbankingBanks }: PaymentViewProp
     }
   }, [status, choosing])
 
-  function retry(payment: unknown) {
+  function retry(payment: unknown, expectedTotal?: number) {
     setRetryError(null)
     startRetry(async () => {
-      const result = await retryPaymentAction(view.order.number, payment).catch(() => null)
+      const result = await retryPaymentAction(view.order.number, payment, expectedTotal).catch(() => null)
       if (!result) {
         setRetryError({ message: 'We could not start the payment. Please try again.' })
         return
@@ -190,9 +192,35 @@ export function PaymentView({ view, testMode, netbankingBanks }: PaymentViewProp
       Need help? <a href={view.whatsappHref}>Chat with us on WhatsApp</a>
     </p>
   )
-  const errorNotice = retryError ? (
-    <Notice tone="error">{retryError.message}</Notice>
-  ) : null
+  // The methods this order can use now: an unsuccessful online payment can become cash on delivery, and a way since turned off is not tried again.
+  const usable = usableMethods(view.rules, view.order.totals, view.codAtPin)
+  const canTryAgain = usable.includes(view.method)
+  // While the shop is not taking orders this payment may finish, but another cannot be started: its message says so.
+  const again = view.notTaking ? (
+    <ShopStatusNotice status={view.notTaking} />
+  ) : (
+    <>
+      {usable.includes('cod') ? <p className={styles.p}>You can also choose cash on delivery.</p> : null}
+      {retryError ? <Notice tone="error">{retryError.message}</Notice> : null}
+      <div className={styles.actions}>
+        {canTryAgain ? (
+          <Button fullWidth onClick={tryAgain} loading={retrying} loadingLabel="Starting the payment">
+            Try again
+          </Button>
+        ) : null}
+        <Button variant={canTryAgain ? 'secondary' : 'primary'} fullWidth onClick={chooseAnother} disabled={retrying}>
+          Choose another payment method
+        </Button>
+      </div>
+    </>
+  )
+  const another = view.notTaking ? null : (
+    <div className={styles.actions}>
+      <Button variant="secondary" fullWidth onClick={chooseAnother}>
+        Choose another payment method
+      </Button>
+    </div>
+  )
 
   let panel: ReactNode
   if (status === 'captured') {
@@ -234,7 +262,7 @@ export function PaymentView({ view, testMode, netbankingBanks }: PaymentViewProp
         {help}
       </Panel>
     )
-  } else if (choosing) {
+  } else if (choosing && !view.notTaking) {
     panel = (
       <ChooseAnother
         headingRef={headingRef}
@@ -276,15 +304,7 @@ export function PaymentView({ view, testMode, netbankingBanks }: PaymentViewProp
             </div>
           ) : null}
         </dl>
-        {errorNotice}
-        <div className={styles.actions}>
-          <Button fullWidth onClick={tryAgain} loading={retrying} loadingLabel="Starting the payment">
-            Try again
-          </Button>
-          <Button variant="secondary" fullWidth onClick={chooseAnother} disabled={retrying}>
-            Choose another payment method
-          </Button>
-        </div>
+        {again}
         {help}
       </Panel>
     )
@@ -302,15 +322,7 @@ export function PaymentView({ view, testMode, netbankingBanks }: PaymentViewProp
             <dd>{view.methodDetail}</dd>
           </div>
         </dl>
-        {errorNotice}
-        <div className={styles.actions}>
-          <Button fullWidth onClick={tryAgain} loading={retrying} loadingLabel="Starting the payment">
-            Try again
-          </Button>
-          <Button variant="secondary" fullWidth onClick={chooseAnother} disabled={retrying}>
-            Choose another payment method
-          </Button>
-        </div>
+        {again}
         {help}
       </Panel>
     )
@@ -334,11 +346,7 @@ export function PaymentView({ view, testMode, netbankingBanks }: PaymentViewProp
         </dl>
         <Countdown secondsLeft={secondsLeft} label="remaining" />
         <p className={styles.p}>Open your UPI app, check the request and enter your UPI PIN.</p>
-        <div className={styles.actions}>
-          <Button variant="secondary" fullWidth onClick={chooseAnother}>
-            Choose another payment method
-          </Button>
-        </div>
+        {another}
       </Panel>
     )
   } else if (view.method === 'upi' && view.qr) {
@@ -365,11 +373,7 @@ export function PaymentView({ view, testMode, netbankingBanks }: PaymentViewProp
           <p className={`${styles.p} ${styles.strongText}`}>Scan with any UPI app</p>
           <Countdown secondsLeft={secondsLeft} label="" prefix="This code expires in" quiet />
         </div>
-        <div className={styles.actions}>
-          <Button variant="secondary" fullWidth onClick={chooseAnother}>
-            Choose another payment method
-          </Button>
-        </div>
+        {another}
       </Panel>
     )
   } else {
@@ -400,11 +404,16 @@ export function PaymentView({ view, testMode, netbankingBanks }: PaymentViewProp
             If you did not complete the payment,{' '}
             <a href={view.hostedPageUrl} className={styles.textLink}>
               return to the secure payment page
-            </a>{' '}
-            or{' '}
-            <button type="button" className={styles.inlineButton} onClick={chooseAnother}>
-              choose another payment method
-            </button>
+            </a>
+            {view.notTaking ? null : (
+              <>
+                {' '}
+                or{' '}
+                <button type="button" className={styles.inlineButton} onClick={chooseAnother}>
+                  choose another payment method
+                </button>
+              </>
+            )}
             .
           </p>
         ) : null}
@@ -526,7 +535,7 @@ function Countdown({ secondsLeft, label, prefix, quiet = false }: { secondsLeft:
   )
 }
 
-/** Another payment method for the same order: UPI, card or net banking (cash on delivery is for new orders only). */
+/** Another payment method for the same order, cash on delivery among them when it is allowed. */
 function ChooseAnother({
   view,
   netbankingBanks,
@@ -540,27 +549,28 @@ function ChooseAnother({
   netbankingBanks: string[]
   busy: boolean
   error: { message: string; field?: string } | null
-  onPay: (payment: unknown) => void
+  onPay: (payment: unknown, expectedTotal?: number) => void
   onBack?: () => void
   headingRef: RefObject<HTMLHeadingElement | null>
 }) {
   const [state, setState] = useState<PaymentState>({
-    method: view.method === 'cod' ? 'upi' : view.method,
+    method: view.method,
     upiFlow: view.flow ?? 'collect',
     upiId: view.upiId ?? '',
     bank: netbankingBanks[0] ?? '',
   })
   const [upiError, setUpiError] = useState<string | null>(null)
-  const method = effectiveMethod(state, methodAvailability(view.order.totals, false))
+  const method = effectiveMethod(state, usableMethods(view.rules, view.order.totals, view.codAtPin))
 
   function pay() {
+    if (!method) return
     if (method === 'upi' && state.upiFlow === 'collect' && !looksLikeUpiId(state.upiId)) {
       setUpiError(UPI_ID_ERROR)
       document.getElementById('retry-upi')?.focus()
       return
     }
     setUpiError(null)
-    onPay(paymentInput(state, method))
+    onPay(paymentInput(state, method), method === 'cod' ? view.codTotals.total : undefined)
   }
 
   const errors: Record<string, string> = {}
@@ -570,13 +580,14 @@ function ChooseAnother({
   return (
     <Panel headingRef={headingRef} title="Choose another payment method">
       <PaymentOptions
-        value={{ ...state, method }}
+        value={state}
         onChange={(next) => {
           setState(next)
           setUpiError(null)
         }}
         totals={view.order.totals}
-        allowCod={false}
+        codTotals={view.codTotals}
+        codAtPin={view.codAtPin}
         netbankingBanks={netbankingBanks}
         errors={errors}
         idPrefix="retry"
@@ -584,12 +595,26 @@ function ChooseAnother({
         rules={view.rules}
       />
       {error && !error.field ? <Notice tone="error">{error.message}</Notice> : null}
+      {method ? null : <Notice tone="error">{NO_METHOD}</Notice>}
       <div className={styles.actions}>
-        <Button fullWidth size="lg" onClick={pay} loading={busy} loadingLabel="Starting the payment" icon={<Icon name="lock" size={16} />}>
-          <span>
-            Pay <Price amount={view.amount} className={styles.buttonPrice} />
-          </span>
-        </Button>
+        {method ? (
+          <Button
+            fullWidth
+            size="lg"
+            onClick={pay}
+            loading={busy}
+            loadingLabel={method === 'cod' ? 'Placing your order' : 'Starting the payment'}
+            icon={<Icon name="lock" size={16} />}
+          >
+            {method === 'cod' ? (
+              'Place order'
+            ) : (
+              <span>
+                Pay <Price amount={view.order.totals.total} className={styles.buttonPrice} />
+              </span>
+            )}
+          </Button>
+        ) : null}
         {onBack ? (
           <button type="button" className={styles.inlineButton} onClick={onBack}>
             Back

@@ -5,7 +5,7 @@
 import { createElement as h } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import { methodAvailability, PaymentOptions, paymentInput, type PaymentState } from '@/app/(checkout)/checkout/PaymentOptions'
+import { PaymentOptions, paymentInput, usableMethods, type PaymentState } from '@/app/(checkout)/checkout/PaymentOptions'
 import { totals } from '@/lib/pricing'
 import { STARTING_RULES } from '@/lib/shop-rules'
 
@@ -20,23 +20,23 @@ const state = (patch: Partial<PaymentState> = {}): PaymentState => ({
 })
 
 /** One shirt at this price, priced paid online and in cash on delivery. */
-const priced = (price: number) => {
+const priced = (price: number, rules = STARTING_RULES) => {
   const lines = [{ unitPrice: price, quantity: 1, gstRule: { kind: 'apparel' } as const }]
-  return { online: totals(lines, STARTING_RULES), cod: totals(lines, STARTING_RULES, { payment: 'cod' }) }
+  return { online: totals(lines, rules), cod: totals(lines, rules, { payment: 'cod' }) }
 }
 
-const render = (value: PaymentState, total = 88_300_00) =>
+const render = (value: PaymentState, total = 88_300_00, { rules = STARTING_RULES, codAtPin = true } = {}) =>
   renderToStaticMarkup(
     h(PaymentOptions, {
       value,
       onChange: () => {},
-      totals: priced(total).online,
-      codTotals: priced(total).cod,
-      allowCod: true,
+      totals: priced(total, rules).online,
+      codTotals: priced(total, rules).cod,
+      codAtPin,
       netbankingBanks: ['HDFC Bank', 'ICICI Bank'],
       idPrefix: 'co',
       legend: 'Payment method',
-      rules: STARTING_RULES,
+      rules,
     }),
   )
 
@@ -47,7 +47,7 @@ describe('PaymentOptions', () => {
       expect(markup).not.toContain('co-pm-emi')
       expect(text(markup)).not.toMatch(/\bEMI\b|instalment|a month on select credit cards/i)
     }
-    expect(Object.keys(methodAvailability(priced(1_848_00).online, true)).sort()).toEqual(['card', 'cod', 'netbanking', 'upi'])
+    expect(usableMethods(STARTING_RULES, priced(1_848_00).online, true)).toEqual(['upi', 'card', 'netbanking', 'cod'])
     expect(paymentInput(state({ method: 'netbanking' }), 'netbanking')).toEqual({ method: 'netbanking', bank: 'HDFC Bank' })
   })
 
@@ -77,7 +77,17 @@ describe('cash on delivery', () => {
     const markup = render(state({ method: 'card' }), 3_049_00)
     expect(markup).toMatch(/id="co-pm-cod"[^>]*disabled/)
     expect(text(markup)).toContain('Not available on orders above ₹3,000')
-    expect(methodAvailability(priced(3_049_00).online, true)).toMatchObject({ cod: false, upi: true })
-    expect(methodAvailability(priced(3_000_00).online, true).cod).toBe(true)
+    expect(usableMethods(STARTING_RULES, priced(3_049_00).online, true)).toEqual(['upi', 'card', 'netbanking'])
+    expect(usableMethods(STARTING_RULES, priced(3_000_00).online, true)).toContain('cod')
+    expect(text(render(state(), 699_00, { rules: { ...STARTING_RULES, codMinOrder: 1_000_00 } }))).toContain('Available on orders of ₹1,000 or more')
+    expect(text(render(state(), 699_00, { codAtPin: false }))).toContain('Not available for this PIN code')
+  })
+
+  it('and every other method are shown only while offered, in the owner’s order', () => {
+    const markup = render(state({ method: 'upi' }), 699_00, { rules: { ...STARTING_RULES, payMethods: ['netbanking', 'card'] } })
+    expect([...markup.matchAll(/id="co-pm-([a-z]+)"/g)].map((m) => m[1])).toEqual(['netbanking', 'card'])
+    // The first is chosen when the one asked for is off.
+    expect(markup).toMatch(/id="co-pm-netbanking"[^>]*checked/)
+    expect(text(markup)).not.toMatch(/UPI|Cash on delivery/)
   })
 })

@@ -69,7 +69,7 @@ describe('the starting content in each state (spec/SIDES.md §12.4)', () => {
 
   it('leaves every T-shirt part out of the size guide while the category is hidden, and the rest reads as it did', () => {
     const guide = contentPages.find((p) => p.href === '/help/size-guide')!
-    const off = (shown: boolean): OffShop => ({ categoryShown: (slug) => shown || slug !== 't-shirts', products: new Set(), photographs: new Set(), linkIsOpen: () => true })
+    const off = (shown: boolean): OffShop => ({ categoryShown: (slug) => shown || slug !== 't-shirts', isOffered: () => true, products: new Set(), photographs: new Set(), linkIsOpen: () => true })
     const hidden = blocksOnShop(guide.blocks, off(false))
     expect(blocksOnShop(guide.blocks, off(true))).toHaveLength(guide.blocks.length)
     expect(hidden.flatMap((b) => (b.type === 'h2' ? [b.text] : []))).toEqual(['Shirt sizes', 'How to measure', 'Size assistance'])

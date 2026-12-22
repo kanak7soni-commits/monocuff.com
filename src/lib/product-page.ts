@@ -10,6 +10,7 @@ import type { CareInstruction } from '@/server/db/schema'
 import { nameInSentence } from './listing'
 import { formatINR } from './money'
 import { totals } from './pricing'
+import { offeredMethods } from './pay-methods'
 import { cashOnDeliveryPhrase, deliveryChargesPhrase } from './product-display'
 import { shopRules } from './shop-rules'
 import type { SiteSettings } from './site/settings'
@@ -206,11 +207,12 @@ export function deliveryParagraphs(price: number, garment: string, settings: Pic
   const express = policies.expressOn
     ? ` Express next-day delivery is available in ${delivery.expressCities} for ${formatINR(policies.expressFee)} when you order by ${hourLabel(policies.expressCutoffHour)}.`
     : ''
-  // A limit of ₹0 is cash on delivery switched off, which the phrase says; "above ₹0" would read oddly.
-  const cash = one.codAvailable || policies.codMaxOrder <= 0
+  const tooMuch = one.goods + one.deliveryFee > policies.codMaxOrder
+  // Nothing about cash on delivery while it is not offered.
+  const cash = !offeredMethods(policies).includes('cod') ? [] : [tooMuch ? `Cash on delivery is not available on orders above ${formatINR(policies.codMaxOrder)}.` : `${cashOnDeliveryPhrase(policies)}.`]
   return [
     `Standard delivery is ${deliveryChargesPhrase(policies)}. Orders are dispatched on the next working day. Delivery to most PIN codes takes ${days.metro} to ${days.rest} working days from dispatch.${express}`,
     `Free returns within ${policies.returnDays} days, with doorstep pickup. Refunds are made to your original payment method within ${policies.promises.refundWindow} after we receive ${piece}.`,
-    cash ? `${cashOnDeliveryPhrase(policies)}.` : `Cash on delivery is not available on orders above ${formatINR(policies.codMaxOrder)}.`,
+    ...cash,
   ]
 }

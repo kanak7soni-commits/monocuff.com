@@ -6,7 +6,8 @@
 
 import { formatWeekdayDate } from './dates'
 import { formatINR, type Paise } from './money'
-import type { Totals } from './pricing'
+import { splitTax } from './gst'
+import { feeBreakdown, withinCodLimits, type Totals } from './pricing'
 import type { ShopRules } from './shop-rules'
 
 export interface StoredOrderLine {
@@ -69,7 +70,7 @@ export function orderTotals(
     total: Paise
     lines: readonly { quantity: number }[]
   },
-  rules: Pick<ShopRules, 'upiMaxPerTransaction' | 'codMaxOrder'>,
+  rules: Pick<ShopRules, 'upiMaxPerTransaction' | 'codMaxOrder' | 'codMinOrder'>,
 ): Totals {
   // Paid any way but cash on delivery, the order carries no cash on delivery fee.
   const beforeCodFee = order.total - order.codFee
@@ -89,8 +90,18 @@ export function orderTotals(
     total: order.total,
     split: null,
     upiAvailable: beforeCodFee <= rules.upiMaxPerTransaction,
-    codAvailable: beforeCodFee <= rules.codMaxOrder,
+    codAvailable: withinCodLimits(beforeCodFee, rules),
   }
+}
+
+/**
+ * An order not yet paid for, paid in cash instead: the same goods and delivery with the cash on
+ * delivery fee and the GST inside it added, as totals() adds them at checkout.
+ */
+export function paidInCash(online: Totals, rules: Pick<ShopRules, 'codFee' | 'sellerStateCode'>, placeOfSupplyStateCode: string): Totals {
+  const codFeeTax = feeBreakdown(rules.codFee, online.feeGstRate).tax
+  const tax = online.tax + codFeeTax
+  return { ...online, codFee: rules.codFee, codFeeTax, tax, total: online.total + rules.codFee, split: splitTax(tax, rules.sellerStateCode, placeOfSupplyStateCode) }
 }
 
 /**

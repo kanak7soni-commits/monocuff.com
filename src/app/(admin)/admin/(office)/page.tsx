@@ -18,7 +18,10 @@ import { Icon } from '@/ui/Icon'
 import styles from './overview.module.css'
 import { waitingForLine } from '@/lib/admin-sides'
 import type { Side } from '@/lib/sides'
+import { opensAtWords } from '@/lib/site/shop-status'
+import { readShopStatus } from '@/server/shop-status'
 import { getShopScope } from '@/server/site/sides'
+import { Notice } from '@/ui/Notice'
 
 /** A figure that adds up many orders, to the rupee. */
 const rupees = (amount: number) => formatINR(nearestRupee(amount))
@@ -57,9 +60,17 @@ function OverviewSkeleton() {
 async function Overview() {
   await requireStaff('overview.view', '/admin')
   const now = new Date()
-  const [figures, work, scope] = await Promise.all([overviewFigures(now), overviewWork(), getShopScope()])
+  const [figures, work, scope, status] = await Promise.all([overviewFigures(now), overviewWork(), getShopScope(), readShopStatus(now)])
   return (
     <>
+      <div className={styles.notices}>
+        {status.mode === 'open' ? null : (
+          <Notice tone="info" title={status.mode === 'closed' ? 'The shop is closed.' : 'The shop is not taking orders.'}>
+            {status.opensAt ? `It opens by itself on ${opensAtWords(status.opensAt)}. ` : 'It stays so until you open it. '}
+            <Link href="/admin/settings/status">Change the shop status</Link>
+          </Notice>
+        )}
+      </div>
       <div className={styles.periods}>
         <AdminSection
           title="Today"

@@ -6,10 +6,13 @@ import { pageMetadata } from '@/lib/metadata'
 import { getCart } from '@/server/cart'
 import { getCheckoutDefaults, getDeliveryTotals } from '@/server/checkout-defaults'
 import { NETBANKING_BANKS } from '@/server/payments/types'
+import { readShopStatus } from '@/server/shop-status'
 import { getSettings } from '@/server/site'
 import { shopRules } from '@/lib/shop-rules'
+import { Button } from '@/ui/Button'
+import { ShopStatusNotice } from '@/ui/ShopStatus'
 import { Skeleton } from '@/ui/Skeleton'
-import { CheckoutForm, type PaymentMethodKey } from './CheckoutForm'
+import { CheckoutForm } from './CheckoutForm'
 import { EmptyBagRedirect } from './EmptyBag'
 import styles from './checkout-page.module.css'
 
@@ -23,9 +26,6 @@ export async function generateMetadata(): Promise<Metadata> {
     siteName: settings.store.name,
   })
 }
-
-// A ?pay= the shop does not offer (an old link's "emi") starts with UPI, as no ?pay= does.
-const METHODS: readonly PaymentMethodKey[] = ['upi', 'card', 'netbanking', 'cod']
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>
 
@@ -49,12 +49,29 @@ async function CheckoutContent({ searchParams }: { searchParams: SearchParams })
   const [cart, defaults, query, settings] = await Promise.all([getCart(), getCheckoutDefaults(), searchParams, getSettings()])
   if (cart.lines.length === 0) return <EmptyBagRedirect />
 
+  // While the shop is not taking orders, the message stands in for the form (placing one is refused too).
+  const status = await readShopStatus()
+  if (status.mode !== 'open') {
+    return (
+      <div className={styles.page}>
+        <h1 className={styles.title}>Checkout</h1>
+        <div className={styles.empty}>
+          <ShopStatusNotice status={status} />
+          <Button href="/bag" variant="secondary">
+            Back to bag
+          </Button>
+        </div>
+      </div>
+    )
+  }
+
   // The limits, fees and promises shown are the store's live settings; placing the order checks the same ones.
   const rules = shopRules(settings)
   const pin = defaults.address?.pin
   const [totalsByMethod, pinInfo] = await Promise.all([getDeliveryTotals(cart, rules), pin ? checkPinAction(pin) : null])
   const asked = typeof query.pay === 'string' ? query.pay : null
-  const initialMethod = METHODS.find((m) => m === asked) ?? null
+  // A ?pay= the shop does not offer (an old link's "emi") starts with the first method, as no ?pay= does.
+  const initialMethod = rules.payMethods.find((m) => m === asked) ?? null
 
   return (
     <CheckoutForm

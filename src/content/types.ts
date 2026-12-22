@@ -12,6 +12,7 @@
  * face, where amounts never go. The unit test enforces this.
  */
 
+import type { PayMethod } from '@/lib/pay-methods'
 import type { Side } from '@/theme/store'
 
 export type { Side }
@@ -47,6 +48,17 @@ export interface Conditional {
    * Categories, so a page never speaks of what customers cannot see. Absent means always.
    */
   category?: string
+  /** "Show only while this is offered": a way to pay that Settings, Policies may turn off. Absent means always. */
+  offered?: OfferedKey
+}
+
+/** What a part of a page can depend on, by its switch in Settings, Policies: the ways to pay. */
+export type OfferedKey = PayMethod
+
+/** A question with its answer; one about something the shop may stop offering says what (`Conditional.offered`). */
+export interface FaqItem extends Pick<Conditional, 'offered'> {
+  question: string
+  answer: string
 }
 
 /** A point of a list with a condition or one-side wording (a plain string otherwise). */
@@ -103,7 +115,7 @@ export type Block = (
   /** Term and description pairs: contact routes, company details. Renders as a <dl>. */
   | { type: 'dl'; items: { term: string; text: string }[] }
   /** Questions and answers. Renders as an `Accordion`, all closed, and as FAQPage structured data. */
-  | { type: 'faq'; items: { question: string; answer: string }[] }
+  | { type: 'faq'; items: FaqItem[] }
   /**
    * A captioned photograph. `full` runs the width of the page, `wide` the width of the text
    * grid, and `aside` sits in the right-hand column beside the paragraphs that follow it.

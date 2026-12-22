@@ -4,6 +4,7 @@ import { ADMIN_SECTIONS, can, permissionForPath } from '@/server/admin/permissio
 import { catalogueChangedAt, pathsChangedAt } from '@/lib/catalogue-changes'
 import { MEN_ONLY, scopeOf, type ProductSide, type ShopScope, type Side } from '@/lib/sides'
 import { signInHref } from '@/lib/sign-in'
+import { answersWhileClosed, retryAfterSeconds, statusAt, type ShopStatus } from '@/lib/site/shop-status'
 import { store } from '@/theme/store'
 
 /**
@@ -178,6 +179,59 @@ async function shopScope(): Promise<ShopScope | null> {
   return loadingSides
 }
 
+/*
+ * Whether the shop is open (Settings, Shop status), read straight from the database and kept for two
+ * seconds, so closing the shop takes effect at once: immediately on this server, and within moments on
+ * any other. The time to open again is judged on every request. If it cannot be read, the shop is as it
+ * last was, and open to begin with.
+ */
+const STATUS_TTL_MS = 2_000
+let shopStatus: { at: number; status: ShopStatus } | null = null
+let loadingStatus: Promise<ShopStatus | null> | null = null
+
+async function currentStatus(): Promise<ShopStatus | null> {
+  if (shopStatus && Date.now() - shopStatus.at < STATUS_TTL_MS && shopStatus.at > pathsChangedAt('status')) return shopStatus.status
+  const startedAt = Date.now()
+  loadingStatus ??= import('@/server/shop-status')
+    .then(({ readShopStatus }) => readShopStatus())
+    .then((status) => {
+      shopStatus = { at: startedAt, status }
+      return status
+    })
+    .catch(() => shopStatus?.status ?? null)
+    .finally(() => {
+      loadingStatus = null
+    })
+  return loadingStatus
+}
+
+/** Whether the request carries a staff session: signed-in staff still see the shop while it is closed. */
+async function fromStaff(request: NextRequest): Promise<boolean> {
+  const token = request.cookies.get(store.storageKeys.staff)?.value
+  if (!token) return false
+  return import('@/server/admin/session')
+    .then(async ({ staffForToken }) => (await staffForToken(token)) !== null)
+    .catch(() => false)
+}
+
+/**
+ * The closed page (src/app/(closed)) in answer to a page load while the shop is closed: 503 with
+ * Retry-After, so search engines keep the shop's pages and come back, and never kept by a cache. Null
+ * when the request is answered as usual: the shop is open, the address is one an order already placed
+ * needs, or a member of staff is looking. Server Actions pass and refuse for themselves.
+ */
+async function closedResponse(request: NextRequest): Promise<NextResponse | null> {
+  if (request.method !== 'GET' && request.method !== 'HEAD') return null
+  if (answersWhileClosed(request.nextUrl.pathname)) return null
+  const now = new Date()
+  const status = await currentStatus()
+  if (!status || statusAt(status, now).mode !== 'closed' || (await fromStaff(request))) return null
+  return NextResponse.rewrite(new URL('/closed', request.url), {
+    status: 503,
+    headers: { 'Retry-After': String(retryAfterSeconds(status, now)), 'Cache-Control': 'private, no-store' },
+  })
+}
+
 /**
  * While one side is off the side cookie means nothing (§17.3): it is neither read nor written, and
  * a request that still carries it has it deleted, so the cookie policy's "one cookie" is true.
@@ -192,6 +246,8 @@ export async function proxy(request: NextRequest) {
   const segments = pathname.split('/').filter(Boolean)
   const first = segments[0] ?? ''
   if (first === 'admin') return adminResponse(request)
+  const closedPage = await closedResponse(request)
+  if (closedPage) return closedPage
   const scope = (await shopScope()) ?? MEN_ONLY
   const answer = (response: NextResponse) => forgetSideCookie(request, response, scope)
   const notFoundPage = () => NextResponse.rewrite(new URL('/_not-found', request.url))

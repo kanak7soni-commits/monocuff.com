@@ -16,6 +16,7 @@ import { expireSiteContent } from '../shop-cache'
 import { addRevision, changedPaths, checkForSave, conflictFor, revisionById, revisionsOf, versionInfo, type Actor, type Revision, type SiteFailure, type SiteResult, type VersionInfo } from './engine'
 import { appearanceProblems } from '@/lib/site/appearance'
 import type { AppearanceSettings } from '@/lib/site/settings'
+import { opensIn, type ShopStatus } from '@/lib/site/shop-status'
 import { getDyeBook } from '../../site/dye-book'
 
 /*
@@ -35,7 +36,7 @@ import { getDyeBook } from '../../site/dye-book'
  *   as the draft for documents that keep one (to check and publish).
  *
  * Who may write: the document's `edit` permission (content.edit; settings.policies for the
- * Policies screen, owners and managers; settings.edit for the owner's other settings). Reading needs
+ * Policies and Shop status screens, owners and managers; settings.edit for the owner's other settings). Reading needs
  * content.view, checked by the page.
  */
 
@@ -86,16 +87,23 @@ function invalidation(key: DocumentKey): { tags: string[]; lists: PathList[] } {
   const tags = [documentTag(key)]
   if (key.startsWith('settings.')) tags.push(SETTINGS_TAG)
   // Turning a side off or on changes which collections, products and stories answer.
-  const lists: PathList[] = key === 'settings.sides' ? ['collections', 'products', 'editorial'] : []
+  // Closing the shop is answered by the proxy, which reads the status again at once.
+  const lists: PathList[] = key === 'settings.sides' ? ['collections', 'products', 'editorial'] : key === 'settings.status' ? ['status'] : []
   return { tags, lists }
 }
 
 /**
  * What a document must pass beyond its schema and the copy checks: a palette (Settings, Appearance)
  * whose text would be too faint to read is refused, with each pair named beside its colours
- * (DESIGN.md §4.3, the check tests/unit/theme.test.ts runs on tokens.css). Null when it passes.
+ * (DESIGN.md §4.3, the check tests/unit/theme.test.ts runs on tokens.css); and a time to open the
+ * shop again that has already passed is refused (Settings, Shop status). Null when it passes.
  */
 function documentRefusal(key: DocumentKey, value: unknown): SiteFailure | null {
+  if (key === 'settings.status') {
+    if (opensIn(value as ShopStatus, new Date()) !== 0) return null
+    const message = 'Choose a date and time in the future, or leave the field empty.'
+    return { ok: false, message: `This date and time has already passed. ${message}`, fieldErrors: { opensAt: message } }
+  }
   if (key !== 'settings.appearance') return null
   const book = getDyeBook()
   if (!book) return refused('The default colours could not be loaded, so these colours cannot be checked. Your changes have not been saved. Please try again later.')

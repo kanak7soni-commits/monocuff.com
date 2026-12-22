@@ -18,7 +18,7 @@ import { announcementFields, collectionsFields, homeBandsFields, homeFields, jou
 import { SETTINGS_SCHEMAS, type SettingsGroup } from './settings'
 import { sizeChartsSchema } from './size-charts'
 
-/** Who may edit: managers and owners (the site's words; the Policies screen), or owners only (src/server/admin/permissions.ts). */
+/** Who may edit: managers and owners (the site's words; the Policies and Shop status screens), or owners only (src/server/admin/permissions.ts). */
 export type EditPermission = 'content.edit' | 'settings.policies' | 'settings.edit'
 
 export interface DocumentDefinition<Schema extends z.ZodTypeAny = z.ZodTypeAny> {
@@ -67,7 +67,7 @@ export const DOCUMENTS = {
   }),
   'settings.policies': settings('policies', {
     label: 'Policies',
-    changes: 'The return period, delivery and cash on delivery fees, free and express delivery, payment limits and service promises.',
+    changes: 'The return period, delivery and cash on delivery fees, free and express delivery, payment methods and their limits, and service promises.',
     shopHref: '/help/returns',
     // The money rules are owners' and managers' to change (STITCHFORD.md §5).
     edit: 'settings.policies',
@@ -79,6 +79,13 @@ export const DOCUMENTS = {
     shopHref: '/help/delivery',
     edit: 'settings.edit',
     officeHref: '/admin/settings/delivery',
+  }),
+  'settings.status': settings('status', {
+    label: 'Shop status',
+    changes: 'Whether the shop is open, and the message customers see when it is not.',
+    shopHref: '/',
+    edit: 'settings.policies',
+    officeHref: '/admin/settings/status',
   }),
   'settings.announcement': {
     ...settings('announcement', {

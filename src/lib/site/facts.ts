@@ -12,6 +12,7 @@
 
 import { hourLabel } from '@/content/facts'
 import { formatINR } from '@/lib/money'
+import { payByPhrase } from '@/lib/pay-methods'
 import { cashOnDeliveryPhrase, deliveryChargesPhrase, freeDeliveryPhrase } from '@/lib/product-display'
 import { store } from '@/theme/store'
 import { sellerStateName, telHref, whatsappHref, type SettingsGroup, type SiteSettings } from './settings'
@@ -104,6 +105,13 @@ export const FACTS = [
   { name: 'deliveryCharges', label: 'Delivery charges wording', description: 'A phrase to complete “Standard delivery is …”, for example “free on orders of ₹999 or more, and ₹79 below that”, or “free on every order” when there is no delivery fee.', group: 'Policies', compute: (s) => deliveryChargesPhrase(s.policies) },
   { name: 'expressFee', label: 'Express delivery fee', description: 'The fee for next-day express delivery, when it is offered.', group: 'Policies', express: true, compute: (s) => formatINR(s.policies.expressFee) },
   { name: 'expressCutoff', label: 'Express cut-off time', description: 'Express orders placed before this time are dispatched the same day, for example 1 pm.', group: 'Policies', express: true, compute: (s) => hourLabel(s.policies.expressCutoffHour) },
+  {
+    name: 'paymentMethods',
+    label: 'Payment methods',
+    description: 'To complete “You can pay by …”, for example “UPI, credit or debit card, net banking or cash on delivery”. It lists only the methods you offer.',
+    group: 'Policies',
+    compute: (s) => payByPhrase(s.policies),
+  },
   { name: 'upiMax', label: 'Maximum UPI payment', description: 'The maximum payment accepted by UPI, for example ₹1,00,000.', group: 'Policies', compute: (s) => formatINR(s.policies.upiMaxPerTransaction) },
   { name: 'codMax', label: 'Maximum cash on delivery order', description: 'The maximum order value for cash on delivery, for example ₹3,000. It includes delivery, but not the cash on delivery fee.', group: 'Policies', compute: (s) => formatINR(s.policies.codMaxOrder) },
   { name: 'codFee', label: 'Cash on delivery fee', description: 'The fee added to cash on delivery orders, for example ₹49.', group: 'Policies', compute: (s) => formatINR(s.policies.codFee) },

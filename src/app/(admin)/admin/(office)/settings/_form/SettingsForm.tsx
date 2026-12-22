@@ -18,7 +18,7 @@ import { toast } from '@/ui/Toast'
 import styles from './settings-form.module.css'
 
 /*
- * The owner's settings screens (Store details, Contact and legal, Policies, Delivery) share one
+ * The owner's settings screens (Shop status, Store details, Contact and legal, Policies, Delivery) share one
  * form: every value is a field named by its path in the settings document, held as text while staff
  * type (src/lib/site/settings-forms.ts), sent as named fields to saveSettingsAction with the group
  * and the version the screen was opened at. It publishes on save, refuses a save over a newer
@@ -42,7 +42,8 @@ interface FormContext {
 
 const Context = createContext<FormContext | null>(null)
 
-function useSettingsForm(): FormContext {
+/** The form's state and `set`, for a screen's own controls (the choice of status, the payment methods). */
+export function useSettingsForm(): FormContext {
   const context = useContext(Context)
   if (!context) throw new Error('Settings fields render inside SettingsForm.')
   return context
@@ -142,8 +143,8 @@ export interface SettingFieldProps {
   name: string
   label: string
   hint?: ReactNode
-  /** Text (default), a whole number, an amount in rupees, or several lines. */
-  kind?: 'text' | 'number' | 'rupees' | 'lines' | 'email' | 'tel'
+  /** Text (default), a whole number, an amount in rupees, several lines, or a date and time (IST). */
+  kind?: 'text' | 'number' | 'rupees' | 'lines' | 'email' | 'tel' | 'datetime'
   /** Characters at most (also shown in the hint by the caller). */
   maxLength?: number
   /** "days", "hours", "months": said after a number. */
@@ -178,7 +179,7 @@ export function SettingField({ name, label, hint, kind = 'text', maxLength, unit
                 onChange={(event) => set(name, event.target.value)}
                 prefix={kind === 'rupees' ? '₹' : undefined}
                 inputMode={kind === 'number' ? 'numeric' : kind === 'rupees' ? 'decimal' : kind === 'tel' ? 'tel' : kind === 'email' ? 'email' : undefined}
-                type={kind === 'email' ? 'email' : kind === 'tel' ? 'tel' : 'text'}
+                type={kind === 'email' ? 'email' : kind === 'tel' ? 'tel' : kind === 'datetime' ? 'datetime-local' : 'text'}
                 autoComplete={autoComplete ?? 'off'}
                 maxLength={maxLength}
                 spellCheck={numeric ? false : undefined}

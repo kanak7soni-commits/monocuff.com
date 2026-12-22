@@ -122,6 +122,7 @@ content stored with token facts, resolved with the starting settings, is exactly
 
 | Key | Screen | Drafts | Edit permission | Facts |
 |---|---|---|---|---|
+| `settings.status` | Settings, Shop status (open, not taking orders or closed, its message and when it opens again) | no | settings.policies | no |
 | `settings.store` | Settings, Store details | no | settings.edit | no |
 | `settings.contact` | Settings, Contact and legal | no | settings.edit | no |
 | `settings.policies` | Settings, Policies (the money rules and every service promise) | no | settings.policies | no |
@@ -210,7 +211,7 @@ twice). Each action's first argument is typed `unknown` so it fits `useAdminForm
 |---|---|---|---|---|
 | `content.view` | yes | yes | yes | Every Site and Settings screen, Categories, Fabrics, Size guide, previews |
 | `content.edit` | yes | yes | no | Home page, collections, pages, journal, menus and footer, announcement, categories, fabrics, size charts, photographs; restoring their versions |
-| `settings.policies` | yes | yes | no | Policies: the money rules (free delivery, the delivery and cash on delivery fees, express, the payment limits), the return window and the service promises; restoring its versions (STITCHFORD.md §5) |
+| `settings.policies` | yes | yes | no | Shop status; Policies: the money rules (free delivery, the delivery and cash on delivery fees, express, the payment methods and their limits), the return window and the service promises; restoring its versions (STITCHFORD.md §5) |
 | `settings.edit` | yes | no | no | Store details, contact and legal, delivery, appearance; restoring their versions |
 | `newsletter.manage` | yes | yes | no | Newsletter subscribers |
 
@@ -411,13 +412,35 @@ the courier as they are now; their wording is fixed in code (below).
 
 | Screen | Document | Who changes it | What it holds |
 |---|---|---|---|
+| `/admin/settings/status` | `settings.status` | managers and owners | Open, Not taking orders or Closed (radio cards); the message customers read; "Opens again on", a date and time in India after which the shop is open by itself (a time already past is refused). See "Shop status" |
 | `/admin/settings/store` | `settings.store` | owners | Name, wordmark, the office's name; description and the text after the name in the browser tab, with a search-result preview; the season; the wording while one side is closed |
 | `/admin/settings/contact` | `settings.contact` | owners | Customer care (telephone, with the call and WhatsApp links it gives; email; hours), the company (legal name, registered office (returns sent by courier go there), GSTIN with the GST state it implies, and that a new one applies to new orders only; the UPI ID for payments), the Grievance Officer |
-| `/admin/settings/policies` | `settings.policies` | managers and owners | Returns and refunds; delivery: free standard delivery from (rupees), the standard fee, express offered or not (a choice), its fee and cut-off hour; paying: the UPI and cash-on-delivery limits and the cash on delivery fee in rupees; and every service promise (refund times, reply times, pickup hours…). No alteration window, alteration time, fitting length or careers address: Stitchford offers none of them (STITCHFORD.md §8) |
+| `/admin/settings/policies` | `settings.policies` | managers and owners | Returns and refunds; delivery: free standard delivery from (rupees), the standard fee, express offered or not (a choice), its fee and cut-off hour; payment: each way to pay on or off and in the owner's order (one field, `payMethodsText`), the UPI limit and the minutes an unpaid order keeps its items (10 to 60); cash on delivery: its smallest and largest order, its fee and the PIN codes (or their first digits) without it; and every service promise (refund times, reply times, pickup hours…). No alteration window, alteration time, fitting length or careers address: Stitchford offers none of them (STITCHFORD.md §8) |
 | `/admin/settings/delivery` | `settings.delivery` | owners | Express PIN code prefixes and the cities phrase customers read, standard working days by zone, remote prefixes, the carrier |
 | `/admin/site/menus` | `settings.menus` | managers and owners | The navigation (order, sale emphasis; the two-sided shop's Women menu, if one is stored, is kept unread), the phone menu's links, popular searches, the footer's newsletter title and line, its columns and links, the payment marks and sentence, the region line; every address checked with LinkField |
 
-Owners edit the four Settings screens; managers edit Policies (`settings.policies`: the money rules
+**Shop status** (`settings.status`; src/lib/site/shop-status.ts, pure; src/server/shop-status.ts).
+*Not taking orders*: browsing, the wishlist and the bag go on; the bag, checkout and the payment page show
+the message in place of their buttons (`ShopStatusNotice`), and `placeOrder` and `retryPayment` refuse with
+`notTaking` (`notTakingOrders`, read from the database each time); a payment already begun may finish.
+*Closed*: src/proxy.ts answers every page with `/closed` (src/app/(closed)), status 503 with Retry-After and
+no-store, except the office, `/account`, `/track`, `/order`, the payment pages, `/api`, `robots.txt` and files
+(`answersWhileClosed`), and except to signed-in staff, whose pages carry `StaffBar`. The proxy keeps the
+status for two seconds and forgets it when it is saved in this process. While "Opens again on" is set,
+delivery dates count from it, Retry-After gives it, and past it `statusAt` says open with nothing saved.
+
+**Ways to pay** (src/lib/pay-methods.ts, pure). `policies.payMethods` holds the four ways in order, each on
+or off, at least one on; `offeredMethods(policies)` (also `ShopRules.payMethods`) is those on whose
+limit is above ₹0, and everything follows it: checkout and the payment page (`usableMethods`: offered, within its
+limits, and cash on delivery only where `codAtPin`), the bag's UPI button, the product page's cash on
+delivery paragraph, the footer's marks and sentence (`marksOffered`, in `getSettings`), the fact
+`{{paymentMethods}}`, and any part of a page with `offered: 'upi' | 'card' | 'netbanking' | 'cod'`
+(src/content/types.ts `Conditional`: sections, points, table rows and questions; kept by the editor, which shows the
+line under it). The server refuses the rest (`methodRefusal`, orders.ts). An unpaid order may become cash on
+delivery (`retryPayment` with `cod` and the total shown): the fee is added, the open attempt withdrawn and the
+order confirmed.
+
+Owners edit the other Settings screens; managers edit Shop status and Policies (`settings.policies`: the money rules
 are theirs to change too, STITCHFORD.md §5) and see the other three read-only ("You can see these
 settings but not change them. Only owners can."); assistants read every screen ("Only managers and
 owners can." on Policies). Each value's
@@ -444,7 +467,7 @@ screen; `loadSettingsScreen(group, path, statedPaths)` reads the document, its v
 change it and where each value is stated. One primary button (Save, in `DraftBar drafts={false}`),
 `ConflictNotice` on a newer version, `VersionHistory` with Restore.
 
-**Actions.** `saveSettingsAction` (src/app/actions/admin/site/settings.ts: `group` = store |
+**Actions.** `saveSettingsAction` (src/app/actions/admin/site/settings.ts: `group` = status | store |
 contact | policies | delivery, `version`, the named fields; `authorizeStaff` with the screen's own
 permission from src/lib/site/documents.ts (`settings.policies` or `settings.edit`), then
 `saveDocument(…, { publish: true })`). The menus are saved whole with `saveDocumentAction`
@@ -770,7 +793,7 @@ run also stores the starting seller and return window with any order that has no
 |---|---|---|
 | `name`, `wordmark`, `description`, `titleLine`, `oneSide` (the description and title words while one side is open), `season`, `office.name` | Settings, Store details | |
 | `legalName`, `registeredOffice`, `gstin`, `upiPayee`, `clientServices` (customer care: phone, email, hours), `grievanceOfficer` | Settings, Contact and legal | the call and WhatsApp links follow the telephone, written once (`telHref`, `whatsappHref`; the phone menu's WhatsApp link in store.ts too); the seller's GST state follows the GSTIN's first two digits (`sellerStateCode`) |
-| `policies.*` (the return window; the money rules: `freeDeliveryFrom`, `standardFee`, `expressOn`, `expressFee`, `expressCutoffHour`, `upiMaxPerTransaction`, `codMaxOrder`, `codFee`) and every `standIn` promise in src/content/facts.ts | Settings, Policies | amounts in paise, GST inclusive; the fees, threshold and switch have defaults, so a document saved before them parses with the starting values (only a key missing altogether is filled in: a field the form sends empty is refused under its name) |
+| `policies.*` (the return window; the money rules: `freeDeliveryFrom`, `standardFee`, `expressOn`, `expressFee`, `expressCutoffHour`, `payMethods`, `upiMaxPerTransaction`, `codMinOrder`, `codMaxOrder`, `codExcludedPins`, `codFee`; `holdMinutes`) and every `standIn` promise in src/content/facts.ts | Settings, Policies | amounts in paise, GST inclusive; the fees, threshold and switch have defaults, so a document saved before them parses with the starting values (only a key missing altogether is filled in: a field the form sends empty is refused under its name) |
 | `delivery.*`, the express cities phrase | Settings, Delivery | |
 | `announcement` | Site, Announcement | live on the shop |
 | `nav`, `services`, `menuLinks`, `popularSearches`, `footer` | Site, Menus and footer | |
@@ -871,6 +894,7 @@ is left with an empty column:
 | `tests/integration/setup-db.test.ts` | Every deployment's `scripts/setup-db.ts`: a shop that started with an empty catalogue (`SEED_SAMPLE_DATA=false`, its first owner from `ADMIN_EMAIL`) keeps its owner, its audit log and the owner's changes on the next deployment, never loaded with sample data; sample data only into a brand-new database, never the sample staff; the starting seller and return window stored with orders that have none, once, and never over an order's own; the seed refusing to run with NODE_ENV=production or VERCEL set |
 | `tests/e2e/site-cfound.spec.ts` | On a production build, at 1440 and 390 px: the announcement changed in the office and seen on the shop at once, turned off and on, restored; two editors and the conflict refusal; a photograph uploaded, picked and removed; the grouped navigation per role (an assistant reads but cannot change; a manager has no settings or staff); a staff-only preview of a draft |
 | `tests/unit/site-csettings.test.ts` | The pure functions with settings passed in: express only while switched on, where the prefixes say, at the fee set; express sent the same day before the cut-off hour, standard the next working day, zones and days; the delivery and cash on delivery fees and the free-delivery amount set; the money rules' starting values, filled in for a document saved without them, and refused out of range in plain words; the UPI and cash-on-delivery limits, and no EMI; a Policies document stored before EMI was taken out (STITCHFORD.md §5) still parsing with its other values; the GST state from the GSTIN (CGST + SGST or IGST, the seller kept with an order); refund dates by the window set; the product page's delivery, returns and cash-on-delivery words; the store's name, company and courier in metadata and structured data; the description and default title per open side; the side facts; the settings forms both ways (rupees, lists) for every screen, problems under list fields; which facts follow a setting |
+| `tests/unit/shop-status.test.ts`, `tests/unit/pay-methods.test.ts`, `tests/integration/taking-orders.test.ts` | The shop's status through its opening time, the paths that answer while it is closed, and the proxy's 503; orders and new payments refused while it is not open, a payment begun allowed to finish; the ways to pay in the owner's order, refused and unnamed when off, the footer's marks, `offered` parts of pages; cash on delivery's smallest order and PIN codes, and taking over a failed online payment |
 | `tests/integration/site-csettings.test.ts` | Every settings screen saved per role (owners; managers for Policies only; assistants refused) and the menus (managers and owners); a manager changing the fees and the express switch, audited; express refused while off and charged at the fee set once on; the delivery and cash on delivery fees set charged to new orders only; problems under their fields with nothing saved; rupees as typed; every menu link checked, an unknown fact refused; the conflict refusal naming who saved; restore as a new version; the audit entry and `site:settings` expired; Pages that use this value; a Policies document stored before EMI was taken out read, saved and restored with its other values; checkout and order placement following a changed cash-on-delivery and UPI limit, EMI refused whatever the form sends, the express fee; express PIN code prefixes and standard days changed in Delivery, followed by the PIN check and order placement; Pay refused, with nothing reserved and the new total, when the express fee, a price or the bag changed while checkout was open, and cash on delivery when its limit was lowered; a new GSTIN for new orders only, each order keeping its seller and return window (and an order placed before they were kept, the starting content's); messages with the store's name and courier now |
 | `tests/e2e/site-csettings.spec.ts` | On a production build, at 1440 and 390 px: the cash-on-delivery limit lowered below a shirt's price and checkout refusing it with the reason (then back, and offered again); customer care's telephone changed and followed by the footer, the contact page and the WhatsApp links; a link added to the menu by a manager, in the static shell's navigation placeholder, the header and the phone menu at once; express switched on with its fee changed and followed by the product page's delivery check and words and checkout's order summary, the fee then put back while the shopper is paying, and Pay refused with the new total, and express switched off again with nothing promising it; the store's name and wordmark changed and followed by the browser tab, the header (static shell) and the footer; a manager changes the Policies and reads the other settings without changing them; everything restored afterwards |
 | `tests/unit/site-cpages.test.ts` | The shop's state (`scopeOf`, `shownIn`, `oneSide`, `shownWhenLine`, `normaliseShownWhen`); the starting content read as stored with both sides open, and the size guide's parts per side; a gallery left with one photograph; the side notes (headings left empty, photographs paired badly, words that pair the sides); the section editor's helpers (every kind fresh and refused until filled in, heading addresses, names and excerpts, plain storage of points and rows, table columns, products); Read next |

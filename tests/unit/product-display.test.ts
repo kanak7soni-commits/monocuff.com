@@ -145,9 +145,10 @@ describe('delivery promise', () => {
     expect(freeDeliveryLine({ freeDeliveryFrom: 999_00, standardFee: 0 })).toBe('Free delivery across India.')
   })
   it('words cash on delivery from its limit and fee, never "a fee of ₹0" or "orders up to ₹0"', () => {
-    expect(cashOnDeliveryPhrase({ codMaxOrder: 3_000_00, codFee: 49_00 })).toBe('Cash on delivery is available on orders up to ₹3,000, for a fee of ₹49')
-    expect(cashOnDeliveryPhrase({ codMaxOrder: 3_000_00, codFee: 0 })).toBe('Cash on delivery is free on orders up to ₹3,000')
-    expect(cashOnDeliveryPhrase({ codMaxOrder: 0, codFee: 49_00 })).toBe('Cash on delivery is currently unavailable')
+    const terms = startingSettings.policies
+    expect(cashOnDeliveryPhrase(terms)).toBe('Cash on delivery is available on orders up to ₹3,000, for a fee of ₹49')
+    expect(cashOnDeliveryPhrase({ ...terms, codFee: 0 })).toBe('Cash on delivery is free on orders up to ₹3,000')
+    expect(cashOnDeliveryPhrase({ ...terms, codMaxOrder: 0 })).toBe('Cash on delivery is currently unavailable')
   })
   it('gives the delivery check its rules: express only while it is switched on', () => {
     expect(pinCheckDelivery(startingSettings)).toEqual({ freeDeliveryFrom: 999_00, standardFee: 79_00, express: null })

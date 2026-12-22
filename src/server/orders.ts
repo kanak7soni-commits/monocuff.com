@@ -10,8 +10,9 @@ import { inclusiveBreakdown } from '@/lib/gst'
 import { orderNumberFor } from '@/lib/ids'
 import { sellerSnapshot } from '@/lib/invoice'
 import { formatINR } from '@/lib/money'
-import { REPLACED_BY_NEW_ORDER } from '@/lib/order-summary'
-import { totals } from '@/lib/pricing'
+import { orderTotals, paidInCash, REPLACED_BY_NEW_ORDER } from '@/lib/order-summary'
+import { codAtPin, PAY_METHOD_LABELS, type PayMethod } from '@/lib/pay-methods'
+import { totals, type Totals } from '@/lib/pricing'
 import { shopRules, type ShopRules } from '@/lib/shop-rules'
 import { sizeLabel } from '@/lib/sizes'
 import { stateByCode } from '@/lib/states'
@@ -42,15 +43,29 @@ import { sendOrderConfirmation } from './messages'
 import { categoryShown } from './off-shop'
 import { lookupPinCode } from './pincode'
 import { getViewer, requireViewer } from './session'
+import { notTakingOrders } from './shop-status'
 import { getSettings } from './site'
 import { notifyBackInStock, sidesIn } from './back-in-stock'
 import { recordStockMovements, type StockMovement } from './stock-movements'
 import { testGateway } from './payments/test-gateway'
 import { NETBANKING_BANKS, isUpiId, type NextStep, type PaymentChoice, type PaymentProvider } from './payments/types'
 
-const PAYMENT_WINDOW_MINUTES = 15
-/** "UPI is available on orders up to ₹1,00,000.", with the store's limit now. */
-const upiLimit = (rules: Pick<ShopRules, 'upiMaxPerTransaction'>) => `UPI is available on orders up to ${formatINR(rules.upiMaxPerTransaction)}.`
+/**
+ * Why an order cannot be paid for this way now, or null when it can (Settings, Policies): a way that
+ * is off, a total above the UPI limit, or cash on delivery outside its limits or at a PIN code
+ * without it. `t` is the order's totals, whichever way they were worked out for.
+ */
+function methodRefusal(method: PayMethod, t: Pick<Totals, 'upiAvailable' | 'codAvailable' | 'goods' | 'deliveryFee'>, pin: string, rules: ShopRules): string | null {
+  const another = 'Please choose another payment method.'
+  if (!rules.payMethods.includes(method)) return `${PAY_METHOD_LABELS[method]} is currently unavailable. ${another}`
+  if (method === 'upi' && !t.upiAvailable) return `UPI is available on orders up to ${formatINR(rules.upiMaxPerTransaction)}. ${another}`
+  if (method !== 'cod') return null
+  if (!codAtPin(pin, rules.codExcludedPins)) return `Cash on delivery is not available for PIN code ${pin}. ${another}`
+  if (t.codAvailable) return null
+  return t.goods + t.deliveryFee < rules.codMinOrder
+    ? `Cash on delivery is available on orders of ${formatINR(rules.codMinOrder)} or more. ${another}`
+    : `Cash on delivery is not available on orders above ${formatINR(rules.codMaxOrder)}. ${another}`
+}
 
 /** Raised inside the order transaction when stock ran out or the bag changed; rolls the transaction back. */
 class StockShortage extends Error {}
@@ -177,6 +192,8 @@ export type PlaceOrderResult =
        * total now. Nothing was reserved or charged.
        */
       changed?: { total: number; lines?: true }
+      /** The shop is not taking orders (Settings, Shop status): `message` is the shop's own. */
+      notTaking?: true
     }
 
 /** The refusal when pieces shown at checkout are no longer available. */
@@ -212,6 +229,8 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
     for (const issue of parsed.error.issues) fieldErrors[issue.path.join('.')] ??= issue.message
     return { ok: false, message: 'Some details are missing or incorrect.', fieldErrors }
   }
+  const paused = await notTakingOrders(now)
+  if (paused) return { ok: false, message: paused, notTaking: true }
   const input = parsed.data
   const mobile = normaliseMobile(input.mobile)!
   // The limits and promises the customer was shown at checkout are the store's live settings: the
@@ -278,16 +297,10 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
   }
 
   const choice = input.payment
-  if (choice.method === 'upi' && !t.upiAvailable) {
-    const refusal = `${upiLimit(rules)} Please choose another payment method.`
-    return { ok: false, message: refusal, fieldErrors: { payment: refusal } }
-  }
+  const refusal = methodRefusal(choice.method, t, pinInfo.pin, rules)
+  if (refusal) return { ok: false, message: refusal, fieldErrors: { payment: refusal } }
   if (choice.method === 'upi' && choice.flow === 'collect' && !isUpiId(choice.upiId ?? '')) {
     return { ok: false, message: 'Enter your UPI ID.', fieldErrors: { 'payment.upiId': 'Enter a UPI ID, for example name@okicici.' } }
-  }
-  if (choice.method === 'cod' && !t.codAvailable) {
-    const refusal = `Cash on delivery is not available on orders above ${formatINR(rules.codMaxOrder)}. Please choose another payment method.`
-    return { ok: false, message: refusal, fieldErrors: { payment: refusal } }
   }
 
   const shipping = snapshot(input.address, mobile)
@@ -386,7 +399,7 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
         gstin: input.gstin || null,
         whatsappUpdates: input.whatsappUpdates,
         estimatedDelivery: chosen.arrives.toISOString().slice(0, 10),
-        paymentDueBy: isCod ? null : new Date(now.getTime() + PAYMENT_WINDOW_MINUTES * 60_000),
+        paymentDueBy: isCod ? null : new Date(now.getTime() + rules.holdMinutes * 60_000),
         placedAt: isCod ? now : null,
       })
       .returning()
@@ -596,9 +609,11 @@ export async function applyPaymentOutcome(paymentId: string, outcome: PaymentOut
     await tx.update(orders).set({ paymentStatus: 'failed' }).where(eq(orders.id, order.id))
     return null
   })
-  if (!confirmed) return
+  if (confirmed) await confirmOrdered(confirmed, false)
+}
 
-  // Empty the bag that placed the order and confirm by email and SMS or WhatsApp.
+/** Once an order that waited for its payment is confirmed: empties the bag that placed it and confirms by email and SMS or WhatsApp. */
+async function confirmOrdered(confirmed: typeof orders.$inferSelect, cashOnDelivery: boolean): Promise<void> {
   const cartRow = confirmed.userId
     ? await db.select().from(carts).where(eq(carts.userId, confirmed.userId)).limit(1)
     : confirmed.sessionId
@@ -619,13 +634,21 @@ export async function applyPaymentOutcome(paymentId: string, outcome: PaymentOut
     deliveryFee: confirmed.deliveryFee,
     codFee: confirmed.codFee,
     arrives: formatWeekdayDate(new Date(`${confirmed.estimatedDelivery}T12:00:00+05:30`)),
+    cashOnDelivery,
   })
 }
 
-/** Starts a fresh payment attempt for an order whose last attempt failed. */
-export async function retryPayment(orderNumber: string, raw: unknown): Promise<PlaceOrderResult> {
+/**
+ * Another payment method for an order waiting for its payment: a fresh payment attempt, or cash on
+ * delivery, which confirms the order at once with its fee added. `expectedTotal` is what the page
+ * showed for cash on delivery, so a fee changed in the office meanwhile is shown before it is agreed
+ * to. Not while the shop is not taking orders: only a payment already begun may finish then.
+ */
+export async function retryPayment(orderNumber: string, raw: unknown, expectedTotal?: unknown): Promise<PlaceOrderResult> {
   const parsed = paymentSchema.safeParse(raw)
   if (!parsed.success) return { ok: false, message: 'Choose a payment method.' }
+  const paused = await notTakingOrders()
+  if (paused) return { ok: false, message: paused, notTaking: true }
   const order = await getOrderForViewer(orderNumber)
   if (!order || order.status !== 'pending_payment') return { ok: false, message: 'This order can no longer be paid for. Please review your bag and place a new order.' }
   if (order.paymentDueBy && order.paymentDueBy < new Date()) {
@@ -633,22 +656,19 @@ export async function retryPayment(orderNumber: string, raw: unknown): Promise<P
     return { ok: false, message: 'Your payment session has expired, so your items are no longer reserved. Please check out again.' }
   }
   const choice = parsed.data
-  if (choice.method === 'cod') return { ok: false, message: 'Cash on delivery is not available once an order has been placed. Please choose another payment method.' }
   const settings = await getSettings()
   const rules = shopRules(settings)
-  if (choice.method === 'upi' && order.total > rules.upiMaxPerTransaction) return { ok: false, message: `${upiLimit(rules)} Please choose another payment method.` }
+  const unpaid = orderTotals(order, rules)
+  const refusal = methodRefusal(choice.method, unpaid, order.shippingAddress.pin, rules)
+  if (refusal) return { ok: false, message: refusal, fieldErrors: { payment: refusal } }
+  if (choice.method === 'cod') return payInCash(order, paidInCash(unpaid, rules, order.placeOfSupply), expectedTotal)
   if (choice.method === 'upi' && choice.flow === 'collect' && !isUpiId(choice.upiId ?? '')) return { ok: false, message: 'Enter a UPI ID, for example name@okicici.', fieldErrors: { 'payment.upiId': 'Enter a UPI ID, for example name@okicici.' } }
   const paymentChoice: PaymentChoice =
     choice.method === 'upi' ? (choice.flow === 'collect' ? { method: 'upi', flow: 'collect', upiId: choice.upiId!.trim() } : { method: 'upi', flow: 'qr' }) : choice
   const payment = await retryingTransaction(async (tx) => {
     const [current] = await tx.select({ status: orders.status }).from(orders).where(eq(orders.id, order.id)).for('update')
     if (current?.status !== 'pending_payment') return null
-    // Only one attempt is open at a time: an earlier one (a UPI request still waiting in the app,
-    // say) is withdrawn, so approving it later cannot pay for the order twice (see applyPaymentOutcome).
-    await tx
-      .update(payments)
-      .set({ status: 'cancelled', failureReason: ANOTHER_WAY_TO_PAY })
-      .where(and(eq(payments.orderId, order.id), inArray(payments.status, ['created', 'pending'])))
+    await withdrawOpenPayments(tx, order.id)
     const [created] = await tx
       .insert(payments)
       .values({
@@ -678,6 +698,50 @@ export async function retryPayment(orderNumber: string, raw: unknown): Promise<P
     .set({ providerRef: started.providerRef, status: 'pending', expiresAt: 'expiresAt' in started.next ? new Date(started.next.expiresAt) : order.paymentDueBy })
     .where(and(eq(payments.id, payment.id), eq(payments.status, 'created')))
   return { ok: true, orderNumber: order.number, paymentId: payment.id, next: started.next }
+}
+
+/** Confirms an order waiting for its payment as cash on delivery: its open payment attempts are withdrawn, the fee is added, and its bag is emptied. */
+async function payInCash(order: OrderView, t: Totals, expectedTotal: unknown): Promise<PlaceOrderResult> {
+  if (expectedTotal !== t.total) return { ok: false, message: totalChangedRefusal(t.total).text, changed: { total: t.total } }
+  const now = new Date()
+  const payment = await retryingTransaction(async (tx) => {
+    const [current] = await tx.select({ status: orders.status }).from(orders).where(eq(orders.id, order.id)).for('update')
+    if (current?.status !== 'pending_payment') return null
+    await withdrawOpenPayments(tx, order.id)
+    const [created] = await tx
+      .insert(payments)
+      .values({ orderId: order.id, provider: paymentProvider().id, method: 'cod', amount: t.total, status: 'created', events: [{ at: now.toISOString(), type: 'created' }] })
+      .returning({ id: payments.id })
+    await tx
+      .update(orders)
+      .set({
+        status: 'confirmed',
+        paymentStatus: 'cash_on_delivery',
+        paymentMethod: 'cod',
+        codFee: t.codFee,
+        codFeeTax: t.codFeeTax,
+        taxTotal: t.tax,
+        cgst: t.split!.cgst,
+        sgst: t.split!.sgst,
+        igst: t.split!.igst,
+        total: t.total,
+        placedAt: now,
+        paymentDueBy: null,
+      })
+      .where(eq(orders.id, order.id))
+    return created ?? null
+  })
+  if (!payment) return { ok: false, message: 'This order can no longer be paid for. Please review your bag and place a new order.' }
+  await confirmOrdered({ ...order, codFee: t.codFee, total: t.total }, true)
+  return { ok: true, orderNumber: order.number, paymentId: payment.id, next: { kind: 'complete' } }
+}
+
+/** Only one payment attempt is open at a time: an earlier one (a UPI request still waiting in the app, say) is withdrawn, so approving it later cannot pay for the order twice (see applyPaymentOutcome). */
+async function withdrawOpenPayments(tx: Tx, orderId: string): Promise<void> {
+  await tx
+    .update(payments)
+    .set({ status: 'cancelled', failureReason: ANOTHER_WAY_TO_PAY })
+    .where(and(eq(payments.orderId, orderId), inArray(payments.status, ['created', 'pending'])))
 }
 
 /** The reason stored on a payment attempt withdrawn because the shopper chose another payment method. */

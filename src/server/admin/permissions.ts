@@ -40,7 +40,7 @@ const OWNERS: readonly StaffRole[] = ['owner']
  * - `content.edit`: edit and publish the home pages, collection words, written pages, journal,
  *   menus and footer, announcement, categories, fabrics and size charts; upload photographs to
  *   the library and change or remove them; restore a version of any of these.
- * - `settings.policies`: the Policies screen: the money rules (delivery and cash on delivery fees,
+ * - `settings.policies`: the Shop status screen, and the Policies screen: the money rules (delivery and cash on delivery fees,
  *   free delivery, express, the payment limits), the return window and the service promises;
  *   restore a version of it (owners and managers: STITCHFORD.md §5).
  * - `settings.edit`: store details, contact and legal details, delivery and appearance; restore a
@@ -142,13 +142,13 @@ export type AdminGroupKey = (typeof ADMIN_GROUPS)[number]['key']
 /**
  * The line under the Site and Settings overviews' titles. Settings says who changes its screens,
  * so it follows the table above: owners change every screen (`settings.edit`), managers the
- * Policies screen too (`settings.policies`), and everyone can open them (`content.view`). A unit
+ * Shop status and Policies screens too (`settings.policies`), and everyone can open them (`content.view`). A unit
  * test holds the sentence to the table.
  */
 export const GROUP_INTROS: Partial<Record<AdminGroupKey, string>> = {
   site: 'The shop’s content: home page, collections, pages, journal, menus and photographs.',
   settings:
-    'Store details and policies used across the shop. Owners can change all settings, managers can change Policies, and all staff can view them.',
+    'Store details and policies used across the shop. Owners can change all settings, managers can change Shop status and Policies, and all staff can view them.',
 }
 
 /**
@@ -175,9 +175,10 @@ export const ADMIN_SECTIONS = [
   { key: 'site-menus', group: 'site', label: 'Menus and footer', href: '/admin/site/menus', permission: 'content.view', description: 'The main menu, phone menu, popular searches and footer.', shopHref: '/' },
   { key: 'site-announcement', group: 'site', label: 'Announcement', href: '/admin/site/announcement', permission: 'content.view', description: 'The announcement bar at the top of every page.', shopHref: '/' },
   { key: 'site-photographs', group: 'site', label: 'Photographs', href: '/admin/site/photographs', permission: 'content.view', description: 'Photographs for the home page, collections, pages and journal.' },
+  { key: 'settings-status', group: 'settings', label: 'Shop status', href: '/admin/settings/status', permission: 'content.view', description: 'Whether the shop is open, not taking orders or closed, and the message customers see.', shopHref: '/' },
   { key: 'settings-store', group: 'settings', label: 'Store details', href: '/admin/settings/store', permission: 'content.view', description: 'Store name, wordmark, season and search engine description.', shopHref: '/' },
   { key: 'settings-contact', group: 'settings', label: 'Contact and legal', href: '/admin/settings/contact', permission: 'content.view', description: 'Telephone, email, opening hours, legal details and the Grievance Officer.', shopHref: '/help/contact' },
-  { key: 'settings-policies', group: 'settings', label: 'Policies', href: '/admin/settings/policies', permission: 'content.view', description: 'Return window, delivery and cash on delivery fees, free delivery, express, payment limits and service promises.', shopHref: '/help/returns' },
+  { key: 'settings-policies', group: 'settings', label: 'Policies', href: '/admin/settings/policies', permission: 'content.view', description: 'Return window, delivery and cash on delivery fees, free delivery, express, payment methods and service promises.', shopHref: '/help/returns' },
   { key: 'settings-delivery', group: 'settings', label: 'Delivery', href: '/admin/settings/delivery', permission: 'content.view', description: 'Express delivery areas, standard delivery times, remote areas and the courier.', shopHref: '/help/delivery' },
   { key: 'settings-appearance', group: 'settings', label: 'Appearance', href: '/admin/settings/appearance', permission: 'content.view', description: 'Shop colours, typeface and wordmark letter spacing.', shopHref: '/' },
   { key: 'staff', group: 'settings', label: 'Staff', href: '/admin/staff', permission: 'staff.manage', description: 'Staff accounts, roles and permissions.' },

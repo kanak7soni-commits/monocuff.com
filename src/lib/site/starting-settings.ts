@@ -12,7 +12,9 @@
 import { standIn, STAND_IN_AMOUNTS } from '@/content/facts'
 import { STARTING_HOUSE_FACE } from '@/theme/faces'
 import { store } from '@/theme/store'
+import { ALL_PAY_METHODS } from '@/lib/pay-methods'
 import type { SiteSettings } from './settings'
+import { STANDARD_MESSAGES } from './shop-status'
 
 const p = store.policies
 const cs = store.clientServices
@@ -45,9 +47,13 @@ export const startingSettings: SiteSettings = {
     expressOn: p.expressOn,
     expressFee: p.expressFee,
     expressCutoffHour: p.expressCutoffHour,
+    payMethods: ALL_PAY_METHODS.map((way) => ({ ...way })),
     upiMaxPerTransaction: p.upiMaxPerTransaction,
     codMaxOrder: p.codMaxOrder,
+    codMinOrder: 0,
+    codExcludedPins: [],
     codFee: p.codFee,
+    holdMinutes: 15,
     promises: {
       returnCheckDays: standIn.returnCheckDays,
       refundWindow: standIn.refundWindow,
@@ -70,6 +76,7 @@ export const startingSettings: SiteSettings = {
     remotePrefixes: [...store.delivery.remotePrefixes],
     carrier: store.delivery.carrier,
   },
+  status: { mode: 'open', message: STANDARD_MESSAGES.paused, opensAt: null },
   announcement: {
     on: true,
     text: store.announcement.text,

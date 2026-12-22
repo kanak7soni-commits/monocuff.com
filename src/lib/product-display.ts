@@ -6,7 +6,8 @@
 
 import { store } from '@/theme/store'
 import { formatINR } from './money'
-import type { SiteSettings } from './site/settings'
+import { offeredMethods, type PayPolicies } from './pay-methods'
+import type { PoliciesSettings, SiteSettings } from './site/settings'
 
 /** A size counts as low when this many or fewer are left ("Only 2 left"). */
 export const LOW_SIZE_STOCK = 2
@@ -196,13 +197,13 @@ export function deliveryChargesPhrase(rules: DeliveryRule): string {
  * Cash on delivery as the help pages and the terms state it, reading right whatever its settings
  * (the {{cashOnDelivery}} fact, to start a sentence): "Cash on delivery is available on orders up to
  * ₹3,000, for a fee of ₹49"; "Cash on delivery is free on orders up to ₹3,000" while its fee is ₹0,
- * never "a fee of ₹0"; and "Cash on delivery is currently unavailable" while its limit is ₹0, as
- * no order can then be paid in cash (totals() allows it for orders up to the limit).
+ * never "a fee of ₹0"; "on orders from ₹500 to ₹3,000" once it has a smallest order; "in most PIN
+ * codes" while some are without it; and "Cash on delivery is currently unavailable" while it is off.
  */
-export function cashOnDeliveryPhrase(policies: { codMaxOrder: number; codFee: number }): string {
-  if (policies.codMaxOrder <= 0) return 'Cash on delivery is currently unavailable'
-  const limit = formatINR(policies.codMaxOrder)
-  return policies.codFee > 0 ? `Cash on delivery is available on orders up to ${limit}, for a fee of ${formatINR(policies.codFee)}` : `Cash on delivery is free on orders up to ${limit}`
+export function cashOnDeliveryPhrase(policies: PayPolicies & Pick<PoliciesSettings, 'codMinOrder' | 'codFee' | 'codExcludedPins'>): string {
+  if (!offeredMethods(policies).includes('cod')) return 'Cash on delivery is currently unavailable'
+  const orders = `${policies.codExcludedPins.length ? 'in most PIN codes ' : ''}on orders ${policies.codMinOrder > 0 ? `from ${formatINR(policies.codMinOrder)} to` : 'up to'} ${formatINR(policies.codMaxOrder)}`
+  return policies.codFee > 0 ? `Cash on delivery is available ${orders}, for a fee of ${formatINR(policies.codFee)}` : `Cash on delivery is free ${orders}`
 }
 
 /**

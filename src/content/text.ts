@@ -5,7 +5,7 @@
  */
 
 import { oneSide, shownIn } from '@/lib/sides'
-import type { Block, ContentPage, Figure, JournalStory, ListItem, OneSideWording, ShopState, TableRow } from './types'
+import type { Block, Conditional, ContentPage, Figure, JournalStory, ListItem, OfferedKey, OneSideWording, ShopState, TableRow } from './types'
 
 export type InlineRun = { kind: 'text'; text: string } | { kind: 'link'; text: string; href: string }
 
@@ -234,7 +234,7 @@ export function storyFor(story: JournalStory, state: ShopState): JournalStory {
 
 /* ───────────────────────── Without what is off the shop (SIDES.md §11.2, §12.5; STITCHFORD.md §4.6) ───────────────────────── */
 
-/** What is off the shop with a side that is off or a hidden category: their products, those products' own photographs, the addresses that no longer answer, and the page parts tied to the category. */
+/** What is off the shop with a side that is off or a hidden category: their products, those products' own photographs, the addresses that no longer answer, and the page parts tied to the category or to something no longer offered. */
 export interface OffShop {
   /** Whether a category is on the shop, by its address ("t-shirts"): a part that shows only with one it does not find is left out. */
   categoryShown: (slug: string) => boolean
@@ -242,6 +242,8 @@ export interface OffShop {
   products: ReadonlySet<string>
   /** The photographs (`src`) that are a hidden product's own (`product_images.src`). */
   photographs: ReadonlySet<string>
+  /** Whether something a part depends on is offered now (`Conditional.offered`: a way to pay). */
+  isOffered: (key: OfferedKey) => boolean
   /** Whether a link still leads somewhere on the shop (src/lib/sides.ts `linkIsOpen`). */
   linkIsOpen: (href: string) => boolean
 }
@@ -253,13 +255,14 @@ export function withOpenLinks(text: string, off: Pick<OffShop, 'linkIsOpen'>): s
 
 /**
  * The sections without what is off the shop (§11.2): the sections, points, rows and gallery
- * photographs that show only with a category that is hidden; a product section of a hidden piece; a
+ * photographs that show only with a category that is hidden, or while a way to pay is offered that is
+ * off (a question too); a product section of a hidden piece; a
  * photograph that is one of a hidden piece's own (a gallery left with one becomes a photograph
  * beside the text, as for a condition); and the links to hidden addresses (their words stay).
  */
 export function blocksOnShop(blocks: readonly Block[], off: OffShop): Block[] {
   const text = (value: string) => withOpenLinks(value, off)
-  const shown = (part: { category?: string }) => part.category === undefined || off.categoryShown(part.category)
+  const shown = (part: Pick<Conditional, 'category' | 'offered'>) => (part.category === undefined || off.categoryShown(part.category)) && (part.offered === undefined || off.isOffered(part.offered))
   const figure = <F extends Figure>(f: F): F => ({ ...f, ...(f.caption === undefined ? {} : { caption: text(f.caption) }) })
   return blocks.flatMap((block): Block[] => {
     if (!shown(block)) return []
@@ -280,8 +283,10 @@ export function blocksOnShop(blocks: readonly Block[], off: OffShop): Block[] {
       }
       case 'dl':
         return [{ ...block, items: block.items.map((item) => ({ ...item, text: text(item.text) })) }]
-      case 'faq':
-        return [{ ...block, items: block.items.map((item) => ({ ...item, answer: text(item.answer) })) }]
+      case 'faq': {
+        const items = block.items.filter(shown).map((item) => ({ ...item, answer: text(item.answer) }))
+        return items.length ? [{ ...block, items }] : []
+      }
       case 'product':
         return off.products.has(block.slug) ? [] : [block]
       case 'image':

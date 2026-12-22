@@ -216,9 +216,9 @@ describe('deliveryParagraphs', () => {
     expect(deliveryParagraphs(3_001_00, 'Shirt', startingSettings)[2]).toBe('Cash on delivery is not available on orders above ₹3,000.')
     expect(deliveryParagraphs(999_00, 'Garment', startingSettings)[1]).toContain('after we receive the item.')
     expect(deliveryParagraphs(599_00, 'T-shirt', startingSettings)[1]).toContain('after we receive the T-shirt.')
-    // Cash on delivery switched off (a limit of ₹0): the words never name "orders above ₹0".
+    // Cash on delivery not offered (off, or a limit of ₹0): nothing is said about it.
     const noCash = { ...startingSettings, policies: { ...startingSettings.policies, codMaxOrder: 0 } }
-    expect(deliveryParagraphs(699_00, 'Shirt', noCash)[2]).toBe('Cash on delivery is currently unavailable.')
+    expect(deliveryParagraphs(699_00, 'Shirt', noCash)).toHaveLength(2)
   })
 
   it('states express while it is switched on', () => {

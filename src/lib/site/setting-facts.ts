@@ -26,6 +26,8 @@ function nudged(value: unknown): unknown {
   if (typeof value === 'boolean') return !value
   if (Array.isArray(value)) {
     if (value.every((v) => typeof v === 'number')) return [...value, Math.max(0, ...(value as number[])) + 1]
+    // The ways to pay: each switched the other way.
+    if (value.some((v) => v && typeof v === 'object' && 'on' in v)) return value.map((v) => ({ ...v, on: !v.on }))
     return [...value, '999999']
   }
   return value

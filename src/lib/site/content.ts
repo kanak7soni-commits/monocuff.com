@@ -8,6 +8,7 @@
 
 import { z } from 'zod'
 import type { Block, ContentPage, ContentSection, Figure, JournalStory, OneSideWording, ShopState } from '@/content/types'
+import { PAY_METHODS } from '@/lib/pay-methods'
 import { normaliseShownWhen, SHOP_STATES } from '@/lib/sides'
 import { ADDRESS_PART, addressPart, altSchema, cropSchema, hrefSchema, isoDateSchema, line, linkSchema, optionalProse, photoSrcSchema, productSlugSchema, prose } from './fields'
 import { chalkProblem } from './home'
@@ -23,6 +24,9 @@ export const shownWhenSchema = z
   .min(1, 'Choose at least one: Women and men, Women only or Men only.')
   .optional()
   .transform((when): ShopState[] | undefined => normaliseShownWhen(when))
+
+/** "Show only while this is offered": a way to pay (src/lib/pay-methods.ts). Left out means always. */
+export const offeredConditionSchema = z.enum(PAY_METHODS).optional()
 
 /** "Show only while this category is on the shop" (STITCHFORD.md §4.6): a category's address, such as t-shirts. Left out means always. */
 export const categoryConditionSchema = z
@@ -91,31 +95,31 @@ const anchor = z
 
 const items = <T extends z.ZodTypeAny>(item: T, what: string, max: number) => z.array(item).min(1, `Add at least one ${what}.`).max(max, `Add up to ${max} ${what}s.`)
 
-/** A point of a list: a string, or `{ text, oneSide, shownWhen, category }` when it has a condition or one-side wording (stored as a string otherwise). */
+/** A point of a list: a string, or `{ text, oneSide, shownWhen, category, offered }` when it has a condition or one-side wording (stored as a string otherwise). */
 const listItemSchema = z
   .preprocess(
     (value) => (typeof value === 'string' ? { text: value } : value),
-    z.object({ text: prose('the point', 400), oneSide: oneSideSchema('the point', 400), shownWhen: shownWhenSchema, category: categoryConditionSchema }),
+    z.object({ text: prose('the point', 400), oneSide: oneSideSchema('the point', 400), shownWhen: shownWhenSchema, category: categoryConditionSchema, offered: offeredConditionSchema }),
   )
   .transform((item) =>
-    item.oneSide || item.shownWhen || item.category
-      ? { text: item.text, ...(item.oneSide ? { oneSide: item.oneSide } : {}), ...(item.shownWhen ? { shownWhen: item.shownWhen } : {}), ...(item.category ? { category: item.category } : {}) }
+    item.oneSide || item.shownWhen || item.category || item.offered
+      ? { text: item.text, ...(item.oneSide ? { oneSide: item.oneSide } : {}), ...(item.shownWhen ? { shownWhen: item.shownWhen } : {}), ...(item.category ? { category: item.category } : {}), ...(item.offered ? { offered: item.offered } : {}) }
       : item.text,
   )
 
-/** A row of a table: its cells, or `{ cells, shownWhen, category }` when it has a condition (stored as the cells otherwise). */
+/** A row of a table: its cells, or `{ cells, shownWhen, category, offered }` when it has a condition (stored as the cells otherwise). */
 const tableRowSchema = z
   .preprocess(
     (value) => (Array.isArray(value) ? { cells: value } : value),
-    z.object({ cells: z.array(z.string().trim().max(200, 'Keep each cell to 200 characters.')), shownWhen: shownWhenSchema, category: categoryConditionSchema }),
+    z.object({ cells: z.array(z.string().trim().max(200, 'Keep each cell to 200 characters.')), shownWhen: shownWhenSchema, category: categoryConditionSchema, offered: offeredConditionSchema }),
   )
   .transform((row) =>
-    row.shownWhen || row.category ? { cells: row.cells, ...(row.shownWhen ? { shownWhen: row.shownWhen } : {}), ...(row.category ? { category: row.category } : {}) } : row.cells,
+    row.shownWhen || row.category || row.offered ? { cells: row.cells, ...(row.shownWhen ? { shownWhen: row.shownWhen } : {}), ...(row.category ? { category: row.category } : {}), ...(row.offered ? { offered: row.offered } : {}) } : row.cells,
   )
 
 const cellsOf = (row: string[] | { cells: string[] }) => (Array.isArray(row) ? row : row.cells)
 
-const when = { shownWhen: shownWhenSchema, category: categoryConditionSchema }
+const when = { shownWhen: shownWhenSchema, category: categoryConditionSchema, offered: offeredConditionSchema }
 
 export const blockSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('p'), text: prose('the paragraph', 1500), oneSide: oneSideSchema('the paragraph', 1500), ...when }),
@@ -140,7 +144,7 @@ export const blockSchema = z.discriminatedUnion('type', [
     }),
   z.object({ type: z.literal('note'), text: prose('the note', 400), oneSide: oneSideSchema('the note', 400), ...when }),
   z.object({ type: z.literal('dl'), items: items(z.object({ term: line('the term', 40), text: prose('the description', 300) }), 'term', 20), ...when }),
-  z.object({ type: z.literal('faq'), items: items(z.object({ question: line('the question', 160), answer: prose('the answer', 1200) }), 'question', 20), ...when }),
+  z.object({ type: z.literal('faq'), items: items(z.object({ question: line('the question', 160), answer: prose('the answer', 1200), offered: offeredConditionSchema }), 'question', 20), ...when }),
   z.object({ type: z.literal('image'), layout: z.enum(['full', 'wide', 'aside']).optional(), ...figureSchema.shape, ...when }),
   z.object({ type: z.literal('gallery'), images: z.array(figureSchema.extend(when)).min(2, 'A gallery has two or three photographs.').max(3, 'A gallery has two or three photographs.'), ...when }),
   z.object({ type: z.literal('quote'), text: prose('the quotation', 300), cite: optionalProse('the attribution', 100), oneSide: oneSideSchema('the quotation', 300), ...when }),

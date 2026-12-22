@@ -122,7 +122,7 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
         type: 'p',
         text: `Standard delivery is ${f.deliveryCharges}. This applies to every address we deliver to. Any delivery charge is shown in your bag before you pay and includes GST.`,
       },
-      { type: 'p', text: `${f.cashOnDelivery}.` },
+      { type: 'p', text: `${f.cashOnDelivery}.`, offered: 'cod' },
 
       { type: 'h2', text: 'Dispatch times', id: 'dispatch' },
       {
@@ -165,6 +165,7 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
       {
         type: 'p',
         text: 'For cash on delivery orders, please have the amount ready in cash when the courier arrives.',
+        offered: 'cod',
       },
       {
         type: 'p',
@@ -397,11 +398,13 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
         items: [
           {
             question: 'Can I pay with UPI?',
-            answer: `Yes. You can pay with Google Pay, PhonePe, Paytm or any other UPI app on orders up to ${f.upiMax}. We also accept credit and debit cards (RuPay, Visa, Mastercard and American Express) and net banking.`,
+            answer: `Yes. You can pay with Google Pay, PhonePe, Paytm or any other UPI app on orders up to ${f.upiMax}. At checkout, you can pay by ${f.paymentMethods}.`,
+            offered: 'upi',
           },
           {
             question: 'Do you offer cash on delivery?',
-            answer: `${f.cashOnDelivery}. You can also pay by UPI, card or net banking.`,
+            answer: `${f.cashOnDelivery}. At checkout, you can pay by ${f.paymentMethods}.`,
+            offered: 'cod',
           },
           {
             question: 'Can I change or cancel my order?',

@@ -1,7 +1,7 @@
 'use client'
 
-import type { Block, Figure, ListItem, TableRow } from '@/content/types'
-import { addColumn, anchorFor, anchorsIn, asListItem, asTableRow, IMAGE_LAYOUTS, moveColumn, removeColumn, SIZE_CHART_LABELS, storedListItem, storedTableRow } from '@/lib/site/block-editing'
+import type { Block, FaqItem, Figure, ListItem, OfferedKey, TableRow } from '@/content/types'
+import { addColumn, anchorFor, anchorsIn, asListItem, asTableRow, IMAGE_LAYOUTS, moveColumn, offeredLine, removeColumn, SIZE_CHART_LABELS, storedListItem, storedTableRow } from '@/lib/site/block-editing'
 import { plainText } from '@/content/text'
 import { Button } from '@/ui/Button'
 import { Checkbox } from '@/ui/Checkbox'
@@ -28,6 +28,12 @@ export interface SectionFormProps {
   /** Its heading address follows its words (a heading added in this visit, its address not typed). */
   anchorFollows: boolean
   onAnchorTyped: () => void
+}
+
+/** Under a point or question that follows a switch in Settings, Policies: when it shows. */
+function OfferedNote({ offered }: { offered: OfferedKey | undefined }) {
+  const line = offeredLine(offered)
+  return line ? <p className={styles.hint}>{line}.</p> : null
 }
 
 const pointLabel = (item: ListItem, index: number) => plainText(item.text).slice(0, 40) || `Point ${index + 1}`
@@ -191,6 +197,7 @@ export function SectionForm({ block, index, blocks, update, errors, id, anchorFo
                   max={400}
                   links
                 />
+                <OfferedNote offered={item.offered} />
                 <SideOptions
                   id={`${id}-item-${i}-side`}
                   what="this point"
@@ -327,7 +334,7 @@ export function SectionForm({ block, index, blocks, update, errors, id, anchorFo
     case 'faq':
       return (
         <>
-          <RepeatList<{ question: string; answer: string }>
+          <RepeatList<FaqItem>
             legend="Questions"
             hint="Customers open a question to read its answer. Search engines may also show them."
             items={block.items}
@@ -362,6 +369,7 @@ export function SectionForm({ block, index, blocks, update, errors, id, anchorFo
                   max={1200}
                   links
                 />
+                <OfferedNote offered={item.offered} />
               </>
             )}
           />

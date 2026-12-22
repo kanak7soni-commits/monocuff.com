@@ -14,6 +14,8 @@ const STATED = [
   ...POLICY_AMOUNTS,
   ...POLICY_COUNTS,
   ...POLICY_SWITCHES,
+  'payMethods',
+  'codExcludedPins',
   'promises.selfShipCap',
   ...PROMISE_COUNTS.map((name) => `promises.${name}`),
   ...PROMISE_WORDS.map((name) => `promises.${name}`),
@@ -21,7 +23,7 @@ const STATED = [
 
 /**
  * /admin/settings/policies: the return window, the delivery and cash on delivery
- * fees, free delivery, express, the payment limits and every service promise the site states. Under
+ * fees, free delivery, express, the payment methods and their limits and every service promise the site states. Under
  * each value, the pages whose words state it. Owners and managers change it; everyone in the office
  * can see it. Saved, the shop states and follows the new values at once (checkout and order
  * placement included); orders already placed keep their fees.
