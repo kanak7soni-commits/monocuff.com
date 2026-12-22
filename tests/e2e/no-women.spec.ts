@@ -170,9 +170,16 @@ async function fetchHtml(request: APIRequestContext, path: string) {
 
 /* ───────────────────────── The shop, walked ───────────────────────── */
 
-/** The shirts on sale (the seeded ten; the added Oxford shirts are the same page fourteen times). */
+/**
+ * The products the shop shows (the seeded ten shirts; the added Oxford shirts are the same page
+ * fourteen times). A product in a hidden category (T-shirts, to start with) has no page: t-shirts.spec.ts checks that.
+ */
 async function shirts(): Promise<string[]> {
-  return (await db<{ slug: string }[]>`select slug from products where status = 'active' and side = 'men' and slug not like 'the-everyday-oxford-%' order by sort, id`).map((p) => p.slug)
+  return (
+    await db<{ slug: string }[]>`
+      select p.slug from products p join categories c on c.id = p.category_id
+      where p.status = 'active' and p.side = 'men' and not c.hidden and p.slug not like 'the-everyday-oxford-%' order by p.sort, p.id`
+  ).map((p) => p.slug)
 }
 
 async function stories(): Promise<string[]> {

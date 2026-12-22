@@ -204,7 +204,7 @@ test.describe('checkout', () => {
       await track.getByRole('button', { name: 'Track order' }).click()
       await expect(track.getByRole('heading', { level: 2, name: /^Arrives / })).toBeVisible({ timeout: 2000 })
     }).toPass({ timeout: 30_000 })
-    await expect(track).toContainText('Confirmed. We send the tracking number as soon as Delhivery collects your parcel.')
+    await expect(track).toContainText('Confirmed. We will send your tracking number as soon as Delhivery collects your parcel.')
     await expect(track).not.toContainText('Confirmed. Arrives')
     await expectProfessionalCopy(page)
   })
@@ -668,7 +668,7 @@ test.describe('delivery and cash on delivery fees', () => {
     // The text message asks for the amount with its fees.
     const [message] = await db<{ body: string }[]>`
       select body from outbox where template = 'order-confirmed' and body like ${`%${number}%`} order by created_at desc limit 1`
-    expect(message!.body).toContain('please keep ₹827 ready in cash for the courier (including ₹79 for delivery and ₹49 for cash on delivery)')
+    expect(message!.body).toContain('Please keep ₹827 ready in cash for the courier (including ₹79 for delivery and ₹49 for cash on delivery)')
   })
 
   test.describe('with the fees changed in the office', () => {
