@@ -5,7 +5,7 @@
  */
 
 import type { Block, OneSideWording } from '@/content/types'
-import type { CollectionsDocument, HomeBandsDocument, HomeDocument, JournalIndexDocument, PageDocument, StoryDocument } from './content'
+import type { CollectionsDocument, HomeDocument, HomeMakingBand, HomeSection, HomeServicesBand, JournalIndexDocument, PageDocument, StoryDocument } from './content'
 import type { CopyField } from './copy-checks'
 import type { AnnouncementSettings, MenusSettings } from './settings'
 
@@ -154,16 +154,38 @@ export function homeFields(home: HomeDocument): CopyField[] {
     ...oneSideLinks,
     ...home.look.map((slug, i): CopyField => ({ path: `look.${i}`, text: slug, kind: 'product' })),
     { path: 'categoryFeature.slug', text: home.categoryFeature.slug, kind: 'product' },
-    // The journal band's stories must be on the journal.
+    ...(home.making ? makingFields(home.making) : []),
+    ...(home.services ? servicesFields(home.services) : []),
+    // The journal section's stories must be on the journal.
     ...home.journal.map((slug, i): CopyField => ({ path: `journal.${i}`, text: slug, kind: 'story' })),
+    ...(home.sections ?? []).flatMap((section, i) => sectionFields(section, `sections.${i}`)),
   ]
 }
 
-export function homeBandsFields(bands: HomeBandsDocument): CopyField[] {
-  return [...(bands.making ? makingBandFields(bands.making) : []), ...(bands.services ? servicesBandFields(bands.services) : [])]
+/** The words, links, photograph and picks of a section staff added; the shop's own sections hold none in the list. */
+function sectionFields(section: HomeSection, path: string): CopyField[] {
+  if (section.type === 'words') {
+    return [
+      { path: `${path}.heading`, text: section.heading, kind: 'text' },
+      ...(section.text ? [{ path: `${path}.text`, text: section.text, kind: 'text' as const }] : []),
+      ...(section.primary ? linkFields(section.primary, `${path}.primary`) : []),
+      ...(section.secondary ? linkFields(section.secondary, `${path}.secondary`) : []),
+      ...(section.photo ? photoFields(section.photo, `${path}.photo`) : []),
+    ]
+  }
+  if (section.type === 'items') {
+    return [
+      { path: `${path}.heading`, text: section.heading, kind: 'text' },
+      ...(section.text ? [{ path: `${path}.text`, text: section.text, kind: 'text' as const }] : []),
+      ...(section.link ? linkFields(section.link, `${path}.link`) : []),
+      ...(section.from === 'picked' ? section.products.map((slug, i): CopyField => ({ path: `${path}.products.${i}`, text: slug, kind: 'product' })) : []),
+      ...(section.from === 'category' && section.category ? [{ path: `${path}.category`, text: section.category, kind: 'category' as const }] : []),
+    ]
+  }
+  return []
 }
 
-function makingBandFields(band: NonNullable<HomeBandsDocument['making']>): CopyField[] {
+function makingFields(band: HomeMakingBand): CopyField[] {
   return [
     { path: 'making.title', text: band.title, kind: 'text' },
     ...band.facts.flatMap((fact, i): CopyField[] => [
@@ -173,7 +195,7 @@ function makingBandFields(band: NonNullable<HomeBandsDocument['making']>): CopyF
   ]
 }
 
-function servicesBandFields(band: NonNullable<HomeBandsDocument['services']>): CopyField[] {
+function servicesFields(band: HomeServicesBand): CopyField[] {
   const row = (name: 'delivery' | 'returns', value: { name: string; text: string }): CopyField[] => [
     { path: `services.${name}.name`, text: value.name, kind: 'text' },
     { path: `services.${name}.text`, text: value.text, kind: 'text' },

@@ -1,7 +1,7 @@
 import 'server-only'
 
 import { linksIn } from '@/content/text'
-import { DOCUMENTS, isDocumentKey } from '@/lib/site/documents'
+import { documentDefinition, isDocumentKey } from '@/lib/site/documents'
 import { linkKind } from '@/lib/site/fields'
 import { pagePath } from '@/lib/site/links'
 import { stringsIn } from '@/lib/site/checks'
@@ -29,8 +29,7 @@ interface Scanned {
   value: unknown
 }
 
-
-/** Every document, page and story, with what is on the shop and any draft. */
+/** Every document in use, page and story, with what is on the shop and any draft (never the unused second home page, which no screen could change). */
 async function scanSite(): Promise<Scanned[]> {
   const [documents, pages, stories, facts] = await Promise.all([
     db.select({ key: siteDocuments.key, published: siteDocuments.published, draft: siteDocuments.draft }).from(siteDocuments),
@@ -40,9 +39,11 @@ async function scanSite(): Promise<Scanned[]> {
   ])
   const titleOf = (value: unknown) => readableTitle(value, facts)
   return [
-    ...documents.flatMap((d) =>
-      isDocumentKey(d.key) ? [{ place: { label: DOCUMENTS[d.key].label, officeHref: DOCUMENTS[d.key].officeHref }, owner: { kind: 'document' as const, ref: d.key }, value: [d.published, d.draft] }] : [],
-    ),
+    ...documents.flatMap((d) => {
+      const definition = isDocumentKey(d.key) ? documentDefinition(d.key) : null
+      if (!definition || definition.dormant) return []
+      return [{ place: { label: definition.label, officeHref: definition.officeHref }, owner: { kind: 'document' as const, ref: d.key }, value: [d.published, d.draft] }]
+    }),
     ...pages.map((p) => ({
       place: { label: `${titleOf(p.draft) ?? titleOf(p.published) ?? p.href} (page)`, officeHref: `/admin/site/pages/${p.id}` },
       owner: { kind: 'page' as const, ref: String(p.id) },
@@ -66,9 +67,15 @@ function linkedPaths(path: string, text: string): string[] {
     .map(pagePath)
 }
 
+/** The category a home page's row of items takes its newest from, as its address ("sections.5.category": "oxford-shirts" → "/men/oxford-shirts"), else null. */
+function categoryChosen(path: string, text: string): string | null {
+  return /\bsections\.\d+\.category$/.test(path) ? `/men/${text}` : null
+}
+
 /**
  * Everything that links to a page of the site ("/help/returns"), published or in a draft: menus,
- * the footer, buttons, the announcement and other pages' and stories' words. `except` leaves out
+ * the footer, buttons, the announcement and other pages' and stories' words; for a category, also a
+ * row of its items on the home page. `except` leaves out
  * the page or story itself.
  */
 export async function whereLinked(href: string, except?: { kind: 'page' | 'story'; ref: string }): Promise<Place[]> {
@@ -76,12 +83,13 @@ export async function whereLinked(href: string, except?: { kind: 'page' | 'story
   const places: Place[] = []
   for (const item of await scanSite()) {
     if (except && item.owner.kind === except.kind && item.owner.ref === except.ref) continue
-    if (stringsIn(item.value).some(({ path, text }) => linkedPaths(path, text).includes(target))) places.push(item.place)
+    const links = stringsIn(item.value).some(({ path, text }) => linkedPaths(path, text).includes(target) || (item.owner.kind === 'document' && categoryChosen(path, text) === target))
+    if (links) places.push(item.place)
   }
   return places
 }
 
-/** Everything that offers a journal story by its address: "Read next" of other stories, and the home pages' journal bands. */
+/** Everything that offers a journal story by its address: "Read next" of other stories, and the home page's journal section. */
 export async function whereStoryChosen(slug: string, exceptStoryId?: number): Promise<Place[]> {
   const places: Place[] = []
   for (const item of await scanSite()) {

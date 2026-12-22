@@ -1,0 +1,165 @@
+/*
+ * The home page's list of sections: hairline rows (DESIGN.md §6), each with its switch and its Up and
+ * Down buttons, opened to its fields. On phones the controls sit under the section's name.
+ */
+
+.editor {
+  display: grid;
+  gap: var(--s-4);
+  min-width: 0;
+}
+
+.sections {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--hairline);
+}
+
+.section {
+  border-bottom: 1px solid var(--hairline);
+}
+
+.head {
+  display: grid;
+  gap: 0 var(--s-4);
+  align-items: center;
+  padding: var(--s-2) 0;
+}
+
+/* The whole line opens the section: a 44 px target. */
+.toggle {
+  display: flex;
+  gap: var(--s-2);
+  align-items: baseline;
+  min-width: 0;
+  min-height: var(--target-min);
+  padding: var(--s-2) 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.names {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.name {
+  font-weight: 600;
+}
+
+.toggle:hover .name {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.toggle:focus-visible,
+.control:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.excerpt {
+  min-width: 0;
+  color: var(--ink-muted);
+  font-size: var(--fs-small);
+  overflow-wrap: anywhere;
+}
+
+.flag,
+.problem {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  color: var(--thread-text);
+  font-size: var(--fs-small);
+}
+
+.chevron,
+.chevronOpen {
+  flex: none;
+  align-self: center;
+  transition: transform var(--dur-quick) var(--ease);
+}
+
+.chevronOpen {
+  transform: rotate(180deg);
+}
+
+.controls {
+  display: flex;
+  gap: var(--s-1);
+  align-items: center;
+  padding-left: calc(16px + var(--s-2));
+}
+
+.show {
+  width: auto;
+  margin-right: var(--s-3);
+}
+
+.control {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--target-min);
+  min-height: var(--target-min);
+  padding: 0 var(--s-2);
+  border: 1px solid transparent;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--fs-small);
+  cursor: pointer;
+}
+
+.control:hover:not(:disabled) {
+  border-color: var(--line);
+}
+
+.control:disabled {
+  color: var(--hairline);
+  cursor: default;
+}
+
+.remove {
+  margin-left: calc(-1 * var(--s-2));
+}
+
+.up {
+  transform: rotate(180deg);
+}
+
+.body {
+  display: grid;
+  gap: var(--s-4);
+  min-width: 0;
+  padding: var(--s-2) 0 var(--s-6);
+}
+
+@media (min-width: 768px) {
+  .head {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .controls {
+    padding-left: 0;
+  }
+
+  .body {
+    padding-left: calc(16px + var(--s-2));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chevron,
+  .chevronOpen {
+    transition: none;
+  }
+}

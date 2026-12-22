@@ -13,9 +13,9 @@ import { Select } from '@/ui/Select'
 import styles from './editor.module.css'
 
 /*
- * The pieces the home pages' and collections' editors share (Site, Home pages; Site, Collections):
- * a part of the page with its heading, the quiet line for a band edited elsewhere, the
- * "While the shop sells men’s clothing only" disclosure, the chalk-marked word, the journal band's stories
+ * The pieces the home page's and collections' editors share (Site, Home page; Site, Collections):
+ * a part of the page with its heading, the
+ * "While the shop sells men’s clothing only" disclosure, the chalk-marked word, the journal section's stories
  * and a search result's likeness.
  */
 
@@ -39,18 +39,6 @@ export function Part({ id, title, hint, children }: { id: string; title: string;
       </div>
       {children}
     </section>
-  )
-}
-
-/** A band of the page that is not changed here: where it comes from, in its place in the page's order. */
-export function Between({ name, children }: { name: string; children: ReactNode }) {
-  return (
-    <p className={styles.between}>
-      <Icon name="arrow-right" size={16} />
-      <span>
-        <strong>{name}</strong> {children}
-      </span>
-    </p>
   )
 }
 
@@ -141,9 +129,9 @@ function bandSentence(lead: StoryChoice | null, rows: readonly StoryChoice[]): s
 }
 
 /**
- * Which stories the journal band shows: "Newest four stories" (the newest story for this side, or for
+ * Which stories the journal section shows: "Newest four stories" (the newest story for this side, or for
  * both, leads) or chosen stories, up to four, in order. The stories offered are those on the journal
- * now; the line under the choice says what the band will show, worked out as the shop does.
+ * now; the line under the choice says what the section will show, worked out as the shop does.
  */
 export function JournalPicks({ side, value, onChange, stories, errors, disabled }: { side: Side; value: readonly string[]; onChange: (slugs: string[], order: number[]) => void; stories: readonly StoryChoice[]; errors: Record<string, string>; disabled?: boolean }) {
   const id = useId()
@@ -156,7 +144,7 @@ export function JournalPicks({ side, value, onChange, stories, errors, disabled 
   function choose(next: boolean) {
     if (next === choosing) return
     if (next) {
-      // Start from what the band shows now, so the order can simply be changed.
+      // Start from what the section shows now, so the order can simply be changed.
       const start = remembered.current.length ? remembered.current : [lead, ...rows].filter((s): s is StoryChoice => Boolean(s)).map((s) => s.slug)
       onChange(start, start.map(() => -1))
     } else {

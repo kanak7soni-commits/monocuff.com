@@ -1,26 +1,28 @@
 import { execFileSync } from 'node:child_process'
-import { and, desc, eq, inArray } from 'drizzle-orm'
+import { readFileSync } from 'node:fs'
+import { and, desc, eq, inArray, sql } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { asBrowser, newBrowser, type Browser } from './setup'
 import { discardDocumentDraftAction, publishDocumentAction, restoreDocumentAction, saveDocumentAction } from '@/app/actions/admin/site/documents'
 import { removeStoryAction } from '@/app/actions/admin/site/stories'
 import { emptyCollection, lookRowFor } from '@/content/collections'
-import type { CollectionsDocument, HomeDocument } from '@/lib/site/content'
+import type { CollectionsDocument, HomeDocument, HomeSection } from '@/lib/site/content'
 import { resolveFacts, startingFacts } from '@/lib/site/facts'
 import { MEN_ONLY } from '@/lib/sides'
 import { signInStaff } from '@/server/admin/auth'
 import type { StaffRole } from '@/server/admin/permissions'
 import { readDocument } from '@/server/admin/site/documents'
-import { loadBandsEditor, loadCollectionEditor, loadCollectionsOverview, loadHomeEditor } from '@/server/admin/site/home-editors'
+import { loadCollectionEditor, loadCollectionsOverview, loadHomeEditor } from '@/server/admin/site/home-editors'
+import { factUsage, photographUsage, whereLinked, whereStoryChosen } from '@/server/admin/site/usage'
 import { db } from '@/server/db/client'
-import { contentRevisions, journalStories, products, rateLimitHits, siteDocuments, staffActions } from '@/server/db/schema'
+import { categories, contentRevisions, journalStories, products, rateLimitHits, siteDocuments, staffActions } from '@/server/db/schema'
 import { getDocument } from '@/server/site'
 import { homePicks } from '@/server/site/home'
 import { shownProductSlugs, shownStories } from '@/server/site/shown'
 import { startingDocument } from '@/server/site/starting-content'
 
 /*
- * The home pages and the collection words from the database (Site, Home pages; Site, Collections),
+ * The home page and the collection words from the database (Site, Home page; Site, Collections),
  * against a real database: the documents through the office's actions per role (draft, publish,
  * discard, the conflict refusal, restore, the audit, the cache tags), the checks (a product or
  * story that does not exist, a chalk word not in the headline), the shop's reads (published words
@@ -174,30 +176,88 @@ describe('Site, Home page: a home page through the actions', () => {
   })
 })
 
-describe('Site, Home page: the bands both pages share', () => {
-  it('saves a value stored with the gifting and atelier bands without them, and the shop never shows them (STITCHFORD.md §8)', async () => {
-    const v = await versionOf('home.bands')
-    const bands = startingDocument('home.bands')
-    // As the earlier starting content stored it.
-    const older = {
-      ...bands,
-      gifting: { on: true, title: 'Diwali gifts', line: '{{freeDeliveryPromise}}.', categoryLabel: 'Diwali gifts', note: 'Exchanged at no charge.' },
-      atelier: { image: { src: '/images/editorial/linen-shirts-on-wooden-hangers.jpg', alt: 'Pale linen shirts on wooden hangers along a rail' }, caption: 'Before the chalk.', title: 'Finished by hand', intro: 'Every shirt is finished with care.', details: [], services: 'Fittings at our atelier.' },
-    }
-    await db.update(siteDocuments).set({ published: older }).where(eq(siteDocuments.key, 'home.bands'))
-    expect(Object.keys(await getDocument('home.bands'))).toEqual(['making', 'services'])
-    const { document } = await loadBandsEditor()
-    expect(document.value).toStrictEqual(bands)
-    expect(await save('manager', 'home.bands', document.value, v, 'publish')).toMatchObject({ ok: true })
-    const [row] = await db.select({ published: siteDocuments.published }).from(siteDocuments).where(eq(siteDocuments.key, 'home.bands'))
-    expect(row!.published).toStrictEqual(bands)
+/** The words of Why choose us and Services, as the document they had to themselves (home.bands) held them. */
+const BANDS = (() => {
+  const { making, services } = startingDocument('home.men')
+  return { making: making!, services: services! }
+})()
+
+/** The starting home page as stored before it held these parts. */
+const homeWithout = (...parts: string[]) => Object.fromEntries(Object.entries(startingDocument('home.men')).filter(([part]) => !parts.includes(part)))
+
+describe('Site, Home page: Why choose us and Services, once a document of their own (home.bands)', () => {
+  // A live database from before the home page held them: the page without them, the bands beside it.
+  const homeBefore = homeWithout('making', 'services')
+  const changed = { making: { ...BANDS.making, title: 'Why shop with us' }, services: { ...BANDS.services, title: 'At your service' } }
+
+  async function storeAsBefore({ bandsDraft = null, homeDraft = null }: { bandsDraft?: unknown; homeDraft?: unknown } = {}) {
+    await db.update(siteDocuments).set({ published: homeBefore, draft: homeDraft }).where(eq(siteDocuments.key, 'home.men'))
+    await db.insert(siteDocuments).values({ key: 'home.bands', published: changed, draft: bandsDraft }).onConflictDoUpdate({ target: siteDocuments.key, set: { published: changed, draft: bandsDraft } })
+  }
+
+  const moveAcross = () => db.execute(sql.raw(readFileSync('drizzle/content/p1-home-bands.sql', 'utf8')))
+  const homeRow = async () => (await db.select().from(siteDocuments).where(eq(siteDocuments.key, 'home.men')))[0]!
+
+  afterAll(async () => {
+    await db.delete(siteDocuments).where(eq(siteDocuments.key, 'home.bands'))
+    await db.update(siteDocuments).set({ published: startingDocument('home.men'), draft: null }).where(eq(siteDocuments.key, 'home.men'))
   })
 
-  it('saves every word of the bands, amounts in any of them, the amounts and days following the policies', async () => {
-    const v = await versionOf('home.bands')
-    const bands = startingDocument('home.bands')
+  it('reads them from there until the home page is saved, on the shop and in the editor, and saving takes them over', async () => {
+    await storeAsBefore()
+    expect((await getDocument('home.men')).services?.title).toBe('At your service')
+    const { document } = await loadHomeEditor('men')
+    expect(document.value.making?.title).toBe('Why shop with us')
+    const v = await versionOf('home.men')
+    expect(await save('manager', 'home.men', { ...document.value, services: { ...document.value.services!, title: 'Our promises' } }, v, 'publish')).toMatchObject({ ok: true })
+    const row = await homeRow()
+    expect(row.published).toMatchObject({ making: changed.making, services: { title: 'Our promises' } })
+    expect((await getDocument('home.men')).services?.title).toBe('Our promises')
+  })
+
+  it('keeps them as they are now when a version from before is restored', async () => {
+    await db.update(siteDocuments).set({ published: { ...startingDocument('home.men'), ...changed }, draft: null }).where(eq(siteDocuments.key, 'home.men'))
+    const v = await versionOf('home.men')
+    const [older] = await db.insert(contentRevisions).values({ kind: 'document', ref: 'home.men', version: 0, snapshot: { ...homeBefore, heroTitle: 'As it was.' }, state: 'published' }).returning({ id: contentRevisions.id })
+    const restored = await as('manager', () => restoreDocumentAction(null, form({ key: 'home.men', version: v, revision: older!.id })))
+    const { value } = await readDocument('home.men')
+    expect(value).toMatchObject({ heroTitle: 'As it was.', ...changed })
+    // The answer the editor goes on from holds them too.
+    expect(restored).toMatchObject({ ok: true, value: changed })
+    await db.delete(contentRevisions).where(eq(contentRevisions.id, older!.id))
+  })
+
+  it('are moved across, published and drafts, by drizzle/content/p1-home-bands.sql, which run twice changes nothing', async () => {
+    const waiting = { ...changed, making: { ...BANDS.making, title: 'Waiting in a draft' } }
+    await storeAsBefore({ bandsDraft: waiting })
+    await moveAcross()
+    const row = await homeRow()
+    expect(row.published).toEqual({ ...homeBefore, ...changed })
+    // The bands' draft becomes the page's, with the rest of the page as published.
+    expect(row.draft).toEqual({ ...homeBefore, ...waiting })
+    await moveAcross()
+    expect(await homeRow()).toEqual(row)
+
+    await storeAsBefore({ homeDraft: { ...homeBefore, heroTitle: 'Another caption.' } })
+    await moveAcross()
+    expect((await homeRow()).draft).toEqual({ ...homeBefore, heroTitle: 'Another caption.', ...changed })
+
+    await storeAsBefore()
+    await moveAcross()
+    expect((await homeRow()).draft).toBeNull()
+  })
+
+  it('states no usage from the row they left', async () => {
+    await storeAsBefore({ bandsDraft: { ...changed, making: { ...BANDS.making, title: 'In {{telephone}}' } } })
+    expect((await factUsage()).get('telephone')?.map((p) => p.officeHref) ?? []).not.toContain('/admin/site/home')
+  })
+})
+
+describe('Site, Home page: every word of Why choose us and Services', () => {
+  it('is saved, amounts in any of them, the amounts and days following the policies', async () => {
+    const v = await versionOf('home.men')
     const services = {
-      ...bands.services!,
+      ...BANDS.services,
       title: 'Delivery from {{deliveryFee}}',
       sentence: 'Not sure of your size? Ask us and we will help you choose.',
       whatsappLink: 'Write to us on WhatsApp',
@@ -205,9 +265,8 @@ describe('Site, Home page: the bands both pages share', () => {
       returns: { name: 'Returns', text: 'You can return a shirt within {{returnDays}} days.' },
     }
     const making = { title: 'Shirts from ₹699', facts: [{ title: 'Cotton only', text: 'Every shirt is woven cotton.' }] }
-    expect(await save('manager', 'home.bands', { ...bands, making, services }, v, 'publish')).toMatchObject({ ok: true })
-    expect(tagsExpired()).toContain('site:doc:home.bands')
-    const shop = await getDocument('home.bands')
+    expect(await save('manager', 'home.men', { ...startingDocument('home.men'), making, services }, v, 'publish')).toMatchObject({ ok: true })
+    const shop = await getDocument('home.men')
     expect(shop.services).toStrictEqual({
       title: 'Delivery from ₹79',
       sentence: 'Not sure of your size? Ask us and we will help you choose.',
@@ -216,30 +275,97 @@ describe('Site, Home page: the bands both pages share', () => {
       returns: { name: 'Returns', text: 'You can return a shirt within 15 days.' },
     })
     expect(shop.making).toStrictEqual(making)
-    expect(await save('manager', 'home.bands', bands, v + 1, 'publish')).toMatchObject({ ok: true })
-    expect((await getDocument('home.bands')).services).toStrictEqual(resolveFacts(bands.services, startingFacts))
+    expect(await save('manager', 'home.men', startingDocument('home.men'), v + 1, 'publish')).toMatchObject({ ok: true })
+    expect((await getDocument('home.men')).services).toStrictEqual(resolveFacts(BANDS.services, startingFacts))
   })
 
-  it('gives the editor the bands’ starting words for a value stored before they were editable, and the shop reads it as stored', async () => {
-    const bands = startingDocument('home.bands')
-    const { services, ...older } = bands
-    await db.update(siteDocuments).set({ published: older }).where(eq(siteDocuments.key, 'home.bands'))
-    const { document } = await loadBandsEditor()
-    // The facts stay facts, so saving it keeps the amounts and days following the policies.
-    expect(document.value.services).toStrictEqual(services)
-    expect(document.value.services?.delivery.text).toContain('{{deliveryCharges}}')
-    expect(document.value.services?.returns?.text).toContain('{{returnDays}}')
-    // The shop has no stored words: HomeView shows the starting words in their place.
-    expect((await getDocument('home.bands')).services).toBeUndefined()
+  it('opens in the editor with the starting words where a stored value has none', async () => {
+    const { returns, ...firstServices } = BANDS.services
+    await db.update(siteDocuments).set({ published: { ...homeWithout('making'), services: firstServices } }).where(eq(siteDocuments.key, 'home.men'))
+    const { document } = await loadHomeEditor('men')
+    expect(document.value.making).toStrictEqual(BANDS.making)
+    // The facts stay facts, so saving it keeps the days following the policies.
+    expect(document.value.services?.returns).toStrictEqual(returns)
+    expect(returns?.text).toContain('{{returnDays}}')
+    // The shop has no stored words for them: HomeView shows the starting words in their place.
+    expect((await getDocument('home.men')).making).toBeUndefined()
+    await db.update(siteDocuments).set({ published: startingDocument('home.men') }).where(eq(siteDocuments.key, 'home.men'))
+  })
+})
 
-    // Stored before the making band and the returns row: the editor starts from the starting words for both.
-    const { returns, ...firstServices } = services!
-    await db.update(siteDocuments).set({ published: { services: firstServices } }).where(eq(siteDocuments.key, 'home.bands'))
-    const first = (await loadBandsEditor()).document.value
-    expect(first.making).toStrictEqual(bands.making)
-    expect(first.services?.returns).toStrictEqual(returns)
-    expect((await getDocument('home.bands')).making).toBeUndefined()
-    await db.update(siteDocuments).set({ published: bands }).where(eq(siteDocuments.key, 'home.bands'))
+describe('Site, Home page: its sections', () => {
+  const picks = async () => homePicks('men', await getDocument('home.men'), MEN_ONLY)
+  const words = { type: 'words' as const, shown: true, heading: 'Diwali at Stitchford', text: 'New linen for the festive season.', button: true, place: 'left' as const, ground: 'dark' as const }
+  const row = { type: 'items' as const, shown: true, heading: 'For the festive season', text: undefined, from: 'picked' as const, products: ['the-linen-shirt', 'the-oxford-shirt', 'the-chambray-shirt'], count: 3 as const }
+
+  async function publishSections(sections: HomeSection[]) {
+    const saved = await save('manager', 'home.men', { ...startingDocument('home.men'), sections }, await versionOf('home.men'), 'publish')
+    expect(saved).toMatchObject({ ok: true })
+  }
+
+  afterAll(async () => {
+    await db.update(siteDocuments).set({ published: startingDocument('home.men'), draft: null }).where(eq(siteDocuments.key, 'home.men'))
+  })
+
+  it('show in the shop’s own order until they are changed, then in the owner’s, the hidden ones left out', async () => {
+    expect((await picks()).sections.map((s) => s.type)).toEqual(['categories', 'fabric', 'making', 'services', 'journal'])
+    await publishSections([
+      { type: 'journal', shown: true },
+      { type: 'fabric', shown: false },
+      { type: 'categories', shown: true },
+      { type: 'making', shown: true },
+      { type: 'services', shown: false },
+    ])
+    expect((await picks()).sections.map((s) => s.type)).toEqual(['journal', 'categories', 'making'])
+  })
+
+  it('leave out a link to somewhere not shown, and draw the rest of the words', async () => {
+    await publishSections([{ ...words, primary: { label: 'Shop the Linen Shirt', href: '/products/the-linen-shirt' }, secondary: { label: 'Size guide', href: '/help/size-guide' } }])
+    await db.update(products).set({ status: 'archived' }).where(eq(products.slug, 'the-linen-shirt'))
+    const [band] = (await picks()).sections
+    expect(band).toMatchObject({ type: 'words', heading: 'Diwali at Stitchford', primary: null, secondary: { href: '/help/size-guide' }, credit: null })
+    await db.update(products).set({ status: 'active' }).where(eq(products.slug, 'the-linen-shirt'))
+    expect((await picks()).sections[0]).toMatchObject({ primary: { label: 'Shop the Linen Shirt' } })
+  })
+
+  it('show the chosen items in order, those no longer on the shop left out, and no row once none is left', async () => {
+    await publishSections([row])
+    const slugs = async () => (await picks()).sections.flatMap((s) => (s.type === 'items' ? s.products.map((p) => p.slug) : []))
+    expect(await slugs()).toEqual(row.products)
+    await db.update(products).set({ status: 'archived' }).where(eq(products.slug, 'the-oxford-shirt'))
+    expect(await slugs()).toEqual(['the-linen-shirt', 'the-chambray-shirt'])
+    await db.update(products).set({ status: 'archived' }).where(inArray(products.slug, row.products))
+    expect((await picks()).sections.some((s) => s.type === 'items')).toBe(false)
+    await db.update(products).set({ status: 'active' })
+  })
+
+  it('show a category’s newest items, and none while it is hidden; the category cannot be removed meanwhile', async () => {
+    await publishSections([{ ...row, from: 'category', products: [], category: 'linen-shirts' }])
+    const [items] = (await picks()).sections
+    expect(items?.type === 'items' && items.products.map((p) => p.slug).sort()).toEqual(['the-band-collar-linen', 'the-linen-shirt'])
+    await db.update(categories).set({ hidden: true }).where(eq(categories.slug, 'linen-shirts'))
+    expect((await picks()).sections.some((s) => s.type === 'items')).toBe(false)
+    await db.update(categories).set({ hidden: false }).where(eq(categories.slug, 'linen-shirts'))
+    expect((await whereLinked('/men/linen-shirts')).map((p) => p.officeHref)).toContain('/admin/site/home')
+    expect((await whereLinked('/men/formal-shirts')).map((p) => p.officeHref)).not.toContain('/admin/site/home')
+  })
+
+  it('refuse a category or an item that does not exist, by its field', async () => {
+    const refused = await save('manager', 'home.men', { ...startingDocument('home.men'), sections: [{ ...row, products: ['the-linen-shirt', 'the-oxford-shirt', 'no-such-shirt'] }, { ...row, from: 'category', products: [], category: 'kurtas' }] }, await versionOf('home.men'), 'draft')
+    expect(refused.ok).toBe(false)
+    if (refused.ok) return
+    expect(Object.keys(refused.fieldErrors ?? {}).sort()).toEqual(['sections.0.products.2', 'sections.1.category'])
+  })
+})
+
+describe('the second home page, kept but not in use', () => {
+  it('is no place where anything is used: no photograph, link, story or fact of it holds anything back', async () => {
+    const dormant = { ...startingDocument('home.women'), hero: { src: '/images/editorial/folded-shirts-on-shelves.jpg', alt: 'Folded shirts on wooden shelves' }, journal: ['how-a-shirt-should-fit'], secondary: { label: 'Telephone {{telephone}}', href: '/men/denim-shirts' } }
+    await db.update(siteDocuments).set({ published: dormant }).where(eq(siteDocuments.key, 'home.women'))
+    const labels = [...(await photographUsage()).values(), ...(await factUsage()).values(), await whereLinked('/men/denim-shirts'), await whereStoryChosen('how-a-shirt-should-fit')].flat().map((p) => p.label)
+    expect(labels).toContain('Home page')
+    expect(labels.filter((l) => /not in use|Second/.test(l))).toEqual([])
+    await db.update(siteDocuments).set({ published: startingDocument('home.women') }).where(eq(siteDocuments.key, 'home.women'))
   })
 })
 

@@ -227,6 +227,22 @@
   }
 }
 
+/* Without New in (hidden, or nothing new), the words stand in the middle of the picture's height. */
+@media (min-width: 768px) {
+  .heroAlone {
+    grid-template-rows: auto;
+  }
+
+  .heroAlone .heroFigure {
+    grid-row: 1;
+  }
+
+  .heroAlone .heroText {
+    align-self: center;
+    padding-top: 0;
+  }
+}
+
 /* ───────── Shop by category ───────── */
 
 .categoriesTitle {
@@ -445,7 +461,15 @@
   }
 
   /* Three would leave the last alone beside an empty column: the rows of two stay full, and "Shop all new arrivals" leads to every one. */
-  .newOdd .newCards > li:last-child {
+  .newOdd .newCards > li:last-child,
+  .phoneFull > li:last-child {
+    display: none;
+  }
+}
+
+/* Five cards of a row staff added: four on tablets, so the row stays full. */
+@media (min-width: 768px) and (max-width: 1079.98px) {
+  .tabletFull > li:last-child {
     display: none;
   }
 }
@@ -598,13 +622,19 @@
 /*
  * On madras green deep: the title and three plain facts in the house face, with the marker paper
  * beside them carrying the band's drawing, the lay plan of a shirt's pieces. Words never sit on the
- * paper.
+ * paper. A section staff add on the dark green stands on the same ground; two in a row are one ground
+ * with a hairline between them.
  */
-.making {
+.dark {
   margin-top: var(--home-gap);
   padding-block: clamp(56px, 32px + 6vw, 112px);
   background: var(--inverse);
   color: var(--inverse-text);
+}
+
+.dark + .dark {
+  margin-top: 0;
+  border-top: 1px solid var(--inverse-hairline);
 }
 
 .makingInner {
@@ -828,4 +858,143 @@
   .serviceHelp {
     padding: 24px 0 0;
   }
+}
+
+/* ───────── Picture and words, a section staff add ───────── */
+
+/*
+ * The photograph beside the words from 768 px (seven twelfths, 3 : 2, on either side) or across the
+ * page above them (5 : 2, the heading then beside its paragraph); always above them on phones.
+ * Without a photograph, the heading beside its paragraph and links under one rule.
+ */
+.wordsPictured {
+  display: grid;
+  gap: 24px;
+}
+
+.wordsFigure {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+.wordsFrame {
+  overflow: hidden;
+  background: var(--surface-sunk);
+}
+
+.wordsImage {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 5;
+  object-fit: cover;
+}
+
+.wordsAbove .wordsImage {
+  aspect-ratio: 3 / 2;
+}
+
+.wordsCredit {
+  font-size: var(--fs-small);
+  line-height: 1.5;
+  color: var(--ink-muted);
+}
+
+.dark .wordsCredit {
+  color: var(--inverse-small);
+}
+
+.wordsBody,
+.wordsRest,
+.wordsAlone {
+  display: grid;
+  gap: 16px;
+  align-content: start;
+  justify-items: start;
+  min-width: 0;
+}
+
+.wordsTitle {
+  font-size: var(--fs-h2);
+  font-weight: var(--fw-heading);
+  line-height: 1.1;
+  letter-spacing: var(--tracking-heading);
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+.wordsText {
+  max-width: 34em;
+  font-size: var(--fs-body-long);
+  line-height: 1.6;
+  text-wrap: pretty;
+}
+
+.dark .wordsText {
+  color: var(--inverse-body);
+}
+
+.section > .wordsAlone {
+  padding-top: 24px;
+  border-top: 1px solid var(--ink);
+}
+
+@media (min-width: 768px) {
+  .wordsPictured {
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    column-gap: clamp(32px, 4.4vw, 64px);
+    align-items: center;
+  }
+
+  .wordsRight {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  }
+
+  .wordsRight .wordsFigure {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .wordsAbove {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 32px;
+  }
+
+  .wordsImage {
+    aspect-ratio: 3 / 2;
+  }
+
+  .wordsAbove .wordsImage {
+    aspect-ratio: 5 / 2;
+  }
+
+  .wordsBody {
+    gap: 20px;
+  }
+
+  .wordsAbove .wordsBody,
+  .wordsAlone {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    column-gap: clamp(32px, 4.4vw, 64px);
+  }
+
+  .section > .wordsAlone {
+    padding-top: 32px;
+  }
+}
+
+/* ───────── Row of items, a section staff add ───────── */
+
+.itemsHead {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.itemsText {
+  max-width: 40em;
+  font-size: var(--fs-body);
+  line-height: 1.55;
+  color: var(--ink-muted);
 }

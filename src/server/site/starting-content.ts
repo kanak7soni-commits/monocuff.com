@@ -63,9 +63,7 @@ export function startingDocument<K extends DocumentKey>(key: K): DocumentValue<K
     switch (key) {
       case 'home.women':
       case 'home.men':
-        return { ...campaignsWith(tokenFacts)[key === 'home.women' ? 'women' : 'men'], journal: [] }
-      case 'home.bands':
-        return { making: MAKING_BAND, services: servicesWith(tokenFacts) }
+        return { ...campaignsWith(tokenFacts)[key === 'home.women' ? 'women' : 'men'], making: MAKING_BAND, services: servicesWith(tokenFacts), journal: [] }
       case 'collections':
         return collectionWordsWith(tokenFacts)
       case 'journal.index':

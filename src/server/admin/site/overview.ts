@@ -25,6 +25,7 @@ export const SECTION_SOURCES: Partial<Record<AdminSectionKey, readonly Source[]>
   categories: [{ entity: 'category' }],
   fabrics: [{ entity: 'fabric' }],
   'size-guide': [{ entity: 'document', ids: ['size-charts'] }],
+  // home.bands: Why choose us and Services, before the home page held them.
   'site-home': [{ entity: 'document', ids: ['home.men', 'home.bands'] }],
   'site-collections': [{ entity: 'document', ids: ['collections'] }],
   'site-pages': [{ entity: 'page' }],

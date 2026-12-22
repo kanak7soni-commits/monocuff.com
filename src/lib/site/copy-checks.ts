@@ -33,9 +33,10 @@ export interface CopyField {
    * - `meta`: a description for search engines (160 characters with its facts filled in);
    * - `product`: a product's address;
    * - `photo`: a photograph's address, with its size in `photo` (an uploaded one needs it);
-   * - `story`: a journal story's address part (a home page's journal band), looked up on the journal.
+   * - `story`: a journal story's address part (the home page's journal section), looked up on the journal;
+   * - `category`: a category's address part (a row of its newest items on the home page).
    */
-  kind: 'text' | 'href' | 'alt' | 'meta' | 'product' | 'photo' | 'story'
+  kind: 'text' | 'href' | 'alt' | 'meta' | 'product' | 'photo' | 'story' | 'category'
   /** A photograph's width and height in pixels (kind `photo`). */
   photo?: { width?: number; height?: number }
   links?: boolean
@@ -207,6 +208,10 @@ export function checkCopy(fields: readonly CopyField[], ctx: CopyContext): CopyR
       }
       case 'story': {
         if (ctx.sitePaths && !isKnownSitePath(`/journal/${text.trim()}`, ctx.sitePaths)) problem(field.path, 'This story is not published. Choose a story from the list.')
+        break
+      }
+      case 'category': {
+        if (ctx.sitePaths && !isKnownSitePath(`/men/${text.trim()}`, ctx.sitePaths)) problem(field.path, 'This category has been removed. Choose another category.')
         break
       }
       case 'meta':

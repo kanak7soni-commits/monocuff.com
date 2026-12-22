@@ -2,14 +2,14 @@
 
 import { useId, useMemo, useState, type FormEvent } from 'react'
 import { discardDocumentDraftAction, restoreDocumentAction, saveDocumentAction } from '@/app/actions/admin/site/documents'
-import type { HomeDocument } from '@/lib/site/content'
+import type { HomeDocument, HomeSection } from '@/lib/site/content'
 import { checkCopy, META_MAX } from '@/lib/site/copy-checks'
 import { homeFields } from '@/lib/site/copy-fields'
 import { withFacts, type FactOption, type FactValues } from '@/lib/site/facts'
-import { homeKey } from '@/lib/site/home'
+import { homeKey, homeSections, journalBand, SECTION_NAMES } from '@/lib/site/home'
 import type { Side } from '@/lib/sides'
 import type { HistoryRow } from '@/lib/site/versions'
-import type { FabricChoice, StoryChoice } from '@/server/admin/site/home-editors'
+import type { CategoryChoice, FabricChoice, StoryChoice } from '@/server/admin/site/home-editors'
 import type { PickedProduct } from '@/server/admin/site/products'
 import type { SiteResult } from '@/server/admin/site/engine'
 import { FormAlert, useAdminForm } from '@/ui/admin/AdminForm'
@@ -22,11 +22,12 @@ import { PhotoPicker } from '@/ui/admin/PhotoPicker'
 import { ProductPicker } from '@/ui/admin/ProductPicker'
 import { VersionHistory } from '@/ui/admin/VersionHistory'
 import { Button } from '@/ui/Button'
-import { Field } from '@/ui/Field'
-import { Select } from '@/ui/Select'
+import { Switch } from '@/ui/Switch'
 import { toast } from '@/ui/Toast'
 import { useShiftingErrors } from '../pages/editor-parts'
-import { Between, ChalkChoice, EditorLink, HeadlinePreview, JournalPicks, markEdited, OneSideDisclosure, Part, SearchPreview } from './parts'
+import { ChalkChoice, HeadlinePreview, markEdited, OneSideDisclosure, Part, SearchPreview } from './parts'
+import { CategoriesFields, FabricFields, itemErrors, ItemsFields, JournalFields, MakingFields, ServicesFields, WordsFields, type SectionTools } from './section-fields'
+import { SectionsList } from './SectionsList'
 import styles from './editor.module.css'
 
 const LABELS: Record<string, string> = {
@@ -46,24 +47,61 @@ const LABELS: Record<string, string> = {
   'primary.href': 'Button address',
   'secondary.label': 'Second link text',
   'secondary.href': 'Second link address',
-  'categoryFeature.slug': 'Shop by category photograph',
+  'categoryFeature.slug': 'Shop by category: photograph',
   fabric: 'Featured fabric',
+  'making.title': 'Why choose us: title',
+  'services.title': 'Services: title',
+  'services.sentence': 'Services: size assistance',
+  'services.whatsappLink': 'Services: WhatsApp link',
+  'services.delivery.name': 'Services: delivery heading',
+  'services.delivery.text': 'Services: delivery text',
+  'services.returns.name': 'Services: returns heading',
+  'services.returns.text': 'Services: returns text',
 }
 
-function labelFor(path: string): string {
+/** What the fields of an added section are called. */
+const SECTION_FIELDS: Record<string, string> = {
+  heading: 'heading',
+  text: 'text',
+  'primary.label': 'first link text',
+  'primary.href': 'first link address',
+  'secondary.label': 'second link text',
+  'secondary.href': 'second link address',
+  'link.label': 'link text',
+  'link.href': 'link address',
+  'photo.alt': 'description of the photograph',
+  category: 'category',
+}
+
+/** What a field is called, for the notes under the form ("Picture and words, “Diwali”: heading"). */
+function labelFor(path: string, sections: readonly HomeSection[]): string {
   if (LABELS[path]) return LABELS[path]
   if (path.startsWith('look')) return 'Shop the look'
   if (path.startsWith('journal')) return 'Journal stories'
   if (path.startsWith('secondaryOneSide')) return 'Second link for men’s clothing only'
+  const fact = /^making\.facts\.(\d)\.(title|text)$/.exec(path)
+  if (fact) return `Why choose us: point ${Number(fact[1]) + 1}, ${fact[2] === 'title' ? 'heading' : 'text'}`
+  const [, at, field = ''] = /^sections\.(\d+)\.(.+)$/.exec(path) ?? []
+  const section = at ? sections[Number(at)] : undefined
+  if (section) {
+    const heading = 'heading' in section && section.heading ? `, “${section.heading}”` : ''
+    return `${SECTION_NAMES[section.type]}${heading}: ${SECTION_FIELDS[field] ?? 'products'}`
+  }
   return path
 }
+
+/** Where the problems of the shop's own sections are, by the document's parts that hold their words and picks. */
+const OWN_PART = { categories: 'categoryFeature', fabric: 'fabric', making: 'making', services: 'services', journal: 'journal' } as const
 
 /** The product a list names, from what the page knows of it (a placeholder until the server sends it). */
 function productFor(known: Record<string, PickedProduct>, slug: string): PickedProduct {
   return known[slug] ?? { slug, name: slug, fabricLine: '', price: 0 as PickedProduct['price'], side: 'unisex', image: null, inShop: false, hiddenWith: null }
 }
 
-/** The value as sent: the one-side words, and a label above the headline left empty (it then names the season), left out where nothing is written. */
+/**
+ * The value as sent: the one-side words, and a label above the headline left empty (it then names the
+ * season), left out where nothing is written; and of a row of items, only the choice in use.
+ */
 function cleaned(value: HomeDocument): HomeDocument {
   const intro = value.introOneSide
   const link = value.secondaryOneSide
@@ -73,6 +111,7 @@ function cleaned(value: HomeDocument): HomeDocument {
     label: value.label?.trim() ? value.label : undefined,
     introOneSide: intro?.women?.trim() || intro?.men?.trim() ? intro : undefined,
     secondaryOneSide: hasLink(link?.women) || hasLink(link?.men) ? link : undefined,
+    sections: value.sections?.map((section) => (section.type !== 'items' ? section : section.from === 'picked' ? { ...section, category: undefined } : { ...section, products: [] })),
   }
 }
 
@@ -86,28 +125,28 @@ export interface HomeEditorProps {
   paths: readonly string[]
   products: Record<string, PickedProduct>
   stories: readonly StoryChoice[]
-  /** Every fabric, for the fabric story. */
+  /** Every fabric, for the featured fabric. */
   fabrics: readonly FabricChoice[]
+  /** Every category, for a row of its newest items. */
+  categories: readonly CategoryChoice[]
   /** The season, which the label above the headline names while it is left empty. */
   season: string
   storeName: string
-  bandsHasDraft: boolean
   history: readonly HistoryRow[]
   readOnly: string | null
   canUpload: boolean
 }
 
 /**
- * A side's home page (Site, Home pages, Women or Men): its parts in the order the page shows them,
- * the main photograph and Shop the look, the label above the headline, the headline with its
- * stitch-marked word, the paragraph and links (with their words while the shop sells this side
- * only), the photograph beside Shop by category, the fabric the fabric story tells, the journal
- * band's stories, and the words search engines show. Stitchford has no gifting season (STITCHFORD.md
- * §8), so there are no gifts to choose. Kept as a draft until published; Preview shows the real home
- * page with the draft.
+ * The home page (Site, Home page), everything on it in the order the page shows it: the first screen
+ * (the main photograph and Shop the look; the label above the headline, the headline with its
+ * stitch-marked word, the paragraph and links, with their words while the shop sells this side only;
+ * New in), the sections below it, each shown, hidden, moved and changed in one list, and the words
+ * search engines show. Stitchford has no gifting season (STITCHFORD.md §8), so there are no gifts to
+ * choose. One draft until published; Preview shows the real home page with it.
  */
 export function HomeEditor(props: HomeEditorProps) {
-  const { side, facts, paths, stories, fabrics, readOnly, canUpload } = props
+  const { side, facts, paths, readOnly, canUpload } = props
   const key = homeKey(side)
   const uid = useId()
   const FORM = `${uid}form`
@@ -133,13 +172,76 @@ export function HomeEditor(props: HomeEditorProps) {
   const remember = (list: readonly PickedProduct[]) => setKnown((current) => ({ ...current, ...Object.fromEntries(list.map((p) => [p.slug, p])) }))
   const sideName = side === 'men' ? 'men’s' : 'women’s'
   const descriptionLength = withFacts(value.description, values).length
-  const feature = value.categoryFeature.slug ? productFor(known, value.categoryFeature.slug) : null
+  // Opened through homeWithDefaults, so every section is in the list; a version restored may be older.
+  const sections = homeSections(value.sections)
   const linkErrors = (path: string) => ({ label: errors[`${path}.label`], href: errors[`${path}.href`] })
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     const submitter = (event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null
     setIntent(submitter?.value === 'publish' ? 'publish' : 'draft')
     form.onSubmit(event)
+  }
+
+  const setSections = (next: HomeSection[], order: number[]) => {
+    reorder('sections', order)
+    set({ sections: next })
+  }
+  const hasProblem = (section: HomeSection, index: number) => {
+    const part = section.type === 'words' || section.type === 'items' ? `sections.${index}` : OWN_PART[section.type]
+    return Object.keys(errors).some((path) => path === part || path.startsWith(`${part}.`))
+  }
+
+  /** What each section shows now, beside its name in the list. */
+  function excerpt(section: HomeSection): string {
+    switch (section.type) {
+      case 'categories':
+        return 'All categories with published products'
+      case 'fabric':
+        return props.fabrics.find((f) => f.slug === value.fabric)?.name ?? 'First fabric with published products'
+      case 'making':
+        return withFacts(value.making?.title ?? '', values)
+      case 'services':
+        return withFacts(value.services?.title ?? '', values)
+      case 'journal': {
+        const { lead, rows } = journalBand(value.journal, props.stories, side)
+        return lead ? [lead, ...rows].map((story) => story.title).join(', ') : 'No published stories'
+      }
+      default:
+        return withFacts(section.heading, values) || 'No heading yet'
+    }
+  }
+
+  const sectionTools: SectionTools = {
+    value,
+    set,
+    errors,
+    reorder,
+    productFor: (slug) => productFor(known, slug),
+    remember,
+    paths,
+    facts,
+    canUpload: canUpload && !readOnly,
+    readOnly: Boolean(readOnly),
+  }
+
+  function fieldsOf(section: HomeSection, index: number, update: (next: HomeSection) => void) {
+    const at = `sections.${index}`
+    switch (section.type) {
+      case 'categories':
+        return <CategoriesFields tools={sectionTools} />
+      case 'fabric':
+        return <FabricFields tools={sectionTools} fabrics={props.fabrics} />
+      case 'making':
+        return value.making ? <MakingFields making={value.making} tools={sectionTools} /> : null
+      case 'services':
+        return value.services ? <ServicesFields services={value.services} tools={sectionTools} /> : null
+      case 'journal':
+        return <JournalFields side={side} stories={props.stories} tools={sectionTools} />
+      case 'words':
+        return <WordsFields section={section} at={at} update={update} tools={sectionTools} />
+      case 'items':
+        return <ItemsFields section={section} at={at} update={update} tools={sectionTools} categories={props.categories} />
+    }
   }
 
   const tools = { idBase: uid, name: '', facts, values, paths, canUpload, readOnly: Boolean(readOnly), variant: 'page' as const, products: {}, rememberProduct: () => {} }
@@ -265,86 +367,25 @@ export function HomeEditor(props: HomeEditorProps) {
               </OneSideDisclosure>
             </Part>
 
-            <Between name="New in">shows the three newest products automatically.</Between>
-
-            <Part
-              id={`${uid}categories`}
-              title="Shop by category"
-              hint={
-                <>
-                  Categories are managed in <EditorLink href="/admin/categories">Catalogue, Categories</EditorLink>. On tablets and computers, a product photograph is shown beside them.
-                </>
-              }
-            >
-              <ProductPicker
-                legend="Product photograph"
-                hint="Shows the main photograph of one product. If the product is unpublished, the newest product in the first category is shown. To change it, remove it and add another."
-                value={feature ? [feature] : []}
-                onChange={(list) => {
-                  remember(list)
-                  set({ categoryFeature: { slug: list[0]?.slug ?? '', position: list[0]?.slug === value.categoryFeature.slug ? value.categoryFeature.position : undefined } })
-                }}
-                max={1}
-                error={errors['categoryFeature.slug'] ?? errors.categoryFeature}
+            <Part id={`${uid}new-in`} title="New in">
+              <Switch
+                checked={value.newIn?.shown ?? true}
+                onChange={(shown) => set({ newIn: { ...value.newIn, shown } })}
+                label="Show New in"
+                description="The three newest products, below the headline. Hidden while there are no new products."
               />
-              {feature?.image ? (
-                <CropPicker
-                  legend="Crop position"
-                  photo={feature.image}
-                  value={value.categoryFeature.position}
-                  onChange={(position) => set({ categoryFeature: { ...value.categoryFeature, position } })}
-                  frames={[
-                    { label: 'Computers', aspect: 0.9 },
-                    { label: 'Tablets', aspect: 0.6 },
-                  ]}
-                  error={errors['categoryFeature.position']}
-                />
-              ) : null}
             </Part>
 
-            <Part
-              id={`${uid}fabric`}
-              title="Featured fabric"
-              hint={
-                <>
-                  Shows one fabric’s swatch, origin, weight and products, from <EditorLink href="/admin/fabrics">Catalogue, Fabrics</EditorLink>. If it has no published products, the first fabric that has some is shown.
-                </>
-              }
-            >
-              <Field id={`${uid}fabric-slug`} label="Fabric" error={errors.fabric}>
-                {(p) => (
-                  <Select {...p} name="fabric" value={value.fabric ?? ''} onChange={(e) => set({ fabric: e.target.value || undefined })}>
-                    <option value="">First fabric with published products</option>
-                    {fabrics.map((fabric) => (
-                      <option key={fabric.slug} value={fabric.slug}>
-                        {fabric.shirts ? `${fabric.name} (${fabric.shirts === 1 ? '1 product' : `${fabric.shirts} products`})` : `${fabric.name} (no published products)`}
-                      </option>
-                    ))}
-                  </Select>
-                )}
-              </Field>
-            </Part>
-
-            <Between name="Why choose us">
-              is edited in <EditorLink href="/admin/site/home/bands">Why choose us and services</EditorLink>.
-            </Between>
-
-            <Between name="Services">
-              (delivery, returns and size assistance) is edited in <EditorLink href="/admin/site/home/bands">Why choose us and services</EditorLink>
-              {props.bandsHasDraft ? ' (unpublished changes)' : ''}. Amounts and days follow <EditorLink href="/admin/settings/policies">Settings, Policies</EditorLink>.
-            </Between>
-
-            <Part id={`${uid}journal`} title="From the journal" hint="One main story, with up to three beside it.">
-              <JournalPicks
-                side={side}
-                value={value.journal}
-                onChange={(journal, order) => {
-                  reorder('journal', order)
-                  set({ journal })
-                }}
-                stories={stories}
-                errors={errors}
-                disabled={Boolean(readOnly)}
+            <Part id={`${uid}sections`} title="Sections" hint="Everything below the first screen, in the order customers see it. Open a section to edit it.">
+              <SectionsList
+                sections={sections}
+                onChange={setSections}
+                excerpt={excerpt}
+                hasProblem={hasProblem}
+                answer={form.result}
+                problems={{ list: errors.sections, at: (index) => errors[`sections.${index}`] }}
+                render={fieldsOf}
+                readOnly={Boolean(readOnly)}
               />
             </Part>
 
@@ -354,12 +395,12 @@ export function HomeEditor(props: HomeEditorProps) {
               <p className={descriptionLength > META_MAX ? styles.countOver : styles.count} aria-live="polite">
                 <span className="num">{descriptionLength}</span> of <span className="num">{META_MAX}</span> characters, including inserted facts{descriptionLength > META_MAX ? `: ${descriptionLength - META_MAX} too many.` : '.'}
               </p>
-              <SearchPreview title={`${withFacts(value.title ?? '', values)} | ${props.storeName}`} address={`/${side}`} description={withFacts(value.description, values)} />
+              <SearchPreview title={`${withFacts(value.title ?? '', values)} | ${props.storeName}`} address="/" description={withFacts(value.description, values)} />
             </Part>
           </fieldset>
         </ToolsContext.Provider>
         {failed?.conflict ? <ConflictNotice message={failed.message} /> : <FormAlert form={form} summary />}
-        <CopyNotes notes={notes} labelFor={labelFor} />
+        <CopyNotes notes={notes} labelFor={(path) => labelFor(path, sections)} />
       </form>
 
       <DraftBar
@@ -394,9 +435,4 @@ export function HomeEditor(props: HomeEditorProps) {
       </div>
     </>
   )
-}
-
-/** A list's problems by row ("look.2" → { "2": … }), for ProductPicker. */
-function itemErrors(errors: Record<string, string>, prefix: string): Record<string, string> {
-  return Object.fromEntries(Object.entries(errors).flatMap(([path, message]) => (new RegExp(`^${prefix}\\.(\\d+)$`).exec(path) ? [[path.split('.')[1]!, message]] : [])))
 }

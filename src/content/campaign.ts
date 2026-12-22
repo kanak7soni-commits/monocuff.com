@@ -1,6 +1,6 @@
 /**
- * The starting content of the home page (the office's Site, Home pages edits the live one, stored as
- * the documents home.men, home.women and home.bands), in the order of the brand's mocks
+ * The starting content of the home page (the office's Site, Home page edits the live one, stored as
+ * the document home.men; home.women is a dormant copy), in the order of the brand's mocks
  * (design/brand/mock-desktop.png, mock-phone.png) and DESIGN.md §7: the photograph beside the headline,
  * with the label above it, a short paragraph and two links; New in beside them; the photograph beside
  * Shop by category; the featured fabric; the quality band's three reasons to choose the store; the

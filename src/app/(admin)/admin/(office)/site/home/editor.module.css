@@ -1,5 +1,5 @@
 /*
- * Site, Home pages and Site, Collections: the lists and the editors. Parts of a form are apart by
+ * Site, Home page and Site, Collections: the lists and the editors. Parts of a form are apart by
  * hairlines and spacing (DESIGN.md §6), never boxes; one primary action, in the DraftBar.
  */
 
@@ -67,22 +67,6 @@
   max-width: 44rem;
   color: var(--ink-muted);
   font-size: var(--fs-small);
-}
-
-/* A band the editor does not change here (New in, Shop by fabric): one quiet line in its place. */
-.between {
-  display: flex;
-  gap: var(--s-2);
-  align-items: baseline;
-  padding: var(--s-3) 0;
-  border-top: 1px solid var(--hairline);
-  color: var(--ink-muted);
-  font-size: var(--fs-small);
-}
-
-.between strong {
-  color: var(--ink);
-  font-weight: 600;
 }
 
 .group {
@@ -273,6 +257,7 @@
 }
 
 .choice input {
+  flex: none;
   width: 20px;
   height: 20px;
   margin-top: 2px;

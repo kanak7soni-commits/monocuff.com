@@ -1,9 +1,6 @@
-import type { Metadata } from 'next'
-import { BandsScreen } from '../HomeScreen'
+import { redirect } from 'next/navigation'
 
-export const metadata: Metadata = { title: 'Why choose us and services' }
-
-/** /admin/site/home/bands: Our services, the band both home pages share. */
+/** /admin/site/home/bands: where Why choose us and Services were edited before the home page had one screen. */
 export default function HomeBandsScreen() {
-  return <BandsScreen />
+  redirect('/admin/site/home')
 }

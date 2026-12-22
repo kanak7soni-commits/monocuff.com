@@ -7,7 +7,7 @@ import type { PathList } from '@/lib/catalogue-changes'
 import { restoredNote, STARTING_CONTENT_NOTE } from '@/lib/site/versions'
 import { db, type Tx } from '../../db/client'
 import { siteDocuments } from '../../db/schema'
-import { checked } from '../../site/stored'
+import { checked, withEarlierBands } from '../../site/stored'
 import { startingDocument } from '../../site/starting-content'
 import { recordAction } from '../audit'
 import { can } from '../permissions'
@@ -20,11 +20,11 @@ import { getDyeBook } from '../../site/dye-book'
 
 /*
  * The office's engine for the site's documents (src/lib/site/documents.ts): the settings groups,
- * the menus and footer, the announcement, the home pages, the collection words, the journal's page
+ * the menus and footer, the announcement, the home page, the collection words, the journal's page
  * and the size charts. One row per key in site_documents.
  *
  * - Settings and lists publish on save (`saveDocument(…, { publish: true })`; they keep no draft).
- * - The home pages, collection words and the journal's page keep a draft: `saveDocument(…,
+ * - The home page, collection words and the journal's page keep a draft: `saveDocument(…,
  *   { publish: false })` saves it, `publishDocument` puts it on the shop, `discardDocumentDraft`
  *   drops it. `saveDocument(…, { publish: true })` saves and publishes in one step.
  * - Every write carries the version the form was opened at; a newer one stored is refused with who
@@ -72,9 +72,9 @@ export async function readDocument<K extends DocumentKey>(key: K): Promise<Edita
   const definition = documentDefinition(key)
   const [row] = await db.select().from(siteDocuments).where(eq(siteDocuments.key, key))
   const starting = () => startingDocument(key)
-  const published = checked(definition.schema, row?.published, starting, key) as DocumentValue<K>
+  const published = await withEarlierBands(key, checked(definition.schema, row?.published, starting, key) as DocumentValue<K>)
   // A draft that no longer passes its checks is still offered for editing, so nothing typed is lost.
-  const value = (row?.draft ?? published) as DocumentValue<K>
+  const value = row?.draft ? await withEarlierBands(key, row.draft as DocumentValue<K>) : published
   const info: VersionInfo = row
     ? await versionInfo(row, row.published != null)
     : { version: 1, hasDraft: false, isPublished: true, updatedAt: new Date(0), updatedBy: null, publishedAt: null, publishedBy: null }
@@ -213,6 +213,16 @@ export async function documentHistory(key: DocumentKey, limit = 50): Promise<Rev
 }
 
 /**
+ * A home page version kept before the page held Why choose us and Services (they had a document of
+ * their own) says nothing about them: they stay as they are now when it is restored.
+ */
+async function homeVersion(snapshot: unknown): Promise<unknown> {
+  const { value: now } = await readDocument('home.men')
+  const starting = startingDocument('home.men')
+  return { making: now.making ?? starting.making, services: now.services ?? starting.services, ...(snapshot as object) }
+}
+
+/**
  * Brings back a version as a new one (nothing is lost: the version replaced stays in the history).
  * Settings and lists are published at once; a document that keeps a draft gets it as the draft, to
  * check and publish. Checked again first: an old version may no longer pass (a page it links to
@@ -224,7 +234,8 @@ export async function restoreDocument(actor: Actor, key: DocumentKey, revisionId
   const definition = documentDefinition(key)
   const revision = await revisionById('document', key, revisionId)
   if (!revision) return refused('This version could not be found. Please reload the page.')
-  const verdict = await checkForSave(definition.schema, revision.snapshot, { copy: definition.copy, factsAllowed: definition.facts })
+  const snapshot = key === 'home.men' ? await homeVersion(revision.snapshot) : revision.snapshot
+  const verdict = await checkForSave(definition.schema, snapshot, { copy: definition.copy, factsAllowed: definition.facts })
   if (!verdict.ok) {
     return { ...verdict, message: 'This version cannot be restored because it no longer passes the checks. For example, a page it links to may have been removed.' }
   }

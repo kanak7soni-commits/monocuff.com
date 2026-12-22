@@ -3,7 +3,7 @@ import 'server-only'
 import { asc, desc, eq, inArray } from 'drizzle-orm'
 import type { z } from 'zod'
 import type { ContentSection } from '@/content/types'
-import { pageDocumentSchema, storyDocumentSchema, type PageDocument, type StoryDocument } from '@/lib/site/content'
+import { earlierBandsSchema, pageDocumentSchema, storyDocumentSchema, type HomeDocument, type PageDocument, type StoryDocument } from '@/lib/site/content'
 import { documentDefinition, SETTINGS_KEYS, type DocumentKey, type DocumentValue } from '@/lib/site/documents'
 import { SETTINGS_GROUPS, settingsKey, type SiteSettings } from '@/lib/site/settings'
 import { db } from '../db/client'
@@ -54,7 +54,26 @@ export async function readStoredSettings(): Promise<SiteSettings> {
 /** A document as published, facts not filled in. */
 export async function readStoredDocument<K extends DocumentKey>(key: K): Promise<DocumentValue<K>> {
   const [row] = await db.select({ published: siteDocuments.published }).from(siteDocuments).where(eq(siteDocuments.key, key))
-  return checked(documentDefinition(key).schema, row?.published, () => startingDocument(key), key) as DocumentValue<K>
+  const value = checked(documentDefinition(key).schema, row?.published, () => startingDocument(key), key) as DocumentValue<K>
+  return withEarlierBands(key, value)
+}
+
+/** The row Why choose us and Services had to themselves before the home page held them. */
+const EARLIER_BANDS_KEY = 'home.bands'
+
+/**
+ * A home page stored before it held Why choose us and Services, with them as they stand in the
+ * document of their own they had then (home.bands, kept in the database and no longer edited), so
+ * nothing on the page changes until it is next saved. Any other document, as it is.
+ */
+export async function withEarlierBands<K extends DocumentKey>(key: K, value: DocumentValue<K>): Promise<DocumentValue<K>> {
+  if (key !== 'home.men') return value
+  const home = value as HomeDocument
+  if (home.making && home.services) return value
+  const [row] = await db.select({ published: siteDocuments.published }).from(siteDocuments).where(eq(siteDocuments.key, EARLIER_BANDS_KEY))
+  if (!row) return value
+  const bands = checked(earlierBandsSchema, row.published, () => ({}), EARLIER_BANDS_KEY)
+  return { ...home, making: home.making ?? bands.making, services: home.services ?? bands.services } as DocumentValue<K>
 }
 
 /** Whether the starting content has been loaded (the fixed pages can never be removed, so there is always a page once it has). */

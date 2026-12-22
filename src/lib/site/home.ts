@@ -1,7 +1,7 @@
 /**
- * The home pages' rules, shared by the shop (src/app/(shop)/[side]), the staff preview and the
- * office's editors (Site, Home pages), so all three agree: the chalk-marked word of the headline,
- * which of an editor's picks the page shows, the stand-ins for a pick that is no longer shown
+ * The home page's rules, shared by the shop (src/app/(shop)/[side]), the staff preview and the
+ * office's editor (Site, Home page), so all three agree: the chalk-marked word of the headline, the
+ * sections below the first screen and their order, which of an editor's picks the page shows, the stand-ins for a pick that is no longer shown
  * (spec/SIDES.md §5.4), and the layout each band takes for the number of things it holds (§5.1,
  * §5.2, §5). Pure and unit tested (tests/unit/site-chome.test.ts).
  *
@@ -10,6 +10,7 @@
  */
 
 import type { OneSideWording } from '@/content/types'
+import type { HomeItemsSection, HomeSection, HomeWordsSection } from './content'
 import { oneSide, sideOfPath, type ShopScope, type Side } from '@/lib/sides'
 import { heightLabel } from '@/lib/sizes'
 import type { StorySide } from './shown'
@@ -72,6 +73,74 @@ export function splitHeadline(text: string, chalk: string): { before: string; wo
     from = at + 1
   }
   return null
+}
+
+/* ───────────────────────── The sections below the first screen ───────────────────────── */
+
+/** The shop's own sections, in the order the page starts with. They can be hidden and moved, never removed. */
+export const BUILT_IN_SECTIONS = ['categories', 'fabric', 'making', 'services', 'journal'] as const
+export type BuiltInSection = (typeof BUILT_IN_SECTIONS)[number]
+
+/** How many sections of their own staff can add. */
+export const ADDED_SECTIONS_MAX = 8
+
+/** What each kind of section is called in the office. */
+export const SECTION_NAMES: Record<HomeSection['type'], string> = {
+  categories: 'Shop by category',
+  fabric: 'Featured fabric',
+  making: 'Why choose us',
+  services: 'Services',
+  journal: 'From the journal',
+  words: 'Picture and words',
+  items: 'Row of items',
+}
+
+/** A section staff added (it can be removed), not one of the shop's own. */
+export function isAddedSection(section: HomeSection): section is HomeWordsSection | HomeItemsSection {
+  return section.type === 'words' || section.type === 'items'
+}
+
+/**
+ * Every section of the page in order, hidden ones too. A page stored before its sections could be
+ * moved has the shop's own, all shown; one of the shop's own missing from a stored list (a section
+ * added to the shop later) follows the others, shown.
+ */
+export function homeSections(stored: readonly HomeSection[] | undefined): HomeSection[] {
+  const sections = [...(stored ?? [])]
+  for (const type of BUILT_IN_SECTIONS) if (!sections.some((section) => section.type === type)) sections.push({ type, shown: true })
+  return sections
+}
+
+/** A section staff have just added, to be written. */
+export function newSection(type: 'words' | 'items'): HomeWordsSection | HomeItemsSection {
+  return type === 'words'
+    ? { type, shown: true, heading: '', text: undefined, button: true, place: 'left', ground: 'page' }
+    : { type, shown: true, heading: '', text: undefined, from: 'picked', products: [], count: 3 }
+}
+
+/** How a row of items is set (itemsRowForm). */
+export interface ItemsRowForm {
+  columns: { phone: 1 | 2; tablet: 2 | 3; desktop: 3 | 4 | 5 }
+  /** How many cards phones and tablets show; computers show them all. */
+  phone: number
+  tablet: number
+  /** One or two cards: they take their own columns beside the heading, as a short New in does. */
+  short: boolean
+}
+
+/**
+ * A row of items with this many cards (at most six), with no row left part empty at any width: three
+ * across, four or five across on computers, six in two rows of three. Phones show pairs, so an odd
+ * number leaves out the last there, as New in does; tablets show four and five as two pairs.
+ */
+export function itemsRowForm(count: number): ItemsRowForm {
+  const wide = count === 4 || count === 5
+  return {
+    columns: { phone: count === 1 ? 1 : 2, tablet: wide ? 2 : 3, desktop: wide ? count : 3 },
+    phone: count > 1 && count % 2 ? count - 1 : count,
+    tablet: count === 5 ? 4 : count,
+    short: count < 3,
+  }
 }
 
 /* ───────────────────────── Picks and their stand-ins (SIDES.md §5.4) ───────────────────────── */

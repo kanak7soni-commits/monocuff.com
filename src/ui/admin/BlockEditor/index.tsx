@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { Block } from '@/content/types'
 import { BLOCK_KINDS, blockExcerpt, blockName, blockWhenLine, newBlock, type BlockType } from '@/lib/site/block-editing'
 import { BLOCK_LABELS } from '@/lib/site/content'
@@ -10,14 +10,15 @@ import { getIn, insertItem, moveItem, removeItem } from '@/lib/site/edit'
 import { withFacts, type FactOption, type FactValues } from '@/lib/site/facts'
 import { sideNotes } from '@/lib/site/side-checks'
 import type { PickedProduct } from '@/server/admin/site/products'
-import { Button } from '@/ui/Button'
 import { Icon } from '@/ui/Icon'
 import { toast } from '@/ui/Toast'
 import { CopyNotes } from '@/ui/admin/CopyNotes'
+import { AddMenu } from './AddMenu'
 import { ToolsContext, type EditorTools } from './parts'
 import { SectionForm } from './SectionForm'
 import styles from './BlockEditor.module.css'
 
+export { AddMenu } from './AddMenu'
 export { WordsField, SideOptions, AddLink, ToolsContext } from './parts'
 
 export interface BlockEditorProps {
@@ -393,74 +394,11 @@ export function BlockEditor({
             )
           })}
         </ol>
-        {readOnly ? null : <AddMenu label="Add section" kinds={kinds} onAdd={(type) => add(type, blocks.length)} end disabled={blocks.length >= 120} />}
+        {readOnly ? null : <AddMenu label="Add section" kinds={kinds} onAdd={(type) => add(type, blocks.length)} end full={blocks.length >= 120 ? 'A page can have up to 120 sections.' : undefined} />}
         <p className="visually-hidden" aria-live="polite">
           {said}
         </p>
       </section>
     </ToolsContext.Provider>
-  )
-}
-
-/**
- * The plain menu of section kinds: a button that opens the list in place (each kind with what it
- * is for); choosing one adds it, opens its form and moves focus into it. Esc closes the list.
- */
-function AddMenu({ label, kinds, onAdd, end = false, disabled = false }: { label: string; kinds: typeof BLOCK_KINDS; onAdd: (type: BlockType) => void; end?: boolean; disabled?: boolean }) {
-  const id = useId()
-  const [open, setOpen] = useState(false)
-  const buttonRef = useRef<HTMLButtonElement>(null)
-  const listRef = useRef<HTMLUListElement>(null)
-
-  useEffect(() => {
-    if (open) listRef.current?.querySelector<HTMLButtonElement>('button')?.focus()
-  }, [open])
-
-  function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
-    if (event.key !== 'Escape') return
-    event.preventDefault()
-    event.stopPropagation()
-    setOpen(false)
-    buttonRef.current?.focus()
-  }
-
-  if (disabled) return <p className={styles.hint}>A page can have up to 120 sections.</p>
-
-  return (
-    <div className={end ? `${styles.add} ${styles.addEnd}` : styles.add} onKeyDown={onKeyDown}>
-      <Button
-        ref={buttonRef}
-        type="button"
-        variant="secondary"
-        data-add={end ? 'end' : 'below'}
-        aria-expanded={open}
-        aria-controls={`${id}-kinds`}
-        onClick={() => setOpen(!open)}
-        icon={<Icon name="plus" size={16} />}
-      >
-        {label}
-      </Button>
-      {open ? (
-        <div id={`${id}-kinds`} role="group" aria-label="Choose a section type" className={styles.kindsPanel}>
-          <ul ref={listRef} className={styles.kinds}>
-            {kinds.map((kind) => (
-              <li key={kind.type}>
-                <button
-                  type="button"
-                  className={styles.kindButton}
-                  onClick={() => {
-                    setOpen(false)
-                    onAdd(kind.type)
-                  }}
-                >
-                  <span className={styles.kindName}>{kind.label}</span>
-                  <span className={styles.kindHint}>{kind.description}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </div>
-      ) : null}
-    </div>
   )
 }

@@ -7,16 +7,15 @@ import { HomeView } from './[side]/HomeView'
 
 /*
  * The home page, at the bare address (STITCHFORD.md §3): the men's home (Home board), from the
- * published home.men and home.bands documents (Site, Home pages), facts filled in from the live
- * settings, drawn by HomeView with the catalogue. Every read is cached ('use cache', tagged with the
+ * published home.men document (Site, Home page), facts filled in from the live settings,
+ * drawn by HomeView with the catalogue. Every read is cached ('use cache', tagged with the
  * document, the settings and the catalogue), so the page is prerendered with the static shell, and
  * publishing in the office expires its tags. /men moves here for good (src/proxy.ts), so the men's
  * home has one address.
  */
 
 /*
- * Shared, the home page shows the brand's share image (the wordmark and "We only make shirts.",
- * STITCHFORD.md §2.2) rather than its photograph: link previews are wide, and the photographs are
+ * Shared, the home page shows the brand's share image (STITCHFORD.md §2.2) rather than its photograph: link previews are wide, and the photographs are
  * portrait, so a preview would crop the shirt to a strip.
  */
 export async function generateMetadata(): Promise<Metadata> {
@@ -31,5 +30,5 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function Home() {
   const [content, settings] = await Promise.all([homeContent(), getSettings()])
-  return <HomeView side="men" home={content.men} bands={content.bands} settings={settings} />
+  return <HomeView side="men" home={content.men} settings={settings} />
 }

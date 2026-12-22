@@ -3,9 +3,9 @@ import 'server-only'
 import { asc, desc, eq, inArray, sql } from 'drizzle-orm'
 import { MAKING_BAND, servicesWith } from '@/content/campaign'
 import { collectionKey, withEmptyWords } from '@/content/collections'
-import type { CollectionsDocument, HomeBandsDocument, HomeDocument } from '@/lib/site/content'
+import type { CollectionsDocument, HomeDocument } from '@/lib/site/content'
 import { factValues, tokenFacts, withFacts } from '@/lib/site/facts'
-import { defaultHomeTitle, homeKey } from '@/lib/site/home'
+import { defaultHomeTitle, homeKey, homeSections } from '@/lib/site/home'
 import { isProductShown, isStoryShown } from '@/lib/site/shown'
 import { SPECIAL_COLLECTIONS, type CollectionKind } from '@/lib/listing'
 import { scopeOf, type ShopState, type Side } from '@/lib/sides'
@@ -18,21 +18,29 @@ import { changedPaths, type Revision } from './engine'
 import { pickedProducts, type PickedProduct } from './products'
 
 /*
- * What the office's Site, Home pages and Site, Collections screens read before they render
+ * What the office's Site, Home page and Site, Collections screens read before they render
  * (request-time, inside Suspense): the document (its draft when there is one) with its versions,
  * the facts and the site's addresses, the products and stories its picks name (with whether each is
- * shown on the shop now, src/lib/site/shown.ts), the stories the journal band can offer, and every
+ * shown on the shop now, src/lib/site/shown.ts), the stories the journal section can offer, and every
  * collection of each side (its categories, New in and Sale). Client components get plain data.
  */
 
-/** A fabric the fabric story can tell, with how many shirts are on sale in it (none: the band tells another). */
+/** A fabric the page can feature, with how many products are on sale in it (none: the section shows another). */
 export interface FabricChoice {
   slug: string
   name: string
   shirts: number
 }
 
-/** A story the journal band can show: on the journal now. */
+/** A category a row of items can take its newest from. */
+export interface CategoryChoice {
+  slug: string
+  name: string
+  /** Hidden in Catalogue, Categories: the row waits until it is shown. */
+  hidden: boolean
+}
+
+/** A story the journal section can show: on the journal now. */
 export interface StoryChoice {
   slug: string
   /** As staff read it, facts filled in. */
@@ -47,34 +55,35 @@ export interface HomeEditorData {
   document: EditableDocument<'home.women' | 'home.men'>
   history: Revision[]
   context: EditorContext
-  /** The products the look and the category photograph name, by address. */
+  /** The products the look, the category photograph and the rows of items name, by address. */
   products: Record<string, PickedProduct>
   /** The stories on the journal now, newest first. */
   stories: StoryChoice[]
   /** What the shop sells now. */
   state: ShopState
-  /** Our services, the band both pages share: whether a draft of it is waiting. */
-  bandsHasDraft: boolean
-  /** Every fabric, in the catalogue's order, for the fabric story. */
+  /** Every fabric, in the catalogue's order, for the featured fabric. */
   fabrics: FabricChoice[]
+  /** Every category, in the shop's order, for a row of its newest items. */
+  categories: CategoryChoice[]
 }
 
 /*
  * A value stored before a field was editable has none: the editors start from what the shop shows
- * in its place (the side's title, the starting words of Our services, the starting
- * empty-collection words), so saving keeps the page as it is.
+ * in its place (the page's title, every section shown in the shop's own order, the starting words of
+ * Why choose us and Services, the starting empty-collection words), so saving keeps the page as it is.
  */
 
-export function homeWithDefaults(side: Side, value: HomeDocument): HomeDocument {
-  return { ...value, title: value.title ?? defaultHomeTitle() }
-}
-
-export function bandsWithDefaults(value: HomeBandsDocument): HomeBandsDocument {
-  // The bands as the shop shows them, their facts kept as facts: a part or row stored before it was
-  // editable reads as the starting words.
+export function homeWithDefaults(value: HomeDocument): HomeDocument {
+  // The starting words with their facts kept as facts.
   const starting = servicesWith(tokenFacts)
-  const services = value.services ? { ...value.services, returns: value.services.returns ?? starting.returns } : starting
-  return { ...value, making: value.making ?? structuredClone(MAKING_BAND), services }
+  return {
+    ...value,
+    title: value.title ?? defaultHomeTitle(),
+    newIn: value.newIn ?? { shown: true },
+    sections: homeSections(value.sections),
+    making: value.making ?? structuredClone(MAKING_BAND),
+    services: value.services ? { ...value.services, returns: value.services.returns ?? starting.returns } : starting,
+  }
 }
 
 export function collectionsWithDefaults(value: CollectionsDocument): CollectionsDocument {
@@ -94,7 +103,7 @@ async function shownProductSlugsNow(state: ReturnType<typeof scopeOf>): Promise<
   return rows.filter((row) => isProductShown(row, state)).map((row) => row.slug)
 }
 
-/** The journal's stories shown on the shop now, newest first, as the band offers them. */
+/** The journal's stories shown on the shop now, newest first, as the section offers them. */
 export async function journalBandChoices(): Promise<StoryChoice[]> {
   const [rows, settings] = await Promise.all([
     db
@@ -119,27 +128,28 @@ export async function loadHomeEditor(side: Side): Promise<HomeEditorData> {
   const key = homeKey(side)
   const document = await readDocument(key)
   const value = document.value as HomeDocument
-  const slugs = [...(value.look ?? []), value.categoryFeature?.slug].filter((s): s is string => Boolean(s))
-  const [history, context, picked, stories, settings, bands, fabricChoices] = await Promise.all([
+  const rows = (value.sections ?? []).flatMap((section) => (section.type === 'items' ? section.products : []))
+  const slugs = [...(value.look ?? []), value.categoryFeature?.slug, ...rows].filter((s): s is string => Boolean(s))
+  const [history, context, picked, stories, settings, fabricChoices, categoryChoices] = await Promise.all([
     documentHistory(key),
     editorContext(),
     productsFor(slugs),
     journalBandChoices(),
     readStoredSettings(),
-    readDocument('home.bands'),
     fabricStoryChoices(),
+    db.select({ slug: categories.slug, name: categories.name, hidden: categories.hidden }).from(categories).where(eq(categories.side, 'men')).orderBy(asc(categories.sort), asc(categories.id)),
   ])
   const scope = scopeOf(settings.sides)
   return {
     side,
-    document: { ...document, value: homeWithDefaults(side, document.value as HomeDocument) },
+    document: { ...document, value: homeWithDefaults(document.value as HomeDocument) },
     history,
     context,
     products: picked,
     stories,
     state: scope.state,
-    bandsHasDraft: bands.info.hasDraft,
     fabrics: fabricChoices,
+    categories: categoryChoices,
   }
 }
 
@@ -153,12 +163,6 @@ async function fabricStoryChoices(): Promise<FabricChoice[]> {
     })
     .from(fabrics)
     .orderBy(asc(fabrics.sort), asc(fabrics.id))
-}
-
-/** Our services, the band both home pages share, for its editor. */
-export async function loadBandsEditor() {
-  const [document, history, context] = await Promise.all([readDocument('home.bands'), documentHistory('home.bands'), editorContext()])
-  return { document: { ...document, value: bandsWithDefaults(document.value) }, history, context }
 }
 
 /** The collection words with the starting empty-collection words filled in where missing, draft and published alike. */

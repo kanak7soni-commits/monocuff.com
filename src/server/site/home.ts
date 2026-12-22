@@ -2,27 +2,27 @@ import 'server-only'
 
 import { photoCredit } from '@/content/campaign'
 import type { JournalStory } from '@/content/types'
-import type { HomeBandsDocument, HomeDocument } from '@/lib/site/content'
-import { introFor, journalBand, primaryLink, secondaryLink, shownPicks, type HomeLink } from '@/lib/site/home'
+import type { HomeDocument, HomeItemsSection, HomeSection, HomeWordsSection } from '@/lib/site/content'
+import { addressShown, homeSections, introFor, journalBand, primaryLink, secondaryLink, shownPicks, type BuiltInSection, type HomeLink, type ShownAddresses } from '@/lib/site/home'
 import { photographCreditLine } from '@/lib/site/media'
 import type { ShopScope, Side } from '@/lib/sides'
 import { store } from '@/theme/store'
-import { getCategories, listProducts } from '../catalog'
-import { getDocument, getMedia } from './index'
+import { getCategories, listProducts, type ProductCardData } from '../catalog'
+import { getDocument, getMedia, getSettings } from './index'
 import { shownAddresses, shownProductSlugs, shownStories } from './shown'
 
 /**
- * The site's content the home pages read, whatever the side: both sides' documents, the bands they
- * share and the stories shown (the journal band), facts filled in. The shop's page reads it together
+ * The site's content the home pages read, whatever the side: both sides' documents and the stories
+ * shown (the journal section), facts filled in. The shop's page reads it together
  * with the address, never after it: Next.js keeps one shell for /[side], and that shell's saved reads
- * hold what both pages read, so it must carry the tags of all of it. Then publishing either page, the
- * bands or a story expires that shell as well as /women and /men, and the first visit after a change
+ * hold what both pages read, so it must carry the tags of all of it. Then publishing either page or
+ * a story expires that shell as well as /women and /men, and the first visit after a change
  * already shows it (src/server/site/README.md, "Publishing shows at once").
  */
-export async function homeContent(): Promise<{ women: HomeDocument; men: HomeDocument; bands: HomeBandsDocument }> {
+export async function homeContent(): Promise<{ women: HomeDocument; men: HomeDocument }> {
   // The library too: the credits under the photographs (`photographCredit`) follow it.
-  const [women, men, bands] = await Promise.all([getDocument('home.women'), getDocument('home.men'), getDocument('home.bands'), shownStories(), getMedia()])
-  return { women, men, bands }
+  const [women, men] = await Promise.all([getDocument('home.women'), getDocument('home.men'), shownStories(), getMedia()])
+  return { women, men }
 }
 
 /**
@@ -44,6 +44,12 @@ export async function photographCredit(src: string, storeName: string): Promise<
  * shop will. Built only from cached reads, so the home pages stay in the static shell.
  */
 
+/** A section of words as the page draws it: a link to somewhere not shown left out, and the photograph's credit. */
+export type WordsBand = Omit<HomeWordsSection, 'primary' | 'secondary'> & { primary: HomeLink | null; secondary: HomeLink | null; credit: string | null }
+
+/** A row of items as the page draws it, with the cards of the items shown now (at least one). */
+export type ItemsRow = Pick<HomeItemsSection, 'type' | 'heading' | 'text'> & { link: HomeLink | null; products: ProductCardData[] }
+
 export interface HomePicks {
   /** The look's pieces shown, in order: none leaves the caption alone. */
   look: string[]
@@ -57,6 +63,32 @@ export interface HomePicks {
   intro: string
   /** The journal band: its lead and the rows beside it. */
   journal: { lead: JournalStory | null; rows: JournalStory[] }
+  /** The sections below the first screen that show, in order. */
+  sections: ({ type: BuiltInSection } | WordsBand | ItemsRow)[]
+}
+
+/**
+ * A section as the page shows it now, or null while it is hidden or a row of items has none left: the
+ * items chosen that are still shown, in their order, or the category's newest.
+ */
+async function sectionShown(section: HomeSection, side: Side, addresses: ShownAddresses, scope: ShopScope): Promise<HomePicks['sections'][number] | null> {
+  if (!section.shown) return null
+  const linkShown = (link: HomeLink | undefined) => (link && addressShown(link.href, addresses) ? link : null)
+  if (section.type === 'words') {
+    const credit = section.photo ? await photographCredit(section.photo.src, (await getSettings()).store.name) : null
+    return { ...section, primary: linkShown(section.primary), secondary: linkShown(section.secondary), credit }
+  }
+  if (section.type === 'items') {
+    const picked = section.from === 'picked' ? shownPicks(section.products, addresses.products) : []
+    const products =
+      section.from === 'category'
+        ? await listProducts({ side, category: section.category, sort: 'new', limit: section.count }, scope)
+        : picked.length
+          ? await listProducts({ side, slugs: picked }, scope)
+          : []
+    return products.length ? { type: section.type, heading: section.heading, text: section.text, link: linkShown(section.link), products } : null
+  }
+  return { type: section.type }
 }
 
 /**
@@ -82,7 +114,10 @@ export async function homePicks(side: Side, home: HomeDocument, scope: ShopScope
   const [slugs, stories, addresses] = await Promise.all([shownProductSlugs(scope), shownStories(scope), shownAddresses(scope)])
   const shown = new Set(slugs)
   const featureShown = shown.has(home.categoryFeature.slug)
-  const standIn = featureShown ? null : await featureStandIn(side, shown, scope)
+  const [standIn, sections] = await Promise.all([
+    featureShown ? null : featureStandIn(side, shown, scope),
+    Promise.all(homeSections(home.sections).map((section) => sectionShown(section, side, addresses, scope))),
+  ])
   return {
     look: shownPicks(home.look, shown),
     feature: featureShown
@@ -94,5 +129,6 @@ export async function homePicks(side: Side, home: HomeDocument, scope: ShopScope
     secondary: secondaryLink(home.secondary, home.secondaryOneSide, scope, addresses),
     intro: introFor(home.intro, home.introOneSide, scope),
     journal: journalBand(home.journal, stories, side),
+    sections: sections.filter((section) => section !== null),
   }
 }
