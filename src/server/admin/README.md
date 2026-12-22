@@ -61,6 +61,8 @@ office page stays in memory for the next person at a shared computer.
   parcels that came back or were lost when the order was sent again.
 - `courier_payments` (carrier, paid_on, reference, amount, staff_id): one transfer from a courier,
   covering the cash on delivery payments that name it.
+- `opening_checks` (key, staff_id, created_at): what somebody has confirmed by hand in Before you open, by the
+  line's key; the key `list` while an owner has hidden the list.
 - `refunds` (order_id, return_id, payment_id, amount in paise > 0, method `original | upi | bank`,
   payee jsonb for UPI or bank details, reason, status `pending | processed`, provider_ref,
   staff_id (null when a customer cancelled online), created_at, processed_at). `payment_id` is the payment refunded: a payment whose
@@ -600,6 +602,15 @@ itself, and is guarded:
   at the top says when the provider takes none (`sendingStatus().held`). The page reads
   itself again each minute while it is open. `navigationCounts()` gives the counts beside Orders and
   Returns in the navigation: orders to pack, and returns with something still to do (`returnOpen`).
+- **Before you open** (`before-opening.ts`, pure parts in src/lib/before-opening.ts, `_shell/BeforeYouOpen.tsx`):
+  what to do before the first order, at the top of Overview for managers and owners (`settings.policies`)
+  until nothing is left or an owner hides it (`settings.edit`; Settings says who did, and shows it again).
+  `OPENING_ITEMS` holds each line: its group, its words, the field or screen where it is done, who may
+  do it, and the button that settles it by hand. A line is done when the shop itself shows it
+  (`OpeningFacts`: a saved value is no longer the starting one, a provider is connected), or when
+  somebody who may do it confirms it (`opening_checks`, with who and when; written in History). A new
+  stand-in or connection gets its line here. The details of Settings, Contact and legal still at their
+  starting value, and not confirmed, are marked Sample there (`sampleContactValues`).
 - **Sales figures** (`/admin/sales`, `figures.view`; `figures.ts`, pure parts in src/lib/sales-figures.ts):
   what was sold and refunded between two days in India. `salesByDate(period)` gives the totals and a
   row for each day, or for each month of more than 31 days; `salesByProduct(period)` each product with

@@ -10,7 +10,8 @@ export interface AdminSectionProps {
   description?: ReactNode
   /** Small actions at the end of the heading row ("Add note", "Download GST invoice"). */
   actions?: ReactNode
-  children: ReactNode
+  /** Left out when the description and the actions say it all. */
+  children?: ReactNode
   /** The heading's id (also the section's name); one is made when left out. */
   id?: string
   className?: string
@@ -30,7 +31,7 @@ export function AdminSection({ title, headingLevel = 2, description, actions, ch
         {actions ? <div className={styles.actions}>{actions}</div> : null}
       </div>
       {description ? <p className={styles.description}>{description}</p> : null}
-      <div className={styles.body}>{children}</div>
+      {children ? <div className={styles.body}>{children}</div> : null}
     </section>
   )
 }

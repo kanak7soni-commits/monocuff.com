@@ -12,6 +12,7 @@ import { formatINR } from '@/lib/money'
 import { arrivalDate } from '@/lib/order-summary'
 import { FIGURES_COUNT, excludedLine, nearestRupee, type Figures } from '@/lib/sales-figures'
 import { addWorkingDays, workingDaysLeft, type WorkingCalendar } from '@/lib/working-days'
+import { openingList } from '@/server/admin/before-opening'
 import { FAILED_DAYS } from '@/server/admin/messages'
 import { overviewFigures, overviewWork, type DayFigures, type OverviewFigures, type OverviewWork, type StockWorkRow } from '@/server/admin/overview'
 import { can } from '@/server/admin/permissions'
@@ -29,6 +30,7 @@ import { Icon } from '@/ui/Icon'
 import styles from './overview.module.css'
 import { waitingForLine } from '@/lib/admin-sides'
 import type { Side } from '@/lib/sides'
+import { BeforeYouOpen } from './_shell/BeforeYouOpen'
 import { TestModeNotice } from './_shell/TestModeNotice'
 import { opensAtWords } from '@/lib/site/shop-status'
 import { readShopStatus } from '@/server/shop-status'
@@ -43,7 +45,8 @@ const rupees = (amount: number) => formatINR(nearestRupee(amount))
 export const metadata: Metadata = { title: 'Overview' }
 
 /**
- * /admin: the overview. For managers and owners (figures.view), today and the last seven days: orders,
+ * /admin: the overview. For managers and owners, Before you open until its list is done or hidden. For
+ * the same (figures.view), today and the last seven days: orders,
  * sales including and excluding GST and the average order value, counted as Sales figures counts them.
  * For everyone, what needs attention: orders to pack, parcels coming back, deliveries running late, refunds due, returns to
  * pick up, to receive and to complete, low stock and out-of-stock sizes with Notify me requests,
@@ -75,7 +78,14 @@ function OverviewSkeleton() {
 async function Overview() {
   const staff = await requireStaff('overview.view', '/admin')
   const now = new Date()
-  const [figures, work, scope, status, settings] = await Promise.all([can(staff.role, 'figures.view') ? overviewFigures(now) : null, overviewWork(), getShopScope(), readShopStatus(now), getSettings()])
+  const [opening, figures, work, scope, status, settings] = await Promise.all([
+    can(staff.role, 'settings.policies') ? openingList() : null,
+    can(staff.role, 'figures.view') ? overviewFigures(now) : null,
+    overviewWork(),
+    getShopScope(),
+    readShopStatus(now),
+    getSettings(),
+  ])
   return (
     <>
       <RefreshEachMinute />
@@ -96,6 +106,7 @@ async function Overview() {
           </Notice>
         ) : null}
       </div>
+      {opening ? <BeforeYouOpen lines={opening} role={staff.role} now={now} /> : null}
       {figures ? <RecentSales figures={figures} /> : null}
 
       <h2 className={styles.workTitle}>Needs attention</h2>

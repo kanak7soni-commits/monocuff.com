@@ -8,6 +8,8 @@ import { toast } from '@/ui/Toast'
 import styles from './RepeatList.module.css'
 
 export interface RepeatListProps<T> {
+  /** An id a link can lead to; none when left out. */
+  id?: string
   /** The list's name, as its legend: "Women menu", "Footer columns". */
   legend: string
   /** A line under the legend (what the list does on the shop, its limits). */
@@ -53,7 +55,7 @@ const freshKey = (keys: readonly number[], offset = 0) => Math.max(-1, ...keys) 
  *     newItem={() => ({ label: '', href: '' })} addLabel="Add a link" max={12}
  *     render={(link, i, update) => <LinkField … value={link} onChange={update} />} />
  */
-export function RepeatList<T>({ legend, hint, items, onChange, render, itemLabel, newItem, addLabel = 'Add', min = 0, max = Infinity, empty, error, movable = true, className }: RepeatListProps<T>) {
+export function RepeatList<T>({ id: listId, legend, hint, items, onChange, render, itemLabel, newItem, addLabel = 'Add', min = 0, max = Infinity, empty, error, movable = true, className }: RepeatListProps<T>) {
   const id = useId()
   const listRef = useRef<HTMLOListElement>(null)
   const addRef = useRef<HTMLButtonElement>(null)
@@ -143,7 +145,7 @@ export function RepeatList<T>({ legend, hint, items, onChange, render, itemLabel
   const canAdd = Boolean(newItem) && items.length < max
 
   return (
-    <fieldset className={[styles.list, className].filter(Boolean).join(' ')} aria-describedby={[hint ? `${id}-hint` : '', error ? `${id}-error` : ''].filter(Boolean).join(' ') || undefined}>
+    <fieldset id={listId} className={[styles.list, className].filter(Boolean).join(' ')} aria-describedby={[hint ? `${id}-hint` : '', error ? `${id}-error` : ''].filter(Boolean).join(' ') || undefined}>
       <legend className={styles.legend}>{legend}</legend>
       {hint ? (
         <p id={`${id}-hint`} className={styles.hint}>

@@ -18,7 +18,7 @@ export function WeekdaysField({ name, legend, hint }: { name: string; legend: st
   const chosen = listFrom(doc.value[name] ?? '').map(Number)
   const error = errors[name]
   return (
-    <fieldset className={`${styles.days} ${styles.wide}`} aria-describedby={[hint ? `${id}-hint` : '', error ? `${id}-error` : ''].filter(Boolean).join(' ') || undefined}>
+    <fieldset id={id} className={`${styles.days} ${styles.wide}`} aria-describedby={[hint ? `${id}-hint` : '', error ? `${id}-error` : ''].filter(Boolean).join(' ') || undefined}>
       <legend className={styles.daysLegend}>{legend}</legend>
       <input type="hidden" name={name} value={doc.value[name] ?? ''} />
       {hint ? (
@@ -77,6 +77,7 @@ export function RowsField<T extends object>({ name, legend, hint, empty, addLabe
     <div className={styles.wide}>
       <input type="hidden" name={name} value={doc.value[name] ?? ''} />
       <RepeatList
+        id={`setting-${name}`}
         legend={legend}
         hint={hint}
         empty={empty}

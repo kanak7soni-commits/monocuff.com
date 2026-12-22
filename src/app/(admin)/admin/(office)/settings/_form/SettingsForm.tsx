@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { createContext, useContext, useEffect, type FormEvent, type ReactNode } from 'react'
+import { createContext, useContext, type FormEvent, type ReactNode } from 'react'
 import { restoreDocumentAction } from '@/app/actions/admin/site/documents'
 import { saveSettingsAction } from '@/app/actions/admin/site/settings'
 import { withFacts, type FactOption, type FactValues } from '@/lib/site/facts'
@@ -11,6 +11,7 @@ import type { SiteResult } from '@/server/admin/site/engine'
 import { FormAlert, useAdminForm } from '@/ui/admin/AdminForm'
 import { ConflictNotice, DraftBar, useDocumentState, type DocumentState } from '@/ui/admin/DraftBar'
 import { FactsMenu, hintWithReading, onTheShop } from '@/ui/admin/FactsMenu'
+import { Chip } from '@/ui/admin/StatusChip'
 import { VersionHistory } from '@/ui/admin/VersionHistory'
 import { Field } from '@/ui/Field'
 import { Select } from '@/ui/Select'
@@ -40,6 +41,7 @@ interface FormContext {
   readOnly: boolean
   stated: Record<string, StatedIn>
   facts: readonly FactOption[]
+  samples: Readonly<Record<string, string>>
   set: (name: string, value: string) => void
 }
 
@@ -91,6 +93,8 @@ export interface SettingsFormProps {
   stated?: Record<string, StatedIn>
   /** Every fact with its value now, for the fields that may hold them. */
   facts?: readonly FactOption[]
+  /** The invented value a field started with, by field (sampleContactValues): marked Sample while the field holds it. */
+  samples?: Readonly<Record<string, string>>
   /** Turns a restored version (the document) back into fields. */
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- each screen passes its own group's converter
   toForm: (value: any) => FlatForm
@@ -98,7 +102,7 @@ export interface SettingsFormProps {
 }
 
 /** The settings form: its fields (children), the problems, the bar with Save, and the versions. */
-export function SettingsForm({ group, documentKey, fields, version, state, history, readOnly, stated = {}, facts = [], toForm, children }: SettingsFormProps) {
+export function SettingsForm({ group, documentKey, fields, version, state, history, readOnly, stated = {}, facts = [], samples = {}, toForm, children }: SettingsFormProps) {
   const formId = `settings-${group}`
   const doc = useDocumentState(fields, version)
   const form = useAdminForm<SiteResult>(saveSettingsAction, {
@@ -107,16 +111,11 @@ export function SettingsForm({ group, documentKey, fields, version, state, histo
       if (result.message) toast({ message: result.message })
     },
   })
-  // A link from another screen to a part of this one arrives before the form does, so the form goes to its part.
-  useEffect(() => {
-    const part = window.location.hash.slice(1)
-    if (part) document.getElementById(part)?.scrollIntoView()
-  }, [])
   const failed = form.result && !form.result.ok ? form.result : null
   const set = (name: string, value: string) => doc.setValue((current) => ({ ...current, [name]: value }))
 
   return (
-    <Context.Provider value={{ doc, errors: form.errors, readOnly: Boolean(readOnly), stated, facts, set }}>
+    <Context.Provider value={{ doc, errors: form.errors, readOnly: Boolean(readOnly), stated, facts, samples, set }}>
       <form id={formId} onSubmit={(event: FormEvent<HTMLFormElement>) => form.onSubmit(event)} noValidate className={styles.form}>
         <input type="hidden" name="group" value={group} />
         <input type="hidden" name="version" value={doc.version} />
@@ -189,14 +188,14 @@ export interface SettingFieldProps {
 
 /** One value as a field: its label, the problem beside it, its hint, and the pages that state it. */
 export function SettingField({ name, label, hint, kind = 'text', maxLength, unit, optional, autoComplete, wide, facts, after }: SettingFieldProps) {
-  const { doc, errors, set, stated, readOnly, facts: options } = useSettingsForm()
+  const { doc, errors, set, stated, readOnly, facts: options, samples } = useSettingsForm()
   const id = `setting-${name.replace(/\./g, '-')}`
   const value = doc.value[name] ?? ''
   const numeric = kind === 'number' || kind === 'rupees'
   const sizeClass = wide || kind === 'lines' ? styles.wide : numeric ? styles.short : styles.medium
   return (
     <div className={`${styles.field} ${sizeClass}`}>
-      <Field id={id} label={label} hint={facts ? hintWithReading(hint, onTheShop(value, factReadings(options))) : hint} error={errors[name]} optional={optional}>
+      <Field id={id} label={label} hint={facts ? hintWithReading(hint, onTheShop(value, factReadings(options))) : hint} error={errors[name]} optional={optional} mark={value && value === samples[name] ? <Chip tone="attention">Sample</Chip> : undefined}>
         {(control) =>
           kind === 'lines' ? (
             <Textarea {...control} name={name} value={value} rows={3} maxLength={maxLength} onChange={(event) => set(name, event.target.value)} />

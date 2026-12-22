@@ -22,6 +22,12 @@ export interface AuditSubject {
 
 type Entry = Pick<AuditEntry, 'action' | 'entity' | 'entityId' | 'detail'>
 
+/** What an entry on the shop as a whole is about (AuditEntity `site`); the sides say it themselves. */
+const SHOP_LISTS: Record<string, AuditSubject> = {
+  notices: { name: 'Office notices', href: '/admin/settings/notices' },
+  opening: { name: 'Before you open', href: '/admin/settings#opening' },
+}
+
 const uuid = /^[0-9a-f-]{36}$/i
 const text = (value: unknown) => (typeof value === 'string' && value.trim() ? value.trim() : null)
 
@@ -145,7 +151,7 @@ export async function subjectsOf(entries: readonly Entry[]): Promise<(AuditSubje
       case 'address':
         return { name: entityId, href: '/admin/site/addresses' }
       case 'site':
-        return entityId === 'notices' ? { name: 'Office notices', href: '/admin/settings/notices' } : null
+        return SHOP_LISTS[entityId] ?? null
       case 'discount':
         return named(kept, discountRows.some((d) => d.id === Number(entityId)) ? `/admin/discounts/${id}` : null)
       case 'review':

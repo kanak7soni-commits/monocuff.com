@@ -150,6 +150,8 @@ Give preview deployments no key (choose only the Production environment for thes
 
 Connect a real payment provider in place of the test gateway, and email as above. Until then anyone can approve their own payment with the test controls, so the site must not take real orders on `PAYMENT_PROVIDER=test`; the sample customers' mobile numbers and email addresses are stand-ins and must not receive real messages. Replace the stand-in content listed in DESIGN.md §16.
 
+The office keeps the list for you: **Before you open**, at the top of Overview for managers and owners, names each sample detail still in use, each service not connected and each thing to check, with a link to where it is done. An owner can hide it, and show it again in Settings.
+
 ### Other hosts
 
 Any Node.js host with PostgreSQL works: set the variables from `.env.example`, run `npm run db:setup` (migrations, the starting content and, into a brand-new database only, the sample data) before `npm run build`, and call `POST /api/cron/expire-orders` every few minutes with the `CRON_SECRET` bearer token. The limits on sign-in codes, passwords, order tracking, Notify me, the newsletter and search also count by network address, taken from `X-Real-IP` (else the first `X-Forwarded-For` address): the host in front of the shop must set that header itself, replacing whatever the browser sent (Vercel does).

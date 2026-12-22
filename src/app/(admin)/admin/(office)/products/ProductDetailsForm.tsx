@@ -1,7 +1,7 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
-import { useEffect, useId, useState, type ReactNode } from 'react'
+import { useId, useState, type ReactNode } from 'react'
 import { previewDetailsAction, updateDetailsAction } from '@/app/actions/admin/products'
 import { DETAILS_FORM, LABEL_LENGTH, PRODUCT_RETURNS, type CareSymbolKey, type ProductReturns } from '@/lib/admin-products'
 import type { BodyCharts } from '@/lib/size-chart'
@@ -144,14 +144,6 @@ export function ProductDetailsForm({ initial, options, slug: currentSlug, versio
     const problem = result ? (result.ok ? null : `${result.message} ${Object.values(result.fieldErrors ?? {})[0] ?? ''}`.trim()) : 'The preview could not be opened. Please check your connection and try again.'
     setPreview({ pending: false, problem })
   }
-
-  // Opened from a line of the checklist: the field it names is ready to type in.
-  useEffect(() => {
-    const field = document.getElementById(window.location.hash.slice(1))
-    if (!field?.closest('form')) return
-    field.scrollIntoView({ block: 'center' })
-    field.focus({ preventScroll: true })
-  }, [])
 
   return (
     <>

@@ -9,6 +9,7 @@ import { csvFile } from './admin-newsletter'
 import { auditDetail, istDateValue } from './admin-orders'
 import { STOCK_REASON_LABELS } from './admin-products'
 import { staffAuditDetail } from './admin-staff'
+import { isOpeningKey, openingItem } from './before-opening'
 import { formatTime } from './dates'
 import { monthLabel } from './office-downloads'
 import { productHistoryDetail } from './product-history'
@@ -86,6 +87,9 @@ export function historyDetail(entity: string, action: string, detail: Record<str
       return count === null ? null : `${countLabel(count, 'entry', 'entries')}.`
     case 'site.notices_changed':
       return [text(detail.email), text(detail.change)].filter(Boolean).join(' ') || null
+    case 'site.opening_confirmed':
+    case 'site.opening_reopened':
+      return isOpeningKey(detail.line) ? `${openingItem(detail.line).title}.` : null
     case 'invoice.number_changed':
       return `From ${detail.from} to ${detail.to}.`
     case 'review.rejected':

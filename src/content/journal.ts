@@ -18,8 +18,8 @@ import { startingFacts, type FactValues } from '@/lib/site/facts'
 import { readingMinutes } from './text'
 import type { Block, JournalStory } from './types'
 
-/** The journal's author: a stand-in (DESIGN.md §16). */
-const AUTHOR = 'Meera Iyer'
+/** The author the starting guides are signed by: a stand-in (DESIGN.md §16). */
+export const STARTING_AUTHOR = 'Meera Iyer'
 
 /** The journal page's title, description and introduction, with each fact's value from `f`. */
 export function journalIndexWith(f: FactValues) {
@@ -163,7 +163,7 @@ export function buildJournalStories(): JournalStory[] {
     category: 'Fit',
     side: 'men',
     readMinutes: readingMinutes(fitBlocks),
-    author: AUTHOR,
+    author: STARTING_AUTHOR,
     date: '2026-10-16',
     hero: {
       src: '/images/editorial/fastening-a-shirt-cuff.jpg',
@@ -281,7 +281,7 @@ export function buildJournalStories(): JournalStory[] {
     category: 'Care',
     side: 'both',
     readMinutes: readingMinutes(careBlocks),
-    author: AUTHOR,
+    author: STARTING_AUTHOR,
     date: '2026-10-09',
     hero: {
       src: '/images/editorial/linen-shirts-on-wooden-hangers.jpg',
@@ -400,7 +400,7 @@ export function buildJournalStories(): JournalStory[] {
     category: 'Fabric',
     side: 'both',
     readMinutes: readingMinutes(fabricBlocks),
-    author: AUTHOR,
+    author: STARTING_AUTHOR,
     date: '2026-09-18',
     hero: {
       src: '/images/editorial/shirting-button-and-buttonhole.jpg',

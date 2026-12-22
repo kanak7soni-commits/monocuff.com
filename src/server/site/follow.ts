@@ -24,7 +24,8 @@ import { and, eq, isNull, sql } from 'drizzle-orm'
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js'
 import { CATEGORIES, FABRICS, PRODUCTS } from '../data/catalogue'
 import type * as schema from '../db/schema'
-import { categories, contentPages, contentRevisions, fabrics, journalStories, productImages, products, siteDocuments, staffActions } from '../db/schema'
+import { categories, contentPages, contentRevisions, fabrics, journalStories, productImages, products, siteDocuments } from '../db/schema'
+import { editedProducts } from './edited-products'
 import { startingDocumentsNow } from './load'
 import { startingPages, startingStories } from './starting-content'
 
@@ -121,19 +122,10 @@ async function followCatalogue(tx: Tx): Promise<number> {
     changed += 1
   }
 
-  // Every change to a product is in the office's log with the product's id. A size renamed or deleted
-  // is one of its details, which name each size it is measured in; a new price, new stock or a change
-  // of what is published leaves its words as they were.
-  const edited = await tx
-    .selectDistinct({ id: sql<string>`${staffActions.detail}->>'productId'` })
-    .from(staffActions)
-    .where(
-      sql`${staffActions.entity} = 'product' and (${staffActions.action} in ('product.created', 'product.duplicated', 'product.updated', 'product.part_deleted') or ${staffActions.action} like 'product.image%' or (${staffActions.action} = 'variant.updated' and ${staffActions.detail} ? 'size'))`,
-    )
-  const touched = new Set(edited.map((e) => Number(e.id)))
+  const edited = await editedProducts(tx)
   for (const row of await tx.select().from(products)) {
     const start = PRODUCTS.find((p) => p.slug === row.slug)
-    if (!start || touched.has(row.id)) continue
+    if (!start || edited.has(row.id)) continue
     const now = { name: start.name, fabricLine: start.fabricLine, summary: start.summary, details: start.details }
     const words = differs(row, now)
     if (words) await tx.update(products).set(now).where(eq(products.id, row.id))

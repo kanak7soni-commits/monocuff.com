@@ -1,11 +1,12 @@
 import { readFile } from 'node:fs/promises'
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { look } from './customers'
 import { db, main, openOffice } from './office'
 
 /*
  * The office itself, at 1440 px and 390 px: Shop, Sales figures (from Overview, by dates and by
- * product, with its downloads).
+ * product, with its downloads); Before you open (confirming a line, a link to the very field, hiding
+ * the list and showing it again).
  */
 
 test.beforeEach(async () => {
@@ -72,5 +73,65 @@ test.describe('Sales figures', () => {
     await expect(page).toHaveURL('/admin/sales?from=2025-02-14&to=2025-02-14')
     await expect(dates.getByLabel('From')).toHaveValue('2025-02-14')
     await expect(main(page).getByRole('region', { name: 'By day' })).toHaveCount(0)
+  })
+})
+
+test.describe('Before you open', () => {
+  /** As the shop is set up: nothing confirmed by hand, and the list on Overview. */
+  const asSetUp = () => db`delete from opening_checks`
+  test.beforeEach(asSetUp)
+  test.afterEach(asSetUp)
+
+  const list = (page: Page) => main(page).getByRole('region', { name: 'Before you open' })
+
+  test('an owner confirms a line, goes to the field another names, and hides the list until it is shown again in Settings', async ({ page }) => {
+    await openOffice(page, '/admin')
+    await expect(list(page)).toContainText('Complete this list before you take your first order.')
+    await look(page, '/admin')
+
+    // Confirmed by hand, a line says who and when, and can be taken back.
+    const upi = list(page).getByRole('listitem').filter({ has: page.getByRole('link', { name: 'UPI ID', exact: true }) })
+    await expect(upi).toContainText('Sample')
+    await upi.getByRole('button', { name: 'This is correct (UPI ID)' }).click()
+    await expect(upi).toContainText(/Done/)
+    await expect(upi).toContainText(/Confirmed today at .+ by Priya Nair\./)
+    await upi.getByRole('button', { name: 'Undo (UPI ID)' }).click()
+    await expect(upi).toContainText('Sample')
+
+    // A line leads to its very field, marked Sample until something else is typed in it.
+    await list(page).getByRole('link', { name: 'GSTIN', exact: true }).click()
+    await expect(page).toHaveURL('/admin/settings/contact#setting-gstin')
+    const gstin = main(page).getByLabel('GSTIN', { exact: true })
+    await expect(gstin).toBeFocused()
+    await expect(gstin).toHaveAccessibleDescription(/^Sample /)
+    const starting = await gstin.inputValue()
+    await gstin.fill('29AAGCA1234F1Z5')
+    await expect(gstin).not.toHaveAccessibleDescription(/Sample/)
+    await gstin.fill(starting)
+    await expect(gstin).toHaveAccessibleDescription(/^Sample /)
+
+    await openOffice(page, '/admin')
+    await list(page).getByRole('button', { name: 'Hide this list' }).click()
+    await expect(list(page)).toHaveCount(0)
+    await openOffice(page, '/admin/settings')
+    await expect(list(page)).toContainText(/The list was hidden today at .+ by Priya Nair\./)
+    await look(page, '/admin/settings')
+    await list(page).getByRole('button', { name: 'Show the list on Overview' }).click()
+    await list(page).getByRole('link', { name: 'View the list' }).click()
+    await expect(page).toHaveURL('/admin#before-you-open')
+    await expect(list(page).getByRole('link', { name: 'GSTIN', exact: true })).toBeVisible()
+  })
+
+  test('a manager checks what managers may change, and sees what is left for an owner', async ({ page }) => {
+    await openOffice(page, '/admin', 'manager')
+    await expect(list(page)).toContainText('Only owners can change these.')
+    await expect(list(page).getByRole('button', { name: 'Hide this list' })).toHaveCount(0)
+    await list(page).getByText('Details to check', { exact: true }).click()
+    const holidays = list(page).getByRole('listitem').filter({ has: page.getByRole('link', { name: 'Holidays', exact: true }) })
+    await holidays.getByRole('button', { name: 'Mark as checked (Holidays)' }).click()
+    await expect(holidays).toContainText(/Confirmed today at .+ by Arjun Shah\./)
+    await holidays.getByRole('link', { name: 'Holidays', exact: true }).click()
+    await expect(page).toHaveURL('/admin/settings/delivery#setting-holidays')
+    await expect(main(page).getByRole('group', { name: 'Holidays', exact: true })).toBeFocused()
   })
 })

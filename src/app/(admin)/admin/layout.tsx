@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
-import type { ReactNode } from 'react'
+import { Suspense, type ReactNode } from 'react'
 import { getSettings } from '@/server/site'
+import { GoToPart } from '@/ui/admin/GoToPart'
 import { ToastRegion } from '@/ui/Toast'
 import styles from './layout.module.css'
 
@@ -34,6 +35,9 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
   return (
     <div className={styles.frame} data-palette="office">
       {children}
+      <Suspense fallback={null}>
+        <GoToPart />
+      </Suspense>
       <ToastRegion />
     </div>
   )

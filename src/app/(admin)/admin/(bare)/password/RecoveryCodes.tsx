@@ -10,6 +10,9 @@ import { TextInput } from '@/ui/TextInput'
 import { toast } from '@/ui/Toast'
 import styles from './password.module.css'
 
+/** Its heading, which Before you open links to. */
+const TITLE = 'recovery-codes'
+
 /** An owner's recovery codes: made with the password, shown once, copied or written down. */
 export function RecoveryCodes({ left }: { left: number }) {
   const id = useId()
@@ -32,8 +35,8 @@ export function RecoveryCodes({ left }: { left: number }) {
       }
     }
     return (
-      <section className={styles.recovery} aria-labelledby={`${id}-title`}>
-        <h2 ref={listRef} id={`${id}-title`} tabIndex={-1} className={styles.subtitle}>
+      <section className={styles.recovery} aria-labelledby={TITLE}>
+        <h2 ref={listRef} id={TITLE} tabIndex={-1} className={styles.subtitle}>
           Your recovery codes
         </h2>
         <p className={styles.text}>Print these codes or write them down, and keep them in a safe place. They will not be shown again. Each code can be used once.</p>
@@ -51,8 +54,8 @@ export function RecoveryCodes({ left }: { left: number }) {
 
   const error = state?.fieldErrors?.current
   return (
-    <section className={styles.recovery} aria-labelledby={`${id}-title`}>
-      <h2 id={`${id}-title`} className={styles.subtitle}>
+    <section className={styles.recovery} aria-labelledby={TITLE}>
+      <h2 id={TITLE} className={styles.subtitle}>
         Recovery codes
       </h2>
       <p className={styles.text}>

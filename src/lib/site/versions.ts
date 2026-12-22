@@ -32,7 +32,7 @@ export function whenPhrase(date: Date, now: Date = new Date()): string {
 }
 
 /** "today at 3:40 pm" for a line of its own (whenPhrase reads "at 3:40 pm" inside a sentence). */
-function whenStandalone(date: Date, now: Date): string {
+export function whenStandalone(date: Date, now: Date): string {
   const phrase = whenPhrase(date, now)
   return phrase.startsWith('at ') ? `today ${phrase}` : phrase
 }

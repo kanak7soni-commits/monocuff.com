@@ -33,6 +33,7 @@ import { directDatabaseUrl, MISSING_DATABASE_URL } from '../src/lib/hosting'
 import { stateByCode } from '../src/lib/states'
 import * as s from '../src/server/db/schema'
 import { CATEGORIES, FABRICS, PRODUCTS } from '../src/server/data/catalogue'
+import { SAMPLE_STAFF, SAMPLE_STAFF_PASSWORD, STARTING_CODE, STARTING_OFFER } from '../src/server/data/samples'
 import { loadStartingContent } from '../src/server/site/load'
 
 if ((process.env.NODE_ENV === 'production' || process.env.VERCEL) && !process.argv.includes('--force')) {
@@ -66,7 +67,7 @@ function ist(isoLocal: string): Date {
 async function reset() {
   const tables = [
     'staff_actions', 'staff_sessions', 'stock_movements', 'order_notes', 'refunds', 'staff',
-    'complaints', 'complaint_notes', 'customer_notes', 'cod_blocks', 'staff_recovery_codes', 'office_notices',
+    'complaints', 'complaint_notes', 'customer_notes', 'cod_blocks', 'staff_recovery_codes', 'office_notices', 'opening_checks',
     'credit_notes', 'document_counters', 'return_lines', 'returns', 'shipments', 'payments', 'order_lines', 'orders', 'discounts', 'outbox', 'newsletter_subscribers',
     'reviews', 'notify_requests', 'wishlist_items', 'cart_lines', 'carts', 'addresses', 'otp_challenges', 'rate_limit_hits', 'sessions', 'users',
     'variants', 'product_images', 'product_colours', 'product_prices', 'products', 'fabrics', 'categories', 'collection_products', 'collections',
@@ -598,31 +599,24 @@ async function seedCustomers(variantIndex: Map<string, { id: number; productId: 
 }
 
 /**
- * Staff for trying the office (/admin) on a developer's computer: an owner, a manager and an
- * assistant, all with the password below (it is in the README, so it is public). Never on a host:
- * not when NODE_ENV is production, not in a Vercel build, and not when db:setup runs the seed
- * (SEED_SAMPLE_STAFF=false). Real accounts come from ADMIN_EMAIL or npm run admin:create.
- */
-/**
  * The offer and the code the shop starts with (STITCHFORD.md §6), stand-ins for the owner to change
  * or pause in the office (Shop, Discounts): two shirts together, and a first order.
  */
 async function seedDiscounts() {
   const shirts = await db.select({ id: s.categories.id }).from(s.categories).where(sql`${s.categories.slug} <> 't-shirts'`).orderBy(s.categories.id)
   await db.insert(s.discounts).values([
-    { kind: 'offer', rule: { type: 'bundle', quantity: 2, price: rupees(1_799) }, goods: 'shirts', categoryIds: shirts.map((c) => c.id) },
-    { kind: 'code', code: 'WELCOME10', rule: { type: 'percent', percent: 10, cap: rupees(200) }, goods: 'items', firstOrderOnly: true, customerLimit: 1 },
+    { ...STARTING_OFFER, goods: 'shirts', categoryIds: shirts.map((c) => c.id) },
+    { ...STARTING_CODE, goods: 'items', firstOrderOnly: true, customerLimit: 1 },
   ])
 }
 
-const SAMPLE_STAFF_PASSWORD = 'stitchford-office-2026'
-const SAMPLE_STAFF = [
-  { email: 'priya@stitchford.com', name: 'Priya Nair', role: 'owner' },
-  { email: 'arjun@stitchford.com', name: 'Arjun Shah', role: 'manager' },
-  { email: 'neha@stitchford.com', name: 'Neha Kulkarni', role: 'assistant' },
-] as const
-
-/** The sample staff, by role, once loaded; none on a host. */
+/**
+ * Staff for trying the office (/admin) on a developer's computer: an owner, a manager and an
+ * assistant, all with one password (it is in the README, so it is public). Never on a host:
+ * not when NODE_ENV is production, not in a Vercel build, and not when db:setup runs the seed
+ * (SEED_SAMPLE_STAFF=false). Real accounts come from ADMIN_EMAIL or npm run admin:create.
+ * Returns their ids by role, once loaded; none on a host.
+ */
 async function seedStaff(): Promise<Partial<Record<(typeof SAMPLE_STAFF)[number]['role'], string>>> {
   if (process.env.NODE_ENV === 'production' || process.env.VERCEL || process.env.SEED_SAMPLE_STAFF === 'false') return {}
   const rows = await Promise.all(SAMPLE_STAFF.map(async (member) => ({ ...member, passwordHash: await hashPassword(SAMPLE_STAFF_PASSWORD) })))
