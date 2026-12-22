@@ -15,7 +15,7 @@ import type { SiteResult } from '@/server/admin/site/engine'
 import { FormAlert, useAdminForm } from '@/ui/admin/AdminForm'
 import { ToolsContext, WordsField } from '@/ui/admin/BlockEditor'
 import { CopyNotes } from '@/ui/admin/CopyNotes'
-import { ConflictNotice, DraftBar, intentOf, KeptWords, markEdited, useDocumentState, type DraftIntent } from '@/ui/admin/DraftBar'
+import { ConflictNotice, DraftBar, intentOf, KeptWords, useDocumentState, type DraftIntent } from '@/ui/admin/DraftBar'
 import { ToFinish, useToFinish } from '@/ui/admin/ToFinish'
 import { VersionHistory } from '@/ui/admin/VersionHistory'
 import { Checkbox } from '@/ui/Checkbox'
@@ -102,7 +102,7 @@ export function SharedEditor(props: SharedEditorProps) {
   const uid = useId()
   const FORM = `${uid}form`
   const doc = useDocumentState(props.value, props.version)
-  const { value, setValue } = doc
+  const { value, setValue: edit } = doc
   const [intent, setIntent] = useState<DraftIntent | null>(null)
   const form = useAdminForm<SiteResult>(saveDocumentAction, {
     onSuccess: (result) => {
@@ -115,10 +115,6 @@ export function SharedEditor(props: SharedEditorProps) {
   const values = useMemo(() => Object.fromEntries(facts.map((f) => [f.name, f.value])) as FactValues, [facts])
   const notes = useMemo(() => checkCopy(collectionsFields(value), { facts: values, sitePaths: siteIndexOf(linkChoices) }).notes.filter((n) => n.path.startsWith('empty')), [value, values, linkChoices])
   const empty = value.empty!
-  const edit = (next: (current: CollectionsDocument) => CollectionsDocument) => {
-    setValue(next)
-    markEdited(FORM)
-  }
   const setEmpty = (next: Partial<Empty>) => edit((current) => ({ ...current, empty: { ...current.empty!, ...next } }))
   const leftOut = value.filtersLeftOut ?? []
   const setFilter = (key: FilterKey, offered: boolean) =>
@@ -150,7 +146,7 @@ export function SharedEditor(props: SharedEditorProps) {
 
   return (
     <>
-      {readOnly ? null : <KeptWords id="collections-shared" form={FORM} doc={doc} />}
+      {readOnly ? null : <KeptWords id="collections-shared" doc={doc} />}
       <form id={FORM} onSubmit={onSubmit} noValidate className={styles.form}>
         <input type="hidden" name="key" value={KEY} />
         <input type="hidden" name="version" value={doc.version} />
@@ -199,6 +195,7 @@ export function SharedEditor(props: SharedEditorProps) {
         form={FORM}
         kept
         version={doc.version}
+        edited={doc.edited}
         state={props.state}
         drafts
         hasDraft={props.hasDraft}

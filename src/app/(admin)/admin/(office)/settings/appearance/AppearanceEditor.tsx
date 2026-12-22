@@ -71,10 +71,10 @@ export function AppearanceEditor({ value: stored, version, book, history, readOn
 
   // A code being typed, by colour, until it is one: sent as it is, so the save says what is wrong with it.
   const [typed, setTyped] = useState<Partial<Record<NamedColour, string>>>({})
-  // Another version in the form (saved or restored): nothing is half typed any more.
-  const [typedOver, setTypedOver] = useState(doc.version)
-  if (typedOver !== doc.version) {
-    setTypedOver(doc.version)
+  // Another version in the form (restored, or saved by someone else): nothing is half typed any more.
+  const [typedOver, setTypedOver] = useState(doc.loaded)
+  if (typedOver !== doc.loaded) {
+    setTypedOver(doc.loaded)
     setTyped({})
   }
   const setColour = (key: NamedColour, hex: string) => {
@@ -84,6 +84,7 @@ export function AppearanceEditor({ value: stored, version, book, history, readOn
   const typeCode = (key: NamedColour, text: string) => {
     const code = colourCode(text)
     if (code) setColour(key, code)
+    else doc.touch()
     // Kept as typed until the field is left, so "1a6047" does not gain its # under the cursor.
     setTyped((current) => ({ ...current, [key]: text }))
   }
@@ -304,7 +305,7 @@ export function AppearanceEditor({ value: stored, version, book, history, readOn
         <div className={styles.alerts}>{failed?.conflict ? <ConflictNotice message={failed.message} /> : <FormAlert form={form} summary />}</div>
       </form>
 
-      <DraftBar form={`${formId}-form`} version={doc.version} state="Changes appear on every page of the shop as soon as you save." drafts={false} pending={form.pending} readOnly={readOnly} />
+      <DraftBar form={`${formId}-form`} version={doc.version} edited={doc.edited} state="Changes appear on every page of the shop as soon as you save." drafts={false} pending={form.pending} readOnly={readOnly} />
 
       <div className={styles.history}>
         <VersionHistory

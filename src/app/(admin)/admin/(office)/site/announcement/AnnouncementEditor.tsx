@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useRef, type FormEvent } from 'react'
+import { useMemo, type FormEvent } from 'react'
 import { restoreDocumentAction } from '@/app/actions/admin/site/documents'
 import { saveAnnouncementAction } from '@/app/actions/admin/site/announcement'
 import { isSitePath } from '@/content/text'
@@ -73,7 +73,6 @@ export function AnnouncementEditor({ value: stored, version, state, facts, linkC
   // The value and the version held, kept right while the page refreshes after a save or a restore.
   const doc = useDocumentState(stored, version)
   const { value, setValue } = doc
-  const formRef = useRef<HTMLFormElement>(null)
   const form = useAdminForm<SiteResult>(saveAnnouncementAction, {
     onSuccess: (result) => {
       doc.saved(result)
@@ -83,7 +82,6 @@ export function AnnouncementEditor({ value: stored, version, state, facts, linkC
   const failed = form.result && !form.result.ok ? form.result : null
   const values = useMemo(() => Object.fromEntries(facts.map((f) => [f.name, f.value])) as FactValues, [facts])
   const notes = useMemo(() => checkCopy(announcementFields(value), { facts: values }).notes, [value, values])
-  const edited = () => formRef.current?.dispatchEvent(new Event('site-edit', { bubbles: true }))
   const set = (next: Partial<AnnouncementSettings>) => setValue((current) => ({ ...current, ...next }))
 
   // As the shop shows it: facts filled in, and WhatsApp left out while the shop does not offer it.
@@ -123,7 +121,7 @@ export function AnnouncementEditor({ value: stored, version, state, facts, linkC
         {days ? <p className={styles.off}>{days}</p> : null}
       </section>
 
-      <form id={FORM} ref={formRef} onSubmit={(event: FormEvent<HTMLFormElement>) => form.onSubmit(event)} noValidate className={styles.form}>
+      <form id={FORM} onSubmit={(event: FormEvent<HTMLFormElement>) => form.onSubmit(event)} noValidate className={styles.form}>
         <input type="hidden" name="version" value={doc.version} />
         <input type="hidden" name="on" value={value.on ? 'on' : ''} />
         <input type="hidden" name="checkout" value={value.checkout ? 'on' : ''} />
@@ -132,10 +130,7 @@ export function AnnouncementEditor({ value: stored, version, state, facts, linkC
           <legend className="visually-hidden">Announcement</legend>
           <Switch
             checked={value.on}
-            onChange={(on) => {
-              set({ on })
-              edited()
-            }}
+            onChange={(on) => set({ on })}
             label="Show the announcement bar"
             description="Appears at the top of the shop’s pages. For checkout, use Show at checkout below. The text is kept while the bar is hidden."
             disabled={Boolean(readOnly)}
@@ -186,10 +181,7 @@ export function AnnouncementEditor({ value: stored, version, state, facts, linkC
           <div className={styles.group}>
             <Switch
               checked={value.checkout}
-              onChange={(checkout) => {
-                set({ checkout })
-                edited()
-              }}
+              onChange={(checkout) => set({ checkout })}
               label="Show at checkout"
               description="Checkout shows the text without the link, so that customers stay with their order."
               disabled={Boolean(readOnly)}
@@ -201,7 +193,7 @@ export function AnnouncementEditor({ value: stored, version, state, facts, linkC
         <CopyNotes notes={notes} labelFor={(path) => LABELS[path] ?? path} />
       </form>
 
-      <DraftBar form={FORM} version={doc.version} state={state} drafts={false} pending={form.pending} readOnly={readOnly} />
+      <DraftBar form={FORM} version={doc.version} edited={doc.edited} state={state} drafts={false} pending={form.pending} readOnly={readOnly} />
 
       <div className={styles.history}>
         <VersionHistory

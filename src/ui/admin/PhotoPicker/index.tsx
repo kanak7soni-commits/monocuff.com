@@ -112,7 +112,6 @@ export function PhotoPicker({ legend, value, onChange, errors, canUpload, option
     if (!focusAlt.current) return
     focusAlt.current = false
     altRef.current?.focus()
-    altRef.current?.closest('fieldset')?.dispatchEvent(new Event('site-edit', { bubbles: true }))
   }
 
   return (

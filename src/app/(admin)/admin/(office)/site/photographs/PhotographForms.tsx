@@ -39,7 +39,8 @@ export function UploadSection() {
   const [working, setWorking] = useState<string | null>(null)
   const form = useAdminForm<AdminResult>(savePhotographDetailsAction, {
     onSuccess: (result) => {
-      setAdded([])
+      // Those sent are done. One added since, or with its details changed since, stays for the next save.
+      setAdded((all) => all.filter((photo) => !added.includes(photo)))
       toast({ message: result.message ?? 'Photograph details saved.' })
       router.refresh()
     },
@@ -178,7 +179,10 @@ export function ReplacePhotograph({ src, name, places }: { src: string; name: st
   return (
     <form onSubmit={form.onSubmit} noValidate className={styles.details} aria-label={`Replace ${name}`}>
       <input type="hidden" name="from" value={src} />
-      <PhotoPicker legend="Replacement" value={photo} onChange={setPhoto} errors={{ src: form.errors['photo.src'], alt: form.errors['photo.alt'] }} canUpload name="photo" />
+      {/* Held while it is replaced: the form closes once it has been. */}
+      <div inert={form.pending}>
+        <PhotoPicker legend="Replacement" value={photo} onChange={setPhoto} errors={{ src: form.errors['photo.src'], alt: form.errors['photo.alt'] }} canUpload name="photo" />
+      </div>
       <p className={styles.meta}>
         It will be shown in {places}. Pages in the shop change immediately, and drafts stay drafts. The crop returns to the centre, and titles and captions stay as they are, so please check them afterwards.
       </p>

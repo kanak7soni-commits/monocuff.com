@@ -19,7 +19,7 @@ import type { SiteResult } from '@/server/admin/site/engine'
 import { FormAlert, useAdminForm } from '@/ui/admin/AdminForm'
 import { ToolsContext, WordsField } from '@/ui/admin/BlockEditor'
 import { CopyNotes } from '@/ui/admin/CopyNotes'
-import { ConflictNotice, DraftBar, intentOf, KeptWords, markEdited, useDocumentState, type DraftIntent } from '@/ui/admin/DraftBar'
+import { ConflictNotice, DraftBar, intentOf, KeptWords, useDocumentState, type DraftIntent } from '@/ui/admin/DraftBar'
 import { CropPicker } from '@/ui/admin/CropPicker'
 import { PhotoPicker } from '@/ui/admin/PhotoPicker'
 import { ProductPicker } from '@/ui/admin/ProductPicker'
@@ -97,7 +97,7 @@ export function CollectionEditor(props: CollectionEditorProps) {
   const uid = useId()
   const FORM = `${uid}form`
   const doc = useDocumentState(props.value, props.version)
-  const { value, setValue } = doc
+  const { value, setValue: edit } = doc
   const [intent, setIntent] = useState<DraftIntent | null>(null)
   // The products chosen on this visit; the others come with the page, and again after a version is restored.
   const [chosen, setChosen] = useState<Record<string, PickedProduct>>({})
@@ -132,10 +132,6 @@ export function CollectionEditor(props: CollectionEditorProps) {
     ...Object.fromEntries(other.map((issue) => [issue.path, issue.message])),
   }
 
-  const edit = (next: (current: CollectionsDocument) => CollectionsDocument) => {
-    setValue(next)
-    markEdited(FORM)
-  }
   const setIntro = (text: string) =>
     edit((current) => {
       const introductions = { ...current.introductions }
@@ -189,7 +185,7 @@ export function CollectionEditor(props: CollectionEditorProps) {
 
   return (
     <>
-      {readOnly ? null : <KeptWords id={`collection-${collection.side}-${collection.slug}`} form={FORM} doc={doc} />}
+      {readOnly ? null : <KeptWords id={`collection-${collection.side}-${collection.slug}`} doc={doc} />}
       <form id={FORM} onSubmit={onSubmit} noValidate className={styles.form}>
         <input type="hidden" name="key" value={KEY} />
         <input type="hidden" name="version" value={doc.version} />
@@ -337,6 +333,7 @@ export function CollectionEditor(props: CollectionEditorProps) {
         form={FORM}
         kept
         version={doc.version}
+        edited={doc.edited}
         state={props.state}
         drafts
         hasDraft={props.hasDraft}

@@ -297,7 +297,10 @@ name="value" value={JSON.stringify(value)} />`); `getIn`, `setIn`, `moveItem`, `
 `errorsAfterReorder` (src/lib/site/edit.ts) help map the server's paths to fields. Hold the value
 and version with `useDocumentState` (src/ui/admin/DraftBar): when a newer version reaches the page
 while staff have typed, it keeps their words and the version they typed on, so saving is refused as
-a conflict instead of writing over someone else's change.
+a conflict instead of writing over someone else's change. What is typed while a save is on its way
+is not in it: it stays unsaved, on the new version (src/lib/site/editor-state.ts). A form that is
+left, closed or emptied once it is saved holds its fields instead while it is on its way
+(`<fieldset disabled={form.pending}>`), or keeps what was typed since.
 
 **Preview convention**: a staff-only preview is a page under `/admin/preview/<kind>/<id>` in the
 `(preview)` route group: it calls `requireStaff('content.view', path)` inside Suspense, reads the
@@ -806,7 +809,7 @@ in src/lib/site/home-defaults.ts, `collectionsWithDefaults`), so saving it chang
 `collectionsChanged(a, b)` says which collections a draft changes (compared by value: the database
 keeps an object's keys in its own order, so never compare stored documents as JSON text).
 Shared pieces: `Part`, `OneSideDisclosure`, `ChalkChoice`, `HeadlinePreview`,
-`JournalPicks`, `markEdited` (site/home/parts.tsx); `CropPicker` (src/ui/admin).
+`JournalPicks` (site/home/parts.tsx); `CropPicker` (src/ui/admin).
 
 **Publishing shows at once: the route's shared shell.** A route with `generateStaticParams` has,
 besides each page (/men/oxford-shirts, /men/denim-shirts), one shell Next.js shares between its

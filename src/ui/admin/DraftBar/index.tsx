@@ -8,7 +8,7 @@ import { Field } from '@/ui/Field'
 import { TextInput } from '@/ui/TextInput'
 import { ConfirmDialog } from '@/ui/admin/ConfirmDialog'
 import { Icon } from '@/ui/Icon'
-import { LeaveGuard, useUnsavedChanges } from './LeaveGuard'
+import { LeaveGuard } from './LeaveGuard'
 import { closePreviewTab, openPreviewTab, showInPreviewTab } from './preview-tab'
 import styles from './DraftBar.module.css'
 
@@ -17,6 +17,7 @@ export { KeptWords } from './KeptWords'
 export { LeaveGuard, markEdited, useUnsavedChanges } from './LeaveGuard'
 export { showInPreviewTab } from './preview-tab'
 export { useDocumentState, type DocumentState } from './useDocumentState'
+export { useOpenAdded } from './useOpenAdded'
 
 export type DraftIntent = 'draft' | 'publish' | 'schedule'
 
@@ -31,8 +32,10 @@ type Action = (previous: AdminResult | null, form: FormData) => Promise<AdminRes
 export interface DraftBarProps {
   /** The id of the editor's <form>: the bar's buttons submit it from outside (so Discard can be a dialog of its own). */
   form: string
-  /** The version the form was opened at: a change of it (after a save) means everything typed is saved. */
+  /** The version the editor holds (useDocumentState): Save and preview shows the draft once it changes. */
   version: number
+  /** Something on the screen is unsaved (useDocumentState's `edited`), words typed while a save was on its way included. */
+  edited: boolean
   /**
    * The state in words, worked out on the server (draftLine / changedLine in src/lib/site/versions.ts):
    * "Draft saved at 3:40 pm by Arjun Shah, not yet published."
@@ -84,8 +87,8 @@ export interface DraftBarProps {
  * the work is under way the pressed button shows it and keeps focus (a disabled button would drop
  * focus to the top of the page); neither button sends the form again until it is done.
  */
-export function DraftBar({ form, version, state, drafts, hasDraft = false, previewHref, kept, pending, intent, toFinish, discard, schedule, option, readOnly, publishLabel }: DraftBarProps) {
-  const dirty = useUnsavedChanges(form, version)
+export function DraftBar({ form, version, edited, state, drafts, hasDraft = false, previewHref, kept, pending, intent, toFinish, discard, schedule, option, readOnly, publishLabel }: DraftBarProps) {
+  const dirty = edited && !readOnly
   const panelId = useId()
   // Save and preview: the tab it opened shows the draft once it is saved, and closes if it is not.
   const before = useRef({ version, pending })
@@ -99,12 +102,12 @@ export function DraftBar({ form, version, state, drafts, hasDraft = false, previ
   const [pressed, setPressed] = useState<{ version: number; open: boolean } | null>(null)
   const choosing = Boolean(schedule) && !readOnly && (pressed?.version === version ? pressed.open : Boolean(schedule?.error || (schedule?.offered && !schedule.at)))
 
-  const line = dirty && !readOnly ? (drafts ? (schedule?.at ? 'Unsaved changes. The scheduled draft does not include them until you save.' : 'Unsaved changes. Save them as a draft, or publish to update the shop.') : 'Unsaved changes. They appear in the shop as soon as you save.') : state
+  const line = dirty ? (drafts ? (schedule?.at ? 'Unsaved changes. The scheduled draft does not include them until you save.' : 'Unsaved changes. Save them as a draft, or publish to update the shop.') : 'Unsaved changes. They appear in the shop as soon as you save.') : state
 
   return (
     <div className={styles.bar}>
       <p className={styles.state} aria-live="polite">
-        {dirty && !readOnly ? <Icon name="info" size={16} className={styles.icon} /> : null}
+        {dirty ? <Icon name="info" size={16} className={styles.icon} /> : null}
         <span>
           {line}
           {toFinish?.count && !readOnly ? (
@@ -198,7 +201,7 @@ export function DraftBar({ form, version, state, drafts, hasDraft = false, previ
           </Button>
         </div>
       ) : null}
-      <LeaveGuard active={dirty && !readOnly} kept={kept} />
+      <LeaveGuard active={dirty} kept={kept} />
     </div>
   )
 }

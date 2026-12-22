@@ -6,14 +6,11 @@ import { whenPhrase } from '@/lib/site/versions'
 import { Button } from '@/ui/Button'
 import { Notice } from '@/ui/Notice'
 import styles from './DraftBar.module.css'
-import { markEdited } from './LeaveGuard'
 import type { DocumentState } from './useDocumentState'
 
 export interface KeptWordsProps<T> {
   /** What is being written ("page-12", "home.men"): each has its own words. */
   id: string
-  /** The id of the editor's <form>, told when the words come back so its bar says they are unsaved. */
-  form: string
   doc: DocumentState<T>
 }
 
@@ -41,7 +38,7 @@ const NEVER = () => () => {}
  * words, and words discarded here, are forgotten. While words are on offer nothing is written over
  * them, whatever is typed. Put it above the editor's form, for those who can change it.
  */
-export function KeptWords<T>({ id, form, doc }: KeptWordsProps<T>) {
+export function KeptWords<T>({ id, doc }: KeptWordsProps<T>) {
   const key = keptKey(id)
   const entry = useSyncExternalStore(NEVER, () => read(key), () => null)
   // Once the offer is answered, or typing begins with none, the entry is this visit's own.
@@ -91,7 +88,6 @@ export function KeptWords<T>({ id, form, doc }: KeptWordsProps<T>) {
           variant="secondary"
           onClick={() => {
             doc.setValue(offer.value)
-            markEdited(form)
             setOwn(true)
           }}
         >

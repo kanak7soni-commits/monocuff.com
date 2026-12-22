@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useRef, useState, type FormEvent } from 'react'
+import { useMemo, useState, type FormEvent } from 'react'
 import { discardDocumentDraftAction, restoreDocumentAction, saveDocumentAction, unscheduleDocumentAction } from '@/app/actions/admin/site/documents'
 import { menuInCategoryOrder } from '@/lib/site/catalogue'
 import { checkCopy } from '@/lib/site/copy-checks'
@@ -89,7 +89,7 @@ function labelFor(path: string): string {
  */
 export function MenusEditor({ value: stored, version, state, hasDraft, scheduledAt, facts, linkChoices, history, readOnly, notOffered = [], categoryPaths, products }: MenusEditorProps) {
   const doc = useDocumentState(stored, version)
-  const { value, setValue } = doc
+  const { value, setValue: update } = doc
   const [intent, setIntent] = useState<DraftIntent | null>(null)
   const form = useAdminForm<SiteResult>(saveDocumentAction, {
     onSuccess: (result) => {
@@ -109,12 +109,6 @@ export function MenusEditor({ value: stored, version, state, hasDraft, scheduled
   const values = useMemo(() => Object.fromEntries(facts.map((f) => [f.name, f.value])) as FactValues, [facts])
   const notes = useMemo(() => checkCopy(menusFields(value), { facts: values }).notes, [value, values])
   const toFinish = useToFinish(menusSettingsSchema, value, { copy: menusFields, values, linkChoices })
-  const formRef = useRef<HTMLFormElement>(null)
-  const update = (next: (current: MenusSettings) => MenusSettings) => {
-    setValue(next)
-    // A choice made without typing (a switch, a product, a crop) is a change to save too.
-    formRef.current?.dispatchEvent(new Event('site-edit', { bubbles: true }))
-  }
   const disabled = Boolean(readOnly)
 
   // The links to categories in the order of Catalogue, Categories; the other links stay where they are.
@@ -220,10 +214,9 @@ export function MenusEditor({ value: stored, version, state, hasDraft, scheduled
 
   return (
     <>
-      {readOnly ? null : <KeptWords id="menus" form={FORM} doc={doc} />}
+      {readOnly ? null : <KeptWords id="menus" doc={doc} />}
       <form
         id={FORM}
-        ref={formRef}
         onSubmit={(event: FormEvent<HTMLFormElement>) => {
           setIntent(intentOf(event))
           form.onSubmit(event)
@@ -525,6 +518,7 @@ export function MenusEditor({ value: stored, version, state, hasDraft, scheduled
         form={FORM}
         kept
         version={doc.version}
+        edited={doc.edited}
         state={state}
         drafts
         hasDraft={hasDraft}

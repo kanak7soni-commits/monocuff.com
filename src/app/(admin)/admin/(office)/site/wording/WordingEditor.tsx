@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useRef, type FormEvent } from 'react'
+import { useMemo, type FormEvent } from 'react'
 import { restoreDocumentAction, saveDocumentAction } from '@/app/actions/admin/site/documents'
 import { checkCopy } from '@/lib/site/copy-checks'
 import { wordingFields } from '@/lib/site/copy-fields'
@@ -55,7 +55,6 @@ export interface WordingEditorProps {
 export function WordingEditor({ value: stored, version, state, facts, linkChoices, history, readOnly }: WordingEditorProps) {
   const doc = useDocumentState(stored, version)
   const { value, setValue } = doc
-  const formRef = useRef<HTMLFormElement>(null)
   const form = useAdminForm<SiteResult>(saveDocumentAction, {
     onSuccess: (result) => {
       doc.saved(result)
@@ -66,16 +65,12 @@ export function WordingEditor({ value: stored, version, state, facts, linkChoice
   const { errors, reorder } = useShiftingErrors(form.errors, form.result)
   const values = useMemo(() => Object.fromEntries(facts.map((f) => [f.name, f.value])) as FactValues, [facts])
   const notes = useMemo(() => checkCopy(wordingFields(value), { facts: values }).notes, [value, values])
-  const set = <K extends WordingPart>(key: K, change: Partial<WordingSettings[K]>) => {
-    setValue((current) => ({ ...current, [key]: { ...current[key], ...change } }))
-    // A row moved or removed without typing is a change to save too.
-    formRef.current?.dispatchEvent(new Event('site-edit', { bubbles: true }))
-  }
+  const set = <K extends WordingPart>(key: K, change: Partial<WordingSettings[K]>) => setValue((current) => ({ ...current, [key]: { ...current[key], ...change } }))
   const tools = { idBase: 'wording-', name: '', facts, values, linkChoices, canUpload: false, readOnly: Boolean(readOnly), variant: 'page' as const, products: {}, rememberProduct: () => {} }
 
   return (
     <>
-      <form id={FORM} ref={formRef} onSubmit={(event: FormEvent<HTMLFormElement>) => form.onSubmit(event)} noValidate className={styles.form}>
+      <form id={FORM} onSubmit={(event: FormEvent<HTMLFormElement>) => form.onSubmit(event)} noValidate className={styles.form}>
         <input type="hidden" name="key" value={KEY} />
         <input type="hidden" name="version" value={doc.version} />
         <input type="hidden" name="value" value={JSON.stringify(value)} />
@@ -178,7 +173,7 @@ export function WordingEditor({ value: stored, version, state, facts, linkChoice
         <CopyNotes notes={notes} labelFor={labelFor} />
       </form>
 
-      <DraftBar form={FORM} version={doc.version} state={state} drafts={false} pending={form.pending} readOnly={readOnly} />
+      <DraftBar form={FORM} version={doc.version} edited={doc.edited} state={state} drafts={false} pending={form.pending} readOnly={readOnly} />
 
       <div className={styles.history}>
         <VersionHistory

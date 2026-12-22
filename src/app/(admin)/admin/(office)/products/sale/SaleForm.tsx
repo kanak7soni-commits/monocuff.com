@@ -65,6 +65,7 @@ export function SaleForm({ products, now }: { products: readonly SaleCandidate[]
             maxLength={props.unit === '%' ? 2 : undefined}
             value={value[name]}
             onChange={(event) => setValue((v) => ({ ...v, [name]: event.target.value }))}
+            disabled={form.pending}
           />
         )
         return props.unit === '%' ? (
@@ -83,7 +84,7 @@ export function SaleForm({ products, now }: { products: readonly SaleCandidate[]
     <form onSubmit={form.onSubmit} noValidate className={catalogue.form}>
       {failed.length ? <NotChanged outcomes={failed} onClose={() => setFailed([])} /> : null}
       <input type="hidden" name="products" value={products.map((p) => p.slug).join(',')} />
-      <fieldset className={discounts.choices}>
+      <fieldset disabled={form.pending} className={discounts.choices}>
         <legend>Reduction</legend>
         <Radio name="kind" value="percent" checked={value.kind === 'percent'} onChange={() => setValue((v) => ({ ...v, kind: 'percent' }))} label="Percentage" hint="Taken off each product’s own price, to the nearest rupee." />
         <Radio name="kind" value="price" checked={value.kind === 'price'} onChange={() => setValue((v) => ({ ...v, kind: 'price' }))} label="One price" hint="The same sale price for every product listed." />

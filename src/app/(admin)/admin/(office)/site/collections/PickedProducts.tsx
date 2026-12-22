@@ -8,11 +8,10 @@ import type { SiteResult } from '@/server/admin/site/engine'
 import type { PickedProduct } from '@/server/admin/site/products'
 import { FormAlert, useAdminForm } from '@/ui/admin/AdminForm'
 import { AdminSection } from '@/ui/admin/AdminSection'
-import { LeaveGuard, useUnsavedChanges } from '@/ui/admin/DraftBar'
+import { LeaveGuard, markEdited, useUnsavedChanges } from '@/ui/admin/DraftBar'
 import { ProductPicker } from '@/ui/admin/ProductPicker'
 import { Button } from '@/ui/Button'
 import { toast } from '@/ui/Toast'
-import { markEdited } from '@/ui/admin/DraftBar/LeaveGuard'
 import { opensWithNote } from './opens-with'
 import styles from '../../_catalogue/catalogue.module.css'
 
@@ -43,7 +42,8 @@ export function PickedProducts({ slug, name, products, opensWith, canEdit }: Pic
       <form id={id} onSubmit={form.onSubmit} noValidate className={styles.form}>
         <input type="hidden" name="slug" value={slug} />
         <input type="hidden" name="was" value={products.map((p) => p.slug).join()} />
-        <fieldset disabled={!canEdit} className={styles.fields}>
+        {/* Held while it is saved: the list is then drawn afresh from what was stored. */}
+        <fieldset disabled={!canEdit || form.pending} className={styles.fields}>
           <legend className="visually-hidden">Products in {name}</legend>
           <ProductPicker
             legend={`Products in ${name}`}

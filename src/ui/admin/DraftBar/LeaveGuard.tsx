@@ -4,16 +4,15 @@ import { startTransition, useEffect, useRef, useState } from 'react'
 import { ConfirmDialog } from '@/ui/admin/ConfirmDialog'
 
 /**
- * Whether the form with this id has been changed since it opened or was last saved: any `input`,
- * `change` or `site-edit` event inside it (editors that keep their value in state dispatch
- * `site-edit` on the form). A change of `savedKey` (the version after a save, or a count of saves)
- * means what is on screen is what is stored again.
+ * For a form without useDocumentState: whether it has been changed since it opened or was last
+ * saved, by any `input` or `change` event inside it, or by `markEdited`. A change of `savedKey` (a
+ * count of its saves) means what is on screen is what is stored again, so such a form holds its
+ * fields (`<fieldset disabled={form.pending}>`) while it is on its way.
  */
 export function useUnsavedChanges(form: string, savedKey: unknown): boolean {
   const [dirty, setDirty] = useState(false)
   const [seenKey, setSeenKey] = useState(savedKey)
   if (!Object.is(seenKey, savedKey)) {
-    // Saved (or someone else's version opened): what is on screen is what is stored.
     setSeenKey(savedKey)
     setDirty(false)
   }
@@ -23,11 +22,7 @@ export function useUnsavedChanges(form: string, savedKey: unknown): boolean {
     if (!element) return
     // As a transition: an urgent update here, on the form, would render before React's own handler
     // has read the keystroke, and a controlled field in the same component would lose it.
-    const changed = (event: Event) => {
-      // A file field sends its file as it is chosen: what it adds to the form is announced once taken.
-      if (event.target instanceof HTMLInputElement && event.target.type === 'file') return
-      startTransition(() => setDirty(true))
-    }
+    const changed = () => startTransition(() => setDirty(true))
     element.addEventListener('input', changed)
     element.addEventListener('change', changed)
     element.addEventListener('site-edit', changed)
@@ -41,10 +36,7 @@ export function useUnsavedChanges(form: string, savedKey: unknown): boolean {
   return dirty
 }
 
-/**
- * Tells the DraftBar that the form changed (it listens for typing, and for this event): for changes
- * made without typing (a product picked, a row moved, a crop chosen, a switch turned).
- */
+/** Tells `useUnsavedChanges` of a change made without typing (a product picked, a row moved). */
 export function markEdited(formId: string): void {
   document.getElementById(formId)?.dispatchEvent(new Event('site-edit'))
 }
@@ -61,9 +53,6 @@ export function markEdited(formId: string): void {
  * words given up again on the way back.
  *
  * With `kept` (an editor that has KeptWords) it says the changes are kept in the browser.
- *
- * Leaving loads the next page afresh: the router keeps a visited page as it was, and would show the
- * words given up again on the way back.
  *
  * Render it while the form holds changes: `<LeaveGuard active={dirty && !readOnly} />`.
  */

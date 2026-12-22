@@ -32,7 +32,8 @@ export function NewCollectionForm({ taken }: { taken: readonly string[] }) {
 
   return (
     <form onSubmit={form.onSubmit} noValidate className={styles.form}>
-      <fieldset className={styles.fields}>
+      {/* Held while it is added: what was typed then would be left behind as its own page opens. */}
+      <fieldset disabled={form.pending} className={styles.fields}>
         <legend className="visually-hidden">New hand-picked collection</legend>
         <div className={styles.group}>
           <Field id={`${id}-name`} label="Name" hint="The heading of its page, for example The Office Edit. Up to 32 characters." error={form.errors.name}>
