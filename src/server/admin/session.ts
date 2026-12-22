@@ -85,7 +85,8 @@ export async function staffForToken(token: string | null | undefined): Promise<S
       name: staff.name,
       role: staff.role,
       mustChangePassword: staff.mustChangePassword,
-      lastSeenAt: staffSessions.lastSeenAt,
+      // Compared by the database, whose clock set it; the time read here instead makes Next.js warn on every office page.
+      due: sql<boolean>`${staffSessions.lastSeenAt} < now() - make_interval(secs => ${TOUCH_EVERY_SECONDS})`,
     })
     .from(staffSessions)
     .innerJoin(staff, eq(staff.id, staffSessions.staffId))
@@ -93,7 +94,7 @@ export async function staffForToken(token: string | null | undefined): Promise<S
     .limit(1)
   if (!row) return null
   let touched = false
-  if (Date.now() - row.lastSeenAt.getTime() > TOUCH_EVERY_SECONDS * 1000) {
+  if (row.due) {
     const moved = await db
       .update(staffSessions)
       .set({ lastSeenAt: sql`now()`, expiresAt: slidingExpiry })
