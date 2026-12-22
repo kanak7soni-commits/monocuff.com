@@ -166,6 +166,8 @@ const CHECK = 'Please check the highlighted fields. The discount has not been sa
 /** What was typed, checked: the terms, then the items covered against the shop's. A product removed or archived meanwhile leaves the list. */
 async function check(tx: Tx, input: unknown): Promise<AdminFailure | { ok: true; terms: DiscountTerms }> {
   const typed = readDiscount(input)
+  // A page from before the last update: the fields it lacks are not on it to be shown beside.
+  if (!typed.ok && typed.errors.kind) return refused(typed.errors.kind)
   if (!typed.ok) return { ok: false, message: CHECK, fieldErrors: typed.errors as Record<string, string> }
   const { terms } = typed
   if (terms.categoryIds.length) {

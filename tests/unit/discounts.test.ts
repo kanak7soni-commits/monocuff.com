@@ -146,6 +146,16 @@ describe('what the items covered are called', () => {
     expect(wordFits('office shirts', { ...none, categoryIds: [LINEN] }, onlyShirts)).toBe(true)
     expect(wordFits('', { ...none, categoryIds: [LINEN] }, onlyShirts)).toBe(true)
   })
+  it('takes "items" where everything in the shop is covered, and "eligible items" anywhere', () => {
+    expect(wordFits('items', none, onlyShirts)).toBe(true)
+    expect(wordFits('items', { ...none, categoryIds: [OXFORD, LINEN, CUBAN] }, onlyShirts)).toBe(true)
+    // Every shirt there is, but not the T-shirts.
+    expect(wordFits('items', { ...none, categoryIds: [OXFORD, LINEN, CUBAN] }, withTshirts)).toBe(false)
+    expect(wordFits('items', { ...none, categoryIds: [LINEN] }, onlyShirts)).toBe(false)
+    expect(wordFits('items', { ...none, productIds: [3] }, onlyShirts)).toBe(false)
+    expect(wordFits('items', { ...none, collectionId: 6 }, onlyShirts)).toBe(false)
+    for (const covered of [none, { ...none, categoryIds: [LINEN] }, { ...none, collectionId: 6 }]) expect(wordFits('eligible items', covered, withTshirts)).toBe(true)
+  })
 })
 
 describe('sharing an amount', () => {

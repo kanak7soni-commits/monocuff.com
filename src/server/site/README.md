@@ -545,7 +545,7 @@ checkout showed (`expected.arrives`). Staff may move a delivery date to 30 days 
 At a PIN code in `delivery.notServed` the delivery check says `notServedMessage`, and a saved address, checkout
 and `placeOrder` refuse it as a delivery address (a billing address may be anywhere). The remote fee is
 charged by `totals(…, { remote })` where `isRemote(pin, rules)`; the bag and checkout show it once the PIN
-code is known (`cart.remoteTotals`, `getDeliveryTotals().remote`).
+code is known (`cart.remote`, `getDeliveryTotals().remote`).
 
 **Couriers and the delivery code** (src/lib/courier.ts, pure). An order is shipped with a courier that is on, or
 with Own delivery, which has no AWB; `CourierLine` (src/ui/ParcelWords) and the dispatch message link to the

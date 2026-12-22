@@ -181,6 +181,15 @@ describe('a code shown in the shop', () => {
 })
 
 describe('what a discount covers', () => {
+  it('is asked again of a page left open since the last update, and nothing is guessed', async () => {
+    // What it sends has no word of how the items are covered.
+    const before = { ...form({ code: 'OLDPAGE' }), covers: undefined, everyCategory: false, categoryIds: [1] }
+    expect(await addDiscount(await actor('manager'), before)).toEqual({ ok: false, message: 'Please reload the page and try again.' })
+    const id = await add({ code: 'KEPT10' })
+    expect(await updateDiscount(await actor('manager'), id, before, 1)).toEqual({ ok: false, message: 'Please reload the page and try again.' })
+    expect(await labelOf(id)).toBe('10% off your order')
+  })
+
   it('is a hand-picked collection’s products as they are now, under its name once the shop shows it', async () => {
     const priya = await actor('owner')
     expect(await addPickedCollection(priya, { name: 'The Office Edit', slug: 'office-edit', introduction: '', addToMenu: false, hidden: true })).toMatchObject({ ok: true })

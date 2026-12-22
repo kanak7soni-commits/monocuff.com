@@ -72,7 +72,7 @@ export function DiscountEditor({ id, value: stored, version, options, chosen = [
   const word = goodsWord(covered, options.words)
   const { freeDeliveryFrom, standardFee, payMethods } = options.rules
 
-  /** A named text field; `unit` is said after it, and rupees before it. */
+  /** A named text field; `unit`, a plural, is said after it (one is "item", not "items"), and rupees before it. */
   const field = (name: TextField, label: string, props: { hint?: ReactNode; optional?: boolean; rupees?: boolean; unit?: string; type?: 'text' | 'date' | 'time'; maxLength?: number; capitals?: boolean; placeholder?: string } = {}) => (
     <Field id={`${formId}-${name}`} label={label} hint={props.hint} optional={props.optional} error={errors[name]}>
       {(control) => {
@@ -95,7 +95,7 @@ export function DiscountEditor({ id, value: stored, version, options, chosen = [
         return props.unit ? (
           <span className={own.unit}>
             {input}
-            <span aria-hidden="true">{props.unit}</span>
+            <span aria-hidden="true">{value[name].trim() === '1' ? props.unit.replace(/s$/, '') : props.unit}</span>
           </span>
         ) : (
           input
@@ -286,7 +286,7 @@ export function DiscountEditor({ id, value: stored, version, options, chosen = [
             </div>
             <Checkbox name="onlineOnly" checked={value.onlineOnly} onChange={(event) => set('onlineOnly', event.target.checked)} label="Online payment only" hint="For orders paid by UPI, card or net banking. It does not apply to cash on delivery." />
             {value.onlineOnly && !payMethods.some((method) => method !== 'cod') ? (
-              <Notice tone="info">Your shop does not offer UPI, cards or net banking at present, so customers cannot use this discount. Change the payment methods in Settings, Policies.</Notice>
+              <Notice tone="info">The shop does not offer UPI, cards or net banking at present, so customers cannot use this discount. Change the payment methods in Settings, Policies.</Notice>
             ) : null}
             {isCode ? (
               <>

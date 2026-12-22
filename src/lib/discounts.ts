@@ -313,15 +313,17 @@ export function withCoverage<T extends Covered & { goods: string }>(stored: T, w
 
 /**
  * Whether the words typed still name what a discount covers. Those that name something else in the shop
- * do not: "shirts" on a discount for linen shirts, or once T-shirts are covered too. Words of the
- * owner's own ("festive shirts") are taken as they are.
+ * do not: "shirts" on a discount for linen shirts, or once T-shirts are covered too, and "items" on one
+ * for only some of them. "Eligible items" is true of any, and words of the owner's own ("festive
+ * shirts") are taken as they are.
  */
 export function wordFits(typed: string, covered: Covered, words: GoodsWords): boolean {
   const same = (word: string | null) => word !== null && word.toLowerCase() === typed.trim().toLowerCase()
   const itself = words.collections.find((one) => one.id === covered.collectionId)?.word ?? null
   if (!typed.trim() || same(goodsWord(covered, words)) || same(itself)) return true
+  if (same('items')) return covered.collectionId === null && covered.productIds === null && words.categories.every((one) => !(one.shirts || one.others) || !covered.categoryIds.length || covered.categoryIds.includes(one.id))
   const named = [...words.categories.map((one) => one.word), ...words.collections.flatMap(({ word }) => [word, itemsOf(word)])]
-  return !['shirts', 'items', ELIGIBLE, ...named].some(same)
+  return !['shirts', ...named].some(same)
 }
 
 /* ───────────────────────── What a customer reads ───────────────────────── */
