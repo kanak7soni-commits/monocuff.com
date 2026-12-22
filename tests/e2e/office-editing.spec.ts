@@ -329,8 +329,8 @@ test('on a phone, filters and a product’s choices read in full, and the small 
   const details = page.getByRole('form', { name: 'Product details' })
   expect(await choicesThatDoNotFit(details.getByLabel('GST', { exact: true }))).toEqual([])
   expect(await choicesThatDoNotFit(details.getByLabel('Size system'))).toEqual([])
-  // The rule the shorter choice leaves out is written under it.
-  await expect(details.getByLabel('GST', { exact: true })).toHaveAccessibleDescription(/5% on items priced up to ₹2,500 before tax, and 18% above that/)
+  // What the shorter choice leaves out is written under it: how the rate is decided, and where the rates are.
+  await expect(details.getByLabel('GST', { exact: true })).toHaveAccessibleDescription(/^By the price of the item before tax\. The rates are set in Settings, Contact and legal\./)
 
   await page.goto('/admin/products/the-pinstripe-shirt')
   // The stock counts: a figure or two, reached from 18 px above or below and to the left.
