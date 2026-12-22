@@ -149,6 +149,7 @@ export const TOLD = {
     codMinOrder: money('Minimum cash on delivery order'),
     codExcludedPins: plainList('PIN codes without cash on delivery'),
     codFee: money('Cash on delivery fee'),
+    codCheck: choice('Confirm before packing', { none: 'No', first: 'First orders only', all: 'All orders' }),
     holdMinutes: text('Time to pay online, in minutes'),
     minOrder: money('Minimum order value'),
     maxPerItem: text('Maximum quantity of one item'),

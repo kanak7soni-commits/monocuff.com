@@ -68,6 +68,7 @@ export const startingSettings: SiteSettings = {
     codMaxOrder: p.codMaxOrder,
     codMinOrder: 0,
     codExcludedPins: [],
+    codCheck: 'none',
     codFee: p.codFee,
     holdMinutes: 15,
     minOrder: 0,

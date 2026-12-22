@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { Suspense, type ReactNode } from 'react'
 import { countLabel, formatDay, formatStamp } from '@/lib/admin-format'
-import { inSentence, istDateValue } from '@/lib/admin-orders'
+import { inSentence, istDateValue, sentenceOf } from '@/lib/admin-orders'
 import { recipientLabel, templateLabel } from '@/lib/admin-messages'
 import { OVERVIEW_LINKS, dayLabel, nearestRupee, ordersPlacedHref, rangeLabel, type Figures } from '@/lib/admin-overview'
 import { complaintDue } from '@/lib/complaints'
@@ -15,6 +15,7 @@ import { FAILED_DAYS } from '@/server/admin/messages'
 import { overviewFigures, overviewWork, type DayFigures, type OverviewWork, type StockWorkRow } from '@/server/admin/overview'
 import { can } from '@/server/admin/permissions'
 import { requireStaff } from '@/server/admin/session'
+import { formatMobile } from '@/server/auth'
 import { AdminSection } from '@/ui/admin/AdminSection'
 import { DataTable } from '@/ui/admin/DataTable'
 import { OrderChips } from '@/ui/admin/OrderChips'
@@ -295,6 +296,26 @@ function WorkLists({ work, now, closed, canRelease, checkDays, calendar }: { wor
             title={<span className="num">{o.number}</span>}
             chips={<OrderChips order={o} />}
             meta={`${[o.customer, o.city].filter(Boolean).join(', ')}. ${countLabel(o.items, 'item')}, placed ${stamp(o.placedAt)}.`}
+            end={<span className="price">{formatINR(o.total)}</span>}
+          />
+        ))}
+      </WorkSection>
+
+      <WorkSection
+        title="Orders on hold"
+        total={work.onHold.total}
+        shown={work.onHold.rows.length}
+        description="Not packed or dispatched until they are released."
+        href={OVERVIEW_LINKS.onHold}
+        noun={['order on hold', 'orders on hold']}
+        empty="No orders on hold."
+      >
+        {work.onHold.rows.map((o) => (
+          <WorkRow
+            key={o.id}
+            href={`/admin/orders/${o.number}`}
+            title={<span className="num">{o.number}</span>}
+            meta={`${sentenceOf(o.holdReason ?? '')} ${o.customer}, ${formatMobile(o.mobile)}. Placed ${stamp(o.placedAt)}.`}
             end={<span className="price">{formatINR(o.total)}</span>}
           />
         ))}

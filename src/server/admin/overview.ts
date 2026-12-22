@@ -126,6 +126,8 @@ export interface OverviewWork {
   toPack: WorkList<OrderListRow>
   /** Packed and waiting for the courier (a count: the list is the Orders screen's). */
   toShip: number
+  /** Waiting on hold, each with its reason. */
+  onHold: WorkList<OrderListRow>
   /** Parcels coming back, or back with the shop. */
   comingBack: WorkList<OrderListRow>
   /** Past their delivery date and not delivered. */
@@ -214,7 +216,7 @@ async function unpaidWork(limit: number): Promise<WorkList<UnpaidRow>> {
 
 /**
  * The lists of work waiting, the first `limit` of each (the one to do first at the top) and how
- * many there are: orders to pack (oldest first; those on hold wait in a list of their own), parcels
+ * many there are: orders to pack (oldest first; those on hold wait in a list of their own), orders on hold, parcels
  * coming back, orders past their delivery date, unpaid checkouts, money owed back, returns to
  * pick up (earliest pickup first), to receive and to complete (first received first), sizes running low, sold-out sizes customers are
  * waiting for, reviews to check (oldest first), and messages that could not be sent. Sizes count only for products on sale.
@@ -223,9 +225,10 @@ export async function overviewWork(limit = OVERVIEW_LIST_SIZE): Promise<Overview
   const low = await officeLowStock()
   const oldestFirst = { key: 'placed', dir: 'asc' } as const
   const byPickup = { key: 'pickup', dir: 'asc' } as const
-  const [toPack, toShip, comingBack, late, unpaid, owed, toPickUp, [requested], toReceive, toClose, lowStock, soldOutWaiting, reviews, drafts, unanswered, failed, sending] = await Promise.all([
+  const [toPack, toShip, onHold, comingBack, late, unpaid, owed, toPickUp, [requested], toReceive, toClose, lowStock, soldOutWaiting, reviews, drafts, unanswered, failed, sending] = await Promise.all([
     listOrders({ status: 'confirmed', sort: oldestFirst, pageSize: limit }),
     listOrders({ status: 'packed', pageSize: 1 }),
+    listOrders({ view: 'on_hold', sort: oldestFirst, pageSize: limit }),
     listOrders({ view: 'coming_back', sort: oldestFirst, pageSize: limit }),
     listOrders({ view: 'late', sort: { key: 'arrives', dir: 'asc' }, pageSize: limit }),
     unpaidWork(limit),
@@ -246,6 +249,7 @@ export async function overviewWork(limit = OVERVIEW_LIST_SIZE): Promise<Overview
   return {
     toPack: { total: toPack.total, rows: toPack.rows },
     toShip: toShip.total,
+    onHold: { total: onHold.total, rows: onHold.rows },
     comingBack: { total: comingBack.total, rows: comingBack.rows },
     late: { total: late.total, rows: late.rows },
     unpaid,

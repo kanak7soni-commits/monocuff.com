@@ -1,6 +1,6 @@
 import 'server-only'
 
-import { and, asc, desc, eq, inArray, ne, not, or, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray, isNotNull, ne, not, or, sql } from 'drizzle-orm'
 import { revalidateTag } from 'next/cache'
 import { z } from 'zod'
 import { laterArrivalLine, laterArrivalRefusal, returnsRefusal, sameLineSet, totalChangedRefusal } from '@/lib/checkout-changes'
@@ -11,6 +11,7 @@ import { orderNumberFor } from '@/lib/ids'
 import { orderSeller, sellerSnapshot } from '@/lib/invoice'
 import { formatINR } from '@/lib/money'
 import { orderTotals, paidInCash } from '@/lib/order-summary'
+import { CONFIRM_FIRST } from '@/lib/office-orders'
 import { codAtPin, PAY_METHOD_LABELS, withoutCash, type PayMethod } from '@/lib/pay-methods'
 import { clothingRatesOn } from '@/lib/gst'
 import { priceLine, totals, type Totals } from '@/lib/pricing'
@@ -248,6 +249,22 @@ export function snapshot(a: z.infer<typeof addressSchema>, mobile: string): Addr
 export async function nextOrderNumber(tx: Tx): Promise<string> {
   const [row] = (await tx.execute(sql`select nextval('order_number_seq')::int as n`)) as unknown as [{ n: number }]
   return orderNumberFor(row.n)
+}
+
+/**
+ * Whether an order paid in cash on delivery waits on hold until staff have confirmed it with the
+ * customer (Settings, Policies): every one, or the first with this mobile number or account that was
+ * not cancelled. What the order is given for it; orders taken in the office are never held for this.
+ */
+async function heldToConfirm(tx: Tx, check: ShopRules['codCheck'], customer: { userId: string | null; mobile: string }, now: Date): Promise<{ heldAt?: Date; holdReason?: string }> {
+  const held = { heldAt: now, holdReason: CONFIRM_FIRST }
+  if (check !== 'first') return check === 'all' ? held : {}
+  const [earlier] = await tx
+    .select({ id: orders.id })
+    .from(orders)
+    .where(and(isNotNull(orders.placedAt), ne(orders.status, 'cancelled'), or(eq(orders.mobile, customer.mobile), customer.userId ? eq(orders.userId, customer.userId) : undefined)))
+    .limit(1)
+  return earlier ? {} : held
 }
 
 /** An account's mobile number and email address, for a choice made about the customer (./cod-blocks.ts). */
@@ -497,6 +514,7 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
         dispatchBy: istDay(dispatchDate(now, rules, chosen.method)),
         paymentDueBy: isCod ? null : new Date(now.getTime() + rules.holdMinutes * 60_000),
         placedAt: isCod ? now : null,
+        ...(isCod ? await heldToConfirm(tx, rules.codCheck, { userId: viewer.userId, mobile }, now) : {}),
       })
       .returning()
     if (!order) throw new Error('Order insert failed')
@@ -772,7 +790,7 @@ export async function retryPayment(orderNumber: string, raw: unknown, expectedTo
   const refusal = methodRefusal(choice.method, unpaid, order.shippingAddress.pin, rules)
   if (refusal) return { ok: false, message: refusal, fieldErrors: { payment: refusal } }
   // Its GST is split by the seller's state kept with the order, as its other rows were.
-  if (choice.method === 'cod') return payInCash(order, paidInCash(unpaid, { ...rules, sellerStateCode: orderSeller(order).stateCode }, order.placeOfSupply), expectedTotal)
+  if (choice.method === 'cod') return payInCash(order, paidInCash(unpaid, { ...rules, sellerStateCode: orderSeller(order).stateCode }, order.placeOfSupply), rules.codCheck, expectedTotal)
   if (choice.method === 'upi' && choice.flow === 'collect' && !isUpiId(choice.upiId ?? '')) return { ok: false, message: 'Enter a UPI ID, for example name@okicici.', fieldErrors: { 'payment.upiId': 'Enter a UPI ID, for example name@okicici.' } }
   const paymentChoice: PaymentChoice =
     choice.method === 'upi' ? (choice.flow === 'collect' ? { method: 'upi', flow: 'collect', upiId: choice.upiId!.trim() } : { method: 'upi', flow: 'qr' }) : choice
@@ -812,7 +830,7 @@ export async function retryPayment(orderNumber: string, raw: unknown, expectedTo
 }
 
 /** Confirms an order waiting for its payment as cash on delivery: its open payment attempts are withdrawn, the fee is added, and its bag is emptied. */
-async function payInCash(order: OrderView, t: Totals, expectedTotal: unknown): Promise<PlaceOrderResult> {
+async function payInCash(order: OrderView, t: Totals, check: ShopRules['codCheck'], expectedTotal: unknown): Promise<PlaceOrderResult> {
   if (expectedTotal !== t.total) return { ok: false, message: totalChangedRefusal(t.total).text, changed: { total: t.total } }
   const now = new Date()
   const payment = await retryingTransaction(async (tx) => {
@@ -838,6 +856,7 @@ async function payInCash(order: OrderView, t: Totals, expectedTotal: unknown): P
         total: t.total,
         placedAt: now,
         paymentDueBy: null,
+        ...(await heldToConfirm(tx, check, order, now)),
       })
       .where(eq(orders.id, order.id))
     return created ?? null

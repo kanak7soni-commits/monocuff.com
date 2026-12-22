@@ -219,7 +219,7 @@ export const POLICY_COUNTS = ['returnDays', 'expressCutoffHour', 'holdMinutes', 
 /** The policies kept as a choice of on or off. */
 export const POLICY_SWITCHES = ['expressOn', 'lowStockShown', 'notifyOn', 'deliveryNotesOn', 'newsletterTickOn', 'gstinOn', 'guestOn', 'reviewsOn', 'exchangesOn', 'customerCancelOn'] as const
 /** A choice of one of several, stored as its own word. */
-export const POLICY_CHOICES = ['exchangeHandover', 'saleReturns'] as const
+export const POLICY_CHOICES = ['exchangeHandover', 'saleReturns', 'codCheck'] as const
 
 /** A switch as its field holds it: "on" or "off". */
 export function switchText(on: boolean): 'on' | 'off' {

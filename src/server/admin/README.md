@@ -92,7 +92,7 @@ needs content.view.
 | `messages.send` | yes | yes | yes | Write to a customer from an order, a return, a complaint or their page; send a message again, a test email, or the waiting messages now |
 | `complaints.view`, `complaints.record` | yes | yes | yes | Read complaints; record, acknowledge and correct one, add notes |
 | `complaints.answer` | yes | yes | no | Send the shop's answer to a complaint |
-| `customers.edit` | yes | yes | no | A customer's details, cash on delivery, consents, their data's download and erasure, the list's download |
+| `customers.edit` | yes | yes | no | A customer's details, cash on delivery, consents, an order placed without signing in added to their account (`findOrderToAdd`, `addOrderToCustomer`), their data's download and erasure, the list's download |
 | `stock.adjust` | yes | yes | yes | Stock adjustments with a reason |
 | `orders.export` | yes | yes | no | Download orders and returns as spreadsheets; GST by month |
 | `orders.cancel` | yes | yes | no | Cancel before shipping, or once the parcel is back or lost; cancel an item; release an unpaid order |
@@ -347,7 +347,7 @@ Track an order read the order at request time and show the new state on their ne
 | Edit details | `correctOrder` (order-changes.ts: name, address, mobile, email, billing name, GSTIN, delivery date; once its invoice has gone with a first parcel, not the state, billing name or GSTIN) | `orders.edit` | GST worked out again when the state changes | | `order-updated`, when ticked |
 | Change size | `changeItemSize` | `orders.edit` | packed → confirmed | the new size out, the old back when ticked | `order-items-changed` |
 | Cancel item | `cancelItem` (all of it, or a quantity) | `orders.cancel` | packed → confirmed; a paid order leaves a pending refund | back when ticked, Notify me | `order-items-changed` |
-| Put on hold, Release from hold | `holdOrder`, `releaseHold` | `orders.fulfil` | out of To pack until released | | |
+| Put on hold, Release from hold | `holdOrder`, `releaseHold` | `orders.fulfil` | out of To pack until released, and on the Overview under Orders on hold. A cash on delivery order placed online starts on hold (`CONFIRM_FIRST`) while Settings, Policies asks for it (`codCheck`): releasing it is the confirmation | | |
 | Mark as paid | `markPaidAnotherWay` (UPI, bank transfer or cash, reference) | `orders.edit` | pending_payment → confirmed | | `order-confirmed` |
 | Record failed delivery | `recordAttempt` (order-parcels.ts: reason; the courier tries again, or it is coming back) | `orders.fulfil` | | | `delivery-attempted` |
 | Mark as returned to us | `markReturnedToUs` | `orders.fulfil` | shipped → packed, parcel `back` | | |
@@ -495,8 +495,10 @@ Track an order read the order at request time and show the new state on their ne
 - **Paper** (the `(print)` group): `/admin/orders/<number>/invoice` renders the shop's `TaxInvoice`
   for staff once the order is packed (`hasInvoice`, src/lib/office-orders.ts; customers open theirs once
   it has been dispatched, `customerHasInvoice`). `/admin/orders/packing-slips` (one to a page, no amounts), `/labels` (A6, four to an
-  A4 sheet) and `/picking-list` (every size to collect, orders on hold left out) read the orders named in
-  `?orders=SF-0419,SF-0420` (`numbersFrom`, `hrefForOrders`: up to 100); order-papers.ts reads them,
+  A4 sheet, or one to a 100 × 150 mm label: `LabelSize`, src/ui/admin/LabelSheets, remembered in the browser),
+  `/invoices` (the same `InvoiceSheet` as the single page, one order to a sheet, a replacement's delivery note; an
+  order without one is named with the reason, `noInvoiceReason`) and `/picking-list` (every size to collect, orders
+  on hold left out) read the orders named in `?orders=SF-0419,SF-0420` (`numbersFrom`, `hrefForOrders`: up to 100); order-papers.ts reads them,
   src/lib/office-papers.ts words them.
 - **Downloads** (`orders.export`; download.ts checks the staff member and records it): `/admin/orders/export`
   and `/admin/returns/export` give the list as it is filtered, a row for each order or item returned, up to 5,000

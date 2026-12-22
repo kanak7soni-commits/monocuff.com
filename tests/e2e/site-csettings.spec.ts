@@ -1,6 +1,6 @@
 import { expect, test, type Browser, type Page } from '@playwright/test'
 import postgres from 'postgres'
-import { linkTo } from './office'
+import { fillCheckout, linkTo, openCheckout, placeInCash } from './office'
 
 /*
  * The store's settings in the browser, at 1440 px (desktop) and 390 px (phone): a value changed in
@@ -140,6 +140,33 @@ test('the cash-on-delivery limit: lowered in Policies, and checkout refuses it o
   await shopper.goto('/checkout')
   await expect(shopper.getByRole('radio', { name: 'Cash on delivery' })).toBeEnabled()
   await shopper.close()
+})
+
+test('cash on delivery orders confirmed before packing: checkout says so, and the order waits on hold until it is released', async ({ page, browser }) => {
+  await signIn(page, 'owner', '/admin/settings/policies')
+  await page.getByLabel('Confirm before packing').selectOption({ label: 'All orders' })
+  await save(page, 'Policies')
+
+  const note = 'We may call you to confirm the order before it is dispatched.'
+  const shopper = await (await browser.newContext({ viewport: page.viewportSize() ?? undefined })).newPage()
+  await addToBag(shopper, 'the-oxford-shirt', 'M')
+  await openCheckout(shopper)
+  await fillCheckout(shopper, '400050', /Mumbai/)
+  await shopper.getByRole('radio', { name: 'Cash on delivery' }).check()
+  await expect(shopper.getByRole('main').getByText(note)).toBeVisible()
+  const number = await placeInCash(shopper)
+  await expect(shopper.getByRole('main').getByText(note)).toBeVisible()
+
+  await restoreStarting(page)
+  await page.goto('/admin')
+  await expect(page.getByRole('region', { name: 'Orders on hold' }).getByText(number)).toBeVisible()
+  await page.goto(`/admin/orders/${number}`)
+  await expect(page.getByRole('main').getByText('Confirm the order with the customer').first()).toBeVisible()
+  await page.getByRole('button', { name: 'Release from hold' }).click()
+  await expect(page.getByRole('button', { name: 'Mark as packed' })).toBeEnabled()
+  await shopper.reload()
+  await expect(shopper.getByRole('main').getByText(note)).toHaveCount(0)
+  await shopper.context().close()
 })
 
 test('customer care’s telephone: changed in Contact and legal, followed by the footer, the contact page and the WhatsApp links', async ({ page, browser }, testInfo) => {

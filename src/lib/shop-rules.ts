@@ -65,6 +65,8 @@ export interface ShopRules {
   codMinOrder: Paise
   /** PIN codes, or their first digits, without cash on delivery (`codAtPin`). */
   codExcludedPins: readonly string[]
+  /** Which orders paid that way are confirmed with the customer before packing. */
+  codCheck: PoliciesSettings['codCheck']
   /** How long an order waiting for its payment keeps its items, in minutes. */
   holdMinutes: number
   /** Added to an order paid in cash on delivery (GST inclusive). */
@@ -104,6 +106,7 @@ export function shopRules(settings: Pick<SiteSettings, 'contact' | 'policies' | 
     codMaxOrder: p.codMaxOrder,
     codMinOrder: p.codMinOrder,
     codExcludedPins: [...p.codExcludedPins],
+    codCheck: p.codCheck,
     holdMinutes: p.holdMinutes,
     codFee: p.codFee,
     saleReturns: p.saleReturns,

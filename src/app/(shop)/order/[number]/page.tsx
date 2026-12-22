@@ -18,11 +18,12 @@ import {
   paidBy,
   REPLACED_BY_NEW_ORDER,
 } from '@/lib/order-summary'
+import { COD_CHECK_NOTE } from '@/lib/pay-methods'
 import { limitedItemsSentence, limitedOrderSentence, limitedReturnsIn, returnsAndExchangesPhrase, sentenceCase } from '@/lib/return-terms'
 import { cardImageSizes, lowStockOf, stockLine, type LowStock } from '@/lib/product-display'
 import { signInHref } from '@/lib/sign-in'
 import { isOrderNumber } from '@/lib/ids'
-import { customerHasInvoice, OFFICE_PROVIDER, paidOnDelivery } from '@/lib/office-orders'
+import { awaitsConfirming, customerHasInvoice, OFFICE_PROVIDER, paidOnDelivery } from '@/lib/office-orders'
 import { orderReturnTerms } from '@/lib/invoice'
 import { shopRules } from '@/lib/shop-rules'
 import { updatesPhrase } from '@/lib/updates'
@@ -183,7 +184,7 @@ async function Confirmation({ order }: { order: OrderView }) {
     : [
         {
           title: 'We prepare your order',
-          body: `${names} will be dispatched ${dispatchBy ? `on ${arrivalLabel(dispatchBy)}` : 'as soon as your order is ready'}.`,
+          body: `${names} will be dispatched ${dispatchBy ? `on ${arrivalLabel(dispatchBy)}` : 'as soon as your order is ready'}.${awaitsConfirming(order) ? ` ${COD_CHECK_NOTE}` : ''}`,
         },
         {
           title: 'Track your order',

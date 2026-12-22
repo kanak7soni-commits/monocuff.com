@@ -47,6 +47,13 @@ const SALE_ITEMS = [
   { value: 'none', label: 'Not returnable' },
 ]
 
+/** Which cash on delivery orders wait on hold to be confirmed. */
+const COD_CHECK = [
+  { value: 'none', label: 'No' },
+  { value: 'first', label: 'First orders only' },
+  { value: 'all', label: 'All orders' },
+]
+
 /** Why customers send an item back: the words, whether they are offered, and whether the fault is ours. */
 function ReturnReasonsField() {
   const { readOnly } = useSettingsForm()
@@ -199,6 +206,12 @@ export function PoliciesEditor(props: PoliciesEditorProps) {
           kind="lines"
           optional
           hint="Full PIN codes or their first digits, separated by commas. For example, 79 covers every PIN code that begins with 79."
+        />
+        <ChoiceField
+          name="codCheck"
+          label="Confirm before packing"
+          hint="These orders wait on hold until you have spoken to the customer and released them. Customers read that we may call. A first order is the first with that mobile number or account."
+          options={COD_CHECK}
         />
       </Section>
 
