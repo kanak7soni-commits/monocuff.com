@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { Suspense } from 'react'
 import { HomeView } from '@/app/(shop)/[side]/HomeView'
-import { factValues, resolveFacts, settingsWithFacts } from '@/lib/site/facts'
+import { factValues, settingsWithFacts, wordsOnShop } from '@/lib/site/facts'
 import { homeKey } from '@/lib/site/home'
 import { requireStaff } from '@/server/admin/session'
 import { readDocument } from '@/server/admin/site/documents'
@@ -42,7 +42,7 @@ async function Preview({ params, searchParams }: { params: Params; searchParams:
   const what = current ? page : home.info.hasDraft && bands.info.hasDraft ? `the drafts of ${page} and of Why choose us and services` : home.info.hasDraft ? `the draft of ${page}` : `${page} with the draft of Why choose us and services`
   return (
     <PreviewFrame what={what} current={current} backHref={fromBands ? '/admin/site/home/bands' : `/admin/site/home/${side}`} shopHref="/">
-      <HomeView side={side} home={resolveFacts(home.value, facts)} bands={resolveFacts(bands.value, facts)} settings={settingsWithFacts(stored, facts)} />
+      <HomeView side={side} home={wordsOnShop(home.value, stored, facts)} bands={wordsOnShop(bands.value, stored, facts)} settings={settingsWithFacts(stored, facts)} />
     </PreviewFrame>
   )
 }

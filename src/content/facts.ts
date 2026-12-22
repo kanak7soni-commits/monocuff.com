@@ -5,18 +5,13 @@
  */
 
 import { formatINR } from '@/lib/money'
-import { whatsappHref } from '@/lib/site/settings'
+import { telHref, whatsappHref } from '@/lib/site/telephone'
 import { store } from '@/theme/store'
 
 /** 13 → "1 pm", 10 → "10 am" (house style for times). */
 export function hourLabel(hour24: number): string {
   const h = hour24 % 12 || 12
   return `${h} ${hour24 % 24 < 12 ? 'am' : 'pm'}`
-}
-
-/** "+91 22 6900 0419" → "tel:+912269000419" */
-export function telHref(phone: string): string {
-  return `tel:${phone.replace(/[^\d+]/g, '')}`
 }
 
 const cs = store.clientServices
@@ -37,6 +32,7 @@ export const facts = {
   legalName: store.legalName,
   registeredOffice: store.registeredOffice,
   gstin: store.gstin,
+  cin: '',
 
   phone: cs.phone,
   phoneHref: telHref(cs.phone),

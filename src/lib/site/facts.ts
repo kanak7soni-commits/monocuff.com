@@ -14,7 +14,8 @@ import { hourLabel } from '@/content/facts'
 import { formatINR } from '@/lib/money'
 import { cashOnDeliveryPhrase, deliveryChargesPhrase, freeDeliveryPhrase } from '@/lib/product-display'
 import { store } from '@/theme/store'
-import { sellerStateName, telHref, whatsappHref, type SettingsGroup, type SiteSettings } from './settings'
+import { offersWhatsapp, sellerStateName, telHref, whatsappHref, whatsappNumber, type SettingsGroup, type SiteSettings } from './settings'
+import { withoutWhatsapp } from './whatsapp'
 import { startingSettings } from './starting-settings'
 
 export type FactGroup = 'Store' | 'Shop' | 'Contact' | 'Policies' | 'Service promises' | 'Delivery'
@@ -33,6 +34,10 @@ export interface FactDefinition {
    * the facts menu offers it only then, so no new words promise express while it is off.
    */
   express?: boolean
+  /** About WhatsApp, offered in the facts menu only while the shop offers it (Settings, Contact and legal); words that state it are then left out of the shop (./whatsapp.ts). */
+  whatsapp?: boolean
+  /** Its setting may be left empty: offered in the facts menu only once it has a value. */
+  whenSet?: boolean
   /**
    * May be written inside a link's address (`addressFactsProblem`): `href`, an address of its own
    * worked out from a checked setting ({{phoneHref}}, {{whatsappHref}}); `mailto`, a checked email
@@ -82,11 +87,12 @@ export const FACTS = [
   { name: 'legalName', label: 'Legal name', description: 'The company’s registered name, for terms and invoices.', group: 'Contact', compute: (s) => s.contact.legalName },
   { name: 'registeredOffice', label: 'Registered office', description: 'The company’s registered address.', group: 'Contact', compute: (s) => s.contact.registeredOffice },
   { name: 'gstin', label: 'GSTIN', description: 'The company’s GST number.', group: 'Contact', compute: (s) => s.contact.gstin },
+  { name: 'cin', label: 'Company CIN', description: 'The company’s Corporate Identity Number, for the terms and the contact page.', group: 'Contact', whenSet: true, compute: (s) => s.contact.cin },
   { name: 'homeState', label: 'Home state', description: 'The state in which the company is registered, taken from the GSTIN.', group: 'Contact', compute: homeState },
   { name: 'phone', label: 'Telephone number', description: 'The customer care telephone number, as text.', group: 'Contact', compute: (s) => s.contact.clientServices.phone },
   { name: 'phoneHref', label: 'Telephone address', description: 'The address to use in a link that starts a call, for example [Call us](…).', group: 'Contact', address: 'href', compute: (s) => telHref(s.contact.clientServices.phone) },
   { name: 'phoneLink', label: 'Telephone link', description: 'The customer care telephone number, as a link that starts a call.', group: 'Contact', link: true, compute: (s) => `[${s.contact.clientServices.phone}](${telHref(s.contact.clientServices.phone)})` },
-  { name: 'whatsappHref', label: 'WhatsApp address', description: 'The address to use in a link that opens a WhatsApp chat, for example [Chat with us](…).', group: 'Contact', address: 'href', compute: (s) => whatsappHref(s.contact.clientServices.phone) },
+  { name: 'whatsappHref', label: 'WhatsApp address', description: 'The address to use in a link that opens a WhatsApp chat, for example [Chat with us](…).', group: 'Contact', address: 'href', whatsapp: true, compute: (s) => whatsappHref(whatsappNumber(s.contact)) },
   { name: 'email', label: 'Email address', description: 'The customer care email address, as text.', group: 'Contact', address: 'mailto', compute: (s) => s.contact.clientServices.email },
   { name: 'emailLink', label: 'Email link', description: 'The customer care email address, as a link that opens a new email.', group: 'Contact', link: true, compute: (s) => mailLink(s.contact.clientServices.email) },
   { name: 'hours', label: 'Opening hours', description: 'When customer care is available, for example Monday to Saturday, 10 am to 7 pm IST.', group: 'Contact', compute: (s) => s.contact.clientServices.hours },
@@ -120,7 +126,7 @@ export const FACTS = [
   { name: 'returnCheckDays', label: 'Days to check a return', description: 'The number of working days to check a returned item after we receive it.', group: 'Service promises', compute: (s) => String(s.policies.promises.returnCheckDays) },
   { name: 'refundWindow', label: 'Refund time to cards and banks', description: 'How long a refund to a card or bank account takes, for example 5 to 7 working days.', group: 'Service promises', compute: (s) => s.policies.promises.refundWindow },
   { name: 'fastRefundWindow', label: 'Refund time to UPI', description: 'How long a refund by UPI takes, for example 3 working days.', group: 'Service promises', compute: (s) => s.policies.promises.fastRefundWindow },
-  { name: 'whatsappReply', label: 'WhatsApp reply time', description: 'How soon we reply on WhatsApp, for example within one hour during opening hours.', group: 'Service promises', compute: (s) => s.policies.promises.whatsappReply },
+  { name: 'whatsappReply', label: 'WhatsApp reply time', description: 'How soon we reply on WhatsApp, for example within one hour during opening hours.', group: 'Service promises', whatsapp: true, compute: (s) => s.policies.promises.whatsappReply },
   { name: 'emailReply', label: 'Email reply time', description: 'How soon we reply to emails, for example within one working day.', group: 'Service promises', compute: (s) => s.policies.promises.emailReply },
 
   { name: 'pickupHours', label: 'Pickup hours', description: 'When the courier collects returns, for example between 10 am and 6 pm.', group: 'Service promises', compute: (s) => s.policies.promises.pickupHours },
@@ -241,10 +247,20 @@ export function factToken(name: FactName): string {
  */
 export const GROUPS_WITH_FACTS: readonly SettingsGroup[] = ['announcement', 'menus']
 
+/**
+ * Stored words as the shop shows them: their facts filled in from the settings, and WhatsApp left
+ * out while the shop does not offer it (./whatsapp.ts). Every read of the shop and every preview
+ * in the office goes through it.
+ */
+export function wordsOnShop<T>(value: T, settings: SiteSettings, values: FactValues = factValues(settings)): T {
+  const filled = resolveFacts(value, values)
+  return offersWhatsapp(settings) ? filled : withoutWhatsapp(filled, values.phoneHref)
+}
+
 /** The settings as the shop uses them: the facts in the announcement and the menus filled in. */
 export function settingsWithFacts(settings: SiteSettings, values: FactValues = factValues(settings)): SiteSettings {
   const resolved = { ...settings }
-  for (const group of GROUPS_WITH_FACTS) (resolved as Record<SettingsGroup, unknown>)[group] = resolveFacts(settings[group], values)
+  for (const group of GROUPS_WITH_FACTS) (resolved as Record<SettingsGroup, unknown>)[group] = wordsOnShop(settings[group], settings, values)
   return resolved
 }
 
@@ -259,14 +275,15 @@ export interface FactOption {
   /** Written as a link. */
   link: boolean
   /**
-   * Offered in the facts menu. An express fact is not while express delivery is switched off; it
-   * keeps its value all the same, so words already written with it still read.
+   * Offered in the facts menu. An express fact is not while express delivery is switched off, nor a
+   * WhatsApp one while WhatsApp is not offered; each keeps its value all the same, so words already
+   * written with it still read. A fact whose setting is empty (the CIN) is not until it has a value.
    */
   offered: boolean
 }
 
-/** The facts menu's list, with each fact's value from `values`; the express facts are offered only while express is on. */
-export function factOptions(values: FactValues, { expressOn = true }: { expressOn?: boolean } = {}): FactOption[] {
+/** The facts menu's list, with each fact's value from `values`; the express and WhatsApp facts are offered only while the shop offers them. */
+export function factOptions(values: FactValues, { expressOn = true, whatsappOn = true }: { expressOn?: boolean; whatsappOn?: boolean } = {}): FactOption[] {
   return (FACTS as readonly FactDefinition[]).map((f) => ({
     name: f.name as FactName,
     label: f.label,
@@ -274,6 +291,6 @@ export function factOptions(values: FactValues, { expressOn = true }: { expressO
     group: f.group,
     value: values[f.name as FactName],
     link: Boolean(f.link),
-    offered: expressOn || !f.express,
+    offered: (expressOn || !f.express) && (whatsappOn || !f.whatsapp) && (!f.whenSet || values[f.name as FactName] !== ''),
   }))
 }

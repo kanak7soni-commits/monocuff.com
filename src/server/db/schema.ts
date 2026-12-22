@@ -464,6 +464,8 @@ export interface SellerSnapshot {
   legalName: string
   registeredOffice: string
   gstin: string
+  /** The company's CIN when the order was placed; none in orders placed before the shop kept it, or without one. */
+  cin?: string
   /** The GST state code, the GSTIN's first two digits ("27"). */
   stateCode: string
 }

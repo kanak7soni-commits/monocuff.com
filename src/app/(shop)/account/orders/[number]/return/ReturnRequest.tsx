@@ -62,7 +62,9 @@ export interface ReturnRequestProps {
   checkDays: number
   returnDays: number
   carrier: string
+  /** Customer care about this order: a WhatsApp chat, or a call while WhatsApp is not offered, and what the link says. */
   helpHref: string
+  helpLabel: string
   /** The fees the order was charged (paise): a return refunds the items, not these, unless the fault is ours (STITCHFORD.md §5). */
   fees: OrderFees
 }
@@ -123,6 +125,7 @@ function itemCount(n: number): string {
 
 export function ReturnRequest(props: ReturnRequestProps) {
   const { lines, refund, pickupDates } = props
+  const helpInSentence = props.helpLabel.replace(/^C/, 'c')
   const uid = useId()
   // With one item left to return (the customer followed "Return the Oxford Shirt"), it starts chosen.
   const [chosen, setChosen] = useState<Record<number, Choice>>(() => {
@@ -195,7 +198,7 @@ export function ReturnRequest(props: ReturnRequestProps) {
         <div className={styles.closedActions}>
           <Button href={`/account/orders/${props.orderNumber}`}>Back to order {props.orderNumber}</Button>
           <a href={props.helpHref} className={styles.textLink}>
-            Chat with us on WhatsApp
+            {props.helpLabel}
           </a>
         </div>
       </div>
@@ -494,7 +497,7 @@ export function ReturnRequest(props: ReturnRequestProps) {
               {props.address.landmark ? `Landmark: ${props.address.landmark}. ` : ''}Mobile <span className="num">{props.address.mobile}</span>.
             </p>
             <p className={styles.muted}>
-              To change the pickup address, please <a href={props.helpHref}>chat with us on WhatsApp</a>.
+              To change the pickup address, please <a href={props.helpHref}>{helpInSentence}</a>.
             </p>
           </div>
 
@@ -690,7 +693,7 @@ export function ReturnRequest(props: ReturnRequestProps) {
         </section>
         <p className={styles.policy}>
           Free returns within {props.returnDays} days, with doorstep pickup. <Link href="/help/returns">Read our returns policy</Link> or{' '}
-          <a href={props.helpHref}>chat with us on WhatsApp</a>.
+          <a href={props.helpHref}>{helpInSentence}</a>.
         </p>
       </aside>
     </form>

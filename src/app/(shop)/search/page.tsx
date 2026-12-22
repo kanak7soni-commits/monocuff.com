@@ -211,7 +211,7 @@ async function Suggestions({ query, scope }: { query: string | null; scope: Shop
   // The search just made is not offered again; with nothing left to offer, the heading goes too.
   const offered = popular.filter((p) => p.query !== query?.toLowerCase())
   const { hours } = settings.contact.clientServices
-  const { whatsappHref } = derivedSettings(settings)
+  const { whatsappHref, phoneHref } = derivedSettings(settings)
   const oneList = scope.only ? (lists[0] ?? []).filter((c) => c.count > 0) : null
 
   return (
@@ -274,8 +274,8 @@ async function Suggestions({ query, scope }: { query: string | null; scope: Shop
 
         <div className={styles.ask}>
           <p className={styles.askText}>Need help finding an item? Our customer care team is available {hours}.</p>
-          <a href={whatsappHref} className={styles.askLink}>
-            Chat with us on WhatsApp
+          <a href={whatsappHref ?? phoneHref} className={styles.askLink}>
+            {whatsappHref ? 'Chat with us on WhatsApp' : `Call ${settings.contact.clientServices.phone}`}
           </a>
         </div>
       </div>

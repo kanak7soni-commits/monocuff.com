@@ -283,7 +283,7 @@ describe('SizeGuideDrawer', () => {
     measurements,
     model: { heightCm: 180, size: 'M' },
     garment: 'Shirt',
-    help: { whatsappHref: 'https://wa.me/918049000418' },
+    help: { whatsappHref: 'https://wa.me/918049000418', phone: '+91 80 4900 0418', phoneHref: 'tel:+918049000418' },
   }
 
   it('ends with a chat with us on WhatsApp, and offers no video fitting, client advisor or alterations (STITCHFORD.md §8)', () => {

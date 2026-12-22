@@ -3,7 +3,7 @@ import { notFound } from 'next/navigation'
 import { Suspense } from 'react'
 import { readingMinutes, storyFor } from '@/content/text'
 import { toJournalStory } from '@/lib/site/content'
-import { factValues, resolveFacts } from '@/lib/site/facts'
+import { wordsOnShop } from '@/lib/site/facts'
 import { scopeOf } from '@/lib/sides'
 import { requireStaff } from '@/server/admin/session'
 import { readStory } from '@/server/admin/site/stories'
@@ -36,7 +36,7 @@ async function Preview({ params }: { params: Promise<{ id: string }> }) {
   if (!Number.isInteger(storyId) || storyId <= 0) notFound()
   const [row, settings, stories] = await Promise.all([readStory(storyId), readStoredSettings(), listStories()])
   if (!row) notFound()
-  const resolved = resolveFacts(row.value, factValues(settings))
+  const resolved = wordsOnShop(row.value, settings)
   const draft = storyFor(toJournalStory(row.slug, resolved, readingMinutes(resolved.blocks)), scopeOf(settings.sides).state)
   const current = !row.info.hasDraft && row.info.isPublished
   return (

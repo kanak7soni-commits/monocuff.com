@@ -3,6 +3,7 @@ import 'server-only'
 import type { DocumentKey } from '@/lib/site/documents'
 import { factOptions, factValues, type FactOption } from '@/lib/site/facts'
 import { pathSuggestions } from '@/lib/site/links'
+import { offersWhatsapp } from '@/lib/site/settings'
 import { readStoredSettings } from '../../site/stored'
 import { documentHistory, readDocument, type EditableDocument } from './documents'
 import type { Revision } from './engine'
@@ -24,8 +25,8 @@ export interface EditorContext {
 
 export async function editorContext(): Promise<EditorContext> {
   const [settings, index] = await Promise.all([readStoredSettings(), sitePathIndex()])
-  // The express facts are offered while express delivery is on (STITCHFORD.md §5).
-  return { facts: factOptions(factValues(settings), { expressOn: settings.policies.expressOn }), paths: pathSuggestions(index) }
+  // The express facts are offered while express delivery is on (STITCHFORD.md §5), WhatsApp's while it is offered.
+  return { facts: factOptions(factValues(settings), { expressOn: settings.policies.expressOn, whatsappOn: offersWhatsapp(settings) }), paths: pathSuggestions(index) }
 }
 
 export interface DocumentEditor<K extends DocumentKey> {

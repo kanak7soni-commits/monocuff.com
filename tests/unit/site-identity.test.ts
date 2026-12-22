@@ -1,0 +1,178 @@
+import { describe, expect, it } from 'vitest'
+import { sellerSnapshot } from '@/lib/invoice'
+import { stringsIn } from '@/lib/site/checks'
+import { factOptions, factValues, settingsWithFacts, wordsOnShop } from '@/lib/site/facts'
+import { factsFollowing } from '@/lib/site/setting-facts'
+import { contactSettingsSchema, derivedSettings, offersWhatsapp, type ContactSettings, type SiteSettings } from '@/lib/site/settings'
+import { contactFromForm, contactToForm } from '@/lib/site/settings-forms'
+import { startingSettings } from '@/lib/site/starting-settings'
+import { phoneNumber, telHref, tollFree, whatsappHref } from '@/lib/site/telephone'
+import { textWithoutWhatsapp, withoutWhatsapp } from '@/lib/site/whatsapp'
+import { startingDocuments, startingPages, startingStories } from '@/server/site/starting-content'
+
+/*
+ * How the shop is identified and reached (Settings, Store details and Contact and legal; Site,
+ * Menus and footer): telephone numbers of every kind, WhatsApp offered or not in every word of the
+ * shop, the CIN, the logo and icon, and the social media links.
+ */
+
+const contactWith = (change: Partial<ContactSettings>): SiteSettings => ({ ...startingSettings, contact: { ...startingSettings.contact, ...change } })
+const withoutChat = contactWith({ whatsapp: { on: false, phone: '' } })
+const CALL = 'tel:+912269000418'
+
+/** The problems of a contact form with some fields changed, by field. */
+function problems(change: Record<string, string>): Record<string, string> {
+  const parsed = contactSettingsSchema.safeParse(contactFromForm({ ...contactToForm(startingSettings.contact), ...change }))
+  return parsed.success ? {} : Object.fromEntries(parsed.error.issues.map((issue) => [issue.path.join('.'), issue.message]))
+}
+
+describe('telephone numbers', () => {
+  it('takes landlines, mobiles and toll-free numbers as people write them, and dials each correctly', () => {
+    for (const [typed, stated, href] of [
+      ['+91 22 4000 1234', '+91 22 4000 1234', 'tel:+912240001234'],
+      ['022-4000-1234', '+91 22 4000 1234', 'tel:+912240001234'],
+      ['(022) 4000 1234', '+91 22 4000 1234', 'tel:+912240001234'],
+      ['98200 00000', '+91 98200 00000', 'tel:+919820000000'],
+      ['098200 00000', '+91 98200 00000', 'tel:+919820000000'],
+      ['91 98200 00000', '+91 98200 00000', 'tel:+919820000000'],
+      ['1800 123 4567', '1800 123 4567', 'tel:18001234567'],
+      ['1860-2662-100', '1860 2662 100', 'tel:18602662100'],
+      ['+91 1800 123 4567', '1800 123 4567', 'tel:18001234567'],
+    ] as const) {
+      expect(phoneNumber(typed), typed).toBe(stated)
+      expect(telHref(stated)).toBe(href)
+      // What the shop states can be saved again as it is.
+      expect(phoneNumber(stated)).toBe(stated)
+    }
+    expect(tollFree('1800 123 4567')).toBe(true)
+    expect(tollFree('+91 98200 00000')).toBe(false)
+  })
+
+  it('refuses what is no number in India, and says what is wanted', () => {
+    for (const typed of ['', '12345', '+44 20 7946 0958', '98200 0000', 'call us', '1800 12', '+91 022 4000 1234']) expect(phoneNumber(typed), typed).toBeNull()
+    expect(problems({ 'clientServices.phone': '12345' })['clientServices.phone']).toBe(
+      'Enter the number with +91 and ten digits, or a toll-free 1800 or 1860 number, for example +91 22 4000 1234 or 1800 123 4567.',
+    )
+    expect(problems({ 'clientServices.phone': '' })['clientServices.phone']).toBe('Enter the telephone number.')
+    expect(problems({ 'grievanceOfficer.phone': '1800 123 4567' })).toEqual({})
+  })
+})
+
+describe('contact settings', () => {
+  it('still reads a document saved before WhatsApp and the CIN: WhatsApp on the telephone number, no CIN', () => {
+    const stored: Record<string, unknown> = { ...startingSettings.contact }
+    delete stored.whatsapp
+    delete stored.cin
+    const contact = contactSettingsSchema.parse(stored)
+    expect(contact.whatsapp).toEqual({ on: true, phone: '' })
+    expect(contact.cin).toBe('')
+    expect(derivedSettings(contactWith(contact)).whatsappHref).toBe('https://wa.me/912269000418')
+  })
+
+  it('opens chats with WhatsApp’s own number, or none while it is not offered', () => {
+    const own = contactWith({ whatsapp: { on: true, phone: '+91 98200 00000' } })
+    expect(derivedSettings(own).whatsappHref).toBe('https://wa.me/919820000000')
+    expect(derivedSettings(own).phoneHref).toBe(CALL)
+    expect(factValues(own).whatsappHref).toBe('https://wa.me/919820000000')
+    expect(derivedSettings(withoutChat).whatsappHref).toBeNull()
+    expect(offersWhatsapp(withoutChat)).toBe(false)
+    expect(whatsappHref('1800 123 4567')).toBe('https://wa.me/9118001234567')
+  })
+
+  it('asks for a WhatsApp number when the telephone is toll-free, unless WhatsApp is off', () => {
+    expect(problems({ 'clientServices.phone': '1800 123 4567' })).toEqual({
+      'whatsapp.phone': 'Enter the WhatsApp number. A toll-free telephone number cannot be used for WhatsApp.',
+    })
+    expect(problems({ 'clientServices.phone': '1800 123 4567', 'whatsapp.phone': '98200 00000' })).toEqual({})
+    expect(problems({ 'clientServices.phone': '1800 123 4567', 'whatsapp.on': 'off' })).toEqual({})
+    expect(problems({ 'whatsapp.on': 'perhaps' })['whatsapp.on']).toBe('Choose whether WhatsApp is offered.')
+  })
+
+  it('takes a CIN of the right form, and keeps it with an order’s seller', () => {
+    expect(problems({ cin: 'U14101MH2024' }).cin).toContain('21-character CIN')
+    const contact = contactSettingsSchema.parse(contactFromForm({ ...contactToForm(startingSettings.contact), cin: ' u14101mh2024 ptc123456 ' }))
+    expect(contact.cin).toBe('U14101MH2024PTC123456')
+    expect(sellerSnapshot(contact).cin).toBe('U14101MH2024PTC123456')
+    expect(sellerSnapshot(startingSettings.contact)).not.toHaveProperty('cin')
+    expect(factsFollowing('contact', 'cin')).toEqual(['cin'])
+  })
+
+  it('offers the CIN as a fact once there is one, and WhatsApp’s facts while it is offered', () => {
+    const offered = (settings: SiteSettings) =>
+      factOptions(factValues(settings), { whatsappOn: offersWhatsapp(settings) })
+        .filter((fact) => fact.offered)
+        .map((fact) => fact.name)
+    expect(offered(startingSettings)).toEqual(expect.arrayContaining(['whatsappHref', 'whatsappReply']))
+    expect(offered(startingSettings)).not.toContain('cin')
+    expect(offered(contactWith({ cin: 'U14101MH2024PTC123456' }))).toContain('cin')
+    expect(offered(withoutChat)).not.toEqual(expect.arrayContaining(['whatsappHref']))
+    expect(offered(withoutChat)).not.toContain('whatsappReply')
+  })
+})
+
+describe('the words while WhatsApp is not offered', () => {
+  const starting = [
+    ...startingPages().map((page) => [page.href, page.document] as const),
+    ...startingStories().map((story) => [story.slug, story.document] as const),
+    ...startingDocuments().map((document) => [document.key, document.value] as const),
+  ]
+
+  it('leaves none in any page, story, menu or home page the shop starts with, and changes nothing else', () => {
+    let changed = 0
+    for (const [name, document] of starting) {
+      const shown = wordsOnShop(document as unknown, startingSettings)
+      const without = wordsOnShop(document as unknown, withoutChat)
+      const texts = stringsIn(without).map((field) => field.text)
+      expect(texts.filter((text) => /whatsapp|wa\.me/i.test(text)), name).toEqual([])
+      // Words end as they should: no empty sentence, doubled space or comma left behind.
+      for (const text of texts) expect(text, name).not.toMatch(/ {2}|,\s*[,.]|^\s*[,.]|\b(?:or|and)\s*\./)
+      if (!/whatsapp/i.test(JSON.stringify(shown))) expect(without, name).toEqual(shown)
+      else changed += 1
+    }
+    expect(changed).toBeGreaterThan(8)
+  })
+
+  it('closes up a list of ways to reach the shop', () => {
+    const chat = '[chat with us on WhatsApp](https://wa.me/912269000418)'
+    for (const [before, after] of [
+      ['Write to us by phone, on WhatsApp or by email.', 'Write to us by phone or by email.'],
+      ['We will notify you by SMS or on WhatsApp.', 'We will notify you by SMS.'],
+      ['They send emails, SMS and WhatsApp messages on our behalf.', 'They send emails and SMS messages on our behalf.'],
+      [`Call [+91 22 6900 0418](${CALL}), ${chat} or email us.`, `Call [+91 22 6900 0418](${CALL}) or email us.`],
+      [`[Chat with us on WhatsApp](https://wa.me/912269000418) or call [us](${CALL}).`, `Call [us](${CALL}).`],
+      [`Email us, call [us](${CALL}) or message us on [WhatsApp](https://wa.me/912269000418).`, `Email us or call [us](${CALL}).`],
+      ['By phone, by email or on WhatsApp.', 'By phone or by email.'],
+    ] as const)
+      expect(textWithoutWhatsapp(before, CALL), before).toBe(after)
+  })
+
+  it('turns a chat inside a sentence into a call, and leaves out any other sentence about WhatsApp', () => {
+    expect(textWithoutWhatsapp('If you are unsure, [chat with us on WhatsApp](https://wa.me/91) and our team will help you.', CALL)).toBe(`If you are unsure, [call us](${CALL}) and our team will help you.`)
+    expect(textWithoutWhatsapp('We cut every shirt in Mumbai. Our WhatsApp is open on Sundays. Delivery is free.', CALL)).toBe('We cut every shirt in Mumbai. Delivery is free.')
+    expect(textWithoutWhatsapp('WhatsApp chats open in WhatsApp.', CALL)).toBe('')
+    expect(textWithoutWhatsapp('Every collar is sewn by hand.', CALL)).toBe('Every collar is sewn by hand.')
+  })
+
+  it('takes out menu links, contact rows, questions and table rows about it, and empties a button', () => {
+    const page = {
+      slug: 'whatsapp',
+      blocks: [
+        { type: 'dl', items: [{ term: 'WhatsApp', description: 'We reply quickly.' }, { term: 'Telephone', description: 'Every day.' }] },
+        { type: 'faq', items: [{ question: 'Are you on WhatsApp?', answer: 'Yes.' }] },
+        { type: 'p', text: 'We are on WhatsApp.' },
+        { type: 'p', text: 'We deliver across India.' },
+      ],
+      cta: { label: 'Ask us', href: 'https://wa.me/912269000418' },
+    }
+    expect(withoutWhatsapp(page, CALL)).toEqual({
+      slug: 'whatsapp',
+      blocks: [
+        { type: 'dl', items: [{ term: 'Telephone', description: 'Every day.' }] },
+        { type: 'p', text: 'We deliver across India.' },
+      ],
+      cta: { label: '', href: '' },
+    })
+    expect(settingsWithFacts(startingSettings).menus.menuLinks.some((link) => /wa\.me/.test(link.href))).toBe(true)
+    expect(settingsWithFacts(withoutChat).menus.menuLinks.some((link) => /wa\.me/.test(link.href))).toBe(false)
+  })
+})

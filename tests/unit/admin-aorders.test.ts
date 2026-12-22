@@ -247,6 +247,7 @@ describe('a return and the order’s fees', () => {
         returnDays: 15,
         carrier: 'Delhivery',
         helpHref: '/help/returns',
+        helpLabel: 'Chat with us on WhatsApp',
         fees: { delivery: 79_00, cod: 0 },
       }),
     )

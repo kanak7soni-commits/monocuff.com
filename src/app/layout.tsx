@@ -33,14 +33,14 @@ export async function generateViewport(): Promise<Viewport> {
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
   const settings = await getSettings()
-  const { phoneHref, whatsappHref } = derivedSettings(settings)
+  const { phoneHref } = derivedSettings(settings)
   // The colours, house face and wordmark spacing changed in Settings, Appearance; nothing for the starting appearance.
   const book = getDyeBook()
   const appearance = book ? appearanceStyle(settings.appearance, book) : {}
   return (
     <html lang="en-IN" className={`${houseFont.variable} ${shopFont.variable} ${otherHouseFaceClasses}`} style={Object.keys(appearance).length ? (appearance as CSSProperties) : undefined}>
       <body>
-        <BrandProvider brand={brandOf(settings)} contact={{ phone: settings.contact.clientServices.phone, phoneHref, whatsappHref }}>
+        <BrandProvider brand={brandOf(settings)} contact={{ phone: settings.contact.clientServices.phone, phoneHref }}>
           {children}
         </BrandProvider>
       </body>

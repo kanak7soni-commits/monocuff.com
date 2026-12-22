@@ -10,8 +10,14 @@ import { startingSettings } from './site/starting-settings'
 export type { SellerSnapshot }
 
 /** The seller as an order keeps them (the store's contact and legal settings when it is placed). */
-export function sellerSnapshot(contact: Pick<ContactSettings, 'legalName' | 'registeredOffice' | 'gstin'>): SellerSnapshot {
-  return { legalName: contact.legalName, registeredOffice: contact.registeredOffice, gstin: contact.gstin, stateCode: sellerStateCode(contact.gstin) }
+export function sellerSnapshot(contact: Pick<ContactSettings, 'legalName' | 'registeredOffice' | 'gstin' | 'cin'>): SellerSnapshot {
+  return {
+    legalName: contact.legalName,
+    registeredOffice: contact.registeredOffice,
+    gstin: contact.gstin,
+    ...(contact.cin ? { cin: contact.cin } : {}),
+    stateCode: sellerStateCode(contact.gstin),
+  }
 }
 
 /*

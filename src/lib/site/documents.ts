@@ -60,7 +60,7 @@ export const DOCUMENTS = {
   }),
   'settings.contact': settings('contact', {
     label: 'Contact and legal details',
-    changes: 'The telephone, email and opening hours, the company’s legal details and the Grievance Officer.',
+    changes: 'The telephone, WhatsApp, email and opening hours, the company’s legal details and the Grievance Officer.',
     shopHref: '/help/contact',
     edit: 'settings.edit',
     officeHref: '/admin/settings/contact',

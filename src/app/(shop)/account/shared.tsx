@@ -52,10 +52,15 @@ export function shortName(name: string): string {
   return name.replace(/^The /, '')
 }
 
-/** A WhatsApp chat with customer care (`whatsappHref`, from the settings) that opens with the order number already written. */
-export function helpHref(whatsappHref: string, orderNumber?: string): string {
-  if (!orderNumber) return whatsappHref
-  return `${whatsappHref}?text=${encodeURIComponent(`Hello, I have a question about order ${orderNumber}.`)}`
+/** Customer care about an order: a WhatsApp chat that opens with the order number already written, or a call while WhatsApp is not offered. */
+export function helpHref({ whatsappHref, phoneHref }: CustomerCareLinks, orderNumber: string): string {
+  return whatsappHref ? `${whatsappHref}?text=${encodeURIComponent(`Hello, I have a question about order ${orderNumber}.`)}` : phoneHref
+}
+
+/** The two ways to reach customer care, as derivedSettings gives them; `whatsappHref` is null while WhatsApp is not offered. */
+export interface CustomerCareLinks {
+  whatsappHref: string | null
+  phoneHref: string
 }
 
 /** "2 October", or "3 June 2025" for an earlier year. */

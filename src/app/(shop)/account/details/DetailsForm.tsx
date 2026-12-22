@@ -28,6 +28,8 @@ export interface DetailsWords {
   phoneHref: string
   /** "Join our newsletter" and its line (Site, Menus and footer). */
   newsletter: { title: string; text: string }
+  /** Whether order updates on WhatsApp are offered (Settings, Contact and legal). */
+  whatsapp: boolean
 }
 
 export function DetailsForm({ initial, mobile, words }: { initial: DetailsValue; mobile: string | null; words: DetailsWords }) {
@@ -189,12 +191,14 @@ export function DetailsForm({ initial, mobile, words }: { initial: DetailsValue;
           We will always send your order confirmations and delivery updates. You can change your other preferences at any time.
         </p>
         <div className={styles.switches}>
-          <Switch
-            checked={saved.whatsappUpdates}
-            onChange={(on) => setConsent('whatsappUpdates', on)}
-            label="Order updates on WhatsApp"
-            description="Receive delivery updates and your delivery code on WhatsApp instead of by SMS."
-          />
+          {words.whatsapp ? (
+            <Switch
+              checked={saved.whatsappUpdates}
+              onChange={(on) => setConsent('whatsappUpdates', on)}
+              label="Order updates on WhatsApp"
+              description="Receive delivery updates and your delivery code on WhatsApp instead of by SMS."
+            />
+          ) : null}
           <Switch
             checked={saved.newsletter}
             onChange={(on) => setConsent('newsletter', on)}

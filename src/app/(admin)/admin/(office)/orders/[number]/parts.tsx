@@ -23,6 +23,7 @@ import { formatINR } from '@/lib/money'
 import { arrivalLabel, paymentChoice, paymentMethodDetail } from '@/lib/order-summary'
 import { deliveryHeadline, isDispatched, timelineFor } from '@/lib/order-status'
 import { refundRouteForStaff } from '@/lib/refunds'
+import { offersWhatsapp } from '@/lib/site/settings'
 import { stateByCode } from '@/lib/states'
 import type { MessageRow } from '@/server/admin/messages'
 import type { OrderDetail } from '@/server/admin/orders'
@@ -586,8 +587,9 @@ export function ReturnsSection({ detail, now }: { detail: OrderDetail; now: Date
 
 /* ───────────────────────── Customer and notes ───────────────────────── */
 
-export function CustomerSection({ detail }: { detail: OrderDetail }) {
+export async function CustomerSection({ detail }: { detail: OrderDetail }) {
   const { order, account } = detail
+  const byWhatsapp = order.whatsappUpdates && offersWhatsapp(await getSettings())
   const billing = order.billingAddress
   const supply = stateByCode(order.placeOfSupply)
   return (
@@ -598,7 +600,7 @@ export function CustomerSection({ detail }: { detail: OrderDetail }) {
           { label: 'Name', value: order.shippingAddress.fullName },
           { label: 'Email', value: <a href={`mailto:${order.email}`}>{order.email}</a> },
           { label: 'Mobile', value: <a href={`tel:${order.mobile}`} className="num">{formatMobile(order.mobile)}</a> },
-          { label: 'Order updates', value: order.whatsappUpdates ? 'Email and WhatsApp' : 'Email and SMS' },
+          { label: 'Order updates', value: byWhatsapp ? 'Email and WhatsApp' : 'Email and SMS' },
           {
             label: 'Account',
             value: account ? <Link href={`/admin/customers/${account.id}`}>{account.name ?? account.email ?? 'View customer'}</Link> : 'Guest checkout',

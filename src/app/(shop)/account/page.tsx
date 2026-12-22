@@ -96,7 +96,7 @@ async function Overview() {
 /** The order on its way: delivery date, carrier and AWB, the items, the delivery code and the tracking steps. */
 async function FeaturedOrder({ order, mobile }: { order: AccountOrder; mobile: string | null }) {
   const settings = await getSettings()
-  const { whatsappHref } = derivedSettings(settings)
+  const care = derivedSettings(settings)
   const kickerId = `o-${order.number}-k`
   const headingId = `o-${order.number}`
   return (
@@ -123,7 +123,7 @@ async function FeaturedOrder({ order, mobile }: { order: AccountOrder; mobile: s
           {order.headline === DELIVERY_DELAYED ? (
             <p className={shared.muted}>
               We are sorry for the delay. Your order was expected on {arrivalLabel(order.estimatedDelivery)}. For an update, please{' '}
-              <a href={helpHref(whatsappHref, order.number)}>chat with us on WhatsApp</a>.
+              <a href={helpHref(care, order.number)}>{care.whatsappHref ? 'chat with us on WhatsApp' : `call ${settings.contact.clientServices.phone}`}</a>.
             </p>
           ) : null}
         </div>
@@ -175,7 +175,7 @@ async function FeaturedOrder({ order, mobile }: { order: AccountOrder; mobile: s
             <Link href={`/account/orders/${order.number}`} className={shared.textLink}>
               Order details
             </Link>
-            <a href={helpHref(whatsappHref, order.number)} className={shared.textLink}>
+            <a href={helpHref(care, order.number)} className={shared.textLink}>
               Get help with this order
             </a>
           </div>

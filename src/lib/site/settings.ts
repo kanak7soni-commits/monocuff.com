@@ -12,7 +12,10 @@ import { STATES } from '@/lib/states'
 import { oneSide, scopeOf } from '@/lib/sides'
 import { HOUSE_FACES, type HouseFaceKey } from '@/theme/faces'
 import { store } from '@/theme/store'
-import { count, hexSchema, hrefSchema, line, linkSchema, paise, prose } from './fields'
+import { altProblem, count, cropSchema, hexSchema, hrefSchema, isPhotoAddress, line, linkKind, linkSchema, paise, photoSrcSchema, prose } from './fields'
+import { phoneNumber, telHref, tollFree, whatsappHref } from './telephone'
+
+export { telHref, whatsappHref }
 
 /* ───────────────────────── Store details ───────────────────────── */
 
@@ -31,11 +34,60 @@ function oneSideWording(what: string, max: number) {
   return z.object({ women: version(), men: version() }).optional()
 }
 
+/** A file of the store's own (a logo, a size of the icon) in the storage, at the address its upload answered with. */
+const fileAddress = z.string().trim().max(500).refine(isPhotoAddress, 'Please upload the file again.')
+const pixels = z.number().int().positive().max(20_000)
+
+/** A logo, kept as it was uploaded (PNG or WebP), with its size. */
+export const logoSchema = z.object({ src: fileAddress, width: pixels, height: pixels })
+export type StoreLogo = z.output<typeof logoSchema>
+
+/** The store's own icon in the sizes browsers and phones ask for, made from one square picture (src/server/admin/site/brand-files.ts). */
+export const iconSchema = z.object({
+  /** 512 px: the manifest's, and the preview in the office. */
+  src: fileAddress,
+  /** 48 px: the browser tab and /favicon.ico. */
+  tab: fileAddress,
+  /** 180 px, on a solid ground: iPhone and iPad home screens. */
+  apple: fileAddress,
+  /** 192 px, for the manifest. */
+  medium: fileAddress,
+  /** 512 px with room around the picture, for launchers that crop icons to a shape. */
+  maskable: fileAddress,
+})
+export type StoreIcon = z.output<typeof iconSchema>
+
+/** The picture for shared links: the photograph chosen, its crop, and the 1200 by 630 file made from it when it is saved. */
+export const sharePictureSchema = z.object({
+  src: photoSrcSchema,
+  width: pixels.optional(),
+  height: pixels.optional(),
+  alt: z.string({ error: 'Describe what the photograph shows.' }).trim().superRefine((value, ctx) => {
+    const problem = altProblem(value)
+    if (problem) ctx.addIssue({ code: 'custom', message: problem })
+  }),
+  crop: cropSchema,
+  /** The cropped file (made on the server; what is sent for it is ignored). */
+  file: fileAddress,
+})
+export type SharePicture = z.output<typeof sharePictureSchema>
+
+/** A value a stored document may not have yet (saved before the setting existed): then there is none. */
+const orNone = <Schema extends z.ZodType>(schema: Schema) => schema.nullish().transform((value) => value ?? null)
+
 export const storeSettingsSchema = z.object({
   /** As customers read it ("About …", the browser tab, messages). */
   name: line('the store name', 40),
   /** The name as the header and footer write it: drawn while it is the word the store's drawing spells (src/theme/logo.ts), otherwise set as text. */
   wordmark: line('the wordmark', 24),
+  /** The store's own logo, for light grounds; none: the wordmark. */
+  logo: orNone(logoSchema),
+  /** The same for dark grounds (the footer); none: the wordmark in the light text of the ground. */
+  logoDark: orNone(logoSchema),
+  /** The store's own icon for the browser tab and home screens; none: the drawn button. */
+  icon: orNone(iconSchema),
+  /** The picture for links to pages without a picture of their own; none: the drawn one. */
+  sharePicture: orNone(sharePictureSchema),
   /** For search engines and link previews when a page has none of its own. */
   description: line('the description for search engines', 160, { min: 50 }),
   /** The browser tab on a page without a title of its own reads the name, a colon and these words. */
@@ -69,23 +121,39 @@ export function storeWording(settings: Pick<SiteSettings, 'store' | 'sides'>): {
 
 /* ───────────────────────── Contact and legal ───────────────────────── */
 
-const phoneSchema = z
-  .string({ error: 'Enter the telephone number.' })
-  .trim()
-  .regex(/^\+91[\d ]{10,14}$/, 'Enter the number with +91, as customers dial it, for example +91 22 4000 1234.')
-  .refine((value) => value.replace(/\D/g, '').length === 12, 'Enter the number with +91 and ten digits.')
+/** A telephone number customers can dial: a landline or mobile with +91, or a toll-free 1800 or 1860 number (./telephone.ts). */
+const telephone = ({ optional }: { optional: boolean }) =>
+  z
+    .string({ error: 'Enter the telephone number.' })
+    .trim()
+    .transform((value, ctx) => {
+      if (!value && optional) return ''
+      const number = phoneNumber(value)
+      if (number) return number
+      ctx.addIssue({
+        code: 'custom',
+        message: value
+          ? 'Enter the number with +91 and ten digits, or a toll-free 1800 or 1860 number, for example +91 22 4000 1234 or 1800 123 4567.'
+          : 'Enter the telephone number.',
+      })
+      return z.NEVER
+    })
+const phoneSchema = telephone({ optional: false })
 
 const emailSchema = z.string({ error: 'Enter the email address.' }).trim().toLowerCase().pipe(z.email('Enter an email address such as care@example.in.'))
 
 /** GSTIN: 2-digit state code, PAN, entity number, Z, check character. */
 export const GSTIN = /^(\d{2})[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/
 
+/** CIN: listed or unlisted, 5-digit industry code, state, year of incorporation, type of company, 6-digit registration number. */
+export const CIN = /^[LU]\d{5}[A-Z]{2}\d{4}[A-Z]{3}\d{6}$/
+
 /*
  * Stitchford has no atelier to visit (STITCHFORD.md §8): the atelier's name and addresses are gone, and
  * a contact document stored with them still parses (a plain object drops the keys it no longer has)
  * and is saved again without them. Returns sent by courier go to the registered office.
  */
-export const contactSettingsSchema = z.object({
+const contactFields = z.object({
   legalName: line('the legal name', 120),
   registeredOffice: line('the registered office', 200),
   gstin: z
@@ -94,6 +162,12 @@ export const contactSettingsSchema = z.object({
     .toUpperCase()
     .regex(GSTIN, 'Enter the 15-character GSTIN, for example 27ABCDE1234F1Z5.')
     .refine((value) => STATES.some((s) => s.code === value.slice(0, 2)), 'The first two digits of the GSTIN must be a state’s GST code.'),
+  /** The company's Corporate Identity Number; empty for a store that is not a company, or has not entered it. */
+  cin: z
+    .string()
+    .optional()
+    .transform((value) => (value ?? '').replace(/\s/g, '').toUpperCase())
+    .refine((value) => value === '' || CIN.test(value), 'Enter the 21-character CIN, for example U14101MH2024PTC123456, or leave it empty.'),
   /** The UPI ID payments are made to (shown in the UPI QR code). */
   upiPayee: z
     .string({ error: 'Enter the UPI ID.' })
@@ -106,22 +180,40 @@ export const contactSettingsSchema = z.object({
     /** "Monday to Saturday, 10 am to 7 pm IST" */
     hours: line('the opening hours', 80),
   }),
+  /** Customer care on WhatsApp: offered or not, and its own number (empty: the telephone number). Documents saved before it offered it on the telephone number. */
+  whatsapp: z
+    .object({
+      on: z.boolean({ error: 'Choose whether WhatsApp is offered.' }),
+      phone: telephone({ optional: true }),
+    })
+    .default({ on: true, phone: '' }),
   grievanceOfficer: z.object({
     name: line('the Grievance Officer’s name', 80),
     email: emailSchema,
     phone: phoneSchema,
   }),
 })
+
+/** A toll-free telephone number cannot stand in for the WhatsApp number: a chat opens on a mobile or landline number. */
+export const contactSettingsSchema = contactFields.superRefine((value, ctx) => {
+  if (value.whatsapp.on && !value.whatsapp.phone && tollFree(value.clientServices.phone)) {
+    ctx.addIssue({ code: 'custom', path: ['whatsapp', 'phone'], message: 'Enter the WhatsApp number. A toll-free telephone number cannot be used for WhatsApp.' })
+  }
+})
 export type ContactSettings = z.output<typeof contactSettingsSchema>
 
-/** "+91 22 4000 1234" → "tel:+912240001234" */
-export function telHref(phone: string): string {
-  return `tel:${phone.replace(/[^\d+]/g, '')}`
+/** The number a WhatsApp chat opens with: its own, or the telephone number. */
+export function whatsappNumber(contact: Pick<ContactSettings, 'whatsapp' | 'clientServices'>): string {
+  return contact.whatsapp.phone || contact.clientServices.phone
 }
 
-/** "+91 22 4000 1234" → "https://wa.me/912240001234" */
-export function whatsappHref(phone: string): string {
-  return `https://wa.me/${phone.replace(/\D/g, '')}`
+/**
+ * Whether the shop offers WhatsApp (Settings, Contact and legal). While it does not, no link,
+ * sentence or choice in the shop mentions it: components read `derivedSettings(settings).whatsappHref`,
+ * which is then null, and stored words lose theirs in the shop's reads (./whatsapp.ts).
+ */
+export function offersWhatsapp(settings: Pick<SiteSettings, 'contact'>): boolean {
+  return settings.contact.whatsapp.on
 }
 
 /** The seller's GST state code from the GSTIN ("27" for Maharashtra): CGST + SGST within it, IGST elsewhere. */
@@ -286,6 +378,36 @@ const navList = (what: string, max: number, labelMax = 32) =>
  * does not offer (STITCHFORD.md §8): a menus document stored with it still parses (the key is dropped)
  * and is saved again without it.
  */
+/** The services a social media address may be for, as the office lists them and as customers hear each link named. */
+export const SOCIAL_SERVICES = { instagram: 'Instagram', facebook: 'Facebook', youtube: 'YouTube', x: 'X', pinterest: 'Pinterest', linkedin: 'LinkedIn', other: 'Other' } as const
+export type SocialService = keyof typeof SOCIAL_SERVICES
+const SOCIAL_KEYS = Object.keys(SOCIAL_SERVICES) as [SocialService, ...SocialService[]]
+
+const socialSchema = z
+  .object({
+    service: z.enum(SOCIAL_KEYS, { error: 'Choose the service.' }),
+    /** The service's name when it is none of the list ("Threads"). */
+    name: z.string().trim().max(24, 'Keep the name to 24 characters.').default(''),
+    href: z
+      .string({ error: 'Enter the address of the page.' })
+      .trim()
+      .min(1, 'Enter the address of the page.')
+      .max(200, 'Keep the address to 200 characters.')
+      // An address copied without its start ("www.instagram.com/stitchford") is completed.
+      .transform((value) => (/^(www\.)?[a-z0-9-]+(\.[a-z0-9-]+)+(\/\S*)?$/i.test(value) ? `https://${value}` : value.replace(/^http:\/\//i, 'https://')))
+      .refine((value) => linkKind(value) === 'https', 'Enter the full address of your page, for example https://www.instagram.com/yourstore.'),
+  })
+  .superRefine((value, ctx) => {
+    if (value.service === 'other' && !value.name) ctx.addIssue({ code: 'custom', path: ['name'], message: 'Enter the name of the service, for example Threads.' })
+  })
+  .transform((value) => ({ ...value, name: value.service === 'other' ? value.name : '' }))
+export type SocialLink = z.output<typeof socialSchema>
+
+/** What a social media link is called: "Instagram", or the name given for another service. */
+export function socialName(link: Pick<SocialLink, 'service' | 'name'>): string {
+  return link.service === 'other' ? link.name : SOCIAL_SERVICES[link.service]
+}
+
 export const menusSettingsSchema = z.object({
   nav: z.object({
     // The shop sells men only (STITCHFORD.md §3): the women's menu is no longer edited and starts
@@ -299,6 +421,8 @@ export const menusSettingsSchema = z.object({
   popularSearches: z
     .array(z.object({ label: line('the label', 32), query: line('the search term', 40) }))
     .max(8, 'Add up to 8 popular searches.'),
+  /** The store's pages on social media, in order: named icons in the footer and the phone menu, and `sameAs` for search engines. */
+  social: z.array(socialSchema).max(6, 'Add up to 6 social media pages.').default([]),
   footer: z.object({
     newsletter: z.object({
       title: line('the newsletter heading', 48),
@@ -403,10 +527,15 @@ export function settingsKey(group: SettingsGroup): `settings.${SettingsGroup}` {
 export interface Brand {
   name: string
   wordmark: string
+  /** The store's own logo for light grounds, or null for the wordmark. */
+  logo: StoreLogo | null
+  /** The same for dark grounds. */
+  logoDark: StoreLogo | null
 }
 
 export function brandOf(settings: Pick<SiteSettings, 'store'>): Brand {
-  return { name: settings.store.name, wordmark: settings.store.wordmark }
+  const { name, wordmark, logo, logoDark } = settings.store
+  return { name, wordmark, logo, logoDark }
 }
 
 /**
@@ -426,7 +555,8 @@ export function derivedSettings(settings: Pick<SiteSettings, 'contact'>) {
   const { contact } = settings
   return {
     phoneHref: telHref(contact.clientServices.phone),
-    whatsappHref: whatsappHref(contact.clientServices.phone),
+    /** The address of a WhatsApp chat with customer care, or null while WhatsApp is not offered. */
+    whatsappHref: contact.whatsapp.on ? whatsappHref(whatsappNumber(contact)) : null,
     sellerStateCode: sellerStateCode(contact.gstin),
   }
 }

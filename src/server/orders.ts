@@ -17,6 +17,7 @@ import { sizeLabel } from '@/lib/sizes'
 import { stateByCode } from '@/lib/states'
 import { unavailableRefusal } from '@/lib/no-longer-available'
 import { sellableSides } from '@/lib/sides'
+import { offersWhatsapp } from '@/lib/site/settings'
 import { inSentence } from '@/ui/ShopTheLook/words'
 import { formatMobile, normaliseMobile } from './auth'
 import { emptyCart, getCart, type CartView } from './cart'
@@ -217,6 +218,8 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
   // The limits and promises the customer was shown at checkout are the store's live settings: the
   // order is checked against the same ones (src/server/site getSettings()).
   const settings = await getSettings()
+  // Asked for at checkout only while the shop offers WhatsApp; a form sent with it all the same is told by SMS.
+  const whatsappUpdates = input.whatsappUpdates && offersWhatsapp(settings)
   const rules = shopRules(settings)
 
   const pinInfo = lookupPinCode(input.address.pin)
@@ -384,7 +387,7 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
         shippingAddress: shipping,
         billingAddress: billing,
         gstin: input.gstin || null,
-        whatsappUpdates: input.whatsappUpdates,
+        whatsappUpdates,
         estimatedDelivery: chosen.arrives.toISOString().slice(0, 10),
         paymentDueBy: isCod ? null : new Date(now.getTime() + PAYMENT_WINDOW_MINUTES * 60_000),
         placedAt: isCod ? now : null,
@@ -450,7 +453,7 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
             name: user.name ?? input.address.fullName,
             email: user.email ?? (emailTaken ? null : input.email),
             mobile: user.mobile ?? (mobileTaken ? null : mobile),
-            marketingWhatsappConsentAt: input.whatsappUpdates ? (user.marketingWhatsappConsentAt ?? now) : user.marketingWhatsappConsentAt,
+            marketingWhatsappConsentAt: whatsappUpdates ? (user.marketingWhatsappConsentAt ?? now) : user.marketingWhatsappConsentAt,
           })
           .where(eq(users.id, user.id))
         const existing = await tx.select().from(addresses).where(eq(addresses.userId, user.id))
@@ -499,7 +502,7 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
     await sendOrderConfirmation({
       email: input.email,
       mobile,
-      whatsapp: input.whatsappUpdates,
+      whatsapp: whatsappUpdates,
       name: input.address.fullName,
       orderNumber: result.order.number,
       total: t.total,

@@ -18,7 +18,8 @@ export const metadata: Metadata = {
  */
 export default async function PrintNotFound() {
   const settings = await getSettings()
-  const { store } = settings
+  const { store, contact } = settings
+  const { whatsappHref, phoneHref } = derivedSettings(settings)
   return (
     <div className={styles.missing}>
       <Selvedge />
@@ -39,7 +40,7 @@ export default async function PrintNotFound() {
             <Link href="/track">Track an order</Link>
           </li>
           <li>
-            <a href={derivedSettings(settings).whatsappHref}>Chat with us on WhatsApp</a>
+            {whatsappHref ? <a href={whatsappHref}>Chat with us on WhatsApp</a> : <a href={phoneHref}>Call {contact.clientServices.phone}</a>}
           </li>
         </ul>
       </div>

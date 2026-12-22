@@ -26,7 +26,7 @@ src/ui/README.md ("Site editors") first.
 | The shop's rules from the settings (delivery, payment limits, the seller's GST state) | `src/lib/shop-rules.ts` (`shopRules(settings)`, `ShopRules`) |
 | The settings screens' forms, both ways, and which facts follow a setting | `src/lib/site/settings-forms.ts`, `src/lib/site/setting-facts.ts` |
 | The settings screens' shared form | `src/app/(admin)/admin/(office)/settings/_form/*` (`SettingsForm`, `loadSettingsScreen`) |
-| The store's name, wordmark and customer care's links for Client Components | `src/ui/Brand` (`BrandProvider` in the root layout, `useBrand`, `useClientServices`) |
+| The store's name, wordmark, logo and customer care's telephone for Client Components | `src/ui/Brand` (`BrandProvider` in the root layout, `useBrand`, `useClientServices`) |
 
 ## Data (src/server/db/schema.ts, migration drizzle/0005_site_content.sql)
 
@@ -62,11 +62,20 @@ that document and is logged once per process (`checked()` in stored.ts), so the 
 bad data. Before the starting content is loaded (no row in `content_pages`), pages and stories are
 the starting ones.
 
+**WhatsApp** is offered or not in Settings, Contact and legal (`contact.whatsapp`: `on`, and its own
+number, empty for the telephone's). Components read `derivedSettings(settings).whatsappHref`, which is
+null while it is not offered, or ask `offersWhatsapp(settings)`; they then offer a call, or nothing.
+Stored words lose WhatsApp when they are read (`wordsOnShop(value, settings)` in facts.ts, which fills
+in the facts and applies src/lib/site/whatsapp.ts): the list of ways to reach the shop closes up, a
+chat inside a sentence becomes a call, any other sentence, link, row or question about it goes. The
+stored words never change, so they come back whole when it is offered again; the office's previews show
+the same. Order updates go by SMS whatever was chosen, and the choice is not offered or taken.
+
 ## The shop's reads (`@/server/site`), all `'use cache'` with tags
 
 | Function | Returns | Tags |
 |---|---|---|
-| `getSettings()` | `SiteSettings` (store, contact, policies, delivery, announcement, menus, appearance, sides), facts in the announcement and menus filled in | `site:settings` |
+| `getSettings()` | `SiteSettings` (store, contact, policies, delivery, announcement, menus, appearance, sides), facts in the announcement and menus filled in, WhatsApp left out while it is not offered | `site:settings` |
 | `getFacts()` | `FactValues`: every fact's value from the live settings | `site:settings` |
 | `getShopRules()` | `ShopRules`: what the sums and promises follow (`shopRules(await getSettings())`) | `site:settings` |
 | `getDocument(key)` | the published document, facts filled in (`getDocument('home.men')`) | `site:doc:<key>`, `site:settings` |
@@ -94,7 +103,7 @@ for a fee of ₹49", "free" at a fee of ₹0 and "currently unavailable" at a li
 words never need arithmetic on a fact, and never read "₹0 or more" or "a fee of ₹0". `unknownFacts(text)` lists names that are not facts (refused when saving); `strayBraces(text)`
 finds braces that make no fact. **Inside a link's address** only the facts marked `address` in
 `FACTS` may stand: `{{phoneHref}}` and `{{whatsappHref}}` (addresses of their own, worked out from the
-checked telephone), and an email fact straight after `mailto:` (`mailto:{{email}}`);
+checked telephone and WhatsApp numbers), and an email fact straight after `mailto:` (`mailto:{{email}}`);
 `addressFactsProblem(href)` refuses any other when saving and in LinkField, judging the address as
 written, since a fact's value may change after the check ("/{{season}}" read /about when saved and
 "//other.example", another site, once the season was changed). The read-time schema keeps the
@@ -412,7 +421,7 @@ the courier as they are now; their wording is fixed in code (below).
 | Screen | Document | Who changes it | What it holds |
 |---|---|---|---|
 | `/admin/settings/store` | `settings.store` | owners | Name, wordmark, the office's name; description and the text after the name in the browser tab, with a search-result preview; the season; the wording while one side is closed |
-| `/admin/settings/contact` | `settings.contact` | owners | Customer care (telephone, with the call and WhatsApp links it gives; email; hours), the company (legal name, registered office (returns sent by courier go there), GSTIN with the GST state it implies, and that a new one applies to new orders only; the UPI ID for payments), the Grievance Officer |
+| `/admin/settings/contact` | `settings.contact` | owners | Customer care (telephone: a landline, a mobile or a toll-free 1800 or 1860 number, src/lib/site/telephone.ts; email; hours), WhatsApp (offered or not, and its own number), the company (CIN, optional; legal name, registered office (returns sent by courier go there), GSTIN with the GST state it implies, and that a new one applies to new orders only; the UPI ID for payments), the Grievance Officer |
 | `/admin/settings/policies` | `settings.policies` | managers and owners | Returns and refunds; delivery: free standard delivery from (rupees), the standard fee, express offered or not (a choice), its fee and cut-off hour; paying: the UPI and cash-on-delivery limits and the cash on delivery fee in rupees; and every service promise (refund times, reply times, pickup hours…). No alteration window, alteration time, fitting length or careers address: Stitchford offers none of them (STITCHFORD.md §8) |
 | `/admin/settings/delivery` | `settings.delivery` | owners | Express PIN code prefixes and the cities phrase customers read, standard working days by zone, remote prefixes, the carrier |
 | `/admin/site/menus` | `settings.menus` | managers and owners | The navigation (order, sale emphasis; the two-sided shop's Women menu, if one is stored, is kept unread), the phone menu's links, popular searches, the footer's newsletter title and line, its columns and links, the payment marks and sentence, the region line; every address checked with LinkField |
@@ -471,8 +480,8 @@ Besides store.ts, these are fixed in code on purpose:
   src/app/(print)/invoice). They are transactional and legal wording built around each order's data
   (numbers, amounts, dates, the carrier), written in Stitchford's voice (STITCHFORD.md §2.5, DESIGN.md
   §13); the store's name, customer care, the courier, the return window and the seller in them
-  follow the settings. Every email ends with the same sign-off (customer care's telephone, which is
-  also its WhatsApp, its hours and its address, then "Stitchford customer care"); the order
+  follow the settings. Every email ends with the same sign-off (customer care's telephone, its
+  WhatsApp while it is offered, its hours and its address, then "Stitchford customer care"); the order
   confirmation and delivery emails help with size first (an exchange or a return, both free, within
   the return window).
 - **The size systems** (`SIZE_SYSTEMS`, src/lib/admin-products.ts): which chart a product's size
@@ -769,7 +778,7 @@ run also stores the starting seller and return window with any order that has no
 | store.ts / src/content | Edited in | Notes |
 |---|---|---|
 | `name`, `wordmark`, `description`, `titleLine`, `oneSide` (the description and title words while one side is open), `season`, `office.name` | Settings, Store details | |
-| `legalName`, `registeredOffice`, `gstin`, `upiPayee`, `clientServices` (customer care: phone, email, hours), `grievanceOfficer` | Settings, Contact and legal | the call and WhatsApp links follow the telephone, written once (`telHref`, `whatsappHref`; the phone menu's WhatsApp link in store.ts too); the seller's GST state follows the GSTIN's first two digits (`sellerStateCode`) |
+| `legalName`, `registeredOffice`, `gstin`, `cin` (starts empty), `upiPayee`, `clientServices` (customer care: phone, email, hours), `whatsapp` (starts on, on the telephone number), `grievanceOfficer` | Settings, Contact and legal | the call and WhatsApp links follow the numbers, written once (`telHref`, `whatsappHref`; the phone menu's WhatsApp link in store.ts too); the seller's GST state follows the GSTIN's first two digits (`sellerStateCode`) |
 | `policies.*` (the return window; the money rules: `freeDeliveryFrom`, `standardFee`, `expressOn`, `expressFee`, `expressCutoffHour`, `upiMaxPerTransaction`, `codMaxOrder`, `codFee`) and every `standIn` promise in src/content/facts.ts | Settings, Policies | amounts in paise, GST inclusive; the fees, threshold and switch have defaults, so a document saved before them parses with the starting values (only a key missing altogether is filled in: a field the form sends empty is refused under its name) |
 | `delivery.*`, the express cities phrase | Settings, Delivery | |
 | `announcement` | Site, Announcement | live on the shop |

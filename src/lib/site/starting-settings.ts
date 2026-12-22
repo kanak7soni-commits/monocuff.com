@@ -21,6 +21,10 @@ export const startingSettings: SiteSettings = {
   store: {
     name: store.name,
     wordmark: store.wordmark,
+    logo: null,
+    logoDark: null,
+    icon: null,
+    sharePicture: null,
     description: store.description,
     titleLine: store.titleLine,
     oneSide: {
@@ -34,8 +38,10 @@ export const startingSettings: SiteSettings = {
     legalName: store.legalName,
     registeredOffice: store.registeredOffice,
     gstin: store.gstin,
+    cin: '',
     upiPayee: store.upiPayee,
     clientServices: { phone: cs.phone, email: cs.email, hours: cs.hours },
+    whatsapp: { on: true, phone: '' },
     grievanceOfficer: { ...store.grievanceOfficer },
   },
   policies: {
@@ -83,6 +89,7 @@ export const startingSettings: SiteSettings = {
     },
     menuLinks: store.menuLinks.map((item) => ({ ...item })),
     popularSearches: store.popularSearches.map((item) => ({ ...item })),
+    social: [],
     footer: {
       newsletter: { ...store.footer.newsletter },
       columns: store.footer.columns.map((column) => ({ title: column.title, links: column.links.map((link) => ({ ...link })) })),

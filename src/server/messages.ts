@@ -11,7 +11,7 @@ import { formatINR, type Paise } from '@/lib/money'
 import { feesPhrase } from '@/lib/order-summary'
 import { mobileEnding } from '@/lib/order-status'
 import { formatInvoiceAmount, halfRate, type InvoiceRow, type InvoiceTotals } from '@/lib/tax-invoice'
-import type { SiteSettings } from '@/lib/site/settings'
+import { offersWhatsapp, whatsappNumber, type SiteSettings } from '@/lib/site/settings'
 import { inSentence } from '@/ui/ShopTheLook/words'
 import { getSettings } from './site'
 
@@ -42,13 +42,28 @@ async function queue(channel: Channel, recipient: string, template: string, body
 }
 
 /**
- * How every email ends: customer care's telephone (WhatsApp is the same number), its hours and its
- * address, then who wrote it. An SMS or WhatsApp message names the shop in its text instead.
+ * How to reach customer care by telephone and on WhatsApp: "call or WhatsApp us on +91 22 4000
+ * 1234", both numbers when WhatsApp has its own, and the telephone alone while WhatsApp is not
+ * offered (Settings, Contact and legal).
+ */
+function callOrWhatsapp(s: SiteSettings, whom = 'us'): string {
+  const phone = s.contact.clientServices.phone
+  if (!offersWhatsapp(s)) return `call ${whom} on ${phone}`
+  const whatsapp = whatsappNumber(s.contact)
+  return whatsapp === phone ? `call or WhatsApp ${whom} on ${phone}` : `call ${whom} on ${phone} or WhatsApp ${whatsapp}`
+}
+
+/**
+ * How every email ends: how to reach customer care, its hours and its address, then who wrote it.
+ * An SMS or WhatsApp message names the shop in its text instead.
  */
 function signOff(s: SiteSettings): string {
   const care = s.contact.clientServices
-  return `If you have any questions, please call or WhatsApp us on ${care.phone} (${care.hours}) or email ${care.email}.\n\n${s.store.name} customer care`
+  return `If you have any questions, please ${callOrWhatsapp(s)} (${care.hours}) or email ${care.email}.\n\n${s.store.name} customer care`
 }
+
+/** The mobile number's channel: WhatsApp when the customer chose it, while the shop offers it; otherwise SMS. */
+const mobileChannel = (s: SiteSettings, to: { whatsapp: boolean }): Channel => (to.whatsapp && offersWhatsapp(s) ? 'whatsapp' : 'sms')
 
 /** An email: its paragraphs, then the sign-off. */
 const emailOf = (s: SiteSettings, ...paragraphs: string[]) => [...paragraphs, signOff(s)].join('\n\n')
@@ -95,7 +110,7 @@ export async function sendOrderConfirmation(input: {
   const total = input.cashOnDelivery ? `Please keep ${amount} ready in cash for the courier (${fees}).` : `The total is ${amount}, ${fees}.`
   const text = `Thank you, ${first}. ${confirmed} ${total} We will send your tracking number as soon as ${s.delivery.carrier} collects your parcel.`
   await queue('email', input.email, 'order-confirmed', emailOf(s, text, sizeHelp(s)), `Your order ${input.orderNumber} is confirmed`)
-  await queue(input.whatsapp ? 'whatsapp' : 'sms', input.mobile, 'order-confirmed', text)
+  await queue(mobileChannel(s, input), input.mobile, 'order-confirmed', text)
 }
 
 /**
@@ -153,11 +168,11 @@ export interface OrderRecipient {
  */
 async function toCustomer(s: SiteSettings, to: OrderRecipient, template: string, message: { subject: string; email: string; mobile?: string }, via: MessageWriter) {
   await queue('email', to.email, template, emailOf(s, message.email), message.subject, via)
-  await queue(to.whatsapp ? 'whatsapp' : 'sms', to.mobile, template, message.mobile ?? message.email, undefined, via)
+  await queue(mobileChannel(s, to), to.mobile, template, message.mobile ?? message.email, undefined, via)
 }
 
 /** How an SMS or WhatsApp message offers help; an email has its sign-off instead. */
-const callUs = (s: SiteSettings) => `If you have any questions, please call or WhatsApp us on ${s.contact.clientServices.phone}.`
+const callUs = (s: SiteSettings) => `If you have any questions, please ${callOrWhatsapp(s)}.`
 
 /** The GST tax invoice as the dispatch email carries it: the facts of the printed invoice, in plain text. */
 export interface InvoiceForMessage {
@@ -197,7 +212,7 @@ export function invoiceText(invoice: InvoiceForMessage): string {
     : `CGST ${formatInvoiceAmount(invoice.totals.cgst)} and SGST ${formatInvoiceAmount(invoice.totals.sgst)}`
   return [
     `GST tax invoice ${invoice.number}, dated ${invoice.date}`,
-    `Sold by ${invoice.seller.legalName}, ${invoice.seller.registeredOffice}. GSTIN ${invoice.seller.gstin}.`,
+    `Sold by ${invoice.seller.legalName}, ${invoice.seller.registeredOffice}. GSTIN ${invoice.seller.gstin}.${invoice.seller.cin ? ` CIN ${invoice.seller.cin}.` : ''}`,
     `Billed to ${invoice.billedTo}${invoice.gstin ? `, GSTIN ${invoice.gstin}` : ''}. Place of supply: ${invoice.placeOfSupply}.`,
     ...rows,
     `Taxable value ${formatInvoiceAmount(invoice.totals.taxable)}, ${tax}. Total ${formatInvoiceAmount(invoice.total)} (${amountInWords(invoice.total).toLowerCase()}), GST included.`,
@@ -291,7 +306,7 @@ export async function sendOrderDelivered(
   const s = await getSettings()
   const book = input.hasAccount
     ? `To request a return or exchange, visit your account at ${absoluteUrl(`/account/orders/${input.orderNumber}`)}`
-    : `To request a return or exchange, please call or WhatsApp customer care on ${s.contact.clientServices.phone} with your order number, and we will arrange the pickup for you.`
+    : `To request a return or exchange, please ${callOrWhatsapp(s, 'customer care')} with your order number, and we will arrange the pickup for you.`
   const text = `Your ${s.store.name} order ${input.orderNumber} was delivered on ${input.deliveredOn}. ${sizeHelp(s, input.returnUntil)} ${book}`
   await toCustomer(s, input, 'order-delivered', { subject: `Your order ${input.orderNumber} has been delivered`, email: text }, via)
 }

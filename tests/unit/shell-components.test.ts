@@ -128,7 +128,7 @@ describe('MobileMenu', () => {
   // With no side in the path the menu lists Men, the side the shop sells (STITCHFORD.md §3).
   it('lists the side in the path, else Men, with counts, and marks the current section as the desktop row does', () => {
     pathname = '/fabrics/oxford-cotton'
-    const html = renderToStaticMarkup(h(MobileMenu, { sections, links: [], bag: null, account: null, brand: { name: 'Stitchford', wordmark: 'Stitchford' }, regionLine: 'We deliver across India. Prices are in ₹ and include GST.' }))
+    const html = renderToStaticMarkup(h(MobileMenu, { sections, links: [], bag: null, account: null, brand: { name: 'Stitchford', wordmark: 'Stitchford', logo: null, logoDark: null }, regionLine: 'We deliver across India. Prices are in ₹ and include GST.' }))
     expect(html).toContain('aria-haspopup="dialog"')
     expect(html).toContain('aria-label="Men’s shop"')
     expect(html).toMatch(/aria-current="page" href="\/fabrics"/)

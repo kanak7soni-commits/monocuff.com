@@ -42,9 +42,9 @@ function slug(text: string) {
 
 /**
  * The full shop footer from the boards, on madras green deep with the inverse edge: the newsletter
- * sign-up, the three link columns (accordions on phones), customer care by phone, WhatsApp and
- * email (Stitchford has no atelier to visit: STITCHFORD.md §8), the region and accepted payments, and the legal line with the company, GSTIN
- * and Grievance Officer required by the Consumer Protection (E-Commerce) Rules. Every word and link
+ * sign-up, the three link columns (accordions on phones), customer care by phone, WhatsApp
+ * (while it is offered) and email (Stitchford has no atelier to visit: STITCHFORD.md §8), the region
+ * and accepted payments, and the legal line with the company, GSTIN, CIN and Grievance Officer required by the Consumer Protection (E-Commerce) Rules. Every word and link
  * is the store's live settings (Site, Menus and footer; Settings, Contact and legal, Policies),
  * cached in the static shell.
  */
@@ -86,9 +86,15 @@ export async function SiteFooter() {
           <a href={phoneHref} className={styles.quickLink}>
             Call us
           </a>
-          <a href={whatsappHref} className={styles.quickLink}>
-            Chat on WhatsApp
-          </a>
+          {whatsappHref ? (
+            <a href={whatsappHref} className={styles.quickLink}>
+              Chat on WhatsApp
+            </a>
+          ) : (
+            <a href={`mailto:${clientServices.email}`} className={styles.quickLink}>
+              Email us
+            </a>
+          )}
         </div>
         <nav aria-label="Footer" className={styles.accordions}>
           {footer.columns.map((column, c) => (
@@ -118,13 +124,15 @@ export async function SiteFooter() {
             </a>
             <span className={styles.contactNote}>{keepUnits(clientServices.hours)}</span>
           </div>
-          <div className={styles.contactBlock}>
-            <span className={styles.contactLabel}>WhatsApp</span>
-            <a href={whatsappHref} className={styles.contactLink}>
-              Chat with us
-            </a>
-            <span className={styles.contactNote}>We reply {settings.policies.promises.whatsappReply}</span>
-          </div>
+          {whatsappHref ? (
+            <div className={styles.contactBlock}>
+              <span className={styles.contactLabel}>WhatsApp</span>
+              <a href={whatsappHref} className={styles.contactLink}>
+                Chat with us
+              </a>
+              <span className={styles.contactNote}>We reply {settings.policies.promises.whatsappReply}</span>
+            </div>
+          ) : null}
           <div className={styles.contactBlock}>
             <span className={styles.contactLabel}>Email</span>
             <a href={`mailto:${clientServices.email}`} className={styles.contactLink}>
@@ -166,7 +174,7 @@ export async function SiteFooter() {
           </span>
           <p>
             <span className={styles.phoneOnly}>© {year} </span>
-            {contact.legalName}, {contact.registeredOffice}. GSTIN {contact.gstin}.{' '}
+            {contact.legalName}, {contact.registeredOffice}. GSTIN {contact.gstin}.{contact.cin ? ` CIN ${contact.cin}.` : null}{' '}
             <span className={styles.grievance}>
               Grievance Officer: {grievanceOfficer.name}, <a href={`mailto:${grievanceOfficer.email}`}>{grievanceOfficer.email}</a>,{' '}
               <span className={styles.nowrap}>{grievanceOfficer.phone}</span>.

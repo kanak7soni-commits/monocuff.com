@@ -135,6 +135,12 @@ export async function TaxInvoice({ order, back }: { order: InvoiceOrder; back: s
               <br />
               GSTIN {sold.gstin}
               <br />
+              {sold.cin ? (
+                <>
+                  CIN {sold.cin}
+                  <br />
+                </>
+              ) : null}
               State {seller?.name}, code <span className="num">{sold.stateCode}</span>
             </p>
           </div>

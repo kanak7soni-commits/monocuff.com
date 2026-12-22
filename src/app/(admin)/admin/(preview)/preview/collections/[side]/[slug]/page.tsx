@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { Suspense } from 'react'
 import { CollectionView } from '@/app/(shop)/[side]/[category]/CollectionView'
-import { factValues, resolveFacts } from '@/lib/site/facts'
+import { wordsOnShop } from '@/lib/site/facts'
 import { scopeOf, withHidden } from '@/lib/sides'
 import { requireStaff } from '@/server/admin/session'
 import { readDocument } from '@/server/admin/site/documents'
@@ -41,7 +41,7 @@ async function Preview({ params, searchParams }: { params: Params; searchParams:
   if (!collection) notFound()
   const category = collection.kind === 'category' ? await getCategory(collection.side, collection.slug, scope) : null
   const from = (await searchParams).from
-  const words = resolveFacts(document.value, factValues(stored))
+  const words = wordsOnShop(document.value, stored)
   const current = !document.info.hasDraft
   const name = collection.name
   return (

@@ -6,9 +6,11 @@ import { countLabel, formatDay } from '@/lib/admin-format'
 import { inSentence } from '@/lib/admin-orders'
 import { hrefWith } from '@/lib/admin-query'
 import { formatFullDate } from '@/lib/dates'
+import { offersWhatsapp } from '@/lib/site/settings'
 import { formatMobile } from '@/server/auth'
 import { getCustomer, newsletterSource, type CustomerAddress, type CustomerDetail, type CustomerOrderRow, type CustomerReturnRow } from '@/server/admin/customers'
 import { requireStaff } from '@/server/admin/session'
+import { getSettings } from '@/server/site'
 import { AdminSection } from '@/ui/admin/AdminSection'
 import { DataTable } from '@/ui/admin/DataTable'
 import { KeyValue } from '@/ui/admin/KeyValue'
@@ -53,7 +55,7 @@ function displayName(customer: CustomerDetail): string {
 async function CustomerOffice({ params }: { params: Params }) {
   const { id } = await params
   await requireStaff('customers.view', `/admin/customers/${encodeURIComponent(id)}`)
-  const customer = await getCustomer(id)
+  const [customer, settings] = await Promise.all([getCustomer(id), getSettings()])
   if (!customer) notFound()
   const now = new Date()
   const name = displayName(customer)
@@ -126,7 +128,7 @@ async function CustomerOffice({ params }: { params: Params }) {
           </AdminSection>
 
           <AdminSection title="Consents" description="What the customer has agreed to receive. Order confirmations and delivery updates are always sent.">
-            <KeyValue layout="stacked" items={consentItems(customer)} />
+            <KeyValue layout="stacked" items={consentItems(customer, offersWhatsapp(settings))} />
           </AdminSection>
 
           <AdminSection title="Saved addresses">
@@ -181,14 +183,19 @@ function formatPaise(amount: number) {
   return <Price amount={amount} size="sm" className={detail.inlinePrice} />
 }
 
-function consentItems(customer: CustomerDetail) {
+/** What the customer agreed to receive; the WhatsApp choice only while the shop offers WhatsApp (Settings, Contact and legal). */
+function consentItems(customer: CustomerDetail, whatsappOffered: boolean) {
   const { whatsappUpdates, newsletter } = customer.consents
   return [
-    {
-      label: 'Order updates on WhatsApp',
-      value: <span className={detail.chipLine}>{whatsappUpdates ? <Chip tone="positive">Yes</Chip> : <Chip tone="neutral">No, by SMS</Chip>}</span>,
-      hint: whatsappUpdates ? `Since ${formatFullDate(whatsappUpdates.since)}` : undefined,
-    },
+    ...(whatsappOffered
+      ? [
+          {
+            label: 'Order updates on WhatsApp',
+            value: <span className={detail.chipLine}>{whatsappUpdates ? <Chip tone="positive">Yes</Chip> : <Chip tone="neutral">No, by SMS</Chip>}</span>,
+            hint: whatsappUpdates ? `Since ${formatFullDate(whatsappUpdates.since)}` : undefined,
+          },
+        ]
+      : []),
     {
       label: 'Newsletter',
       value: <span className={detail.chipLine}>{newsletter.subscribed ? <Chip tone="positive">Subscribed</Chip> : <Chip tone="neutral">Not subscribed</Chip>}</span>,

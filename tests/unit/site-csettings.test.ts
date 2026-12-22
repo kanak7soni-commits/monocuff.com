@@ -227,7 +227,7 @@ describe('the store’s details everywhere', () => {
     expect(officeNameUnderWordmark(brand, startingSettings.store.officeName)).toBe('office')
     expect(officeNameUnderWordmark(brand, '  Stitchford Back Office ')).toBe('Back Office')
     // Any other name stays whole, and so does a name that is only the store's.
-    expect(officeNameUnderWordmark({ name: 'Loom & Co', wordmark: 'LOOM' }, 'Back office')).toBe('Back office')
+    expect(officeNameUnderWordmark({ ...brand, name: 'Loom & Co', wordmark: 'LOOM' }, 'Back office')).toBe('Back office')
     expect(officeNameUnderWordmark(brand, 'Stitchford')).toBe('Stitchford')
     expect(officeNameUnderWordmark(brand, 'Stitchfords office')).toBe('Stitchfords office')
   })

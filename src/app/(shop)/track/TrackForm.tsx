@@ -26,7 +26,7 @@ function swatch(src: string) {
  * The order number and mobile number, then the order's progress in place: the delivery headline,
  * carrier and AWB, the tracking steps and the items. "Track another order" goes back to the form.
  */
-export function TrackForm({ phone, phoneHref, whatsappHref }: { phone: string; phoneHref: string; whatsappHref: string }) {
+export function TrackForm({ phone, phoneHref, whatsappHref }: { phone: string; phoneHref: string; whatsappHref: string | null }) {
   const [number, setNumber] = useState('')
   const [mobile, setMobile] = useState('')
   const [errors, setErrors] = useState<{ number?: string; mobile?: string }>({})
@@ -151,7 +151,7 @@ export function TrackForm({ phone, phoneHref, whatsappHref }: { phone: string; p
             {order.status === 'delivered' ? (
               <p className={styles.muted}>
                 Free returns within {order.returnDays} days of delivery, with doorstep pickup. To arrange a return, sign in to your account or{' '}
-                <a href={whatsappHref}>chat with us on WhatsApp</a>.
+                {whatsappHref ? <a href={whatsappHref}>chat with us on WhatsApp</a> : <a href={phoneHref}>call {phone}</a>}.
               </p>
             ) : null}
 
@@ -165,7 +165,7 @@ export function TrackForm({ phone, phoneHref, whatsappHref }: { phone: string; p
               >
                 Track another order
               </Button>
-              <a href={whatsappHref} className={styles.textLink}>
+              <a href={whatsappHref ?? phoneHref} className={styles.textLink}>
                 Get help with this order
               </a>
             </div>

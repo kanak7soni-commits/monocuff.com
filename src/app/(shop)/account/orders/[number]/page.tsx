@@ -254,7 +254,14 @@ async function OrderContent({ params }: { params: Params }) {
       </div>
 
       <p className={styles.help}>
-        Questions about this order? <a href={helpHref(whatsappHref, order.number)}>Chat with us on WhatsApp</a>, or call{' '}
+        Questions about this order?{' '}
+        {whatsappHref ? (
+          <>
+            <a href={helpHref({ whatsappHref, phoneHref }, order.number)}>Chat with us on WhatsApp</a>, or call
+          </>
+        ) : (
+          'Call'
+        )}{' '}
         <a href={phoneHref}>{cs.phone}</a>, {cs.hours}.
       </p>
     </div>
@@ -318,7 +325,7 @@ async function StatusPanel({ view, mobile }: { view: AccountOrder; mobile: strin
               Download GST invoice
             </Button>
           ) : null}
-          <a href={helpHref(derivedSettings(settings).whatsappHref, view.number)} className={shared.textLink}>
+          <a href={helpHref(derivedSettings(settings), view.number)} className={shared.textLink}>
             Get help with this order
           </a>
         </div>

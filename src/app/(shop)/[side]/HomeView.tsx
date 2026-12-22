@@ -338,9 +338,11 @@ export async function HomeView({ side, home, bands, settings }: HomeViewProps) {
                 <Typeset text={services.sentence} />
               </span>
             </span>
-            <a href={whatsappHref} className={styles.textLink}>
-              {services.whatsappLink}
-            </a>
+            {whatsappHref ? (
+              <a href={whatsappHref} className={styles.textLink}>
+                {services.whatsappLink}
+              </a>
+            ) : null}
           </li>
         </ul>
       </section>

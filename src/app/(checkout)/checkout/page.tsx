@@ -7,6 +7,7 @@ import { getCart } from '@/server/cart'
 import { getCheckoutDefaults, getDeliveryTotals } from '@/server/checkout-defaults'
 import { NETBANKING_BANKS } from '@/server/payments/types'
 import { getSettings } from '@/server/site'
+import { offersWhatsapp } from '@/lib/site/settings'
 import { shopRules } from '@/lib/shop-rules'
 import { Skeleton } from '@/ui/Skeleton'
 import { CheckoutForm, type PaymentMethodKey } from './CheckoutForm'
@@ -71,6 +72,7 @@ async function CheckoutContent({ searchParams }: { searchParams: SearchParams })
       words={{
         returnDays: settings.policies.returnDays,
         newsletter: { title: settings.menus.footer.newsletter.title, text: settings.menus.footer.newsletter.text },
+        whatsapp: offersWhatsapp(settings),
       }}
     />
   )

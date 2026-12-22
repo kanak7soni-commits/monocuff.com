@@ -139,7 +139,7 @@ export async function SiteHeader({ scope: given }: { scope?: ShopScope } = {}) {
   const only = scope.only
   const shown: Side = only ?? 'men'
   const brand = brandOf(settings)
-  const { whatsappHref } = derivedSettings(settings)
+  const { whatsappHref, phoneHref } = derivedSettings(settings)
   const trackHref = trackOrderHref(settings.menus)
   const menuLinks: MobileMenuEntry[] = settings.menus.menuLinks.map(({ label, href }) => ({ label, href }))
 
@@ -238,7 +238,7 @@ export async function SiteHeader({ scope: given }: { scope?: ShopScope } = {}) {
           categories={data.search.categories}
           fabrics={data.search.fabrics}
           newIn={data.search.newIn}
-          words={{ brand, popularSearches: data.popularSearches, hours: settings.contact.clientServices.hours, whatsappHref }}
+          words={{ brand, popularSearches: data.popularSearches, hours: settings.contact.clientServices.hours, phone: settings.contact.clientServices.phone, phoneHref, whatsappHref }}
         />
       </Suspense>
     </header>

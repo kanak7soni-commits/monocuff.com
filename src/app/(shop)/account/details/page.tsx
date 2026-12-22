@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
 import { Suspense } from 'react'
 import { pageMetadata } from '@/lib/metadata'
-import { derivedSettings } from '@/lib/site/settings'
+import { derivedSettings, offersWhatsapp } from '@/lib/site/settings'
 import { signInHref } from '@/lib/sign-in'
 import { getAccountDetails } from '@/server/account'
 import { formatMobile } from '@/server/auth'
@@ -43,6 +43,7 @@ async function Details() {
     phone: settings.contact.clientServices.phone,
     phoneHref: derivedSettings(settings).phoneHref,
     newsletter: settings.menus.footer.newsletter,
+    whatsapp: offersWhatsapp(settings),
   }
   return <DetailsForm initial={details} mobile={details.mobile ? formatMobile(details.mobile) : null} words={words} />
 }

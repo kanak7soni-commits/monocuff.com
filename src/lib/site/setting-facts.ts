@@ -45,7 +45,9 @@ export function factsFollowing(group: SettingsGroup, path: string, settings: Sit
   const after = changes.map((value) => factValues({ ...settings, [group]: setIn(settings[group], path, value) } as SiteSettings))
   // The express facts keep their values whatever the express switch says (words already written
   // still read), but whether their words are true follows it: switching express off is when the
-  // pages that state them need changing (STITCHFORD.md §5).
+  // pages that state them need changing (STITCHFORD.md §5). WhatsApp's are the same, but the shop
+  // leaves WhatsApp out of their words itself (./whatsapp.ts).
   const expressSwitch = group === 'policies' && path === 'expressOn'
-  return FACT_NAMES.filter((name) => after.some((values) => values[name] !== before[name]) || (expressSwitch && factDefinition(name)?.express))
+  const whatsappSwitch = group === 'contact' && path === 'whatsapp.on'
+  return FACT_NAMES.filter((name) => after.some((values) => values[name] !== before[name]) || (expressSwitch && factDefinition(name)?.express) || (whatsappSwitch && factDefinition(name)?.whatsapp))
 }
