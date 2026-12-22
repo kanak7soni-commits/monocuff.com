@@ -930,7 +930,7 @@ in src/lib/site/links.ts): the menus, footer, announcement, home page, standard 
 introductions, pages and stories all leave out a link to an address the shop does not answer now (a
 hidden product, category or fabric, a page not published); the words stay, and the link comes back
 with the page. **Renaming** a category or a collection renames every link that read the old name, on
-the shop and in waiting drafts (`renameLinks`, src/server/admin/site/renamed-links.ts, through
+the shop and in waiting drafts, and leaves the rest of the text as it was typed (`renameLinks`, src/server/admin/site/renamed-links.ts, through
 `rewriteContent`, so each changed page, story and document keeps the version before), and the message
 names the places. **History** of a category, fabric or collection shows each name and
 text from … to …, with Restore (src/lib/site/word-history.ts, src/server/admin/site/word-history.ts).

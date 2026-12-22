@@ -86,6 +86,25 @@ export function linksIn(text: string): { text: string; href: string }[] {
   return parseInline(text).flatMap((r) => (r.kind === 'link' ? [{ text: r.text, href: r.href }] : []))
 }
 
+/**
+ * Running text with the words of its links changed and everything else in it as it was typed:
+ * `change` is given each link as a reader sees it, and answers its new words, or null to leave it.
+ * Bold and italic marks around a link's words stay; marks on part of them go with the old words.
+ */
+export function withLinkWords(text: string, change: (link: { text: string; href: string }) => string | null): string {
+  const links = linksIn(text)
+  let index = 0
+  return text.replace(LINK, (whole, label: string, href: string) => {
+    const link = links[index++]!
+    const words = change(link)
+    if (words === null) return whole
+    const at = label.indexOf(link.text)
+    if (at >= 0) return `[${label.slice(0, at)}${words}${label.slice(at + link.text.length)}](${href})`
+    // A mark that starts among the words and ends beyond the link is part of the text around it.
+    return plainText(label) === link.text ? `[${words}](${href})` : whole
+  })
+}
+
 /** Site paths start with a single slash; everything else (https:, tel:, mailto:) is external. */
 export function isSitePath(href: string): boolean {
   return href.startsWith('/') && !href.startsWith('//')
