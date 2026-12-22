@@ -4,32 +4,34 @@ import { productFormOptions } from '@/server/admin/products'
 import { requireStaff } from '@/server/admin/session'
 import { PageHeader } from '@/ui/admin/PageHeader'
 import { Skeleton } from '@/ui/Skeleton'
-import { blankValues } from '../form-values'
-import { ProductDetailsForm } from '../ProductDetailsForm'
+import { NewProductForm } from '../NewProductForm'
 
 export const metadata: Metadata = { title: 'Add product' }
 
+type Search = Promise<{ category?: string | string[] }>
+
 /**
- * /admin/products/new (owners and managers): a new product's words, price, first colour and
- * sizes. It is saved as a draft; photographs, stock and publishing follow on its own page.
+ * /admin/products/new (owners and managers): a new product's name and category, and its price, first
+ * colour and sizes when they are known. It is saved as a draft; its own page lists what is still to
+ * come before it can be published. `?category=<id>` opens it with a category chosen.
  */
-export default function NewProductPage() {
+export default function NewProductPage({ searchParams }: { searchParams: Search }) {
   return (
     <>
       <PageHeader
         breadcrumbs={[{ label: 'Products', href: '/admin/products' }, { label: 'Add product' }]}
         title="Add product"
-        description="The product is saved as a draft. Add photographs and stock before you publish it."
+        description="Enter a name and a category to save a draft. The product’s page then lists what to add before you publish it."
       />
-      <Suspense fallback={<Skeleton lines={14} />}>
-        <NewProductForm />
+      <Suspense fallback={<Skeleton lines={10} />}>
+        <NewProduct searchParams={searchParams} />
       </Suspense>
     </>
   )
 }
 
-async function NewProductForm() {
+async function NewProduct({ searchParams }: { searchParams: Search }) {
   await requireStaff('products.create', '/admin/products/new')
-  const options = await productFormOptions()
-  return <ProductDetailsForm mode="new" initial={blankValues()} options={options} />
+  const [{ categories, chartSizes }, { category }] = await Promise.all([productFormOptions(), searchParams])
+  return <NewProductForm categories={categories} chartSizes={chartSizes} categoryId={categories.find((c) => String(c.id) === category)?.id} />
 }

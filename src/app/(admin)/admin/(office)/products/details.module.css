@@ -184,3 +184,7 @@
   padding-top: var(--s-5);
   border-top: 1px solid var(--hairline);
 }
+
+.newIn {
+  margin-top: var(--s-5);
+}

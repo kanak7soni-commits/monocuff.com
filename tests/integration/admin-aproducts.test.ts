@@ -271,7 +271,7 @@ describe('who may change products', () => {
     expect(await updateSku(neha, 'the-oxford-shirt', (await variantOf('the-oxford-shirt', 'White', 'M')).id, 'X-1')).toEqual(refusal)
     expect(await addImage(neha, 'the-oxford-shirt', await photograph(1200), { alt: ALT, caption: null, role: 'gallery', colourId: null })).toEqual(refusal)
     expect(
-      await createProduct(neha, { details, slug: 'the-assistants-shirt', prices: { price: 1_000_00, salePrice: null }, colour: { name: 'Sky', hex: '#BFD3E6' }, sizes: ['M'] }),
+      await createProduct(neha, { details, slug: 'the-assistants-shirt', prices: { price: 1_000_00, salePrice: null }, colour: { name: 'Sky', hex: '#BFD3E6', sizes: ['M'] } }),
     ).toEqual(refusal)
     // The actions say the same, and nothing in the shop is expired.
     expect(await as('assistant', () => updatePriceAction(null, form({ product: 'the-oxford-shirt', price: '1' })))).toEqual(refusal)
@@ -302,7 +302,7 @@ describe('adding a product', () => {
     const result = await as('manager', async () =>
       createProductAction(null, form({ ...(await detailsFields()), slug: 'the-resort-shirt', price: '1,149', salePrice: '', colourName: 'Sky', colourHex: '#bfd3e6', sizes: 'S, M, L, XL' })),
     )
-    expect(result).toEqual({ ok: true, slug: 'the-resort-shirt', message: 'The Resort Shirt saved as a draft. Add photographs and stock to publish it.' })
+    expect(result).toEqual({ ok: true, slug: 'the-resort-shirt', message: 'The Resort Shirt saved as a draft.' })
     const product = await getOfficeProduct('the-resort-shirt')
     expect(product).toMatchObject({ status: 'draft', price: 1_149_00, salePrice: null, sizes: ['S', 'M', 'L', 'XL'], stockTotal: 0, everPublished: false })
     expect(product!.colours).toEqual([expect.objectContaining({ name: 'Sky', hex: '#BFD3E6' })])
@@ -317,7 +317,7 @@ describe('adding a product', () => {
       features: ['Open collar', 'Straight hem with side vents'],
       care: [{ symbol: 'machine-wash-30', label: 'Machine wash at 30 °C' }],
     })
-    expect(product!.publishProblems).toEqual(['Add a main photograph.', 'Add stock for at least one size.'])
+    expect(product!.publishProblems).toEqual([{ label: 'Main photograph', at: '#photographs' }])
     const [entry] = await db.select().from(staffActions).where(and(eq(staffActions.action, 'product.created'), eq(staffActions.entityId, 'the-resort-shirt')))
     expect(entry).toBeTruthy()
     // A draft is not in the shop.
@@ -334,7 +334,7 @@ describe('adding a product', () => {
           slug: 'new',
           price: '1,149',
           salePrice: '1,299',
-          colourName: '',
+          colourName: 'A colour name of more than thirty letters',
           colourHex: 'sky',
           sizes: 'S, S',
         }),
@@ -348,7 +348,7 @@ describe('adding a product', () => {
       'measurements.0.point': 'Enter the letter shown on the technical drawing, A to Z.',
       slug: 'This web address is reserved. Please choose another, for example the product’s name.',
       salePrice: 'The sale price must be lower than the price.',
-      colourName: 'Enter the colour name, for example Sky.',
+      colourName: 'Keep the colour name to 30 characters.',
       colourHex: 'Choose a colour or enter its code, for example #BFD3E6.',
       sizes: 'Enter each size only once.',
     })
@@ -583,12 +583,12 @@ async function stockUp(slug: string, size: string, quantity: number) {
 /* ───────────────────────── Publishing ───────────────────────── */
 
 describe('publishing', () => {
-  it('needs a main photograph and a size in stock, then the product opens in the shop without a rebuild', async () => {
+  it('needs a main photograph, then the product opens in the shop without a rebuild', async () => {
     const manager = await actor('manager')
     const slug = await newDraft('the-publish-test')
-    expect(await setProductStatus(manager, slug, 'active')).toEqual({ ok: false, message: 'The Publish Test cannot be published yet. Add a main photograph. Add stock for at least one size.' })
+    expect(await setProductStatus(manager, slug, 'active')).toEqual({ ok: false, message: 'The Publish Test cannot be published yet. Please add its main photograph.' })
     await addImage(manager, slug, await photograph(1200), { alt: ALT, caption: null, role: 'main', colourId: null })
-    expect(await setProductStatus(manager, slug, 'active')).toEqual({ ok: false, message: 'The Publish Test cannot be published yet. Add stock for at least one size.' })
+    expect((await getOfficeProduct(slug))!.publishProblems).toEqual([])
 
     // A customer waiting for a size of a draft (asked before it was withdrawn) hears nothing until it is published.
     const small = (await getOfficeProduct(slug))!.variants.find((v) => v.size === 'S')!

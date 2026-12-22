@@ -109,7 +109,7 @@ async function Screen({ params }: { params: Promise<{ id: string }> }) {
           {category.products === 0
             ? `No products in ${category.name} yet. To add one, choose ${category.name} as the product’s category.`
             : `${countLabel(category.products, 'product')} in ${category.name}, ${published === category.products ? (published === 1 ? 'published' : 'all published') : `${published} published`}${category.hidden && published ? `. ${published === 1 ? 'It goes' : 'They go'} on sale when you show ${category.name}` : ''}.`}{' '}
-          <Link href={category.products === 0 ? '/admin/products/new' : productsHref}>{category.products === 0 ? 'Add product' : `View ${category.products === 1 ? 'it' : 'them'} in Products`}</Link>
+          <Link href={category.products === 0 ? `/admin/products/new?category=${category.id}` : productsHref}>{category.products === 0 ? 'Add product' : `View ${category.products === 1 ? 'it' : 'them'} in Products`}</Link>
         </p>
       </AdminSection>
 

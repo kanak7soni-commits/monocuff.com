@@ -1,22 +1,9 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
-import { useId, useMemo, useState, type ReactNode } from 'react'
-import { createProductAction, updateDetailsAction } from '@/app/actions/admin/products'
-import {
-  CARE_SYMBOLS,
-  DEFAULT_SWATCH,
-  LOOK_SLOTS,
-  MEASUREMENT_ROWS,
-  PRODUCT_LABELS,
-  SIZE_SYSTEMS,
-  parseRupees,
-  sizeList,
-  sizesFor,
-  slugify,
-  type CareSymbolKey,
-  type ChartSizeNames,
-} from '@/lib/admin-products'
+import { useEffect, useId, useState, type ReactNode } from 'react'
+import { updateDetailsAction } from '@/app/actions/admin/products'
+import { DETAILS_FORM, LOOK_SLOTS, MEASUREMENT_ROWS, PRODUCT_LABELS, type CareSymbolKey } from '@/lib/admin-products'
 import { APPAREL_THRESHOLD } from '@/lib/gst'
 import { formatINR } from '@/lib/money'
 import type { SizeSystem } from '@/lib/sizes'
@@ -29,7 +16,7 @@ import { Select } from '@/ui/Select'
 import { Textarea } from '@/ui/Textarea'
 import { TextInput } from '@/ui/TextInput'
 import { toast } from '@/ui/Toast'
-import { priceOutcome } from './price-words'
+import { CareFields, SizeSystemField } from './ProductFields'
 import styles from './details.module.css'
 
 /** Every field as the form starts with it (strings, as they are typed). */
@@ -75,94 +62,69 @@ export interface ProductFormOptions {
   categories: { id: number; name: string; hidden?: boolean }[]
   fabrics: { id: number; name: string }[]
   products: { slug: string; name: string; fabricLine: string; status: 'draft' | 'active' | 'archived' }[]
-  /** The sizes of each live size chart (Catalogue, Size guide), which a new product starts with. */
-  chartSizes: ChartSizeNames
 }
 
-export type ProductDetailsFormProps =
-  | {
-      mode: 'new'
-      initial: ProductFormValues
-      options: ProductFormOptions
-    }
-  | {
-      mode: 'edit'
-      initial: ProductFormValues
-      options: ProductFormOptions
-      /** The product's address now. */
-      slug: string
-      /** The product's sizes, for the measurements and the model's size. */
-      sizes: string[]
-      /** Only while the product has never been published. */
-      slugEditable: boolean
-    }
+export interface ProductDetailsFormProps {
+  initial: ProductFormValues
+  options: ProductFormOptions
+  /** The product's address now. */
+  slug: string
+  /** The product's sizes, for the measurements and the model's size. */
+  sizes: string[]
+  /** Only while the product has never been published. */
+  slugEditable: boolean
+}
 
 /**
- * The product's words and settings (ADMIN.md, screen 5): adding a product (with its price, first
- * colour and sizes, saved as a draft) and editing one. Every field is labelled, with its problem
- * beside it after saving; what was typed stays after a refusal.
+ * The product's words and settings (ADMIN.md, screen 5). Every field is labelled, with its problem
+ * beside it after saving; what was typed stays after a refusal. A draft may be saved half done: its
+ * page lists what is missing, each line a link to its field here (#product-summary).
  */
-export function ProductDetailsForm(props: ProductDetailsFormProps) {
-  const { mode, initial, options } = props
-  const id = useId()
+export function ProductDetailsForm({ initial, options, slug: currentSlug, sizes, slugEditable }: ProductDetailsFormProps) {
+  const id = DETAILS_FORM
   const router = useRouter()
-  const isNew = mode === 'new'
-  const currentSlug = mode === 'edit' ? props.slug : null
 
-  const [name, setName] = useState(initial.name)
   const [slug, setSlug] = useState(initial.slug)
-  const [slugTouched, setSlugTouched] = useState(!isNew)
   const [sizeSystem, setSizeSystem] = useState<SizeSystem>(initial.sizeSystem)
-  const [sizesText, setSizesText] = useState(() => sizesFor(initial.sizeSystem, options.chartSizes).join(', '))
-  const [sizesTouched, setSizesTouched] = useState(false)
   const [gstKind, setGstKind] = useState(initial.gstKind)
-  const [price, setPrice] = useState('')
-  const [salePrice, setSalePrice] = useState('')
-  const [care, setCare] = useState<Record<string, boolean>>(() => Object.fromEntries(initial.care.map((c) => [c.symbol, true])))
   // Each save: what is on screen is what is stored (the guard stops asking before leaving).
   const [saves, setSaves] = useState(0)
   const formId = `${id}-form`
   const dirty = useUnsavedChanges(formId, saves)
 
-  const form = useAdminForm(isNew ? createProductAction : updateDetailsAction, {
+  const form = useAdminForm(updateDetailsAction, {
     onSuccess: (result) => {
       setSaves((n) => n + 1)
       if (result.message) toast({ message: result.message })
-      const next = 'slug' in result && typeof result.slug === 'string' ? result.slug : (currentSlug ?? slug)
-      router.push(`/admin/products/${next}`)
+      router.push(`/admin/products/${'slug' in result && typeof result.slug === 'string' ? result.slug : currentSlug}`)
     },
   })
   const e = form.errors
 
-  const sizes = useMemo(() => (mode === 'edit' ? props.sizes : sizeList(sizesText)), [mode, props, sizesText])
   const looks = options.products.filter((p) => p.slug !== currentSlug && p.status !== 'archived')
+
+  // Opened from a line of the checklist: the field it names is ready to type in.
+  useEffect(() => {
+    const field = document.getElementById(window.location.hash.slice(1))
+    if (!field?.closest('form')) return
+    field.scrollIntoView({ block: 'center' })
+    field.focus({ preventScroll: true })
+  }, [])
 
   return (
     <>
-      <form id={formId} onSubmit={form.onSubmit} noValidate className={styles.form} aria-label={isNew ? 'New product' : 'Product details'}>
-        {currentSlug ? <input type="hidden" name="product" value={currentSlug} /> : null}
+      <form id={formId} onSubmit={form.onSubmit} noValidate className={styles.form} aria-label="Product details">
+        <input type="hidden" name="product" value={currentSlug} />
 
         <Section title="Name and category">
           <div className={styles.grid}>
             <Field id={`${id}-name`} label="Name" hint="For example The Oxford Shirt." error={e.name}>
-              {(f) => (
-                <TextInput
-                  {...f}
-                  name="name"
-                  value={name}
-                  onChange={(event) => {
-                    setName(event.currentTarget.value)
-                    if (!slugTouched) setSlug(slugify(event.currentTarget.value))
-                  }}
-                  maxLength={80}
-                  autoComplete="off"
-                />
-              )}
+              {(f) => <TextInput {...f} name="name" defaultValue={initial.name} maxLength={80} autoComplete="off" />}
             </Field>
             <Field id={`${id}-fabricLine`} label="Fabric line" hint="Shown under the name, for example in Oxford cotton." error={e.fabricLine}>
               {(f) => <TextInput {...f} name="fabricLine" defaultValue={initial.fabricLine} maxLength={80} autoComplete="off" />}
             </Field>
-            {isNew || (mode === 'edit' && props.slugEditable) ? (
+            {slugEditable ? (
               <Field
                 id={`${id}-slug`}
                 label="Web address"
@@ -174,10 +136,7 @@ export function ProductDetailsForm(props: ProductDetailsFormProps) {
                     {...f}
                     name="slug"
                     value={slug}
-                    onChange={(event) => {
-                      setSlug(event.currentTarget.value)
-                      setSlugTouched(true)
-                    }}
+                    onChange={(event) => setSlug(event.currentTarget.value)}
                     maxLength={80}
                     autoComplete="off"
                     autoCapitalize="none"
@@ -234,55 +193,6 @@ export function ProductDetailsForm(props: ProductDetailsFormProps) {
           <Checkbox name="isNew" label="Show in New in" hint="Shown in the New in collection, on the home page and in search." defaultChecked={initial.isNew} />
         </Section>
 
-        {isNew ? (
-          <Section title="Price" description="Enter prices in rupees, including GST. The price is shown as the MRP on the product page.">
-            <div className={styles.grid}>
-              <Field id={`${id}-price`} label="Price" error={e.price}>
-                {(f) => <TextInput {...f} name="price" prefix="₹" inputMode="numeric" autoComplete="off" value={price} onChange={(event) => setPrice(event.currentTarget.value)} className="price" />}
-              </Field>
-              <Field id={`${id}-salePrice`} label="Sale price" optional error={e.salePrice}>
-                {(f) => (
-                  <TextInput {...f} name="salePrice" prefix="₹" inputMode="numeric" autoComplete="off" value={salePrice} onChange={(event) => setSalePrice(event.currentTarget.value)} className="price" />
-                )}
-              </Field>
-            </div>
-            <PricePreview name={name.trim() || 'The product'} price={price} salePrice={salePrice} />
-          </Section>
-        ) : null}
-
-        {isNew ? (
-          <Section title="First colour and sizes" description="More colours and sizes can be added after saving. Stock starts at 0 for every size.">
-            <div className={styles.grid}>
-              <Field id={`${id}-colourName`} label="Colour" hint="For example Sky." error={e.colourName}>
-                {(f) => <TextInput {...f} name="colourName" maxLength={30} autoComplete="off" />}
-              </Field>
-              <Field id={`${id}-colourHex`} label="Swatch colour" error={e.colourHex}>
-                {(f) => <input {...f} type="color" name="colourHex" defaultValue={DEFAULT_SWATCH.toLowerCase()} className={styles.colourInput} />}
-              </Field>
-            </div>
-            <div className={styles.grid}>
-              <SizeSystemField id={id} value={sizeSystem} error={e.sizeSystem} onChange={(next) => {
-                setSizeSystem(next)
-                if (!sizesTouched) setSizesText(sizesFor(next, options.chartSizes).join(', '))
-              }} />
-              <Field id={`${id}-sizes`} label="Sizes" hint="In display order, separated by commas." error={e.sizes}>
-                {(f) => (
-                  <TextInput
-                    {...f}
-                    name="sizes"
-                    value={sizesText}
-                    onChange={(event) => {
-                      setSizesText(event.currentTarget.value)
-                      setSizesTouched(true)
-                    }}
-                    autoComplete="off"
-                  />
-                )}
-              </Field>
-            </div>
-          </Section>
-        ) : null}
-
         <Section title="Description">
           <Field id={`${id}-summary`} label="Summary" hint="One or two sentences, for search engines and shared links." error={e.summary}>
             {(f) => <Textarea {...f} name="summary" defaultValue={initial.summary} maxLength={300} rows={3} />}
@@ -316,40 +226,14 @@ export function ProductDetailsForm(props: ProductDetailsFormProps) {
           <Field id={`${id}-outer`} label="Fabric details" optional hint="Shown in Fabric & care, with the origin and weight." error={e.outer}>
             {(f) => <TextInput {...f} name="outer" defaultValue={initial.outer} maxLength={200} autoComplete="off" />}
           </Field>
-          <fieldset className={styles.fieldset}>
-            <legend className={styles.legend}>Care instructions</legend>
-            <p className={styles.hint}>Choose the care symbols that apply and edit the wording if needed.</p>
-            <ul className={styles.careList}>
-              {CARE_SYMBOLS.map((symbol) => {
-                const saved = initial.care.find((c) => c.symbol === symbol.symbol)
-                const error = e[`careLabel.${symbol.symbol}`]
-                return (
-                  <li key={symbol.symbol} className={styles.careRow}>
-                    <Checkbox
-                      name={`care.${symbol.symbol}`}
-                      label={symbol.label}
-                      checked={Boolean(care[symbol.symbol])}
-                      onChange={(event) => setCare((now) => ({ ...now, [symbol.symbol]: event.currentTarget.checked }))}
-                    />
-                    {care[symbol.symbol] ? (
-                      <Field id={`${id}-care-${symbol.symbol}`} label={<span className="visually-hidden">Instruction for {symbol.label}</span>} error={error}>
-                        {(f) => <TextInput {...f} name={`careLabel.${symbol.symbol}`} defaultValue={saved?.label ?? symbol.label} maxLength={80} autoComplete="off" />}
-                      </Field>
-                    ) : null}
-                  </li>
-                )
-              })}
-            </ul>
-          </fieldset>
+          <CareFields id={id} initial={initial.care} errors={e} />
           <Field id={`${id}-careNote`} label="Care note" optional hint="Additional care advice, shown in Fabric & care." error={e.careNote}>
             {(f) => <Textarea {...f} name="careNote" defaultValue={initial.careNote} maxLength={400} rows={2} />}
           </Field>
         </Section>
 
         <Section title="Size and fit">
-          {isNew ? null : (
-            <SizeSystemField id={id} value={sizeSystem} error={e.sizeSystem} onChange={setSizeSystem} hint="Sets the size guide customers see. Edit the sizes on the product’s page." />
-          )}
+          <SizeSystemField id={id} value={sizeSystem} error={e.sizeSystem} onChange={setSizeSystem} hint="Sets the size guide customers see. Edit the sizes on the product’s page." />
           <div className={styles.grid}>
             <Field id={`${id}-fit`} label="Fit" optional hint="Shown below the sizes, for example Regular fit. We recommend your usual size." error={e.fit}>
               {(f) => <Textarea {...f} name="fit" defaultValue={initial.fit} maxLength={300} rows={2} />}
@@ -378,11 +262,7 @@ export function ProductDetailsForm(props: ProductDetailsFormProps) {
           <Field id={`${id}-modelNote`} label="Fit on the model" optional hint="For example The shirt ends at the hips." error={e.modelNote}>
             {(f) => <TextInput {...f} name="modelNote" defaultValue={initial.modelNote} maxLength={200} autoComplete="off" />}
           </Field>
-          {isNew ? (
-            <p className={styles.hint}>Garment measurements can be added after saving.</p>
-          ) : (
-            <Measurements id={id} sizes={sizes} rows={initial.measurements} errors={e} />
-          )}
+          {sizes.length ? <Measurements id={id} sizes={sizes} rows={initial.measurements} errors={e} /> : <p className={styles.hint}>Garment measurements can be added once the product has sizes.</p>}
         </Section>
 
         <Section title="Legal and tax" description="Shown in Product details on the product page and on the GST invoice.">
@@ -396,11 +276,11 @@ export function ProductDetailsForm(props: ProductDetailsFormProps) {
             <Field id={`${id}-importMonth`} label="Month of import" optional hint="For imported goods only, for example September 2026." error={e.importMonth}>
               {(f) => <TextInput {...f} name="importMonth" defaultValue={initial.importMonth} maxLength={20} autoComplete="off" />}
             </Field>
-            <Field id={`${id}-styleCode`} label="Style code" hint="For example OX-101. Used to create SKUs for new sizes." error={e.styleCode}>
+            <Field id={`${id}-styleCode`} label="Style code" hint={slugEditable ? 'For example OX-101. The SKUs made from it change with it until the product is published.' : 'For example OX-101. Used to create SKUs for new sizes.'} error={e.styleCode}>
               {(f) => <TextInput {...f} name="styleCode" defaultValue={initial.styleCode} maxLength={20} autoComplete="off" autoCapitalize="characters" spellCheck={false} />}
             </Field>
             <Field id={`${id}-hsn`} label="HSN code" hint="4, 6 or 8 digits, for example 62052000 for cotton shirts." error={e.hsn}>
-              {(f) => <TextInput {...f} name="hsn" defaultValue={initial.hsn} inputMode="numeric" maxLength={8} autoComplete="off" className={styles.short} />}
+              {(f) => <TextInput {...f} name="hsn" defaultValue={initial.hsn} inputMode="numeric" maxLength={12} autoComplete="off" className={styles.short} />}
             </Field>
           </div>
           <div className={styles.grid}>
@@ -447,10 +327,9 @@ export function ProductDetailsForm(props: ProductDetailsFormProps) {
 
         <div className={styles.submit}>
           <FormAlert form={form} summary />
-          <Button type="submit" size="lg" loading={form.pending} loadingLabel={isNew ? 'Saving the draft' : 'Saving the changes'}>
-            {isNew ? 'Save draft' : 'Save changes'}
+          <Button type="submit" size="lg" loading={form.pending} loadingLabel="Saving the changes">
+            Save changes
           </Button>
-          {isNew ? <p className={styles.hint}>To publish the product, add a main photograph and stock.</p> : null}
         </div>
       </form>
       <LeaveGuard active={dirty} />
@@ -468,22 +347,6 @@ function Section({ title, description, children }: { title: string; description?
       {description ? <p className={styles.hint}>{description}</p> : null}
       <div className={styles.sectionBody}>{children}</div>
     </section>
-  )
-}
-
-function SizeSystemField({ id, value, error, onChange, hint }: { id: string; value: SizeSystem; error?: string; onChange: (next: SizeSystem) => void; hint?: string }) {
-  return (
-    <Field id={`${id}-sizeSystem`} label="Size system" hint={hint} error={error}>
-      {(f) => (
-        <Select {...f} name="sizeSystem" value={value} onChange={(event) => onChange(event.currentTarget.value as SizeSystem)}>
-          {SIZE_SYSTEMS.map((s) => (
-            <option key={s.value} value={s.value}>
-              {s.label}
-            </option>
-          ))}
-        </Select>
-      )}
-    </Field>
   )
 }
 
@@ -585,13 +448,4 @@ function Measurements({ id, sizes, rows, errors }: { id: string; sizes: string[]
       ) : null}
     </fieldset>
   )
-}
-
-/** What customers will pay, as typed: the sale price when it is lower than the price (a new product has no "was" price yet). */
-function PricePreview({ name, price, salePrice }: { name: string; price: string; salePrice: string }) {
-  const full = parseRupees(price)
-  const sale = salePrice.trim() ? parseRupees(salePrice) : null
-  if (!full) return null
-  if (sale != null && sale >= full) return <p className={styles.hint}>The sale price must be lower than the price.</p>
-  return <p className={styles.hint}>{priceOutcome({ name, price: full, salePrice: sale, priorPrice: null, lowest: null, state: 'new' })}</p>
 }

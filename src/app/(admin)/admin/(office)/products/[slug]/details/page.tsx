@@ -44,9 +44,9 @@ async function Details({ params }: { params: Params }) {
         breadcrumbs={[{ label: 'Products', href: '/admin/products' }, { label: product.name, href: `/admin/products/${product.slug}` }, { label: 'Details' }]}
         title={product.name}
         status={<StatusChip kind="product" status={product.status} />}
-        description={product.status === 'active' ? 'Changes appear in the shop as soon as you save.' : 'Changes appear in the shop once the product is published.'}
+        description={product.status === 'active' ? 'Changes appear in the shop as soon as you save.' : 'You can save at any time. Changes appear in the shop once the product is published.'}
       />
-      <ProductDetailsForm mode="edit" slug={product.slug} sizes={product.sizes} slugEditable={!product.everPublished} initial={valuesFor(product)} options={options} />
+      <ProductDetailsForm slug={product.slug} sizes={product.sizes} slugEditable={!product.everPublished} initial={valuesFor(product)} options={options} />
     </>
   )
 }

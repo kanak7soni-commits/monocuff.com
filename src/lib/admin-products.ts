@@ -7,8 +7,10 @@
  */
 
 import { z } from 'zod'
-import type { CareInstruction } from '@/server/db/schema'
+import type { CareInstruction, NewProductDefaults } from '@/server/db/schema'
+import type { GstRule } from './gst'
 import type { Paise } from './money'
+import { garmentWord } from './product-page'
 import { SIZE_SYSTEM_VALUES, type SizeSystem } from './sizes'
 
 /* ───────────────────────── Money ───────────────────────── */
@@ -318,38 +320,54 @@ export const searchWordsField = z
 const requiredText = (min: number, max: number, missing: string, what: string) =>
   z.string({ error: missing }).trim().min(min, missing).max(max, `Keep ${what} to ${max} characters.`)
 
+/** Words a draft may leave blank; `missingDetails` asks for them before the product is published. */
+const draftText = (max: number, what: string) => z.string().trim().max(max, `Keep ${what} to ${max} characters.`).default('')
+
+/** An HSN code as it is typed ("6205 20 00") without its spaces; blank or 4, 6 or 8 digits. */
+export const hsnField = z
+  .string()
+  .default('')
+  .transform((v) => v.replace(/\s+/g, ''))
+  .refine((v) => v === '' || /^\d{4}(?:\d{2}){0,2}$/.test(v), 'Enter a 4, 6 or 8-digit HSN code, for example 62052000.')
+
+export const careField = z
+  .array(z.object({ symbol: z.enum(CARE_SYMBOLS.map((c) => c.symbol) as [CareSymbolKey, ...CareSymbolKey[]]), label: z.string().trim().min(2, 'Enter the care instruction.').max(80, 'Keep each instruction to 80 characters.') }))
+  .max(CARE_SYMBOLS.length)
+
+/**
+ * A product's words and settings as the office saves them. A draft needs a name and a category
+ * only: what is still to come may be blank, and `missingDetails` names what a published product needs.
+ */
 export const productDetailsSchema = z
   .object({
     name: requiredText(2, 80, 'Enter the product name, for example The Oxford Shirt.', 'the name'),
-    fabricLine: requiredText(2, 80, 'Enter the fabric line, for example in Oxford cotton.', 'the fabric line'),
+    fabricLine: draftText(80, 'the fabric line'),
     // Every product is men's clothing: the form sends no side, and nothing else is accepted.
     side: z.literal('men', { error: 'Products can only be added to the men’s range.' }).default('men'),
     categoryId: z.coerce.number({ error: 'Choose a category.' }).int().positive('Choose a category.'),
     fabricId: optionalId('Choose a fabric from the list, or None.'),
-    summary: requiredText(20, 300, 'Enter a summary of at least 20 characters.', 'the summary'),
+    summary: draftText(300, 'the summary'),
     searchWords: searchWordsField,
     description: z
       .array(z.string().max(1200, 'Keep each paragraph to 1,200 characters.'))
-      .min(1, 'Enter a description.')
       .max(6, 'Keep the description to 6 paragraphs.'),
     features: z.array(z.string().max(160, 'Keep each feature to 160 characters.')).max(10, 'Enter up to 10 features.'),
-    composition: requiredText(3, 200, 'Enter the composition, for example 100% cotton.', 'the composition'),
+    composition: draftText(200, 'the composition'),
     outer: optionalText(200, 'the fabric details'),
     lining: optionalText(120, 'the lining'),
-    care: z
-      .array(z.object({ symbol: z.enum(CARE_SYMBOLS.map((c) => c.symbol) as [CareSymbolKey, ...CareSymbolKey[]]), label: z.string().trim().min(2, 'Enter the care instruction.').max(80, 'Keep each instruction to 80 characters.') }))
-      .max(CARE_SYMBOLS.length),
+    care: careField,
     careNote: optionalText(400, 'the care note'),
-    countryOfOrigin: requiredText(2, 60, 'Enter the country of origin, for example India.', 'the country'),
+    countryOfOrigin: draftText(60, 'the country'),
     manufactureMonth: monthAndYear,
     importMonth: monthAndYear,
+    // Blank on a new product: the office makes one from its name (styleCodeFor).
     styleCode: z
-      .string({ error: 'Enter the style code, for example OX-101.' })
+      .string()
       .trim()
       .toUpperCase()
-      .min(2, 'Enter the style code, for example OX-101.')
       .max(20, 'Keep the style code to 20 characters.')
-      .regex(/^[A-Z0-9][A-Z0-9-]*$/, 'Use capital letters, numbers and hyphens only, for example OX-101.'),
+      .default('')
+      .refine((v) => v === '' || /^[A-Z0-9][A-Z0-9-]+$/.test(v), 'Use capital letters, numbers and hyphens only, for example OX-101.'),
     sizeSystem: z.enum(SIZE_SYSTEM_VALUES, { error: 'Choose a size system.' }),
     fit: optionalText(300, 'the fit note'),
     guideNote: optionalText(300, 'the size guide note'),
@@ -384,10 +402,7 @@ export const productDetailsSchema = z
         .refine((m) => Object.keys(m.bySize).length > 0, { path: ['label'], message: 'Enter the measurement for at least one size, or clear the row.' }),
       )
       .max(6, 'Enter up to 6 measurements.'),
-    hsn: z
-      .string({ error: 'Enter the HSN code, for example 62052000.' })
-      .trim()
-      .regex(/^\d{4}(?:\d{2}){0,2}$/, 'Enter a 4, 6 or 8-digit HSN code, for example 62052000.'),
+    hsn: hsnField,
     gstKind: z.enum(['apparel', 'fixed'], { error: 'Choose a GST rate.' }),
     gstRate: optionalNumber('Enter the GST rate as a whole number, for example 18.'),
     label: z
@@ -421,6 +436,57 @@ export const productDetailsSchema = z
     }
   })
 export type ProductDetailsInput = z.output<typeof productDetailsSchema>
+
+/** Something a product still needs before it can be published: its name in the checklist, and what to enter. */
+export interface MissingDetail {
+  field: 'fabricLine' | 'summary' | 'description' | 'composition' | 'countryOfOrigin' | 'hsn'
+  label: string
+  message: string
+}
+
+/** The details a published product needs and this one does not have yet, in the order of the form. */
+export function missingDetails(d: Pick<ProductDetailsInput, 'fabricLine' | 'summary' | 'description' | 'composition' | 'countryOfOrigin' | 'hsn'>): MissingDetail[] {
+  const missing: (MissingDetail | false)[] = [
+    d.fabricLine.length < 2 && { field: 'fabricLine', label: 'Fabric line', message: 'Enter the fabric line, for example in Oxford cotton.' },
+    d.summary.length < 20 && { field: 'summary', label: 'Summary', message: 'Enter a summary of at least 20 characters.' },
+    !d.description.length && { field: 'description', label: 'Description', message: 'Enter a description.' },
+    d.composition.length < 3 && { field: 'composition', label: 'Composition', message: 'Enter the composition, for example 100% cotton.' },
+    d.countryOfOrigin.length < 2 && { field: 'countryOfOrigin', label: 'Country of origin', message: 'Enter the country of origin, for example India.' },
+    !d.hsn && { field: 'hsn', label: 'HSN code', message: 'Enter the HSN code, for example 62052000.' },
+  ]
+  return missing.filter((m) => m !== false)
+}
+
+/**
+ * What a new product in a category starts with: the category's own settings (Catalogue, Categories,
+ * New products), and for any it does not have, the range's: shirt or T-shirt sizes, the clothing rate
+ * of GST and the HSN code of cotton shirts or T-shirts. Each may be changed on the product.
+ */
+export function newProductValues(category: { slug: string; newProduct: NewProductDefaults | null }) {
+  const tShirt = garmentWord(category.slug, 'shirt') === 'T-shirt'
+  const own = category.newProduct ?? {}
+  const gst: GstRule = own.gstRule ?? { kind: 'apparel' }
+  return {
+    hsn: own.hsn ?? (tShirt ? '61091000' : '62052000'),
+    gstKind: gst.kind,
+    gstRate: gst.kind === 'fixed' ? gst.ratePercent : undefined,
+    sizeSystem: own.sizeSystem ?? (tShirt ? 't-shirt' : 'shirt'),
+    fabricId: own.fabricId ?? null,
+    care: own.care ?? [],
+    careNote: own.careNote,
+  } satisfies Partial<ProductDetailsInput>
+}
+
+/** A style code made from a product's name when staff leave it blank: "The Oxford Shirt", 14 → "OS-14". */
+export function styleCodeFor(name: string, n: number): string {
+  const words = name
+    .normalize('NFKD')
+    .toUpperCase()
+    .split(/[^A-Z0-9]+/)
+    .filter((word) => word && word !== 'THE')
+  const letters = words.length > 1 ? words.map((word) => word[0]).join('').slice(0, 4) : (words[0] ?? 'P').slice(0, 2)
+  return `${letters}-${n}`
+}
 
 export const MEASUREMENT_ROWS = 6
 export const LOOK_SLOTS = 4
@@ -512,42 +578,45 @@ export function detailsFieldName(path: readonly PropertyKey[], raw: Record<strin
   return String(head ?? 'form')
 }
 
-/** A new product: its details, its address, the price, its first colour and its sizes. */
-export const newProductSchema = z.object({
-  slug: z
-    .string()
-    .trim()
-    .toLowerCase()
-    .min(2, 'Enter the web address, for example the-oxford-shirt.')
-    .max(80, 'Keep the web address to 80 characters.')
-    .regex(SLUG_PATTERN, 'Use lower-case letters, numbers and single hyphens, for example the-oxford-shirt.')
-    .refine((slug) => !RESERVED_SLUGS.includes(slug), 'This web address is reserved. Please choose another, for example the product’s name.'),
-  colourName: colourSchema.shape.name,
-  colourHex: colourSchema.shape.hex,
-  sizes: z
-    .string()
-    .trim()
-    .min(1, 'Enter the sizes, separated by commas, for example S, M, L, XL, XXL, 3XL.')
-    .transform((text, ctx) => {
-      const list = sizeList(text)
-      for (const size of list) {
-        const checked = sizeSchema.safeParse(size)
-        if (!checked.success) {
-          ctx.addIssue({ code: 'custom', message: `${size}: ${checked.error.issues[0]?.message ?? 'Enter a valid size.'}` })
-          return z.NEVER
-        }
-      }
-      if (new Set(list.map((s) => s.toUpperCase())).size !== list.length) {
-        ctx.addIssue({ code: 'custom', message: 'Enter each size only once.' })
+const MISSING_SIZES = 'Enter the sizes, separated by commas, for example S, M, L, XL, XXL, 3XL.'
+
+/** The sizes of a product's first colour, typed in one box: "S, M, L, XL". */
+export const sizesField = z
+  .string({ error: MISSING_SIZES })
+  .trim()
+  .min(1, MISSING_SIZES)
+  .transform((text, ctx) => {
+    const list = sizeList(text)
+    for (const size of list) {
+      const checked = sizeSchema.safeParse(size)
+      if (!checked.success) {
+        ctx.addIssue({ code: 'custom', message: `${size}: ${checked.error.issues[0]?.message ?? 'Enter a valid size.'}` })
         return z.NEVER
       }
-      if (list.length > 12) {
-        ctx.addIssue({ code: 'custom', message: 'Enter up to 12 sizes.' })
-        return z.NEVER
-      }
-      return list
-    }),
-})
+    }
+    if (new Set(list.map((s) => s.toUpperCase())).size !== list.length) {
+      ctx.addIssue({ code: 'custom', message: 'Enter each size only once.' })
+      return z.NEVER
+    }
+    if (list.length > 12) {
+      ctx.addIssue({ code: 'custom', message: 'Enter up to 12 sizes.' })
+      return z.NEVER
+    }
+    return list
+  })
+
+/** The address of a product never published. */
+export const slugField = z
+  .string({ error: 'Enter the web address, for example the-oxford-shirt.' })
+  .trim()
+  .toLowerCase()
+  .min(2, 'Enter the web address, for example the-oxford-shirt.')
+  .max(80, 'Keep the web address to 80 characters.')
+  .regex(SLUG_PATTERN, 'Use lower-case letters, numbers and single hyphens, for example the-oxford-shirt.')
+  .refine((slug) => !RESERVED_SLUGS.includes(slug), 'This web address is reserved. Please choose another, for example the product’s name.')
+
+/** A new product's first colour and its sizes. */
+export const firstColourSchema = z.object({ colourName: colourSchema.shape.name, colourHex: colourSchema.shape.hex, sizes: sizesField })
 
 /* ───────────────────────── Photographs ───────────────────────── */
 
@@ -642,13 +711,32 @@ export type ImageDetailsInput = z.output<typeof imageDetailsSchema>
 
 export type ProductStatus = 'draft' | 'active' | 'archived'
 
-/** What a product needs before it can be published, in words; empty when it can be. */
-export function publishProblems(product: { hasMainImage: boolean; stockTotal: number; sizes: number; colours: number }): string[] {
-  const problems: string[] = []
-  if (!product.hasMainImage) problems.push('Add a main photograph.')
-  if (!product.colours || !product.sizes) problems.push('Add a colour and its sizes.')
-  else if (product.stockTotal <= 0) problems.push('Add stock for at least one size.')
-  return problems
+/** A line of the checklist: what is missing, and where in the office it is added (after /admin/products/<slug>). */
+export interface PublishProblem {
+  label: string
+  at: string
+}
+
+/**
+ * What a product needs before it can be published; empty when it can be. Stock is not among them: a
+ * product with none is published as sold out, with Notify me, and the office says so.
+ */
+export function publishProblems(product: { details: Parameters<typeof missingDetails>[0]; price: Paise; hasMainImage: boolean; sizes: number; colours: number }): PublishProblem[] {
+  return [
+    ...missingDetails(product.details).map((m) => ({ label: m.label, at: `/details#${DETAILS_FORM}-${m.field}` })),
+    ...(product.price > 0 ? [] : [{ label: 'Price', at: '#price' }]),
+    ...(product.colours && product.sizes ? [] : [{ label: 'Colour with its sizes', at: '#colours' }]),
+    ...(product.hasMainImage ? [] : [{ label: 'Main photograph', at: '#photographs' }]),
+  ]
+}
+
+/** What the details form's fields are named after, so that the checklist can lead to each: "product-summary". */
+export const DETAILS_FORM = 'product'
+
+/** "The Resort Shirt cannot be published yet. Please add its summary, price and main photograph." */
+export function notReadyLine(name: string, problems: readonly PublishProblem[]): string {
+  const words = problems.map((p) => (p.label === 'HSN code' ? p.label : p.label.charAt(0).toLowerCase() + p.label.slice(1)))
+  return `${name} cannot be published yet. Please add its ${words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`}.`
 }
 
 /* ───────────────────────── Stock ───────────────────────── */

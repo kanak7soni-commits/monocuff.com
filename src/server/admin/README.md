@@ -184,13 +184,19 @@ export async function markPackedAction(_previous: AdminResult | null, form: Form
 
 - **Products** (`src/server/admin/products.ts`, actions in `src/app/actions/admin/products.ts`):
   `listOfficeProducts`, `getOfficeProduct(slug)`, `productFormOptions()`; `createProduct` (a draft
-  with its first colour and sizes at no stock; SKUs from the style code), `updateProductDetails`
-  (the web address changes only while the product has never been in the shop),
+  from a name, a category and a web address, with a price and a first colour with its sizes when they
+  are given; a style code left blank is made from the name, and the details not given start as the
+  category says, `newProductStart`), `updateProductDetails`
+  (a draft may be saved half done, a published product keeps what `missingDetails` asks for; the web
+  address changes only while the product has never been in the shop, and until then the SKUs made
+  from the style code follow it),
   `updateProductPrice` (rupees typed, paise kept: the price customers pay is `products.price`, the
-  regular price, which is the MRP, waits in `compare_at_price` while a sale price is set),
-  `setProductStatus` (active needs a main photograph and a size in stock; publishing answers the
-  Notify me requests of sizes in stock),
-  `addColour`, `updateColour`, `moveColour`, `addSize`, `renameSize`, `moveSize`, `updateSku`;
+  regular price, which is the MRP, waits in `compare_at_price` while a sale price is set; 0 is a
+  draft's price still to come),
+  `setProductStatus` (active needs everything in `publishProblems`, src/lib/admin-products.ts, which
+  the product's page lists with a link to each field; with no stock it is published as sold out;
+  publishing answers the Notify me requests of sizes in stock),
+  `addColour` (a product's first colour brings its sizes), `updateColour`, `moveColour`, `addSize`, `renameSize`, `moveSize`, `updateSku`;
   `productHistory(productId)` reads its audit trail by id (whole after a draft's address changes,
   SKU changes included).
   `/admin/products/new` is reserved: no product can take the address `new`.

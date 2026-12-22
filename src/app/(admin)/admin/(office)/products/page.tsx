@@ -124,7 +124,7 @@ async function ProductsList({ searchParams }: { searchParams: Promise<SearchPara
             ),
           },
           { key: 'category', header: 'Category', cell: (p) => p.category },
-          { key: 'price', header: 'Price', sort: 'price', firstDir: 'desc', align: 'end', cell: (p) => <Price amount={p.price} was={p.priorPrice} size="sm" /> },
+          { key: 'price', header: 'Price', sort: 'price', firstDir: 'desc', align: 'end', cell: (p) => (p.price ? <Price amount={p.price} was={p.priorPrice} size="sm" /> : <span className={styles.fabric}>Not set</span>) },
           {
             key: 'stock',
             header: 'Stock',

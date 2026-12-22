@@ -2,44 +2,7 @@ import { asSizeSystem } from '@/lib/sizes'
 import type { OfficeProduct } from '@/server/admin/products'
 import type { ProductFormValues } from './ProductDetailsForm'
 
-/** A new product's form: shirt sizes, the clothing GST rate, made in India as the range is (HSN 6205 20 00, cotton shirts). */
-export function blankValues(): ProductFormValues {
-  return {
-    name: '',
-    fabricLine: '',
-    slug: '',
-    categoryId: '',
-    fabricId: '',
-    summary: '',
-    searchWords: '',
-    description: '',
-    features: '',
-    composition: '',
-    outer: '',
-    lining: '',
-    care: [],
-    careNote: '',
-    countryOfOrigin: 'India',
-    manufactureMonth: '',
-    importMonth: '',
-    styleCode: '',
-    sizeSystem: 'shirt',
-    fit: '',
-    guideNote: '',
-    modelHeight: '',
-    modelSize: '',
-    modelNote: '',
-    measurements: [],
-    hsn: '62052000',
-    gstKind: 'apparel',
-    gstRate: '',
-    label: '',
-    isNew: true,
-    look: [],
-  }
-}
-
-/** An existing product's form, from what the office reads. */
+/** The details form of a product, from what the office reads. */
 export function valuesFor(product: OfficeProduct): ProductFormValues {
   const d = product.details
   return {

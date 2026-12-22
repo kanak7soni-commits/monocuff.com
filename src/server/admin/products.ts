@@ -5,14 +5,19 @@ import { pageWindow, type SortState } from '@/lib/admin-query'
 import { refused, type AdminFailure, type AdminResult } from '@/lib/admin-result'
 import {
   MAX_PRICE,
+  missingDetails,
+  newProductValues,
+  notReadyLine,
   officePrices,
   oneSizeProblem,
   publishProblems,
   skuFor,
   storedPrices,
+  styleCodeFor,
   type PriceInput,
   type ProductDetailsInput,
   type ProductStatus,
+  type PublishProblem,
   type ToPack,
 } from '@/lib/admin-products'
 import { formatINR, type Paise } from '@/lib/money'
@@ -271,8 +276,8 @@ export interface OfficeProduct {
   stockTotal: number
   /** Whether the product has ever been in the shop (sold, or a customer could have linked to it): its address no longer changes. */
   everPublished: boolean
-  /** What stands in the way of publishing it. */
-  publishProblems: string[]
+  /** What it still needs before it can be published, each with where to add it. */
+  publishProblems: PublishProblem[]
 }
 
 /** Everything the office shows and edits for one product, by its address; null when there is none. */
@@ -346,13 +351,19 @@ export async function getOfficeProduct(slug: string): Promise<OfficeProduct | nu
     images: imageRows.map((i) => ({ id: i.id, src: i.src, width: i.width, height: i.height, alt: i.alt, caption: i.caption, role: i.role, colourId: i.colourId, credit: i.credit, sort: i.sort })),
     stockTotal: stock,
     everPublished: p.status !== 'draft' || sold.length > 0 || published,
-    publishProblems: publishProblems({ hasMainImage: imageRows.some((i) => i.role === 'main'), stockTotal: stock, sizes: sizes.length, colours: colourRows.length }),
+    publishProblems: problemsOf(p, { hasMainImage: imageRows.some((i) => i.role === 'main'), sizes: sizes.length, colours: colourRows.length }),
   }
 }
 
+/** What a stored product still needs before it can be published. */
+function problemsOf(p: typeof products.$inferSelect, parts: { hasMainImage: boolean; sizes: number; colours: number }): PublishProblem[] {
+  const { description, composition, countryOfOrigin } = p.details
+  return publishProblems({ details: { fabricLine: p.fabricLine, summary: p.summary, description, composition, countryOfOrigin, hsn: p.hsn }, price: p.price, ...parts })
+}
+
 /** Whether the audit log says the product was ever published (a draft now, but once in the shop). */
-async function wasPublished(productId: number): Promise<boolean> {
-  const rows = await db.execute<{ found: number }>(
+async function wasPublished(productId: number, conn: Tx | typeof db = db): Promise<boolean> {
+  const rows = await conn.execute<{ found: number }>(
     sql`select 1 as found from staff_actions where entity = 'product' and action = 'product.published' and detail->>'productId' = ${String(productId)} limit 1`,
   )
   return rows.length > 0
@@ -400,7 +411,7 @@ export async function productHistory(productId: number, limit = 40): Promise<Aud
 export async function productFormOptions() {
   const [categoryRows, fabricRows, productRows, charts] = await Promise.all([
     db
-      .select({ id: categories.id, slug: categories.slug, name: categories.name, hidden: categories.hidden })
+      .select({ id: categories.id, slug: categories.slug, name: categories.name, hidden: categories.hidden, newProduct: categories.newProduct })
       .from(categories)
       .where(eq(categories.side, 'men'))
       .orderBy(asc(categories.sort), asc(categories.id)),
@@ -412,7 +423,13 @@ export async function productFormOptions() {
       .orderBy(asc(products.name)),
     getSizeCharts(),
   ])
-  return { categories: categoryRows, fabrics: fabricRows, products: productRows, chartSizes: { shirt: chartSizes('shirt', charts), 't-shirt': chartSizes('t-shirt', charts) } }
+  return {
+    // `sizeSystem`: the size chart a new product in the category starts with.
+    categories: categoryRows.map(({ newProduct, ...c }) => ({ ...c, sizeSystem: newProductValues({ slug: c.slug, newProduct }).sizeSystem })),
+    fabrics: fabricRows,
+    products: productRows,
+    chartSizes: { shirt: chartSizes('shirt', charts), 't-shirt': chartSizes('t-shirt', charts) },
+  }
 }
 
 /* ───────────────────────── Writing ───────────────────────── */
@@ -487,53 +504,73 @@ async function checkChoices(tx: Tx, input: ProductDetailsInput, sizes: readonly 
   return errors
 }
 
+/** What a new product in a category starts with (Catalogue, Categories); null when there is no such category. */
+export async function newProductStart(categoryId: number) {
+  if (!Number.isSafeInteger(categoryId) || categoryId < 1 || categoryId > MAX_ID) return null
+  const [category] = await db.select({ slug: categories.slug, newProduct: categories.newProduct }).from(categories).where(eq(categories.id, categoryId))
+  return category ? newProductValues(category) : null
+}
+const MAX_ID = 2_147_483_647
+
 export interface NewProductInput {
+  /** Its name and category, and any other details already known. */
   details: ProductDetailsInput
   slug: string
-  prices: PriceInput
-  colour: { name: string; hex: string }
-  sizes: string[]
+  /** Null when the price is set later. */
+  prices: PriceInput | null
+  /** The first colour with its sizes; null when they are added later. */
+  colour: { name: string; hex: string; sizes: string[] } | null
 }
 
 /**
- * Adds a product as a draft, with its first colour and its sizes (no stock yet): staff then add
- * photographs and stock and publish it. Needs products.create (and products.price for its price).
+ * Adds a product as a draft, with no stock: a name and a category are enough, and the rest may
+ * follow before it is published. A style code left blank is made from the name. Needs
+ * products.create (and products.price for its price).
  */
 export async function createProduct(staff: Staff, input: NewProductInput): Promise<AdminResult<{ slug: string }>> {
-  const refusal = denied(staff, 'products.create') ?? denied(staff, 'products.price') ?? priceRefusal(input.prices)
+  const refusal = denied(staff, 'products.create') ?? (input.prices ? (denied(staff, 'products.price') ?? priceRefusal(input.prices)) : null)
   if (refusal) return refusal
   return db.transaction(async (tx) => {
     const [taken] = await tx.select({ id: products.id }).from(products).where(eq(products.slug, input.slug))
     if (taken) return { ok: false as const, message: 'Please check the details.', fieldErrors: { slug: 'This web address is already in use. Please choose another.' } }
-    const errors = await checkChoices(tx, input.details, input.sizes, input.slug)
+    const errors = await checkChoices(tx, input.details, input.colour?.sizes ?? [], input.slug)
     if (Object.keys(errors).length) return { ok: false as const, message: 'Please check the details.', fieldErrors: errors }
     const [{ next } = { next: 0 }] = await tx.select({ next: sql<number>`coalesce(max(${products.sort}), 0) + 1` }).from(products)
+    const details = { ...input.details, styleCode: input.details.styleCode || (await freeStyleCode(tx, input.details.name, next)) }
     const [product] = await tx
       .insert(products)
-      .values({
-        slug: input.slug,
-        ...detailsColumns(input.details),
-        ...storedPrices(input.prices.price, input.prices.salePrice),
-        status: 'draft',
-        sort: next,
-      })
+      // A price still to come is kept as 0, which only a draft has (publishProblems asks for it).
+      .values({ slug: input.slug, ...detailsColumns(details), ...storedPrices(input.prices?.price ?? 0, input.prices?.salePrice ?? null), status: 'draft', sort: next })
       .returning({ id: products.id })
-    const [colour] = await tx.insert(productColours).values({ productId: product!.id, name: input.colour.name, hex: input.colour.hex, sort: 0 }).returning({ id: productColours.id })
-    const skus = await uniqueSkus(
-      tx,
-      input.sizes.map((size) => skuFor(input.details.styleCode, 0, size)),
-    )
-    await tx.insert(variants).values(input.sizes.map((size, index) => ({ productId: product!.id, colourId: colour!.id, size, sku: skus[index]!, stock: 0, sort: index })))
+    if (input.colour) await insertColour(tx, { id: product!.id, styleCode: details.styleCode }, input.colour, 0, input.colour.sizes.map((size, sort) => ({ size, sort })))
     await recordAction(tx, staff, 'product.created', 'product', input.slug, {
       productId: product!.id,
-      name: input.details.name,
-      price: input.prices.price,
-      salePrice: input.prices.salePrice,
-      sizes: input.sizes,
-      colour: input.colour.name,
+      name: details.name,
+      ...(input.prices ?? {}),
+      ...(input.colour ? { sizes: input.colour.sizes, colour: input.colour.name } : {}),
     })
-    return { ok: true as const, slug: input.slug, message: `${input.details.name} saved as a draft. Add photographs and stock to publish it.` }
+    return { ok: true as const, slug: input.slug, message: `${details.name} saved as a draft.` }
   })
+}
+
+/** A style code no product has, made from a new product's name. */
+async function freeStyleCode(tx: Tx, name: string, from: number): Promise<string> {
+  for (let n = from; ; n++) {
+    const code = styleCodeFor(name, n)
+    const [used] = await tx.select({ id: products.id }).from(products).where(sql`upper(${products.details}->>'styleCode') = ${code}`).limit(1)
+    if (!used) return code
+  }
+}
+
+/** Writes a colour with each size at no stock, and SKUs from the style code and the colour's place. */
+async function insertColour(tx: Tx, product: { id: number; styleCode: string }, colour: { name: string; hex: string }, place: number, sizes: readonly { size: string; sort: number }[], sort = place) {
+  const [row] = await tx.insert(productColours).values({ productId: product.id, name: colour.name, hex: colour.hex, sort }).returning({ id: productColours.id })
+  const skus = await uniqueSkus(
+    tx,
+    sizes.map((s) => skuFor(product.styleCode, place, s.size)),
+  )
+  if (sizes.length) await tx.insert(variants).values(sizes.map((s, index) => ({ productId: product.id, colourId: row!.id, size: s.size, sku: skus[index]!, stock: 0, sort: s.sort })))
+  return row!.id
 }
 
 /** SKUs that are free: a wanted SKU already in use gets -2, -3… */
@@ -552,6 +589,21 @@ async function uniqueSkus(tx: Tx, wanted: string[]): Promise<string[]> {
     result.push(candidate)
   }
   return result
+}
+
+/** Gives the SKUs made from a style code the new one, "OS-14-01-M" → "OX-101-01-M"; SKUs typed by staff stay. */
+async function renameSkus(tx: Tx, productId: number, from: string, to: string) {
+  const rows = (await tx.select({ id: variants.id, sku: variants.sku }).from(variants).where(eq(variants.productId, productId)).orderBy(asc(variants.id))).filter((v) => v.sku.startsWith(`${from}-`))
+  const skus = await uniqueSkus(
+    tx,
+    rows.map((v) => to + v.sku.slice(from.length)),
+  )
+  for (const [index, row] of rows.entries()) await tx.update(variants).set({ sku: skus[index]! }).where(eq(variants.id, row.id))
+}
+
+/** Whether the product is on any order. */
+async function wasOrdered(tx: Tx, productId: number): Promise<boolean> {
+  return (await tx.select({ id: orderLines.id }).from(orderLines).where(eq(orderLines.productId, productId)).limit(1)).length > 0
 }
 
 /** Which details changed, by field, for the audit log. */
@@ -576,10 +628,14 @@ export async function updateProductDetails(staff: Staff, slug: string, input: Pr
       sizes.map((s) => s.size),
       slug,
     )
+    // A published product keeps everything the shop shows; a draft may be saved half done.
+    if (product.status === 'active') for (const missing of missingDetails(input)) errors[missing.field] ??= missing.message
+    if (!input.styleCode) errors.styleCode = 'Enter the style code, for example OX-101.'
     let nextSlug = slug
+    const newDetails = (input.newSlug && input.newSlug !== slug) || input.styleCode !== product.details.styleCode
+    const everOut = newDetails && (product.status !== 'draft' || (await wasOrdered(tx, product.id)) || (await wasPublished(product.id, tx)))
     if (input.newSlug && input.newSlug !== slug) {
-      const sold = await tx.select({ id: orderLines.id }).from(orderLines).where(eq(orderLines.productId, product.id)).limit(1)
-      if (product.status !== 'draft' || sold.length || (await wasPublished(product.id))) {
+      if (everOut) {
         errors.slug = 'The web address cannot be changed once the product has been published.'
       } else {
         const [taken] = await tx.select({ id: products.id }).from(products).where(eq(products.slug, input.newSlug))
@@ -594,6 +650,8 @@ export async function updateProductDetails(staff: Staff, slug: string, input: Pr
       .update(products)
       .set({ ...columns, slug: nextSlug })
       .where(eq(products.id, product.id))
+    // Until a product has been in the shop, its SKUs follow the style code they were made from.
+    if (!everOut && input.styleCode !== product.details.styleCode) await renameSkus(tx, product.id, product.details.styleCode, input.styleCode)
     // Moved to a hidden category it leaves the shop, and to one that is shown it goes on sale: its record of prices follows.
     if (columns.categoryId !== product.categoryId) await recordOffering(tx, { ...product, categoryId: columns.categoryId })
     if (nextSlug !== slug) {
@@ -650,8 +708,9 @@ export async function updateProductPrice(staff: Staff, slug: string, input: Pric
 
 /**
  * Moves a product between draft, active (in the shop) and archived. Needs products.publish. A
- * product goes in the shop only with a main photograph and a size in stock; once it does, the
- * Notify me requests for sizes that are in stock are sent (they could not buy it before). In a
+ * product goes in the shop only with what `publishProblems` asks for (with no stock it shows as sold
+ * out); once it does, the Notify me requests for sizes that are in stock are sent (they could not buy
+ * it before). In a
  * hidden category it is published and ready, and goes on sale when the category is shown.
  */
 export async function setProductStatus(staff: Staff, slug: string, status: ProductStatus): Promise<AdminResult<{ notified: number }>> {
@@ -663,19 +722,16 @@ export async function setProductStatus(staff: Staff, slug: string, status: Produ
     if (product.status === status) return { ok: true as const, notified: 0, message: `${product.name} is already ${statusWords(status)}.` }
     let notified = 0
     let hiddenWith: string | null = null
+    let soldOut = false
     if (status === 'active') {
       const [images, variantRows, colours] = await Promise.all([
         tx.select({ id: productImages.id }).from(productImages).where(and(eq(productImages.productId, product.id), eq(productImages.role, 'main'))).limit(1),
         tx.select({ id: variants.id, stock: variants.stock }).from(variants).where(eq(variants.productId, product.id)),
         tx.select({ id: productColours.id }).from(productColours).where(eq(productColours.productId, product.id)),
       ])
-      const problems = publishProblems({
-        hasMainImage: images.length > 0,
-        stockTotal: variantRows.reduce((sum, v) => sum + Math.max(0, v.stock), 0),
-        sizes: variantRows.length,
-        colours: colours.length,
-      })
-      if (problems.length) return refused(`${product.name} cannot be published yet. ${problems.join(' ')}`)
+      const problems = problemsOf(product, { hasMainImage: images.length > 0, sizes: variantRows.length, colours: colours.length })
+      if (problems.length) return refused(notReadyLine(product.name, problems))
+      soldOut = !variantRows.some((v) => v.stock > 0)
       const { offered } = await recordPublished(tx, product)
       if (!offered) hiddenWith = await hiddenCategoryOf(tx, product.categoryId)
       notified = await notifyBackInStock(
@@ -691,7 +747,7 @@ export async function setProductStatus(staff: Staff, slug: string, status: Produ
       status === 'active' && hiddenWith
         ? `${product.name} published. It goes on sale when ${hiddenWith} is shown in the shop.`
         : status === 'active'
-          ? `${product.name} published.${notified ? ` ${notified === 1 ? '1 customer was' : `${notified} customers were`} notified that it is in stock.` : ''}`
+          ? `${product.name} published.${soldOut ? ' It shows as sold out until stock is added.' : ''}${notified ? ` ${notified === 1 ? '1 customer was' : `${notified} customers were`} notified that it is in stock.` : ''}`
         : status === 'archived'
           ? `${product.name} archived. It is no longer visible to customers.`
           : product.status === 'active'
@@ -714,10 +770,10 @@ function statusWords(status: ProductStatus): string {
 /* ───────────────────────── Colours and sizes ───────────────────────── */
 
 /**
- * Adds a colour with every size the product has (no stock yet). Photographs without a colour go to
+ * Adds a colour with every size the product has (no stock yet); a product's first colour brings its sizes. Photographs without a colour go to
  * the colour there was, so the new one does not show them as its own. Needs products.edit.
  */
-export async function addColour(staff: Staff, slug: string, colour: { name: string; hex: string }): Promise<AdminResult> {
+export async function addColour(staff: Staff, slug: string, colour: { name: string; hex: string; sizes?: string[] }): Promise<AdminResult> {
   const refusal = denied(staff, 'products.edit')
   if (refusal) return refusal
   return db.transaction(async (tx) => {
@@ -728,19 +784,15 @@ export async function addColour(staff: Staff, slug: string, colour: { name: stri
       return { ok: false as const, message: 'Please check the colour.', fieldErrors: { name: `This product already has the colour ${colour.name}.` } }
     }
     if (colours.length >= 12) return refused('A product can have up to 12 colours.')
-    const sizes = await sizesOf(tx, product.id)
-    if (colours.length === 1) await givePhotographsTo(tx, product.id, colours[0]!.id)
-    const [row] = await tx
-      .insert(productColours)
-      .values({ productId: product.id, name: colour.name, hex: colour.hex, sort: (colours.at(-1)?.sort ?? -1) + 1 })
-      .returning({ id: productColours.id })
-    if (sizes.length) {
-      const skus = await uniqueSkus(
-        tx,
-        sizes.map((s) => skuFor(product.details.styleCode, colours.length, s.size)),
-      )
-      await tx.insert(variants).values(sizes.map((s, index) => ({ productId: product.id, colourId: row!.id, size: s.size, sku: skus[index]!, stock: 0, sort: s.sort })))
+    let sizes = await sizesOf(tx, product.id)
+    if (!sizes.length) {
+      if (!colour.sizes?.length) return { ok: false as const, message: 'Please check the sizes.', fieldErrors: { sizes: 'Enter the sizes, separated by commas, for example S, M, L, XL, XXL, 3XL.' } }
+      sizes = colour.sizes.map((size, sort) => ({ size, sort }))
+      const oneSize = oneSizeProblem(product.sizeSystem, sizes.length)
+      if (oneSize) return { ok: false as const, message: 'Please check the sizes.', fieldErrors: { sizes: 'This product is sold in one size. Enter a single size, or choose Shirt sizes or T-shirt sizes under Edit details, Size and fit.' } }
     }
+    if (colours.length === 1) await givePhotographsTo(tx, product.id, colours[0]!.id)
+    await insertColour(tx, { id: product.id, styleCode: product.details.styleCode }, colour, colours.length, sizes, (colours.at(-1)?.sort ?? -1) + 1)
     await touch(tx, product.id)
     await recordAction(tx, staff, 'product.colour_added', 'product', slug, { productId: product.id, colour: colour.name, hex: colour.hex })
     return { ok: true as const, message: `${colour.name} added in ${sizes.length === 1 ? '1 size' : `all ${sizes.length} sizes`}, with 0 in stock.` }

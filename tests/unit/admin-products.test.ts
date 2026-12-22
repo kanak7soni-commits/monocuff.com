@@ -3,10 +3,13 @@ import {
   altTextProblem,
   detailsFieldName,
   detailsFromForm,
+  firstColourSchema,
+  hsnField,
   imageDetailsSchema,
   ledgerReason,
   lines,
-  newProductSchema,
+  newProductValues,
+  notReadyLine,
   officePrices,
   paragraphs,
   productDetailsSchema,
@@ -15,11 +18,13 @@ import {
   sizeList,
   sizesFor,
   skuFor,
+  slugField,
   slugify,
   sniffImageType,
   stockAdjustSchema,
   stockDelta,
   storedPrices,
+  styleCodeFor,
   typedNumber,
   variantTitle,
 } from '@/lib/admin-products'
@@ -69,10 +74,17 @@ describe('sizes and SKUs', () => {
 
   it('refuses the address the office uses and repeated sizes', () => {
     const base = { colourName: 'Sky', colourHex: '#a9c1d9', sizes: 'S, M' }
-    expect(newProductSchema.safeParse({ ...base, slug: 'new' }).success).toBe(false)
-    expect(newProductSchema.safeParse({ ...base, slug: 'The Oxford Shirt' }).success).toBe(false)
-    expect(newProductSchema.safeParse({ ...base, slug: 'the-oxford-shirt', sizes: 'S, s' }).error!.issues[0]!.message).toBe('Enter each size only once.')
-    expect(newProductSchema.parse({ ...base, slug: 'the-oxford-shirt' })).toEqual({ slug: 'the-oxford-shirt', colourName: 'Sky', colourHex: '#A9C1D9', sizes: ['S', 'M'] })
+    expect(slugField.safeParse('new').success).toBe(false)
+    expect(slugField.safeParse('The Oxford Shirt').success).toBe(false)
+    expect(slugField.parse('the-oxford-shirt')).toBe('the-oxford-shirt')
+    expect(firstColourSchema.safeParse({ ...base, sizes: 'S, s' }).error!.issues[0]!.message).toBe('Enter each size only once.')
+    expect(firstColourSchema.parse(base)).toEqual({ colourName: 'Sky', colourHex: '#A9C1D9', sizes: ['S', 'M'] })
+  })
+
+  it('makes a style code from the name when none is typed', () => {
+    expect(styleCodeFor('The Oxford Shirt', 14)).toBe('OS-14')
+    expect(styleCodeFor('Kurta', 3)).toBe('KU-3')
+    expect(styleCodeFor('The', 3)).toBe('P-3')
   })
 })
 
@@ -97,9 +109,23 @@ describe('photographs', () => {
 
 describe('publishing', () => {
   it('says what is missing before a product can be published', () => {
-    expect(publishProblems({ hasMainImage: false, stockTotal: 0, sizes: 3, colours: 1 })).toEqual(['Add a main photograph.', 'Add stock for at least one size.'])
-    expect(publishProblems({ hasMainImage: true, stockTotal: 0, sizes: 0, colours: 0 })).toEqual(['Add a colour and its sizes.'])
-    expect(publishProblems({ hasMainImage: true, stockTotal: 2, sizes: 3, colours: 1 })).toEqual([])
+    const details = { fabricLine: 'in Oxford cotton', summary: 'A classic button-down in Oxford cotton.', description: ['One.'], composition: '100% cotton', countryOfOrigin: 'India', hsn: '62052000' }
+    const ready = { details, price: 999_00, hasMainImage: true, sizes: 3, colours: 1 }
+    expect(publishProblems(ready)).toEqual([])
+    // Each line leads to where it is added in the office.
+    const bare = publishProblems({ details: { fabricLine: '', summary: 'Too short', description: [], composition: '', countryOfOrigin: '', hsn: '' }, price: 0, hasMainImage: false, sizes: 0, colours: 0 })
+    expect(bare).toEqual([
+      { label: 'Fabric line', at: '/details#product-fabricLine' },
+      { label: 'Summary', at: '/details#product-summary' },
+      { label: 'Description', at: '/details#product-description' },
+      { label: 'Composition', at: '/details#product-composition' },
+      { label: 'Country of origin', at: '/details#product-countryOfOrigin' },
+      { label: 'HSN code', at: '/details#product-hsn' },
+      { label: 'Price', at: '#price' },
+      { label: 'Colour with its sizes', at: '#colours' },
+      { label: 'Main photograph', at: '#photographs' },
+    ])
+    expect(notReadyLine('The Camp Shirt', bare.slice(5))).toBe('The Camp Shirt cannot be published yet. Please add its HSN code, price, colour with its sizes and main photograph.')
   })
 })
 
@@ -221,6 +247,26 @@ describe('the details form', () => {
     })
     // Never the schema's own words ("Invalid input", "expected number, received NaN").
     for (const message of Object.values(messages)) expect(message).not.toMatch(/invalid|expected|NaN/i)
+  })
+})
+
+describe('a new product', () => {
+  it('starts with its category’s settings, or the range’s', () => {
+    expect(newProductValues({ slug: 'oxford-shirts', newProduct: null })).toMatchObject({ hsn: '62052000', gstKind: 'apparel', sizeSystem: 'shirt', fabricId: null, care: [] })
+    expect(newProductValues({ slug: 't-shirts', newProduct: null })).toMatchObject({ hsn: '61091000', sizeSystem: 't-shirt' })
+    expect(newProductValues({ slug: 'kurtas', newProduct: { hsn: '6211', gstRule: { kind: 'fixed', ratePercent: 12 }, sizeSystem: 'one-size', fabricId: 2 } })).toMatchObject({
+      hsn: '6211',
+      gstKind: 'fixed',
+      gstRate: 12,
+      sizeSystem: 'one-size',
+      fabricId: 2,
+    })
+  })
+
+  it('takes an HSN code typed with spaces', () => {
+    expect(hsnField.parse('6205 20 00')).toBe('62052000')
+    expect(hsnField.parse(undefined)).toBe('')
+    expect(hsnField.safeParse('620').success).toBe(false)
   })
 })
 

@@ -6,7 +6,7 @@ import { and, eq, sql } from 'drizzle-orm'
 import sharp from 'sharp'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { asBrowser, newBrowser, type Browser } from './setup'
-import { createProductAction, setStatusAction, updateDetailsAction } from '@/app/actions/admin/products'
+import { addColourAction, createProductAction, setStatusAction, updateDetailsAction } from '@/app/actions/admin/products'
 import { addCategoryAction, removeCategoryAction, updateCategoryAction } from '@/app/actions/admin/site/categories'
 import { saveDocumentAction } from '@/app/actions/admin/site/documents'
 import { searchAction } from '@/app/actions/search'
@@ -16,7 +16,7 @@ import type { SizeCharts } from '@/lib/site/size-charts'
 import { signInStaff } from '@/server/admin/auth'
 import { addImage, updateImage } from '@/server/admin/images'
 import type { StaffRole } from '@/server/admin/permissions'
-import { addColour, addSize, getOfficeProduct } from '@/server/admin/products'
+import { addColour, addSize, getOfficeProduct, setProductStatus, updateProductPrice } from '@/server/admin/products'
 import { readDocument } from '@/server/admin/site/documents'
 import { whereProductShown } from '@/server/admin/site/usage'
 import { addToBag, getCart } from '@/server/cart'
@@ -135,6 +135,9 @@ const checkoutDetails = {
   deliveryMethod: 'standard',
   payment: { method: 'cod' },
 }
+
+/** Publishes, archives or moves to draft, as the office's buttons do. */
+const status = (slug: string, to: string) => as('manager', () => setStatusAction(null, form({ product: slug, status: to })))
 
 /* ───────────────────────── Sizes ───────────────────────── */
 
@@ -307,7 +310,6 @@ describe('a product that leaves the shop', () => {
     return { value: structuredClone(value) as CollectionsDocument, version: info.version }
   }
   const save = (value: CollectionsDocument, version: number, intent = 'publish') => as('manager', () => saveDocumentAction(null, form({ key: 'collections', version: String(version), value: JSON.stringify(value), intent })))
-  const status = (slug: string, to: string) => as('manager', () => setStatusAction(null, form({ product: slug, status: to })))
 
   it('does not lock the words of the collections: it is noted, and the rest saves', async () => {
     const before = await collections()
@@ -392,5 +394,44 @@ describe('a product that leaves the shop', () => {
     expect(after.info.hasDraft).toBe(true)
     expect((after.value as CollectionsDocument).introductions['men/linen-shirts']).toBe('Linen for the warm months.')
     expect((after.published as CollectionsDocument).introductions['men/linen-shirts']).not.toBe('Linen for the warm months.')
+  })
+})
+
+/* ───────────────────────── Drafts ───────────────────────── */
+
+describe('adding a product step by step', () => {
+  it('saves a draft from a name and a category, lists what is missing, and publishes it once that is added', async () => {
+    const manager = await actor('manager')
+    const added = await as('manager', async () => createProductAction(null, form({ name: 'The Step Shirt', categoryId: String(await categoryId('t-shirts')), slug: 'the-step-shirt' })))
+    expect(added).toEqual({ ok: true, slug: 'the-step-shirt', message: 'The Step Shirt saved as a draft.' })
+    const draft = (await getOfficeProduct('the-step-shirt'))!
+    // It starts as its category says, with a style code made from its name.
+    expect(draft).toMatchObject({ status: 'draft', price: 0, hsn: '61091000', sizeSystem: 't-shirt', gstRule: { kind: 'apparel' }, colours: [], variants: [] })
+    expect(draft.details.styleCode).toMatch(/^SS-\d+$/)
+    expect(draft.publishProblems.map((p) => p.label)).toEqual(['Fabric line', 'Summary', 'Description', 'Composition', 'Price', 'Colour with its sizes', 'Main photograph'])
+    expect(await setProductStatus(manager, 'the-step-shirt', 'active')).toMatchObject({ ok: false, message: expect.stringContaining('The Step Shirt cannot be published yet. Please add its fabric line, summary') })
+
+    // Its details may be saved half done, and its SKUs follow the style code until it is published.
+    expect(await as('manager', () => addColourAction(null, form({ product: 'the-step-shirt', name: 'Sky', hex: '#BFD3E6' })))).toMatchObject({ ok: false, fieldErrors: { sizes: expect.stringContaining('Enter the sizes') } })
+    expect(await as('manager', () => addColourAction(null, form({ product: 'the-step-shirt', name: 'Sky', hex: '#BFD3E6', sizes: 'S, M' })))).toEqual({ ok: true, message: 'Sky added in all 2 sizes, with 0 in stock.' })
+    const words = { product: 'the-step-shirt', name: 'The Step Shirt', categoryId: String(await categoryId('cuban-collar-shirts')), sizeSystem: 't-shirt', gstKind: 'apparel', styleCode: 'ST-9', hsn: '6109 10 00' }
+    expect(await as('manager', () => updateDetailsAction(null, form({ ...words, summary: 'Short.' })))).toMatchObject({ ok: true })
+    const half = (await getOfficeProduct('the-step-shirt'))!
+    expect(half.variants.map((v) => v.sku)).toEqual(['ST-9-01-S', 'ST-9-01-M'])
+    expect(half.hsn).toBe('61091000')
+
+    const full = { ...(await detailsFields({ ...words, fabricLine: 'in cotton jersey' })) }
+    expect(await as('manager', () => updateDetailsAction(null, form(full)))).toMatchObject({ ok: true })
+    expect(await updateProductPrice(manager, 'the-step-shirt', { price: 599_00, salePrice: null })).toMatchObject({ ok: true })
+    expect(await addImage(manager, 'the-step-shirt', await photograph(), { alt: 'The Step Shirt in sky, laid flat', caption: null, role: 'main', colourId: null })).toMatchObject({ ok: true })
+    // With no stock it is published as sold out, and the office says so.
+    expect(await status('the-step-shirt', 'active')).toMatchObject({ ok: true, message: 'The Step Shirt published. It shows as sold out until stock is added.' })
+    expect((await getOfficeProduct('the-step-shirt'))!.priorPrice).toBeNull()
+
+    // A published product keeps what the shop shows, and its SKUs.
+    const emptied = await as('manager', () => updateDetailsAction(null, form({ ...full, summary: '', composition: '' })))
+    expect(emptied).toMatchObject({ ok: false, fieldErrors: { summary: 'Enter a summary of at least 20 characters.', composition: 'Enter the composition, for example 100% cotton.' } })
+    expect(await as('manager', () => updateDetailsAction(null, form({ ...full, styleCode: 'ST-10' })))).toMatchObject({ ok: true })
+    expect((await getOfficeProduct('the-step-shirt'))!.variants.map((v) => v.sku)).toEqual(['ST-9-01-S', 'ST-9-01-M'])
   })
 })

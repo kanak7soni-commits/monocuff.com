@@ -6,14 +6,15 @@ import {
   colourSchema,
   detailsFieldName,
   detailsFromForm,
+  firstColourSchema,
   imageDetailsSchema,
-  newProductSchema,
   priceSchema,
   productDetailsSchema,
-  RESERVED_SLUGS,
   SLUG_PATTERN,
   sizeSchema,
+  sizesField,
   skuSchema,
+  slugField,
 } from '@/lib/admin-products'
 import { invalid, refused, type AdminFailure, type AdminResult } from '@/lib/admin-result'
 import { moveImage, removeImage, updateImage } from '@/server/admin/images'
@@ -24,6 +25,7 @@ import {
   createProduct,
   moveColour,
   moveSize,
+  newProductStart,
   renameSize,
   setProductStatus,
   updateColour,
@@ -76,46 +78,40 @@ function fieldsOf(form: FormData): Form {
 /* ───────────────────────── Adding a product ───────────────────────── */
 
 /**
- * Adds a product as a draft with its first colour and sizes (no stock yet). Owners and managers
- * (products.create; its price needs products.price). Answers with the new product's address.
+ * Adds a product as a draft. A name, a category and its web address are enough; a price, and a first
+ * colour with its sizes, are saved when they are typed. Any detail not sent starts as the category
+ * says (Catalogue, Categories). Owners and managers (products.create; its price needs
+ * products.price). Answers with the new product's address.
  */
 export async function createProductAction(_previous: AdminResult | null, form: FormData): Promise<AdminResult<{ slug?: string }>> {
   const access = await authorizeStaff('products.create')
   if (!access.ok) return refused(access.message)
-  const raw = detailsFromForm(form)
-  const details = productDetailsSchema.safeParse(raw)
   const fields = fieldsOf(form)
-  const extra = newProductSchema.safeParse(fields)
-  const prices = priceSchema.safeParse(fields)
-  if (!details.success || !extra.success || !prices.success) {
-    const fieldErrors: Record<string, string> = {
-      ...(details.success ? {} : detailsInvalid(details.error, raw).fieldErrors),
-      ...(extra.success ? {} : invalid(extra.error).fieldErrors),
-      ...(prices.success ? {} : invalid(prices.error).fieldErrors),
-    }
-    return { ok: false, message: 'Please check the details.', fieldErrors }
+  const typed = detailsFromForm(form)
+  const start = await newProductStart(Number(typed.categoryId))
+  const raw: Record<string, unknown> = { countryOfOrigin: 'India', ...start, ...Object.fromEntries(Object.entries(typed).filter(([key, value]) => value !== undefined && !(key === 'care' && Array.isArray(value) && !value.length))) }
+  const details = productDetailsSchema.safeParse(raw)
+  const slug = slugField.safeParse(fields.slug)
+  const prices = fields.price || fields.salePrice ? priceSchema.safeParse(fields) : null
+  const colour = fields.colourName ? firstColourSchema.safeParse(fields) : null
+  const problems = {
+    ...(details.success ? {} : detailsInvalid(details.error, raw).fieldErrors),
+    ...(slug.success ? {} : { slug: slug.error.issues[0]?.message ?? 'Please check the web address.' }),
+    ...(!prices || prices.success ? {} : invalid(prices.error).fieldErrors),
+    ...(!colour || colour.success ? {} : invalid(colour.error).fieldErrors),
   }
+  if (!details.success || !slug.success || prices?.success === false || colour?.success === false) return { ok: false, message: 'Please check the details.', fieldErrors: problems }
   const result = await createProduct(access.staff, {
     details: details.data,
-    slug: extra.data.slug,
-    prices: prices.data,
-    colour: { name: extra.data.colourName, hex: extra.data.colourHex },
-    sizes: extra.data.sizes,
+    slug: slug.data,
+    prices: prices?.data ?? null,
+    colour: colour ? { name: colour.data.colourName, hex: colour.data.colourHex, sizes: colour.data.sizes } : null,
   })
   if (result.ok) refresh()
   return result
 }
 
 /* ───────────────────────── Words, price, status ───────────────────────── */
-
-const newSlug = z
-  .string()
-  .trim()
-  .toLowerCase()
-  .optional()
-  .transform((v) => v || undefined)
-  .refine((v) => v === undefined || (SLUG_PATTERN.test(v) && v.length <= 80), 'Use lower-case letters, numbers and single hyphens, for example the-oxford-shirt.')
-  .refine((v) => v === undefined || !RESERVED_SLUGS.includes(v), 'This web address is reserved. Please choose another, for example the product’s name.')
 
 /** Saves a product's words and settings. Owners and managers (products.edit). Answers with its address, which can change while it is a draft. */
 export async function updateDetailsAction(_previous: AdminResult | null, form: FormData): Promise<AdminResult<{ slug?: string }>> {
@@ -124,7 +120,8 @@ export async function updateDetailsAction(_previous: AdminResult | null, form: F
   if (!product.success) return refused('Please reload the page.')
   const raw = detailsFromForm(form)
   const details = productDetailsSchema.safeParse(raw)
-  const slug = newSlug.safeParse(fields.slug)
+  // Sent while the address can still change.
+  const slug = slugField.optional().safeParse(fields.slug)
   if (!details.success || !slug.success) {
     return {
       ok: false,
@@ -161,11 +158,11 @@ export async function setStatusAction(_previous: AdminResult | null, form: FormD
 
 const colourForm = colourSchema.extend({ product: productSlug })
 
-/** Adds a colour, with every size at no stock. Owners and managers (products.edit). */
+/** Adds a colour, with every size at no stock; the first brings the sizes typed with it. Owners and managers (products.edit). */
 export async function addColourAction(_previous: AdminResult | null, form: FormData): Promise<AdminResult> {
-  const parsed = colourForm.safeParse(fieldsOf(form))
+  const parsed = colourForm.extend({ sizes: sizesField.optional() }).safeParse(fieldsOf(form))
   if (!parsed.success) return invalid(parsed.error, 'Please check the colour.')
-  return change('products.edit', (staff) => addColour(staff, parsed.data.product, { name: parsed.data.name, hex: parsed.data.hex }))
+  return change('products.edit', (staff) => addColour(staff, parsed.data.product, parsed.data))
 }
 
 /** Renames a colour or changes its swatch. Owners and managers (products.edit). */

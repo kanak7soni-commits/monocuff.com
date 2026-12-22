@@ -4,7 +4,7 @@ import { notFound } from 'next/navigation'
 import { Suspense } from 'react'
 import { setStatusAction } from '@/app/actions/admin/products'
 import { countLabel, formatStamp } from '@/lib/admin-format'
-import { SIZE_SYSTEMS, toPackLine, variantTitle } from '@/lib/admin-products'
+import { SIZE_SYSTEMS, sizesFor, toPackLine, variantTitle } from '@/lib/admin-products'
 import { asSizeSystem } from '@/lib/sizes'
 import { gstRatePercent } from '@/lib/gst'
 import { formatINR } from '@/lib/money'
@@ -87,7 +87,7 @@ async function ProductOffice({ params }: { params: Params }) {
         status={<StatusChip kind="product" status={product.status} />}
         description={
           <>
-            {category}, {product.fabricLine}. Style code {styleCode}.
+            {[category, product.fabricLine].filter(Boolean).join(', ')}. Style code {styleCode}.
           </>
         }
         actions={
@@ -117,9 +117,9 @@ async function ProductOffice({ params }: { params: Params }) {
       <div className={styles.layout}>
         <div className={styles.aside}>
           <AdminSection title="Status">
-            <StatusPanel product={product} mayPublish={may.publish} closed={closed} places={places} />
+            <StatusPanel product={product} mayEdit={may.edit} mayPublish={may.publish} closed={closed} places={places} />
           </AdminSection>
-          <AdminSection title="Price" description={may.price ? undefined : 'Only managers and owners can change prices.'}>
+          <AdminSection id="price" title="Price" description={may.price ? undefined : 'Only managers and owners can change prices.'}>
             <div className={styles.stack}>
               {may.price ? (
                 <PriceForm
@@ -134,7 +134,7 @@ async function ProductOffice({ params }: { params: Params }) {
               ) : (
                 <KeyValue
                   items={[
-                    { label: 'Price', value: <Price amount={product.price} size="sm" /> },
+                    { label: 'Price', value: product.price ? <Price amount={product.price} size="sm" /> : null },
                     { label: 'Sale price', value: product.salePrice != null ? <Price amount={product.salePrice} was={product.priorPrice} size="sm" /> : null },
                   ]}
                 />
@@ -149,8 +149,9 @@ async function ProductOffice({ params }: { params: Params }) {
 
         <div className={styles.main}>
           <AdminSection
+            id="sizes-and-stock"
             title="Sizes and stock"
-            description={`${countLabel(product.stockTotal, 'unit')} in stock across ${countLabel(product.variants.length, 'size')}.`}
+            description={product.variants.length ? `${countLabel(product.stockTotal, 'unit')} in stock across ${countLabel(product.variants.length, 'size')}.` : undefined}
             actions={
               <Link href={`/admin/stock?product=${encodeURIComponent(product.slug)}`} prefetch={false}>
                 View stock
@@ -161,17 +162,24 @@ async function ProductOffice({ params }: { params: Params }) {
           </AdminSection>
 
           <div className={styles.twoUp}>
-            <AdminSection title="Colours" headingLevel={2}>
+            <AdminSection id="colours" title="Colours" headingLevel={2}>
               <ColourList slug={product.slug} colours={product.colours} editable={may.edit} />
-              {may.edit ? <ColourForm slug={product.slug} /> : null}
+              {may.edit ? (
+                <ColourForm
+                  key={product.sizes.length ? 'next' : 'first'}
+                  slug={product.slug}
+                  firstSizes={product.sizes.length ? undefined : sizesFor(product.sizeSystem, options.chartSizes).join(', ')}
+                />
+              ) : null}
             </AdminSection>
             <AdminSection title="Sizes" headingLevel={2}>
               <SizeList slug={product.slug} sizes={product.sizes} editable={may.edit} />
-              {may.edit ? <SizeForm slug={product.slug} /> : null}
+              {product.sizes.length === 0 ? <p className={styles.noSizes}>Sizes are added with the first colour.</p> : may.edit ? <SizeForm slug={product.slug} /> : null}
             </AdminSection>
           </div>
 
           <AdminSection
+            id="photographs"
             title="Photographs"
             description="Shown in this order on the product page. The main photograph also appears on product cards."
           >
@@ -217,7 +225,7 @@ async function ProductOffice({ params }: { params: Params }) {
 
 /* ───────────────────────── Status ───────────────────────── */
 
-function StatusPanel({ product, mayPublish, closed, places }: { product: OfficeProduct; mayPublish: boolean; closed: Side | null; places: readonly Place[] }) {
+function StatusPanel({ product, mayEdit, mayPublish, closed, places }: { product: OfficeProduct; mayEdit: boolean; mayPublish: boolean; closed: Side | null; places: readonly Place[] }) {
   const waitingInStock = product.variants.filter((v) => v.stock > 0).reduce((sum, v) => sum + v.waiting, 0)
   const statusLine =
     product.status === 'active'
@@ -246,6 +254,7 @@ function StatusPanel({ product, mayPublish, closed, places }: { product: OfficeP
             </>
           )}
         </p>
+        {product.stockTotal === 0 ? <p>No size is in stock. It will show as sold out, with Notify me, until stock is added.</p> : null}
         {waitingInStock ? (
           <p>
             {waitingInStock === 1 ? '1 customer' : `${waitingInStock} customers`} will be notified that their size is in stock.
@@ -258,13 +267,17 @@ function StatusPanel({ product, mayPublish, closed, places }: { product: OfficeP
       <p>{statusLine}</p>
       {product.status !== 'active' && product.publishProblems.length ? (
         <div className={styles.problems}>
-          <p>To publish this product:</p>
+          <p>Before you publish this product, add:</p>
           <ul>
             {product.publishProblems.map((problem) => (
-              <li key={problem}>{problem}</li>
+              <li key={problem.label}>{mayEdit ? <Link href={`/admin/products/${product.slug}${problem.at}`}>{problem.label}</Link> : problem.label}</li>
             ))}
           </ul>
         </div>
+      ) : product.status !== 'active' && product.stockTotal === 0 ? (
+        <p className={styles.muted}>
+          Ready to publish. No size is in stock, so it would show as sold out. <a href="#sizes-and-stock">Add stock</a>
+        </p>
       ) : null}
       {mayPublish ? (
         <div className={styles.statusButtons}>
@@ -394,19 +407,19 @@ function DetailsSummary({ product, looks, fabrics }: { product: OfficeProduct; l
     <KeyValue
       columns={2}
       items={[
-        { label: 'Summary', value: product.summary },
+        { label: 'Summary', value: product.summary || null },
         { label: 'Fabric', value: fabrics.find((f) => f.id === product.fabricId)?.name ?? null },
-        { label: 'Composition', value: d.composition },
+        { label: 'Composition', value: d.composition || null },
         { label: 'Lining', value: d.lining ?? null },
         {
           label: 'Country of origin',
-          value: d.countryOfOrigin,
+          value: d.countryOfOrigin || null,
           hint: d.manufactureMonth ? `Made in ${d.manufactureMonth}` : d.importMonth ? `Imported in ${d.importMonth}` : undefined,
         },
         { label: 'Care', value: d.care.length ? d.care.map((c) => c.label).join('. ') + '.' : null },
         { label: 'Sizes', value: SIZE_SYSTEMS.find((s) => s.value === asSizeSystem(product.sizeSystem, product.sizes.length))?.label ?? product.sizeSystem },
         { label: 'Fit', value: d.fit ?? null },
-        { label: 'HSN', value: <span className="num">{product.hsn}</span> },
+        { label: 'HSN', value: product.hsn ? <span className="num">{product.hsn}</span> : null },
         { label: 'GST', value: gst },
         { label: 'Badge', value: product.label },
         { label: 'Show in New in', value: product.isNew ? 'Yes' : 'No' },
@@ -450,10 +463,10 @@ function historyDetail(entry: AuditEntry): string | undefined {
   const d = entry.detail as Record<string, unknown>
   switch (entry.action) {
     case 'product.price_changed': {
-      return `${priceInHistory(d.from as RecordedChange)} to ${priceInHistory(d.to as RecordedChange)}`
+      return sentence([`${priceInHistory(d.from as RecordedChange)} to ${priceInHistory(d.to as RecordedChange)}`])
     }
     case 'product.created':
-      return `${formatINR(Number(d.price ?? 0))}, in ${String(d.colour ?? '')}, sizes ${((d.sizes as string[] | undefined) ?? []).join(', ')}`
+      return [d.price ? formatINR(Number(d.price)) : '', d.colour ? `in ${String(d.colour)}, sizes ${((d.sizes as string[] | undefined) ?? []).join(', ')}` : ''].filter(Boolean).join(', ') || undefined
     case 'product.updated': {
       const changed = (d.changed as string[] | undefined) ?? []
       const slug = d.slug as { from: string; to: string } | undefined

@@ -52,7 +52,8 @@ export function PriceForm({
 }) {
   const id = useId()
   const form = useAdminForm(updatePriceAction)
-  const [priceText, setPriceText] = useState(rupeesForField(price))
+  // A draft without a price yet starts with an empty field.
+  const [priceText, setPriceText] = useState(price ? rupeesForField(price) : '')
   const [saleText, setSaleText] = useState(rupeesForField(salePrice))
   const full = parseRupees(priceText)
   const sale = saleText.trim() ? parseRupees(saleText) : null
@@ -214,8 +215,11 @@ function ColourRow({ slug, colour, editable, first, last }: { slug: string; colo
   )
 }
 
-/** A colour's name and swatch colour: adding one (no `colour`) or changing one. */
-export function ColourForm({ slug, colour, onDone }: { slug: string; colour?: ColourItem; onDone?: () => void }) {
+/**
+ * A colour's name and swatch colour: adding one (no `colour`) or changing one. `firstSizes`: the
+ * product has no sizes yet, so its first colour brings them, starting from these.
+ */
+export function ColourForm({ slug, colour, firstSizes, onDone }: { slug: string; colour?: ColourItem; firstSizes?: string; onDone?: () => void }) {
   const id = useId()
   const [hex, setHex] = useState(colour?.hex ?? DEFAULT_SWATCH)
   const form = useAdminForm(colour ? updateColourAction : addColourAction, {
@@ -230,7 +234,7 @@ export function ColourForm({ slug, colour, onDone }: { slug: string; colour?: Co
     <form onSubmit={form.onSubmit} noValidate className={styles.inlineForm} aria-label={colour ? `Edit ${colour.name}` : 'Add colour'}>
       <input type="hidden" name="product" value={slug} />
       {colour ? <input type="hidden" name="colourId" value={colour.id} /> : null}
-      <Field id={`${id}-name`} label={colour ? 'Name' : 'New colour'} hint={colour ? undefined : 'Added in every size, with 0 in stock.'} error={form.errors.name}>
+      <Field id={`${id}-name`} label={colour ? 'Name' : 'New colour'} hint={colour ? undefined : firstSizes === undefined ? 'Added in every size, with 0 in stock.' : 'For example Sky.'} error={form.errors.name}>
         {(field) => <TextInput {...field} name="name" defaultValue={colour?.name} maxLength={30} autoComplete="off" disabled={form.pending} autoFocus={Boolean(colour)} />}
       </Field>
       <Field id={`${id}-hex`} label="Swatch colour" error={form.errors.hex}>
@@ -249,6 +253,11 @@ export function ColourForm({ slug, colour, onDone }: { slug: string; colour?: Co
           </span>
         )}
       </Field>
+      {firstSizes === undefined ? null : (
+        <Field id={`${id}-sizes`} label="Sizes" hint="In display order, separated by commas. Stock starts at 0." error={form.errors.sizes}>
+          {(field) => <TextInput {...field} name="sizes" defaultValue={firstSizes} autoComplete="off" disabled={form.pending} />}
+        </Field>
+      )}
       <FormAlert form={form} />
       <span className={styles.formButtons}>
         <Button type="submit" variant="secondary" loading={form.pending} loadingLabel={colour ? 'Saving the colour' : 'Adding the colour'}>
