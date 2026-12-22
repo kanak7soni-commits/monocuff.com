@@ -16,6 +16,7 @@ import {
   fabrics,
   productColours,
   productImages,
+  productPrices,
   products,
   variants,
   type ProductDetails,
@@ -44,6 +45,14 @@ import { getShopScope } from './site/sides'
 async function scopeOr(scope?: ShopScope): Promise<ShopScope> {
   return scope ?? getShopScope()
 }
+
+/**
+ * When a product first went on sale, to the minute: the start of its first price on record
+ * (src/server/price-history.ts), or, for one never offered yet, the day it was entered. New in is
+ * ordered by it; products first offered together (a category shown, the starting catalogue) share a
+ * minute and keep the catalogue's order.
+ */
+export const firstOffered = sql<Date>`date_trunc('minute', coalesce((select min(${productPrices.startsAt}) from ${productPrices} where ${productPrices.productId} = ${products}.${sql.identifier('id')}), ${products}.${sql.identifier('created_at')}))`.mapWith(products.createdAt)
 
 /** What a cached read is worked out for: the sides open, and whether hidden categories count as shown. */
 type ScopeKey = readonly [state: ShopState, hiddenToo: boolean]
@@ -93,6 +102,7 @@ export interface ListFilter {
   fabric?: string
   slugs?: string[]
   excludeSlug?: string
+  /** Left out: the catalogue's order, or newest first for new arrivals (`isNew`). */
   sort?: SortKey
   limit?: number
 }
@@ -121,13 +131,14 @@ async function listProductsIn(filter: ListFilter, ...key: ScopeKey): Promise<Pro
   if (filter.slugs?.length) where.push(inArray(products.slug, filter.slugs))
   if (filter.excludeSlug) where.push(ne(products.slug, filter.excludeSlug))
 
+  const sort = filter.sort ?? (filter.isNew ? 'new' : 'recommended')
   const order =
-    filter.sort === 'price-asc'
+    sort === 'price-asc'
       ? [asc(products.price)]
-      : filter.sort === 'price-desc'
+      : sort === 'price-desc'
         ? [desc(products.price)]
-        : filter.sort === 'new'
-          ? [desc(products.isNew), desc(products.createdAt)]
+        : sort === 'new'
+          ? [desc(products.isNew), desc(firstOffered), asc(products.sort), asc(products.id)]
           : [asc(products.sort)]
 
   const rows = await db

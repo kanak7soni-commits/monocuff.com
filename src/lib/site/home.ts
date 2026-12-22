@@ -1,15 +1,16 @@
 /**
- * The home pages' rules, shared by the shop (src/app/(shop)/[side]), the staff preview and the
- * office's editors (Site, Home pages), so all three agree: the chalk-marked word of the headline,
- * which of an editor's picks the page shows, the stand-ins for a pick that is no longer shown
- * (spec/SIDES.md §5.4), and the layout each band takes for the number of things it holds (§5.1,
- * §5.2, §5). Pure and unit tested (tests/unit/site-chome.test.ts).
+ * The home page's rules, shared by the shop (src/app/(shop)/[side]), the staff preview and the
+ * office's editor (Site, Home page), so all three agree: the chalk-marked word of the headline, the
+ * page's own words, the sections below the first screen and their order, which of an editor's picks
+ * the page shows, the stand-ins for a pick that is no longer shown (spec/SIDES.md §5.4), and the
+ * layout each band takes for the number of things it holds (§5.1, §5.2, §5). Pure and unit tested (tests/unit/site-chome.test.ts).
  *
  * "Shown" is decided by src/lib/site/shown.ts (`isProductShown`, `isStoryShown`); these functions
  * take the result as sets of addresses, so they never decide it themselves.
  */
 
 import type { OneSideWording } from '@/content/types'
+import type { HomeDocument, HomeItemsSection, HomeSection, HomeWordsSection } from './content'
 import { oneSide, sideOfPath, type ShopScope, type Side } from '@/lib/sides'
 import { heightLabel } from '@/lib/sizes'
 import type { StorySide } from './shown'
@@ -45,10 +46,9 @@ export function headlineWords(text: string): string[] {
   return [...new Set(words)]
 }
 
-/** Why a chalk word cannot be saved, or null: it must be one of the headline's words, exactly as written. */
+/** Why a chalk word cannot be saved, or null: it must be one of the headline's words, exactly as written; with none, no word is underlined. */
 export function chalkProblem(text: string, chalk: string): string | null {
-  if (!chalk.trim()) return 'Choose a word to underline.'
-  if (!headlineWords(text).includes(chalk.trim())) return 'The underlined word must match a word in the headline. Please choose another word.'
+  if (chalk.trim() && !headlineWords(text).includes(chalk.trim())) return 'The underlined word must match a word in the headline. Please choose another word.'
   return null
 }
 
@@ -72,6 +72,100 @@ export function splitHeadline(text: string, chalk: string): { before: string; wo
     from = at + 1
   }
   return null
+}
+
+/* ───────────────────────── The page's own words ───────────────────────── */
+
+/**
+ * The headings and links the page writes itself, each of which the owner can write differently (Site,
+ * Home page: `words`). Left empty, the page says these. The shop adds the counts in brackets.
+ */
+export const HOME_WORDS = {
+  look: 'Shop the look',
+  newIn: 'New in',
+  newInLink: 'Shop all new arrivals',
+  categories: 'Shop by category',
+  fabric: 'Featured fabric',
+  /** Empty here: "Shop" with the fabric's name. */
+  fabricLink: '',
+  fabricsLink: 'All fabrics',
+  assistance: 'Size assistance',
+  journal: 'From the journal',
+  journalLink: 'All stories',
+} as const
+export type HomeWord = keyof typeof HOME_WORDS
+
+/** Every heading and link as the page says it: the owner's words, or its own where they wrote none. */
+export function homeWords(stored: HomeDocument['words']): Record<HomeWord, string> {
+  return Object.fromEntries(Object.entries(HOME_WORDS).map(([key, standard]) => [key, stored?.[key as HomeWord] || standard])) as Record<HomeWord, string>
+}
+
+/* ───────────────────────── The sections below the first screen ───────────────────────── */
+
+/** The shop's own sections, in the order the page starts with. They can be hidden and moved, never removed. */
+export const BUILT_IN_SECTIONS = ['categories', 'fabric', 'making', 'services', 'journal'] as const
+export type BuiltInSection = (typeof BUILT_IN_SECTIONS)[number]
+
+/** How many sections of their own staff can add. */
+export const ADDED_SECTIONS_MAX = 8
+
+/** What each kind of section is called in the office. */
+export const SECTION_NAMES: Record<HomeSection['type'], string> = {
+  categories: 'Shop by category',
+  fabric: 'Featured fabric',
+  making: 'Why choose us',
+  services: 'Services',
+  journal: 'From the journal',
+  words: 'Picture and words',
+  items: 'Row of items',
+}
+
+/** A section staff added (it can be removed), not one of the shop's own. */
+export function isAddedSection(section: HomeSection): section is HomeWordsSection | HomeItemsSection {
+  return section.type === 'words' || section.type === 'items'
+}
+
+/**
+ * Every section of the page in order, hidden ones too. A page stored before its sections could be
+ * moved has the shop's own, all shown; one of the shop's own missing from a stored list (a section
+ * added to the shop later) follows the others, shown.
+ */
+export function homeSections(stored: readonly HomeSection[] | undefined): HomeSection[] {
+  const sections = [...(stored ?? [])]
+  for (const type of BUILT_IN_SECTIONS) if (!sections.some((section) => section.type === type)) sections.push({ type, shown: true })
+  return sections
+}
+
+/** A section staff have just added, to be written. */
+export function newSection(type: 'words' | 'items'): HomeWordsSection | HomeItemsSection {
+  return type === 'words'
+    ? { type, shown: true, heading: '', text: undefined, button: true, place: 'left', ground: 'page' }
+    : { type, shown: true, heading: '', text: undefined, from: 'picked', products: [], count: 3 }
+}
+
+/** How a row of items is set (itemsRowForm). */
+export interface ItemsRowForm {
+  columns: { phone: 1 | 2; tablet: 2 | 3; desktop: 3 | 4 | 5 }
+  /** How many cards phones and tablets show; computers show them all. */
+  phone: number
+  tablet: number
+  /** One or two cards: they take their own columns beside the heading, as a short New in does. */
+  short: boolean
+}
+
+/**
+ * A row of items with this many cards (at most six), with no row left part empty at any width: three
+ * across, four or five across on computers, six in two rows of three. Phones show pairs, so an odd
+ * number leaves out the last there, as New in does; tablets show four and five as two pairs.
+ */
+export function itemsRowForm(count: number): ItemsRowForm {
+  const wide = count === 4 || count === 5
+  return {
+    columns: { phone: count === 1 ? 1 : 2, tablet: wide ? 2 : 3, desktop: wide ? count : 3 },
+    phone: count > 1 && count % 2 ? count - 1 : count,
+    tablet: count === 5 ? 4 : count,
+    short: count < 3,
+  }
 }
 
 /* ───────────────────────── Picks and their stand-ins (SIDES.md §5.4) ───────────────────────── */
@@ -123,21 +217,23 @@ export interface HomeLink {
 /** The words of the page's one filled button when its own address is not shown (SIDES.md §5.4). */
 export const PRIMARY_STAND_IN = 'Shop new arrivals'
 
-/** The page's one filled button: as chosen, or "Shop new arrivals" to this side's New in when its address is not shown, so the page always keeps it. */
-export function primaryLink(link: HomeLink, side: Side, shown: ShownAddresses): HomeLink & { standIn: boolean } {
+/** The page's one filled button: as chosen, or "Shop new arrivals" to this side's New in when its address is not shown; none when the owner wrote none. */
+export function primaryLink(link: HomeLink | undefined, side: Side, shown: ShownAddresses): (HomeLink & { standIn: boolean }) | null {
+  if (!link) return null
   if (addressShown(link.href, shown)) return { ...link, standIn: false }
   return { label: PRIMARY_STAND_IN, href: `/${side}/new-in`, standIn: true }
 }
 
-/** The second link, in the words for this state; left out when its address is not shown (the button then stands alone). */
-export function secondaryLink(link: HomeLink, versions: { women?: HomeLink; men?: HomeLink } | undefined, scope: ShopScope, shown: ShownAddresses): HomeLink | null {
+/** The second link, in the words for this state; left out when the owner wrote none or its address is not shown (the button then stands alone). */
+export function secondaryLink(link: HomeLink | undefined, versions: { women?: HomeLink; men?: HomeLink } | undefined, scope: ShopScope, shown: ShownAddresses): HomeLink | null {
+  if (!link) return null
   const chosen = oneSide(link, versions, scope.state)
   return addressShown(chosen.href, shown) ? chosen : null
 }
 
-/** The paragraph in the words for this state. */
+/** The paragraph in the words for this state; empty, there is none. */
 export function introFor(intro: string, versions: OneSideWording | undefined, scope: ShopScope): string {
-  return oneSide(intro, versions, scope.state)
+  return intro && oneSide(intro, versions, scope.state)
 }
 
 /* ───────────────────────── The model's line under a photograph ───────────────────────── */
@@ -183,8 +279,18 @@ export const FABRICS_NOTE = 'Learn where each fabric is made, how much it weighs
 
 /* ───────────────────────── New in and the fabric story ───────────────────────── */
 
-/** New in shows the three newest shirts beside the headline, as the brand's mock does; the link leads to every one. */
+/** How many items New in can show, and how many it starts with: three beside the headline, as the brand's mock has them, or six across the page under it. */
+export const NEW_IN_COUNTS = [3, 6] as const
 export const NEW_IN_SHOWN = 3
+
+/**
+ * New in's items, by address: those the owner chose that are on the shop, in their order, then the
+ * newest others until it holds `count`.
+ */
+export function newInItems(picks: readonly string[], shown: ReadonlySet<string>, newest: readonly string[], count: number): string[] {
+  const chosen = shownPicks(picks, shown, count)
+  return [...chosen, ...newest.filter((slug) => !chosen.includes(slug))].slice(0, count)
+}
 
 /**
  * The fabric the fabric story tells: the one chosen in the office while a shirt is on sale in it,
@@ -198,7 +304,7 @@ export function fabricStoryFor<F extends { slug: string; count: number }>(chosen
 
 /* ───────────────────────── The journal band ───────────────────────── */
 
-/** The stories the band can hold. */
+/** The stories the band can hold, and how many it starts with. */
 export const JOURNAL_BAND_SIZE = 4
 
 export interface BandStory {
@@ -210,21 +316,21 @@ export interface BandStory {
  * The journal band's stories (SIDES.md §5, §5.4), from the stories shown now, newest first:
  *
  * - with stories chosen in the office: those shown, in their order (a chosen story no longer shown
- *   is skipped, so the next one leads), topped up with the newest other stories to four;
- * - with none chosen: the newest story for this side (or for both) leads, then the next three.
+ *   is skipped, so the next one leads), topped up with the newest other stories to `size`;
+ * - with none chosen: the newest story for this side (or for both) leads, then the next newest.
  *
  * `rows` may hold fewer than three; with none the lead takes the band's full width.
  */
-export function journalBand<S extends BandStory>(picks: readonly string[], stories: readonly S[], side: Side): { lead: S | null; rows: S[] } {
+export function journalBand<S extends BandStory>(picks: readonly string[], stories: readonly S[], side: Side, size: number = JOURNAL_BAND_SIZE): { lead: S | null; rows: S[] } {
   if (picks.length) {
     const chosen: S[] = []
     for (const slug of picks) {
       const story = stories.find((s) => s.slug === slug)
       if (story && !chosen.includes(story)) chosen.push(story)
     }
-    const band = [...chosen, ...stories.filter((s) => !chosen.includes(s))].slice(0, JOURNAL_BAND_SIZE)
+    const band = [...chosen, ...stories.filter((s) => !chosen.includes(s))].slice(0, size)
     return { lead: band[0] ?? null, rows: band.slice(1) }
   }
   const lead = stories.find((s) => s.side === side || s.side === 'both') ?? stories[0] ?? null
-  return { lead, rows: stories.filter((s) => s !== lead).slice(0, JOURNAL_BAND_SIZE - 1) }
+  return { lead, rows: stories.filter((s) => s !== lead).slice(0, size - 1) }
 }

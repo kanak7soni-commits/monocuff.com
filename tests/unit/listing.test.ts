@@ -28,6 +28,8 @@ import {
   sizeOrder,
   slugify,
   sortItems,
+  sortLabel,
+  sortOptionsFor,
   withFacetValue,
   withoutFilters,
   type ListingItem,
@@ -44,7 +46,7 @@ function item(over: Partial<ListingItem> & { id: number }): ListingItem {
     priorPrice: null,
     isNew: false,
     sort: over.id,
-    createdAt: 0,
+    firstOffered: 0,
     sizeSystem: 'shirt',
     fabric: { slug: 'oxford-cotton', name: 'Oxford cotton' },
     colours: [{ slug: 'sky', name: 'Sky', hex: '#A9C1D9' }],
@@ -61,7 +63,7 @@ const linenShirt = item({
   id: 1,
   price: 1_199_00,
   isNew: true,
-  createdAt: 3,
+  firstOffered: 3,
   fabric: { slug: 'cotton-linen', name: 'Cotton-linen' },
   colours: [
     { slug: 'white', name: 'White', hex: '#F4F2EC' },
@@ -78,7 +80,7 @@ const oxfordShirt = item({
   id: 2,
   price: 1_049_00,
   isNew: true,
-  createdAt: 2,
+  firstOffered: 2,
   variants: [{ colour: 'sky', size: 'M', stock: 4 }],
 })
 const poplinShirt = item({
@@ -232,6 +234,18 @@ describe('running a view', () => {
     expect(sortItems(items, 'price-asc').map((i) => i.id)).toEqual([3, 4, 2, 1])
     expect(sortItems(items, 'price-desc').map((i) => i.id)).toEqual([1, 2, 4, 3])
     expect(sortItems(items, 'new').map((i) => i.id)).toEqual([1, 2, 3, 4])
+  })
+
+  it('opens New in newest first, items first offered together in the merchandiser’s order', () => {
+    const arrivals = [item({ id: 1, isNew: true, firstOffered: 1 }), item({ id: 2, isNew: true, firstOffered: 1 }), item({ id: 3, isNew: true, firstOffered: 9 })]
+    const ids = (query: Partial<ListingQuery>, kind: 'new-in' | 'category') => runListing(arrivals, q(query), kind).shown.map((i) => i.id)
+    expect(ids({}, 'new-in')).toEqual([3, 1, 2])
+    expect(ids({}, 'category')).toEqual([1, 2, 3])
+    // Its own order is not also offered as another; the address that asks for it is the plain view.
+    expect(sortOptionsFor('new-in').map((o) => o.label)).toEqual(['Newest first', 'Price: low to high', 'Price: high to low'])
+    expect(sortLabel('recommended', 'new-in')).toBe('Newest first')
+    expect(sortLabel('recommended', 'category')).toBe('Recommended')
+    expect(runListing(arrivals, q({ sort: 'new' }), 'new-in').query.sort).toBe('recommended')
   })
 
   it('shows whole pages, and holds the page within range', () => {

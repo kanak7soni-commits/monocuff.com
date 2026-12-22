@@ -157,12 +157,12 @@ describe('the starting content, stored with facts', () => {
 
   it('is today’s home pages, bands and collection words once their facts are filled in', () => {
     for (const side of ['women', 'men'] as const) {
-      const { journal, ...home } = resolveFacts(startingDocument(`home.${side}`), startingFacts)
+      const { journal, making, services: rows, ...home } = resolveFacts(startingDocument(`home.${side}`), startingFacts)
       expect(journal).toEqual([])
       expect(home).toStrictEqual(campaigns[side])
+      // Why choose us and Services: the gifting band and the atelier band are gone (STITCHFORD.md §8).
+      expect({ making, services: rows }).toStrictEqual({ making: MAKING_BAND, services })
     }
-    // Why choose us and services: the gifting band and the atelier band are gone (STITCHFORD.md §8).
-    expect(resolveFacts(startingDocument('home.bands'), startingFacts)).toStrictEqual({ making: MAKING_BAND, services })
     expect(resolveFacts(startingDocument('collections'), startingFacts)).toStrictEqual(collectionWordsWith(startingFacts))
   })
 

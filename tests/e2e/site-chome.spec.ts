@@ -2,9 +2,12 @@ import { expect, test, type Browser, type Locator, type Page } from '@playwright
 import postgres from 'postgres'
 
 /*
- * Site, Home pages and Site, Collections in the browser, at 1440 px (desktop) and 390 px (phone), on
+ * Site, Home page and Site, Collections in the browser, at 1440 px (desktop) and 390 px (phone), on
  * a production build: the home page's headline and its chalk-marked word changed in a draft,
- * previewed in the shop's own page while the shop stays as it was, then published onto /; a journal
+ * previewed in the shop's own page while the shop stays as it was, then published onto /; its sections
+ * hidden, moved, added and removed; the first screen with a photograph and a headline only, and New in
+ * with chosen products; Shop by category, the featured fabric and the journal as the owner words them;
+ * a journal
  * story published in the office leading the home page's journal band at once; a collection's
  * introduction and its shop-the-look row changed and followed by /men/denim-shirts; no gifting
  * band on the home page and no gifts in its editor (STITCHFORD.md §8); an assistant reads the editors
@@ -16,6 +19,7 @@ import postgres from 'postgres'
 const db = postgres(process.env.TEST_DATABASE_URL ?? 'postgres://tenter:tenter@127.0.0.1:5432/tenter_test', { max: 1 })
 const PASSWORD = 'stitchford-office-2026'
 const EMAIL = { owner: 'priya@stitchford.com', manager: 'arjun@stitchford.com', assistant: 'neha@stitchford.com' } as const
+const HOME = '/admin/site/home'
 const STORY_PREFIX = 'a-shirt-for-the-monsoon-'
 
 test.beforeEach(async () => {
@@ -25,7 +29,7 @@ test.beforeEach(async () => {
 test.afterAll(async ({ browser }) => {
   // A test that stopped half way leaves things behind: put them back.
   for (const [key, path] of [
-    ['home.men', '/admin/site/home/men'],
+    ['home.men', HOME],
     ['collections', '/admin/site/collections/men/denim-shirts'],
   ] as const) {
     const [row] = await db<{ version: number }[]>`select version from site_documents where key = ${key}`
@@ -108,6 +112,36 @@ async function keepOfficeOffShop(page: Page) {
   await page.route((url) => url.pathname === '/' || /^\/(men|journal|products|fabrics|search)(\/|$)/.test(url.pathname), (route) => route.abort())
 }
 
+/** A section of the home page in its editor, opened to its fields. */
+async function openSection(page: Page, name: string): Promise<Locator> {
+  const sections = page.getByRole('list', { name: 'Sections' })
+  await sections.getByRole('button', { name: new RegExp(`^${name}`), expanded: false }).click()
+  return sections.locator('> li').filter({ has: page.getByRole('button', { name: new RegExp(`^${name}`), expanded: true }) })
+}
+
+/** Chooses a library photograph in a section of the editor; focus then goes to its description. */
+async function choosePhotograph(page: Page, section: Locator, name: RegExp) {
+  await section.getByRole('button', { name: 'Choose photograph' }).click()
+  await page.getByRole('dialog', { name: 'Choose photograph' }).getByRole('button', { name }).first().click()
+  await expect(section.getByRole('textbox', { name: 'Description' })).toBeFocused()
+}
+
+/** Publishes the page, once the confirmation of an earlier publish is gone. */
+async function publishHome(page: Page) {
+  await expect(toast(page, 'Home page published.')).toBeHidden({ timeout: 20_000 })
+  await page.getByRole('button', { name: 'Publish', exact: true }).click()
+  await expect(toast(page, 'Home page published.')).toBeVisible({ timeout: 20_000 })
+}
+
+/** Adds a product by its name in a picker of the editor. */
+async function pickProduct(page: Page, picker: Locator, name: string) {
+  await picker.getByRole('button', { name: 'Add product' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Add product' })
+  await dialog.getByRole('searchbox', { name: 'Search products' }).fill(name)
+  await dialog.getByRole('listitem').getByRole('button', { name: new RegExp(`^${name}`) }).first().click()
+  await expect(dialog).toBeHidden()
+}
+
 /** No sideways scrolling at this width. */
 async function expectNoOverflow(page: Page) {
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
@@ -122,11 +156,10 @@ function chalkWord(heading: Locator) {
 test('the home page’s headline and chalk word: a draft, previewed, the shop unchanged, then published', async ({ page, browser }) => {
   await keepOfficeOffShop(page)
   try {
-    await signIn(page, 'manager', '/admin/site/home')
+    // The address the page's words had to themselves leads to the one screen.
+    await signIn(page, 'manager', '/admin/site/home/men')
+    await expect(page).toHaveURL(/\/admin\/site\/home$/)
     await expect(page.getByRole('heading', { level: 1, name: 'Home page' })).toBeVisible()
-    await page.getByRole('link', { name: 'Main content', exact: true }).click()
-    await expect(page).toHaveURL(/\/admin\/site\/home\/men$/)
-    await expect(page.getByRole('heading', { level: 1, name: 'Main content' })).toBeVisible()
     await expect(page.getByRole('link', { name: /View in shop/ })).toHaveAttribute('href', '/')
 
     // The chalk word is chosen from the headline's words; a word no longer there is pointed out.
@@ -163,20 +196,197 @@ test('the home page’s headline and chalk word: a draft, previewed, the shop un
     await preview.close()
 
     // Published: on / at once.
-    await page.getByRole('button', { name: 'Publish', exact: true }).click()
-    await expect(toast(page, 'Home page published.')).toBeVisible()
+    await publishHome(page)
     await shop.goto('/')
     await expect(shopTitle).toHaveText('Cotton for the heat and for work')
     await expect(chalkWord(shopTitle)).toHaveText('heat')
     await expectNoOverflow(shop)
     await shop.close()
   } finally {
-    await restoreStarting(browser, '/admin/site/home/men')
+    await restoreStarting(browser, HOME)
   }
   const check = await browser.newPage()
   await check.goto('/')
   await expect(check.getByRole('heading', { level: 1 })).toHaveText('Shirts for every occasion')
   await check.close()
+})
+
+test('the home page’s sections: hidden, moved, added and removed, and the shop follows', async ({ page, browser }) => {
+  test.slow() // Several saves, each followed on the shop.
+  await keepOfficeOffShop(page)
+  try {
+    const shop = await browser.newPage({ viewport: page.viewportSize() ?? undefined })
+    await shop.goto('/')
+    const headings = shop.getByRole('main').getByRole('heading', { level: 2 })
+    await expect(headings).toHaveText(['New in', 'Shop by category', 'Oxford cotton', 'Why choose Stitchford', 'Shop with confidence', 'From the journal'])
+
+    await signIn(page, 'manager', HOME)
+    const sections = page.getByRole('list', { name: 'Sections' })
+    await sections.getByRole('switch', { name: 'Show Featured fabric' }).click()
+    await sections.getByRole('button', { name: 'Move From the journal up' }).click()
+    await expect(sections.getByRole('button', { name: 'Move From the journal up' })).toBeFocused()
+
+    // A section of the owner's own: picture and words, linked, on dark green.
+    await page.getByRole('button', { name: 'Add section' }).click()
+    await page.getByRole('button', { name: /^Picture and words/ }).click()
+    const words = sections.locator('> li').last()
+    // Not saved without a heading: the section stays open with the problem at the field.
+    await page.getByRole('button', { name: 'Publish', exact: true }).click()
+    await expect(words.getByRole('button', { name: /Needs attention/ })).toBeVisible()
+    await words.getByRole('textbox', { name: 'Heading' }).fill('Linen for warm days')
+    await words.getByRole('textbox', { name: /^Paragraph/ }).fill('Light, breathable shirts for the season.')
+    const link = words.getByRole('group', { name: 'First link (optional)' })
+    await link.getByLabel('Link text').fill('Shop linen shirts')
+    await link.getByLabel('Link address').fill('/men/linen-shirts')
+    await choosePhotograph(page, words, /hangers/i)
+    await words.getByText('Dark green, across the full page').click()
+
+    // A row of the newest items in a category, moved to the top.
+    await page.getByRole('button', { name: 'Add section' }).click()
+    await page.getByRole('button', { name: /^Row of items/ }).click()
+    const items = sections.locator('> li').last()
+    await items.getByRole('textbox', { name: 'Heading' }).fill('New in linen')
+    await items.getByText('Newest products in a category').click()
+    await items.getByRole('combobox', { name: 'Category' }).selectOption({ label: 'Linen shirts' })
+    for (let i = 0; i < 6; i++) await sections.getByRole('button', { name: 'Move Row of items, New in linen up' }).click()
+    await expectNoOverflow(page)
+    await publishHome(page)
+
+    await shop.goto('/')
+    await expect(headings).toHaveText(['New in', 'New in linen', 'Shop by category', 'Why choose Stitchford', 'From the journal', 'Shop with confidence', 'Linen for warm days'])
+    await expect(shop.getByRole('region', { name: 'New in linen' }).getByRole('article')).toHaveCount(2)
+    const band = shop.getByRole('region', { name: 'Linen for warm days' })
+    await expect(band.getByRole('link', { name: 'Shop linen shirts' })).toHaveAttribute('href', '/men/linen-shirts')
+    await band.scrollIntoViewIfNeeded()
+    await expect(band.getByRole('img', { name: /hangers/i })).toBeVisible()
+    await expectNoOverflow(shop)
+
+    // Removed, brought back with Undo, removed for good.
+    const removeRow = page.getByRole('button', { name: 'Remove Row of items, New in linen' })
+    if (!(await removeRow.count())) await sections.getByRole('button', { name: /^Row of items/ }).click()
+    await removeRow.click()
+    await expect(sections.getByRole('button', { name: /^Row of items/ })).toHaveCount(0)
+    await page.getByRole('region', { name: 'Notifications' }).getByRole('button', { name: 'Undo' }).last().click()
+    await expect(sections.locator('> li').first().getByRole('button', { name: /^Row of items/ })).toBeVisible()
+    if (!(await removeRow.count())) await sections.getByRole('button', { name: /^Row of items/ }).click()
+    await removeRow.click()
+    await publishHome(page)
+    await shop.goto('/')
+    await expect(headings.first()).toHaveText('New in')
+    await expect(headings.nth(1)).toHaveText('Shop by category')
+    await shop.close()
+  } finally {
+    await restoreStarting(browser, HOME)
+  }
+})
+
+test('the first screen closes up on the photograph and the headline, with the owner’s products and words in New in', async ({ page, browser }) => {
+  test.slow() // Several saves, each followed on the shop.
+  await keepOfficeOffShop(page)
+  try {
+    await signIn(page, 'manager', HOME)
+    for (const name of [/^Photograph caption/, /^Label above the headline/, /^Paragraph/]) await page.getByRole('textbox', { name }).first().fill('')
+    await page.getByRole('group', { name: 'Underlined word' }).locator('label').filter({ hasText: /^None$/ }).click()
+    for (const name of ['Button (optional)', 'Second link (optional)']) {
+      const link = page.getByRole('group', { name, exact: true })
+      await link.getByLabel('Link text').fill('')
+      await link.getByLabel('Link address').fill('')
+    }
+    // One description serves both photographs.
+    await expect(page.getByRole('region', { name: 'Main photograph' }).getByRole('textbox', { name: 'Description' })).toHaveCount(1)
+
+    const newIn = page.getByRole('region', { name: 'New in', exact: true })
+    await expect(newIn.getByRole('textbox', { name: /^Heading/ })).toHaveAttribute('placeholder', 'New in')
+    await newIn.getByRole('textbox', { name: /^Heading/ }).fill('Just arrived')
+    await newIn.getByRole('textbox', { name: /^Link text/ }).fill('See every arrival')
+    await newIn.getByRole('combobox', { name: 'Number of products' }).selectOption('6')
+    await newIn.getByText('Choose products').click()
+    await pickProduct(page, newIn, 'The Pinstripe Shirt')
+    await pickProduct(page, newIn, 'The Oxford Shirt')
+    await newIn.getByRole('button', { name: 'Move The Oxford Shirt up' }).click()
+    await expectNoOverflow(page)
+    await publishHome(page)
+
+    const shop = await browser.newPage({ viewport: page.viewportSize() ?? undefined })
+    await shop.goto('/')
+    const main = shop.getByRole('main')
+    const title = main.getByRole('heading', { level: 1 })
+    await expect(title).toHaveText('Shirts for every occasion')
+    await expect(chalkWord(title)).toHaveCount(0)
+    // Only the point of Why choose us says it now: the label above the headline is gone.
+    await expect(main.getByText('Made in India', { exact: true })).toHaveCount(1)
+    await expect(main.getByText('Crisp poplin for the office', { exact: false })).toHaveCount(0)
+    await expect(main.getByRole('link', { name: 'Shop new arrivals' })).toHaveCount(0)
+    await expect(main.getByRole('link', { name: 'Size guide' })).toHaveCount(0)
+    // The photographer keeps the credit.
+    await expect(main.locator('figcaption').first()).toHaveText(/^\s*Photograph by /)
+    await expect(main.getByRole('link', { name: 'See every arrival (3)' })).toHaveAttribute('href', '/men/new-in')
+    const cards = main.getByRole('list', { name: 'Just arrived' }).getByRole('article')
+    await expect(cards.first()).toContainText('The Oxford Shirt')
+    await expect(cards.nth(1)).toContainText('The Pinstripe Shirt')
+    // The three newest follow; phones keep to full rows of two.
+    await expect(cards.filter({ visible: true })).toHaveCount(shop.viewportSize()!.width < 1080 ? 4 : 5)
+    const tops = await cards.filter({ visible: true }).evaluateAll((all) => new Set(all.map((card) => Math.round(card.getBoundingClientRect().top))).size)
+    expect(tops).toBe(shop.viewportSize()!.width < 768 ? 2 : 1)
+    await expectNoOverflow(shop)
+    await shop.close()
+  } finally {
+    await restoreStarting(browser, HOME)
+  }
+})
+
+test('Shop by category and the journal: headings, a photograph with its link, a category left out, no counts, two stories', async ({ page, browser }, testInfo) => {
+  test.slow() // Several saves, each followed on the shop.
+  await keepOfficeOffShop(page)
+  try {
+    await signIn(page, 'manager', HOME)
+    const categories = await openSection(page, 'Shop by category')
+    await categories.getByRole('textbox', { name: /^Heading/ }).fill('Our collections')
+    await categories.getByText('Formal shirts', { exact: true }).click()
+    await expect(categories.getByRole('checkbox', { name: 'Formal shirts' })).not.toBeChecked()
+    await categories.getByRole('switch', { name: 'Show the number of items in each category' }).click()
+    await categories.getByRole('radio', { name: 'Photograph from the library' }).check()
+    await choosePhotograph(page, categories, /hangers/i)
+    await categories.getByRole('textbox', { name: /^Caption/ }).fill('Linen for warm days.')
+    const link = categories.getByRole('group', { name: 'Link (optional)' })
+    await link.getByLabel('Link text').fill('Shop linen shirts')
+    await link.getByLabel('Link address').fill('/men/linen-shirts')
+    const journal = await openSection(page, 'From the journal')
+    await journal.getByRole('textbox', { name: /^Heading/ }).fill('Stories')
+    await journal.getByRole('textbox', { name: /^Link text/ }).fill('Read every story')
+    await journal.getByRole('combobox', { name: 'Number of stories' }).selectOption('2')
+    const fabric = await openSection(page, 'Featured fabric')
+    await fabric.getByRole('textbox', { name: /^Label above the fabric/ }).fill('Fabric of the month')
+    await expect(fabric.getByRole('textbox', { name: /^Link to the fabric’s products/ })).toHaveAttribute('placeholder', 'Shop Oxford cotton')
+    await expectNoOverflow(page)
+    await publishHome(page)
+
+    const shop = await browser.newPage({ viewport: page.viewportSize() ?? undefined })
+    await shop.goto('/')
+    const index = shop.getByRole('region', { name: 'Our collections' })
+    await expect(index.getByRole('link', { name: /Oxford shirts/ })).toBeVisible()
+    await expect(index.getByRole('link', { name: /Formal shirts/ })).toHaveCount(0)
+    await expect(index.getByText(/\d items?/)).toHaveCount(0)
+    const photograph = index.getByRole('img', { name: /hangers/i })
+    if (testInfo.project.name === 'phone') await expect(photograph).toBeHidden()
+    else {
+      await index.scrollIntoViewIfNeeded()
+      await expect(photograph).toBeVisible()
+      await expect(index.locator('figcaption')).toContainText('Linen for warm days. Photograph by')
+      await expect(index.getByRole('link', { name: 'Shop linen shirts' })).toHaveAttribute('href', '/men/linen-shirts')
+    }
+    await expect(shop.getByText('Fabric of the month')).toBeVisible()
+    const stories = shop.getByRole('region', { name: 'Stories', exact: true })
+    await expect(stories.getByRole('heading', { level: 3 })).toHaveCount(2)
+    await expect(stories.getByRole('link', { name: 'Read every story' })).toHaveAttribute('href', '/journal')
+    await expectNoOverflow(shop)
+    // Left out of the section only: the collection and its menu link stay.
+    const response = await shop.goto('/men/formal-shirts')
+    expect(response?.status()).toBe(200)
+    await shop.close()
+  } finally {
+    await restoreStarting(browser, HOME)
+  }
 })
 
 test('a journal story published in the office leads the home page’s journal band at once', async ({ page, browser }, testInfo) => {
@@ -211,7 +421,8 @@ test('a journal story published in the office leads the home page’s journal ba
     await shop.close()
 
     // The home page's editor offers it to the band, and says what the band shows now.
-    await page.goto('/admin/site/home/men')
+    await page.goto(HOME)
+    await openSection(page, 'From the journal')
     await expect(page.getByText(`Shown now: “${title}”, then`)).toBeVisible()
   } finally {
     await removeStory(browser, row!.id, published)
@@ -279,32 +490,30 @@ test('no gifting band: the home page shows none, and its editors offer no gifts 
   await expect(page.getByRole('link', { name: /gift/i })).toHaveCount(0)
   await expect(page.locator('#home-gifts')).toHaveCount(0)
 
-  await signIn(page, 'manager', '/admin/site/home/men')
+  // The address Why choose us and Services had to themselves leads to the one screen too.
+  await signIn(page, 'manager', '/admin/site/home/bands')
+  await expect(page).toHaveURL(/\/admin\/site\/home$/)
   await expect(page.getByRole('textbox', { name: 'Headline', exact: true })).toBeVisible()
   await expect(page.getByRole('group', { name: /gifts/i })).toHaveCount(0)
   await expect(page.getByText(/gifting|atelier band/i)).toHaveCount(0)
-
-  // The bands both pages share are Why choose us and services, and nothing else.
-  await page.goto('/admin/site/home/bands')
-  await expect(page.getByRole('heading', { level: 1, name: 'Why choose us and services' })).toBeVisible()
-  await expect(page.getByRole('region', { name: 'Why choose us' })).toBeVisible()
-  await expect(page.getByRole('region', { name: 'Services' })).toBeVisible()
-  await expect(page.getByRole('switch', { name: /gifting/i })).toHaveCount(0)
-  await expect(page.getByRole('region', { name: /gifting|atelier/i })).toHaveCount(0)
+  // The shop's own sections, in the page's order, and nothing else.
+  await expect(page.getByRole('list', { name: 'Sections' }).locator('[data-act="toggle"] > span > span:first-child')).toHaveText(['Shop by category', 'Featured fabric', 'Why choose us', 'Services', 'From the journal'])
 })
 
 test('an assistant reads the home pages and collection words but cannot change them', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name === 'phone', 'Once is enough: the permission is checked on the server, whatever the width.')
-  await signIn(page, 'assistant', '/admin/site/home/men')
+  await signIn(page, 'assistant', HOME)
   await expect(page.getByText('You can view the home page. Only managers and owners can edit it.')).toBeVisible()
   await expect(page.getByRole('textbox', { name: 'Headline', exact: true })).toBeDisabled()
   await expect(page.getByRole('button', { name: 'Publish', exact: true })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Save draft' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Restore' })).toHaveCount(0)
 
-  await page.goto('/admin/site/home/bands')
-  await expect(page.getByText('You can view the home page. Only managers and owners can edit it.')).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Publish', exact: true })).toHaveCount(0)
+  // Every section is open to read, with nothing to add or move.
+  await expect(page.getByRole('textbox', { name: 'WhatsApp link text' })).toBeDisabled()
+  await expect(page.getByRole('button', { name: /^(Add section|Move (Shop by category|Featured fabric|Why choose us|Services|From the journal) (up|down))$/ })).toHaveCount(0)
+  const listButtons = await page.getByRole('main').getByRole('button', { name: /^(Add|Move|Remove) / }).all()
+  for (const button of listButtons) await expect(button).toBeDisabled()
 
   await page.goto('/admin/site/collections/men/denim-shirts')
   await expect(page.getByText('You can view this collection. Only managers and owners can edit it.')).toBeVisible()

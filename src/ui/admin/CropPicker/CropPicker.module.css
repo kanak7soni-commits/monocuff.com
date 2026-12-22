@@ -1,4 +1,4 @@
-/* Where a photograph is cropped (Site, Home pages): the whole photograph, the frames, two sliders. */
+/* Where a photograph is cropped (Site, Home page): the whole photograph, the frames, two sliders. */
 .crop {
   display: grid;
   gap: var(--s-3);

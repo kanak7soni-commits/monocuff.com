@@ -1,99 +1,58 @@
 import type { Metadata } from 'next'
-import Link from 'next/link'
 import { Suspense } from 'react'
-import { formatStamp } from '@/lib/admin-format'
+import { draftLine, historyRows } from '@/lib/site/versions'
+import { can } from '@/server/admin/permissions'
 import { requireStaff } from '@/server/admin/session'
-import { readDocument } from '@/server/admin/site/documents'
-import type { VersionInfo } from '@/server/admin/site/engine'
-import { AdminSection } from '@/ui/admin/AdminSection'
-import { DataTable } from '@/ui/admin/DataTable'
-import { Chip } from '@/ui/admin/StatusChip'
+import { loadHomeEditor } from '@/server/admin/site/home-editors'
+import { readStoredSettings } from '@/server/site/stored'
 import { Skeleton } from '@/ui/Skeleton'
-import { SiteScreenHeader, ViewOnShop } from '../../_shell/SiteScreen'
-import styles from './editor.module.css'
+import { SiteScreenHeader } from '../../_shell/SiteScreen'
+import { HomeEditor } from './HomeEditor'
 
 export const metadata: Metadata = { title: 'Home page' }
 
-const PATH = '/admin/site/home'
-
-interface Row {
-  key: string
-  label: string
-  what: string
-  href: string
-  shopHref: string
-  info: VersionInfo
-}
-
-function stateOf(info: VersionInfo): { label: string; tone: 'positive' | 'attention' } {
-  return info.hasDraft ? { label: 'Unpublished changes', tone: 'attention' } : { label: 'Published', tone: 'positive' }
-}
+const READ_ONLY = 'You can view the home page. Only managers and owners can edit it.'
 
 /**
- * /admin/site/home: the home page and its bands (Why choose us and the services section), each with where it stands and
- * who changed it last, and what on the page comes from elsewhere (the catalogue, the settings). The
- * shop sells men only, so its home page is the men's (home.men); the women's document is dormant
- * and has no editor.
+ * /admin/site/home: everything on the home page, on one screen with one draft and one history (the
+ * shop sells men only, so its home page is the men's document, home.men). The editor reads the
+ * document, its versions, the facts, the site's addresses, and the products, stories, fabrics and
+ * categories it can name at request time, inside Suspense. Everyone in the office can read it;
+ * managers and owners change it.
  */
-export default function HomePagesScreen() {
+export default function HomePageScreen() {
   return (
     <>
       <SiteScreenHeader section="site-home" />
-      <Suspense fallback={<Skeleton lines={8} />}>
-        <Pages />
+      <Suspense fallback={<Skeleton lines={14} />}>
+        <Editor />
       </Suspense>
     </>
   )
 }
 
-async function Pages() {
-  await requireStaff('content.view', PATH)
-  const [men, bands] = await Promise.all([readDocument('home.men'), readDocument('home.bands')])
-  const now = new Date()
-  const rows: Row[] = [
-    { key: 'men', label: 'Main content', what: 'Main photograph, headline, paragraph and links, Shop the look, Shop by category, featured fabric and journal stories.', href: `${PATH}/men`, shopHref: '/', info: men.info },
-    { key: 'bands', label: 'Why choose us and services', what: 'Reasons to choose the store, and delivery, returns and size assistance.', href: `${PATH}/bands`, shopHref: '/#home-services', info: bands.info },
-  ]
+async function Editor() {
+  const staff = await requireStaff('content.view', '/admin/site/home')
+  const [data, settings] = await Promise.all([loadHomeEditor('men'), readStoredSettings()])
+  const canEdit = can(staff.role, 'content.edit')
   return (
-    <>
-      <div className={styles.lead}>
-        <p className={styles.note}>
-          Save your changes as a draft, preview them, then publish. New in, categories and fabric details update automatically from the catalogue.
-        </p>
-      </div>
-      <AdminSection title="Home page sections">
-        <DataTable<Row>
-          caption="Home page sections"
-          rows={rows}
-          rowKey={(row) => row.key}
-          columns={[
-            {
-              key: 'page',
-              header: 'Section',
-              width: '40%',
-              phone: 'title',
-              cell: (row) => (
-                <span className={styles.group}>
-                  <Link href={row.href} className={styles.rowTitle}>
-                    {row.label}
-                  </Link>
-                  <span className={styles.note}>{row.what}</span>
-                </span>
-              ),
-            },
-            {
-              key: 'state',
-              header: 'Status',
-              cell: (row) => {
-                const state = stateOf(row.info)
-                return <Chip tone={state.tone}>{state.label}</Chip>
-              },
-            },
-            { key: 'changed', header: 'Last change', cell: (row) => (row.info.updatedBy ? `${formatStamp(row.info.updatedAt, now)}, ${row.info.updatedBy}` : 'Initial setup') },
-            { key: 'shop', header: 'Shop', cell: (row) => <ViewOnShop href={row.shopHref} label="View" /> },
-          ]}
-        />
-      </AdminSection>
-    </>
+    <HomeEditor
+      side="men"
+      value={data.document.value}
+      version={data.document.info.version}
+      state={draftLine(data.document.info)}
+      hasDraft={data.document.info.hasDraft}
+      facts={data.context.facts}
+      paths={data.context.paths}
+      products={data.products}
+      stories={data.stories}
+      season={settings.store.season}
+      storeName={settings.store.name}
+      fabrics={data.fabrics}
+      categories={data.categories}
+      history={historyRows(data.history, data.document.info.version)}
+      readOnly={canEdit ? null : READ_ONLY}
+      canUpload={canEdit}
+    />
   )
 }

@@ -11,6 +11,7 @@ import { discardDocumentDraftAction, restoreDocumentAction, saveDocumentAction }
 import { pickerPhotographsAction, removePhotographAction, updatePhotographAction } from '@/app/actions/admin/site/photographs'
 import { discardStoryDraftAction } from '@/app/actions/admin/site/stories'
 import { pathsChangedAt } from '@/lib/catalogue-changes'
+import { DOCUMENT_KEYS } from '@/lib/site/documents'
 import { startingSettings } from '@/lib/site/starting-settings'
 import { signInStaff } from '@/server/admin/auth'
 import type { StaffRole } from '@/server/admin/permissions'
@@ -526,7 +527,7 @@ describe('loading the starting content', () => {
     await db.delete(journalStories)
 
     const first = await loadStartingContent(db, { reset: false })
-    expect(first.documents).toBeGreaterThanOrEqual(14)
+    expect(first.documents).toBe(DOCUMENT_KEYS.length)
     expect(first.pages).toBe(startingPages().length)
     expect(first.stories).toBeGreaterThan(0)
     expect(await db.select().from(contentRevisions).where(eq(contentRevisions.note, 'Starting content'))).toHaveLength(first.documents + first.pages + first.stories)
@@ -573,7 +574,7 @@ describe('loading the starting content', () => {
     const [returns] = await db.select().from(contentPages).where(eq(contentPages.href, '/help/returns'))
     expect(JSON.stringify(returns!.published)).toContain('{{returnDays}}')
     const owner = await actor('owner')
-    for (const key of ['settings.announcement', 'settings.menus', 'home.women', 'home.men', 'home.bands', 'collections', 'journal.index', 'size-charts'] as const) {
+    for (const key of ['settings.announcement', 'settings.menus', 'home.women', 'home.men', 'collections', 'journal.index', 'size-charts'] as const) {
       const result = await saveDocument(owner, key, startingDocument(key), await versionOf(key), { publish: true })
       expect(result.ok, `${key}: ${result.ok ? '' : JSON.stringify(result.fieldErrors)}`).toBe(true)
     }

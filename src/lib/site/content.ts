@@ -1,7 +1,7 @@
 /**
  * The schemas of the site's written content, as the office stores it: the block model
  * (src/content/types.ts) for written pages and journal stories, the pages and stories themselves,
- * the journal's index, the Women and Men home pages, the bands they share and the collection words.
+ * the journal's index, the home page with its sections, and the collection words.
  * Limits fit the shop's layout. Stored text may hold facts ({{returnDays}}, see ./facts.ts) and
  * links written [label](address).
  */
@@ -10,7 +10,8 @@ import { z } from 'zod'
 import type { Block, ContentPage, ContentSection, Figure, JournalStory, OneSideWording, ShopState } from '@/content/types'
 import { normaliseShownWhen, SHOP_STATES } from '@/lib/sides'
 import { ADDRESS_PART, addressPart, altSchema, cropSchema, hrefSchema, isoDateSchema, line, linkSchema, optionalProse, photoSrcSchema, productSlugSchema, prose } from './fields'
-import { chalkProblem } from './home'
+import { ADDED_SECTIONS_MAX, BUILT_IN_SECTIONS, chalkProblem, HOME_WORDS, isAddedSection, JOURNAL_BAND_SIZE, type HomeWord } from './home'
+import { servicesAsRows } from './home-defaults'
 
 /* ───────────────────────── What the shop sells (spec/SIDES.md §12) ───────────────────────── */
 
@@ -72,7 +73,7 @@ export const figureSchema = z.object({
   captionOneSide: oneSideSchema('the caption', 300),
 })
 
-/** A photograph with its crop, for the home pages and bands. */
+/** A photograph with its crop, for the home page. */
 export const framedPhotoSchema = z.object({
   src: photoSrcSchema,
   width: pixels,
@@ -272,7 +273,10 @@ export const journalIndexSchema = z.object({
 })
 export type JournalIndexDocument = z.output<typeof journalIndexSchema>
 
-/* ───────────────────────── Home pages ───────────────────────── */
+/* ───────────────────────── The home page ───────────────────────── */
+
+/** The most rows Services can hold. */
+export const SERVICE_ROWS_MAX = 4
 
 /** Each address once in a list: a second time is refused at its place ("look.2"). */
 function onlyOnce(message: string) {
@@ -302,54 +306,230 @@ const linkOneSideSchema = z
     return { ...(wording.women ? { women: wording.women } : {}), ...(wording.men ? { men: wording.men } : {}) }
   })
 
+/** An address that may be left empty. */
+const optionalHrefSchema = z.preprocess((value) => (typeof value === 'string' && !value.trim() ? undefined : value), hrefSchema.optional())
+
+/** A row of the services section: the service's name, a line about it and the page the row opens. */
+const serviceRowSchema = z.object({
+  name: line('the heading', 40),
+  text: prose('the text', 160),
+  href: optionalHrefSchema,
+})
+
+/** A point of Why choose us: a short heading and a sentence or two. */
+const makingFactSchema = z.object({
+  title: line('the heading', 40),
+  text: prose('the text', 200),
+})
+
 /**
- * One side's home page (home.women, home.men): the campaign of src/content/campaign.ts. Fields added
- * after the starting content was first loaded (`title`, the one-side words, the neck label and the
- * fabric story's fabric) may be missing from a stored value: the shop then uses the side's own title,
- * the main words, the season and the first fabric with shirts. The gifting band's pieces (`gifts`)
- * went with the band (STITCHFORD.md §8): a value stored with them still parses (the key is dropped) and
- * is saved again without them.
+ * Why choose us (DESIGN.md §7's inverse band): a title and up to three plain facts, each true of every
+ * product, set in the house face; beside them the drawing on marker paper (`beside` left out), a
+ * photograph, or nothing.
+ */
+const makingSchema = z
+  .object({
+    title: line('the title', 60),
+    facts: z.array(makingFactSchema).min(1, 'Add at least one point.').max(3, 'Add up to three points.'),
+    beside: z.enum(['drawing', 'photo', 'none'], { error: 'Choose what is shown beside the points.' }).optional(),
+    photo: framedPhotoSchema.optional(),
+  })
+  .superRefine((making, ctx) => {
+    if (making.beside === 'photo' && !making.photo) ctx.addIssue({ code: 'custom', path: ['photo', 'src'], message: 'Choose a photograph.' })
+  })
+export type HomeMakingBand = z.output<typeof makingSchema>
+
+/**
+ * Services: up to four rows (delivery and returns to start with), each a heading, a line and the page
+ * it opens, and size assistance, with a link that opens the store's WhatsApp chat (its words left
+ * empty: no link).
+ */
+const servicesSchema = z.preprocess(
+  servicesAsRows,
+  z
+    .object({
+      title: line('the title', 40),
+      rows: z.array(serviceRowSchema).max(SERVICE_ROWS_MAX, 'Add up to four services.'),
+      assistance: z.object({
+        shown: z.boolean(),
+        text: prose('the text', 240, { min: 0 }),
+        whatsappLink: line('the WhatsApp link text', 48, { min: 0 }),
+      }),
+    })
+    .superRefine((services, ctx) => {
+      if (!services.rows.length && !services.assistance.shown) ctx.addIssue({ code: 'custom', path: ['rows'], message: 'Add a service, or show size assistance. To hide the section, turn off Show.' })
+    }),
+)
+export type HomeServicesBand = z.output<typeof servicesSchema>
+
+/** The picture beside Shop by category: one product's photograph (`show` left out), any photograph with a caption and a link, or none. */
+const categoryFeatureSchema = z
+  .object({
+    show: z.enum(['product', 'photo', 'none'], { error: 'Choose what is shown beside the categories.' }).optional(),
+    slug: z.string().trim().max(80).default(''),
+    position: cropSchema,
+    photo: framedPhotoSchema.optional(),
+    caption: optionalProse('the caption', 120),
+    link: optionalLinkSchema,
+  })
+  .superRefine((feature, ctx) => {
+    const show = feature.show ?? 'product'
+    if (show === 'product' && !ADDRESS_PART.test(feature.slug)) ctx.addIssue({ code: 'custom', path: ['slug'], message: 'Choose a product from the list.' })
+    if (show === 'photo' && !feature.photo) ctx.addIssue({ code: 'custom', path: ['photo', 'src'], message: 'Choose a photograph.' })
+  })
+
+/** The page's own headings and links, where the owner wrote their own (HOME_WORDS in ./home.ts); one left empty is dropped. */
+const homeWordsSchema = z.object(
+  Object.fromEntries(
+    Object.keys(HOME_WORDS).map((key) => [
+      key,
+      line('the text', 40, { min: 0 })
+        .optional()
+        .transform((value) => value || undefined),
+    ]),
+  ) as unknown as Record<HomeWord, z.ZodOptional<z.ZodString>>,
+)
+
+/**
+ * Why choose us and Services as they were first stored, in a document of their own (home.bands, no
+ * longer edited: they are now `making` and `services` of the home page). Read only by
+ * `readStoredDocument('home.men')`, for a home page stored before it held them.
+ */
+export const earlierBandsSchema = z.object({ making: makingSchema.optional(), services: servicesSchema.optional() })
+
+/* The sections below the first screen, in the owner's order. */
+
+/** One of the shop's own sections: its place and whether it shows. Its words are the page's (`making`, `journal`…). */
+const builtInSectionSchema = z.object({
+  type: z.enum(BUILT_IN_SECTIONS),
+  shown: z.boolean(),
+})
+
+/** Picture and words: a heading, a paragraph and up to two links, with a photograph or without (a notice, a festival). */
+const wordsSectionSchema = z.object({
+  type: z.literal('words'),
+  shown: z.boolean(),
+  heading: line('the heading', 60),
+  text: optionalProse('the paragraph', 400),
+  primary: optionalLinkSchema,
+  /** The first link is drawn as a button. */
+  button: z.boolean(),
+  secondary: optionalLinkSchema,
+  photo: framedPhotoSchema.optional(),
+  /** Where the photograph is, from 768 px; on phones it is always above the words. */
+  place: z.enum(['left', 'right', 'above'], { error: 'Choose where the photograph is shown.' }),
+  /** On the page's own ground, or on the dark green. */
+  ground: z.enum(['page', 'dark'], { error: 'Choose a background.' }),
+})
+export type HomeWordsSection = z.output<typeof wordsSectionSchema>
+
+/** Row of items: a heading, a line and a link, over the items chosen or a category's newest. */
+const itemsSectionSchema = z
+  .object({
+    type: z.literal('items'),
+    shown: z.boolean(),
+    heading: line('the heading', 60),
+    text: optionalProse('the text', 200),
+    link: optionalLinkSchema,
+    from: z.enum(['picked', 'category'], { error: 'Choose which products to show.' }),
+    /** With `from: 'picked'`: 3 to 6 products, in order. */
+    products: shirts(6),
+    /** With `from: 'category'`: its address, and how many of its newest products to show. */
+    category: addressPart('the category').optional(),
+    count: z.union([z.literal(3), z.literal(4), z.literal(6)], { error: 'Choose how many products to show.' }),
+  })
+  .superRefine((section, ctx) => {
+    if (section.from === 'picked' && section.products.length < 3) ctx.addIssue({ code: 'custom', path: ['products'], message: 'Choose 3 to 6 products.' })
+    if (section.from === 'category' && !section.category) ctx.addIssue({ code: 'custom', path: ['category'], message: 'Choose a category.' })
+  })
+export type HomeItemsSection = z.output<typeof itemsSectionSchema>
+
+const homeSectionSchema = z.discriminatedUnion('type', [builtInSectionSchema, wordsSectionSchema, itemsSectionSchema])
+export type HomeSection = z.output<typeof homeSectionSchema>
+
+/**
+ * The home page (home.men; home.women is a dormant copy the shop never shows). Fields added after the
+ * starting content was first loaded may be missing from a stored value, which then reads as the page
+ * was before them: `title` (the shop's own title), the one-side words (the main words), the label
+ * above the headline (the season), the featured fabric (the first with products), `newIn` and
+ * `sections` (everything shown, in the shop's own order: `homeSections` in ./home.ts), `making` and
+ * `services` (the words of the earlier home.bands document, else the starting words), `words` (the
+ * page's own), `categoryList` (every category, with its count), `journalCount` (four). Only the picture
+ * and the headline are needed on the first screen: its label, underlined word, paragraph, links and
+ * caption may be empty, and are then not shown. The gifting
+ * band's pieces (`gifts`) went with the band (STITCHFORD.md §8): a value stored with them still parses
+ * (the key is dropped) and is saved again without them.
  */
 export const homeDocumentSchema = z
   .object({
-    /** The browser tab's and search results' title, before " | Stitchford": "Women’s clothing". */
+    /** The browser tab's and search results' title, before " | Stitchford": "Men’s shirts". */
     title: line('the title', 60).optional(),
     description: line('the description for search engines', 300, { min: 50 }),
-    /** The full-width photograph from 768 px. */
+    /** The photograph beside the headline from 768 px. */
     hero: framedPhotoSchema,
-    /** The phone's photograph. */
-    phoneHero: framedPhotoSchema,
+    /** The phone's photograph: `hero.alt` describes both. */
+    phoneHero: framedPhotoSchema.omit({ alt: true }),
     /** The italic line under the photograph. */
-    heroTitle: line('the photograph caption', 100),
+    heroTitle: line('the photograph caption', 100, { min: 0 }).default(''),
     /** The pieces worn in the photograph, in order (none: the caption stands alone). */
     look: shirts(4),
     /**
-     * The label above the headline: one short fact, "Made in India" (DESIGN.md §7). Left out (a
-     * value stored before it was editable), the label names the season, as it used to.
+     * The label above the headline: one short fact, "Made in India" (DESIGN.md §7); empty, there is
+     * none. Left out (a value stored before it was editable), it names the season, as it used to.
      */
-    label: line('the label above the headline', 30).optional(),
+    label: line('the label above the headline', 30, { min: 0 }).optional(),
     headline: z.object({
       text: line('the headline', 60),
-      /** The one word with the tailor's chalk mark: a word of the headline, as written there. */
-      chalk: line('the underlined word', 30),
+      /** The one word with the tailor's chalk mark: a word of the headline, as written there; empty, none. */
+      chalk: line('the underlined word', 30, { min: 0 }).default(''),
     }),
-    intro: prose('the paragraph', 600),
+    intro: prose('the paragraph', 600, { min: 0 }).default(''),
     /** The paragraph while the shop sells this side only (spec/SIDES.md §5). */
     introOneSide: oneSideSchema('the paragraph', 600),
-    /** The page's one filled button. */
-    primary: linkSchema,
-    secondary: linkSchema,
+    /** The button beside the photograph. */
+    primary: optionalLinkSchema,
+    secondary: optionalLinkSchema,
     /** The second link while the shop sells this side only (spec/SIDES.md §5). */
     secondaryOneSide: linkOneSideSchema,
-    /** The product beside Shop by category. */
-    categoryFeature: z.object({ slug: productSlugSchema, position: cropSchema }),
+    /** The page's own headings and links, in the owner's words. */
+    words: homeWordsSchema.optional(),
+    /** New in, the rest of the first screen: whether it shows, the products chosen (none: the newest) and how many (three). */
+    newIn: z
+      .object({
+        shown: z.boolean(),
+        picks: shirts(6).optional(),
+        count: z.union([z.literal(3), z.literal(6)], { error: 'Choose how many products to show.' }).optional(),
+      })
+      .optional(),
+    /** The sections below the first screen, in order: the shop's own and up to 8 added ones. */
+    sections: z
+      .array(homeSectionSchema)
+      .superRefine((sections, ctx) => {
+        sections.forEach((section, index) => {
+          if (!isAddedSection(section) && sections.findIndex((other) => other.type === section.type) !== index) {
+            ctx.addIssue({ code: 'custom', path: [index], message: 'This section is already on the page.' })
+          }
+        })
+        if (sections.filter(isAddedSection).length > ADDED_SECTIONS_MAX) ctx.addIssue({ code: 'custom', message: `Add up to ${ADDED_SECTIONS_MAX} sections of your own.` })
+      })
+      .optional(),
+    /** The picture beside Shop by category. */
+    categoryFeature: categoryFeatureSchema,
+    /** Shop by category: whether each category's number of items shows, and the categories left out here (still in the shop). */
+    categoryList: z.object({ counts: z.boolean(), leftOut: z.array(addressPart('the category')).max(100) }).optional(),
     /**
-     * The fabric the fabric story tells (its address, a fabric of Catalogue, Fabrics): its swatch,
-     * words and facts are the catalogue's. Left out, or with no shirt on sale in it, the band tells the
-     * first fabric that has one.
+     * The featured fabric (its address, a fabric of Catalogue, Fabrics): its swatch, words and facts are
+     * the catalogue's. Left out, or with no product on sale in it, the section shows the first fabric
+     * that has one.
      */
     fabric: addressPart('the fabric').optional(),
-    /** The journal stories the band shows (their addresses), in order; none: the newest four. */
+    /** Why choose us. */
+    making: makingSchema.optional(),
+    /** Services. */
+    services: servicesSchema.optional(),
+    /** How many journal stories show, the main one included. */
+    journalCount: z.number({ error: 'Choose how many stories to show.' }).int().min(1).max(JOURNAL_BAND_SIZE).optional(),
+    /** The journal stories shown (their addresses), in order; none: the newest. */
     journal: z
       .array(addressPart('the story'))
       .max(4, 'Choose up to 4 stories.')
@@ -360,58 +540,6 @@ export const homeDocumentSchema = z
     if (problem) ctx.addIssue({ code: 'custom', path: ['headline', 'chalk'], message: problem })
   })
 export type HomeDocument = z.output<typeof homeDocumentSchema>
-
-/** A row of the services band: the service's name and a line about it. */
-const serviceRowSchema = z.object({
-  name: line('the heading', 40),
-  text: prose('the text', 160),
-})
-
-/** A fact of the making band: a short heading and a sentence or two. */
-const makingFactSchema = z.object({
-  title: line('the heading', 40),
-  text: prose('the text', 200),
-})
-
-/**
- * The bands both home pages share (home.bands): the making band and Our services. Either may be
- * missing from a value stored before it was editable, and the returns row from Our services: each
- * then reads as the starting content (`servicesWith` and `MAKING_BAND` in src/content/campaign.ts).
- * Stitchford has no gifting season, no atelier and no fittings, alterations or repairs
- * (STITCHFORD.md §8): the gifting band, the atelier band, the fitting link and the alterations and
- * repairs rows are gone, and a value stored with them still parses (their keys are dropped) and is
- * saved again without them.
- */
-export const homeBandsSchema = z.object({
-  /**
-   * The making band (DESIGN.md §7), on the inverse ground: a title and up to three plain facts about
-   * how the shirts are made, set in the house face beside a drawing on marker paper.
-   */
-  making: z
-    .object({
-      title: line('the title', 60),
-      facts: z.array(makingFactSchema).min(1, 'Add at least one point.').max(3, 'Add up to three points.'),
-    })
-    .optional(),
-  /**
-   * Our services: delivery, returns and help with size, near the foot of both pages: its words only.
-   * Its links open fixed addresses (the delivery row /help/delivery, the returns row /help/returns,
-   * the chat the store's WhatsApp address). Every word but the title is set in the shop face, so the
-   * rows can state the amounts the settings decide.
-   */
-  services: z
-    .object({
-      title: line('the title', 40),
-      sentence: prose('the text', 240),
-      whatsappLink: line('the WhatsApp link text', 48),
-      delivery: serviceRowSchema,
-      returns: serviceRowSchema.optional(),
-    })
-    .optional(),
-})
-export type HomeBandsDocument = z.output<typeof homeBandsSchema>
-export type HomeServicesBand = NonNullable<HomeBandsDocument['services']>
-export type HomeMakingBand = NonNullable<HomeBandsDocument['making']>
 
 /* ───────────────────────── Collections ───────────────────────── */
 

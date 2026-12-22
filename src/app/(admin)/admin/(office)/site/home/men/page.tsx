@@ -1,9 +1,6 @@
-import type { Metadata } from 'next'
-import { HomeScreen } from '../HomeScreen'
+import { redirect } from 'next/navigation'
 
-export const metadata: Metadata = { title: 'Main content' }
-
-/** /admin/site/home/men: the home page's photograph, headline, links, look, gifts and journal band (the shop sells men only, so its home page is the men's). */
+/** /admin/site/home/men: where part of the home page was edited before it had one screen. */
 export default function MenHomeScreen() {
-  return <HomeScreen side="men" />
+  redirect('/admin/site/home')
 }

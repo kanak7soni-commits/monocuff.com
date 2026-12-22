@@ -26,13 +26,14 @@ import {
   showingLabel,
   showItemsLabel,
   sizeConversionNote,
-  SORT_OPTIONS,
   sortLabel,
+  sortOptionsFor,
   withFacetValue,
   withoutFacet,
   withoutFilters,
   withSale,
   withSort,
+  type CollectionKind,
   type FacetKey,
   type FacetOption,
   type Facets,
@@ -67,6 +68,8 @@ function useHydrated(): boolean {
 
 interface ListingContextValue {
   path: string
+  /** Which collection it is: New in opens newest first (`sortOptionsFor`). */
+  kind: CollectionKind
   /** The view shown, or the one being loaded while a change is under way. */
   query: ListingQuery
   pending: boolean
@@ -84,6 +87,7 @@ function useListing(): ListingContextValue {
 export interface ListingFrameProps {
   /** The collection's address without a query: "/men/oxford-shirts". */
   path: string
+  kind: CollectionKind
   query: ListingQuery
   /** Read out after each change: "Showing 12 of 18 items". */
   announcement: string
@@ -91,7 +95,7 @@ export interface ListingFrameProps {
 }
 
 /** Holds the view being shown and changes it; marks the results as busy while a change loads. */
-export function ListingFrame({ path, query, announcement, children }: ListingFrameProps) {
+export function ListingFrame({ path, kind, query, announcement, children }: ListingFrameProps) {
   const router = useRouter()
   const [pending, startTransition] = useTransition()
   const [optimistic, setOptimistic] = useOptimistic(query)
@@ -109,7 +113,7 @@ export function ListingFrame({ path, query, announcement, children }: ListingFra
   )
 
   return (
-    <ListingContext value={{ path, query: optimistic, pending, go }}>
+    <ListingContext value={{ path, kind, query: optimistic, pending, go }}>
       <div className={styles.frame} data-pending={pending || undefined} aria-busy={pending || undefined}>
         {children}
       </div>
@@ -309,7 +313,7 @@ function FilterBar({
   change,
   onPanelOpen,
 }: { facets: Facets; total: number; onPanelOpen: () => void } & ChangeProps) {
-  const { path, query } = useListing()
+  const { path, kind, query } = useListing()
   const formRef = useRef<HTMLFormElement>(null)
 
   // Esc and a press outside close the open panel.
@@ -385,13 +389,13 @@ function FilterBar({
       <details name="listing-panel" className={`${styles.panelHost} ${styles.sortHost}`} onToggle={newSession}>
         <summary className={styles.sortButton}>
           <span>
-            Sort: <b className={styles.sortValue}>{sortLabel(query.sort)}</b>
+            Sort: <b className={styles.sortValue}>{sortLabel(query.sort, kind)}</b>
           </span>
           <Icon name="chevron-down" size={12} strokeWidth={1.4} className={styles.chevron} />
         </summary>
         <div className={`${styles.panel} ${styles.sortPanel}`}>
           <ul className={styles.options} aria-label="Sort by">
-            {SORT_OPTIONS.map((option) => {
+            {sortOptionsFor(kind).map((option) => {
               const current = query.sort === option.value
               return (
                 <li key={option.value}>
@@ -541,7 +545,7 @@ function OptionRow({
 /* ───────────── The phone sheet ───────────── */
 
 function SheetForm({ facets, total, change, hydrated }: { facets: Facets; total: number } & ChangeProps) {
-  const { path, query } = useListing()
+  const { path, kind, query } = useListing()
   const sizeNote = sizeConversionNote(facets.sizes.map((o) => ({ ...o, selected: query.sizes.includes(o.value) })))
 
   return (
@@ -556,7 +560,7 @@ function SheetForm({ facets, total, change, hydrated }: { facets: Facets; total:
       <fieldset className={`${styles.sheetSection} ${styles.rowsSection}`}>
         <legend className={styles.sheetHeading}>Sort by</legend>
         <div className={styles.sortRadios}>
-          {SORT_OPTIONS.map((option) => (
+          {sortOptionsFor(kind).map((option) => (
             <Radio
               key={option.value}
               name="sort"

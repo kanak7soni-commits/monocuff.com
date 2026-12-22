@@ -6,15 +6,15 @@
  * (src/server/site/starting-content.ts).
  *
  * Settings and lists publish as soon as they are saved (they are small, checked and restorable);
- * the home pages, collection words and journal index keep a draft until it is published. Written
+ * the home page, collection words and journal index keep a draft until it is published. Written
  * pages and journal stories are rows of their own (content_pages, journal_stories), with the same
  * draft and version pattern.
  */
 
 import type { z } from 'zod'
-import { collectionsDocumentSchema, homeBandsSchema, homeDocumentSchema, journalIndexSchema } from './content'
+import { collectionsDocumentSchema, homeDocumentSchema, journalIndexSchema } from './content'
 import type { CopyField } from './copy-checks'
-import { announcementFields, collectionsFields, homeBandsFields, homeFields, journalIndexFields, menusFields } from './copy-fields'
+import { announcementFields, collectionsFields, homeFields, journalIndexFields, menusFields } from './copy-fields'
 import { SETTINGS_SCHEMAS, type SettingsGroup } from './settings'
 import { sizeChartsSchema } from './size-charts'
 
@@ -41,6 +41,8 @@ export interface DocumentDefinition<Schema extends z.ZodTypeAny = z.ZodTypeAny> 
   copy?(value: z.output<Schema>): CopyField[]
   /** The office screen that edits it. */
   officeHref: string
+  /** Kept in the database but not in use: it never counts as a place where something is linked or used. */
+  dormant?: true
 }
 
 const settings = <G extends SettingsGroup>(group: G, definition: Omit<DocumentDefinition<(typeof SETTINGS_SCHEMAS)[G]>, 'schema' | 'drafts' | 'facts'> & { facts?: boolean }) => ({
@@ -118,7 +120,8 @@ export const DOCUMENTS = {
     edit: 'settings.edit',
     officeHref: '/admin',
   }),
-  // Dormant (STITCHFORD.md §3): kept, neutral, so stored content still parses; the shop never shows it.
+  // Dormant (STITCHFORD.md §3): kept, neutral, so stored content still parses; the shop never shows it
+  // and no list, usage or refusal in the office names it.
   'home.women': {
     label: 'Second home page (not in use)',
     changes: 'Kept from an earlier version of the shop. Customers cannot see it.',
@@ -129,27 +132,17 @@ export const DOCUMENTS = {
     schema: homeDocumentSchema,
     copy: homeFields,
     officeHref: '/admin/site/home',
+    dormant: true,
   },
   'home.men': {
     label: 'Home page',
-    changes: 'The main photograph, headline, text and Shop the look products on the home page.',
+    changes: 'Everything on the home page: the main photograph, the headline, and its sections and their order.',
     shopHref: '/',
     drafts: true,
     facts: true,
     edit: 'content.edit',
     schema: homeDocumentSchema,
     copy: homeFields,
-    officeHref: '/admin/site/home',
-  },
-  'home.bands': {
-    label: 'Why choose us and services',
-    changes: 'The Why choose us and services sections of the home page.',
-    shopHref: '/',
-    drafts: true,
-    facts: true,
-    edit: 'content.edit',
-    schema: homeBandsSchema,
-    copy: homeBandsFields,
     officeHref: '/admin/site/home',
   },
   collections: {

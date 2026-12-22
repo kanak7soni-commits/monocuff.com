@@ -11,7 +11,7 @@ import { searchAction } from '@/app/actions/search'
 import { getCategories, searchProducts } from '@/server/catalog'
 import { SHOWN_PRODUCTS } from '../shown-products'
 import { db } from '@/server/db/client'
-import { productColours, products, variants } from '@/server/db/schema'
+import { productColours, productPrices, products, variants } from '@/server/db/schema'
 import {
   collectionTitle,
   countSearchResults,
@@ -82,6 +82,18 @@ describe('collections', () => {
 
     const newIn = await getListingItems('men', 'new-in', 'new-in')
     expect(newIn.map((i) => i.slug).sort()).toEqual(slugsOf((p) => Boolean(p.isNew)).sort())
+  })
+
+  it('opens New in newest first, by the day each product was first offered, whatever its place in the catalogue', async () => {
+    const arrivals = { side: 'men' as const, kind: 'new-in' as const, slug: 'new-in' }
+    const order = async () => (await getListingPage(arrivals, EMPTY_QUERY)).matches.map((m) => m.slug)
+    const start = await order()
+    expect(start).toEqual(slugsOf((p) => Boolean(p.isNew)))
+    const [last] = await db.select({ id: products.id }).from(products).where(eq(products.slug, start.at(-1)!))
+    const [price] = await db.select().from(productPrices).where(eq(productPrices.productId, last!.id))
+    await db.update(productPrices).set({ startsAt: new Date() }).where(eq(productPrices.id, price!.id))
+    expect(await order()).toEqual([start.at(-1), ...start.slice(0, -1)])
+    await db.update(productPrices).set({ startsAt: price!.startsAt }).where(eq(productPrices.id, price!.id))
   })
 })
 

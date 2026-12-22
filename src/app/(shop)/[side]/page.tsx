@@ -11,8 +11,8 @@ import { HomeView } from './HomeView'
 /*
  * The side's home page, at /men (Home board). The shop sells men only and its home is at the bare
  * address (src/app/(shop)/page.tsx): src/proxy.ts moves /men there for good, so this page is drawn
- * only where the proxy did not answer. The published home documents (Site, Home pages: home.men and
- * home.bands), facts filled in from the live settings, drawn by HomeView with the catalogue. Every read is cached ('use cache', tagged with the document, the
+ * only where the proxy did not answer. The published home document (Site, Home page: home.men),
+ * facts filled in from the live settings, drawn by HomeView with the catalogue. Every read is cached ('use cache', tagged with the document, the
  * settings and the catalogue), so the page is prerendered with the static shell, and publishing in
  * the office expires its tags: the next request shows the change. The words are read together with
  * the address so that the route's shared shell carries their tags too (homeContent).
@@ -59,5 +59,5 @@ export default async function SideHome({ params }: { params: Promise<{ side: str
   // page first; this covers another server within its minute, SIDES.md §18.3).
   const side = asSide(value)
   if (!side || !scope.open.includes(side)) notFound()
-  return <HomeView side={side} home={content[side]} bands={content.bands} settings={settings} />
+  return <HomeView side={side} home={content[side]} settings={settings} />
 }
