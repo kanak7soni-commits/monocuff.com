@@ -148,6 +148,8 @@ export function contactToForm(c: ContactSettings): FlatForm {
   return {
     legalName: c.legalName,
     registeredOffice: c.registeredOffice,
+    'parcels.address': c.parcels.address,
+    'parcels.phone': c.parcels.phone,
     gstin: c.gstin,
     cin: c.cin,
     'maker.name': c.maker.name,
@@ -191,6 +193,7 @@ export function contactFromForm(form: Readonly<Record<string, unknown>>): unknow
   return {
     legalName: t('legalName'),
     registeredOffice: t('registeredOffice'),
+    parcels: { address: t('parcels.address'), phone: t('parcels.phone') },
     gstin: t('gstin').replace(/\s/g, ''),
     cin: t('cin'),
     maker: { name: t('maker.name'), address: t('maker.address') },
@@ -215,11 +218,13 @@ export const POLICY_AMOUNTS = ['freeDeliveryFrom', 'standardFee', 'expressFee', 
 /** Amounts that may be left empty, for "none". */
 export const POLICY_OPTIONAL_AMOUNTS = ['remoteFee', 'expressFreeFrom'] as const
 /** The policies kept as whole numbers (days, an hour, minutes, items). */
-export const POLICY_COUNTS = ['returnDays', 'expressCutoffHour', 'holdMinutes', 'maxPerItem', 'lowStockSize', 'lowStockProduct', 'officeLowStock'] as const
+export const POLICY_COUNTS = ['returnDays', 'firstPickupDay', 'expressCutoffHour', 'holdMinutes', 'maxPerItem', 'lowStockSize', 'lowStockProduct', 'officeLowStock'] as const
 /** The policies kept as a choice of on or off. */
 export const POLICY_SWITCHES = ['expressOn', 'lowStockShown', 'notifyOn', 'deliveryNotesOn', 'newsletterTickOn', 'gstinOn', 'guestOn', 'reviewsOn', 'percentOffShown', 'exchangesOn', 'customerCancelOn'] as const
 /** A choice of one of several, stored as its own word. */
-export const POLICY_CHOICES = ['exchangeHandover', 'saleReturns', 'codCheck'] as const
+export const POLICY_CHOICES = ['returnsBy', 'exchangeHandover', 'saleReturns', 'codCheck'] as const
+/** The policies kept as words. */
+export const POLICY_WORDS = ['packing'] as const
 
 /** A switch as its field holds it: "on" or "off". */
 export function switchText(on: boolean): 'on' | 'off' {
@@ -251,7 +256,8 @@ export function payMethodsFrom(value: string): PayMethodSetting[] {
 
 export function policiesToForm(p: PoliciesSettings): FlatForm {
   const form: FlatForm = {
-    'promises.selfShipCap': rupeesText(p.promises.selfShipCap),
+    // Nothing is repaid while it is blank.
+    'promises.selfShipCap': p.promises.selfShipCap === 0 ? '' : rupeesText(p.promises.selfShipCap),
   }
   for (const name of POLICY_AMOUNTS) form[name] = rupeesText(p[name])
   for (const name of POLICY_OPTIONAL_AMOUNTS) form[name] = p[name] === null ? '' : rupeesText(p[name])
@@ -260,7 +266,7 @@ export function policiesToForm(p: PoliciesSettings): FlatForm {
   form.codExcludedPins = p.codExcludedPins.join(', ')
   for (const name of POLICY_COUNTS) form[name] = String(p[name])
   for (const name of POLICY_SWITCHES) form[name] = switchText(p[name])
-  for (const name of POLICY_CHOICES) form[name] = p[name]
+  for (const name of [...POLICY_CHOICES, ...POLICY_WORDS]) form[name] = p[name]
   form.returnReasons = listText(p.returnReasons)
   for (const name of PROMISE_COUNTS) form[`promises.${name}`] = String(p.promises[name])
   for (const name of PROMISE_WORDS) form[`promises.${name}`] = p.promises[name]
@@ -269,7 +275,7 @@ export function policiesToForm(p: PoliciesSettings): FlatForm {
 
 export function policiesFromForm(form: Readonly<Record<string, unknown>>): unknown {
   const t = (name: string) => text(form, name)
-  const promises: Record<string, unknown> = { selfShipCap: paiseFrom(t('promises.selfShipCap')) }
+  const promises: Record<string, unknown> = { selfShipCap: paiseFrom(t('promises.selfShipCap')) ?? 0 }
   for (const name of PROMISE_COUNTS) promises[name] = wholeNumber(t(`promises.${name}`))
   for (const name of PROMISE_WORDS) promises[name] = t(`promises.${name}`)
   const value: Record<string, unknown> = { promises, payMethods: payMethodsFrom(t('payMethods')), codExcludedPins: listFrom(t('codExcludedPins')) }
@@ -278,7 +284,7 @@ export function policiesFromForm(form: Readonly<Record<string, unknown>>): unkno
   value.maxItems = wholeNumber(t('maxItems')) ?? null
   for (const name of POLICY_COUNTS) value[name] = wholeNumber(t(name))
   for (const name of POLICY_SWITCHES) value[name] = switchFrom(t(name))
-  for (const name of POLICY_CHOICES) value[name] = t(name)
+  for (const name of [...POLICY_CHOICES, ...POLICY_WORDS]) value[name] = t(name)
   value.returnReasons = rowsFrom(t('returnReasons'))
   return value
 }

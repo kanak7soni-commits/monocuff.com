@@ -121,7 +121,7 @@ export const MESSAGE_WORDS = {
   ),
   'return-to-send': bothWithCare(
     'Your {{returnKind}} {{returnNumber}}: where to send your parcel',
-    'The pickup for your {{storeName}} {{returnKind}} {{returnNumber}} has been cancelled, as you will send the parcel yourself. Please send your parcel by tracked courier to {{returnAddress}}, with the return number inside the parcel.',
+    'The pickup for your {{storeName}} {{returnKind}} {{returnNumber}} has been cancelled, as you will send the parcel yourself. Please send your parcel by tracked courier to {{returnAddress}}, with the return number inside the parcel. {{courierChargeSentence}}',
   ),
   'return-sent-by-customer': bothWithCare(
     'Your {{returnKind}} {{returnNumber}}: your parcel is on its way to us',

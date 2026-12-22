@@ -21,7 +21,14 @@ export const metadata: Metadata = { title: 'Returns' }
 
 const PATH = '/admin/returns'
 
-/** /admin/returns: every return, newest first, with the queues (to pick up, picked up, to complete) and filters. */
+/** Where a return waits, or its status, as its chip says it. */
+const STATUSES = [
+  { value: 'to_receive', label: 'To receive' },
+  { value: 'to_complete', label: 'To complete' },
+  ...statusOptions('return').flatMap((status) => (status.value === 'pickup_scheduled' ? [status, { value: 'awaiting_parcel', label: 'Awaiting the parcel' }] : [status])),
+]
+
+/** /admin/returns: every return, newest first, with the queues (to pick up, to receive, to complete) and filters. */
 export default function ReturnsPage({ searchParams }: { searchParams: Promise<SearchParamsRecord> }) {
   return (
     <>
@@ -50,13 +57,13 @@ async function ReturnsList({ searchParams }: { searchParams: Promise<SearchParam
         label="Returns by status"
         links={[
           { label: 'Pickup scheduled', href: only('pickup_scheduled'), count: queues.toPickUp, current: status === 'pickup_scheduled' && active === 1 },
-          { label: 'Picked up', href: only('picked_up'), count: queues.pickedUp, current: status === 'picked_up' && active === 1 },
+          { label: 'To receive', href: OVERVIEW_LINKS.toReceive, count: queues.toReceive, current: status === 'to_receive' && active === 1 },
           { label: 'To complete', href: OVERVIEW_LINKS.toClose, count: queues.toClose, current: status === 'to_complete' && active === 1 },
         ]}
       />
       <FiltersBar action={PATH} label="Filter returns" keep={{ sort: params.sort ? sort.key : undefined, dir: params.sort ? sort.dir : undefined }} active={active}>
         <FilterSearch name="q" label="Search" hint="Return or order number, name, mobile or email" defaultValue={q} />
-        <FilterSelect name="status" label="Status" options={[{ value: 'to_complete', label: 'To complete' }, ...statusOptions('return')]} defaultValue={status} />
+        <FilterSelect name="status" label="Status" options={STATUSES} defaultValue={status} />
         <FilterDate name="from" label="Requested from" defaultValue={from} />
         <FilterDate name="to" label="Requested to" defaultValue={to} />
       </FiltersBar>

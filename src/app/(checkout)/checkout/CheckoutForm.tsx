@@ -327,7 +327,7 @@ export function CheckoutForm({
       deliveryMethod,
       payment: paymentInput(payment, method),
       // What this page shows, so a piece that became unavailable, or a date that moved, meanwhile is caught before anything is charged (§13.3).
-      expected: { lines: cart.lines.map((l) => ({ variantId: l.variantId, quantity: l.quantity, noReturns: l.noReturns, exchangeOnly: l.exchangeOnly })), total: totals.total, arrives: arrivesDay, returnFee: words.returnTerms.fee },
+      expected: { lines: cart.lines.map((l) => ({ variantId: l.variantId, quantity: l.quantity, noReturns: l.noReturns, exchangeOnly: l.exchangeOnly })), total: totals.total, arrives: arrivesDay, returnFee: words.returnTerms.fee, returnsBy: words.returnTerms.by },
     }
     startPlacing(async () => {
       // Only cash on delivery empties the bag at once (see EmptyBag).

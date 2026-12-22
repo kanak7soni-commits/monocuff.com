@@ -474,6 +474,7 @@ async function seedCustomers(variantIndex: Map<string, { id: number; productId: 
       refundExpectedBy: refunder ? '2026-11-02' : null,
       refundedAt: refunder ? refundedAt : null,
       pickupDate: '2026-10-20',
+      collectedOn: '2026-10-20',
       pickupAddress: snapshot,
       createdAt: ist('2026-10-19T09:30:00'),
     })

@@ -11,3 +11,8 @@
 .upper {
   text-transform: uppercase;
 }
+
+.savedAccount {
+  overflow-wrap: anywhere;
+  user-select: all;
+}

@@ -12,7 +12,7 @@
 
 import { getIn, setIn } from './edit'
 import { FACT_NAMES, factDefinition, factValues, type FactName } from './facts'
-import { DELIVERY_CODES, type SettingsGroup, type SiteSettings } from './settings'
+import { DELIVERY_CODES, RETURN_WAYS, type SettingsGroup, type SiteSettings } from './settings'
 import { startingSettings } from './starting-settings'
 
 /**
@@ -38,6 +38,14 @@ function nudged(value: unknown): unknown {
 }
 
 /**
+ * The settings that say whether a service is offered. The facts about it keep their values whatever
+ * the setting says (words already written still read), but whether those words are true follows it:
+ * switching express off is when the pages that state it need changing (STITCHFORD.md §5). WhatsApp
+ * and doorstep pickup the shop leaves out of the words itself (./whatsapp.ts, ./pickup.ts).
+ */
+const SERVICES: Record<string, 'express' | 'whatsapp' | 'pickup'> = { 'policies.expressOn': 'express', 'contact.whatsapp.on': 'whatsapp', 'policies.returnsBy': 'pickup' }
+
+/**
  * The facts whose value follows one setting, by its group and path ("policies", "returnDays";
  * "contact", "clientServices.phone"), in the facts menu's order.
  */
@@ -50,20 +58,17 @@ export function factsFollowing(group: SettingsGroup, path: string, settings: Sit
   const changes =
     path === 'deliveryCode'
       ? DELIVERY_CODES.filter((kind) => kind !== current)
-      : path === 'clothingGst.next'
-        ? [current ? null : { from: '2027-04-01', limit: 1_000_00, lowRate: 6, highRate: 12 }]
-        : current === null
-          ? // An amount left empty: any amount.
-            [12_345_00]
-          : typeof current === 'number' && current !== 0
-            ? [nudged(current), 0]
-            : [nudged(current)]
+      : path === 'returnsBy'
+        ? RETURN_WAYS.filter((way) => way !== current)
+        : path === 'clothingGst.next'
+          ? [current ? null : { from: '2027-04-01', limit: 1_000_00, lowRate: 6, highRate: 12 }]
+          : current === null
+            ? // An amount left empty: any amount.
+              [12_345_00]
+            : typeof current === 'number' && current !== 0
+              ? [nudged(current), 0]
+              : [nudged(current)]
   const after = changes.map((value) => factValues({ ...settings, [group]: setIn(settings[group], path, value) } as SiteSettings))
-  // The express facts keep their values whatever the express switch says (words already written
-  // still read), but whether their words are true follows it: switching express off is when the
-  // pages that state them need changing (STITCHFORD.md §5). WhatsApp's are the same, but the shop
-  // leaves WhatsApp out of their words itself (./whatsapp.ts).
-  const expressSwitch = group === 'policies' && path === 'expressOn'
-  const whatsappSwitch = group === 'contact' && path === 'whatsapp.on'
-  return FACT_NAMES.filter((name) => after.some((values) => values[name] !== before[name]) || (expressSwitch && factDefinition(name)?.express) || (whatsappSwitch && factDefinition(name)?.whatsapp))
+  const about = SERVICES[`${group}.${path}`]
+  return FACT_NAMES.filter((name) => after.some((values) => values[name] !== before[name]) || (about && factDefinition(name)?.[about]))
 }

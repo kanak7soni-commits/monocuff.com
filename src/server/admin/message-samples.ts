@@ -3,6 +3,7 @@ import 'server-only'
 import { courierTrackingUrl, couriersOn } from '@/lib/courier'
 import { orderNumberFor, returnNumberFor } from '@/lib/ids'
 import { sellerSnapshot } from '@/lib/invoice'
+import { promisedReturns } from '@/lib/return-terms'
 import type { MessageDetails, MessageKindKey } from '@/lib/site/messages'
 import type { SiteSettings } from '@/lib/site/settings'
 import { invoiceRows } from '@/lib/tax-invoice'
@@ -20,7 +21,9 @@ export function sampleDetails(s: SiteSettings): Record<MessageKindKey, MessageDe
   const customer = { email: 'ananya@example.com', mobile: '+919820041873', whatsapp: false, orderNumber }
   const total = 1_598_00
   const refund = { amount: total, destination: 'your card ending 4417' }
-  const returns = { fee: s.policies.returnFee }
+  const terms = promisedReturns(s.policies)
+  const returns = { fee: terms.returnFee, courierCap: terms.returnCourierCap }
+  const courierCharge = { cap: s.policies.promises.selfShipCap, fault: false }
   const item = 'the Oxford Shirt in Sky, size M'
   const carrier = couriersOn(s.delivery)[0]!
   const awb = '77312045881'
@@ -67,12 +70,12 @@ export function sampleDetails(s: SiteSettings): Record<MessageKindKey, MessageDe
     say.deliveryCorrected(s, { orderNumber, comingBack: false }),
     say.refundIssued(s, refunded),
     say.refundIssued(s, { ...refunded, returnNumber: booked.returnNumber }),
-    say.returnBooked(s, { ...booked, pickup }),
+    say.returnBooked(s, { ...booked, pickup: s.policies.returnsBy === 'pickup' ? pickup : null, courierCharge }),
     say.returnChanged(s, aReturn, { item, exchangeSize: null, received: false, refund }),
     say.pickupChanged(s, aReturn, { pickup, address: '12 Hill Road, Bandra West, Mumbai 400050', booked: false }),
     say.pickupChanged(s, aReturn, { pickup, address: '12 Hill Road, Bandra West, Mumbai 400050', booked: true }),
-    say.customerSends(s, aReturn, null),
-    say.customerSends(s, aReturn, parcel),
+    say.customerSends(s, aReturn, { parcel: null, courierCharge }),
+    say.customerSends(s, aReturn, { parcel, courierCharge }),
     say.returnPickedUp(s, booked),
     say.returnPickedUp(s, exchange),
     say.returnReceived(s, booked),

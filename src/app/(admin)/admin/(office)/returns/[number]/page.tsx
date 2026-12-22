@@ -14,7 +14,8 @@ import { formatINR } from '@/lib/money'
 import { courierTrackingUrl } from '@/lib/courier'
 import { piecesInSentence } from '@/lib/order-summary'
 import { maskedAccount, refundRouteForStaff, refundSpeed, refundWindow } from '@/lib/refunds'
-import { itemChoices } from '@/lib/return-terms'
+import { courierChargePhrase, itemChoices, sentenceCase } from '@/lib/return-terms'
+import { addressee, parcelAddress } from '@/lib/site/parcels'
 import { offersWhatsapp } from '@/lib/site/settings'
 import { whatsappChat } from '@/lib/whatsapp'
 import { messagesAbout } from '@/server/admin/messages'
@@ -36,6 +37,7 @@ import { Chip, ReturnChip, StatusChip } from '@/ui/admin/StatusChip'
 import { Timeline } from '@/ui/admin/Timeline'
 import { Notice } from '@/ui/Notice'
 import { Skeleton } from '@/ui/Skeleton'
+import { Typeset } from '@/ui/Typeset'
 import styles from '../../orders/[number]/order.module.css'
 import { MessagesSection } from '../../orders/[number]/parts'
 import { pickupDay, PickupActions, ReturnActions } from './parts'
@@ -92,6 +94,7 @@ async function ReturnOffice({ params }: { params: Params }) {
   const [detail, settings, wording] = await Promise.all([isReturnNumber(number) ? getReturnDetail(number) : null, getSettings(), getMessageSettings()])
   // The promises staff repeat to the customer are the store's now (Settings, Policies).
   const { promises } = settings.policies
+  const parcels = parcelAddress(settings.contact)
   if (!detail) notFound()
   const { ret, order } = detail
   const now = new Date()
@@ -282,7 +285,6 @@ async function ReturnOffice({ params }: { params: Params }) {
                   },
                   // Once a refund is recorded, the table below says where it went.
                   ...(ret.refundAmount && !ended && !detail.refunds.some((r) => r.status === 'pending') ? [{ label: 'Refund to', value: ret.refundAccount ? maskedAccount(ret.refundAccount) : capitalise(order.refundsTo) }] : []),
-                  ...(ret.courierPaid ? [{ label: 'Courier charge reimbursed', value: <Amount value={ret.courierPaid} />, hint: `Reference ${ret.courierPaidReference}. An expense, not part of the refund.` }] : []),
                   { label: 'Expected by', value: ret.refundExpectedBy && ended ? pickupDay(ret.refundExpectedBy) : null, hint: ret.status === 'refunded' ? undefined : `Within ${refundWindow(refundSpeed('original', order.paymentMethod), promises)} of the refund` },
                 ]}
                 empty="Not yet"
@@ -328,7 +330,7 @@ async function ReturnOffice({ params }: { params: Params }) {
             mobile={offersWhatsapp(settings) && !order.erased ? order.mobile : null}
           />
 
-          <AdminSection title="History" description="Changes made by staff, newest first.">
+          <AdminSection title="History" description="Changes to this return, newest first.">
             <Timeline
               entries={detail.history.map((entry) => ({
                 id: entry.id,
@@ -350,7 +352,9 @@ async function ReturnOffice({ params }: { params: Params }) {
               items={[
                 ...(ret.sentBy === 'customer'
                   ? []
-                  : [{ label: 'Day', value: ret.pickupDate ? pickupDay(ret.pickupDate) : null, hint: ret.pickupDate ? promises.pickupHours.replace(/^between/, 'Between') : undefined }]),
+                  : ret.collectedOn
+                    ? [{ label: 'Collected', value: pickupDay(ret.collectedOn), hint: ret.pickupDate && ret.pickupDate !== ret.collectedOn ? `Booked for ${pickupDay(ret.pickupDate)}` : undefined }]
+                    : [{ label: 'Day', value: ret.pickupDate ? pickupDay(ret.pickupDate) : null, hint: ret.pickupDate ? promises.pickupHours.replace(/^between/, 'Between') : undefined }]),
                 { label: 'Courier', value: <Parcel carrier={ret.carrier} awb={ret.awb} couriers={settings.delivery.couriers} empty={ended ? 'Not recorded' : 'Not yet available'} /> },
                 {
                   label: 'From',
@@ -373,6 +377,29 @@ async function ReturnOffice({ params }: { params: Params }) {
                     </span>
                   ),
                 },
+                // The customer's own courier: what they were told is paid back, then what was.
+                ...(ret.courierPaidAt
+                  ? [{ label: 'Courier charge reimbursed', value: <Amount value={ret.courierPaid} />, hint: `Reference ${ret.courierPaidReference}. An expense, not part of the refund.` }]
+                  : ret.sentBy === 'customer' && ret.status !== 'cancelled'
+                    ? [{ label: 'Courier charge', value: <Typeset text={sentenceCase(courierChargePhrase(detail.courierCharge, 'the customer'))} />, hint: detail.courierCharge.fault ? 'The fault is ours.' : undefined }]
+                    : []),
+                // Once the parcel is here, the address it came to may no longer be the one in Settings.
+                ...(waiting || ret.status === 'picked_up'
+                  ? [
+                      {
+                        label: 'To',
+                        value: (
+                          <span className={styles.addressLines}>
+                            <span>{addressee(settings)}</span>
+                            <span>{parcels.address}</span>
+                            <span>
+                              Telephone <span className="num">{parcels.phone}</span>
+                            </span>
+                          </span>
+                        ),
+                      },
+                    ]
+                  : []),
               ]}
               empty="Not scheduled"
             />

@@ -15,6 +15,7 @@ import {
   parseOpeningHours,
   postalAddress,
   productJsonLd,
+  returnPolicyNode,
   serializeJsonLd,
   siteJsonLd,
   stockUnits,
@@ -227,6 +228,28 @@ describe('productJsonLd', () => {
     expect(get(doc, 'offers', 'priceSpecification')).toEqual([
       { '@type': 'UnitPriceSpecification', price: '68500.00', priceCurrency: 'INR', valueAddedTaxIncluded: true },
     ])
+  })
+  it('says what a return costs and who sends it, as the shop does it', () => {
+    const policy = (change: Partial<typeof S.policies>) => returnPolicyNode({ policies: { ...S.policies, ...change } })
+    const free = 'https://schema.org/FreeReturn'
+    expect(policy({})).toMatchObject({ returnMethod: 'https://schema.org/ReturnByMail', returnFees: free, description: 'Free returns within 15 days, with doorstep pickup.' })
+    expect(policy({ returnFee: 99_00 })).toMatchObject({
+      returnFees: 'https://schema.org/ReturnShippingFees',
+      returnShippingFeesAmount: { value: '99.00', currency: 'INR' },
+      itemDefectReturnFees: free,
+    })
+    // The customer pays the courier first, so the return is theirs to pay for, whatever the shop repays afterwards.
+    const sent = policy({ returnsBy: 'customer', returnFee: 99_00 })
+    expect(sent).toMatchObject({
+      returnFees: 'https://schema.org/ReturnFeesCustomerResponsibility',
+      returnLabelSource: 'https://schema.org/ReturnLabelCustomerResponsibility',
+      restockingFee: { value: '99.00', currency: 'INR' },
+      itemDefectReturnFees: free,
+      description: expect.stringMatching(/^Returns within 15 days for a fee of ₹99\. You send the parcel to us by tracked courier, and we reimburse the courier charge, up to ₹500\./),
+    })
+    expect(sent.returnShippingFeesAmount).toBeUndefined()
+    expect(policy({ returnsBy: 'customer' }).restockingFee).toBeUndefined()
+    expect(returnPolicyNode(S, { exchangeOnly: true })).toEqual({ '@type': 'MerchantReturnPolicy', applicableCountry: 'IN', returnPolicyCategory: 'https://schema.org/MerchantReturnNotPermitted' })
   })
   it('lists photographs only, main image first, as absolute URLs', () => {
     expect(get(productJsonLd(oxfordShirt, S), 'image')).toEqual([

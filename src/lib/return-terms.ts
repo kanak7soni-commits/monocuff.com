@@ -6,9 +6,10 @@
  */
 
 import { formatINR, type Paise } from './money'
-import type { PoliciesSettings } from './site/settings'
+import { textWithoutPickup } from './site/pickup'
+import type { PoliciesSettings, ReturnWay } from './site/settings'
 
-/** The shop's return promise: for a page of the shop, or kept with an order (`days` and `fee` from when it was placed). */
+/** The shop's return promise: for a page of the shop, or kept with an order (all but `exchanges` from when it was placed: `orderReturnTerms`, ./invoice.ts). */
 export interface ReturnTerms {
   /** Days from delivery. */
   days: number
@@ -16,35 +17,146 @@ export interface ReturnTerms {
   fee: Paise
   /** An item can be exchanged for another size. */
   exchanges: boolean
+  /** How the items come back: the courier collects them at the door, or the customer sends the parcel. */
+  by: ReturnWay
+  /** The most repaid of the courier's charge for a parcel the customer sends (0: none of it). All of it when the fault is ours. */
+  courierCap: Paise
 }
 
-export function returnTerms(policies: Pick<PoliciesSettings, 'returnDays' | 'returnFee' | 'exchangesOn'>): ReturnTerms {
-  return { days: policies.returnDays, fee: policies.returnFee, exchanges: policies.exchangesOn }
+type TermPolicies = Pick<PoliciesSettings, 'returnDays' | 'returnFee' | 'exchangesOn' | 'returnsBy' | 'promises'>
+
+export function returnTerms(policies: TermPolicies): ReturnTerms {
+  return { days: policies.returnDays, fee: policies.returnFee, exchanges: policies.exchangesOn, by: policies.returnsBy, courierCap: policies.promises.selfShipCap }
+}
+
+/** What an order keeps of the promise when it is placed, as its columns: no amount for the courier's charge while the shop collects returns at the door. */
+export function promisedReturns(policies: TermPolicies): { returnDays: number; returnFee: Paise; returnCourierCap: Paise | null } {
+  const { days, fee, by, courierCap } = returnTerms(policies)
+  return { returnDays: days, returnFee: fee, returnCourierCap: by === 'customer' ? courierCap : null }
+}
+
+/** How an order's items come back, from what it keeps. Without an amount: doorstep pickup, which every order placed before this was kept was promised. */
+export function promisedWay(courierCap: Paise | null | undefined, policies: Pick<PoliciesSettings, 'promises'>): Pick<ReturnTerms, 'by' | 'courierCap'> {
+  return courierCap === null || courierCap === undefined ? { by: 'pickup', courierCap: policies.promises.selfShipCap } : { by: 'customer', courierCap }
 }
 
 /* ───────────────────────── The promise ───────────────────────── */
 
-/** For the middle of a sentence: "free returns within 15 days", or "returns within 15 days for a fee of ₹99". */
-export function returnsPhrase(terms: Pick<ReturnTerms, 'days' | 'fee'>, when = `within ${terms.days} days`): string {
-  const returns = `returns ${when}`.trimEnd()
-  return terms.fee > 0 ? `${returns} for a fee of ${formatINR(terms.fee)}` : `free ${returns}`
+/*
+ * A customer who sends the parcel pays the courier first, so nothing is then called free: "returns
+ * within 15 days", with what they pay and are repaid wherever there is room to say it.
+ */
+
+/** For the middle of a sentence: "free returns within 15 days", "returns within 15 days for a fee of ₹99", or "returns within 15 days" when the customer sends the parcel. */
+export function returnsPhrase(terms: Pick<ReturnTerms, 'days' | 'fee' | 'by'>, when = `within ${terms.days} days`): string {
+  const returns = `returns ${when}`
+  if (terms.fee > 0) return `${returns} for a fee of ${formatINR(terms.fee)}`
+  return terms.by === 'pickup' ? `free ${returns}` : returns
 }
 
 /** The same with exchanges while they are offered: "free returns and exchanges within 15 days". `exchanges` is what the place calls them. */
 export function returnsAndExchangesPhrase(terms: ReturnTerms, when = `within ${terms.days} days`, exchanges = 'exchanges'): string {
   if (!terms.exchanges) return returnsPhrase(terms, when)
-  return terms.fee > 0 ? `${returnsPhrase(terms, when)}, and free ${exchanges}` : `free returns and ${exchanges} ${when}`
+  const free = terms.by === 'pickup' ? 'free ' : ''
+  return terms.fee > 0 ? `${returnsPhrase(terms, when)}, and ${free}${exchanges}` : `${free}returns and ${exchanges} ${when}`
+}
+
+/** After either phrase, while the courier collects returns: ", with doorstep pickup". Nothing when the customer sends the parcel. */
+export function pickupClause(terms: Pick<ReturnTerms, 'by'>): string {
+  return terms.by === 'pickup' ? ', with doorstep pickup' : ''
 }
 
 export const sentenceCase = (phrase: string) => phrase.charAt(0).toUpperCase() + phrase.slice(1)
 
+/** The promise as a sentence: "Free returns within 15 days, with doorstep pickup." */
+export function returnsSentence(terms: ReturnTerms): string {
+  return `${sentenceCase(returnsPhrase(terms))}${pickupClause(terms)}.`
+}
+
+/** To complete "Delivery is free across India, and …": "returns are free within 15 days, with doorstep pickup". */
+export function returnsClause(terms: ReturnTerms): string {
+  const within = `within ${terms.days} days`
+  if (terms.by === 'customer') return `items can be returned ${within}${terms.fee > 0 ? ` for a fee of ${formatINR(terms.fee)}` : ''}`
+  return `${terms.fee > 0 ? `a return ${within} costs ${formatINR(terms.fee)}` : `returns are free ${within}`}${pickupClause(terms)}`
+}
+
+const OUR_FAULT = 'If the item is faulty, delivered late or not what you ordered,'
+
+/**
+ * What a customer who sends the parcel does and pays, after the promise: "You send the parcel to us by
+ * tracked courier, and we reimburse the courier charge, up to ₹500. …". Empty while the courier
+ * collects returns, as the promise then says so itself.
+ */
+export function sendingSentences(terms: ReturnTerms, fee = ''): string {
+  if (terms.by === 'pickup') return ''
+  const cost = terms.courierCap > 0 ? `, and we reimburse the courier charge, up to ${formatINR(terms.courierCap)}` : ', at your own cost'
+  return [`You send the parcel to us by tracked courier${cost}.`, ...(fee ? [fee] : []), `${OUR_FAULT} ${terms.fee > 0 ? 'there is no fee, and ' : ''}we reimburse the courier charge in full.`].join(' ')
+}
+
 /** What a return and an exchange cost, after a sentence that offers them: "Both are free, with doorstep pickup." */
 export function returnCostSentence(terms: ReturnTerms): string {
-  if (terms.fee > 0) {
-    const fee = `a fee of ${formatINR(terms.fee)} is taken from the refund for a return`
-    return terms.exchanges ? `Exchanges are free, and ${fee}. Both include doorstep pickup.` : `${sentenceCase(fee)}, which includes doorstep pickup.`
-  }
-  return terms.exchanges ? 'Both are free, with doorstep pickup.' : 'Returns are free, with doorstep pickup.'
+  const fee = terms.fee > 0 ? `a fee of ${formatINR(terms.fee)} is taken from the refund for a return` : ''
+  if (terms.by === 'customer') return sendingSentences(terms, fee && `${sentenceCase(fee)}.`)
+  if (fee) return terms.exchanges ? `Exchanges are free, and ${fee}. Both include doorstep pickup.` : `${sentenceCase(fee)}, which includes doorstep pickup.`
+  return `${terms.exchanges ? 'Both' : 'Returns'} are free${pickupClause(terms)}.`
+}
+
+/** What to do about an item that does not fit, on the order's confirmation: from the account, or with customer care for a guest. */
+export function doesNotFitSentence(terms: ReturnTerms, signedIn: boolean): string {
+  const outcome = terms.exchanges ? 'an exchange or a refund' : 'a return'
+  const ask = `If an item does not fit, ${signedIn ? `request ${outcome} from your account` : `contact customer care to arrange ${outcome}`}`
+  if (terms.by === 'customer') return `${ask}. ${sendingSentences(terms)}`
+  return `${ask}${signedIn ? ' and choose a date for doorstep pickup' : pickupClause(terms)}.`
+}
+
+/* ───────────────────────── How to pack ───────────────────────── */
+
+/** The packing instructions the shop starts with. */
+export const STARTING_PACKING = 'Please pack each item in its original bag, with all tags attached. The courier will bring the return label.'
+
+/** The shop's packing instructions (Settings, Policies) for one way back: what they say of a pickup is left out when the customer sends the parcel. Empty when there are none. */
+export function packingFor(policies: Pick<PoliciesSettings, 'packing'>, by: ReturnWay): string {
+  return by === 'pickup' ? policies.packing : textWithoutPickup(policies.packing)
+}
+
+/* ───────────────────────── The courier's charge ───────────────────────── */
+
+/** What the shop repays of the courier's charge for one parcel the customer sends. */
+export interface CourierCharge {
+  /** The most of it, as promised with the order; 0 for none. */
+  cap: Paise
+  /** An item in it comes back through our fault: all of it is then repaid. */
+  fault: boolean
+}
+
+/** For a return, from what its order keeps (`orders.return_courier_cap`). An item found not to be as the customer said is no fault of ours. */
+export function courierChargeOf(
+  courierCap: Paise | null | undefined,
+  lines: readonly { ourFault?: boolean | null; reason: string; accepted?: boolean | null }[],
+  policies: Pick<PoliciesSettings, 'promises'>,
+): CourierCharge {
+  return { cap: promisedWay(courierCap, policies).courierCap, fault: lines.some((l) => l.accepted !== false && isOurFault(l)) }
+}
+
+/** The same in words, for one return: all of it repaid, up to the most the shop repays, or the customer's own. `email` is customer care's, for the receipt. */
+export function courierChargeSentence({ cap, fault }: CourierCharge, email: string): string {
+  if (!fault && cap === 0) return 'The courier charge is payable by you.'
+  return `Please email a photograph of the courier receipt to ${email}, and we will reimburse the courier charge${fault ? ' in full' : `, up to ${formatINR(cap)}`}.`
+}
+
+/** And in a few words, beside "Courier charge": "reimbursed up to ₹500", "payable by you". */
+export function courierChargePhrase({ cap, fault }: CourierCharge, payer: 'you' | 'the customer'): string {
+  if (fault) return 'reimbursed in full'
+  return cap > 0 ? `reimbursed up to ${formatINR(cap)}` : `payable by ${payer}`
+}
+
+/** The same for every return, on the help and legal pages, with where it is paid. */
+export function courierChargePolicy(courierCap: Paise): string {
+  const receipt = 'email us a photograph of the courier receipt, and we will reimburse the courier charge'
+  const paidTo = 'separately from your refund, to a UPI ID or bank account in your name'
+  return courierCap > 0
+    ? `${sentenceCase(receipt)}, up to ${formatINR(courierCap)}, ${paidTo}. ${OUR_FAULT} we will reimburse the courier charge in full.`
+    : `The courier charge is payable by you. ${OUR_FAULT} ${receipt} in full, ${paidTo}.`
 }
 
 /* ───────────────────────── Items sold on other terms ───────────────────────── */
@@ -126,9 +238,10 @@ export function returnsLine(terms: ReturnTerms, lines: readonly ItemReturns[]): 
   const limited = limitedReturnsIn(lines)
   if (limited?.all) {
     if (limited.none && limited.exchange) return 'Returns and exchanges as stated with each item'
-    return limited.none ? 'Returns are accepted if an item is faulty, delivered late or not what you ordered' : `Free exchanges within ${terms.days} days, with doorstep pickup`
+    if (limited.none) return 'Returns are accepted if an item is faulty, delivered late or not what you ordered'
+    return `${terms.by === 'pickup' ? 'Free exchanges' : 'Exchanges'} within ${terms.days} days${pickupClause(terms)}`
   }
-  return `${sentenceCase(returnsPhrase(terms))}, with doorstep pickup${limited ? ', except where stated' : ''}`
+  return `${sentenceCase(returnsPhrase(terms))}${pickupClause(terms)}${limited ? ', except where stated' : ''}`
 }
 
 /* ───────────────────────── Why an item is sent back ───────────────────────── */

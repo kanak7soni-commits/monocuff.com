@@ -1,6 +1,11 @@
 /** What the shop promises about sending items back (src/lib/return-terms.ts), wherever it is stated, and what one return costs. */
 import { describe, expect, it } from 'vitest'
 import {
+  courierChargeOf,
+  courierChargePhrase,
+  courierChargePolicy,
+  courierChargeSentence,
+  doesNotFitSentence,
   exceptClause,
   itemChoices,
   itemReturns,
@@ -8,24 +13,32 @@ import {
   limitedItemsSentence,
   limitedOrderSentence,
   limitedReturnsIn,
+  promisedReturns,
+  promisedWay,
   returnCostSentence,
   returnFeeFor,
   returnsAndExchangesPhrase,
+  returnsClause,
   returnsLine,
   returnsPhrase,
+  returnsSentence,
   returnTerms,
+  sendingSentences,
 } from '@/lib/return-terms'
 import { startingSettings } from '@/lib/site/starting-settings'
 
 const free = returnTerms(startingSettings.policies)
 const paid = { ...free, fee: 99_00 }
 const noExchanges = { ...free, exchanges: false }
+/** The customer sends the parcel, and is repaid the courier up to ₹500 or not at all. */
+const sent = { ...free, by: 'customer' as const }
+const sentUnpaid = { ...sent, courierCap: 0 }
 const none = { noReturns: true }
 const exchange = { exchangeOnly: true }
 
 describe('the promise', () => {
   it('starts as it always was: free, with exchanges', () => {
-    expect(free).toEqual({ days: 15, fee: 0, exchanges: true })
+    expect(free).toEqual({ days: 15, fee: 0, exchanges: true, by: 'pickup', courierCap: 500_00 })
     expect(returnsPhrase(free)).toBe('free returns within 15 days')
     expect(returnsAndExchangesPhrase(free)).toBe('free returns and exchanges within 15 days')
     expect(returnCostSentence(free)).toBe('Both are free, with doorstep pickup.')
@@ -37,6 +50,72 @@ describe('the promise', () => {
     expect(returnsAndExchangesPhrase(noExchanges)).toBe('free returns within 15 days')
     expect(returnCostSentence(noExchanges)).toBe('Returns are free, with doorstep pickup.')
     expect(returnCostSentence({ ...paid, exchanges: false })).toBe('A fee of ₹99 is taken from the refund for a return, which includes doorstep pickup.')
+  })
+  it('calls nothing free, and names no pickup, while the customer sends the parcel', () => {
+    expect(returnsPhrase(sent)).toBe('returns within 15 days')
+    expect(returnsSentence(sent)).toBe('Returns within 15 days.')
+    expect(returnsAndExchangesPhrase(sent)).toBe('returns and exchanges within 15 days')
+    expect(returnsAndExchangesPhrase({ ...sent, fee: 99_00 })).toBe('returns within 15 days for a fee of ₹99, and exchanges')
+    expect(returnsClause(sent)).toBe('items can be returned within 15 days')
+    expect(returnsClause(free)).toBe('returns are free within 15 days, with doorstep pickup')
+    expect(returnsLine(sent, [{}])).toBe('Returns within 15 days')
+    expect(returnsLine(sent, [exchange])).toBe('Exchanges within 15 days')
+    const all = [sent, sentUnpaid].flatMap((terms) => [terms, { ...terms, fee: 99_00 }, { ...terms, exchanges: false }]).flatMap((terms) => [
+      returnsSentence(terms),
+      returnsAndExchangesPhrase(terms),
+      returnsClause(terms),
+      returnCostSentence(terms),
+      doesNotFitSentence(terms, true),
+      doesNotFitSentence(terms, false),
+      returnsLine(terms, [{}]),
+    ])
+    for (const words of all) expect(words).not.toMatch(/free|pickup|collect/i)
+  })
+  it('says who pays the courier, and that a fault of ours costs nothing', () => {
+    expect(returnCostSentence(sent)).toBe(
+      'You send the parcel to us by tracked courier, and we reimburse the courier charge, up to ₹500. If the item is faulty, delivered late or not what you ordered, we reimburse the courier charge in full.',
+    )
+    expect(returnCostSentence({ ...sentUnpaid, fee: 99_00 })).toBe(
+      'You send the parcel to us by tracked courier, at your own cost. A fee of ₹99 is taken from the refund for a return. If the item is faulty, delivered late or not what you ordered, there is no fee, and we reimburse the courier charge in full.',
+    )
+    expect(sendingSentences(free)).toBe('')
+    expect(doesNotFitSentence(free, true)).toBe('If an item does not fit, request an exchange or a refund from your account and choose a date for doorstep pickup.')
+    expect(doesNotFitSentence(free, false)).toBe('If an item does not fit, contact customer care to arrange an exchange or a refund, with doorstep pickup.')
+    expect(doesNotFitSentence({ ...sent, exchanges: false }, true)).toMatch(/^If an item does not fit, request a return from your account\. You send the parcel to us by tracked courier, and /)
+  })
+  it('is kept with an order as it was when placed', () => {
+    const { policies } = startingSettings
+    expect(promisedReturns(policies)).toEqual({ returnDays: 15, returnFee: 0, returnCourierCap: null })
+    expect(promisedReturns({ ...policies, returnsBy: 'customer' })).toEqual({ returnDays: 15, returnFee: 0, returnCourierCap: 500_00 })
+    // An order without an amount was promised the pickup, whatever the shop does now; ₹0 is an amount.
+    expect(promisedWay(null, { ...policies, returnsBy: 'customer' } as typeof policies)).toEqual({ by: 'pickup', courierCap: 500_00 })
+    expect(promisedWay(0, policies)).toEqual({ by: 'customer', courierCap: 0 })
+  })
+})
+
+describe('the courier charge of a parcel the customer sends', () => {
+  const { policies } = startingSettings
+  const [own, ours] = [{ reason: 'Too big', ourFault: false }, { reason: 'Arrived damaged', ourFault: true }]
+  it('is repaid up to the limit the order was placed with, and in full when the fault is ours', () => {
+    expect(courierChargeOf(300_00, [own], policies)).toEqual({ cap: 300_00, fault: false })
+    expect(courierChargeOf(0, [own, ours], policies)).toEqual({ cap: 0, fault: true })
+    // An order promised a pickup whose customer sends the parcel after all: the limit in the settings.
+    expect(courierChargeOf(null, [own], policies)).toEqual({ cap: 500_00, fault: false })
+    // Found on receipt not to be as the customer said.
+    expect(courierChargeOf(0, [{ ...ours, accepted: false }], policies)).toEqual({ cap: 0, fault: false })
+  })
+  it('is said in a sentence, in a few words and for every return', () => {
+    const [upTo, unpaid, full] = [{ cap: 500_00, fault: false }, { cap: 0, fault: false }, { cap: 0, fault: true }]
+    expect(courierChargeSentence(upTo, 'care@example.in')).toBe('Please email a photograph of the courier receipt to care@example.in, and we will reimburse the courier charge, up to ₹500.')
+    expect(courierChargeSentence(full, 'care@example.in')).toBe('Please email a photograph of the courier receipt to care@example.in, and we will reimburse the courier charge in full.')
+    expect(courierChargeSentence(unpaid, 'care@example.in')).toBe('The courier charge is payable by you.')
+    expect([upTo, unpaid, full].map((charge) => courierChargePhrase(charge, 'the customer'))).toEqual(['reimbursed up to ₹500', 'payable by the customer', 'reimbursed in full'])
+    expect(courierChargePolicy(500_00)).toBe(
+      'Email us a photograph of the courier receipt, and we will reimburse the courier charge, up to ₹500, separately from your refund, to a UPI ID or bank account in your name. If the item is faulty, delivered late or not what you ordered, we will reimburse the courier charge in full.',
+    )
+    expect(courierChargePolicy(0)).toBe(
+      'The courier charge is payable by you. If the item is faulty, delivered late or not what you ordered, email us a photograph of the courier receipt, and we will reimburse the courier charge in full, separately from your refund, to a UPI ID or bank account in your name.',
+    )
   })
 })
 

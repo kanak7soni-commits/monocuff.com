@@ -899,6 +899,36 @@ Stitchford customer care
 
 Your Stitchford order SF-0418 was delivered on Thursday 29 October. If an item does not fit, you can exchange it for another size or return it until Friday 13 November. Both are free, with doorstep pickup. To request a return or exchange, please call customer care on +91 22 6900 0418 or WhatsApp +91 98200 11223 with your order number, and we will arrange the pickup for you.
 
+════ delivered, the customer sends returns
+
+── order-delivered, email to ananya.rao@gmail.com
+Subject: Your order SF-0418 has been delivered
+
+Your Stitchford order SF-0418 was delivered on Thursday 29 October. If an item does not fit, you can exchange it for another size or return it until Friday 13 November. You send the parcel to us by tracked courier, and we reimburse the courier charge, up to ₹500. If the item is faulty, delivered late or not what you ordered, we reimburse the courier charge in full. To request a return or exchange, visit your account at http://localhost:3000/account/orders/SF-0418
+
+If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
+
+Stitchford customer care
+
+── order-delivered, sms to +919820041873
+
+Your Stitchford order SF-0418 was delivered on Thursday 29 October. If an item does not fit, you can exchange it for another size or return it until Friday 13 November. You send the parcel to us by tracked courier, and we reimburse the courier charge, up to ₹500. If the item is faulty, delivered late or not what you ordered, we reimburse the courier charge in full. To request a return or exchange, visit your account at http://localhost:3000/account/orders/SF-0418
+
+════ delivered, a guest who sends returns at their own cost
+
+── order-delivered, email to ananya.rao@gmail.com
+Subject: Your order SF-0418 has been delivered
+
+Your Stitchford order SF-0418 was delivered on Thursday 29 October. If an item does not fit, you can exchange it for another size or return it until Friday 13 November. You send the parcel to us by tracked courier, at your own cost. If the item is faulty, delivered late or not what you ordered, we reimburse the courier charge in full. To request a return or exchange, please call or WhatsApp customer care on +91 22 6900 0418 with your order number, and we will book it for you.
+
+If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
+
+Stitchford customer care
+
+── order-delivered, sms to +919820041873
+
+Your Stitchford order SF-0418 was delivered on Thursday 29 October. If an item does not fit, you can exchange it for another size or return it until Friday 13 November. You send the parcel to us by tracked courier, at your own cost. If the item is faulty, delivered late or not what you ordered, we reimburse the courier charge in full. To request a return or exchange, please call or WhatsApp customer care on +91 22 6900 0418 with your order number, and we will book it for you.
+
 ════ delivery corrected
 
 ── delivery-corrected, email to ananya.rao@gmail.com

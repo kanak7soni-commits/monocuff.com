@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import { notFound, redirect } from 'next/navigation'
 import { streetLines, townAndState } from '@/lib/address'
 import { returnsThroughCare } from '@/lib/office-orders'
+import { refundCall } from '@/lib/refunds'
 import { connection } from 'next/server'
 import { Suspense } from 'react'
 import { usualCourier } from '@/lib/courier'
@@ -9,18 +10,19 @@ import { formatDayMonth, formatWeekdayDate } from '@/lib/dates'
 import { pageMetadata } from '@/lib/metadata'
 import { sizeLabel } from '@/lib/size-chart'
 import { isOrderNumber } from '@/lib/ids'
-import { returnsPhrase, returnTerms, sentenceCase } from '@/lib/return-terms'
+import { packingFor, returnsSentence, returnTerms, sendingSentences } from '@/lib/return-terms'
+import { addressee, parcelAddress } from '@/lib/site/parcels'
 import { derivedSettings, type Promises } from '@/lib/site/settings'
 import { listAccountReturns, type AccountReturn, type PaidWith } from '@/server/account'
 import { formatMobile } from '@/server/auth'
 import { getProductForOrder, getStock } from '@/server/catalog'
-import { reaches } from '@/server/senders'
-import { byMobile } from '@/server/senders/updates'
+import { customerReach } from '@/server/customer-reach'
 import { deliveredOn, getReturnable, type ReturnableLine } from '@/server/returns'
 import { getSettings, getSizeCharts } from '@/server/site'
 import { Breadcrumbs } from '@/ui/Breadcrumbs'
 import { Button } from '@/ui/Button'
 import { Skeleton } from '@/ui/Skeleton'
+import { Typeset } from '@/ui/Typeset'
 import { helpHref, isSwatchImage, requireAccount, shortName } from '../../../shared'
 import { ReturnRequest, type RefundRoute, type ReturnLineOption } from './ReturnRequest'
 import styles from './return.module.css'
@@ -31,10 +33,12 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   const { number } = await params
   const valid = isOrderNumber(number)
   const { store, policies } = await getSettings()
+  const terms = returnTerms(policies)
+  const outcome = terms.exchanges ? 'a refund or an exchange' : 'a reason'
   return pageMetadata({
     store,
     title: valid ? `Return items from order ${number}` : 'Return items',
-    description: `Choose the items you would like to return, ${policies.exchangesOn ? 'a refund or an exchange' : 'a reason'}, and a pickup date. ${sentenceCase(returnsPhrase(returnTerms(policies)))}, with doorstep pickup.`,
+    description: `Choose the items you would like to return${terms.by === 'pickup' ? `, ${outcome}, and a pickup date` : ` and ${outcome}`}. ${returnsSentence(terms)}`,
     path: valid ? `/account/orders/${number}/return` : '/account',
     noIndex: true,
   })
@@ -42,8 +46,8 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
 
 /**
  * Return items (ReturnRequest board): choose the pieces and how many, a reason for each, a refund
- * or another size, and a doorstep pickup date; then the return number and pickup are confirmed in
- * place. Before delivery, after the order's return window and when everything is already on its way back,
+ * or another size, and a doorstep pickup date, or read where to send the parcel when the order was
+ * sold so; then the return number and what follows are confirmed in place. Before delivery, after the order's return window and when everything is already on its way back,
  * the page says so and offers what can be done instead.
  */
 export default function ReturnPage({ params }: { params: Params }) {
@@ -56,7 +60,7 @@ export default function ReturnPage({ params }: { params: Params }) {
 
 async function ReturnContent({ params }: { params: Params }) {
   const { number } = await params
-  const user = await requireAccount(`/account/orders/${number}/return`)
+  await requireAccount(`/account/orders/${number}/return`)
   if (!isOrderNumber(number)) notFound()
   await connection()
   const now = new Date()
@@ -92,7 +96,8 @@ async function ReturnContent({ params }: { params: Params }) {
               ? <>Order <span className="unbroken">{order.number}</span> was cancelled, so no return is required.</>
               : (
                   <>
-                    Order <span className="unbroken">{order.number}</span> has not been delivered yet. You can return {info.terms.exchanges ? 'or exchange ' : ''}items within {info.terms.days} days of delivery, with {info.terms.fee ? '' : 'free '}doorstep pickup.
+                    Order <span className="unbroken">{order.number}</span> has not been delivered yet. You can return {info.terms.exchanges ? 'or exchange ' : ''}items within {info.terms.days} days of delivery
+                    {info.terms.by === 'pickup' ? `, with ${info.terms.fee ? '' : 'free '}doorstep pickup.` : <>. <Typeset text={sendingSentences(info.terms)} /></>}
                   </>
                 )}
           </p>
@@ -141,6 +146,8 @@ async function ReturnContent({ params }: { params: Params }) {
   const paid = order.payments.find((p) => p.status === 'captured') ?? null
   const a = order.shippingAddress
   const mobile = formatMobile(order.mobile)
+  // A return's messages go to the order's email address and by SMS, whether or not its updates go on WhatsApp.
+  const reach = customerReach({ email: order.email, whatsapp: false }, settings)
 
   return (
     <div className={styles.page}>
@@ -164,10 +171,21 @@ async function ReturnContent({ params }: { params: Params }) {
           landmark: a.landmark ?? null,
           mobile,
         }}
-        refund={refundRoute(paid, mobile, promises)}
-        contact={{ mobile, byMobile: byMobile(settings, order.whatsappUpdates), email: (reaches('email') && (order.email || user.email)) || null }}
+        sendTo={{ name: addressee(settings), ...parcelAddress(settings.contact) }}
+        careEmail={settings.contact.clientServices.email}
+        refund={refundRoute(paid, promises)}
+        account={
+          info.needsAccount
+            ? {
+                times: { upi: `Within ${promises.fastRefundWindow} ${AFTER}`, bank: `Within ${promises.refundWindow} ${AFTER}` },
+                call: refundCall(mobile, info.terms.by === 'pickup' ? ' before the pickup' : ''),
+              }
+            : null
+        }
+        contact={{ mobile, byMobile: reach.mobile, email: reach.email ? order.email : null }}
         pickupHours={promises.pickupHours}
         checkDays={promises.returnCheckDays}
+        packing={packingFor(settings.policies, info.terms.by)}
         terms={info.terms}
         exchangeAt={info.exchangeAt}
         carrier={usualCourier(settings.delivery)}
@@ -260,11 +278,12 @@ function noteFor(line: Omit<ReturnLineOption, 'note'>, returns: AccountReturn[],
   }
 }
 
+const AFTER = 'after we receive the item'
+
 /** Where a refund goes and how soon, from how the order was paid (Returns & exchanges page). */
-function refundRoute(paid: PaidWith | null | undefined, mobile: string, promises: Pick<Promises, 'refundWindow' | 'fastRefundWindow'>): RefundRoute {
-  const after = 'after we receive the item'
-  const slow = `within ${promises.refundWindow} ${after}`
-  const fast = `within ${promises.fastRefundWindow} ${after}`
+function refundRoute(paid: PaidWith | null | undefined, promises: Pick<Promises, 'refundWindow' | 'fastRefundWindow'>): RefundRoute {
+  const slow = `within ${promises.refundWindow} ${AFTER}`
+  const fast = `within ${promises.fastRefundWindow} ${AFTER}`
   switch (paid?.method) {
     case 'upi':
       return { destination: 'the UPI account you paid from', detail: `${paid.upiId ? `UPI ID ${paid.upiId}. ` : ''}Your refund will arrive ${fast}.`, timing: fast }
@@ -277,9 +296,11 @@ function refundRoute(paid: PaidWith | null | undefined, mobile: string, promises
     case 'netbanking':
       return { destination: 'the bank account you paid from', detail: `Your refund will arrive ${slow}.`, timing: slow }
     case 'cod':
+    case 'cash':
       return {
         destination: 'a UPI ID or bank account in your name',
-        detail: `We will call you on ${mobile} for the details before the pickup. Once we receive the item, refunds reach a UPI ID within ${promises.fastRefundWindow}, or a bank account within ${promises.refundWindow}.`,
+        // The return form asks for the account in place of this.
+        detail: `Refunds reach a UPI ID ${fast}, or a bank account ${slow}.`,
         timing: slow,
       }
     default:

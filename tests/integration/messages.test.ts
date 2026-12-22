@@ -150,7 +150,7 @@ describe('customer messages', () => {
     await sendReturnScheduled({ mobile: '+919820041873', email: 'ananya.rao@gmail.com', returnNumber: 'RT-0120', pickup: 'Friday 30 October' })
     const sms = await latest('+919820041873', 'return-scheduled')
     expect(sms.body).toBe(
-      'Your Stitchford return RT-0120 is booked. The courier will collect your parcel on Friday 30 October, between 10 am and 6 pm. Please pack each item in its original bag with all tags attached. We will check the items within 2 working days of receiving them, and then issue your refund.',
+      'Your Stitchford return RT-0120 is booked. The courier will collect your parcel on Friday 30 October, between 10 am and 6 pm. Please pack each item in its original bag, with all tags attached. The courier will bring the return label. We will check the items within 2 working days of receiving them, and then issue your refund.',
     )
     expectHouseStyle(sms.body)
   })
@@ -189,7 +189,7 @@ describe('customer messages', () => {
     const email = await latest('ananya.rao@gmail.com', 'return-scheduled')
     expect(email.subject).toBe('Your exchange RT-0121 is booked')
     expect(email.body).toBe(
-      `Your Stitchford exchange RT-0121 is booked. The courier will collect your parcel on Friday 30 October, between 10 am and 6 pm, and deliver size M at the same time. Please pack each item in its original bag with all tags attached.\n\n${SIGN_OFF}`,
+      `Your Stitchford exchange RT-0121 is booked. The courier will collect your parcel on Friday 30 October, between 10 am and 6 pm, and deliver size M at the same time. Please pack each item in its original bag, with all tags attached. The courier will bring the return label.\n\n${SIGN_OFF}`,
     )
     expectHouseStyle(email.body)
 
@@ -204,7 +204,7 @@ describe('customer messages', () => {
     })
     const sms = await latest('+919820041873', 'return-scheduled')
     expect(sms.body).toBe(
-      'Your Stitchford return RT-0122 is booked. The courier will collect your parcel on Saturday 31 October, between 10 am and 6 pm, and deliver your new sizes at the same time. Please pack each item in its original bag with all tags attached. We will check the items within 2 working days of receiving them, and then issue your refund.',
+      'Your Stitchford return RT-0122 is booked. The courier will collect your parcel on Saturday 31 October, between 10 am and 6 pm, and deliver your new sizes at the same time. Please pack each item in its original bag, with all tags attached. The courier will bring the return label. We will check the items within 2 working days of receiving them, and then issue your refund.',
     )
   })
 

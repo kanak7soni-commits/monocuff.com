@@ -997,7 +997,7 @@ describe('returns', () => {
     const priya = await actor('owner')
     expect(await refundReturn(priya, { number: returnNumber, amount: '1199', method: 'original' })).toMatchObject({ ok: false, fieldErrors: { method: expect.any(String) } })
     expect(await refundReturn(priya, { number: returnNumber, amount: '1199', method: 'upi', upiId: 'meera@okaxis', reference: 'UTR998877' })).toMatchObject({ ok: true })
-    expect((await sent(order.email, 'return-refunded'))[0]!.body).toContain('to UPI ID meera@okaxis')
+    expect((await sent(order.email, 'return-refunded'))[0]!.body).toContain('to UPI ID me••••@okaxis')
   })
 })
 

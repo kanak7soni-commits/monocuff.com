@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation'
 import { useId, useState } from 'react'
 import { bookReturnAction } from '@/app/actions/admin/returns'
 import { formatINR } from '@/lib/money'
-import { itemChoices, itemReturnsNote, returnFeeFor, type ReturnReason, type ReturnTerms } from '@/lib/return-terms'
+import { courierChargePhrase, itemChoices, itemReturnsNote, returnFeeFor, type ReturnReason, type ReturnTerms } from '@/lib/return-terms'
 import { AdminSection } from '@/ui/admin/AdminSection'
 import { FormAlert, useAdminForm } from '@/ui/admin/AdminForm'
 import { EMPTY_ADDRESS, OfficeAddress, type AddressValue } from '@/ui/admin/OfficeAddress'
@@ -18,6 +18,7 @@ import { Select } from '@/ui/Select'
 import { TextInput } from '@/ui/TextInput'
 import { Textarea } from '@/ui/Textarea'
 import { toast } from '@/ui/Toast'
+import { Typeset } from '@/ui/Typeset'
 import styles from './book-return.module.css'
 
 export interface BookableItem {
@@ -49,6 +50,8 @@ export interface BookReturnFormProps {
   reasons: ReturnReason[]
   terms: ReturnTerms
   pickupDates: { value: string; label: string }[]
+  /** The day offered first (Settings, Policies, First pickup day). */
+  firstPickup: string
   /** The day the return window closed; null while it is open. */
   closedOn: string | null
   /** Managers and owners may accept a return against the policy, with a reason. */
@@ -59,14 +62,17 @@ export interface BookReturnFormProps {
   hasAddress: boolean
   /** The order a replacement was sent for, on which any refund is issued. */
   replaces: string | null
+  /** Where the customer sends the parcel, to tell them on the telephone. */
+  returnTo: string
 }
 
 /** The items, why each comes back and what is given for it, then how the parcel reaches us. */
-export function BookReturnForm({ number, lines, reasons, terms, pickupDates, closedOn, mayExcept, customer, hasAddress, replaces }: BookReturnFormProps) {
+export function BookReturnForm({ number, lines, reasons, terms, pickupDates, firstPickup, closedOn, mayExcept, customer, hasAddress, replaces, returnTo }: BookReturnFormProps) {
   const id = useId()
   const router = useRouter()
   const [chosen, setChosen] = useState<Record<number, Chosen>>({})
-  const [sentBy, setSentBy] = useState<'pickup' | 'customer'>(hasAddress ? 'pickup' : 'customer')
+  // It starts with what the order promised; staff can choose either.
+  const [sentBy, setSentBy] = useState<'pickup' | 'customer'>(hasAddress ? terms.by : 'customer')
   const [address, setAddress] = useState<AddressValue>({ ...EMPTY_ADDRESS, fullName: customer })
   const form = useAdminForm(bookReturnAction, {
     onSuccess: (result) => {
@@ -195,7 +201,7 @@ export function BookReturnForm({ number, lines, reasons, terms, pickupDates, clo
               {sentBy === 'pickup' ? (
                 <Field id={`${id}-pickup`} label="Pickup date" error={e.pickupDate}>
                   {(p) => (
-                    <Select {...p} name="pickupDate" defaultValue={pickupDates[0]?.value}>
+                    <Select {...p} name="pickupDate" defaultValue={firstPickup}>
                       {pickupDates.map((d) => (
                         <option key={d.value} value={d.value}>
                           {d.label}
@@ -206,7 +212,7 @@ export function BookReturnForm({ number, lines, reasons, terms, pickupDates, clo
                 </Field>
               ) : null}
             </RadioCard>
-            <RadioCard name="sentBy" value="customer" checked={sentBy === 'customer'} onChange={() => setSentBy('customer')} title="Sent by the customer" description="With their own courier. The message tells them where to send it.">
+            <RadioCard name="sentBy" value="customer" checked={sentBy === 'customer'} onChange={() => setSentBy('customer')} title="Sent by the customer" description={<Typeset text={`With their own courier, to ${returnTo}. The courier charge is ${courierChargePhrase({ cap: terms.courierCap, fault: rows.some((l) => faultOf(chosen[l.id]!.reason)) }, 'the customer')}.`} />}>
               {sentBy === 'customer' ? (
                 <div className={styles.stack}>
                   <Field id={`${id}-carrier`} label="Customer’s courier" optional hint="Leave blank if the parcel has not been sent yet." error={e.carrier}>

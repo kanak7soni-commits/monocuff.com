@@ -6,7 +6,7 @@ import { Suspense } from 'react'
 import { ILLUSTRATION_NOTE, isIllustration } from '@/lib/images'
 import { shownCodeLine } from '@/lib/discounts'
 import { formatINR } from '@/lib/money'
-import { itemReturns, itemReturnsSentence, returnsPhrase, returnTerms, sentenceCase } from '@/lib/return-terms'
+import { itemReturns, itemReturnsSentence, returnsSentence, returnTerms } from '@/lib/return-terms'
 import { cardImageSizes, lowStockOf, pinCheckDelivery, stockLine, type LowStock, type PinCheckDelivery } from '@/lib/product-display'
 import {
   careLabelLines,
@@ -197,7 +197,7 @@ export async function ProductView({ product, look, alsoLike, settings, charts, s
                 <Icon name="return" size={20} className={styles.serviceIcon} />
                 <p className={styles.serviceText}>
                   <span>
-                    <Typeset text={itemReturnsSentence(itemReturns({ details: product.details, onSale: product.priorPrice !== null }, policies)) ?? `${sentenceCase(returnsPhrase(returnTerms(policies)))}, with doorstep pickup.`} />
+                    <Typeset text={itemReturnsSentence(itemReturns({ details: product.details, onSale: product.priorPrice !== null }, policies)) ?? returnsSentence(returnTerms(policies))} />
                   </span>
                 </p>
               </div>

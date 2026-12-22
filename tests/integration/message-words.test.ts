@@ -90,6 +90,10 @@ async function textsOf(shop: Shop, cases: readonly Case[]): Promise<string> {
 
 const ANANYA = { email: 'ananya.rao@gmail.com', mobile: '+919820041873', whatsapp: false, orderNumber: 'SF-0418' }
 const REFUND = { amount: 1_598_00, destination: 'your card ending 4417' }
+/** What is repaid of the customer's courier charge: up to a limit, nothing, or all of it when the fault is the shop's. */
+const UP_TO_500 = { cap: 500_00, fault: false }
+const NOT_REPAID = { cap: 0, fault: false }
+const OUR_FAULT = { cap: 0, fault: true }
 const RETURN = { email: ANANYA.email, mobile: ANANYA.mobile, returnNumber: 'RT-0120' }
 
 const WHATSAPP_OFF: Changed = { contact: { whatsapp: { on: false } } }
@@ -196,6 +200,8 @@ const orderConfirmed: Case[] = [
     ),
   ),
   ['order confirmed, another courier and return window', (m) => m.sendOrderConfirmation(confirmation), { delivery: { couriers: [{ name: 'Blue Dart', trackingUrl: '', on: true }] }, policies: { returnDays: 30 }, store: { name: 'Loom & Thread' } }],
+  ['order confirmed, the customer sends returns', (m) => m.sendOrderConfirmation({ ...confirmation, mobile: '', returns: { fee: 0, courierCap: 500_00 } })],
+  ['order confirmed, the customer sends returns at their own cost, a return fee', (m) => m.sendOrderConfirmation({ ...confirmation, mobile: '', returns: { fee: 99_00, courierCap: 0 } })],
   ['replacement confirmed', (m) => m.sendOrderConfirmation({ ...confirmation, orderNumber: 'SF-0431', replaces: 'SF-0418' })],
   ['replacement confirmed, on WhatsApp', (m) => m.sendOrderConfirmation({ ...confirmation, orderNumber: 'SF-0431', replaces: 'SF-0418', whatsapp: true })],
   ...([true, false] as const).flatMap((account): Case[] => [
@@ -260,6 +266,8 @@ const delivery: Case[] = [
   ['delivered, a return fee, by SMS too', (m) => m.sendOrderDelivered({ ...ANANYA, deliveredOn: 'Thursday 29 October', returnUntil: 'Friday 13 November', returns: { fee: 99_00 }, hasAccount: true })],
   ['delivered, a guest, no WhatsApp', (m) => m.sendOrderDelivered({ ...ANANYA, deliveredOn: 'Thursday 29 October', returnUntil: 'Friday 13 November', returns: { fee: 0 }, hasAccount: false }), WHATSAPP_OFF],
   ['delivered, a guest, WhatsApp on a number of its own', (m) => m.sendOrderDelivered({ ...ANANYA, deliveredOn: 'Thursday 29 October', returnUntil: 'Friday 13 November', returns: { fee: 0 }, hasAccount: false }), WHATSAPP_APART],
+  ['delivered, the customer sends returns', (m) => m.sendOrderDelivered({ ...ANANYA, deliveredOn: 'Thursday 29 October', returnUntil: 'Friday 13 November', returns: { fee: 0, courierCap: 500_00 }, hasAccount: true })],
+  ['delivered, a guest who sends returns at their own cost', (m) => m.sendOrderDelivered({ ...ANANYA, deliveredOn: 'Thursday 29 October', returnUntil: 'Friday 13 November', returns: { fee: 0, courierCap: 0 }, hasAccount: false })],
   ['delivery corrected', (m) => m.sendDeliveredWithdrawn({ ...ANANYA, comingBack: false })],
   ['delivery corrected, the parcel comes back', (m) => m.sendDeliveredWithdrawn({ ...ANANYA, comingBack: true })],
 ]
@@ -279,10 +287,12 @@ const returnsBooked: Case[] = [
   ['exchange booked, one new size at the pickup', (m) => m.sendReturnScheduled({ ...RETURN, pickup: 'Friday 30 October', newSizes: ['L'], exchangeOnly: true, exchangeAt: 'pickup' })],
   ['exchange booked, the new size afterwards', (m) => m.sendReturnScheduled({ ...RETURN, pickup: 'Friday 30 October', newSizes: ['L'], exchangeOnly: true, exchangeAt: 'after' })],
   ['return and exchange booked, the new sizes afterwards', (m) => m.sendReturnScheduled({ ...RETURN, pickup: 'Friday 30 October', newSizes: ['L', 'XL'], exchangeAt: 'after' })],
-  ['return booked, sent by the customer', (m) => m.sendReturnScheduled({ ...RETURN, pickup: null })],
-  ['exchange booked, sent by the customer', (m) => m.sendReturnScheduled({ ...RETURN, pickup: null, newSizes: ['L'], exchangeOnly: true })],
-  ['return booked, already on its way', (m) => m.sendReturnScheduled({ ...RETURN, pickup: null, parcel: { carrier: 'India Post', awb: 'EM123456789IN' } })],
-  ['return and exchange booked, already on its way without a number', (m) => m.sendReturnScheduled({ ...RETURN, pickup: null, parcel: { carrier: 'India Post', awb: null }, newSizes: ['L', 'M'] })],
+  ['return booked, sent by the customer', (m) => m.sendReturnScheduled({ ...RETURN, pickup: null, courierCharge: UP_TO_500 })],
+  ['return booked, sent by the customer at their own cost', (m) => m.sendReturnScheduled({ ...RETURN, pickup: null, courierCharge: NOT_REPAID })],
+  ['return booked, sent by the customer through the shop’s fault', (m) => m.sendReturnScheduled({ ...RETURN, pickup: null, courierCharge: OUR_FAULT })],
+  ['exchange booked, sent by the customer', (m) => m.sendReturnScheduled({ ...RETURN, pickup: null, courierCharge: UP_TO_500, newSizes: ['L'], exchangeOnly: true })],
+  ['return booked, already on its way', (m) => m.sendReturnScheduled({ ...RETURN, pickup: null, courierCharge: UP_TO_500, parcel: { carrier: 'India Post', awb: 'EM123456789IN' } })],
+  ['return and exchange booked, already on its way without a number', (m) => m.sendReturnScheduled({ ...RETURN, pickup: null, courierCharge: NOT_REPAID, parcel: { carrier: 'India Post', awb: null }, newSizes: ['L', 'M'] })],
   ['return booked, one day to check it', (m) => m.sendReturnScheduled({ ...RETURN, pickup: 'Friday 30 October' }), { policies: { promises: { returnCheckDays: 1, pickupHours: 'between 9 am and 6 pm' } } }],
   ['return booked, no email address', (m) => m.sendReturnScheduled({ ...RETURN, email: '', pickup: 'Friday 30 October' })],
   ['return changed to a refund', (m) => m.sendReturnChanged(aboutReturn, { item: 'the Oxford Shirt in Sky, size M,', exchangeSize: null, received: false, refund: REFUND })],
@@ -290,9 +300,10 @@ const returnsBooked: Case[] = [
   ['return changed to another size', (m) => m.sendReturnChanged(aboutExchange, { item: 'the Oxford Shirt in Sky, size M,', exchangeSize: 'L', received: false, refund: null })],
   ['pickup changed', (m) => m.sendPickupChanged(aboutReturn, { pickup: 'Saturday 31 October', address: '12 Hill Road, Bandra West, Mumbai 400050', booked: false })],
   ['pickup booked in place of the customer’s courier', (m) => m.sendPickupChanged(aboutExchange, { pickup: 'Saturday 31 October', address: '12 Hill Road, Bandra West, Mumbai 400050', booked: true })],
-  ['the customer will send it', (m) => m.sendCustomerSends(aboutReturn, null)],
-  ['the customer has sent it', (m) => m.sendCustomerSends(aboutReturn, { carrier: 'India Post', awb: 'EM123456789IN' })],
-  ['the customer has sent an exchange, without a number', (m) => m.sendCustomerSends(aboutExchange, { carrier: 'India Post', awb: null }), WHATSAPP_OFF],
+  ['the customer will send it', (m) => m.sendCustomerSends(aboutReturn, { parcel: null, courierCharge: UP_TO_500 })],
+  ['the customer will send it at their own cost', (m) => m.sendCustomerSends(aboutExchange, { parcel: null, courierCharge: NOT_REPAID })],
+  ['the customer has sent it', (m) => m.sendCustomerSends(aboutReturn, { parcel: { carrier: 'India Post', awb: 'EM123456789IN' }, courierCharge: UP_TO_500 })],
+  ['the customer has sent an exchange, without a number', (m) => m.sendCustomerSends(aboutExchange, { parcel: { carrier: 'India Post', awb: null }, courierCharge: UP_TO_500 }), WHATSAPP_OFF],
 ]
 
 const returnsAfter: Case[] = [

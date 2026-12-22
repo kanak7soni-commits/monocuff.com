@@ -4,6 +4,7 @@ import { useId, useState } from 'react'
 import { parseRupees, rupeesInput } from '@/lib/refunds'
 import { formatINR, type Paise } from '@/lib/money'
 import type { PaymentMethod } from '@/lib/order-summary'
+import type { CourierCharge } from '@/lib/return-terms'
 import type { ConfirmAction } from '@/ui/admin/ConfirmDialog'
 import { FormDialog } from '@/ui/admin/FormDialog'
 import { ACCOUNT_FIELD_NAMES, AccountFields } from './AccountFields'
@@ -48,12 +49,21 @@ export interface RefundDialogProps {
 export interface RefundOfReturn {
   /** The order's fees not yet refunded, in words, and whether they start ticked (the fault is ours); null for none. */
   fees: { words: string; amount: Paise; due: boolean } | null
-  /** The most paid back for the customer's own courier (Settings, Policies); null once it has been paid back. */
-  courierCap: Paise | null
+  /** What is paid back of the customer's own courier; null when nothing is, or once it has been. */
+  courierCharge: CourierCharge | null
   /** The customer sent the parcel themselves. */
   sentByCustomer: boolean
-  /** The account kept with the return, masked: "UPI ID an••••@okaxis". */
-  savedAccount: string | null
+  savedAccount: SavedAccount | null
+}
+
+/** The account kept with a return. */
+export interface SavedAccount {
+  /** Masked: "UPI ID an••••@okaxis". */
+  name: string
+  /** In full, for the transfer. */
+  details: string
+  /** Says which account staff saw (`accountMark`, src/server/admin/returns.ts). */
+  mark: string
 }
 
 /** The fields RefundRoute draws, in order. */
@@ -150,14 +160,21 @@ export function RefundDialog({ title, confirmLabel, trigger, hidden, action, amo
             </Field>
           ) : null}
 
-          {forReturn?.courierCap ? (
+          {forReturn?.courierCharge ? (
             <Checkbox
               name="courierPaid"
               label="Reimburse a courier charge"
               hint={
                 <>
-                  {forReturn.sentByCustomer ? 'The customer sent this parcel themselves. ' : ''}Up to <span className="price">{formatINR(forReturn.courierCap)}</span>, paid separately and
-                  not part of the refund.
+                  {forReturn.sentByCustomer ? 'The customer sent this parcel themselves. ' : ''}
+                  {forReturn.courierCharge.fault ? (
+                    'The full charge, as the fault is ours'
+                  ) : (
+                    <>
+                      Up to <span className="price">{formatINR(forReturn.courierCharge.cap)}</span>
+                    </>
+                  )}
+                  , paid separately and not part of the refund.
                 </>
               }
               checked={courier}
@@ -192,8 +209,8 @@ export interface RefundRouteProps {
   onWay: (way: RefundWay) => void
   /** Where "Original payment method" goes, in words: "The card ending 1111". */
   original: string
-  /** The account kept with a return, masked, when there is one. */
-  saved?: string | null
+  /** The account kept with a return, when there is one. */
+  saved?: SavedAccount | null
   cashOnDelivery: boolean
   /** The office recorded the payment itself, so staff send it back themselves: by a transfer, or in cash. */
   byHand: 'transfer' | 'cash' | null
@@ -231,9 +248,16 @@ export function RefundRoute({ id, way, onWay, original, saved = null, cashOnDeli
             checked={way === 'saved'}
             onChange={() => onWay('saved')}
             disabled={pending}
-            title={saved}
+            title={saved.name}
             description="The account saved with this return. Make the transfer first."
-          />
+          >
+            {way === 'saved' ? (
+              <>
+                <input type="hidden" name="account" value={saved.mark} />
+                <p className={styles.savedAccount}>{saved.details}</p>
+              </>
+            ) : null}
+          </RadioCard>
         ) : null}
         <RadioCard
           name="method"

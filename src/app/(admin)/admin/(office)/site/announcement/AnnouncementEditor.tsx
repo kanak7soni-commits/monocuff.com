@@ -7,10 +7,9 @@ import { isSitePath } from '@/content/text'
 import { announcementPlan, type AnnouncementPart } from '@/lib/site/announcement'
 import { checkCopy } from '@/lib/site/copy-checks'
 import { announcementFields } from '@/lib/site/copy-fields'
-import { resolveFacts, type FactOption, type FactValues } from '@/lib/site/facts'
+import { wordsFilled, type FactName, type FactOption, type FactValues } from '@/lib/site/facts'
 import type { AnnouncementSettings, AnnouncementWords } from '@/lib/site/settings'
 import type { HistoryRow } from '@/lib/site/versions'
-import { withoutWhatsapp } from '@/lib/site/whatsapp'
 import type { LinkChoice } from '@/lib/site/links'
 import type { SiteResult } from '@/server/admin/site/engine'
 import { FormAlert, useAdminForm } from '@/ui/admin/AdminForm'
@@ -224,9 +223,9 @@ function WordsFields({ part, words, onChange, facts, linkChoices, errors, readOn
 
 /** The bar as the shop shows it today, and in one line what comes next, with the bar as it is then. */
 function Preview({ value, facts, values, now }: { value: AnnouncementSettings; facts: readonly FactOption[]; values: FactValues; now: string }) {
-  // Facts filled in, and WhatsApp left out while the shop does not offer it.
-  const words = resolveFacts(value, values)
-  const shown = facts.some((f) => f.name === 'whatsappHref' && !f.offered) ? withoutWhatsapp(words, values.phoneHref) : words
+  // As the shop shows it: facts filled in, and the services the shop does not offer left out.
+  const offered = (name: FactName) => facts.some((f) => f.name === name && f.offered)
+  const shown = wordsFilled(value, values, { whatsapp: offered('whatsappHref'), pickup: offered('doorstepPickup') })
   const { today, line, next } = announcementPlan(shown, new Date(now))
   return (
     <section className={styles.preview} aria-labelledby="announcement-preview">
@@ -241,7 +240,7 @@ function Preview({ value, facts, values, now }: { value: AnnouncementSettings; f
       ) : (
         <p className={styles.off}>{noBarLine(value, shown, line)}</p>
       )}
-      {value.days.on && value.days.text && !shown.days.text ? <p className={styles.off}>The announcement for certain days is about WhatsApp, which the shop does not currently offer, so it is not shown.</p> : null}
+      {value.days.on && value.days.text && !shown.days.text ? <p className={styles.off}>The announcement for certain days is about a service the shop does not currently offer, so it is not shown.</p> : null}
       {line ? <p className={styles.moment}>{line}</p> : null}
       {next ? <Bars words={next === 'days' ? shown.days : shown} /> : null}
     </section>
@@ -251,7 +250,7 @@ function Preview({ value, facts, values, now }: { value: AnnouncementSettings; f
 /** Why there is no bar today. */
 function noBarLine(value: AnnouncementSettings, shown: AnnouncementSettings, line: string | null): string {
   if ((value.on && !value.text) || (value.days.on && !value.days.text)) return 'Enter the full text to see the announcement here.'
-  if (value.on && !shown.text) return 'This announcement is about WhatsApp, which the shop does not currently offer. No bar appears above the header.'
+  if (value.on && !shown.text) return 'This announcement is about a service the shop does not currently offer. No bar appears above the header.'
   return line ? 'No bar appears above the header today.' : 'The announcement is hidden. No bar appears above the header.'
 }
 

@@ -98,6 +98,7 @@ export interface OverviewWork {
   toPickUp: WorkList<ReturnListRow>
   /** Returns requested without a pickup scheduled (rare: the shop schedules one as the return is made). */
   requested: number
+  /** Picked up, or sent by the customer. */
   toReceive: WorkList<ReturnListRow>
   /** Received and not completed, or refunded with a parcel to the customer still to be sent. */
   toClose: WorkList<ReturnListRow>
@@ -178,7 +179,7 @@ async function unpaidWork(limit: number): Promise<WorkList<UnpaidRow>> {
  * The lists of work waiting, the first `limit` of each (the one to do first at the top) and how
  * many there are: orders to pack (oldest first; those on hold wait in a list of their own), orders on hold, parcels
  * coming back, orders past their delivery date, unpaid checkouts, money owed back, returns to
- * pick up (earliest pickup first), to receive and to complete (first received first), sizes running low, sold-out sizes customers are
+ * pick up (earliest pickup first), to receive (first requested first) and to complete (first received first), sizes running low, sold-out sizes customers are
  * waiting for, reviews to check (oldest first), and messages that could not be sent. Sizes count only for products on sale.
  */
 export async function overviewWork(limit = OVERVIEW_LIST_SIZE): Promise<OverviewWork> {
@@ -195,7 +196,7 @@ export async function overviewWork(limit = OVERVIEW_LIST_SIZE): Promise<Overview
     listRefundsOwed(500),
     listReturns({ status: 'pickup_scheduled', sort: byPickup, pageSize: limit }),
     db.select({ n: count() }).from(returns).where(eq(returns.status, 'requested')),
-    listReturns({ status: 'picked_up', sort: byPickup, pageSize: limit }),
+    listReturns({ status: 'to_receive', sort: { key: 'requested', dir: 'asc' }, pageSize: limit }),
     listReturns({ status: 'to_complete', sort: { key: 'received', dir: 'asc' }, pageSize: limit }),
     stockWork(and(gt(variants.stock, 0), lte(variants.stock, low)), [asc(variants.stock)], limit),
     stockWork(and(lte(variants.stock, 0), sql`${waitingCount} > 0`), [sql`${waitingCount} desc`], limit),

@@ -161,10 +161,19 @@ const PARTS: Partial<Record<AdminSectionKey, readonly Part[]>> = {
       words: 'business legal details',
       fields: [
         ['legalName', 'Legal name', 'registered company business name'],
-        ['registeredOffice', 'Registered office', 'company address return address'],
+        ['registeredOffice', 'Registered office', 'company address'],
         ['gstin', 'GSTIN', 'gst tax registration number'],
         ['cin', 'CIN', 'corporate identity number'],
         ['upiPayee', 'UPI ID for payments', 'vpa qr code gpay phonepe'],
+      ],
+    },
+    {
+      id: 'contact-parcels',
+      title: 'Parcels and returns',
+      words: 'warehouse sender label',
+      fields: [
+        ['parcels.address', 'Address for parcels and returns', 'return address warehouse sender label'],
+        ['parcels.phone', 'Telephone at this address', 'courier phone mobile number'],
       ],
     },
     {
@@ -208,7 +217,10 @@ const PARTS: Partial<Record<AdminSectionKey, readonly Part[]>> = {
       words: 'return policy',
       fields: [
         ['returnDays', 'Days to return', 'return window period policy'],
+        ['returnsBy', 'How items are returned', 'doorstep pickup courier self ship send back collection'],
+        ['firstPickupDay', 'First pickup day', 'return collection date earliest'],
         ['returnFee', 'Return fee', 'charge pickup reverse'],
+        ['packing', 'Packing instructions', 'return tags bag label parcel'],
         ['exchangesOn', 'Exchanges', 'change size swap'],
         ['exchangeHandover', 'Delivery of the new size', 'exchange courier'],
         ['saleReturns', 'Returns of Sale items', 'final sale non returnable discount'],

@@ -19,7 +19,7 @@ import { absoluteUrl, canonicalUrl } from './metadata'
 import { assertPaise, type Paise } from './money'
 import { deliveryFeeFor } from './pricing'
 import { lowStockOf } from './product-display'
-import { itemReturns, type ItemReturns } from './return-terms'
+import { itemReturns, returnsSentence, returnTerms, sendingSentences, type ItemReturns } from './return-terms'
 import type { SiteSettings } from './site/settings'
 
 /** The settings the organisation and website nodes describe. */
@@ -268,21 +268,29 @@ function productImageUrls(images: ProductLdInput['images']): string[] {
 }
 
 /**
- * Returns within the return window, with doorstep pickup: free, or for the return fee. An item that
- * can only be exchanged, or not at all, is described as not returnable: there is no refund.
+ * Returns within the return window, always as a parcel (`ReturnByMail`, the vocabulary's only word for
+ * it): collected by the courier, free or for the shop's fee, or sent by the customer, who then pays the
+ * courier (what the shop repays of it is in the description) and any fee besides. A return through our
+ * fault costs nothing either way. An item that can only be exchanged, or not at all, is described as not
+ * returnable: there is no refund.
  */
 export function returnPolicyNode(settings: Pick<SiteSettings, 'policies'>, item: ItemReturns = {}): JsonLdNode {
-  const { policies } = settings
   if (item.noReturns || item.exchangeOnly) return { '@type': 'MerchantReturnPolicy', applicableCountry: 'IN', returnPolicyCategory: `${SCHEMA}/MerchantReturnNotPermitted` }
+  const terms = returnTerms(settings.policies)
+  const fee = { '@type': 'MonetaryAmount', value: paiseToDecimal(terms.fee), currency: CURRENCY }
+  const free = `${SCHEMA}/FreeReturn`
   return {
     '@type': 'MerchantReturnPolicy',
+    description: [returnsSentence(terms), sendingSentences(terms)].filter(Boolean).join(' '),
     applicableCountry: 'IN',
     returnPolicyCategory: `${SCHEMA}/MerchantReturnFiniteReturnWindow`,
-    merchantReturnDays: policies.returnDays,
+    merchantReturnDays: terms.days,
     returnMethod: `${SCHEMA}/ReturnByMail`,
-    ...(policies.returnFee > 0
-      ? { returnFees: `${SCHEMA}/ReturnFeesCustomerResponsibility`, returnShippingFeesAmount: { '@type': 'MonetaryAmount', value: paiseToDecimal(policies.returnFee), currency: CURRENCY } }
-      : { returnFees: `${SCHEMA}/FreeReturn` }),
+    ...(terms.by === 'customer'
+      ? { returnFees: `${SCHEMA}/ReturnFeesCustomerResponsibility`, returnLabelSource: `${SCHEMA}/ReturnLabelCustomerResponsibility`, ...(terms.fee > 0 ? { restockingFee: fee } : {}), itemDefectReturnFees: free }
+      : terms.fee > 0
+        ? { returnFees: `${SCHEMA}/ReturnShippingFees`, returnShippingFeesAmount: fee, itemDefectReturnFees: free }
+        : { returnFees: free }),
   }
 }
 

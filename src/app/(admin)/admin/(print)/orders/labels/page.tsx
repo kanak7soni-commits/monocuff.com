@@ -2,9 +2,9 @@ import type { Metadata } from 'next'
 import { Suspense } from 'react'
 import { countLabel } from '@/lib/admin-format'
 import type { SearchParamsRecord } from '@/lib/admin-query'
-import { orderSeller } from '@/lib/invoice'
 import { formatINR } from '@/lib/money'
 import { isReplacement, numbersFrom } from '@/lib/office-orders'
+import { returnLabel } from '@/lib/site/parcels'
 import { orderPapers, type OrderPaper } from '@/server/admin/order-papers'
 import { requireStaff } from '@/server/admin/session'
 import { getSettings } from '@/server/site'
@@ -18,7 +18,8 @@ export const metadata: Metadata = { title: 'Address labels' }
 /**
  * /admin/orders/labels?orders=SF-0419,SF-0421: an address label for each parcel, four to a sheet of
  * A4 (A6 each) or one to a 100 × 150 mm label, as chosen beside Print (LabelSize): where it goes, the
- * cash to collect, the order, and where it returns to.
+ * cash to collect, the order, and where it returns to, which is the shop's address for parcels today,
+ * whatever address the order was sold from.
  */
 export default function LabelsPage({ searchParams }: { searchParams: Promise<SearchParamsRecord> }) {
   return (
@@ -43,7 +44,7 @@ async function Labels({ searchParams }: { searchParams: Promise<SearchParamsReco
       {papers.length ? (
         <LabelSheets className={styles.labels}>
           {papers.map((paper) => (
-            <Label key={paper.order.id} paper={paper} phone={settings.contact.clientServices.phone} />
+            <Label key={paper.order.id} paper={paper} from={returnLabel(settings)} />
           ))}
         </LabelSheets>
       ) : (
@@ -56,11 +57,10 @@ async function Labels({ searchParams }: { searchParams: Promise<SearchParamsReco
 /** Past so many letters (a usual label has under 250) a label prints smaller, so that nothing is cut off. */
 const LONG_LABEL = 320
 
-function Label({ paper: { order, lines, shipment }, phone }: { paper: OrderPaper; phone: string }) {
-  const seller = orderSeller(order)
+function Label({ paper: { order, lines, shipment }, from }: { paper: OrderPaper; from: ReturnType<typeof returnLabel> }) {
   const collect = order.paymentMethod === 'cod' && order.status !== 'delivered' && order.total > 0
   const { fullName, line1, line2, landmark, city } = order.shippingAddress
-  const long = [fullName, line1, line2, landmark, city, order.deliveryInstructions, seller.legalName, seller.registeredOffice].join(' ').length > LONG_LABEL
+  const long = [fullName, line1, line2, landmark, city, order.deliveryInstructions, from.name, from.legalName, from.address].join(' ').length > LONG_LABEL
   return (
     <article className={styles.parcel} data-long={long || undefined} aria-label={`Address label for order ${order.number}`}>
       <div>
@@ -99,7 +99,10 @@ function Label({ paper: { order, lines, shipment }, phone }: { paper: OrderPaper
       <div className={styles.from}>
         <h2 className={styles.label}>If undelivered, return to</h2>
         <p>
-          <strong>{seller.legalName}</strong>, {seller.registeredOffice}. Telephone {phone}.
+          <strong>{from.name}</strong>
+          <br />
+          {from.legalName ? `${from.legalName}, ` : ''}
+          {from.address}. Telephone {from.phone}.
         </p>
       </div>
     </article>

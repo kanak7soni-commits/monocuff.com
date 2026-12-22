@@ -9,6 +9,7 @@ import { pinListed } from '@/lib/delivery'
 import { formerContactsAfter } from '@/lib/former-contacts'
 import { NEWSLETTER_OFF } from '@/lib/site/settings'
 import type { RefundPayee } from '@/lib/refunds'
+import { courierChargeOf, type CourierCharge } from '@/lib/return-terms'
 import { stateByCode } from '@/lib/states'
 import { normaliseMobile } from './auth'
 import { guestOrdersOf } from './customer-data'
@@ -16,6 +17,7 @@ import { db } from './db/client'
 import { addresses, newsletterSubscribers, orderLines, orders, payments, refunds, returnLines, returns, users } from './db/schema'
 import { lookupPinCode } from './pincode'
 import { sendsOnWhatsapp, whatsappUnavailable } from './senders/updates'
+import { takesRefundAccount } from './returns'
 import { getSignedInUser } from './session'
 import { getSettings } from './site'
 import { normaliseOrderNumber, NUMBER_PROBLEM, searchLimit } from './track'
@@ -406,10 +408,15 @@ export interface AccountReturn {
   /** "2026-11-02" */
   refundExpectedBy: string | null
   refundedAt: Date | null
-  /** "2026-10-20" */
+  /** The day the pickup is booked for, "2026-10-20". */
   pickupDate: string | null
+  /** The day the courier collected it, once it has (null when it is not known). */
+  collectedOn: string | null
   /** Sent by the customer with their own courier, rather than collected. */
   sentBy: 'pickup' | 'customer'
+  /** What is repaid of the courier's charge for a parcel the customer sends, and what has been (null before it is). */
+  courierCharge: CourierCharge
+  courierPaid: number | null
   /** The parcel it comes back in, once known. */
   parcel: ParcelCourier
   /** The new size of an exchange: handed over at the pickup, or sent on its own, with its parcel once it is. */
@@ -425,6 +432,10 @@ export interface AccountReturn {
   /** How the order was paid, which is where a refund goes, unless the customer gave another account. */
   paidWith: PaidWith | null
   refundAccount: RefundPayee | null
+  /** The customer can give or change that account here, until the refund is paid. */
+  takesAccount: boolean
+  /** The order's mobile number, which customer care calls for that account while none is given. */
+  mobile: string
 }
 
 /** How each of the signed-in customer's orders was paid (the captured payment), by order id. */
@@ -456,14 +467,14 @@ export async function listAccountReturns(): Promise<AccountReturn[]> {
   const user = await getSignedInUser()
   if (!user) return []
   const rows = await db
-    .select({ ret: returns, orderNumber: orders.number })
+    .select({ ret: returns, orderNumber: orders.number, paymentMethod: orders.paymentMethod, mobile: orders.mobile, courierCap: orders.returnCourierCap })
     .from(returns)
     .innerJoin(orders, eq(orders.id, returns.orderId))
     .where(eq(orders.userId, user.id))
     .orderBy(desc(returns.createdAt))
   if (!rows.length) return []
   const ids = rows.map((r) => r.ret.id)
-  const [lineRows, paid, { delivery }, refunded] = await Promise.all([
+  const [lineRows, paid, { delivery, policies }, refunded] = await Promise.all([
     db
       .select({ line: returnLines, name: orderLines.name })
       .from(returnLines)
@@ -473,16 +484,16 @@ export async function listAccountReturns(): Promise<AccountReturn[]> {
     paymentsForOrders([...new Set(rows.map((r) => r.ret.orderId))]),
     getSettings(),
     db
-      .select({ id: refunds.id, returnId: refunds.returnId, amount: refunds.amount, payee: refunds.payee })
+      .select({ id: refunds.id, returnId: refunds.returnId, amount: refunds.amount, payee: refunds.payee, status: refunds.status })
       .from(refunds)
-      .where(and(inArray(refunds.returnId, ids), eq(refunds.status, 'processed')))
+      .where(inArray(refunds.returnId, ids))
       .orderBy(asc(refunds.processedAt)),
   ])
   const parcel = (carrier: string | null, awb: string | null) => parcelCourier(carrier ? { carrier, awb } : null, delivery)
-  return rows.map(({ ret, orderNumber }) => {
+  return rows.map(({ ret, orderNumber, paymentMethod, mobile, courierCap }) => {
     const lines = lineRows.filter((l) => l.line.returnId === ret.id)
     const facts = { ...ret, lines: lines.map((l) => l.line) }
-    const paidBack = refunded.filter((r) => r.returnId === ret.id)
+    const paidBack = refunded.filter((r) => r.returnId === ret.id && r.status === 'processed')
     // Refunded: its last refund. Otherwise the one still due, after any paid for its other items.
     const last = ret.status === 'refunded' ? paidBack.at(-1) : undefined
     const before = paidBack.filter((r) => r !== last).reduce((t, r) => t + r.amount, 0)
@@ -500,7 +511,10 @@ export async function listAccountReturns(): Promise<AccountReturn[]> {
       refundExpectedBy: ret.status === 'refunded' ? ret.refundExpectedBy : null,
       refundedAt: ret.status === 'refunded' ? ret.refundedAt : null,
       pickupDate: ret.pickupDate,
+      collectedOn: ret.collectedOn,
       sentBy: ret.sentBy,
+      courierCharge: courierChargeOf(courierCap, facts.lines, policies),
+      courierPaid: ret.courierPaidAt ? ret.courierPaid : null,
       parcel: parcel(ret.carrier, ret.awb),
       exchangeAt: ret.exchangeAt,
       newSize: ret.exchangeSentOn ? { sentOn: ret.exchangeSentOn, parcel: parcel(ret.exchangeCarrier, ret.exchangeAwb) } : null,
@@ -520,6 +534,8 @@ export async function listAccountReturns(): Promise<AccountReturn[]> {
       })),
       paidWith: paid.get(ret.orderId) ?? null,
       refundAccount: last ? last.payee : ret.refundAccount,
+      takesAccount: takesRefundAccount(ret, paid.get(ret.orderId)?.method ?? paymentMethod, refunded.some((r) => r.returnId === ret.id && r.status === 'pending')),
+      mobile,
     }
   })
 }

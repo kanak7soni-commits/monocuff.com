@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import { Suspense } from 'react'
-import { POLICY_AMOUNTS, POLICY_CHOICES, POLICY_COUNTS, POLICY_OPTIONAL_AMOUNTS, POLICY_SWITCHES, PROMISE_COUNTS, PROMISE_WORDS, policiesToForm } from '@/lib/site/settings-forms'
+import { POLICY_AMOUNTS, POLICY_CHOICES, POLICY_COUNTS, POLICY_OPTIONAL_AMOUNTS, POLICY_SWITCHES, POLICY_WORDS, PROMISE_COUNTS, PROMISE_WORDS, policiesToForm } from '@/lib/site/settings-forms'
 
 import { Skeleton } from '@/ui/Skeleton'
 import { TestModeNotice } from '../../_shell/TestModeNotice'
@@ -18,6 +18,7 @@ const STATED = [
   ...POLICY_COUNTS,
   ...POLICY_SWITCHES,
   ...POLICY_CHOICES,
+  ...POLICY_WORDS,
   'payMethods',
   'codExcludedPins',
   'promises.selfShipCap',
@@ -48,7 +49,7 @@ const RELATED = [
 ]
 
 /**
- * /admin/settings/policies: the return window, what a return costs, exchanges, Sale items and the reasons for a return, the delivery and cash on delivery
+ * /admin/settings/policies: the return window, how items come back and what a return costs, exchanges, Sale items and the reasons for a return, the delivery and cash on delivery
  * fees, free delivery, express, the payment methods and their limits, the limits of an order, stock
  * messages, checkout's optional parts and every service promise the site states. Under
  * each value, the pages whose words state it. Owners and managers change it; everyone in the office

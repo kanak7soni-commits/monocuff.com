@@ -25,7 +25,7 @@ import { FigureList } from '@/ui/admin/FigureList'
 import { OrderChips } from '@/ui/admin/OrderChips'
 import { PageHeader } from '@/ui/admin/PageHeader'
 import { RefreshEachMinute } from '@/ui/admin/RefreshEachMinute'
-import { Chip, StatusChip } from '@/ui/admin/StatusChip'
+import { Chip, ReturnChip, StatusChip } from '@/ui/admin/StatusChip'
 import { Skeleton } from '@/ui/Skeleton'
 import { Icon } from '@/ui/Icon'
 import styles from './overview.module.css'
@@ -474,7 +474,7 @@ function WorkLists({ work, now, closed, canRelease, checkDays, calendar }: { wor
         title="Returns to receive"
         total={work.toReceive.total}
         shown={work.toReceive.rows.length}
-        description="Picked up and in transit."
+        description="Picked up, or sent by the customer, oldest first."
         href={OVERVIEW_LINKS.toReceive}
         noun={['return to receive', 'returns to receive']}
         empty="No returns to receive."
@@ -488,7 +488,12 @@ function WorkLists({ work, now, closed, canRelease, checkDays, calendar }: { wor
                 Return <span className="num">{r.number}</span>
               </>
             }
-            chips={r.resolution === 'exchange' ? <Chip tone="neutral">Exchange</Chip> : null}
+            chips={
+              <>
+                {r.sentBy === 'customer' ? <ReturnChip ret={r} /> : null}
+                {r.resolution === 'exchange' ? <Chip tone="neutral">Exchange</Chip> : null}
+              </>
+            }
             meta={`${r.customer}, ${r.city}. ${countLabel(r.items, 'item')} from order ${r.orderNumber}.`}
             end={r.resolution === 'refund' ? <span className="price">{formatINR(r.refundAmount)}</span> : null}
           />

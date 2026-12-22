@@ -6,8 +6,8 @@ import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { requestReturnAction } from '@/app/actions/returns'
 import { misfitOf, suggestedExchangeSize } from '@/lib/exchange-size'
 import { formatINR } from '@/lib/money'
-import { returnFeesNote, type OrderFees } from '@/lib/refunds'
-import { itemChoices, itemReturnsNote, returnFeeFor, returnsLine, type ReturnReason, type ReturnTerms } from '@/lib/return-terms'
+import { refundDestination, returnFeesNote, type OrderFees, type RefundPayee } from '@/lib/refunds'
+import { courierChargePhrase, courierChargeSentence, itemChoices, itemReturnsNote, returnFeeFor, returnsLine, sentenceCase, type CourierCharge, type ReturnReason, type ReturnTerms } from '@/lib/return-terms'
 import { updatesPhrase, type ByMobile } from '@/lib/updates'
 import { Button } from '@/ui/Button'
 import { Field } from '@/ui/Field'
@@ -19,6 +19,7 @@ import { Select } from '@/ui/Select'
 import { Textarea } from '@/ui/Textarea'
 import { Typeset } from '@/ui/Typeset'
 import { useFreshVisit } from '@/ui/useWhenHidden'
+import { accountToSend, firstAccountProblem, NO_ACCOUNT, RefundAccountFields, type AccountChoice } from '../../../RefundAccount'
 import styles from './return.module.css'
 
 export interface ReturnLineOption {
@@ -65,16 +66,23 @@ export interface ReturnRequestProps {
   orderNumber: string
   lines: ReturnLineOption[]
   reasons: ReturnReason[]
-  /** The next three working days: "2026-10-28" with "Wednesday 28 October". */
+  /** Three working days: "2026-10-28" with "Wednesday 28 October". None when the customer sends the parcel (`terms.by`). */
   pickupDates: { value: string; label: string }[]
   address: { fullName: string; lines: string[]; landmark: string | null; mobile: string }
+  /** Where the customer sends a parcel, and the email address that takes the courier's receipt. */
+  sendTo: { name: string; address: string; phone: string }
+  careEmail: string
   refund: RefundRoute
+  /** Paid in cash: asks for the account to refund to, how soon a refund reaches each kind, and what is said when none is given. */
+  account: { times: { upi: string; bank: string }; call: string } | null
   /** Where its messages go: the mobile number and how (null while none does), and the email address. */
   contact: { mobile: string; byMobile: ByMobile; email: string | null }
   /** "between 10 am and 6 pm" */
   pickupHours: string
   checkDays: number
-  /** The days and fee promised with the order, and whether exchanges are offered. */
+  /** How to pack the parcel (Settings, Policies); empty for none. */
+  packing: string
+  /** The days, the fee and the way back promised with the order, and whether exchanges are offered. */
   terms: ReturnTerms
   /** When the new size of an exchange arrives: handed over at the pickup, or sent once the item has been collected. */
   exchangeAt: 'pickup' | 'after'
@@ -94,10 +102,13 @@ interface Choice {
   exchangeSize: string | null
 }
 
+/** A return just booked: its number, its day (null when the customer sends it) and its items as they were chosen (the order's own lines have none left since). */
 interface Done {
   returnNumber: string
-  pickup: string
+  pickup: string | null
   rows: { line: ReturnLineOption; choice: Choice }[]
+  /** "UPI ID an••••@okaxis": where the refund goes, when the customer gave the account. */
+  account: string | null
 }
 
 /** The sizes that can be sent for a reason: any other in stock, and the size bought again when the fault is ours. */
@@ -147,20 +158,21 @@ interface OutcomeProps {
   reason: ReturnReason | undefined
   /** "your card ending 4417" */
   refundTo: string
-  /** The new size is sent once the item has been collected, rather than handed over at the pickup. */
+  /** The new size is sent once the item has been collected, or received when the customer sends it, rather than handed over at the pickup. */
   after: boolean
+  sent: boolean
   error: string | undefined
   uid: string
   onChange: (change: Partial<Choice>) => void
 }
 
 /** Refund or exchange, for one item: what its reason and the terms it was sold on allow. */
-function Outcome({ line, choice, reason, refundTo, after, error, uid, onChange }: OutcomeProps) {
+function Outcome({ line, choice, reason, refundTo, after, sent, error, uid, onChange }: OutcomeProps) {
   // Before a reason is chosen, an item for exchange only waits for one that puts the fault with us.
   const can = itemChoices(line, Boolean(reason?.fault), true)
   const sizes = sizesFor(line, reason)
   const sameSize = sizes.some((s) => s.size === line.size)
-  const arrives = after ? `We will dispatch ${sizes.length === 1 ? 'it' : 'the new size'} once the courier has collected` : `The courier will deliver ${sizes.length === 1 ? 'it' : 'the new size'} when collecting`
+  const arrives = after ? `We will dispatch ${sizes.length === 1 ? 'it' : 'the new size'} once ${sent ? 'we have received' : 'the courier has collected'}` : `The courier will deliver ${sizes.length === 1 ? 'it' : 'the new size'} when collecting`
   const refundOffered = can.refund || line.noReturns
   return (
     <RadioCardGroup legend="Refund or exchange" className={styles.outcome} error={sizes.length ? undefined : error}>
@@ -209,18 +221,96 @@ function Outcome({ line, choice, reason, refundTo, after, error, uid, onChange }
   )
 }
 
-/** The return of an order's items. Once a pickup is booked and the page left, the next visit can book another. */
+/** Where the courier collects: the order's delivery address, changed by customer care. */
+function PickupAddress({ heading: Heading, address, helpHref, help }: { heading: 'h2' | 'h3'; address: ReturnRequestProps['address']; helpHref: string; help: string }) {
+  return (
+    <div className={styles.address}>
+      <Heading className={styles.h3}>Pickup address</Heading>
+      <p className={styles.addressText}>
+        {address.fullName}
+        {address.lines.map((line) => (
+          <span key={line} className={styles.block}>
+            {line}
+          </span>
+        ))}
+      </p>
+      <p className={styles.muted}>
+        {address.landmark ? `Landmark: ${address.landmark}. ` : ''}Mobile <span className="num">{address.mobile}</span>.
+      </p>
+      <p className={styles.muted}>
+        To change the pickup address, please <a href={helpHref}>{help}</a>.
+      </p>
+    </div>
+  )
+}
+
+/** Where the customer sends the parcel: the shop's address for returns. */
+function SendTo({ heading: Heading, to }: { heading: 'h2' | 'h3'; to: ReturnRequestProps['sendTo'] }) {
+  return (
+    <div className={styles.address}>
+      <Heading className={styles.h3}>Send your parcel to</Heading>
+      <p className={styles.addressText}>
+        {to.name}
+        <span className={styles.block}>{to.address}</span>
+      </p>
+      <p className={styles.muted}>
+        Telephone <span className="num">{to.phone}</span>
+      </p>
+    </div>
+  )
+}
+
+/** What happens next, in numbered steps: beside the form, and under the confirmation. */
+function NextSteps({ id, className, steps }: { id: string; className?: string; steps: string[] }) {
+  return (
+    <section aria-labelledby={id} className={className}>
+      <h2 id={id} className={styles.summaryHeading}>
+        What happens next
+      </h2>
+      <ol className={styles.nextList}>
+        {steps.map((step, i) => (
+          <li key={step}>
+            <span className="num" aria-hidden="true">
+              {i + 1}
+            </span>
+            <span>
+              <Typeset text={step} />
+            </span>
+          </li>
+        ))}
+      </ol>
+    </section>
+  )
+}
+
+/** The return of an order's items. Once it is booked and the page left, the next visit can book another. */
 export function ReturnRequest(props: ReturnRequestProps) {
   const { visit, finish } = useFreshVisit()
   return <ReturnForm key={visit} {...props} onBooked={finish} />
 }
 
+/** Where the refund goes and how soon, following the account being given for an order paid in cash. */
+function routeWith(refund: RefundRoute, times: { upi: string; bank: string } | undefined, method: AccountChoice['method'], given: string | null): RefundRoute {
+  if (!times || method === 'phone') return refund
+  const timing = sentenceLower(times[method])
+  return { ...refund, destination: given ?? (method === 'upi' ? 'your UPI ID' : 'your bank account'), timing }
+}
+const sentenceLower = (words: string) => words.charAt(0).toLowerCase() + words.slice(1)
+
+/** The account as it is named from then on: never in full. */
+function givenAccount({ method, upiId, accountName, accountNumber, ifsc }: AccountChoice): string | null {
+  if (method === 'phone') return null
+  const payee: RefundPayee = method === 'upi' ? { kind: 'upi', upiId: upiId.trim() } : { kind: 'bank', accountName, accountNumber, ifsc }
+  return refundDestination({ method, payee, paidBy: null })
+}
+
 function ReturnForm({ onBooked, ...props }: ReturnRequestProps & { onBooked: () => void }) {
-  const { lines, refund, pickupDates } = props
+  const { lines, pickupDates } = props
   const helpInSentence = props.helpLabel.replace(/^C/, 'c')
   const confirmedBy = updatesPhrase(props.contact.byMobile, props.contact.email !== null)
   const uid = useId()
   const { terms } = props
+  const sent = terms.by === 'customer'
   const reasonOf = (words: string) => props.reasons.find((r) => r.words === words)
   /** An item for exchange only starts as an exchange; every other as a refund. */
   const start = (line: ReturnLineOption): Choice => ({
@@ -240,11 +330,14 @@ function ReturnForm({ onBooked, ...props }: ReturnRequestProps & { onBooked: () 
   const [day, setPickup] = useState<string | null>(null)
   const pickup = pickupDates.some((d) => d.value === day) ? day! : (pickupDates[0]?.value ?? '')
   const [lineErrors, setLineErrors] = useState<Record<string, string>>({})
+  const [account, setAccount] = useState<AccountChoice>(NO_ACCOUNT)
+  const [accountErrors, setAccountErrors] = useState<Record<string, string>>({})
   const [noneChosen, setNoneChosen] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
   const [done, setDone] = useState<Done | null>(null)
   const doneRef = useRef<HTMLDivElement>(null)
+  const refund = routeWith(props.refund, props.account?.times, account.method, done?.account ?? null)
 
   // The confirmation takes the focus once it is on screen (and keeps it while the page refreshes).
   const doneNumber = done?.returnNumber
@@ -265,14 +358,23 @@ function ReturnForm({ onBooked, ...props }: ReturnRequestProps & { onBooked: () 
   const exchanges = rows.filter((r) => r.choice.resolution === 'exchange')
   // "size M of the Oxford Shirt and size L of the Poplin Shirt"; "the new size" until every size is chosen.
   const newSizes = exchanges.every((r) => r.choice.exchangeSize) ? exchanges.map((r) => ({ size: sizeName(r.line, r.choice.exchangeSize), of: r.line.shortName })) : null
+  // The customer sends the parcel: what is repaid of the courier's charge, by the reasons chosen.
+  const charge: CourierCharge = { cap: terms.courierCap, fault: rows.some((r) => reasonOf(r.choice.reason)?.fault) }
+  const chargeSentence = courierChargeSentence(charge, props.careEmail)
   const after = props.exchangeAt === 'after'
   const unfit = `If the new size does not fit, please call or message customer care within ${terms.days} days of the original delivery, and we will arrange its return.`
   const anySize = exchanges.length > 1 ? 'new sizes' : 'new size'
   const exchangeItems = newSizes ? newSizes.map((n) => `size ${n.size}${newSizes.length > 1 ? ` of the ${n.of}` : ''}`).join(' and ') : `the ${anySize}`
+  const exchanged = names(exchanges.map((r) => r.line.shortName))
+  const exchangeSentence = after
+    ? `We will dispatch ${exchangeItems} once ${sent ? 'we have received' : 'the courier has collected'} ${exchanged}, free of charge.`
+    : `The courier will deliver ${exchangeItems} when collecting ${exchanges.length > 1 ? 'the original items' : exchanged}, free of charge.`
   const refundTotal = Math.max(0, refunds.reduce((t, r) => t + refundOf(r.line, r.choice.quantity), 0) - fee)
   const pickupLabel = done?.pickup ?? pickupDates.find((d) => d.value === pickup)?.label ?? ''
   const allExchange = rows.length > 0 && exchanges.length === rows.length
+  const asksAccount = props.account !== null && refunds.length > 0
   const count = rows.reduce((n, r) => n + r.choice.quantity, 0)
+  const refundStep = `We will check the ${count > 1 ? 'items' : 'item'} within ${props.checkDays} working ${props.checkDays === 1 ? 'day' : 'days'} of receiving ${count > 1 ? 'them' : 'it'}, and then issue your refund${done?.account ? ` to ${done.account}` : ''}.`
   const pieces = names(rows.map((r) => r.line.shortName))
   const firstCheckbox = `${uid}-line-${open[0]?.orderLineId ?? 0}`
 
@@ -406,26 +508,171 @@ function ReturnForm({ onBooked, ...props }: ReturnRequestProps & { onBooked: () 
           resolution: choice.resolution,
           exchangeSize: choice.resolution === 'exchange' ? choice.exchangeSize : null,
         })),
-        pickupDate: pickup,
+        pickupDate: sent ? null : pickup,
         refundTo: 'original',
+        refundAccount: asksAccount ? accountToSend(account) : null,
       })
       if (result.ok) {
-        setDone({ returnNumber: result.returnNumber, pickup: result.pickup, rows })
+        setDone({ returnNumber: result.returnNumber, pickup: result.pickup, rows, account: asksAccount ? givenAccount(account) : null })
         onBooked()
-      } else {
-        setFormError(result.message)
+        return
       }
+      const found = result.fieldErrors ?? {}
+      setAccountErrors(found)
+      const firstOfAccount = firstAccountProblem(`${uid}-account`, account.method, found)
+      if (firstOfAccount) focusSoon(firstOfAccount)
+      else setFormError(result.message)
     } catch {
-      setFormError('We could not book your pickup. Please try again.')
+      setFormError(`We could not book your ${sent ? 'return' : 'pickup'}. Please try again.`)
     } finally {
       setPending(false)
     }
   }
 
+  const summary = (
+    <section aria-labelledby={`${uid}-h-summary`} className={styles.summary}>
+      <div className={styles.summaryHead}>
+        <h2 id={`${uid}-h-summary`} className={styles.summaryHeading}>
+          Return summary
+        </h2>
+        <span className={styles.muted}>{itemCount(count)}</span>
+      </div>
+      {rows.length ? (
+        <ul className={styles.summaryLines}>
+          {rows.map(({ line, choice }) => (
+            <li key={line.orderLineId} className={styles.summaryLine}>
+              <Image
+                src={line.image.src}
+                alt=""
+                width={64}
+                height={80}
+                sizes="64px"
+                quality={75}
+                className={line.image.swatch ? `${styles.itemImage} ${styles.pinked}` : styles.itemImage}
+              />
+              <span className={styles.summaryText}>
+                <span className={styles.summaryName}>{line.name}</span>
+                <span className={styles.summaryFabric}>{line.fabricLine}</span>
+                <span className={styles.small}>{lineDetail(line)}</span>
+                {choice.quantity > 1 ? (
+                  <span className={styles.small}>
+                    Qty <span className="num">{choice.quantity}</span>
+                  </span>
+                ) : null}
+                {choice.reason ? <span className={styles.small}>Reason: {choice.reason}</span> : null}
+                {choice.resolution === 'exchange' && choice.exchangeSize ? (
+                  <span className={styles.small}>Exchange for size {sizeName(line, choice.exchangeSize)}</span>
+                ) : null}
+              </span>
+              <span className={`price ${styles.summaryPrice}`}>{formatINR(refundOf(line, choice.quantity))}</span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className={styles.summaryEmpty}>Choose the items you would like to return.</p>
+      )}
+      <div className={styles.perforation} aria-hidden="true" />
+      <dl className={styles.totals}>
+        {sent ? (
+          <div className={styles.totalRow}>
+            <dt>Courier charge</dt>
+            <dd>
+              <Typeset text={sentenceCase(courierChargePhrase(charge, 'you'))} />
+            </dd>
+          </div>
+        ) : (
+          <>
+            <div className={styles.totalRow}>
+              <dt>Pickup date</dt>
+              <dd>{pickupLabel}</dd>
+            </div>
+            <div className={styles.totalRow}>
+              <dt>Doorstep pickup</dt>
+              <dd>{fee ? 'Included' : 'Free'}</dd>
+            </div>
+          </>
+        )}
+        {fee ? (
+          <div className={styles.totalRow}>
+            <dt>Return fee</dt>
+            <dd className="price">-{formatINR(fee)}</dd>
+          </div>
+        ) : null}
+        {allExchange ? (
+          <div className={`${styles.totalRow} ${styles.grand}`}>
+            <dt>{sent ? `Delivery of the ${anySize}` : 'Exchange'}</dt>
+            <dd>Free</dd>
+          </div>
+        ) : (
+          <div className={`${styles.totalRow} ${styles.grand}`}>
+            <dt>Refund</dt>
+            <dd className="price">{formatINR(refundTotal)}</dd>
+          </div>
+        )}
+      </dl>
+      {rows.length ? (
+        <p className={styles.totalNote}>
+          {allExchange
+            ? `${newSizes ? newSizes.map((n) => `Size ${n.size}`).join(' and ') : `The ${anySize}`}, ${after ? `dispatched once ${sent ? 'we have received' : 'the courier has collected'} ${pieces}` : `delivered when the courier collects ${pieces}`}.`
+            : `To ${refund.destination}, ${refund.timing}.${exchanges.length && !sent ? ' Exchanges are free.' : ''}`}
+        </p>
+      ) : null}
+      {rows.length && !allExchange && feesNote ? <p className={styles.totalNote}>{feesNote}</p> : null}
+    </section>
+  )
+  const policy = (
+    <p className={styles.policy}>
+      <Typeset text={`${returnsLine(terms, props.lines)}.`} /> <Link href="/help/returns">Read our returns policy</Link> or{' '}
+      <a href={props.helpHref}>{helpInSentence}</a>.
+    </p>
+  )
+
+  // Booked: what was booked stands in place of the form, which no longer has anything to ask.
+  if (done) {
+    return (
+      <div className={styles.layout}>
+        <div className={`${styles.main} ${styles.bookedMain}`}>
+          <div ref={doneRef} tabIndex={-1} role="status" className={styles.booked}>
+            <h2 className={styles.bookedTitle}>{done.pickup ? 'Your pickup is booked' : allExchange ? 'Your exchange is booked' : 'Your return is booked'}</h2>
+            <p>
+              Your return number is <span className="unbroken">{done.returnNumber}</span>.{' '}
+              {done.pickup ? `A ${props.carrier} courier will collect ${pieces} on ${done.pickup}, ${props.pickupHours}.` : `Please send ${pieces} to us by tracked courier, with this number inside the parcel.`}
+            </p>
+            {props.contact.byMobile ? (
+              <p>
+                We have sent the details {props.contact.byMobile} to <span className="num">{props.contact.mobile}</span>
+                {props.contact.email ? ` and by email to ${props.contact.email}` : ''}.
+              </p>
+            ) : props.contact.email ? (
+              <p>We have sent the details by email to {props.contact.email}.</p>
+            ) : null}
+            <Button href={`/account/orders/${props.orderNumber}`} className={styles.bookedLink}>
+              Track your return
+            </Button>
+          </div>
+          <NextSteps
+            id={`${uid}-h-next`}
+            steps={[
+              ...(props.packing ? [props.packing] : []),
+              ...(done.pickup ? [] : [`Send the parcel by tracked courier. ${chargeSentence}`]),
+              ...(exchanges.length ? [`${exchangeSentence} ${unfit}`] : []),
+              ...(refunds.length ? [refundStep] : []),
+              ...(asksAccount && !done.account ? [`${props.account!.call} You can also enter them in your account.`] : []),
+            ]}
+          />
+          {done.pickup ? <PickupAddress heading="h2" address={props.address} helpHref={props.helpHref} help={helpInSentence} /> : <SendTo heading="h2" to={props.sendTo} />}
+        </div>
+        <aside aria-label="Your return" className={styles.aside}>
+          {summary}
+          {policy}
+        </aside>
+      </div>
+    )
+  }
+
   return (
     <form className={styles.layout} onSubmit={submit} noValidate>
-      <fieldset className={styles.main} disabled={Boolean(done)}>
-        <legend className="visually-hidden">Your return</legend>
+      <div className={styles.main}>
 
         <section aria-labelledby={`${uid}-h-items`} className={styles.section}>
           <h2 id={`${uid}-h-items`} className={styles.h2}>
@@ -540,7 +787,7 @@ function ReturnForm({ onBooked, ...props }: ReturnRequestProps & { onBooked: () 
                           />
                         )}
                       </Field>
-                      {terms.exchanges ? <Outcome {...{ line, choice, uid }} reason={reasonOf(choice.reason)} refundTo={refund.destination} after={after} error={lineErrors[`${line.orderLineId}-size`]} onChange={(change) => update(line.orderLineId, change)} /> : null}
+                      {terms.exchanges ? <Outcome {...{ line, choice, uid }} reason={reasonOf(choice.reason)} refundTo={refund.destination} after={after} sent={sent} error={lineErrors[`${line.orderLineId}-size`]} onChange={(change) => update(line.orderLineId, change)} /> : null}
                     </div>
                   ) : null}
                 </li>
@@ -549,55 +796,56 @@ function ReturnForm({ onBooked, ...props }: ReturnRequestProps & { onBooked: () 
           </ul>
         </section>
 
-        <section aria-labelledby={`${uid}-h-pickup`} className={styles.section}>
-          <h2 id={`${uid}-h-pickup`} className={styles.h2}>
+        <section aria-labelledby={`${uid}-h-back`} className={styles.section}>
+          <h2 id={`${uid}-h-back`} className={styles.h2}>
             <span className={`${styles.step} num`} aria-hidden="true">
               2
             </span>
-            Doorstep pickup
+            {sent ? 'Your parcel' : 'Doorstep pickup'}
           </h2>
-          <div className={styles.address}>
-            <h3 className={styles.h3}>Pickup address</h3>
-            <p className={styles.addressText}>
-              {props.address.fullName}
-              {props.address.lines.map((line) => (
-                <span key={line} className={styles.block}>
-                  {line}
-                </span>
-              ))}
-            </p>
-            <p className={styles.muted}>
-              {props.address.landmark ? `Landmark: ${props.address.landmark}. ` : ''}Mobile <span className="num">{props.address.mobile}</span>.
-            </p>
-            <p className={styles.muted}>
-              To change the pickup address, please <a href={props.helpHref}>{helpInSentence}</a>.
-            </p>
-          </div>
+          {sent ? (
+            <>
+              <SendTo heading="h3" to={props.sendTo} />
+              <div className={styles.sending}>
+                <p>Please send the parcel by tracked courier, with your return number inside. You will receive the number when you request the return.</p>
+                <p>
+                  <Typeset text={chargeSentence} />
+                </p>
+              </div>
+            </>
+          ) : (
+            <>
+              <PickupAddress heading="h3" address={props.address} helpHref={props.helpHref} help={helpInSentence} />
+              <fieldset className={styles.dates}>
+                <legend className={styles.label}>Pickup date</legend>
+                <div className={styles.dateGrid}>
+                  {pickupDates.map((d) => (
+                    <label key={d.value} className={styles.date}>
+                      <input
+                        type="radio"
+                        name={`${uid}-pickup`}
+                        value={d.value}
+                        checked={pickup === d.value}
+                        onChange={() => setPickup(d.value)}
+                        className={styles.dateInput}
+                      />
+                      <span className={styles.dateDay}>{d.label}</span>
+                      <span className={styles.dateHours}>{props.pickupHours.replace(/^between /, '').replace(' and ', ' to ')}</span>
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+            </>
+          )}
 
-          <fieldset className={styles.dates}>
-            <legend className={styles.label}>Pickup date</legend>
-            <div className={styles.dateGrid}>
-              {pickupDates.map((d) => (
-                <label key={d.value} className={styles.date}>
-                  <input
-                    type="radio"
-                    name={`${uid}-pickup`}
-                    value={d.value}
-                    checked={pickup === d.value}
-                    onChange={() => setPickup(d.value)}
-                    className={styles.dateInput}
-                  />
-                  <span className={styles.dateDay}>{d.label}</span>
-                  <span className={styles.dateHours}>{props.pickupHours.replace(/^between /, '').replace(' and ', ' to ')}</span>
-                </label>
-              ))}
-            </div>
-          </fieldset>
-
-          <p className={styles.packing}>
-            <Icon name="parcel" className={styles.packingIcon} />
-            <span>Please pack each item in its original bag, with all tags attached. The courier will bring the return label.</span>
-          </p>
+          {props.packing ? (
+            <p className={styles.packing}>
+              <Icon name="parcel" className={styles.packingIcon} />
+              <span>
+                <Typeset text={props.packing} />
+              </span>
+            </p>
+          ) : null}
         </section>
 
         <section aria-labelledby={`${uid}-h-refund`} className={styles.section}>
@@ -609,10 +857,21 @@ function ReturnForm({ onBooked, ...props }: ReturnRequestProps & { onBooked: () 
           </h2>
           {allExchange ? (
             <p className={styles.panel}>
-              {after
-                ? `We will dispatch ${exchangeItems} once the courier has collected ${pieces}, free of charge. ${unfit}`
-                : `The courier will deliver ${exchangeItems} when collecting ${exchanges.length > 1 ? 'the original items' : pieces}, free of charge. ${unfit}`}
+              {exchangeSentence} {unfit}
             </p>
+          ) : props.account ? (
+            <RefundAccountFields
+              id={`${uid}-account`}
+              legend="Where should we send your refund?"
+              value={account}
+              onChange={(change) => {
+                setAccount((current) => ({ ...current, ...change }))
+                setAccountErrors((errors) => Object.fromEntries(Object.entries(errors).filter(([name]) => !(name in change))))
+              }}
+              errors={accountErrors}
+              times={props.account.times}
+              call={props.account.call}
+            />
           ) : (
             <div className={styles.panel}>
               <p className={styles.panelTitle}>Refund to {refund.destination}</p>
@@ -620,164 +879,39 @@ function ReturnForm({ onBooked, ...props }: ReturnRequestProps & { onBooked: () 
             </div>
           )}
         </section>
-      </fieldset>
+      </div>
 
       <aside aria-label="Your return" className={styles.aside}>
-        <section aria-labelledby={`${uid}-h-summary`} className={styles.summary}>
-          <div className={styles.summaryHead}>
-            <h2 id={`${uid}-h-summary`} className={styles.summaryHeading}>
-              Return summary
-            </h2>
-            <span className={styles.muted}>{itemCount(count)}</span>
-          </div>
-          {rows.length ? (
-            <ul className={styles.summaryLines}>
-              {rows.map(({ line, choice }) => (
-                <li key={line.orderLineId} className={styles.summaryLine}>
-                  <Image
-                    src={line.image.src}
-                    alt=""
-                    width={64}
-                    height={80}
-                    sizes="64px"
-                    quality={75}
-                    className={line.image.swatch ? `${styles.itemImage} ${styles.pinked}` : styles.itemImage}
-                  />
-                  <span className={styles.summaryText}>
-                    <span className={styles.summaryName}>{line.name}</span>
-                    <span className={styles.summaryFabric}>{line.fabricLine}</span>
-                    <span className={styles.small}>{lineDetail(line)}</span>
-                    {choice.quantity > 1 ? (
-                      <span className={styles.small}>
-                        Qty <span className="num">{choice.quantity}</span>
-                      </span>
-                    ) : null}
-                    {choice.reason ? <span className={styles.small}>Reason: {choice.reason}</span> : null}
-                    {choice.resolution === 'exchange' && choice.exchangeSize ? (
-                      <span className={styles.small}>Exchange for size {sizeName(line, choice.exchangeSize)}</span>
-                    ) : null}
-                  </span>
-                  <span className={`price ${styles.summaryPrice}`}>{formatINR(refundOf(line, choice.quantity))}</span>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className={styles.summaryEmpty}>Choose the items you would like to return.</p>
-          )}
-          <div className={styles.perforation} aria-hidden="true" />
-          <dl className={styles.totals}>
-            <div className={styles.totalRow}>
-              <dt>Pickup date</dt>
-              <dd>{pickupLabel}</dd>
-            </div>
-            <div className={styles.totalRow}>
-              <dt>Doorstep pickup</dt>
-              <dd>{fee ? 'Included' : 'Free'}</dd>
-            </div>
-            {fee ? (
-              <div className={styles.totalRow}>
-                <dt>Return fee</dt>
-                <dd className="price">-{formatINR(fee)}</dd>
-              </div>
-            ) : null}
-            {allExchange ? (
-              <div className={`${styles.totalRow} ${styles.grand}`}>
-                <dt>Exchange</dt>
-                <dd>Free</dd>
-              </div>
-            ) : (
-              <div className={`${styles.totalRow} ${styles.grand}`}>
-                <dt>Refund</dt>
-                <dd className="price">{formatINR(refundTotal)}</dd>
-              </div>
-            )}
-          </dl>
-          {rows.length ? (
-            <p className={styles.totalNote}>
-              {allExchange
-                ? `${newSizes ? newSizes.map((n) => `Size ${n.size}`).join(' and ') : `The ${anySize}`}, ${after ? `dispatched once the courier has collected ${pieces}` : `delivered when the courier collects ${pieces}`}.`
-                : `To ${refund.destination}, ${refund.timing}.${exchanges.length ? ' Exchanges are free.' : ''}`}
-            </p>
-          ) : null}
-          {rows.length && !allExchange && feesNote ? <p className={styles.totalNote}>{feesNote}</p> : null}
-        </section>
-
-        {done ? (
-          <div ref={doneRef} tabIndex={-1} role="status" className={styles.done}>
-            <span className={styles.doneTitle}>Your pickup is booked</span>
-            <span>
-              Your return number is <span className="unbroken">{done.returnNumber}</span>. A {props.carrier} courier will collect {pieces} on {done.pickup}, {props.pickupHours}.
-              {props.contact.byMobile ? (
-                <>
-                  {' '}
-                  We have sent the details {props.contact.byMobile} to <span className="num">{props.contact.mobile}</span>
-                  {props.contact.email ? ` and by email to ${props.contact.email}` : ''}.
-                </>
-              ) : props.contact.email ? (
-                ` We have sent the details by email to ${props.contact.email}.`
-              ) : null}
-            </span>
-            <Link href={`/account/orders/${props.orderNumber}`} className={styles.doneLink}>
-              Track your return
-            </Link>
-          </div>
-        ) : (
-          <>
-            <Button type="submit" size="lg" fullWidth loading={pending} loadingLabel="Requesting pickup" className={styles.submit}>
-              Request pickup
-            </Button>
-            {noneChosen ? (
-              <p id={`${uid}-none`} role="alert" className={styles.error}>
-                <Icon name="alert" size={16} />
-                {open.length === 1 ? 'Choose the item you would like to return.' : 'Choose at least one item to return.'}
-              </p>
-            ) : null}
-            {formError ? (
-              <p role="alert" className={styles.error}>
-                <Icon name="alert" size={16} />
-                {formError}
-              </p>
-            ) : null}
-          </>
-        )}
-
-        <section aria-labelledby={`${uid}-h-next`} className={styles.next}>
-          <h2 id={`${uid}-h-next`} className={styles.summaryHeading}>
-            What happens next
-          </h2>
-          <ol className={styles.nextList}>
-            <li>
-              <span className="num" aria-hidden="true">
-                1
-              </span>
-              <span>{confirmedBy ? `We will confirm your pickup ${confirmedBy}.` : 'You will receive a return number as soon as you request the pickup.'}</span>
-            </li>
-            <li>
-              <span className="num" aria-hidden="true">
-                2
-              </span>
-              <span>
-                A {props.carrier} courier will collect your parcel on {pickupLabel}, {props.pickupHours}, and check that the tags are attached.
-              </span>
-            </li>
-            <li>
-              <span className="num" aria-hidden="true">
-                3
-              </span>
-              <span>
-                {allExchange
-                  ? after
-                    ? `We will then dispatch the new ${exchanges.length > 1 ? 'sizes' : 'size'} and send you the tracking details.`
-                    : `The courier will deliver the new ${exchanges.length > 1 ? 'sizes' : 'size'} at the same time.`
-                  : `We will check the ${count > 1 ? 'items' : 'item'} within ${props.checkDays} working ${props.checkDays === 1 ? 'day' : 'days'} of receiving ${count > 1 ? 'them' : 'it'}, and then issue your refund.`}
-              </span>
-            </li>
-          </ol>
-        </section>
-        <p className={styles.policy}>
-          <Typeset text={`${returnsLine(terms, props.lines)}.`} /> <Link href="/help/returns">Read our returns policy</Link> or{' '}
-          <a href={props.helpHref}>{helpInSentence}</a>.
-        </p>
+        {summary}
+        <Button type="submit" size="lg" fullWidth loading={pending} loadingLabel={sent ? 'Requesting return' : 'Requesting pickup'} className={styles.submit}>
+          {sent ? 'Request return' : 'Request pickup'}
+        </Button>
+        {noneChosen ? (
+          <p id={`${uid}-none`} role="alert" className={styles.error}>
+            <Icon name="alert" size={16} />
+            {open.length === 1 ? 'Choose the item you would like to return.' : 'Choose at least one item to return.'}
+          </p>
+        ) : null}
+        {formError ? (
+          <p role="alert" className={styles.error}>
+            <Icon name="alert" size={16} />
+            {formError}
+          </p>
+        ) : null}
+        <NextSteps
+          id={`${uid}-h-next`}
+          className={styles.next}
+          steps={[
+            confirmedBy ? `We will confirm your ${sent ? 'return number' : 'pickup'} ${confirmedBy}.` : `You will receive a return number as soon as you request the ${sent ? 'return' : 'pickup'}.`,
+            sent ? 'Send us the parcel by tracked courier, with the return number inside.' : `A ${props.carrier} courier will collect your parcel on ${pickupLabel}, ${props.pickupHours}.`,
+            allExchange
+              ? after
+                ? `${sent ? 'Once we have received it, we will' : 'We will then'} dispatch the new ${exchanges.length > 1 ? 'sizes' : 'size'} and send you the tracking details.`
+                : `The courier will deliver the new ${exchanges.length > 1 ? 'sizes' : 'size'} at the same time.`
+              : refundStep,
+          ]}
+        />
+        {policy}
       </aside>
     </form>
   )

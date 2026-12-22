@@ -9,7 +9,7 @@
 
 import { z } from 'zod'
 import { STARTING_CLOTHING_GST } from '@/lib/gst'
-import { STARTING_RETURN_REASONS } from '@/lib/return-terms'
+import { STARTING_PACKING, STARTING_RETURN_REASONS } from '@/lib/return-terms'
 import { STATES } from '@/lib/states'
 import { oneSide, scopeOf } from '@/lib/sides'
 import { HOUSE_FACES, type HouseFaceKey } from '@/theme/faces'
@@ -199,11 +199,22 @@ const clothingRates = {
 /*
  * Stitchford has no atelier to visit (STITCHFORD.md §8): the atelier's name and addresses are gone, and
  * a contact document stored with them still parses (a plain object drops the keys it no longer has)
- * and is saved again without them. Returns sent by courier go to the registered office.
+ * and is saved again without them.
  */
 const contactFields = z.object({
   legalName: line('the legal name', 120),
   registeredOffice: line('the registered office', 200),
+  /**
+   * Where parcels are packed and returns are received, when that is not the registered office: a
+   * small company is often registered at a home or at its accountant's. Either left empty is the
+   * registered office or the customer care telephone (./parcels.ts). Documents saved before have none.
+   */
+  parcels: z
+    .object({
+      address: optionalLine('the address', 300).refine((value) => value === '' || /(?<!\d)[1-9]\d{2}\s?\d{3}(?!\d)/.test(value), 'Include the PIN code, so that parcels can be returned to you.'),
+      phone: telephone({ optional: true }),
+    })
+    .default({ address: '', phone: '' }),
   gstin: z
     .string({ error: 'Enter the GSTIN.' })
     .trim()
@@ -343,7 +354,7 @@ export const promisesSchema = z.object({
   pickupHours: line('the pickup hours', 60),
   /** "within one working day" */
   emailReply: line('the email reply time', 60),
-  /** Courier charge reimbursed for a self-shipped return, in paise. */
+  /** The most repaid of a courier's charge when the customer sends the return, in paise (₹0: none of it). All of it is repaid when the fault is ours. */
   selfShipCap: paise('the courier charge reimbursed', 10_000),
   damageReportHours: count('the hours to report damage', 1, 720),
   /** A fault in the making within this many months of delivery: the item is replaced or refunded. */
@@ -390,6 +401,9 @@ const POLICIES_ADDED_LATER = {
   guestOn: true,
   reviewsOn: true,
   returnFee: 0,
+  returnsBy: 'pickup',
+  firstPickupDay: 1,
+  packing: STARTING_PACKING,
   exchangesOn: true,
   exchangeHandover: 'pickup',
   saleReturns: 'policy',
@@ -412,6 +426,10 @@ const pinList = (max = 300) =>
     .max(max, `Enter up to ${max} PIN codes.`)
     .refine((values) => new Set(values).size === values.length, 'Enter each PIN code only once.')
 
+/** How a return reaches the shop: the courier collects it at the customer's door, or the customer sends the parcel by a courier of their own. */
+export const RETURN_WAYS = ['pickup', 'customer'] as const
+export type ReturnWay = (typeof RETURN_WAYS)[number]
+
 /** How the new size of an exchange reaches the customer. */
 export const EXCHANGE_HANDOVERS = ['pickup', 'after'] as const
 export type ExchangeHandover = (typeof EXCHANGE_HANDOVERS)[number]
@@ -430,6 +448,16 @@ export const policiesSettingsSchema = z.preprocess(
     returnDays: count('the days to return', 7, 365),
     /** Taken from the refund of a return (₹0: returns are free); never for an exchange, nor when the fault is ours, as the law asks. */
     returnFee: paise('the return fee', 1_000),
+    /** How the items of an order placed from now on come back (an order keeps what it was promised: `promisedReturns`, src/lib/return-terms.ts). Staff can choose either way for one return. */
+    returnsBy: z.enum(RETURN_WAYS, { error: 'Choose how items are returned.' }),
+    /** The first pickup customers can choose, in working days after the request (Settings, Delivery): three days are offered from it. Staff may choose an earlier one. */
+    firstPickupDay: count('the first pickup day', 1, 7),
+    /** How to pack a return, on the return form, in its message and on the help page (`packingFor`, src/lib/return-terms.ts); empty for none. */
+    packing: z
+      .string({ error: 'Enter the packing instructions, or leave the field blank.' })
+      .trim()
+      .max(300, 'Keep the packing instructions to 300 characters.')
+      .refine((value) => !/[\r\n]/.test(value), 'Keep the packing instructions in one paragraph.'),
     /** An item can be exchanged for another size, free of charge. */
     exchangesOn: onOff('exchanges are offered'),
     /** The courier hands over the new size when collecting the old item, or it is sent once that has been collected or received. */

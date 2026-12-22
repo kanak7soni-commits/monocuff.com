@@ -7,6 +7,7 @@ import { formatDayMonth } from '@/lib/dates'
 import { pageMetadata } from '@/lib/metadata'
 import { DELIVERY_DELAYED, isInProgress, isInTransit, NOT_DELIVERED, notDeliveredNote, statusName } from '@/lib/order-status'
 import { arrivalLabel } from '@/lib/order-summary'
+import { returnsClause, returnTerms } from '@/lib/return-terms'
 import { listAccountReturns, ordersInAnotherAccount, type SignsInWith } from '@/server/account'
 import { formatMobile } from '@/server/auth'
 import { listOrdersForUser } from '@/server/orders'
@@ -344,11 +345,7 @@ async function NoOrders() {
           'across India'
         )}
         ,{' '}
-        {policies.returnFee > 0 ? (
-          <Typeset text={`and a return within ${policies.returnDays} days costs ${formatINR(policies.returnFee)}, with doorstep pickup.`} />
-        ) : (
-          `and returns are free within ${policies.returnDays} days, with doorstep pickup.`
-        )}
+        <Typeset text={`and ${returnsClause(returnTerms(policies))}.`} />
       </p>
       {elsewhere ? (
         <p className={styles.body}>

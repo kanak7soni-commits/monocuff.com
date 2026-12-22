@@ -26,8 +26,9 @@ import { isOrderNumber } from '@/lib/ids'
 import { orderReturnTerms } from '@/lib/invoice'
 import { formatINR } from '@/lib/money'
 import { piecesInSentence } from '@/lib/order-summary'
+import { payeeOf, refundAccountFields } from '@/lib/refund-account'
 import { maskedAccount } from '@/lib/refunds'
-import { isOurFault, itemChoices, type ReturnReason, type ReturnTerms } from '@/lib/return-terms'
+import { courierChargeOf, isOurFault, itemChoices, type ReturnReason, type ReturnTerms } from '@/lib/return-terms'
 import { whenPhrase } from '@/lib/site/versions'
 import { normaliseMobile } from '../auth'
 import { db, type Tx } from '../db/client'
@@ -43,12 +44,12 @@ import {
 import { exchangeOffered } from '../off-shop'
 import { addressSchema, snapshot } from '../orders'
 import { lookupPinCode } from '../pincode'
-import { deliveredOn, exchangeInStock, insertReturn, pickupDates, problemWithItems, returnableLines, returnsCloseOn, type ReturnableLine, type ReturnItem } from '../returns'
+import { deliveredOn, exchangeInStock, insertReturn, problemWithItems, returnableLines, returnsCloseOn, staffPickupDates, type ReturnableLine, type ReturnItem } from '../returns'
 import { getSettings } from '../site'
 import { recordAction } from './audit'
 import { checkDestination } from './order-address'
 import { can } from './permissions'
-import { payeeOf, refundAccountFields, type Actor } from './refunds'
+import type { Actor } from './refunds'
 import { allExchanged, denied, linesOf, lockReturn, recount, refundsPaid, refundsTo, returnIs, returnNumber, takeNewSizes } from './returns'
 import { transact } from './tx'
 
@@ -143,7 +144,9 @@ export interface BookableReturn {
   terms: ReturnTerms
   reasons: ReturnReason[]
   lines: BookableLine[]
+  /** The days staff can choose, and the one offered first (Settings, Policies, First pickup day). */
   pickupDates: string[]
+  firstPickup: string
 }
 
 async function bookable(number: string, now: Date) {
@@ -165,7 +168,7 @@ async function bookable(number: string, now: Date) {
     closesOn: returnsCloseOn(facts),
     lines: await returnableLines({ id: order.id, lines }),
     reasons: settings.policies.returnReasons.filter((r) => r.on),
-    pickupDates: pickupDates(settings.delivery, now, 10),
+    ...staffPickupDates(settings, now),
   }
 }
 
@@ -191,6 +194,7 @@ export async function getBookable(number: string, now = new Date()): Promise<Boo
     reasons: found.reasons,
     lines,
     pickupDates: found.pickupDates,
+    firstPickup: found.firstPickup,
   }
 }
 
@@ -312,6 +316,7 @@ export async function bookReturn(actor: Actor, raw: unknown, now = new Date()): 
         returnNumber: number,
         pickup: input.sentBy === 'pickup' ? dayWords(input.pickupDate!) : null,
         parcel: input.sentBy === 'customer' && input.carrier ? { carrier: input.carrier, awb: input.awb } : null,
+        courierCharge: { cap: terms.courierCap, fault: items.some((l) => l.reason.fault) },
         newSizes: items.flatMap((l) => l.exchangeSize ?? []),
         exchangeOnly: items.every((l) => l.exchangeSize),
         exchangeAt,
@@ -446,7 +451,7 @@ export async function changePickup(actor: Actor, raw: unknown, now = new Date())
     const { ret, order } = found
     if (!canCancelReturn(ret.status)) return refused(`${returnIs(ret)}, so the pickup can no longer be changed.`)
     if (input.seen !== undefined && input.seen !== pickupSeen(ret)) return changedSince(tx, ret, PICKUP_STEPS)
-    if (input.pickupDate !== ret.pickupDate && !pickupDates(settings.delivery, now, 10).includes(input.pickupDate)) return check({ pickupDate: 'Choose a day on which the courier collects.' })
+    if (input.pickupDate !== ret.pickupDate && !staffPickupDates(settings, now).pickupDates.includes(input.pickupDate)) return check({ pickupDate: 'Choose a day on which the courier collects.' })
     const address = {
       fullName: input.fullName,
       mobile: normaliseMobile(input.mobile)!,
@@ -498,6 +503,7 @@ export async function customerSends(actor: Actor, raw: unknown): Promise<AdminRe
   if (!parsed.success) return invalid(parsed.error)
   const { number, seen, carrier, awb } = parsed.data
   if (awb && !carrier) return check({ carrier: 'Enter the courier’s name.' })
+  const { policies } = await getSettings()
   return transact(async (tx): Promise<AdminResult> => {
     const found = await lockReturn(tx, number)
     if (!found) return refused(NOT_FOUND)
@@ -507,7 +513,9 @@ export async function customerSends(actor: Actor, raw: unknown): Promise<AdminRe
     if (ret.sentBy === 'customer' && carrier === ret.carrier && awb === ret.awb) return refused('Nothing has been changed.')
     await tx.update(returns).set({ sentBy: 'customer', status: 'pickup_scheduled', pickupDate: null, carrier, awb, exchangeAt: 'after' }).where(eq(returns.id, ret.id))
     await recordAction(tx, actor, 'return.sent_by_customer', 'return', ret.number, { order: order.number, carrier, awb })
-    await sendCustomerSends(recipient(ret, order, await linesOf(tx, ret.id)), carrier ? { carrier, awb } : null, tx)
+    const lines = await linesOf(tx, ret.id)
+    const courierCharge = courierChargeOf(order.returnCourierCap, lines.map(({ line }) => line), policies)
+    await sendCustomerSends(recipient(ret, order, lines), { parcel: carrier ? { carrier, awb } : null, courierCharge }, tx)
     return { ok: true, message: 'Saved. A message to the customer has been queued.' }
   })
 }

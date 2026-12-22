@@ -10,8 +10,9 @@ import { formatINR, type Paise } from '@/lib/money'
 import { STAFF_DISCOUNT_LABEL } from '@/lib/office-orders'
 import { feesPhrase, piecesInSentence } from '@/lib/order-summary'
 import { mobileEnding } from '@/lib/order-status'
-import { limitedItemsSentence, limitedOrderSentence, returnCostSentence, returnTerms, sentenceCase, type LimitedReturns } from '@/lib/return-terms'
+import { courierChargeSentence, limitedItemsSentence, limitedOrderSentence, packingFor, promisedWay, returnCostSentence, returnTerms, sentenceCase, type CourierCharge, type LimitedReturns } from '@/lib/return-terms'
 import type { Details, MessageKindKey } from '@/lib/site/messages'
+import { returnAddress } from '@/lib/site/parcels'
 import { offersWhatsapp, whatsappNumber, type SiteSettings } from '@/lib/site/settings'
 import { formatInvoiceAmount, halfRate, type InvoiceRow, type InvoiceTotals } from '@/lib/tax-invoice'
 import { inSentence } from '@/ui/ShopTheLook/words'
@@ -69,21 +70,23 @@ export function shopDetails(s: SiteSettings): Details {
  * How to exchange or return an item, with the return window from the settings (Settings, Policies):
  * the help page's words, for the order confirmation and the delivery message. `until` dates the
  * window when it has started ("until Saturday 13 November"); before delivery it is counted in days.
- * The cost is the one the order was sold with; items sold on other terms (src/lib/return-terms.ts)
- * are said to be so.
+ * The cost and the way back are those the order was sold with; items sold on other terms
+ * (src/lib/return-terms.ts) are said to be so.
  */
 function sizeHelp(s: SiteSettings, until: string | undefined, returns: OrderReturns): string {
   const { limited } = returns
   if (limited?.all) return limitedOrderSentence(limited)
-  const terms = { ...returnTerms(s.policies), fee: returns.fee }
+  const terms = { ...returnTerms(s.policies), fee: returns.fee, ...promisedWay(returns.courierCap, s.policies) }
   const window = until ? `until ${until}` : `within ${terms.days} days of delivery`
   return `If an item does not fit, you can ${terms.exchanges ? 'exchange it for another size or ' : ''}return it ${window}. ${returnCostSentence(terms)}${limited ? ` ${limitedItemsSentence(limited)}` : ''}`
 }
 
-/** How an order's items can be returned: the fee it was sold with, and its items sold on other terms (limitedReturnsIn). */
+/** How an order's items can be returned: the fee and the way back it was sold with, as it keeps them, and its items sold on other terms (limitedReturnsIn). */
 export interface OrderReturns {
   limited?: LimitedReturns
   fee: Paise
+  /** `orders.return_courier_cap`: none for doorstep pickup. */
+  courierCap?: Paise | null
 }
 
 /**
@@ -94,11 +97,12 @@ export function returnHelp(s: SiteSettings, order: { orderNumber: string; hasAcc
   return `${sizeHelp(s, order.returnUntil, order.returns)} ${requestSentence(s, order)}`
 }
 
-function requestSentence(s: SiteSettings, order: { orderNumber: string; hasAccount: boolean }): string {
+function requestSentence(s: SiteSettings, order: { orderNumber: string; hasAccount: boolean; returns: OrderReturns }): string {
   const request = `To request a return${s.policies.exchangesOn ? ' or exchange' : ''}`
+  const { by } = promisedWay(order.returns.courierCap, s.policies)
   return order.hasAccount
     ? `${request}, visit your account at ${absoluteUrl(`/account/orders/${order.orderNumber}`)}`
-    : `${request}, please ${callOrWhatsapp(s, 'customer care')} with your order number, and we will arrange the pickup for you.`
+    : `${request}, please ${callOrWhatsapp(s, 'customer care')} with your order number, and we will ${by === 'pickup' ? 'arrange the pickup' : 'book it'} for you.`
 }
 
 /**
@@ -495,8 +499,6 @@ function checkTime(s: SiteSettings): string {
 /** "return" or "exchange", as the customer's account page calls it. */
 const kindOf = (newSizes: readonly string[], exchangeOnly: boolean): 'return' | 'exchange' => (exchangeOnly && newSizes.length ? 'exchange' : 'return')
 
-const returnAddress = (s: SiteSettings) => `${s.contact.legalName}, ${s.contact.registeredOffice}`
-
 /** "We will dispatch size L and send you the tracking details.", when the new sizes are still to come. */
 const sizesFollowing = (newSizes: readonly string[], follow: boolean) => and(follow && newSizes.length, `We will dispatch ${sizesInWords(newSizes)} and send you the tracking details.`)
 
@@ -506,27 +508,32 @@ export interface ReturnBooked {
   pickup: string | null
   /** The customer's own courier, once known. */
   parcel?: { carrier: string; awb: string | null } | null
+  /** What is repaid of its charge, when the customer sends the parcel. */
+  courierCharge?: CourierCharge
   newSizes?: readonly string[]
   exchangeOnly?: boolean
   exchangeAt?: 'pickup' | 'after'
 }
+
+const chargeInWords = (s: SiteSettings, charge: CourierCharge) => courierChargeSentence(charge, s.contact.clientServices.email)
 
 export function returnBooked(s: SiteSettings, input: ReturnBooked): Written {
   const sizes = input.newSizes ?? []
   const kind = kindOf(sizes, Boolean(input.exchangeOnly))
   const later = sizes.length > 0 && (input.exchangeAt === 'after' || !input.pickup)
   const handOver = later || !sizes.length ? '' : sizes.length === 1 ? `, and deliver size ${sizes[0]} at the same time` : ', and deliver your new sizes at the same time'
-  const pack = 'Please pack each item in its original bag with all tags attached.'
+  const pack = packingFor(s.policies, input.pickup ? 'pickup' : 'customer')
+  const charge = input.courierCharge ? ` ${chargeInWords(s, input.courierCharge)}` : ''
   return {
     kind: 'return-scheduled',
     details: {
       returnNumber: input.returnNumber,
       returnKind: kind,
       handoverSentence: input.pickup
-        ? `The courier will collect your parcel on ${input.pickup}, ${s.policies.promises.pickupHours}${handOver}. ${pack}`
+        ? `The courier will collect your parcel on ${input.pickup}, ${s.policies.promises.pickupHours}${handOver}.${and(pack, ` ${pack}`)}`
         : input.parcel
-          ? `Your parcel is on its way to us ${withCourier(input.parcel.carrier, input.parcel.awb)}.`
-          : `Please send your parcel by tracked courier to ${returnAddress(s)}, with the return number inside the parcel. ${pack}`,
+          ? `Your parcel is on its way to us ${withCourier(input.parcel.carrier, input.parcel.awb)}.${charge}`
+          : `Please send your parcel by tracked courier to ${returnAddress(s)}, with the return number inside the parcel.${and(pack, ` ${pack}`)}${charge}`,
       newSizeSentence: and(later, `We will dispatch ${sizesInWords(sizes)} once ${input.pickup ? 'the courier has collected' : 'we have received'} your parcel.`),
       // An exchange has no refund to wait for.
       checkTime: and(kind === 'return', checkTime(s)),
@@ -623,11 +630,16 @@ export const pickupChanged = (s: SiteSettings, to: AboutReturn, input: { pickup:
   details: { ...about(to), pickupDate: input.pickup, pickupHours: s.policies.promises.pickupHours, pickupAddress: input.address },
 })
 
-/** The customer sends the parcel: where to, or with which courier it is on its way. */
-export const customerSends = (s: SiteSettings, to: AboutReturn, parcel: { carrier: string; awb: string | null } | null): Written =>
+export interface CustomerSends {
+  parcel: { carrier: string; awb: string | null } | null
+  courierCharge: CourierCharge
+}
+
+/** The customer sends the parcel: where to, and what is repaid of the courier's charge, or with which courier it is on its way. */
+export const customerSends = (s: SiteSettings, to: AboutReturn, { parcel, courierCharge }: CustomerSends): Written =>
   parcel
     ? { kind: 'return-sent-by-customer', details: { ...about(to), courier: courierInSentence(parcel.carrier), trackingNumber: parcel.awb ?? '', checkTime: checkTime(s) } }
-    : { kind: 'return-to-send', details: { ...about(to), returnAddress: returnAddress(s) } }
+    : { kind: 'return-to-send', details: { ...about(to), returnAddress: returnAddress(s), courierChargeSentence: chargeInWords(s, courierCharge) } }
 
 export type ReturnParcel = ({ what: 'new-size'; sizes: readonly string[] } | { what: 'sent-back'; items: string }) & { parcel: ParcelCourier & { carrier: string } }
 

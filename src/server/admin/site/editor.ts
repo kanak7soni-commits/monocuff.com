@@ -25,8 +25,9 @@ export interface EditorContext {
 
 export async function editorContext(): Promise<EditorContext> {
   const [settings, choices] = await Promise.all([readStoredSettings(), linkChoices()])
-  // The express facts are offered while express delivery is on (STITCHFORD.md §5), WhatsApp's while it is offered.
-  return { facts: factOptions(factValues(settings), { expressOn: settings.policies.expressOn, whatsappOn: offersWhatsapp(settings) }), linkChoices: choices }
+  // The express facts are offered while express delivery is on (STITCHFORD.md §5), WhatsApp's and doorstep pickup's while the shop offers them.
+  const offered = { expressOn: settings.policies.expressOn, whatsappOn: offersWhatsapp(settings), pickupOn: settings.policies.returnsBy === 'pickup' }
+  return { facts: factOptions(factValues(settings), offered), linkChoices: choices }
 }
 
 export interface DocumentEditor<K extends DocumentKey> {

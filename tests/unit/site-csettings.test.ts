@@ -42,7 +42,7 @@ import {
   storeToForm,
   wholeNumber,
 } from '@/lib/site/settings-forms'
-import { STARTING_RETURN_REASONS } from '@/lib/return-terms'
+import { STARTING_PACKING, STARTING_RETURN_REASONS } from '@/lib/return-terms'
 import { startingSettings } from '@/lib/site/starting-settings'
 import { organizationNode, productJsonLd, type ProductLdInput } from '@/lib/structured-data'
 
@@ -347,8 +347,8 @@ describe('contact and menus documents stored before the atelier and the services
 const STARTING_FEES = { freeDeliveryFrom: 999_00, standardFee: 79_00, expressOn: false, codFee: 49_00 }
 
 /** The order limits, stock messages and checkout's choices, as the shop did without them. */
-/** Returns as they always were: free, exchanged at the pickup, Sale items like any other. */
-const STARTING_RETURNS = { returnFee: 0, exchangesOn: true, exchangeHandover: 'pickup', saleReturns: 'policy', percentOffShown: false, returnReasons: STARTING_RETURN_REASONS }
+/** Returns as they always were: free, collected at the door, exchanged at the pickup, Sale items like any other. */
+const STARTING_RETURNS = { returnFee: 0, returnsBy: 'pickup', firstPickupDay: 1, packing: STARTING_PACKING, exchangesOn: true, exchangeHandover: 'pickup', saleReturns: 'policy', percentOffShown: false, returnReasons: STARTING_RETURN_REASONS }
 
 const STARTING_ORDERS = {
   remoteFee: null,
@@ -486,11 +486,12 @@ describe('which facts follow a setting (Pages that use this value)', () => {
     // {{cashOnDelivery}} words the cash on delivery terms from both: "free" at a fee of ₹0, "not available" at a limit of ₹0.
     expect(factsFollowing('policies', 'codFee')).toEqual(['codFee', 'cashOnDelivery'])
     expect(factsFollowing('policies', 'codMaxOrder')).toEqual(['paymentMethods', 'codMax', 'cashOnDelivery'])
-    expect(factsFollowing('contact', 'clientServices.phone')).toEqual(['phone', 'phoneHref', 'phoneLink', 'whatsappHref'])
+    // The telephone couriers ask for is customer care's until parcels have one of their own.
+    expect(factsFollowing('contact', 'clientServices.phone')).toEqual(['returnAddress', 'phone', 'phoneHref', 'phoneLink', 'whatsappHref'])
     expect(factsFollowing('contact', 'gstin')).toEqual(['gstin', 'homeState', 'standardTimes'])
     expect(factsFollowing('delivery', 'expressCities')).toEqual(['expressCities', 'standardTimes'])
     expect(factsFollowing('delivery', 'expressPrefixes')).toEqual([])
-    expect(factsFollowing('store', 'name')).toEqual(['name'])
+    expect(factsFollowing('store', 'name')).toEqual(['name', 'returnAddress'])
   })
 
   it('works out the facts for every value of every settings screen, a number set to 0 included, without failing', () => {

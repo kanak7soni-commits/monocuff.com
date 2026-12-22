@@ -42,8 +42,8 @@ export async function signInCustomer(browser: Browser, customer: Pick<Customer, 
   return page
 }
 
-/** An order of a customer's, paid by card and delivered yesterday, one of each size named. */
-export async function deliveredOrder(customer: Customer, items: { slug: string; colour: string; size: string }[]): Promise<{ id: string; number: string; total: number }> {
+/** An order of a customer's, paid by card or in cash and delivered yesterday, one of each size named. */
+export async function deliveredOrder(customer: Customer, items: { slug: string; colour: string; size: string }[], { inCash = false }: { inCash?: boolean } = {}): Promise<{ id: string; number: string; total: number }> {
   const [next] = await db<{ n: number }[]>`select nextval('order_number_seq')::int as n`
   const number = `SF-${String(next!.n).padStart(4, '0')}`
   const sold = []
@@ -64,7 +64,7 @@ export async function deliveredOrder(customer: Customer, items: { slug: string; 
   const [order] = await db<{ id: string }[]>`
     insert into orders (number, user_id, email, mobile, status, payment_status, payment_method, delivery_method, delivery_fee, fee_gst_rate, delivery_fee_tax, subtotal, tax_total, cgst, sgst, igst, total,
       place_of_supply, shipping_address, whatsapp_updates, estimated_delivery, placed_at, created_at)
-    values (${number}, ${customer.id}, ${customer.email}, ${customer.mobile}, 'delivered', 'paid', 'card', 'standard', 0, 5, 0, ${total}, ${tax},
+    values (${number}, ${customer.id}, ${customer.email}, ${customer.mobile}, 'delivered', 'paid', ${inCash ? 'cod' : 'card'}, 'standard', 0, 5, 0, ${total}, ${tax},
       0, 0, ${tax}, ${total}, '29', ${db.json(address)}, false, ${yesterday.toISOString().slice(0, 10)}, ${placed}, ${placed})
     returning id`
   for (const l of sold)
@@ -72,7 +72,7 @@ export async function deliveredOrder(customer: Customer, items: { slug: string; 
       insert into order_lines (order_id, variant_id, product_id, product_slug, name, fabric_line, colour_name, size, size_label, image_src, image_alt, unit_price, quantity, gst_rate, taxable, tax, hsn)
       values (${order!.id}, ${l.id}, ${l.product_id}, ${l.slug}, ${l.name}, ${l.fabric_line}, ${l.colour}, ${l.size}, ${`Size ${l.size}`}, ${l.src}, ${l.alt}, ${l.price}, 1, 5, ${l.taxable}, ${l.tax}, ${l.hsn})`
   await db`insert into payments (order_id, provider, provider_ref, method, amount, status, card_last4, events, created_at)
-    values (${order!.id}, 'test', ${`pay_test_${number}`}, 'card', ${total}, 'captured', '1111', ${db.json([{ at: placed.toISOString(), type: 'captured', detail: 'Test card' }])}, ${placed})`
+    values (${order!.id}, 'test', ${inCash ? null : `pay_test_${number}`}, ${inCash ? 'cod' : 'card'}, ${total}, 'captured', ${inCash ? null : '1111'}, ${db.json([{ at: placed.toISOString(), type: 'captured', detail: inCash ? 'Collected in cash' : 'Test card' }])}, ${placed})`
   await db`insert into shipments (order_id, carrier, awb, events) values (${order!.id}, 'Delhivery', ${`7731${String(Date.now()).slice(-7)}`},
     ${db.json([
       { at: placed.toISOString(), label: 'Dispatched with Delhivery', location: 'Mumbai' },

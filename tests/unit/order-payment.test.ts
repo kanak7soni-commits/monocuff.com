@@ -29,7 +29,7 @@ describe('an order’s money, as its customer reads it', () => {
     ]
     expect(orderMoney({ paymentMethod: 'cod', payments: [cash], refunds }, WINDOW).notes).toEqual([
       '₹641.67 refunded to your bank account ending 9012 on 27 October, for return RT-0121.',
-      '₹100 refunded to UPI ID ananya@okaxis on 27 October.',
+      '₹100 refunded to UPI ID an••••@okaxis on 27 October.',
     ])
   })
 

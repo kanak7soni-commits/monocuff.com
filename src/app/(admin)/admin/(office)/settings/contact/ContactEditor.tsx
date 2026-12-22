@@ -29,10 +29,10 @@ export interface ContactEditorProps {
 /**
  * Settings, Contact and legal: customer care (the call links follow the telephone), WhatsApp (offered
  * or not, on the telephone number or its own), the company's legal details with the GSTIN (and the
- * GST state it implies) and the CIN, the UPI ID for payments, who makes the clothing when it is
- * another company, what the GST invoice adds and how it is
- * numbered, GST on clothing, and the Grievance Officer. Stitchford has no atelier to visit (STITCHFORD.md §8): its name and
- * addresses are no longer kept.
+ * GST state it implies) and the CIN, the UPI ID for payments, the address for parcels and returns when it
+ * is not the registered office, who makes the clothing when it is another company, what the GST invoice
+ * adds and how it is numbered, GST on clothing, and the Grievance Officer. Stitchford has no atelier to
+ * visit (STITCHFORD.md §8): its name and addresses are no longer kept.
  */
 export function ContactEditor({ savedGstin, testMode, counter, ...props }: ContactEditorProps) {
   return (
@@ -60,10 +60,26 @@ export function ContactEditor({ savedGstin, testMode, counter, ...props }: Conta
         description="Shown on invoices, the terms of sale, product pages and the footer. Changes apply to new orders; existing orders keep the previous details."
       >
         <SettingField name="legalName" label="Legal name" maxLength={120} wide />
-        <SettingField name="registeredOffice" label="Registered office" hint="Also the return address where doorstep pickup is not available." maxLength={200} wide />
+        <SettingField name="registeredOffice" label="Registered office" hint="The company’s official address. Parcels and returns can use another address, entered below." maxLength={200} wide />
         <SettingField name="gstin" label="GSTIN" hint="15 characters, as on the GST registration certificate." maxLength={15} autoComplete="off" after={<GstState savedGstin={savedGstin} />} />
         <SettingField name="cin" label="CIN" hint="Corporate Identity Number, 21 characters. Shown in the footer, at checkout and on invoices." maxLength={24} optional />
         <SettingField name="upiPayee" label="UPI ID for payments" hint="Used in the payment QR code, for example yourstore@icici." maxLength={110} after={<UpiNote testMode={testMode} />} />
+      </Section>
+
+      <Section
+        id="contact-parcels"
+        title="Parcels and returns"
+        description="Printed on address labels, and given to customers who send a return by courier. Changes apply at once, for every order. Invoices keep the registered office."
+      >
+        <SettingField
+          name="parcels.address"
+          label="Address for parcels and returns"
+          hint="Where you pack orders and receive returns. Include the city, state and PIN code. Leave blank to use the registered office."
+          maxLength={300}
+          optional
+          wide
+        />
+        <SettingField name="parcels.phone" label="Telephone at this address" kind="tel" hint="For couriers. Leave blank to use the customer care telephone." maxLength={24} optional />
       </Section>
 
       <Section

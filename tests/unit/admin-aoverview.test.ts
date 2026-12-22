@@ -30,7 +30,7 @@ describe('where the overview’s lists lead', () => {
     expect(query(OVERVIEW_LINKS.refundDue).payment).toBe('refund_due')
     expect(new URL(OVERVIEW_LINKS.toPickUp, 'http://shop.test').pathname).toBe('/admin/returns')
     expect(sortParam(query(OVERVIEW_LINKS.toPickUp), ['requested', 'pickup', 'amount'] as const, { key: 'requested', dir: 'desc' })).toEqual({ key: 'pickup', dir: 'asc' })
-    expect(query(OVERVIEW_LINKS.toReceive).status).toBe('picked_up')
+    expect(query(OVERVIEW_LINKS.toReceive).status).toBe('to_receive')
     expect(param(query(OVERVIEW_LINKS.lowStock), 'state')).toBe('low')
     expect(sortParam(query(OVERVIEW_LINKS.waiting), ['product', 'stock', 'waiting'] as const, { key: 'product', dir: 'asc' })).toEqual({ key: 'waiting', dir: 'desc' })
   })
