@@ -8,6 +8,13 @@
   margin-bottom: var(--s-5);
 }
 
+/* Too narrow for one row with something to choose: the choice and Print take the next, together. */
+@media (min-width: 768px) and (max-width: 899.98px) {
+  .bar:has(select) .what {
+    flex: 1 1 60%;
+  }
+}
+
 .back {
   display: inline-flex;
   align-items: center;

@@ -267,7 +267,7 @@ function MessagesLink({ to, label }: { to: string; label: string }) {
 
 /** What they spent in all is for those who may see the shop's takings (figures.view). */
 function ordersLine(customer: CustomerDetail, seesSpent: boolean) {
-  if (customer.kind === 'account' && !(seesSpent && customer.totals.orders)) return 'Orders placed while signed in.'
+  if (customer.kind === 'account' && !(seesSpent && customer.totals.orders)) return 'Orders placed while signed in, or added to the account.'
   if (!seesSpent) return undefined
   return (
     <>

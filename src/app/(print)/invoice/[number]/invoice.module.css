@@ -246,10 +246,8 @@
   color: var(--ink);
 }
 
-/* Room to sign above the name, on the right as on any printed invoice. */
+/* Room to sign above the name. */
 .signature {
-  width: min(100%, 300px);
-  margin-left: auto;
   padding: 0 var(--s-4) var(--s-5);
 }
 
@@ -266,6 +264,7 @@
 
 .footer {
   display: grid;
+  align-content: start;
   gap: var(--s-1);
   padding-top: var(--s-4);
   padding-bottom: var(--s-6);
@@ -291,6 +290,26 @@
   line-height: 1.15;
 }
 
+/* On the right as on any printed invoice, below the totals, with the last lines beside it: an order of a few items keeps to one page. */
+@media print, (min-width: 768px) {
+  .signed {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: var(--s-6);
+    border-top: 1px solid var(--hairline);
+  }
+
+  .signed .signature {
+    padding: 0;
+  }
+
+  .signed .footer {
+    order: -1;
+    padding: 0;
+    border-top: 0;
+  }
+}
+
 @media (min-width: 768px) {
   .head,
   .parties,
@@ -303,9 +322,8 @@
     margin-inline: 40px;
   }
 
-  .signature {
-    width: 340px;
-    padding-inline: 0 40px;
+  .signed {
+    padding: var(--s-4) 40px var(--s-6);
   }
 
   .head {
@@ -385,28 +403,26 @@
   }
 
   .foot,
-  .signature,
+  .signed,
   .footer {
     break-inside: avoid;
   }
 
-  /* Close enough together that an order of a few items keeps to one page. */
-  .foot:has(+ .signature) {
-    padding-bottom: 3mm;
-  }
-
-  .signature {
-    width: 70mm;
-    padding-inline: 0;
-    padding-bottom: 3mm;
+  .signed {
+    gap: 10mm;
+    padding: 3mm 0 0;
   }
 
   .signHere {
-    margin-top: 11mm;
+    margin-top: 12mm;
   }
 
   .footer {
     padding-top: 3mm;
     padding-bottom: 0;
+  }
+
+  .signed .footer {
+    padding-top: 0;
   }
 }
