@@ -210,7 +210,7 @@ export function PoliciesEditor(props: PoliciesEditorProps) {
         <ChoiceField
           name="codCheck"
           label="Confirm before packing"
-          hint="These orders wait on hold until you have spoken to the customer and released them. Customers read that we may call. A first order is the first with that mobile number or account."
+          hint="These orders wait on hold until you have confirmed them with the customer and released them. Customers are told that we may call. A first order is the first from a mobile number or account."
           options={COD_CHECK}
         />
       </Section>

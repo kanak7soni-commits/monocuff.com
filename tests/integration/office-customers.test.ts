@@ -113,6 +113,8 @@ describe('an order placed without signing in', () => {
     expect((await getCustomer(customer.id))!.guestOrders).toEqual([])
     expect(await addOrderToCustomer(await actor('assistant'), input)).toMatchObject({ ok: false, message: expect.stringContaining('managers') })
     expect(await findOrderToAdd(arjun, { ...input, number: placed.number.toLowerCase() })).toMatchObject({ ok: true, order: { number: placed.number, name: 'Meera Iyer', total: placed.total } })
+    // As it is read out on the telephone.
+    expect(await findOrderToAdd(arjun, { ...input, number: ` ${Number(placed.number.slice(3))} ` })).toMatchObject({ ok: true, order: { number: placed.number } })
     for (const [number, why] of [
       ['SF-9999', 'Order SF-9999 could not be found.'],
       ['no', `Enter an order number, for example ${EXAMPLE_ORDER_NUMBER}.`],

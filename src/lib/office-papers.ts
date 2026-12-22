@@ -8,7 +8,7 @@ import type { OrderStatus } from './order-status'
 /** Why an order asked for on the GST invoices page has none, each with its sentence. */
 export const NO_INVOICE = {
   notPacked: 'A GST invoice is issued when an order is marked as packed.',
-  cancelled: 'A cancelled order has a GST invoice only if it was packed before.',
+  cancelled: 'A cancelled order has a GST invoice only if it was packed before it was cancelled.',
   unpaid: 'A GST invoice is issued once an order is paid for and packed.',
   notFound: 'No order has this number.',
 } as const
@@ -21,7 +21,6 @@ export function noInvoiceReason(status: OrderStatus | null): NoInvoice {
 }
 
 /* ───────────────────────── The picking list ───────────────────────── */
-
 
 export interface PickInput {
   orderNumber: string

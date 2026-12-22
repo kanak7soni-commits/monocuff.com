@@ -70,7 +70,7 @@ export function AddOrder({ quiet = false }: { quiet?: boolean }) {
                 autoComplete="off"
                 autoCapitalize="characters"
                 autoFocus={quiet}
-                disabled={pending}
+                readOnly={pending}
               />
             )}
           </Field>

@@ -238,7 +238,7 @@ function TryTracking({ id, courier }: { id: string; courier: Courier }) {
   }
 
   return (
-    <Field id={id} label="Tracking number to try" error={error} hint="The courier’s page opens in a new tab, as it does for a customer.">
+    <Field id={id} label="Tracking number to try" error={error} hint="Opens the courier’s page for this parcel in a new tab, with the address above.">
       {(control) => (
         <div className={styles.try}>
           <TextInput

@@ -6,7 +6,7 @@ import { customerRef, guestRef, maskedMobile } from '@/lib/admin-customers'
 import { maskedEmail } from '@/lib/admin-newsletter'
 import { asSeen } from '@/lib/admin-products'
 import { invalid, refused, type AdminFailure, type AdminResult } from '@/lib/admin-result'
-import { EXAMPLE_ORDER_NUMBER, isOrderNumber } from '@/lib/ids'
+import { EXAMPLE_ORDER_NUMBER } from '@/lib/ids'
 import { formerContactsAfter } from '@/lib/former-contacts'
 import { normaliseMobile } from '../auth'
 import { codBlocked, setCodBlocked } from '../cod-blocks'
@@ -16,6 +16,7 @@ import { customerNotes, newsletterSubscribers, orders, otpChallenges, sessions, 
 import { sendEmailChanged, sendMobileChanged } from '../messages'
 import { leaveNewsletter } from '../newsletter'
 import { expireReviews } from '../reviews'
+import { normaliseOrderNumber } from '../track'
 import { recordAction } from './audit'
 import { can, type Permission } from './permissions'
 import type { Actor } from './refunds'
@@ -216,10 +217,12 @@ export async function addCustomerNote(actor: Actor, raw: unknown): Promise<Admin
 
 const orderSchema = z.object({
   customer,
-  number: z
-    .string({ error: ORDER_NUMBER_PROBLEM })
-    .transform((raw) => raw.trim().toUpperCase())
-    .refine(isOrderNumber, ORDER_NUMBER_PROBLEM),
+  // As typed on the telephone: "SF-0396", "sf0396" or "396".
+  number: z.string({ error: ORDER_NUMBER_PROBLEM }).transform((raw, ctx) => {
+    const number = normaliseOrderNumber(raw)
+    if (!number) ctx.addIssue({ code: 'custom', message: ORDER_NUMBER_PROBLEM })
+    return number ?? z.NEVER
+  }),
 })
 
 /**

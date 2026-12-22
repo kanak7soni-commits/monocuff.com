@@ -10,7 +10,6 @@ import { FormDialog } from '@/ui/admin/FormDialog'
 import { KeyValue } from '@/ui/admin/KeyValue'
 import { Field } from '@/ui/Field'
 import { TextInput } from '@/ui/TextInput'
-import { toast } from '@/ui/Toast'
 import styles from './customer.module.css'
 
 type Found = Extract<Awaited<ReturnType<typeof findOrderToAddAction>>, { ok: true }>['order']
@@ -41,10 +40,7 @@ export function AddOrder({ customer }: { customer: string }) {
       hidden={{ customer }}
       action={act}
       fieldNames={['number']}
-      onDone={(result) => {
-        setFound(null)
-        if (result.message) toast({ message: result.message })
-      }}
+      onOpen={() => setFound(null)}
       intro={<p>For an order placed without signing in, with the customer’s mobile number or email address. The customer can then follow it and request a return in their account.</p>}
     >
       {({ errors, pending }) => (

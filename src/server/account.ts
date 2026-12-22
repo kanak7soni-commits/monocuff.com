@@ -238,7 +238,7 @@ export async function ordersInAnotherAccount(): Promise<{ placedWith: SignsInWit
 export type AddOrderResult = { ok: true; number: string } | { ok: false; message: string; fieldErrors?: { number: string } }
 
 /** The one answer when an order is not added, whatever the reason, so that nobody learns from it which orders exist or whose they are. */
-export const ORDER_NOT_ADDED = 'We could not add this order. Please check the order number. It must be an order placed without signing in, with the mobile number or email address you sign in with.'
+export const ORDER_NOT_ADDED = 'We could not add this order. Please check that the order number is correct, and that the order was placed without signing in, with the mobile number or email address you sign in with.'
 
 /**
  * Adds an order placed without signing in to the customer's account, by its number, as when it was placed
