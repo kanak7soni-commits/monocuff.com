@@ -223,3 +223,14 @@ test('a form waits until the page is ready: nothing typed early is lost, and not
   await expect(main(page).getByText(/^Unsaved changes\./)).toBeVisible()
   await field.fill(saved)
 })
+
+test('Newsletter leads to where its words and its tick box are, whether it is on or off', async ({ page }) => {
+  await openOffice(page, '/admin/newsletter')
+  await main(page).getByRole('link', { name: 'Menus and footer' }).click()
+  await expect(page).toHaveURL('/admin/site/menus#menus-footer')
+  await expect(main(page).getByRole('heading', { level: 2, name: 'Footer' })).toBeInViewport()
+  await page.goBack()
+  await main(page).getByRole('link', { name: 'Policies' }).click()
+  await expect(page).toHaveURL('/admin/settings/policies#setting-newsletterTickOn')
+  await expect(main(page).locator('#setting-newsletterTickOn')).toBeInViewport()
+})

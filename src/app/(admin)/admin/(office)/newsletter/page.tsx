@@ -61,8 +61,8 @@ async function SubscribersList({ searchParams }: { searchParams: Promise<SearchP
   return (
     <>
       <p className={newsletterStyles.where}>
-        {settings.menus.footer.newsletter.on ? null : <strong>The newsletter is turned off, so customers cannot sign up. </strong>}
-        Its heading, text and on/off setting are in <Link href="/admin/site/menus#menus-footer">Menus and footer</Link>, and its tick box at checkout is in{' '}
+        {settings.menus.footer.newsletter.on ? null : <strong>The newsletter is turned off, so customers cannot sign up.</strong>}{' '}
+        The newsletter’s heading, text and on/off setting are in <Link href="/admin/site/menus#menus-footer">Menus and footer</Link>. The tick box at checkout is in{' '}
         <Link href="/admin/settings/policies#setting-newsletterTickOn">Policies</Link>.
       </p>
       <div className={newsletterStyles.summary}>
