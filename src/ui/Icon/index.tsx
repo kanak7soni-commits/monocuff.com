@@ -188,6 +188,51 @@ const paths = {
       <path d="M8.5 14.5h3" />
     </>
   ),
+  /* Social media services: each a plain drawing of its own on this grid (a camera, a player, a letter in a frame), not the service's logo. */
+  instagram: (
+    <>
+      <rect x="3" y="3" width="14" height="14" />
+      <circle cx="10" cy="10" r="3.4" />
+      <circle {...filled} cx="14.2" cy="5.8" r="0.9" />
+    </>
+  ),
+  facebook: (
+    <>
+      <rect x="3" y="3" width="14" height="14" />
+      <path d="M13.4 6.4H12a1.9 1.9 0 0 0-1.9 1.9V17M8 10.6h4.8" />
+    </>
+  ),
+  youtube: (
+    <>
+      <rect x="2" y="4.5" width="16" height="11" />
+      <path {...filled} d="M8.3 7.4 12.6 10l-4.3 2.6Z" />
+    </>
+  ),
+  'x-social': (
+    <>
+      <rect x="3" y="3" width="14" height="14" />
+      <path d="M6.8 6.6 13.2 13.4M13.2 6.6 6.8 13.4" />
+    </>
+  ),
+  pinterest: (
+    <>
+      <circle cx="10" cy="10" r="7.6" />
+      <path d="M8.2 15.2V6.3h2.3a2.5 2.5 0 0 1 0 5H8.2" />
+    </>
+  ),
+  linkedin: (
+    <>
+      <rect x="3" y="3" width="14" height="14" />
+      <path d="M6.8 9v5.2M9.8 14.2V9M9.8 11.2A1.8 1.8 0 0 1 13.4 11.2v3" />
+      <circle {...filled} cx="6.8" cy="6.6" r="0.9" />
+    </>
+  ),
+  globe: (
+    <>
+      <circle cx="10" cy="10" r="7.6" />
+      <path d="M2.4 10h15.2M10 2.4c-4.4 4.4-4.4 10.8 0 15.2M10 2.4c4.4 4.4 4.4 10.8 0 15.2" />
+    </>
+  ),
 } satisfies Record<string, ReactNode>
 
 export type IconName = keyof typeof paths

@@ -6,9 +6,9 @@
  *   node scripts/brand/icons.mjs
  *
  * It writes
- *   src/app/favicon.ico                       logo-mark.svg at 16, 32 and 48 px, for /favicon.ico
- *   src/app/icon.svg                          logo-mark.svg, for browsers that take an SVG icon
- *   src/app/apple-icon.png                    logo-mark-large.svg at 180 px, for iPhone and iPad home screens
+ *   public/images/brand/favicon.ico           logo-mark.svg at 16, 32 and 48 px, for /favicon.ico (src/app/favicon.ico)
+ *   public/images/brand/icon.svg              logo-mark.svg, for browsers that take an SVG icon
+ *   public/images/brand/apple-icon.png        logo-mark-large.svg at 180 px, for iPhone and iPad home screens
  *   public/images/brand/icon-192.png          logo-mark-large.svg, the web app manifest's icons (src/app/manifest.ts)
  *   public/images/brand/icon-512.png
  *   public/images/brand/icon-maskable-512.png logo-mark-maskable.svg, for launchers that crop
@@ -72,9 +72,9 @@ function ico(images) {
 mkdirSync(at('public', 'images', 'brand'), { recursive: true })
 
 const favicon = await Promise.all([16, 32, 48].map(async (size) => ({ size, png: await markPng(markSvg, size) })))
-writeFileSync(at('src', 'app', 'favicon.ico'), ico(favicon))
-writeFileSync(at('src', 'app', 'icon.svg'), markSvg)
-writeFileSync(at('src', 'app', 'apple-icon.png'), await markPng(largeSvg, 180))
+writeFileSync(at('public', 'images', 'brand', 'favicon.ico'), ico(favicon))
+writeFileSync(at('public', 'images', 'brand', 'icon.svg'), markSvg)
+writeFileSync(at('public', 'images', 'brand', 'apple-icon.png'), await markPng(largeSvg, 180))
 writeFileSync(at('public', 'images', 'brand', 'icon-192.png'), await markPng(largeSvg, 192))
 writeFileSync(at('public', 'images', 'brand', 'icon-512.png'), await markPng(largeSvg, 512))
 writeFileSync(at('public', 'images', 'brand', 'icon-maskable-512.png'), await markPng(maskableSvg, 512))

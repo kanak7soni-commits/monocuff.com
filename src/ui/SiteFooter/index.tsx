@@ -3,10 +3,11 @@ import { cacheLife } from 'next/cache'
 import type { ReactNode } from 'react'
 import { isSitePath } from '@/content/text'
 import { linkKind } from '@/lib/site/fields'
-import { derivedSettings } from '@/lib/site/settings'
+import { brandOf, derivedSettings } from '@/lib/site/settings'
 import { keepUnits } from '@/lib/typeset'
 import { getSettings } from '@/server/site'
 import { Selvedge } from '@/ui/Selvedge'
+import { SocialLinks } from '@/ui/SocialLinks'
 import { Wordmark } from '@/ui/Wordmark'
 import { NewsletterForm } from './NewsletterForm'
 import styles from './SiteFooter.module.css'
@@ -43,9 +44,10 @@ function slug(text: string) {
 /**
  * The full shop footer from the boards, on madras green deep with the inverse edge: the newsletter
  * sign-up, the three link columns (accordions on phones), customer care by phone, WhatsApp
- * (while it is offered) and email (Stitchford has no atelier to visit: STITCHFORD.md §8), the region
- * and accepted payments, and the legal line with the company, GSTIN, CIN and Grievance Officer required by the Consumer Protection (E-Commerce) Rules. Every word and link
- * is the store's live settings (Site, Menus and footer; Settings, Contact and legal, Policies),
+ * (while it is offered) and email (Stitchford has no atelier to visit: STITCHFORD.md §8), the
+ * store's pages on social media, the region and accepted payments, and the legal line with the
+ * company, GSTIN, CIN and Grievance Officer required by the Consumer Protection (E-Commerce) Rules.
+ * Every word and link is the store's live settings (Site, Menus and footer; Settings, Contact and legal, Policies),
  * cached in the static shell.
  */
 export async function SiteFooter() {
@@ -142,6 +144,8 @@ export async function SiteFooter() {
           </div>
         </div>
 
+        <SocialLinks links={settings.menus.social} />
+
         <div className={styles.phoneInfo}>
           <p>
             Customer care: {clientServices.phone}, {keepUnits(clientServices.hours)}.
@@ -152,7 +156,7 @@ export async function SiteFooter() {
 
         <div className={styles.bottom}>
           <p className={styles.mark}>
-            <Wordmark wordmark={settings.store.wordmark} name={settings.store.name} className={styles.wordmark} />
+            <Wordmark brand={brandOf(settings)} ground="dark" named className={styles.wordmark} />
             <span>
               © {year} {contact.legalName}
             </span>
@@ -170,7 +174,7 @@ export async function SiteFooter() {
 
         <div className={styles.legal}>
           <span className={styles.legalWordmark}>
-            <Wordmark wordmark={settings.store.wordmark} />
+            <Wordmark brand={brandOf(settings)} ground="dark" />
           </span>
           <p>
             <span className={styles.phoneOnly}>© {year} </span>

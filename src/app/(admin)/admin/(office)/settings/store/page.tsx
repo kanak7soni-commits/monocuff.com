@@ -9,8 +9,8 @@ import { StoreEditor } from './StoreEditor'
 export const metadata: Metadata = { title: 'Store details' }
 
 /**
- * /admin/settings/store: the store's name and wordmark, the office's name, the description search
- * engines show, the browser tab's words and the season. Everyone in the office can see it; only
+ * /admin/settings/store: the store's name, wordmark, logo and icon, the office's name, the
+ * description search engines show, the browser tab's words, the picture for shared links and the season. Everyone in the office can see it; only
  * owners change it. Saved, it is on every page of the shop at once.
  */
 export default function StoreDetailsPage() {
@@ -34,6 +34,7 @@ async function Editor() {
       history={screen.history}
       readOnly={screen.readOnly}
       stated={screen.stated}
+      canUpload={screen.canUpload}
     />
   )
 }

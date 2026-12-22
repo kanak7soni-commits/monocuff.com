@@ -52,7 +52,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   if (!fabric) return {}
   const swatch = swatchOf(fabric)
   return pageMetadata({
-    siteName: settings.store.name,
+    store: settings.store,
     title: `${fabric.name} fabric guide`,
     description: clip(`${fabric.name}, woven in ${fabric.origin}. ${fabric.description}`),
     path: `/fabrics/${fabric.slug}`,

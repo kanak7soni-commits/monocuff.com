@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { Suspense } from 'react'
-import { derivedSettings } from '@/lib/site/settings'
+import { brandOf, derivedSettings } from '@/lib/site/settings'
 import { getSettings } from '@/server/site'
 import { Icon } from '@/ui/Icon'
 import { Selvedge } from '@/ui/Selvedge'
@@ -26,7 +26,7 @@ export async function CheckoutHeader() {
           </Suspense>
         </div>
         <Link href="/" aria-label={`${settings.store.name}, home`} className={styles.wordmark}>
-          <Wordmark wordmark={settings.store.wordmark} />
+          <Wordmark brand={brandOf(settings)} />
         </Link>
         <div className={styles.end}>
           <span className={styles.secure}>

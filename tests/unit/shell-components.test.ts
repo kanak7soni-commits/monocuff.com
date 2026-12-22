@@ -29,6 +29,7 @@ const { sideFromPath, isSideHome } = await import('@/ui/SideSwitch/side')
 const { SideSwitch } = await import('@/ui/SideSwitch')
 const { MegaMenu, isCurrentPath } = await import('@/ui/MegaMenu')
 const { MobileMenu } = await import('@/ui/MobileMenu')
+const { SocialLinks } = await import('@/ui/SocialLinks')
 const { OrderSummary, lineDetail, itemCountLabel } = await import('@/ui/OrderSummary')
 const { BagLine, inSentence } = await import('@/ui/BagLine')
 const { BagButton } = await import('@/ui/BagDrawer')
@@ -128,13 +129,32 @@ describe('MobileMenu', () => {
   // With no side in the path the menu lists Men, the side the shop sells (STITCHFORD.md §3).
   it('lists the side in the path, else Men, with counts, and marks the current section as the desktop row does', () => {
     pathname = '/fabrics/oxford-cotton'
-    const html = renderToStaticMarkup(h(MobileMenu, { sections, links: [], bag: null, account: null, brand: { name: 'Stitchford', wordmark: 'Stitchford', logo: null, logoDark: null }, regionLine: 'We deliver across India. Prices are in ₹ and include GST.' }))
+    const html = renderToStaticMarkup(h(MobileMenu, { sections, links: [], social: [], bag: null, account: null, brand: { name: 'Stitchford', wordmark: 'Stitchford', logo: null, logoDark: null }, regionLine: 'We deliver across India. Prices are in ₹ and include GST.' }))
     expect(html).toContain('aria-haspopup="dialog"')
     expect(html).toContain('aria-label="Men’s shop"')
     expect(html).toMatch(/aria-current="page" href="\/fabrics"/)
     expect(html).not.toMatch(/aria-current="page" href="\/men\/oxford-shirts"/)
     expect(html).toContain('5 items')
     expect(html).not.toContain('Tailoring')
+  })
+})
+
+describe('SocialLinks', () => {
+  it('names each page beside its icon, in order, and shows nothing without any', () => {
+    expect(renderToStaticMarkup(h(SocialLinks, { links: [] }))).toBe('')
+    const html = renderToStaticMarkup(
+      h(SocialLinks, {
+        links: [
+          { service: 'youtube', name: '', href: 'https://www.youtube.com/@stitchford' },
+          { service: 'other', name: 'Threads', href: 'https://www.threads.net/@stitchford' },
+        ],
+      }),
+    )
+    expect(html).toContain('<ul aria-label="Social media"')
+    expect([...html.matchAll(/<a href="([^"]+)"[^>]*><svg[^>]*aria-hidden="true"[\s\S]*?<\/svg>([^<]+)<\/a>/g)].map((m) => [m[1], m[2]])).toEqual([
+      ['https://www.youtube.com/@stitchford', 'YouTube'],
+      ['https://www.threads.net/@stitchford', 'Threads'],
+    ])
   })
 })
 

@@ -56,7 +56,7 @@ export async function generateMetadata(): Promise<Metadata> {
     description: searchDescription(settings.store.name),
     path: '/search',
     noIndex: true,
-    siteName: settings.store.name,
+    store: settings.store,
   })
 }
 

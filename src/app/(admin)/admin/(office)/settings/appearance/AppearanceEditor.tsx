@@ -3,7 +3,7 @@
 import { useId, useMemo, useState, type CSSProperties, type FormEvent } from 'react'
 import { restoreDocumentAction, saveDocumentAction } from '@/app/actions/admin/site/documents'
 import { appearanceProblems, appearanceStyle, colourName, contrastReport, houseFaceVariable, paletteOf, rolesOf, startingAppearance, type DyeBook } from '@/lib/site/appearance'
-import type { AppearanceSettings, NamedColour } from '@/lib/site/settings'
+import type { AppearanceSettings, Brand, NamedColour } from '@/lib/site/settings'
 import type { HistoryRow } from '@/lib/site/versions'
 import { wordmarkDrawing } from '@/lib/wordmark'
 import type { SiteResult } from '@/server/admin/site/engine'
@@ -33,8 +33,8 @@ export interface AppearanceEditorProps {
   book: DyeBook
   history: readonly HistoryRow[]
   readOnly: string | null
-  /** The store's wordmark, for the spacing's preview. */
-  wordmark: string
+  /** The store's wordmark and logo, for the preview. */
+  brand: Brand
 }
 
 /**
@@ -44,7 +44,7 @@ export interface AppearanceEditorProps {
  * edited palette; the house typeface, each shown in its own face; the wordmark's spacing; and
  * "Restore default colours". Owners change it; managers and assistants read it.
  */
-export function AppearanceEditor({ value: stored, version, book, history, readOnly, wordmark }: AppearanceEditorProps) {
+export function AppearanceEditor({ value: stored, version, book, history, readOnly, brand }: AppearanceEditorProps) {
   const formId = useId()
   // The editor always holds every colour (tokens.css's where the stored settings leave one out).
   const doc = useDocumentState<AppearanceSettings>({ ...stored, colours: paletteOf(stored, book), wordmarkTracking: stored.wordmarkTracking ?? book.wordmarkTracking }, version)
@@ -65,7 +65,7 @@ export function AppearanceEditor({ value: stored, version, book, history, readOn
   const starting = startingAppearance(book)
   const tracking = value.wordmarkTracking ?? book.wordmarkTracking
   // The drawing (src/theme/logo.ts) is shown while the wordmark is the word it spells; the spacing is for one set as text.
-  const drawn = wordmarkDrawing(wordmark) !== null
+  const drawn = wordmarkDrawing(brand.wordmark) !== null
 
   const setColour = (key: NamedColour, hex: string) => setValue((v) => ({ ...v, colours: { ...v.colours, [key]: hex.toLowerCase() } }))
   const restoreStarting = () => {
@@ -229,7 +229,7 @@ export function AppearanceEditor({ value: stored, version, book, history, readOn
           <div data-palette="preview" style={preview} className={styles.preview}>
             <div className={styles.pSelvedge} aria-hidden="true" />
             <div className={styles.pHeader}>
-              <Wordmark wordmark={wordmark} className={styles.pWordmark} />
+              <Wordmark brand={brand} className={styles.pWordmark} />
             </div>
             <div className={styles.pBody}>
               <p className={styles.pKicker}>New in</p>

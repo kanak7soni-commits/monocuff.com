@@ -250,7 +250,7 @@ describe('facts', () => {
       expect(fact.label.length).toBeGreaterThan(3)
       expect(fact.description).toMatch(/\.$/)
       // A fact whose setting starts empty is offered once it has a value.
-      if (fact.whenSet) expect(factOptions(startingFacts).find((f) => f.name === fact.name), fact.name).toMatchObject({ offered: false })
+      if ('whenSet' in fact) expect(factOptions(startingFacts).find((f) => f.name === fact.name), fact.name).toMatchObject({ offered: false })
       else expect(startingFacts[fact.name], fact.name).not.toBe('')
     }
     expect(startingFacts.returnDays).toBe('15')

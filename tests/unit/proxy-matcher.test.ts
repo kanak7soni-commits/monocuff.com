@@ -4,8 +4,8 @@ import { config } from '@/proxy'
 
 /*
  * Which addresses reach src/proxy.ts, compiled by Next.js's own matcher code, so the test reads the
- * matcher exactly as a build does. Only the two photograph upload route handlers skip it (their
- * bodies are too large for the proxy to hold); every other office address gets the proxy's
+ * matcher exactly as a build does. Only the three upload route handlers skip it (photographs,
+ * and the store's logo and icon: their bodies are too large for the proxy to hold); every other office address gets the proxy's
  * sign-in redirect and its X-Robots-Tag.
  */
 
@@ -18,10 +18,11 @@ const matchers = getMiddlewareMatchers(config.matcher, {})
 const reachesProxy = (path: string) => matchers.some((m) => new RegExp(m.regexp).test(path))
 
 describe('the proxy matcher', () => {
-  it('leaves out only Next’s own files and the two photograph upload routes', () => {
+  it('leaves out only Next’s own files and the three upload routes', () => {
     expect(reachesProxy('/_next/static/chunks/main.js')).toBe(false)
     expect(reachesProxy('/admin/site/photographs/upload')).toBe(false)
     expect(reachesProxy('/admin/products/the-oxford-shirt/photographs')).toBe(false)
+    expect(reachesProxy('/admin/settings/store/upload')).toBe(false)
   })
 
   it('sends every other office address through the proxy, including ones that start like an upload route', () => {
@@ -32,6 +33,8 @@ describe('the proxy matcher', () => {
       '/admin/site/photographs/uploads',
       '/admin/site/photographs/upload1',
       '/admin/site/photographs/upload/more',
+      '/admin/settings/store',
+      '/admin/settings/store/upload/more',
       '/admin/products/the-oxford-shirt',
       '/admin/products/the-oxford-shirt/photographsX',
       '/admin/products/the-oxford-shirt/photographs/1',

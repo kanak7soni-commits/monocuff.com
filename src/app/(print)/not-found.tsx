@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { derivedSettings } from '@/lib/site/settings'
+import { brandOf, derivedSettings } from '@/lib/site/settings'
 import { getSettings } from '@/server/site'
 import { Selvedge } from '@/ui/Selvedge'
 import { Wordmark } from '@/ui/Wordmark'
@@ -25,7 +25,7 @@ export default async function PrintNotFound() {
       <Selvedge />
       <div className={styles.missingBody}>
         <Link href="/" className={styles.wordmark} aria-label={`${store.name}, home`}>
-          <Wordmark wordmark={store.wordmark} />
+          <Wordmark brand={brandOf(settings)} />
         </Link>
         <h1 className={styles.missingTitle}>Invoice not found</h1>
         <p>

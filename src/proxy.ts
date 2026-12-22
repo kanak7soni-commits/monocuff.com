@@ -49,12 +49,8 @@ const KNOWN_FIRST_SEGMENTS = new Set([
   'textures',
   'robots.txt',
   'sitemap.xml',
-  // The icons drawn from the mark (src/app: favicon.ico, icon.svg, apple-icon.png) and the manifest.
+  // The browser tab's icon (src/app/favicon.ico) and the manifest.
   'favicon.ico',
-  'icon',
-  'icon.svg',
-  'apple-icon',
-  'apple-icon.png',
   'manifest.webmanifest',
   '_not-found',
 ])
@@ -323,10 +319,11 @@ function decodeSegment(segment: string): string {
 
 export const config = {
   // Next's own files never reach the proxy. Nor do photograph uploads from the office (up to
-  // 15 MB): the proxy would hold each body in memory, and cut it off at 10 MB. Their route
-  // handlers check the staff session themselves (src/app/(admin)/admin/(office)/products/[slug]/photographs
-  // and site/photographs/upload). Each is anchored with `$`, so only those two addresses skip the
+  // 15 MB), or of the store's logo and icon: the proxy would hold each body in memory, and cut it
+  // off at 10 MB. Their route handlers check the staff session themselves
+  // (src/app/(admin)/admin/(office)/products/[slug]/photographs, site/photographs/upload and
+  // settings/store/upload). Each is anchored with `$`, so only those three addresses skip the
   // proxy: /admin/site/photographs/uploads, or a page added under either, still gets the sign-in
   // redirect and the noindex header (tests/unit/proxy-matcher.test.ts).
-  matcher: ['/((?!_next/|admin/products/[^/]+/photographs$|admin/site/photographs/upload$).*)'],
+  matcher: ['/((?!_next/|admin/products/[^/]+/photographs$|admin/site/photographs/upload$|admin/settings/store/upload$).*)'],
 }

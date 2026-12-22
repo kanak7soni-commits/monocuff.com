@@ -13,6 +13,10 @@ import {
   titleTemplate,
   webManifest,
 } from '@/lib/metadata'
+import { startingSettings } from '@/lib/site/starting-settings'
+
+/** What pages state of the store: its name, with the drawn icon and share image. */
+const STORE = startingSettings.store
 
 beforeEach(() => vi.stubEnv('SITE_URL', 'https://www.stitchford.com'))
 afterEach(() => vi.unstubAllEnvs())
@@ -82,7 +86,7 @@ describe('share images', () => {
 
 describe('the web app manifest', () => {
   it('names the store, opens at the home page in the page ground’s colour, with the mark as its icons', () => {
-    const m = webManifest({ name: 'Stitchford', description: 'Men’s shirts in oxford, linen, poplin and denim.', colour: '#eef0ee' })
+    const m = webManifest({ store: STORE, description: 'Men’s shirts in oxford, linen, poplin and denim.', colour: '#eef0ee' })
     expect(m).toMatchObject({ id: '/', name: 'Stitchford', short_name: 'Stitchford', start_url: '/', scope: '/', lang: 'en-IN', theme_color: '#eef0ee', background_color: '#eef0ee' })
     expect(m.description).toBe('Men’s shirts in oxford, linen, poplin and denim.')
     expect(m.icons?.map((icon) => [icon.sizes, icon.purpose])).toEqual([
@@ -94,13 +98,38 @@ describe('the web app manifest', () => {
   })
 })
 
+describe('the store’s own icon and picture for shared links (Settings, Store details)', () => {
+  const icon = { src: '/uploads/brand/i-512.png', tab: '/uploads/brand/i-48.png', apple: '/uploads/brand/i-180.png', medium: '/uploads/brand/i-192.png', maskable: '/uploads/brand/i-maskable.png' }
+  const sharePicture = { src: '/images/editorial/rail.jpg', alt: 'Oxford shirts on a rail', crop: '50% 20%', file: '/uploads/brand/share-1.jpg' }
+
+  it('links the drawn icons until there is one, then its sizes on every page and in the manifest', () => {
+    expect(siteMetadata({ store: STORE, description: 'd' }).icons).toMatchObject({ icon: [{ url: '/images/brand/favicon.ico' }, { url: '/images/brand/icon.svg' }], apple: [{ url: '/images/brand/apple-icon.png' }] })
+    const own = { ...STORE, icon }
+    expect(siteMetadata({ store: own, description: 'd' }).icons).toMatchObject({ icon: [{ url: icon.tab }, { url: icon.medium }], apple: [{ url: icon.apple }] })
+    expect(webManifest({ store: own, description: 'd', colour: '#eef0ee' }).icons?.map((i) => [i.src, i.purpose])).toEqual([
+      [icon.medium, 'any'],
+      [icon.src, 'any'],
+      [icon.maskable, 'maskable'],
+    ])
+  })
+
+  it('shares the store’s picture for a page without one of its own', () => {
+    const store = { ...STORE, sharePicture }
+    const shared = { url: 'https://www.stitchford.com/uploads/brand/share-1.jpg', width: 1200, height: 630, alt: 'Oxford shirts on a rail' }
+    const page = { title: 'Delivery', description: 'd', path: '/help/delivery', store }
+    expect(siteMetadata({ store, description: 'd' }).openGraph).toMatchObject({ images: [shared] })
+    expect(pageMetadata(page)).toMatchObject({ openGraph: { images: [shared] }, twitter: { images: [shared] } })
+    expect(pageMetadata({ ...page, image: defaultShareImage() }).openGraph).toMatchObject({ images: [{ url: 'https://www.stitchford.com/images/brand/share.png' }] })
+  })
+})
+
 describe('pageMetadata', () => {
   it('sets the canonical link, Open Graph and Twitter card', () => {
     const m = pageMetadata({
       title: 'Oxford shirts',
       description: 'Oxford cotton shirts for men, cut and sewn in Bengaluru, in sizes S to 3XL.',
       path: '/men/oxford-shirts?sort=new',
-      siteName: 'Stitchford',
+      store: STORE,
     })
     expect(m.title).toBe('Oxford shirts')
     expect(m.alternates?.canonical).toBe('https://www.stitchford.com/men/oxford-shirts')
@@ -120,7 +149,7 @@ describe('pageMetadata', () => {
       description: 'A classic button-down shirt in soft Oxford cotton.',
       path: '/products/the-oxford-shirt',
       image: { src: '/images/products/oxford-shirt/1-full-length.jpg', width: 1200, height: 1800, alt: 'The Oxford Shirt, full length' },
-      siteName: 'Stitchford',
+      store: STORE,
     })
     expect(m.openGraph).toMatchObject({
       images: [{ url: 'https://www.stitchford.com/images/products/oxford-shirt/1-full-length.jpg', width: 1200, height: 1800 }],
@@ -133,26 +162,26 @@ describe('pageMetadata', () => {
       path: '/journal/how-a-shirt-should-fit',
       type: 'article',
       article: { publishedTime: '2026-10-16', authors: ['Meera Iyer'], section: 'Making' },
-      siteName: 'Loom & Co',
+      store: { ...STORE, name: 'Loom & Co' },
     })
     expect(m.openGraph).toMatchObject({ type: 'article', publishedTime: '2026-10-16', authors: ['Meera Iyer'], section: 'Making', siteName: 'Loom & Co' })
   })
   it('keeps private pages out of search results', () => {
-    const m = pageMetadata({ title: 'Checkout', description: 'Checkout.', path: '/checkout', noIndex: true, siteName: 'Stitchford' })
+    const m = pageMetadata({ title: 'Checkout', description: 'Checkout.', path: '/checkout', noIndex: true, store: STORE })
     expect(m.robots).toEqual({ index: false, follow: true })
   })
 })
 
 describe('siteMetadata', () => {
   it('gives the layout a title template, base URL and share image', () => {
-    const m = siteMetadata({ name: 'Stitchford', description: 'Men’s shirts in oxford, linen, poplin and denim.', title: 'Stitchford: men’s clothing' })
+    const m = siteMetadata({ store: STORE, description: 'Men’s shirts in oxford, linen, poplin and denim.', title: 'Stitchford: men’s clothing' })
     expect(m.metadataBase?.toString()).toBe('https://www.stitchford.com/')
     expect(m.title).toEqual({ default: 'Stitchford: men’s clothing', template: '%s | Stitchford' })
     expect(m.openGraph).toMatchObject({ siteName: 'Stitchford', locale: 'en_IN', images: [{ width: expect.any(Number) }] })
     expect(m.description).toBe('Men’s shirts in oxford, linen, poplin and denim.')
   })
   it('follows the store’s name, and titles a page without its own with the name alone by default', () => {
-    const m = siteMetadata({ name: 'Loom & Co', description: 'Shirts made in Kerala, finished by hand.' })
+    const m = siteMetadata({ store: { ...STORE, name: 'Loom & Co' }, description: 'Shirts made in Kerala, finished by hand.' })
     expect(m.title).toEqual({ default: 'Loom & Co', template: '%s | Loom & Co' })
     expect(m.applicationName).toBe('Loom & Co')
     expect(m.openGraph).toMatchObject({ siteName: 'Loom & Co', title: 'Loom & Co' })

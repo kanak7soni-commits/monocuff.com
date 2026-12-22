@@ -25,7 +25,8 @@ whatever Stitchford sells next.
 | `mock-desktop.png`, `mock-phone.png` | The home page as built, at 1440 and 390 px. |
 
 `scripts/brand/icons.mjs` renders the favicon, the app icons and the share image from these files. Run it
-after changing any of them.
+after changing any of them. They are the shop's until its owner uploads a logo, an icon or a picture for
+shared links (Settings, Store details).
 
 ## Using the logo
 

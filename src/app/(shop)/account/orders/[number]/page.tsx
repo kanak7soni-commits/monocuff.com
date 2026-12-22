@@ -41,7 +41,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
     description: 'Track your order, view its details, download the GST invoice or request a return.',
     path: valid ? `/account/orders/${number}` : '/account',
     noIndex: true,
-    siteName: settings.store.name,
+    store: settings.store,
   })
 }
 

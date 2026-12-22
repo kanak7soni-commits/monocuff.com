@@ -53,7 +53,7 @@ const settings = <G extends SettingsGroup>(group: G, definition: Omit<DocumentDe
 export const DOCUMENTS = {
   'settings.store': settings('store', {
     label: 'Store details',
-    changes: 'The store’s name and wordmark, the season, and the description for search engines.',
+    changes: 'The store’s name, wordmark, logo and icon, the season, and what search results and shared links show.',
     shopHref: '/',
     edit: 'settings.edit',
     officeHref: '/admin/settings/store',
@@ -94,7 +94,7 @@ export const DOCUMENTS = {
   'settings.menus': {
     ...settings('menus', {
       label: 'Menus and footer',
-      changes: 'The main menu, phone menu, popular searches and footer.',
+      changes: 'The main menu, phone menu, popular searches, social media pages and footer.',
       shopHref: '/',
       edit: 'content.edit',
       officeHref: '/admin/site/menus',

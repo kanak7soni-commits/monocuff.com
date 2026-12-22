@@ -26,6 +26,7 @@ src/ui/README.md ("Site editors") first.
 | The shop's rules from the settings (delivery, payment limits, the seller's GST state) | `src/lib/shop-rules.ts` (`shopRules(settings)`, `ShopRules`) |
 | The settings screens' forms, both ways, and which facts follow a setting | `src/lib/site/settings-forms.ts`, `src/lib/site/setting-facts.ts` |
 | The settings screens' shared form | `src/app/(admin)/admin/(office)/settings/_form/*` (`SettingsForm`, `loadSettingsScreen`) |
+| The logo, the icon and the picture for shared links | `src/server/admin/site/brand-files.ts` checks and stores an uploaded logo (kept a PNG or WebP; only empty margins are cut) or icon (five PNG sizes); `share-picture.ts` cuts the chosen photograph to 1200 × 630 as Store details is saved. The shop reads them from `settings.store`: `Wordmark`, `siteIcons` and `webManifest` (src/lib/metadata.ts), /favicon.ico (src/app/favicon.ico, which answers with the store's icon or the drawn one), `storeShareImage`, `organizationNode` |
 | The store's name, wordmark, logo and customer care's telephone for Client Components | `src/ui/Brand` (`BrandProvider` in the root layout, `useBrand`, `useClientServices`) |
 
 ## Data (src/server/db/schema.ts, migration drizzle/0005_site_content.sql)
@@ -377,7 +378,7 @@ delivery fee when cash is chosen, the GST inside each fee at the highest rate am
 total, and the UPI and cash-on-delivery limits), the refund dates
 (`refundWindow(speed, windows)`, `refundExpectedBy`, refunds.ts), `deliveryParagraphs(price,
 name, settings)` (product-page.ts), the structured-data builders (`organizationNode(settings)`,
-`productJsonLd(product, settings)`…), `pageMetadata({ siteName })`, `titleTemplate(name)`,
+`productJsonLd(product, settings)`…), `pageMetadata({ store: settings.store })`, `titleTemplate(name)`,
 `carriers(name)`. A module-level constant built from a store value became a function. Client
 Components receive values as props from their server parent (the header passes the menus, the
 brand and the WhatsApp link to MegaMenu, MobileMenu and SearchDialog; checkout passes the rules to
@@ -420,11 +421,11 @@ the courier as they are now; their wording is fixed in code (below).
 
 | Screen | Document | Who changes it | What it holds |
 |---|---|---|---|
-| `/admin/settings/store` | `settings.store` | owners | Name, wordmark, the office's name; description and the text after the name in the browser tab, with a search-result preview; the season; the wording while one side is closed |
+| `/admin/settings/store` | `settings.store` | owners | Name, wordmark, the office's name; the logo for light and dark backgrounds and the icon (`BrandFileField`: uploaded as they are chosen to `settings/store/upload`, shown in the shop once saved); description and the text after the name in the browser tab, with a search-result preview; the picture for shared links (`SharePictureField`); the season; the wording while one side is closed |
 | `/admin/settings/contact` | `settings.contact` | owners | Customer care (telephone: a landline, a mobile or a toll-free 1800 or 1860 number, src/lib/site/telephone.ts; email; hours), WhatsApp (offered or not, and its own number), the company (CIN, optional; legal name, registered office (returns sent by courier go there), GSTIN with the GST state it implies, and that a new one applies to new orders only; the UPI ID for payments), the Grievance Officer |
 | `/admin/settings/policies` | `settings.policies` | managers and owners | Returns and refunds; delivery: free standard delivery from (rupees), the standard fee, express offered or not (a choice), its fee and cut-off hour; paying: the UPI and cash-on-delivery limits and the cash on delivery fee in rupees; and every service promise (refund times, reply times, pickup hours…). No alteration window, alteration time, fitting length or careers address: Stitchford offers none of them (STITCHFORD.md §8) |
 | `/admin/settings/delivery` | `settings.delivery` | owners | Express PIN code prefixes and the cities phrase customers read, standard working days by zone, remote prefixes, the carrier |
-| `/admin/site/menus` | `settings.menus` | managers and owners | The navigation (order, sale emphasis; the two-sided shop's Women menu, if one is stored, is kept unread), the phone menu's links, popular searches, the footer's newsletter title and line, its columns and links, the payment marks and sentence, the region line; every address checked with LinkField |
+| `/admin/site/menus` | `settings.menus` | managers and owners | The navigation (order, sale emphasis; the two-sided shop's Women menu, if one is stored, is kept unread), the phone menu's links, popular searches, the store's pages on social media (up to 6; `SocialLinks` in the footer and the phone menu, `sameAs` in the structured data), the footer's newsletter title and line, its columns and links, the payment marks and sentence, the region line; every address checked with LinkField |
 
 Owners edit the four Settings screens; managers edit Policies (`settings.policies`: the money rules
 are theirs to change too, STITCHFORD.md §5) and see the other three read-only ("You can see these
@@ -500,7 +501,7 @@ Besides store.ts, these are fixed in code on purpose:
   Appearance chooses among them. To offer another, edit src/theme/fonts.ts, faces.ts and
   house-faces.ts together.
 - **The wordmark's drawing** (`WORDMARK`, src/theme/logo.ts) and the icons rendered from the mark
-  (scripts/brand/icons.mjs): the drawing shows while the wordmark in Settings, Store details is the
+  (scripts/brand/icons.mjs): the drawing shows until the owner uploads a logo, while the wordmark in Settings, Store details is the
   word it spells; a wordmark typed instead is set as text, so changing the name never leaves an old
   drawing in the header. A new drawing, mark or share image means editing those files.
 - **The two fixed pages** (`FIXED_PAGES`: /about, /credits): the
@@ -777,7 +778,7 @@ run also stores the starting seller and return window with any order that has no
 
 | store.ts / src/content | Edited in | Notes |
 |---|---|---|
-| `name`, `wordmark`, `description`, `titleLine`, `oneSide` (the description and title words while one side is open), `season`, `office.name` | Settings, Store details | |
+| `name`, `wordmark`, `logo`, `logoDark`, `icon`, `sharePicture`, `description`, `titleLine`, `oneSide` (the description and title words while one side is open), `season`, `office.name` | Settings, Store details | |
 | `legalName`, `registeredOffice`, `gstin`, `cin` (starts empty), `upiPayee`, `clientServices` (customer care: phone, email, hours), `whatsapp` (starts on, on the telephone number), `grievanceOfficer` | Settings, Contact and legal | the call and WhatsApp links follow the numbers, written once (`telHref`, `whatsappHref`; the phone menu's WhatsApp link in store.ts too); the seller's GST state follows the GSTIN's first two digits (`sellerStateCode`) |
 | `policies.*` (the return window; the money rules: `freeDeliveryFrom`, `standardFee`, `expressOn`, `expressFee`, `expressCutoffHour`, `upiMaxPerTransaction`, `codMaxOrder`, `codFee`) and every `standIn` promise in src/content/facts.ts | Settings, Policies | amounts in paise, GST inclusive; the fees, threshold and switch have defaults, so a document saved before them parses with the starting values (only a key missing altogether is filled in: a field the form sends empty is refused under its name) |
 | `delivery.*`, the express cities phrase | Settings, Delivery | |

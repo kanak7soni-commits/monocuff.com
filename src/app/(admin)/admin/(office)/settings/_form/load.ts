@@ -21,6 +21,8 @@ export interface SettingsScreen<G extends SettingsGroup> {
   state: string
   readOnly: string | null
   stated: Record<string, StatedIn>
+  /** Whether this person may add photographs to the library (Site, Photographs). */
+  canUpload: boolean
 }
 
 export async function loadSettingsScreen<G extends SettingsGroup>(group: G, path: string, statedPaths: readonly string[] = []): Promise<SettingsScreen<G>> {
@@ -35,5 +37,6 @@ export async function loadSettingsScreen<G extends SettingsGroup>(group: G, path
     state: canEdit ? 'Changes appear in the shop as soon as you save.' : 'These are the current settings.',
     readOnly: canEdit ? null : settingsReadOnlyLine(permission),
     stated,
+    canUpload: can(staff.role, 'content.edit'),
   }
 }

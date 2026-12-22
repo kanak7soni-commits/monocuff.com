@@ -4,7 +4,7 @@ import { createContext, useContext, useEffect, type ReactNode } from 'react'
 import type { Brand } from '@/lib/site/settings'
 
 /*
- * The store's name and wordmark, and customer care's telephone, for Client
+ * The store's name, wordmark and logo, and customer care's telephone, for Client
  * Components deep inside the page that state them ("New to Stitchford?", "Welcome to Stitchford.", the
  * error page's "contact customer care on +91 22 6900 0418"), from the live settings (Settings,
  * Store details and Contact and legal). The root layout reads them with getSettings() (cached, so
@@ -49,7 +49,7 @@ function useKnown(): Known {
   return known
 }
 
-/** The store's name and wordmark now. Render inside the root layout (or a BrandProvider). */
+/** The store's name, wordmark and logo now. Render inside the root layout (or a BrandProvider). */
 export function useBrand(): Brand {
   return useKnown().brand
 }

@@ -21,7 +21,7 @@ import {
   withIllustrationNotes,
 } from '@/lib/product-page'
 import { modelNote } from '@/lib/size-chart'
-import { derivedSettings, type SiteSettings } from '@/lib/site/settings'
+import { brandOf, derivedSettings, type SiteSettings } from '@/lib/site/settings'
 import { slugParams } from '@/lib/static-params'
 import { breadcrumbJsonLd, productJsonLd } from '@/lib/structured-data'
 import { getAllProductSlugs, getProduct, getStock, type ProductCardData, type ProductData } from '@/server/catalog'
@@ -83,7 +83,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
     description: product.summary,
     path: `/products/${product.slug}`,
     image: main ? { src: main.src, width: main.width, height: main.height, alt: main.alt } : undefined,
-    siteName: settings.store.name,
+    store: settings.store,
   })
 }
 
@@ -379,7 +379,7 @@ function accordionItems(product: ProductData, garment: string, settings: SiteSet
       content: (
         <div className={styles.fabric}>
           <div className={styles.satin} aria-hidden="true">
-            <Wordmark wordmark={settings.store.wordmark} className={styles.satinMark} />
+            <Wordmark brand={brandOf(settings)} className={styles.satinMark} />
             <span>
               {careLabelLines(d).map((line, index) => (
                 <span key={line} className={styles.satinLine}>

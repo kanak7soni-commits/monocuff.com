@@ -255,7 +255,7 @@ export function SearchDialog({ categories, fabrics, newIn, words }: SearchDialog
         <Selvedge />
         <div className={styles.bar}>
           <Link href={only ? '/' : `/${side}`} aria-label={`${words.brand.name}, home`} className={styles.wordmark}>
-            <Wordmark wordmark={words.brand.wordmark} />
+            <Wordmark brand={words.brand} />
           </Link>
           <form role="search" action="/search" className={styles.form} onSubmit={submit}>
             <Icon name="search" size={20} strokeWidth={1.4} className={styles.formIcon} />

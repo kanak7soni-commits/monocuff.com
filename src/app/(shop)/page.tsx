@@ -25,7 +25,7 @@ export async function generateMetadata(): Promise<Metadata> {
     title: home.title ?? defaultHomeTitle(),
     description: home.description,
     path: '/',
-    siteName: settings.store.name,
+    store: settings.store,
   })
 }
 

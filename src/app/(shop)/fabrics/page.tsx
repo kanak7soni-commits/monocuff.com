@@ -16,7 +16,7 @@ export async function generateMetadata(): Promise<Metadata> {
     title: 'Fabrics',
     description: DESCRIPTION,
     path: '/fabrics',
-    siteName: settings.store.name,
+    store: settings.store,
   })
 }
 

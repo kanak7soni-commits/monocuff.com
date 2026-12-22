@@ -33,6 +33,7 @@ export interface StatedIn {
 }
 
 interface FormContext {
+  formId: string
   doc: DocumentState<FlatForm>
   errors: Record<string, string>
   readOnly: boolean
@@ -51,6 +52,20 @@ function useSettingsForm(): FormContext {
 /** The form's values as they are now (for previews beside the fields). */
 export function useFormValues(): FlatForm {
   return useSettingsForm().doc.value
+}
+
+/** One of the form's values, for a field drawn by a screen itself: what it holds, the problems by path, and a way to change it. */
+export function useSetting(name: string): { value: string; set: (value: string) => void; errors: Record<string, string> } {
+  const { formId, doc, errors, set } = useSettingsForm()
+  return {
+    value: doc.value[name] ?? '',
+    set: (value) => {
+      set(name, value)
+      // The form hears no event from a value kept in state: this tells it that there are changes to save.
+      document.getElementById(formId)?.dispatchEvent(new Event('site-edit'))
+    },
+    errors,
+  }
 }
 
 export interface SettingsFormProps {
@@ -88,7 +103,7 @@ export function SettingsForm({ group, documentKey, fields, version, state, histo
   const set = (name: string, value: string) => doc.setValue((current) => ({ ...current, [name]: value }))
 
   return (
-    <Context.Provider value={{ doc, errors: form.errors, readOnly: Boolean(readOnly), stated, set }}>
+    <Context.Provider value={{ formId, doc, errors: form.errors, readOnly: Boolean(readOnly), stated, set }}>
       <form id={formId} ref={formRef} onSubmit={(event: FormEvent<HTMLFormElement>) => form.onSubmit(event)} noValidate className={styles.form}>
         <input type="hidden" name="group" value={group} />
         <input type="hidden" name="version" value={doc.version} />

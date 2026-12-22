@@ -167,6 +167,13 @@ describe('organisation and website', () => {
     })
     expect(get(org, 'contactPoint', 1)).toMatchObject({ contactType: 'grievance officer', name: 'Rohan Desai' })
   })
+  it('names the store’s own logo and its pages on social media, once there are any', () => {
+    expect(organizationJsonLd(S)).not.toHaveProperty('logo')
+    expect(organizationJsonLd(S)).not.toHaveProperty('sameAs')
+    const social = [{ service: 'instagram' as const, name: '', href: 'https://www.instagram.com/stitchford' }]
+    const own = { ...S, store: { ...S.store, logo: { src: '/uploads/brand/logo-1.png', width: 600, height: 100 } }, menus: { ...S.menus, social } }
+    expect(organizationJsonLd(own)).toMatchObject({ logo: 'https://www.stitchford.com/uploads/brand/logo-1.png', sameAs: ['https://www.instagram.com/stitchford'] })
+  })
   it('offers the site search as a SearchAction', () => {
     const site = websiteJsonLd(S)
     expect(site).toMatchObject({

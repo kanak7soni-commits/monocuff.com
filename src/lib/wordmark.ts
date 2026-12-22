@@ -17,3 +17,13 @@ export function wordmarkWidth(height: number, drawing: WordmarkDrawing = WORDMAR
   const [, , width, tall] = drawing.viewBox
   return Math.round(((height * width) / tall) * 100) / 100
 }
+
+/**
+ * How much taller than the wordmark a logo of these proportions is set, so both cover the same area
+ * and look the same size: a round or square emblem grows (to 1.8 times at most, the header's room),
+ * a long name written on one line shrinks (to 0.7).
+ */
+export function logoScale({ width, height }: { width: number; height: number }, drawing: WordmarkDrawing = WORDMARK): number {
+  const scale = Math.sqrt(wordmarkWidth(1, drawing) / (width / height))
+  return Math.round(Math.min(1.8, Math.max(0.7, scale)) * 100) / 100
+}

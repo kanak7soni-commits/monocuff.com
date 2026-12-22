@@ -1,10 +1,19 @@
 import { execFileSync } from 'node:child_process'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { NextRequest } from 'next/server'
+import sharp, { type Sharp } from 'sharp'
 import { and, asc, desc, eq } from 'drizzle-orm'
-import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { asBrowser, jar, newBrowser, type Browser } from './setup'
 import { saveSettingsAction } from '@/app/actions/admin/site/settings'
+import { POST as uploadBrandFile } from '@/app/(admin)/admin/(office)/settings/store/upload/route'
+import { siteMetadata } from '@/lib/metadata'
+import { BRAND_FILE_JPEG, BRAND_FILE_MAX_BYTES, BRAND_FILE_SVG, BRAND_FILE_TOO_LARGE, type BrandFileKind } from '@/lib/site/brand-files'
 import { stringsIn } from '@/lib/site/checks'
-import { contactToForm, storeToForm, type FlatForm } from '@/lib/site/settings-forms'
+import type { StoreIcon, StoreLogo } from '@/lib/site/settings'
+import { contactToForm, fileText, storeToForm, type FlatForm } from '@/lib/site/settings-forms'
 import { updateDetails } from '@/server/account'
 import { signInStaff } from '@/server/admin/auth'
 import type { StaffRole } from '@/server/admin/permissions'
@@ -18,20 +27,24 @@ import { setOrderWhatsappUpdates } from '@/server/order-updates'
 import { placeOrder } from '@/server/orders'
 import { getDocument, getSettings, listPages } from '@/server/site'
 import { loadStartingContent } from '@/server/site/load'
+import { fileStorage, UPLOADS_PATH } from '@/server/storage'
 
 /*
  * The shop's identity and customer care as the owner sets them (Settings, Store details and Contact
- * and legal), followed to where customers meet them: WhatsApp with its own number or not offered at
+ * and legal), followed to where customers meet them: the logo, icon and picture for shared links;
+ * WhatsApp with its own number or not offered at
  * all, the CIN on orders and messages.
  */
 
 const PASSWORD = 'stitchford-office-2026'
 const EMAIL = { owner: 'priya@stitchford.com', manager: 'arjun@stitchford.com' } as const
+const uploads = mkdtempSync(join(tmpdir(), 'stitchford-identity-uploads-'))
 const office: Partial<Record<StaffRole, Browser>> = {}
 const TO_FORM = { store: storeToForm, contact: contactToForm } as const
 
 beforeAll(async () => {
   execFileSync('sh', ['-c', 'npx tsx scripts/migrate.ts && npx tsx scripts/seed.ts'], { env: process.env, stdio: 'pipe' })
+  process.env.UPLOAD_DIR = uploads
   await db.delete(rateLimitHits)
   for (const role of ['owner', 'manager'] as const) {
     const browser = newBrowser()
@@ -40,6 +53,10 @@ beforeAll(async () => {
     office[role] = browser
   }
 }, 180_000)
+
+afterAll(() => {
+  rmSync(uploads, { recursive: true, force: true })
+})
 
 beforeEach(async () => {
   jar.clear()
@@ -148,5 +165,112 @@ describe('the CIN', () => {
     const seller = async (number: string) => (await db.select().from(orders).where(eq(orders.number, number)))[0]!.seller!
     expect(await seller(before)).not.toHaveProperty('cin')
     expect(await seller(after)).toMatchObject({ cin: 'U14101MH2024PTC123456' })
+  })
+})
+
+/* ───────────────────────── The logo, the icon and the picture for shared links ───────────────────────── */
+
+const RED = { r: 170, g: 51, b: 51, alpha: 1 }
+const CLEAR = { r: 0, g: 0, b: 0, alpha: 0 }
+/** A red box with clear margins around it, as a logo exported from a drawing program often has. */
+const boxed = (width: number, height: number, margin: number): Sharp =>
+  sharp({ create: { width, height, channels: 4, background: RED } }).extend({ top: margin, bottom: margin, left: margin, right: margin, background: CLEAR })
+
+/** Sends a file as the Store details screen does. */
+async function send(kind: BrandFileKind, bytes: Uint8Array | string, role: 'owner' | 'manager' | null = 'owner') {
+  const body = new FormData()
+  body.set('kind', kind)
+  body.set('file', new File([bytes as BlobPart], 'file'))
+  const request = new NextRequest('http://localhost:3000/admin/settings/store/upload', { method: 'POST', body, headers: { origin: 'http://localhost:3000', host: 'localhost:3000' } })
+  const response = await asBrowser(role ? office[role]! : newBrowser(), () => uploadBrandFile(request))
+  return { status: response.status, ...((await response.json()) as { ok: true; value: StoreLogo & StoreIcon; note: string | null } | { ok: false; message: string }) }
+}
+
+/** A stored file's picture. */
+async function stored(address: string) {
+  const bytes = await fileStorage().read(address.slice(UPLOADS_PATH.length + 1))
+  if (!bytes) throw new Error(`nothing stored at ${address}`)
+  return sharp(bytes)
+}
+
+describe('the logo and the icon', () => {
+  it('takes a PNG or WebP logo with its clear background, without the empty margins around it', async () => {
+    const png = await send('logo', await boxed(600, 100, 40).png().toBuffer())
+    expect(png).toMatchObject({ ok: true, value: { src: expect.stringMatching(/^\/uploads\/brand\/logo-[\w-]+\.png$/), width: 600, height: 100 } })
+    const webp = await send('logoDark', await boxed(400, 100, 10).webp({ lossless: true }).toBuffer())
+    if (!webp.ok) throw new Error(webp.message)
+    expect(await (await stored(webp.value.src)).metadata()).toMatchObject({ format: 'webp', width: 400, height: 100 })
+  })
+
+  it('says when a logo will show as a box, and refuses what cannot be one with the reason', async () => {
+    expect(await send('logo', await sharp({ create: { width: 600, height: 200, channels: 3, background: '#fff' } }).png().toBuffer())).toMatchObject({ ok: true, note: expect.stringContaining('no clear background') })
+    const refusal = async (kind: BrandFileKind, bytes: Uint8Array | string) => {
+      const answer = await send(kind, bytes)
+      return answer.ok ? null : answer.message
+    }
+    expect(await refusal('logo', '<?xml version="1.0"?><svg xmlns="http://www.w3.org/2000/svg" width="900" height="200"></svg>')).toBe(BRAND_FILE_SVG)
+    expect(await refusal('logo', await boxed(600, 100, 0).flatten().jpeg().toBuffer())).toBe(BRAND_FILE_JPEG)
+    expect(await refusal('logo', await boxed(200, 100, 100).png().toBuffer())).toContain('200 pixels wide without its empty margins')
+    expect(await refusal('logo', await sharp({ create: { width: 600, height: 200, channels: 4, background: CLEAR } }).png().toBuffer())).toContain('empty')
+    expect(await refusal('logo', (await boxed(600, 100, 0).png({ compressionLevel: 0 }).toBuffer()).subarray(0, 4000))).toContain('could not be read')
+    expect(await refusal('logo', new Uint8Array(BRAND_FILE_MAX_BYTES + 1))).toBe(BRAND_FILE_TOO_LARGE)
+    expect(await refusal('icon', await boxed(600, 500, 0).png().toBuffer())).toContain('square')
+    expect(await refusal('icon', await boxed(300, 300, 0).png().toBuffer())).toContain('at least 512 by 512')
+  })
+
+  it('is the owner’s to upload', async () => {
+    const file = await boxed(600, 100, 0).png().toBuffer()
+    expect(await send('logo', file, 'manager')).toMatchObject({ status: 403, ok: false })
+    expect(await send('logo', file, null)).toMatchObject({ status: 403, ok: false })
+  })
+
+  it('makes every size of the icon, on a solid ground where phones need one', async () => {
+    const answer = await send('icon', await boxed(500, 500, 50).png().toBuffer())
+    if (!answer.ok) throw new Error(answer.message)
+    const { value } = answer
+    const sizes = await Promise.all((['src', 'tab', 'apple', 'medium', 'maskable'] as const).map(async (key) => { const m = await (await stored(value[key])).metadata(); return [key, m.width, m.height, m.format] }))
+    expect(sizes).toEqual([['src', 512, 512, 'png'], ['tab', 48, 48, 'png'], ['apple', 180, 180, 'png'], ['medium', 192, 192, 'png'], ['maskable', 512, 512, 'png']])
+    for (const key of ['apple', 'maskable'] as const) expect((await (await stored(value[key])).stats()).isOpaque).toBe(true)
+  })
+
+  it('shows once saved, and goes back to the wordmark and the drawn icon when removed', async () => {
+    const logo = await send('logo', await boxed(600, 100, 0).png().toBuffer())
+    const icon = await send('icon', await boxed(600, 600, 0).png().toBuffer())
+    if (!logo.ok || !icon.ok) throw new Error('not uploaded')
+    expect((await getSettings()).store).toMatchObject({ logo: null, icon: null })
+    expect(await save('store', { logo: fileText(logo.value), icon: fileText(icon.value) })).toMatchObject({ ok: true })
+    expect((await getSettings()).store).toMatchObject({ logo: logo.value, logoDark: null, icon: icon.value })
+    expect(await save('store', { logo: '', icon: '' })).toMatchObject({ ok: true })
+    expect((await getSettings()).store).toMatchObject({ logo: null, icon: null })
+    // An address that is not one of the shop's files is refused, whatever the form sent.
+    expect(await save('store', { logo: fileText({ src: 'https://elsewhere.example/logo.png', width: 600, height: 100 }) })).toMatchObject({ ok: false })
+  })
+})
+
+const PHOTOGRAPH = { src: '/images/editorial/fastening-a-shirt-cuff.jpg', alt: 'Shirts hanging on a rail in daylight' }
+
+describe('the picture for shared links', () => {
+
+  it('is cut to 1200 by 630 on the server and shown for pages without a picture of their own', async () => {
+    const settings = await getSettings()
+    expect(siteMetadata({ store: settings.store, description: 'd' }).openGraph).toMatchObject({ images: [{ url: expect.stringContaining('/images/brand/share.png') }] })
+    // The file named by the form is never taken.
+    expect(await save('store', { sharePicture: fileText({ ...PHOTOGRAPH, crop: '50% 20%', file: '/uploads/brand/another.jpg' }) })).toMatchObject({ ok: true })
+    const first = (await getSettings()).store.sharePicture!
+    expect(first).toMatchObject({ src: PHOTOGRAPH.src, crop: '50% 20%', file: expect.stringMatching(/^\/uploads\/brand\/share-[\w-]+\.jpg$/) })
+    expect(await (await stored(first.file)).metadata()).toMatchObject({ width: 1200, height: 630, format: 'jpeg' })
+    expect(siteMetadata({ store: (await getSettings()).store, description: 'd' }).openGraph).toMatchObject({ images: [{ url: expect.stringContaining(first.file), width: 1200, height: 630, alt: PHOTOGRAPH.alt }] })
+    // Another field changed: the same file. Another crop: a new one.
+    await save('store', { season: 'Spring 2027' })
+    expect((await getSettings()).store.sharePicture!.file).toBe(first.file)
+    await save('store', { sharePicture: fileText({ ...first, crop: '50% 80%' }) })
+    expect((await getSettings()).store.sharePicture!.file).not.toBe(first.file)
+    await save('store', { sharePicture: '' })
+    expect((await getSettings()).store.sharePicture).toBeNull()
+  })
+
+  it('needs a description, and a photograph that can be read', async () => {
+    expect(await save('store', { sharePicture: fileText({ ...PHOTOGRAPH, alt: '' }) })).toMatchObject({ ok: false, fieldErrors: { 'sharePicture.alt': expect.any(String) } })
+    expect(await save('store', { sharePicture: fileText({ ...PHOTOGRAPH, src: '/uploads/media/gone.jpg' }) })).toMatchObject({ ok: false, fieldErrors: { 'sharePicture.src': expect.stringContaining('could not be read') } })
   })
 })

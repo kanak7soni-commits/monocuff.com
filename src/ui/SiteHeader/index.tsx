@@ -164,6 +164,7 @@ export async function SiteHeader({ scope: given }: { scope?: ShopScope } = {}) {
               <MobileMenu
                 sections={data.sections}
                 links={menuLinks}
+                social={settings.menus.social}
                 brand={brand}
                 regionLine={settings.menus.footer.regionLine}
                 bag={
@@ -183,13 +184,13 @@ export async function SiteHeader({ scope: given }: { scope?: ShopScope } = {}) {
 
         {only ? (
           <Link href="/" aria-label={`${brand.name}, home`} className={styles.wordmark}>
-            <Wordmark wordmark={brand.wordmark} />
+            <Wordmark brand={brand} />
           </Link>
         ) : (
           <Suspense
             fallback={
               <Link href="/" aria-label={`${brand.name}, home`} className={styles.wordmark}>
-                <Wordmark wordmark={brand.wordmark} />
+                <Wordmark brand={brand} />
               </Link>
             }
           >

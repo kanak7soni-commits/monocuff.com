@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { sellerSnapshot } from '@/lib/invoice'
+import { BRAND_FILE_JPEG, BRAND_FILE_MAX_BYTES, BRAND_FILE_SVG, BRAND_FILE_TOO_LARGE, BRAND_FILE_WRONG_TYPE, brandFileProblem } from '@/lib/site/brand-files'
 import { stringsIn } from '@/lib/site/checks'
 import { factOptions, factValues, settingsWithFacts, wordsOnShop } from '@/lib/site/facts'
 import { factsFollowing } from '@/lib/site/setting-facts'
-import { contactSettingsSchema, derivedSettings, offersWhatsapp, type ContactSettings, type SiteSettings } from '@/lib/site/settings'
-import { contactFromForm, contactToForm } from '@/lib/site/settings-forms'
+import { contactSettingsSchema, derivedSettings, menusSettingsSchema, offersWhatsapp, socialName, storeSettingsSchema, type ContactSettings, type SiteSettings } from '@/lib/site/settings'
+import { contactFromForm, contactToForm, storeFromForm, storeToForm } from '@/lib/site/settings-forms'
 import { startingSettings } from '@/lib/site/starting-settings'
 import { phoneNumber, telHref, tollFree, whatsappHref } from '@/lib/site/telephone'
 import { textWithoutWhatsapp, withoutWhatsapp } from '@/lib/site/whatsapp'
@@ -174,5 +175,57 @@ describe('the words while WhatsApp is not offered', () => {
     })
     expect(settingsWithFacts(startingSettings).menus.menuLinks.some((link) => /wa\.me/.test(link.href))).toBe(true)
     expect(settingsWithFacts(withoutChat).menus.menuLinks.some((link) => /wa\.me/.test(link.href))).toBe(false)
+  })
+})
+
+describe('social media', () => {
+  const parse = (social: unknown) => menusSettingsSchema.safeParse({ ...startingSettings.menus, social })
+
+  it('starts empty, also for menus stored before it existed', () => {
+    const { social, ...older } = startingSettings.menus
+    expect(social).toEqual([])
+    expect(menusSettingsSchema.parse(older).social).toEqual([])
+  })
+
+  it('completes an address copied without its start, and keeps a name only for another service', () => {
+    const parsed = parse([
+      { service: 'instagram', name: 'left over', href: 'www.instagram.com/stitchford' },
+      { service: 'facebook', name: '', href: 'http://facebook.com/stitchford' },
+      { service: 'other', name: ' Threads ', href: 'https://www.threads.net/@stitchford' },
+    ])
+    expect(parsed.data?.social).toEqual([
+      { service: 'instagram', name: '', href: 'https://www.instagram.com/stitchford' },
+      { service: 'facebook', name: '', href: 'https://facebook.com/stitchford' },
+      { service: 'other', name: 'Threads', href: 'https://www.threads.net/@stitchford' },
+    ])
+    expect(parsed.data?.social.map(socialName)).toEqual(['Instagram', 'Facebook', 'Threads'])
+  })
+
+  it('refuses what is not a web address, another service without a name, and a seventh page', () => {
+    const page = { service: 'instagram', name: '', href: 'https://www.instagram.com/stitchford' }
+    for (const href of ['', '@stitchford', 'javascript:alert(1)', '/about', 'mailto:care@stitchford.com']) expect(parse([{ ...page, href }]).success, href).toBe(false)
+    expect(parse([{ ...page, service: 'other' }]).error?.issues[0]?.path).toEqual(['social', 0, 'name'])
+    expect(parse([{ ...page, service: 'myspace' }]).success).toBe(false)
+    expect(parse(Array(6).fill(page)).success).toBe(true)
+    expect(parse(Array(7).fill(page)).success).toBe(false)
+  })
+})
+
+describe('the logo, icon and picture for shared links on the form', () => {
+  it('come back as they went, and none stays none', () => {
+    const logo = { src: '/uploads/brand/logo-1.png', width: 600, height: 100 }
+    const own = { ...startingSettings.store, logo }
+    expect(storeSettingsSchema.parse(storeFromForm(storeToForm(own)))).toEqual(own)
+    expect(storeSettingsSchema.parse(storeFromForm(storeToForm(startingSettings.store)))).toMatchObject({ logo: null, logoDark: null, icon: null, sharePicture: null })
+  })
+
+  it('refuses a file the browser already knows will not do', () => {
+    const file = { name: 'logo.png', type: 'image/png', size: 1000 }
+    expect(brandFileProblem(file)).toBeNull()
+    expect(brandFileProblem({ ...file, type: 'image/webp' })).toBeNull()
+    expect(brandFileProblem({ name: 'logo.svg', type: 'image/svg+xml', size: 1000 })).toBe(BRAND_FILE_SVG)
+    expect(brandFileProblem({ name: 'logo.jpg', type: 'image/jpeg', size: 1000 })).toBe(BRAND_FILE_JPEG)
+    expect(brandFileProblem({ name: 'logo.pdf', type: 'application/pdf', size: 1000 })).toBe(BRAND_FILE_WRONG_TYPE)
+    expect(brandFileProblem({ ...file, size: BRAND_FILE_MAX_BYTES + 1 })).toBe(BRAND_FILE_TOO_LARGE)
   })
 })

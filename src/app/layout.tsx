@@ -16,12 +16,13 @@ import { otherHouseFaceClasses } from '@/theme/house-faces'
 /**
  * The site's defaults from the store's live settings (Settings, Store details): the description,
  * the title of a page without its own ("Stitchford: men’s clothing", in the wording for
- * the sides open now) and the title template ("Delivery | Stitchford").
+ * the sides open now) and the title template ("Delivery | Stitchford"), its
+ * icon and its picture for shared links.
  */
 export async function generateMetadata(): Promise<Metadata> {
   const settings = await getSettings()
   const { description, title } = storeWording(settings)
-  return siteMetadata({ name: settings.store.name, description, title })
+  return siteMetadata({ store: settings.store, description, title })
 }
 
 /** The browser bar's colour on phones follows the page background (Settings, Appearance). */

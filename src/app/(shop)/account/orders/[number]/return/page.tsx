@@ -26,7 +26,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   const valid = isOrderNumber(number)
   const { store, policies } = await getSettings()
   return pageMetadata({
-    siteName: store.name,
+    store,
     title: valid ? `Return items from order ${number}` : 'Return items',
     description: `Choose the items you would like to return, a refund or an exchange, and a pickup date. Returns are free within ${policies.returnDays} days, with doorstep pickup.`,
     path: valid ? `/account/orders/${number}/return` : '/account',

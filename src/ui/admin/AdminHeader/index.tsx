@@ -10,14 +10,14 @@ import styles from './AdminHeader.module.css'
 export interface AdminHeaderProps {
   /** The signed-in staff member (`StaffMenu`), streamed in its own Suspense boundary; nothing when signed out. */
   children?: ReactNode
-  /** The store's name and wordmark (Settings, Store details). */
+  /** The store's name, wordmark and logo (Settings, Store details). */
   brand: Brand
   /** "Stitchford office" (Settings, Store details). */
   officeName: string
 }
 
 /**
- * The office's header: the selvedge, the wordmark with the office's name (a link to the
+ * The office's header: the selvedge, the wordmark or logo with the office's name (a link to the
  * overview), and the signed-in staff member at the end. Quiet and short, never sticky, so tables
  * keep the screen.
  */
@@ -30,7 +30,7 @@ export function AdminHeader({ children, brand, officeName }: AdminHeaderProps) {
         <div className={styles.start}>
           {/* Named with the words it shows ("Stitchford office": the wordmark, then "office"), then where it goes. */}
           <Link href={ADMIN_HOME} className={styles.brand} aria-label={`${brand.name} ${office}, overview`}>
-            <Wordmark wordmark={brand.wordmark} className={styles.wordmark} />{' '}
+            <Wordmark brand={brand} className={styles.wordmark} />{' '}
             <span className={styles.office}>{office}</span>
           </Link>
         </div>

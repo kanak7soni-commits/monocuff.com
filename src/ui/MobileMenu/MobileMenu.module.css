@@ -181,6 +181,13 @@
   text-decoration: underline;
 }
 
+/* The store's pages on social media, apart from the shop's own links. */
+.social.social {
+  gap: 0 24px;
+  padding: 6px 0 12px;
+  border-top: 1px solid var(--hairline);
+}
+
 /* The foot: Account, Wishlist and Track an order on the page ground. */
 .footer.footer {
   gap: 2px;

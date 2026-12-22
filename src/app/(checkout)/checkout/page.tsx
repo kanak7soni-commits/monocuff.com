@@ -21,7 +21,7 @@ export async function generateMetadata(): Promise<Metadata> {
     description: 'Enter your contact and delivery details, choose a payment method and place your order.',
     path: '/checkout',
     noIndex: true,
-    siteName: settings.store.name,
+    store: settings.store,
   })
 }
 

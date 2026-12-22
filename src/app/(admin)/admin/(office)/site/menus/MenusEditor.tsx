@@ -6,7 +6,7 @@ import { checkCopy } from '@/lib/site/copy-checks'
 import { menusFields } from '@/lib/site/copy-fields'
 import { errorsAfterReorder, errorsUnder, rowsMoved } from '@/lib/site/edit'
 import { withFacts, type FactOption, type FactValues } from '@/lib/site/facts'
-import type { MenusSettings, SiteNavItem } from '@/lib/site/settings'
+import { SOCIAL_SERVICES, socialName, type MenusSettings, type SiteNavItem, type SocialLink, type SocialService } from '@/lib/site/settings'
 import type { HistoryRow } from '@/lib/site/versions'
 import type { SiteResult } from '@/server/admin/site/engine'
 import { FormAlert, useAdminForm } from '@/ui/admin/AdminForm'
@@ -18,6 +18,7 @@ import { RepeatList } from '@/ui/admin/RepeatList'
 import { VersionHistory } from '@/ui/admin/VersionHistory'
 import { Checkbox } from '@/ui/Checkbox'
 import { Field } from '@/ui/Field'
+import { Select } from '@/ui/Select'
 import { TextInput } from '@/ui/TextInput'
 import { toast } from '@/ui/Toast'
 import styles from './menus.module.css'
@@ -27,6 +28,7 @@ const FORM = 'menus-form'
 const ADDRESSES =
   'Link to a page of the shop, such as /help/returns, or to a full address starting https://, tel: or mailto:. An address inserted as a fact, such as the WhatsApp address, follows Settings, Contact and legal; its current value is shown below it.'
 const KEY = 'settings.menus'
+const SERVICES = Object.keys(SOCIAL_SERVICES) as SocialService[]
 
 type Link = { label: string; href: string }
 type Column = MenusSettings['footer']['columns'][number]
@@ -62,8 +64,8 @@ function labelFor(path: string): string {
 
 /**
  * Site, Menus and footer: the menu (with the Sale colour and the order), the phone menu's links,
- * popular searches, and the footer's newsletter, columns, payment marks and lines. Every link is checked as it is typed (LinkField) and
- * again on saving; words may hold facts ({{name}}). Saved as a whole with saveDocumentAction, on the
+ * popular searches, the store's pages on social media, and the footer's newsletter, columns, payment
+ * marks and lines. Every link is checked as it is typed (LinkField) and again on saving; words may hold facts ({{name}}). Saved as a whole with saveDocumentAction, on the
  * shop at once (the header's navigation and its placeholder included).
  */
 export function MenusEditor({ value: stored, version, state, facts, paths, history, readOnly, notOffered = [] }: MenusEditorProps) {
@@ -223,6 +225,64 @@ export function MenusEditor({ value: stored, version, state, facts, paths, histo
                     error={errors[`popularSearches.${i}.query`]}
                   >
                     {(p) => <TextInput {...p} name={`popularSearches.${i}.query`} value={item.query} maxLength={40} onChange={(e) => change({ ...item, query: e.target.value })} />}
+                  </Field>
+                </div>
+              )}
+            />
+          </section>
+
+          <section aria-labelledby="menus-social" className={styles.section}>
+            <h2 id="menus-social" className={styles.title}>
+              Social media
+            </h2>
+            <RepeatList<SocialLink>
+              legend="Social media pages"
+              hint="Shown in the footer and the phone menu, in this order, and given to search engines. Up to 6."
+              items={value.social}
+              onChange={(items, order) => {
+                update((v) => ({ ...v, social: items }))
+                reordered('social', order)
+              }}
+              itemLabel={(item, i) => socialName(item) || `Page ${i + 1}`}
+              newItem={() => ({ service: SERVICES.find((service) => !value.social.some((item) => item.service === service)) ?? 'other', name: '', href: '' })}
+              addLabel="Add page"
+              max={6}
+              empty="No pages yet. Nothing is shown in the shop."
+              error={errors.social}
+              render={(item, i, change) => (
+                <div className={styles.pair}>
+                  <div className={styles.group}>
+                    <Field id={`social-${i}-service`} label="Service" error={errors[`social.${i}.service`]}>
+                      {(p) => (
+                        <Select {...p} name={`social.${i}.service`} value={item.service} onChange={(e) => change({ ...item, service: e.target.value as SocialService })}>
+                          {SERVICES.map((service) => (
+                            <option key={service} value={service}>
+                              {SOCIAL_SERVICES[service]}
+                            </option>
+                          ))}
+                        </Select>
+                      )}
+                    </Field>
+                    {item.service === 'other' ? (
+                      <Field id={`social-${i}-name`} label="Name" hint="As customers should read it, for example Threads. Up to 24 characters." error={errors[`social.${i}.name`]}>
+                        {(p) => <TextInput {...p} name={`social.${i}.name`} value={item.name} maxLength={24} onChange={(e) => change({ ...item, name: e.target.value })} />}
+                      </Field>
+                    ) : null}
+                  </div>
+                  <Field id={`social-${i}-href`} label="Address" hint="Copied from the browser while your page is open, for example https://www.instagram.com/yourstore." error={errors[`social.${i}.href`]}>
+                    {(p) => (
+                      <TextInput
+                        {...p}
+                        name={`social.${i}.href`}
+                        value={item.href}
+                        maxLength={200}
+                        inputMode="url"
+                        autoCapitalize="none"
+                        autoCorrect="off"
+                        spellCheck={false}
+                        onChange={(e) => change({ ...item, href: e.target.value })}
+                      />
+                    )}
                   </Field>
                 </div>
               )}

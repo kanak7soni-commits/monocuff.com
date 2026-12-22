@@ -34,7 +34,7 @@ export async function generateMetadata(): Promise<Metadata> {
     description: 'Track your orders, returns and refunds, and download GST invoices.',
     path: '/account',
     noIndex: true,
-    siteName: settings.store.name,
+    store: settings.store,
   })
 }
 

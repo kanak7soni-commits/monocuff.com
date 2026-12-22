@@ -12,16 +12,18 @@
  *     title: 'Oxford shirts',
  *     description: 'Oxford cotton shirts for men, made in India, in sizes S to 3XL.',
  *     path: '/men/oxford-shirts',
+ *     store: settings.store,
  *   })
  *
  * The root layout's title template adds " | Stitchford" to `title`. Next.js replaces `openGraph`
  * and `twitter` wholesale when a page sets them, so `pageMetadata` always fills in the site
- * name, locale and a share image. The store's name is a live setting (Settings, Store details):
- * pages pass it as `siteName` from `getSettings()` (in `generateMetadata`), and the root layout's
- * title template follows it.
+ * name, locale and a share image. The store's name, its icon and its picture for shared links are
+ * live settings (Settings, Store details): pages pass `store: settings.store` from `getSettings()`
+ * (in `generateMetadata`), and the root layout's title template and icons follow them.
  */
 
 import type { Metadata, MetadataRoute } from 'next'
+import type { StoreSettings } from './site/settings'
 import { hostSiteUrl } from './hosting'
 import { staticImage } from './images'
 
@@ -104,6 +106,9 @@ export interface ShareImage {
   alt: string
 }
 
+/** The size shared links are shown in: the drawn share image, and the file cut from the owner's photograph. */
+export const SHARE_SIZE = { width: 1200, height: 630 } as const
+
 const DEFAULT_SHARE_SRC = '/images/brand/share.png'
 
 /**
@@ -116,12 +121,16 @@ export function defaultShareImage(): ShareImage {
   return { src, width, height, alt: 'The wordmark above the words “Shirts for every occasion” on a pale grey-green background' }
 }
 
+/** The share image of a page without a picture of its own: the owner's (Settings, Store details), else the drawn one. */
+export function storeShareImage({ sharePicture }: Pick<StoreSettings, 'sharePicture'>): ShareImage {
+  return sharePicture ? { src: sharePicture.file, ...SHARE_SIZE, alt: sharePicture.alt } : defaultShareImage()
+}
+
 /* ───────────────────────── Icons and the web app manifest ───────────────────────── */
 
 /**
  * The manifest's icons, rendered from the mark by scripts/brand/icons.mjs: the button on madras
- * green, and a maskable one with the button inside the safe zone for launchers that crop. The
- * favicon, icon.svg and the Apple icon are files in src/app, which Next.js links from every page.
+ * green, and a maskable one with the button inside the safe zone for launchers that crop.
  */
 export const MANIFEST_ICONS = [
   { src: '/images/brand/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
@@ -129,16 +138,53 @@ export const MANIFEST_ICONS = [
   { src: '/images/brand/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
 ] as const
 
+/** The drawn mark at 16, 32 and 48 px (scripts/brand/icons.mjs). */
+export const DRAWN_FAVICON = '/images/brand/favicon.ico'
+
+/**
+ * The icons every page links to for the browser tab and home screens: the store's own (Settings,
+ * Store details), else the drawn mark. /favicon.ico (src/app/favicon.ico/route.ts), which browsers
+ * ask for unprompted, follows the same choice.
+ */
+export function siteIcons({ icon }: Pick<StoreSettings, 'icon'>): NonNullable<Metadata['icons']> {
+  if (icon) {
+    return {
+      icon: [
+        { url: icon.tab, type: 'image/png', sizes: '48x48' },
+        { url: icon.medium, type: 'image/png', sizes: '192x192' },
+      ],
+      apple: [{ url: icon.apple, type: 'image/png', sizes: '180x180' }],
+    }
+  }
+  return {
+    icon: [
+      { url: DRAWN_FAVICON, sizes: '48x48', type: 'image/x-icon' },
+      { url: '/images/brand/icon.svg', sizes: 'any', type: 'image/svg+xml' },
+    ],
+    apple: [{ url: '/images/brand/apple-icon.png', sizes: '180x180', type: 'image/png' }],
+  }
+}
+
+/** The manifest's icons: the store's own, else the drawn ones. */
+function manifestIcons({ icon }: Pick<StoreSettings, 'icon'>): NonNullable<MetadataRoute.Manifest['icons']> {
+  if (!icon) return MANIFEST_ICONS.map((drawn) => ({ ...drawn }))
+  return [
+    { src: icon.medium, sizes: '192x192', type: 'image/png', purpose: 'any' },
+    { src: icon.src, sizes: '512x512', type: 'image/png', purpose: 'any' },
+    { src: icon.maskable, sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+  ]
+}
+
 /**
  * /manifest.webmanifest, for a shortcut on a phone's home screen: the store's name and description
  * now, its icons, and the page ground as the colour of the bar and of the screen while it opens.
  * It opens in a plain browser window (minimal-ui): the shop works offline no more than any website.
  */
-export function webManifest({ name, description, colour }: { name: string; description: string; colour: string }): MetadataRoute.Manifest {
+export function webManifest({ store, description, colour }: { store: Pick<StoreSettings, 'name' | 'icon'>; description: string; colour: string }): MetadataRoute.Manifest {
   return {
     id: '/',
-    name,
-    short_name: name,
+    name: store.name,
+    short_name: store.name,
     description,
     start_url: '/',
     scope: '/',
@@ -148,7 +194,7 @@ export function webManifest({ name, description, colour }: { name: string; descr
     categories: ['shopping'],
     background_color: colour,
     theme_color: colour,
-    icons: MANIFEST_ICONS.map((icon) => ({ ...icon })),
+    icons: manifestIcons(store),
   }
 }
 
@@ -159,17 +205,19 @@ export function openGraphImage(image: ShareImage = defaultShareImage()) {
 
 /**
  * Site-wide defaults for the root layout's `metadata`: the title template, description,
- * `metadataBase`, and Open Graph and Twitter defaults including the share image. `name` and
- * `description` are the store's live settings; `title` is the browser tab's title on a page with
+ * `metadataBase`, the icons, and Open Graph and Twitter defaults including the share image. `store`
+ * and `description` are the store's live settings; `title` is the browser tab's title on a page with
  * none of its own ("Stitchford: men’s clothing").
  */
-export function siteMetadata({ name, description, title = name }: { name: string; description: string; title?: string }): Metadata {
-  const image = openGraphImage(defaultShareImage())
+export function siteMetadata({ store, description, title = store.name }: { store: PageStore; description: string; title?: string }): Metadata {
+  const { name } = store
+  const image = openGraphImage(storeShareImage(store))
   return {
     metadataBase: new URL(`${siteUrl()}/`),
     title: { default: title, template: titleTemplate(name) },
     description,
     applicationName: name,
+    icons: siteIcons(store),
     openGraph: {
       type: 'website',
       siteName: name,
@@ -186,6 +234,9 @@ export function siteMetadata({ name, description, title = name }: { name: string
 
 /* ───────────────────────── Per-page metadata ───────────────────────── */
 
+/** What pages state of the store (Settings, Store details): its name, its icon and its picture for shared links. */
+export type PageStore = Pick<StoreSettings, 'name' | 'icon' | 'sharePicture'>
+
 export interface PageMetadataInput {
   /** The page title without the store name; the layout template adds " | Stitchford". */
   title: string
@@ -193,7 +244,7 @@ export interface PageMetadataInput {
   description: string
   /** The page's own path, used for the canonical link and og:url. Query strings are dropped. */
   path: string
-  /** The share image; defaults to the campaign photograph. */
+  /** The page's own share image; without one, the store's (`storeShareImage`). */
   image?: ShareImage
   /** `article` for journal stories. */
   type?: 'website' | 'article'
@@ -201,16 +252,16 @@ export interface PageMetadataInput {
   article?: { publishedTime: string; modifiedTime?: string; authors?: string[]; section?: string }
   /** Keeps the page out of search results (account, checkout and payment pages). */
   noIndex?: boolean
-  /** The store's name now (`getSettings().store.name`), for og:site_name. */
-  siteName: string
+  /** The store's details now (`getSettings().store`): og:site_name, and the share image of a page without its own. */
+  store: PageStore
 }
 
 /** Metadata for one page: title, description, canonical link, Open Graph and Twitter card. */
 export function pageMetadata(input: PageMetadataInput): Metadata {
   const url = canonicalUrl(input.path)
-  const image = openGraphImage(input.image ?? defaultShareImage())
+  const image = openGraphImage(input.image ?? storeShareImage(input.store))
   const shared = { title: input.title, description: input.description }
-  const siteName = input.siteName
+  const siteName = input.store.name
   const openGraph: Metadata['openGraph'] =
     input.type === 'article'
       ? {

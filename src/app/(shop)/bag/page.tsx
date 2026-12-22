@@ -15,7 +15,7 @@ export async function generateMetadata(): Promise<Metadata> {
     description: 'Review the items in your bag, the delivery charge and your order total, including GST.',
     path: '/bag',
     noIndex: true,
-    siteName: settings.store.name,
+    store: settings.store,
   })
 }
 

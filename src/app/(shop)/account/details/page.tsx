@@ -20,7 +20,7 @@ export async function generateMetadata(): Promise<Metadata> {
     description: 'Update your name, email address and communication preferences.',
     path: '/account/details',
     noIndex: true,
-    siteName: settings.store.name,
+    store: settings.store,
   })
 }
 

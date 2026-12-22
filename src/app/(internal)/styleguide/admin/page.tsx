@@ -34,7 +34,7 @@ export async function generateMetadata(): Promise<Metadata> {
     description: 'The staff office’s shared components, in each state.',
     path: '/styleguide/admin',
     noIndex: true,
-    siteName: settings.store.name,
+    store: settings.store,
   })
 }
 

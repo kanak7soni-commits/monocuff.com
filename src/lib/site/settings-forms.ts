@@ -65,6 +65,21 @@ const optional = (value: string) => (value.trim() ? value : undefined)
 
 /* ───────────────────────── Store details ───────────────────────── */
 
+/** A logo, the icon or the shared picture as its hidden field holds it: its value as JSON, or empty for none. */
+export function fileText(value: object | null): string {
+  return value ? JSON.stringify(value) : ''
+}
+
+/** The value back from its hidden field; what cannot be read is left for the schema to refuse. */
+export function fileFrom(value: string): unknown {
+  if (!value.trim()) return null
+  try {
+    return JSON.parse(value) as unknown
+  } catch {
+    return value
+  }
+}
+
 export function storeToForm(s: StoreSettings): FlatForm {
   return {
     name: s.name,
@@ -73,6 +88,10 @@ export function storeToForm(s: StoreSettings): FlatForm {
     titleLine: s.titleLine,
     season: s.season,
     officeName: s.officeName,
+    logo: fileText(s.logo),
+    logoDark: fileText(s.logoDark),
+    icon: fileText(s.icon),
+    sharePicture: fileText(s.sharePicture),
     'oneSide.description.women': s.oneSide.description?.women ?? '',
     'oneSide.description.men': s.oneSide.description?.men ?? '',
     'oneSide.titleLine.women': s.oneSide.titleLine?.women ?? '',
@@ -89,6 +108,10 @@ export function storeFromForm(form: Readonly<Record<string, unknown>>): unknown 
     titleLine: t('titleLine'),
     season: t('season'),
     officeName: t('officeName'),
+    logo: fileFrom(t('logo')),
+    logoDark: fileFrom(t('logoDark')),
+    icon: fileFrom(t('icon')),
+    sharePicture: fileFrom(t('sharePicture')),
     oneSide: {
       description: { women: optional(t('oneSide.description.women')), men: optional(t('oneSide.description.men')) },
       titleLine: { women: optional(t('oneSide.titleLine.women')), men: optional(t('oneSide.titleLine.men')) },

@@ -7,6 +7,7 @@ import { formatInvoiceAmount, halfRate, invoiceRows, orderFees } from '@/lib/tax
 import { formatMobile } from '@/server/auth'
 import type { AddressSnapshot } from '@/server/db/schema'
 import type { OrderView } from '@/server/orders'
+import { brandOf } from '@/lib/site/settings'
 import { getSettings } from '@/server/site'
 import { Selvedge } from '@/ui/Selvedge'
 import { Wordmark } from '@/ui/Wordmark'
@@ -83,7 +84,7 @@ export type InvoiceOrder = Pick<
  */
 export async function TaxInvoice({ order, back }: { order: InvoiceOrder; back: string }) {
   const settings = await getSettings()
-  const { store, contact } = settings
+  const { contact } = settings
   const sold = orderSeller(order)
   const placed = order.placedAt ?? order.createdAt
   const interState = isInterState(order, sold)
@@ -126,7 +127,7 @@ export async function TaxInvoice({ order, back }: { order: InvoiceOrder; back: s
         <header className={styles.head}>
           <div className={styles.seller}>
             <p className={styles.wordmark}>
-              <Wordmark wordmark={store.wordmark} name={store.name} />
+              <Wordmark brand={brandOf(settings)} named />
             </p>
             <p className={styles.address}>
               <strong>{sold.legalName}</strong>

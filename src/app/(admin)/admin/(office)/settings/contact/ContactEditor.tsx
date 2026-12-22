@@ -51,6 +51,7 @@ export function ContactEditor({ savedGstin, ...props }: ContactEditorProps) {
         <SettingField name="legalName" label="Legal name" maxLength={120} wide />
         <SettingField name="registeredOffice" label="Registered office" hint="Also the return address where doorstep pickup is not available." maxLength={200} wide />
         <SettingField name="gstin" label="GSTIN" hint="15 characters, as on the GST registration certificate." maxLength={15} autoComplete="off" after={<GstState savedGstin={savedGstin} />} />
+        <SettingField name="cin" label="CIN" hint="Corporate Identity Number, 21 characters. Shown in the footer, at checkout and on invoices." maxLength={24} optional />
         <SettingField name="upiPayee" label="UPI ID for payments" hint="Used in the payment QR code, for example yourstore@icici." maxLength={110} after={<UpiNote />} />
       </Section>
 

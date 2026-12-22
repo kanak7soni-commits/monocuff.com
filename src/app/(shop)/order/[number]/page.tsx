@@ -48,7 +48,7 @@ export async function generateMetadata(): Promise<Metadata> {
     description: 'Your order number, delivery details and payment summary.',
     path: '/order',
     noIndex: true,
-    siteName: settings.store.name,
+    store: settings.store,
   })
 }
 

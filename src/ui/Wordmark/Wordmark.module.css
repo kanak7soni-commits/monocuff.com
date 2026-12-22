@@ -21,3 +21,18 @@
   letter-spacing: var(--tracking-wordmark);
   white-space: nowrap;
 }
+
+/*
+ * The store's own logo (Settings, Store details): its height follows the container's and its shape
+ * (`--logo-scale`, src/lib/wordmark.ts), its width its proportions, never wider than the room beside
+ * the header's buttons on a phone.
+ */
+.logo {
+  display: block;
+  flex: none;
+  width: auto;
+  height: calc(var(--wordmark-height, 24px) * var(--logo-scale));
+  max-width: min(100%, calc(var(--wordmark-height, 24px) * 8));
+  object-fit: contain;
+  object-position: left center;
+}
