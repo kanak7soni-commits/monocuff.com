@@ -28,6 +28,8 @@ const CATEGORIES = {
 
 const state = vi.hoisted(() => ({ scope: null as unknown as ShopScope, turnedOnAt: { women: null as Date | null, men: null as Date | null } }))
 
+// Next's own wait for the request, which there is none of here (the sitemap).
+vi.mock('next/server', async (original) => ({ ...(await original<typeof import('next/server')>()), connection: async () => {} }))
 // New in and Sale shown, All products off until the owner shows it (src/server/standing-collections.ts).
 vi.mock('@/server/standing-collections', () => ({
   getStandingCollections: async () => [

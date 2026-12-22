@@ -167,9 +167,8 @@ export const ROLE_DESCRIPTIONS: Record<StaffRole, string> = {
 }
 
 /**
- * The groups of the office's navigation, in order. `href` is where the group's name leads on
- * phones and tablets (which show one group's sections at a time): its first section, or the
- * overview of its screens for Site and Settings. Every role can open each of these.
+ * The groups of the office's navigation, in order, of which one shows its sections at a time. `href` is
+ * where the group's name leads: its first section, or the overview of its screens for Site and Settings. Every role can open each of these.
  */
 export const ADMIN_GROUPS = [
   { key: 'shop', label: 'Shop', href: '/admin' },
@@ -223,10 +222,10 @@ export const ADMIN_SECTIONS = [
   { key: 'site-wording', group: 'site', label: 'Standard wording', href: '/admin/site/wording', permission: 'content.view', description: 'The wording of Page not found, the empty bag and wishlist, searches without results, the error page and signing in.' },
   { key: 'site-photographs', group: 'site', label: 'Photographs', href: '/admin/site/photographs', permission: 'content.view', description: 'Photographs for the home page, collections, pages and journal.' },
   { key: 'site-addresses', group: 'site', label: 'Old addresses', href: '/admin/site/addresses', permission: 'content.view', description: 'Web addresses that send visitors to another page of the shop.' },
-  { key: 'settings-status', group: 'settings', label: 'Shop status', href: '/admin/settings/status', permission: 'content.view', description: 'Whether the shop is open, not taking orders or closed, and the message customers see.', shopHref: '/' },
+  { key: 'settings-status', group: 'settings', label: 'Shop status', href: '/admin/settings/status', permission: 'content.view', description: 'Whether the shop is open, not taking orders or closed, now or from a set date, and what customers see.', shopHref: '/' },
   { key: 'settings-store', group: 'settings', label: 'Store details', href: '/admin/settings/store', permission: 'content.view', description: 'Store name, logo, icon, season, and what search results and shared links show.', shopHref: '/' },
   { key: 'settings-contact', group: 'settings', label: 'Contact and legal', href: '/admin/settings/contact', permission: 'content.view', description: 'Telephone, WhatsApp, email, opening hours, company details and the Grievance Officer.', shopHref: '/help/contact' },
-  { key: 'settings-policies', group: 'settings', label: 'Policies', href: '/admin/settings/policies', permission: 'content.view', description: 'Return window, delivery fees, payment methods, cash on delivery, order limits, stock messages, checkout and reply times.', shopHref: '/help/returns' },
+  { key: 'settings-policies', group: 'settings', label: 'Policies', href: '/admin/settings/policies', permission: 'content.view', description: 'Return window, delivery fees, payment methods, cash on delivery, order limits, stock messages, cancelling, checkout, reviews and reply times.', shopHref: '/help/returns' },
   { key: 'settings-delivery', group: 'settings', label: 'Delivery', href: '/admin/settings/delivery', permission: 'content.view', description: 'Working days and holidays, delivery times and areas, PIN codes, couriers and the delivery code.', shopHref: '/help/delivery' },
   { key: 'settings-appearance', group: 'settings', label: 'Appearance', href: '/admin/settings/appearance', permission: 'content.view', description: 'Shop colours, heading font and wordmark letter spacing.', shopHref: '/' },
   { key: 'settings-notices', group: 'settings', label: 'Office notices', href: '/admin/settings/notices', permission: 'content.view', description: 'The email addresses notified of new orders, returns, refunds and sizes that sell out.' },

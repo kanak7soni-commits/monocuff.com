@@ -36,6 +36,8 @@ import { shopLink } from '@/server/standing-collections'
  */
 
 const cache = vi.hoisted(() => ({ tags: [] as unknown[][] }))
+// Next's own wait for the request, which there is none of here (the sitemap).
+vi.mock('next/server', async (original) => ({ ...(await original<typeof import('next/server')>()), connection: async () => {} }))
 vi.mock('next/cache', () => ({
   cacheLife: () => {},
   cacheTag: () => {},

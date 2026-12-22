@@ -24,6 +24,8 @@ import { shownAddresses } from '@/server/site/shown'
 /* A fabric shown or hidden, the Fabrics section as a whole, a fabric's own words, and what follows a page that is off the shop or renamed: every link to it. Against a real database. */
 
 const cache = vi.hoisted(() => ({ tags: [] as string[] }))
+// Next's own wait for the request, which there is none of here (the sitemap).
+vi.mock('next/server', async (original) => ({ ...(await original<typeof import('next/server')>()), connection: async () => {} }))
 vi.mock('next/cache', () => ({ cacheLife: () => {}, cacheTag: () => {}, updateTag: () => {}, revalidateTag: (tag: string) => cache.tags.push(tag), refresh: () => {} }))
 
 const owner = newBrowser()

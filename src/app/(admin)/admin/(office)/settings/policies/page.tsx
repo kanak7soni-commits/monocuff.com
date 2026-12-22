@@ -31,6 +31,7 @@ const PARTS = [
   { href: '#policies-paying', label: 'Payment' },
   { href: '#policies-cod', label: 'Cash on delivery' },
   { href: '#policies-orders', label: 'Orders and stock' },
+  { href: '#policies-cancelling', label: 'Cancelling an order' },
   { href: '#policies-checkout', label: 'Checkout' },
   { href: '#policies-reviews', label: 'Customer reviews' },
   { href: '#policies-service', label: 'Customer care' },
