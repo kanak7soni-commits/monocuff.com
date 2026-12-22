@@ -8,6 +8,7 @@ import type { HistoryRow } from '@/lib/site/versions'
 import { RepeatList } from '@/ui/admin/RepeatList'
 import { Checkbox } from '@/ui/Checkbox'
 import { Switch } from '@/ui/Switch'
+import { Typeset } from '@/ui/Typeset'
 import { ChoiceField, LiveNote, Section, SettingField, SettingsForm, StatedLine, useSettingsForm, type StatedIn } from '../_form/SettingsForm'
 import { RowsField, RowText } from '../_form/lists'
 import formStyles from '../_form/settings-form.module.css'
@@ -147,7 +148,7 @@ export function PoliciesEditor(props: PoliciesEditorProps) {
         <ChoiceField
           name="percentOffShown"
           label="Percentage off beside sale prices"
-          hint="For example ₹899, was ₹1,049, 14% off. In whole percentages, rounded down, wherever a “was” price is shown."
+          hint={<Typeset text="For example ₹899, was ₹1,049, 14% off. In whole percentages, rounded down, wherever a “was” price is shown." />}
           options={SHOWN}
         />
       </Section>
