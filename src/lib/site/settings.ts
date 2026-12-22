@@ -280,6 +280,7 @@ export const policiesSettingsSchema = z.preprocess(
     promises: promisesSchema,
   })
   .superRefine((value, ctx) => {
+    if (value.remoteFee === 0) ctx.addIssue({ code: 'custom', path: ['remoteFee'], message: 'Enter a fee of ₹1 or more, or leave the field empty to charge the standard fee.' })
     if (value.remoteFee && (value.standardFee === 0 || value.freeDeliveryFrom === 0)) {
       ctx.addIssue({ code: 'custom', path: ['remoteFee'], message: 'Standard delivery is now free on every order. Leave this empty, or enter a standard delivery fee and an order value for free delivery first.' })
     }
@@ -337,12 +338,15 @@ const isDay = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.is
 const LONGEST_HOLIDAY = 60
 
 /** One day long when its last day is left blank. */
-const holidaySchema = z.object({ name: line('the holiday’s name', 60), from: z.string().refine(isDay, 'Enter the first day.'), to: z.string() }).transform((holiday) => ({ ...holiday, to: holiday.to || holiday.from })).superRefine((holiday, ctx) => {
-  const length = (Date.parse(holiday.to) - Date.parse(holiday.from)) / 86_400_000
-  if (!isDay(holiday.to)) ctx.addIssue({ code: 'custom', path: ['to'], message: 'Enter the last day, or leave the field empty.' })
-  else if (length < 0) ctx.addIssue({ code: 'custom', path: ['to'], message: 'Enter a last day on or after the first day.' })
-  else if (length >= LONGEST_HOLIDAY) ctx.addIssue({ code: 'custom', path: ['to'], message: `Keep a holiday to ${LONGEST_HOLIDAY} days. To close for longer, use Settings, Shop status.` })
-})
+const holidaySchema = z
+  .object({ name: line('the holiday’s name', 60), from: z.string().refine(isDay, 'Enter the first day.'), to: z.string() })
+  .transform((holiday) => ({ ...holiday, to: holiday.to || holiday.from }))
+  .superRefine((holiday, ctx) => {
+    const length = (Date.parse(holiday.to) - Date.parse(holiday.from)) / 86_400_000
+    if (!isDay(holiday.to)) ctx.addIssue({ code: 'custom', path: ['to'], message: 'Enter the last day, or leave the field empty.' })
+    else if (length < 0) ctx.addIssue({ code: 'custom', path: ['to'], message: 'Enter a last day on or after the first day.' })
+    else if (length >= LONGEST_HOLIDAY) ctx.addIssue({ code: 'custom', path: ['to'], message: `Keep a holiday to ${LONGEST_HOLIDAY} days. To close for longer, use Settings, Shop status.` })
+  })
 
 /** What was added to the Delivery document after the first ones were stored, as the shop worked before. */
 const DELIVERY_ADDED_LATER = {

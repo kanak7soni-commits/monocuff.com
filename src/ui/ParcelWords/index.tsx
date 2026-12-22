@@ -26,8 +26,8 @@ export function CourierLine({ parcel, status, className }: { parcel: ParcelCouri
 
 /**
  * What a parcel's customer reads of its delivery code (Settings, Delivery): the code once it is
- * known, or who sends it and when; null where none is used. `kind` is the
- * parcel's (parcelCodeKind); `ending` when only the last digits of the mobile number are shown.
+ * known, or who sends it and when; null where none is used. `kind` is the parcel's (parcelCodeKind);
+ * `ending` when only the last digits of the mobile number are shown.
  */
 export function deliveryCodeWords({ kind, code, mobile, ending }: { kind: DeliveryCodeKind; code: string | null; mobile: string | null; ending?: boolean }): ReactNode {
   const to = mobile ? (

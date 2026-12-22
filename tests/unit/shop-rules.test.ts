@@ -167,6 +167,7 @@ describe('the settings as they are stored and typed', () => {
   it('refuse a remote fee nobody could be charged, and words in place of a number', () => {
     const save = (change: Record<string, string>) => policiesSettingsSchema.safeParse(policiesFromForm({ ...policiesToForm(startingSettings.policies), ...change }))
     expect(save({ remoteFee: '149' }).success).toBe(true)
+    expect(save({ remoteFee: '0' }).success).toBe(false)
     expect(save({ remoteFee: '149', standardFee: '0' }).error?.issues[0]?.path).toEqual(['remoteFee'])
     expect(save({ maxItems: 'none' }).error?.issues[0]?.path).toEqual(['maxItems'])
     expect(save({ expressFreeFrom: 'x' }).error?.issues[0]?.path).toEqual(['expressFreeFrom'])

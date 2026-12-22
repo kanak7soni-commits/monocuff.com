@@ -645,7 +645,8 @@ export async function addTrackingEvent(actor: Actor, raw: unknown, now = new Dat
       ...(moved ? { arrives: moved, estimateWas: order.estimatedDelivery } : {}),
     })
     const to = await recipientOf(order, tx)
-    const code = delivery.deliveryCode === 'none' ? null : shipment.deliveryCode
+    // The code the customer was sent when the order was dispatched, whatever Settings says since.
+    const code = shipment.deliveryCode
     if (input.kind === 'out_for_delivery') {
       await sendOutForDelivery({ ...to, ...parcelCourier(shipment, delivery), carrier: shipment.carrier, deliveryCode: code }, tx)
     }

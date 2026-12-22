@@ -75,7 +75,7 @@ export const DOCUMENTS = {
   }),
   'settings.delivery': settings('delivery', {
     label: 'Delivery settings',
-    changes: 'Express delivery areas, standard delivery times, remote areas and the courier.',
+    changes: 'Working days and holidays, delivery times and areas, PIN codes, couriers and the delivery code.',
     shopHref: '/help/delivery',
     edit: 'settings.edit',
     officeHref: '/admin/settings/delivery',

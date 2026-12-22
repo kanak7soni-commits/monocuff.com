@@ -86,7 +86,11 @@ export function SettingsForm({ group, documentKey, fields, version, state, histo
     },
   })
   const failed = form.result && !form.result.ok ? form.result : null
-  const set = (name: string, value: string) => doc.setValue((current) => ({ ...current, [name]: value }))
+  const set = (name: string, value: string) => {
+    doc.setValue((current) => ({ ...current, [name]: value }))
+    // A switch pressed or a row added, moved or removed is a change too, though no field says so (useUnsavedChanges).
+    formRef.current?.dispatchEvent(new Event('site-edit'))
+  }
 
   return (
     <Context.Provider value={{ doc, errors: form.errors, readOnly: Boolean(readOnly), stated, set }}>

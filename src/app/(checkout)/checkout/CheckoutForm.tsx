@@ -556,35 +556,35 @@ export function CheckoutForm({
 
                 {words.gstin ? (
                   <>
-                <button
-                  type="button"
-                  className={styles.disclosure}
-                  aria-expanded={gstOpen}
-                  aria-controls="co-gst"
-                  onClick={() => setGstOpen((open) => !open)}
-                >
-                  <Icon name={gstOpen ? 'minus' : 'plus'} size={14} />
-                  <span className={styles.disclosureLabel}>Add a GSTIN for a business invoice</span>
-                  <span className={styles.muted}>(optional)</span>
-                </button>
-                <div id="co-gst" hidden={!gstOpen} className={styles.gst}>
-                  <Field id="co-gstin" label="GSTIN" error={errors.gstin} hint="15 characters, as shown on your GST certificate">
-                    {(control) => (
-                      <TextInput
-                        {...control}
-                        value={gstin}
-                        onChange={(event) => {
-                          setGstin(event.target.value.toUpperCase().replace(/\s/g, ''))
-                          clearError('gstin')
-                        }}
-                        autoComplete="off"
-                        autoCapitalize="characters"
-                        spellCheck={false}
-                        maxLength={15}
-                      />
-                    )}
-                  </Field>
-                </div>
+                    <button
+                      type="button"
+                      className={styles.disclosure}
+                      aria-expanded={gstOpen}
+                      aria-controls="co-gst"
+                      onClick={() => setGstOpen((open) => !open)}
+                    >
+                      <Icon name={gstOpen ? 'minus' : 'plus'} size={14} />
+                      <span className={styles.disclosureLabel}>Add a GSTIN for a business invoice</span>
+                      <span className={styles.muted}>(optional)</span>
+                    </button>
+                    <div id="co-gst" hidden={!gstOpen} className={styles.gst}>
+                      <Field id="co-gstin" label="GSTIN" error={errors.gstin} hint="15 characters, as shown on your GST certificate">
+                        {(control) => (
+                          <TextInput
+                            {...control}
+                            value={gstin}
+                            onChange={(event) => {
+                              setGstin(event.target.value.toUpperCase().replace(/\s/g, ''))
+                              clearError('gstin')
+                            }}
+                            autoComplete="off"
+                            autoCapitalize="characters"
+                            spellCheck={false}
+                            maxLength={15}
+                          />
+                        )}
+                      </Field>
+                    </div>
                   </>
                 ) : null}
               </div>
