@@ -427,7 +427,7 @@ describe('what the shop sets on <html>', () => {
     expect(appearanceStyle(appearance({ 'bengal-red': '#8a2b22' }, { houseFace: 'castoro', wordmarkTracking: 0.4 }), book)).toEqual({
       '--c-bengal-red': '#8a2b22',
       '--font-house-face': 'var(--font-house-castoro)',
-      '--tracking-wordmark': '0.4em',
+      '--tracking-wordmark': '0.4',
     })
     expect(houseFaceVariable('albert-sans')).toBe('--font-house')
     expect(houseFaceVariable('baskervville')).toBe('--font-house-baskervville')

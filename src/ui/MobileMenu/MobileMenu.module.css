@@ -50,6 +50,10 @@
 .wordmark {
   /* A 44 px tall target on touch screens, with the drawing centred in it, as in the phone header. */
   --wordmark-height: 21px;
+  --wordmark-room: calc(100vw - 216px);
+  --wordmark-loose: 1.5;
+  --wordmark-lines: 1;
+  --wordmark-line: block;
   display: inline-flex;
   align-items: center;
   min-height: var(--target-min);

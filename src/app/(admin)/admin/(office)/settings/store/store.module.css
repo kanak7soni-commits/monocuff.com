@@ -9,6 +9,7 @@
 /* The grounds a logo is seen on: the page's, and the footer's green. */
 .ground {
   --wordmark-height: 27px;
+  --wordmark-room: min(300px, 100vw - 96px);
   display: flex;
   align-items: center;
   min-height: 96px;
@@ -16,6 +17,33 @@
   border: 1px solid var(--hairline);
   background: var(--ground);
   color: var(--ink);
+}
+
+/* The wordmark in the room the shop's header gives it on a computer, and on a phone 360 pixels wide. */
+.wordmarks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-3);
+}
+
+.wordmark {
+  display: grid;
+  gap: var(--s-1);
+  min-width: 0;
+  margin: 0;
+}
+
+.wordmark .ground {
+  --wordmark-room: min(480px, 100vw - 96px);
+  justify-content: center;
+}
+
+.wordmark .phone {
+  --wordmark-height: 21px;
+  --wordmark-room: 106px;
+  --wordmark-loose: 1.5;
+  --wordmark-lines: 1;
+  --wordmark-line: block;
 }
 
 .dark {

@@ -97,6 +97,27 @@ function useBrandBeingEdited(): Brand {
   }
 }
 
+/** The wordmark as the shop's header sets it on a computer and on a phone, from what is typed. */
+export function WordmarkPreview() {
+  const brand = { ...useBrandBeingEdited(), logo: null }
+  return (
+    <div className={styles.wordmarks}>
+      <figure className={styles.wordmark}>
+        <div className={styles.ground}>
+          <Wordmark brand={brand} named />
+        </div>
+        <figcaption className={styles.caption}>On computers</figcaption>
+      </figure>
+      <figure className={styles.wordmark}>
+        <div className={`${styles.ground} ${styles.phone}`}>
+          <Wordmark brand={brand} named />
+        </div>
+        <figcaption className={styles.caption}>On phones</figcaption>
+      </figure>
+    </div>
+  )
+}
+
 /** The logo at the header's size on the ground it is for: the page's, or the footer's green. */
 export function LogoPreview({ ground }: { ground: 'light' | 'dark' }) {
   const brand = useBrandBeingEdited()

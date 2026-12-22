@@ -9,8 +9,10 @@ import { sendBackInStockRequestConfirmed } from '@/server/messages'
 import { normaliseMobile } from '@/server/auth'
 import { clientAddress, takeRate, waitPhrase } from '@/server/rate-limit'
 import { getViewer } from '@/server/session'
+import { getSettings } from '@/server/site'
 import { getShopScope } from '@/server/site/sides'
 import { isOnSale } from '@/lib/sides'
+import { NEWSLETTER_OFF } from '@/lib/site/settings'
 import { store } from '@/theme/store'
 
 const HOUR = 3600
@@ -24,6 +26,7 @@ async function requester() {
 export async function subscribeAction(email: unknown): Promise<{ ok: boolean; message: string }> {
   const parsed = z.string().trim().toLowerCase().max(254).email().safeParse(email)
   if (!parsed.success) return { ok: false, message: 'Enter an email address, for example name@example.in.' }
+  if (!(await getSettings()).menus.footer.newsletter.on) return { ok: false, message: NEWSLETTER_OFF }
   const { session, address } = await requester()
   const allowed = await takeRate([
     { bucket: 'newsletter:session', key: session, max: 5, windowSeconds: HOUR },

@@ -6,6 +6,7 @@ import { checkCopy } from '@/lib/site/copy-checks'
 import { announcementFields } from '@/lib/site/copy-fields'
 import { factOptions, startingFacts } from '@/lib/site/facts'
 import { FIXED_SHOP_PATHS } from '@/lib/site/links'
+import { startingSettings } from '@/lib/site/starting-settings'
 import type { HistoryRow } from '@/lib/site/versions'
 import { AdminSection } from '@/ui/admin/AdminSection'
 import { CopyNotes } from '@/ui/admin/CopyNotes'
@@ -48,7 +49,7 @@ export function EditorDemos({ demoAction }: { demoAction: DemoAction }) {
   const [photo, setPhoto] = useState<PickedPhoto | null>({ src: '/images/products/the-oxford-shirt/sky-front.jpg', alt: 'The Oxford Shirt in sky, laid flat, seen from the front' })
   const [products, setProducts] = useState<PickedProduct[]>(PRODUCTS)
   const [line, setLine] = useState('Free returns within {{returnDays}} days. Click here to read more!')
-  const notes = useMemo(() => checkCopy(announcementFields({ on: true, text: line, shortText: 'Free returns', link: { label: 'Returns', href: '/help/returns' } }), { facts: startingFacts }).notes, [line])
+  const notes = useMemo(() => checkCopy(announcementFields({ ...startingSettings.announcement, text: line }), { facts: startingFacts }).notes, [line])
 
   return (
     <>

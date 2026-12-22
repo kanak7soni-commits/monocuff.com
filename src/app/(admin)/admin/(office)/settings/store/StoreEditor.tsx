@@ -4,7 +4,7 @@ import { storeToForm, type FlatForm } from '@/lib/site/settings-forms'
 import type { HistoryRow } from '@/lib/site/versions'
 import { LiveNote, Section, SettingField, SettingsForm, useFormValues, type StatedIn } from '../_form/SettingsForm'
 import styles from '../_form/settings-form.module.css'
-import { BrandFileField, IconPreview, LogoPreview } from './BrandFileField'
+import { BrandFileField, IconPreview, LogoPreview, WordmarkPreview } from './BrandFileField'
 import { SharePictureField } from './SharePictureField'
 
 export interface StoreEditorProps {
@@ -34,7 +34,7 @@ export function StoreEditor({ canUpload, ...props }: StoreEditorProps) {
     <SettingsForm group="store" documentKey="settings.store" toForm={storeToForm} {...props}>
       <Section id="store-name" title="Name" description="Shown in the header, browser tab, messages and the office.">
         <SettingField name="name" label="Store name" hint="As it should appear in a sentence. Up to 40 characters." maxLength={40} />
-        <SettingField name="wordmark" label="Wordmark" hint="The name in the header and footer until you upload a logo. The standard wordmark is drawn; any other is shown as text. Up to 24 characters." maxLength={24} />
+        <SettingField name="wordmark" label="Wordmark" hint="The name in the header and footer until you upload a logo. The standard wordmark is drawn; any other is shown as text, smaller when it is long. Up to 24 characters." maxLength={24} after={<WordmarkPreview />} />
         <SettingField name="officeName" label="Office name" hint="Shown beside the wordmark on every office page. Up to 40 characters." maxLength={40} />
       </Section>
 

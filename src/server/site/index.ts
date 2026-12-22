@@ -8,7 +8,8 @@ import { toContentPage, toJournalStory } from '@/lib/site/content'
 import { announcementWithout, menusWithout } from '@/lib/site/catalogue'
 import { CATEGORIES_TAG, documentDefinition, documentTag, MEDIA_TAG, PAGES_TAG, pageTag, SETTINGS_TAG, SIDES_TAG, STORIES_TAG, storyTag, type DocumentKey, type DocumentValue } from '@/lib/site/documents'
 import { factValues, settingsWithFacts, wordsOnShop, type FactValues } from '@/lib/site/facts'
-import type { SiteSettings } from '@/lib/site/settings'
+import { announcementChangesAt, announcementLife, announcementStage } from '@/lib/site/announcement'
+import type { AnnouncementSettings, SiteSettings } from '@/lib/site/settings'
 import { isStorySideOpen, linkIsOpen, scopeOf, type ShopScope } from '@/lib/sides'
 import { istParts } from '@/lib/dates'
 import { shopRules, type ShopRules } from '@/lib/shop-rules'
@@ -53,6 +54,22 @@ export async function getSettings(): Promise<SiteSettings> {
   const [stored, hidden] = await Promise.all([readStoredSettings(), readOffShopPaths()])
   const settings = settingsWithFacts(stored)
   return hidden.size ? { ...settings, menus: menusWithout(settings.menus, hidden), announcement: announcementWithout(settings.announcement, hidden) } : settings
+}
+
+/**
+ * The announcement to show now, or null: it is off, or today is outside its days. Kept no longer
+ * than its days allow, so the header of every page changes by itself when its first day begins and
+ * its last one ends.
+ */
+export async function getAnnouncement(): Promise<AnnouncementSettings | null> {
+  'use cache'
+  cacheTag(SETTINGS_TAG, CATEGORIES_TAG, 'catalog')
+  const { announcement } = await getSettings()
+  const now = new Date()
+  const changesAt = announcement.on ? announcementChangesAt(announcement, now) : null
+  if (changesAt) cacheLife(announcementLife(changesAt, now))
+  else cacheLife(LIFE)
+  return announcement.on && announcementStage(announcement, now) === 'now' ? announcement : null
 }
 
 /**

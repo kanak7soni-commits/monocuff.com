@@ -3,7 +3,7 @@ import 'server-only'
 import { and, asc, desc, eq, inArray, isNull } from 'drizzle-orm'
 import { z } from 'zod'
 import type { PaymentMethod } from '@/lib/order-summary'
-import { offersWhatsapp } from '@/lib/site/settings'
+import { NEWSLETTER_OFF, offersWhatsapp } from '@/lib/site/settings'
 import { stateByCode } from '@/lib/states'
 import { normaliseMobile } from './auth'
 import { db } from './db/client'
@@ -101,12 +101,15 @@ export async function updateDetails(raw: unknown, now = new Date()): Promise<Det
   if (!parsed.success) return { ok: false, message: 'Some details are missing or incorrect.', fieldErrors: fieldErrorsOf(parsed.error.issues) }
   const input = parsed.data
   // Withdrawn at any time, but given only while the shop offers WhatsApp (Settings, Contact and legal).
-  if (input.whatsappUpdates && !offersWhatsapp(await getSettings())) {
+  const settings = await getSettings()
+  if (input.whatsappUpdates && !offersWhatsapp(settings)) {
     return { ok: false, message: 'Order updates on WhatsApp are not available. We will send your updates by SMS and email.' }
   }
 
   const email = input.email === undefined ? user.email : input.email || null
   const wasSubscribed = await subscribed(user.email)
+  // The same for the newsletter (Site, Menus and footer): a subscriber keeps it or leaves it.
+  if (input.newsletter && !wasSubscribed && !settings.menus.footer.newsletter.on) return { ok: false, message: NEWSLETTER_OFF }
   const newsletter = input.newsletter ?? wasSubscribed
   if (!email && user.passwordHash) {
     return { ok: false, message: 'Some details are missing or incorrect.', fieldErrors: { email: 'You use this email address to sign in, so it cannot be removed.' } }

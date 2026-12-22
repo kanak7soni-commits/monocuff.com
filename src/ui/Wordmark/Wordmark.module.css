@@ -10,16 +10,32 @@
   overflow: visible;
 }
 
-/* A wordmark set as text (one staff typed in Store details): the house face, spaced as Settings, Appearance says. */
+/*
+ * A wordmark set as text (one staff typed in Store details): the house face, spaced as Settings,
+ * Appearance says, and shrunk to fit its room. Its width in letter heights is known
+ * (src/lib/wordmark.ts), so no script measures it. A container with little room says how much with
+ * `--wordmark-room`; `--wordmark-lines: 1` sets a long name of several words on two lines there, and
+ * `--wordmark-loose` keeps the letter spacing of a line to that many letter heights in all, so the
+ * letters give up their spacing before their size.
+ */
 .text {
+  --lines: var(--wordmark-lines, 0);
+  --width: calc(var(--one-width) + (var(--two-width) - var(--one-width)) * var(--lines));
+  --letters: calc(var(--one-letters) + (var(--two-letters) - var(--one-letters)) * var(--lines));
+  --spacing: min(var(--tracking-wordmark), calc(var(--wordmark-loose, 20) / var(--letters)));
   display: block;
-  margin-right: calc(-1 * var(--tracking-wordmark));
+  margin-right: calc(-1em * var(--spacing));
   font-family: var(--font-house-stack);
-  font-size: var(--wordmark-height, 24px);
+  font-size: min(var(--wordmark-height, 24px), calc(var(--wordmark-room, 100vw - 48px) / (var(--width) + var(--letters) * var(--spacing))));
   font-weight: var(--fw-heading);
   line-height: 1;
-  letter-spacing: var(--tracking-wordmark);
+  letter-spacing: calc(1em * var(--spacing));
+  text-align: center;
   white-space: nowrap;
+}
+
+.line {
+  display: var(--wordmark-line, inline);
 }
 
 /*

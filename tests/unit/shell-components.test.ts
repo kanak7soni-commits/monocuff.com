@@ -102,8 +102,8 @@ describe('MegaMenu', () => {
     const html = renderToStaticMarkup(h(MegaMenu, props))
     expect(html).toContain('aria-label="Women’s shop"')
     expect(html).toMatch(/aria-current="page" href="\/women\/oxford-shirts"/)
-    expect(html).toMatch(/aria-expanded="false" aria-controls="mega-women-oxford-shirts" aria-label="Oxford shirts menu"/)
-    expect(html).toMatch(/id="mega-women-oxford-shirts"[^>]*hidden/)
+    expect(html).toMatch(/aria-expanded="false" aria-controls="mega-women-1" aria-label="Oxford shirts menu"/)
+    expect(html).toMatch(/id="mega-women-1"[^>]*hidden/)
     expect(html).toContain('5<span class="visually-hidden"> items</span>')
   })
 
@@ -113,6 +113,39 @@ describe('MegaMenu', () => {
     expect(html).toContain('Shop by category')
     expect(html).toContain('Shop by fabric')
     expect(html).not.toMatch(/Services|fitting|alteration|repair/i)
+  })
+})
+
+describe('MegaMenu with the owner’s choices', () => {
+  const photo = { src: '/images/a.jpg', width: 1200, height: 800, alt: 'A man in a linen shirt' }
+  const html = () => {
+    pathname = '/'
+    return renderToStaticMarkup(
+      h(MegaMenu, {
+        sides: {
+          women: { categories: [], items: [] },
+          men: {
+            categories: [{ label: 'Oxford shirts', href: '/men/oxford-shirts' }],
+            items: [
+              { label: 'Oxford shirts', href: '/men/oxford-shirts', panel: { photo: { image: photo, text: 'New linen for summer', link: { label: 'Shop linen', href: '/men/linen-shirts' } } } },
+              { label: 'Oxford', href: '/men/oxford-shirts', panel: { feature: null } },
+              { label: 'Contact', href: '/help/contact' },
+            ],
+          },
+        },
+        fabrics: [],
+      }),
+    )
+  }
+
+  it('shows a photograph with its text and link in a panel, and no count when the shop shows none', () => {
+    expect(html()).toContain('alt="A man in a linen shirt"')
+    expect(html()).toMatch(/New linen for summer[\s\S]*href="\/men\/linen-shirts"[^>]*>Shop linen/)
+    expect(html()).not.toContain('> items</span>')
+  })
+
+  it('opens two links to one address each with its own panel, and none for a link without one', () => {
+    expect(html().match(/aria-controls="mega-men-\d"/g)).toEqual(['aria-controls="mega-men-1"', 'aria-controls="mega-men-2"'])
   })
 })
 

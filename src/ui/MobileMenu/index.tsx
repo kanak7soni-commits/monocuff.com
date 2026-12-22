@@ -35,7 +35,7 @@ export interface MobileMenuProps {
   account: ReactNode
   /** The store's name, wordmark and logo (Settings, Store details). */
   brand: Brand
-  /** "We deliver across India. Prices are in ₹ and include GST." (Site, Menus and footer). */
+  /** "We deliver across India. Prices are in ₹ and include GST." (Site, Menus and footer); empty shows none. */
   regionLine: string
   className?: string
 }
@@ -119,7 +119,7 @@ export function MobileMenu({ sections, links, social, bag, account, brand, regio
         footer={
           <>
             <div onClick={closeOnLink}>{account}</div>
-            <p className={styles.region}>{regionLine}</p>
+            {regionLine ? <p className={styles.region}>{regionLine}</p> : null}
           </>
         }
       >
@@ -140,8 +140,8 @@ export function MobileMenu({ sections, links, social, bag, account, brand, regio
           onClick={closeOnLink}
         >
           <ul>
-            {(sections[side] ?? []).map((entry) => (
-              <li key={entry.href}>
+            {(sections[side] ?? []).map((entry, index) => (
+              <li key={index}>
                 <Link
                   href={entry.href}
                   className={entry.sale ? `${styles.section} ${styles.sale}` : styles.section}
@@ -159,21 +159,23 @@ export function MobileMenu({ sections, links, social, bag, account, brand, regio
           </ul>
         </nav>
 
-        <ul className={styles.links} onClick={closeOnLink}>
-          {links.map((entry) => (
-            <li key={entry.href}>
-              {entry.href.startsWith('/') ? (
-                <Link href={entry.href} className={styles.smallLink}>
-                  {entry.label}
-                </Link>
-              ) : (
-                <a href={entry.href} className={styles.smallLink}>
-                  {entry.label}
-                </a>
-              )}
-            </li>
-          ))}
-        </ul>
+        {links.length ? (
+          <ul className={styles.links} onClick={closeOnLink}>
+            {links.map((entry, index) => (
+              <li key={index}>
+                {entry.href.startsWith('/') ? (
+                  <Link href={entry.href} className={styles.smallLink}>
+                    {entry.label}
+                  </Link>
+                ) : (
+                  <a href={entry.href} className={styles.smallLink}>
+                    {entry.label}
+                  </a>
+                )}
+              </li>
+            ))}
+          </ul>
+        ) : null}
 
         <SocialLinks links={social} className={styles.social} />
       </Drawer>

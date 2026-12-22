@@ -149,9 +149,9 @@
   /*
    * The letter spacing of a wordmark set as text: one staff type in Settings, Store details in place
    * of the drawn wordmark (src/ui/Wordmark), which keeps its own spacing. Settings, Appearance
-   * changes it.
+   * changes it. A plain number, in letter heights, because a long wordmark's size is worked out from it.
    */
-  --tracking-wordmark: 0.34em;
+  --tracking-wordmark: 0.34;
 
   /* 3b. Space */
   --s-1: 4px;

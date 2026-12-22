@@ -1,7 +1,8 @@
 import Link from 'next/link'
 import { Suspense } from 'react'
 import { brandOf, derivedSettings } from '@/lib/site/settings'
-import { getSettings } from '@/server/site'
+import { getAnnouncement, getSettings } from '@/server/site'
+import { AnnouncementBar } from '@/ui/AnnouncementBar'
 import { Icon } from '@/ui/Icon'
 import { Selvedge } from '@/ui/Selvedge'
 import { Wordmark } from '@/ui/Wordmark'
@@ -10,15 +11,17 @@ import styles from './CheckoutHeader.module.css'
 
 /**
  * The reduced header for checkout and the payment pages (Checkout and MCheckout boards): the
- * selvedge, "Back to bag", the wordmark, "Secure checkout" with the lock, and the client
- * services number from 768 px. The name and number are the store's live settings.
+ * selvedge, the announcement when it is also shown at checkout (Site, Announcement), "Back to bag",
+ * the wordmark, "Secure checkout" with the lock, and the client services number from 768 px. The
+ * name and number are the store's live settings.
  */
 export async function CheckoutHeader() {
-  const settings = await getSettings()
+  const [settings, announcement] = await Promise.all([getSettings(), getAnnouncement()])
   const { phoneHref } = derivedSettings(settings)
   return (
     <header className={styles.header}>
       <Selvedge />
+      <AnnouncementBar announcement={announcement?.checkout ? announcement : null} words />
       <div className={styles.bar}>
         <div className={styles.start}>
           <Suspense fallback={null}>

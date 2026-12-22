@@ -463,7 +463,8 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
         }
       }
     }
-    if (input.newsletter) {
+    // Only while the shop offers it (Site, Menus and footer).
+    if (input.newsletter && settings.menus.footer.newsletter.on) {
       await tx.insert(newsletterSubscribers).values({ email: input.email, source: 'checkout' }).onConflictDoNothing()
     }
     // Cash on delivery is confirmed at once, so its bag loses the lines ordered with the order.

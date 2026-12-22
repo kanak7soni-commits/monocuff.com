@@ -130,6 +130,6 @@ export function appearanceFromTokens(css: string): AppearanceSettings {
     const match = new RegExp(`--c-${name}:\\s*(#[0-9a-fA-F]{6})\\s*;`).exec(css)
     if (match) colours[name] = match[1]!.toLowerCase()
   }
-  const tracking = /--tracking-wordmark:\s*([\d.]+)em\s*;/.exec(css)
+  const tracking = /--tracking-wordmark:\s*([\d.]+)\s*;/.exec(css)
   return { ...startingSettings.appearance, colours, wordmarkTracking: tracking ? Number(tracking[1]) : null }
 }

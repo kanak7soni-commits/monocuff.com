@@ -38,6 +38,10 @@
 .wordmark {
   /* A 44 px tall target on touch screens, with the drawing centred in it, as in the shop's header. */
   --wordmark-height: 21px;
+  --wordmark-room: calc(100vw - 254px);
+  --wordmark-loose: 1.5;
+  --wordmark-lines: 1;
+  --wordmark-line: block;
   display: inline-flex;
   align-items: center;
   min-height: var(--target-min);
@@ -95,6 +99,8 @@
 
   .wordmark {
     --wordmark-height: 18px;
+    --wordmark-room: calc(100vw - 222px);
+    --wordmark-loose: 0.8;
   }
 }
 
@@ -122,6 +128,7 @@
 
   .wordmark {
     --wordmark-height: 27px;
+    --wordmark-room: calc(100vw - 480px);
   }
 
   .end {
@@ -138,5 +145,13 @@
 
   .help {
     display: inline;
+  }
+}
+
+@media (min-width: 1080px) {
+  .wordmark {
+    --wordmark-loose: initial;
+    --wordmark-lines: initial;
+    --wordmark-line: initial;
   }
 }

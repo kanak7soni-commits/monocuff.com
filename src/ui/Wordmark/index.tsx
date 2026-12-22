@@ -1,6 +1,7 @@
 import Image from 'next/image'
+import { Fragment } from 'react'
 import type { Brand } from '@/lib/site/settings'
-import { logoScale, wordmarkDrawing, wordmarkWidth } from '@/lib/wordmark'
+import { logoScale, wordmarkDrawing, wordmarkFit, wordmarkWidth } from '@/lib/wordmark'
 import styles from './Wordmark.module.css'
 
 export interface WordmarkProps {
@@ -25,7 +26,8 @@ const TALLEST = 27
  * (src/theme/logo.ts) while the wordmark is the word it spells, or the wordmark as text in the house
  * face. It is as tall as the container's `--wordmark-height` (24 px when unset); a logo is made a
  * little taller or shorter than that, by its shape, so it weighs the same on the page (`logoScale`).
- * A wordmark takes the text colour around it, so the same one is ink in the header and light on the
+ * A wordmark set as text shrinks to its room (`--wordmark-room`, see the stylesheet), so a name of
+ * up to 24 letters fits every header. A wordmark takes the text colour around it, so the same one is ink in the header and light on the
  * footer. Works in Server and Client Components.
  */
 export function Wordmark({ brand, ground = 'light', named = false, className }: WordmarkProps) {
@@ -65,9 +67,18 @@ export function Wordmark({ brand, ground = 'light', named = false, className }: 
       </svg>
     )
   }
+  const { lines, one, two } = wordmarkFit(brand.wordmark)
+  const measures = { '--one-width': one.width, '--one-letters': one.letters, '--two-width': two.width, '--two-letters': two.letters } as React.CSSProperties
   return (
-    <span className={className ? `${styles.text} ${className}` : styles.text} data-wordmark="text" {...label}>
-      {brand.wordmark}
+    <span className={className ? `${styles.text} ${className}` : styles.text} style={measures} data-wordmark="text" {...label}>
+      {lines.length === 1
+        ? lines[0]
+        : lines.map((line, i) => (
+            <Fragment key={i}>
+              {i > 0 ? ' ' : null}
+              <span className={styles.line}>{line}</span>
+            </Fragment>
+          ))}
     </span>
   )
 }

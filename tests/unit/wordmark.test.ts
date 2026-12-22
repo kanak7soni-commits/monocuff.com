@@ -14,7 +14,7 @@ import images from '@/data/images.json'
 import { MANIFEST_ICONS } from '@/lib/metadata'
 import { brandOf } from '@/lib/site/settings'
 import { startingSettings } from '@/lib/site/starting-settings'
-import { logoScale, wordmarkDrawing, wordmarkWidth } from '@/lib/wordmark'
+import { lettersWidth, logoScale, wordmarkDrawing, wordmarkFit, wordmarkWidth } from '@/lib/wordmark'
 import { WORDMARK } from '@/theme/logo'
 import { store } from '@/theme/store'
 import { Wordmark } from '@/ui/Wordmark'
@@ -48,6 +48,23 @@ describe('the wordmark', () => {
     expect(wordmarkDrawing(` ${store.wordmark} `)).not.toBeNull()
     for (const typed of ['LOOM', store.wordmark.toUpperCase(), `${store.wordmark}s`, '']) expect(wordmarkDrawing(typed), typed).toBeNull()
     expect(wordmarkDrawing(store.wordmark, { ...WORDMARK, path: null })).toBeNull()
+  })
+
+  it('gives one set as text its width and, when it is long, two lines, so it shrinks to its room', () => {
+    // Never narrower than a face sets it (Albert Sans SemiBold's own widths), and an accent adds none.
+    expect(lettersWidth('LOOM')).toBeGreaterThanOrEqual(0.53 + 0.78 + 0.78 + 0.88)
+    expect(lettersWidth('Café')).toBe(lettersWidth('Cafe'))
+    expect(wordmarkFit('LOOM')).toEqual({ lines: ['LOOM'], one: { width: lettersWidth('LOOM'), letters: 4 }, two: { width: lettersWidth('LOOM'), letters: 4 } })
+    const long = wordmarkFit('  The Bombay Shirt Company ')
+    expect(long.lines).toEqual(['The Bombay', 'Shirt Company'])
+    expect(long.one.letters).toBe(24)
+    expect(long.two).toEqual({ width: lettersWidth('Shirt Company'), letters: 13 })
+    // A short name, and one long word, stay on one line.
+    expect(wordmarkFit('Loom & Co').lines).toEqual(['Loom & Co'])
+    expect(wordmarkFit('Abcdefghijklmnopqrstuvwx').lines).toHaveLength(1)
+    const html = renderToStaticMarkup(h(Wordmark, { brand: { ...brand, wordmark: 'The Bombay Shirt Company' }, named: true }))
+    expect(html).toContain('--one-letters:24')
+    expect(html.replace(/<[^>]+>/g, '')).toBe('The Bombay Shirt Company')
   })
 
   it('draws in the text colour around it, hidden inside a named link and named where it stands alone', () => {

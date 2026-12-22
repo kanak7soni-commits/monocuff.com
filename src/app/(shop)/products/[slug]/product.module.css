@@ -196,6 +196,10 @@
 
 .satinMark {
   --wordmark-height: 18px;
+  --wordmark-room: 114px;
+  --wordmark-loose: 1.5;
+  --wordmark-lines: 1;
+  --wordmark-line: block;
 }
 
 .satinLine {

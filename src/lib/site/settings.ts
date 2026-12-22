@@ -12,7 +12,7 @@ import { STATES } from '@/lib/states'
 import { oneSide, scopeOf } from '@/lib/sides'
 import { HOUSE_FACES, type HouseFaceKey } from '@/theme/faces'
 import { store } from '@/theme/store'
-import { altProblem, count, cropSchema, hexSchema, hrefSchema, isPhotoAddress, line, linkKind, linkSchema, paise, photoSrcSchema, prose } from './fields'
+import { altSchema, count, cropSchema, hexSchema, HREF_PROBLEM, hrefSchema, hrefShapeAllowed, isoDateSchema, isPhotoAddress, line, linkKind, linkSchema, paise, photoSrcSchema, productSlugSchema } from './fields'
 import { phoneNumber, telHref, tollFree, whatsappHref } from './telephone'
 
 export { telHref, whatsappHref }
@@ -62,10 +62,7 @@ export const sharePictureSchema = z.object({
   src: photoSrcSchema,
   width: pixels.optional(),
   height: pixels.optional(),
-  alt: z.string({ error: 'Describe what the photograph shows.' }).trim().superRefine((value, ctx) => {
-    const problem = altProblem(value)
-    if (problem) ctx.addIssue({ code: 'custom', message: problem })
-  }),
+  alt: altSchema,
   crop: cropSchema,
   /** The cropped file (made on the server; what is sent for it is ignored). */
   file: fileAddress,
@@ -343,41 +340,95 @@ export type DeliverySettings = z.output<typeof deliverySettingsSchema>
 
 /* ───────────────────────── Announcement ───────────────────────── */
 
-export const announcementSettingsSchema = z.object({
-  /** Shown above the header on every page; off hides the bar. */
-  on: z.boolean({ error: 'Choose whether the announcement is shown.' }),
-  /** From 768 px, with the link after it. */
-  text: prose('the full text', 140, { min: 10 }).refine((v) => !/[\r\n]/.test(v), 'Keep the full text on one line.'),
-  /** Phones: one short line, without the link. */
-  shortText: prose('the short text for phones', 60, { min: 10 }).refine((v) => !/[\r\n]/.test(v), 'Keep the short text for phones on one line.'),
-  link: z.object({
-    label: line('the link text', 32),
-    href: hrefSchema,
-  }),
-})
+/** One line of text up to `max` characters, empty when left out; `what` names it in messages. */
+const optionalLine = (what: string, max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max, `Keep ${what} to ${max} characters.`)
+    .refine((value) => !/[\r\n]/.test(value), `Keep ${what} on one line.`)
+    .default('')
+
+/** A day that may be left empty ("2026-11-14"). */
+const optionalDay = z
+  .union([z.literal('').transform(() => null), isoDateSchema], { error: 'Enter the date as a day, month and year.' })
+  .nullish()
+  .transform((value) => value ?? null)
+
+export const announcementSettingsSchema = z
+  .object({
+    /** Shown above the header on every page; off hides the bar, and its words are not checked. */
+    on: z.boolean({ error: 'Choose whether the announcement is shown.' }),
+    /** From 768 px, with the link after it. */
+    text: optionalLine('the full text', 140),
+    /** Phones: one line, which is itself the link. Empty: the full text. */
+    shortText: optionalLine('the short text for phones', 60),
+    /** Both parts, or neither: then the line has no link. */
+    link: z.object({ label: optionalLine('the link text', 32), href: optionalLine('the link address', 300) }).default({ label: '', href: '' }),
+    /** The first and last day it is shown (Indian time); null: from now, until it is changed. */
+    from: optionalDay,
+    until: optionalDay,
+    /** Shown above the header of checkout too, without its link. */
+    checkout: z.boolean().default(false),
+  })
+  .superRefine((value, ctx) => {
+    if (!value.on) return
+    const problem = (path: string[], message: string) => ctx.addIssue({ code: 'custom', path, message })
+    if (!value.text) problem(['text'], 'Enter the full text.')
+    if (value.link.href && !value.link.label) problem(['link', 'label'], 'Enter the link text, or remove the link address.')
+    if (value.link.label && !value.link.href) problem(['link', 'href'], 'Enter the link address, or remove the link text.')
+    if (value.link.href && !hrefShapeAllowed(value.link.href)) problem(['link', 'href'], HREF_PROBLEM)
+    if (value.from && value.until && value.until < value.from) problem(['until'], 'Choose a last day on or after the first day.')
+  })
 export type AnnouncementSettings = z.output<typeof announcementSettingsSchema>
 
 /* ───────────────────────── Menus and footer ───────────────────────── */
 
+/** Where a link of the menu or the footer shows: everywhere (also when left out), on one kind of screen, or nowhere (kept for later). */
+export const LINK_SHOWS = ['all', 'computers', 'phones', 'hidden'] as const
+export type LinkShows = (typeof LINK_SHOWS)[number]
+const showsSchema = z.enum(LINK_SHOWS, { error: 'Choose where the link is shown.' }).optional()
+
 /** A link in a menu: the nav row's items are short (32 characters); the phone menu's and the footer's links may be longer. */
-const navItem = (labelMax: number) =>
-  z.object({
-    label: line('the link text', labelMax),
-    href: hrefSchema,
+const menuLink = (labelMax: number) => z.object({ label: line('the link text', labelMax), href: hrefSchema, show: showsSchema })
+export type SiteMenuLink = z.output<ReturnType<typeof menuLink>>
+
+/**
+ * The panel that opens under a link of the menu on computers: the shop's categories and fabrics,
+ * with a product or a photograph beside them.
+ */
+export const menuPanelSchema = z.discriminatedUnion(
+  'kind',
+  [
+    z.object({ kind: z.literal('none') }),
+    /** The first product of the link's category, or the newest product. */
+    z.object({ kind: z.literal('auto') }),
+    z.object({ kind: z.literal('product'), slug: productSlugSchema }),
+    z.object({
+      kind: z.literal('photo'),
+      photo: z.object({ src: photoSrcSchema, width: pixels.optional(), height: pixels.optional(), alt: altSchema, position: cropSchema }),
+      text: line('the text beside the photograph', 60),
+      link: z.object({ label: line('the link text', 32), href: hrefSchema }),
+    }),
+  ],
+  { error: 'Choose what the panel shows.' },
+)
+export type MenuPanel = z.output<typeof menuPanelSchema>
+
+export const navItemSchema = menuLink(32)
+  .extend({
     /** The Sale item, in the sale colour. */
     emphasis: z.literal('sale').optional(),
+    /** Left out: a link to a category opens the automatic panel, any other link none. */
+    panel: menuPanelSchema.optional(),
   })
-export const navItemSchema = navItem(32)
+  // The phone menu always left the journal out of its first list before links could say where they show.
+  .transform((item) => (item.show === undefined && item.href === '/journal' ? { ...item, show: 'computers' as const } : item))
 export type SiteNavItem = z.output<typeof navItemSchema>
 
-const navList = (what: string, max: number, labelMax = 32) =>
-  z.array(navItem(labelMax)).min(1, `Add at least one link to ${what}.`).max(max, `Keep ${what} to ${max} links.`)
+const navList = <Link extends z.ZodType>(what: string, link: Link, max: number) =>
+  z.array(link).min(1, `Add at least one link to ${what}.`).max(max, `Keep ${what} to ${max} links.`)
 
-/*
- * The desktop menu's panels had a services column (alterations, fittings, repairs), which Stitchford
- * does not offer (STITCHFORD.md §8): a menus document stored with it still parses (the key is dropped)
- * and is saved again without it.
- */
 /** The services a social media address may be for, as the office lists them and as customers hear each link named. */
 export const SOCIAL_SERVICES = { instagram: 'Instagram', facebook: 'Facebook', youtube: 'YouTube', x: 'X', pinterest: 'Pinterest', linkedin: 'LinkedIn', other: 'Other' } as const
 export type SocialService = keyof typeof SOCIAL_SERVICES
@@ -408,15 +459,22 @@ export function socialName(link: Pick<SocialLink, 'service' | 'name'>): string {
   return link.service === 'other' ? link.name : SOCIAL_SERVICES[link.service]
 }
 
+/*
+ * The desktop menu's panels had a services column (alterations, fittings, repairs), which Stitchford
+ * does not offer (STITCHFORD.md §8): a menus document stored with it still parses (the key is dropped)
+ * and is saved again without it.
+ */
 export const menusSettingsSchema = z.object({
   nav: z.object({
     // The shop sells men only (STITCHFORD.md §3): the women's menu is no longer edited and starts
     // empty, and a stored one still parses.
     women: z.array(navItemSchema).max(12).default([]),
-    men: navList('the menu', 12),
+    men: navList('the menu', navItemSchema, 12),
   }),
   /** The phone menu's links under the categories. */
-  menuLinks: navList('the phone menu', 10, 48),
+  menuLinks: z.array(menuLink(48)).max(10, 'Keep the phone menu to 10 links.'),
+  /** The number of items beside each category in the menu's panels, the phone menu and search. */
+  itemCounts: z.boolean({ error: 'Choose whether the number of items is shown.' }).default(true),
   /** Offered in the search dialog and when a search finds nothing. */
   popularSearches: z
     .array(z.object({ label: line('the label', 32), query: line('the search term', 40) }))
@@ -424,22 +482,34 @@ export const menusSettingsSchema = z.object({
   /** The store's pages on social media, in order: named icons in the footer and the phone menu, and `sameAs` for search engines. */
   social: z.array(socialSchema).max(6, 'Add up to 6 social media pages.').default([]),
   footer: z.object({
-    newsletter: z.object({
-      title: line('the newsletter heading', 48),
-      text: line('the newsletter text', 120),
-    }),
+    newsletter: z
+      .object({
+        /** Offered in the footer, at checkout and in accounts. Off keeps the words and the list of subscribers. */
+        on: z.boolean({ error: 'Choose whether the newsletter is offered.' }).default(true),
+        title: optionalLine('the newsletter heading', 48),
+        text: optionalLine('the newsletter text', 120),
+      })
+      .superRefine((value, ctx) => {
+        if (!value.on) return
+        if (!value.title) ctx.addIssue({ code: 'custom', path: ['title'], message: 'Enter the newsletter heading.' })
+        if (!value.text) ctx.addIssue({ code: 'custom', path: ['text'], message: 'Enter the newsletter text.' })
+      }),
     columns: z
-      .array(z.object({ title: line('the column heading', 32), links: navList('a footer column', 10, 48) }))
+      .array(z.object({ title: line('the column heading', 32), links: navList('a footer column', menuLink(48), 10) }))
       .min(1, 'Add at least one footer column.')
       .max(4, 'Add up to 4 footer columns.'),
     /** The payment marks, in order: UPI, RuPay, Visa, Mastercard, Amex, Net banking. */
     acceptedPayments: z.array(line('the payment method', 20)).max(10, 'Add up to 10 payment methods.'),
-    acceptedPaymentsSentence: line('the payment methods text', 160),
-    /** "We deliver across India. Prices are in ₹ and include GST." */
-    regionLine: line('the region text', 100),
+    /** The same as a sentence, for phones and screen readers; empty leaves it out. */
+    acceptedPaymentsSentence: optionalLine('the payment methods text', 160),
+    /** "We deliver across India. Prices are in ₹ and include GST."; empty leaves it out. */
+    regionLine: optionalLine('the region text', 100),
   }),
 })
 export type MenusSettings = z.output<typeof menusSettingsSchema>
+
+/** What a customer reads if a sign-up reaches the shop while the newsletter is turned off. */
+export const NEWSLETTER_OFF = 'Our newsletter is not available at the moment.'
 
 /* ───────────────────────── Appearance ───────────────────────── */
 
@@ -565,7 +635,7 @@ export { hexSchema, linkSchema }
 
 /**
  * The announcement from its office form's fields (`on`, `text`, `shortText`, `link.label`,
- * `link.href`), ready for its schema. A checkbox sends "on" when ticked and nothing otherwise.
+ * `link.href`, `from`, `until`, `checkout`), ready for its schema. A switch sends "on" or nothing.
  */
 export function announcementFromForm(form: Record<string, unknown>): unknown {
   const text = (name: string) => (typeof form[name] === 'string' ? (form[name] as string) : undefined)
@@ -574,5 +644,8 @@ export function announcementFromForm(form: Record<string, unknown>): unknown {
     text: text('text'),
     shortText: text('shortText'),
     link: { label: text('link.label'), href: text('link.href') },
+    from: text('from'),
+    until: text('until'),
+    checkout: form.checkout === 'on',
   }
 }

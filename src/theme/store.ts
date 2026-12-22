@@ -12,6 +12,8 @@ export interface NavItem {
   href: string
   /** Highlights the item in the sale colour (only the Sale item). */
   emphasis?: 'sale'
+  /** On computers or phones only; left out, on both. */
+  show?: 'computers' | 'phones'
 }
 
 /** The store's name, as customers read it; the labels below that carry it follow it. */
@@ -136,7 +138,8 @@ export const store = {
       { label: 'Denim shirts', href: '/men/denim-shirts' },
       { label: 'T-shirts', href: '/men/t-shirts' },
       { label: 'Fabrics', href: '/fabrics' },
-      { label: 'Journal', href: '/journal' },
+      // The phone menu lists the journal among its smaller links instead (menuLinks).
+      { label: 'Journal', href: '/journal', show: 'computers' },
       { label: 'Sale', href: '/men/sale', emphasis: 'sale' },
     ] satisfies NavItem[],
   },

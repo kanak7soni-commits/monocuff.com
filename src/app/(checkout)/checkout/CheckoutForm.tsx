@@ -67,8 +67,8 @@ export interface CheckoutFormProps {
 export interface CheckoutWords {
   /** "Free returns within 15 days" */
   returnDays: number
-  /** The newsletter's name and its line (Site, Menus and footer), as the footer and the account state them. */
-  newsletter: { title: string; text: string }
+  /** The newsletter's name and its line (Site, Menus and footer), as the footer and the account state them; null while it is not offered. */
+  newsletter: { title: string; text: string } | null
   /** Whether order updates on WhatsApp are offered (Settings, Contact and legal). */
   whatsapp: boolean
 }
@@ -457,23 +457,27 @@ export function CheckoutForm({
                   )}
                 </Field>
               </div>
-              <div className={styles.checks}>
-                {words.whatsapp ? (
-                  <Checkbox
-                    id="co-whatsapp"
-                    label="Send me order updates on WhatsApp"
-                    checked={whatsappUpdates}
-                    onChange={(event) => setWhatsappUpdates(event.currentTarget.checked)}
-                  />
-                ) : null}
-                <Checkbox
-                  id="co-newsletter"
-                  label={words.newsletter.title}
-                  hint={words.newsletter.text}
-                  checked={newsletter}
-                  onChange={(event) => setNewsletter(event.currentTarget.checked)}
-                />
-              </div>
+              {words.whatsapp || words.newsletter ? (
+                <div className={styles.checks}>
+                  {words.whatsapp ? (
+                    <Checkbox
+                      id="co-whatsapp"
+                      label="Send me order updates on WhatsApp"
+                      checked={whatsappUpdates}
+                      onChange={(event) => setWhatsappUpdates(event.currentTarget.checked)}
+                    />
+                  ) : null}
+                  {words.newsletter ? (
+                    <Checkbox
+                      id="co-newsletter"
+                      label={words.newsletter.title}
+                      hint={words.newsletter.text}
+                      checked={newsletter}
+                      onChange={(event) => setNewsletter(event.currentTarget.checked)}
+                    />
+                  ) : null}
+                </div>
+              ) : null}
             </section>
 
             {/* 2. Delivery */}

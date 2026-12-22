@@ -26,7 +26,8 @@ export interface SearchCategory {
   /** "Men’s linen shirts" */
   label: string
   href: string
-  count: number
+  /** The number of items, while the owner shows it (Site, Menus and footer). */
+  count?: number
 }
 
 export interface SearchFabric {
@@ -574,10 +575,12 @@ function CategoryList({ items, className }: { items: SearchCategory[]; className
         <li key={category.href}>
           <Link href={category.href} className={styles.row}>
             <span>{category.label}</span>
-            <span className={`num ${styles.rowMeta}`}>
-              {category.count}
-              <span className="visually-hidden"> {category.count === 1 ? 'item' : 'items'}</span>
-            </span>
+            {category.count === undefined ? null : (
+              <span className={`num ${styles.rowMeta}`}>
+                {category.count}
+                <span className="visually-hidden"> {category.count === 1 ? 'item' : 'items'}</span>
+              </span>
+            )}
           </Link>
         </li>
       ))}

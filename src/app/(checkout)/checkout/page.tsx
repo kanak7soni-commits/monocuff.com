@@ -71,7 +71,7 @@ async function CheckoutContent({ searchParams }: { searchParams: SearchParams })
       rules={rules}
       words={{
         returnDays: settings.policies.returnDays,
-        newsletter: { title: settings.menus.footer.newsletter.title, text: settings.menus.footer.newsletter.text },
+        newsletter: settings.menus.footer.newsletter.on ? { title: settings.menus.footer.newsletter.title, text: settings.menus.footer.newsletter.text } : null,
         whatsapp: offersWhatsapp(settings),
       }}
     />

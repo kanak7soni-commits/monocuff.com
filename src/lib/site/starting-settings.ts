@@ -81,6 +81,9 @@ export const startingSettings: SiteSettings = {
     text: store.announcement.text,
     shortText: store.announcement.shortText,
     link: { ...store.announcement.link },
+    from: null,
+    until: null,
+    checkout: false,
   },
   menus: {
     nav: {
@@ -88,10 +91,11 @@ export const startingSettings: SiteSettings = {
       men: store.nav.men.map((item) => ({ ...item })),
     },
     menuLinks: store.menuLinks.map((item) => ({ ...item })),
+    itemCounts: true,
     popularSearches: store.popularSearches.map((item) => ({ ...item })),
     social: [],
     footer: {
-      newsletter: { ...store.footer.newsletter },
+      newsletter: { on: true, ...store.footer.newsletter },
       columns: store.footer.columns.map((column) => ({ title: column.title, links: column.links.map((link) => ({ ...link })) })),
       acceptedPayments: [...store.footer.acceptedPayments],
       acceptedPaymentsSentence: store.footer.acceptedPaymentsSentence,

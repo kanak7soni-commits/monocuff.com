@@ -14,6 +14,7 @@ import { hourLabel } from '@/content/facts'
 import { formatINR } from '@/lib/money'
 import { cashOnDeliveryPhrase, deliveryChargesPhrase, freeDeliveryPhrase } from '@/lib/product-display'
 import { store } from '@/theme/store'
+import { menusOnShop } from './menus'
 import { offersWhatsapp, sellerStateName, telHref, whatsappHref, whatsappNumber, type SettingsGroup, type SiteSettings } from './settings'
 import { withoutWhatsapp } from './whatsapp'
 import { startingSettings } from './starting-settings'
@@ -257,11 +258,11 @@ export function wordsOnShop<T>(value: T, settings: SiteSettings, values: FactVal
   return offersWhatsapp(settings) ? filled : withoutWhatsapp(filled, values.phoneHref)
 }
 
-/** The settings as the shop uses them: the facts in the announcement and the menus filled in. */
+/** The settings as the shop uses them: the facts in the announcement and the menus filled in, and the links kept hidden left out. */
 export function settingsWithFacts(settings: SiteSettings, values: FactValues = factValues(settings)): SiteSettings {
   const resolved = { ...settings }
   for (const group of GROUPS_WITH_FACTS) (resolved as Record<SettingsGroup, unknown>)[group] = wordsOnShop(settings[group], settings, values)
-  return resolved
+  return { ...resolved, menus: menusOnShop(resolved.menus) }
 }
 
 /** A fact as the facts menu lists it: what it is called, when to use it and its value now. */

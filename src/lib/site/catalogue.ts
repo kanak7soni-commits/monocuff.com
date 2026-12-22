@@ -11,6 +11,7 @@ import { slugify, SPECIAL_COLLECTIONS } from '@/lib/listing'
 import { oneSide, type ShopState } from '@/lib/sides'
 import type { CopyField } from './copy-checks'
 import { ADDRESS_PART, altSchema, line, photoSrcSchema } from './fields'
+import { menusKeeping } from './menus'
 import type { AnnouncementSettings, MenusSettings } from './settings'
 
 /* ───────────────────────── Categories ───────────────────────── */
@@ -111,16 +112,10 @@ const leadsTo = (href: string, hiddenPaths: ReadonlySet<string>) => hiddenPaths.
  */
 export function menusWithout(menus: MenusSettings, hiddenPaths: ReadonlySet<string>): MenusSettings {
   if (!hiddenPaths.size) return menus
-  const open = <T extends { href: string }>(links: readonly T[]) => links.filter((link) => !leadsTo(link.href, hiddenPaths))
-  return {
-    ...menus,
-    nav: { women: open(menus.nav.women), men: open(menus.nav.men) },
-    menuLinks: open(menus.menuLinks),
-    footer: {
-      ...menus.footer,
-      columns: menus.footer.columns.map((column) => ({ ...column, links: open(column.links) })).filter((column) => column.links.length > 0),
-    },
-  }
+  const open = menusKeeping(menus, (link) => !leadsTo(link.href, hiddenPaths))
+  // A menu panel's photograph stays, without its link.
+  const nav = open.nav.men.map((item) => (item.panel?.kind === 'photo' && leadsTo(item.panel.link.href, hiddenPaths) ? { ...item, panel: { ...item.panel, link: { label: '', href: '' } } } : item))
+  return { ...open, nav: { ...open.nav, men: nav } }
 }
 
 /** The announcement as the shop shows it while some categories are hidden: its words stay, and a link to what is off the shop is left out (the bar shows no link without an address). */

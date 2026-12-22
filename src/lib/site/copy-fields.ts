@@ -217,7 +217,9 @@ export function collectionsFields(collections: CollectionsDocument): CopyField[]
   ]
 }
 
+/** The announcement's words; none while it is off, when nothing about them is checked. */
 export function announcementFields(announcement: AnnouncementSettings): CopyField[] {
+  if (!announcement.on) return []
   return [
     { path: 'text', text: announcement.text, kind: 'text' },
     { path: 'shortText', text: announcement.shortText, kind: 'text' },
@@ -230,6 +232,12 @@ export function menusFields(menus: MenusSettings): CopyField[] {
   return [
     ...list(menus.nav.women, 'nav.women'),
     ...list(menus.nav.men, 'nav.men'),
+    ...menus.nav.men.flatMap(({ panel }, i): CopyField[] => {
+      const path = `nav.men.${i}.panel`
+      if (panel?.kind === 'product') return [{ path: `${path}.slug`, text: panel.slug, kind: 'product' }]
+      if (panel?.kind !== 'photo') return []
+      return [...photoFields(panel.photo, `${path}.photo`), { path: `${path}.text`, text: panel.text, kind: 'text' }, ...linkFields(panel.link, `${path}.link`)]
+    }),
     ...list(menus.menuLinks, 'menuLinks'),
     ...menus.popularSearches.map((search, i): CopyField => ({ path: `popularSearches.${i}.label`, text: search.label, kind: 'text' })),
     { path: 'footer.newsletter.title', text: menus.footer.newsletter.title, kind: 'text' },

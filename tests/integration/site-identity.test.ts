@@ -7,12 +7,14 @@ import sharp, { type Sharp } from 'sharp'
 import { and, asc, desc, eq } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { asBrowser, jar, newBrowser, type Browser } from './setup'
+import { saveDocumentAction } from '@/app/actions/admin/site/documents'
 import { saveSettingsAction } from '@/app/actions/admin/site/settings'
+import { subscribeAction } from '@/app/actions/subscriptions'
 import { POST as uploadBrandFile } from '@/app/(admin)/admin/(office)/settings/store/upload/route'
 import { siteMetadata } from '@/lib/metadata'
 import { BRAND_FILE_JPEG, BRAND_FILE_MAX_BYTES, BRAND_FILE_SVG, BRAND_FILE_TOO_LARGE, type BrandFileKind } from '@/lib/site/brand-files'
 import { stringsIn } from '@/lib/site/checks'
-import type { StoreIcon, StoreLogo } from '@/lib/site/settings'
+import { NEWSLETTER_OFF, type AnnouncementSettings, type MenusSettings, type StoreIcon, type StoreLogo } from '@/lib/site/settings'
 import { contactToForm, fileText, storeToForm, type FlatForm } from '@/lib/site/settings-forms'
 import { updateDetails } from '@/server/account'
 import { signInStaff } from '@/server/admin/auth'
@@ -21,11 +23,11 @@ import { readDocument } from '@/server/admin/site/documents'
 import { sendCode, verifyCode } from '@/server/auth'
 import { addToBag } from '@/server/cart'
 import { db } from '@/server/db/client'
-import { orders, outbox, products, rateLimitHits, users, variants } from '@/server/db/schema'
+import { newsletterSubscribers, orders, outbox, products, rateLimitHits, users, variants } from '@/server/db/schema'
 import { sendOrderConfirmation } from '@/server/messages'
 import { setOrderWhatsappUpdates } from '@/server/order-updates'
 import { placeOrder } from '@/server/orders'
-import { getDocument, getSettings, listPages } from '@/server/site'
+import { getAnnouncement, getDocument, getSettings, listPages } from '@/server/site'
 import { loadStartingContent } from '@/server/site/load'
 import { fileStorage, UPLOADS_PATH } from '@/server/storage'
 
@@ -74,6 +76,14 @@ async function save(group: keyof typeof TO_FORM, changes: FlatForm, role: 'owner
   const document = await readDocument(`settings.${group}`)
   const fields = { ...(TO_FORM[group] as (value: unknown) => FlatForm)(document.value), ...changes }
   return asBrowser(office[role]!, () => saveSettingsAction(null, formOf({ ...fields, group, version: String(document.info.version) })))
+}
+
+/** Saves the announcement or the menus with some values changed, as their screens send them. */
+async function saveSite(key: 'settings.announcement', change: (value: AnnouncementSettings) => AnnouncementSettings): Promise<Awaited<ReturnType<typeof saveDocumentAction>>>
+async function saveSite(key: 'settings.menus', change: (value: MenusSettings) => MenusSettings): Promise<Awaited<ReturnType<typeof saveDocumentAction>>>
+async function saveSite(key: 'settings.announcement' | 'settings.menus', change: (value: never) => unknown) {
+  const document = await readDocument(key)
+  return asBrowser(office.owner!, () => saveDocumentAction(null, formOf({ key, version: String(document.info.version), value: JSON.stringify(change(document.value as never)), intent: 'publish' })))
 }
 
 async function latest(recipient: string, template: string) {
@@ -272,5 +282,60 @@ describe('the picture for shared links', () => {
   it('needs a description, and a photograph that can be read', async () => {
     expect(await save('store', { sharePicture: fileText({ ...PHOTOGRAPH, alt: '' }) })).toMatchObject({ ok: false, fieldErrors: { 'sharePicture.alt': expect.any(String) } })
     expect(await save('store', { sharePicture: fileText({ ...PHOTOGRAPH, src: '/uploads/media/gone.jpg' }) })).toMatchObject({ ok: false, fieldErrors: { 'sharePicture.src': expect.stringContaining('could not be read') } })
+  })
+})
+
+describe('the announcement', () => {
+  const DAY = 86_400_000
+  const day = (offset: number) => new Date(Date.now() + offset * DAY + 19_800_000).toISOString().slice(0, 10)
+
+  it('is given to the header on its days only, and not at all while it is off', async () => {
+    const change = (changes: Partial<AnnouncementSettings>) => saveSite('settings.announcement', (value) => ({ ...value, on: true, text: 'Sale', shortText: '', link: { label: '', href: '' }, ...changes }))
+    expect(await change({ from: day(0), until: day(0) })).toMatchObject({ ok: true })
+    expect(await getAnnouncement()).toMatchObject({ text: 'Sale', shortText: '', link: { href: '' } })
+    await change({ from: day(1), until: null })
+    expect(await getAnnouncement()).toBeNull()
+    await change({ from: null, until: day(-1) })
+    expect(await getAnnouncement()).toBeNull()
+    await change({ from: null, until: null, on: false, text: '' })
+    expect(await getAnnouncement()).toBeNull()
+  })
+})
+
+describe('the menus', () => {
+  it('keep a hidden link in the office and off the shop, and take two links to one address', async () => {
+    const before = (await getSettings()).menus.nav.men
+    const saved = await saveSite('settings.menus', (menus) => {
+      const [first, second, ...rest] = menus.nav.men
+      return { ...menus, nav: { ...menus.nav, men: [first!, { ...second!, show: 'hidden' }, { ...first!, label: 'Just in' }, ...rest] } }
+    })
+    expect(saved).toMatchObject({ ok: true })
+    const stored = (await readDocument('settings.menus')).value.nav.men
+    const shown = (await getSettings()).menus.nav.men
+    // One more link to the first's address, and the second hidden.
+    expect(shown.map((link) => link.label)).toEqual(before.flatMap((link, i) => (i === 0 ? [link.label] : i === 1 ? ['Just in'] : [link.label])))
+    expect(stored[1]).toMatchObject({ label: before[1]!.label, show: 'hidden' })
+    expect(shown.filter((link) => link.href === stored[0]!.href)).toHaveLength(2)
+  })
+
+  it('refuse a panel’s product that is not in the shop', async () => {
+    const saved = await saveSite('settings.menus', (menus) => ({ ...menus, nav: { ...menus.nav, men: menus.nav.men.map((link, i) => (i === 0 ? { ...link, panel: { kind: 'product', slug: 'no-such-shirt' } } : link)) } }))
+    expect(saved).toMatchObject({ ok: false, fieldErrors: { 'nav.men.0.panel.slug': expect.any(String) } })
+  })
+})
+
+describe('the newsletter', () => {
+  it('takes no new subscriber anywhere while it is turned off, and keeps the list', async () => {
+    const on = (value: boolean) => saveSite('settings.menus', (menus) => ({ ...menus, footer: { ...menus.footer, newsletter: { ...menus.footer.newsletter, on: value } } }))
+    const addresses = async () => (await db.select({ email: newsletterSubscribers.email }).from(newsletterSubscribers)).map((row) => row.email).sort()
+    await db.insert(newsletterSubscribers).values({ email: 'reader@example.in', source: 'footer' })
+    const before = await addresses()
+    expect(await on(false)).toMatchObject({ ok: true })
+    const visitor = newBrowser()
+    expect(await asBrowser(visitor, () => subscribeAction('new.reader@example.in'))).toEqual({ ok: false, message: NEWSLETTER_OFF })
+    expect(await addresses()).toEqual(before)
+    await on(true)
+    expect(await asBrowser(visitor, () => subscribeAction('new.reader@example.in'))).toMatchObject({ ok: true })
+    expect(await addresses()).toHaveLength(before.length + 1)
   })
 })

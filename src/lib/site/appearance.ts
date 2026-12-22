@@ -35,7 +35,7 @@ export function dyeBookFrom(css: string): DyeBook {
     const ref = /var\(--c-([\w-]+)\)/.exec(value!)
     if (ref && named.has(ref[1]!)) roles[role] = ref[1] as NamedColour
   }
-  const tracking = /--tracking-wordmark:\s*([\d.]+)em\s*;/.exec(css)
+  const tracking = /--tracking-wordmark:\s*([\d.]+)\s*;/.exec(css)
   return { colours, roles, wordmarkTracking: tracking ? Number(tracking[1]) : 0.34 }
 }
 
@@ -152,7 +152,7 @@ export function appearanceStyle(appearance: AppearanceSettings, book: DyeBook): 
     if (value && value !== book.colours[key]) style[`--c-${key}`] = value
   }
   if (appearance.houseFace !== STARTING_HOUSE_FACE) style['--font-house-face'] = `var(${houseFaceVariable(appearance.houseFace)})`
-  if (appearance.wordmarkTracking !== null && Math.abs(appearance.wordmarkTracking - book.wordmarkTracking) > 1e-9) style['--tracking-wordmark'] = `${appearance.wordmarkTracking}em`
+  if (appearance.wordmarkTracking !== null && Math.abs(appearance.wordmarkTracking - book.wordmarkTracking) > 1e-9) style['--tracking-wordmark'] = String(appearance.wordmarkTracking)
   return style
 }
 
