@@ -2,17 +2,19 @@ import { execFileSync } from 'node:child_process'
 import { and, asc, desc, eq, gt } from 'drizzle-orm'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { asBrowser, newBrowser, type Browser } from './setup'
-import { changeProductsAction, clearSaleDatesAction, endSaleAction, setSaleAction, type BulkResult } from '@/app/actions/admin/bulk'
+import { changePricesAction, changeProductsAction, clearSaleDatesAction, endSaleAction, setSaleAction, type BulkResult } from '@/app/actions/admin/bulk'
 import { updatePriceAction } from '@/app/actions/admin/products'
 import { istDateTimeValue } from '@/lib/admin-orders'
+import { asSeen, officePrices } from '@/lib/admin-products'
 import { EMPTY_QUERY } from '@/lib/listing'
+import { productHistoryDetail } from '@/lib/product-history'
 import { signInStaff } from '@/server/admin/auth'
-import { duplicateProduct, getOfficeProduct } from '@/server/admin/products'
+import { duplicateProduct, getOfficeProduct, productHistory } from '@/server/admin/products'
 import { listSales, saleCandidates } from '@/server/admin/sales'
 import { addToBag, getCart } from '@/server/cart'
 import { getProduct } from '@/server/catalog'
 import { db } from '@/server/db/client'
-import { categories, notifyRequests, productPrices, products, rateLimitHits, staff, staffActions, variants } from '@/server/db/schema'
+import { categories, collectionProducts, collections, notifyRequests, productPrices, products, rateLimitHits, staff, staffActions, variants } from '@/server/db/schema'
 import { getCollection, getListingPage } from '@/server/listing'
 import { lifeUntil, settleSales } from '@/server/sale-dates'
 
@@ -65,6 +67,20 @@ function act(action: (previous: null, form: FormData) => Promise<BulkResult>, fi
 const row = async (slug: string) => (await db.select().from(products).where(eq(products.slug, slug)))[0]!
 const record = async (slug: string) => db.select().from(productPrices).where(eq(productPrices.productId, (await row(slug)).id)).orderBy(asc(productPrices.startsAt), asc(productPrices.id))
 const onSale = async () => (await getListingPage((await getCollection('men', 'sale'))!, EMPTY_QUERY)).matches.map((item) => item.slug)
+/** The last line of a product's History, as the office shows it. */
+const lastEntry = async (slug: string) => {
+  const [entry] = await productHistory((await row(slug)).id)
+  return `${entry!.label}: ${productHistoryDetail(entry!)}`
+}
+/** What Change price sends: the prices as the page showed them. */
+async function newPrices(slugs: string[], fields: Record<string, string>, browser = owner): Promise<BulkResult> {
+  const seen: Record<string, string> = {}
+  for (const slug of slugs) {
+    const { price, salePrice } = officePrices(await row(slug))
+    seen[slug] = asSeen(price, salePrice)
+  }
+  return act(changePricesAction, { products: slugs.join(), seen: JSON.stringify(seen), direction: 'raise', kind: 'percent', ending: 'rupee', ...fields }, browser)
+}
 /** A start or an end in the form's own fields. */
 const at = (name: 'start' | 'end', moment: Date) => {
   const [date, time] = istDateTimeValue(moment).split('T') as [string, string]
@@ -193,7 +209,7 @@ describe('one change to several products', () => {
 
   it('changes the category, and takes the products of a hidden one off the shop', async () => {
     const [hidden] = await db.insert(categories).values({ side: 'men', slug: 'spring', name: 'Spring', hidden: true, sort: 90 }).returning()
-    const before = await row(LINEN)
+    const [before, oxford] = [await row(LINEN), await row(OXFORD)]
     const moved = await act(changeProductsAction, { change: 'category', categoryId: String(hidden!.id), products: `${LINEN},${OXFORD}` })
     expect(moved).toMatchObject({ ok: true, message: '2 products moved.', outcomes: [{ message: expect.stringContaining('hidden from the shop') }, {}] })
     expect(await row(LINEN)).toMatchObject({ categoryId: hidden!.id, version: before.version + 1 })
@@ -201,6 +217,7 @@ describe('one change to several products', () => {
     expect(await getProduct(LINEN)).toBeNull()
     await act(changeProductsAction, { change: 'category', categoryId: String(before.categoryId), products: LINEN })
     expect(await getProduct(LINEN)).not.toBeNull()
+    await act(changeProductsAction, { change: 'category', categoryId: String(oxford.categoryId), products: OXFORD })
   })
 
   it('tells the customers waiting for a size when it moves out of a hidden category', async () => {
@@ -222,11 +239,129 @@ describe('one change to several products', () => {
     expect(await waiting()).toBeNull()
   })
 
-  it('adds products to New in and takes them out', async () => {
-    const slugs = `${LINEN},the-chambray-shirt`
-    await act(changeProductsAction, { change: 'new-in', products: slugs })
-    expect((await row('the-chambray-shirt')).isNew).toBe(true)
+  it('adds products to New in and takes them out, with the badge that said so when asked', async () => {
+    const CHAMBRAY = 'the-chambray-shirt'
+    const slugs = `${LINEN},${CHAMBRAY}`
+    await db.update(products).set({ isNew: false, label: null }).where(eq(products.slug, CHAMBRAY))
+    await db.update(products).set({ isNew: true, label: 'New season' }).where(eq(products.slug, LINEN))
+    expect(await act(changeProductsAction, { change: 'new-in', products: slugs })).toMatchObject({ ok: true, message: '1 product added to New in. 1 was in New in already.' })
+    expect((await row(CHAMBRAY)).isNew).toBe(true)
+    // Left unticked, the badge stays.
     expect(await act(changeProductsAction, { change: 'not-new-in', products: slugs })).toMatchObject({ ok: true, message: '2 products removed from New in.' })
-    expect((await row(LINEN)).isNew).toBe(false)
+    expect(await row(LINEN)).toMatchObject({ isNew: false, label: 'New season' })
+    await act(changeProductsAction, { change: 'new-in', products: LINEN })
+    expect(await act(changeProductsAction, { change: 'not-new-in', products: LINEN, removeBadge: 'on' })).toMatchObject({ ok: true, message: 'The Linen Shirt removed from New in, with its badge “New season”.' })
+    expect(await row(LINEN)).toMatchObject({ isNew: false, label: null })
+    expect(await lastEntry(LINEN)).toBe('Details changed: Removed from New in and badge “New season” removed')
+    // A product that was not in New in keeps its badge.
+    await db.update(products).set({ label: 'Bestseller' }).where(eq(products.slug, CHAMBRAY))
+    expect(await act(changeProductsAction, { change: 'not-new-in', products: CHAMBRAY, removeBadge: 'on' })).toMatchObject({ ok: true, message: 'The Chambray Shirt is not in New in.' })
+    expect((await row(CHAMBRAY)).label).toBe('Bestseller')
+  })
+
+  it('sets and removes a badge, refusing the ones the shop adds by itself', async () => {
+    await db.update(products).set({ label: null }).where(eq(products.slug, OXFORD))
+    await db.update(products).set({ label: 'Festive edit' }).where(eq(products.slug, LINEN))
+    const { version } = await row(OXFORD)
+    expect(await act(changeProductsAction, { change: 'badge', products: `${OXFORD},${LINEN}`, label: ' festive edit ' })).toMatchObject({ ok: true, message: '1 product given the badge “Festive edit”. 1 was given it before.' })
+    expect(await row(OXFORD)).toMatchObject({ label: 'Festive edit', version: version + 1 })
+    expect(await lastEntry(OXFORD)).toBe('Details changed: Badge “Festive edit” added')
+    for (const label of ['Sale', 'sold out', 'A badge far too long for a card']) expect(await act(changeProductsAction, { change: 'badge', products: OXFORD, label }), label).toMatchObject({ ok: false, fieldErrors: { label: expect.any(String) } })
+    expect(await act(changeProductsAction, { change: 'badge', products: `${OXFORD},${LINEN}`, label: '' })).toMatchObject({ ok: true, message: '2 products now without a badge.' })
+    expect((await row(LINEN)).label).toBeNull()
+    expect(await act(changeProductsAction, { change: 'badge', products: OXFORD, label: 'Festive edit' }, assistant)).toMatchObject({ ok: false })
+  })
+
+  it('changes how products are returned, as Edit details keeps it', async () => {
+    const { details } = await row(OXFORD)
+    const change = (returns: string, slugs = `${OXFORD},${LINEN}`) => act(changeProductsAction, { change: 'returns', products: slugs, returns })
+    expect(await change('exchange')).toMatchObject({ ok: true, message: '2 products now for exchange only.' })
+    expect((await row(OXFORD)).details).toEqual({ ...details, exchangeOnly: true })
+    expect(await getProduct(OXFORD)).toMatchObject({ details: { exchangeOnly: true } })
+    expect(await change('none', OXFORD)).toMatchObject({ ok: true, message: 'The Oxford Shirt is now not returnable.' })
+    expect((await row(OXFORD)).details).toEqual({ ...details, noReturns: true })
+    expect(await lastEntry(OXFORD)).toBe('Details changed: Returns changed from exchange only to not returnable')
+    expect(await change('exchange')).toMatchObject({ ok: true, message: '1 product now for exchange only. 1 was for exchange only already.' })
+    expect(await change('policy')).toMatchObject({ ok: true, message: '2 products now under the standard returns policy.' })
+    expect((await row(OXFORD)).details).toEqual(details)
+    expect(await change('never')).toMatchObject({ ok: false, fieldErrors: { returns: expect.any(String) } })
+  })
+
+  it('adds products to a hand-picked collection, says which were in it, and stops at the most it holds', async () => {
+    const [edit] = await db.insert(collections).values({ side: 'men', slug: 'diwali-edit', name: 'The Diwali Edit', picked: true, hidden: false, sort: 90 }).returning()
+    const held = async () => (await db.select({ slug: products.slug }).from(collectionProducts).innerJoin(products, eq(products.id, collectionProducts.productId)).where(eq(collectionProducts.collectionId, edit!.id)).orderBy(asc(collectionProducts.sort))).map((p) => p.slug)
+    const add = (slugs: string, browser = owner) => act(changeProductsAction, { change: 'collection', products: slugs, collection: 'diwali-edit' }, browser)
+    expect(await add(LINEN)).toMatchObject({ ok: true, message: 'The Linen Shirt added to The Diwali Edit.' })
+    expect(await add(`${OXFORD},${LINEN},the-denim-shirt`)).toMatchObject({ ok: true, message: '2 products added to The Diwali Edit. 1 was in it already.', outcomes: [{ ok: true }, { already: true, message: 'The Linen Shirt is already in The Diwali Edit.' }, { ok: true }] })
+    expect(await held()).toEqual([LINEN, OXFORD, 'the-denim-shirt'])
+    expect(await lastEntry(OXFORD)).toBe('Added to a collection: The Diwali Edit')
+    const [entry] = await db.select().from(staffActions).where(eq(staffActions.action, 'collection.products_changed')).orderBy(desc(staffActions.id)).limit(1)
+    expect(entry).toMatchObject({ entityId: '/men/diwali-edit', detail: { added: [OXFORD, 'the-denim-shirt'], products: 3 } })
+    expect((await getListingPage((await getCollection('men', 'diwali-edit'))!, EMPTY_QUERY)).matches.map((item) => item.slug)).toEqual([LINEN, OXFORD, 'the-denim-shirt'])
+
+    // 199 in it: one more is added, and the next refused by name.
+    const copy = { ...(await row(OXFORD)), id: undefined }
+    const filler = await db.insert(products).values(Array.from({ length: 196 }, (_, i) => ({ ...copy, slug: `filler-${i}`, name: `Filler ${i}`, status: 'draft' as const }))).returning({ id: products.id })
+    await db.insert(collectionProducts).values(filler.map(({ id }, i) => ({ collectionId: edit!.id, productId: id, sort: 10 + i })))
+    expect(await add('the-chambray-shirt,the-poplin-shirt')).toMatchObject({ ok: true, message: '1 product added to The Diwali Edit.', outcomes: [{ ok: true }, { ok: false, message: 'The Diwali Edit holds 200 products, the most a collection can. Remove one of them first.' }] })
+    expect((await held()).at(-1)).toBe('the-chambray-shirt')
+
+    expect(await add(OXFORD, assistant)).toMatchObject({ ok: false })
+    expect(await act(changeProductsAction, { change: 'collection', products: OXFORD, collection: 'new-in' })).toMatchObject({ ok: false })
+    expect(await act(changeProductsAction, { change: 'collection', products: OXFORD, collection: '' })).toMatchObject({ ok: false, fieldErrors: { collection: expect.any(String) } })
+    await db.delete(collections).where(eq(collections.id, edit!.id))
+    for (const { id } of filler) await db.delete(products).where(eq(products.id, id))
+  })
+})
+
+describe('one change to several prices', () => {
+  it('raises and lowers them, to the rupee or to a price ending in 9, in the shop and the record', async () => {
+    await start()
+    const [oxford, linen] = [await row(OXFORD), await row(LINEN)]
+    expect(await newPrices([OXFORD, LINEN], { percent: '' })).toMatchObject({ ok: false, fieldErrors: { percent: expect.any(String) } })
+    expect(await newPrices([OXFORD, LINEN], { percent: '7.5' })).toMatchObject({ ok: true, message: '2 products given a new price.' })
+    expect((await row(OXFORD)).price).toBe(Math.round((oxford.price * 1.075) / 100) * 100)
+    expect((await getProduct(OXFORD))!.price).toBe((await row(OXFORD)).price)
+    expect((await record(OXFORD)).at(-1)).toMatchObject({ price: (await row(OXFORD)).price, endsAt: null })
+    expect(await lastEntry(OXFORD)).toMatch(/^Price changed: ₹[\d,]+ to ₹[\d,]+$/)
+
+    await db.update(products).set({ price: 1_320_00 }).where(eq(products.slug, OXFORD))
+    expect(await newPrices([OXFORD], { direction: 'lower', kind: 'amount', amount: '100', ending: 'nine' })).toMatchObject({ ok: true, message: 'The Oxford Shirt: Now ₹1,219.' })
+    expect((await row(LINEN)).price).toBeGreaterThan(linen.price)
+    expect(await newPrices([OXFORD], { percent: '10' }, assistant)).toMatchObject({ ok: false })
+  })
+
+  it('refuses each product its own page would refuse, and leaves a sale as it is', async () => {
+    await start()
+    const { price } = await row(OXFORD)
+    const linen = (await row(LINEN)).price
+    const starts = hours(24)
+    await act(setSaleAction, { products: OXFORD, kind: 'price', price: String(price / 100 - 100) })
+    await act(setSaleAction, { products: LINEN, kind: 'price', price: String(linen / 100 - 100), ...at('start', starts) })
+    const sale = await row(OXFORD)
+    // ₹200 lower would bring each to its sale price or below it.
+    expect(await newPrices([OXFORD, LINEN], { direction: 'lower', kind: 'amount', amount: '100' })).toMatchObject({
+      ok: true,
+      outcomes: [{ ok: false, message: expect.stringContaining('It is on sale at') }, { ok: false, message: expect.stringContaining('is set to start') }],
+    })
+    // Raised, both keep their sale: the price customers pay, the "was" price and the sale to come.
+    expect(await newPrices([OXFORD, LINEN], { kind: 'amount', amount: '200' })).toMatchObject({ ok: true, message: '2 products given a new price.' })
+    expect(await row(OXFORD)).toMatchObject({ price: sale.price, compareAtPrice: price + 200_00, priorPrice: sale.priorPrice })
+    expect((await record(OXFORD)).at(-1)).toMatchObject({ price: sale.price, priorPrice: sale.priorPrice, endsAt: null })
+    expect(await row(LINEN)).toMatchObject({ price: linen + 200_00, nextSalePrice: linen - 100_00, saleStartsAt: starts })
+    // The sale starts against what customers were asked before: never the raised price.
+    await settleSales(new Date(starts.getTime() + 1_000))
+    expect(await row(LINEN)).toMatchObject({ price: linen - 100_00, compareAtPrice: linen + 200_00, priorPrice: linen })
+    await act(endSaleAction, { products: `${OXFORD},${LINEN}` })
+    expect((await row(OXFORD)).price).toBe(price + 200_00)
+  })
+
+  it('never changes a price twice, nor over a colleague’s change', async () => {
+    const { price } = await row(OXFORD)
+    const form = { products: OXFORD, seen: JSON.stringify({ [OXFORD]: asSeen(price, null) }), direction: 'raise', kind: 'amount', amount: '50', ending: 'rupee' }
+    expect(await act(changePricesAction, form)).toMatchObject({ ok: true, message: expect.stringContaining('Now') })
+    expect(await act(changePricesAction, form)).toMatchObject({ ok: true, outcomes: [{ ok: false, message: expect.stringContaining('has changed since') }] })
+    expect((await row(OXFORD)).price).toBe(price + 50_00)
+    expect(await act(changePricesAction, { ...form, seen: 'none' })).toMatchObject({ ok: false })
   })
 })

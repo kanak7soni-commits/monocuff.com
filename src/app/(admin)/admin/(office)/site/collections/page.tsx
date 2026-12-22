@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { Suspense } from 'react'
-import { collectionIntroduction, emptyWordsOf, lookRowFor } from '@/content/collections'
+import { collectionIntroduction, emptyWordsOf, lookRowFor, showsSoldOutLast } from '@/content/collections'
 import { plainText } from '@/content/text'
 import { FILTER_KEYS } from '@/lib/listing'
 import { withFacts } from '@/lib/site/facts'
@@ -32,7 +32,7 @@ function excerpt(text: string, length = 110): string {
 /**
  * /admin/site/collections: every collection of the shop (its categories, New in, Sale and All products) with
  * its introduction and its Shop the look section, each opening its editor; and what every
- * collection shares (its filters, what an empty one says).
+ * collection shares (its filters, where sold-out items stand, what an empty one says).
  * One document holds them all, so one draft: the list says which collections it changes.
  */
 export default function CollectionsScreen() {
@@ -119,10 +119,11 @@ async function Collections() {
 
       <AdminSection
         title="Filters and empty collections"
-        description="The filters every collection offers, and the message shown when a collection has no products."
+        description="The filters every collection offers, the place of sold-out items, and the message shown when a collection has no products."
         actions={<Link href={`${PATH}/shared`}>Edit</Link>}
       >
         <p>Filters: {offered.length ? offered.map((key) => FILTER_NAMES[key]).join(', ') : 'none'}.</p>
+        <p>{showsSoldOutLast(words) ? 'Sold-out items are shown last.' : 'Sold-out items keep their place.'}</p>
         <p>
           <strong>{withFacts(empty.title, facts)}</strong>. {withFacts(empty.newIn, facts)}
         </p>

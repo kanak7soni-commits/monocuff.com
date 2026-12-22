@@ -49,8 +49,9 @@ export interface Collection {
   hidden: boolean
   /** The owner put New in's or Sale's products in order (`openingOrder`, src/lib/listing.ts). */
   ownOrder?: boolean
-  /** The order the owner has it open in (Site, Collections); the page adds it from the collection words. */
+  /** The order the owner has it open in, and whether sold-out items follow the others (Site, Collections); the page adds both from the collection words. */
   opensWith?: OpeningSort | null
+  soldOutLast?: boolean
 }
 
 export function asSide(value: string): Side | null {
@@ -199,7 +200,7 @@ export interface ListingPage extends ListingResult {
 }
 
 /** One view of a collection: filtered, counted, sorted and paged, with its product cards. */
-export async function getListingPage(collection: Pick<Collection, 'side' | 'kind' | 'slug' | 'ownOrder' | 'opensWith'>, query: ListingQuery, scope?: ShopScope): Promise<ListingPage> {
+export async function getListingPage(collection: Pick<Collection, 'side' | 'kind' | 'slug' | 'ownOrder' | 'opensWith' | 'soldOutLast'>, query: ListingQuery, scope?: ShopScope): Promise<ListingPage> {
   const live = scope ?? (await getShopScope())
   const [items, charts, settings] = await Promise.all([getListingItems(collection.side, collection.kind, collection.slug, live), getSizeCharts(), getSettings()])
   const low = lowStockOf(settings.policies)

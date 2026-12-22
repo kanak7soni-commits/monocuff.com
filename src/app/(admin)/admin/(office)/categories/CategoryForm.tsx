@@ -71,7 +71,7 @@ export function NewCategoryForm({ taken }: NewCategoryFormProps) {
           <Field
             id={`${id}-slug`}
             label="Web address"
-            hint={`Created from the name. It cannot be changed after the category is added. Lower-case letters, numbers and hyphens, up to ${CATEGORY_ADDRESS_MAX} characters.`}
+            hint={`Created from the name. It can be changed later. Lower-case letters, numbers and hyphens, up to ${CATEGORY_ADDRESS_MAX} characters.`}
             error={form.errors.slug ?? liveProblem ?? undefined}
           >
             {(p) => (

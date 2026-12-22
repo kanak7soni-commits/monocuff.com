@@ -26,6 +26,16 @@ describe('a product’s history', () => {
     expect(productHistoryDetail({ action: 'product.updated', detail: { changed: ['oldField', 'summary'] } })).toBe('Details and summary')
   })
 
+  it('says what one change to several products did to each', () => {
+    const line = (changed: string[], was: object, now: object) => productHistoryDetail({ action: 'product.updated', detail: { changed, was, now } })
+    expect(line(['isNew'], {}, { isNew: true })).toBe('Added to New in')
+    expect(line(['isNew', 'label'], { label: 'New season' }, { isNew: false })).toBe('Removed from New in and badge “New season” removed')
+    expect(line(['label'], { label: null }, { label: 'Festive edit' })).toBe('Badge “Festive edit” added')
+    expect(line(['label'], { label: 'New season' }, { label: 'Festive edit' })).toBe('Badge “New season” changed to “Festive edit”')
+    expect(line(['noReturns', 'exchangeOnly'], { returns: 'none' }, { returns: 'exchange' })).toBe('Returns changed from not returnable to exchange only')
+    expect(productHistoryDetail({ action: 'product.added_to_collection', detail: { collection: 'The Diwali Edit' } })).toBe('The Diwali Edit')
+  })
+
   it('says what became of a photograph, a colour and a size', () => {
     expect(productHistoryDetail({ action: 'product.image_changed', detail: { alt: true, position: true, place: { from: 3, to: 1 } } })).toBe('Description, position in the frame and moved from position 3 to 1')
     expect(productHistoryDetail({ action: 'product.part_hidden', detail: { part: 'Size L' } })).toBe('Size L')

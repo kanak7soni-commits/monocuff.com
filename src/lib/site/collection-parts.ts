@@ -5,7 +5,7 @@
  * put one into the document as it is now (words kept in the browser). Pure.
  */
 
-import { collectionKey } from '@/content/collections'
+import { collectionKey, showsSoldOutLast } from '@/content/collections'
 import type { CollectionsDocument } from './content'
 import type { DocumentPart } from './kept-words'
 
@@ -55,8 +55,13 @@ export function collectionPart(key: string): DocumentPart<CollectionsDocument, C
   }
 }
 
-/** What every collection shares: the filters left out and what an empty collection says. */
-export const SHARED_PART: DocumentPart<CollectionsDocument, { filtersLeftOut: NonNullable<CollectionsDocument['filtersLeftOut']>; empty: CollectionsDocument['empty'] }> = {
-  of: (value) => ({ filtersLeftOut: value.filtersLeftOut ?? [], empty: value.empty }),
-  into: (value, part) => ({ ...value, filtersLeftOut: part.filtersLeftOut.length ? part.filtersLeftOut : undefined, empty: part.empty ?? value.empty }),
+/** What every collection shares: the filters left out, where sold-out items stand (missing from words kept before it was a choice) and what an empty collection says. */
+export const SHARED_PART: DocumentPart<CollectionsDocument, { filtersLeftOut: NonNullable<CollectionsDocument['filtersLeftOut']>; soldOutLast?: boolean; empty: CollectionsDocument['empty'] }> = {
+  of: (value) => ({ filtersLeftOut: value.filtersLeftOut ?? [], soldOutLast: showsSoldOutLast(value), empty: value.empty }),
+  into: (value, part) => ({
+    ...value,
+    filtersLeftOut: part.filtersLeftOut.length ? part.filtersLeftOut : undefined,
+    soldOutLast: (part.soldOutLast ?? value.soldOutLast) === false ? false : undefined,
+    empty: part.empty ?? value.empty,
+  }),
 }

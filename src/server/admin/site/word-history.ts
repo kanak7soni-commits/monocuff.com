@@ -15,9 +15,10 @@ import { fabricFormValue, listOfficeFabrics, updateFabric } from './fabrics'
 /** What keeps a history of its words: a category (by id), a fabric (by address part) and a collection (by path). */
 export type WordOwner = 'category' | 'fabric' | 'collection'
 
-/** The ids a history was kept under: a fabric's is the last part of its address, which may have changed. */
+/** The ids a history was kept under: a fabric's (the last part of its address) and a collection's (its path) may have changed. */
 export async function historyIds(entity: WordOwner, entityId: string): Promise<string[]> {
-  if (entity !== 'fabric') return [entityId]
+  if (entity === 'category') return [entityId]
+  if (entity === 'collection') return [entityId, ...(await previousAddresses(entityId))]
   const earlier = await previousAddresses(`/fabrics/${entityId}`)
   return [entityId, ...earlier.map((path) => path.slice('/fabrics/'.length))]
 }

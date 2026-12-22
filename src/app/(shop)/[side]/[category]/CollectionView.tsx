@@ -1,5 +1,5 @@
 import { Suspense } from 'react'
-import { collectionIntroduction, collectionKey, lookRowFor, type CollectionWords } from '@/content/collections'
+import { collectionIntroduction, collectionKey, lookRowFor, showsSoldOutLast, type CollectionWords } from '@/content/collections'
 import { withOpenLinks } from '@/content/text'
 import { itemCount, PAGE_SIZE } from '@/lib/listing'
 import { breadcrumbRoot, scopeOf, type ShopScope } from '@/lib/sides'
@@ -37,7 +37,7 @@ export interface CollectionViewProps {
  */
 export async function CollectionView({ collection: found, words, settings, searchParams, scope: previewed }: CollectionViewProps) {
   const scope = previewed ?? scopeOf(settings.sides)
-  const collection = { ...found, opensWith: words.sorts?.[collectionKey(found.side, found.slug)] }
+  const collection = { ...found, opensWith: words.sorts?.[collectionKey(found.side, found.slug)], soldOutLast: showsSoldOutLast(words) }
   const [items, open] = await Promise.all([getListingItems(collection.side, collection.kind, collection.slug, previewed), openAddresses()])
   const written = collectionIntroduction(collection.side, collection.slug, collection.description, words)
   // A link to a page not on the shop now reads as plain words, as in the pages themselves.

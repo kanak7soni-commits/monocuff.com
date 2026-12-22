@@ -95,6 +95,18 @@ describe('what restoring a version changes', () => {
     ])
   })
 
+  it('tells the usual announcement and the one for certain days apart', () => {
+    const now = settings.announcement
+    const then = { ...now, on: false, days: { ...now.days, on: true, text: 'The Diwali sale', from: '2026-11-01', until: '2026-11-14' } }
+    expect(changesBetween('settings.announcement', now, then)).toEqual([
+      { what: 'Usual announcement', from: 'On', to: 'Off' },
+      { what: 'Announcement for certain days', from: 'Off', to: 'On' },
+      { what: 'For certain days: full text', from: 'None', to: 'The Diwali sale' },
+      { what: 'For certain days: first day', from: 'None', to: '1 November 2026' },
+      { what: 'For certain days: last day', from: 'None', to: '14 November 2026' },
+    ])
+  })
+
   it('shows words as customers read them, and says so when only an unseen part differs', () => {
     const now = settings.announcement
     expect(changesBetween('settings.announcement', now, { ...now, text: 'Free returns within {{returnDays}} days' }, startingFacts)[0]?.to).toBe(`Free returns within ${startingFacts.returnDays} days`)

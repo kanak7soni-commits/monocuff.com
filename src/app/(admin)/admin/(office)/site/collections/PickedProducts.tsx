@@ -12,7 +12,7 @@ import { LeaveGuard, markEdited, useUnsavedChanges } from '@/ui/admin/DraftBar'
 import { ProductPicker } from '@/ui/admin/ProductPicker'
 import { Button } from '@/ui/Button'
 import { toast } from '@/ui/Toast'
-import { opensWithNote } from './opens-with'
+import { opensWithNote, SOLD_OUT_LAST_NOTE } from './opens-with'
 import styles from '../../_catalogue/catalogue.module.css'
 
 export interface PickedProductsProps {
@@ -22,11 +22,12 @@ export interface PickedProductsProps {
   products: readonly PickedProduct[]
   /** The order the owner has it open in, in place of this one. */
   opensWith?: OpeningSort
+  soldOutLast: boolean
   canEdit: boolean
 }
 
 /** The products of a hand-picked collection, in order, saved together. Render it with a key of its products, so what another person saved opens afresh. */
-export function PickedProducts({ slug, name, products, opensWith, canEdit }: PickedProductsProps) {
+export function PickedProducts({ slug, name, products, opensWith, soldOutLast, canEdit }: PickedProductsProps) {
   const id = `${useId()}products`
   const [chosen, setChosen] = useState<readonly PickedProduct[]>(products)
   const [saves, setSaves] = useState(0)
@@ -38,7 +39,7 @@ export function PickedProducts({ slug, name, products, opensWith, canEdit }: Pic
     },
   })
   return (
-    <AdminSection title="Products" description={`${opensWith ? opensWithNote(opensWith) : 'Customers see the products in this order.'} Each product also stays in its own category. One that is unpublished, or in a hidden category, is not shown in ${name}.`}>
+    <AdminSection title="Products" description={`${opensWith ? opensWithNote(opensWith) : 'Customers see the products in this order.'}${soldOutLast ? ` ${SOLD_OUT_LAST_NOTE}` : ''} Each product also stays in its own category. One that is unpublished, or in a hidden category, is not shown in ${name}.`}>
       <form id={id} onSubmit={form.onSubmit} noValidate className={styles.form}>
         <input type="hidden" name="slug" value={slug} />
         <input type="hidden" name="was" value={products.map((p) => p.slug).join()} />

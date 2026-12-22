@@ -135,12 +135,16 @@ async function publishHome(page: Page) {
   await expect(toast(page, 'Home page published.')).toBeVisible({ timeout: 20_000 })
 }
 
-/** Adds a product by its name in a picker of the editor. */
+/** Adds a product by its name in a picker of the editor: ticked and added where more than one more fits, else added at once. */
 async function pickProduct(page: Page, picker: Locator, name: string) {
-  await picker.getByRole('button', { name: 'Add product' }).click()
-  const dialog = page.getByRole('dialog', { name: 'Add product' })
+  await picker.getByRole('button', { name: /^Add products?$/ }).click()
+  const dialog = page.getByRole('dialog', { name: /^Add products?$/ })
   await dialog.getByRole('searchbox', { name: 'Search products' }).fill(name)
-  await dialog.getByRole('listitem').getByRole('button', { name: new RegExp(`^${name}`) }).first().click()
+  const several = await dialog.getByRole('button', { name: 'Add products' }).count()
+  if (several) {
+    await dialog.getByRole('checkbox', { name: new RegExp(`^${name}`) }).first().check({ force: true })
+    await dialog.getByRole('button', { name: 'Add 1 product' }).click()
+  } else await dialog.getByRole('listitem').getByRole('button', { name: new RegExp(`^${name}`) }).first().click()
   await expect(dialog).toBeHidden()
 }
 

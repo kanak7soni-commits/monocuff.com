@@ -2,7 +2,7 @@
 
 import { useId, useMemo, useState, type FormEvent } from 'react'
 import { discardDocumentDraftAction, restoreDocumentAction, saveDocumentAction, unscheduleDocumentAction } from '@/app/actions/admin/site/documents'
-import { emptySentence, withEmptyWords, type EmptySentence } from '@/content/collections'
+import { emptySentence, showsSoldOutLast, withEmptyWords, type EmptySentence } from '@/content/collections'
 import { SHARED_PART } from '@/lib/site/collection-parts'
 import { collectionsDocumentSchema, type CollectionsDocument } from '@/lib/site/content'
 import { checkCopy } from '@/lib/site/copy-checks'
@@ -21,6 +21,7 @@ import { ToFinish, useToFinish } from '@/ui/admin/ToFinish'
 import { VersionHistory } from '@/ui/admin/VersionHistory'
 import { Checkbox } from '@/ui/Checkbox'
 import { Field } from '@/ui/Field'
+import { Switch } from '@/ui/Switch'
 import { TextInput } from '@/ui/TextInput'
 import { toast } from '@/ui/Toast'
 import { Part } from '../home/parts'
@@ -89,8 +90,8 @@ export interface SharedEditorProps {
 }
 
 /**
- * The words every collection shares (Site, Collections, Filters and empty collections): the filters it offers, and what a collection says
- * when it has nothing in it: the heading, the sentence around a category's name, New in's line and
+ * What every collection shares (Site, Collections, Filters and empty collections): the filters it
+ * offers, whether sold-out items are shown last, and what a collection says when it has nothing in it: the heading, the sentence around a category's name, New in's line and
  * the Sale's heading and line between sales. The fittings tile that was edited here went with the
  * fittings (STITCHFORD.md §8).
  *
@@ -162,6 +163,15 @@ export function SharedEditor(props: SharedEditorProps) {
                   <Checkbox key={key} name={`filter.${key}`} label={FILTER_NAMES[key]} hint={key === 'categories' ? 'Shown in All products and hand-picked collections.' : undefined} checked={!leftOut.includes(key)} onChange={(e) => setFilter(key, e.target.checked)} />
                 ))}
               </div>
+            </Part>
+
+            <Part id={`${uid}sold-out`} title="Sold-out items" hint="An item is sold out when no size is in stock.">
+              <Switch
+                checked={showsSoldOutLast(value)}
+                onChange={(last) => edit((current) => ({ ...current, soldOutLast: last ? undefined : false }))}
+                label="Show sold-out items last"
+                description="In collections, search results, fabric pages and rows the shop fills itself, such as You may also like, whatever order the customer chooses. An item returns to its place when it is in stock again."
+              />
             </Part>
 
             <Part id={`${uid}empty`} title="Empty collection messages" hint="Shown when a category, New in or Sale has no products, followed by links to other categories.">

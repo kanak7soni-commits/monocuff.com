@@ -8,7 +8,7 @@ import { and, asc, desc, eq, sql } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { asBrowser, jar, newBrowser, type Browser } from './setup'
 import { migrationNamed, statementsOf } from './migrations'
-import { saveDocumentAction } from '@/app/actions/admin/site/documents'
+import { restoreDocumentAction, saveDocumentAction } from '@/app/actions/admin/site/documents'
 import { saveSettingsAction } from '@/app/actions/admin/site/settings'
 import { subscribeAction } from '@/app/actions/subscriptions'
 import { POST as uploadBrandFile } from '@/app/(admin)/admin/(office)/settings/store/upload/route'
@@ -20,11 +20,13 @@ import { contactToForm, fileText, storeToForm, type FlatForm } from '@/lib/site/
 import { updateDetails } from '@/server/account'
 import { signInStaff } from '@/server/admin/auth'
 import type { StaffRole } from '@/server/admin/permissions'
+import { changeCategoryAddress } from '@/server/admin/site/addresses'
 import { readDocument } from '@/server/admin/site/documents'
+import { factUsage, whereLinked } from '@/server/admin/site/usage'
 import { sendCode, verifyCode } from '@/server/auth'
 import { addToBag } from '@/server/cart'
 import { db } from '@/server/db/client'
-import { contentPages, journalStories, newsletterSubscribers, orders, outbox, products, rateLimitHits, siteDocuments, staff, users, variants } from '@/server/db/schema'
+import { categories, contentPages, contentRevisions, journalStories, newsletterSubscribers, orders, outbox, products, rateLimitHits, siteDocuments, staff, users, variants } from '@/server/db/schema'
 import { sendOrderConfirmation } from '@/server/messages'
 import { setOrderWhatsappUpdates } from '@/server/order-updates'
 import { placeOrder } from '@/server/orders'
@@ -321,26 +323,95 @@ describe('the announcement', () => {
   const DAY = 86_400_000
   const day = (offset: number) => new Date(Date.now() + offset * DAY + 19_800_000).toISOString().slice(0, 10)
 
-  it('is given to the header on its days only, and not at all while it is off', async () => {
-    const change = (changes: Partial<AnnouncementSettings>) => saveSite('settings.announcement', (value) => ({ ...value, on: true, text: 'Sale', shortText: '', link: { label: '', href: '' }, ...changes }))
+  const words = { text: 'Sale', shortText: '', link: { label: '', href: '' } }
+  const USUAL = { on: true, text: 'Free returns', shortText: '', link: { label: '', href: '' }, checkout: true }
+  /** Saves the usual announcement with one for certain days beside it. */
+  const change = (days: Partial<AnnouncementSettings['days']>, usual: Partial<AnnouncementSettings> = {}) => saveSite('settings.announcement', (value) => ({ ...value, ...USUAL, ...usual, days: { on: true, ...words, from: null, until: null, ...days } }))
+
+  it('for certain days takes the place of the usual one on them, and the usual one comes back by itself', async () => {
     expect(await change({ from: day(0), until: day(0) })).toMatchObject({ ok: true })
-    expect(await getAnnouncement()).toMatchObject({ text: 'Sale', shortText: '', link: { href: '' } })
-    await change({ from: day(1), until: null })
-    expect(await getAnnouncement()).toBeNull()
+    expect(await getAnnouncement()).toEqual({ ...words, checkout: true })
+    await change({ from: day(1), until: day(2) })
+    expect(await getAnnouncement()).toMatchObject({ text: 'Free returns', checkout: true })
     await change({ from: null, until: day(-1) })
+    expect(await getAnnouncement()).toMatchObject({ text: 'Free returns' })
+    await change({ on: false, from: day(0), until: day(0) })
+    expect(await getAnnouncement()).toMatchObject({ text: 'Free returns' })
+  })
+
+  it('for certain days shows on them while the usual one is hidden, and nothing shows on the others', async () => {
+    await change({ from: day(0), until: day(1) }, { on: false })
+    expect(await getAnnouncement()).toMatchObject({ text: 'Sale' })
+    await change({ from: day(1), until: day(2) }, { on: false })
     expect(await getAnnouncement()).toBeNull()
-    await change({ from: null, until: null, on: false, text: '' })
+    expect(await change({ on: false }, { on: false, text: '' })).toMatchObject({ ok: true })
     expect(await getAnnouncement()).toBeNull()
   })
 
+  it('for certain days needs its last day, and has its words checked by name: facts, links and lengths', async () => {
+    expect(await change({})).toMatchObject({ ok: false, fieldErrors: { 'days.until': 'Enter the last day.' } })
+    expect(await change({ until: day(3), text: 'Returns within {{returnDay}} days', link: { label: 'Shop the sale', href: '/men/no-such-page' } })).toMatchObject({
+      ok: false,
+      fieldErrors: { 'days.text': expect.stringMatching(/“returnDay” is not recognised/), 'days.link.href': expect.stringMatching(/There is no page at \/men\/no-such-page/) },
+    })
+    expect(await change({ until: day(3), text: 'Free returns within {{returnDays}} days' })).toMatchObject({ ok: true })
+    expect(await getAnnouncement()).toMatchObject({ text: 'Free returns within 15 days' })
+    expect((await factUsage()).get('returnDays')?.map((place) => place.label)).toContain('Announcement')
+  })
+
+  it('for certain days keeps its link to what is in the shop, follows a changed address, and is found by what links to it', async () => {
+    const link = { label: 'Shop linen', href: '/men/linen-shirts' }
+    await change({ until: day(3), link })
+    expect(await getAnnouncement()).toMatchObject({ link })
+    expect((await whereLinked('/men/linen-shirts')).map((place) => place.label)).toContain('Announcement')
+    await db.update(categories).set({ hidden: true }).where(eq(categories.slug, 'linen-shirts'))
+    expect(await getAnnouncement()).toMatchObject({ text: 'Sale', link: { label: 'Shop linen', href: '' } })
+    await db.update(categories).set({ hidden: false }).where(eq(categories.slug, 'linen-shirts'))
+
+    const [linen] = await db.select({ id: categories.id, version: categories.version }).from(categories).where(eq(categories.slug, 'linen-shirts'))
+    const [owner] = await db.select({ id: staff.id, name: staff.name, role: staff.role }).from(staff).where(eq(staff.role, 'owner'))
+    expect(await changeCategoryAddress(owner!, linen!.id, 'linen', linen!.version)).toMatchObject({ ok: true })
+    expect((await readDocument('settings.announcement')).value.days.link.href).toBe('/men/linen')
+    expect(await changeCategoryAddress(owner!, linen!.id, 'linen-shirts', linen!.version + 1)).toMatchObject({ ok: true })
+    expect((await readDocument('settings.announcement')).value.days.link.href).toBe('/men/linen-shirts')
+  })
+
+  it('stored with days before there were two parts shows what it showed, and can be brought back', async () => {
+    const older = (days: { from: string | null; until: string | null }) => ({ on: true, text: 'The Diwali sale', shortText: '', link: { label: '', href: '' }, ...days, checkout: false })
+    const store = (published: unknown) => db.update(siteDocuments).set({ published }).where(eq(siteDocuments.key, 'settings.announcement'))
+    await store(older({ from: day(-1), until: day(1) }))
+    expect(await getAnnouncement()).toMatchObject({ text: 'The Diwali sale', checkout: false })
+    await store(older({ from: day(1), until: null }))
+    expect(await getAnnouncement()).toBeNull()
+    await store(older({ from: null, until: day(-1) }))
+    expect(await getAnnouncement()).toBeNull()
+    // A first day alone was enough then: such a version still opens, and still restores.
+    await store(older({ from: day(-1), until: null }))
+    expect(await getAnnouncement()).toMatchObject({ text: 'The Diwali sale' })
+    const [revision] = await db
+      .insert(contentRevisions)
+      .values({ kind: 'document', ref: 'settings.announcement', version: 900, snapshot: older({ from: day(-1), until: null }), state: 'published' })
+      .returning({ id: contentRevisions.id })
+    const { info } = await readDocument('settings.announcement')
+    expect(await asBrowser(office.owner!, () => restoreDocumentAction(null, formOf({ key: 'settings.announcement', version: String(info.version), revision: String(revision!.id) })))).toMatchObject({ ok: true })
+    expect(await getAnnouncement()).toMatchObject({ text: 'The Diwali sale' })
+  })
+
   it('is left out while it is about WhatsApp and the shop does not offer it, never an empty bar', async () => {
-    const saved = await saveSite('settings.announcement', (value) => ({ ...value, on: true, text: 'Order on WhatsApp', shortText: '', link: { label: '', href: '' }, from: null, until: null }))
+    const chat = { text: 'Order on WhatsApp', shortText: '', link: { label: '', href: '' } }
+    const saved = await change({ on: false }, chat)
     expect(saved).toMatchObject({ ok: true })
     expect(await getAnnouncement()).toMatchObject({ text: 'Order on WhatsApp' })
     await save('contact', { 'whatsapp.on': 'off' })
     expect(await getAnnouncement()).toBeNull()
     await save('contact', { 'whatsapp.on': 'on' })
     expect(await getAnnouncement()).toMatchObject({ text: 'Order on WhatsApp' })
+    // The one for certain days gives way to the usual one instead.
+    expect(await change({ ...chat, until: day(1) })).toMatchObject({ ok: true })
+    expect(await getAnnouncement()).toMatchObject({ text: 'Order on WhatsApp' })
+    await save('contact', { 'whatsapp.on': 'off' })
+    expect(await getAnnouncement()).toMatchObject({ text: 'Free returns' })
+    await save('contact', { 'whatsapp.on': 'on' })
   })
 })
 

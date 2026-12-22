@@ -32,6 +32,8 @@ export interface ConfirmField {
   inputMode?: 'text' | 'numeric' | 'decimal' | 'email' | 'tel'
   autoComplete?: string
   maxLength?: number
+  /** Words offered as a `text` is typed. */
+  suggestions?: readonly string[]
 }
 
 export interface ConfirmDialogProps {
@@ -300,16 +302,26 @@ function ConfirmFieldControl({ id, field, error, disabled, autoFocus }: ConfirmF
         ) : kind === 'textarea' ? (
           <Textarea {...control} name={field.name} defaultValue={field.defaultValue} maxLength={field.maxLength} disabled={disabled} rows={3} />
         ) : (
-          <TextInput
-            {...control}
-            name={field.name}
-            type={kind}
-            defaultValue={field.defaultValue}
-            inputMode={field.inputMode}
-            autoComplete={field.autoComplete ?? 'off'}
-            maxLength={field.maxLength}
-            disabled={disabled}
-          />
+          <>
+            <TextInput
+              {...control}
+              name={field.name}
+              type={kind}
+              defaultValue={field.defaultValue}
+              inputMode={field.inputMode}
+              autoComplete={field.autoComplete ?? 'off'}
+              maxLength={field.maxLength}
+              list={field.suggestions ? `${id}-suggestions` : undefined}
+              disabled={disabled}
+            />
+            {field.suggestions ? (
+              <datalist id={`${id}-suggestions`}>
+                {field.suggestions.map((suggestion) => (
+                  <option key={suggestion} value={suggestion} />
+                ))}
+              </datalist>
+            ) : null}
+          </>
         )
       }}
     </Field>

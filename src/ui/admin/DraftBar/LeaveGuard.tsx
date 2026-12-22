@@ -5,9 +5,10 @@ import { ConfirmDialog } from '@/ui/admin/ConfirmDialog'
 
 /**
  * For a form without useDocumentState: whether it has been changed since it opened or was last
- * saved, by any `input` or `change` event inside it, or by `markEdited`. A change of `savedKey` (a
- * count of its saves) means what is on screen is what is stored again, so such a form holds its
- * fields (`<fieldset disabled={form.pending}>`) while it is on its way.
+ * saved, by any `input` or `change` event inside it, or by `markEdited`. A search or a tick in a
+ * drawer the form opens (a picker) is no change until what was picked is in the form. A change of
+ * `savedKey` (a count of its saves) means what is on screen is what is stored again, so such a form
+ * holds its fields (`<fieldset disabled={form.pending}>`) while it is on its way.
  */
 export function useUnsavedChanges(form: string, savedKey: unknown): boolean {
   const [dirty, setDirty] = useState(false)
@@ -22,7 +23,10 @@ export function useUnsavedChanges(form: string, savedKey: unknown): boolean {
     if (!element) return
     // As a transition: an urgent update here, on the form, would render before React's own handler
     // has read the keystroke, and a controlled field in the same component would lose it.
-    const changed = () => startTransition(() => setDirty(true))
+    const changed = (event: Event) => {
+      const drawer = event.target instanceof Element ? event.target.closest('dialog') : null
+      if (!drawer || !element.contains(drawer)) startTransition(() => setDirty(true))
+    }
     element.addEventListener('input', changed)
     element.addEventListener('change', changed)
     element.addEventListener('site-edit', changed)

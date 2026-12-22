@@ -15,7 +15,7 @@ import type { CopyField } from './copy-checks'
 import { ADDRESS_PART, altSchema, line, optionalProse, photoSrcSchema, SEARCH_TITLE_MAX } from './fields'
 import { leadsSomewhere, pagePath } from './links'
 import { menusKeeping } from './menus'
-import type { AnnouncementSettings, MenusSettings } from './settings'
+import type { AnnouncementSettings, AnnouncementWords, MenusSettings } from './settings'
 import type { WordingSettings } from './wording'
 
 /* ───────────────────────── Categories ───────────────────────── */
@@ -71,7 +71,7 @@ const inSentenceField = z
   .nullish()
   .transform((value) => value || null)
 
-/** What can change once a category exists (its address cannot). What it gives new products is read apart (`newProductSchema`). */
+/** What can change once a category exists (its address changes apart: src/server/admin/site/addresses.ts). What it gives new products is read apart (`newProductSchema`). */
 export const categoryDetailsSchema = z.object({
   /** In the menus and as the collection's heading. */
   name: line('the category name', 32),
@@ -164,9 +164,10 @@ export function menusWithout(menus: MenusSettings, path: string): MenusSettings 
   return { ...kept, nav: { ...kept.nav, men } }
 }
 
-/** The announcement as the shop shows it: its words stay, and a link to what is off the shop is left out (the bar shows no link without an address). */
+/** The usual announcement and the one for certain days as the shop shows them: their words stay, and a link to what is off the shop is left out (the bar shows no link without an address). */
 export function announcementLeading(announcement: AnnouncementSettings, open: ReadonlySet<string>): AnnouncementSettings {
-  return leadsSomewhere(announcement.link.href, open) ? announcement : { ...announcement, link: { ...announcement.link, href: '' } }
+  const leading = <T extends AnnouncementWords>(part: T): T => (leadsSomewhere(part.link.href, open) ? part : { ...part, link: { ...part.link, href: '' } })
+  return { ...leading(announcement), days: leading(announcement.days) }
 }
 
 /** The standard wording as the shop shows it: a link to what is not on the shop now is left out of Page not found's list, and drawn as plain words in a text. */

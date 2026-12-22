@@ -257,7 +257,7 @@ export function MenusEditor({ value: stored, version, state, hasDraft, scheduled
               Phone menu
             </h2>
             <p className={styles.text}>{ADDRESSES}</p>
-            {linkList('menuLinks', 'Phone menu links', 'Shown after Sign in, Wishlist and Track an order. Up to 10 links.', 10, 48)}
+            {linkList('menuLinks', 'Phone menu links', 'Shown below the navigation links, above Sign in, Wishlist and Track an order. Up to 10 links.', 10, 48)}
           </section>
 
           <section aria-labelledby="menus-search" className={styles.section}>

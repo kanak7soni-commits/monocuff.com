@@ -29,5 +29,8 @@ export const colourOffered = sql`(not ${column(productColours, 'hidden')} and ex
 /** SQL: the photograph (`product_images`) shows a colour offered in the shop, or every colour. */
 export const photographOffered = sql`(${column(productImages, 'colour_id')} is null or exists (select 1 from ${productColours} oc join ${variants} ov on ov.colour_id = oc.id where oc.id = ${column(productImages, 'colour_id')} and not oc.hidden and not ov.hidden and not ov.size_hidden))`
 
+/** SQL: every size of the product (`products`) offered in the shop is at 0, so its card says "Sold out". */
+export const productSoldOut = sql<boolean>`coalesce((select bool_and(${column(variants, 'stock')} <= 0) from ${variants} where ${column(variants, 'product_id')} = ${products}.${sql.identifier('id')} and ${variantOffered}), false)`
+
 /** SQL: how many colours the product (`products`) is offered in: a message names the colour when there is a choice. */
 export const coloursOffered = sql<number>`(select count(*) from ${productColours} c where c.product_id = ${products}.${sql.identifier('id')} and not c.hidden)::int`

@@ -1,10 +1,12 @@
 'use client'
 
 import Image from 'next/image'
-import { useEffect, useId, useState, useTransition } from 'react'
+import { useEffect, useId, useRef, useState, useTransition } from 'react'
 import { pickerProductsAction } from '@/app/actions/admin/site/products'
+import { countLabel } from '@/lib/admin-format'
 import type { PickedProduct } from '@/server/admin/site/products'
 import { Button } from '@/ui/Button'
+import { Checkbox } from '@/ui/Checkbox'
 import { Drawer } from '@/ui/Drawer'
 import { Field } from '@/ui/Field'
 import { Icon } from '@/ui/Icon'
@@ -32,29 +34,46 @@ export interface ProductPickerProps {
   name?: string
 }
 
+const readProducts = (q: string, from: number) => pickerProductsAction(q, from).catch(() => ({ ok: false as const, message: 'The products could not be loaded. Please try again.' }))
+
 /**
  * An ordered list of products from the shop (a home page's look, the gifts, "Shop the story", a
- * shop-the-look row): each with its photograph, name and price, moved up or down or removed as any
- * list (RepeatList), and "Add product", which searches the products in the shop by name, fabric
- * or address as staff type, drafts after those on sale. A product not in the shop is marked so: the
- * shop leaves it out until it is published.
+ * hand-picked collection): each with its photograph, name and price, moved up or down or removed as
+ * any list (RepeatList), and "Add products", which searches the products in the shop by name, fabric
+ * or address as staff type, twenty at a time, drafts after those on sale. Where more than one more
+ * may be added, each has a tick box and those ticked are added together, in the order they were
+ * ticked, whatever was searched for meanwhile; where one may, it is added at once. A product not in
+ * the shop is marked so: the shop leaves it out until it is published.
  */
 export function ProductPicker({ legend, hint, value, onChange, min = 0, max = 12, error, itemErrors = {}, name }: ProductPickerProps) {
   const id = useId()
   const [open, setOpen] = useState(false)
+  const [several, setSeveral] = useState(false)
+  const [ticked, setTicked] = useState<readonly PickedProduct[]>([])
   const [q, setQ] = useState('')
-  const [found, setFound] = useState<PickedProduct[] | null>(null)
+  const [found, setFound] = useState<{ q: string; products: PickedProduct[]; total: number } | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
+  const [said, setSaid] = useState('')
   const [searching, startSearch] = useTransition()
+  const pickerRef = useRef<HTMLDivElement>(null)
+  const resultsRef = useRef<HTMLUListElement>(null)
+  /** The latest search asked for: an earlier one that answers late is passed over. */
+  const asked = useRef(0)
+  const focusFrom = useRef<number | null>(null)
   const chosen = new Set(value.map((p) => p.slug))
+  const tickedSlugs = new Set(ticked.map((p) => p.slug))
+  const places = max - value.length
+  const placesLeft = Math.max(0, places - ticked.length)
 
   useEffect(() => {
     if (!open) return
+    const turn = ++asked.current
     const timer = window.setTimeout(() => {
       startSearch(async () => {
-        const answer = await pickerProductsAction(q).catch(() => ({ ok: false as const, message: 'The products could not be loaded. Please try again.' }))
+        const answer = await readProducts(q, 0)
+        if (turn !== asked.current) return
         if (answer.ok) {
-          setFound(answer.products)
+          setFound({ q, products: answer.products, total: answer.total })
           setProblem(null)
         } else setProblem(answer.message)
       })
@@ -62,14 +81,50 @@ export function ProductPicker({ legend, hint, value, onChange, min = 0, max = 12
     return () => window.clearTimeout(timer)
   }, [open, q])
 
-  function add(product: PickedProduct) {
-    if (chosen.has(product.slug) || value.length >= max) return
-    onChange([...value, product], [...value.map((_, i) => i), -1])
+  // After "Show more", focus moves to the first product added below, in case that was the last of them.
+  useEffect(() => {
+    if (focusFrom.current === null) return
+    const rows = [...(resultsRef.current?.children ?? [])].slice(focusFrom.current)
+    focusFrom.current = null
+    for (const row of rows) {
+      const control = row.querySelector<HTMLElement>('input:not(:disabled), button:not(:disabled)')
+      if (control) return control.focus()
+    }
+  }, [found])
+
+  function show() {
+    setSeveral(places > 1)
+    setTicked([])
+    if (q) {
+      setQ('')
+      setFound(null)
+    }
+    setOpen(true)
+  }
+
+  function showMore() {
+    const shown = found?.products ?? []
+    const turn = ++asked.current
+    startSearch(async () => {
+      const answer = await readProducts(q, shown.length)
+      if (turn !== asked.current) return
+      if (answer.ok) {
+        focusFrom.current = shown.length
+        setFound({ q, products: [...shown, ...answer.products.filter((product) => !shown.some((other) => other.slug === product.slug))], total: answer.total })
+        setProblem(null)
+      } else setProblem(answer.message)
+    })
+  }
+
+  function add(products: readonly PickedProduct[]) {
+    if (!products.length || products.length > places) return
+    onChange([...value, ...products], [...value.map((_, i) => i), ...products.map(() => -1)])
+    setSaid(`${products.length === 1 ? products[0]!.name : countLabel(products.length, 'product')} added.`)
     setOpen(false)
   }
 
   return (
-    <div className={styles.picker}>
+    <div ref={pickerRef} className={styles.picker} tabIndex={-1}>
       <RepeatList
         legend={legend}
         hint={hint}
@@ -79,12 +134,11 @@ export function ProductPicker({ legend, hint, value, onChange, min = 0, max = 12
         min={min}
         max={max}
         error={error}
+        positions
         empty="No products added yet."
         render={(product, index) => (
           <div className={styles.product}>
-            <span className={styles.thumb}>
-              {product.image ? <Image src={product.image.src} alt="" width={product.image.width} height={product.image.height} sizes="64px" quality={60} className={styles.thumbImage} /> : null}
-            </span>
+            <Thumb product={product} />
             <span className={styles.details}>
               <span className={styles.name}>{product.name}</span>
               <span className={styles.meta}>{product.fabricLine}</span>
@@ -100,12 +154,35 @@ export function ProductPicker({ legend, hint, value, onChange, min = 0, max = 12
           </div>
         )}
       />
-      {value.length < max ? (
-        <Button type="button" variant="secondary" onClick={() => setOpen(true)} icon={<Icon name="plus" size={16} />} aria-haspopup="dialog">
-          Add product
+      {places > 0 ? (
+        <Button type="button" variant="secondary" onClick={show} icon={<Icon name="plus" size={16} />} aria-haspopup="dialog">
+          {places > 1 ? 'Add products' : 'Add product'}
         </Button>
       ) : null}
-      <Drawer open={open} onClose={() => setOpen(false)} title="Add product" subtitle={legend} side="bottom" width={560}>
+      <span role="status" className="visually-hidden">
+        {said}
+      </span>
+      <Drawer
+        open={open}
+        onClose={() => setOpen(false)}
+        title={several ? 'Add products' : 'Add product'}
+        subtitle={legend}
+        side="bottom"
+        width={560}
+        returnFocusRef={pickerRef}
+        footer={
+          several ? (
+            <div className={styles.foot}>
+              <p className={styles.places} role="status">
+                {placesLeft ? `${countLabel(placesLeft, 'place')} left.` : 'No places left.'}
+              </p>
+              <Button type="button" onClick={() => add(ticked)} disabled={!ticked.length}>
+                {ticked.length ? `Add ${countLabel(ticked.length, 'product')}` : 'Add products'}
+              </Button>
+            </div>
+          ) : undefined
+        }
+      >
         <Field id={`${id}-q`} label="Search products" hint="By name, fabric or web address. Products that are not published yet are marked.">
           {(p) => (
             <TextInput
@@ -121,30 +198,67 @@ export function ProductPicker({ legend, hint, value, onChange, min = 0, max = 12
           )}
         </Field>
         <p className={styles.count} aria-live="polite">
-          {searching && !found ? 'Searching.' : found ? (found.length === 1 ? '1 product' : `${found.length === 20 ? 'The first 20' : found.length} products`) : ''}
+          {found ? (found.total === 0 ? 'No products match this search.' : found.products.length < found.total ? `${found.products.length} of ${countLabel(found.total, 'product')}` : countLabel(found.total, 'product')) : searching ? 'Searching.' : ''}
         </p>
         {problem ? (
           <p role="alert" className={styles.problem}>
             {problem}
           </p>
         ) : null}
-        <ul className={styles.results}>
-          {(found ?? []).map((product) => (
-            <li key={product.slug}>
-              <button type="button" className={styles.result} disabled={chosen.has(product.slug)} onClick={() => add(product)}>
-                <span className={styles.thumb}>
-                  {product.image ? <Image src={product.image.src} alt="" width={product.image.width} height={product.image.height} sizes="64px" quality={60} className={styles.thumbImage} /> : null}
-                </span>
-                <span className={styles.details}>
-                  <span className={styles.name}>{product.name}</span>
-                  <span className={styles.meta}>{chosen.has(product.slug) ? 'Already added' : product.inShop ? product.fabricLine : `${product.fabricLine}. Not published yet.`}</span>
-                </span>
-                <Price amount={product.price} size="sm" />
-              </button>
-            </li>
-          ))}
+        <ul ref={resultsRef} className={styles.results}>
+          {(found?.products ?? []).map((product) => {
+            const added = chosen.has(product.slug)
+            const line = <Result product={product} added={added} />
+            return (
+              <li key={product.slug} className={styles.result}>
+                {several ? (
+                  <Checkbox
+                    className={styles.tick}
+                    checked={added || tickedSlugs.has(product.slug)}
+                    disabled={added || (!placesLeft && !tickedSlugs.has(product.slug))}
+                    onChange={(e) => setTicked((before) => (e.target.checked ? [...before, product] : before.filter((other) => other.slug !== product.slug)))}
+                    label={line}
+                  />
+                ) : (
+                  <button type="button" className={styles.one} disabled={added} onClick={() => add([product])}>
+                    {line}
+                  </button>
+                )}
+              </li>
+            )
+          })}
         </ul>
+        {/* Not while another search is on its way: it would add the new search's products to the old one's. */}
+        {found && found.q === q && found.products.length < found.total ? (
+          <div className={styles.more}>
+            <Button type="button" variant="secondary" onClick={showMore} loading={searching} loadingLabel="Loading products">
+              Show more
+            </Button>
+          </div>
+        ) : null}
       </Drawer>
     </div>
+  )
+}
+
+function Thumb({ product }: { product: PickedProduct }) {
+  return (
+    <span className={styles.thumb}>
+      {product.image ? <Image src={product.image.src} alt="" width={product.image.width} height={product.image.height} sizes="64px" quality={60} className={styles.thumbImage} /> : null}
+    </span>
+  )
+}
+
+/** A product as the search finds it: its photograph, name, fabric and price, and where it stands. */
+function Result({ product, added }: { product: PickedProduct; added: boolean }) {
+  return (
+    <span className={styles.found}>
+      <Thumb product={product} />
+      <span className={styles.details}>
+        <span className={styles.name}>{product.name}</span>{' '}
+        <span className={styles.meta}>{added ? 'Already added' : product.inShop ? product.fabricLine : `${product.fabricLine}. Not published yet.`}</span>
+      </span>{' '}
+      <Price amount={product.price} size="sm" />
+    </span>
   )
 }

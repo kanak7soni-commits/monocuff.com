@@ -5,11 +5,12 @@ import { closeDb, expectNoOverflow, expectProfessionalCopy, interactive, restore
 
 /*
  * What the owner decides about the range, at 1440 px (desktop) and 390 px (phone): a collection picked
- * by hand, the order of a collection's products, New in and the Fabrics section taken off the shop, All
- * products shown without a menu link, a collection's opening order and filters, a name put back from the
- * History with its links, the menu in the categories' order, a size chart for another garment, a sale on
- * several products, reviews not shown, and prices and stock from a spreadsheet. Each is changed in the
- * office, seen in the shop at once, and put back through the office.
+ * by hand, the order of a collection's products (one first, one straight to a position), New in and the
+ * Fabrics section taken off the shop, All products shown without a menu link, a collection's opening
+ * order and filters, a sold-out item last or in its place, a name put back from the History with its links, the menu in the categories'
+ * order, a size chart for another garment, a sale on several products, reviews not shown, and prices
+ * and stock from a spreadsheet. Each is changed in the office, seen in the shop at once, and put back
+ * through the office.
  */
 
 test.setTimeout(120_000)
@@ -75,7 +76,7 @@ async function confirm(page: Page, trigger: string | RegExp, button: string | Re
   await page.getByRole('dialog').getByRole('button', { name: button }).click()
 }
 
-test('a collection picked by hand: named, filled in order, shown with its menu link, and removed (404)', async ({ page, browser }, testInfo) => {
+test('a collection picked by hand: named, filled in order, shown with its menu link, given another address, and removed (404)', async ({ page, browser }, testInfo) => {
   const slug = `office-edit-${testInfo.project.name}`
   await openOffice(page, '/admin/categories')
   await page.getByRole('link', { name: 'Add hand-picked collection' }).click()
@@ -91,13 +92,26 @@ test('a collection picked by hand: named, filled in order, shown with its menu l
   expect((await shop.goto(`/men/${slug}`))?.status()).toBe(404)
 
   const picker = page.getByRole('group', { name: 'Products in The Office Edit' }).first()
+  // Both ticked in one visit, each from its own search, and added in the order they were ticked.
+  await picker.getByRole('button', { name: 'Add products' }).click()
+  const drawer = page.getByRole('dialog', { name: 'Add products' })
+  await expect(drawer.getByText('200 places left.')).toBeVisible()
+  await expect(drawer.getByRole('button', { name: 'Add products' })).toBeDisabled()
   for (const name of ['The Poplin Shirt', 'The Oxford Shirt']) {
-    await picker.getByRole('button', { name: 'Add product' }).click()
-    const drawer = page.getByRole('dialog', { name: 'Add product' })
     await drawer.getByLabel('Search products').fill(name)
-    await drawer.getByRole('button', { name: new RegExp(name) }).first().click()
-    await expect(drawer).toHaveCount(0)
+    await drawer.getByRole('checkbox', { name: new RegExp(`^${name}`) }).check({ force: true })
   }
+  await expect(drawer.getByText('198 places left.')).toBeVisible()
+  await drawer.getByRole('button', { name: 'Add 2 products' }).click()
+  await expect(drawer).toHaveCount(0)
+  await expect(picker.getByRole('button', { name: 'Add products' })).toBeFocused()
+  // Opened again, those in the list are marked and cannot be added twice.
+  await picker.getByRole('button', { name: 'Add products' }).click()
+  await drawer.getByLabel('Search products').fill('The Oxford Shirt')
+  await expect(drawer.getByRole('checkbox', { name: /^The Oxford Shirt Already added/ })).toBeDisabled()
+  await expectNoOverflow(page, 'Add products')
+  await page.keyboard.press('Escape')
+  await expect(drawer).toHaveCount(0)
   await page.getByRole('button', { name: 'Save products' }).click()
   await expect(toast(page, 'Products of The Office Edit saved.')).toBeVisible()
   await expectNoOverflow(page, 'The Office Edit in the office')
@@ -112,9 +126,23 @@ test('a collection picked by hand: named, filled in order, shown with its menu l
   await shop.goto('/products/the-oxford-shirt')
   await expect(shop.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name: 'Oxford shirts' })).toBeVisible()
 
+  // Another address: its screen, its menu link and visitors to the old one move with it.
+  const moved = `office-wear-${testInfo.project.name}`
+  await page.getByRole('button', { name: 'Change address' }).click()
+  const address = page.getByRole('dialog', { name: 'Change web address' })
+  await address.getByRole('textbox', { name: 'New web address' }).fill(moved)
+  await address.getByRole('button', { name: 'Change address' }).click()
+  await expect(toast(page, new RegExp(`^The web address is now /men/${moved}\\.`))).toBeVisible()
+  await expect(page).toHaveURL(new RegExp(`/admin/site/collections/men/${moved}$`))
+  await expect(page.getByRole('button', { name: 'Remove collection' })).toBeVisible()
+  await shop.goto(`/men/${slug}`)
+  await expect(shop).toHaveURL(new RegExp(`/men/${moved}$`))
+  await expect((await shopNav(shop)).getByRole('link', { name: /^The Office Edit/ }).first()).toHaveAttribute('href', `/men/${moved}`)
+
   await confirm(page, 'Remove collection', 'Remove The Office Edit')
   await expect(page).toHaveURL(/\/admin\/categories$/)
-  expect((await shop.goto(`/men/${slug}`))?.status()).toBe(404)
+  for (const gone of [slug, moved]) expect((await shop.goto(`/men/${gone}`))?.status()).toBe(404)
+  await db`delete from old_addresses where path = ${`/men/${slug}`}`
   await shop.goto('/men/oxford-shirts')
   await expect((await shopNav(shop)).getByRole('link', { name: /^The Office Edit/ })).toHaveCount(0)
   await shop.close()
@@ -138,6 +166,30 @@ test('the order of a collection’s products: moved in the office, the same in t
     await expect(toast(page, `${name} moved to position 1 of ${before.length}.`).last()).toBeVisible()
   }
   expect(await shown(shop, '/men/formal-shirts')).toEqual(before)
+  await shop.close()
+})
+
+test('a product moved straight to a position in All products, seen in its category, and moved back', async ({ page, browser }) => {
+  const shop = await visitor(browser, page)
+  const before = await shown(shop, '/men/linen-shirts')
+  const last = before.at(-1)!
+  await openOffice(page, '/admin/site/collections/men/all')
+  const opens = page.getByRole('button', { name: `Move ${last} to a position` })
+  const move = async (position: number) => {
+    await opens.click()
+    const place = main(page).getByLabel('Move to position')
+    await expect(place).toBeFocused()
+    await place.selectOption(String(position - 1))
+    await main(page).getByRole('button', { name: `Move ${last}`, exact: true }).click()
+    await expect(toast(page, new RegExp(`^${last} moved to position ${position} of \\d+\\.$`)).last()).toBeVisible()
+    await expect(place).toHaveCount(0)
+    await expect(opens).toBeFocused()
+  }
+  const place = Number(await page.getByRole('row').evaluateAll((rows, name) => rows.findIndex((row) => row.textContent?.includes(name)), last))
+  await move(1)
+  expect(await shown(shop, '/men/linen-shirts')).toEqual([last, ...before.slice(0, -1)])
+  await move(place)
+  expect(await shown(shop, '/men/linen-shirts')).toEqual(before)
   await shop.close()
 })
 
@@ -194,6 +246,52 @@ test('a collection’s opening order and the shop’s filters, published and res
   await putBack(browser, { collections: SCREENS.collections })
   await publishDraft(page)
   expect((await shown(shop, '/men/formal-shirts'))[0]).toBe('The Poplin Shirt')
+  await shop.close()
+})
+
+test('a sold-out item last in its category, or in its place once the owner turns that off', async ({ page, browser }) => {
+  const slug = 'the-poplin-shirt'
+  const shop = await visitor(browser, page)
+  const before = await shown(shop, '/men/formal-shirts')
+  expect(before[0]).toBe('The Poplin Shirt')
+  const stock = await db<{ id: number; stock: number }[]>`select v.id, v.stock from variants v join products p on p.id = v.product_id where p.slug = ${slug} order by v.id`
+  const [one, ...rest] = stock
+  // The last piece leaves through the office, and comes back through it. The shop's lists follow the
+  // stock in the background, so the first visit after it may still show the order before.
+  const now = (names: string[]) => expect.poll(() => shown(shop, '/men/formal-shirts')).toEqual(names)
+  const change = async (reason: string) => {
+    await openOffice(page, `/admin/products/${slug}/stock`)
+    const form = page.getByRole('form', { name: 'Update stock' })
+    await form.getByLabel('Reason').selectOption({ label: reason })
+    await form.locator(`input[name="quantity.${one!.id}"]`).fill('1')
+    await form.getByRole('button', { name: 'Save 1 size' }).click()
+    await expect(page.getByText('Stock of The Poplin Shirt updated in 1 size.').first()).toBeVisible()
+  }
+  const last = page.getByRole('switch', { name: 'Show sold-out items last' })
+  const publish = async () => {
+    await page.getByRole('button', { name: 'Publish', exact: true }).click()
+    await expect(toast(page, /published/i).first()).toBeVisible()
+  }
+  try {
+    await db`update variants set stock = case when id = ${one!.id} then 1 else 0 end where id in ${db(stock.map((size) => size.id))}`
+    await change('Damaged or lost')
+    await now([...before.slice(1), before[0]!])
+    await expect(main(shop).locator('article').last()).toContainText('Sold out')
+
+    await openOffice(page, SCREENS.collections)
+    await expect(last).toHaveAttribute('aria-checked', 'true')
+    await last.click()
+    await publish()
+    expect(await shown(shop, '/men/formal-shirts')).toEqual(before)
+    await last.click()
+    await publish()
+    expect((await shown(shop, '/men/formal-shirts')).at(-1)).toBe('The Poplin Shirt')
+  } finally {
+    for (const size of rest) await db`update variants set stock = ${size.stock} where id = ${size.id}`
+    await db`update variants set stock = ${one!.stock - 1} where id = ${one!.id}`
+    await change('Received')
+  }
+  await now(before)
   await shop.close()
 })
 

@@ -1,6 +1,7 @@
 import type { products, ProductDetails } from '@/server/db/schema'
 import { discountDates } from './admin-discounts'
 import { countLabel } from './admin-format'
+import type { ProductReturns } from './admin-products'
 import { formatINR } from './money'
 
 /*
@@ -29,10 +30,13 @@ export function productHistoryDetail(entry: { action: string; detail: Record<str
     case 'product.updated': {
       const changed = (d.changed as string[] | undefined) ?? []
       const slug = d.slug as { from: string; to: string } | undefined
-      const fields = changed.map(fieldWords)
+      const { was = {}, now = {} } = d as { was?: SavedTogether; now?: SavedTogether }
+      const fields = [...new Set(changed.map((key) => savedTogether(key, was, now) ?? fieldWords(key)))]
       if (slug) fields.push(`web address from ${slug.from}`)
       return fields.length ? sentence(fields) : 'No changes'
     }
+    case 'product.added_to_collection':
+      return String(d.collection ?? '') || undefined
     case 'product.published':
       return d.notified ? `${countLabel(Number(d.notified), 'message')} queued` : undefined
     case 'product.image_added':
@@ -76,6 +80,23 @@ export function productHistoryDetail(entry: { action: string; detail: Record<str
     default:
       return undefined
   }
+}
+
+/** What one change to several products kept of each: the value it held, and the one it was given (src/server/admin/bulk.ts). */
+interface SavedTogether {
+  isNew?: boolean
+  label?: string | null
+  returns?: ProductReturns
+}
+
+const RETURNS_WORDS: Record<ProductReturns, string> = { policy: 'the standard policy', exchange: 'exchange only', none: 'not returnable' }
+
+/** What became of a field, where the entry says: "badge “New season” removed". Null for a field named alone. */
+function savedTogether(key: string, was: SavedTogether, now: SavedTogether): string | null {
+  if (key === 'isNew' && now.isNew !== undefined) return now.isNew ? 'added to New in' : 'removed from New in'
+  if (key === 'label' && was.label !== undefined) return !now.label ? `badge “${was.label}” removed` : was.label ? `badge “${was.label}” changed to “${now.label}”` : `badge “${now.label}” added`
+  if ((key === 'noReturns' || key === 'exchangeOnly') && was.returns && now.returns) return `returns changed from ${RETURNS_WORDS[was.returns]} to ${RETURNS_WORDS[now.returns]}`
+  return null
 }
 
 /** When a sale starts and ends, as an entry keeps it. */

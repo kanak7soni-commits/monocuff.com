@@ -6,12 +6,13 @@ import { asBrowser, newBrowser } from './setup'
 import BagPage from '@/app/(shop)/bag/page'
 import FabricPage from '@/app/(shop)/fabrics/[slug]/page'
 import { PAGE_SIZE } from '@/lib/listing'
+import { searchShopProducts } from '@/server/admin/site/products'
 import { getFabrics } from '@/server/catalog'
 import { db } from '@/server/db/client'
 import { productColours, productImages, products, variants } from '@/server/db/schema'
 import { addToWishlist } from '@/server/wishlist'
 
-/* A shop of more than two hundred products: a fabric's page says how many are made in it and leads to every one, and the bag knows each one saved. Against a real database. */
+/* A shop of more than two hundred products: a fabric's page says how many are made in it and leads to every one, the bag knows each one saved, and the office's product picker finds them all. Against a real database. */
 
 vi.mock('next/navigation', () => ({
   notFound: () => {
@@ -102,5 +103,22 @@ describe('the wishlist under the bag', () => {
     expect(await asBrowser(customer, () => addToWishlist(last!.id, { size: 'M' }))).toBe(true)
     const bag = await asBrowser(customer, BagPage)
     expect(bag.props.children.props.wishlist).toEqual([expect.objectContaining({ productId: last!.id, name: `Denim Shirt ${ADDED}`, detail: 'Indigo, size M (40)', soldOut: false })])
+  })
+})
+
+describe('the search of the office’s product picker', () => {
+  it('answers twenty at a time with how many there are, and reaches every one, drafts last', async () => {
+    await db.update(products).set({ status: 'draft' }).where(eq(products.slug, 'denim-shirt-1'))
+    const found: string[] = []
+    for (let more = true; more; ) {
+      const { products: next, total } = await searchShopProducts('denim', found.length)
+      expect(total).toBe(ADDED + 1)
+      expect(next.length).toBe(Math.min(20, total - found.length))
+      found.push(...next.map((product) => product.slug))
+      more = found.length < total
+    }
+    expect(new Set(found).size).toBe(ADDED + 1)
+    expect(found.at(-1)).toBe('denim-shirt-1')
+    expect(await searchShopProducts('no such product')).toEqual({ products: [], total: 0 })
   })
 })

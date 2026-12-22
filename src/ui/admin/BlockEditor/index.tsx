@@ -12,11 +12,10 @@ import { sideNotes } from '@/lib/site/side-checks'
 import { siteIndexOf, type LinkChoice } from '@/lib/site/links'
 import type { PickedProduct } from '@/server/admin/site/products'
 import { Button } from '@/ui/Button'
-import { Field } from '@/ui/Field'
 import { Icon } from '@/ui/Icon'
-import { Select } from '@/ui/Select'
 import { toast } from '@/ui/Toast'
 import { CopyNotes } from '@/ui/admin/CopyNotes'
+import { MoveTo } from '@/ui/admin/MoveTo'
 import { AddMenu } from './AddMenu'
 import { ToolsContext, type EditorTools } from './parts'
 import { SectionForm } from './SectionForm'
@@ -446,35 +445,5 @@ export function BlockEditor({
         </p>
       </section>
     </ToolsContext.Provider>
-  )
-}
-
-/** Moves the open section straight to a place in the page, for a page too long to step through. */
-function MoveTo({ index, count, name, onMove }: { index: number; count: number; name: string; onMove: (to: number) => void }) {
-  const id = useId()
-  const [to, setTo] = useState(index)
-  const [from, setFrom] = useState(index)
-  if (from !== index) {
-    // Moved, or others moved around it: the choice starts from where it is now.
-    setFrom(index)
-    setTo(index)
-  }
-  return (
-    <div className={styles.moveTo}>
-      <Field id={id} label="Move to position">
-        {(p) => (
-          <Select {...p} data-act="move" value={String(to)} onChange={(e) => setTo(Number(e.target.value))}>
-            {Array.from({ length: count }, (_, i) => (
-              <option key={i} value={i}>
-                {i === index ? `${i + 1} (now)` : i === 0 ? '1 (first)' : i === count - 1 ? `${i + 1} (last)` : i + 1}
-              </option>
-            ))}
-          </Select>
-        )}
-      </Field>
-      <Button type="button" variant="secondary" disabled={to === index} onClick={() => onMove(to)}>
-        Move<span className="visually-hidden"> {name}</span>
-      </Button>
-    </div>
   )
 }

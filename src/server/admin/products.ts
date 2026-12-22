@@ -14,6 +14,7 @@ import {
   oneSizeProblem,
   PRODUCT_LABELS,
   publishProblems,
+  returnsKept,
   skuFor,
   slugField,
   storedPrices,
@@ -105,6 +106,8 @@ export interface ProductListFilter {
   status?: ProductStatus
   /** Products with a size sold out, or with low stock (the office's number or fewer in all). */
   stock?: 'sold_out' | 'low'
+  /** Products in New in, or the others. */
+  newIn?: 'in' | 'out'
   sort?: SortState<ProductSort>
   page?: number
 }
@@ -123,6 +126,9 @@ export interface ProductListRow {
   price: Paise
   /** The "was" price customers see beside it (src/lib/prior-price.ts); null when none is shown. */
   priorPrice: Paise | null
+  /** The badge on its card, in the owner's words. */
+  label: string | null
+  isNew: boolean
   stockTotal: number
   sizes: number
   soldOutSizes: number
@@ -164,6 +170,7 @@ export function listWhere(filter: ProductListFilter, low: number): SQL | undefin
   if (filter.status) where.push(eq(products.status, filter.status))
   if (filter.stock === 'sold_out') where.push(sql`exists (select 1 ${offeredSizes} and v.stock <= 0)`)
   if (filter.stock === 'low') where.push(sql`${stockTotal} between 1 and ${low}`)
+  if (filter.newIn) where.push(eq(products.isNew, filter.newIn === 'in'))
   return where.length ? and(...where) : undefined
 }
 
@@ -194,6 +201,8 @@ export async function listOfficeProducts(filter: ProductListFilter): Promise<{ r
         status: products.status,
         price: products.price,
         priorPrice: products.priorPrice,
+        label: products.label,
+        isNew: products.isNew,
         stockTotal,
         sizes: sizeCount,
         soldOutSizes: soldOutCount,
@@ -555,8 +564,7 @@ function detailsColumns(input: ProductDetailsInput, previous?: ProductDetails) {
     maker: input.makerName && input.makerAddress ? { name: input.makerName, address: input.makerAddress } : undefined,
     piecesInPack: input.piecesInPack,
     facts: input.facts.length ? input.facts : undefined,
-    noReturns: input.returns === 'none' || undefined,
-    exchangeOnly: input.returns === 'exchange' || undefined,
+    ...returnsKept(input.returns),
     sharing: input.shareTitle || input.shareDescription || input.shareImageId ? { title: input.shareTitle, description: input.shareDescription, imageId: input.shareImageId ?? undefined } : undefined,
   }
   // Undefined keys are left out of the stored JSON.

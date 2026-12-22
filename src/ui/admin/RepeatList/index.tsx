@@ -5,6 +5,7 @@ import { insertItem, moveItem, removeItem } from '@/lib/site/edit'
 import { Button } from '@/ui/Button'
 import { Icon } from '@/ui/Icon'
 import { toast } from '@/ui/Toast'
+import { MoveTo, offersPosition } from '@/ui/admin/MoveTo'
 import styles from './RepeatList.module.css'
 
 export interface RepeatListProps<T> {
@@ -36,6 +37,8 @@ export interface RepeatListProps<T> {
   error?: string
   /** Rows can be moved (true by default). */
   movable?: boolean
+  /** A list that can grow long also offers a position to move to in one step, once it has more than a few rows. */
+  positions?: boolean
   className?: string
 }
 
@@ -53,13 +56,15 @@ const freshKey = (keys: readonly number[], offset = 0) => Math.max(-1, ...keys) 
  *     newItem={() => ({ label: '', href: '' })} addLabel="Add a link" max={12}
  *     render={(link, i, update) => <LinkField … value={link} onChange={update} />} />
  */
-export function RepeatList<T>({ legend, hint, items, onChange, render, itemLabel, newItem, addLabel = 'Add', min = 0, max = Infinity, empty, error, movable = true, className }: RepeatListProps<T>) {
+export function RepeatList<T>({ legend, hint, items, onChange, render, itemLabel, newItem, addLabel = 'Add', min = 0, max = Infinity, empty, error, movable = true, positions = false, className }: RepeatListProps<T>) {
   const id = useId()
   const listRef = useRef<HTMLOListElement>(null)
   const addRef = useRef<HTMLButtonElement>(null)
   // Stable keys for the rows, moved with them, so React keeps each row's fields as they are.
   const [keys, setKeys] = useState<number[]>(() => items.map((_, i) => i))
   const [said, setSaid] = useState('')
+  /** The row, by its key, whose position is being chosen. */
+  const [placing, setPlacing] = useState<number | null>(null)
   const focusNext = useRef<{ key: number; act: string } | 'add' | null>(null)
   // The list changed from outside (a restore, a reload): keys for the rows that are new.
   if (keys.length !== items.length) setKeys(items.map((_, i) => keys[i] ?? freshKey(keys, i)))
@@ -92,12 +97,12 @@ export function RepeatList<T>({ legend, hint, items, onChange, render, itemLabel
 
   const label = (item: T, index: number) => itemLabel(item, index).trim() || `Row ${index + 1}`
 
-  function move(index: number, by: -1 | 1) {
-    const to = index + by
-    if (to < 0 || to >= items.length) return
+  function move(index: number, to: number, act: 'up' | 'down' | 'place') {
+    if (to < 0 || to >= items.length || to === index) return
     const order = moveItem(items.map((_, i) => i), index, to)
     setKeys(moveItem(rowKeys, index, to))
-    focusNext.current = { key: rowKeys[index]!, act: by < 0 ? 'up' : 'down' }
+    setPlacing(null)
+    focusNext.current = { key: rowKeys[index]!, act }
     setSaid(`${label(items[index]!, index)} moved to position ${to + 1} of ${items.length}.`)
     onChange(moveItem(items, index, to), order)
   }
@@ -171,14 +176,19 @@ export function RepeatList<T>({ legend, hint, items, onChange, render, itemLabel
                 <span className={styles.controls}>
                   {movable ? (
                     <>
-                      <button type="button" className={styles.control} data-act="up" disabled={index === 0} onClick={() => move(index, -1)} aria-label={`Move ${name} up`}>
+                      <button type="button" className={styles.control} data-act="up" disabled={index === 0} onClick={() => move(index, index - 1, 'up')} aria-label={`Move ${name} up`}>
                         <Icon name="chevron-down" size={16} className={styles.up} />
                         <span aria-hidden="true">Up</span>
                       </button>
-                      <button type="button" className={styles.control} data-act="down" disabled={index === items.length - 1} onClick={() => move(index, 1)} aria-label={`Move ${name} down`}>
+                      <button type="button" className={styles.control} data-act="down" disabled={index === items.length - 1} onClick={() => move(index, index + 1, 'down')} aria-label={`Move ${name} down`}>
                         <Icon name="chevron-down" size={16} />
                         <span aria-hidden="true">Down</span>
                       </button>
+                      {positions && offersPosition(items.length) ? (
+                        <button type="button" className={styles.control} data-act="place" aria-expanded={placing === key} onClick={() => setPlacing(placing === key ? null : key)} aria-label={`Move ${name} to a position`}>
+                          Move to
+                        </button>
+                      ) : null}
                     </>
                   ) : null}
                   {canRemove ? (
@@ -189,6 +199,11 @@ export function RepeatList<T>({ legend, hint, items, onChange, render, itemLabel
                   ) : null}
                 </span>
               </div>
+              {placing === key && offersPosition(items.length) ? (
+                <div className={styles.place}>
+                  <MoveTo index={index} count={items.length} name={name} focused onMove={(to) => move(index, to, 'place')} />
+                </div>
+              ) : null}
               <div className={styles.fields}>{render(item, index, (next) => onChange(items.map((it, i) => (i === index ? next : it)), items.map((_, i) => i)))}</div>
             </li>
           )

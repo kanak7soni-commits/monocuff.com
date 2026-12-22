@@ -25,7 +25,17 @@ export function SalePrices({ sales, now, canPrice }: { sales: readonly SaleRow[]
   return (
     <AdminSection
       title="Sale prices"
-      description="Every product with a sale price, and the sales set to start. To set a sale, choose the products in Catalogue, Products."
+      description={
+        <>
+          Every product with a sale price, and the sales set to start.
+          {canPrice ? (
+            <>
+              {' '}
+              To set a sale, choose the products in <Link href="/admin/products">Catalogue, Products</Link>.
+            </>
+          ) : null}
+        </>
+      }
       actions={
         canPrice && running.length > 1 ? (
           <ConfirmDialog

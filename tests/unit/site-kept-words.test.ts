@@ -38,6 +38,7 @@ describe('the words of one collection, whose document holds every collection', (
     pictures: { 'men/oxford-shirts': { src: '/images/b.jpg', alt: 'A folded shirt' } },
     sorts: { 'men/linen-shirts': 'price-asc' },
     filtersLeftOut: ['fabrics'],
+    soldOutLast: false,
     empty: { title: 'No products available', category: { women: sentence, men: sentence }, categoryOneSide: { women: sentence, men: sentence }, newIn: 'New items soon.', saleTitle: 'No sale', sale: 'No items on sale.' },
   }
   const oxford = collectionPart('men/oxford-shirts')
@@ -60,6 +61,11 @@ describe('the words of one collection, whose document holds every collection', (
     // The other way round: what every collection shares, typed and left, leaves both collections as they are.
     const shared = readKept<ReturnType<typeof SHARED_PART.of>>(keptEntry(SHARED_PART.of({ ...typed, filtersLeftOut: ['sizes'] }), 4, 'part', at), 'part', now)!
     expect(SHARED_PART.into(published, shared.value)).toEqual({ ...published, filtersLeftOut: ['sizes'] })
+    // Sold-out items stay as the shop has them by then in words kept before their place was a choice.
+    const { filtersLeftOut, empty } = shared.value
+    expect(SHARED_PART.into({ ...published, soldOutLast: false }, { filtersLeftOut, empty })).toMatchObject({ soldOutLast: false })
+    expect(SHARED_PART.of({ ...published, soldOutLast: undefined }).soldOutLast).toBe(true)
+    expect(SHARED_PART.into(published, { ...SHARED_PART.of(published), soldOutLast: false }).soldOutLast).toBe(false)
   })
 
   it('are not offered while its own words are the same, whatever has changed in the others', () => {

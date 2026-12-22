@@ -49,6 +49,8 @@ export interface ProductOutcome {
   name: string
   ok: boolean
   message: string
+  /** It was so already ("already in New in"), and was left as it is. */
+  already?: boolean
 }
 
 /** The outcome in a sentence that names its product. */

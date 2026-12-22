@@ -186,7 +186,8 @@ describe('the starting content, stored with facts', () => {
   it('is today’s settings once the menus’ facts are filled in', () => {
     const settings = startingSiteSettings()
     expect(resolveFacts(settings.menus, factValues(settings))).toStrictEqual(copy(startingSettings.menus))
-    expect(settings.announcement).toStrictEqual({ on: true, ...copy(store.announcement), from: null, until: null, checkout: false })
+    const noDays = { on: false, text: '', shortText: '', link: { label: '', href: '' }, from: null, until: null }
+    expect(settings.announcement).toStrictEqual({ on: true, ...copy(store.announcement), checkout: false, days: noDays })
     // The shop sells men only (STITCHFORD.md §3).
     expect(settings.sides).toStrictEqual({ women: false, men: true })
     // Every other group is store.ts's values (and the promises of src/content/facts.ts), unchanged.

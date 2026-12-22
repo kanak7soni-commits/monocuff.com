@@ -1,4 +1,7 @@
+import { discountDates } from '@/lib/admin-discounts'
+import type { ProductStatus } from '@/lib/admin-products'
 import { formatINR, type Paise } from '@/lib/money'
+import type { PriceChangeOutcome, PricedForChange } from '@/lib/price-change'
 import { discountPercent } from '@/ui/Price'
 
 /*
@@ -40,4 +43,21 @@ export function priceOutcome({ name, price, salePrice, priorPrice, lowest, state
 export function priceInShop({ price, salePrice, priorPrice }: Pick<PriceOutcome, 'price' | 'salePrice' | 'priorPrice'>): string {
   const now = formatINR(salePrice ?? price)
   return priorPrice != null ? `${now}, was ${formatINR(priorPrice)}` : now
+}
+
+/** What a new regular price means for a product, in Change price: what customers pay, what becomes of its sale (running or set to start) and its rate of GST. */
+export function newPriceOutcome(product: PricedForChange & { status: ProductStatus }, price: Paise, { priorPrice, gst }: PriceChangeOutcome, now: Date): string {
+  const published = product.status === 'active'
+  const reduced = (salePrice: Paise, was: Paise | null) => `${formatINR(salePrice)}${was !== null ? `, was ${formatINR(was)}` : published ? ', with no “was” price' : ''}`
+  const { next, endsAt } = product
+  const until = endsAt ? `, until ${discountDates({ startsAt: null, endsAt }, now).replace(/^Until /, '')}. The new price applies after that.` : '. The new price applies once the sale ends.'
+  return [
+    product.onSale
+      ? `Its sale price stays ${reduced(product.price, product.priorPrice)}${until}`
+      : `${published ? 'Customers pay' : 'Once it is published, customers pay'} ${formatINR(price)}.`,
+    next ? `${discountDates({ startsAt: next.startsAt, endsAt: null }, now)}, on sale at ${reduced(next.price, priorPrice)}.` : '',
+    gst ? `GST changes from ${gst.from}% to ${gst.to}%${product.onSale ? ' once the sale ends' : ''}.` : '',
+  ]
+    .filter(Boolean)
+    .join(' ')
 }

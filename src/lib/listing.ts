@@ -52,11 +52,12 @@ export const SORT_OPTIONS: readonly { value: ListingSort; label: string }[] = [
 export const OPENING_SORTS = ['new', 'price-asc', 'price-desc'] as const
 export type OpeningSort = (typeof OPENING_SORTS)[number]
 
-/** A collection as far as its order goes: `ownOrder` when the owner put New in's or Sale's products in order, `opensWith` when the owner chose the order it opens in. */
+/** A collection as far as its order goes: `ownOrder` when the owner put New in's or Sale's products in order, `opensWith` when the owner chose the order it opens in, `soldOutLast` where sold-out items follow the others whatever the order. */
 export interface OrderedCollection {
   kind: CollectionKind
   ownOrder?: boolean
   opensWith?: OpeningSort | null
+  soldOutLast?: boolean
 }
 
 /**
@@ -377,6 +378,20 @@ export function sortItems<Item extends SortedItem>(items: readonly Item[], sort:
   }
 }
 
+/** The sizes a view counts: those in the colours chosen, or every one. */
+const variantsIn = (item: Pick<ListingItem, 'variants'>, { colours }: Pick<ListingQuery, 'colours'>) => (colours.length ? item.variants.filter((v) => colours.includes(v.colour)) : item.variants)
+
+/** Every size is at 0 (in the colours chosen, when the view is filtered by colour): the card says "Sold out" (`cardStockLine`). */
+export function isSoldOut(item: Pick<ListingItem, 'variants'>, query: Pick<ListingQuery, 'colours'> = EMPTY_QUERY): boolean {
+  const sizes = variantsIn(item, query)
+  return sizes.length > 0 && sizes.every((v) => v.stock <= 0)
+}
+
+/** What can be bought first, then what is sold out, each in the order it had: a restocked item is back in its place. */
+export function soldOutAfter<Item>(items: readonly Item[], soldOut: (item: Item) => boolean): Item[] {
+  return [...items.filter((item) => !soldOut(item)), ...items.filter(soldOut)]
+}
+
 /* ───────────────────────── Facets ───────────────────────── */
 
 export interface FacetOption {
@@ -571,7 +586,7 @@ export interface ListingResult {
   pageCount: number
 }
 
-/** Filters, counts, sorts and pages a collection; `chart` orders and notes the sizes (sizeOrder). */
+/** Filters, counts, sorts and pages a collection, sold-out items last where it has them so; `chart` orders and notes the sizes (sizeOrder). */
 export function runListing(items: readonly ListingItem[], rawQuery: ListingQuery, collection: OrderedCollection, chart?: ChartSizes): ListingResult {
   const { kind } = collection
   const opening = openingOrder(collection)
@@ -579,10 +594,11 @@ export function runListing(items: readonly ListingItem[], rawQuery: ListingQuery
   const found = knownValues(rawQuery, firstPass)
   const known: ListingQuery = found.sort === opening ? { ...found, sort: 'recommended' } : found
   const facets = sameFilters(known, rawQuery) ? firstPass : buildFacets(items, known, kind, chart)
-  const matches = sortItems(
+  const sorted = sortItems(
     items.filter((item) => matchesQuery(item, known)),
     known.sort !== 'recommended' ? known.sort : opening === 'shop' ? 'recommended' : opening,
   )
+  const matches = collection.soldOutLast ? soldOutAfter(sorted, (item) => isSoldOut(item, known)) : sorted
   const pageCount = Math.max(1, Math.ceil(matches.length / PAGE_SIZE))
   const page = Math.min(known.page, pageCount)
   const query = { ...known, page }
@@ -646,8 +662,7 @@ export function appliedFilters(query: ListingQuery, facets: Facets): AppliedFilt
  * counting only the colours chosen when the view is filtered by colour (as the filters do).
  */
 export function cardStockLine(item: ListingItem, query: ListingQuery, low: LowStock): string | null {
-  const inColour = query.colours.length ? item.variants.filter((v) => query.colours.includes(v.colour)) : item.variants
-  const rows: SizeStock[] = inColour.map((v) => ({ size: v.size, stock: v.stock }))
+  const rows: SizeStock[] = variantsIn(item, query).map((v) => ({ size: v.size, stock: v.stock }))
   return stockLine(rows, low, {
     size: query.sizes.length === 1 ? query.sizes[0] : null,
     oneSize: item.sizeSystem === 'one-size',

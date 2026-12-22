@@ -4,6 +4,7 @@ import { asc, eq, inArray, isNotNull, or } from 'drizzle-orm'
 import { discountDates } from '@/lib/admin-discounts'
 import { officePrices, storedPrices, type ProductStatus } from '@/lib/admin-products'
 import type { ProductOutcome } from '@/lib/admin-result'
+import type { GstRule } from '@/lib/gst'
 import { formatINR, type Paise } from '@/lib/money'
 import type { OfferedPrice } from '@/lib/prior-price'
 import { salePriceOf, saleProblem, type SaleInput, type SaleProduct } from '@/lib/sale'
@@ -101,7 +102,7 @@ export async function clearSaleDates(staff: Staff, slug: string): Promise<Produc
 
 /* ───────────────────────── What the office shows ───────────────────────── */
 
-/** A product as Set a sale lists it. */
+/** A product as Set a sale and Change price list it. */
 export interface SaleCandidate extends SaleProduct {
   slug: string
   name: string
@@ -109,10 +110,11 @@ export interface SaleCandidate extends SaleProduct {
   status: ProductStatus
   /** The sale to come it already has, which a new one replaces. */
   next: { price: Paise; startsAt: Date } | null
+  gstRule: GstRule
   history: OfferedPrice[]
 }
 
-/** The products chosen for a sale, in the order chosen. */
+/** The products chosen for a sale or a new price, in the order chosen. */
 export async function saleCandidates(slugs: readonly string[]): Promise<SaleCandidate[]> {
   if (!slugs.length) return []
   await settleSales()
@@ -131,6 +133,7 @@ export async function saleCandidates(slugs: readonly string[]): Promise<SaleCand
         priorPrice: row.priorPrice,
         endsAt: row.saleStartsAt ? null : row.saleEndsAt,
         next: row.nextSalePrice !== null && row.saleStartsAt ? { price: row.nextSalePrice, startsAt: row.saleStartsAt } : null,
+        gstRule: row.gstRule,
         history: (await recordedPrices(db, row.id)).map(({ price, from, until }) => ({ price, from, until })),
       }
     }),

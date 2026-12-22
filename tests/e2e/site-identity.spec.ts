@@ -6,7 +6,7 @@ import sharp from 'sharp'
  * The shop's identity in the browser, at 1440 px (desktop) and 390 px (phone): each thing the owner
  * sets, seen on the shop at once and put back. The logo and the icon; the picture for shared
  * links; WhatsApp switched off; the telephone numbers and the CIN; the social media pages; the
- * announcement at checkout and its days; menu links hidden, a panel on computers and the
+ * announcement at checkout, and one for certain days; menu links hidden, a panel on computers and the
  * newsletter; a long wordmark; what Google shows, with the verification codes; and the buttons'
  * colour from its code. Every test restores the starting version through the office, so the
  * shop's cache follows; afterAll does it again for a test that stopped half way.
@@ -197,7 +197,7 @@ test('WhatsApp switched off, a toll-free telephone number and the CIN: every pag
   // An announcement about WhatsApp would be an empty bar: its editor says that none appears.
   const other = await page.context().newPage()
   await other.goto('/admin/site/announcement')
-  await other.getByLabel('Full text').fill('Order on WhatsApp')
+  await other.getByRole('region', { name: 'Usual announcement' }).getByLabel('Full text').fill('Order on WhatsApp')
   await expect(other.getByText('This announcement is about WhatsApp, which the shop does not currently offer. No bar appears above the header.')).toBeVisible()
   await other.close()
 
@@ -255,18 +255,24 @@ test('Menus and footer: a social page added, a link hidden, a panel on a link, a
   await shop.close()
 })
 
-test('the announcement: without a link, shown at checkout, and gone after its last day', async ({ page, browser }) => {
+test('the announcement: without a link and at checkout, and one for certain days that takes its place and gives it back', async ({ page, browser }) => {
   const words = 'Orders placed today leave our warehouse tomorrow.'
+  const sale = 'The end of season sale ends on Sunday.'
   await openAsOwner(page, '/admin/site/announcement')
-  await page.getByLabel('Full text').fill(words)
-  await page.getByLabel('Short text for phones').fill('')
+  const usual = page.getByRole('region', { name: 'Usual announcement' })
+  const certain = page.getByRole('region', { name: 'For certain days' })
+  const preview = page.getByRole('region', { name: 'Preview' })
+  /** A day in India so many days from today, as a date field takes it. */
+  const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })
+  await usual.getByLabel('Full text').fill(words)
+  await usual.getByLabel('Short text for phones').fill('')
   await page.getByRole('switch', { name: 'Show at checkout' }).click()
   await save(page, 'Announcement')
 
   const shop = await openShop(page, browser)
+  const shown = (text: string) => shop.getByText(text).filter({ visible: true })
   await shop.goto('/products/the-linen-shirt')
-  const line = shop.locator('header').getByText(words).filter({ visible: true })
-  await expect(line).toBeVisible()
+  await expect(shop.locator('header').getByText(words).filter({ visible: true })).toBeVisible()
   const sizes = shop.getByRole('group', { name: /^Size(: \S+)?$/ })
   await expect(async () => {
     await sizes.getByRole('button', { name: /^M( |$)/ }).click()
@@ -276,16 +282,42 @@ test('the announcement: without a link, shown at checkout, and gone after its la
   await expect(shop.getByRole('dialog', { name: 'Added to your bag' })).toBeVisible()
   await shop.goto('/checkout')
   await expect(shop.getByRole('heading', { level: 1, name: 'Checkout' })).toBeVisible()
-  await expect(shop.getByText(words).filter({ visible: true })).toBeVisible()
+  await expect(shown(words)).toBeVisible()
   await noSidewaysScroll(shop)
 
-  // Its days are over: off the shop and out of checkout, with nothing else changed.
-  await page.getByLabel('First day').fill('2026-01-01')
-  await page.getByLabel('Last day').fill('2026-01-02')
+  // Planned for tomorrow: the usual one stays meanwhile, and the preview says what comes next.
+  await certain.getByRole('switch', { name: 'Show an announcement for certain days' }).click()
+  await certain.getByLabel('Full text').fill(sale)
+  await certain.getByLabel('First day').fill(day(1))
+  await page.getByRole('button', { name: 'Save changes', exact: true }).click()
+  await expect(certain.getByText('Enter the last day.')).toBeVisible()
+  await certain.getByLabel('Last day').fill(day(2))
+  await save(page, 'Announcement')
+  await expect(preview.getByText(/^From .+ to .+, this announcement takes the place of the usual one\.$/)).toBeVisible()
+  await noSidewaysScroll(page)
+  await shop.goto('/help/delivery')
+  await expect(shown(words)).toBeVisible()
+  await expect(shop.getByText(sale)).toHaveCount(0)
+
+  // Its day has come: in the shop and at checkout, even with the usual one hidden.
+  await certain.getByLabel('First day').fill('')
+  await usual.getByRole('switch', { name: 'Show the usual announcement' }).click()
   await save(page, 'Announcement')
   for (const path of ['/checkout', '/help/delivery']) {
     await shop.goto(path)
+    await expect(shown(sale), path).toBeVisible()
     await expect(shop.getByText(words), path).toHaveCount(0)
+  }
+
+  // Its days are over: the usual one is back, with nothing else changed.
+  await usual.getByRole('switch', { name: 'Show the usual announcement' }).click()
+  await certain.getByLabel('Last day').fill(day(-1))
+  await save(page, 'Announcement')
+  await expect(preview.getByText(/^The announcement for certain days ended on .+, so the usual one is shown again\.$/)).toBeVisible()
+  for (const path of ['/checkout', '/help/delivery']) {
+    await shop.goto(path)
+    await expect(shown(words), path).toBeVisible()
+    await expect(shop.getByText(sale), path).toHaveCount(0)
   }
 
   await restoreStarting(page)

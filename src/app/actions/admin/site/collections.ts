@@ -37,15 +37,16 @@ export async function setCollectionHiddenAction(_previous: unknown, form: FormDa
   return done(await setCollectionHidden(access.staff, slug.data, hidden === 'true'))
 }
 
-/** Moves a product (`product`, its address) `first`, `up` or `down` in the collection at `slug`. */
+/** Moves a product (`product`, its address) in the collection at `slug`: `direction` is first, up or down, or `to` with its `position`, counted from 1. */
 export async function moveProductAction(_previous: unknown, form: FormData): Promise<SiteResult> {
   const slug = addressField.safeParse(form.get('slug'))
   const product = addressField.safeParse(form.get('product'))
-  const direction = z.enum(['first', 'up', 'down']).safeParse(form.get('direction'))
-  if (!slug.success || !product.success || !direction.success) return refused(RELOAD)
+  const direction = form.get('direction')
+  const place = direction === 'to' ? z.coerce.number().int().min(1).max(100_000).safeParse(form.get('position')) : z.enum(['first', 'up', 'down']).safeParse(direction)
+  if (!slug.success || !product.success || !place.success) return refused(RELOAD)
   const access = await authorizeStaff('content.edit')
   if (!access.ok) return refused(access.message)
-  return done(await moveProductInCollection(access.staff, slug.data, product.data, direction.data))
+  return done(await moveProductInCollection(access.staff, slug.data, product.data, place.data))
 }
 
 /** Returns New in to newest first, or Sale to largest reduction first. */

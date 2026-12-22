@@ -52,7 +52,12 @@ export interface CollectionOptions {
   sorts?: Record<string, OpeningSort>
   /** The filters no collection offers. */
   filtersLeftOut?: FilterKey[]
+  /** False: sold-out items keep their place in the shop's lists. Left out, they are shown last. */
+  soldOutLast?: boolean
 }
+
+/** Sold-out items are shown last, in every order, unless the owner turned that off (Site, Collections). */
+export const showsSoldOutLast = ({ soldOutLast }: Pick<CollectionOptions, 'soldOutLast'>) => soldOutLast !== false
 
 /** The words of an empty category, around its name as a sentence has it: "There are currently no" linen shirts "available." */
 export interface EmptySentence {
