@@ -514,13 +514,13 @@ async function NotCompleted({ order, reason }: { order: OrderView; reason: 'expi
         <p className={styles.lead}>
           {reason === 'cancelled' ? (
             <>
-              Order <span className="unbroken">{number}</span> has been cancelled. {cancelledRefund(money, refundWindow)}
+              Order <span className="unbroken">{number}</span> has been cancelled. {cancelledRefund(money, refundWindow)}{' '}
               If you have any questions, please call customer care on <a href={phoneHref}>{cs.phone}</a>, {cs.hours}.
             </>
           ) : money.late ? (
             <>
               We received your payment of <Price amount={money.late} className={styles.inherit} /> after{' '}
-              {reason === 'replaced' ? 'you had placed a new order' : 'your payment session had expired'}, so order <span className="unbroken">{number}</span> has been cancelled.
+              {reason === 'replaced' ? 'you had placed a new order' : 'your payment session had expired'}, so order <span className="unbroken">{number}</span> has been cancelled.{' '}
               {money.refundedInFull ? 'The full amount has been refunded.' : `The full amount will be refunded to your original payment method within ${refundWindow}.`}
               {reason === 'replaced' ? '' : ' You can place your order again from your bag.'}
             </>
