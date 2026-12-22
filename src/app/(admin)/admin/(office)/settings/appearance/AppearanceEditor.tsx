@@ -309,6 +309,7 @@ export function AppearanceEditor({ value: stored, version, book, history, readOn
       <div className={styles.history}>
         <VersionHistory
           versions={history}
+          of={{ kind: 'document', ref: KEY }}
           outcome="The restored appearance applies to every page of the shop immediately. A version with colours too faint to read cannot be restored."
           restore={
             readOnly

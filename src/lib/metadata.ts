@@ -109,7 +109,7 @@ export interface ShareImage {
 /** The size shared links are shown in: the drawn share image, and the file cut from the owner's photograph. */
 export const SHARE_SIZE = { width: 1200, height: 630 } as const
 
-const DEFAULT_SHARE_SRC = '/images/brand/share.png'
+export const DEFAULT_SHARE_SRC = '/images/brand/share.png'
 
 /**
  * The share image used when a page has no photograph of its own (STITCHFORD.md §2.2): 1200 × 630,

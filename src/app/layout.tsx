@@ -41,7 +41,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   return (
     <html lang="en-IN" className={`${houseFont.variable} ${shopFont.variable} ${otherHouseFaceClasses}`} style={Object.keys(appearance).length ? (appearance as CSSProperties) : undefined}>
       <body>
-        <BrandProvider brand={brandOf(settings)} contact={{ phone: settings.contact.clientServices.phone, phoneHref }}>
+        <BrandProvider brand={brandOf(settings)} contact={{ phone: settings.contact.clientServices.phone, phoneHref }} words={settings.words}>
           {children}
         </BrandProvider>
       </body>

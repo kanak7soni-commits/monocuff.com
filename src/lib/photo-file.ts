@@ -14,9 +14,11 @@ export const SEND_WIDTH = 2400
 /** The most a photograph is sent in: a host's limit for one request is often 4.5 MB. */
 export const SEND_BYTES = 4 * 1024 * 1024
 /** What the file chooser offers: the types the shop saves, and an iPhone's own, which Safari can open. */
-export const PHOTO_ACCEPT = [...IMAGE_TYPES, 'image/heic', 'image/heif'].join(',')
+export const PHOTO_ACCEPT = [...IMAGE_TYPES, 'image/heic', 'image/heif', '.heic', '.heif'].join(',')
 
 const UNREADABLE = 'This file could not be opened as a photograph. Please save it as a JPEG and upload the new file.'
+const UNREADABLE_HEIC =
+  'This is a HEIC photograph from an iPhone, which this browser cannot open. Open it in Photos and export it as a JPEG, or upload it from Safari. For new photographs, choose Settings, Camera, Formats, Most Compatible on the iPhone.'
 const STILL_TOO_LARGE = 'This photograph is still larger than 4 MB after it was reduced. Please save it as a JPEG at a smaller size and upload the new file.'
 
 export type PreparedPhotograph = { ok: true; file: File; width: number; height: number } | { ok: false; message: string }
@@ -31,6 +33,11 @@ export function fileSize(bytes: number): string {
 export function sendSize(photo: { width: number; height: number }, width = SEND_WIDTH): { width: number; height: number } {
   const scale = Math.min(1, width / photo.width)
   return { width: Math.round(photo.width * scale), height: Math.round(photo.height * scale) }
+}
+
+/** Whether a file is in the iPhone's own format; many browsers give it no type, so its name says so. */
+export function isHeic(file: { type: string; name: string }): boolean {
+  return /^image\/hei[cf]/.test(file.type) || /\.hei[cf]$/i.test(file.name)
 }
 
 /** Whether a file can be sent as it is: a type the shop saves, small enough and not too wide. */
@@ -59,7 +66,7 @@ async function open(file: File): Promise<{ source: CanvasImageSource; width: num
  */
 export async function preparePhotograph(file: File): Promise<PreparedPhotograph> {
   const opened = await open(file)
-  if (!opened) return { ok: false, message: UNREADABLE }
+  if (!opened) return { ok: false, message: isHeic(file) ? UNREADABLE_HEIC : UNREADABLE }
   const { source, width, height, close } = opened
   try {
     if (width < IMAGE_MIN_WIDTH) {

@@ -3,10 +3,13 @@
 import { hourLabel } from '@/lib/dates'
 import { PAY_METHOD_LABELS, PAY_METHODS } from '@/lib/pay-methods'
 import { CUTOFF_HOURS, payMethodsFrom, payMethodsText, policiesToForm, type FlatForm } from '@/lib/site/settings-forms'
+import type { ReturnReason } from '@/lib/return-terms'
 import type { HistoryRow } from '@/lib/site/versions'
 import { RepeatList } from '@/ui/admin/RepeatList'
+import { Checkbox } from '@/ui/Checkbox'
 import { Switch } from '@/ui/Switch'
 import { ChoiceField, LiveNote, Section, SettingField, SettingsForm, StatedLine, useSettingsForm, type StatedIn } from '../_form/SettingsForm'
+import { RowsField, RowText } from '../_form/lists'
 import formStyles from '../_form/settings-form.module.css'
 
 export interface PoliciesEditorProps {
@@ -25,10 +28,49 @@ const OFFERED = [
   { value: 'off', label: 'Not offered' },
   { value: 'on', label: 'Offered' },
 ]
+const ALLOWED = [
+  { value: 'off', label: 'No' },
+  { value: 'on', label: 'Yes' },
+]
 const SHOWN = [
   { value: 'off', label: 'Not shown' },
   { value: 'on', label: 'Shown' },
 ]
+
+const HANDOVERS = [
+  { value: 'pickup', label: 'At the pickup' },
+  { value: 'after', label: 'Sent afterwards' },
+]
+const SALE_ITEMS = [
+  { value: 'policy', label: 'Like other items' },
+  { value: 'exchange', label: 'Exchange only' },
+  { value: 'none', label: 'Not returnable' },
+]
+
+/** Why customers send an item back: the words, whether they are offered, and whether the fault is ours. */
+function ReturnReasonsField() {
+  const { readOnly } = useSettingsForm()
+  return (
+    <RowsField<ReturnReason>
+      name="returnReasons"
+      legend="Reasons for a return"
+      hint="In the order customers see them. For a reason marked Our fault, the return is always free, the delivery and cash on delivery fees can be refunded, and the item can be exchanged for the same size. The law does not allow a shop to charge for returning a faulty, incorrect or late item."
+      addLabel="Add a reason"
+      newItem={() => ({ words: '', on: true, fault: false })}
+      itemLabel={(row, index) => row.words || `Reason ${index + 1}`}
+      movable
+      min={1}
+      max={12}
+      render={(row, index, update, error) => (
+        <div className={formStyles.reasonRow}>
+          <RowText id={`return-reason-${index}`} label="Reason" value={row.words} maxLength={60} onChange={(words) => update({ words })} error={error('words')} />
+          <Checkbox id={`return-reason-${index}-fault`} label="Our fault" checked={row.fault} disabled={readOnly} onChange={(event) => update({ fault: event.currentTarget.checked })} />
+          <Switch label="Offered" checked={row.on} disabled={readOnly} onChange={(on) => update({ on })} />
+        </div>
+      )}
+    />
+  )
+}
 
 /** The payment methods, each on or off, in the order customers see them; one field in the form (payMethodsText). */
 function PayMethodsField() {
@@ -69,9 +111,29 @@ export function PoliciesEditor(props: PoliciesEditorProps) {
       <Section
         id="policies-returns"
         title="Returns and refunds"
-        description="Shown on product pages, at checkout, in order confirmations and on the help pages. A new return window applies to orders placed after you save."
+        description="Shown on product pages, at checkout, in order confirmations and on the help pages. A new return window, return fee or choice for Sale items applies to orders placed after you save."
       >
         <SettingField name="returnDays" label="Days to return" kind="number" unit="days" hint="Counted from delivery. Enter 7 to 365 days." />
+        <SettingField
+          name="returnFee"
+          label="Return fee"
+          kind="rupees"
+          hint="Taken from the refund. Enter ₹0 for free returns. Exchanges are always free, and so is returning a faulty, incorrect or late item, as the law requires. Up to ₹1,000."
+        />
+        <ChoiceField name="exchangesOn" label="Exchanges" hint="For another size of the same item." options={OFFERED} />
+        <ChoiceField
+          name="exchangeHandover"
+          label="Delivery of the new size"
+          hint="By the courier who collects the old item, or as a parcel of its own once the old item has been collected."
+          options={HANDOVERS}
+        />
+        <ChoiceField
+          name="saleReturns"
+          label="Returns of Sale items"
+          hint="For items ordered after you save. A single product can be set in its details. A faulty or incorrect item can always be returned."
+          options={SALE_ITEMS}
+        />
+        <ReturnReasonsField />
         <SettingField name="promises.returnCheckDays" label="Days to check a return" kind="number" unit="working days" />
         <SettingField name="promises.refundWindow" label="Refund time to cards and banks" hint="End with working days, for example 5 to 7 working days. Refund dates use the last number." maxLength={40} />
         <SettingField name="promises.fastRefundWindow" label="Refund time to UPI" hint="For example 3 working days." maxLength={40} />
@@ -156,11 +218,29 @@ export function PoliciesEditor(props: PoliciesEditorProps) {
         <ChoiceField name="notifyOn" label="Notify me" hint="Customers can ask to be notified when a sold-out size is back in stock. If not offered, customers who have already asked are still notified." options={OFFERED} />
       </Section>
 
+      <Section id="policies-cancelling" title="Cancelling an order" description="The FAQs and the terms of sale are updated to match.">
+        <ChoiceField
+          name="customerCancelOn"
+          label="Customers can cancel online"
+          hint="Until the order is packed, in the account and in Track an order. All items return to stock, and a refund for a paid order appears in Refunds due for you to pay."
+          options={ALLOWED}
+        />
+      </Section>
+
       <Section id="policies-checkout" title="Checkout" description="The optional parts of checkout.">
         <ChoiceField name="guestOn" label="Ordering without an account" hint="If not offered, customers sign in before checkout." options={OFFERED} />
         <ChoiceField name="deliveryNotesOn" label="Delivery instructions" hint="A field for the courier, up to 200 characters. Shown on the order in the office." options={OFFERED} />
         <ChoiceField name="gstinOn" label="GSTIN for business invoices" hint="The FAQs and the terms of sale are updated to match." options={OFFERED} />
         <ChoiceField name="newsletterTickOn" label="Newsletter" hint="A tick box, never ticked in advance." options={OFFERED} />
+      </Section>
+
+      <Section id="policies-reviews" title="Customer reviews" description="Reviews are checked and published in Catalogue, Reviews.">
+        <ChoiceField
+          name="reviewsOn"
+          label="Ratings and reviews"
+          hint="On product pages and product cards, in search results, and Write a review on delivered orders. While not shown, every review is kept in the office."
+          options={SHOWN}
+        />
       </Section>
 
       <Section id="policies-service" title="Customer care" description="Shown in the footer and on the contact and help pages.">
@@ -170,7 +250,7 @@ export function PoliciesEditor(props: PoliciesEditorProps) {
       </Section>
 
       <Section id="policies-accounts" title="Accounts" description="Shown in the privacy policy.">
-        <SettingField name="promises.inactiveAccountYears" label="Years before an inactive account is deleted" kind="number" unit="years" />
+        <SettingField name="promises.inactiveAccountYears" label="Years before an inactive account is deleted" hint="Applies to accounts with no sign-in or order in that time. The customer is notified first, and the account is closed 48 hours after that message is sent. Orders and invoices are kept." kind="number" unit="years" />
       </Section>
     </SettingsForm>
   )

@@ -3,7 +3,7 @@ import { notFound } from 'next/navigation'
 import { Suspense } from 'react'
 import { isOrderNumber } from '@/lib/ids'
 import { pageMetadata } from '@/lib/metadata'
-import { getReviewForm } from '@/server/reviews'
+import { getReviewForm, reviewsOffered } from '@/server/reviews'
 import { getSettings } from '@/server/site'
 import { Breadcrumbs } from '@/ui/Breadcrumbs'
 import { Skeleton } from '@/ui/Skeleton'
@@ -47,7 +47,7 @@ export default function ReviewPage({ params }: { params: Params }) {
 async function Content({ params }: { params: Params }) {
   const { number, line } = await params
   await requireAccount(`/account/orders/${encodeURIComponent(number)}/review/${encodeURIComponent(line)}`)
-  const form = /^\d{1,10}$/.test(line) ? await getReviewForm(number, Number(line)) : null
+  const form = (await reviewsOffered()) && /^\d{1,10}$/.test(line) ? await getReviewForm(number, Number(line)) : null
   if (!form) notFound()
   const changing = form.existing !== null
   return (

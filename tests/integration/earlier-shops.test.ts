@@ -1,19 +1,21 @@
 /**
  * Shops loaded by an earlier version, brought up to date by the steps that move stored content: the
  * pages that name the payment methods (migration 0022), the T-shirts section and the drawn wordmark
- * (0023), and the pages that state delivery in fixed words (0024). Each step changes only words the
- * shop was loaded with, and a second run changes nothing. The home page (0018), search words (0019)
+ * (0023), and the pages that state delivery (0024), GST and returns (`return_words`) or how to cancel
+ * (`cancel_words`) in fixed words. Each step changes only words the shop was loaded with, and a second
+ * run changes nothing. The home page (0018), search words (0019)
  * and photograph colours (0021) are tested with their screens; the shop's name (0014) in
  * former-name.test.ts.
  */
 import { execSync } from 'node:child_process'
 import { readdirSync, readFileSync } from 'node:fs'
-import { and, eq, isNotNull, sql } from 'drizzle-orm'
+import { and, eq, isNotNull, sql, type SQL } from 'drizzle-orm'
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { CATEGORIES, FABRICS } from '@/server/data/catalogue'
 import { db } from '@/server/db/client'
-import { categories, contentPages, fabrics, products, siteDocuments } from '@/server/db/schema'
+import { categories, contentPages, fabrics, journalStories, products, siteDocuments } from '@/server/db/schema'
 import { loadStartingContent } from '@/server/site/load'
+import { migrationNamed, statementsOf } from './migrations'
 
 beforeAll(() => {
   execSync('npx tsx scripts/migrate.ts && npx tsx scripts/seed.ts', { env: process.env, stdio: 'pipe' })
@@ -25,9 +27,8 @@ beforeEach(async () => {
 
 /** A migration's statements on one connection, as scripts/migrate.ts runs them. */
 async function run(file: string) {
-  const statements = readFileSync(`drizzle/${file}.sql`, 'utf8').split('--> statement-breakpoint')
   await db.transaction(async (tx) => {
-    for (const statement of statements) await tx.execute(sql.raw(statement))
+    for (const statement of statementsOf(file)) await tx.execute(sql.raw(statement))
   })
 }
 
@@ -35,7 +36,7 @@ async function run(file: string) {
 const STEPS_OF_WORDS = readdirSync('drizzle')
   .filter((file) => /^00(?:2[2-9]|[3-9]\d)_\w+\.sql$/.test(file))
   .map((file) => file.replace('.sql', ''))
-  .filter((file) => /"(?:content_pages|site_documents|journal_stories)"/.test(readFileSync(`drizzle/${file}.sql`, 'utf8')))
+  .filter((file) => /UPDATE\s+"(?:content_pages|site_documents|journal_stories)"/i.test(readFileSync(`drizzle/${file}.sql`, 'utf8')))
 
 const page = async (href: string) => (await db.select().from(contentPages).where(eq(contentPages.href, href)))[0]!
 const text = async (href: string) => JSON.stringify((await page(href)).published)
@@ -136,33 +137,45 @@ describe('the T-shirts section and the drawn wordmark, with migration 0023', () 
   })
 })
 
-describe('pages that state delivery in fixed words, with migration 0024', () => {
-  /** Each sentence the step replaces: the page it is on (or the home page), as it was and as it is now. */
-  const STEPS = readFileSync('drizzle/0024_delivery_words.sql', 'utf8')
-    .split('--> statement-breakpoint')
-    .map((statement) => {
-      const words = /replace\("published"::text, '((?:[^']|'')*)', '((?:[^']|'')*)'\)/.exec(statement)!
-      const [was, now] = [words[1]!, words[2]!].map((text) => text.replaceAll("''", "'")) as [string, string]
-      return { was, now, href: /"href" = '([^']*)'/.exec(statement)?.[1] ?? null }
-    })
-  const HOME = sql`${siteDocuments.key} = 'home.men'`
-  const published = async (href: string | null) =>
-    (href ? (await page(href)).published : (await db.select().from(siteDocuments).where(HOME))[0]!.published) as object
+describe('pages that state delivery, or GST and returns, in fixed words', () => {
+  /** Each sentence the step replaces: where it is (a page by its address, a document by its key, a story by its slug), as it was and as it is now. */
+  const stepsOf = (file: string) =>
+    readFileSync(`drizzle/${file}.sql`, 'utf8')
+      .split('--> statement-breakpoint')
+      .map((statement) => {
+        const words = /replace\("published"::text, '((?:[^']|'')*)', '((?:[^']|'')*)'\)/.exec(statement)!
+        const [was, now] = [words[1]!, words[2]!].map((text) => text.replaceAll("''", "'")) as [string, string]
+        return { was, now, place: /WHERE "(?:href|key|slug)" (?:= |IN \()'([^']*)'/.exec(statement)![1]! }
+      })
+  const STORY = 'how-a-shirt-should-fit'
+  const at = (place: string): { table: SQL; row: SQL } => {
+    const [table, column] = place.startsWith('/') ? ['content_pages', 'href'] : place === STORY ? ['journal_stories', 'slug'] : ['site_documents', 'key']
+    return { table: sql.raw(`"${table}"`), row: sql`${sql.raw(`"${column}"`)} = ${place}` }
+  }
+  const published = async (place: string) => {
+    const { table, row } = at(place)
+    return (await db.execute(sql`select "published" from ${table} where ${row}`))[0]!.published as object
+  }
   /** Puts one sentence in place of another in what is stored, as the database writes it. */
-  async function put(href: string | null, from: string, to: string) {
-    if (href) await db.update(contentPages).set({ published: sql`replace(${contentPages.published}::text, ${from}, ${to})::jsonb` }).where(eq(contentPages.href, href))
-    else await db.update(siteDocuments).set({ published: sql`replace(${siteDocuments.published}::text, ${from}, ${to})::jsonb` }).where(HOME)
+  async function put(place: string, from: string, to: string) {
+    const { table, row } = at(place)
+    await db.execute(sql`update ${table} set "published" = replace("published"::text, ${from}, ${to})::jsonb where ${row}`)
   }
 
-  it('follow Settings, Delivery afterwards, word for word as a new shop does', async () => {
-    const places = [...new Set(STEPS.map((step) => step.href))]
-    expect(places).toHaveLength(6)
-    const now = new Map(await Promise.all(places.map(async (href) => [href, await published(href)] as const)))
-    for (const step of STEPS.toReversed().filter((s) => s.now)) await put(step.href, step.now, step.was)
-    for (const href of places) expect(await published(href), String(href)).not.toEqual(now.get(href))
+  it.each([
+    ['delivery_words', 6],
+    ['return_words', 10],
+  ])('follow the settings after %s, word for word as a new shop does', async (name, count) => {
+    const file = migrationNamed(name)
+    const steps = stepsOf(file)
+    const places = [...new Set(steps.map((step) => step.place))]
+    expect(places).toHaveLength(count)
+    const now = new Map(await Promise.all(places.map(async (place) => [place, await published(place)] as const)))
+    for (const step of steps.toReversed().filter((s) => s.now)) await put(step.place, step.now, step.was)
+    for (const place of places) expect(await published(place), place).not.toEqual(now.get(place))
     for (const again of [1, 2]) {
-      await run('0024_delivery_words')
-      for (const href of places) expect(await published(href), `${href}, run ${again}`).toEqual(now.get(href))
+      await run(file)
+      for (const place of places) expect(await published(place), `${place}, run ${again}`).toEqual(now.get(place))
     }
   })
 
@@ -177,16 +190,38 @@ describe('pages that state delivery in fixed words, with migration 0024', () => 
   })
 })
 
+describe('pages that say how to cancel, with the cancel_words migration', () => {
+  it.each([
+    ['/help/faqs', 'Please call or message us as soon as possible.'],
+    ['/legal/terms', 'To cancel, please call or message customer care as soon as possible.'],
+  ])('%s follows Settings, Policies afterwards, and the owner’s own words stay', async (href, was) => {
+    const now = await page(href)
+    const put = (from: string, to: string) => db.update(contentPages).set({ published: sql`replace(${contentPages.published}::text, ${from}, ${to})::jsonb` }).where(eq(contentPages.href, href))
+    await put('{{howToCancel}}', was)
+    expect((await page(href)).published).not.toEqual(now.published)
+    for (const again of [1, 2]) {
+      await run(migrationNamed('cancel_words'))
+      expect((await page(href)).published, `run ${again}`).toEqual(now.published)
+    }
+    await put('{{howToCancel}}', 'To cancel, please write to us.')
+    const own = await page(href)
+    await run(migrationNamed('cancel_words'))
+    expect(await page(href)).toEqual(own)
+  })
+})
+
 describe('a shop loaded with this version', () => {
   it('is left exactly as it is by every step that moves stored words, with a draft of an earlier one beside it too', async () => {
     const everything = async () => ({
       pages: await db.select().from(contentPages).orderBy(contentPages.href),
       documents: await db.select().from(siteDocuments).orderBy(siteDocuments.key),
+      stories: await db.select().from(journalStories).orderBy(journalStories.slug),
       categories: await db.select().from(categories).orderBy(categories.id),
       fabrics: await db.select().from(fabrics).orderBy(fabrics.id),
     })
     // A draft of each page waiting, the same words: a step that marks what is marked already would show in both.
     await db.update(contentPages).set({ draft: sql`${contentPages.published}` })
+    await db.update(journalStories).set({ draft: sql`${journalStories.published}` })
     const before = await everything()
     expect(before.pages.length).toBeGreaterThan(8)
     for (const step of STEPS_OF_WORDS) {
@@ -210,7 +245,7 @@ describe('an empty database', () => {
     await expect(
       db.transaction(async (tx) => {
         await tx.execute(sql`truncate ${categories}, ${fabrics} cascade`)
-        for (const statement of readFileSync('drizzle/0023_t_shirts.sql', 'utf8').split('--> statement-breakpoint')) await tx.execute(sql.raw(statement))
+        for (const statement of statementsOf('0023_t_shirts')) await tx.execute(sql.raw(statement))
         expect(await tx.select().from(categories)).toEqual([])
         expect(await tx.select().from(fabrics)).toEqual([])
         tx.rollback()

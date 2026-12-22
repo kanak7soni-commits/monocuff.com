@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { gstRatePercent, inclusiveBreakdown, splitTax } from '@/lib/gst'
+import { clothingRatesOn, clothingRatesPhrase, currentClothingGst, gstRatePercent, inclusiveBreakdown, splitTax, STARTING_CLOTHING_GST } from '@/lib/gst'
 import { rupees } from '@/lib/money'
 
 const apparel = { kind: 'apparel' } as const
@@ -37,5 +37,30 @@ describe('splitTax', () => {
   })
   it('charges IGST to another state', () => {
     expect(splitTax(1001, '27', '07')).toEqual({ cgst: 0, sgst: 0, igst: 1001 })
+  })
+})
+
+describe('GST on clothing as the owner sets it', () => {
+  const next = { from: '2027-04-01', limit: rupees(1_000), lowRate: 5, highRate: 12 }
+  const gst = { ...STARTING_CLOTHING_GST, next }
+
+  it('changes at midnight in India on the first day of the next rates', () => {
+    expect(clothingRatesOn(gst, new Date('2027-03-31T18:29:59Z'))).toMatchObject({ limit: rupees(2_500), highRate: 18 })
+    expect(clothingRatesOn(gst, new Date('2027-03-31T18:30:00Z'))).toEqual(next)
+    expect(clothingRatesOn(STARTING_CLOTHING_GST)).toMatchObject({ lowRate: 5, highRate: 18 })
+  })
+
+  it('taxes a piece by the limit and the rates in force', () => {
+    const rates = clothingRatesOn(gst, new Date('2027-04-02T06:00:00Z'))
+    expect(gstRatePercent(apparel, rupees(1_050), rates)).toBe(5)
+    expect(gstRatePercent(apparel, rupees(1_051), rates)).toBe(12)
+    expect(gstRatePercent({ kind: 'fixed', ratePercent: 3 }, rupees(5_000), rates)).toBe(3)
+    expect(clothingRatesPhrase(rates)).toBe('5% where the value of a piece before tax is ₹1,000 or less, and 12% where it is higher')
+    expect(clothingRatesPhrase({ ...rates, highRate: 5 })).toBe('5%')
+  })
+
+  it('shows the next rates as the current ones once they have begun', () => {
+    expect(currentClothingGst(gst, new Date('2027-01-01T06:00:00Z'))).toBe(gst)
+    expect(currentClothingGst(gst, new Date('2027-05-01T06:00:00Z'))).toEqual({ ...next, next: null })
   })
 })

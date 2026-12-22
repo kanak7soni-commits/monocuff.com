@@ -10,6 +10,8 @@
 import { z } from 'zod'
 import { inchesToCm, sizeCharts as startingCharts, toHalfInch } from '@/content/size-charts'
 import type { Block, SizeChartKey } from '@/content/types'
+import { addedValue, CHART_OF, type AddedChart } from '@/lib/size-chart'
+import { isAddedChart, LONGEST_SIZE, SIZE_PATTERN, type AddedChartKey, type SizeSystem } from '@/lib/sizes'
 
 const size = z.string({ error: 'Enter a size.' }).trim().min(1, 'Enter a size.').max(8, 'Use up to 8 characters for a size.')
 const measure = (what: string, min: number, max: number) =>
@@ -91,6 +93,12 @@ export const tShirtRowSchema = rowFields('T-shirt').superRefine((row, ctx) => {
   if (row.chestCm < row.fitsChestCm[0]) ctx.addIssue({ code: 'custom', path: ['chestCm'], message: `The T-shirt’s chest for size ${row.size} must be at least the smallest chest it fits.` })
 })
 
+/** What each of the shop's own charts is called where one is chosen. */
+export const SIZE_CHART_LABELS: Record<SizeChartKey, string> = {
+  shirts: 'Shirt sizes',
+  tShirts: 'T-shirt sizes',
+}
+
 /** The charts, in the order the office lists them. */
 export const SIZE_CHART_KEYS = ['shirts', 'tShirts'] as const satisfies readonly SizeChartKey[]
 
@@ -152,6 +160,73 @@ const growing = (garment: 'shirt' | 'T-shirt') =>
     { path: ['chestCm'], value: (r) => r.chestCm, name: `The ${garment}’s chest` },
   ])
 
+/* ───────────────────────── Charts the owner adds ───────────────────────── */
+
+/** What one added chart may hold. */
+export const ADDED_CHART_LIMITS = { charts: 20, columns: 6, sizes: 12, name: 32, note: 600 } as const
+
+const chartNumber = z.number().positive().max(300)
+
+/** A size chart for another garment: a name, its sizes, the measurements the owner names, a drawing and how to measure. */
+export const addedChartSchema = z
+  .object({
+    key: z.custom<AddedChartKey>((value) => typeof value === 'string' && isAddedChart(value), 'Please reload the page and add the chart again.'),
+    name: z
+      .string({ error: 'Enter a name, for example Kurta sizes.' })
+      .trim()
+      .min(1, 'Enter a name, for example Kurta sizes.')
+      .max(ADDED_CHART_LIMITS.name, `Use up to ${ADDED_CHART_LIMITS.name} characters for the name.`)
+      .refine((value) => !/[\r\n{}[\]]/.test(value), 'The name cannot contain brackets or line breaks.'),
+    drawing: z.enum(['shirt'], { error: 'Choose a drawing, or None.' }).nullable(),
+    note: z.string().trim().max(ADDED_CHART_LIMITS.note, `Use up to ${ADDED_CHART_LIMITS.note} characters.`).optional(),
+    columns: z
+      .array(extraColumnSchema.extend({ unit: z.enum(['cm', 'in', 'none'], { error: 'Choose centimetres, inches or no unit.' }) }))
+      .min(1, 'Add at least one measurement.')
+      .max(ADDED_CHART_LIMITS.columns, `A chart can have up to ${ADDED_CHART_LIMITS.columns} measurements.`),
+    sizes: z
+      .array(
+        z.object({
+          size: z
+            .string({ error: 'Enter a size.' })
+            .trim()
+            .min(1, 'Enter a size.')
+            .max(LONGEST_SIZE, `Keep the size to ${LONGEST_SIZE} characters, for example M or 32.`)
+            .regex(SIZE_PATTERN, 'Use letters and numbers only, for example M or 32.'),
+          values: z.array(z.union([chartNumber, z.tuple([chartNumber, chartNumber])], { error: 'Enter a number up to 300, or a range, for example 98-102.' })),
+        }),
+      )
+      .min(1, 'Add at least one size.')
+      .max(ADDED_CHART_LIMITS.sizes, `A chart can have up to ${ADDED_CHART_LIMITS.sizes} sizes.`),
+  })
+  .superRefine((chart, ctx) => {
+    const once = (list: readonly string[], path: (index: number) => (string | number)[], message: (value: string) => string) =>
+      list.forEach((value, index) => {
+        if (list.findIndex((other) => other.toLowerCase() === value.toLowerCase()) < index) ctx.addIssue({ code: 'custom', path: path(index), message: message(value) })
+      })
+    once(chart.columns.map((c) => c.label), (index) => ['columns', index, 'label'], (label) => `${label} is already in this chart. Each measurement must be different.`)
+    once(chart.sizes.map((s) => s.size), (index) => ['sizes', index, 'size'], (value) => `Size ${value} is already in the chart. Each size must be different.`)
+    chart.columns.forEach((column, index) => {
+      if (/^size$/i.test(column.label)) ctx.addIssue({ code: 'custom', path: ['columns', index, 'label'], message: 'Size is already a column of this chart. Choose another name.' })
+    })
+    chart.sizes.forEach((row, at) => {
+      if (row.values.length !== chart.columns.length) ctx.addIssue({ code: 'custom', path: ['sizes', at, 'values', row.values.length], message: `Enter each measurement for size ${row.size}.` })
+      row.values.forEach((value, index) => {
+        if (typeof value !== 'number' && value[0] >= value[1]) ctx.addIssue({ code: 'custom', path: ['sizes', at, 'values', index], message: 'A range must start with the smaller number, for example 98-102.' })
+      })
+    })
+  })
+
+const addedCharts = z
+  .array(addedChartSchema)
+  .max(ADDED_CHART_LIMITS.charts, `Add up to ${ADDED_CHART_LIMITS.charts} size charts.`)
+  .superRefine((charts, ctx) => {
+    charts.forEach((chart, index) => {
+      const taken = Object.values(SIZE_CHART_LABELS).some((label) => label.toLowerCase() === chart.name.toLowerCase()) || charts.slice(0, index).some((other) => other.name.toLowerCase() === chart.name.toLowerCase())
+      if (taken) ctx.addIssue({ code: 'custom', path: [index, 'name'], message: `There is already a chart named ${chart.name}. Choose another name.` })
+      if (charts.findIndex((other) => other.key === chart.key) < index) ctx.addIssue({ code: 'custom', path: [index, 'name'], message: 'Please reload the page and add the chart again.' })
+    })
+  })
+
 /**
  * The size charts document. A document stored before the shop had a T-shirt chart reads with the
  * starting one, so it still opens and saves; one stored before the shop sold shirts (its charts for
@@ -165,20 +240,29 @@ export const sizeChartsSchema = z
     tShirts: rows(tShirtRowSchema, 'The T-shirt chart').superRefine(growing('T-shirt')).default(() => structuredClone(startingCharts.tShirts)),
     /** The measurements staff added to each chart, as columns after its own. */
     extra: z.object({ shirts: extraColumns, tShirts: extraColumns }).optional(),
+    /** The charts the owner added for other garments, each chosen on a category or a product. */
+    added: addedCharts.optional(),
   })
   .superRefine(checkExtraColumns)
 
 export type SizeCharts = z.output<typeof sizeChartsSchema>
 
-export const SIZE_CHART_LABELS: Record<SizeChartKey, string> = {
-  shirts: 'Shirts',
-  tShirts: 'T-shirts',
-}
-
 /** What a chart measures, as its headings and captions name it. */
 export const SIZE_CHART_GARMENTS: Record<SizeChartKey, string> = {
   shirts: 'Shirt',
   tShirts: 'T-shirt',
+}
+
+/** An added chart as the size guide page's table, in centimetres or in inches to the nearest half, written as the shop's own charts are there (38.5). */
+export function addedChartTable(chart: AddedChart, unit: 'cm' | 'in' = 'cm'): TableBlock {
+  const measured = chart.columns.some((column) => column.unit !== 'none')
+  return {
+    type: 'table',
+    caption: measured ? `${chart.name}, measurements in ${unit === 'in' ? 'inches' : 'centimetres'}` : chart.name,
+    head: ['Size', ...chart.columns.map((column) => column.label)],
+    rows: chart.sizes.map((row) => [row.size, ...chart.columns.map((column, index) => addedValue(row.values[index], column.unit, unit, '–', String))]),
+    numeric: [false, ...chart.columns.map(() => true)],
+  }
 }
 
 type TableBlock = Extract<Block, { type: 'table' }>
@@ -229,4 +313,36 @@ export function sizeChartTable(charts: SizeCharts, chart: SizeChartKey, unit: 'c
     rows: table.rows.map((cells, index) => [...(Array.isArray(cells) ? cells : cells.cells), ...columns.map((column, at) => extraValue(rows[index]?.more?.[at], column.unit, unit))]),
     numeric: [...(table.numeric ?? []), ...columns.map(() => true)],
   }
+}
+
+/** The address of the size guide page, which the product pages and the Size filter link to. */
+export const SIZE_GUIDE_PAGE = '/help/size-guide'
+
+/**
+ * The size guide page with the charts its products on the shop are sized by that its own sections
+ * leave out: each chart the owner added, and one of the shop's own whose sections went with a hidden
+ * category while something else is sold in it (`stored`, the page's sections before any was left out).
+ * They follow the page's own charts, each under its name with how to measure, in centimetres and inches.
+ */
+export function withChartsInUse(blocks: Block[], stored: readonly Block[], charts: SizeCharts, systems: readonly SizeSystem[]): Block[] {
+  const chartsIn = (list: readonly Block[]) => new Set(list.flatMap((block) => (block.type === 'sizeChart' ? [block.chart] : [])))
+  const [shown, written] = [chartsIn(blocks), chartsIn(stored)]
+  const own = SIZE_CHART_KEYS.filter((key) => written.has(key) && !shown.has(key) && systems.some((system) => CHART_OF[system] === key)).flatMap((key): Block[] => [
+    { type: 'h2', text: SIZE_CHART_LABELS[key], id: key === 'tShirts' ? 't-shirts' : key },
+    { type: 'sizeChart', chart: key, unit: 'cm' },
+    { type: 'sizeChart', chart: key, unit: 'in' },
+  ])
+  const added = (charts.added ?? [])
+    .filter((chart) => systems.includes(chart.key))
+    .flatMap((chart): Block[] => [
+      { type: 'h2', text: chart.name, id: chart.key.replace(':', '-') },
+      ...(chart.note ? [{ type: 'p', text: chart.note } as const] : []),
+      addedChartTable(chart, 'cm'),
+      ...(chart.columns.some((column) => column.unit !== 'none') ? [addedChartTable(chart, 'in')] : []),
+    ])
+  if (!own.length && !added.length) return blocks
+  const last = blocks.findLastIndex((block) => block.type === 'sizeChart')
+  const next = blocks.findIndex((block, index) => index > last && block.type === 'h2')
+  const at = last < 0 || next < 0 ? blocks.length : next
+  return [...blocks.slice(0, at), ...own, ...added, ...blocks.slice(at)]
 }

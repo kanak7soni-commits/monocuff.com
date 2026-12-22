@@ -6,7 +6,8 @@ import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { requestReturnAction } from '@/app/actions/returns'
 import { misfitOf, suggestedExchangeSize } from '@/lib/exchange-size'
 import { formatINR } from '@/lib/money'
-import { isFaultReason, NO_RETURNS_NOTE, returnFeesNote, returnsLine, type OrderFees } from '@/lib/refunds'
+import { returnFeesNote, type OrderFees } from '@/lib/refunds'
+import { itemChoices, itemReturnsNote, returnFeeFor, returnsLine, type ReturnReason, type ReturnTerms } from '@/lib/return-terms'
 import { Button } from '@/ui/Button'
 import { Field } from '@/ui/Field'
 import { Icon } from '@/ui/Icon'
@@ -15,6 +16,7 @@ import { QuantityStepper } from '@/ui/QuantityStepper'
 import { RadioCard, RadioCardGroup } from '@/ui/RadioCard'
 import { Select } from '@/ui/Select'
 import { Textarea } from '@/ui/Textarea'
+import { Typeset } from '@/ui/Typeset'
 import { useFreshVisit } from '@/ui/useWhenHidden'
 import styles from './return.module.css'
 
@@ -38,12 +40,13 @@ export interface ReturnLineOption {
   image: { src: string; alt: string; swatch: boolean }
   /** Every size of the item in its colour, in the product's own order. */
   sizeOrder: string[]
-  /** Sizes in stock in the same colour, in that order. */
+  /** Sizes in stock in the same colour, in that order; the size bought is offered only when the fault is ours. */
   exchangeSizes: { size: string; label: string }[]
-  /** Why there is no exchange, when there is none. */
-  exchangeNote: string | null
-  /** Sold as not returnable: only the reasons that make it faulty or wrong are offered. */
+  /** Said when no size can be sent. */
+  exchangeNote: string
+  /** Sold as not returnable, or for exchange only: otherwise only the reasons that put the fault with us are taken. */
   noReturns?: boolean
+  exchangeOnly?: boolean
   /** Why the line cannot be chosen (already in a return), with a link to track it. */
   note: { text: string; link: { label: string; href: string } | null } | null
 }
@@ -60,7 +63,7 @@ export interface RefundRoute {
 export interface ReturnRequestProps {
   orderNumber: string
   lines: ReturnLineOption[]
-  reasons: string[]
+  reasons: ReturnReason[]
   /** The next three working days: "2026-10-28" with "Wednesday 28 October". */
   pickupDates: { value: string; label: string }[]
   address: { fullName: string; lines: string[]; landmark: string | null; mobile: string }
@@ -69,7 +72,10 @@ export interface ReturnRequestProps {
   /** "between 10 am and 6 pm" */
   pickupHours: string
   checkDays: number
-  returnDays: number
+  /** The days and fee promised with the order, and whether exchanges are offered. */
+  terms: ReturnTerms
+  /** When the new size of an exchange arrives: handed over at the pickup, or sent once the item has been collected. */
+  exchangeAt: 'pickup' | 'after'
   carrier: string
   /** Customer care about this order: a WhatsApp chat, or a call while WhatsApp is not offered, and what the link says. */
   helpHref: string
@@ -92,15 +98,20 @@ interface Done {
   rows: { line: ReturnLineOption; choice: Choice }[]
 }
 
+/** The sizes that can be sent for a reason: any other in stock, and the size bought again when the fault is ours. */
+function sizesFor(line: ReturnLineOption, reason: ReturnReason | undefined): ReturnLineOption['exchangeSizes'] {
+  return line.exchangeSizes.filter((s) => s.size !== line.size || reason?.fault)
+}
+
 /** The size to offer first for an exchange. */
-function suggestedSize(line: ReturnLineOption, reason: string): string | null {
-  return suggestedExchangeSize(line.sizeOrder, line.size, line.exchangeSizes.map((s) => s.size), reason)
+function suggestedSize(line: ReturnLineOption, reason: ReturnReason | undefined): string | null {
+  return suggestedExchangeSize(line.sizeOrder, line.size, sizesFor(line, reason).map((s) => s.size), reason?.words ?? '')
 }
 
 /** Said beside the sizes when none is smaller or larger, as the reason asks. */
-function noSuchSize(line: ReturnLineOption, reason: string): string | undefined {
-  const wanted = misfitOf(reason)
-  return wanted && !suggestedSize(line, reason) ? `No ${wanted} size is available. You can choose another size or a refund.` : undefined
+function noSuchSize(line: ReturnLineOption, reason: ReturnReason | undefined, refund: boolean): string | undefined {
+  const wanted = misfitOf(reason?.words ?? '')
+  return wanted && !suggestedSize(line, reason) ? `No ${wanted} size is available. You can choose another size${refund ? ' or a refund' : ''}.` : undefined
 }
 
 function sizeName(line: ReturnLineOption, size: string | null): string {
@@ -108,17 +119,17 @@ function sizeName(line: ReturnLineOption, size: string | null): string {
 }
 
 /** "XS (UK 6), M (UK 12) and XL (UK 16)" */
-function sizeList(line: ReturnLineOption): string {
-  const labels = line.exchangeSizes.map((s) => s.label.replace(/^Size /, ''))
+function sizeList(sizes: ReturnLineOption['exchangeSizes']): string {
+  const labels = sizes.map((s) => s.label.replace(/^Size /, ''))
   return labels.length <= 1 ? (labels[0] ?? '') : `${labels.slice(0, -1).join(', ')} and ${labels.at(-1)}`
 }
 
-/** "the Oxford Shirt", "the Oxford Shirt and the Linen Shirt" */
 /** What is refunded for this many of a line. */
 function refundOf(line: Pick<ReturnLineOption, 'refunds'>, count: number): number {
   return line.refunds[count - 1] ?? 0
 }
 
+/** "the Oxford Shirt", "the Oxford Shirt and the Linen Shirt" */
 function names(list: string[]): string {
   const lowered = list.map((n) => `the ${n}`)
   return lowered.length <= 1 ? (lowered[0] ?? '') : `${lowered.slice(0, -1).join(', ')} and ${lowered.at(-1)}`
@@ -126,6 +137,74 @@ function names(list: string[]): string {
 
 function itemCount(n: number): string {
   return n === 0 ? 'No items' : n === 1 ? '1 item' : `${n} items`
+}
+
+interface OutcomeProps {
+  line: ReturnLineOption
+  choice: Choice
+  reason: ReturnReason | undefined
+  /** "your card ending 4417" */
+  refundTo: string
+  /** The new size is sent once the item has been collected, rather than handed over at the pickup. */
+  after: boolean
+  error: string | undefined
+  uid: string
+  onChange: (change: Partial<Choice>) => void
+}
+
+/** Refund or exchange, for one item: what its reason and the terms it was sold on allow. */
+function Outcome({ line, choice, reason, refundTo, after, error, uid, onChange }: OutcomeProps) {
+  // Before a reason is chosen, an item for exchange only waits for one that puts the fault with us.
+  const can = itemChoices(line, Boolean(reason?.fault), true)
+  const sizes = sizesFor(line, reason)
+  const sameSize = sizes.some((s) => s.size === line.size)
+  const arrives = after ? `We will dispatch ${sizes.length === 1 ? 'it' : 'the new size'} once the courier has collected` : `The courier will deliver ${sizes.length === 1 ? 'it' : 'the new size'} when collecting`
+  const refundOffered = can.refund || line.noReturns
+  return (
+    <RadioCardGroup legend="Refund or exchange" className={styles.outcome} error={sizes.length ? undefined : error}>
+      <RadioCard
+        name={`${uid}-outcome-${line.orderLineId}`}
+        value="refund"
+        checked={choice.resolution === 'refund'}
+        onChange={() => onChange({ resolution: 'refund' })}
+        title="Refund"
+        disabled={!refundOffered}
+        disabledReason={refundOffered ? undefined : 'Offered only if the item is faulty or not what you ordered.'}
+        description={
+          <>
+            <span className="price">{formatINR(refundOf(line, choice.quantity))}</span> to {refundTo}
+          </>
+        }
+      />
+      <RadioCard
+        name={`${uid}-outcome-${line.orderLineId}`}
+        value="exchange"
+        checked={choice.resolution === 'exchange'}
+        onChange={() => onChange({ resolution: 'exchange', exchangeSize: sizes.some((s) => s.size === choice.exchangeSize) ? choice.exchangeSize : suggestedSize(line, reason) })}
+        title={sameSize ? 'Exchange' : 'Exchange for another size'}
+        description={`${sizes.length === 1 ? `Size ${sizeList(sizes)} is` : `Sizes ${sizeList(sizes)} are`} available. ${arrives} the ${line.shortName}.`}
+        disabled={sizes.length === 0}
+        disabledReason={sizes.length ? undefined : `${line.exchangeNote}${refundOffered ? ' You can return it for a refund.' : ' Please contact customer care.'}`}
+      >
+        {choice.resolution === 'exchange' && (sizes.length > 1 || !suggestedSize(line, reason)) ? (
+          <Field id={`${uid}-size-${line.orderLineId}`} label="New size" hint={noSuchSize(line, reason, can.refund)} error={error}>
+            {(p) => (
+              <Select {...p} value={choice.exchangeSize ?? ''} onChange={(e) => onChange({ exchangeSize: e.currentTarget.value || null })}>
+                <option value="" disabled>
+                  Choose a size
+                </option>
+                {sizes.map((s) => (
+                  <option key={s.size} value={s.size}>
+                    {s.label}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </Field>
+        ) : null}
+      </RadioCard>
+    </RadioCardGroup>
+  )
 }
 
 /** The return of an order's items. Once a pickup is booked and the page left, the next visit can book another. */
@@ -138,11 +217,21 @@ function ReturnForm({ onBooked, ...props }: ReturnRequestProps & { onBooked: () 
   const { lines, refund, pickupDates } = props
   const helpInSentence = props.helpLabel.replace(/^C/, 'c')
   const uid = useId()
+  const { terms } = props
+  const reasonOf = (words: string) => props.reasons.find((r) => r.words === words)
+  /** An item for exchange only starts as an exchange; every other as a refund. */
+  const start = (line: ReturnLineOption): Choice => ({
+    quantity: line.available,
+    reason: '',
+    comment: '',
+    resolution: line.exchangeOnly && terms.exchanges ? 'exchange' : 'refund',
+    exchangeSize: null,
+  })
   // With one item left to return (the customer followed "Return the Oxford Shirt"), it starts chosen.
   const [chosen, setChosen] = useState<Record<number, Choice>>(() => {
     const returnable = lines.filter((l) => l.available > 0)
     const only = returnable.length === 1 ? returnable[0]! : null
-    return only ? { [only.orderLineId]: { quantity: only.available, reason: '', comment: '', resolution: 'refund', exchangeSize: null } } : {}
+    return only ? { [only.orderLineId]: start(only) } : {}
   })
   // A day chosen on an earlier visit that has since passed gives way to the first one offered.
   const [day, setPickup] = useState<string | null>(null)
@@ -165,13 +254,19 @@ function ReturnForm({ onBooked, ...props }: ReturnRequestProps & { onBooked: () 
   const refunds = rows.filter((r) => r.choice.resolution === 'refund')
   // The order's delivery and cash on delivery fees are not part of a return's refund, unless a
   // reason puts the fault with us (damaged, not as described, the wrong item): then they are refunded too.
-  const feesNote = returnFeesNote(props.fees, refunds.map((r) => r.choice.reason))
+  const feesNote = returnFeesNote(props.fees, refunds.filter((r) => reasonOf(r.choice.reason)?.fault).length)
+  const fee = returnFeeFor(
+    terms.fee,
+    rows.map((r) => ({ refund: r.choice.resolution === 'refund', fault: Boolean(reasonOf(r.choice.reason)?.fault) })),
+  )
   const exchanges = rows.filter((r) => r.choice.resolution === 'exchange')
   // "size M of the Oxford Shirt and size L of the Poplin Shirt"; "the new size" until every size is chosen.
   const newSizes = exchanges.every((r) => r.choice.exchangeSize) ? exchanges.map((r) => ({ size: sizeName(r.line, r.choice.exchangeSize), of: r.line.shortName })) : null
+  const after = props.exchangeAt === 'after'
+  const unfit = `If the new size does not fit, please call or message customer care within ${terms.days} days of the first delivery, and we will arrange its return.`
   const anySize = exchanges.length > 1 ? 'new sizes' : 'new size'
   const exchangeItems = newSizes ? newSizes.map((n) => `size ${n.size}${newSizes.length > 1 ? ` of the ${n.of}` : ''}`).join(' and ') : `the ${anySize}`
-  const refundTotal = refunds.reduce((t, r) => t + refundOf(r.line, r.choice.quantity), 0)
+  const refundTotal = Math.max(0, refunds.reduce((t, r) => t + refundOf(r.line, r.choice.quantity), 0) - fee)
   const pickupLabel = done?.pickup ?? pickupDates.find((d) => d.value === pickup)?.label ?? ''
   const allExchange = rows.length > 0 && exchanges.length === rows.length
   const count = rows.reduce((n, r) => n + r.choice.quantity, 0)
@@ -228,9 +323,15 @@ function ReturnForm({ onBooked, ...props }: ReturnRequestProps & { onBooked: () 
       if (!before) return current
       const next = { ...before, ...change }
       // A new reason suggests the size to exchange for, unless the customer picked one of their own.
-      if (change.reason !== undefined && next.resolution === 'exchange') {
-        const line = lines.find((l) => l.orderLineId === id)
-        if (line && (!before.exchangeSize || before.exchangeSize === suggestedSize(line, before.reason))) next.exchangeSize = suggestedSize(line, next.reason)
+      const line = lines.find((l) => l.orderLineId === id)
+      if (change.reason !== undefined && line) {
+        const reason = reasonOf(next.reason)
+        // An item for exchange only can be refunded when the fault is ours, and not otherwise.
+        if (next.resolution === 'refund' && !itemChoices(line, Boolean(reason?.fault), terms.exchanges).refund) next.resolution = 'exchange'
+        const sizes = sizesFor(line, reason).map((s) => s.size)
+        if (next.resolution === 'exchange' && (!before.exchangeSize || !sizes.includes(before.exchangeSize) || before.exchangeSize === suggestedSize(line, reasonOf(before.reason)))) {
+          next.exchangeSize = suggestedSize(line, reason)
+        }
       }
       return { ...current, [id]: next }
     })
@@ -246,7 +347,7 @@ function ReturnForm({ onBooked, ...props }: ReturnRequestProps & { onBooked: () 
   function toggle(line: ReturnLineOption, on: boolean) {
     setChosen((current) => {
       const copy = { ...current }
-      if (on) copy[line.orderLineId] = { quantity: line.available, reason: '', comment: '', resolution: 'refund', exchangeSize: null }
+      if (on) copy[line.orderLineId] = start(line)
       else delete copy[line.orderLineId]
       return copy
     })
@@ -279,8 +380,9 @@ function ReturnForm({ onBooked, ...props }: ReturnRequestProps & { onBooked: () 
         first ??= `${uid}-reason-${line.orderLineId}`
       }
       if (choice.resolution === 'exchange' && !choice.exchangeSize) {
-        errors[`${line.orderLineId}-size`] = 'Choose the new size you would like.'
-        first ??= `${uid}-size-${line.orderLineId}`
+        const none = sizesFor(line, reasonOf(choice.reason)).length === 0
+        errors[`${line.orderLineId}-size`] = none ? 'No size is available to exchange this item for. Please contact customer care.' : 'Choose the new size you would like.'
+        first ??= none ? `${uid}-reason-${line.orderLineId}` : `${uid}-size-${line.orderLineId}`
       }
     }
     setLineErrors(errors)
@@ -377,7 +479,7 @@ function ReturnForm({ onBooked, ...props }: ReturnRequestProps & { onBooked: () 
                           {line.available < line.ordered ? ` of ${line.ordered} available to return` : null}
                         </span>
                       )}
-                      {line.noReturns && !disabled ? <span className={styles.itemNote}>{NO_RETURNS_NOTE}</span> : null}
+                      {itemReturnsNote(line) && !disabled ? <span className={styles.itemNote}>{itemReturnsNote(line)}</span> : null}
                       {line.note ? (
                         <span id={noteId} className={styles.itemNote}>
                           {line.note.text} {line.note.link ? <Link href={line.note.link.href}>{line.note.link.label}</Link> : null}
@@ -409,11 +511,13 @@ function ReturnForm({ onBooked, ...props }: ReturnRequestProps & { onBooked: () 
                             <option value="" disabled>
                               Choose a reason
                             </option>
-                            {props.reasons.filter((reason) => !line.noReturns || isFaultReason(reason)).map((reason) => (
-                              <option key={reason} value={reason}>
-                                {reason}
-                              </option>
-                            ))}
+                            {props.reasons
+                              .filter((reason) => !line.noReturns || reason.fault)
+                              .map((reason) => (
+                                <option key={reason.words} value={reason.words}>
+                                  {reason.words}
+                                </option>
+                              ))}
                           </Select>
                         )}
                       </Field>
@@ -433,60 +537,7 @@ function ReturnForm({ onBooked, ...props }: ReturnRequestProps & { onBooked: () 
                           />
                         )}
                       </Field>
-                      <RadioCardGroup legend="Refund or exchange" className={styles.outcome}>
-                        <RadioCard
-                          name={`${uid}-outcome-${line.orderLineId}`}
-                          value="refund"
-                          checked={choice.resolution === 'refund'}
-                          onChange={() => update(line.orderLineId, { resolution: 'refund' })}
-                          title="Refund"
-                          description={
-                            <>
-                              <span className="price">{formatINR(refundOf(line, choice.quantity))}</span> to {refund.destination}
-                            </>
-                          }
-                        />
-                        <RadioCard
-                          name={`${uid}-outcome-${line.orderLineId}`}
-                          value="exchange"
-                          checked={choice.resolution === 'exchange'}
-                          onChange={() =>
-                            update(line.orderLineId, {
-                              resolution: 'exchange',
-                              exchangeSize: choice.exchangeSize ?? suggestedSize(line, choice.reason),
-                            })
-                          }
-                          title="Exchange for another size"
-                          description={
-                            line.exchangeSizes.length === 1
-                              ? `Size ${sizeName(line, line.exchangeSizes[0]!.size)} is available. The courier will deliver it when collecting the ${line.shortName}.`
-                              : `Sizes ${sizeList(line)} are available. The courier will deliver the new size when collecting the ${line.shortName}.`
-                          }
-                          disabled={line.exchangeSizes.length === 0}
-                          disabledReason={line.exchangeNote ?? undefined}
-                        >
-                          {choice.resolution === 'exchange' && (line.exchangeSizes.length > 1 || !suggestedSize(line, choice.reason)) ? (
-                            <Field id={`${uid}-size-${line.orderLineId}`} label="New size" hint={noSuchSize(line, choice.reason)} error={lineErrors[`${line.orderLineId}-size`]}>
-                              {(p) => (
-                                <Select
-                                  {...p}
-                                  value={choice.exchangeSize ?? ''}
-                                  onChange={(e) => update(line.orderLineId, { exchangeSize: e.currentTarget.value || null })}
-                                >
-                                  <option value="" disabled>
-                                    Choose a size
-                                  </option>
-                                  {line.exchangeSizes.map((s) => (
-                                    <option key={s.size} value={s.size}>
-                                      {s.label}
-                                    </option>
-                                  ))}
-                                </Select>
-                              )}
-                            </Field>
-                          ) : null}
-                        </RadioCard>
-                      </RadioCardGroup>
+                      {terms.exchanges ? <Outcome {...{ line, choice, uid }} reason={reasonOf(choice.reason)} refundTo={refund.destination} after={after} error={lineErrors[`${line.orderLineId}-size`]} onChange={(change) => update(line.orderLineId, change)} /> : null}
                     </div>
                   ) : null}
                 </li>
@@ -555,7 +606,9 @@ function ReturnForm({ onBooked, ...props }: ReturnRequestProps & { onBooked: () 
           </h2>
           {allExchange ? (
             <p className={styles.panel}>
-              {`The courier will deliver ${exchangeItems} when collecting ${exchanges.length > 1 ? 'the original items' : pieces}, free of charge. If the new size does not fit, please call or message customer care within ${props.returnDays} days of the first delivery, and we will arrange its return.`}
+              {after
+                ? `We will dispatch ${exchangeItems} once the courier has collected ${pieces}, free of charge. ${unfit}`
+                : `The courier will deliver ${exchangeItems} when collecting ${exchanges.length > 1 ? 'the original items' : pieces}, free of charge. ${unfit}`}
             </p>
           ) : (
             <div className={styles.panel}>
@@ -616,8 +669,14 @@ function ReturnForm({ onBooked, ...props }: ReturnRequestProps & { onBooked: () 
             </div>
             <div className={styles.totalRow}>
               <dt>Doorstep pickup</dt>
-              <dd>Free</dd>
+              <dd>{fee ? 'Included' : 'Free'}</dd>
             </div>
+            {fee ? (
+              <div className={styles.totalRow}>
+                <dt>Return fee</dt>
+                <dd className="price">-{formatINR(fee)}</dd>
+              </div>
+            ) : null}
             {allExchange ? (
               <div className={`${styles.totalRow} ${styles.grand}`}>
                 <dt>Exchange</dt>
@@ -633,7 +692,7 @@ function ReturnForm({ onBooked, ...props }: ReturnRequestProps & { onBooked: () 
           {rows.length ? (
             <p className={styles.totalNote}>
               {allExchange
-                ? `${newSizes ? newSizes.map((n) => `Size ${n.size}`).join(' and ') : `The ${anySize}`}, delivered when the courier collects ${pieces}.`
+                ? `${newSizes ? newSizes.map((n) => `Size ${n.size}`).join(' and ') : `The ${anySize}`}, ${after ? `dispatched once the courier has collected ${pieces}` : `delivered when the courier collects ${pieces}`}.`
                 : `To ${refund.destination}, ${refund.timing}.${exchanges.length ? ' Exchanges are free.' : ''}`}
             </p>
           ) : null}
@@ -697,14 +756,16 @@ function ReturnForm({ onBooked, ...props }: ReturnRequestProps & { onBooked: () 
               </span>
               <span>
                 {allExchange
-                  ? `The courier will deliver the new ${exchanges.length > 1 ? 'sizes' : 'size'} at the same time.`
+                  ? after
+                    ? `We will then dispatch the new ${exchanges.length > 1 ? 'sizes' : 'size'} and send you the tracking details.`
+                    : `The courier will deliver the new ${exchanges.length > 1 ? 'sizes' : 'size'} at the same time.`
                   : `We will check the ${count > 1 ? 'items' : 'item'} within ${props.checkDays} working ${props.checkDays === 1 ? 'day' : 'days'} of receiving ${count > 1 ? 'them' : 'it'}, and then issue your refund.`}
               </span>
             </li>
           </ol>
         </section>
         <p className={styles.policy}>
-          {returnsLine(props.returnDays, props.lines)}. <Link href="/help/returns">Read our returns policy</Link> or{' '}
+          <Typeset text={`${returnsLine(terms, props.lines)}.`} /> <Link href="/help/returns">Read our returns policy</Link> or{' '}
           <a href={props.helpHref}>{helpInSentence}</a>.
         </p>
       </aside>

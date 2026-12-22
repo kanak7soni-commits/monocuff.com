@@ -1,22 +1,23 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
-import { useId, useState } from 'react'
+import Link from 'next/link'
+import { useId, useState, type ReactNode } from 'react'
+import { linkPageAction } from '@/app/actions/admin/site/pages'
+import { bringBackAction } from '@/app/actions/admin/site/versions'
 import type { AdminResult } from '@/lib/admin-result'
 import { errorsAfterReorder, rowsMoved } from '@/lib/site/edit'
-import { ConfirmDialog } from '@/ui/admin/ConfirmDialog'
-import { Notice } from '@/ui/Notice'
+import { ActionButton } from '@/ui/admin/ActionButton'
+import { ConfirmDialog, type ConfirmAction } from '@/ui/admin/ConfirmDialog'
+import { LinkedFrom } from '@/ui/admin/LinkedFrom'
 import { toast } from '@/ui/Toast'
 import styles from './pages.module.css'
 
 /*
  * What the page and story editors share (Site, Pages and Site, Journal): the server's problems
- * kept beside their rows while rows move, today's date in India, and the part that takes a page or
+ * kept beside their rows while rows move, and the part that takes a page or
  * story off the shop or removes it.
  */
-
-/** Today in India, as a date field holds it ("2026-10-31"). */
-export const todayInIndia = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })
 
 /**
  * The problems the server returned (useAdminForm's `errors`), kept beside the rows they were about
@@ -45,7 +46,7 @@ export interface TakeOffProps {
   /** Where customers find it: "the shop" or "the journal". */
   where: string
   isPublished: boolean
-  /** What links to it or offers it: both actions are refused until these change. */
+  /** What links to it or features it: said before it is unpublished; it cannot be removed until these change. */
   linkedFrom: readonly { label: string; officeHref: string }[]
   hidden: Record<string, string>
   unpublish: Action
@@ -54,75 +55,213 @@ export interface TakeOffProps {
   listHref: string
 }
 
+/** Bring back as a draft: one press, which changes nothing in the shop; then the page or story opens. */
+export function BringBack({ kind, id, title }: { kind: 'page' | 'story'; id: number; title: string }) {
+  const router = useRouter()
+  return (
+    <ActionButton
+      label="Bring back as a draft"
+      hiddenText={` (${title})`}
+      pendingLabel="Bringing it back"
+      variant="text"
+      hidden={{ kind, id: String(id) }}
+      action={bringBackAction}
+      onDone={(result) => {
+        toast({ message: result.message ?? 'Brought back as a draft.' })
+        router.push(`/admin/site/${kind === 'page' ? 'pages' : 'journal'}/${id}`)
+      }}
+    />
+  )
+}
+
+/** The address at the head of an editor, outside its form (Change address is a form of its own). */
+export function AddressLine({ href, note, children }: { href: string; note?: string | null; children?: ReactNode }) {
+  return (
+    <div className={styles.addressLine}>
+      <span>Web address</span>
+      <span className={styles.addressValue}>{href}</span>
+      {note ? <span className={styles.note}>{note}</span> : null}
+      {typeof children === 'string' ? <span className={styles.note}>{children}</span> : children}
+    </div>
+  )
+}
+
+/** Where a page is linked from, and one press to add it to the menu or the footer once it is published. */
+export function PageLinks({ id, isPublished, fixed, linkedFrom, addTo }: { id: number; isPublished: boolean; fixed: boolean; linkedFrom: TakeOffProps['linkedFrom']; addTo: readonly ('menu' | 'footer')[] }) {
+  const titleId = useId()
+  return (
+    <section className={styles.part} aria-labelledby={titleId}>
+      <h2 id={titleId} className={styles.partTitle}>
+        Links to this page
+      </h2>
+      {linkedFrom.length ? (
+        <LinkedFrom places={linkedFrom} />
+      ) : (
+        <p className={styles.note}>
+          {fixed ? 'The shop’s own screens link to this page. No menu, page or button does.' : isPublished ? 'Not linked from anywhere. Customers can open it only by its web address.' : 'Not linked from anywhere. Once it is published, you can add it to the menu or the footer here.'}
+        </p>
+      )}
+      {addTo.length ? (
+        <div className={styles.partActions}>
+          {addTo.map((place) => (
+            <ActionButton
+              key={place}
+              label={place === 'footer' ? 'Add to the footer' : 'Add to the menu'}
+              pendingLabel={place === 'footer' ? 'Adding to the footer' : 'Adding to the menu'}
+              variant="secondary"
+              hidden={{ id: String(id), place }}
+              action={linkPageAction}
+            />
+          ))}
+        </div>
+      ) : null}
+    </section>
+  )
+}
+
+/** A copy of the page or story as a draft: a start for the next one like it. Opens the copy. */
+export function Duplicate({ what, id, action }: { what: 'page' | 'story'; id: number; action: ConfirmAction }) {
+  const router = useRouter()
+  const titleId = useId()
+  return (
+    <section className={styles.part} aria-labelledby={titleId}>
+      <h2 id={titleId} className={styles.partTitle}>
+        Duplicate this {what}
+      </h2>
+      <p className={styles.note}>Adds a copy as a draft, with its own web address, and opens it. The copy contains the last saved version.</p>
+      <ActionButton
+        label={`Duplicate ${what}`}
+        pendingLabel={`Duplicating the ${what}`}
+        variant="secondary"
+        action={action}
+        hidden={{ id: String(id) }}
+        onDone={(result) => {
+          toast({ message: result.message ?? `${what === 'page' ? 'Page' : 'Story'} duplicated.` })
+          const copy = (result as { id?: number }).id
+          if (copy) router.push(what === 'page' ? `/admin/site/pages/${copy}` : `/admin/site/journal/${copy}`)
+        }}
+      />
+    </section>
+  )
+}
+
+/** Taking About or Credits off the shop, the fixed pages it can do without: once nothing links to it. Never removed. `children` is what to know first. */
+export function Unpublish({ href, linkedFrom, hidden, unpublish, children }: Pick<TakeOffProps, 'href' | 'linkedFrom' | 'hidden' | 'unpublish'> & { children?: ReactNode }) {
+  const titleId = useId()
+  return (
+    <section className={styles.part} aria-labelledby={titleId}>
+      <h2 id={titleId} className={styles.partTitle}>
+        Unpublish this page
+      </h2>
+      <p className={styles.note}>
+        Unpublishing hides the page from the shop and keeps it as a draft; {href} then shows Page not found. {linkedFrom.length ? 'It can be unpublished once the links above are gone. ' : ''}This is a fixed page, so it cannot be removed.
+      </p>
+      {linkedFrom.length ? null : (
+        <div className={styles.partActions}>
+          <ConfirmDialog
+            title={`Unpublish ${href}?`}
+            confirmLabel="Unpublish page"
+            pendingLabel="Unpublishing the page"
+            cancelLabel="Cancel"
+            trigger={{ label: 'Unpublish', variant: 'secondary' }}
+            hidden={hidden}
+            action={unpublish}
+          >
+            {children}
+            <p>Customers who open {href} will see Page not found. The page is kept as a draft, so you can publish it again.</p>
+          </ConfirmDialog>
+        </div>
+      )}
+    </section>
+  )
+}
+
+/** What Credits is for, said before it is unpublished: the photographs still in use that it names, and the PIN code data, whose licence asks for a credit. */
+export function CreditsWarning({ photographs }: { photographs: readonly string[] }) {
+  const named = photographs.slice(0, 5)
+  const more = photographs.length - named.length
+  return (
+    <>
+      {named.length ? (
+        <p>
+          The shop still uses {photographs.length === 1 ? 'a photograph' : `${photographs.length} photographs`} credited on this page: {named.join(', ')}
+          {more ? ` and ${more} more` : ''}. Check that the licence of each allows its use without a credit, or replace {photographs.length === 1 ? 'it' : 'them'} first.
+        </p>
+      ) : null}
+      <p>The PIN code data used for delivery estimates must be credited in the shop. Credit it on another page before you unpublish this one.</p>
+    </>
+  )
+}
+
 /**
  * Taking a page or story off the shop (its address answers Page not found at once; its words are
- * kept as a draft) or removing it (for good: its versions stay in the database, but no screen reaches
- * them any more, so the dialog says they go). Both ask first. While anything links to it both are
- * refused, so the places are listed instead, each a link to change it there.
+ * kept as a draft) or removing it (it goes to Removed at the end of the list, with its versions, and
+ * can be brought back as a draft). Both ask first. Unpublishing says what links to it,
+ * since the shop then shows those links as plain words; removing waits until nothing does (a
+ * story's are listed here, a page's in PageLinks above).
  */
 export function TakeOff({ what, href, where, isPublished, linkedFrom, hidden, unpublish, remove, listHref }: TakeOffProps) {
   const router = useRouter()
   const titleId = useId()
-  const thing = what === 'page' ? 'page' : 'story'
+  const linked = linkedFrom.length > 0
   return (
-    <section className={styles.danger} aria-labelledby={titleId}>
-      <h2 id={titleId} className={styles.dangerTitle}>
-        {isPublished ? 'Unpublish or remove' : 'Remove'} this {thing}
+    <section className={styles.part} aria-labelledby={titleId}>
+      <h2 id={titleId} className={styles.partTitle}>
+        {isPublished ? 'Unpublish or remove' : 'Remove'} this {what}
       </h2>
-      {linkedFrom.length ? (
-        <Notice tone="info" title={what === 'page' ? 'This page is linked from other places.' : 'This story is linked or featured in other places.'}>
-          <p>Remove these links before you unpublish or remove the {thing}:</p>
-          <ul className={styles.places}>
-            {linkedFrom.map((place) => (
-              <li key={`${place.officeHref}-${place.label}`}>
-                <a href={place.officeHref}>{place.label}</a>
-              </li>
-            ))}
-          </ul>
-        </Notice>
-      ) : (
-        <>
-          <p className={styles.note}>
-            {isPublished
-              ? `Unpublishing hides the ${thing} from ${where} and keeps it as a draft; ${href} then shows Page not found. Removing it permanently deletes the ${thing} and its versions.`
-              : `This ${thing} is not published. Removing it permanently deletes the ${thing} and its versions.`}
-          </p>
-          <div className={styles.dangerActions}>
-            {isPublished ? (
-              <ConfirmDialog
-                title={`Unpublish ${href}?`}
-                confirmLabel={`Unpublish ${thing}`}
-                pendingLabel={`Unpublishing the ${thing}`}
-                cancelLabel="Cancel"
-                trigger={{ label: `Unpublish`, variant: 'secondary' }}
-                hidden={hidden}
-                action={unpublish}
-              >
-                <p>Customers who open {href} will see Page not found. The {thing} is kept as a draft, so you can publish it again.</p>
-              </ConfirmDialog>
-            ) : null}
-            <ConfirmDialog
-              title={`Remove ${href}?`}
-              confirmLabel={`Remove ${thing}`}
-              pendingLabel={`Removing the ${thing}`}
-              cancelLabel="Cancel"
-              trigger={{ label: `Remove ${thing}`, variant: 'text' }}
-              hidden={hidden}
-              action={remove}
-              onDone={(result) => {
-                toast({ message: result.message ?? `${what === 'page' ? 'Page' : 'Story'} removed.` })
-                router.replace(listHref)
-              }}
-            >
-              <p>
-                {isPublished
-                  ? `The ${thing} and all its versions will be deleted, and ${href} will show Page not found. This cannot be undone. To keep the ${thing} as a draft, unpublish it instead.`
-                  : `The ${thing} and all its versions will be deleted. This cannot be undone.`}
-              </p>
-            </ConfirmDialog>
-          </div>
-        </>
-      )}
+      <p className={styles.note}>
+        {isPublished ? `Unpublishing hides the ${what} from ${where} and keeps it as a draft; ${href} then shows Page not found. ` : `This ${what} is not published. `}
+        {isPublished ? null : (
+          <>
+            To send visitors who open {href} to another page, <Link href={`/admin/site/addresses?from=${encodeURIComponent(href)}`}>add it to Old addresses</Link>.{' '}
+          </>
+        )}
+        {linked ? (what === 'page' ? 'It can be removed once the links above are gone.' : 'It can be removed once nothing links to it or features it. Change these first:') : `Removing it takes the ${what} out of the list. It is kept under Removed, where you can bring it back as a draft.`}
+      </p>
+      {linked && what === 'story' ? (
+        <ul className={styles.places}>
+          {linkedFrom.map((place) => (
+            <li key={`${place.officeHref}-${place.label}`}>
+              <a href={place.officeHref}>{place.label}</a>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      <div className={styles.partActions}>
+        {isPublished ? (
+          <ConfirmDialog
+            title={`Unpublish ${href}?`}
+            confirmLabel={`Unpublish ${what}`}
+            pendingLabel={`Unpublishing the ${what}`}
+            cancelLabel="Cancel"
+            trigger={{ label: `Unpublish`, variant: 'secondary' }}
+            hidden={hidden}
+            action={unpublish}
+          >
+            <p>Customers who open {href} will see Page not found. The {what} is kept as a draft, so you can publish it again.</p>
+            <LinkedFrom places={linkedFrom}>Until you publish it again, the shop shows these links as plain words and leaves out buttons and menu links to it.</LinkedFrom>
+          </ConfirmDialog>
+        ) : null}
+        {linked ? null : (
+          <ConfirmDialog
+            title={`Remove ${href}?`}
+            confirmLabel={`Remove ${what}`}
+            pendingLabel={`Removing the ${what}`}
+            cancelLabel="Cancel"
+            trigger={{ label: `Remove ${what}`, variant: 'text' }}
+            hidden={hidden}
+            action={remove}
+            onDone={(result) => {
+              toast({ message: result.message ?? `${what === 'page' ? 'Page' : 'Story'} removed.` })
+              router.replace(listHref)
+            }}
+          >
+            <p>
+              {isPublished ? `Customers who open ${href} will see Page not found. ` : ''}The {what} is kept with its versions under Removed, at the end of {what === 'page' ? 'Pages' : 'Journal'}, where you can bring it back as a draft.
+            </p>
+          </ConfirmDialog>
+        )}
+      </div>
     </section>
   )
 }

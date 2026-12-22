@@ -344,7 +344,7 @@ describe('customers', () => {
     const since = new Date('2026-09-01T06:30:00Z')
     await db.update(users).set({ marketingWhatsappConsentAt: since }).where(eq(users.id, user.id))
     await db.insert(newsletterSubscribers).values({ email: user.email!, source: 'checkout', consentAt: since }).onConflictDoNothing()
-    // A guest order placed with her email address in capitals.
+    // A guest order placed with her email address in capitals: hers once she has confirmed that address.
     const guest = await insertOrder({ placedAt: ist('2026-10-01T10:00:00'), total: 5_000_00, email: 'Ananya.Rao@Gmail.com', mobile: '+919999999999' })
 
     const customer = (await getCustomer(user.id))!
@@ -355,15 +355,16 @@ describe('customers', () => {
     expect(customer.addresses[0]).toMatchObject({ city: 'Mumbai', stateName: 'Maharashtra', isDefault: true })
     expect(customer.orders.map((o) => o.number)).toEqual(expect.arrayContaining(['SF-0287', 'SF-0322', 'SF-0371', 'SF-0396']))
     expect(customer.orders.every((o) => !o.asGuest)).toBe(true)
-    expect(customer.guestOrders.map((o) => o.number)).toEqual([guest.number])
-    expect(customer.guestOrders[0]!.asGuest).toBe(true)
+    expect(customer.guestOrders).toEqual([])
+    await db.update(users).set({ emailVerifiedAt: since }).where(eq(users.id, user.id))
+    expect((await getCustomer(user.id))!).toMatchObject({ emailSignsIn: true, guestOrders: [{ number: guest.number, asGuest: true }] })
     expect(customer.returns.map((r) => r.number)).toContain('RT-0119')
     expect(customer.returns.find((r) => r.number === 'RT-0119')).toMatchObject({ orderNumber: 'SF-0371', status: 'refunded', items: 1 })
     expect(customer.totals.orders).toBe(customer.orders.length)
 
     await db.update(newsletterSubscribers).set({ unsubscribedAt: new Date() }).where(eq(newsletterSubscribers.email, user.email!))
     expect((await getCustomer(user.id))!.consents.newsletter).toMatchObject({ subscribed: false, unsubscribedAt: expect.any(Date) })
-    await db.update(users).set({ marketingWhatsappConsentAt: null }).where(eq(users.id, user.id))
+    await db.update(users).set({ marketingWhatsappConsentAt: null, emailVerifiedAt: null }).where(eq(users.id, user.id))
     await db.delete(newsletterSubscribers).where(eq(newsletterSubscribers.email, user.email!))
   })
 

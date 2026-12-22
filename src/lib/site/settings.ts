@@ -8,6 +8,8 @@
  */
 
 import { z } from 'zod'
+import { STARTING_CLOTHING_GST } from '@/lib/gst'
+import { STARTING_RETURN_REASONS } from '@/lib/return-terms'
 import { STATES } from '@/lib/states'
 import { oneSide, scopeOf } from '@/lib/sides'
 import { HOUSE_FACES, type HouseFaceKey } from '@/theme/faces'
@@ -15,8 +17,9 @@ import { store } from '@/theme/store'
 import { ALL_PAY_METHODS, offeredMethods, PAY_METHODS } from '@/lib/pay-methods'
 import { OWN_DELIVERY, TRACKING_PLACE, type Courier } from '@/lib/courier'
 import { MONDAY_TO_SATURDAY } from '@/lib/working-days'
-import { altSchema, count, cropSchema, hexSchema, HREF_PROBLEM, hrefSchema, hrefShapeAllowed, isoDateSchema, isPhotoAddress, line, linkKind, linkSchema, paise, photoSrcSchema, productSlugSchema, prose } from './fields'
+import { altSchema, count, cropSchema, FOOTER_COLUMNS_MAX, hexSchema, HREF_PROBLEM, hrefSchema, hrefShapeAllowed, isoDateSchema, isPhotoAddress, line, linkKind, linkSchema, paise, photoSrcSchema, productSlugSchema, prose } from './fields'
 import { SHOP_MODES } from './shop-status'
+import { wordingSettingsSchema } from './wording'
 import { phoneNumber, telHref, tollFree, whatsappHref } from './telephone'
 
 export { telHref, whatsappHref }
@@ -169,6 +172,30 @@ export const GSTIN = /^(\d{2})[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/
 /** CIN: listed or unlisted, 5-digit industry code, state, year of incorporation, type of company, 6-digit registration number. */
 export const CIN = /^[LU]\d{5}[A-Z]{2}\d{4}[A-Z]{3}\d{6}$/
 
+/** PAN: five letters, four digits and a letter. */
+const PAN = /^[A-Z]{5}\d{4}[A-Z]$/
+
+/** The prefix of the credit notes' own series, so an invoice's can never be the same. */
+export const CREDIT_NOTE_PREFIX = 'CN'
+
+/** A line of the invoice that may be left empty. */
+const invoiceLine = (what: string, max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max, `Keep ${what} to ${max} characters.`)
+    .refine((value) => !/[\r\n]/.test(value), `Keep ${what} on one line.`)
+    .default('')
+
+const gstRate = (what: string) => count(what, 0, 40)
+const clothingRates = {
+  from: isoDateSchema,
+  /** The value of one piece before tax up to which the lower rate applies. */
+  limit: paise('the price limit', 1_00_000),
+  lowRate: gstRate('the rate up to the limit'),
+  highRate: gstRate('the rate above the limit'),
+}
+
 /*
  * Stitchford has no atelier to visit (STITCHFORD.md §8): the atelier's name and addresses are gone, and
  * a contact document stored with them still parses (a plain object drops the keys it no longer has)
@@ -213,6 +240,30 @@ const contactFields = z.object({
     email: emailSchema,
     phone: phoneSchema,
   }),
+  /**
+   * What the owner decides of the GST invoice: the letters its number starts with (the next number
+   * is kept with the counter, src/server/invoices.ts), and three lines left out while empty. Each
+   * invoice keeps them as they were when it was issued. Documents saved before have none.
+   */
+  invoice: z
+    .object({
+      prefix: z
+        .string({ error: 'Enter a prefix of 1 to 3 letters or digits, for example SF.' })
+        .trim()
+        .toUpperCase()
+        .regex(/^[A-Z0-9]{1,3}$/, 'Enter a prefix of 1 to 3 letters or digits, for example SF.')
+        .refine((value) => value !== CREDIT_NOTE_PREFIX, `Credit notes use ${CREDIT_NOTE_PREFIX}. Please enter another prefix.`),
+      pan: z
+        .string()
+        .transform((value) => value.replace(/\s/g, '').toUpperCase())
+        .refine((value) => value === '' || PAN.test(value), 'Enter the 10-character PAN, or leave it blank.')
+        .default(''),
+      signatory: invoiceLine('the signatory’s name', 80),
+      note: invoiceLine('the note', 200),
+    })
+    .default({ prefix: store.orderPrefix, pan: '', signatory: '', note: '' }),
+  /** GST on clothing (src/lib/gst.ts): the rates now, and the next change once it is entered ahead. */
+  clothingGst: z.object({ ...clothingRates, next: z.object(clothingRates).nullable() }).default(STARTING_CLOTHING_GST),
 })
 
 /** A toll-free telephone number does not stand in for the WhatsApp number: the shop's chats open with a number its owner has entered for them. */
@@ -220,6 +271,14 @@ export const contactSettingsSchema = contactFields.superRefine((value, ctx) => {
   if (value.whatsapp.on && !value.whatsapp.phone && tollFree(value.clientServices.phone)) {
     ctx.addIssue({ code: 'custom', path: ['whatsapp', 'phone'], message: 'The telephone number is toll-free. Please enter the number you use for WhatsApp.' })
   }
+  if (value.invoice.pan && value.invoice.pan !== value.gstin.slice(2, 12)) {
+    ctx.addIssue({ code: 'custom', path: ['invoice', 'pan'], message: `The PAN must match characters 3 to 12 of the GSTIN, ${value.gstin.slice(2, 12)}.` })
+  }
+  const { next } = value.clothingGst
+  for (const [rates, path] of [[value.clothingGst, ['clothingGst']], [next, ['clothingGst', 'next']]] as const) {
+    if (rates && rates.highRate < rates.lowRate) ctx.addIssue({ code: 'custom', path: [...path, 'highRate'], message: 'Enter a rate no lower than the rate up to the limit.' })
+  }
+  if (next && next.from <= value.clothingGst.from) ctx.addIssue({ code: 'custom', path: ['clothingGst', 'next', 'from'], message: 'Enter a date after the current rates began.' })
 })
 export type ContactSettings = z.output<typeof contactSettingsSchema>
 
@@ -317,6 +376,13 @@ const POLICIES_ADDED_LATER = {
   newsletterTickOn: true,
   gstinOn: true,
   guestOn: true,
+  reviewsOn: true,
+  returnFee: 0,
+  exchangesOn: true,
+  exchangeHandover: 'pickup',
+  saleReturns: 'policy',
+  returnReasons: STARTING_RETURN_REASONS,
+  customerCancelOn: false,
 } as const
 
 /** A stored document with the keys added after it was saved, at their starting values. */
@@ -333,12 +399,33 @@ const pinList = (max = 300) =>
     .max(max, `Enter up to ${max} PIN codes.`)
     .refine((values) => new Set(values).size === values.length, 'Enter each PIN code only once.')
 
+/** How the new size of an exchange reaches the customer. */
+export const EXCHANGE_HANDOVERS = ['pickup', 'after'] as const
+export type ExchangeHandover = (typeof EXCHANGE_HANDOVERS)[number]
+
+/** How Sale items can be returned. */
+export const SALE_RETURNS = ['policy', 'exchange', 'none'] as const
+
 const onOff = (what: string) => z.boolean({ error: `Choose whether ${what}.` })
 
 export const policiesSettingsSchema = z.preprocess(
   (value) => withMissing(value, POLICIES_ADDED_LATER),
   z.object({
     returnDays: count('the days to return', 7, 365),
+    /** Taken from the refund of a return (₹0: returns are free); never for an exchange, nor when the fault is ours, as the law asks. */
+    returnFee: paise('the return fee', 1_000),
+    /** An item can be exchanged for another size, free of charge. */
+    exchangesOn: onOff('exchanges are offered'),
+    /** The courier hands over the new size when collecting the old item, or it is sent once that has been collected or received. */
+    exchangeHandover: z.enum(EXCHANGE_HANDOVERS, { error: 'Choose how the new size is delivered.' }),
+    /** Items with a Sale price: returned like any other, exchanged only, or not returned (unless the fault is ours). */
+    saleReturns: z.enum(SALE_RETURNS, { error: 'Choose how Sale items can be returned.' }),
+    /** The reasons customers choose from, in order (src/lib/return-terms.ts). */
+    returnReasons: z
+      .array(z.object({ words: line('the reason', 60), on: z.boolean(), fault: z.boolean() }))
+      .max(12, 'Enter up to 12 reasons.')
+      .refine((reasons) => new Set(reasons.map((r) => r.words.toLowerCase())).size === reasons.length, 'Each reason must be different.')
+      .refine((reasons) => reasons.some((r) => r.on && r.fault), 'Show at least one reason marked as our fault. The law requires a shop to take back a faulty or incorrect item.'),
     /** Standard delivery is free when the goods, after any discount, come to this or more (₹0: always free). */
     freeDeliveryFrom: paise('the order value for free delivery', 1_00_000),
     /** Standard delivery below that amount. */
@@ -386,9 +473,15 @@ export const policiesSettingsSchema = z.preprocess(
     newsletterTickOn: onOff('the newsletter is offered at checkout'),
     gstinOn: onOff('customers can add a GSTIN'),
     guestOn: onOff('customers can order without signing in'),
+    /** Ratings and reviews in the shop, and Write a review on a delivered order; the office keeps every review. */
+    reviewsOn: onOff('customer reviews are shown'),
+    customerCancelOn: onOff('customers can cancel an order online'),
     promises: promisesSchema,
   })
   .superRefine((value, ctx) => {
+    if (value.saleReturns === 'exchange' && !value.exchangesOn) {
+      ctx.addIssue({ code: 'custom', path: ['saleReturns'], message: 'Exchanges are not offered. Offer them, or choose another way for Sale items.' })
+    }
     if (value.remoteFee === 0) ctx.addIssue({ code: 'custom', path: ['remoteFee'], message: 'Enter a fee of ₹1 or more, or leave the field blank to charge the standard fee.' })
     if (value.remoteFee && (value.standardFee === 0 || value.freeDeliveryFrom === 0)) {
       ctx.addIssue({ code: 'custom', path: ['remoteFee'], message: 'Standard delivery is now free on every order. Leave this blank, or enter a standard delivery fee and an order value for free delivery first.' })
@@ -725,7 +818,7 @@ export const menusSettingsSchema = z.object({
     columns: z
       .array(z.object({ title: line('the column heading', 32), links: navList('a footer column', menuLink(48), 10) }))
       .min(1, 'Add at least one footer column.')
-      .max(4, 'Add up to 4 footer columns.'),
+      .max(FOOTER_COLUMNS_MAX, `Add up to ${FOOTER_COLUMNS_MAX} footer columns.`),
     /** The payment marks, in order: UPI, RuPay, Visa, Mastercard, Amex, Net banking. */
     acceptedPayments: z.array(line('the payment method', 20)).max(10, 'Add up to 10 payment methods.'),
     /** The same as a sentence, for phones and screen readers; empty leaves it out. */
@@ -805,6 +898,7 @@ export const SETTINGS_SCHEMAS = {
   status: statusSettingsSchema,
   announcement: announcementSettingsSchema,
   menus: menusSettingsSchema,
+  words: wordingSettingsSchema,
   appearance: appearanceSettingsSchema,
   sides: sidesSettingsSchema,
 } as const
@@ -865,7 +959,7 @@ export { hexSchema, linkSchema }
 
 /**
  * The announcement from its office form's fields (`on`, `text`, `shortText`, `link.label`,
- * `link.href`, `from`, `until`, `checkout`), ready for its schema. A switch sends "on" or nothing.
+ * `link` for its address, which is chosen or typed, `from`, `until`, `checkout`), ready for its schema. A switch sends "on" or nothing.
  */
 export function announcementFromForm(form: Record<string, unknown>): unknown {
   const text = (name: string) => (typeof form[name] === 'string' ? (form[name] as string) : undefined)
@@ -873,7 +967,7 @@ export function announcementFromForm(form: Record<string, unknown>): unknown {
     on: form.on === 'on' || form.on === 'true',
     text: text('text'),
     shortText: text('shortText'),
-    link: { label: text('link.label'), href: text('link.href') },
+    link: { label: text('link.label'), href: text('link') },
     from: text('from'),
     until: text('until'),
     checkout: form.checkout === 'on',

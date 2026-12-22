@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server'
-import { ADMIN_NO_ACCESS, ADMIN_PASSWORD, ADMIN_SIGN_IN, adminSignInHref, isAdminPath, isInSection, safeAdminPath } from '@/lib/admin-paths'
+import { ADMIN_NO_ACCESS, ADMIN_PASSWORD, ADMIN_RECOVER, ADMIN_SIGN_IN, adminSignInHref, isAdminPath, isInSection, safeAdminPath } from '@/lib/admin-paths'
 import { ADMIN_SECTIONS, can, permissionForPath } from '@/server/admin/permissions'
 import { catalogueChangedAt, pathsChangedAt } from '@/lib/catalogue-changes'
 import { MEN_ONLY, scopeOf, type ProductSide, type ShopScope, type Side } from '@/lib/sides'
@@ -13,8 +13,10 @@ import { store } from '@/theme/store'
  * does for an unknown value), the status is already 200 and can no longer become 404. The shop
  * sells men only (STITCHFORD.md §3), so /women and its addresses are ordinary unknown addresses.
  *
+ * An address the owner sent on (Site, Old addresses) answers with a redirect instead of the 404.
+ *
  * The pages of what Stitchford does not offer (STITCHFORD.md §8) answer 404 in the same way, never a
- * redirect: /services (fittings, alterations and repairs) is no longer a section, and /about/atelier,
+ * redirect of ours: /services (fittings, alterations and repairs) is no longer a section, and /about/atelier,
  * /about/careers and the fitting story are gone from the written pages, so the section check below
  * finds no page there. Stitchford never published them, so no link outside leads to them, and moving
  * someone looking for a fitting or a job to another page would show them something they did not
@@ -33,12 +35,15 @@ const KNOWN_FIRST_SEGMENTS = new Set([
   'account',
   'invoice',
   'track',
+  'unsubscribe',
   'fabrics',
   'journal',
   'help',
   'legal',
   'about',
   'credits',
+  // Campaign pages (Site, Pages in the office).
+  'offers',
   'styleguide',
   // The staff office (src/app/(admin)), answered by adminResponse below.
   'admin',
@@ -128,7 +133,7 @@ async function productSlugs(maxAge = COLLECTIONS_TTL_MS): Promise<Map<string, Pr
  * in the same way: read again at once after a change in the office on this server, and looked up
  * again (at most once a second) for an address missing from it.
  */
-const EDITORIAL_SECTIONS = new Set(['journal', 'fabrics', 'help', 'legal', 'about', 'credits'])
+const EDITORIAL_SECTIONS = new Set(['journal', 'fabrics', 'help', 'legal', 'about', 'credits', 'offers'])
 /** Each address with the side it belongs to (a story for one side, a fabric only one side's pieces use), or null. */
 let editorial: { at: number; paths: Map<string, Side | null> } | null = null
 let loadingEditorial: Promise<Map<string, Side | null> | null> | null = null
@@ -148,6 +153,37 @@ async function editorialPaths(maxAge = COLLECTIONS_TTL_MS): Promise<Map<string, 
       loadingEditorial = null
     })
   return loadingEditorial
+}
+
+/*
+ * The old addresses that send visitors on (Site, Old addresses: a page's, product's or collection's
+ * address before it changed, a short address for a poster), each with where it leads now, kept for a
+ * minute like the lists above. Asked only for an address nothing on the shop answers, so a page
+ * always wins over a redirect; it is read again after any change to what the shop answers, since a
+ * redirect works only while its page does.
+ */
+let redirects: { at: number; to: Map<string, string> } | null = null
+let loadingRedirects: Promise<Map<string, string> | null> | null = null
+
+async function redirectFor(path: string, closed: Side | null): Promise<string | null> {
+  const from = (path.length > 1 ? path.replace(/\/+$/, '') : path).toLowerCase()
+  const read = async (maxAge: number) => {
+    const changedAt = Math.max(catalogueChangedAt(), ...(['collections', 'editorial', 'redirects'] as const).map(pathsChangedAt))
+    if (redirects && Date.now() - redirects.at < maxAge && redirects.at > changedAt) return redirects.to
+    const startedAt = Date.now()
+    loadingRedirects ??= import('@/server/open-addresses')
+      .then(({ readOldAddresses }) => readOldAddresses(closed))
+      .then((to) => {
+        redirects = { at: startedAt, to }
+        return to
+      })
+      .catch(() => redirects?.to ?? null)
+      .finally(() => {
+        loadingRedirects = null
+      })
+    return loadingRedirects
+  }
+  return (await read(COLLECTIONS_TTL_MS))?.get(from) ?? (await read(RECHECK_MS))?.get(from) ?? null
 }
 
 /*
@@ -246,11 +282,19 @@ export async function proxy(request: NextRequest) {
   if (closedPage) return closedPage
   const scope = (await shopScope()) ?? MEN_ONLY
   const answer = (response: NextResponse) => forgetSideCookie(request, response, scope)
-  const notFoundPage = () => NextResponse.rewrite(new URL('/_not-found', request.url))
+  const closed = scope.closed
+  /** What answers an address with no page: where an old address leads (kept by browsers for an hour, so the owner can still change it), else the 404 page. */
+  const notFoundPage = async () => {
+    const to = request.method === 'GET' || request.method === 'HEAD' ? await redirectFor(`/${segments.map(decodeSegment).join('/')}`, closed) : null
+    if (!to) return NextResponse.rewrite(new URL('/_not-found', request.url))
+    const target = new URL(to, request.url)
+    if (!target.search) target.search = request.nextUrl.search
+    return NextResponse.redirect(target, { status: 308, headers: { 'Cache-Control': 'public, max-age=3600' } })
+  }
 
   // The bare address is the home page (STITCHFORD.md §3).
   if (pathname === '/') return answer(NextResponse.next())
-  if (!KNOWN_FIRST_SEGMENTS.has(first)) return answer(notFoundPage())
+  if (!KNOWN_FIRST_SEGMENTS.has(first)) return answer(await notFoundPage())
 
   // The men's home has one address, the bare one: /men moves there for good, keeping the query.
   if (first === 'men' && segments.length === 1) {
@@ -261,25 +305,26 @@ export async function proxy(request: NextRequest) {
 
   // A product, a story or a fabric of the side that is off (a row stored before the shop sold men
   // only) is an unknown address, as /women is.
-  const closed = scope.closed
-
   if (first === 'men' && segments.length === 2) {
     const slug = decodeSegment(segments[1]!)
     let known = await collectionSlugs()
     if (known && !known.men.has(slug)) known = await collectionSlugs(RECHECK_MS)
     if (known && !known.men.has(slug)) {
-      return answer(notFoundPage())
+      return answer(await notFoundPage())
     }
   }
 
-  if (first === 'products' && segments.length === 2) {
+  // Nothing is ever deeper than a collection or a product, and /products is no page of its own.
+  if ((first === 'men' && segments.length > 2) || (first === 'products' && segments.length !== 2)) return answer(await notFoundPage())
+
+  if (first === 'products') {
     const slug = decodeSegment(segments[1]!)
     let known = await productSlugs()
     if (known && !known.has(slug)) known = await productSlugs(RECHECK_MS)
     if (known && !known.has(slug)) {
-      return answer(notFoundPage())
+      return answer(await notFoundPage())
     }
-    if (closed && known?.get(slug) === closed) return answer(notFoundPage())
+    if (closed && known?.get(slug) === closed) return answer(await notFoundPage())
   }
 
   if (EDITORIAL_SECTIONS.has(first)) {
@@ -287,9 +332,9 @@ export async function proxy(request: NextRequest) {
     let known = await editorialPaths()
     if (known && !known.has(path)) known = await editorialPaths(RECHECK_MS)
     if (known && !known.has(path)) {
-      return answer(notFoundPage())
+      return answer(await notFoundPage())
     }
-    if (closed && (first === 'journal' || first === 'fabrics') && known?.get(path) === closed) return answer(notFoundPage())
+    if (closed && (first === 'journal' || first === 'fabrics') && known?.get(path) === closed) return answer(await notFoundPage())
   }
 
   /*
@@ -336,7 +381,8 @@ async function adminResponse(request: NextRequest): Promise<NextResponse> {
 
   const pageLoad = request.method === 'GET' || request.method === 'HEAD'
   const path = pathname.replace(/\/+$/, '') || '/'
-  const signInPage = path === ADMIN_SIGN_IN
+  // The pages for someone not signed in: signing in, and a forgotten password.
+  const signInPage = path === ADMIN_SIGN_IN || path === ADMIN_RECOVER
   const staff = session?.found?.staff ?? null
   let goTo: string | null = null
   if (pageLoad && session && !staff && !signInPage) goTo = adminSignInHref(`${pathname}${search}`)

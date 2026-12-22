@@ -1,16 +1,15 @@
 import 'server-only'
 
-import { and, asc, count, desc, eq, inArray, ne, or, sql } from 'drizzle-orm'
+import { and, asc, count, desc, eq, gt, ne, or, sql } from 'drizzle-orm'
 import { z } from 'zod'
-import { templateLabel } from '@/lib/admin-messages'
 import { invalid, refused, type AdminResult } from '@/lib/admin-result'
-import { variantTitle } from '@/lib/admin-products'
-import { roleWithArticle, staffChangeProblem, type StaffChange } from '@/lib/admin-staff'
+import { browserName, roleWithArticle, staffChangeProblem, type StaffChange } from '@/lib/admin-staff'
 import { hashPassword } from '@/lib/password'
 import { generateStaffPassword, staffEmailSchema, staffNameSchema, staffRoleSchema } from '@/lib/staff-account'
 import { db, type Tx } from '../db/client'
-import { productColours, products, staff, staffActions, staffSessions, variants } from '../db/schema'
+import { staff, staffActions, staffRecoveryCodes, staffSessions } from '../db/schema'
 import { auditLabel, listActions, recordAction, type AuditEntry } from './audit'
+import { subjectsOf } from './audit-subjects'
 import { clearStaffSignInLimit } from './auth'
 import { can, type StaffRole } from './permissions'
 import type { Actor } from './refunds'
@@ -19,8 +18,8 @@ import { Refusal, transact } from './tx'
 
 /*
  * Staff accounts in the office (ADMIN.md, screen 9), for owners only (`staff.manage`): add a staff
- * member with a temporary password shown once, change a role, deactivate and reactivate, reset a
- * password. Every change is checked inside one transaction with the active owners' rows (and the
+ * member with a temporary password shown once, change a name, email address or role, sign a device
+ * out, deactivate and reactivate, reset a password. Every change is checked inside one transaction with the active owners' rows (and the
  * staff member's) locked, so two owners pressing at once can never leave the shop without an
  * owner, and recorded in the audit log in that transaction. Nobody changes their own role or
  * deactivates themselves here (src/lib/admin-staff.ts), so an owner never locks themselves out.
@@ -85,9 +84,24 @@ export async function activeOwnerCount(): Promise<number> {
 export interface ActivityEntry extends AuditEntry {
   /** What the entry is about, in words ("Order SF-0421", "The Oxford Shirt in Sky, size M"), when it is not the staff member themselves. */
   subject: string | null
+  /** Its page in the office, when it has one. */
+  href: string | null
+}
+
+/** A browser a staff member is signed in on. */
+export interface SignedInOn {
+  id: string
+  /** "Chrome on Windows". */
+  browser: string
+  lastSeenAt: Date
+  signedInAt: Date
+  /** The one this page is read on. */
+  current: boolean
 }
 
 export interface StaffMemberDetail extends StaffListRow {
+  /** The browsers signed in now, the latest used first. */
+  signedInOn: SignedInOn[]
   /** Is this the owner looking at it? (They cannot change their own role or deactivate themselves here.) */
   isSelf: boolean
   /** Active owners in all. */
@@ -96,42 +110,6 @@ export interface StaffMemberDetail extends StaffListRow {
   activity: ActivityEntry[]
   /** Changes made to this account (added, role, deactivated, password), newest first, with who made them. */
   changes: AuditEntry[]
-}
-
-/** Names for the things a list of audit entries is about: orders, returns, products, sizes, staff. */
-async function subjectsOf(entries: readonly AuditEntry[]): Promise<Map<string, string>> {
-  const names = new Map<string, string>()
-  const ids = (entity: string) => [...new Set(entries.filter((e) => e.entity === entity).map((e) => e.entityId))]
-  const slugs = ids('product')
-  const variantIds = ids('variant').map(Number).filter(Number.isInteger)
-  const staffIds = ids('staff').filter((id) => /^[0-9a-f-]{36}$/i.test(id))
-  const [productRows, variantRows, staffRows] = await Promise.all([
-    slugs.length ? db.select({ slug: products.slug, name: products.name }).from(products).where(inArray(products.slug, slugs)) : Promise.resolve([]),
-    variantIds.length
-      ? db
-          .select({
-            id: variants.id,
-            productName: products.name,
-            colourName: productColours.name,
-            size: variants.size,
-            colours: sql<number>`(select count(*) from ${productColours} c where c.product_id = ${products.id})::int`,
-          })
-          .from(variants)
-          .innerJoin(products, eq(products.id, variants.productId))
-          .innerJoin(productColours, eq(productColours.id, variants.colourId))
-          .where(inArray(variants.id, variantIds))
-      : Promise.resolve([]),
-    staffIds.length ? db.select({ id: staff.id, name: staff.name }).from(staff).where(inArray(staff.id, staffIds)) : Promise.resolve([]),
-  ])
-  for (const e of entries) {
-    if (e.entity === 'order') names.set(`order:${e.entityId}`, `Order ${e.entityId}`)
-    if (e.entity === 'return') names.set(`return:${e.entityId}`, `Return ${e.entityId}`)
-    if (e.entity === 'message' && typeof e.detail.template === 'string') names.set(`message:${e.entityId}`, templateLabel(e.detail.template))
-  }
-  for (const p of productRows) names.set(`product:${p.slug}`, p.name)
-  for (const v of variantRows) names.set(`variant:${v.id}`, variantTitle(v.productName, v.size, Number(v.colours) > 1 ? v.colourName : null))
-  for (const s of staffRows) names.set(`staff:${s.id}`, s.name)
-  return names
 }
 
 /** What a staff member changed in the office, newest first: their audit entries other than signing in. */
@@ -155,7 +133,7 @@ async function changesBy(staffId: string, limit: number): Promise<AuditEntry[]> 
 }
 
 /** One staff account with what they did and what was done to it; null for an unknown id. Owners only. */
-export async function getStaffMember(actor: Actor, id: string): Promise<StaffMemberDetail | null> {
+export async function getStaffMember(actor: Actor & { sessionId?: string }, id: string): Promise<StaffMemberDetail | null> {
   assertOwner(actor)
   if (!z.string().uuid().safeParse(id).success) return null
   const [row] = await db
@@ -174,17 +152,24 @@ export async function getStaffMember(actor: Actor, id: string): Promise<StaffMem
     .where(eq(staff.id, id))
     .limit(1)
   if (!row) return null
-  const [activity, changes, owners] = await Promise.all([changesBy(id, 50), listActions({ entity: 'staff', entityId: id }, { limit: 50 }), activeOwnerCount()])
-  const names = await subjectsOf(activity)
+  const [activity, changes, owners, browsers] = await Promise.all([
+    changesBy(id, 50),
+    listActions({ entity: 'staff', entityId: id }, { limit: 50 }),
+    activeOwnerCount(),
+    db.select().from(staffSessions).where(and(eq(staffSessions.staffId, id), gt(staffSessions.expiresAt, sql`now()`))).orderBy(desc(staffSessions.lastSeenAt)),
+  ])
+  const subjects = await subjectsOf(activity)
   return {
     ...row,
     sessions: Number(row.sessions),
     isSelf: row.id === actor.id,
     activeOwners: owners,
-    activity: activity.map((entry) => ({
-      ...entry,
-      subject: entry.entity === 'staff' && entry.entityId === id ? null : (names.get(`${entry.entity}:${entry.entityId}`) ?? null),
-    })),
+    signedInOn: browsers.map((b) => ({ id: b.id, browser: browserName(b.userAgent), lastSeenAt: b.lastSeenAt, signedInAt: b.createdAt, current: b.id === actor.sessionId })),
+    activity: activity.map((entry, index) => {
+      // A change to their own account names nobody: the page is theirs.
+      const about = entry.entity === 'staff' && entry.entityId === id ? null : subjects[index]
+      return { ...entry, subject: about?.name ?? null, href: about?.href ?? null }
+    }),
     changes: changes.filter((entry) => !(entry.action === 'staff.signed_in')),
   }
 }
@@ -196,6 +181,8 @@ const idSchema = z.string({ error: 'Choose a staff member.' }).uuid('Choose a st
 const addSchema = z.object({ name: staffNameSchema, email: staffEmailSchema, role: staffRoleSchema })
 const roleSchema = z.object({ id: idSchema, role: staffRoleSchema })
 const memberSchema = z.object({ id: idSchema })
+const detailsSchema = z.object({ id: idSchema, name: staffNameSchema, email: staffEmailSchema })
+const deviceSchema = z.object({ id: idSchema, session: z.string().regex(/^[0-9a-f]{64}$/, 'Choose a device.') })
 
 /** A temporary password, returned once to the owner who asked for it. */
 export type WithPassword = { password?: string; name?: string; id?: string }
@@ -301,6 +288,49 @@ export async function changeStaffRole(actor: Actor, raw: unknown): Promise<Admin
   })
 }
 
+/** Changes a staff member's name or email address, one's own included. They sign in with the new address from then on. */
+export async function updateStaff(actor: Actor, raw: unknown): Promise<AdminResult> {
+  const no = denied(actor)
+  if (no) return no
+  const parsed = detailsSchema.safeParse(raw)
+  if (!parsed.success) return invalid(parsed.error)
+  const { id, name, email } = parsed.data
+  try {
+    return await transact(async (tx) => {
+      const { target } = await lockFor(tx, actor, id)
+      if (target.name === name && target.email === email) return refused('No details have been changed.')
+      const [other] = target.email === email ? [] : await tx.select({ name: staff.name, active: staff.active }).from(staff).where(eq(staff.email, email))
+      if (other) return emailTaken(other)
+      await tx.update(staff).set({ name, email }).where(eq(staff.id, id))
+      await recordAction(tx, actor, 'staff.updated', 'staff', id, {
+        ...(target.name === name ? {} : { nameFrom: target.name, nameTo: name }),
+        ...(target.email === email ? {} : { emailFrom: target.email, emailTo: email }),
+      })
+      return { ok: true as const, message: `${name} updated.` }
+    })
+  } catch (error) {
+    if (!isUniqueViolation(error)) throw error
+    return emailTaken({ name: 'someone else', active: true })
+  }
+}
+
+/** Signs a staff member out on one device: a computer left signed in, a lost phone. */
+export async function signOutStaffDevice(actor: Actor, raw: unknown): Promise<AdminResult> {
+  const no = denied(actor)
+  if (no) return no
+  const parsed = deviceSchema.safeParse(raw)
+  if (!parsed.success) return invalid(parsed.error)
+  const { id, session } = parsed.data
+  return transact(async (tx) => {
+    const { target } = await lockFor(tx, actor, id)
+    const [ended] = await tx.delete(staffSessions).where(and(eq(staffSessions.id, session), eq(staffSessions.staffId, id))).returning({ userAgent: staffSessions.userAgent })
+    if (!ended) return refused(`${target.name} is no longer signed in on this device.`)
+    const browser = browserName(ended.userAgent)
+    await recordAction(tx, actor, 'staff.signed_out', 'staff', id, { browser })
+    return { ok: true as const, message: `${target.name} is signed out of ${browser}.` }
+  })
+}
+
 /** Deactivates a staff member: they cannot sign in, and every browser they are signed in on is signed out at once. */
 export async function deactivateStaff(actor: Actor, raw: unknown): Promise<AdminResult> {
   const no = denied(actor)
@@ -312,6 +342,7 @@ export async function deactivateStaff(actor: Actor, raw: unknown): Promise<Admin
     const locked = await lockFor(tx, actor, id)
     checkChange(actor, locked, { kind: 'deactivate' })
     await tx.update(staff).set({ active: false }).where(eq(staff.id, id))
+    await tx.delete(staffRecoveryCodes).where(eq(staffRecoveryCodes.staffId, id))
     const sessionsEnded = await endStaffSessions(tx, id)
     await recordAction(tx, actor, 'staff.deactivated', 'staff', id, { sessionsEnded })
     return { ok: true as const, message: `${locked.target.name} is deactivated and signed out.` }
@@ -336,6 +367,7 @@ async function withTemporaryPassword(
     const locked = await lockFor(tx, actor, id)
     checkChange(actor, locked, change)
     await tx.update(staff).set({ passwordHash, mustChangePassword: true, active: true }).where(eq(staff.id, id))
+    await tx.delete(staffRecoveryCodes).where(eq(staffRecoveryCodes.staffId, id))
     const sessionsEnded = await endStaffSessions(tx, id)
     const name = locked.target.name
     changed.email = locked.target.email

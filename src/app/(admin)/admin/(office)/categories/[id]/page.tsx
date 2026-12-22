@@ -2,23 +2,33 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { Suspense } from 'react'
+import { collectionIntroduction, collectionKey } from '@/content/collections'
+import { plainText } from '@/content/text'
+import { withFacts } from '@/lib/site/facts'
+import { currentFacts } from '@/server/admin/site/engine'
 import { countLabel } from '@/lib/admin-format'
-import { listActions } from '@/server/admin/audit'
+import { sizeSystemOptions } from '@/lib/admin-products'
 import { can } from '@/server/admin/permissions'
 import { requireStaff } from '@/server/admin/session'
-import { categoryLinks, getOfficeCategory, menuLinksTo } from '@/server/admin/site/categories'
+import { categoryLinks, getOfficeCategory } from '@/server/admin/site/categories'
+import { getSizeCharts } from '@/server/site'
+import { readDocument } from '@/server/admin/site/documents'
+import { pickedProducts } from '@/server/admin/site/products'
 import { listOfficeFabrics } from '@/server/admin/site/fabrics'
+import { menuLinksTo } from '@/server/admin/site/menu-links'
 import { placesSentence, type Place } from '@/server/admin/site/usage'
 import { AdminSection } from '@/ui/admin/AdminSection'
 import { Chip } from '@/ui/admin/StatusChip'
-import { Timeline } from '@/ui/admin/Timeline'
 import { Button } from '@/ui/Button'
 import { Skeleton } from '@/ui/Skeleton'
+import { ChangeAddress } from '../../_shell/ChangeAddress'
 import { SiteScreenHeader } from '../../_shell/SiteScreen'
 import { CategoryVisibility } from '../../_catalogue/CategoryVisibility'
+import { WordHistory } from '../../_catalogue/WordHistory'
 import styles from '../../_catalogue/catalogue.module.css'
 import { CategoryDetailsForm } from '../CategoryForm'
 import { CategoryRemoved } from './CategoryRemoved'
+import { ReadyForShop } from './ReadyForShop'
 
 export const metadata: Metadata = { title: 'Category' }
 
@@ -26,7 +36,7 @@ export const metadata: Metadata = { title: 'Category' }
  * /admin/categories/<id>: one category: its name and description, what its items are called and what
  * a new product in it starts with (saved at once), its address
  * (fixed), whether it is on the shop (show or hide the whole section, its products included), its
- * preview, its products, Remove (only when no product is in it) and what was changed. Everyone in
+ * preview, its products, what it still needs for the shop (./ReadyForShop.tsx), Remove (only when no product is in it) and what was changed. Everyone in
  * the office reads it; managers and owners change it.
  */
 export default function CategoryScreen({ params }: { params: Promise<{ id: string }> }) {
@@ -45,7 +55,12 @@ async function Screen({ params }: { params: Promise<{ id: string }> }) {
   const category = await getOfficeCategory(id)
   if (!category) notFound()
   const canEdit = can(staff.role, 'content.edit')
-  const [links, menus, history, fabrics] = await Promise.all([categoryLinks(category), category.path ? menuLinksTo(category.path) : Promise.resolve([]), listActions({ entity: 'category', entityId: id }, { limit: 30 }), listOfficeFabrics()])
+  const [links, menus, fabrics, charts, words, facts, [first]] = await Promise.all([categoryLinks(category), category.path ? menuLinksTo(category.path) : Promise.resolve([]), listOfficeFabrics(), getSizeCharts(), readDocument('collections'), currentFacts(), pickedProducts(category.published.slice(0, 1).map((p) => p.slug))])
+  // The words customers see beside its heading: the published introduction, else its description.
+  const key = collectionKey('men', category.slug)
+  const shownWords = collectionIntroduction('men', category.slug, category.description, words.published)
+  const introduction = shownWords ? plainText(withFacts(shownWords, facts)) : null
+  const picture = words.published.pictures?.[key] ?? null
   const onShop = !category.hidden
   const published = category.published.length
   const productsHref = `/admin/products?category=${category.id}`
@@ -61,20 +76,34 @@ async function Screen({ params }: { params: Promise<{ id: string }> }) {
         noLastChange
       />
 
+      <ReadyForShop category={category} introduction={introduction} picture={picture} first={first ?? null} menus={menus} canEdit={canEdit} />
+
       <AdminSection title="Name and description">
         <div className={styles.addressLine}>
           <span className={styles.muted}>Web address</span>
           <span className={styles.address}>{category.path}</span>
+          {canEdit && category.path ? <ChangeAddress kind="category" id={category.id} version={category.version} prefix={category.path.slice(0, -category.slug.length)} slug={category.slug} wasPublished /> : null}
         </div>
         <p className={`${styles.note} ${styles.addressNote}`}>
-          The web address cannot be changed. The collection’s introduction and its Shop the look section are edited in{' '}
-          <Link href="/admin/site/collections">Site, Collections</Link>.
+          The order of its products, the introduction and the Shop the look section are edited in{' '}
+          <Link href={`/admin/site/collections/${category.side}/${category.slug}`}>Site, Collections</Link>.
         </p>
+        {words.published.introductions[key] ? (
+          <div className={styles.shownWords}>
+            <h3 className={styles.groupTitle}>Introduction</h3>
+            <p>{introduction}</p>
+            <p className={styles.note}>
+              Customers see these words beside the heading. <Link href={`/admin/site/collections/${category.side}/${category.slug}`}>Change the introduction</Link>
+            </p>
+          </div>
+        ) : null}
         <CategoryDetailsForm
           key={category.id}
           id={category.id}
           value={category}
+          introduced={Boolean(words.published.introductions[key] ?? words.value.introductions[key])}
           fabrics={fabrics}
+          sizeSystems={sizeSystemOptions(charts)}
           version={category.version}
           readOnly={canEdit ? null : 'You can view this category. Only managers and owners can edit it.'}
         />
@@ -86,6 +115,7 @@ async function Screen({ params }: { params: Promise<{ id: string }> }) {
             <p className={styles.note} data-testid="hidden-category-note">
               Hidden from the shop. Customers cannot see its page at {category.path}, its links or {published === 0 ? 'any product published in it' : published === 1 ? 'its product' : `its ${published} published products`}. Everything becomes visible together
               when you show it.
+              {canEdit ? <> To send visitors to another page meanwhile, <Link href={`/admin/site/addresses?from=${encodeURIComponent(category.path!)}`}>add its address to Old addresses</Link>.</> : null}
             </p>
           ) : (
             <p className={styles.note}>
@@ -99,7 +129,7 @@ async function Screen({ params }: { params: Promise<{ id: string }> }) {
             </p>
           ) : null}
           <div className={styles.buttons}>
-            {canEdit ? <CategoryVisibility category={category} /> : null}
+            {canEdit ? <CategoryVisibility category={category} links={links} /> : null}
             <Button href={`/admin/preview/collections/${category.side}/${category.slug}?from=category`} variant="text">
               Preview the page
             </Button>
@@ -132,13 +162,7 @@ async function Screen({ params }: { params: Promise<{ id: string }> }) {
         </AdminSection>
       ) : null}
 
-      <div className={styles.history}>
-        <Timeline
-          heading="History"
-          entries={history.map((entry) => ({ id: entry.id, at: entry.createdAt, title: entry.label, by: entry.staff.name }))}
-          empty="No changes yet."
-        />
-      </div>
+      <WordHistory entity="category" entityId={String(category.id)} current={{ ...category }} canEdit={canEdit} />
     </>
   )
 }

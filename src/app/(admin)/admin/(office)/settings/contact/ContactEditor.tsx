@@ -1,10 +1,12 @@
 'use client'
 
+import { documentNumber } from '@/lib/invoice'
 import { STATES } from '@/lib/states'
 import { phoneNumber, tollFree } from '@/lib/site/telephone'
 import { contactToForm, type FlatForm } from '@/lib/site/settings-forms'
 import type { HistoryRow } from '@/lib/site/versions'
 import { ChoiceField, LiveNote, Section, SettingField, SettingsForm, useFormValues, type StatedIn } from '../_form/SettingsForm'
+import styles from '../_form/settings-form.module.css'
 
 export interface ContactEditorProps {
   fields: FlatForm
@@ -17,16 +19,18 @@ export interface ContactEditorProps {
   savedGstin: string
   /** Payments go through the test gateway: nothing is paid to the UPI ID yet. */
   testMode: boolean
+  /** The financial year now and the last invoice number used in it. */
+  counter: { year: string; last: number }
 }
 
 /**
  * Settings, Contact and legal: customer care (the call links follow the telephone), WhatsApp (offered
  * or not, on the telephone number or its own), the company's legal details with the GSTIN (and the
- * GST state it implies) and the CIN, the UPI ID for payments,
- * and the Grievance Officer. Stitchford has no atelier to visit (STITCHFORD.md §8): its name and
+ * GST state it implies) and the CIN, the UPI ID for payments, what the GST invoice adds and how it is
+ * numbered, GST on clothing, and the Grievance Officer. Stitchford has no atelier to visit (STITCHFORD.md §8): its name and
  * addresses are no longer kept.
  */
-export function ContactEditor({ savedGstin, testMode, ...props }: ContactEditorProps) {
+export function ContactEditor({ savedGstin, testMode, counter, ...props }: ContactEditorProps) {
   return (
     <SettingsForm group="contact" documentKey="settings.contact" toForm={contactToForm} {...props}>
       <Section id="contact-services" title="Customer care" description="Shown in the footer, help pages, checkout, product pages, messages and invoices.">
@@ -57,6 +61,24 @@ export function ContactEditor({ savedGstin, testMode, ...props }: ContactEditorP
         <SettingField name="upiPayee" label="UPI ID for payments" hint="Used in the payment QR code, for example yourstore@icici." maxLength={110} after={<UpiNote testMode={testMode} />} />
       </Section>
 
+      <Section id="contact-invoice" title="Invoice" description="Each order is given its GST invoice when it is packed. These apply to invoices issued after you save.">
+        <SettingField name="invoice.prefix" label="Invoice number prefix" hint="1 to 3 letters or digits." maxLength={3} after={<InvoiceExample counter={counter} />} />
+        <SettingField name="invoice.pan" label="PAN" hint="10 characters, as in the GSTIN. Shown on invoices." maxLength={12} optional />
+        <SettingField name="invoice.signatory" label="Authorised signatory" hint="The name of the person who signs for the company." maxLength={80} optional />
+        <SettingField name="invoice.note" label="Note" hint="One line at the foot of every invoice, up to 200 characters." maxLength={200} optional wide />
+      </Section>
+
+      <Section
+        id="contact-gst"
+        title="GST on clothing"
+        description="Applies to every product taxed as clothing. The value of a piece is its price before tax. Prices in the shop include GST and do not change; orders already placed keep the rates they were charged."
+      >
+        <Rates name="clothingGst" />
+        <h3 className={styles.partTitle}>Next change</h3>
+        <LiveNote wide>When new rates are announced, enter them here with the date they begin. They apply from that day on. Leave all four fields blank if no change is due.</LiveNote>
+        <Rates name="clothingGst.next" next />
+      </Section>
+
       <Section id="contact-grievance" title="Grievance Officer" description="Shown on product pages, the grievance redressal page, invoices and the footer, as required by the Consumer Protection (E-Commerce) Rules.">
         <SettingField name="grievanceOfficer.name" label="Name" maxLength={80} />
         <SettingField name="grievanceOfficer.email" label="Email address" kind="email" maxLength={120} />
@@ -64,6 +86,26 @@ export function ContactEditor({ savedGstin, testMode, ...props }: ContactEditorP
       </Section>
     </SettingsForm>
   )
+}
+
+/** The four fields of GST on clothing, now or from the next change: its first day, the limit, and the rate on each side of it. */
+function Rates({ name, next }: { name: string; next?: boolean }) {
+  const label = (now: string, then: string) => (next ? then : now)
+  return (
+    <>
+      <SettingField name={`${name}.from`} label={label('In force from', 'New rates begin on')} kind="date" optional={next} />
+      <SettingField name={`${name}.limit`} label={label('Price limit', 'New price limit')} kind="rupees" hint="The value of one piece before tax." optional={next} />
+      <SettingField name={`${name}.lowRate`} label={label('GST up to the limit', 'New GST up to the limit')} kind="number" unit="%" optional={next} />
+      <SettingField name={`${name}.highRate`} label={label('GST above the limit', 'New GST above the limit')} kind="number" unit="%" optional={next} />
+    </>
+  )
+}
+
+/** The next invoice's number with the prefix as it is typed. */
+function InvoiceExample({ counter }: { counter: { year: string; last: number } }) {
+  const prefix = (useFormValues()['invoice.prefix'] ?? '').trim().toUpperCase()
+  if (!/^[A-Z0-9]{1,3}$/.test(prefix)) return null
+  return <LiveNote>The next invoice will be {documentNumber(prefix, counter.year, counter.last + 1)}. The next number can be changed below.</LiveNote>
 }
 
 /** The WhatsApp switch's two values, as its field holds them (src/lib/site/settings-forms.ts). */

@@ -2,7 +2,7 @@
 
 import { detailsFromForm } from '@/lib/admin-products'
 import { refused } from '@/lib/admin-result'
-import { addCategory, moveCategory, removeCategory, setCategoryHidden, updateCategory } from '@/server/admin/site/categories'
+import { addCategory, addCategoryLink, moveCategory, removeCategory, setCategoryHidden, updateCategory } from '@/server/admin/site/categories'
 import type { SiteResult } from '@/server/admin/site/engine'
 import { authorizeStaff } from '@/server/admin/session'
 import { done, idField, RELOAD, versionField } from './shared'
@@ -35,15 +35,25 @@ export async function addCategoryAction(_previous: unknown, form: FormData): Pro
   )
 }
 
-/** Saves a category: `name`, `description`, `searchWords`, `itemName`, and what it gives new products, named as in a product's details (`hsn`, `gstKind`, `sizeSystem`, `fabricId`, `care.*`…). */
+/** Saves a category: `name`, `inSentence`, `description`, `searchWords`, `itemName`, and what it gives new products, named as in a product's details (`hsn`, `gstKind`, `sizeSystem`, `fabricId`, `care.*`…). */
 export async function updateCategoryAction(_previous: unknown, form: FormData): Promise<SiteResult> {
   const id = idField.safeParse(form.get('id'))
   const at = versionField.safeParse(form.get('version'))
   if (!id.success || !at.success) return refused(RELOAD)
   const access = await authorizeStaff('content.edit')
   if (!access.ok) return refused(access.message)
-  const words = { name: text(form, 'name'), description: text(form, 'description'), searchWords: text(form, 'searchWords'), itemName: text(form, 'itemName') }
+  const words = { name: text(form, 'name'), inSentence: text(form, 'inSentence'), description: text(form, 'description'), searchWords: text(form, 'searchWords'), itemName: text(form, 'itemName') }
   return done(await updateCategory(access.staff, id.data, words, form.has('sizeSystem') ? detailsFromForm(form) : null, at.data))
+}
+
+/** Adds a category (`id`) to the menu or the footer (`where`). */
+export async function addCategoryLinkAction(_previous: unknown, form: FormData): Promise<SiteResult> {
+  const id = idField.safeParse(form.get('id'))
+  const where = form.get('where')
+  if (!id.success || (where !== 'menu' && where !== 'footer')) return refused(RELOAD)
+  const access = await authorizeStaff('content.edit')
+  if (!access.ok) return refused(access.message)
+  return done(await addCategoryLink(access.staff, id.data, where))
 }
 
 /** Shows (`hidden` = false) or hides (`hidden` = true) a category on the shop. */

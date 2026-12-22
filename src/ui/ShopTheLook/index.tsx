@@ -7,8 +7,10 @@ import { cropStyle } from '@/lib/images'
 import { addToBagAction } from '@/app/actions/bag'
 import { lookStockAction } from '@/app/actions/editorial'
 import { formatINR, sum } from '@/lib/money'
+import { returnsPhrase, sentenceCase } from '@/lib/return-terms'
 import { startingSize } from '@/lib/sizes'
 import { useBag } from '@/ui/BagDrawer'
+import { useBagPromises } from '@/ui/BagDrawer/parts'
 import { Button } from '@/ui/Button'
 import { ColourPicker } from '@/ui/ColourPicker'
 import { Drawer } from '@/ui/Drawer'
@@ -71,6 +73,7 @@ export function ShopTheLook({ pieces, title, label, appearance = 'text', fallbac
   const [notice, setNotice] = useState<string | null>(null)
   const pickers = useRef(new Map<number, SizePickerHandle>())
   const { openBag } = useBag()
+  const { returnTerms: returns } = useBagPromises()
   // A page can hold the same look twice (the collection's desktop row and its phone row), so the
   // pieces' heading ids are scoped to this panel.
   const idPrefix = useId()
@@ -191,7 +194,7 @@ export function ShopTheLook({ pieces, title, label, appearance = 'text', fallbac
               <Button fullWidth loading={busy} loadingLabel="Adding to your bag" onClick={addAll} disabled={stock.status !== 'ready'}>
                 {addAllLabel(pending, pieces.length)}
               </Button>
-              <p className={styles.promise}>Free returns, with doorstep pickup. Prices include GST.</p>
+              <p className={styles.promise}><Typeset text={`${sentenceCase(returnsPhrase(returns, ''))}, with doorstep pickup. Prices include GST.`} /></p>
             </div>
           ) : null
         }

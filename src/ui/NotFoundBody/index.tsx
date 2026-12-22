@@ -1,11 +1,15 @@
 import Form from 'next/form'
 import Link from 'next/link'
-import { notFoundLinks, type ShopScope } from '@/lib/sides'
+import { notFoundLinks, type HelpfulLink, type ShopScope } from '@/lib/sides'
 import { getCategories } from '@/server/catalog'
+import { getSettings } from '@/server/site'
 import { getShopScope } from '@/server/site/sides'
+import { getStandingCollections } from '@/server/standing-collections'
 import { Button } from '@/ui/Button'
 import { Icon } from '@/ui/Icon'
 import { PatternPaper } from '@/ui/PatternPaper'
+import { InlineText } from '@/ui/ContentPage/InlineText'
+import { Typeset } from '@/ui/Typeset'
 import styles from './NotFoundBody.module.css'
 
 export interface NotFoundBodyProps {
@@ -14,22 +18,24 @@ export interface NotFoundBodyProps {
   scope?: ShopScope
 }
 
-/** The 404's four links: New in and the first category with items. */
-async function helpfulLinks(scope: ShopScope) {
-  const categories = await getCategories(scope.only ?? 'men', scope)
+/** The 404's links: the owner's (Site, Standard wording), or New in, the first category with items and the two for customers. */
+export async function helpfulLinks(scope: ShopScope, chosen: readonly HelpfulLink[] = []): Promise<readonly HelpfulLink[]> {
+  if (chosen.length) return chosen
+  const [categories, standing] = await Promise.all([getCategories(scope.only ?? 'men', scope), getStandingCollections()])
   const first = categories.find((c) => c.count > 0) ?? categories[0] ?? null
-  return notFoundLinks(scope, first)
+  return notFoundLinks(scope, standing.filter((c) => !c.hidden), first)
 }
 
 /**
  * The body of the 404 page: a drawing on marker paper (illustration only, no text on it: a shirt's
- * collar pieces and a loose button), "Page not found" with the standard's line
- * (design/brand/voice.md, Approved lines), a site search and four helpful links.
+ * collar pieces and a loose button), the owner's heading and line (Site,
+ * Standard wording), a site search and helpful links.
  * Self-contained, so it can sit between any header and footer; the page supplies `<main>`.
  */
 export async function NotFoundBody({ className, scope: given }: NotFoundBodyProps) {
-  const scope = given ?? (await getShopScope())
-  const links = await helpfulLinks(scope)
+  const [scope, { words }] = await Promise.all([given ?? getShopScope(), getSettings()])
+  const { heading, text } = words.notFound
+  const links = await helpfulLinks(scope, words.notFound.links)
   return (
     <div className={className ? `${styles.body} ${className}` : styles.body}>
       <div className={styles.figure} aria-hidden="true">
@@ -40,8 +46,14 @@ export async function NotFoundBody({ className, scope: given }: NotFoundBodyProp
 
       <div className={styles.text}>
         <div className={styles.heading}>
-          <h1 className={styles.title}>Page not found</h1>
-          <p className={styles.lede}>The page you are looking for may have moved or is no longer available.</p>
+          <h1 className={styles.title}>
+            <Typeset text={heading} />
+          </h1>
+          {text ? (
+            <p className={styles.lede}>
+              <InlineText text={text} />
+            </p>
+          ) : null}
         </div>
 
         <Form action="/search" role="search" className={styles.search}>
@@ -70,10 +82,10 @@ export async function NotFoundBody({ className, scope: given }: NotFoundBodyProp
             Helpful links
           </h2>
           <ul className={styles.list}>
-            {links.map((link) => (
-              <li key={link.href}>
+            {links.map((link, index) => (
+              <li key={index}>
                 <Link href={link.href} className={styles.link}>
-                  {link.label}
+                  <Typeset text={link.label} />
                   <Icon name="arrow-right" size={16} strokeWidth={1.4} className={styles.arrow} />
                 </Link>
               </li>

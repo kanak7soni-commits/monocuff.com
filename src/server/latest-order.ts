@@ -19,6 +19,7 @@ export async function getLatestOrderNote(now = new Date()): Promise<LatestOrderN
       createdAt: order.createdAt,
       estimatedDelivery: order.estimatedDelivery,
       deliveredAt: deliveredOn(order),
+      parcel: order.shipment?.state,
       lines: order.lines,
     },
     now,

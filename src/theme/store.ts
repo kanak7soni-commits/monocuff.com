@@ -31,7 +31,7 @@ export const store = {
    * own (at most 160 characters, its facts filled in).
    */
   description:
-    'Shop men’s shirts in Oxford cotton, linen, poplin, denim and chambray, made in India in sizes S to 3XL. Free returns within {{returnDays}} days, with doorstep pickup.',
+    'Shop men’s shirts in Oxford cotton, linen, poplin, denim and chambray, made in India in sizes S to 3XL. {{returnsPromise}}, with doorstep pickup.',
   /**
    * The browser tab's title on the home page, and on pages without one of their own, is the name,
    * then these words: "Stitchford: men’s shirts".
@@ -93,7 +93,7 @@ export const store = {
    * rules set in the office (STITCHFORD.md §5, §8).
    */
   announcement: {
-    text: '{{freeDeliveryPromise}}, and free returns within {{returnDays}} days.',
+    text: '{{freeDeliveryPromise}}, and {{returnsPhrase}}.',
     shortText: '{{freeDeliveryPromise}}',
     link: { label: 'Delivery and returns', href: '/help/delivery' },
   },

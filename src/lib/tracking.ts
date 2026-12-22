@@ -4,6 +4,7 @@
  */
 
 import { formatDayMonth, formatTime, istParts } from './dates'
+import { currentScans } from './parcels'
 
 /** One scan from the carrier (the shape stored on a shipment). */
 export interface TrackingEvent {
@@ -79,6 +80,8 @@ export function trackingSteps(events: readonly TrackingEvent[], options: Trackin
   })
 
   if (delivered) return happened
-  const toCome = (options.upcoming ?? FINAL_STEPS).filter((step) => !sorted.some((e) => startsWith(e.label, step)))
+  // Steps an earlier parcel had (one that came back, or was lost) are still to come for this one.
+  const scans = currentScans(sorted)
+  const toCome = (options.upcoming ?? FINAL_STEPS).filter((step) => !scans.some((e) => startsWith(e.label, step)))
   return [...happened, ...toCome.map((label): TrackingStep => ({ label, state: 'upcoming', when: null }))]
 }

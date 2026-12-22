@@ -31,10 +31,17 @@ export interface OfficeFabric {
   id: number
   slug: string
   name: string
+  inSentence: string | null
   origin: string
+  /** Knitted and not woven. */
+  knitted: boolean
   weight: string | null
   description: string
   usedFor: string
+  searchTitle: string | null
+  searchDescription: string | null
+  /** Hidden from the shop by the owner. */
+  hidden: boolean
   swatch: { src: string; width: number | null; height: number | null; alt: string }
   oneSide: FabricOneSide
   sort: number
@@ -66,10 +73,15 @@ export async function listOfficeFabrics(): Promise<OfficeFabric[]> {
       id: row.id,
       slug: row.slug,
       name: row.name,
+      inSentence: row.inSentence,
       origin: row.origin,
+      knitted: row.knitted,
       weight: row.weight,
       description: row.description,
       usedFor: row.usedFor,
+      searchTitle: row.searchTitle,
+      searchDescription: row.searchDescription,
+      hidden: row.hidden,
       swatch: { src: row.swatchImage, width: row.swatchWidth, height: row.swatchHeight, alt: swatchAlt(row) },
       oneSide: row.oneSide ?? {},
       sort: row.sort,
@@ -90,13 +102,17 @@ export async function getOfficeFabric(id: number): Promise<OfficeFabric | null> 
 
 /** A fabric as its editor holds it. */
 export function fabricFormValue(fabric: OfficeFabric | null): FabricValue {
-  if (!fabric) return { name: '', origin: '', weight: null, description: '', usedFor: '', swatch: { src: '', width: null, height: null, alt: '' }, oneSide: {} }
+  if (!fabric) return { name: '', inSentence: null, origin: '', knitted: false, weight: null, description: '', usedFor: '', searchTitle: null, searchDescription: null, swatch: { src: '', width: null, height: null, alt: '' }, oneSide: {} }
   return {
     name: fabric.name,
+    inSentence: fabric.inSentence,
     origin: fabric.origin,
+    knitted: fabric.knitted,
     weight: fabric.weight,
     description: fabric.description,
     usedFor: fabric.usedFor,
+    searchTitle: fabric.searchTitle,
+    searchDescription: fabric.searchDescription,
     swatch: fabric.swatch,
     oneSide: fabric.oneSide,
   }
@@ -133,10 +149,14 @@ async function check<S extends typeof fabricSchema | typeof newFabricSchema>(sch
 function columns(value: FabricValue) {
   return {
     name: value.name,
+    inSentence: value.inSentence,
     origin: value.origin,
+    knitted: value.knitted,
     weight: value.weight,
     description: value.description,
     usedFor: value.usedFor,
+    searchTitle: value.searchTitle,
+    searchDescription: value.searchDescription,
     swatchImage: value.swatch.src,
     // A built-in photograph's size comes from src/data/images.json; an uploaded one's is kept here.
     swatchWidth: value.swatch.width ?? null,
@@ -152,7 +172,7 @@ export async function addFabric(actor: Actor, input: unknown): Promise<SiteResul
   if (denied) return denied
   const verdict = await check(newFabricSchema, input)
   if (!verdict.ok) return verdict
-  const { slug, ...value } = verdict.value
+  const { slug, hidden, ...value } = verdict.value
   const result = await db.transaction(async (tx): Promise<SiteResult<{ id?: number; path?: string }>> => {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext('catalogue.fabrics'))`)
     const taken = (await tx.select({ slug: fabrics.slug }).from(fabrics)).map((r) => r.slug)
@@ -161,10 +181,10 @@ export async function addFabric(actor: Actor, input: unknown): Promise<SiteResul
     const [{ last } = { last: 0 }] = await tx.select({ last: sql<number>`coalesce(max(${fabrics.sort}), 0)::int` }).from(fabrics)
     const [row] = await tx
       .insert(fabrics)
-      .values({ slug, ...columns(value), sort: last + 1, version: 1, updatedAt: new Date(), updatedBy: actor.id })
+      .values({ slug, ...columns(value), hidden, sort: last + 1, version: 1, updatedAt: new Date(), updatedBy: actor.id })
       .returning({ id: fabrics.id })
-    await recordAction(tx, actor, 'fabric.created', 'fabric', slug, { name: value.name })
-    return { ok: true, version: 1, id: row!.id, path: `/fabrics/${slug}`, notes: verdict.notes, message: `${value.name} added. Its page is now visible at /fabrics/${slug}.` }
+    await recordAction(tx, actor, 'fabric.created', 'fabric', slug, { name: value.name, hidden })
+    return { ok: true, version: 1, id: row!.id, path: `/fabrics/${slug}`, notes: verdict.notes, message: hidden ? `${value.name} added. The fabric is hidden until you show it.` : `${value.name} added. Its page is now visible at /fabrics/${slug}.` }
   })
   if (result.ok) expire()
   return result
@@ -193,21 +213,36 @@ export async function updateFabric(actor: Actor, id: number, input: unknown, ver
     if (!row) return refused(GONE_MESSAGE)
     const clash = await conflict(tx, row, version)
     if (clash) return clash
-    const before = columns({
-      name: row.name,
-      origin: row.origin,
-      weight: row.weight,
-      description: row.description,
-      usedFor: row.usedFor,
-      swatch: { src: row.swatchImage, width: row.swatchWidth, height: row.swatchHeight, alt: swatchAlt(row) },
-      oneSide: row.oneSide ?? {},
-    })
+    const before = columns({ ...row, swatch: { src: row.swatchImage, width: row.swatchWidth, height: row.swatchHeight, alt: swatchAlt(row) }, oneSide: row.oneSide ?? {} })
     const next = columns(value)
-    const changed = changedPaths(before, next)
-    if (!changed.length) return { ok: true, version: row.version, notes: verdict.notes, message: 'No changes to save.' }
+    // What each word read before and reads now, for the History and its Put back (./word-history.ts).
+    const changed = Object.fromEntries(
+      (Object.keys(next) as (keyof typeof next)[]).flatMap((key) => (changedPaths({ [key]: before[key] }, { [key]: next[key] }).length ? [[key, { from: before[key], to: next[key] }]] : [])),
+    )
+    if (!Object.keys(changed).length) return { ok: true, version: row.version, notes: verdict.notes, message: 'No changes to save.' }
     await tx.update(fabrics).set({ ...next, version: row.version + 1, updatedAt: new Date(), updatedBy: actor.id }).where(eq(fabrics.id, id))
     await recordAction(tx, actor, 'fabric.updated', 'fabric', row.slug, { name: value.name, changed })
     return { ok: true, version: row.version + 1, notes: verdict.notes, message: `${value.name} saved.` }
+  })
+  if (result.ok) expire()
+  return result
+}
+
+/** Shows a fabric on the shop, or takes its page, its swatch and every link to it off. Its products stay, and still name it. */
+export async function setFabricHidden(actor: Actor, id: number, hidden: boolean): Promise<SiteResult> {
+  const denied = permitted(actor)
+  if (denied) return denied
+  const result = await db.transaction(async (tx): Promise<SiteResult> => {
+    const row = await lockFabric(tx, id)
+    if (!row) return refused(GONE_MESSAGE)
+    if (row.hidden === hidden) return { ok: true, version: row.version, message: hidden ? `${row.name} is already hidden.` : `${row.name} is already visible.` }
+    await tx.update(fabrics).set({ hidden, updatedAt: new Date(), updatedBy: actor.id }).where(eq(fabrics.id, id))
+    await recordAction(tx, actor, hidden ? 'fabric.hidden' : 'fabric.shown', 'fabric', row.slug, { name: row.name })
+    return {
+      ok: true,
+      version: row.version,
+      message: hidden ? `${row.name} hidden from the shop. Its page and its links are no longer visible to customers.` : `${row.name} shown in the shop at /fabrics/${row.slug}, with its links.`,
+    }
   })
   if (result.ok) expire()
   return result

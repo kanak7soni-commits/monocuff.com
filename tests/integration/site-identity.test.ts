@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { NextRequest } from 'next/server'
@@ -7,6 +7,7 @@ import sharp, { type Sharp } from 'sharp'
 import { and, asc, desc, eq, sql } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { asBrowser, jar, newBrowser, type Browser } from './setup'
+import { migrationNamed, statementsOf } from './migrations'
 import { saveDocumentAction } from '@/app/actions/admin/site/documents'
 import { saveSettingsAction } from '@/app/actions/admin/site/settings'
 import { subscribeAction } from '@/app/actions/subscriptions'
@@ -112,7 +113,7 @@ async function placeAsking(): Promise<string> {
   return placed.orderNumber
 }
 
-const CONFIRMATION = { email: 'meera.iyer@example.in', mobile: '+919900012345', whatsapp: true, name: 'Meera Iyer', orderNumber: 'SF-0999', total: 1_499_00, deliveryFee: 0, codFee: 0, arrives: 'Thursday 29 October' }
+const CONFIRMATION = { email: 'meera.iyer@example.in', mobile: '+919900012345', whatsapp: true, name: 'Meera Iyer', orderNumber: 'SF-0999', total: 1_499_00, deliveryFee: 0, codFee: 0, arrives: 'Thursday 29 October', returns: { fee: 0 } }
 
 describe('WhatsApp', () => {
   it('is not offered anywhere once the owner turns it off: no word of it on any page or in the menus, and back when it is on again', async () => {
@@ -409,7 +410,8 @@ describe('what search engines show', () => {
   })
 
   it('moves the home page’s words for search engines to Store details, with migration 0019, and never over the owner’s own', async () => {
-    const statements = readFileSync('drizzle/0019_search_words.sql', 'utf8').split('--> statement-breakpoint')
+    // The words it carried across state the returns in fixed words, which the return_words step brings to today's.
+    const statements = ['0019_search_words', migrationNamed('return_words')].flatMap(statementsOf)
     /** The migration on a shop loaded earlier, where the owner has saved the home page (`by`) or nobody has; a second run changes nothing. */
     const moved = async (store: object, home: object, by: string | null) => {
       await loadStartingContent(db, { reset: true })

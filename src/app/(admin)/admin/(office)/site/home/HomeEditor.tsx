@@ -1,8 +1,8 @@
 'use client'
 
 import { useId, useMemo, useState, type FormEvent } from 'react'
-import { discardDocumentDraftAction, restoreDocumentAction, saveDocumentAction } from '@/app/actions/admin/site/documents'
-import type { HomeDocument, HomeSection } from '@/lib/site/content'
+import { discardDocumentDraftAction, restoreDocumentAction, saveDocumentAction, unscheduleDocumentAction } from '@/app/actions/admin/site/documents'
+import { homeDocumentSchema, type HomeDocument, type HomeSection } from '@/lib/site/content'
 import { checkCopy } from '@/lib/site/copy-checks'
 import { homeFields } from '@/lib/site/copy-fields'
 import { withFacts, type FactOption, type FactValues } from '@/lib/site/facts'
@@ -10,6 +10,7 @@ import { homeWithDefaults } from '@/lib/site/home-defaults'
 import { homeKey, homeSections, journalBand, NEW_IN_COUNTS, NEW_IN_SHOWN, SECTION_NAMES, type BuiltInSection } from '@/lib/site/home'
 import type { Side } from '@/lib/sides'
 import type { HistoryRow } from '@/lib/site/versions'
+import { siteIndexOf, type LinkChoice } from '@/lib/site/links'
 import type { CategoryChoice, FabricChoice, StoryChoice } from '@/server/admin/site/home-editors'
 import type { PickedProduct } from '@/server/admin/site/products'
 import type { SiteResult } from '@/server/admin/site/engine'
@@ -17,16 +18,17 @@ import { FormAlert, useAdminForm } from '@/ui/admin/AdminForm'
 import { ToolsContext, WordsField } from '@/ui/admin/BlockEditor'
 import { CopyNotes } from '@/ui/admin/CopyNotes'
 import { CropPicker } from '@/ui/admin/CropPicker'
-import { ConflictNotice, DraftBar, useDocumentState, type DraftIntent } from '@/ui/admin/DraftBar'
+import { ConflictNotice, DraftBar, intentOf, KeptWords, markEdited, useDocumentState, type DraftIntent } from '@/ui/admin/DraftBar'
 import { LinkField } from '@/ui/admin/LinkField'
 import { PhotoPicker } from '@/ui/admin/PhotoPicker'
 import { ProductPicker } from '@/ui/admin/ProductPicker'
+import { ToFinish, useToFinish } from '@/ui/admin/ToFinish'
 import { VersionHistory } from '@/ui/admin/VersionHistory'
 import { Button } from '@/ui/Button'
 import { Switch } from '@/ui/Switch'
 import { toast } from '@/ui/Toast'
 import { useShiftingErrors } from '../pages/editor-parts'
-import { ChalkChoice, EditorLink, HeadlinePreview, markEdited, OneSideDisclosure, Part } from './parts'
+import { ChalkChoice, EditorLink, HeadlinePreview, OneSideDisclosure, Part } from './parts'
 import { CategoriesFields, Choices, CountField, FabricFields, HomeWordField, itemErrors, ItemsFields, JournalFields, MakingFields, ServicesFields, WordsFields, type SectionTools } from './section-fields'
 import { SectionsList } from './SectionsList'
 import styles from './editor.module.css'
@@ -148,8 +150,10 @@ export interface HomeEditorProps {
   version: number
   state: string
   hasDraft: boolean
+  /** When the draft goes on the shop by itself (ISO), or null. */
+  scheduledAt: string | null
   facts: readonly FactOption[]
-  paths: readonly string[]
+  linkChoices: readonly LinkChoice[]
   products: Record<string, PickedProduct>
   stories: readonly StoryChoice[]
   /** Every fabric, for the featured fabric. */
@@ -172,7 +176,7 @@ export interface HomeEditorProps {
  * choose. One draft until published; Preview shows the real home page with it.
  */
 export function HomeEditor(props: HomeEditorProps) {
-  const { side, facts, paths, readOnly, canUpload } = props
+  const { side, facts, linkChoices, readOnly, canUpload } = props
   const key = homeKey(side)
   const uid = useId()
   const FORM = `${uid}form`
@@ -191,8 +195,9 @@ export function HomeEditor(props: HomeEditorProps) {
   const { errors, reorder } = useShiftingErrors(form.errors, form.result)
   const failed = form.result && !form.result.ok ? form.result : null
   const values = useMemo(() => Object.fromEntries(facts.map((f) => [f.name, f.value])) as FactValues, [facts])
-  const sent = cleaned(value)
-  const notes = useMemo(() => checkCopy(homeFields(sent), { facts: values, sitePaths: { paths } }).notes, [sent, values, paths])
+  const sent = useMemo(() => cleaned(value), [value])
+  const notes = useMemo(() => checkCopy(homeFields(sent), { facts: values, sitePaths: siteIndexOf(linkChoices) }).notes, [sent, values, linkChoices])
+  const toFinish = useToFinish(homeDocumentSchema, sent, { copy: homeFields, values, linkChoices })
   const set = (next: Partial<HomeDocument>) => {
     setValue((current) => ({ ...current, ...next }))
     markEdited(FORM)
@@ -210,8 +215,7 @@ export function HomeEditor(props: HomeEditorProps) {
   const linkErrors = (path: string) => ({ label: errors[`${path}.label`], href: errors[`${path}.href`] })
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
-    const submitter = (event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null
-    setIntent(submitter?.value === 'publish' ? 'publish' : 'draft')
+    setIntent(intentOf(event))
     form.onSubmit(event)
   }
 
@@ -254,7 +258,7 @@ export function HomeEditor(props: HomeEditorProps) {
     reorder,
     productFor: (slug) => productFor(known, slug),
     remember,
-    paths,
+    linkChoices,
     facts,
     canUpload: canUpload && !readOnly,
     readOnly: Boolean(readOnly),
@@ -280,10 +284,11 @@ export function HomeEditor(props: HomeEditorProps) {
     }
   }
 
-  const tools = { idBase: uid, name: '', facts, values, paths, canUpload, readOnly: Boolean(readOnly), variant: 'page' as const, products: {}, rememberProduct: () => {} }
+  const tools = { idBase: uid, name: '', facts, values, linkChoices, canUpload, readOnly: Boolean(readOnly), variant: 'page' as const, products: {}, rememberProduct: () => {} }
 
   return (
     <>
+      {readOnly ? null : <KeptWords id={`home.${props.side}`} form={FORM} doc={doc} />}
       <form id={FORM} onSubmit={onSubmit} noValidate className={styles.form}>
         <input type="hidden" name="key" value={key} />
         <input type="hidden" name="version" value={doc.version} />
@@ -392,14 +397,14 @@ export function HomeEditor(props: HomeEditorProps) {
                   optional
                 />
               </OneSideDisclosure>
-              <LinkField legend="Button (optional)" value={value.primary ?? NO_LINK} onChange={(primary) => set({ primary })} paths={paths} facts={facts} errors={linkErrors('primary')} labelHint="For example Shop Oxford shirts. If the linked page is unpublished, the button changes to Shop new arrivals." />
-              <LinkField legend="Second link (optional)" value={value.secondary ?? NO_LINK} onChange={(secondary) => set({ secondary })} paths={paths} facts={facts} errors={linkErrors('secondary')} labelHint="Shown beside the button, for example Find your size. Hidden if the linked page is unpublished." />
+              <LinkField legend="Button" optional value={value.primary ?? NO_LINK} onChange={(primary) => set({ primary })} linkChoices={linkChoices} facts={facts} errors={linkErrors('primary')} labelHint="For example Shop Oxford shirts. If the linked page is not on the shop, the button leads to New in, or to another collection while New in is hidden." />
+              <LinkField legend="Second link" optional value={value.secondary ?? NO_LINK} onChange={(secondary) => set({ secondary })} linkChoices={linkChoices} facts={facts} errors={linkErrors('secondary')} labelHint="Shown beside the button, for example Find your size. Hidden if the linked page is unpublished." />
               <OneSideDisclosure side={side} what="second link" written={Boolean(value.secondaryOneSide?.[side])} problem={Boolean(errors[`secondaryOneSide.${side}.label`] || errors[`secondaryOneSide.${side}.href`])}>
                 <LinkField
                   legend={`Second link while the shop sells ${sideName} clothing only`}
                   value={value.secondaryOneSide?.[side] ?? { label: '', href: '' }}
                   onChange={(link) => set({ secondaryOneSide: { ...value.secondaryOneSide, [side]: link } })}
-                  paths={paths}
+                  linkChoices={linkChoices}
                   facts={facts}
                   errors={linkErrors(`secondaryOneSide.${side}`)}
                   labelHint="Leave both fields blank to use the second link above."
@@ -482,24 +487,30 @@ export function HomeEditor(props: HomeEditorProps) {
         </ToolsContext.Provider>
         {failed?.conflict ? <ConflictNotice message={failed.message} /> : <FormAlert form={form} summary />}
         <CopyNotes notes={notes} labelFor={(path) => labelFor(path, sections)} />
+        {readOnly ? null : <ToFinish id={`${uid}finish`} problems={toFinish} labelFor={(path) => labelFor(path, sections)} />}
       </form>
 
       <DraftBar
         form={FORM}
+        kept
         version={doc.version}
         state={props.state}
         drafts
         hasDraft={props.hasDraft}
         previewHref={`/admin/preview/home/${side}`}
+        toFinish={{ id: `${uid}finish`, count: Object.keys(toFinish).length }}
         pending={form.pending}
         intent={intent}
         discard={{ action: discardDocumentDraftAction, hidden: { key, version: String(doc.version) } }}
+        schedule={{ at: props.scheduledAt, error: errors.publishAt, cancel: { action: unscheduleDocumentAction, hidden: { key, version: String(doc.version) } } }}
         readOnly={readOnly}
       />
 
       <div className={styles.history}>
         <VersionHistory
           versions={props.history}
+          of={{ kind: 'document', ref: key }}
+          viewHref="/admin/preview/home/men"
           outcome="The restored version is saved as a draft."
           restore={
             readOnly

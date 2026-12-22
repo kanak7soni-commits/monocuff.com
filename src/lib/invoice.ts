@@ -1,10 +1,10 @@
 /** Helpers for the GST tax invoice. */
 
 import type { SellerSnapshot } from '@/server/db/schema'
-import { store } from '@/theme/store'
 import { istParts } from './dates'
 import type { Paise } from './money'
-import { sellerStateCode, type ContactSettings } from './site/settings'
+import type { ReturnTerms } from './return-terms'
+import { sellerStateCode, type ContactSettings, type PoliciesSettings } from './site/settings'
 import { startingSettings } from './site/starting-settings'
 
 export type { SellerSnapshot }
@@ -36,6 +36,11 @@ export function orderSeller(order: { seller?: SellerSnapshot | null }): SellerSn
 /** The days an order can be returned in: the window promised when it was placed, else the starting content's. */
 export function orderReturnDays(order: { returnDays?: number | null }): number {
   return order.returnDays ?? startingSettings.policies.returnDays
+}
+
+/** The return promise an order was sold with: its days and fee, and whether exchanges are offered now. */
+export function orderReturnTerms(order: { returnDays?: number | null; returnFee: Paise }, policies: Pick<PoliciesSettings, 'exchangesOn'>): ReturnTerms {
+  return { days: orderReturnDays(order), fee: order.returnFee, exchanges: policies.exchangesOn }
 }
 
 /**
@@ -99,7 +104,15 @@ export function financialYear(date: Date): string {
   return `${start}-${String((start + 1) % 100).padStart(2, '0')}`
 }
 
-/** Invoice number derived from the order number: SF-0419 placed in 2026-27 → "SF/2026-27/0419". */
-export function invoiceNumber(orderNumber: string, placedAt: Date): string {
-  return `${store.orderPrefix}/${financialYear(placedAt)}/${orderNumber.slice(store.orderPrefix.length + 1)}`
+/** The most characters a GST invoice or credit note number may have (CGST Rules, rule 46). */
+const LONGEST_NUMBER = 16
+
+/**
+ * The number of an invoice or a credit note, from its series' prefix, its financial year and its place
+ * in it: "SF/2026-27/0421". A number that would be longer than GST allows shortens the year: "SFD/26-27/10421".
+ */
+export function documentNumber(prefix: string, year: string, n: number): string {
+  const place = String(n).padStart(4, '0')
+  const full = `${prefix}/${year}/${place}`
+  return full.length <= LONGEST_NUMBER ? full : `${prefix}/${year.slice(2)}/${place}`
 }

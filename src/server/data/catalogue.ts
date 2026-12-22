@@ -236,6 +236,7 @@ export const FABRICS = [
     description:
       'A soft, breathable cotton that is knitted rather than woven, so it stretches comfortably as you move. It feels smooth against the skin and becomes softer with washing. Machine wash inside out at 30\u00a0°C with similar colours, and dry in shade.',
     swatchImage: '/images/fabrics/cotton-jersey.jpg',
+    knitted: true,
   },
 ] as const
 

@@ -1,0 +1,192 @@
+import 'server-only'
+
+import { and, asc, eq, lt, sql } from 'drizzle-orm'
+import { creditNoteRows, type CreditedPart, type CreditNoteRow } from '@/lib/credit-note'
+import { documentNumber, financialYear } from '@/lib/invoice'
+import type { Paise } from '@/lib/money'
+import { isReplacement } from '@/lib/office-orders'
+import { orderInvoice } from '@/lib/tax-invoice'
+import { CREDIT_NOTE_PREFIX, type ContactSettings } from '@/lib/site/settings'
+import { db, type Tx } from './db/client'
+import { creditNotes, documentCounters, orderLines, orders, payments, refunds, returnLines, type InvoiceDetails } from './db/schema'
+import { getSettings } from './site'
+
+/**
+ * The numbers of the GST invoices and credit notes, given here and nowhere else.
+ *
+ * An invoice is issued once, when the order is packed (`issueInvoice`), and a credit note for what a
+ * refund or a cancellation takes off an invoice already issued (`creditRefund`, `creditCancelled`).
+ * Each series has one counter for a financial year (`document_counters`), locked while the next
+ * number is taken, inside the caller's transaction: a number is never used twice, never goes back,
+ * and one taken by a transaction that fails is given to the next. The owner sets the invoices'
+ * prefix (Settings, Contact and legal) and may move the next number on (`setNextInvoiceNumber`).
+ */
+
+type Kind = (typeof documentCounters.$inferSelect)['kind']
+type OrderRow = typeof orders.$inferSelect
+export type CreditNote = typeof creditNotes.$inferSelect
+
+/** The next number of a series in the financial year of `at`. */
+async function nextNumber(tx: Tx, kind: Kind, prefix: string, at: Date): Promise<string> {
+  const year = financialYear(at)
+  const [counter] = await tx
+    .insert(documentCounters)
+    .values({ kind, year, last: 1 })
+    .onConflictDoUpdate({ target: [documentCounters.kind, documentCounters.year], set: { last: sql`${documentCounters.last} + 1` } })
+    .returning({ last: documentCounters.last })
+  return documentNumber(prefix, year, counter!.last)
+}
+
+/** The lines the owner adds to the invoice, without those left empty. */
+function detailsOf({ invoice }: Pick<ContactSettings, 'invoice'>): InvoiceDetails {
+  const { pan, note, signatory } = invoice
+  return { ...(pan ? { pan } : {}), ...(note ? { note } : {}), ...(signatory ? { signatory } : {}) }
+}
+
+/**
+ * Gives an order its GST invoice: the next number of the year, today's date and the lines set in
+ * Settings, Contact and legal. Called when it is packed (or handed over at a stall), in that
+ * transaction; an order that has an invoice keeps it, so calling again is safe. Returns the number;
+ * null for a replacement, which is free and has a delivery note instead.
+ */
+export async function issueInvoice(tx: Tx, orderId: string, now = new Date()): Promise<string | null> {
+  const [order] = await tx.select().from(orders).where(eq(orders.id, orderId)).for('update')
+  if (!order) throw new Error(`No order ${orderId} to invoice`)
+  if (isReplacement(order)) return null
+  if (order.invoiceNumber) return order.invoiceNumber
+  const { contact } = await getSettings()
+  const number = await nextNumber(tx, 'invoice', contact.invoice.prefix, now)
+  await tx.update(orders).set({ invoiceNumber: number, invoicedAt: now, invoiceDetails: detailsOf(contact) }).where(eq(orders.id, orderId))
+  // Money already given back for reasons that left the order as it was comes off the invoice at once.
+  const paidBack = await tx
+    .select()
+    .from(refunds)
+    .where(and(eq(refunds.orderId, orderId), eq(refunds.status, 'processed')))
+    .orderBy(asc(refunds.createdAt))
+  for (const refund of paidBack) await creditRefund(tx, orderId, refund, now)
+  return number
+}
+
+/** The invoice of an order that left before invoices were numbered at packing, given when it is first opened. */
+export async function issueMissingInvoice(orderId: string): Promise<void> {
+  await db.transaction((tx) => issueInvoice(tx, orderId))
+}
+
+/* ───────────────────────── Credit notes ───────────────────────── */
+
+/** An order's credit notes, oldest first. */
+export async function creditNotesOf(orderId: string, tx: Tx | typeof db = db): Promise<CreditNote[]> {
+  return tx.select().from(creditNotes).where(eq(creditNotes.orderId, orderId)).orderBy(asc(creditNotes.id))
+}
+
+async function issueCreditNote(
+  tx: Tx,
+  order: OrderRow,
+  input: { amount: Paise; reason: string; refundId?: string | null; returnId?: string | null; parts?: (rowOf: (orderLineId: number) => number, lines: number) => CreditedPart[] },
+  now: Date,
+): Promise<string | null> {
+  const lines = await tx.select().from(orderLines).where(eq(orderLines.orderId, order.id)).orderBy(asc(orderLines.id))
+  const issued = await creditNotesOf(order.id, tx)
+  const { rows: invoice } = orderInvoice(order, lines)
+  const rows = creditNoteRows({
+    invoice,
+    credited: issued.flatMap((note) => note.rows),
+    amount: input.amount,
+    parts: input.parts?.((id) => lines.findIndex((l) => l.id === id), lines.length),
+  })
+  const sum = (key: 'total' | 'taxable' | 'cgst' | 'sgst' | 'igst') => rows.reduce((t: number, r: CreditNoteRow) => t + r[key], 0)
+  if (sum('total') <= 0) return null
+  const number = await nextNumber(tx, 'credit_note', CREDIT_NOTE_PREFIX, now)
+  await tx.insert(creditNotes).values({
+    number,
+    orderId: order.id,
+    refundId: input.refundId ?? null,
+    returnId: input.returnId ?? null,
+    reason: input.reason,
+    rows,
+    amount: sum('total'),
+    taxable: sum('taxable'),
+    cgst: sum('cgst'),
+    sgst: sum('sgst'),
+    igst: sum('igst'),
+    details: detailsOf((await getSettings()).contact),
+    issuedAt: now,
+  })
+  return number
+}
+
+/**
+ * The credit note for a refund just paid on an invoiced order, linked to it: for the items a return
+ * brought back and the fees given back with them, or over the whole invoice for any other refund.
+ * It takes off only what the invoice still claims above the money the shop has kept, so a payment
+ * taken twice and given back, or a cancelled order credited in full already, needs none (null).
+ */
+export async function creditRefund(tx: Tx, orderId: string, refund: typeof refunds.$inferSelect, now = new Date()): Promise<string | null> {
+  const [order] = await tx.select().from(orders).where(eq(orders.id, orderId))
+  if (!order?.invoiceNumber) return null
+  const [{ taken }] = (await tx
+    .select({ taken: sql<number>`coalesce(sum(${payments.amount}), 0)::int` })
+    .from(payments)
+    .where(and(eq(payments.orderId, orderId), sql`(${payments.status} = 'captured' or ${payments.events} @> '[{"type":"captured"}]'::jsonb)`))) as [{ taken: number }]
+  const [{ back }] = (await tx
+    .select({ back: sql<number>`coalesce(sum(${refunds.amount}), 0)::int` })
+    .from(refunds)
+    .where(and(eq(refunds.orderId, orderId), eq(refunds.status, 'processed')))) as [{ back: number }]
+  const credited = (await creditNotesOf(orderId, tx)).reduce((t, note) => t + note.amount, 0)
+  const amount = Math.min(refund.amount, order.total - credited - (taken - back))
+  if (amount <= 0) return null
+  const returned = refund.returnId
+    ? await tx.select().from(returnLines).where(and(eq(returnLines.returnId, refund.returnId), sql`${returnLines.exchangeSize} is null`, sql`${returnLines.accepted} is distinct from false`))
+    : []
+  return issueCreditNote(
+    tx,
+    order,
+    {
+      amount,
+      reason: refund.reason,
+      refundId: refund.id,
+      returnId: refund.returnId,
+      parts: (rowOf, lines) => [
+        ...returned.map((l) => ({ row: rowOf(l.orderLineId), amount: l.paid, quantity: l.receivedQuantity ?? l.quantity })),
+        // The fees' rows follow the items': the delivery fee first, when one was charged (orderFees).
+        ...(refund.deliveryFee && order.deliveryFee ? [{ row: lines, amount: refund.deliveryFee }] : []),
+        ...(refund.codFee && order.codFee ? [{ row: lines + (order.deliveryFee ? 1 : 0), amount: refund.codFee }] : []),
+      ],
+    },
+    now,
+  )
+}
+
+/** The credit note for an order cancelled after its invoice was issued: all that is left of it, whether or not it was paid. */
+export async function creditCancelled(tx: Tx, orderId: string, refundId: string | null, now = new Date()): Promise<string | null> {
+  const [order] = await tx.select().from(orders).where(eq(orders.id, orderId))
+  if (!order?.invoiceNumber) return null
+  return issueCreditNote(tx, order, { amount: order.total, reason: 'cancelled', refundId }, now)
+}
+
+/* ───────────────────────── The next number ───────────────────────── */
+
+/** The financial year now and the last invoice number used in it (0 for none). */
+export async function invoiceCounter(now = new Date(), tx: Tx | typeof db = db): Promise<{ year: string; last: number }> {
+  const year = financialYear(now)
+  const [counter] = await tx
+    .select({ last: documentCounters.last })
+    .from(documentCounters)
+    .where(and(eq(documentCounters.kind, 'invoice'), eq(documentCounters.year, year)))
+  return { year, last: counter?.last ?? 0 }
+}
+
+/**
+ * Moves the invoices' next number of this year on, as when invoices were issued elsewhere before.
+ * Never to one used already: false when `next` is not above the last.
+ */
+export async function setNextInvoiceNumber(tx: Tx, next: number, now = new Date()): Promise<boolean> {
+  const year = financialYear(now)
+  await tx.insert(documentCounters).values({ kind: 'invoice', year, last: 0 }).onConflictDoNothing()
+  const moved = await tx
+    .update(documentCounters)
+    .set({ last: next - 1 })
+    .where(and(eq(documentCounters.kind, 'invoice'), eq(documentCounters.year, year), lt(documentCounters.last, next)))
+    .returning({ last: documentCounters.last })
+  return moved.length > 0
+}

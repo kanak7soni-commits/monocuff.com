@@ -20,10 +20,10 @@ export interface DataTableColumn<Row> {
   width?: string
   /**
    * Phones (below 768 px) stack each row. `title`: on the row's first line (the row's name, a
-   * status chip). `line` (default): its own line with the heading as a label. `hide`: left out
+   * status chip). `start`: before the title on that line (a tick box). `line` (default): its own line with the heading as a label. `hide`: left out
    * on phones (still in the table for wider screens).
    */
-  phone?: 'title' | 'line' | 'hide'
+  phone?: 'title' | 'start' | 'line' | 'hide'
 }
 
 export interface DataTableProps<Row> {

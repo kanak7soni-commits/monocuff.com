@@ -120,6 +120,8 @@ export const OVERVIEW_LINKS = {
   toPack: '/admin/orders?status=confirmed&sort=placed&dir=asc',
   /** Packed orders waiting for the courier, oldest first. */
   toShip: '/admin/orders?status=packed&sort=placed&dir=asc',
+  /** Parcels returning to the shop, and those back and waiting to be sent again or cancelled, oldest first. */
+  comingBack: '/admin/orders?view=coming_back&sort=placed&dir=asc',
   /** Checkouts waiting for their payment, oldest first. */
   unpaid: '/admin/orders?status=pending_payment&sort=placed&dir=asc',
   /** Orders with a refund due: one recorded and not yet paid, or a payment marked refund due. */
@@ -130,10 +132,16 @@ export const OVERVIEW_LINKS = {
   requested: '/admin/returns?status=requested&sort=requested&dir=asc',
   /** Returns collected and on their way back, earliest pickup first. */
   toReceive: '/admin/returns?status=picked_up&sort=pickup&dir=asc',
+  /** Returns received and waiting for their refund or exchange, the first received at the top. */
+  toClose: '/admin/returns?status=received&sort=received&dir=asc',
+  /** Orders past their delivery date and not delivered, the longest late first. */
+  late: '/admin/orders?view=late&sort=arrives&dir=asc',
   /** Sizes with 1 to 3 pieces left, fewest first. */
   lowStock: '/admin/stock?state=low&sort=stock&dir=asc',
   /** Sizes with Notify me requests waiting, most requests first. */
   waiting: '/admin/stock?state=waiting&sort=waiting&dir=desc',
+  /** Complaints: those to answer come first, the longest waiting at the top. */
+  complaints: '/admin/complaints',
   /** Reviews waiting to be checked, oldest first. */
   reviews: '/admin/reviews?status=pending&sort=written&dir=asc',
 } as const

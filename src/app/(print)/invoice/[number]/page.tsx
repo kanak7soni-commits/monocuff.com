@@ -2,9 +2,10 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
 import { pageMetadata } from '@/lib/metadata'
-import { isDispatched } from '@/lib/order-status'
+import { customerHasInvoice, isReplacement } from '@/lib/office-orders'
 import { signInHref } from '@/lib/sign-in'
 import { isOrderNumber } from '@/lib/ids'
+import { issueMissingInvoice } from '@/server/invoices'
 import { getOrderForViewer } from '@/server/orders'
 import { getSignedInUser } from '@/server/session'
 import { getSettings } from '@/server/site'
@@ -40,7 +41,8 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
  * The GST tax invoice for an order: seller and buyer, invoice and order numbers, place of supply,
  * each item with its HSN, taxable value and CGST and SGST (or IGST), the delivery charge, the
  * total in words. Only the customer who placed the order can open it (a visitor who is signed
- * out is asked to sign in first); it is issued once the order has been dispatched.
+ * out is asked to sign in first), once the order has been dispatched, or once an order that had its
+ * invoice was cancelled.
  */
 export default async function InvoicePage({ params }: { params: Params }) {
   const { number } = await params
@@ -54,18 +56,24 @@ export default async function InvoicePage({ params }: { params: Params }) {
   }
 
   const back = order.userId ? `/account/orders/${order.number}` : `/order/${order.number}`
-  if (!isDispatched(order.status)) {
+  if (!customerHasInvoice(order)) {
     return (
       <div className={styles.notReady}>
-        <h1 className={styles.notReadyTitle}>{order.status === 'cancelled' ? 'This order was cancelled' : 'Your invoice is not available yet'}</h1>
+        <h1 className={styles.notReadyTitle}>{order.status === 'cancelled' ? 'This order was cancelled' : isReplacement(order) ? 'This order has no tax invoice' : 'Your invoice is not available yet'}</h1>
         <p>
           {order.status === 'cancelled'
             ? `Order ${order.number} was cancelled, so no tax invoice was issued for it.`
-            : `We issue the GST tax invoice for order ${order.number} when it is dispatched. It will be ready here, and we will email it to you.`}
+            : isReplacement(order)
+              ? `Order ${order.number} was sent free of charge as a replacement. The tax invoice of the first order covers it.`
+              : `We issue the GST tax invoice for order ${order.number} when it is dispatched. It will be ready here, and we will email it to you.`}
         </p>
         <Link href={back}>Back to order {order.number}</Link>
       </div>
     )
+  }
+  if (!order.invoiceNumber) {
+    await issueMissingInvoice(order.id)
+    redirect(`/invoice/${order.number}`)
   }
   return <TaxInvoice order={order} back={back} />
 }

@@ -1,0 +1,21 @@
+.list:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.lead {
+  margin-top: var(--s-1);
+}
+
+.items {
+  margin: var(--s-2) 0 0;
+  padding-inline-start: var(--s-4);
+}
+
+.items li + li {
+  margin-top: var(--s-1);
+}
+
+.where {
+  font-weight: 600;
+}

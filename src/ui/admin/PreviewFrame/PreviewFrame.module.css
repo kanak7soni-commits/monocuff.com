@@ -54,3 +54,46 @@
   background-size: 256px 256px;
   color: var(--ink);
 }
+
+/* Phone width: on a computer or tablet only. */
+.switch {
+  display: none;
+  min-height: var(--target-min);
+  padding: 0 var(--s-3);
+  border: 1px solid var(--line);
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+.switch[aria-pressed='true'] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--ground);
+}
+
+.switch:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.stage {
+  display: grid;
+  justify-content: center;
+  padding: var(--s-5) var(--gutter);
+}
+
+.phone {
+  width: 390px;
+  height: max(560px, calc(100dvh - 140px));
+  border: 1px solid var(--line);
+  background: var(--ground);
+}
+
+@media (min-width: 768px) {
+  .switch {
+    display: inline-flex;
+    align-items: center;
+  }
+}

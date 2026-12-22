@@ -36,8 +36,8 @@ export interface ProductPickerProps {
  * An ordered list of products from the shop (a home page's look, the gifts, "Shop the story", a
  * shop-the-look row): each with its photograph, name and price, moved up or down or removed as any
  * list (RepeatList), and "Add product", which searches the products in the shop by name, fabric
- * or address as staff type. A product no longer in the shop is marked so (the checks refuse it on
- * saving).
+ * or address as staff type, drafts after those on sale. A product not in the shop is marked so: the
+ * shop leaves it out until it is published.
  */
 export function ProductPicker({ legend, hint, value, onChange, min = 0, max = 12, error, itemErrors = {}, name }: ProductPickerProps) {
   const id = useId()
@@ -89,7 +89,7 @@ export function ProductPicker({ legend, hint, value, onChange, min = 0, max = 12
               <span className={styles.name}>{product.name}</span>
               <span className={styles.meta}>{product.fabricLine}</span>
               <Price amount={product.price} size="sm" />
-              {!product.inShop ? <span className={styles.problem}>Not in the shop, so customers do not see it here.</span> : null}
+              {!product.inShop ? <span className={styles.problem}>Not in the shop, so customers do not see it here.</span> : product.hiddenWith ? <span className={styles.problem}>In {product.hiddenWith}, which is hidden from the shop, so customers do not see it here.</span> : null}
               {itemErrors[String(index)] ? (
                 <span className={styles.problem} role="alert">
                   <Icon name="alert" size={16} /> {itemErrors[String(index)]}
@@ -106,7 +106,7 @@ export function ProductPicker({ legend, hint, value, onChange, min = 0, max = 12
         </Button>
       ) : null}
       <Drawer open={open} onClose={() => setOpen(false)} title="Add product" subtitle={legend} side="bottom" width={560}>
-        <Field id={`${id}-q`} label="Search products" hint="By name, fabric or web address. Only products visible in the shop are listed.">
+        <Field id={`${id}-q`} label="Search products" hint="By name, fabric or web address. Products that are not published yet are marked.">
           {(p) => (
             <TextInput
               {...p}
@@ -137,7 +137,7 @@ export function ProductPicker({ legend, hint, value, onChange, min = 0, max = 12
                 </span>
                 <span className={styles.details}>
                   <span className={styles.name}>{product.name}</span>
-                  <span className={styles.meta}>{chosen.has(product.slug) ? 'Already added' : product.fabricLine}</span>
+                  <span className={styles.meta}>{chosen.has(product.slug) ? 'Already added' : product.inShop ? product.fabricLine : `${product.fabricLine}. Not published yet.`}</span>
                 </span>
                 <Price amount={product.price} size="sm" />
               </button>

@@ -11,6 +11,7 @@ import { getCategories, listProducts, searchProducts, type ProductCardData } fro
 import { countSearchResults, searchesThatFind } from '@/server/listing'
 import { getSettings } from '@/server/site'
 import { getShopScope } from '@/server/site/sides'
+import { getStandingCollection } from '@/server/standing-collections'
 import { derivedSettings } from '@/lib/site/settings'
 import { newThisWeekForm, searchCategoryForm } from '@/lib/rails'
 import { searchDescription, searchLede, searchTerms, type ShopScope } from '@/lib/sides'
@@ -21,7 +22,9 @@ import { Price } from '@/ui/Price'
 import { ProductCard } from '@/ui/ProductCard'
 import { ProductGrid } from '@/ui/ProductGrid'
 import { Skeleton } from '@/ui/Skeleton'
+import { Typeset } from '@/ui/Typeset'
 import { SearchField } from './SearchField'
+import { InlineText } from '@/ui/ContentPage/InlineText'
 import styles from './search.module.css'
 
 /*
@@ -93,12 +96,17 @@ async function SearchView({ searchParams }: { searchParams: SearchParams }) {
   const found = Math.max(total, results.length)
 
   if (results.length === 0) {
+    const words = (await getSettings()).words.search
     return (
       <>
         <SearchForm query={q} />
         <header className={styles.header}>
           <h1 className={styles.title}>No results for “{q}”</h1>
-          <p className={styles.count}>Please check the spelling or try a more general term, such as “shirt” or “linen”.</p>
+          {words.text ? (
+            <p className={styles.count}>
+              <InlineText text={words.text} />
+            </p>
+          ) : null}
         </header>
         <Suggestions query={q} scope={scope} />
       </>
@@ -201,9 +209,10 @@ async function matchingCategories(q: string, scope: ShopScope) {
 
 /** Popular searches, the customer care line, the categories and what is new: for an empty or unmatched search. */
 async function Suggestions({ query, scope }: { query: string | null; scope: ShopScope }) {
+  const newInCollection = await getStandingCollection('new-in')
   const [lists, newIn, settings] = await Promise.all([
     Promise.all(scope.open.map((side) => getCategories(side, scope))),
-    listProducts({ isNew: true, limit: 3 }, scope),
+    newInCollection.hidden ? [] : listProducts({ isNew: true, limit: 3 }, scope),
     getSettings(),
   ])
   // Product searches offered when nothing matches, as in the search dialog (Site, Menus and footer).
@@ -284,11 +293,11 @@ async function Suggestions({ query, scope }: { query: string | null; scope: Shop
       {newIn.length ? (
         <section aria-labelledby="search-page-new" className={styles.newIn}>
           <h2 id="search-page-new" className={styles.label}>
-            New in
+            <Typeset text={newInCollection.name} />
           </h2>
           {newThisWeekForm(newIn.length) === 'rows' ? (
             // Fewer than three: compact rows at every width, not a card grid with empty columns (§4.6, decision 31).
-            <ul className={styles.newRows} aria-label="New in">
+            <ul className={styles.newRows} aria-label={newInCollection.name}>
               {newIn.map((product) => (
                 <li key={product.id}>
                   <NewRow product={product} />
@@ -296,7 +305,7 @@ async function Suggestions({ query, scope }: { query: string | null; scope: Shop
               ))}
             </ul>
           ) : (
-            <ProductGrid label="New in" columns={{ phone: 2, tablet: 3, desktop: 3 }}>
+            <ProductGrid label={newInCollection.name} columns={{ phone: 2, tablet: 3, desktop: 3 }}>
               {/* On a desktop this row is in view as the page opens (the largest photographs on it). */}
               {newIn.map((product) => (
                 <ProductCard key={product.id} product={product} eager sizes="(min-width: 1440px) 230px, (min-width: 1080px) 17vw, (min-width: 768px) 30vw, 46vw" />

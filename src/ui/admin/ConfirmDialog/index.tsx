@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState, useTransition, type FormEvent, type ReactNode } from 'react'
 import { refusalSummary, type AdminResult } from '@/lib/admin-result'
 import { Button } from '@/ui/Button'
+import { Checkbox } from '@/ui/Checkbox'
 import { Drawer } from '@/ui/Drawer'
 import { useWhenHidden } from '@/ui/admin/ResetWhenHidden'
 import { Field } from '@/ui/Field'
@@ -20,7 +21,8 @@ export interface ConfirmField {
   /** The form field's name; a `fieldErrors[name]` from the action appears beside it. */
   name: string
   label: string
-  kind?: 'text' | 'textarea' | 'select' | 'number' | 'date' | 'datetime-local'
+  /** A `checkbox` sends "on" when it is ticked ("Tell the customer"); it is ticked at first when `defaultValue` is "on". */
+  kind?: 'text' | 'textarea' | 'select' | 'number' | 'date' | 'datetime-local' | 'checkbox'
   /** For `select`. The first is chosen unless `defaultValue` says otherwise. */
   options?: readonly { value: string; label: string }[]
   hint?: string
@@ -268,6 +270,9 @@ interface ConfirmFieldControlProps {
 
 function ConfirmFieldControl({ id, field, error, disabled, autoFocus }: ConfirmFieldControlProps) {
   const kind = field.kind ?? 'text'
+  if (kind === 'checkbox') {
+    return <Checkbox id={id} name={field.name} label={field.label} hint={field.hint} defaultChecked={field.defaultValue === 'on'} disabled={disabled} data-autofocus={autoFocus || undefined} />
+  }
   return (
     <Field id={id} label={field.label} hint={field.hint} error={error} optional={field.optional}>
       {(fieldProps) => {

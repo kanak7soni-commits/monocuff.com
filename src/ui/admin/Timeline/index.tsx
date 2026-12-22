@@ -54,7 +54,7 @@ export function Timeline({ entries, heading = null, headingLevel = 2, empty = 'N
                     {entry.title}
                     {entry.by ? <span className={styles.by}> by {entry.by}</span> : null}
                   </p>
-                  {entry.detail ? <p className={styles.detail}>{entry.detail}</p> : null}
+                  {entry.detail ? <div className={styles.detail}>{entry.detail}</div> : null}
                   <time className={styles.when} dateTime={at.toISOString()}>
                     {formatStamp(at, now)}
                   </time>

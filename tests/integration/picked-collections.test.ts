@@ -1,0 +1,151 @@
+import { execFileSync } from 'node:child_process'
+import { asc, eq } from 'drizzle-orm'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
+import { asBrowser, newBrowser, type Browser } from './setup'
+import {
+  addCollectionAction,
+  moveCollectionAction,
+  moveProductAction,
+  removeCollectionAction,
+  renameCollectionAction,
+  saveCollectionProductsAction,
+  setCollectionHiddenAction,
+} from '@/app/actions/admin/site/collections'
+import { addCategoryAction, setCategoryHiddenAction } from '@/app/actions/admin/site/categories'
+import sitemap from '@/app/sitemap'
+import { collectionTitle } from '@/content/collections'
+import { EMPTY_QUERY, parseListingQuery } from '@/lib/listing'
+import { MEN_ONLY } from '@/lib/sides'
+import { signInStaff } from '@/server/admin/auth'
+import { readDocument } from '@/server/admin/site/documents'
+import { loadHomeEditor, officeCollections } from '@/server/admin/site/home-editors'
+import { sitePathIndex } from '@/server/admin/site/paths'
+import { listPickedCollections } from '@/server/admin/site/picked-collections'
+import { getCategories, listProducts } from '@/server/catalog'
+import { db } from '@/server/db/client'
+import { categories, collections, contentPages, products, rateLimitHits, staffActions } from '@/server/db/schema'
+import { getCollection, getListingPage } from '@/server/listing'
+import { readCollectionSlugs } from '@/server/listing-paths'
+import { getSettings } from '@/server/site'
+import { shownAddresses } from '@/server/site/shown'
+
+/*
+ * Hand-picked collections (Catalogue, Categories), against a real database: added, filled, ordered,
+ * shown, hidden and removed, and what each of these changes on the shop.
+ */
+
+vi.mock('next/cache', () => ({ cacheLife: () => {}, cacheTag: () => {}, updateTag: () => {}, revalidateTag: () => {}, refresh: () => {} }))
+
+const browsers: Record<'owner' | 'assistant', Browser> = { owner: newBrowser(), assistant: newBrowser() }
+
+beforeAll(async () => {
+  execFileSync('sh', ['-c', 'npx tsx scripts/migrate.ts && npx tsx scripts/seed.ts'], { env: process.env, stdio: 'pipe' })
+  await db.delete(rateLimitHits)
+  for (const [role, email] of [['owner', 'priya@stitchford.com'], ['assistant', 'neha@stitchford.com']] as const) {
+    const signed = await asBrowser(browsers[role], () => signInStaff(email, 'stitchford-office-2026'))
+    if (!signed.ok) throw new Error(`could not sign in ${role}`)
+  }
+}, 180_000)
+
+type Fields = Record<string, string | string[]>
+function act<T>(action: (previous: unknown, form: FormData) => Promise<T>, fields: Fields, role: 'owner' | 'assistant' = 'owner'): Promise<T> {
+  const form = new FormData()
+  for (const [name, value] of Object.entries(fields)) for (const v of [value].flat()) form.append(name, v)
+  return asBrowser(browsers[role], () => action(null, form))
+}
+const errorsOf = (result: object) => ('fieldErrors' in result ? (result.fieldErrors as Record<string, string>) : {})
+const EDIT = { name: 'The Office Edit', slug: 'office-edit', introduction: 'Shirts for the working week.', addToMenu: 'on' }
+const PRODUCTS = ['the-linen-shirt', 'the-oxford-shirt', 'the-denim-shirt']
+const choose = (chosen: string[], was: string[]) => act(saveCollectionProductsAction, { slug: 'office-edit', product: chosen, was: was.join() })
+const show = (hidden: boolean) => act(setCollectionHiddenAction, { slug: 'office-edit', hidden: String(hidden) })
+const listed = async () => (await getListingPage((await getCollection('men', 'office-edit'))!, EMPTY_QUERY)).matches.map((item) => item.slug)
+
+describe('a hand-picked collection', () => {
+  it('is added hidden, with its introduction, its menu link waiting, and nothing on the shop yet', async () => {
+    const before = await readCollectionSlugs()
+    expect(await act(addCollectionAction, EDIT)).toMatchObject({ ok: true, slug: 'office-edit', message: 'The Office Edit added. It is hidden until you show it. Its menu link will appear when you show it.' })
+    expect(await listPickedCollections()).toMatchObject([{ slug: 'office-edit', name: 'The Office Edit', hidden: true, chosen: 0, products: 0, path: '/men/office-edit' }])
+    expect((await readDocument('collections')).published.introductions['men/office-edit']).toBe(EDIT.introduction)
+    expect(await readCollectionSlugs()).toEqual(before)
+    expect(await getCollection('men', 'office-edit')).toBeNull()
+    expect((await getSettings()).menus.nav.men.some((link) => link.href === '/men/office-edit')).toBe(false)
+    // Links to it are accepted, and wait with it.
+    expect((await sitePathIndex()).paths).toContain('/men/office-edit')
+    expect((await officeCollections()).find((c) => c.slug === 'office-edit')).toMatchObject({ kind: 'picked', key: 'men/office-edit', hidden: true })
+  })
+
+  it('refuses an address in use, by a category, New in or another collection, and a category the address of a collection', async () => {
+    expect(errorsOf(await act(addCollectionAction, { ...EDIT, slug: 'linen-shirts' })).slug).toContain('There is already a page at /men/linen-shirts.')
+    expect(errorsOf(await act(addCollectionAction, { ...EDIT, slug: 'new-in' })).slug).toContain('reserved for New in')
+    expect(errorsOf(await act(addCollectionAction, EDIT)).slug).toContain('already a page')
+    expect(errorsOf(await act(addCategoryAction, { name: 'Office', slug: 'office-edit' })).slug).toContain('already a page')
+    expect(errorsOf(await act(addCollectionAction, { ...EDIT, name: '', slug: 'other' })).name).toBeTruthy()
+    expect(await act(addCollectionAction, { ...EDIT, slug: 'other' }, 'assistant')).toMatchObject({ ok: false })
+  })
+
+  it('holds the products chosen, in their order, and is then listed wherever categories are', async () => {
+    expect(await choose(PRODUCTS, [])).toMatchObject({ ok: true })
+    expect(await show(false)).toMatchObject({ ok: true })
+    expect(await listed()).toEqual(PRODUCTS)
+    expect((await listProducts({ side: 'men', category: 'office-edit' })).map((p) => p.slug)).toEqual(PRODUCTS)
+    expect((await getCategories('men', MEN_ONLY)).at(-1)).toMatchObject({ slug: 'office-edit', name: 'The Office Edit', count: 3, picked: true })
+    expect((await readCollectionSlugs()).men).toContain('office-edit')
+    expect((await getSettings()).menus.nav.men.some((link) => link.href === '/men/office-edit')).toBe(true)
+    expect([...(await shownAddresses()).collections!]).toContain('/men/office-edit')
+    expect((await sitemap()).some((entry) => entry.url.endsWith('/men/office-edit'))).toBe(true)
+    expect((await loadHomeEditor('men')).categories.at(-1)).toMatchObject({ slug: 'office-edit', products: 3 })
+    expect(collectionTitle((await getCollection('men', 'office-edit'))!)).toBe('The Office Edit')
+    // Products of several categories: it offers the Category filter.
+    const page = await getListingPage((await getCollection('men', 'office-edit'))!, parseListingQuery({ category: 'linen-shirts' }))
+    expect(page.facets.categories.map((option) => option.value).sort()).toEqual(['denim-shirts', 'linen-shirts', 'oxford-shirts'])
+    expect(page.matches.map((item) => item.slug)).toEqual(['the-linen-shirt'])
+  })
+
+  it('refuses a list opened before another person’s change, and orders of its products by the shop’s own', async () => {
+    expect(await choose(['the-oxford-shirt'], [])).toMatchObject({ ok: false, message: expect.stringContaining('changed since you opened this page') })
+    const next = [PRODUCTS[2]!, PRODUCTS[0]!, PRODUCTS[1]!]
+    expect(await choose(next, PRODUCTS)).toMatchObject({ ok: true })
+    expect(await listed()).toEqual(next)
+    const order = await db.select({ slug: products.slug, sort: products.sort }).from(products).orderBy(asc(products.id))
+    expect(await act(moveProductAction, { slug: 'office-edit', product: 'the-oxford-shirt', direction: 'first' })).toMatchObject({ ok: false })
+    expect(await db.select({ slug: products.slug, sort: products.sort }).from(products).orderBy(asc(products.id))).toEqual(order)
+  })
+
+  it('leaves out a product that is a draft or in a hidden category, which keeps its place', async () => {
+    const [linen] = await db.select({ id: categories.id }).from(categories).where(eq(categories.slug, 'linen-shirts'))
+    await act(setCategoryHiddenAction, { id: String(linen!.id), hidden: 'true' })
+    expect(await listed()).toEqual(['the-denim-shirt', 'the-oxford-shirt'])
+    expect((await getCategories('men', MEN_ONLY)).at(-1)).toMatchObject({ slug: 'office-edit', count: 2 })
+    expect(await listPickedCollections()).toMatchObject([{ chosen: 3, products: 2 }])
+    await act(setCategoryHiddenAction, { id: String(linen!.id), hidden: 'false' })
+    expect(await listed()).toEqual(['the-denim-shirt', 'the-linen-shirt', 'the-oxford-shirt'])
+  })
+
+  it('is renamed with its menu link, moved among the others and hidden again', async () => {
+    const { version } = (await listPickedCollections())[0]!
+    expect(await act(renameCollectionAction, { slug: 'office-edit', name: 'Office Wear', inSentence: 'Office Wear', version: String(version) })).toMatchObject({ ok: true })
+    expect((await getSettings()).menus.nav.men.find((link) => link.href === '/men/office-edit')?.label).toBe('Office Wear')
+    expect(await getCollection('men', 'office-edit')).toMatchObject({ name: 'Office Wear', inSentence: 'Office Wear' })
+    await act(addCollectionAction, { name: 'Gifts', slug: 'gifts' })
+    expect(await act(moveCollectionAction, { slug: 'gifts', direction: 'up' })).toMatchObject({ ok: true, message: 'Gifts moved to position 1 of 2.' })
+    expect((await listPickedCollections()).map((c) => c.slug)).toEqual(['gifts', 'office-edit'])
+    await show(true)
+    expect(await getCollection('men', 'office-edit')).toBeNull()
+    expect(await listProducts({ side: 'men', category: 'office-edit' })).toEqual([])
+  })
+
+  it('is removed with its words and menu links, unless a page links to it', async () => {
+    const { version } = (await listPickedCollections()).find((c) => c.slug === 'office-edit')!
+    const [page] = await db.select({ id: contentPages.id, draft: contentPages.draft }).from(contentPages).limit(1)
+    await db.update(contentPages).set({ draft: { title: 'Test', blocks: [{ type: 'paragraph', text: 'See [the edit](/men/office-edit).' }] } as never }).where(eq(contentPages.id, page!.id))
+    expect(await act(removeCollectionAction, { slug: 'office-edit', version: String(version) })).toMatchObject({ ok: false, message: expect.stringContaining('cannot be removed while') })
+    await db.update(contentPages).set({ draft: page!.draft }).where(eq(contentPages.id, page!.id))
+    expect(await act(removeCollectionAction, { slug: 'office-edit', version: String(version) })).toMatchObject({ ok: true })
+    expect(await db.select().from(collections).where(eq(collections.slug, 'office-edit'))).toEqual([])
+    expect((await readDocument('collections')).published.introductions).not.toHaveProperty('men/office-edit')
+    expect((await readDocument('settings.menus')).value.nav.men.some((link) => link.href === '/men/office-edit')).toBe(false)
+    expect((await db.select().from(staffActions).where(eq(staffActions.entityId, '/men/office-edit'))).map((entry) => entry.action)).toEqual(
+      expect.arrayContaining(['collection.created', 'collection.products_changed', 'collection.shown', 'collection.updated', 'collection.hidden', 'collection.removed']),
+    )
+  })
+})

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { announcementChangesAt, announcementLife, announcementStage } from '@/lib/site/announcement'
+import { announcementChangesAt, announcementStage } from '@/lib/site/announcement'
+import { lifeUntil } from '@/lib/site/schedule'
 import { announcementFields } from '@/lib/site/copy-fields'
 import { announcementFromForm, announcementSettingsSchema } from '@/lib/site/settings'
 import { startingSettings } from '@/lib/site/starting-settings'
@@ -34,7 +35,7 @@ describe('the announcement’s words', () => {
   })
 
   it('is read from its form, an empty day as none', () => {
-    const form = { on: 'on', text: 'Sale now', shortText: '', 'link.label': '', 'link.href': '', from: '', until: '2026-11-14', checkout: 'on' }
+    const form = { on: 'on', text: 'Sale now', shortText: '', 'link.label': '', link: '', from: '', until: '2026-11-14', checkout: 'on' }
     expect(announcementSettingsSchema.parse(announcementFromForm(form))).toEqual({ on: true, text: 'Sale now', shortText: '', link: { label: '', href: '' }, from: null, until: '2026-11-14', checkout: true })
     expect(problems(announcementFromForm({ ...form, until: '14 November' }))).toEqual({ until: 'Enter the date as a day, month and year.' })
   })
@@ -61,10 +62,10 @@ describe('the announcement’s days (Indian time)', () => {
 
   it('keep the cached header no longer than to that moment, and never so briefly that it leaves the static shell', () => {
     const end = at('2026-11-15T00:00:00')
-    expect(announcementLife(end, at('2026-11-05T10:00:00'))).toEqual({ stale: 300, revalidate: 3_600, expire: 86_400 })
-    expect(announcementLife(end, at('2026-11-14T22:00:00'))).toEqual({ stale: 300, revalidate: 3_600, expire: 7_201 })
-    expect(announcementLife(end, at('2026-11-14T23:50:00'))).toEqual({ stale: 300, revalidate: 600, expire: 601 })
-    const last = announcementLife(end, at('2026-11-14T23:59:59'))
+    expect(lifeUntil(end, at('2026-11-05T10:00:00'))).toEqual({ stale: 300, revalidate: 3_600, expire: 86_400 })
+    expect(lifeUntil(end, at('2026-11-14T22:00:00'))).toEqual({ stale: 300, revalidate: 3_600, expire: 7_201 })
+    expect(lifeUntil(end, at('2026-11-14T23:50:00'))).toEqual({ stale: 300, revalidate: 600, expire: 601 })
+    const last = lifeUntil(end, at('2026-11-14T23:59:59'))
     expect(last.expire).toBe(300)
     expect(last.revalidate).toBeLessThan(last.expire)
   })

@@ -38,10 +38,6 @@
 }
 
 .intro {
-  display: none;
-  /* A fixed measure, so a one-line description starts where a long introduction would. */
-  flex: 0 1 31em;
-  max-width: 31em;
   font-size: var(--fs-body);
   line-height: var(--lh-body);
   color: var(--ink-muted);
@@ -66,7 +62,9 @@
   }
 
   .intro {
-    display: block;
+    /* A fixed measure, so a one-line description starts where a long introduction would. */
+    flex: 0 1 31em;
+    max-width: 31em;
   }
 }
 

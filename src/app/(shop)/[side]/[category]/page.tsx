@@ -1,9 +1,10 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
-import { collectionDescription, collectionIntroduction } from '@/content/collections'
+import { collectionDescription, collectionIntroduction, collectionKey, collectionTitle } from '@/content/collections'
 import { plainText } from '@/content/text'
+import { editorialImage } from '@/lib/images'
 import { pageMetadata } from '@/lib/metadata'
-import { collectionTitle, getCollection, getCollectionParams, getListingItems } from '@/server/listing'
+import { getCollection, getCollectionParams, getListingItems } from '@/server/listing'
 import { getDocument, getSettings } from '@/server/site'
 import { getShopScope } from '@/server/site/sides'
 import { CollectionView } from './CollectionView'
@@ -40,13 +41,18 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   const collection = await getCollection(side, category)
   if (!collection) return {}
   const [items, words, settings] = await Promise.all([getListingItems(collection.side, collection.kind, collection.slug), getDocument('collections'), getSettings()])
-  const title = collectionTitle(collection)
-  const intro = collectionIntroduction(collection.side, collection.kind, collection.slug, collection.description, words)
+  const key = collectionKey(collection.side, collection.slug)
+  // The owner's words for search engines, else the automatic ones.
+  const own = words.search?.[key]
+  const picture = words.pictures?.[key]
+  const automatic = collectionTitle(collection)
+  const intro = collectionIntroduction(collection.side, collection.slug, collection.description, words)
   return pageMetadata({
     store: settings.store,
-    title,
-    description: collectionDescription(intro ? plainText(intro) : null, title, settings.store.name),
+    title: own?.title ?? automatic,
+    description: own?.description ?? collectionDescription(intro ? plainText(intro) : null, automatic, settings.store.name),
     path: collection.path,
+    image: picture && { ...editorialImage(picture), alt: picture.alt },
     // An empty collection has nothing to offer a search engine yet.
     noIndex: items.length === 0,
   })

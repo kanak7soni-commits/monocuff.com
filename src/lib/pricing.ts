@@ -25,15 +25,15 @@
  */
 
 import { unitPrices } from './discounts'
-import { splitTax, unitsBreakdown, type GstRule, type TaxSplit } from './gst'
+import { clothingRatesOn, splitTax, unitsBreakdown, type ClothingRates, type GstRule, type TaxSplit } from './gst'
 import type { Paise } from './money'
 import type { PaymentMethod } from './order-summary'
 import type { ShopRules } from './shop-rules'
 
-/** What totals follow: the delivery fees and threshold, the cash on delivery fee, the payment limits and the seller's GST state (live settings). */
+/** What totals follow: the delivery fees and threshold, the cash on delivery fee, the payment limits, the seller's GST state and the GST on clothing (live settings). */
 export type PricingRules = Pick<
   ShopRules,
-  'sellerStateCode' | 'freeDeliveryFrom' | 'standardFee' | 'remoteFee' | 'expressFee' | 'expressFreeFrom' | 'codFee' | 'upiMaxPerTransaction' | 'codMaxOrder' | 'codMinOrder'
+  'sellerStateCode' | 'clothingGst' | 'freeDeliveryFrom' | 'standardFee' | 'remoteFee' | 'expressFee' | 'expressFreeFrom' | 'codFee' | 'upiMaxPerTransaction' | 'codMaxOrder' | 'codMinOrder'
 >
 
 export type DeliveryMethod = 'standard' | 'express'
@@ -107,14 +107,17 @@ export interface TotalsOptions {
   payment?: PaymentMethod | null
   /** The state the goods go to: CGST + SGST within the seller's state, IGST elsewhere. */
   placeOfSupplyStateCode?: string
+  /** The moment the order is placed, which decides the GST rates on clothing; now when left out. */
+  now?: Date
 }
 
-export function priceLine(input: PricedLineInput): PricedLine {
+/** One line priced, with its GST at the rates on clothing given (`clothingRatesOn(rules.clothingGst, now)`). */
+export function priceLine(input: PricedLineInput, clothing?: ClothingRates): PricedLine {
   const { unitPrice, quantity, discount = 0 } = input
   if (!Number.isInteger(quantity) || quantity < 1) throw new Error('Quantity must be a positive whole number')
   const lineTotal = unitPrice * quantity
   if (!Number.isInteger(discount) || discount < 0 || discount > lineTotal) throw new Error(`A line of ${lineTotal} cannot be discounted by ${discount}`)
-  const b = unitsBreakdown(input.gstRule, unitPrices({ unitPrice, quantity, discount }))
+  const b = unitsBreakdown(input.gstRule, unitPrices({ unitPrice, quantity, discount }), clothing)
   return { unitPrice, quantity, lineTotal, discount, gstRate: b.ratePercent, taxable: b.taxable, tax: b.tax }
 }
 
@@ -151,7 +154,8 @@ export function withinCodLimits(amount: Paise, rules: Pick<PricingRules, 'codMax
  * pay. With no lines there is nothing to deliver, so no fee either.
  */
 export function totals(lines: readonly PricedLineInput[], rules: PricingRules, options: TotalsOptions = {}): Totals {
-  const priced = lines.map(priceLine)
+  const clothing = clothingRatesOn(rules.clothingGst, options.now)
+  const priced = lines.map((line) => priceLine(line, clothing))
   const itemCount = lines.reduce((n, l) => n + l.quantity, 0)
   const subtotal = priced.reduce((t, l) => t + l.lineTotal, 0)
   const discount = priced.reduce((t, l) => t + l.discount, 0)

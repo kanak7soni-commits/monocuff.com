@@ -2,19 +2,21 @@
 
 import Image from 'next/image'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { trackOrderAction, type TrackedOrder } from '@/app/actions/track'
+import { cancelTrackedOrderAction, trackOrderAction, type TrackedOrder } from '@/app/actions/track'
 import { EXAMPLE_ORDER_NUMBER, looksLikeOrderNumber, ORDER_PREFIX } from '@/lib/ids'
-import { DELIVERY_DELAYED } from '@/lib/order-status'
+import { DELIVERY_DELAYED, NOT_DELIVERED, notDeliveredNote } from '@/lib/order-status'
 import { mobileDigits } from '@/lib/sign-in'
 import { Button } from '@/ui/Button'
+import { CancelOnline } from '@/ui/CancelOnline'
 import { Field } from '@/ui/Field'
 import { Icon } from '@/ui/Icon'
-import { NO_RETURNS_ORDER } from '@/lib/refunds'
+import { exceptClause, limitedOrderSentence, returnsPhrase, sentenceCase } from '@/lib/return-terms'
 import { lineDetail } from '@/ui/OrderSummary'
 import { CourierLine, deliveryCodeWords } from '@/ui/ParcelWords'
 import { Selvedge } from '@/ui/Selvedge'
 import { TextInput } from '@/ui/TextInput'
 import { TrackingTimeline } from '@/ui/TrackingTimeline'
+import { Typeset } from '@/ui/Typeset'
 import { useFreshVisit } from '@/ui/useWhenHidden'
 import styles from './track.module.css'
 
@@ -108,16 +110,21 @@ function Form({ phone, phoneHref, whatsappHref, onFound }: TrackFormProps & { on
             </h2>
             {order.parcel.carrier ? (
               <CourierLine parcel={order.parcel} status={order.status} />
-            ) : order.status === 'cancelled' || order.status === 'delivered' || order.status === 'pending_payment' ? null : (
+            ) : order.status === 'cancelled' || order.status === 'delivered' || order.status === 'pending_payment' || order.headline === NOT_DELIVERED ? null : (
               // The headline already gives the date, so this line says what comes next (as in the account).
               <p>
                 {order.statusName}. We will send your tracking number as soon as {order.storeCarrier} collects your parcel.
               </p>
             )}
+            {order.headline === NOT_DELIVERED ? <p>{notDeliveredNote(order.parcel.carrier !== null)}</p> : null}
             {order.headline === DELIVERY_DELAYED ? (
               <p className={styles.muted}>We are sorry for the delay. Your order was expected on {order.estimated}.</p>
             ) : null}
-            <p className={styles.muted}>Delivering to {order.deliverTo}</p>
+            {order.status === 'cancelled' ? (
+              <p>This order has been cancelled. Any payment made will be refunded to the original payment method.</p>
+            ) : (
+              <p className={styles.muted}>Delivering to {order.deliverTo}</p>
+            )}
           </div>
 
           {order.events.length ? (
@@ -153,7 +160,7 @@ function Form({ phone, phoneHref, whatsappHref, onFound }: TrackFormProps & { on
               ))}
             </ul>
 
-            {inTransit && codeWords ? (
+            {inTransit && order.headline !== NOT_DELIVERED && codeWords ? (
               <p className={styles.code}>
                 <Icon name="mobile" className={styles.codeIcon} />
                 <span>{codeWords}</span>
@@ -161,12 +168,24 @@ function Form({ phone, phoneHref, whatsappHref, onFound }: TrackFormProps & { on
             ) : null}
             {order.status === 'delivered' ? (
               <p className={styles.muted}>
-                {order.noReturns === 'all' ? NO_RETURNS_ORDER : `Free returns within ${order.returnDays} days of delivery, with doorstep pickup${order.noReturns ? ', except on items marked as not returnable' : ''}.`} To arrange a return, sign in to your account or{' '}
+                <Typeset text={order.limitedReturns?.all ? limitedOrderSentence(order.limitedReturns) : `${sentenceCase(returnsPhrase(order.returnTerms, `within ${order.returnTerms.days} days of delivery`))}, with doorstep pickup${exceptClause(order.limitedReturns)}.`} /> To arrange a return, sign in to your account or{' '}
                 {whatsappHref ? <a href={whatsappHref}>chat with us on WhatsApp</a> : <a href={phoneHref}>call {phone}</a>}.
               </p>
             ) : null}
 
             <div className={styles.resultActions}>
+              {order.cancel ? (
+                <CancelOnline
+                  number={order.number}
+                  money={order.cancel}
+                  cancel={async () => {
+                    const result = await cancelTrackedOrderAction(order.number, mobile)
+                    if (!result.ok) return result.message
+                    setOrder(result.order)
+                    return null
+                  }}
+                />
+              ) : null}
               <Button
                 variant="secondary"
                 onClick={() => {

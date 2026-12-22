@@ -1,6 +1,8 @@
 import 'server-only'
 
+import { asc, eq } from 'drizzle-orm'
 import { linksIn } from '@/content/text'
+import { DEFAULT_SHARE_SRC } from '@/lib/metadata'
 import type { CollectionsDocument } from '@/lib/site/content'
 import { documentDefinition, isDocumentKey } from '@/lib/site/documents'
 import { linkKind } from '@/lib/site/fields'
@@ -8,13 +10,16 @@ import { pagePath } from '@/lib/site/links'
 import { stringsIn } from '@/lib/site/checks'
 import { factsIn } from '@/lib/site/facts'
 import { db } from '../../db/client'
-import { categories, contentPages, fabrics, journalStories, siteDocuments } from '../../db/schema'
+import { categories, fabrics, productImages, products } from '../../db/schema'
+import { readPickedCollections, readStandingCollections } from '../../listing-paths'
+import { documentRows, pageRows, storyRows } from '../../site/rows'
+import { readStoredSettings } from '../../site/stored'
 import { currentFacts, readableTitle } from './engine'
 
 /*
  * Where things are used across the site's content, published and in drafts: which documents,
- * pages and stories link to an address (a page cannot be removed or unpublished while anything
- * links to it), and which use a photograph (a photograph in use cannot be removed from the library).
+ * pages and stories link to an address (said before it leaves the shop; a page cannot be removed for
+ * good while anything links to it), and which use a photograph (a photograph in use cannot be removed from the library).
  */
 
 /** A place in the office where something is used: what staff call it and where to open it. */
@@ -33,9 +38,9 @@ interface Scanned {
 /** Every document in use, page and story, with what is on the shop and any draft (never the unused second home page, which no screen could change). */
 async function scanSite(): Promise<Scanned[]> {
   const [documents, pages, stories, facts] = await Promise.all([
-    db.select({ key: siteDocuments.key, published: siteDocuments.published, draft: siteDocuments.draft }).from(siteDocuments),
-    db.select({ id: contentPages.id, href: contentPages.href, published: contentPages.published, draft: contentPages.draft }).from(contentPages),
-    db.select({ id: journalStories.id, slug: journalStories.slug, published: journalStories.published, draft: journalStories.draft }).from(journalStories),
+    documentRows(),
+    pageRows(),
+    storyRows(),
     currentFacts(),
   ])
   const titleOf = (value: unknown) => readableTitle(value, facts)
@@ -58,6 +63,11 @@ async function scanSite(): Promise<Scanned[]> {
   ]
 }
 
+/** What staff call the documents, pages and stories that a change across the site altered (./rewrite.ts), and where each is opened. */
+export async function placesOf(changed: readonly { kind: string; ref: string }[]): Promise<Place[]> {
+  return (await scanSite()).filter(({ owner }) => changed.some((one) => one.kind === owner.kind && one.ref === owner.ref)).map((item) => item.place)
+}
+
 /** The site addresses a string links to: itself when it is an address, else its [label](address) links. */
 function linkedPaths(path: string, text: string): string[] {
   const key = path.split('.').at(-1)
@@ -68,26 +78,43 @@ function linkedPaths(path: string, text: string): string[] {
     .map(pagePath)
 }
 
-/** The category a home page's row of items takes its newest from, as its address ("sections.5.category": "oxford-shirts" → "/men/oxford-shirts"), else null. */
+/** The collection a row of products takes its newest from (the home page's row of items, a page's Products section), as its address ("sections.5.category": "oxford-shirts" → "/men/oxford-shirts"), else null. */
 function categoryChosen(path: string, text: string): string | null {
-  return /\bsections\.\d+\.category$/.test(path) ? `/men/${text}` : null
+  return /\b(?:sections\.\d+\.category|blocks\.\d+\.collection)$/.test(path) ? `/men/${text}` : null
 }
 
 /**
  * Everything that links to a page of the site ("/help/returns"), published or in a draft: menus,
  * the footer, buttons, the announcement and other pages' and stories' words; for a category, also a
- * row of its items on the home page. `except` leaves out
- * the page or story itself.
+ * row of its newest products. `except` leaves out the page or story itself.
  */
 export async function whereLinked(href: string, except?: { kind: 'page' | 'story'; ref: string }): Promise<Place[]> {
   const target = pagePath(href)
-  const places: Place[] = []
-  for (const item of await scanSite()) {
-    if (except && item.owner.kind === except.kind && item.owner.ref === except.ref) continue
-    const links = stringsIn(item.value).some(({ path, text }) => linkedPaths(path, text).includes(target) || (item.owner.kind === 'document' && categoryChosen(path, text) === target))
-    if (links) places.push(item.place)
+  return (await scanSite()).filter((item) => !(except && item.owner.kind === except.kind && item.owner.ref === except.ref) && addressesIn(item.value).has(target)).map((item) => item.place)
+}
+
+/** Every address a document, a page or a story links to. */
+function addressesIn(value: unknown): Set<string> {
+  return new Set(
+    stringsIn(value).flatMap(({ path, text }) => {
+      const category = categoryChosen(path, text)
+      return category ? [category] : linkedPaths(path, text)
+    }),
+  )
+}
+
+/** whereLinked for every address at once, for a list: what links to each. A page that links only to itself is not in it. */
+export async function linkedPlaces(): Promise<Map<string, Place[]>> {
+  const [items, pages] = await Promise.all([scanSite(), pageRows()])
+  const own = new Map(pages.map((page) => [String(page.id), page.href]))
+  const linked = new Map<string, Place[]>()
+  for (const item of items) {
+    for (const address of addressesIn(item.value)) {
+      if (item.owner.kind === 'page' && own.get(item.owner.ref) === address) continue
+      linked.set(address, [...(linked.get(address) ?? []), item.place])
+    }
   }
-  return places
+  return linked
 }
 
 /**
@@ -97,7 +124,7 @@ export async function whereLinked(href: string, except?: { kind: 'page' | 'story
  */
 export async function whereProductShown(slug: string): Promise<Place[]> {
   const path = `/products/${slug}`
-  const [items, categoryRows] = await Promise.all([scanSite(), db.select({ side: categories.side, slug: categories.slug, name: categories.name }).from(categories)])
+  const [items, categoryRows, picked, standing] = await Promise.all([scanSite(), db.select({ side: categories.side, slug: categories.slug, name: categories.name }).from(categories), readPickedCollections(), readStandingCollections()])
   const shows = (value: unknown) => stringsIn(value).some((s) => (s.text === slug && PRODUCT_FIELDS.some((field) => s.path.split('.').includes(field))) || linkedPaths(s.path, s.text).includes(path))
   return items.flatMap((item): Place[] => {
     if (item.owner.kind !== 'document' || item.owner.ref !== 'collections') return shows(item.value) ? [item.place] : []
@@ -105,7 +132,7 @@ export async function whereProductShown(slug: string): Promise<Place[]> {
     for (const words of item.value as (Partial<CollectionsDocument> | null)[]) {
       for (const row of words?.lookRows ?? []) {
         if (!shows(row)) continue
-        const name = categoryRows.find((c) => c.side === row.side && c.slug === row.slug)?.name ?? (row.slug === 'sale' ? 'Sale' : 'New in')
+        const name = [...categoryRows.filter((c) => c.side === row.side), ...picked, ...standing].find((c) => c.slug === row.slug)?.name ?? row.slug
         const place = { label: `Shop the look on ${name}`, officeHref: `/admin/site/collections/${row.side}/${row.slug}` }
         if (!places.some((p) => p.label === place.label)) places.push(place)
       }
@@ -118,16 +145,11 @@ export async function whereProductShown(slug: string): Promise<Place[]> {
 /** The fields that hold a product's address: a look, "Shop the story", New in's own list, the products of a section or page, and those beside the categories and in a menu's panel. */
 const PRODUCT_FIELDS = ['look', 'productSlugs', 'newIn', 'categoryFeature', 'blocks', 'sections', 'panel']
 
-/** Everything that offers a journal story by its address: "Read next" of other stories, and the home page's journal section. */
-export async function whereStoryChosen(slug: string, exceptStoryId?: number): Promise<Place[]> {
+/** Where a journal story is chosen by its address: the home page's journal section. (Another story's "Read next" shows the newest instead once it has gone, so it never holds a story back.) */
+export async function whereStoryChosen(slug: string): Promise<Place[]> {
   const places: Place[] = []
   for (const item of await scanSite()) {
-    if (item.owner.kind === 'story' && exceptStoryId != null && item.owner.ref === String(exceptStoryId)) continue
-    const chosen = stringsIn(item.value).some(({ path, text }) => {
-      const parts = path.split('.')
-      return text === slug && (parts.includes('readNext') || (item.owner.kind === 'document' && parts.includes('journal')))
-    })
-    if (chosen) places.push(item.place)
+    if (item.owner.kind === 'document' && stringsIn(item.value).some(({ path, text }) => text === slug && path.split('.').includes('journal'))) places.push(item.place)
   }
   return places
 }
@@ -141,8 +163,20 @@ export async function photographUsage(): Promise<Map<string, Place[]>> {
   }
   const swatches = await db.select({ id: fabrics.id, name: fabrics.name, src: fabrics.swatchImage }).from(fabrics)
   for (const swatch of swatches) usage.set(swatch.src, [...(usage.get(swatch.src) ?? []), { label: `${swatch.name} (fabric swatch)`, officeHref: `/admin/fabrics/${swatch.id}` }])
+  const pictures = await db
+    .selectDistinct({ src: productImages.src, name: products.name, slug: products.slug })
+    .from(productImages)
+    .innerJoin(products, eq(products.id, productImages.productId))
+    .orderBy(asc(products.name))
+  for (const picture of pictures) usage.set(picture.src, [...(usage.get(picture.src) ?? []), { label: `${picture.name} (product)`, officeHref: productPhotographs(picture.slug) }])
+  // The standard picture for shared links, until the store has its own.
+  if (!(await readStoredSettings()).store.sharePicture) usage.set(DEFAULT_SHARE_SRC, [...(usage.get(DEFAULT_SHARE_SRC) ?? []), SHARED_LINKS])
   return usage
 }
+
+/** Where a product's own photographs are changed. */
+export const productPhotographs = (slug: string) => `/admin/products/${slug}#photographs`
+const SHARED_LINKS: Place = { label: 'the picture for shared links (Store details)', officeHref: '/admin/settings/store' }
 
 /**
  * Where each fact is stated: the documents, pages and stories (published or in a draft) whose words

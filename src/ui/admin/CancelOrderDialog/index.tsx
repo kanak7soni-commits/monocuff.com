@@ -1,7 +1,7 @@
 'use client'
 
 import { useId, useState, type ReactNode } from 'react'
-import { CANCEL_REASONS } from '@/lib/admin-orders'
+import type { CancelReason } from '@/lib/admin-orders'
 import type { ConfirmAction } from '@/ui/admin/ConfirmDialog'
 import { FormDialog } from '@/ui/admin/FormDialog'
 import { Checkbox } from '@/ui/Checkbox'
@@ -14,6 +14,8 @@ export interface CancelOrderDialogProps {
   number: string
   /** The order's items: "The Oxford Shirt in White, size M". */
   lines: readonly { id: number; title: string; quantity: number }[]
+  /** The reasons offered, the likeliest first (cancelReasonsFor). */
+  reasons: readonly { value: CancelReason; label: string }[]
   action: ConfirmAction
   /** What will happen: the refund and the message to the customer. */
   children: ReactNode
@@ -25,7 +27,7 @@ export interface CancelOrderDialogProps {
  * damaged item is not sold again, and staff tick those that are on the shelf. The form sends
  * `lines` ("12,13") and `restock-12` for each one ticked.
  */
-export function CancelOrderDialog({ number, lines, action, children }: CancelOrderDialogProps) {
+export function CancelOrderDialog({ number, lines, reasons, action, children }: CancelOrderDialogProps) {
   const id = useId()
   return (
     <FormDialog
@@ -39,13 +41,13 @@ export function CancelOrderDialog({ number, lines, action, children }: CancelOrd
       fieldNames={['reason', 'note']}
       intro={children}
     >
-      {({ errors, pending }) => <Fields id={id} lines={lines} errors={errors} pending={pending} />}
+      {({ errors, pending }) => <Fields id={id} lines={lines} reasons={reasons} errors={errors} pending={pending} />}
     </FormDialog>
   )
 }
 
-function Fields({ id, lines, errors, pending }: { id: string; lines: CancelOrderDialogProps['lines']; errors: Record<string, string>; pending: boolean }) {
-  const [reason, setReason] = useState<string>(CANCEL_REASONS[0].value)
+function Fields({ id, lines, reasons, errors, pending }: { id: string; lines: CancelOrderDialogProps['lines']; reasons: CancelOrderDialogProps['reasons']; errors: Record<string, string>; pending: boolean }) {
+  const [reason, setReason] = useState<string>(reasons[0]!.value)
   const [ticked, setTicked] = useState<ReadonlySet<number>>(() => new Set(lines.map((l) => l.id)))
   return (
     <>
@@ -63,7 +65,7 @@ function Fields({ id, lines, errors, pending }: { id: string; lines: CancelOrder
               setReason(next)
             }}
           >
-            {CANCEL_REASONS.map((r) => (
+            {reasons.map((r) => (
               <option key={r.value} value={r.value}>
                 {r.label}
               </option>

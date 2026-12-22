@@ -1,9 +1,10 @@
 import type { MetadataRoute } from 'next'
-import { SPECIAL_COLLECTIONS } from '@/lib/listing'
 import { absoluteUrl } from '@/lib/metadata'
 import { getCategories, getFabrics, getProductSlugs } from '@/server/catalog'
-import { getSettings, listPages, listStories } from '@/server/site'
+import { getListingItems } from '@/server/listing'
+import { getDocument, getSettings, listPages, listStories } from '@/server/site'
 import { getShopScope, getSidesChanges } from '@/server/site/sides'
+import { getStandingCollections } from '@/server/standing-collections'
 import type { ShopScope } from '@/lib/sides'
 import type { Side } from '@/theme/store'
 
@@ -22,21 +23,26 @@ import type { Side } from '@/theme/store'
  */
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const [scope, changes] = await Promise.all([getShopScope(), getSidesChanges()])
-  const [categoriesBySide, productSlugs, fabrics, stories, pages, settings] = await Promise.all([
+  const [categoriesBySide, productSlugs, fabrics, stories, pages, settings, standing, fabricsIndex, journal] = await Promise.all([
     Promise.all(scope.open.map(async (side) => ({ side, categories: await categoriesOf(side, scope) }))),
     getProductSlugs(scope),
-    // Each cloth's own page, as /fabrics lists them (a fabric hidden with a side is left out).
+    // Each fabric's own page, as /fabrics lists them (a fabric hidden with a side is left out).
     getFabrics(scope),
     // The journal and written pages as published in the office (cached, tagged site:stories and site:pages).
     listStories(),
     listPages(),
     // The menus, which stand in for the categories when they cannot be read.
     getSettings(),
+    getStandingCollections(),
+    getDocument('fabrics.index'),
+    getDocument('journal.index'),
   ])
   const nav = settings.menus.nav
 
   const entries = new Map<string, MetadataRoute.Sitemap[number]>()
   const add = (path: string, extra: Omit<MetadataRoute.Sitemap[number], 'url'> = {}) => {
+    // A filtered view belongs to its collection, which is listed itself.
+    if (path.includes('?')) return
     const url = absoluteUrl(path)
     if (!entries.has(url)) entries.set(url, { url, ...extra })
   }
@@ -51,16 +57,18 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       for (const item of nav[side]) if (item.href.startsWith(`/${side}/`)) add(item.href, dated)
       continue
     }
-    // New in and Sale: views across the categories, open whether or not a menu lists them.
-    for (const slug of SPECIAL_COLLECTIONS) add(`/${side}/${slug}`, dated)
+    // New in, Sale and All products while they are on the shop and hold products, whether or not a menu lists them.
+    for (const { slug, hidden } of standing) if (!hidden && (await getListingItems(side, slug, slug, scope)).length) add(`/${side}/${slug}`, dated)
     for (const category of categories) if (category.count > 0) add(`/${side}/${category.slug}`, dated)
   }
 
   for (const slug of [...productSlugs].sort()) add(`/products/${slug}`)
 
-  add('/fabrics')
-  for (const fabric of fabrics) add(`/fabrics/${fabric.slug}`)
-  add('/journal')
+  if (fabricsIndex.shown) {
+    add('/fabrics')
+    for (const fabric of fabrics) add(`/fabrics/${fabric.slug}`)
+  }
+  if (journal.shown) add('/journal')
   for (const story of stories) add(story.href, { lastModified: story.date })
 
   for (const page of pages) add(page.href, page.updated ? { lastModified: page.updated } : {})

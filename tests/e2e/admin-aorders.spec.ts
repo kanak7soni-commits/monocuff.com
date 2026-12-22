@@ -1,13 +1,17 @@
 import AxeBuilder from '@axe-core/playwright'
-import { expect, test, type Browser, type Page } from '@playwright/test'
+import { expect, test, type Browser, type Locator, type Page } from '@playwright/test'
 import postgres from 'postgres'
+import { readFileSync } from 'node:fs'
 import { expectProfessionalCopy, forgetSignInCodeLimits, latestCode, latestMessage } from './helpers'
 
 /*
  * Orders, returns, refunds and messages in the office, at 1440 px (desktop project) and 390 px
  * (phone project): an order packed, sent, tracked and delivered while the customer follows it on
  * Track an order and in their account; a paid order cancelled and its refund paid; a return
- * collected, received and refunded; and an assistant who is not offered cancelling or refunding.
+ * collected, received and refunded; an assistant who is not offered cancelling or refunding; and
+ * everything else staff do with orders: taking one by telephone, correcting it, sending a replacement,
+ * parcels that come back, steps put right, orders on hold and unpaid, the couriers' cash, several
+ * orders at once, finding them, printing and downloads.
  * Each test makes its own orders in the database, so the two projects never share one.
  */
 
@@ -92,8 +96,8 @@ interface Made {
 }
 
 /** An order of Ananya's (signed in when she placed it), paid by card unless `cod`, placed two hours ago. */
-async function makeOrder(options: { status?: string; cod?: boolean; slug?: string; colour?: string; size?: string } = {}): Promise<Made> {
-  const { status = 'confirmed', cod = false, slug = 'the-oxford-shirt', colour = 'Sky', size = 'M' } = options
+async function makeOrder(options: { status?: string; cod?: boolean; slug?: string; colour?: string; size?: string; /** Days from today to its delivery date. */ arrivesIn?: number } = {}): Promise<Made> {
+  const { status = 'confirmed', cod = false, arrivesIn = 3, slug = 'the-oxford-shirt', colour = 'Sky', size = 'M' } = options
   const [user] = await db<{ id: string; name: string; email: string; mobile: string }[]>`select id, name, email, mobile from users where mobile = ${ANANYA.e164}`
   const [next] = await db<{ n: number }[]>`select nextval('order_number_seq')::int as n`
   const number = `SF-${String(next!.n).padStart(4, '0')}`
@@ -115,7 +119,7 @@ async function makeOrder(options: { status?: string; cod?: boolean; slug?: strin
     insert into orders (number, user_id, email, mobile, status, payment_status, payment_method, delivery_method, delivery_fee, fee_gst_rate, delivery_fee_tax, subtotal, tax_total, cgst, sgst, igst, total,
       place_of_supply, shipping_address, whatsapp_updates, estimated_delivery, placed_at, created_at)
     values (${number}, ${user!.id}, ${user!.email}, ${user!.mobile}, ${status}, ${cod ? 'cash_on_delivery' : 'paid'}, ${cod ? 'cod' : 'card'}, 'standard', 0, 5, 0, ${v!.price}, ${tax},
-      ${Math.floor(tax / 2)}, ${tax - Math.floor(tax / 2)}, 0, ${v!.price}, '27', ${db.json(address)}, false, ${istDate(new Date(Date.now() + 3 * 86_400_000))}, ${placed}, ${placed})
+      ${Math.floor(tax / 2)}, ${tax - Math.floor(tax / 2)}, 0, ${v!.price}, '27', ${db.json(address)}, false, ${istDate(new Date(Date.now() + arrivesIn * 86_400_000))}, ${placed}, ${placed})
     returning id`
   const [line] = await db<{ id: number }[]>`
     insert into order_lines (order_id, variant_id, product_id, product_slug, name, fabric_line, colour_name, size, size_label, image_src, image_alt, unit_price, quantity, gst_rate, taxable, tax, hsn)
@@ -129,6 +133,16 @@ async function makeOrder(options: { status?: string; cod?: boolean; slug?: strin
     values (${order!.id}, 'test', ${`pay_test_${number}`}, ${cod ? 'cod' : 'card'}, ${v!.price}, ${cod ? 'created' : 'captured'}, ${cod ? null : '1111'}, ${db.json(events)}, ${placed})`
   return { id: order!.id, number, total: v!.price, lines: [{ lineId: line!.id, variantId: v!.id, price: v!.price, quantity: 1 }] }
 }
+
+/** An order of Ananya's whose payment was started and never made, its time to pay over. */
+async function makeUnpaid(): Promise<Made> {
+  const order = await makeOrder({ status: 'pending_payment' })
+  await db`update orders set payment_status = 'pending', placed_at = null, payment_due_by = now() - interval '1 hour' where id = ${order.id}`
+  await db`update payments set status = 'created', card_last4 = null, events = ${db.json([{ at: new Date(Date.now() - 2 * 3_600_000).toISOString(), type: 'created' }])} where order_id = ${order.id}`
+  return order
+}
+
+const newAwb = () => `7731${String(Date.now()).slice(-7)}`
 
 /** A delivered order of Ananya's with a return booked for a refund. */
 async function makeReturn(): Promise<{ order: Made; number: string }> {
@@ -150,6 +164,45 @@ async function makeReturn(): Promise<{ order: Made; number: string }> {
 }
 
 const chips = (page: Page) => main(page).locator('header').first()
+
+/** Opens an office page and waits until it answers to a press. */
+async function open(page: Page, path: string) {
+  await page.goto(path)
+  await expect(page.getByRole('heading', { level: 1 }).filter({ visible: true })).toBeVisible()
+  await page.waitForLoadState('networkidle')
+}
+
+/** Presses a step that asks first, fills in what it asks, and confirms it. */
+async function step(page: Page, button: string | RegExp, title: string | RegExp, confirm: string | RegExp, fill?: (dialog: Locator) => Promise<unknown>) {
+  await main(page).getByRole('button', { name: button }).click()
+  const dialog = page.getByRole('dialog', { name: title })
+  await expect(dialog).toBeVisible()
+  await fill?.(dialog)
+  await dialog.getByRole('button', { name: confirm }).click()
+  await expect(dialog).toBeHidden()
+}
+
+/** Opens one of the papers under Print. */
+async function print(page: Page, paper: string) {
+  await main(page).getByText('Print', { exact: true }).filter({ visible: true }).click()
+  await main(page).getByRole('link', { name: paper }).filter({ visible: true }).click()
+}
+
+const dispatch = (page: Page, number: string, awb: string, button = 'Mark as dispatched') =>
+  step(page, button, button, `Mark order ${number} as dispatched`, (dialog) => dialog.getByLabel('AWB').fill(awb))
+
+/** What Track an order says of an order, to a customer who is not signed in. */
+async function tracked(page: Page, number: string) {
+  await page.goto('/track')
+  await main(page).getByRole('textbox', { name: 'Order number' }).fill(number)
+  await main(page).getByRole('textbox', { name: 'Mobile number' }).fill(ANANYA.typed)
+  await main(page).getByRole('button', { name: 'Track order' }).click()
+  await expect(main(page).getByText(`Order ${number}, placed`)).toBeVisible()
+}
+
+const stockOf = async (order: Made) => (await db<{ stock: number }[]>`select stock from variants where id = ${order.lines[0]!.variantId}`)[0]!.stock
+
+const noSidewaysScroll = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
 
 /* ───────────────────────── Journeys ───────────────────────── */
 
@@ -216,7 +269,6 @@ test.describe('orders in the office', () => {
     await deliver.getByRole('button', { name: `Mark order ${order.number} as delivered` }).click()
     await expect(deliver).toBeHidden()
     await expect(chips(neha)).toContainText('Delivered')
-    await expect(main(neha).getByRole('link', { name: 'GST invoice' })).toBeVisible()
     await expect(main(neha).getByRole('heading', { name: 'History' })).toBeVisible()
     await expect(main(neha).getByText('Marked as delivered')).toBeVisible()
 
@@ -226,7 +278,7 @@ test.describe('orders in the office', () => {
     await ananya.context().close()
 
     // The office's copy of the GST invoice, and what the customer was sent.
-    await main(neha).getByRole('link', { name: 'GST invoice' }).click()
+    await print(neha, 'GST invoice')
     await expect(neha.getByRole('heading', { level: 1, name: 'Tax invoice' })).toBeVisible()
     await neha.goto(`/admin/messages?q=${order.number}`)
     await expect(main(neha).getByText('Order dispatched', { exact: true }).filter({ visible: true }).first()).toBeVisible()
@@ -286,7 +338,9 @@ test.describe('returns in the office', () => {
     await expect(chips(neha)).toContainText('Picked up')
     await main(neha).getByRole('button', { name: 'Mark as received' }).click()
     const receive = neha.getByRole('dialog', { name: 'Receive return' })
-    await expect(receive.getByRole('checkbox', { name: 'Return to stock' })).toBeChecked()
+    await expect(receive.getByLabel('Quantity received')).toHaveValue('1')
+    await expect(receive.getByLabel('Return to stock')).toHaveValue('1')
+    await expect(receive.getByRole('checkbox', { name: 'Do not accept this item' })).not.toBeChecked()
     await receive.getByLabel('Condition').fill('As new, tags attached')
     await receive.getByRole('button', { name: `Mark return ${number} as received` }).click()
     await expect(receive).toBeHidden()
@@ -301,12 +355,12 @@ test.describe('returns in the office', () => {
     await arjun.goto(`/admin/returns/${number}`)
     await main(arjun).getByRole('button', { name: /^Refund ₹/ }).click()
     const refund = arjun.getByRole('dialog', { name: 'Refund return' })
-    await expect(refund.getByLabel('Amount')).toHaveValue(String(order.total / 100))
-    await refund.getByLabel('Amount').fill(String(order.total / 100 + 1))
+    await expect(refund.getByLabel('Amount for the items')).toHaveValue(String(order.total / 100))
+    await refund.getByLabel('Amount for the items').fill(String(order.total / 100 + 1))
     await refund.getByRole('button', { name: `Refund return ${number}` }).click()
-    await expect(refund.getByLabel('Amount')).toBeFocused()
+    await expect(refund.getByLabel('Amount for the items')).toBeFocused()
     await expect(refund.getByRole('alert').first()).toContainText('The maximum refund for this return is')
-    await refund.getByLabel('Amount').fill(String(order.total / 100))
+    await refund.getByLabel('Amount for the items').fill(String(order.total / 100))
     await refund.getByRole('button', { name: `Refund return ${number}` }).click()
     await expect(refund).toBeHidden()
     await expect(chips(arjun)).toContainText('Refunded')
@@ -335,5 +389,239 @@ test.describe('what an assistant is offered', () => {
     await expect(main(neha).getByRole('button', { name: /^Pay refund/ })).toHaveCount(0)
     await expect(main(neha).getByRole('button', { name: 'Issue refund' })).toHaveCount(0)
     await neha.context().close()
+  })
+})
+
+test.describe('more that staff do with orders', () => {
+  test('a manager takes an order by telephone, corrects its details and cancels one of its items', async ({ browser, viewport }) => {
+    const arjun = await office(browser, 'manager', viewport)
+    await open(arjun, '/admin/orders')
+    await main(arjun).getByRole('link', { name: 'New order' }).click()
+    await expect(arjun.getByRole('heading', { level: 1, name: 'New order' })).toBeVisible()
+    // The list left behind is kept, hidden: the form is the one in view.
+    const form = main(arjun).filter({ visible: true })
+    await form.getByRole('region', { name: 'How the order was received' }).getByLabel('Source').selectOption({ label: 'Phone' })
+
+    await form.getByRole('button', { name: 'Add item' }).click()
+    const items = arjun.getByRole('dialog', { name: 'Add items' })
+    for (const [name, colour] of [
+      ['The Poplin Shirt', 'Grey'],
+      ['The Oxford Shirt', 'White'],
+    ] as const) {
+      await items.getByLabel('Search items').fill(`${name.slice(4)} ${colour}`)
+      await items.getByRole('list', { name: `Sizes of ${name.replace('The', 'the')}, ${colour}` }).getByRole('button', { name: /^(M|L|XL)\b.*in stock$/ }).first().click()
+    }
+    await items.getByRole('button', { name: 'Continue with 2 items' }).click()
+    await expect(items).toBeHidden()
+
+    // Placed without an address: each problem is said beside its field.
+    await form.getByRole('button', { name: 'Place order' }).click()
+    await expect(form.getByLabel('Mobile number')).toBeFocused()
+    const mobile = `98118 ${String(Date.now()).slice(-5)}`
+    await form.getByLabel('Mobile number').fill(mobile)
+    await expect(form.getByText('New customer.')).toBeVisible()
+    await form.getByLabel('Email address').fill('kavya.menon@example.in')
+    await form.getByLabel('Full name').fill('Kavya Menon')
+    await form.getByLabel('PIN code').fill('560001')
+    await expect(form.getByRole('radio', { name: 'Standard delivery' })).toBeChecked()
+    await form.getByLabel('Flat, house no., building').fill('22 Lavelle Road')
+    await form.getByLabel('Street, area, locality').fill('Ashok Nagar')
+    await check(arjun)
+    await noSidewaysScroll(arjun)
+    await form.getByRole('button', { name: 'Place order' }).click()
+    await expect(arjun).toHaveURL(/\/admin\/orders\/SF-\d+$/)
+    const number = arjun.url().split('/').pop()!
+    await expect(chips(arjun)).toContainText('To pack')
+    await expect(chips(arjun)).toContainText('Phone')
+    expect((await latestMessage('kavya.menon@example.in', 'order-confirmed')).body).toContain(number)
+
+    await step(arjun, 'Edit details', `Edit details of order ${number}`, 'Save details', async (dialog) => {
+      await dialog.getByLabel('Flat, house no., building').fill('24 Lavelle Road')
+    })
+    await expect(main(arjun).getByText('24 Lavelle Road').first()).toBeVisible()
+    expect((await latestMessage('kavya.menon@example.in', 'order-updated')).body).toContain(number)
+
+    await step(arjun, /^Cancel item ?: The Oxford Shirt/, /^Cancel the Oxford Shirt/, 'Cancel item')
+    await expect(main(arjun).getByRole('table', { name: `Items in order ${number}` }).getByText('The Oxford Shirt')).toHaveCount(0)
+    expect((await latestMessage('kavya.menon@example.in', 'order-items-changed')).body).toContain('Oxford Shirt')
+    await arjun.context().close()
+  })
+
+  test('a replacement is sent for a delivered order, with a delivery note in place of an invoice', async ({ browser, viewport }) => {
+    const order = await makeOrder({ status: 'packed' })
+    const arjun = await office(browser, 'manager', viewport)
+    await open(arjun, `/admin/orders/${order.number}`)
+    await dispatch(arjun, order.number, newAwb())
+    await expect(chips(arjun)).toContainText('Dispatched')
+    await main(arjun).getByRole('link', { name: 'Send a replacement' }).click()
+    await expect(main(arjun).getByText(`Replacement for order ${order.number}, free of charge.`)).toBeVisible()
+    await main(arjun).getByRole('button', { name: 'Send the replacement' }).click()
+    await expect(arjun).toHaveURL(/\/admin\/orders\/SF-\d+$/)
+    const number = arjun.url().split('/').pop()!
+    expect(number).not.toBe(order.number)
+    const [made2] = await db<{ id: string; total: number }[]>`select id, total from orders where number = ${number}`
+    made.push(made2!.id)
+    expect(made2!.total).toBe(0)
+    await expect(chips(arjun)).toContainText('Replacement')
+    await expect(chips(arjun)).toContainText('Free of charge')
+    await expect(main(arjun).getByRole('link', { name: order.number }).first()).toBeVisible()
+    await print(arjun, 'Delivery note')
+    await expect(arjun.getByRole('heading', { level: 1, name: 'Delivery note' })).toBeVisible()
+    await expect(arjun.getByText(number).first()).toBeVisible()
+    await arjun.context().close()
+  })
+
+  test('a parcel that could not be delivered comes back and is sent again, and the customer reads so', async ({ page, browser, viewport }) => {
+    const order = await makeOrder({ status: 'packed' })
+    const neha = await office(browser, 'assistant', viewport)
+    await open(neha, `/admin/orders/${order.number}`)
+    await dispatch(neha, order.number, newAwb())
+    await step(neha, 'Delivery attempt failed', 'Delivery attempt failed', 'Record the attempt', (dialog) => dialog.getByLabel('What happens next').selectOption('back'))
+    await expect(chips(neha)).toContainText('Returning to us')
+    await tracked(page, order.number)
+    await expect(main(page).getByRole('heading', { name: 'Delivery not completed' })).toBeVisible()
+
+    await open(neha, '/admin/orders')
+    await neha.getByRole('navigation', { name: 'Orders by status' }).getByRole('link', { name: /^Returning to us/ }).click()
+    await main(neha).getByRole('link', { name: order.number, exact: true }).click()
+    await step(neha, 'Returned to us', 'Returned to us', `Mark order ${order.number} as returned to us`)
+    await expect(chips(neha)).toContainText('Returned to us')
+    const second = `8842${String(Date.now()).slice(-7)}`
+    await dispatch(neha, order.number, second, 'Send again')
+    await expect(chips(neha)).toContainText('Dispatched')
+    await expect(main(neha).getByText('returned to us', { exact: false }).first()).toBeVisible()
+    await tracked(page, order.number)
+    await expect(main(page).getByText(`AWB ${second}`)).toBeVisible()
+    await neha.context().close()
+  })
+
+  test('an order is held, released and moved back a step, and cash on delivery is followed until the courier has paid it', async ({ browser, viewport }) => {
+    const order = await makeOrder({ cod: true })
+    const arjun = await office(browser, 'manager', viewport)
+    await open(arjun, `/admin/orders/${order.number}`)
+    await step(arjun, 'Hold', `Put order ${order.number} on hold?`, 'Put on hold', (dialog) => dialog.getByLabel('Reason').fill('Customer is confirming the address'))
+    await expect(chips(arjun)).toContainText('On hold')
+    await expect(main(arjun).getByRole('button', { name: 'Mark as packed' })).toHaveCount(0)
+    await main(arjun).getByRole('button', { name: 'Release from hold' }).click()
+    await main(arjun).getByRole('button', { name: 'Mark as packed' }).click()
+    await step(arjun, 'Move back to To pack', `Move order ${order.number} back to To pack?`, 'Move back to To pack', (dialog) => dialog.getByLabel('Reason').fill('The wrong size was packed'))
+    await expect(chips(arjun)).toContainText('To pack')
+    await main(arjun).getByRole('button', { name: 'Mark as packed' }).click()
+    await dispatch(arjun, order.number, newAwb())
+
+    // Marked as delivered by mistake, undone, and delivered again.
+    await step(arjun, 'Mark as delivered', 'Mark as delivered', `Mark order ${order.number} as delivered`)
+    await step(arjun, 'Undo Delivered', 'Undo Delivered?', 'Undo Delivered', (dialog) => dialog.getByLabel('Reason').fill('It was another order'))
+    await expect(chips(arjun)).toContainText('Dispatched')
+    await step(arjun, 'Mark as delivered', 'Mark as delivered', `Mark order ${order.number} as delivered`)
+    await expect(main(arjun).getByText('Not yet paid to the shop by the courier.', { exact: false })).toBeVisible()
+
+    await open(arjun, '/admin/orders/cash')
+    await main(arjun).getByRole('checkbox', { name: `Order ${order.number}` }).check({ force: true })
+    const reference = `N${Date.now()}`
+    await step(arjun, 'Record the courier’s payment', 'Record the payment from Delhivery', /^Record ₹/, (dialog) => dialog.getByLabel('Payment reference (UTR)').fill(reference))
+    await expect(main(arjun).getByText(reference).first()).toBeVisible()
+    await check(arjun)
+    await open(arjun, `/admin/orders/${order.number}`)
+    await expect(main(arjun).getByText(`Paid to the shop by the courier on`, { exact: false })).toBeVisible()
+    await arjun.context().close()
+  })
+
+  test('an unpaid order is confirmed when it is paid another way, or its items are released', async ({ browser, viewport }) => {
+    const [paid, dropped] = [await makeUnpaid(), await makeUnpaid()]
+    const arjun = await office(browser, 'manager', viewport)
+    await open(arjun, `/admin/orders/${paid.number}`)
+    await step(arjun, 'Paid another way', 'Paid another way', `Mark order ${paid.number} as paid`, (dialog) => dialog.getByLabel('Payment reference (UTR)').fill('612233445566'))
+    await expect(chips(arjun)).toContainText('To pack')
+    await expect(chips(arjun)).toContainText('Paid')
+
+    const before = await stockOf(dropped)
+    await open(arjun, `/admin/orders/${dropped.number}`)
+    await step(arjun, `Release the items of order ${dropped.number}`, `Release the items of order ${dropped.number}?`, 'Release the items')
+    await expect(chips(arjun)).toContainText('Cancelled')
+    expect(await stockOf(dropped)).toBe(before + 1)
+    await arjun.context().close()
+  })
+
+  test('several orders are packed, printed, dispatched and downloaded together', async ({ browser, viewport }) => {
+    const both = [await makeOrder(), await makeOrder({ cod: true })]
+    const priya = await office(browser, 'owner', viewport)
+    await open(priya, '/admin/orders')
+    const tick = async () => {
+      for (const order of both) await main(priya).getByRole('checkbox', { name: `Tick order ${order.number}` }).check({ force: true })
+      await expect(main(priya).getByText('2 orders ticked')).toBeVisible()
+    }
+    await tick()
+    await check(priya)
+    await noSidewaysScroll(priya)
+    await main(priya).getByRole('button', { name: 'Mark as packed' }).click()
+    await expect(priya.getByRole('status').filter({ hasText: '2 orders marked as packed.' })).toBeVisible()
+
+    await tick()
+    const download = priya.waitForEvent('download')
+    await main(priya).getByRole('link', { name: 'Download', exact: true }).click()
+    const file = await download
+    expect(file.suggestedFilename()).toMatch(/\.csv$/)
+    const rows = readFileSync(await file.path(), 'utf8')
+    for (const order of both) expect(rows).toContain(order.number)
+
+    await main(priya).getByRole('link', { name: 'Packing slips' }).click()
+    for (const order of both) await expect(priya.getByText(order.number).first()).toBeVisible()
+    await expect(priya.getByText('The Oxford Shirt').first()).toBeVisible()
+    await open(priya, `/admin/orders/labels?orders=${both.map((o) => o.number).join(',')}`)
+    await expect(priya.getByText('Carter Road, Bandra West')).toHaveCount(2)
+
+    await open(priya, '/admin/orders')
+    await tick()
+    await main(priya).getByRole('link', { name: 'Mark as dispatched' }).click()
+    await expect(priya.getByRole('heading', { level: 1, name: 'Dispatch orders' })).toBeVisible()
+    await check(priya)
+    await noSidewaysScroll(priya)
+    // An AWB that is too short is refused beside its field; the other order is dispatched meanwhile.
+    const [first, second] = both as [Made, Made]
+    await main(priya).getByLabel(`AWB for order ${first.number}`).fill(newAwb())
+    await main(priya).getByLabel(`AWB for order ${second.number}`).fill('12')
+    await main(priya).getByRole('button', { name: /as dispatched$/ }).click()
+    await expect(main(priya).getByText('1 order not dispatched. Please check the details marked.')).toBeVisible()
+    await expect(main(priya).getByLabel(`AWB for order ${second.number}`)).toBeFocused()
+    await main(priya).getByLabel(`AWB for order ${second.number}`).fill(`8842${String(Date.now()).slice(-7)}`)
+    await main(priya).getByRole('button', { name: /as dispatched$/ }).click()
+    await expect
+      .poll(async () => (await db<{ n: number }[]>`select count(*)::int as n from orders where id in ${db(both.map((o) => o.id))} and status = 'shipped'`)[0]!.n)
+      .toBe(2)
+    await priya.context().close()
+  })
+
+  test('an order is found by its AWB, and one past its delivery date is listed as running late', async ({ browser, viewport }) => {
+    const order = await makeOrder({ status: 'packed', arrivesIn: -2 })
+    const neha = await office(browser, 'assistant', viewport)
+    await open(neha, `/admin/orders/${order.number}`)
+    const awb = newAwb()
+    await dispatch(neha, order.number, awb)
+    // Dispatching late asks for a new date; this one's is put back into the past.
+    await db`update orders set estimated_delivery = ${istDate(new Date(Date.now() - 2 * 86_400_000))} where id = ${order.id}`
+
+    await open(neha, '/admin/orders')
+    await main(neha).getByLabel('Search').fill(awb)
+    await main(neha).getByRole('button', { name: 'Apply filters' }).click()
+    await expect(neha).toHaveURL(new RegExp(`q=${awb}`))
+    await expect(main(neha).getByRole('link', { name: order.number, exact: true })).toBeVisible()
+    await expect(main(neha).getByText('Running late', { exact: true }).last()).toBeVisible()
+    // Downloads are for managers and owners.
+    await expect(main(neha).getByRole('link', { name: /as a spreadsheet$/ })).toHaveCount(0)
+
+    await open(neha, '/admin')
+    const late = main(neha).getByRole('region', { name: 'Deliveries running late' })
+    await expect(late.getByRole('link', { name: new RegExp(order.number) }).first()).toBeVisible()
+    await expect(neha.getByRole('navigation').getByRole('link', { name: /^Orders/ }).first()).toBeVisible()
+    await neha.goto('/admin/orders/gst')
+    await expect(neha.getByRole('heading', { level: 1, name: 'Tax invoices' })).toHaveCount(0)
+    await neha.context().close()
+
+    const arjun = await office(browser, 'manager', viewport)
+    await open(arjun, '/admin/orders/gst')
+    await expect(main(arjun).getByRole('heading', { name: 'Credit notes', exact: true })).toBeVisible()
+    await check(arjun)
+    await arjun.context().close()
   })
 })

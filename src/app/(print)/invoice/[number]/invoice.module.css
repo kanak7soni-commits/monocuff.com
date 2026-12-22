@@ -133,6 +133,11 @@
   line-height: 1.45;
 }
 
+/* A delivery note has two columns, so it fits any screen. */
+.note {
+  min-width: 0;
+}
+
 .table th,
 .table td {
   padding: 10px 0 10px var(--s-3);

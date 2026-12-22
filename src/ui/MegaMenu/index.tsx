@@ -202,6 +202,7 @@ export function MegaMenu({ sides, fabrics }: MegaMenuProps) {
 }
 
 function Column({ id, title, links }: { id: string; title: string; links: MegaMenuLink[] }) {
+  if (!links.length) return null
   return (
     // A group, not a region: the page itself may have "Shop by category" and "Shop by fabric" sections.
     <div role="group" aria-labelledby={id} className={styles.column}>

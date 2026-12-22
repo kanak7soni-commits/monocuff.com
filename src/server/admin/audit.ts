@@ -1,10 +1,13 @@
 import 'server-only'
 
-import { and, desc, eq, lt } from 'drizzle-orm'
+import { and, desc, eq, inArray, lt } from 'drizzle-orm'
 import { db, type Tx } from '../db/client'
 import { staff, staffActions, type AuditEntity } from '../db/schema'
 
 export type { AuditEntity }
+
+/** Who did it, for what a customer does to their own order. */
+export const THE_CUSTOMER = 'the customer'
 
 /**
  * The audit log (staff_actions). Every change made in the office writes one entry, inside the
@@ -23,14 +26,14 @@ export type { AuditEntity }
  */
 export async function recordAction(
   tx: Tx | typeof db,
-  actor: { id: string },
+  actor: { id: string } | null,
   action: string,
   entity: AuditEntity,
   entityId: string | number,
   detail: Record<string, unknown> = {},
 ): Promise<void> {
   if (!/^[a-z]+(?:_[a-z]+)*\.[a-z]+(?:_[a-z]+)*$/.test(action)) throw new Error(`Audit action names read entity.past_tense, not "${action}"`)
-  await tx.insert(staffActions).values({ staffId: actor.id, action, entity, entityId: String(entityId), detail })
+  await tx.insert(staffActions).values({ staffId: actor?.id ?? null, action, entity, entityId: String(entityId), detail })
 }
 
 export interface AuditEntry {
@@ -42,7 +45,8 @@ export interface AuditEntry {
   entityId: string
   detail: Record<string, unknown>
   createdAt: Date
-  staff: { id: string; name: string }
+  /** Who did it; a customer who cancelled their own order online has no id. */
+  staff: { id: string | null; name: string }
 }
 
 /** What an action is called in the audit trail. Unknown actions are written out from their name. */
@@ -55,8 +59,40 @@ const LABELS: Record<string, string> = {
   'order.cancelled': 'Cancelled',
   'order.released': 'Items released',
   'order.note_added': 'Note added',
+  'order.note_removed': 'Note removed',
+  'order.created': 'Order taken',
+  'order.replacement_sent': 'Replacement ordered',
+  'order.details_changed': 'Details corrected',
+  'order.item_cancelled': 'Item cancelled',
+  'order.size_changed': 'Size changed',
+  'order.held': 'Put on hold',
+  'order.hold_released': 'Released from hold',
+  'order.paid_another_way': 'Marked as paid',
+  'order.unpacked': 'Moved back to To pack',
+  'order.parcel_changed': 'Courier or AWB changed',
+  'order.tracking_removed': 'Tracking update removed',
+  'order.delivery_attempted': 'Delivery attempt failed',
+  'order.returned_to_us': 'Returned to us',
+  'order.lost': 'Lost by the courier',
+  'order.delivery_undone': 'Delivered status withdrawn',
+  'order.courier_paid': 'Cash received from the courier',
+  'order.courier_payment_removed': 'Courier’s payment removed',
+  'order.exported': 'Orders downloaded',
+  'order.gst_exported': 'GST figures downloaded',
+  'return.exported': 'Returns downloaded',
   'refund.issued': 'Refund recorded',
   'refund.processed': 'Refund paid',
+  'refund.withdrawn': 'Refund withdrawn',
+  'return.booked': 'Return booked for the customer',
+  'return.item_changed': 'Item changed',
+  'return.pickup_changed': 'Pickup changed',
+  'return.sent_by_customer': 'Sent by the customer',
+  'return.new_size_sent': 'New size dispatched',
+  'return.sent_back': 'Items sent back to the customer',
+  'return.closed': 'Closed without a refund',
+  'return.account_saved': 'Refund account saved',
+  'return.courier_paid': 'Courier charge reimbursed',
+  'return.note_added': 'Note added',
   'return.picked_up': 'Marked as picked up',
   'return.received': 'Marked as received',
   'return.refunded': 'Refunded',
@@ -64,8 +100,13 @@ const LABELS: Record<string, string> = {
   'return.cancelled': 'Return cancelled',
   'product.created': 'Product added',
   'product.duplicated': 'Product added',
+  'product.address_changed': 'Web address changed',
   'product.deleted': 'Product deleted',
   'product.updated': 'Details changed',
+  'product.sale_scheduled': 'Sale scheduled',
+  'product.sale_ended': 'Sale ended',
+  'product.sale_cancelled': 'Scheduled sale cancelled',
+  'product.sale_end_removed': 'Sale end date removed',
   'product.price_changed': 'Price changed',
   'product.published': 'Published',
   'product.archived': 'Archived',
@@ -92,51 +133,116 @@ const LABELS: Record<string, string> = {
   'staff.password_reset': 'Password reset',
   'staff.password_changed': 'Password changed',
   'staff.signed_in': 'Signed in',
+  'staff.updated': 'Name or email address changed',
+  'staff.signed_out': 'Signed out by an owner',
+  'staff.codes_created': 'Recovery codes created',
+  'staff.recovered': 'Password reset with a recovery code',
+  'site.notices_changed': 'Office notices changed',
   'document.saved': 'Saved and published',
+  'document.scheduled': 'Scheduled',
+  'document.unscheduled': 'Schedule cancelled',
   'document.draft_saved': 'Draft saved',
   'document.published': 'Published',
   'document.draft_discarded': 'Changes discarded',
   'document.restored': 'Earlier version restored',
+  'document.links_followed': 'Links updated to a new address',
+  'document.links_renamed': 'Links renamed',
+  'document.photograph_replaced': 'Photograph replaced',
   'page.created': 'Page added',
+  'page.scheduled': 'Scheduled',
+  'page.unscheduled': 'Schedule cancelled',
   'page.draft_saved': 'Draft saved',
   'page.published': 'Published',
   'page.unpublished': 'Unpublished',
   'page.draft_discarded': 'Changes discarded',
   'page.restored': 'Earlier version restored',
   'page.removed': 'Page removed',
+  'page.brought_back': 'Page brought back as a draft',
   'page.moved': 'Pages reordered',
+  'page.address_changed': 'Web address changed',
+  'page.links_followed': 'Links updated to a new address',
+  'page.links_renamed': 'Links renamed',
+  'page.photograph_replaced': 'Photograph replaced',
   'story.created': 'Story added',
+  'story.scheduled': 'Scheduled',
+  'story.unscheduled': 'Schedule cancelled',
   'story.draft_saved': 'Draft saved',
   'story.published': 'Published',
   'story.unpublished': 'Unpublished',
   'story.draft_discarded': 'Changes discarded',
   'story.restored': 'Earlier version restored',
   'story.removed': 'Story removed',
+  'story.brought_back': 'Story brought back as a draft',
+  'story.address_changed': 'Web address changed',
+  'story.links_followed': 'Links updated to a new address',
+  'story.links_renamed': 'Links renamed',
+  'story.photograph_replaced': 'Photograph replaced',
   'media.uploaded': 'Photograph uploaded',
   'category.created': 'Category added',
   'category.updated': 'Category changed',
   'category.hidden': 'Category hidden',
   'category.shown': 'Category made visible',
   'category.moved': 'Categories reordered',
+  'category.address_changed': 'Web address changed',
   'category.removed': 'Category removed',
+  'category.added_to_menu': 'Added to the menu',
+  'category.added_to_footer': 'Added to the footer',
+  'category.products_reordered': 'Products reordered',
+  'collection.created': 'Collection added',
+  'collection.updated': 'Name changed',
+  'collection.products_changed': 'Products changed',
+  'collection.moved': 'Collections reordered',
+  'collection.removed': 'Collection removed',
+  'collection.hidden': 'Hidden from the shop',
+  'collection.shown': 'Shown in the shop',
+  'collection.products_reordered': 'Products reordered',
+  'collection.order_automatic': 'Automatic order restored',
   'fabric.created': 'Fabric added',
   'fabric.updated': 'Fabric changed',
+  'fabric.hidden': 'Fabric hidden',
+  'fabric.shown': 'Fabric shown',
   'fabric.moved': 'Fabrics reordered',
+  'fabric.address_changed': 'Web address changed',
   'fabric.removed': 'Fabric removed',
+  'address.added': 'Old address added',
+  'address.removed': 'Old address removed',
   'discount.created': 'Discount added',
   'discount.updated': 'Discount changed',
   'discount.paused': 'Paused',
   'discount.resumed': 'Resumed',
   'discount.removed': 'Discount removed',
-  'message.sent_again': 'Message sent',
-  'message.test_sent': 'Test email sent',
+  'message.sent_again': 'Sending requested',
+  'message.test_sent': 'Test email requested',
   'message.waiting_sent': 'Waiting messages sent',
   'review.published': 'Published',
   'review.rejected': 'Not published',
+  'subscriber.added': 'Subscriber added',
+  'subscriber.left': 'Marked as unsubscribed',
   'subscriber.removed': 'Subscriber removed',
   'subscriber.exported': 'Subscriber list downloaded',
+  'customer.updated': 'Customer details changed',
+  'customer.cod_stopped': 'Cash on delivery stopped',
+  'customer.cod_allowed': 'Cash on delivery offered again',
+  'customer.consent_withdrawn': 'Consent withdrawn',
+  'customer.note_added': 'Note added',
+  'customer.written_to': 'Email written to the customer',
+  'customer.downloaded': 'Personal data downloaded',
+  'customer.erased': 'Personal data erased',
+  'customer.exported': 'Customer list downloaded',
+  'customer.samples_cleared': 'Sample orders and customers cleared',
+  'order.written_to': 'Email written to the customer',
+  'return.written_to': 'Email written to the customer',
+  'complaint.written_to': 'Email written to the customer',
+  'complaint.recorded': 'Complaint recorded',
+  'complaint.updated': 'Complaint details updated',
+  'complaint.acknowledged': 'Complaint acknowledged',
+  'complaint.answered': 'Complaint answered',
+  'complaint.note_added': 'Note added',
+  'history.exported': 'History downloaded',
   'media.changed': 'Photograph details changed',
+  'media.replaced': 'Photograph replaced everywhere',
   'media.removed': 'Photograph removed from the library',
+  'invoice.number_changed': 'Next invoice number changed',
   'sides.turned_off': 'Shop section hidden',
   'sides.turned_on': 'Shop section made visible',
 }
@@ -150,17 +256,17 @@ export function auditLabel(action: string): string {
 
 /**
  * The audit trail of one thing (an order's, by its number; a staff member's, by id), newest
- * first, with who did it. `before` pages back from an entry's id.
+ * first, with who did it; several ids for one whose address changed. `before` pages back from an entry's id.
  */
 export async function listActions(
-  filter: { entity: AuditEntity; entityId: string | number } | { staffId: string },
+  filter: { entity: AuditEntity; entityId: string | number | readonly string[] } | { staffId: string },
   options: { limit?: number; before?: number } = {},
 ): Promise<AuditEntry[]> {
   const limit = Math.min(Math.max(options.limit ?? 50, 1), 200)
   const where =
     'staffId' in filter
       ? eq(staffActions.staffId, filter.staffId)
-      : and(eq(staffActions.entity, filter.entity), eq(staffActions.entityId, String(filter.entityId)))
+      : and(eq(staffActions.entity, filter.entity), inArray(staffActions.entityId, typeof filter.entityId === 'object' ? [...filter.entityId] : [String(filter.entityId)]))
   const rows = await db
     .select({
       id: staffActions.id,
@@ -173,7 +279,7 @@ export async function listActions(
       staffName: staff.name,
     })
     .from(staffActions)
-    .innerJoin(staff, eq(staff.id, staffActions.staffId))
+    .leftJoin(staff, eq(staff.id, staffActions.staffId))
     .where(and(where, options.before ? lt(staffActions.id, options.before) : undefined))
     .orderBy(desc(staffActions.createdAt), desc(staffActions.id))
     .limit(limit)
@@ -185,6 +291,6 @@ export async function listActions(
     entityId: r.entityId,
     detail: r.detail,
     createdAt: r.createdAt,
-    staff: { id: r.staffId, name: r.staffName },
+    staff: { id: r.staffId, name: r.staffName ?? THE_CUSTOMER },
   }))
 }

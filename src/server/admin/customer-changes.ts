@@ -1,0 +1,224 @@
+import 'server-only'
+
+import { and, eq, isNotNull, ne, sql } from 'drizzle-orm'
+import { z } from 'zod'
+import { customerRef, guestRef, maskedMobile } from '@/lib/admin-customers'
+import { maskedEmail } from '@/lib/admin-newsletter'
+import { invalid, refused, type AdminResult } from '@/lib/admin-result'
+import { normaliseMobile } from '../auth'
+import { codBlocked, setCodBlocked } from '../cod-blocks'
+import { customerPerson, eraseCustomer, stillNeeded, type CustomerPerson } from '../customer-data'
+import type { Tx } from '../db/client'
+import { customerNotes, newsletterSubscribers, otpChallenges, sessions, users } from '../db/schema'
+import { sendEmailChanged, sendMobileChanged } from '../messages'
+import { leaveNewsletter } from '../newsletter'
+import { expireReviews } from '../reviews'
+import { recordAction } from './audit'
+import { can, type Permission } from './permissions'
+import type { Actor } from './refunds'
+import { refusalFor } from './session'
+import { Refusal, transact } from './tx'
+
+/*
+ * What staff change about a customer (Shop, Customers): their name, mobile number and email address,
+ * cash on delivery, a consent withdrawn at their request, notes, and closing the account and erasing
+ * the data. A customer is an account (by id) or a guest (by mobile number). History keeps numbers and
+ * addresses masked, as it outlives the data.
+ */
+
+const NOT_FOUND = 'This customer could not be found. Please reload the page.'
+const customer = z.string().transform((raw, ctx) => {
+  const ref = customerRef(raw)
+  if (!ref) ctx.addIssue({ code: 'custom', message: NOT_FOUND })
+  return ref ?? z.NEVER
+})
+
+function denied(actor: Actor, permission: Permission): AdminResult | null {
+  return can(actor.role, permission) ? null : refused(refusalFor(permission))
+}
+
+/** The customer, with the account's row locked, or a refusal. */
+async function find(tx: Tx, raw: z.output<typeof customer>): Promise<CustomerPerson> {
+  const [account] = await tx
+    .select({ id: users.id })
+    .from(users)
+    .where(raw.kind === 'account' ? eq(users.id, raw.id) : eq(users.mobile, raw.mobile))
+    .for('update')
+  const person = account ? await customerPerson(tx, { userId: account.id }) : raw.kind === 'guest' ? await customerPerson(tx, { mobile: raw.mobile }) : null
+  if (!person) throw new Refusal(refused(NOT_FOUND))
+  return person
+}
+
+/** What History calls them: the account's id, or the guest's number. */
+const entityOf = (person: CustomerPerson) => person.userId ?? guestRef(person.mobile!)
+const whoIs = (person: { mobile: string | null; email: string | null }) => (person.mobile ? maskedMobile(person.mobile) : person.email ? maskedEmail(person.email) : null)
+
+/* ───────────────────────── Name, mobile number and email address ───────────────────────── */
+
+const editSchema = z.object({
+  customer,
+  name: z.string().trim().max(80, 'Use 80 characters or fewer.'),
+  mobile: z
+    .string()
+    .trim()
+    .transform((v, ctx) => {
+      if (!v) return null
+      const mobile = normaliseMobile(v)
+      if (!mobile) ctx.addIssue({ code: 'custom', message: 'Enter a 10-digit mobile number, for example 98200 41873.' })
+      return mobile
+    }),
+  email: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .max(254)
+    .refine((v) => !v || z.string().email().safeParse(v).success, 'Enter an email address, for example name@example.in.')
+    .transform((v) => v || null),
+  reason: z.string().trim().min(3, 'Enter the reason for the change.').max(300, 'Use 300 characters or fewer.'),
+})
+
+const beside = (field: string, message: string) => new Refusal({ ok: false, message: 'Please check the details.', fieldErrors: { [field]: message } })
+
+/**
+ * Changes an account's name, mobile number or email address (customers.edit), with the reason kept in
+ * History. What the customer signs in with (the mobile number; the email address once a code sent to it
+ * was confirmed) can be changed but not removed, and belongs to one account; an address that only
+ * receives messages may be given on several. Changing either signs the customer out everywhere, and
+ * they are told at the old and the new one.
+ */
+export async function editCustomer(actor: Actor, raw: unknown): Promise<AdminResult> {
+  const no = denied(actor, 'customers.edit')
+  if (no) return no
+  const parsed = editSchema.safeParse(raw)
+  if (!parsed.success) return invalid(parsed.error)
+  const { name, mobile, email, reason } = parsed.data
+  return transact(async (tx): Promise<AdminResult> => {
+    const person = await find(tx, parsed.data.customer)
+    if (!person.userId) return refused('A guest has no account to edit.')
+    const [user] = await tx.select().from(users).where(eq(users.id, person.userId))
+    if (user!.mobile && !mobile) throw beside('mobile', 'Enter the mobile number. The customer uses it to sign in.')
+    const emailSignsIn = Boolean(user!.email && user!.emailVerifiedAt)
+    if (emailSignsIn && !email) throw beside('email', 'Enter the email address. The customer uses it to sign in.')
+    const changed = { name: (name || null) !== user!.name, mobile: mobile !== user!.mobile, email: email !== (user!.email?.toLowerCase() ?? null) }
+    if (!changed.name && !changed.mobile && !changed.email) return refused('No details have been changed.')
+    const taken = async (field: 'mobile' | 'email', value: string) => {
+      const same = field === 'mobile' ? eq(users.mobile, value) : and(eq(sql`lower(${users.email})`, value), isNotNull(users.emailVerifiedAt))
+      const [other] = await tx.select({ id: users.id }).from(users).where(and(same, ne(users.id, user!.id))).limit(1)
+      if (other) throw beside(field, field === 'mobile' ? 'This mobile number belongs to another account.' : 'This email address belongs to another account.')
+    }
+    if (changed.mobile && mobile) await taken('mobile', mobile)
+    if (changed.email && email && emailSignsIn) await taken('email', email)
+    const noCash = await codBlocked([user!.mobile, user!.email], tx)
+
+    await tx
+      .update(users)
+      .set({ name: name || null, mobile, email, ...(changed.email && emailSignsIn ? { emailVerifiedAt: new Date() } : {}) })
+      .where(eq(users.id, user!.id))
+    // The choice about cash on delivery stays with the customer.
+    if (noCash) {
+      await setCodBlocked(tx, [user!.mobile, user!.email], false)
+      await setCodBlocked(tx, [mobile, email], true)
+    }
+    const signedOut = changed.mobile || (changed.email && emailSignsIn)
+    if (signedOut) await tx.delete(sessions).where(eq(sessions.userId, user!.id))
+    if (changed.mobile) {
+      if (user!.mobile) await tx.delete(otpChallenges).where(eq(otpChallenges.mobile, user!.mobile))
+      await sendMobileChanged({ was: user!.mobile, now: mobile!, email }, tx)
+    }
+    if (changed.email) {
+      if (user!.email) await tx.delete(otpChallenges).where(eq(otpChallenges.email, user!.email.toLowerCase()))
+      // The newsletter follows the customer to the new address, with the consent as it was given.
+      if (user!.email) {
+        const [subscriber] = await tx.select().from(newsletterSubscribers).where(eq(newsletterSubscribers.email, user!.email.toLowerCase()))
+        if (subscriber && !subscriber.unsubscribedAt) {
+          await tx.update(newsletterSubscribers).set({ unsubscribedAt: new Date() }).where(eq(newsletterSubscribers.email, subscriber.email))
+          if (email) await tx.insert(newsletterSubscribers).values({ email, source: subscriber.source, consentAt: subscriber.consentAt }).onConflictDoNothing()
+        }
+      }
+      if (email) await sendEmailChanged({ was: user!.email, now: email, signsIn: emailSignsIn }, tx)
+    }
+    await recordAction(tx, actor, 'customer.updated', 'customer', user!.id, { changed: Object.entries(changed).filter(([, yes]) => yes).map(([field]) => field), reason })
+    return { ok: true, message: signedOut ? 'Customer updated and signed out on all devices.' : 'Customer updated.' }
+  }).catch((error: unknown) => {
+    // Another change took the number or address in this very moment.
+    const code = (error as { code?: string; cause?: { code?: string } }).code ?? (error as { cause?: { code?: string } }).cause?.code
+    if (code === '23505') return refused('This mobile number or email address now belongs to another account. Please reload the page.')
+    throw error
+  })
+}
+
+/* ───────────────────────── Cash on delivery, consents, notes ───────────────────────── */
+
+const codSchema = z.object({ customer, offered: z.enum(['yes', 'no']) })
+
+/** Whether the customer is offered cash on delivery (customers.edit). Checkout then shows the other ways only. */
+export async function setCustomerCod(actor: Actor, raw: unknown): Promise<AdminResult> {
+  const no = denied(actor, 'customers.edit')
+  if (no) return no
+  const parsed = codSchema.safeParse(raw)
+  if (!parsed.success) return refused(NOT_FOUND)
+  const blocked = parsed.data.offered === 'no'
+  return transact(async (tx): Promise<AdminResult> => {
+    const person = await find(tx, parsed.data.customer)
+    await setCodBlocked(tx, [person.mobile, person.email], blocked)
+    await recordAction(tx, actor, blocked ? 'customer.cod_stopped' : 'customer.cod_allowed', 'customer', entityOf(person))
+    return { ok: true, message: blocked ? 'Cash on delivery is no longer offered to this customer.' : 'Cash on delivery is offered to this customer again.' }
+  })
+}
+
+const consentSchema = z.object({ customer, which: z.enum(['newsletter', 'whatsapp']) })
+
+/** Withdraws a consent at the customer's request (customers.edit). One is given only by the customer. */
+export async function withdrawConsent(actor: Actor, raw: unknown): Promise<AdminResult> {
+  const no = denied(actor, 'customers.edit')
+  if (no) return no
+  const parsed = consentSchema.safeParse(raw)
+  if (!parsed.success) return refused(NOT_FOUND)
+  const { which } = parsed.data
+  return transact(async (tx): Promise<AdminResult> => {
+    const person = await find(tx, parsed.data.customer)
+    if (which === 'newsletter') {
+      if (!person.email || !(await leaveNewsletter(tx, person.email))) return refused('This customer does not receive the newsletter.')
+    } else if (person.userId) await tx.update(users).set({ marketingWhatsappConsentAt: null }).where(eq(users.id, person.userId))
+    await recordAction(tx, actor, 'customer.consent_withdrawn', 'customer', entityOf(person), { which })
+    return { ok: true, message: which === 'newsletter' ? 'Unsubscribed from the newsletter.' : 'Order updates will be sent by SMS.' }
+  })
+}
+
+const noteSchema = z.object({ number: customer, body: z.string().trim().min(1, 'Enter a note.').max(1000, 'Use 1,000 characters or fewer.') })
+
+/** An internal note on the customer, shown on their page and their orders, never to them. Needs orders.note. */
+export async function addCustomerNote(actor: Actor, raw: unknown): Promise<AdminResult> {
+  const no = denied(actor, 'orders.note')
+  if (no) return no
+  const parsed = noteSchema.safeParse(raw)
+  if (!parsed.success) return invalid(parsed.error)
+  return transact(async (tx): Promise<AdminResult> => {
+    const person = await find(tx, parsed.data.number)
+    await tx.insert(customerNotes).values({ userId: person.userId, mobile: person.userId ? null : person.mobile, staffId: actor.id, body: parsed.data.body })
+    await recordAction(tx, actor, 'customer.note_added', 'customer', entityOf(person))
+    return { ok: true, message: 'Note added.' }
+  })
+}
+
+/* ───────────────────────── Closing the account and erasing the data ───────────────────────── */
+
+/** Closes the account, or forgets a guest (customers.edit): src/server/customer-data.ts says what goes and what the law keeps. */
+export async function eraseByStaff(actor: Actor, raw: unknown): Promise<AdminResult> {
+  const no = denied(actor, 'customers.edit')
+  if (no) return no
+  const parsed = z.object({ customer }).safeParse(raw)
+  if (!parsed.success) return refused(NOT_FOUND)
+  let redraw = false
+  const result = await transact(async (tx): Promise<AdminResult> => {
+    const person = await find(tx, parsed.data.customer)
+    const needed = await stillNeeded(tx, person)
+    if (needed) return refused(`${needed} Please erase the data once it is complete.`)
+    const masked = whoIs(person) ?? 'A customer'
+    redraw = await eraseCustomer(tx, person, masked)
+    await recordAction(tx, actor, 'customer.erased', 'customer', person.userId ?? masked, { who: masked, orders: person.orderIds.length })
+    return { ok: true, message: person.userId ? 'Account closed and personal data erased.' : 'Personal data erased.' }
+  })
+  if (redraw) expireReviews()
+  return result
+}

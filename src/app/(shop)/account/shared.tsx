@@ -108,6 +108,7 @@ export interface LineItemData {
   href?: string | null
   /** Sold as not returnable. */
   noReturns?: boolean
+  exchangeOnly?: boolean
 }
 
 /**

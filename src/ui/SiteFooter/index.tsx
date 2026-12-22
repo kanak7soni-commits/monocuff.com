@@ -4,7 +4,7 @@ import type { ReactNode } from 'react'
 import { isSitePath } from '@/content/text'
 import { linkKind } from '@/lib/site/fields'
 import { linksOn } from '@/lib/site/menus'
-import { brandOf, derivedSettings } from '@/lib/site/settings'
+import { brandOf, derivedSettings, type MenusSettings } from '@/lib/site/settings'
 import { keepUnits } from '@/lib/typeset'
 import { getSettings } from '@/server/site'
 import { Selvedge } from '@/ui/Selvedge'
@@ -47,11 +47,11 @@ function FooterLink({ href, className, children }: { href: string; className?: s
  * Every word and link is the store's live settings (Site, Menus and footer; Settings, Contact and legal, Policies),
  * cached in the static shell.
  */
-export async function SiteFooter() {
+export async function SiteFooter({ menus }: { menus?: MenusSettings } = {}) {
   const [year, settings] = await Promise.all([copyrightYear(), getSettings()])
   const { contact } = settings
   const { clientServices, grievanceOfficer } = contact
-  const { footer } = settings.menus
+  const { footer, social } = menus ?? settings.menus
   const { phoneHref, whatsappHref } = derivedSettings(settings)
   const columnsOn = (screen: 'computers' | 'phones') => footer.columns.map((column) => ({ ...column, links: linksOn(screen, column.links) })).filter((column) => column.links.length > 0)
   const columns = columnsOn('computers')
@@ -144,7 +144,7 @@ export async function SiteFooter() {
           </div>
         </div>
 
-        <SocialLinks links={settings.menus.social} />
+        <SocialLinks links={social} />
 
         <div className={styles.phoneInfo}>
           <p>

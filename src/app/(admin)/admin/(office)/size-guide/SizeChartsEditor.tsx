@@ -2,6 +2,7 @@
 
 import { useId, useMemo, useState, type FocusEvent, type FormEvent } from 'react'
 import { restoreDocumentAction, saveDocumentAction } from '@/app/actions/admin/site/documents'
+import { nameInSentence } from '@/lib/listing'
 import {
   addMeasurement,
   blankRow,
@@ -16,6 +17,7 @@ import {
   type ChartsInEditor,
 } from '@/lib/site/size-chart-editing'
 import { EXTRA_MEASUREMENTS_MAX, sizeChartsSchema, type ExtraColumn, type SizeCharts } from '@/lib/site/size-charts'
+import type { AddedChartKey } from '@/lib/sizes'
 import type { HistoryRow } from '@/lib/site/versions'
 import type { SiteResult } from '@/server/admin/site/engine'
 import { FormAlert, useAdminForm } from '@/ui/admin/AdminForm'
@@ -26,6 +28,7 @@ import { Icon } from '@/ui/Icon'
 import { Select } from '@/ui/Select'
 import { TextInput } from '@/ui/TextInput'
 import { toast } from '@/ui/Toast'
+import { AddedCharts } from './AddedCharts'
 import styles from './size-guide.module.css'
 
 const KEY = 'size-charts'
@@ -34,6 +37,8 @@ export interface SizeChartsEditorProps {
   value: SizeCharts
   version: number
   history: readonly HistoryRow[]
+  /** Where each added chart is chosen, in words. */
+  uses: Record<AddedChartKey, string>
   readOnly: string | null
 }
 
@@ -50,12 +55,13 @@ function liveProblems(editor: ChartsInEditor): Record<string, string> {
  * Catalogue, Size guide: the shirt chart as a table, a row per size: add a size at the end, move one
  * up or down, remove one (with Undo); add up to three measurements of the shop's own to a chart
  * ("Collar", in centimetres or inches), each a column
- * after the chart's, renamed or removed (with Undo). Each cell is checked as it is left (numbers,
+ * after the chart's, renamed or removed (with Undo); below them, the charts the owner adds for other
+ * garments (./AddedCharts.tsx). Each cell is checked as it is left (numbers,
  * each size once, every measurement larger than the size before), with the problem beside the cell;
  * the server checks again on saving. Saved at once: the size guide page, the size guide on product
  * pages, its size finder and the line under the size buttons follow.
  */
-export function SizeChartsEditor({ value: stored, version, history, readOnly }: SizeChartsEditorProps) {
+export function SizeChartsEditor({ value: stored, version, history, uses, readOnly }: SizeChartsEditorProps) {
   const formId = useId()
   const doc = useDocumentState<ChartsInEditor>(chartsToCells(stored), version)
   const { value: editor, setValue } = doc
@@ -77,9 +83,9 @@ export function SizeChartsEditor({ value: stored, version, history, readOnly }: 
    * the problem would push the bar down between the press and the release, and the click would be
    * lost. The save shows the problem instead, beside the cell, with the focus back in it.
    */
-  const leave = (path: string) => (event: FocusEvent<HTMLInputElement>) => {
+  const leave = (path: string) => (event: FocusEvent<HTMLElement>) => {
     const next = event.relatedTarget
-    if (next instanceof HTMLButtonElement && next.type === 'submit' && next.form === event.currentTarget.form) return
+    if (next instanceof HTMLButtonElement && next.type === 'submit' && next.form === event.currentTarget.closest('form')) return
     touch(path)
   }
 
@@ -100,13 +106,13 @@ export function SizeChartsEditor({ value: stored, version, history, readOnly }: 
       editor.rows[chart.key].filter((_, i) => i !== index),
     )
     toast({
-      message: `Size ${row.size || index + 1} removed from ${chart.title.toLowerCase()}.`,
+      message: `Size ${row.size || index + 1} removed from ${nameInSentence(chart.title)}.`,
       action: { label: 'Undo', onClick: () => setValue((v) => ({ ...v, rows: { ...v.rows, [chart.key]: [...v.rows[chart.key].slice(0, index), row, ...v.rows[chart.key].slice(index)] } })) },
     })
   }
   const add = (chart: ChartDefinition) => {
     setRows(chart, [...editor.rows[chart.key], blankRow(chart, editor.extra[chart.key])])
-    setAnnounce(`New size added to the end of ${chart.title.toLowerCase()}.`)
+    setAnnounce(`New size added to the end of ${nameInSentence(chart.title)}.`)
     requestAnimationFrame(() => document.getElementById(`${formId}-${chart.key}-${editor.rows[chart.key].length}-size`)?.focus())
   }
   const setMeasurement = (chart: ChartDefinition, index: number, change: Partial<ExtraColumn>) =>
@@ -114,7 +120,7 @@ export function SizeChartsEditor({ value: stored, version, history, readOnly }: 
   const addColumn = (chart: ChartDefinition) => {
     const at = editor.extra[chart.key].length
     setValue((v) => addMeasurement(v, chart.key))
-    setAnnounce(`Measurement added to ${chart.title.toLowerCase()}. Enter its name, then a value for each size.`)
+    setAnnounce(`Measurement added to ${nameInSentence(chart.title)}. Enter its name, then a value for each size.`)
     requestAnimationFrame(() => document.getElementById(`${formId}-${chart.key}-measure-${at}`)?.focus())
   }
   const removeColumn = (chart: ChartDefinition, index: number) => {
@@ -122,7 +128,7 @@ export function SizeChartsEditor({ value: stored, version, history, readOnly }: 
     const cells = editor.rows[chart.key].map((row) => row[`more.${index}`] ?? '')
     setValue((v) => removeMeasurement(v, chart.key, index))
     toast({
-      message: `${column.label.trim() || `Measurement ${index + 1}`} removed from ${chart.title.toLowerCase()}.`,
+      message: `${column.label.trim() || `Measurement ${index + 1}`} removed from ${nameInSentence(chart.title)}.`,
       action: { label: 'Undo', onClick: () => setValue((v) => restoreMeasurement(v, chart.key, index, column, cells)) },
     })
   }
@@ -227,7 +233,7 @@ export function SizeChartsEditor({ value: stored, version, history, readOnly }: 
                 {readOnly ? null : (
                   <button type="button" className={styles.add} onClick={() => add(chart)} disabled={rows.length >= 12}>
                     <Icon name="plus" size={16} />
-                    Add a size to {chart.title.toLowerCase()}
+                    Add a size to {nameInSentence(chart.title)}
                   </button>
                 )}
                 {added.length || !readOnly ? (
@@ -265,7 +271,7 @@ export function SizeChartsEditor({ value: stored, version, history, readOnly }: 
                     {readOnly ? null : (
                       <button type="button" className={styles.add} onClick={() => addColumn(chart)} disabled={added.length >= EXTRA_MEASUREMENTS_MAX}>
                         <Icon name="plus" size={16} />
-                        Add a measurement to {chart.title.toLowerCase()}
+                        Add a measurement to {nameInSentence(chart.title)}
                       </button>
                     )}
                   </div>
@@ -273,6 +279,17 @@ export function SizeChartsEditor({ value: stored, version, history, readOnly }: 
               </section>
             )
           })}
+          <AddedCharts
+            id={formId}
+            charts={editor.added}
+            startSizes={editor.rows.shirts.map((row) => row.size?.trim() ?? '').filter(Boolean)}
+            uses={uses}
+            readOnly={Boolean(readOnly)}
+            problemFor={problemFor}
+            leave={leave}
+            onChange={(change) => setValue((v) => ({ ...v, added: change(v.added) }))}
+            announce={setAnnounce}
+          />
         </fieldset>
         {failed?.conflict ? <ConflictNotice message={failed.message} /> : <FormAlert form={form} summary />}
       </form>
@@ -282,6 +299,7 @@ export function SizeChartsEditor({ value: stored, version, history, readOnly }: 
       <div className={styles.history}>
         <VersionHistory
           versions={history}
+          of={{ kind: 'document', ref: KEY }}
           outcome="The size guide page and the size guide on product pages are updated immediately."
           restore={
             readOnly

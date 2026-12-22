@@ -65,6 +65,15 @@ async function save(page: Page, label: string) {
   await expect(toast(page, `${label} saved.`).last()).toBeVisible()
 }
 
+/** Publishes the menus open in `page` (they have a draft, unlike the settings' own screens), once the confirmation of an earlier publish is gone. */
+async function publishMenus(page: Page) {
+  // A confirmation waits while the pointer rests on it, as it does after a press at the foot of a phone.
+  await page.mouse.move(0, 0)
+  await expect(toast(page, 'Menus and footer published.')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Publish', exact: true }).click()
+  await expect(toast(page, 'Menus and footer published.')).toBeVisible()
+}
+
 /** Restores the starting version of the screen open in `page`. */
 async function restoreStarting(page: Page) {
   const starting = page.getByRole('listitem').filter({ hasText: 'Starting content' })
@@ -74,6 +83,8 @@ async function restoreStarting(page: Page) {
   await starting.getByRole('button', { name: 'Restore' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Restore version 1' }).click()
   await expect(toast(page, /version 1 restored/)).toBeVisible()
+  // The menus come back as a draft.
+  if (await toast(page, /version 1 restored as a draft/).count()) await publishMenus(page)
 }
 
 async function putBack(browser: Browser, path: string) {
@@ -216,7 +227,7 @@ test('Menus and footer: a social page added, a link hidden, a panel on a link, a
   const newsletter = page.getByRole('switch', { name: 'Offer the newsletter' })
   await expect(newsletter).toHaveAttribute('aria-checked', 'true')
   await newsletter.click()
-  await save(page, 'Menus and footer')
+  await publishMenus(page)
   await noSidewaysScroll(page)
 
   const shop = await openShop(page, browser)

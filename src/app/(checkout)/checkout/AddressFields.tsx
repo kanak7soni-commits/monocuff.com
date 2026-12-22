@@ -90,19 +90,25 @@ export interface AddressFieldsProps {
   onPinBlur: () => void
   lookup: PinLookup
   errors: Record<string, string>
+  /**
+   * Staff fill it in for a customer (New order, Edit details): the browser does not offer their own
+   * address, and each control carries its field's name, so a refusal's focus finds it.
+   */
+  office?: boolean
 }
 
 /**
  * An Indian address as on the Checkout boards: full name, PIN code (which fills the city and
  * state), flat and building, street and area, landmark (optional), city and state.
  */
-export function AddressFields({ idPrefix, errorKey, value, onChange, onPinInput, onPinBlur, lookup, errors }: AddressFieldsProps) {
+export function AddressFields({ idPrefix, errorKey, value, onChange, onPinInput, onPinBlur, lookup, errors, office = false }: AddressFieldsProps) {
   const err = (field: keyof AddressValue) => errors[`${errorKey}.${field}`]
   const found = lookup.info && lookup.pin === value.pin ? lookup.info : null
   // A billing address may be anywhere in India; a delivery address only where the store delivers.
   const notServed = errorKey === 'address' ? found?.notServed : undefined
   const pinError = err('pin') ?? notServed ?? (lookup.pin === value.pin ? (lookup.error ?? undefined) : undefined)
-  const sameAutocomplete = idPrefix === 'bill' ? 'billing ' : 'shipping '
+  const autofill = (token: string) => (office ? 'off' : `${idPrefix === 'bill' ? 'billing' : 'shipping'} ${token}`)
+  const named = (field: keyof AddressValue) => (office ? { name: field } : {})
 
   return (
     <>
@@ -110,9 +116,10 @@ export function AddressFields({ idPrefix, errorKey, value, onChange, onPinInput,
         {(control) => (
           <TextInput
             {...control}
+            {...named('fullName')}
             value={value.fullName}
             onChange={(event) => onChange({ fullName: event.target.value })}
-            autoComplete={`${sameAutocomplete}name`}
+            autoComplete={autofill('name')}
             maxLength={80}
           />
         )}
@@ -123,12 +130,13 @@ export function AddressFields({ idPrefix, errorKey, value, onChange, onPinInput,
           {(control) => (
             <TextInput
               {...control}
+              {...named('pin')}
               aria-describedby={[control['aria-describedby'], `${idPrefix}-pin-place`].filter(Boolean).join(' ')}
               value={value.pin}
               onChange={(event) => onPinInput(event.target.value.replace(/\D/g, '').slice(0, 6))}
               onBlur={onPinBlur}
               inputMode="numeric"
-              autoComplete={`${sameAutocomplete}postal-code`}
+              autoComplete={autofill('postal-code')}
               maxLength={6}
               className="num"
             />
@@ -152,9 +160,10 @@ export function AddressFields({ idPrefix, errorKey, value, onChange, onPinInput,
         {(control) => (
           <TextInput
             {...control}
+            {...named('line1')}
             value={value.line1}
             onChange={(event) => onChange({ line1: event.target.value })}
-            autoComplete={`${sameAutocomplete}address-line1`}
+            autoComplete={autofill('address-line1')}
             maxLength={120}
           />
         )}
@@ -164,9 +173,10 @@ export function AddressFields({ idPrefix, errorKey, value, onChange, onPinInput,
         {(control) => (
           <TextInput
             {...control}
+            {...named('line2')}
             value={value.line2}
             onChange={(event) => onChange({ line2: event.target.value })}
-            autoComplete={`${sameAutocomplete}address-line2`}
+            autoComplete={autofill('address-line2')}
             maxLength={120}
           />
         )}
@@ -176,6 +186,7 @@ export function AddressFields({ idPrefix, errorKey, value, onChange, onPinInput,
         {(control) => (
           <TextInput
             {...control}
+            {...named('landmark')}
             value={value.landmark}
             onChange={(event) => onChange({ landmark: event.target.value })}
             autoComplete="off"
@@ -189,9 +200,10 @@ export function AddressFields({ idPrefix, errorKey, value, onChange, onPinInput,
           {(control) => (
             <TextInput
               {...control}
+              {...named('city')}
               value={value.city}
               onChange={(event) => onChange({ city: event.target.value })}
-              autoComplete={`${sameAutocomplete}address-level2`}
+              autoComplete={autofill('address-level2')}
               maxLength={60}
             />
           )}
@@ -200,9 +212,10 @@ export function AddressFields({ idPrefix, errorKey, value, onChange, onPinInput,
           {(control) => (
             <Select
               {...control}
+              {...named('stateCode')}
               value={value.stateCode}
               onChange={(event) => onChange({ stateCode: event.target.value })}
-              autoComplete={`${sameAutocomplete}address-level1`}
+              autoComplete={autofill('address-level1')}
             >
               <option value="" disabled hidden />
               {STATES.map((s) => (

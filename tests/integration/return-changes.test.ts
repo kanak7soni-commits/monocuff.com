@@ -1,0 +1,395 @@
+import { execSync } from 'node:child_process'
+import { and, eq, gt, isNotNull } from 'drizzle-orm'
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { asBrowser, jar } from './setup'
+import { actor, auditOf, deliver, nextAwb, orderOf, packAndShip, place, sent, setStock, stockOf, variant, type Placed } from './office-orders'
+import { addDays } from '@/lib/dates'
+import { formatINR } from '@/lib/money'
+import { policiesFromForm, policiesToForm } from '@/lib/site/settings-forms'
+import type { PoliciesSettings } from '@/lib/site/settings'
+import { issueRefund } from '@/server/admin/refunds'
+import {
+  addReturnNote,
+  bookReturn,
+  changePickup,
+  changeReturnItem,
+  closeReturn,
+  customerSends,
+  getBookable,
+  saveRefundAccount,
+  sendBackRefused,
+  sendNewSize,
+} from '@/server/admin/return-changes'
+import { getReturnDetail, markExchanged, markPickedUp, markReceived, refundReturn } from '@/server/admin/returns'
+import { readDocument, saveDocument } from '@/server/admin/site/documents'
+import { addToBag, getCart } from '@/server/cart'
+import { db } from '@/server/db/client'
+import { orderLines, products, rateLimitHits, refunds, returnLines, returns, variants } from '@/server/db/schema'
+import { getReturnable, requestReturn } from '@/server/returns'
+import { getPage } from '@/server/site'
+
+/*
+ * What staff do with a return besides its usual steps (src/server/admin/return-changes.ts): booking one
+ * for a customer, changing it, items refused and sent back, a new size sent on its own; and the rules
+ * for returns the owner sets in Settings, Policies, as orders, returns and the written pages follow them.
+ */
+
+beforeAll(() => {
+  execSync('npx tsx scripts/migrate.ts && npx tsx scripts/seed.ts', { env: process.env, stdio: 'pipe' })
+})
+beforeEach(async () => {
+  jar.clear()
+  await db.delete(rateLimitHits)
+})
+
+/** Saves Settings, Policies as the owner's form does, with some values changed. */
+async function savePolicies(change: Partial<PoliciesSettings>) {
+  const document = await readDocument('settings.policies')
+  const value = policiesFromForm(policiesToForm({ ...(document.published as PoliciesSettings), ...change }))
+  const saved = await saveDocument(await actor('owner'), 'settings.policies', value, document.info.version, { publish: true })
+  if (!saved.ok) throw new Error(saved.message)
+}
+
+const linen = (size: string) => variant('the-linen-shirt', 'White', size)
+
+async function delivered(lines: { id: number; quantity?: number }[], payment?: Record<string, unknown>): Promise<Placed> {
+  const order = await place(lines, payment)
+  await packAndShip(order.number, nextAwb())
+  await deliver(order.number)
+  return order
+}
+
+/** A return the customer asks for, of everything in the order. */
+async function asked(order: Placed, reason = 'Too big', exchangeSize?: string) {
+  return asBrowser(order.browser, async () => {
+    const info = (await getReturnable(order.number))!
+    return requestReturn({
+      orderNumber: order.number,
+      lines: info.lines.map((l) => ({ orderLineId: l.orderLineId, quantity: l.quantity, reason, ...(exchangeSize ? { resolution: 'exchange', exchangeSize } : { resolution: 'refund' }) })),
+      pickupDate: info.pickupDates[0],
+      refundTo: 'original',
+    })
+  })
+}
+async function returned(order: Placed, reason?: string, exchangeSize?: string): Promise<string> {
+  const result = await asked(order, reason, exchangeSize)
+  if (!result.ok) throw new Error(result.message)
+  return result.returnNumber
+}
+
+const retOf = async (number: string) => (await db.select().from(returns).where(eq(returns.number, number)))[0]!
+const linesOf = async (number: string) => db.select().from(returnLines).where(eq(returnLines.returnId, (await retOf(number)).id)).orderBy(returnLines.id)
+const orderLinesOf = (order: Placed) => db.select().from(orderLines).where(eq(orderLines.orderId, order.id)).orderBy(orderLines.id)
+
+describe('booking a return for a customer', () => {
+  it('works like the customer’s own booking, by pickup or with their own courier', async () => {
+    const order = await delivered([{ id: (await linen('M')).id }])
+    const [bought] = await orderLinesOf(order)
+    const neha = await actor('assistant')
+    const page = (await getBookable(order.number))!
+    expect(page).toMatchObject({ open: true, terms: { days: 15, fee: 0, exchanges: true }, lines: [{ orderLineId: bought!.id, quantity: 1, refunds: [1_199_00] }] })
+    expect(page.pickupDates).toHaveLength(10)
+    const line = { orderLineId: bought!.id, quantity: 1, reason: 'Too big', outcome: 'refund' }
+    expect(await bookReturn(neha, { number: order.number, lines: [{ ...line, reason: 'Felt like it', quantity: 2 }], sentBy: 'pickup' })).toEqual({
+      ok: false,
+      message: 'Please check the details.',
+      fieldErrors: { 'lines.0.reason': 'Choose a reason.', 'lines.0.quantity': 'Enter 1 or fewer.', pickupDate: 'Choose a pickup date.' },
+    })
+    const booked = await bookReturn(neha, { number: order.number, lines: [line], sentBy: 'customer', carrier: 'India Post', awb: 'EM 1234 56789 IN' })
+    expect(booked).toMatchObject({ ok: true })
+    const number = (booked as { returnNumber: string }).returnNumber
+    expect(await retOf(number)).toMatchObject({ sentBy: 'customer', pickupDate: null, carrier: 'India Post', awb: 'EM123456789IN', bookedBy: neha.id, lateReason: null, refundAmount: 1_199_00, exchangeAt: 'after' })
+    const [message] = await sent(order.email, 'return-scheduled')
+    expect(message!.body).not.toMatch(/collect/)
+    expect(message!.body).toContain('India Post')
+    expect(await auditOf(number, 'return')).toEqual(['return.booked'])
+    // Its item cannot be booked again.
+    expect((await getBookable(order.number))!.lines[0]!.quantity).toBe(0)
+    // The parcel is received without a pickup, and nothing says that we collected it.
+    expect(await markPickedUp(neha, { number })).toMatchObject({ ok: false, message: expect.stringContaining('The customer sends return') })
+    expect(await markReceived(neha, { number, lines: (await linesOf(number)).map((l) => ({ id: l.id, restock: true })) })).toMatchObject({ ok: true })
+    expect(await sent(order.email, 'return-picked-up')).toHaveLength(0)
+  })
+
+  it('is refused before delivery, and after the window is for managers and owners, with a reason', async () => {
+    const early = await place([{ id: (await linen('M')).id }])
+    expect(await getBookable(early.number)).toBeNull()
+    const order = await delivered([{ id: (await linen('M')).id }])
+    const [bought] = await orderLinesOf(order)
+    const late = addDays(new Date(), 30)
+    const page = (await getBookable(order.number, late))!
+    expect(page.open).toBe(false)
+    const input = { number: order.number, lines: [{ orderLineId: bought!.id, quantity: 1, reason: 'Too big', outcome: 'refund' }], sentBy: 'pickup', pickupDate: page.pickupDates[7] }
+    expect(await bookReturn(await actor('assistant'), input, late)).toEqual({ ok: false, message: 'This return is outside the policy: the return window has closed. A manager or owner can book it.' })
+    const arjun = await actor('manager')
+    expect(await bookReturn(arjun, input, late)).toMatchObject({ ok: false, fieldErrors: { lateReason: expect.stringContaining('Enter why it is accepted.') } })
+    const booked = await bookReturn(arjun, { ...input, lateReason: 'In hospital during the window' }, late)
+    expect(booked).toMatchObject({ ok: true })
+    const detail = await getReturnDetail((booked as { returnNumber: string }).returnNumber)
+    expect(detail).toMatchObject({ bookedBy: 'Arjun Shah', ret: { lateReason: 'In hospital during the window', pickupDate: page.pickupDates[7] } })
+  })
+})
+
+describe('receiving a return', () => {
+  it('refunds what came and was accepted, and sends back what was refused', async () => {
+    const [m, l] = [await linen('M'), await linen('L')]
+    const order = await delivered([{ id: m.id, quantity: 2 }, { id: l.id }])
+    // Three items take the shop's offer, and each is refunded for what was paid for it.
+    const each = (await getBookable(order.number))!.lines[0]!.refunds[0]!
+    expect(each).toBeLessThan(1_199_00)
+    const number = await returned(order)
+    const neha = await actor('assistant')
+    const arjun = await actor('manager')
+    await markPickedUp(neha, { number })
+    expect((await retOf(number)).refundAmount).toBe(order.total)
+    const [two, one] = await linesOf(number)
+    const receipt = (extra: object) => ({ number, lines: [{ id: two!.id, received: '1', restock: '1' }, { id: one!.id, received: '1', restock: '0', accepted: false, ...extra }] })
+    expect(await markReceived(neha, receipt({}))).toMatchObject({ ok: false, fieldErrors: { 'lines.1.refusal': 'Enter the reason, in words for the customer.' } })
+    expect(await markReceived(neha, { number, lines: [{ id: two!.id, received: '3', restock: '3' }, { id: one!.id, restock: '2' }] })).toMatchObject({
+      ok: false,
+      fieldErrors: { 'lines.0.received': 'Enter 2 or fewer.', 'lines.1.restock': 'Enter 1 or fewer.' },
+    })
+    const before = await stockOf(m.id)
+    expect(await markReceived(neha, receipt({ refusal: 'The item has been worn and washed' }))).toMatchObject({ ok: true, message: `Return ${number} marked as received, 1 item returned to stock. Next, refund ${formatINR(each)}.` })
+    expect(await stockOf(m.id)).toBe(before + 1)
+    expect((await retOf(number)).refundAmount).toBe(each)
+    const [message] = await sent(order.email, 'return-received')
+    expect(message!.body).toContain('We received 1 of 2 for the Linen Shirt. We could not accept the Linen Shirt: The item has been worn and washed.')
+    expect(message!.body).toContain(formatINR(each))
+    // The one that did not come can still be returned later.
+    expect((await getBookable(order.number))!.lines.map((x) => x.quantity)).toEqual([1, 0])
+
+    // A lower amount says why, to the customer.
+    expect(await refundReturn(arjun, { number, amount: '800', method: 'original' })).toMatchObject({ ok: false, fieldErrors: { lowerBecause: expect.any(String) } })
+    expect(await refundReturn(arjun, { number, amount: '800', method: 'original', lowerBecause: 'A button is missing.' })).toMatchObject({ ok: true })
+    expect((await sent(order.email, 'return-refunded'))[0]!.body).toContain('A button is missing.')
+    // Refunded, the refused item still goes back.
+    expect(await sendBackRefused(neha, { number, carrier: 'Delhivery', awb: '' })).toMatchObject({ ok: false, fieldErrors: { awb: expect.any(String) } })
+    expect(await sendBackRefused(neha, { number, carrier: 'Delhivery', awb: nextAwb() })).toMatchObject({ ok: true })
+    expect((await sent(order.email, 'return-sent-back'))[0]!.body).toContain('back to you with Delhivery')
+    expect(await retOf(number)).toMatchObject({ status: 'refunded', sentBackCarrier: 'Delhivery' })
+    expect(await sendBackRefused(neha, { number, carrier: 'Delhivery', awb: nextAwb() })).toMatchObject({ ok: false })
+  })
+
+  it('closes a return whose only item is refused once it is sent back, and one refunded from the order', async () => {
+    const neha = await actor('assistant')
+    const arjun = await actor('manager')
+    const order = await delivered([{ id: (await linen('M')).id }])
+    const number = await returned(order)
+    await markPickedUp(neha, { number })
+    const [line] = await linesOf(number)
+    expect(await markReceived(neha, { number, lines: [{ id: line!.id, restock: '0', accepted: false, refusal: 'The tags have been removed' }] })).toMatchObject({ ok: true, message: expect.stringContaining('send the refused items back') })
+    expect(await refundReturn(arjun, { number, amount: '1199', method: 'original' })).toMatchObject({ ok: false })
+    expect(await sendBackRefused(neha, { number, carrier: 'Own delivery' })).toMatchObject({ ok: true })
+    expect((await retOf(number)).status).toBe('closed')
+
+    const second = await delivered([{ id: (await linen('M')).id }])
+    const other = await returned(second)
+    await markPickedUp(neha, { number: other })
+    await markReceived(neha, { number: other, lines: [{ id: (await linesOf(other))[0]!.id, restock: true }] })
+    expect(await issueRefund(arjun, { number: second.number, amount: String(second.total / 100), reason: 'goodwill', method: 'original' })).toMatchObject({ ok: true })
+    expect(await closeReturn(neha, { number: other, reason: 'refunded' })).toEqual({ ok: false, message: 'Only managers and owners can do this.' })
+    expect(await closeReturn(arjun, { number: other, reason: 'other' })).toMatchObject({ ok: false, fieldErrors: { note: 'Enter the reason.' } })
+    expect(await closeReturn(arjun, { number: other, reason: 'refunded' })).toMatchObject({ ok: true })
+    expect(await retOf(other)).toMatchObject({ status: 'closed', refundAmount: 0 })
+    expect(await sent(second.email, 'return-refunded')).toHaveLength(0)
+  })
+})
+
+describe('changing a return', () => {
+  it('turns a refund into an exchange for a size in stock, and back, until the parcel has gone', async () => {
+    const order = await delivered([{ id: (await linen('M')).id }])
+    const number = await returned(order)
+    const neha = await actor('assistant')
+    const [line] = await linesOf(number)
+    const xl = await linen('XL')
+    await setStock(xl.id, 0)
+    expect(await changeReturnItem(neha, { number, lineId: line!.id, outcome: 'XL' })).toMatchObject({ ok: false, fieldErrors: { outcome: 'Size XL is not in stock. Choose another size or a refund.' } })
+    await setStock(xl.id, 1)
+    expect(await changeReturnItem(neha, { number, lineId: line!.id, outcome: 'XL' })).toMatchObject({ ok: true })
+    expect(await retOf(number)).toMatchObject({ resolution: 'exchange', refundAmount: 0 })
+    expect((await sent(order.email, 'return-changed'))[0]!.body).toMatch(/exchange RT-\d+ has been updated\. The Linen Shirt will be exchanged for size XL\./)
+    expect(await changeReturnItem(neha, { number, lineId: line!.id, outcome: 'refund' })).toMatchObject({ ok: true })
+    expect(await retOf(number)).toMatchObject({ resolution: 'refund', refundAmount: 1_199_00 })
+    expect((await sent(order.email, 'return-changed'))[0]!.body).toContain('we will refund ₹1,199 to your card ending 1111.')
+    await markPickedUp(neha, { number })
+    expect(await changeReturnItem(neha, { number, lineId: line!.id, outcome: 'XL' })).toMatchObject({ ok: false, message: expect.stringContaining('can no longer be changed') })
+  })
+
+  it('tells the customer of a new day or address, not of the courier’s details, and of sending it themselves', async () => {
+    const order = await delivered([{ id: (await linen('M')).id }])
+    const number = await returned(order)
+    const neha = await actor('assistant')
+    const ret = await retOf(number)
+    const a = ret.pickupAddress
+    const same = { number, pickupDate: ret.pickupDate!, carrier: 'Delhivery', awb: 'PKP123456', fullName: a.fullName, mobile: a.mobile, line1: a.line1, line2: a.line2, landmark: a.landmark ?? '', city: a.city, pin: a.pin }
+    expect(await changePickup(neha, same)).toEqual({ ok: true, message: 'Pickup saved.' })
+    expect(await changePickup(neha, same)).toEqual({ ok: false, message: 'Nothing has been changed.' })
+    expect(await sent(order.email, 'return-pickup-changed')).toHaveLength(0)
+    const day = (await getBookable(order.number))!.pickupDates[5]!
+    expect(await changePickup(neha, { ...same, pickupDate: '2020-01-01' })).toMatchObject({ ok: false, fieldErrors: { pickupDate: expect.any(String) } })
+    expect(await changePickup(neha, { ...same, pin: '000000' })).toMatchObject({ ok: false, fieldErrors: { pin: expect.any(String) } })
+    expect(await changePickup(neha, { ...same, pickupDate: day, line1: '9 Hill Road', line2: 'Bandra West', city: 'Mumbai', pin: '400050' })).toMatchObject({ ok: true })
+    expect(await retOf(number)).toMatchObject({ pickupDate: day, awb: 'PKP123456', pickupAddress: { line1: '9 Hill Road', stateCode: '27', stateName: 'Maharashtra' } })
+    expect((await sent(order.email, 'return-pickup-changed'))[0]!.body).toContain('from Meera Iyer, 9 Hill Road, Bandra West, Mumbai 400050.')
+
+    expect(await customerSends(neha, { number, carrier: '', awb: '' })).toMatchObject({ ok: true })
+    expect(await retOf(number)).toMatchObject({ sentBy: 'customer', pickupDate: null, carrier: null, awb: null, exchangeAt: 'after' })
+    expect((await sent(order.email, 'return-sent-by-customer'))[0]!.body).toContain('as you will send the parcel yourself')
+    expect(await customerSends(neha, { number, awb: 'EM123456789IN' })).toMatchObject({ ok: false, fieldErrors: { carrier: expect.any(String) } })
+    // And a pickup after all.
+    expect(await changePickup(neha, { ...same, pickupDate: day, awb: '', carrier: '' })).toMatchObject({ ok: true })
+    expect(await retOf(number)).toMatchObject({ sentBy: 'pickup', pickupDate: day, exchangeAt: 'pickup' })
+  })
+
+  it('sends the new size on its own once the old one is back, and that completes the exchange', async () => {
+    const [m, l] = [await linen('M'), await linen('L')]
+    await setStock(l.id, 3)
+    await savePolicies({ exchangeHandover: 'after' })
+    try {
+      const order = await delivered([{ id: m.id }])
+      const number = await returned(order, 'Too small', 'L')
+      expect((await retOf(number)).exchangeAt).toBe('after')
+      const neha = await actor('assistant')
+      const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })
+      const parcel = { number, carrier: 'Delhivery', awb: nextAwb(), sentOn: today }
+      expect(await sendNewSize(neha, parcel)).toMatchObject({ ok: false, message: expect.stringMatching(/has not been (collected|received) yet, so its new size cannot be sent\./) })
+      await markPickedUp(neha, { number })
+      // Nothing was handed over at the pickup.
+      expect(await stockOf(l.id)).toBe(3)
+      await markReceived(neha, { number, lines: [{ id: (await linesOf(number))[0]!.id, restock: true }] })
+      expect(await markExchanged(neha, { number })).toMatchObject({ ok: false, message: expect.stringContaining('has not been sent yet') })
+      expect(await closeReturn(await actor('owner'), { number, reason: 'refunded' })).toMatchObject({ ok: false })
+      expect(await sendNewSize(neha, parcel)).toMatchObject({ ok: true })
+      expect(await stockOf(l.id)).toBe(2)
+      expect(await retOf(number)).toMatchObject({ status: 'exchanged', exchangeCarrier: 'Delhivery', exchangeSentOn: today })
+      expect((await sent(order.email, 'return-new-size-sent'))[0]!.body).toMatch(/We have dispatched size L for your Stitchford exchange RT-\d+ with Delhivery/)
+      expect(await sendNewSize(neha, parcel)).toMatchObject({ ok: false })
+    } finally {
+      await savePolicies({ exchangeHandover: 'pickup' })
+    }
+  })
+
+  it('keeps the account for the refund and pays to it, with the courier charge apart', async () => {
+    const order = await delivered([{ id: (await linen('M')).id }])
+    const number = await returned(order)
+    const neha = await actor('assistant')
+    const arjun = await actor('manager')
+    expect(await saveRefundAccount(neha, { number, method: 'upi', upiId: 'not an id' })).toMatchObject({ ok: false, fieldErrors: { upiId: expect.any(String) } })
+    expect(await saveRefundAccount(neha, { number, method: 'upi', upiId: 'meera@okaxis' })).toMatchObject({ ok: true })
+    expect(await addReturnNote(neha, { number, body: 'Prefers a call after 5 pm.' })).toEqual({ ok: true, message: 'Note added.' })
+    expect((await getReturnDetail(number))!.notes).toEqual([expect.objectContaining({ body: 'Prefers a call after 5 pm.', staffName: 'Neha Kulkarni' })])
+    // History never holds the whole account.
+    const { history } = (await getReturnDetail(number))!
+    expect(JSON.stringify(history)).not.toContain('meera@okaxis')
+    await customerSends(neha, { number, carrier: 'DTDC', awb: 'D1234567' })
+    await markReceived(neha, { number, lines: [{ id: (await linesOf(number))[0]!.id, restock: true }] })
+    const pay = { number, amount: '1199', method: 'saved', reference: 'UTR770011', courierPaid: 'on', courierReference: 'UTR770012' }
+    expect(await refundReturn(arjun, { ...pay, courierAmount: '9000' })).toMatchObject({ ok: false, fieldErrors: { courierAmount: expect.stringMatching(/^The most the shop pays back is ₹/) } })
+    expect(await refundReturn(arjun, { ...pay, courierAmount: '120' })).toMatchObject({ ok: true })
+    const ret = await retOf(number)
+    expect(ret).toMatchObject({ status: 'refunded', refundAmount: 1_199_00, courierPaid: 120_00, courierPaidReference: 'UTR770012' })
+    expect(await db.select().from(refunds).where(eq(refunds.returnId, ret.id))).toEqual([expect.objectContaining({ amount: 1_199_00, method: 'upi', status: 'processed' })])
+    const messages = await sent(order.email, 'return-refunded')
+    expect(messages).toHaveLength(1)
+    expect(messages[0]!.body).toContain('meera@okaxis')
+    expect(messages[0]!.body).toContain('₹120')
+  })
+
+  it('gives the order’s fees back once, however many of its returns are refunded together', async () => {
+    const order = await delivered([{ id: (await linen('M')).id }, { id: (await linen('L')).id }], { method: 'cod' })
+    const [neha, arjun] = [await actor('assistant'), await actor('manager')]
+    const numbers: string[] = []
+    for (const line of await orderLinesOf(order)) {
+      const booked = await bookReturn(neha, { number: order.number, lines: [{ orderLineId: line.id, quantity: 1, reason: 'Arrived damaged', outcome: 'refund' }], sentBy: 'customer' })
+      if (!booked.ok || !booked.returnNumber) throw new Error('The return was not booked.')
+      numbers.push(booked.returnNumber)
+      await markReceived(neha, { number: booked.returnNumber, lines: (await linesOf(booked.returnNumber)).map((l) => ({ id: l.id, restock: false })) })
+    }
+    // Two items take the shop's offer: each is refunded for its share of what was paid.
+    const each = (await retOf(numbers[0]!)).refundAmount
+    const pay = (number: string, i: number) => refundReturn(arjun, { number, amount: String(each / 100), fees: 'on', method: 'upi', upiId: 'meera@okaxis', reference: `UTR99001${i}` })
+    const results = await Promise.all(numbers.map(pay))
+    // Both read the fees before either was recorded: the second is refused, never paid twice.
+    expect(results.map((r) => r.ok).sort()).toEqual([false, true])
+    expect(results.find((r) => !r.ok)!.message).toMatch(/^The order’s fees have already been refunded/)
+    const paid = await db.select().from(refunds).where(eq(refunds.orderId, order.id))
+    expect(paid.map((r) => [r.amount, r.codFee])).toEqual([[each + 49_00, 49_00]])
+    // Reloaded, the second is refunded for its item alone.
+    const second = numbers[results.findIndex((r) => !r.ok)]!
+    expect(await pay(second, 9)).toMatchObject({ ok: true })
+    expect(await retOf(second)).toMatchObject({ status: 'refunded', refundAmount: each })
+  })
+})
+
+describe('the rules the owner sets', () => {
+  it('take a return fee from the refund, never when the fault is ours, as the order was sold', async () => {
+    const free = await delivered([{ id: (await linen('M')).id }])
+    await savePolicies({ returnFee: 99_00 })
+    try {
+      const order = await delivered([{ id: (await linen('M')).id }])
+      expect((await orderOf(order.number)).returnFee).toBe(99_00)
+      expect((await sent(order.email, 'order-delivered'))[0]!.body).toContain('a fee of ₹99 is taken from the refund for a return')
+      const number = await returned(order)
+      expect(await retOf(number)).toMatchObject({ refundAmount: 1_100_00, fee: 99_00 })
+      // An order placed while returns were free stays so.
+      expect(await retOf(await returned(free))).toMatchObject({ refundAmount: 1_199_00, fee: 0 })
+      const faulty = await delivered([{ id: (await linen('M')).id }])
+      expect(await retOf(await returned(faulty, 'Delivery arrived late'))).toMatchObject({ refundAmount: 1_199_00, fee: 0 })
+      expect(JSON.stringify(await getPage('/help/returns'))).toContain('A fee of ₹99 is taken from the refund for each return.')
+    } finally {
+      await savePolicies({ returnFee: 0 })
+    }
+    expect(JSON.stringify(await getPage('/help/returns'))).not.toContain('A fee of')
+  })
+
+  it('offer the same size again only when the fault is ours, and no exchange while they are off', async () => {
+    const m = await linen('M')
+    await setStock(m.id, 5)
+    const order = await delivered([{ id: m.id }])
+    expect(await asked(order, 'Too big', 'M')).toMatchObject({ ok: false })
+    await savePolicies({ exchangesOn: false })
+    try {
+      expect(await asked(order, 'Too big', 'L')).toMatchObject({ ok: false, message: expect.stringContaining('Exchanges are currently unavailable') })
+      const page = JSON.stringify(await getPage('/help/returns'))
+      expect(page).not.toContain('Exchanges for another size are free')
+    } finally {
+      await savePolicies({ exchangesOn: true })
+    }
+    const number = await returned(order, 'Arrived damaged', 'M')
+    expect((await linesOf(number))[0]).toMatchObject({ exchangeSize: 'M', ourFault: true })
+  })
+
+  it('keep on an order how its items were sold: for exchange only, or not returnable, unless the fault is ours', async () => {
+    const [product] = await db.select().from(products).where(eq(products.slug, 'the-linen-shirt'))
+    expect(JSON.stringify(await getPage('/legal/terms'))).not.toContain('Some items cannot be returned')
+    await db.update(products).set({ details: { ...product!.details, exchangeOnly: true } }).where(eq(products.id, product!.id))
+    const order = await delivered([{ id: (await linen('M')).id }])
+    await db.update(products).set({ details: product!.details }).where(eq(products.id, product!.id))
+    expect((await orderLinesOf(order))[0]).toMatchObject({ exchangeOnly: true, noReturns: false })
+    expect(await asked(order)).toMatchObject({ ok: false })
+    // Staff may accept it all the same: a manager, saying why.
+    const [bought] = await orderLinesOf(order)
+    const input = { number: order.number, lines: [{ orderLineId: bought!.id, quantity: 1, reason: 'Too big', outcome: 'refund' }], sentBy: 'customer' }
+    expect(await bookReturn(await actor('assistant'), input)).toMatchObject({ ok: false, message: expect.stringContaining('was sold for exchange only') })
+    await setStock((await linen('L')).id, 2)
+    expect(await asked(order, 'Too big', 'L')).toMatchObject({ ok: true })
+  })
+
+  it('follow the choice for Sale items when an order is placed', async () => {
+    await savePolicies({ saleReturns: 'none' })
+    try {
+      const [size] = await db.select({ id: variants.id }).from(variants).innerJoin(products, eq(products.id, variants.productId)).where(and(isNotNull(products.priorPrice), eq(products.status, 'active'), gt(variants.stock, 1))).limit(1)
+      jar.clear()
+      await addToBag(size!.id, 1)
+      expect((await getCart())!.lines[0]).toMatchObject({ noReturns: true })
+      const order = await delivered([{ id: size!.id }])
+      expect((await orderLinesOf(order))[0]).toMatchObject({ noReturns: true, exchangeOnly: false })
+      expect(JSON.stringify(await getPage('/help/returns'))).toContain('Sale items cannot be returned or exchanged')
+      expect(await asked(order, 'Too big')).toMatchObject({ ok: false })
+      expect(await asked(order, 'Wrong item sent')).toMatchObject({ ok: true })
+    } finally {
+      await savePolicies({ saleReturns: 'policy' })
+    }
+  })
+})

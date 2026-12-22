@@ -5,6 +5,7 @@ import type { JournalStory } from '@/content/types'
 import { editorialImage, storyHeroSizes } from '@/lib/images'
 import { formatINR, sum } from '@/lib/money'
 import { cardImageSizes, lowStockOf, stockLine } from '@/lib/product-display'
+import { returnsPhrase, returnTerms, sentenceCase } from '@/lib/return-terms'
 import { articleJsonLd, breadcrumbJsonLd } from '@/lib/structured-data'
 import { listProducts } from '@/server/catalog'
 import { getCardStock, getLookPieces } from '@/server/editorial'
@@ -45,11 +46,11 @@ function themeStyle(theme: JournalStory['theme']): CSSProperties | undefined {
 
 /** "Written by Meera Iyer." and, when one photographer took every photograph, "Photographs by Pew Nguyen." */
 function byline(story: JournalStory): string {
-  return story.photographer ? `Written by ${story.author}. Photographs by ${story.photographer}.` : `Written by ${story.author}.`
+  return [story.author ? `Written by ${story.author}.` : null, story.photographer ? `Photographs by ${story.photographer}.` : null].filter(Boolean).join(' ')
 }
 
 export interface StoryArticleProps {
-  /** The story as the shop shows it (facts filled in, shown as the shop sells now). */
+  /** The story as the shop shows it (facts filled in, shown as the shop sells now). A draft in the office's preview may have no main photograph yet (`hero.src` empty). */
   story: JournalStory
   /** The story offered as Read next (readNextFor), or null. */
   next: JournalStory | null
@@ -80,7 +81,7 @@ export async function StoryArticle({ story, next }: StoryArticleProps) {
   const cardSizes = (index: number) => (form.className ? (index === 0 ? plan.firstSizes : plan.sizes) : builtSizes)
   const shopWords = pieces.length ? (
     <>
-      <p className={styles.shopNote}>Free returns within {settings.policies.returnDays} days, with doorstep pickup. Prices include GST.</p>
+      <p className={styles.shopNote}><Typeset text={`${sentenceCase(returnsPhrase(returnTerms(settings.policies)))}, with doorstep pickup. Prices include GST.`} /></p>
       {pieces.length > 1 ? (
         <ShopTheLook
           pieces={pieces}
@@ -139,7 +140,7 @@ export async function StoryArticle({ story, next }: StoryArticleProps) {
               </div>
             </div>
           </div>
-          <FigureView figure={story.hero} sizes={storyHeroSizes(editorialImage(story.hero))} preload className={styles.storyHero} />
+          {story.hero.src ? <FigureView figure={story.hero} sizes={storyHeroSizes(editorialImage(story.hero))} preload className={styles.storyHero} /> : null}
         </header>
 
         <div className={`page-width ${styles.storyBody}`}>

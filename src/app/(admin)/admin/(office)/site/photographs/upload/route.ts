@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { IMAGE_MAX_BYTES } from '@/lib/admin-products'
 import { invalid, type AdminResult } from '@/lib/admin-result'
-import { mediaDetailsSchema } from '@/lib/site/media'
+import { mediaUploadSchema, nameFromFile } from '@/lib/site/media'
 import { uploadPhotograph } from '@/server/admin/site/media'
 import { authorizeStaff } from '@/server/admin/session'
 import { fromThisSite, readBody } from '@/server/admin/uploads'
@@ -9,7 +9,7 @@ import { fromThisSite, readBody } from '@/server/admin/uploads'
 /**
  * POST /admin/site/photographs/upload: uploads a photograph to the library (Site, Photographs, and
  * the photograph picker's "Upload photograph"), as a multipart form sent with fetch: `file`,
- * `name`, `alt` and `credit`. A route handler rather than a Server Action, because a photograph can
+ * `name` (its file's when there is none), `alt` (which may follow) and `credit`. A route handler rather than a Server Action, because a photograph can
  * be up to 15 MB; src/proxy.ts leaves this address out so the body is not held twice, and the staff
  * session and role are checked here (content.edit).
  *
@@ -37,7 +37,7 @@ export async function POST(request: NextRequest) {
     return answer({ ok: false, message: 'The photograph was not uploaded completely. Please try again.' }, 400)
   }
   const file = form.get('file')
-  const details = mediaDetailsSchema.safeParse({ name: form.get('name') ?? '', alt: form.get('alt') ?? '', credit: form.get('credit') ?? undefined })
+  const details = mediaUploadSchema.safeParse({ name: form.get('name') || (file instanceof File ? nameFromFile(file.name) : ''), alt: form.get('alt') ?? '', credit: form.get('credit') ?? undefined })
   if (!(file instanceof File) || file.size === 0) {
     const message = 'Choose a photograph to upload.'
     const problems = details.success ? {} : invalid(details.error).fieldErrors

@@ -14,7 +14,6 @@ import { DiscountCode } from '@/ui/DiscountCode'
 import { Icon } from '@/ui/Icon'
 import { OrderSummary } from '@/ui/OrderSummary'
 import { Price } from '@/ui/Price'
-import { useSide } from '@/ui/SideSwitch/side'
 import styles from './bag.module.css'
 
 export interface BagWishlistItem {
@@ -34,7 +33,6 @@ export interface BagWishlistItem {
 
 /** The editable bag page: items, the order summary and checkout, then the wishlist. */
 export function BagView({ initialCart, wishlist }: { initialCart: CartView; wishlist: BagWishlistItem[] }) {
-  const side = useSide()
   const [cart, setCart] = useState(initialCart)
   // A fresh bag from the server (after any action's refresh) replaces the one shown.
   const [fromServer, setFromServer] = useState(initialCart)
@@ -70,7 +68,7 @@ export function BagView({ initialCart, wishlist }: { initialCart: CartView; wish
           </ul>
         ) : (
           <div className={styles.empty}>
-            <EmptyBag side={side} />
+            <EmptyBag />
           </div>
         )}
         {/* After the items and before the wishlist, in the lines column (SIDES.md §13.1). */}

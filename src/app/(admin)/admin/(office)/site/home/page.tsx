@@ -42,14 +42,15 @@ async function Editor() {
       version={data.document.info.version}
       state={draftLine(data.document.info)}
       hasDraft={data.document.info.hasDraft}
+      scheduledAt={data.document.info.scheduledAt?.toISOString() ?? null}
       facts={data.context.facts}
-      paths={data.context.paths}
+      linkChoices={data.context.linkChoices}
       products={data.products}
       stories={data.stories}
       season={settings.store.season}
       fabrics={data.fabrics}
       categories={data.categories}
-      history={historyRows(data.history, data.document.info.version)}
+      history={historyRows(data.history)}
       readOnly={canEdit ? null : READ_ONLY}
       canUpload={canEdit}
     />

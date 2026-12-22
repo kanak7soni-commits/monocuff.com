@@ -59,7 +59,7 @@ export function housePagesWith(f: FactValues): ContentPage[] {
     href: '/about',
     section: 'house',
     title: `About ${f.name}`,
-    description: `${f.name} is an Indian menswear company offering comfortable shirts in breathable fabrics, with delivery across India and free returns within ${f.returnDays} days.`,
+    description: `${f.name} is an Indian menswear company offering comfortable shirts in breathable fabrics, with delivery across India and ${f.returnsPhrase}.`,
     intro: `${f.name} is an Indian menswear company. We offer comfortable, versatile clothing for work, weekends and special occasions, and deliver across India.`,
     blocks: [
       { type: 'h2', text: 'Our range', id: 'range' },
@@ -113,7 +113,7 @@ export function housePagesWith(f: FactValues): ContentPage[] {
       },
       {
         type: 'p',
-        text: `Returns and size exchanges are free within ${f.returnDays} days of delivery, with doorstep pickup. See [Delivery](/help/delivery) and [Returns & exchanges](/help/returns) for details.`,
+        text: `${f.returnPolicy} See [Delivery](/help/delivery) and [Returns & exchanges](/help/returns) for details.`,
       },
 
       { type: 'h2', text: 'Made in India', id: 'made' },

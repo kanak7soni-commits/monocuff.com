@@ -166,6 +166,13 @@
   font-weight: 600;
 }
 
+.preview {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target-min);
+  margin: calc((var(--target-min) - 1.4em) / -2) 0;
+}
+
 .rowMeta {
   font-size: var(--fs-small);
   line-height: 1.45;

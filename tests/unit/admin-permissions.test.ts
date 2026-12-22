@@ -45,7 +45,11 @@ const EXPECTED: Record<Permission, StaffRole[]> = {
   // Stock adjustments
   'stock.adjust': everyone,
   // Cancel orders, issue refunds, edit prices and sale prices, publish or archive, create products
+  // Take an order, correct one, change a size, record a payment made another way or the courier's
+  'orders.edit': managers,
   'orders.cancel': managers,
+  // Download orders, returns and a month's GST
+  'orders.export': managers,
   'refunds.issue': managers,
   'returns.cancel': managers,
   // Discount codes and offers (STITCHFORD.md §6): everyone sees them, managers and owners change them
@@ -70,6 +74,14 @@ const EXPECTED: Record<Permission, StaffRole[]> = {
   'settings.edit': ['owner'],
   // Newsletter subscribers: see, export, remove
   'newsletter.manage': managers,
+  // Customers: their details, cash on delivery, consents, downloads and erasing their data
+  'customers.edit': managers,
+  // Complaints: everyone records them, managers and owners answer them
+  'complaints.view': everyone,
+  'complaints.record': everyone,
+  'complaints.answer': managers,
+  // Everyone's changes in the office
+  'history.view': ['owner'],
 }
 
 describe('the permission table', () => {
@@ -91,7 +103,7 @@ describe('the permission table', () => {
   })
 
   it('gives a manager everything but staff accounts and the store’s settings other than its policies, and an owner everything', () => {
-    expect(permissionsFor('manager')).toEqual(ALL_PERMISSIONS.filter((p) => p !== 'staff.manage' && p !== 'settings.edit'))
+    expect(permissionsFor('manager')).toEqual(ALL_PERMISSIONS.filter((p) => p !== 'staff.manage' && p !== 'settings.edit' && p !== 'history.view'))
     expect(permissionsFor('manager')).toContain('settings.policies')
     expect(permissionsFor('assistant')).not.toContain('settings.policies')
     expect(permissionsFor('owner')).toEqual(ALL_PERMISSIONS)
@@ -137,10 +149,10 @@ describe('the navigation', () => {
   it('lists the sections in order, in their groups, with Staff for owners only and Newsletter for managers and owners', () => {
     const shape = (role: StaffRole) => groupsFor(role).map((g) => `${g.label}: ${g.sections.map((s) => s.label).join(', ')}`)
     expect(shape('owner')).toEqual([
-      'Shop: Overview, Orders, Returns, Customers, Discounts, Newsletter, Messages',
+      'Shop: Overview, Orders, Returns, Customers, Complaints, Discounts, Newsletter, Messages',
       'Catalogue: Products, Stock, Reviews, Categories, Fabrics, Size guide',
-      'Site: Home page, Collections, Pages, Journal, Menus and footer, Announcement, Photographs',
-      'Settings: Shop status, Store details, Contact and legal, Policies, Delivery, Appearance, Staff',
+      'Site: Home page, Collections, Fabrics page, Pages, Journal, Menus and footer, Announcement, Standard wording, Photographs, Old addresses',
+      'Settings: Shop status, Store details, Contact and legal, Policies, Delivery, Appearance, Office notices, Staff, History',
     ])
     expect(ADMIN_SECTIONS.map((s) => s.label)).toEqual(groupsFor('owner').flatMap((g) => g.sections.map((s) => s.label)))
     expect(sectionsFor('manager').map((s) => s.key)).not.toContain('staff')
@@ -179,6 +191,9 @@ describe('the navigation', () => {
     expect(permissionForPath('/admin/settings/policies')).toBe('content.view')
     expect(permissionForPath('/admin/settings')).toBe('content.view')
     expect(permissionForPath('/admin/categories')).toBe('content.view')
+    expect(permissionForPath('/admin/settings/notices')).toBe('content.view')
+    expect(permissionForPath('/admin/history')).toBe('history.view')
+    expect(permissionForPath('/admin/complaints/GR-0001')).toBe('complaints.view')
     expect(permissionForPath('/admin/newsletter')).toBe('newsletter.manage')
     expect(permissionForPath('/admin/preview/pages/3')).toBe('content.view')
     expect(sectionForPath('/admin/site/photographs/12')).toBe('site-photographs')

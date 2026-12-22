@@ -65,6 +65,24 @@ export async function putBack(browser: Browser, screens: Readonly<Record<string,
   await context.close()
 }
 
+/** Points a link (its group in an editor) at something of the shop, chosen by name from the list; "No link" takes it away. */
+export async function linkTo(page: Page, link: Locator, name: string) {
+  await link.getByRole('button', { name: /^Link to/ }).click()
+  const list = page.getByRole('dialog', { name: 'Link to' })
+  if (name !== 'No link') await list.getByLabel('Find a page, collection, product, fabric or story').fill(name)
+  await list.getByRole('button', { name: new RegExp(`^${name}`) }).first().click()
+  await expect(list).toBeHidden()
+}
+
+/** The address field of a link that opens another address than one of the list's, empty and ready to type in. */
+export async function anotherAddress(page: Page, link: Locator): Promise<Locator> {
+  await link.getByRole('button', { name: /^Link to/ }).click()
+  await page.getByRole('dialog', { name: 'Link to' }).getByRole('button', { name: /^Another address/ }).click()
+  const address = link.getByLabel('Link address', { exact: true })
+  await expect(address).toBeFocused()
+  return address
+}
+
 /** Opens a product page, chooses a size (once the page is interactive) and adds it to the bag. */
 export async function addToBag(page: Page, slug: string, size: string): Promise<Locator> {
   await page.goto(`/products/${slug}`)

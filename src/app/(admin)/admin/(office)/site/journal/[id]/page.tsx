@@ -2,16 +2,19 @@ import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { Suspense } from 'react'
 import { withFacts, type FactValues } from '@/lib/site/facts'
-import { draftLine, historyRows } from '@/lib/site/versions'
+import { contentState, draftLine, historyRows } from '@/lib/site/versions'
 import { can } from '@/server/admin/permissions'
 import { requireStaff } from '@/server/admin/session'
-import { loadStoryEditor } from '@/server/admin/site/written'
+import { editorTitle, loadStoryEditor } from '@/server/admin/site/written'
 import { Chip } from '@/ui/admin/StatusChip'
 import { Skeleton } from '@/ui/Skeleton'
 import { SiteScreenHeader } from '../../../_shell/SiteScreen'
 import { StoryEditor } from '../StoryEditor'
 
-export const metadata: Metadata = { title: 'Story' }
+/** The story's own title in the browser tab, so several open at once can be told apart. */
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  return { title: (await editorTitle('story', (await params).id)) ?? 'Story' }
+}
 
 /**
  * /admin/site/journal/<id>: one journal story's editor. Everyone in the office can read it;
@@ -32,10 +35,11 @@ async function Screen({ params }: { params: Promise<{ id: string }> }) {
   if (!Number.isInteger(id) || id <= 0) notFound()
   const data = await loadStoryEditor(id)
   if (!data) notFound()
-  const { story, history, context, products, stories, linkedFrom, state } = data
+  const { story, history, context, products, stories, linkedFrom, state, kinds, journalShown } = data
   const canEdit = can(staff.role, 'content.edit')
   const title = withFacts(story.value.title, Object.fromEntries(context.facts.map((f) => [f.name, f.value])) as FactValues) || story.slug
-  const onShop = story.info.isPublished
+  const onShop = story.info.isPublished && journalShown
+  const standing = contentState(story.info)
   return (
     <>
       <SiteScreenHeader
@@ -43,7 +47,7 @@ async function Screen({ params }: { params: Promise<{ id: string }> }) {
         title={title}
         trail={[{ label: 'Journal', href: '/admin/site/journal' }, { label: title }]}
         shopHref={onShop ? `/journal/${story.slug}` : null}
-        status={<Chip tone={onShop ? (story.info.hasDraft ? 'attention' : 'positive') : 'neutral'}>{onShop ? (story.info.hasDraft ? 'Unpublished changes' : 'Published') : 'Draft'}</Chip>}
+        status={<Chip tone={standing.tone}>{standing.label}</Chip>}
         noLastChange
       />
       <StoryEditor
@@ -54,12 +58,14 @@ async function Screen({ params }: { params: Promise<{ id: string }> }) {
         version={story.info.version}
         state={draftLine(story.info)}
         hasDraft={story.info.hasDraft}
+        scheduledAt={story.info.scheduledAt?.toISOString() ?? null}
         isPublished={story.info.isPublished}
         facts={context.facts}
-        paths={context.paths}
+        linkChoices={context.linkChoices}
         products={products}
         stories={stories}
-        history={historyRows(history, story.info.version)}
+        kinds={kinds}
+        history={historyRows(history)}
         linkedFrom={linkedFrom}
         shopState={state}
         readOnly={canEdit ? null : 'You can view this story. Only managers and owners can edit it.'}

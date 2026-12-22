@@ -28,3 +28,27 @@
   flex-direction: column;
   align-items: flex-end;
 }
+
+.lead {
+  margin-bottom: var(--s-4);
+  font-size: var(--fs-ui);
+}
+
+/* The tick beside an order's number. */
+.pick {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-3);
+}
+
+.downloads {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2) var(--s-5);
+  margin-top: var(--s-5);
+  font-size: var(--fs-ui);
+}
+
+.month {
+  max-width: 28rem;
+}

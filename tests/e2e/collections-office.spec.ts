@@ -1,0 +1,388 @@
+import { readFile } from 'node:fs/promises'
+import { expect, test, type Browser, type Page } from '@playwright/test'
+import { db, main, openOffice, putBack, save, toast } from './office'
+import { closeDb, expectNoOverflow, expectProfessionalCopy, interactive, restorePolicies, setPolicies } from './helpers'
+
+/*
+ * What the owner decides about the range, at 1440 px (desktop) and 390 px (phone): a collection picked
+ * by hand, the order of a collection's products, New in and the Fabrics section taken off the shop, a
+ * collection's opening order and filters, a name put back from the History with its links, the menu in
+ * the categories' order, a size chart for another garment, a sale on several products, reviews not
+ * shown, and prices and stock from a spreadsheet. Each is changed in the office, seen in the shop at
+ * once, and put back through the office.
+ */
+
+test.setTimeout(120_000)
+
+const SCREENS = { collections: '/admin/site/collections/shared', 'fabrics.index': '/admin/site/fabrics', 'settings.menus': '/admin/site/menus', 'size-charts': '/admin/size-guide' } as const
+
+test.beforeEach(async () => {
+  await db`delete from rate_limit_hits where bucket like 'staff-%'`
+})
+
+test.afterAll(async ({ browser }) => {
+  await tidyCollections(browser)
+  await putBack(browser, SCREENS)
+  const page = await browser.newPage()
+  await publishDraft(page)
+  await page.close()
+  await restorePolicies(browser)
+  await db.end()
+  await closeDb()
+})
+
+/** Removes a hand-picked collection a test left behind, and shows New in again. */
+async function tidyCollections(browser: Browser) {
+  const left = await db<{ slug: string; picked: boolean }[]>`select slug, picked from collections where picked or (slug = 'new-in' and hidden)`
+  if (!left.length) return
+  const page = await browser.newPage()
+  for (const { slug, picked } of left) {
+    await openOffice(page, `/admin/site/collections/men/${slug}`)
+    if (picked) {
+      await page.getByRole('button', { name: 'Remove collection' }).click()
+      await page.getByRole('dialog').getByRole('button', { name: /^Remove / }).click()
+    } else {
+      await page.getByRole('button', { name: 'Show in the shop' }).click()
+      await page.getByRole('dialog').getByRole('button', { name: /^Show / }).click()
+    }
+    await expect(toast(page, /removed|shown/).first()).toBeVisible()
+  }
+  await page.close()
+}
+
+const visitor = (browser: Browser, page: Page) => browser.newPage({ viewport: page.viewportSize() ?? undefined })
+
+/** The names of the products a collection shows, in order. */
+async function shown(shop: Page, path: string) {
+  await shop.goto(path)
+  await expect(main(shop).getByRole('heading', { level: 1 })).toBeVisible()
+  await expect(main(shop).locator('article').first()).toBeVisible()
+  return main(shop).locator('article > a[href^="/products/"] [class*="name"]').allInnerTexts()
+}
+
+/** The shop's header navigation: in the header from 1080 px, in the Menu drawer below. */
+async function shopNav(shop: Page) {
+  const menu = shop.getByRole('button', { name: 'Menu', exact: true })
+  if (await menu.isVisible()) {
+    await menu.click()
+    return shop.getByRole('dialog', { name: 'Menu' }).getByRole('navigation', { name: 'Shop', exact: true })
+  }
+  return shop.getByRole('banner').getByRole('navigation', { name: 'Shop', exact: true })
+}
+
+async function confirm(page: Page, trigger: string | RegExp, button: string | RegExp) {
+  await page.getByRole('button', { name: trigger }).first().click()
+  await page.getByRole('dialog').getByRole('button', { name: button }).click()
+}
+
+test('a collection picked by hand: named, filled in order, shown with its menu link, and removed (404)', async ({ page, browser }, testInfo) => {
+  const slug = `office-edit-${testInfo.project.name}`
+  await openOffice(page, '/admin/categories')
+  await page.getByRole('link', { name: 'Add hand-picked collection' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Add hand-picked collection' })).toBeVisible()
+  await expectNoOverflow(page, 'Add hand-picked collection')
+  await page.getByRole('textbox', { name: 'Name' }).fill('The Office Edit')
+  await page.getByRole('textbox', { name: 'Web address' }).fill(slug)
+  await page.getByRole('textbox', { name: 'Introduction' }).fill('Shirts for the working week, from Oxford cotton to crisp poplin.')
+  await page.getByRole('button', { name: 'Add collection' }).click()
+  await expect(toast(page, /The Office Edit added\. It is hidden until you show it\./)).toBeVisible()
+
+  const shop = await visitor(browser, page)
+  expect((await shop.goto(`/men/${slug}`))?.status()).toBe(404)
+
+  const picker = page.getByRole('group', { name: 'Products in The Office Edit' }).first()
+  for (const name of ['The Poplin Shirt', 'The Oxford Shirt']) {
+    await picker.getByRole('button', { name: 'Add product' }).click()
+    const drawer = page.getByRole('dialog', { name: 'Add product' })
+    await drawer.getByLabel('Search products').fill(name)
+    await drawer.getByRole('button', { name: new RegExp(name) }).first().click()
+    await expect(drawer).toHaveCount(0)
+  }
+  await page.getByRole('button', { name: 'Save products' }).click()
+  await expect(toast(page, 'Products of The Office Edit saved.')).toBeVisible()
+  await expectNoOverflow(page, 'The Office Edit in the office')
+  await confirm(page, 'Show in the shop', 'Show The Office Edit')
+  await expect(toast(page, /The Office Edit shown in the shop/)).toBeVisible()
+
+  expect(await shown(shop, `/men/${slug}`)).toEqual(['The Poplin Shirt', 'The Oxford Shirt'])
+  await expect(main(shop).getByText('Shirts for the working week, from Oxford cotton to crisp poplin.')).toBeVisible()
+  await expectProfessionalCopy(shop)
+  await expect((await shopNav(shop)).getByRole('link', { name: /^The Office Edit/ }).first()).toBeVisible()
+  // Each product keeps its own category on its page.
+  await shop.goto('/products/the-oxford-shirt')
+  await expect(shop.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name: 'Oxford shirts' })).toBeVisible()
+
+  await confirm(page, 'Remove collection', 'Remove The Office Edit')
+  await expect(page).toHaveURL(/\/admin\/categories$/)
+  expect((await shop.goto(`/men/${slug}`))?.status()).toBe(404)
+  await shop.goto('/men/oxford-shirts')
+  await expect((await shopNav(shop)).getByRole('link', { name: /^The Office Edit/ })).toHaveCount(0)
+  await shop.close()
+})
+
+test('the order of a collection’s products: moved in the office, the same in the shop', async ({ page, browser }) => {
+  const shop = await visitor(browser, page)
+  const before = await shown(shop, '/men/formal-shirts')
+  expect(before.length).toBeGreaterThan(1)
+  const last = before.at(-1)!
+  await openOffice(page, '/admin/site/collections/men/formal-shirts')
+  await page.getByRole('button', { name: `Move ${last} first` }).click()
+  await expect(toast(page, `${last} moved to position 1 of ${before.length}.`)).toBeVisible()
+  expect(await shown(shop, '/men/formal-shirts')).toEqual([last, ...before.slice(0, -1)])
+  for (const name of [...before].reverse()) {
+    if ((await shown(shop, '/men/formal-shirts'))[0] === name) continue
+    await page.reload()
+    const first = page.getByRole('button', { name: `Move ${name} first` })
+    await interactive(first)
+    await first.click()
+    await expect(toast(page, `${name} moved to position 1 of ${before.length}.`).last()).toBeVisible()
+  }
+  expect(await shown(shop, '/men/formal-shirts')).toEqual(before)
+  await shop.close()
+})
+
+test('New in taken off the shop with its links, and shown again', async ({ page, browser }) => {
+  const shop = await visitor(browser, page)
+  await openOffice(page, '/admin/site/collections/men/new-in')
+  await confirm(page, 'Hide from the shop', 'Hide New in')
+  await expect(toast(page, /New in hidden from the shop/)).toBeVisible()
+  expect((await shop.goto('/men/new-in'))?.status()).toBe(404)
+  await shop.goto('/')
+  await expect(shop.locator('a[href^="/men/new-in"]')).toHaveCount(0)
+  await confirm(page, 'Show in the shop', 'Show New in')
+  await expect(toast(page, /New in shown in the shop/)).toBeVisible()
+  expect((await shop.goto('/men/new-in'))?.status()).toBe(200)
+  await shop.close()
+})
+
+test('a collection’s opening order and the shop’s filters, published and restored', async ({ page, browser }) => {
+  const shop = await visitor(browser, page)
+  await openOffice(page, '/admin/site/collections/men/formal-shirts')
+  await page.getByLabel('Opens with').selectOption({ label: 'Price: high to low' })
+  await page.getByRole('button', { name: 'Publish', exact: true }).click()
+  await expect(toast(page, /published/i).first()).toBeVisible()
+  await openOffice(page, '/admin/site/collections/shared')
+  await page.getByRole('checkbox', { name: /^Colour/ }).uncheck({ force: true })
+  await page.getByRole('button', { name: 'Publish', exact: true }).click()
+  await expect(toast(page, /published/i).first()).toBeVisible()
+
+  expect((await shown(shop, '/men/formal-shirts'))[0]).toBe('The Pinstripe Shirt')
+  const sheet = shop.getByRole('button', { name: 'Filter and sort' })
+  const phone = (page.viewportSize()?.width ?? 1440) < 768
+  if (phone) await sheet.click()
+  const filters = shop.getByRole(phone ? 'dialog' : 'form', { name: 'Filter and sort' })
+  await expect(filters.getByText('Price: high to low').first()).toBeAttached()
+  await expect(filters.getByText('Size', { exact: true }).first()).toBeVisible()
+  await expect(filters.getByText('Colour', { exact: true })).toHaveCount(0)
+
+  await putBack(browser, { collections: SCREENS.collections })
+  await publishDraft(page)
+  expect((await shown(shop, '/men/formal-shirts'))[0]).toBe('The Poplin Shirt')
+  await shop.close()
+})
+
+/** A restored collections document waits as a draft: publishes it. */
+async function publishDraft(page: Page) {
+  await openOffice(page, SCREENS.collections)
+  const publish = page.getByRole('button', { name: 'Publish', exact: true })
+  if (await publish.isEnabled()) {
+    await publish.click()
+    await expect(toast(page, /published/i).first()).toBeVisible()
+  }
+}
+
+test('a category renamed with its links, and put back from its History', async ({ page, browser }) => {
+  const shop = await visitor(browser, page)
+  const [row] = await db<{ id: number }[]>`select id from categories where slug = 'linen-shirts'`
+  await openOffice(page, `/admin/categories/${row!.id}`)
+  await page.getByRole('textbox', { name: 'Name', exact: true }).fill('Summer linen')
+  await save(page, 'Summer linen')
+  await expect(toast(page, /Summer linen saved\. Links named “Linen shirts” were also renamed in .*Menus and footer/)).toBeVisible()
+  await shop.goto('/men/linen-shirts')
+  await expect(main(shop).getByRole('heading', { level: 1, name: 'Summer linen' })).toBeVisible()
+  await expect((await shopNav(shop)).getByRole('link', { name: /^Summer linen/ }).first()).toBeVisible()
+
+  await page.reload()
+  await expect(page.getByText('from “Linen shirts” to “Summer linen”').first()).toBeVisible()
+  await page.getByRole('button', { name: 'Put back name “Linen shirts”' }).first().click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Linen shirts' })).toBeVisible()
+  await shop.goto('/men/linen-shirts')
+  await expect(main(shop).getByRole('heading', { level: 1, name: 'Linen shirts' })).toBeVisible()
+  await expect((await shopNav(shop)).getByRole('link', { name: /^Linen shirts/ }).first()).toBeVisible()
+  await shop.close()
+})
+
+test('the menu arranged in the categories’ order', async ({ page }) => {
+  await openOffice(page, '/admin/site/menus')
+  const arrange = page.getByRole('button', { name: 'Use the categories’ order' })
+  await expect(arrange).toHaveCount(0)
+  const links = main(page).getByRole('list').first().getByLabel('Link text')
+  const texts = () => links.evaluateAll((fields) => fields.map((field) => (field as HTMLInputElement).value))
+  const before = await texts()
+  await page.getByRole('button', { name: /^Move Linen shirts up/ }).first().click()
+  await arrange.click()
+  await expect(arrange).toHaveCount(0)
+  expect(await texts()).toEqual(before)
+})
+
+test('the Fabrics section and one fabric, taken off the shop and shown again', async ({ page, browser }) => {
+  const shop = await visitor(browser, page)
+  const [row] = await db<{ id: number }[]>`select id from fabrics where slug = 'chambray'`
+  await openOffice(page, `/admin/fabrics/${row!.id}`)
+  await confirm(page, 'Hide from the shop', 'Hide Chambray')
+  await expect(toast(page, /Chambray hidden/)).toBeVisible()
+  expect((await shop.goto('/fabrics/chambray'))?.status()).toBe(404)
+  await shop.goto('/fabrics')
+  await expect(main(shop).getByRole('heading', { name: 'Chambray' })).toHaveCount(0)
+  await confirm(page, 'Show in the shop', 'Show Chambray')
+  await expect(toast(page, /Chambray shown in the shop/)).toBeVisible()
+  expect((await shop.goto('/fabrics/chambray'))?.status()).toBe(200)
+
+  await openOffice(page, '/admin/site/fabrics')
+  await expectNoOverflow(page, 'Fabrics page in the office')
+  await page.getByRole('textbox', { name: 'Title' }).fill('Our fabrics')
+  await save(page, 'Fabrics page')
+  await shop.goto('/fabrics')
+  await expect(main(shop).getByRole('heading', { level: 1, name: 'Our fabrics' })).toBeVisible()
+  await page.getByRole('switch', { name: 'Show the Fabrics section' }).click()
+  await save(page, 'Fabrics page')
+  expect((await shop.goto('/fabrics'))?.status()).toBe(404)
+  expect((await shop.goto('/fabrics/oxford-cotton'))?.status()).toBe(404)
+  await shop.goto('/')
+  await expect(shop.locator('a[href^="/fabrics"]')).toHaveCount(0)
+  await putBack(browser, { 'fabrics.index': SCREENS['fabrics.index'] })
+  expect((await shop.goto('/fabrics'))?.status()).toBe(200)
+  await expect(main(shop).getByRole('heading', { level: 1, name: 'Fabrics' })).toBeVisible()
+  await shop.close()
+})
+
+test('a size chart for another garment: added, used by a product, seen in its size guide, and removed', async ({ page, browser }) => {
+  await openOffice(page, '/admin/size-guide')
+  await page.getByRole('button', { name: 'Add a size chart' }).click()
+  const chart = page.getByRole('region', { name: 'New size chart' })
+  await chart.getByLabel('Chart name').fill('Kurta sizes')
+  const named = page.getByRole('region', { name: 'Kurta sizes' })
+  await named.getByLabel('Measurement 1', { exact: true }).fill('Kurta length')
+  await named.getByRole('button', { name: 'Remove length' }).click()
+  const lengths = named.getByRole('textbox', { name: /^Kurta length/ })
+  for (let row = 0; row < (await lengths.count()); row++) await lengths.nth(row).fill(String(98 + row * 2))
+  await expectNoOverflow(page, 'Size guide with an added chart')
+  await save(page, 'Size charts')
+
+  await openOffice(page, '/admin/products/the-denim-shirt/details')
+  const form = page.getByRole('form', { name: 'Product details' })
+  const system = form.getByLabel('Size system')
+  const before = await system.inputValue()
+  await system.selectOption({ label: 'Kurta sizes' })
+  await form.getByRole('button', { name: 'Save changes', exact: true }).click()
+  await expect(toast(page, /saved/).first()).toBeVisible()
+  const shop = await visitor(browser, page)
+  await shop.goto('/help/size-guide')
+  await expect(main(shop).getByRole('heading', { name: 'Kurta sizes' })).toBeVisible()
+  await expect(main(shop).getByText('Kurta length').first()).toBeVisible()
+
+  await openOffice(page, '/admin/products/the-denim-shirt/details')
+  await page.getByRole('form', { name: 'Product details' }).getByLabel('Size system').selectOption(before)
+  await page.getByRole('form', { name: 'Product details' }).getByRole('button', { name: 'Save changes', exact: true }).click()
+  await expect(toast(page, /saved/).first()).toBeVisible()
+  await putBack(browser, { 'size-charts': SCREENS['size-charts'] })
+  await shop.goto('/help/size-guide')
+  await expect(main(shop).getByRole('heading', { name: 'Kurta sizes' })).toHaveCount(0)
+  await shop.close()
+})
+
+test('one sale on two products ticked in the list, seen in the shop, and ended', async ({ page, browser }) => {
+  await openOffice(page, '/admin/products')
+  for (const name of ['The Oxford Shirt', 'The Poplin Shirt']) await page.getByRole('checkbox', { name: `Choose ${name}` }).check({ force: true })
+  const bar = page.getByRole('region', { name: 'Change the chosen products' })
+  await expect(bar.getByText('2 products chosen')).toBeVisible()
+  await expectNoOverflow(page, 'Products with two chosen')
+  await bar.getByLabel('Change to make').selectOption({ label: 'Set a sale' })
+  await bar.getByRole('button', { name: 'Continue' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Set a sale' })).toBeVisible()
+  await page.getByLabel('Percentage off').fill('20')
+  await expectNoOverflow(page, 'Set a sale')
+  await page.getByRole('button', { name: 'Set the sale on 2 products' }).click()
+  await expect(page).toHaveURL(/\/admin\/site\/collections\/men\/sale$/)
+
+  const shop = await visitor(browser, page)
+  expect(await shown(shop, '/men/sale')).toEqual(expect.arrayContaining(['The Oxford Shirt', 'The Poplin Shirt']))
+  await shop.goto('/products/the-oxford-shirt')
+  await expect(main(shop).getByText('₹799').first()).toBeVisible()
+  for (const name of ['The Oxford Shirt', 'The Poplin Shirt']) {
+    await page.reload()
+    await interactive(page.getByRole('button', { name: `End the sale of ${name}` }))
+    await page.getByRole('button', { name: `End the sale of ${name}` }).click()
+    await page.getByRole('dialog').getByRole('button', { name: 'End the sale' }).click()
+    await expect(page.getByRole('button', { name: `End the sale of ${name}` })).toHaveCount(0)
+  }
+  expect(await shown(shop, '/men/sale')).not.toContain('The Oxford Shirt')
+  await shop.close()
+})
+
+test('ratings and reviews not shown in the shop, kept in the office, and shown again', async ({ page, browser }) => {
+  const shop = await visitor(browser, page)
+  await shop.goto('/products/the-oxford-shirt')
+  await expect(main(shop).getByRole('heading', { name: 'Reviews' })).toBeVisible()
+  await setPolicies(browser, {}, { 'Ratings and reviews': 'Not shown' })
+  await shop.goto('/products/the-oxford-shirt')
+  await expect(main(shop).getByRole('heading', { level: 1 })).toBeVisible()
+  await expect(main(shop).getByRole('heading', { name: 'Reviews' })).toHaveCount(0)
+  await expect(shop.getByText(/out of 5/)).toHaveCount(0)
+  await openOffice(page, '/admin/reviews')
+  await expect(page.getByText('Ratings and reviews are not shown in the shop.')).toBeVisible()
+  await expect(page.getByRole('link', { name: /The Oxford Shirt/ })).toBeVisible()
+  await restorePolicies(browser)
+  await shop.goto('/products/the-oxford-shirt')
+  await expect(main(shop).getByRole('heading', { name: 'Reviews' })).toBeVisible()
+  await shop.close()
+})
+
+test('prices and stock from a spreadsheet: downloaded, changed, checked and put back', async ({ page, browser }) => {
+  await openOffice(page, '/admin/products?q=the-denim-shirt')
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('link', { name: 'Download these products as CSV' }).click()])
+  expect(download.suggestedFilename()).toMatch(/^products-\d{4}-\d\d-\d\d\.csv$/)
+  const original = await readFile(await download.path(), 'utf8')
+  const rows = original.trim().split('\r\n').map((line) => line.split(','))
+  const head = rows[0]!
+  const at = (name: string) => head.indexOf(name)
+  const price = Number(rows[1]![at('Price')])
+  const stock = Number(rows[1]![at('Stock')])
+  const edited = (newPrice: number, newStock: number, extra: string[] = []) => ({
+    name: 'products.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from(
+      [head, ...rows.slice(1).map((cells, row) => cells.map((cell, i) => (i === at('Price') ? String(newPrice) : row === 0 && i === at('Stock') ? String(newStock) : row === 0 && i === at('Stock when downloaded') ? '' : cell)))]
+        .map((cells) => cells.join(','))
+        .concat(extra)
+        .join('\r\n'),
+    ),
+  })
+  const upload = async (file: ReturnType<typeof edited>) => {
+    await openOffice(page, '/admin/products/spreadsheet')
+    const field = page.getByLabel('Spreadsheet (CSV)')
+    await interactive(field)
+    await field.setInputFiles(file)
+    return page.getByRole('region', { name: 'Changes in the file' })
+  }
+
+  const changes = await upload(edited(price + 100, stock + 3, [`${','.repeat(5)}NO-SUCH-SKU,100`]))
+  await expect(changes.getByText('1 row cannot be used and will be left as it is.')).toBeVisible()
+  await expect(changes.getByText('No product has the SKU NO-SUCH-SKU.')).toBeVisible()
+  await expect(changes.getByRole('heading', { name: '1 price will change' })).toBeVisible()
+  await expect(changes.getByRole('heading', { name: 'Stock of 1 size will change' })).toBeVisible()
+  await expectNoOverflow(page, 'Changes in a spreadsheet')
+  const shop = await visitor(browser, page)
+  await shop.goto('/products/the-denim-shirt')
+  await expect(main(shop).getByText(`₹${price.toLocaleString('en-IN')}`, { exact: true }).filter({ visible: true }).first()).toBeVisible()
+  await changes.getByRole('button', { name: 'Make 2 changes' }).click()
+  await expect(toast(page, '2 changes saved.')).toBeVisible()
+  await shop.goto('/products/the-denim-shirt')
+  await expect(main(shop).getByText(`₹${(price + 100).toLocaleString('en-IN')}`, { exact: true }).filter({ visible: true }).first()).toBeVisible()
+
+  await (await upload(edited(price, stock))).getByRole('button', { name: 'Make 2 changes' }).click()
+  await expect(toast(page, '2 changes saved.')).toBeVisible()
+  await shop.goto('/products/the-denim-shirt')
+  await expect(main(shop).getByText(`₹${price.toLocaleString('en-IN')}`, { exact: true }).filter({ visible: true }).first()).toBeVisible()
+  await shop.close()
+})

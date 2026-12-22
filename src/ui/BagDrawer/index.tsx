@@ -16,13 +16,11 @@ import {
 } from 'react'
 import { getCartAction } from '@/app/actions/bag'
 import type { CartView } from '@/server/cart'
-import type { Side } from '@/theme/store'
 import { BagLine } from '@/ui/BagLine'
 import { DiscountCode } from '@/ui/DiscountCode'
 import { Drawer } from '@/ui/Drawer'
 import { Icon } from '@/ui/Icon'
 import { OrderSummary } from '@/ui/OrderSummary'
-import { useSide } from '@/ui/SideSwitch/side'
 import { Skeleton } from '@/ui/Skeleton'
 import { BagNotice, BagPromisesContext, CheckoutActions, EmptyBag, UnavailableLines, useBagEditor, useBagDelivery, type BagPromises } from './parts'
 import styles from './BagDrawer.module.css'
@@ -131,12 +129,12 @@ export function useBag(): BagApi {
 
 /**
  * The bag drawer from the Bag board: "Added to your bag" (or "Your bag"), the order summary with
- * editable rows, "Go to checkout", "Pay with UPI" within the UPI limit, and the returns promise. Uses the path (for the empty state's side), so render it inside <Suspense>.
+ * editable rows, "Go to checkout", "Pay with UPI" within the UPI limit, and the returns promise. Uses the
+ * path, so render it inside <Suspense>.
  */
 export function BagDrawer() {
   const store = useContext(BagStoreContext)
   const pathname = usePathname()
-  const side = useSide()
   const lastPath = useRef(pathname)
   // An item can be added while the drawer is still on its way from the server, which draws it
   // closed: it starts that way, so it matches the page it joins, and opens in the next moment.
@@ -180,14 +178,14 @@ export function BagDrawer() {
           </button>
         </div>
       ) : (
-        <DrawerContents key={state.opened} cart={cart} setCart={setCart} side={side} />
+        <DrawerContents key={state.opened} cart={cart} setCart={setCart} />
       )}
     </Drawer>
   )
 }
 
 /** The drawer's body for one opening: notices and the editable summary, or the empty bag. */
-function DrawerContents({ cart, setCart, side }: { cart: CartView | null; setCart: (cart: CartView) => void; side: Side }) {
+function DrawerContents({ cart, setCart }: { cart: CartView | null; setCart: (cart: CartView) => void }) {
   const editor = useBagEditor(cart, setCart)
   const delivery = useBagDelivery(true)
   const hasItems = Boolean(cart && cart.lines.length > 0)
@@ -211,7 +209,7 @@ function DrawerContents({ cart, setCart, side }: { cart: CartView | null; setCar
           />
         </>
       ) : (
-        <EmptyBag side={side} compact />
+        <EmptyBag compact />
       )}
       {/* Pieces whose side is turned off: kept, not counted, not charged (SIDES.md §13.1). */}
       <UnavailableLines cart={cart} editor={editor} id="bag-drawer-unavailable" headingLevel={3} />

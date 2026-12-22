@@ -8,12 +8,15 @@
 
 import { z } from 'zod'
 import { itemNameField, searchWordsField } from '@/lib/admin-products'
-import { slugify, SPECIAL_COLLECTIONS } from '@/lib/listing'
+import { withOpenLinks } from '@/content/text'
+import { slugify, SPECIAL_COLLECTIONS, STANDING_COLLECTIONS, type SpecialCollection } from '@/lib/listing'
 import { oneSide, type ShopState } from '@/lib/sides'
 import type { CopyField } from './copy-checks'
-import { ADDRESS_PART, altSchema, line, photoSrcSchema } from './fields'
+import { ADDRESS_PART, altSchema, line, optionalProse, photoSrcSchema, SEARCH_TITLE_MAX } from './fields'
+import { leadsSomewhere, pagePath } from './links'
 import { menusKeeping } from './menus'
 import type { AnnouncementSettings, MenusSettings } from './settings'
+import type { WordingSettings } from './wording'
 
 /* ───────────────────────── Categories ───────────────────────── */
 
@@ -27,7 +30,7 @@ export type CategorySide = 'women' | 'men' | 'unisex'
 /** The longest address a category can have ("/men/" and up to 40 characters). */
 export const CATEGORY_ADDRESS_MAX = 40
 
-/** Addresses the shop already uses for collections of its own: New in and Sale. */
+/** Addresses the shop already uses for collections of its own: New in, Sale and All products. */
 export const RESERVED_CATEGORY_ADDRESSES: readonly string[] = SPECIAL_COLLECTIONS
 
 /** The address offered for a new category's name: "Resort shirts" → "resort-shirts". */
@@ -37,8 +40,8 @@ export function suggestedCategoryAddress(name: string): string {
 
 /**
  * Why an address cannot be a new category's, in words, or null when it can: the form it must take,
- * New in and Sale (reserved, as the shop always has them), and an address a category already has. `taken` lists
- * the addresses in use, hidden categories included.
+ * New in, Sale and All products (reserved), and an address a category or a hand-picked collection
+ * already has. `taken` lists the addresses in use, hidden ones included.
  */
 export function categoryAddressProblem(address: string, side: CategorySide, taken: readonly string[]): string | null {
   const value = address.trim()
@@ -48,9 +51,9 @@ export function categoryAddressProblem(address: string, side: CategorySide, take
   if (!ADDRESS_PART.test(value)) return 'Use lower-case letters, numbers and hyphens for the web address, for example resort-shirts.'
   const prefix = side === 'unisex' ? '' : `/${side}/`
   if (RESERVED_CATEGORY_ADDRESSES.includes(value)) {
-    return `${prefix}${value} is reserved for ${value === 'sale' ? 'Sale' : 'New in'}. Choose another web address.`
+    return `${prefix}${value} is reserved for ${STANDING_COLLECTIONS[value as SpecialCollection].name}. Choose another web address.`
   }
-  if (taken.includes(value)) return `There is already a category at ${prefix}${value}.`
+  if (taken.includes(value)) return `There is already a page at ${prefix}${value}. Choose another web address.`
   return null
 }
 
@@ -59,10 +62,20 @@ export function categoryPath(side: CategorySide, slug: string): string | null {
   return side === 'unisex' ? null : `/${side}/${slug}`
 }
 
+/** "In a sentence": the name as it reads inside one ("Nehru jackets", "the Diwali edit"); blank, it is worked out from the name. */
+const inSentenceField = z
+  .string()
+  .trim()
+  .max(40, 'Keep the name in a sentence to 40 characters.')
+  .refine((value) => !/[\r\n{}]/.test(value), 'Use letters, numbers and spaces only.')
+  .nullish()
+  .transform((value) => value || null)
+
 /** What can change once a category exists (its address cannot). What it gives new products is read apart (`newProductSchema`). */
 export const categoryDetailsSchema = z.object({
   /** In the menus and as the collection's heading. */
   name: line('the category name', 32),
+  inSentence: inSentenceField,
   /** A sentence about it, used where its collection has no introduction of its own. */
   description: z
     .string()
@@ -88,6 +101,21 @@ export const newCategorySchema = categoryDetailsSchema.extend({
 })
 export type NewCategory = z.output<typeof newCategorySchema>
 
+/** The name of a collection that is not a category, as a category's. */
+export const collectionNameSchema = z.object({ name: line('the name', 32), inSentence: inSentenceField })
+
+/** A new hand-picked collection. Its products, picture and other words are added on its page. */
+export const newCollectionSchema = z.object({
+  name: line('the name', 32),
+  slug: z.string({ error: 'Enter the web address.' }).trim().toLowerCase(),
+  introduction: optionalProse('the introduction', 400),
+  addToMenu: z.boolean(),
+  hidden: z.boolean(),
+})
+
+/** The most products a hand-picked collection holds. */
+export const PICKED_PRODUCTS_MAX = 200
+
 /** A category's words for the copy checks. */
 export function categoryFields(value: { name: string; description: string | null }): CopyField[] {
   return [
@@ -105,27 +133,54 @@ export function menuWithCategory(items: MenusSettings['nav']['men'], link: { lab
   return [...items.slice(0, at), { label: link.label, href: link.href }, ...items.slice(at)]
 }
 
-/** Whether a link leads to an address off the shop ("/men/t-shirts?sort=new" while T-shirts is hidden). */
-const leadsTo = (href: string, hiddenPaths: ReadonlySet<string>) => hiddenPaths.has(href.split(/[?#]/)[0]!.replace(/\/+$/, ''))
-
-/**
- * The menus as the shop shows them while some categories are hidden: every link to what is off the
- * shop with one (its collection, its products, its fabric) is left out (the menu, the phone menu
- * and the footer's columns; the dormant second menu too, so it never brings one back). The stored
- * menus keep the links, so showing the category again brings them back. A footer column left with
- * no link is left out too.
- */
-export function menusWithout(menus: MenusSettings, hiddenPaths: ReadonlySet<string>): MenusSettings {
-  if (!hiddenPaths.size) return menus
-  const open = menusKeeping(menus, (link) => !leadsTo(link.href, hiddenPaths))
-  // A menu panel's photograph stays, without its link.
-  const nav = open.nav.men.map((item) => (item.panel?.kind === 'photo' && leadsTo(item.panel.link.href, hiddenPaths) ? { ...item, panel: { ...item.panel, link: { label: '', href: '' } } } : item))
-  return { ...open, nav: { ...open.nav, men: nav } }
+/** The menu with its links to categories and hand-picked collections in the order those have (`paths`), the other links where they are; the same list when nothing moves. */
+export function menuInCategoryOrder<T extends { href: string }>(items: readonly T[], paths: readonly string[]): readonly T[] {
+  const place = (item: T) => paths.indexOf(pagePath(item.href))
+  const sorted = items.filter((item) => place(item) >= 0).sort((a, b) => place(a) - place(b))
+  let at = 0
+  const next = items.map((item) => (place(item) >= 0 ? sorted[at++]! : item))
+  return next.every((item, index) => item === items[index]) ? items : next
 }
 
-/** The announcement as the shop shows it while some categories are hidden: its words stay, and a link to what is off the shop is left out (the bar shows no link without an address). */
-export function announcementWithout(announcement: AnnouncementSettings, hiddenPaths: ReadonlySet<string>): AnnouncementSettings {
-  return leadsTo(announcement.link.href, hiddenPaths) ? { ...announcement, link: { ...announcement.link, href: '' } } : announcement
+/**
+ * The menus as the shop shows them: every link to an address that does not answer now is left out (a
+ * hidden collection, a page, product or fabric taken off the shop, the journal while it is off):
+ * the menu, the phone menu and the footer's columns; the dormant second menu too, so it never brings
+ * one back. The stored menus keep the links, so they return with what they open. A footer column left
+ * with no link is left out too.
+ */
+export function menusLeading(menus: MenusSettings, open: ReadonlySet<string>): MenusSettings {
+  const shown = menusKeeping(menus, (link) => leadsSomewhere(link.href, open))
+  // A menu panel's photograph stays, without its link.
+  const nav = shown.nav.men.map((item) => (item.panel?.kind === 'photo' && !leadsSomewhere(item.panel.link.href, open) ? { ...item, panel: { ...item.panel, link: { label: '', href: '' } } } : item))
+  return { ...shown, nav: { ...shown.nav, men: nav } }
+}
+
+/** The stored menus without a collection that no longer exists: every link to it or to a filtered view of it, and a menu panel's photograph that leads to it. A footer column left with no link goes too. */
+export function menusWithout(menus: MenusSettings, path: string): MenusSettings {
+  const leads = (href: string) => pagePath(href) === path
+  const kept = menusKeeping(menus, (link) => !leads(link.href))
+  const men = kept.nav.men.map((item) => (item.panel?.kind === 'photo' && leads(item.panel.link.href) ? { ...item, panel: { kind: 'none' as const } } : item))
+  return { ...kept, nav: { ...kept.nav, men } }
+}
+
+/** The announcement as the shop shows it: its words stay, and a link to what is off the shop is left out (the bar shows no link without an address). */
+export function announcementLeading(announcement: AnnouncementSettings, open: ReadonlySet<string>): AnnouncementSettings {
+  return leadsSomewhere(announcement.link.href, open) ? announcement : { ...announcement, link: { ...announcement.link, href: '' } }
+}
+
+/** The standard wording as the shop shows it: a link to what is not on the shop now is left out of Page not found's list, and drawn as plain words in a text. */
+export function wordingLeading(words: WordingSettings, open: ReadonlySet<string>): WordingSettings {
+  const linkIsOpen = (href: string) => leadsSomewhere(href, open)
+  const shown = <T extends { text: string }>(part: T): T => ({ ...part, text: withOpenLinks(part.text, { linkIsOpen }) })
+  return {
+    notFound: { ...shown(words.notFound), links: words.notFound.links.filter((link) => linkIsOpen(link.href)) },
+    bag: shown(words.bag),
+    wishlist: shown(words.wishlist),
+    search: shown(words.search),
+    error: shown(words.error),
+    signIn: shown(words.signIn),
+  }
 }
 
 /* ───────────────────────── Fabrics ───────────────────────── */
@@ -147,7 +202,11 @@ function oneSideVersion(what: string, max: number) {
 
 export const fabricSchema = z.object({
   name: line('the fabric name', 40),
-  /** "Ahmedabad, Gujarat": where it is woven. */
+  /** Its name after other words ("Styles in Kota doria"); null works it out. */
+  inSentence: inSentenceField,
+  /** Knitted and not woven, so its page says "Made in". */
+  knitted: z.boolean().optional().transform((value) => value ?? false),
+  /** "Ahmedabad, Gujarat": where it is made. */
   origin: line('the origin', 60),
   /** "620 g per metre"; a fabric stored without one gives null. */
   weight: z
@@ -155,7 +214,7 @@ export const fabricSchema = z.object({
     .trim()
     .max(40, 'Keep the weight to 40 characters.')
     .refine((value) => !/[\r\n]/.test(value), 'Keep the weight on one line.')
-    .nullable()
+    .nullish()
     .transform((value) => value || null),
   /** What it is like, set in the house face on its page. */
   description: z
@@ -165,6 +224,13 @@ export const fabricSchema = z.object({
     .max(400, 'Keep the description to 400 characters.'),
   /** What it is used for: "Oxford shirts", "Cuban collar and formal shirts". Shown once a piece in it is on sale. */
   usedFor: line('the “Used for” text', 60),
+  /** The title and description of its page in search results; null for the automatic ones. */
+  searchTitle: line('the title for search engines', SEARCH_TITLE_MAX, { min: 0 })
+    .nullish()
+    .transform((value) => value || null),
+  searchDescription: optionalProse('the description for search engines', 200)
+    .nullish()
+    .transform((value) => value || null),
   swatch: z.object({
     src: photoSrcSchema,
     width: z.number().int().positive().nullable().optional(),
@@ -189,6 +255,8 @@ export type FabricInput = z.input<typeof fabricSchema>
 export type FabricValue = z.output<typeof fabricSchema>
 
 export const newFabricSchema = fabricSchema.extend({
+  /** Keep it off the shop while it is prepared. */
+  hidden: z.boolean().optional().transform((value) => value ?? false),
   slug: z.string({ error: 'Enter the web address.' }).trim().toLowerCase(),
 })
 
@@ -220,13 +288,15 @@ export function swatchCaption(fabric: { name: string }, credit: string | null): 
 }
 
 /** A fabric's words for the copy checks. */
-export function fabricFields(value: { name: string; origin: string; weight: string | null; description: string; usedFor: string; swatch: { src: string; width?: number | null; height?: number | null; alt: string }; oneSide?: FabricValue['oneSide'] }): CopyField[] {
+export function fabricFields(value: { name: string; origin: string; weight: string | null; description: string; usedFor: string; searchTitle?: string | null; searchDescription?: string | null; swatch: { src: string; width?: number | null; height?: number | null; alt: string }; oneSide?: FabricValue['oneSide'] }): CopyField[] {
   const fields: CopyField[] = [
     { path: 'name', text: value.name, kind: 'text' },
     { path: 'origin', text: value.origin, kind: 'text' },
     { path: 'weight', text: value.weight ?? '', kind: 'text' },
     { path: 'description', text: value.description, kind: 'text' },
     { path: 'usedFor', text: value.usedFor, kind: 'text' },
+    ...(value.searchTitle ? [{ path: 'searchTitle', text: value.searchTitle, kind: 'text' } as const] : []),
+    ...(value.searchDescription ? [{ path: 'searchDescription', text: value.searchDescription, kind: 'meta' } as const] : []),
     { path: 'swatch.src', text: value.swatch.src, kind: 'photo', photo: { width: value.swatch.width ?? undefined, height: value.swatch.height ?? undefined } },
     { path: 'swatch.alt', text: value.swatch.alt, kind: 'alt' },
   ]

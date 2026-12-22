@@ -59,7 +59,12 @@ privacy and cookie policies, About and the journal carry the settings SIDES.md �
 **While a way to pay is off** (Settings, Policies). A section, point, row or question about one way to pay says
 so (`offered: 'upi' | 'card' | 'netbanking' | 'cod'`) and shows only while it is offered; a sentence that
 lists them all uses `f.paymentMethods` ("You can pay by …"). What concerns orders already placed (refunds for
-cash on delivery) carries no condition.
+cash on delivery) carries no condition. `offered` works in the same way for `'exchanges'`, `'returnFee'` (while a
+return has a fee) and `'returnLimits'` (while an item in the shop cannot be returned, or only exchanged).
+
+**Returns.** Never write "free returns" or "returns and exchanges" by hand: `f.returnsPromise`, `f.returnsPhrase`,
+`f.returnsAndExchanges`, `f.returnPolicy`, `f.saleReturns` and `f.doorstepPickup` follow the fee, the days, and
+whether exchanges are offered.
 
 Every page has `title` (the H1, and the document title before " | Stitchford"), `description` (meta, at most 160 characters), an optional `intro` (standfirst), optional `updated` (legal pages: show "Last updated 18 December 2026" with `formatFullDate` from `@/lib/dates`) and optional `actions` (buttons after the intro: the first is the one filled button on the page).
 
@@ -104,17 +109,17 @@ These are standard terms written so that the site reads as finished. Each one is
 
 **Terms of sale**
 - The contract is made at dispatch; buyers must be 18 or over; quantity limits may apply.
-- Orders can be cancelled free of charge until they are dispatched, and are refunded in full; no cancellation fee, and none when we cancel. Changing a size or colour is done by cancelling and ordering again, or a size by an exchange once the item arrives.
-- An order delivered later than the date given, for a reason within our control, can be returned for a full refund, including any delivery charge (Consumer Protection (E-Commerce) Rules 2020, rule 7(4)). The return page offers "Express delivery arrived late" for express orders only, so staff refund the fees of a late standard order by hand.
+- Orders can be cancelled free of charge until they are dispatched, and are refunded in full, through customer care, or by the customer online until they are packed while Settings, Policies allows it (the `howToCancel` fact); no cancellation fee, and none when we cancel. Changing a size or colour is done by cancelling and ordering again, or a size by an exchange once the item arrives.
+- An order delivered later than the date given, for a reason within our control, can be returned for a full refund, including any delivery charge (Consumer Protection (E-Commerce) Rules 2020, rule 7(4)). The return page offers "Delivery arrived late" on every order, a reason marked Our fault: staff refund the fees with the return.
 - Pricing errors: the customer may confirm at the correct price or cancel.
-- Exchanges are for another size of the same item only; when the size is sold out, a refund is given instead. Sale items are returnable on the same terms.
+- Exchanges are for another size of the same item only; when the size is sold out, a refund is given instead. Sale items start on the same terms, and a faulty, incorrect or late item can always be returned free of charge (Settings, Policies).
 - Standard delivery is free on orders of ₹999 or more (the goods after any discount) and ₹79 below; cash on delivery is offered on orders up to ₹3,000 for a fee of ₹49. Both fees include GST, taxed at the goods' rate (5% for shirts; DESIGN.md §17 asks the accountant to confirm). A return refunds what was paid for the items returned, not the delivery or cash on delivery fee, unless the item was faulty, not as described or not what was ordered; an order cancelled before it is dispatched is refunded in full, fees included (STITCHFORD.md §5). Refunds are made to the original payment method, not as store credit.
 - The payment partner is not named: no gateway is connected yet (STITCHFORD.md §10). The E-Commerce Rules ask for its name and contact details once it is.
 - A gift can be exchanged for another size, and its refund goes to the payer.
 - Liability limits, events outside our control, website content ownership.
 - Governing law: India, with exclusive jurisdiction for the Mumbai courts (from the stand-in registered office), without limiting consumer commissions.
 - Garment measurements may vary by up to 1 cm.
-- GST at 5% on clothing up to ₹2,500 a piece and 18% above (rates from 22 September 2025, DESIGN.md §12).
+- GST on clothing is a fact, `{{clothingGst}}`, from Settings, Contact and legal: 5% up to ₹2,500 a piece and 18% above to start (rates from 22 September 2025, DESIGN.md §12), with the next change once the owner has entered it.
 
 **Privacy and cookies**
 - The accessibility statement says new pages are checked with automated accessibility tests, with a keyboard alone, on small screens and at high zoom (the browser tests do these). Add screen reader checks before saying so.

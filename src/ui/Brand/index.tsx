@@ -2,9 +2,11 @@
 
 import { createContext, useContext, useEffect, type ReactNode } from 'react'
 import type { Brand } from '@/lib/site/settings'
+import type { WordingSettings } from '@/lib/site/wording'
 
 /*
- * The store's name, wordmark and logo, and customer care's telephone, for Client
+ * The store's name, wordmark and logo, customer care's telephone and the standard wording (Site,
+ * Standard wording: the empty bag, the error page, signing in), for Client
  * Components deep inside the page that state them ("New to Stitchford?", "Welcome to Stitchford.", the
  * error page's "contact customer care on +91 22 6900 0418"), from the live settings (Settings,
  * Store details and Contact and legal). The root layout reads them with getSettings() (cached, so
@@ -24,6 +26,7 @@ export interface ClientServicesLinks {
 interface Known {
   brand: Brand
   contact: ClientServicesLinks
+  words: WordingSettings
 }
 
 const BrandContext = createContext<Known | null>(null)
@@ -35,17 +38,17 @@ const BrandContext = createContext<Known | null>(null)
  */
 let lastKnown: Known | null = null
 
-export function BrandProvider({ brand, contact, children }: { brand: Brand; contact: ClientServicesLinks; children: ReactNode }) {
-  const value = { brand, contact }
+export function BrandProvider({ brand, contact, words, children }: Known & { children: ReactNode }) {
+  const value = { brand, contact, words }
   useEffect(() => {
-    lastKnown = { brand, contact }
-  }, [brand, contact])
+    lastKnown = { brand, contact, words }
+  }, [brand, contact, words])
   return <BrandContext.Provider value={value}>{children}</BrandContext.Provider>
 }
 
 function useKnown(): Known {
   const known = useContext(BrandContext)
-  if (!known) throw new Error('useBrand and useClientServices need a BrandProvider (the root layout gives one).')
+  if (!known) throw new Error('useBrand, useClientServices and useWording need a BrandProvider (the root layout gives one).')
   return known
 }
 
@@ -57,6 +60,11 @@ export function useBrand(): Brand {
 /** Customer care's telephone now. */
 export function useClientServices(): ClientServicesLinks {
   return useKnown().contact
+}
+
+/** The standard wording now, its facts filled in. */
+export function useWording(): WordingSettings {
+  return useKnown().words
 }
 
 /** What the last BrandProvider gave, or null before any page has been drawn (the global error page). */

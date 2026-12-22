@@ -28,7 +28,7 @@ export const STAFF_SIGN_IN_FAILED = 'Incorrect email address or password.'
  */
 export const STAFF_SIGN_IN_LIMITS = { perEmail: 5, perAddress: 20, windowSeconds: 15 * 60 } as const
 
-function signInRules(email: string, address: string | null): RateRule[] {
+export function signInRules(email: string, address: string | null): RateRule[] {
   const { perEmail, perAddress, windowSeconds } = STAFF_SIGN_IN_LIMITS
   return [
     { bucket: 'staff-sign-in:email', key: email, max: perEmail, windowSeconds },
@@ -101,6 +101,24 @@ export async function signInStaff(rawEmail: unknown, rawPassword: unknown, optio
 
 /* ───────────────────────── Choosing a new password ───────────────────────── */
 
+/**
+ * Whether what was typed is the signed-in staff member's password: null when it is, and otherwise the
+ * refusal. Five wrong ones in fifteen minutes stop further tries, for changing the password and for
+ * making recovery codes together.
+ */
+export async function checkOwnPassword(staffId: string, rawCurrent: unknown): Promise<{ ok: false; message: string; fieldErrors?: { current: string } } | null> {
+  const wrong = (current: string) => ({ ok: false as const, message: 'Please check the passwords.', fieldErrors: { current } })
+  if (typeof rawCurrent !== 'string' || !rawCurrent) return wrong('Enter your current password.')
+  const rules: RateRule[] = [{ bucket: 'staff-password-change', key: staffId, max: 5, windowSeconds: 15 * 60 }]
+  const attemptAt = new Date()
+  const allowed = await takeRate(rules, attemptAt)
+  if (!allowed.ok) return { ok: false, message: `Too many attempts. Please try again in ${waitPhrase(allowed.retryInSeconds)}.` }
+  const [member] = await db.select({ passwordHash: staff.passwordHash }).from(staff).where(eq(staff.id, staffId)).limit(1)
+  if (!member || rawCurrent.length > 256 || !(await verifyPassword(rawCurrent, member.passwordHash))) return wrong('Incorrect current password.')
+  await releaseRate(rules, attemptAt)
+  return null
+}
+
 const changeSchema = z.object({
   current: z.string().min(1, 'Enter your current password.').max(256, 'Incorrect current password.'),
   next: staffPasswordSchema,
@@ -130,16 +148,8 @@ export async function changeOwnPassword(rawCurrent: unknown, rawNext: unknown): 
     return { ok: false, message: 'Please check the passwords.', fieldErrors: { next: 'Choose a password different from your current one.' } }
   }
 
-  const rules: RateRule[] = [{ bucket: 'staff-password-change', key: viewer.id, max: 5, windowSeconds: 15 * 60 }]
-  const attemptAt = new Date()
-  const allowed = await takeRate(rules, attemptAt)
-  if (!allowed.ok) return { ok: false, message: `Too many attempts. Please try again in ${waitPhrase(allowed.retryInSeconds)}.` }
-
-  const [member] = await db.select({ passwordHash: staff.passwordHash }).from(staff).where(eq(staff.id, viewer.id)).limit(1)
-  if (!member || !(await verifyPassword(current, member.passwordHash))) {
-    return { ok: false, message: 'Please check the passwords.', fieldErrors: { current: 'Incorrect current password.' } }
-  }
-  await releaseRate(rules, attemptAt)
+  const problem = await checkOwnPassword(viewer.id, current)
+  if (problem) return problem
   const hash = await hashPassword(next)
   await db.transaction(async (tx) => {
     await tx.update(staff).set({ passwordHash: hash, mustChangePassword: false }).where(eq(staff.id, viewer.id))

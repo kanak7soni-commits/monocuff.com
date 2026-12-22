@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { fileSize, SEND_BYTES, sendPhotograph, sendSize, sentAsItIs } from '@/lib/photo-file'
+import { fileSize, isHeic, SEND_BYTES, sendPhotograph, sendSize, sentAsItIs } from '@/lib/photo-file'
 
 describe('a photograph on its way to the office', () => {
   afterEach(() => vi.unstubAllGlobals())
@@ -10,6 +10,12 @@ describe('a photograph on its way to the office', () => {
     expect(sentAsItIs({ type: 'image/webp', size: 900_000 }, 4000)).toBe(false)
     // An iPhone's own type is made a JPEG first.
     expect(sentAsItIs({ type: 'image/heic', size: 900_000 }, 2000)).toBe(false)
+  })
+
+  it('knows an iPhone’s own format, by its name when the browser gives it no type', () => {
+    expect(isHeic({ type: 'image/heic', name: 'IMG_1' })).toBe(true)
+    expect(isHeic({ type: '', name: 'IMG_2034.HEIC' })).toBe(true)
+    expect(isHeic({ type: 'image/jpeg', name: 'heic-shirt.jpg' })).toBe(false)
   })
 
   it('is made 2,400 pixels wide in its own proportions, and never enlarged', () => {

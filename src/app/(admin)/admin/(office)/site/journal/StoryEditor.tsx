@@ -2,30 +2,35 @@
 
 import { useRouter } from 'next/navigation'
 import { useId, useMemo, useState, type FormEvent } from 'react'
-import { discardStoryDraftAction, removeStoryAction, restoreStoryAction, saveStoryAction, unpublishStoryAction, type StoryActionResult } from '@/app/actions/admin/site/stories'
+import { discardStoryDraftAction, duplicateStoryAction, removeStoryAction, restoreStoryAction, saveStoryAction, unpublishStoryAction, unscheduleStoryAction, type StoryActionResult } from '@/app/actions/admin/site/stories'
 import { blocksFor, readingMinutes, readTimeLabel } from '@/content/text'
 import type { Block, Figure } from '@/content/types'
+import { istDay } from '@/lib/dates'
 import { anchorFor } from '@/lib/site/block-editing'
-import { JOURNAL_CATEGORIES, JOURNAL_THEMES, type StoryDocument } from '@/lib/site/content'
+import { JOURNAL_THEMES, storyDocumentSchema, type StoryDocument } from '@/lib/site/content'
 import { checkCopy, META_MAX } from '@/lib/site/copy-checks'
 import { storyFields } from '@/lib/site/copy-fields'
 import { resolveFacts, withFacts, type FactOption, type FactValues } from '@/lib/site/facts'
 import type { ShopState } from '@/lib/sides'
 import type { HistoryRow } from '@/lib/site/versions'
+import { siteIndexOf, type LinkChoice } from '@/lib/site/links'
 import type { PickedProduct } from '@/server/admin/site/products'
 import type { StoryOption } from '@/server/admin/site/written'
 import { FormAlert, useAdminForm } from '@/ui/admin/AdminForm'
-import { BlockEditor, SideOptions, ToolsContext, WordsField } from '@/ui/admin/BlockEditor'
+import { BlockEditor, figureFrom, sectionFieldLabel, SideOptions, ToolsContext, WordsField } from '@/ui/admin/BlockEditor'
 import { CopyNotes } from '@/ui/admin/CopyNotes'
-import { ConflictNotice, DraftBar, useDocumentState, type DraftIntent } from '@/ui/admin/DraftBar'
+import { ConflictNotice, DraftBar, intentOf, KeptWords, showInPreviewTab, useDocumentState, type DraftIntent } from '@/ui/admin/DraftBar'
+import { CropPicker, type CropFrame } from '@/ui/admin/CropPicker'
 import { PhotoPicker } from '@/ui/admin/PhotoPicker'
 import { ProductPicker } from '@/ui/admin/ProductPicker'
+import { ToFinish, useToFinish } from '@/ui/admin/ToFinish'
 import { VersionHistory } from '@/ui/admin/VersionHistory'
 import { Field } from '@/ui/Field'
 import { Select } from '@/ui/Select'
 import { TextInput } from '@/ui/TextInput'
 import { toast } from '@/ui/Toast'
-import { TakeOff, useShiftingErrors } from '../pages/editor-parts'
+import { ChangeAddress } from '../../_shell/ChangeAddress'
+import { AddressLine, Duplicate, TakeOff, useShiftingErrors } from '../pages/editor-parts'
 import styles from '../pages/pages.module.css'
 
 const LABELS: Record<string, string> = {
@@ -66,6 +71,10 @@ function cleaned(value: StoryDocument): StoryDocument {
   } as StoryDocument
 }
 
+/** The shapes a story's photographs are cropped to: the main one at the top of the story on phones, and on its card. */
+const CARD_FRAMES: readonly CropFrame[] = [{ label: 'On journal cards', aspect: 4 / 5 }]
+const HERO_FRAMES: readonly CropFrame[] = [{ label: 'On phones', aspect: 4 / 3 }, ...CARD_FRAMES]
+
 export interface StoryEditorProps {
   /** Null while adding a story: the first save adds it. */
   id: number | null
@@ -74,12 +83,16 @@ export interface StoryEditorProps {
   version: number
   state: string
   hasDraft: boolean
+  /** When the draft goes on the shop by itself (ISO), or null. */
+  scheduledAt: string | null
   isPublished: boolean
   facts: readonly FactOption[]
-  paths: readonly string[]
+  linkChoices: readonly LinkChoice[]
   products: Record<string, PickedProduct>
   /** The stories on the journal it can offer as Read next. */
   stories: readonly StoryOption[]
+  /** The kinds of story to choose from (Journal page). */
+  kinds: readonly string[]
   history: readonly HistoryRow[]
   linkedFrom: readonly { label: string; officeHref: string }[]
   /** What the shop sells now: the reading time is worked out from what shows. */
@@ -96,7 +109,7 @@ export interface StoryEditorProps {
  * Publish, versions, and taking it off the journal, as for pages.
  */
 export function StoryEditor(props: StoryEditorProps) {
-  const { id, slug: storedSlug, facts, paths, stories, history, linkedFrom, readOnly, canUpload } = props
+  const { id, slug: storedSlug, facts, linkChoices, stories, kinds, history, linkedFrom, readOnly, canUpload } = props
   // Ids made for this editor: the office keeps a page it left mounted but hidden (Cache Components), so a fixed id would be on the page twice and the bar's buttons could send the hidden form.
   const uid = useId()
   const FORM = `${uid}form`
@@ -115,18 +128,22 @@ export function StoryEditor(props: StoryEditorProps) {
     onSuccess: (result) => {
       doc.saved(result)
       if (result.message) toast({ message: result.message })
-      if (adding && result.id) router.replace(`/admin/site/journal/${result.id}`)
+      if (adding && result.id) {
+        showInPreviewTab(`/admin/preview/stories/${result.id}`)
+        router.replace(`/admin/site/journal/${result.id}`)
+      }
     },
   })
   const { errors, reorder } = useShiftingErrors(form.errors, form.result)
   const failed = form.result && !form.result.ok ? form.result : null
 
   const values = useMemo(() => Object.fromEntries(facts.map((f) => [f.name, f.value])) as FactValues, [facts])
-  const sent = cleaned(value)
+  const sent = useMemo(() => cleaned(value), [value])
   const notes = useMemo(
-    () => checkCopy(storyFields(sent), { facts: values, sitePaths: { paths } }).notes.filter((n) => !n.path.startsWith('blocks.')),
-    [sent, values, paths],
+    () => checkCopy(storyFields(sent), { facts: values, sitePaths: siteIndexOf(linkChoices) }).notes.filter((n) => !n.path.startsWith('blocks.')),
+    [sent, values, linkChoices],
   )
+  const toFinish = useToFinish(storyDocumentSchema, sent, { copy: storyFields, values, linkChoices })
   const set = (next: Partial<StoryDocument>) => setValue((current) => ({ ...current, ...next }))
   const picked: PickedProduct[] = value.productSlugs.map(
     (slug) => known[slug] ?? { slug, name: slug, fabricLine: '', price: 0 as PickedProduct['price'], side: 'unisex', image: null, inShop: false, hiddenWith: null },
@@ -136,17 +153,26 @@ export function StoryEditor(props: StoryEditorProps) {
   const shownSlug = slugTyped ? slug : anchorFor(value.title || '') === 'section' ? '' : anchorFor(value.title || '')
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
-    const submitter = (event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null
-    setIntent(submitter?.value === 'publish' ? 'publish' : 'draft')
+    setIntent(intentOf(event))
     form.onSubmit(event)
   }
 
-  const tools = { idBase: uid, name: '', facts, values, paths, canUpload, readOnly: Boolean(readOnly), variant: 'story' as const, products: props.products, rememberProduct: () => {} }
+  const tools = { idBase: uid, name: '', facts, values, linkChoices, canUpload, readOnly: Boolean(readOnly), variant: 'story' as const, products: props.products, rememberProduct: () => {} }
   const figure = (part: 'hero' | 'teaser') => (value[part] as Figure | undefined) ?? { src: '', alt: '' }
   const setFigure = (part: 'hero' | 'teaser', next: Partial<Figure>) => set({ [part]: { ...figure(part), ...next } } as Partial<StoryDocument>)
 
   return (
     <>
+      {id && storedSlug ? (
+        <AddressLine href={`/journal/${storedSlug}`}>
+          {readOnly ? null : doc.edited ? (
+            'Save your changes to change the web address.'
+          ) : (
+            <ChangeAddress kind="story" id={id} version={doc.version} prefix="/journal/" slug={storedSlug} wasPublished={props.isPublished} />
+          )}
+        </AddressLine>
+      ) : null}
+      {readOnly ? null : <KeptWords id={`story-${id ?? 'new'}`} form={FORM} doc={doc} />}
       <form id={FORM} onSubmit={onSubmit} noValidate className={styles.form}>
         <input type="hidden" name="version" value={doc.version} />
         {id ? <input type="hidden" name="id" value={id} /> : null}
@@ -157,9 +183,9 @@ export function StoryEditor(props: StoryEditorProps) {
           <fieldset disabled={Boolean(readOnly)} className={styles.fields}>
             <legend className="visually-hidden">Story</legend>
 
+            {adding ? (
             <div className={styles.group}>
-              {adding ? (
-                <Field id={`${uid}slug`} label="Web address" hint="Created from the title. It cannot be changed after the story is added." error={errors.slug}>
+                <Field id={`${uid}slug`} label="Web address" hint="Created from the title. It can be changed later." error={errors.slug}>
                   {(p) => (
                     <span className={styles.slugRow}>
                       <span className={styles.prefix} aria-hidden="true">
@@ -180,14 +206,8 @@ export function StoryEditor(props: StoryEditorProps) {
                     </span>
                   )}
                 </Field>
-              ) : (
-                <p className={styles.addressLine}>
-                  <span>Web address</span>
-                  <span className={styles.addressValue}>/journal/{storedSlug}</span>
-                  <span className={styles.note}>Cannot be changed.</span>
-                </p>
-              )}
             </div>
+            ) : null}
 
             <div className={styles.group}>
               <WordsField id={`${uid}title`} name="title" label="Title" value={value.title} onChange={(title) => set({ title })} error={errors.title} max={100} />
@@ -214,10 +234,10 @@ export function StoryEditor(props: StoryEditorProps) {
 
             <div className={styles.group}>
               <div className={styles.pair}>
-                <Field id={`${uid}category`} label="Category" hint="Shown above the title." error={errors.category}>
+                <Field id={`${uid}category`} label="Category" hint="Shown above the title. The list is edited in Journal page." error={errors.category}>
                   {(p) => (
-                    <Select {...p} name="category" value={value.category} onChange={(e) => set({ category: e.target.value as StoryDocument['category'] })}>
-                      {JOURNAL_CATEGORIES.map((c) => (
+                    <Select {...p} name="category" value={value.category} onChange={(e) => set({ category: e.target.value })}>
+                      {(kinds.includes(value.category) ? kinds : [value.category, ...kinds]).map((c) => (
                         <option key={c} value={c}>
                           {c}
                         </option>
@@ -231,7 +251,7 @@ export function StoryEditor(props: StoryEditorProps) {
                 <Field id={`${uid}photographer`} label="Photographs by" optional error={errors.photographer}>
                   {(p) => <TextInput {...p} name="photographer" value={value.photographer ?? ''} maxLength={60} autoComplete="off" onChange={(e) => set({ photographer: e.target.value })} />}
                 </Field>
-                <Field id={`${uid}date`} label="Date" hint="Stories are listed by this date, newest first." error={errors.date}>
+                <Field id={`${uid}date`} label="Date" hint={value.date > istDay() ? 'This date is in the future. To publish the story that day, choose the time in Publish on below.' : 'Stories are listed by this date, newest first.'} error={errors.date}>
                   {(p) => <TextInput {...p} name="date" type="date" value={value.date} onChange={(e) => set({ date: e.target.value as StoryDocument['date'] })} />}
                 </Field>
                 <Field id={`${uid}theme`} label="Background colour" optional hint="The background colour of the story page." error={errors.theme}>
@@ -253,11 +273,14 @@ export function StoryEditor(props: StoryEditorProps) {
               <PhotoPicker
                 legend="Main photograph"
                 value={value.hero.src ? { src: value.hero.src, width: value.hero.width, height: value.hero.height, alt: value.hero.alt } : null}
-                onChange={(photo) => setFigure('hero', photo ? { src: photo.src, width: photo.width, height: photo.height, alt: photo.alt } : { src: '', width: undefined, height: undefined, alt: '' })}
+                onChange={(photo) => setFigure('hero', figureFrom(photo, value.hero))}
                 errors={{ src: errors['hero.src'] ?? errors['hero.width'], alt: errors['hero.alt'] }}
                 canUpload={canUpload && !readOnly}
                 name="hero"
               />
+              {value.hero.src ? (
+                <CropPicker legend="Main photograph crop" photo={value.hero} value={value.hero.position} onChange={(position) => setFigure('hero', { position })} frames={value.teaser?.src ? HERO_FRAMES.slice(0, 1) : HERO_FRAMES} error={errors['hero.position']} />
+              ) : null}
               <WordsField id={`${uid}hero-title`} name="hero.title" label="Photograph title" hint="Shown in italics before the caption." value={value.hero.title ?? ''} onChange={(title) => setFigure('hero', { title: title || undefined })} error={errors['hero.title']} max={80} optional />
               <WordsField id={`${uid}hero-caption`} name="hero.caption" label="Photograph caption" value={value.hero.caption ?? ''} onChange={(caption) => setFigure('hero', { caption: caption || undefined })} error={errors['hero.caption']} multiline rows={2} max={300} optional />
               <SideOptions
@@ -274,12 +297,13 @@ export function StoryEditor(props: StoryEditorProps) {
               <PhotoPicker
                 legend="Card photograph"
                 value={value.teaser?.src ? { src: value.teaser.src, width: value.teaser.width, height: value.teaser.height, alt: value.teaser.alt } : null}
-                onChange={(photo) => set({ teaser: (photo ? { src: photo.src, width: photo.width, height: photo.height, alt: photo.alt } : undefined) as StoryDocument['teaser'] })}
+                onChange={(photo) => set({ teaser: (photo ? { ...figure('teaser'), ...figureFrom(photo, figure('teaser')) } : undefined) as StoryDocument['teaser'] })}
                 errors={{ src: errors['teaser.src'] ?? errors['teaser.width'], alt: errors['teaser.alt'] }}
                 canUpload={canUpload && !readOnly}
                 optional
                 name="teaser"
               />
+              {value.teaser?.src ? <CropPicker legend="Card photograph crop" photo={value.teaser} value={value.teaser.position} onChange={(position) => setFigure('teaser', { position })} frames={CARD_FRAMES} error={errors['teaser.position']} /> : null}
               <p className={styles.note}>Leave blank to use the main photograph on journal cards.</p>
             </div>
           </fieldset>
@@ -298,7 +322,7 @@ export function StoryEditor(props: StoryEditorProps) {
             name="blocks"
             variant="story"
             facts={facts}
-            paths={paths}
+            linkChoices={linkChoices}
             products={props.products}
             canUpload={canUpload}
             readOnly={Boolean(readOnly)}
@@ -326,10 +350,11 @@ export function StoryEditor(props: StoryEditorProps) {
             />
           </div>
           <div className={styles.group}>
-            <Field id={`${uid}read-next`} label="Read next" hint="The story suggested at the end. If it is unpublished, the newest other story is shown." error={errors.readNext}>
+            <Field id={`${uid}read-next`} label="Read next" hint="The story suggested at the end. If the one you choose is unpublished, the newest other story is shown." error={errors.readNext}>
               {(p) => (
-                <Select {...p} name="readNext" value={value.readNext} onChange={(e) => set({ readNext: e.target.value })}>
-                  {stories.some((s) => s.slug === value.readNext) ? null : <option value={value.readNext}>{value.readNext ? `${value.readNext} (not published)` : 'Choose story'}</option>}
+                <Select {...p} name="readNext" value={value.readNext ?? ''} onChange={(e) => set({ readNext: e.target.value || undefined })}>
+                  <option value="">The newest other story</option>
+                  {value.readNext && !stories.some((s) => s.slug === value.readNext) ? <option value={value.readNext}>{value.readNext} (not published)</option> : null}
                   {stories.map((s) => (
                     <option key={s.slug} value={s.slug}>
                       {s.title}
@@ -343,20 +368,26 @@ export function StoryEditor(props: StoryEditorProps) {
 
         {failed?.conflict ? <ConflictNotice message={failed.message} /> : <FormAlert form={form} summary />}
         <CopyNotes notes={notes} labelFor={labelFor} />
+        {readOnly ? null : <ToFinish id={`${uid}finish`} problems={toFinish} labelFor={(path) => sectionFieldLabel(sent.blocks as Block[], path) ?? labelFor(path)} />}
       </form>
 
       <DraftBar
         form={FORM}
+        kept
         version={doc.version}
         state={adding ? 'New story. Not visible to customers until it is published.' : props.state}
         drafts
         hasDraft={props.hasDraft}
-        previewHref={id ? `/admin/preview/stories/${id}` : undefined}
+        previewHref={id ? `/admin/preview/stories/${id}` : null}
+        toFinish={{ id: `${uid}finish`, count: Object.keys(toFinish).length }}
         pending={form.pending}
         intent={intent}
-        discard={id ? { action: discardStoryDraftAction, hidden: { id: String(id), version: String(doc.version) } } : undefined}
+        discard={id && props.isPublished ? { action: discardStoryDraftAction, hidden: { id: String(id), version: String(doc.version) } } : undefined}
+        schedule={{ at: props.scheduledAt, offered: value.date > istDay() ? `${value.date}T10:00` : undefined, error: errors.publishAt, cancel: id ? { action: unscheduleStoryAction, hidden: { id: String(id), version: String(doc.version) } } : undefined }}
         readOnly={readOnly}
       />
+
+      {id && !readOnly ? <Duplicate what="story" id={id} action={duplicateStoryAction} /> : null}
 
       {id && storedSlug && !readOnly ? (
         <TakeOff
@@ -376,6 +407,8 @@ export function StoryEditor(props: StoryEditorProps) {
         <div className={styles.history}>
           <VersionHistory
             versions={history}
+            of={{ kind: 'story', ref: String(id) }}
+            viewHref={`/admin/preview/stories/${id}`}
             outcome="The restored version is saved as a draft."
             restore={
               readOnly

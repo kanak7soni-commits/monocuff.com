@@ -3,7 +3,7 @@
 import { useRouter } from 'next/navigation'
 import { useEffect, useId, useState, type ReactNode } from 'react'
 import { previewDetailsAction, updateDetailsAction } from '@/app/actions/admin/products'
-import { DETAILS_FORM, LABEL_LENGTH, type CareSymbolKey } from '@/lib/admin-products'
+import { DETAILS_FORM, LABEL_LENGTH, PRODUCT_RETURNS, type CareSymbolKey, type ProductReturns } from '@/lib/admin-products'
 import type { BodyCharts } from '@/lib/size-chart'
 import type { SizeSystem } from '@/lib/sizes'
 import type { PickedProduct } from '@/server/admin/site/products'
@@ -19,7 +19,7 @@ import { TextInput } from '@/ui/TextInput'
 import { toast } from '@/ui/Toast'
 import { Measurements, type MeasuredProduct, type MeasurementRow } from './Measurements'
 import { Facts, RelatedProducts } from './ProductExtras'
-import { CareFields, GstFields, SizeSystemField } from './ProductFields'
+import { CareFields, GstFields, SizeSystemField, type SizeSystemOption } from './ProductFields'
 import styles from './details.module.css'
 
 /** Every field as the form starts with it (strings, as they are typed). */
@@ -62,7 +62,7 @@ export interface ProductFormValues {
   makerName: string
   makerAddress: string
   piecesInPack: string
-  noReturns: boolean
+  returns: ProductReturns
   shareTitle: string
   shareDescription: string
   shareImageId: string
@@ -77,6 +77,8 @@ export interface ProductFormOptions {
   labels: string[]
   /** The live size charts (Catalogue, Size guide), to fill the measurements from. */
   charts: BodyCharts
+  /** The size systems to choose from, the charts the owner added among them. */
+  sizeSystems: readonly SizeSystemOption[]
 }
 
 export interface ProductDetailsFormProps {
@@ -168,7 +170,7 @@ export function ProductDetailsForm({ initial, options, slug: currentSlug, versio
               <Field
                 id={`${id}-slug`}
                 label="Web address"
-                hint={`The product page: /products/${slug || 'the-oxford-shirt'}. It cannot be changed once the product has been published.`}
+                hint={`The product page: /products/${slug || 'the-oxford-shirt'}. Once the product is published, change it on the product’s own page.`}
                 error={e.slug}
               >
                 {(f) => (
@@ -188,7 +190,7 @@ export function ProductDetailsForm({ initial, options, slug: currentSlug, versio
               <div className={styles.fixed}>
                 <p className={styles.fixedLabel}>Web address</p>
                 <p>/products/{currentSlug}</p>
-                <p className={styles.hint}>The web address cannot be changed once a product has been published.</p>
+                <p className={styles.hint}>To change the web address, use Change address on the product’s page.</p>
               </div>
             )}
           </div>
@@ -275,7 +277,7 @@ export function ProductDetailsForm({ initial, options, slug: currentSlug, versio
         </Section>
 
         <Section title="Size and fit">
-          <SizeSystemField id={id} value={sizeSystem} error={e.sizeSystem} onChange={setSizeSystem} hint="Sets the size guide customers see. Edit the sizes on the product’s page." />
+          <SizeSystemField id={id} value={sizeSystem} options={options.sizeSystems} error={e.sizeSystem} onChange={setSizeSystem} hint="Sets the size guide customers see. Edit the sizes on the product’s page." />
           <div className={styles.grid}>
             <Field id={`${id}-fit`} label="Fit" optional hint="Shown below the sizes, for example Regular fit. We recommend your usual size." error={e.fit}>
               {(f) => <Textarea {...f} name="fit" defaultValue={initial.fit} maxLength={300} rows={2} />}
@@ -348,12 +350,21 @@ export function ProductDetailsForm({ initial, options, slug: currentSlug, versio
               {(f) => <TextInput {...f} name="makerAddress" defaultValue={initial.makerAddress} maxLength={300} autoComplete="off" />}
             </Field>
           </div>
-          <Checkbox
-            name="noReturns"
-            label="Cannot be returned or exchanged"
-            hint="Customers are told on the product page, in the bag and at checkout. A faulty or incorrect item can still be returned. Applies to orders placed after you save."
-            defaultChecked={initial.noReturns}
-          />
+          <Field
+            id={`${id}-returns`}
+            label="Returns"
+            hint="Customers are told on the product page, in the bag and at checkout. A faulty or incorrect item can always be returned. Applies to orders placed after you save. A rule for all Sale items is in Settings, Policies."
+          >
+            {(f) => (
+              <Select {...f} name="returns" defaultValue={initial.returns}>
+                {PRODUCT_RETURNS.map((r) => (
+                  <option key={r.value} value={r.value}>
+                    {r.label}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </Field>
           <Facts id={id} initial={initial.facts} errors={e} onEdit={edited} />
         </Section>
 

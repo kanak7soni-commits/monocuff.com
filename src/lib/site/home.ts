@@ -10,6 +10,7 @@
  */
 
 import type { OneSideWording } from '@/content/types'
+import { leadsSomewhere } from './links'
 import type { HomeDocument, HomeItemsSection, HomeSection, HomeWordsSection } from './content'
 import { oneSide, sideOfPath, type ShopScope, type Side } from '@/lib/sides'
 import { heightLabel } from '@/lib/sizes'
@@ -86,9 +87,9 @@ export const HOME_WORDS = {
 } as const
 export type HomeWord = keyof typeof HOME_WORDS
 
-/** Every heading and link as the page says it: the owner's words, or its own where they wrote none. */
-export function homeWords(stored: HomeDocument['words']): Record<HomeWord, string> {
-  return Object.fromEntries(Object.entries(HOME_WORDS).map(([key, standard]) => [key, stored?.[key as HomeWord] || standard])) as Record<HomeWord, string>
+/** Every heading and link as the page says it: the owner's words, or its own where they wrote none (New in's heading: the name of the collection, `newIn`). */
+export function homeWords(stored: HomeDocument['words'], newIn: string = HOME_WORDS.newIn): Record<HomeWord, string> {
+  return Object.fromEntries(Object.entries({ ...HOME_WORDS, newIn }).map(([key, standard]) => [key, stored?.[key as HomeWord] || standard])) as Record<HomeWord, string>
 }
 
 /* ───────────────────────── The sections below the first screen ───────────────────────── */
@@ -179,21 +180,21 @@ export interface ShownAddresses {
   collections?: ReadonlySet<string>
   /** The sides open: an address of a side that is off (its home, any collection) is not shown. Left out, every side counts as open. */
   sides?: readonly Side[]
-  /** Addresses that left the shop with a hidden category: its fabrics too ("/fabrics/cotton-jersey"). */
-  offShop?: ReadonlySet<string>
+  /** Every address of the parts that come and go which answers now (openAddresses() in src/server/open-addresses.ts); left out, pages and fabrics are not looked up. */
+  open?: ReadonlySet<string>
 }
 
 /**
  * Whether a link leads somewhere shown: a product's page while the product is shown, a story's
  * while the story is, a collection while it answers, a side's pages while the side is open
- * (spec/SIDES.md §12.5), a fabric's unless a hidden category took it off. Other addresses (written pages, the shop's own pages, other sites) are
- * checked when they are saved and stay.
+ * (spec/SIDES.md §12.5), a page's or a fabric's while it is on the shop. Other addresses (the shop's
+ * own screens, other sites) always are.
  */
 export function addressShown(href: string, shown: ShownAddresses): boolean {
   const path = href.trim().split(/[?#]/)[0] ?? ''
   const side = sideOfPath(path)
   if (side && shown.sides && !shown.sides.includes(side)) return false
-  if (shown.offShop?.has(path.replace(/\/+$/, ''))) return false
+  if (shown.open && !leadsSomewhere(path, shown.open)) return false
   const product = /^\/products\/([^/]+)\/?$/.exec(path)
   if (product) return shown.products.has(product[1]!)
   const story = /^\/journal\/([^/]+)\/?$/.exec(path)
@@ -213,14 +214,14 @@ export function linkShown<Link extends HomeLink>(link: Link | undefined, shown: 
   return link?.label.trim() && link.href.trim() && addressShown(link.href, shown) ? link : null
 }
 
-/** The words of the page's one filled button when its own address is not shown (SIDES.md §5.4). */
-export const PRIMARY_STAND_IN = 'Shop new arrivals'
-
-/** The page's one filled button: as chosen, or "Shop new arrivals" to this side's New in when its address is not shown; none when the owner wrote none. */
-export function primaryLink(link: HomeLink | undefined, side: Side, shown: ShownAddresses): (HomeLink & { standIn: boolean }) | null {
+/**
+ * The page's one filled button: as chosen, or `standIn` (where the shop sends a customer:
+ * "Shop new arrivals", `shopLink` in src/server/standing-collections.ts) when its address is not
+ * shown; none when the owner wrote none.
+ */
+export function primaryLink(link: HomeLink | undefined, standIn: HomeLink, shown: ShownAddresses): (HomeLink & { standIn: boolean }) | null {
   if (!link) return null
-  if (linkShown(link, shown)) return { ...link, standIn: false }
-  return { label: PRIMARY_STAND_IN, href: `/${side}/new-in`, standIn: true }
+  return linkShown(link, shown) ? { ...link, standIn: false } : { ...standIn, standIn: true }
 }
 
 /** The second link, in the words for this state; left out when the owner wrote none or its address is not shown (the button then stands alone). */

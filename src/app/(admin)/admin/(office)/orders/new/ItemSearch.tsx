@@ -1,0 +1,117 @@
+'use client'
+
+import Image from 'next/image'
+import { useEffect, useState, useTransition } from 'react'
+import { searchItemsAction } from '@/app/actions/admin/orders'
+import { countLabel } from '@/lib/admin-format'
+import type { OfficeItem } from '@/server/admin/order-items'
+import { Button } from '@/ui/Button'
+import { Drawer } from '@/ui/Drawer'
+import { Field } from '@/ui/Field'
+import { Icon } from '@/ui/Icon'
+import { Price } from '@/ui/Price'
+import { TextInput } from '@/ui/TextInput'
+import styles from './new-order.module.css'
+
+/** The items on sale as staff type a name, colour or SKU, each with its sizes and what is in stock: a size pressed goes into the order. */
+export function ItemSearch({ inOrder, onAdd }: { /** How many of each size the order already has. */ inOrder: ReadonlyMap<number, number>; onAdd: (item: OfficeItem) => void }) {
+  const [open, setOpen] = useState(false)
+  const [q, setQ] = useState('')
+  const [items, setItems] = useState<OfficeItem[] | null>(null)
+  const [problem, setProblem] = useState<string | null>(null)
+  const [, startSearch] = useTransition()
+  const added = [...inOrder.values()].reduce((n, quantity) => n + quantity, 0)
+
+  useEffect(() => {
+    if (!open || !q.trim()) return
+    let current = true
+    const timer = window.setTimeout(() => {
+      startSearch(async () => {
+        const answer = await searchItemsAction(q).catch(() => ({ ok: false as const, message: 'The items could not be loaded. Please try again.' }))
+        if (!current) return
+        setItems(answer.ok ? answer.items : null)
+        setProblem(answer.ok ? null : answer.message)
+      })
+    }, 250)
+    return () => {
+      current = false
+      window.clearTimeout(timer)
+    }
+  }, [open, q])
+
+  const found = q.trim() ? items : null
+  const groups = [...new Set((found ?? []).map((i) => `${i.productId}:${i.colourId}`))].map((key) => (found ?? []).filter((i) => `${i.productId}:${i.colourId}` === key))
+
+  return (
+    <>
+      <Button type="button" variant="secondary" onClick={() => setOpen(true)} icon={<Icon name="plus" size={16} />} aria-haspopup="dialog">
+        Add item
+      </Button>
+      <Drawer
+        open={open}
+        onClose={() => setOpen(false)}
+        title="Add items"
+        side="bottom"
+        width={560}
+        footer={
+          <Button type="button" fullWidth onClick={() => setOpen(false)}>
+            {added ? `Continue with ${countLabel(added, 'item')}` : 'Close'}
+          </Button>
+        }
+      >
+        <Field id="new-order-search" label="Search items" hint="By name, fabric, colour or SKU.">
+          {(p) => (
+            <TextInput
+              {...p}
+              type="search"
+              value={q}
+              autoComplete="off"
+              data-autofocus
+              onChange={(e) => setQ(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') e.preventDefault()
+              }}
+            />
+          )}
+        </Field>
+        <p className={styles.count} aria-live="polite">
+          {found ? (groups.length ? countLabel(groups.length, 'result') : 'No items in the shop match this search.') : ''}
+        </p>
+        {problem ? (
+          <p role="alert" className={styles.problem}>
+            {problem}
+          </p>
+        ) : null}
+        <ul className={styles.results}>
+          {groups.map((sizes) => {
+            const item = sizes[0]!
+            return (
+              <li key={`${item.productId}:${item.colourId}`} className={styles.result}>
+                <Image src={item.image.src} alt="" width={96} height={120} sizes="56px" quality={60} className={styles.thumb} />
+                <div className={styles.text}>
+                  <p className={styles.name}>{item.name}</p>
+                  <p className={styles.meta}>{item.colourName}</p>
+                  <Price amount={item.price} size="sm" />
+                  <ul className={styles.sizes} aria-label={`Sizes of ${item.name.replace(/^The /, 'the ')}, ${item.colourName}`}>
+                    {sizes.map((size) => {
+                      const taken = inOrder.get(size.variantId) ?? 0
+                      return (
+                        <li key={size.variantId}>
+                          <button type="button" className={styles.size} disabled={size.stock <= taken} onClick={() => onAdd(size)}>
+                            <span>{size.sizeLabel.replace(/^Size /, '')}</span>
+                            <span className={styles.meta}>{size.stock === 0 ? 'Out of stock' : `${size.stock} in stock`}</span>
+                            {taken ? <span className={styles.taken}>{taken} added</span> : null}
+                          </button>
+                        </li>
+                      )
+                    })}
+                  </ul>
+                </div>
+              </li>
+            )
+          })}
+        </ul>
+      </Drawer>
+    </>
+  )
+}

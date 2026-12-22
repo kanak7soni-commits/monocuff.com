@@ -6,6 +6,14 @@
 
 import { istDateValue } from './admin-orders'
 
+/** How a person agreed when staff add them to the list (Add a subscriber), kept as the subscriber's source. */
+export const CONSENT_WAYS = [
+  { value: 'phone', label: 'By telephone' },
+  { value: 'email', label: 'By email' },
+  { value: 'whatsapp', label: 'On WhatsApp' },
+  { value: 'in-person', label: 'In person' },
+] as const
+
 /** Where a subscriber signed up, as the office says it ("Footer", "Checkout"). Unknown sources read as stored. */
 export function subscriberSource(source: string): string {
   switch (source) {
@@ -16,7 +24,7 @@ export function subscriberSource(source: string): string {
     case 'account':
       return 'Account'
     default:
-      return source.charAt(0).toUpperCase() + source.slice(1)
+      return CONSENT_WAYS.find((way) => way.value === source)?.label ?? source.charAt(0).toUpperCase() + source.slice(1)
   }
 }
 
@@ -43,11 +51,15 @@ export interface SubscriberRow {
   unsubscribedAt: Date | null
 }
 
-/** The subscribers as a CSV file: email address, the day they signed up (India) and where. Those who have left are listed with the day they left. */
-export function subscribersCsv(rows: readonly SubscriberRow[]): string {
+/**
+ * The subscribers as a CSV file: email address, the day they signed up (India) and where, and the
+ * unsubscribe address the mailing service puts in each email. Those who have left are listed with the
+ * day they left.
+ */
+export function subscribersCsv(rows: readonly (SubscriberRow & { unsubscribeUrl: string })[]): string {
   return csvFile([
-    ['Email address', 'Signed up', 'Source', 'Unsubscribed'],
-    ...rows.map((row) => [row.email, istDateValue(row.consentAt), subscriberSource(row.source), row.unsubscribedAt ? istDateValue(row.unsubscribedAt) : '']),
+    ['Email address', 'Signed up', 'Source', 'Unsubscribed', 'Unsubscribe link'],
+    ...rows.map((row) => [row.email, istDateValue(row.consentAt), subscriberSource(row.source), row.unsubscribedAt ? istDateValue(row.unsubscribedAt) : '', row.unsubscribeUrl]),
   ])
 }
 

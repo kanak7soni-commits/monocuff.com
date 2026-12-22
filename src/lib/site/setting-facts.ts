@@ -22,6 +22,8 @@ import { startingSettings } from './starting-settings'
  */
 function nudged(value: unknown): unknown {
   if (typeof value === 'number') return Number.isInteger(value) ? value + 1 : value + 0.01
+  // A day: another one.
+  if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)) return value === '2001-01-01' ? '2002-01-01' : '2001-01-01'
   if (typeof value === 'string') return `9${value} 9 and more`
   if (typeof value === 'boolean') return !value
   if (Array.isArray(value)) {
@@ -48,12 +50,14 @@ export function factsFollowing(group: SettingsGroup, path: string, settings: Sit
   const changes =
     path === 'deliveryCode'
       ? DELIVERY_CODES.filter((kind) => kind !== current)
-      : current === null
-        ? // An amount left empty: any amount.
-          [12_345_00]
-        : typeof current === 'number' && current !== 0
-          ? [nudged(current), 0]
-          : [nudged(current)]
+      : path === 'clothingGst.next'
+        ? [current ? null : { from: '2027-04-01', limit: 1_000_00, lowRate: 6, highRate: 12 }]
+        : current === null
+          ? // An amount left empty: any amount.
+            [12_345_00]
+          : typeof current === 'number' && current !== 0
+            ? [nudged(current), 0]
+            : [nudged(current)]
   const after = changes.map((value) => factValues({ ...settings, [group]: setIn(settings[group], path, value) } as SiteSettings))
   // The express facts keep their values whatever the express switch says (words already written
   // still read), but whether their words are true follows it: switching express off is when the

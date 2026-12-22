@@ -118,7 +118,7 @@ describe('the stored home pages and collection words', () => {
       assistance: { shown: true, text: 'Unsure of your size? Our customer care team will help you choose.', whatsappLink: 'Chat with us on WhatsApp' },
     })
     const stored = startingDocument('home.men').services!
-    expect(stored.rows[1]!.text).toContain('within {{returnDays}}\u00a0days')
+    expect(stored.rows[1]!.text).toBe('{{returnsAndExchanges}}, with doorstep pickup.')
     // The delivery rule words itself from the money rules: "free on every order" once delivery costs nothing.
     expect(stored.rows[0]!.text).toContain('{{deliveryCharges}}')
     const dearer = factValues({ ...startingSettings, policies: { ...startingSettings.policies, freeDeliveryFrom: 1_499_00, standardFee: 99_00, returnDays: 21 } })
@@ -359,6 +359,9 @@ describe('the page’s own words, Shop by category and Services', () => {
     const { words } = men({ words: { newIn: 'Just arrived', journal: ' ', nonsense: 'x' } }).data!
     expect(words).toEqual({ newIn: 'Just arrived' })
     expect(homeWords(words)).toEqual({ ...HOME_WORDS, newIn: 'Just arrived' })
+    // Left blank, New in's heading is the name of the collection.
+    expect(homeWords(undefined, 'This month').newIn).toBe('This month')
+    expect(homeWords(words, 'This month').newIn).toBe('Just arrived')
     expect(homeFields(men({ words }).data!).filter((f) => f.path.startsWith('words.'))).toEqual([{ path: 'words.newIn', text: 'Just arrived', kind: 'text' }])
     expect(men({ words: { newIn: 'A heading of far more than the forty letters allowed' } }).success).toBe(false)
   })
@@ -454,11 +457,16 @@ describe('picks and their stand-ins (spec/SIDES.md §5.4)', () => {
     expect(addressShown('/women/tailoring', shown)).toBe(false)
     expect(addressShown('/help/returns', shown)).toBe(true)
     expect(addressShown('https://example.com', shown)).toBe(true)
-    // The fabrics of a hidden category left the shop with it.
-    const off = { ...shown, offShop: new Set(['/fabrics/cotton-jersey']) }
-    expect(addressShown('/fabrics/cotton-jersey', off)).toBe(false)
-    expect(addressShown('/fabrics/cotton-jersey/#care', off)).toBe(false)
-    expect(addressShown('/fabrics/linen', off)).toBe(true)
+    // Pages, fabrics and the journal come and go: only those that answer now are led to.
+    const now = { ...shown, open: new Set(['/fabrics/linen', '/help/returns', '/women/oxford-shirts']) }
+    expect(addressShown('/fabrics/cotton-jersey', now)).toBe(false)
+    expect(addressShown('/fabrics/cotton-jersey/#care', now)).toBe(false)
+    expect(addressShown('/fabrics/linen', now)).toBe(true)
+    expect(addressShown('/help/returns#refunds', now)).toBe(true)
+    expect(addressShown('/help/shirt-care', now)).toBe(false)
+    expect(addressShown('/journal', now)).toBe(false)
+    expect(addressShown('/track', now)).toBe(true)
+    expect(addressShown('/', now)).toBe(true)
   })
 
   it('draws a link only while it has its words and leads somewhere shown', () => {
@@ -470,13 +478,14 @@ describe('picks and their stand-ins (spec/SIDES.md §5.4)', () => {
     for (const blank of [{ label: '', href: '' }, { ...link, label: ' ' }, { ...link, href: '' }]) expect(linkShown(blank, shown)).toBeNull()
   })
 
+  const standIn = { label: 'Shop new arrivals', href: '/men/new-in' }
   it('keeps one filled button: "Shop new arrivals" stands in for a button whose page is not shown', () => {
-    expect(primaryLink({ label: 'Shop Oxford shirts', href: '/women/oxford-shirts' }, 'women', shown)).toEqual({ label: 'Shop Oxford shirts', href: '/women/oxford-shirts', standIn: false })
-    expect(primaryLink({ label: 'Shop the Linen Shirt', href: '/products/the-linen-shirt' }, 'men', shown)).toEqual({ label: 'Shop new arrivals', href: '/men/new-in', standIn: true })
+    expect(primaryLink({ label: 'Shop Oxford shirts', href: '/women/oxford-shirts' }, standIn, shown)).toEqual({ label: 'Shop Oxford shirts', href: '/women/oxford-shirts', standIn: false })
+    expect(primaryLink({ label: 'Shop the Linen Shirt', href: '/products/the-linen-shirt' }, standIn, shown)).toEqual({ label: 'Shop new arrivals', href: '/men/new-in', standIn: true })
     // A button to a chat, while the shop does not offer WhatsApp.
-    expect(primaryLink({ label: '', href: '' }, 'men', shown)).toMatchObject({ label: 'Shop new arrivals', standIn: true })
+    expect(primaryLink({ label: '', href: '' }, standIn, shown)).toMatchObject({ label: 'Shop new arrivals', standIn: true })
     // No button written, none shown: nothing stands in for a choice.
-    expect(primaryLink(undefined, 'men', shown)).toBeNull()
+    expect(primaryLink(undefined, standIn, shown)).toBeNull()
   })
 
   it('takes the second link’s words for the state, and leaves it out when its page is not shown', () => {
@@ -544,18 +553,18 @@ describe('the collection words', () => {
     expect(emptyCollection({ side: 'women', kind: 'new-in', name: 'New in' }, words, both)).toEqual({ title: 'No products available', text: 'There are currently no new arrivals. Please check back soon, or explore our other collections.' })
     expect(emptyCollection({ side: 'men', kind: 'sale', name: 'Sale' }, words, menOnly)).toEqual({ title: 'No sale items available', text: 'There are currently no items on sale. Please check back soon, or explore our other collections.' })
     // A name reads as it does inside any sentence: a place’s capital stays (Oxford, Cuban).
-    expect(emptySentence(words.empty!.category.men, 'Oxford shirts')).toBe('There are currently no Oxford shirts available. Please check back soon, or explore our other collections.')
-    expect(emptySentence({ before: ' There are no ', after: '' }, 'Overshirts')).toBe('There are no overshirts')
+    expect(emptySentence(words.empty!.category.men, { name: 'Oxford shirts' })).toBe('There are currently no Oxford shirts available. Please check back soon, or explore our other collections.')
+    expect(emptySentence({ before: ' There are no ', after: '' }, { name: 'Overshirts' })).toBe('There are no overshirts')
     // Words after the name that start with a full stop follow it without a space.
-    expect(emptySentence({ before: 'We are still making', after: '.' }, 'Tailoring')).toBe('We are still making tailoring.')
+    expect(emptySentence({ before: 'We are still making', after: '.' }, { name: 'Tailoring' })).toBe('We are still making tailoring.')
   })
 
   it('find a look row for New in and Sale as well as a category', () => {
-    expect(lookRowFor('men', 'category', 'denim-shirts', words)?.title).toBe('Denim and chambray')
+    expect(lookRowFor('men', 'denim-shirts', words)?.title).toBe('Denim and chambray')
     const withNewIn = { ...words, lookRows: [...words.lookRows, { ...words.lookRows[0]!, slug: 'new-in' }] }
-    expect(lookRowFor('men', 'new-in', 'new-in', withNewIn)?.slug).toBe('new-in')
-    expect(lookRowFor('men', 'sale', 'sale', withNewIn)).toBeNull()
-    expect(lookRowFor('women', 'new-in', 'new-in', withNewIn)).toBeNull()
+    expect(lookRowFor('men', 'new-in', withNewIn)?.slug).toBe('new-in')
+    expect(lookRowFor('men', 'sale', withNewIn)).toBeNull()
+    expect(lookRowFor('women', 'new-in', withNewIn)).toBeNull()
   })
 
   it('have no fittings tile: a value stored with one still parses, and is saved again without it (STITCHFORD.md §8)', () => {

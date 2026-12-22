@@ -16,16 +16,21 @@ import {
   pgEnum,
   pgSequence,
   pgTable,
+  primaryKey,
   serial,
   text,
   timestamp,
   uniqueIndex,
   uuid,
+  type AnyPgColumn,
 } from 'drizzle-orm/pg-core'
 import type { MessageProblem } from '@/lib/admin-messages'
 import type { DiscountRule } from '@/lib/discounts'
+import type { CreditNoteRow } from '@/lib/credit-note'
 import type { GstRule } from '@/lib/gst'
+import type { CollectedAs, OrderSource } from '@/lib/office-orders'
 import type { PaymentMethod } from '@/lib/order-summary'
+import type { ParcelState } from '@/lib/parcels'
 import type { Fit, RejectionReason } from '@/lib/reviews'
 import type { SizeSystem } from '@/lib/sizes'
 
@@ -55,6 +60,8 @@ export const categories = pgTable(
     sort: integer('sort').notNull().default(0),
     /** Other words customers may type for it, read only by the shop's search. */
     searchWords: text('search_words'),
+    /** Its name as it reads inside a sentence, "Nehru jackets"; null works it out from the name (`nameInSentence`). */
+    inSentence: text('in_sentence'),
     /** What one item in it is called, "Shirt", "T-shirt": the products' generic name and the size guide's; null works it out from the category's address. */
     itemName: text('item_name'),
     /** What a new product in it starts with (Catalogue, Categories). */
@@ -68,6 +75,39 @@ export const categories = pgTable(
     updatedBy: uuid('updated_by'),
   },
   (t) => [uniqueIndex('categories_side_slug').on(t.side, t.slug)],
+)
+
+/**
+ * The collections besides the categories (Catalogue, Categories). New in, Sale and All products are
+ * in every shop: each has a row once the owner has changed it, and until then is as
+ * `STANDING_COLLECTIONS` in src/lib/listing.ts says (src/server/standing-collections.ts reads both).
+ * The others are `picked`: added by the owner, holding the products chosen for them
+ * (`collection_products`) in the order chosen, whatever category each is in.
+ */
+export const collections = pgTable(
+  'collections',
+  {
+    id: serial('id').primaryKey(),
+    side: sideEnum('side').notNull().default('men'),
+    /** Its address (/men/<slug>), which never changes. */
+    slug: text('slug').notNull(),
+    name: text('name').notNull(),
+    /** Hand-picked: added by the owner. */
+    picked: boolean('picked').notNull().default(false),
+    /** The place of a hand-picked collection among the others. */
+    sort: integer('sort').notNull().default(0),
+    /** Its name as it reads inside a sentence; null works it out from the name (`nameInSentence`). */
+    inSentence: text('in_sentence'),
+    /** Off the shop: its page answers 404 and nothing links to it. */
+    hidden: boolean('hidden').notNull().default(false),
+    /** The owner put its products in order (`collection_products`); false keeps New in newest first and Sale largest reduction first. */
+    ownOrder: boolean('own_order').notNull().default(false),
+    /** The version a form was opened at is checked on saving (no silent overwrite). */
+    version: integer('version').notNull().default(1),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedBy: uuid('updated_by'),
+  },
+  (t) => [uniqueIndex('collections_side_slug').on(t.side, t.slug)],
 )
 
 export const fabrics = pgTable('fabrics', {
@@ -86,6 +126,15 @@ export const fabrics = pgTable('fabrics', {
   usedFor: text('used_for').notNull(),
   /** "Wording for one side" (spec SIDES.md §9, §12.2): `{ usedFor?: { women?, men? }, description?: { women?, men? } }`. */
   oneSide: jsonb('one_side').$type<FabricOneSide>().notNull().default({}),
+  /** Hidden from the shop: its page, its swatch and its links. Its products stay and name it. */
+  hidden: boolean('hidden').notNull().default(false),
+  /** Knitted, so its page says "Made in" and not "Woven in". */
+  knitted: boolean('knitted').notNull().default(false),
+  /** Its name as it reads inside a sentence, "Kota doria"; null works it out from the name (`nameInSentence`). */
+  inSentence: text('in_sentence'),
+  /** The title and description of its page in search engines; null for the automatic ones. */
+  searchTitle: text('search_title'),
+  searchDescription: text('search_description'),
   sort: integer('sort').notNull().default(0),
   /** Catalogue, Fabrics: the version a form was opened at is checked on saving (no silent overwrite). */
   version: integer('version').notNull().default(1),
@@ -173,6 +222,8 @@ export interface ProductDetails {
   facts?: { label: string; text: string }[]
   /** Cannot be returned or exchanged for a change of mind: said before buying, and kept with each order. */
   noReturns?: boolean
+  /** Can be exchanged for another size, but not returned for a refund, for a change of mind (src/lib/return-terms.ts). Never together with `noReturns`. */
+  exchangeOnly?: boolean
   /** For search engines and shared links, each in place of what the page says by itself; `imageId` is one of its photographs. */
   sharing?: { title?: string; description?: string; imageId?: number }
 }
@@ -220,6 +271,14 @@ export const products = pgTable(
     /** One woven label at most on cards: "New season", "Bestseller". Stock labels are derived. */
     label: text('label'),
     isNew: boolean('is_new').notNull().default(false),
+    /**
+     * Sales with dates (src/server/sale-dates.ts): the sale price that takes over at `sale_starts_at`,
+     * both null while no sale is to start; and when the sale ends, the one to start or, without one,
+     * the one running, null for one that ends when staff end it. Settled when prices are read.
+     */
+    nextSalePrice: integer('next_sale_price'),
+    saleStartsAt: timestamp('sale_starts_at', { withTimezone: true }),
+    saleEndsAt: timestamp('sale_ends_at', { withTimezone: true }),
     status: productStatusEnum('status').notNull().default('active'),
     rating: integer('rating_tenths'),
     reviewCount: integer('review_count').notNull().default(0),
@@ -244,7 +303,35 @@ export const products = pgTable(
       'products_reduction',
       sql`(${t.priorPrice} is null and ${t.reducedSince} is null) or (${t.priorPrice} > ${t.price} and ${t.reducedSince} is not null and ${t.compareAtPrice} is not null)`,
     ),
+    // A sale to start has its price, below the regular price; only a sale set can end, after it starts.
+    check(
+      'products_next_sale',
+      sql`(${t.nextSalePrice} is null and ${t.saleStartsAt} is null) or (${t.nextSalePrice} is not null and ${t.saleStartsAt} is not null and ${t.nextSalePrice} > 0 and ${t.nextSalePrice} < coalesce(${t.compareAtPrice}, ${t.price}))`,
+    ),
+    check(
+      'products_sale_end',
+      sql`${t.saleEndsAt} is null or case when ${t.saleStartsAt} is null then ${t.compareAtPrice} is not null else ${t.saleEndsAt} > ${t.saleStartsAt} end`,
+    ),
+    index('products_sale_dates_idx').on(sql`least(${t.saleStartsAt}, ${t.saleEndsAt})`).where(sql`${t.saleStartsAt} is not null or ${t.saleEndsAt} is not null`),
   ],
+)
+
+/**
+ * The products of a hand-picked collection, in order; and the order the owner gave those of New in
+ * or Sale, where a product without a place here (it came later) is listed first.
+ */
+export const collectionProducts = pgTable(
+  'collection_products',
+  {
+    collectionId: integer('collection_id')
+      .notNull()
+      .references(() => collections.id, { onDelete: 'cascade' }),
+    productId: integer('product_id')
+      .notNull()
+      .references(() => products.id, { onDelete: 'cascade' }),
+    sort: integer('sort').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.collectionId, t.productId] })],
 )
 
 /**
@@ -352,6 +439,9 @@ export const users = pgTable(
     passwordHash: text('password_hash'),
     marketingEmailConsentAt: timestamp('marketing_email_consent_at', { withTimezone: true }),
     marketingWhatsappConsentAt: timestamp('marketing_whatsapp_consent_at', { withTimezone: true }),
+    lastSignedInAt: timestamp('last_signed_in_at', { withTimezone: true }),
+    /** When the notice that an unused account will be closed was written (src/server/unused-accounts.ts); null otherwise. */
+    closingNoticeAt: timestamp('closing_notice_at', { withTimezone: true }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -362,6 +452,15 @@ export const users = pgTable(
       .where(sql`${t.emailVerifiedAt} is not null`),
   ],
 )
+
+/**
+ * Who is not offered cash on delivery (the customer's page in the office), by mobile number in E.164 or
+ * lower-case email address, so it holds for an account and for a guest alike.
+ */
+export const codBlocks = pgTable('cod_blocks', {
+  contact: text('contact').primaryKey(),
+  createdAt: createdAt(),
+})
 
 export const sessions = pgTable(
   'sessions',
@@ -556,9 +655,10 @@ export const paymentStatusEnum = pgEnum('payment_status', [
  * (STITCHFORD.md §5), but Postgres drops a value from a type only by rebuilding it, and a database
  * from the shop this one was built from may hold older payments made by EMI. The columns' type in
  * the code (PaymentMethod, src/lib/order-summary.ts) leaves it out, so nothing writes it; an older
- * EMI payment reads as the card it was made on.
+ * EMI payment reads as the card it was made on. 'bank' and 'cash' are payments the office records on an
+ * order it takes itself (a bank transfer; cash at a stall): checkout never offers them.
  */
-export const paymentMethodEnum = pgEnum('payment_method', ['upi', 'card', 'netbanking', 'emi', 'cod'])
+export const paymentMethodEnum = pgEnum('payment_method', ['upi', 'card', 'netbanking', 'emi', 'cod', 'bank', 'cash'])
 export const deliveryMethodEnum = pgEnum('delivery_method', ['standard', 'express'])
 
 export interface AddressSnapshot {
@@ -588,6 +688,15 @@ export interface SellerSnapshot {
   stateCode: string
 }
 
+/** What an invoice or a credit note adds from Settings, Contact and legal: each left out when it is not filled in. */
+export interface InvoiceDetails {
+  pan?: string
+  /** The line at its foot. */
+  note?: string
+  /** Who signs for the company. */
+  signatory?: string
+}
+
 export const orders = pgTable(
   'orders',
   {
@@ -596,6 +705,8 @@ export const orders = pgTable(
     userId: uuid('user_id').references(() => users.id, { onDelete: 'set null' }),
     /** The browsing session that placed the order, so a guest can see its confirmation and pay. */
     sessionId: text('session_id').references(() => sessions.id, { onDelete: 'set null' }),
+    /** The customer had their data erased: the order is kept for the accounts, and no longer lists them as a customer. */
+    customerErasedAt: timestamp('customer_erased_at', { withTimezone: true }),
     email: text('email').notNull(),
     mobile: text('mobile').notNull(),
     status: orderStatusEnum('status').notNull().default('pending_payment'),
@@ -643,12 +754,33 @@ export const orders = pgTable(
      * in the office applies to new orders (null for orders placed before: the store's window now).
      */
     returnDays: integer('return_days'),
+    /** What a return of the order costs, taken from its refund, as the shop said when it was placed (0: free; never charged when the fault is ours). */
+    returnFee: integer('return_fee').notNull().default(0),
+    /**
+     * The GST invoice's number and date, given once when the order is packed (src/server/invoices.ts
+     * `issueInvoice`, which alone writes them) and never changed: the next number of its financial year.
+     */
+    invoiceNumber: text('invoice_number').unique(),
+    invoicedAt: timestamp('invoiced_at', { withTimezone: true }),
+    /** What Settings, Contact and legal adds to the invoice, as it was when the invoice was issued. */
+    invoiceDetails: jsonb('invoice_details').$type<InvoiceDetails>(),
     whatsappUpdates: boolean('whatsapp_updates').notNull().default(false),
     estimatedDelivery: date('estimated_delivery').notNull(),
     /** The day it is to be dispatched, worked out with the delivery date when it was placed; null in orders placed before this was kept. */
     dispatchBy: date('dispatch_by'),
     /** Stock is held until this time while the payment is open. */
     paymentDueBy: timestamp('payment_due_by', { withTimezone: true }),
+    /** How it came: through the shop, or taken by staff (Orders, New order; src/lib/office-orders.ts). */
+    source: text('source').$type<OrderSource>().notNull().default('shop'),
+    /** For a replacement sent free of charge: the order it replaces. */
+    replacesOrderId: uuid('replaces_order_id').references((): AnyPgColumn => orders.id, { onDelete: 'set null' }),
+    /** Why staff gave the discount on an order they took: shown in the office only. */
+    discountReason: text('discount_reason'),
+    /** When it was packed (null for orders packed before this was kept: `updated_at` says it while they wait for the courier). */
+    packedAt: timestamp('packed_at', { withTimezone: true }),
+    /** Set aside by staff: it is not packed or dispatched until it is released, and the reason is shown in the office only. */
+    heldAt: timestamp('held_at', { withTimezone: true }),
+    holdReason: text('hold_reason'),
     placedAt: timestamp('placed_at', { withTimezone: true }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
@@ -661,7 +793,10 @@ export const orders = pgTable(
     index('orders_payment_status_created_idx').on(t.paymentStatus, t.createdAt),
     index('orders_email_idx').on(t.email),
     index('orders_mobile_idx').on(t.mobile),
+    // The GST download, by the month invoiced.
+    index('orders_invoiced_idx').on(t.invoicedAt),
     index('orders_discount_idx').on(t.discountId).where(sql`${t.discountId} is not null`),
+    index('orders_replaces_idx').on(t.replacesOrderId).where(sql`${t.replacesOrderId} is not null`),
     check('orders_discount_within_goods', sql`${t.discount} >= 0 and ${t.discount} <= ${t.subtotal}`),
   ],
 )
@@ -697,6 +832,8 @@ export const orderLines = pgTable(
     hsn: text('hsn').notNull(),
     /** Sold as an item that cannot be returned (`products.details.noReturns` when the order was placed). */
     noReturns: boolean('no_returns').notNull().default(false),
+    /** Sold as an item that can only be exchanged (the product's choice, or the one for Sale items, when the order was placed). */
+    exchangeOnly: boolean('exchange_only').notNull().default(false),
   },
   (t) => [
     index('order_lines_order_idx').on(t.orderId),
@@ -734,6 +871,13 @@ export const payments = pgTable(
     upiId: text('upi_id'),
     cardLast4: text('card_last4'),
     failureReason: text('failure_reason'),
+    /**
+     * Cash on delivery: how the money was collected at the door, recorded with the delivery (`amount` is
+     * then what was collected). Null until then, and for deliveries recorded before this was kept.
+     */
+    collectedAs: text('collected_as').$type<CollectedAs>(),
+    /** The courier's transfer that brought this money to the shop; null while the courier still has it. */
+    courierPaymentId: integer('courier_payment_id').references((): AnyPgColumn => courierPayments.id, { onDelete: 'set null' }),
     expiresAt: timestamp('expires_at', { withTimezone: true }),
     events: jsonb('events').$type<PaymentEvent[]>().notNull().default([]),
     createdAt: createdAt(),
@@ -743,8 +887,25 @@ export const payments = pgTable(
     index('payments_order_idx').on(t.orderId),
     // Payments marked refund_due (see REFUND_DUE in src/server/orders.ts), for the office's overview.
     index('payments_events_idx').using('gin', t.events),
+    index('payments_courier_payment_idx').on(t.courierPaymentId).where(sql`${t.courierPaymentId} is not null`),
   ],
 )
+
+/**
+ * Money collected at the door that a courier has paid to the shop: one transfer covers many orders
+ * (`payments.courier_payment_id`). `amount` is what was collected on those orders.
+ */
+export const courierPayments = pgTable('courier_payments', {
+  id: serial('id').primaryKey(),
+  carrier: text('carrier').notNull(),
+  paidOn: date('paid_on').notNull(),
+  reference: text('reference').notNull(),
+  amount: integer('amount').notNull(),
+  staffId: uuid('staff_id')
+    .notNull()
+    .references(() => staff.id),
+  createdAt: createdAt(),
+})
 
 export interface TrackingEvent {
   at: string
@@ -752,6 +913,19 @@ export interface TrackingEvent {
   location?: string
 }
 
+/** A parcel sent earlier for the same order, which came back or was lost before the order was sent again. */
+export interface EarlierParcel {
+  carrier: string
+  awb: string | null
+  /** When it was recorded as back or lost. */
+  at: string
+  end: 'back' | 'lost'
+}
+
+/**
+ * An order's parcel. An order sent again (it came back, or the courier lost it) keeps its one row: the
+ * new courier and AWB, the scans of both in `events`, and the first parcel in `earlier`.
+ */
 export const shipments = pgTable(
   'shipments',
   {
@@ -766,6 +940,12 @@ export const shipments = pgTable(
     trackingAddress: text('tracking_address'),
     events: jsonb('events').$type<TrackingEvent[]>().notNull().default([]),
     deliveryCode: text('delivery_code'),
+    /**
+     * Where the parcel is: with the courier (delivered parcels too), on its way back to us, back with
+     * us (its order is packed again, to send again or cancel), or lost (src/lib/parcels.ts).
+     */
+    state: text('state').$type<ParcelState>().notNull().default('with_courier'),
+    earlier: jsonb('earlier').$type<EarlierParcel[]>().notNull().default([]),
     createdAt: createdAt(),
   },
   // One tracking number belongs to one parcel: two orders can never be sent with the same AWB.
@@ -780,6 +960,8 @@ export const returnStatusEnum = pgEnum('return_status', [
   'refunded',
   'exchanged',
   'cancelled',
+  // Ended without a refund: refunded already, or nothing in it accepted.
+  'closed',
 ])
 
 export const returns = pgTable(
@@ -798,6 +980,33 @@ export const returns = pgTable(
     refundedAt: timestamp('refunded_at', { withTimezone: true }),
     pickupDate: date('pickup_date'),
     pickupAddress: jsonb('pickup_address').$type<AddressSnapshot>().notNull(),
+    /** How it comes back: collected by our courier, or sent by the customer with their own. */
+    sentBy: text('sent_by').$type<'pickup' | 'customer'>().notNull().default('pickup'),
+    /** The courier and tracking number it comes back with, once known. */
+    carrier: text('carrier'),
+    awb: text('awb'),
+    /** Booked by staff for the customer, and why when it was after the return window. */
+    bookedBy: uuid('booked_by').references(() => staff.id),
+    lateReason: text('late_reason'),
+    /** What the shop charges for the return, taken from the refund (Settings, Policies when it was booked; 0: free, as it always is when the fault is ours). */
+    fee: integer('fee').notNull().default(0),
+    /** When the new size of an exchange reaches the customer: handed over at the pickup, or sent once the old item is back. */
+    exchangeAt: text('exchange_at').$type<'pickup' | 'after'>().notNull().default('pickup'),
+    /** The parcel with the new size, when it is sent on its own. */
+    exchangeCarrier: text('exchange_carrier'),
+    exchangeAwb: text('exchange_awb'),
+    exchangeSentOn: date('exchange_sent_on'),
+    receivedAt: timestamp('received_at', { withTimezone: true }),
+    /** Items not accepted, on their way back to the customer. */
+    sentBackCarrier: text('sent_back_carrier'),
+    sentBackAwb: text('sent_back_awb'),
+    sentBackAt: timestamp('sent_back_at', { withTimezone: true }),
+    /** Where to pay the refund when it cannot go back the way the customer paid, kept until it is needed. */
+    refundAccount: jsonb('refund_account').$type<RefundPayee>(),
+    /** The customer's own courier charge, paid back apart from the refund: an expense of the shop. */
+    courierPaid: integer('courier_paid').notNull().default(0),
+    courierPaidReference: text('courier_paid_reference'),
+    courierPaidAt: timestamp('courier_paid_at', { withTimezone: true }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -820,6 +1029,13 @@ export const returnLines = pgTable(
     reason: text('reason').notNull(),
     comment: text('comment'),
     exchangeSize: text('exchange_size'),
+    /** The reason puts the fault with us (Settings, Policies when it was booked); null for returns booked before it was kept. */
+    ourFault: boolean('our_fault'),
+    /** Once received: how many came back, how many went back into stock, and whether they were accepted, with the words the customer reads when not. */
+    receivedQuantity: integer('received_quantity'),
+    restockedQuantity: integer('restocked_quantity'),
+    accepted: boolean('accepted'),
+    refusal: text('refusal'),
   },
   (t) => [index('return_lines_return_idx').on(t.returnId)],
 )
@@ -1005,6 +1221,34 @@ export const staffSessions = pgTable(
 )
 
 /**
+ * An owner's recovery codes (Change password in the office), each good for one new password without the
+ * old one. Kept as SHA-256: the codes are random and long, and are shown only when they are made.
+ */
+export const staffRecoveryCodes = pgTable(
+  'staff_recovery_codes',
+  {
+    codeHash: text('code_hash').primaryKey(),
+    staffId: uuid('staff_id')
+      .notNull()
+      .references(() => staff.id, { onDelete: 'cascade' }),
+    createdAt: createdAt(),
+    usedAt: timestamp('used_at', { withTimezone: true }),
+  },
+  (t) => [index('staff_recovery_codes_staff_idx').on(t.staffId)],
+)
+
+/** Who in the shop is emailed when something happens (Settings, Office notices), with a choice for each. */
+export const officeNotices = pgTable('office_notices', {
+  /** Lower case. */
+  email: text('email').primaryKey(),
+  newOrder: boolean('new_order').notNull().default(true),
+  returnBooked: boolean('return_booked').notNull().default(true),
+  refundDue: boolean('refund_due').notNull().default(true),
+  soldOut: boolean('sold_out').notNull().default(true),
+  createdAt: createdAt(),
+})
+
+/**
  * What an audit entry is about. `document`, `page`, `story` and `media` are the site's words and
  * photographs (src/server/admin/site); `category`, `fabric` and `subscriber` are for the catalogue
  * lists and the newsletter (their entity ids: the category's id, the fabric's slug, the subscriber's id);
@@ -1023,10 +1267,20 @@ export type AuditEntity =
   | 'story'
   | 'media'
   | 'category'
+  /** New in, Sale or All products (entity id: its address, /men/new-in). */
+  | 'collection'
   | 'fabric'
   | 'discount'
   | 'review'
   | 'subscriber'
+  /** An address sent to another page (Site, Old addresses): the entity id is the old address. */
+  | 'address'
+  /** A customer: the account's id, or a guest's mobile number (masked once erased). */
+  | 'customer'
+  /** A complaint, by its reference number. */
+  | 'complaint'
+  /** The history itself: downloading it. */
+  | 'history'
   /** The shop as a whole: which sides are open (entity id `settings.sides`, spec/SIDES.md §20.6). */
   | 'site'
 
@@ -1035,9 +1289,8 @@ export const staffActions = pgTable(
   'staff_actions',
   {
     id: serial('id').primaryKey(),
-    staffId: uuid('staff_id')
-      .notNull()
-      .references(() => staff.id),
+    /** Null for what a customer did to their own order (cancelled it online). */
+    staffId: uuid('staff_id').references(() => staff.id),
     /** "order.shipped", "stock.adjusted", "staff.role_changed"… */
     action: text('action').notNull(),
     entity: text('entity').$type<AuditEntity>().notNull(),
@@ -1109,10 +1362,92 @@ export const orderNotes = pgTable(
     staffId: uuid('staff_id')
       .notNull()
       .references(() => staff.id),
+    /** Written on a return's page: shown there and on the order. */
+    returnId: uuid('return_id').references(() => returns.id, { onDelete: 'set null' }),
     body: text('body').notNull(),
     createdAt: createdAt(),
   },
   (t) => [index('order_notes_order_idx').on(t.orderId, t.createdAt)],
+)
+
+/**
+ * Internal notes on a customer, shown on their page and on their orders, never to the customer. Kept by
+ * the account, and by the mobile number so that a guest's notes follow them into an account.
+ */
+export const customerNotes = pgTable(
+  'customer_notes',
+  {
+    id: serial('id').primaryKey(),
+    userId: uuid('user_id').references(() => users.id, { onDelete: 'cascade' }),
+    /** E.164. */
+    mobile: text('mobile'),
+    staffId: uuid('staff_id')
+      .notNull()
+      .references(() => staff.id),
+    body: text('body').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index('customer_notes_user_idx').on(t.userId),
+    index('customer_notes_mobile_idx').on(t.mobile),
+    check('customer_notes_whose', sql`${t.userId} is not null or ${t.mobile} is not null`),
+  ],
+)
+
+/* ───────────────────────── Complaints ───────────────────────── */
+
+export const complaintNumberSeq = pgSequence('complaint_number_seq', { startWith: 1 })
+
+/**
+ * Complaints to the Grievance Officer (Shop, Complaints), as the Consumer Protection (E-Commerce) Rules
+ * ask: acknowledged within 48 hours with a reference number, and answered within one month.
+ */
+export const complaints = pgTable(
+  'complaints',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    /** "GR-0001", given to the customer. */
+    number: text('number').notNull().unique(),
+    name: text('name').notNull(),
+    /** E.164 and lower case; at least one of the two. */
+    mobile: text('mobile'),
+    email: text('email'),
+    orderId: uuid('order_id').references(() => orders.id, { onDelete: 'set null' }),
+    /** How it reached the shop: src/lib/complaints.ts COMPLAINT_CHANNELS. */
+    channel: text('channel').notNull(),
+    /** In the customer's own words. */
+    words: text('words').notNull(),
+    receivedAt: timestamp('received_at', { withTimezone: true }).notNull(),
+    acknowledgedAt: timestamp('acknowledged_at', { withTimezone: true }),
+    answeredAt: timestamp('answered_at', { withTimezone: true }),
+    /** The action taken and the reasons, as sent to the customer. */
+    answer: text('answer'),
+    createdBy: uuid('created_by')
+      .notNull()
+      .references(() => staff.id),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index('complaints_received_idx').on(t.receivedAt),
+    check('complaints_contact', sql`${t.mobile} is not null or ${t.email} is not null`),
+    check('complaints_answered', sql`(${t.answeredAt} is null) = (${t.answer} is null)`),
+  ],
+)
+
+export const complaintNotes = pgTable(
+  'complaint_notes',
+  {
+    id: serial('id').primaryKey(),
+    complaintId: uuid('complaint_id')
+      .notNull()
+      .references(() => complaints.id, { onDelete: 'cascade' }),
+    staffId: uuid('staff_id')
+      .notNull()
+      .references(() => staff.id),
+    body: text('body').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index('complaint_notes_complaint_idx').on(t.complaintId, t.createdAt)],
 )
 
 export const refundMethodEnum = pgEnum('refund_method', ['original', 'upi', 'bank'])
@@ -1141,12 +1476,16 @@ export const refunds = pgTable(
     /** For `upi` and `bank`: where the money goes. */
     payee: jsonb('payee').$type<RefundPayee>(),
     reason: text('reason').notNull(),
+    /** The parts of the amount that pay back the order's delivery and cash on delivery fees. */
+    deliveryFee: integer('delivery_fee').notNull().default(0),
+    codFee: integer('cod_fee').notNull().default(0),
+    /** Why the amount is lower than the items' price, in words for the customer. */
+    customerNote: text('customer_note'),
     status: refundStatusEnum('status').notNull().default('pending'),
     /** The payment provider's or bank's reference once processed. */
     providerRef: text('provider_ref'),
-    staffId: uuid('staff_id')
-      .notNull()
-      .references(() => staff.id),
+    /** Who recorded it; null when it is due because the customer cancelled the order online. */
+    staffId: uuid('staff_id').references(() => staff.id),
     createdAt: createdAt(),
     processedAt: timestamp('processed_at', { withTimezone: true }),
   },
@@ -1156,6 +1495,62 @@ export const refunds = pgTable(
     index('refunds_payment_idx').on(t.paymentId),
     index('refunds_status_created_idx').on(t.status, t.createdAt),
     check('refunds_amount_positive', sql`${t.amount} > 0`),
+  ],
+)
+
+/* ───────────────────────── GST invoices and credit notes ───────────────────────── */
+
+export const documentKindEnum = pgEnum('document_kind', ['invoice', 'credit_note'])
+
+/**
+ * The last number used in each financial year (April to March), for invoices and for credit notes.
+ * The row is locked while a number is taken, so a number is never used twice and never left out
+ * (src/server/invoices.ts).
+ */
+export const documentCounters = pgTable(
+  'document_counters',
+  {
+    kind: documentKindEnum('kind').notNull(),
+    /** "2026-27" */
+    year: text('year').notNull(),
+    last: integer('last').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.kind, t.year] }), check('document_counters_not_negative', sql`${t.last} >= 0`)],
+)
+
+/**
+ * A credit note: what a refund, or a cancelled order, takes off a GST invoice already issued. It
+ * keeps its rows and tax as they were written, taxed at the invoice's own rates; the credit notes
+ * of an order never add up to more than its invoice.
+ */
+export const creditNotes = pgTable(
+  'credit_notes',
+  {
+    id: serial('id').primaryKey(),
+    number: text('number').notNull().unique(),
+    orderId: uuid('order_id')
+      .notNull()
+      .references(() => orders.id, { onDelete: 'cascade' }),
+    refundId: uuid('refund_id').references(() => refunds.id, { onDelete: 'set null' }),
+    returnId: uuid('return_id').references(() => returns.id, { onDelete: 'set null' }),
+    /** "Items returned", "Order cancelled", in the words of the refund. */
+    reason: text('reason').notNull(),
+    rows: jsonb('rows').$type<CreditNoteRow[]>().notNull(),
+    /** GST inclusive, with its value before tax and the tax. */
+    amount: integer('amount').notNull(),
+    taxable: integer('taxable').notNull(),
+    cgst: integer('cgst').notNull().default(0),
+    sgst: integer('sgst').notNull().default(0),
+    igst: integer('igst').notNull().default(0),
+    details: jsonb('details').$type<InvoiceDetails>(),
+    issuedAt: timestamp('issued_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('credit_notes_order_idx').on(t.orderId),
+    index('credit_notes_issued_idx').on(t.issuedAt),
+    // One credit note for each refund.
+    uniqueIndex('credit_notes_refund_unique').on(t.refundId),
+    check('credit_notes_amount_positive', sql`${t.amount} > 0`),
   ],
 )
 
@@ -1173,8 +1568,18 @@ export const refunds = pgTable(
  */
 
 export const contentStateEnum = pgEnum('content_state', ['draft', 'published'])
-export const contentSectionEnum = pgEnum('content_section', ['help', 'legal', 'house'])
+export const contentSectionEnum = pgEnum('content_section', ['help', 'legal', 'house', 'offers'])
 export const revisionKindEnum = pgEnum('revision_kind', ['document', 'page', 'story'])
+
+/**
+ * When the draft is due on the shop ("Publish on"), and who asked for it. Nothing runs at that
+ * moment: a row whose time has come reads as published (src/server/site/rows.ts), and its next
+ * save writes that down.
+ */
+const scheduled = () => ({
+  scheduledAt: timestamp('scheduled_at', { withTimezone: true }),
+  scheduledBy: uuid('scheduled_by').references(() => staff.id),
+})
 
 /**
  * One document per key: `settings.store`, `settings.announcement`, `home.women`, `collections`,
@@ -1193,12 +1598,13 @@ export const siteDocuments = pgTable('site_documents', {
   updatedBy: uuid('updated_by').references(() => staff.id),
   publishedAt: timestamp('published_at', { withTimezone: true }),
   publishedBy: uuid('published_by').references(() => staff.id),
+  ...scheduled(),
 })
 
 /**
  * The help, legal and house pages (/help/delivery, /legal/terms, /about/<slug>, and the fixed
- * pages /about and /credits). `href` is the page's address and never
- * changes; `status` is whether it is on the shop (`published`) or not yet, or no longer (`draft`).
+ * pages /about and /credits). `href` is the page's address
+ * (changed only through src/server/admin/site/addresses.ts, which keeps the old one in `old_addresses`); `status` is whether it is on the shop (`published`) or not yet, or no longer (`draft`).
  */
 export const contentPages = pgTable(
   'content_pages',
@@ -1207,7 +1613,7 @@ export const contentPages = pgTable(
     href: text('href').notNull().unique(),
     section: contentSectionEnum('section').notNull(),
     slug: text('slug').notNull(),
-    /** /about and /credits: editable, never removed or moved. */
+    /** The fixed pages (FIXED_PAGES in src/lib/site/content.ts): editable, never removed or moved. */
     fixed: boolean('fixed').notNull().default(false),
     sort: integer('sort').notNull().default(0),
     published: jsonb('published').$type<unknown>(),
@@ -1220,6 +1626,7 @@ export const contentPages = pgTable(
     updatedBy: uuid('updated_by').references(() => staff.id),
     publishedAt: timestamp('published_at', { withTimezone: true }),
     publishedBy: uuid('published_by').references(() => staff.id),
+    ...scheduled(),
   },
   (t) => [index('content_pages_section_idx').on(t.section, t.status, t.sort)],
 )
@@ -1243,9 +1650,26 @@ export const journalStories = pgTable(
     /** When the story was first published. */
     publishedAt: timestamp('published_at', { withTimezone: true }),
     publishedBy: uuid('published_by').references(() => staff.id),
+    ...scheduled(),
   },
   (t) => [index('journal_stories_status_date_idx').on(t.status, t.storyDate)],
 )
+
+/**
+ * Addresses that send visitors to another page of the shop (Site, Old addresses): one a page, story,
+ * product, category or fabric had before (`moved`), or one the owner added (`added`: a short address
+ * for a poster, an archived product's). src/proxy.ts answers them with a permanent redirect, only
+ * while nothing on the shop has the address itself.
+ */
+export const oldAddresses = pgTable('old_addresses', {
+  /** In lower case, without a trailing slash ("/help/shipping"). */
+  path: text('path').primaryKey(),
+  /** Where it leads: an address of the shop, which may hold a heading link ("/help/delivery#charges"). */
+  target: text('target').notNull(),
+  reason: text('reason').$type<'moved' | 'added'>().notNull(),
+  createdAt: createdAt(),
+  createdBy: uuid('created_by').references(() => staff.id),
+})
 
 /**
  * Every version saved of a document, page or story (`ref` is the document's key, or the page's or

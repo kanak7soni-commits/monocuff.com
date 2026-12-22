@@ -11,9 +11,12 @@ import { fabricWording } from '@/lib/site/catalogue'
 import { SETTINGS_TAG } from '@/lib/site/documents'
 import { BOTH_OPEN, listedSide, scopeForState, searchTerms, sellableSides, withHidden, type ShopScope, type ShopState } from '@/lib/sides'
 import type { Side } from '@/theme/store'
+import { priceLife } from './sale-dates'
 import { db } from './db/client'
 import {
   categories,
+  collectionProducts,
+  collections,
   fabrics,
   productColours,
   productImages,
@@ -22,6 +25,7 @@ import {
   variants,
   type ProductDetails,
 } from './db/schema'
+import { fabricsSectionShown } from './fabric-places'
 import { categoryShown, colourOffered, exchangeOffered, photographOffered, variantOffered } from './off-shop'
 import { getSettings } from './site'
 import { getShopScope } from './site/sides'
@@ -101,6 +105,7 @@ export type SortKey = 'recommended' | 'new' | 'price-asc' | 'price-desc'
 
 export interface ListFilter {
   side?: Side
+  /** The address of a category or a hand-picked collection. */
   category?: string
   isNew?: boolean
   onSale?: boolean
@@ -112,6 +117,13 @@ export interface ListFilter {
   limit?: number
 }
 
+const inPicked = (slug: string) => sql`${collectionProducts} cp join ${collections} pc on pc.id = cp.collection_id where cp.product_id = ${products}.${sql.identifier('id')} and pc.picked and pc.slug = ${slug}`
+
+/** SQL: the product is in the hand-picked collection at this address (while that is on the shop, unless the scope counts hidden ones). */
+export function inPickedCollection(slug: string, scope: ShopScope): SQL {
+  return sql`exists (select 1 from ${inPicked(slug)} ${scope.hiddenToo ? sql`` : sql`and not pc.hidden`})`
+}
+
 /** Product cards on sale, filtered and sorted: a side's (with unisex pieces), a category's, new, on sale, a fabric's, or by address. */
 export async function listProducts(filter: ListFilter, scope?: ShopScope): Promise<ProductCardData[]> {
   return listProductsIn(filter, ...keyOf(await scopeOr(scope)))
@@ -119,7 +131,7 @@ export async function listProducts(filter: ListFilter, scope?: ShopScope): Promi
 
 async function listProductsIn(filter: ListFilter, ...key: ScopeKey): Promise<ProductCardData[]> {
   'use cache'
-  cacheLife('minutes')
+  await priceLife('minutes')
   cacheTag('catalog', 'stock')
 
   const scope = scopeForState(...key)
@@ -127,7 +139,8 @@ async function listProductsIn(filter: ListFilter, ...key: ScopeKey): Promise<Pro
   if (filter.side && !scope.open.includes(filter.side)) return []
   const where: SQL[] = [sellableWhere(scope)]
   if (filter.side) where.push(or(eq(products.side, filter.side), eq(products.side, 'unisex'))!)
-  if (filter.category) where.push(eq(categories.slug, filter.category))
+  // One address is a category's or a hand-picked collection's, never both.
+  if (filter.category) where.push(or(eq(categories.slug, filter.category), inPickedCollection(filter.category, scope))!)
   if (filter.isNew) where.push(eq(products.isNew, true))
   if (filter.onSale) where.push(isNotNull(products.priorPrice))
   if (filter.fabric) where.push(eq(fabrics.slug, filter.fabric))
@@ -142,7 +155,7 @@ async function listProductsIn(filter: ListFilter, ...key: ScopeKey): Promise<Pro
         ? [desc(products.price)]
         : sort === 'new'
           ? [desc(products.isNew), desc(firstOffered), asc(products.sort), asc(products.id)]
-          : [asc(products.sort)]
+          : [...(filter.category ? [sql`(select cp.sort from ${inPicked(filter.category)})`] : []), asc(products.sort)]
 
   const rows = await db
     .select({
@@ -167,13 +180,19 @@ async function listProductsIn(filter: ListFilter, ...key: ScopeKey): Promise<Pro
   return withCardExtras(rows, filter.slugs)
 }
 
+/** A product's average and count, none while Settings, Policies has ratings and reviews not shown: every card, page and search engine reads them here. */
+function ratingShown(product: { rating: number | null; reviewCount: number }, { reviewsOn }: { reviewsOn: boolean }): { rating: number | null; reviewCount: number } {
+  return reviewsOn ? { rating: product.rating, reviewCount: product.reviewCount } : { rating: null, reviewCount: 0 }
+}
+
 async function withCardExtras(
   rows: { id: number; slug: string; name: string; fabricLine: string; side: 'women' | 'men' | 'unisex'; price: number; priorPrice: number | null; label: string | null; rating: number | null; reviewCount: number }[],
   keepOrderOf?: string[],
 ): Promise<ProductCardData[]> {
   if (!rows.length) return []
   const ids = rows.map((r) => r.id)
-  const low = lowStockOf((await getSettings()).policies).product
+  const { policies } = await getSettings()
+  const low = lowStockOf(policies).product
   const [images, colours, stock] = await Promise.all([
     db
       .select()
@@ -216,8 +235,7 @@ async function withCardExtras(
         image: toImage(main),
         hoverImage: alt ? toImage(alt) : null,
         colours: own.map((c) => ({ name: c.name, hex: c.hex })),
-        rating: r.rating,
-        reviewCount: r.reviewCount,
+        ...ratingShown(r, policies),
       },
     ]
   })
@@ -297,7 +315,7 @@ type ProductRead = 'sale' | 'order' | 'preview' | { changesBy: string }
 
 async function productIn(slug: string, state: ShopState, hiddenToo: boolean, read: 'sale' | 'order' = 'sale'): Promise<ProductData | null> {
   'use cache'
-  cacheLife('hours')
+  await priceLife('hours')
   cacheTag('catalog', `product:${slug}`)
   return readProduct(slug, scopeForState(state, hiddenToo), read)
 }
@@ -333,7 +351,8 @@ async function readProduct(slug: string, scope: ShopScope, read: ProductRead): P
   const crumbSide = listedSide(p.side, scope)
   // What a customer bought keeps its colour and sizes after they are taken off the shop.
   const offered = (rule: SQL) => (read === 'order' ? undefined : rule)
-  const [colourRows, variantRows, imageRows, shownRows] = await Promise.all([
+  const [{ policies }, colourRows, variantRows, imageRows, shownRows] = await Promise.all([
+    getSettings(),
     db.select().from(productColours).where(and(eq(productColours.productId, p.id), offered(colourOffered))).orderBy(asc(productColours.sort)),
     db.select().from(variants).where(and(eq(variants.productId, p.id), offered(variantOffered))).orderBy(asc(variants.colourId), asc(variants.sort)),
     db.select().from(productImages).where(and(eq(productImages.productId, p.id), offered(photographOffered))).orderBy(asc(productImages.sort)),
@@ -359,8 +378,7 @@ async function readProduct(slug: string, scope: ShopScope, read: ProductRead): P
     summary: p.summary,
     details: p.details,
     label: p.label,
-    rating: p.rating,
-    reviewCount: p.reviewCount,
+    ...ratingShown(p, policies),
     category: { side: row.category.side, slug: row.category.slug, name: row.category.name, shown: shownRows.length > 0 },
     itemName: itemWord(p.details.genericName, row.category, sizeSystem),
     fabric: row.fabric
@@ -449,8 +467,9 @@ async function categoryIn(side: 'women' | 'men', slug: string, ...key: ScopeKey)
 }
 
 /**
- * A side's categories shown on the shop, in the order set in Catalogue, Categories, with how many
- * items each collection holds (unisex pieces counted on both sides). A hidden category is left out
+ * A side's categories shown on the shop, in the order set in Catalogue, Categories, then the
+ * hand-picked collections (`picked`), with how many items each holds (unisex pieces counted on both
+ * sides). A hidden category is left out
  * everywhere this is read: the menus' category panels, Shop by category, search and the sitemap.
  * A side that is off has none (SIDES.md §2.5); pass `BOTH_OPEN` for every side's (static params).
  */
@@ -467,13 +486,24 @@ async function categoriesIn(side: 'women' | 'men', state: ShopState) {
     .select({
       slug: categories.slug,
       name: categories.name,
+      inSentence: categories.inSentence,
       searchWords: categories.searchWords,
       count: sql<number>`(select count(*)::int from ${products} p join ${categories} c2 on c2.id = p.category_id where c2.slug = ${categories}.${sql.identifier('slug')} and p.status = 'active' and (p.side = ${side} or p.side = 'unisex'))`,
     })
     .from(categories)
     .where(and(eq(categories.side, side), eq(categories.hidden, false)))
     .orderBy(asc(categories.sort), asc(categories.id))
-  return rows
+  const picked = await db
+    .select({
+      slug: collections.slug,
+      name: collections.name,
+      inSentence: collections.inSentence,
+      count: sql<number>`(select count(*)::int from ${collectionProducts} cp join ${products} on ${products}.${sql.identifier('id')} = cp.product_id where cp.collection_id = ${collections}.${sql.identifier('id')} and ${sellableWhere(scopeForState(state))} and (${products}.${sql.identifier('side')} = ${side} or ${products}.${sql.identifier('side')} = 'unisex'))`,
+    })
+    .from(collections)
+    .where(and(eq(collections.side, side), eq(collections.picked, true), eq(collections.hidden, false)))
+    .orderBy(asc(collections.sort), asc(collections.id))
+  return [...rows.map((row) => ({ ...row, picked: false })), ...picked.map((row) => ({ ...row, searchWords: null, picked: true }))]
 }
 
 /**
@@ -483,13 +513,14 @@ async function categoriesIn(side: 'women' | 'men', state: ShopState) {
  * §12.2: as stored while both sides are open). A fabric whose active items are all on the side that
  * is off is hidden with it (§9): it is left out here, so the fabric pages, the menus, search and
  * Shop by fabric all lose it; so is one whose active items are all in a hidden category
- * (STITCHFORD.md §4.6: Cotton jersey, with the T-shirts). A fabric with no items at all stays.
+ * (STITCHFORD.md §4.6: Cotton jersey, with the T-shirts), one the owner hides (Catalogue, Fabrics),
+ * and every one while the Fabrics section is hidden (Site, Fabrics page). A fabric with no items at all stays.
  */
 export async function getFabrics(scope?: ShopScope) {
   return (await listFabrics(scope)).filter((fabric) => !fabric.hidden)
 }
 
-/** Every fabric with `hidden` (§9's rule) and its count of items on sale; `getFabrics()` leaves the hidden ones out. */
+/** Every fabric with `hidden` (the rule above) and its count of items on sale; `getFabrics()` leaves the hidden ones out. */
 export async function listFabrics(scope?: ShopScope) {
   return fabricsIn((await scopeOr(scope)).state)
 }
@@ -500,7 +531,9 @@ async function fabricsIn(state: ShopState) {
   cacheTag('catalog', SETTINGS_TAG)
   const scope = scopeForState(state)
   const sides = sellableSides(scope)
-  const rows = await db
+  const [section, rows] = await Promise.all([
+    fabricsSectionShown(),
+    db
       .select({
         slug: fabrics.slug,
         name: fabrics.name,
@@ -512,13 +545,19 @@ async function fabricsIn(state: ShopState) {
         swatchHeight: fabrics.swatchHeight,
         swatchAlt: fabrics.swatchAlt,
         usedFor: fabrics.usedFor,
+        knitted: fabrics.knitted,
+        inSentence: fabrics.inSentence,
+        searchTitle: fabrics.searchTitle,
+        searchDescription: fabrics.searchDescription,
+        off: fabrics.hidden,
         oneSide: fabrics.oneSide,
         count: sql<number>`(select count(*)::int from ${products} p join ${categories} c on c.id = p.category_id where p.fabric_id = ${fabrics}.${sql.identifier('id')} and p.status = 'active' and not c.hidden and p.side::text in (${sql.join(sides.map((side) => sql`${side}`), sql`, `)}))`,
         active: sql<number>`(select count(*)::int from ${products} p where p.fabric_id = ${fabrics}.${sql.identifier('id')} and p.status = 'active')`,
       })
       .from(fabrics)
-      .orderBy(asc(fabrics.sort), asc(fabrics.id))
-  return rows.map(({ active, ...row }) => ({ ...fabricWording(row, state), hidden: row.count === 0 && active > 0 }))
+      .orderBy(asc(fabrics.sort), asc(fabrics.id)),
+  ])
+  return rows.map(({ active, off, ...row }) => ({ ...fabricWording(row, state), hidden: !section || off || (row.count === 0 && active > 0) }))
 }
 
 /**
@@ -573,7 +612,7 @@ export async function searchProducts(query: string, limit = 24, scope?: ShopScop
 
 async function searchProductsIn(query: string, limit: number, state: ShopState): Promise<ProductCardData[]> {
   'use cache'
-  cacheLife('minutes')
+  await priceLife('minutes')
   cacheTag('catalog', 'stock')
   const scope = scopeForState(state)
   const terms = searchTerms(query.slice(0, 80), scope)

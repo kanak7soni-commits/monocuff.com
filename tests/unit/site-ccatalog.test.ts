@@ -36,7 +36,7 @@ import {
   fabricIndexSizes,
   fabricSchema,
   fabricWording,
-  menusWithout,
+  menusLeading,
   menuWithCategory,
   newCategorySchema,
   otherFabricsForm,
@@ -223,7 +223,7 @@ describe('a category’s address', () => {
     expect(categoryAddressProblem('x'.repeat(41), 'men', [])).toBe('Keep the web address to 40 characters.')
     expect(categoryAddressProblem('new-in', 'men', [])).toBe('/men/new-in is reserved for New in. Choose another web address.')
     expect(categoryAddressProblem('sale', 'men', [])).toBe('/men/sale is reserved for Sale. Choose another web address.')
-    expect(categoryAddressProblem('linen-shirts', 'men', ['linen-shirts'])).toBe('There is already a category at /men/linen-shirts.')
+    expect(categoryAddressProblem('linen-shirts', 'men', ['linen-shirts'])).toBe('There is already a page at /men/linen-shirts. Choose another web address.')
     expect(categoryPath('men', 'linen-shirts')).toBe('/men/linen-shirts')
     // A category stored as 'unisex' (none is made now) has no page of its own.
     expect(categoryPath('unisex', 'accessories')).toBeNull()
@@ -256,17 +256,23 @@ describe('the menus and a category', () => {
     expect(menuWithCategory(items, { label: 'Overshirts', href: '/men/overshirts' }, categories)).toBe(items)
   })
 
-  it('leaves a hidden category’s links out of every menu while the stored menus keep them', () => {
+  it('leaves the links to what is not on the shop out of every menu while the stored menus keep them', () => {
     const menus = structuredClone(startingSettings.menus)
     menus.footer.columns.push({ title: 'Linen shirts', links: [{ label: 'Linen shirts', href: '/men/linen-shirts' }] })
-    menus.menuLinks.push({ label: 'Linen shirts', href: '/men/linen-shirts?sort=new' })
-    const shown = menusWithout(menus, new Set(['/men/linen-shirts']))
+    menus.menuLinks.push({ label: 'Linen shirts', href: '/men/linen-shirts?sort=new' }, { label: 'Our store in Pune', href: 'https://example.com/pune' })
+    const everything = new Set([...menus.nav.men, ...menus.menuLinks, ...menus.footer.columns.flatMap((c) => c.links)].map((l) => l.href.split('?')[0]!))
+    expect(menusLeading(menus, everything)).toEqual(menus)
+    // The category hidden, a page and the journal taken off.
+    for (const gone of ['/men/linen-shirts', '/help/faqs', '/journal']) everything.delete(gone)
+    const shown = menusLeading(menus, everything)
     const hrefs = JSON.stringify(shown)
-    expect(hrefs).not.toContain('/men/linen-shirts')
+    for (const gone of ['/men/linen-shirts', '/help/faqs', '"/journal"']) expect(hrefs).not.toContain(gone)
     expect(shown.footer.columns.map((c) => c.title)).not.toContain('Linen shirts')
-    expect(shown.nav.men.map((item) => item.href)).toEqual(menus.nav.men.map((item) => item.href).filter((href) => href !== '/men/linen-shirts'))
+    expect(shown.nav.men.map((item) => item.href)).toEqual(menus.nav.men.map((item) => item.href).filter((href) => href !== '/men/linen-shirts' && href !== '/journal'))
+    // The shop's own screens and other sites are never looked up.
+    expect(hrefs).toContain('/track')
+    expect(hrefs).toContain('https://example.com/pune')
     expect(JSON.stringify(menus)).toContain('/men/linen-shirts')
-    expect(menusWithout(menus, new Set())).toBe(menus)
   })
 
   it('leaves a hidden category out of a product page’s breadcrumb, which would otherwise lead to “not found”', () => {
@@ -293,6 +299,13 @@ const linen = {
 }
 
 describe('a fabric', () => {
+  it('takes a fabric as its editor sends it, with nothing in the fields left blank', () => {
+    expect(fabricSchema.safeParse({ ...linen, weight: null, inSentence: null, searchTitle: null, searchDescription: null, knitted: false })).toMatchObject({
+      success: true,
+      data: { weight: null, inSentence: null, searchTitle: null, searchDescription: null, knitted: false },
+    })
+  })
+
   it('is checked with its swatch and its wording for one side, empty versions left out', () => {
     const parsed = fabricSchema.safeParse({ ...linen, oneSide: { usedFor: { women: '  ', men: 'Shirts' }, description: { women: '' } } })
     expect(parsed.success).toBe(true)
@@ -529,13 +542,13 @@ describe('the newsletter list as a CSV file', () => {
 
   it('lists each subscriber with the day they signed up in India and where, in lines a spreadsheet expects', () => {
     const file = subscribersCsv([
-      { email: 'meera@example.in', consentAt: new Date('2026-10-31T20:00:00Z'), source: 'footer', unsubscribedAt: null },
-      { email: '=cmd@example.in', consentAt: new Date('2026-10-01T05:00:00Z'), source: 'checkout', unsubscribedAt: new Date('2026-10-20T05:00:00Z') },
+      { email: 'meera@example.in', consentAt: new Date('2026-10-31T20:00:00Z'), source: 'footer', unsubscribedAt: null, unsubscribeUrl: 'https://shop.example.in/unsubscribe/a.b' },
+      { email: '=cmd@example.in', consentAt: new Date('2026-10-01T05:00:00Z'), source: 'checkout', unsubscribedAt: new Date('2026-10-20T05:00:00Z'), unsubscribeUrl: 'https://shop.example.in/unsubscribe/c.d' },
     ])
     expect(file.split('\r\n')).toEqual([
-      'Email address,Signed up,Source,Unsubscribed',
-      'meera@example.in,2026-11-01,Footer,',
-      "'=cmd@example.in,2026-10-01,Checkout,2026-10-20",
+      'Email address,Signed up,Source,Unsubscribed,Unsubscribe link',
+      'meera@example.in,2026-11-01,Footer,,https://shop.example.in/unsubscribe/a.b',
+      "'=cmd@example.in,2026-10-01,Checkout,2026-10-20,https://shop.example.in/unsubscribe/c.d",
       '',
     ])
     expect(csvFile([['a', 'b']])).toBe('a,b\r\n')

@@ -24,6 +24,11 @@ export interface PickedPhoto {
   alt: string
 }
 
+const SOURCES = { library: 'From the library', products: 'Product photographs', upload: 'Upload photograph' } as const
+
+const readPhotographs = (q: string, products: boolean, from: number) =>
+  pickerPhotographsAction(q, { products, from }).catch(() => ({ ok: false as const, message: 'The library could not be loaded. Please try again.' }))
+
 export interface PhotoPickerProps {
   /** What the photograph is for: "Photograph", "Phone photograph", "Shop the look photograph". */
   legend: string
@@ -44,33 +49,53 @@ export interface PhotoPickerProps {
 /**
  * Chooses a photograph for an editor from the library, or uploads one in place, and asks for its
  * description here (each use describes what the reader sees there; the library's description is
- * offered as a start). The panel searches the library as staff type; choosing moves focus to the
+ * offered as a start). The panel shows the library, or the products' own photographs, 48 at a time,
+ * and searches as staff type; choosing moves focus to the
  * description. Fits inside an editor's form: nothing in the panel is sent with it.
  */
 export function PhotoPicker({ legend, value, onChange, errors, canUpload, optional = false, described = true, name }: PhotoPickerProps) {
   const id = useId()
   const [open, setOpen] = useState(false)
-  const [mode, setMode] = useState<'library' | 'upload'>('library')
+  const [mode, setMode] = useState<'library' | 'products' | 'upload'>('library')
   const [q, setQ] = useState('')
   const [photos, setPhotos] = useState<LibraryPhoto[] | null>(null)
+  const [total, setTotal] = useState(0)
   const [problem, setProblem] = useState<string | null>(null)
   const [searching, startSearch] = useTransition()
   const altRef = useRef<HTMLTextAreaElement>(null)
   const focusAlt = useRef(false)
 
   useEffect(() => {
-    if (!open || mode !== 'library') return
+    if (!open || mode === 'upload') return
     const timer = window.setTimeout(() => {
       startSearch(async () => {
-        const answer = await pickerPhotographsAction(q).catch(() => ({ ok: false as const, message: 'The library could not be loaded. Please try again.' }))
+        const answer = await readPhotographs(q, mode === 'products', 0)
         if (answer.ok) {
           setPhotos(answer.photos)
+          setTotal(answer.total)
           setProblem(null)
         } else setProblem(answer.message)
       })
     }, 250)
     return () => window.clearTimeout(timer)
   }, [open, mode, q])
+
+  function show(source: typeof mode) {
+    if (source === mode) return
+    // The other list is read afresh; until then nothing of this one is shown under its name.
+    if (source !== 'upload') setPhotos(null)
+    setMode(source)
+  }
+
+  function showMore() {
+    startSearch(async () => {
+      const answer = await readPhotographs(q, mode === 'products', photos?.length ?? 0)
+      if (answer.ok) {
+        setPhotos((shown) => [...(shown ?? []), ...answer.photos.filter((photo) => !shown?.some((other) => other.src === photo.src))])
+        setTotal(answer.total)
+      } else setProblem(answer.message)
+    })
+  }
 
   function choose(photo: LibraryPhoto, message?: string) {
     const keepAlt = value && value.src === photo.src ? value.alt : photo.alt
@@ -136,16 +161,13 @@ export function PhotoPicker({ legend, value, onChange, errors, canUpload, option
       ) : null}
 
       <Drawer open={open} onClose={() => setOpen(false)} title={value?.src ? 'Change photograph' : 'Choose photograph'} subtitle={legend} side="bottom" width={720}>
-        {canUpload ? (
-          <div className={styles.modes} role="group" aria-label="Photograph source">
-            <button type="button" className={styles.mode} aria-pressed={mode === 'library'} onClick={() => setMode('library')}>
-              From the library
+        <div className={styles.modes} role="group" aria-label="Photograph source">
+          {(canUpload ? (['library', 'products', 'upload'] as const) : (['library', 'products'] as const)).map((source) => (
+            <button key={source} type="button" className={styles.mode} aria-pressed={mode === source} onClick={() => show(source)}>
+              {SOURCES[source]}
             </button>
-            <button type="button" className={styles.mode} aria-pressed={mode === 'upload'} onClick={() => setMode('upload')}>
-              Upload photograph
-            </button>
-          </div>
-        ) : null}
+          ))}
+        </div>
         {mode === 'upload' && canUpload ? (
           <UploadPhoto submitLabel="Upload and use" onUploaded={(photo, message) => choose(photo, message)} />
         ) : (
@@ -165,7 +187,7 @@ export function PhotoPicker({ legend, value, onChange, errors, canUpload, option
               )}
             </Field>
             <p className={styles.count} aria-live="polite">
-              {searching && !photos ? 'Searching.' : photos ? (photos.length === 1 ? '1 photograph' : `${photos.length === 60 ? 'The first 60' : photos.length} photographs`) : ''}
+              {searching && !photos ? 'Searching.' : photos ? (photos.length === 1 ? '1 photograph' : photos.length < total ? `${photos.length} of ${total} photographs` : `${total} photographs`) : ''}
             </p>
             {problem ? (
               <p role="alert" className={styles.problem}>
@@ -180,11 +202,18 @@ export function PhotoPicker({ legend, value, onChange, errors, canUpload, option
                       <Image src={photo.src} alt="" width={photo.width} height={photo.height} sizes="(min-width: 768px) 160px, 44vw" quality={60} className={styles.tileImage} />
                     </span>
                     <span className={styles.tileName}>{photo.name}</span>
-                    <span className={styles.tileMeta}>{photo.kind === 'uploaded' ? 'Uploaded' : 'Included with the shop'}</span>
+                    <span className={styles.tileMeta}>{photo.kind === 'uploaded' ? 'Uploaded' : photo.kind === 'product' ? 'Product photograph' : 'Included with the shop'}</span>
                   </button>
                 </li>
               ))}
             </ul>
+            {photos && photos.length < total ? (
+              <div className={styles.showMore}>
+                <Button type="button" variant="secondary" onClick={showMore} loading={searching} loadingLabel="Loading photographs">
+                  Show more photographs
+                </Button>
+              </div>
+            ) : null}
           </>
         )}
       </Drawer>

@@ -1,3 +1,4 @@
+import { productReturns } from '@/lib/admin-products'
 import { asSizeSystem } from '@/lib/sizes'
 import type { OfficeProduct } from '@/server/admin/products'
 import type { ProductFormValues } from './ProductDetailsForm'
@@ -45,7 +46,7 @@ export function valuesFor(product: OfficeProduct): ProductFormValues {
     makerName: d.maker?.name ?? '',
     makerAddress: d.maker?.address ?? '',
     piecesInPack: d.piecesInPack ? String(d.piecesInPack) : '',
-    noReturns: d.noReturns ?? false,
+    returns: productReturns(d),
     shareTitle: d.sharing?.title ?? '',
     shareDescription: d.sharing?.description ?? '',
     shareImageId: d.sharing?.imageId ? String(d.sharing.imageId) : '',

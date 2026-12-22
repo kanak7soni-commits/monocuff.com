@@ -178,6 +178,24 @@ const shape = z.object({
   endTime: text,
 })
 
+/** When a discount or a sale applies, as typed in Indian time. */
+export type PeriodFields = Pick<DiscountFormValue, 'startDate' | 'startTime' | 'endDate' | 'endTime'>
+
+/** The start and the end typed, each null when left blank, with what is wrong beside its date. */
+export function readPeriod(v: PeriodFields): { startsAt: Date | null; endsAt: Date | null; errors: Partial<Record<keyof PeriodFields, string>> } {
+  const errors: Partial<Record<keyof PeriodFields, string>> = {}
+  const startsAt = v.startDate ? istMoment(v.startDate, v.startTime) : null
+  if (v.startDate && !startsAt) errors.startDate = 'Enter a valid date.'
+  if (!v.startDate && v.startTime) errors.startDate = 'Enter the start date, or clear the start time.'
+  const endDay = v.endDate ? istMoment(v.endDate, v.endTime) : null
+  if (v.endDate && !endDay) errors.endDate = 'Enter a valid date.'
+  if (!v.endDate && v.endTime) errors.endDate = 'Enter the end date, or clear the end time.'
+  // A day without a time is a last day: it stops at the midnight after it.
+  const endsAt = endDay && !v.endTime ? new Date(endDay.getTime() + DAY) : endDay
+  if (startsAt && endsAt && endsAt <= startsAt) errors.endDate = 'The end must be after the start.'
+  return { startsAt, endsAt, errors }
+}
+
 export type DiscountErrors = Partial<Record<keyof DiscountFormValue, string>>
 
 function whole(typed: string, from: number, to: number): number | null {
@@ -251,15 +269,8 @@ export function readDiscount(input: unknown): { ok: true; terms: DiscountTerms }
   const customerLimit = isCode && v.customerLimit.trim() ? whole(v.customerLimit, 1, 1_000) : null
   if (isCode && v.customerLimit.trim() && customerLimit === null) errors.customerLimit = 'Enter a whole number, for example 1, or leave this field blank.'
 
-  const startsAt = v.startDate ? istMoment(v.startDate, v.startTime) : null
-  if (v.startDate && !startsAt) errors.startDate = 'Enter a valid date.'
-  if (!v.startDate && v.startTime) errors.startDate = 'Enter the start date, or clear the start time.'
-  const endDay = v.endDate ? istMoment(v.endDate, v.endTime) : null
-  if (v.endDate && !endDay) errors.endDate = 'Enter a valid date.'
-  if (!v.endDate && v.endTime) errors.endDate = 'Enter the end date, or clear the end time.'
-  // A day without a time is a last day: the discount stops at the midnight after it.
-  const endsAt = endDay && !v.endTime ? new Date(endDay.getTime() + DAY) : endDay
-  if (startsAt && endsAt && endsAt <= startsAt) errors.endDate = 'The end must be after the start.'
+  const { startsAt, endsAt, errors: periodErrors } = readPeriod(v)
+  Object.assign(errors, periodErrors)
 
   if (Object.keys(errors).length || !rule) return { ok: false, errors }
   return {

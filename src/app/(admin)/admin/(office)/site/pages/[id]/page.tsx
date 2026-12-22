@@ -1,17 +1,21 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { Suspense } from 'react'
+import { istDay } from '@/lib/dates'
 import { withFacts, type FactValues } from '@/lib/site/facts'
-import { draftLine, historyRows } from '@/lib/site/versions'
+import { contentState, draftLine, historyRows } from '@/lib/site/versions'
 import { can } from '@/server/admin/permissions'
 import { requireStaff } from '@/server/admin/session'
-import { loadPageEditor } from '@/server/admin/site/written'
+import { editorTitle, loadPageEditor } from '@/server/admin/site/written'
 import { Chip } from '@/ui/admin/StatusChip'
 import { Skeleton } from '@/ui/Skeleton'
 import { SiteScreenHeader } from '../../../_shell/SiteScreen'
 import { PageEditor } from '../PageEditor'
 
-export const metadata: Metadata = { title: 'Page' }
+/** The page's own title in the browser tab, so several open at once can be told apart. */
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  return { title: (await editorTitle('page', (await params).id)) ?? 'Page' }
+}
 
 /**
  * /admin/site/pages/<id>: one written page's editor. Everyone in the office can read it; managers
@@ -33,10 +37,11 @@ async function Screen({ params }: { params: Promise<{ id: string }> }) {
   if (!Number.isInteger(id) || id <= 0) notFound()
   const data = await loadPageEditor(id)
   if (!data) notFound()
-  const { page, history, context, products, linkedFrom } = data
+  const { page, history, context, products, linkedFrom, addTo, credited } = data
   const canEdit = can(staff.role, 'content.edit')
   const title = withFacts(page.value.title, Object.fromEntries(context.facts.map((f) => [f.name, f.value])) as FactValues) || page.href
   const onShop = page.info.isPublished
+  const standing = contentState(page.info)
   return (
     <>
       <SiteScreenHeader
@@ -44,7 +49,7 @@ async function Screen({ params }: { params: Promise<{ id: string }> }) {
         title={title}
         trail={[{ label: 'Pages', href: '/admin/site/pages' }, { label: title }]}
         shopHref={onShop ? page.href : null}
-        status={<Chip tone={onShop ? (page.info.hasDraft ? 'attention' : 'positive') : 'neutral'}>{onShop ? (page.info.hasDraft ? 'Unpublished changes' : 'Published') : 'Draft'}</Chip>}
+        status={<Chip tone={standing.tone}>{standing.label}</Chip>}
         noLastChange
       />
       <PageEditor
@@ -53,16 +58,20 @@ async function Screen({ params }: { params: Promise<{ id: string }> }) {
         href={page.href}
         section={page.section}
         fixed={page.fixed}
+        today={istDay()}
+        credited={credited}
         value={page.value}
         version={page.info.version}
         state={draftLine(page.info)}
         hasDraft={page.info.hasDraft}
+        scheduledAt={page.info.scheduledAt?.toISOString() ?? null}
         isPublished={page.info.isPublished}
         facts={context.facts}
-        paths={context.paths}
+        linkChoices={context.linkChoices}
         products={products}
-        history={historyRows(history, page.info.version)}
+        history={historyRows(history)}
         linkedFrom={linkedFrom}
+        addTo={addTo}
         readOnly={canEdit ? null : 'You can view this page. Only managers and owners can edit it.'}
         canUpload={canEdit}
       />

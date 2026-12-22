@@ -20,6 +20,7 @@ import { homeSide } from '@/lib/sides'
 import { railPlan } from '@/lib/rails'
 import { railParts, railSection } from '@/ui/RailForms'
 import { getShopScope } from '@/server/site/sides'
+import { shopLink } from '@/server/standing-collections'
 
 export async function generateMetadata(): Promise<Metadata> {
   const settings = await getSettings()
@@ -110,8 +111,7 @@ async function AlsoLike() {
     else if (related.category?.href.startsWith('/men/')) railSide = 'men'
     else if (related.category) railSide = 'women'
   } else {
-    // "Shop new arrivals" while the shop sells one side: the side's name only told the sides apart (§3).
-    link = { label: scope.only ? 'Shop new arrivals' : side === 'men' ? 'Shop men’s new arrivals' : 'Shop women’s new arrivals', href: `/${side}/new-in` }
+    link = await shopLink(side, scope)
   }
   // A short row is topped up with the newest pieces on the same side.
   if (cards.length < RAIL_LENGTH) {

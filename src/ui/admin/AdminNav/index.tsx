@@ -12,6 +12,8 @@ export interface AdminNavItem {
   label: string
   /** "/admin/orders" */
   href: string
+  /** What waits there: "3", read out as "3 orders to pack". */
+  count?: { n: number; of: string }
 }
 
 export interface AdminNavGroup {
@@ -35,6 +37,21 @@ function currentFor(item: AdminNavItem, pathname: string): 'page' | 'true' | und
   return isInSection(item.href, pathname) ? 'true' : undefined
 }
 
+function ItemLabel({ item: { label, count } }: { item: AdminNavItem }) {
+  return (
+    // One box, so the line under the current section stops before its count.
+    <span>
+      {label}
+      {count ? (
+        <span className={styles.count}>
+          <span className="num">{count.n.toLocaleString('en-IN')}</span>
+          <span className="visually-hidden"> {count.of}</span>
+        </span>
+      ) : null}
+    </span>
+  )
+}
+
 /**
  * The office's sections in their groups (Shop, Catalogue, Site, Settings). From 1080 px a column
  * on the left with every group and section, which stays in view while the page scrolls. Below
@@ -42,7 +59,7 @@ function currentFor(item: AdminNavItem, pathname: string): 'page' | 'true' | und
  * on phones, one row on tablets), so every section is at most two presses away and the page is
  * not pushed down by twenty-odd links. The current section is underlined with the thread and carries
  * `aria-current` ("page" on the section's own page, "true" on a page inside it, such as an
- * order), as does its group. Reads the path, so render it inside a Suspense boundary.
+ * order), as does its group. Orders and Returns say how much waits there. Reads the path, so render it inside a Suspense boundary.
  */
 export function AdminNav({ groups, label }: AdminNavProps) {
   const id = useId()
@@ -73,7 +90,7 @@ export function AdminNav({ groups, label }: AdminNavProps) {
           {current.items.map((item) => (
             <li key={item.key} className={styles.item}>
               <Link href={item.href} className={styles.link} aria-current={currentFor(item, pathname)}>
-                {item.label}
+                <ItemLabel item={item} />
               </Link>
             </li>
           ))}
@@ -90,7 +107,7 @@ export function AdminNav({ groups, label }: AdminNavProps) {
               {group.items.map((item) => (
                 <li key={item.key} className={styles.item}>
                   <Link href={item.href} className={styles.link} aria-current={currentFor(item, pathname)}>
-                    {item.label}
+                    <ItemLabel item={item} />
                   </Link>
                 </li>
               ))}

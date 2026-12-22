@@ -2,13 +2,16 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { Suspense } from 'react'
 import { sendMessageAction, sendWaitingAction } from '@/app/actions/admin/messages'
-import { countLabel, formatStamp } from '@/lib/admin-format'
+import { SECRET_TEMPLATES, countLabel, formatStamp } from '@/lib/admin-format'
 import { CHANNEL_LABELS, MESSAGE_STATES, MESSAGE_STATE_LABELS, MESSAGE_TEMPLATES, recipientLabel, templateLabel } from '@/lib/admin-messages'
 import { oneOf, pageParam, param, type SearchParamsRecord } from '@/lib/admin-query'
-import { MESSAGE_CHANNELS, MESSAGE_PAGE_SIZE, listMessages, sendingStatus, sentTemplates, type MessageRow } from '@/server/admin/messages'
+import { offersWhatsapp } from '@/lib/site/settings'
+import { MESSAGE_CHANNELS, MESSAGE_PAGE_SIZE, listMessages, mobilesOf, sendingStatus, sentTemplates, type MessageRow } from '@/server/admin/messages'
 import { can } from '@/server/admin/permissions'
 import { requireStaff } from '@/server/admin/session'
+import { getSettings } from '@/server/site'
 import { ActionButton } from '@/ui/admin/ActionButton'
+import { MessageTools } from '@/ui/admin/CustomerMessage'
 import { DataTable } from '@/ui/admin/DataTable'
 import { MessageBody } from '@/ui/admin/MessageBody'
 import { MessageStatus } from '@/ui/admin/MessageStatus'
@@ -108,6 +111,10 @@ async function MessagesList({ searchParams }: { searchParams: Promise<SearchPara
   const page = pageParam(params)
   const { rows, total } = await listMessages({ q, channel, template, state, page })
   const now = new Date()
+  const whatsapp = offersWhatsapp(await getSettings())
+  // An email opens in WhatsApp to the number of the customer with that address.
+  const mobiles = whatsapp ? await mobilesOf(rows.filter((m) => m.channel === 'email').map((m) => m.recipient)) : new Map<string, string>()
+  const mobileOf = (m: MessageRow) => (m.channel === 'email' ? (mobiles.get(m.recipient.toLowerCase()) ?? null) : m.recipient)
   const active = [q, channel, template, state].filter(Boolean).length
   const send = can(staff.role, 'messages.send') ? sendMessageAction : undefined
 
@@ -133,6 +140,7 @@ async function MessagesList({ searchParams }: { searchParams: Promise<SearchPara
                 <span className={styles.title}>{templateLabel(m.template)}</span>
                 {m.subject ? <span className={styles.subject}>{m.subject}</span> : null}
                 <MessageBody body={m.body} />
+                {SECRET_TEMPLATES.has(m.template) ? null : <MessageTools text={m.body} name={templateLabel(m.template)} mobile={whatsapp ? mobileOf(m) : null} />}
               </span>
             ),
           },

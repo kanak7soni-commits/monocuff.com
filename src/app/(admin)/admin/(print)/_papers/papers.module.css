@@ -1,0 +1,326 @@
+/* The papers the office prints with an order: packing slips, address labels and the picking list. */
+
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2) var(--s-5);
+  margin-bottom: var(--s-5);
+}
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target-min);
+}
+
+.what {
+  flex: 1 1 auto;
+  color: var(--ink-muted);
+}
+
+.leftOut {
+  margin-bottom: var(--s-5);
+}
+
+.nothing {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+  padding: var(--s-6) var(--s-4);
+  background: var(--surface);
+  line-height: 1.6;
+}
+
+.nothing h1 {
+  font-size: var(--fs-h3);
+  font-weight: var(--fw-name);
+  letter-spacing: var(--tracking-h3);
+}
+
+.address {
+  display: flex;
+  flex-direction: column;
+  font-size: var(--fs-ui);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.name {
+  font-weight: 600;
+}
+
+/* ── Packing slips and the picking list: a sheet each ── */
+
+.sheet {
+  background: var(--surface);
+  color: var(--ink);
+  font-size: var(--fs-ui);
+  line-height: 1.5;
+}
+
+.sheet + .sheet {
+  margin-top: var(--s-6);
+}
+
+.head,
+.body,
+.foot {
+  padding-inline: var(--s-4);
+}
+
+.head {
+  display: grid;
+  gap: var(--s-5);
+  padding-block: var(--s-6) var(--s-5);
+  border-bottom: 1px solid var(--hairline);
+}
+
+.wordmark {
+  --wordmark-height: 22px;
+  margin-bottom: var(--s-5);
+}
+
+.title {
+  font-size: var(--fs-h3);
+  font-weight: var(--fw-name);
+  letter-spacing: var(--tracking-h3);
+  line-height: 1.1;
+}
+
+.facts {
+  display: grid;
+  gap: var(--s-1);
+  margin-top: var(--s-3);
+}
+
+.facts > div {
+  display: grid;
+  grid-template-columns: 9em minmax(0, 1fr);
+  gap: var(--s-3);
+}
+
+.facts dt,
+.label {
+  color: var(--ink-muted);
+}
+
+.facts dd {
+  margin: 0;
+  font-weight: 500;
+}
+
+.label {
+  margin-bottom: var(--s-2);
+  font-family: var(--font-shop-stack);
+  font-size: var(--fs-small);
+  font-weight: 400;
+}
+
+.body {
+  padding-block: var(--s-5);
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.table th,
+.table td {
+  padding: 10px var(--s-3) 10px 0;
+  border-bottom: 1px solid var(--hairline);
+  font-weight: 400;
+  text-align: left;
+  vertical-align: top;
+}
+
+.table thead th {
+  border-block: 1px solid var(--ink);
+  font-size: var(--fs-small);
+  color: var(--ink-muted);
+  white-space: nowrap;
+}
+
+.table .end {
+  padding-right: 0;
+  text-align: right;
+}
+
+.table .quantity {
+  font-size: var(--fs-body);
+  font-weight: 600;
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+.item {
+  display: block;
+  font-weight: 500;
+}
+
+.detail {
+  display: block;
+  color: var(--ink-muted);
+}
+
+.box {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  border: 1px solid var(--ink);
+  vertical-align: -2px;
+}
+
+.foot {
+  display: grid;
+  gap: var(--s-2);
+  padding-block: var(--s-4) var(--s-6);
+  border-top: 1px solid var(--hairline);
+  overflow-wrap: anywhere;
+}
+
+.small {
+  font-size: var(--fs-small);
+  color: var(--ink-muted);
+}
+
+@media (min-width: 768px) {
+  .head,
+  .body,
+  .foot {
+    padding-inline: 40px;
+  }
+
+  .head {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+
+/* ── Address labels: A6, four to a sheet of A4 ── */
+
+.labels {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
+  background: var(--surface);
+}
+
+.parcel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+  padding: var(--s-5);
+  border: 1px dashed var(--line);
+  margin: -1px 0 0 -1px;
+  break-inside: avoid;
+}
+
+.large {
+  font-size: var(--fs-body);
+}
+
+.large .name {
+  font-size: 1.25em;
+}
+
+.large .pin {
+  font-size: 1.35em;
+  font-weight: 700;
+}
+
+.collect {
+  padding: var(--s-2) var(--s-3);
+  border: 2px solid var(--ink);
+  font-weight: 600;
+}
+
+.parcelFacts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-1) var(--s-5);
+  font-size: var(--fs-ui);
+}
+
+.from {
+  margin-top: auto;
+  padding-top: var(--s-3);
+  border-top: 1px solid var(--hairline);
+  font-size: var(--fs-small);
+}
+
+@page paper {
+  size: A4;
+  margin: 14mm 12mm;
+}
+
+@page labels {
+  size: A4;
+  margin: 0;
+}
+
+@media print {
+  .bar,
+  .leftOut {
+    display: none;
+  }
+
+  .sheet {
+    page: paper;
+    background: none;
+    font-size: 10pt;
+    break-after: page;
+  }
+
+  .sheet:last-child {
+    break-after: auto;
+  }
+
+  .sheet + .sheet {
+    margin-top: 0;
+  }
+
+  .head,
+  .body,
+  .foot {
+    padding-inline: 0;
+  }
+
+  .head {
+    grid-template-columns: 1fr 1fr;
+    gap: 10mm;
+    padding-top: 6mm;
+  }
+
+  .table tr {
+    break-inside: avoid;
+  }
+
+  .labels {
+    page: labels;
+    display: block;
+    background: none;
+  }
+
+  /* Four A6 labels fill a page; each side keeps the 8 mm most printers cannot reach. */
+  .parcel {
+    float: left;
+    width: 105mm;
+    height: 148mm;
+    margin: 0;
+    padding: 8mm;
+    border: 0;
+    outline: 0.2mm dashed var(--line);
+    font-size: 10pt;
+    overflow: hidden;
+  }
+
+  .parcel:nth-child(4n) {
+    break-after: page;
+  }
+
+  .parcel:last-child {
+    break-after: auto;
+  }
+}

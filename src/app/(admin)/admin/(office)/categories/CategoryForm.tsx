@@ -20,7 +20,8 @@ import { Select } from '@/ui/Select'
 import { Textarea } from '@/ui/Textarea'
 import { TextInput } from '@/ui/TextInput'
 import { toast } from '@/ui/Toast'
-import { CareFields, GstFields, SizeSystemField } from '../products/ProductFields'
+import { InSentenceField } from '../_catalogue/InSentenceField'
+import { CareFields, GstFields, SizeSystemField, type SizeSystemOption } from '../products/ProductFields'
 import styles from '../_catalogue/catalogue.module.css'
 
 const LABELS: Record<string, string> = { name: 'Name', description: 'Description', slug: 'Web address' }
@@ -28,7 +29,7 @@ const LABELS: Record<string, string> = { name: 'Name', description: 'Description
 const NO_FACTS = {} as FactValues
 
 export interface NewCategoryFormProps {
-  /** The addresses in use, hidden categories included. */
+  /** The addresses in use, hidden categories and hand-picked collections included. */
   taken: readonly string[]
 }
 
@@ -37,7 +38,7 @@ const SIDE = 'men'
 
 /**
  * Add a category: its name, its address (worked out from the name until it is typed over, checked
- * as it is typed: the form, New in and Sale, an address a category has), a sentence about it, Add
+ * as it is typed: the form, New in, Sale and All products, an address a category has), a sentence about it, Add
  * to the menu, and whether it shows on the shop at once. Adding opens its screen.
  */
 export function NewCategoryForm({ taken }: NewCategoryFormProps) {
@@ -113,8 +114,11 @@ export function NewCategoryForm({ taken }: NewCategoryFormProps) {
 
 export interface CategoryDetailsFormProps {
   id: number
-  value: Pick<OfficeCategory, 'slug' | 'name' | 'description' | 'searchWords' | 'itemName' | 'newProduct'>
+  value: Pick<OfficeCategory, 'slug' | 'name' | 'inSentence' | 'description' | 'searchWords' | 'itemName' | 'newProduct'>
+  /** It has an introduction, which customers see in place of the description: the description is then not offered. */
+  introduced: boolean
   fabrics: readonly { id: number; name: string }[]
+  sizeSystems: readonly SizeSystemOption[]
   version: number
   readOnly: string | null
 }
@@ -123,12 +127,12 @@ export interface CategoryDetailsFormProps {
  * A category's name and description, saved at once (the shop's menus, collection heading and lists
  * follow), with what its items are called and what a new product in it starts with.
  */
-export function CategoryDetailsForm({ id: categoryId, value: stored, fabrics, version, readOnly }: CategoryDetailsFormProps) {
+export function CategoryDetailsForm({ id: categoryId, value: stored, introduced, fabrics, sizeSystems, version, readOnly }: CategoryDetailsFormProps) {
   const id = useId()
   const start = newProductValues(stored)
   // The product type and the fields under New products keep their own value: they start again (their
   // `key`) with a version someone else has saved, and a change to one of them counts as an edit.
-  const doc = useDocumentState({ name: stored.name, description: stored.description ?? '', searchWords: stored.searchWords ?? '', sizeSystem: start.sizeSystem }, version)
+  const doc = useDocumentState({ name: stored.name, inSentence: stored.inSentence ?? '', description: stored.description ?? '', searchWords: stored.searchWords ?? '', sizeSystem: start.sizeSystem }, version)
   const { value, setValue } = doc
   const form = useAdminForm<SiteResult>(updateCategoryAction, {
     onSuccess: (result) => {
@@ -149,9 +153,14 @@ export function CategoryDetailsForm({ id: categoryId, value: stored, fabrics, ve
           <Field id={`${id}-name`} label="Name" hint="Shown in the menus and as the collection heading. Up to 32 characters." error={form.errors.name}>
             {(p) => <TextInput {...p} name="name" value={value.name} maxLength={32} autoComplete="off" onChange={(e) => setValue((v) => ({ ...v, name: e.target.value }))} />}
           </Field>
-          <Field id={`${id}-description`} label="Description" optional hint="One sentence, shown beside the collection heading unless an introduction is added in Site, Collections. Up to 200 characters." error={form.errors.description}>
-            {(p) => <TextInput {...p} name="description" value={value.description} maxLength={200} onChange={(e) => setValue((v) => ({ ...v, description: e.target.value }))} />}
-          </Field>
+          <InSentenceField id={`${id}-inSentence`} name={value.name} value={value.inSentence} error={form.errors.inSentence} onChange={(inSentence) => setValue((v) => ({ ...v, inSentence }))} />
+          {introduced && !form.errors.description ? (
+            <input type="hidden" name="description" value={value.description} />
+          ) : (
+            <Field id={`${id}-description`} label="Description" optional hint="One sentence shown beside the collection heading, used while the category has no introduction in Site, Collections. Up to 200 characters." error={form.errors.description}>
+              {(p) => <TextInput {...p} name="description" value={value.description} maxLength={200} onChange={(e) => setValue((v) => ({ ...v, description: e.target.value }))} />}
+            </Field>
+          )}
           <Field id={`${id}-searchWords`} label="Search words" optional hint="Other words customers may type for these products, separated by commas, for example kurta, collarless. Not shown to customers." error={form.errors.searchWords}>
             {(p) => <TextInput {...p} name="searchWords" value={value.searchWords} maxLength={200} autoComplete="off" onChange={(e) => setValue((v) => ({ ...v, searchWords: e.target.value }))} />}
           </Field>
@@ -168,7 +177,7 @@ export function CategoryDetailsForm({ id: categoryId, value: stored, fabrics, ve
           <div key={`new-${doc.loaded}`} className={styles.group}>
             <h3 className={styles.groupTitle}>New products</h3>
             <p className={styles.note}>A product added to {stored.name} starts with these. Each can be changed on the product, and products already added keep their own.</p>
-            <SizeSystemField id={id} value={value.sizeSystem} error={form.errors.sizeSystem} onChange={(sizeSystem) => setValue((v) => ({ ...v, sizeSystem }))} />
+            <SizeSystemField id={id} value={value.sizeSystem} options={sizeSystems} error={form.errors.sizeSystem} onChange={(sizeSystem) => setValue((v) => ({ ...v, sizeSystem }))} hint="Sets the size guide customers see. Add a size chart in Catalogue, Size guide." />
             <Field id={`${id}-hsn`} label="HSN code" hint="4, 6 or 8 digits, for example 62052000 for cotton shirts." error={form.errors.hsn}>
               {(p) => <TextInput {...p} name="hsn" defaultValue={start.hsn} inputMode="numeric" maxLength={12} autoComplete="off" />}
             </Field>

@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { expect, test, type Browser, type Locator, type Page } from '@playwright/test'
 import postgres from 'postgres'
+import { linkTo } from './office'
 import sharp from 'sharp'
 
 /*
@@ -41,7 +42,7 @@ test.beforeEach(async () => {
 test.afterAll(async ({ browser }) => {
   // A test that stopped half way leaves things behind: put them back.
   const [menus] = await db<{ published: unknown }[]>`select published from site_documents where key = 'settings.menus'`
-  if (JSON.stringify(menus?.published ?? '').includes('/help/shirt-care-')) await restoreStarting(browser, '/admin/site/menus')
+  if (JSON.stringify(menus?.published ?? '').includes('/help/shirt-care-')) await restoreStarting(browser, '/admin/site/menus', { publish: true })
   const [returns] = await db<{ id: number; version: number }[]>`select id, version from content_pages where href = '/help/returns'`
   if (returns && returns.version > 1) await restoreStarting(browser, `/admin/site/pages/${returns.id}`, { publish: true })
   for (const href of ['/legal/terms']) {
@@ -115,7 +116,7 @@ function section(page: Page, place: number | 'last'): Locator {
   return place === 'last' ? rows.last() : rows.nth(place - 1)
 }
 
-test('a help page: added and published, opened on the shop, linked from the footer, taken off once unlinked and removed', async ({ page, browser }, testInfo) => {
+test('a help page: added and published, opened on the shop, linked from the footer, taken off the shop, and removed once unlinked', async ({ page, browser }, testInfo) => {
   const isPhone = testInfo.project.name === 'phone'
   const slug = `shirt-care-${testInfo.project.name}`
   const href = `/help/${slug}`
@@ -156,16 +157,16 @@ test('a help page: added and published, opened on the shop, linked from the foot
   await expect(shop.getByText(`Return any shirt unworn within ${days} days of delivery.`)).toBeVisible()
   await expect(shop.locator('#main').getByRole('link', { name: 'Read the size guide' })).toHaveAttribute('href', '/help/size-guide')
 
-  // Linked from the footer's first column, through Menus and footer.
+  // Linked from the footer's first column, chosen by its name in Menus and footer.
   await page.goto('/admin/site/menus')
   const column = page.getByRole('group', { name: 'Links under Customer care' })
   await column.getByRole('button', { name: 'Add link' }).click()
-  // The column's six starting links (no Gift cards since STITCHFORD.md §5), then this one.
+  // The column's six starting links (no Gift cards since STITCHFORD.md §5), then this one, which takes the page's name for its words.
   const link = column.getByRole('group', { name: 'Link 7' })
-  await link.getByLabel('Link text').fill('Shirt care')
-  await link.getByLabel('Link address').fill(href)
-  await page.getByRole('button', { name: 'Save changes', exact: true }).click()
-  await expect(toast(page, 'Menus and footer saved.')).toBeVisible()
+  await linkTo(page, link, 'Shirt care')
+  await expect(link.getByLabel('Link text')).toHaveValue('Shirt care')
+  await page.getByRole('button', { name: 'Publish', exact: true }).click()
+  await expect(toast(page, 'Menus and footer published.')).toBeVisible()
 
   await shop.goto('/help/delivery')
   // The footer is in the page (twice on phones: its columns open from their headings there).
@@ -176,38 +177,40 @@ test('a help page: added and published, opened on the shop, linked from the foot
     await expect(shop.getByRole('heading', { level: 1, name: 'Shirt care' })).toBeVisible()
   }
 
-  // While the footer links to it, the page cannot be taken off the shop: the editor says where it is linked from.
+  // The editor says where the page is linked from; it can be taken off the shop, but not removed, while it is.
   await page.goto(editorUrl)
+  const links = page.getByRole('region', { name: 'Links to this page' })
   const takeOff = page.getByRole('region', { name: /remove this page$/i })
-  await expect(takeOff.getByText('This page is linked from other places.')).toBeVisible()
-  await expect(takeOff.getByRole('link', { name: 'Menus and footer' })).toHaveAttribute('href', '/admin/site/menus')
-  await expect(takeOff.getByRole('button', { name: 'Unpublish' })).toHaveCount(0)
+  await expect(links.getByRole('link', { name: 'Menus and footer' })).toHaveAttribute('href', '/admin/site/menus')
+  await expect(takeOff.getByRole('button', { name: 'Remove page' })).toHaveCount(0)
 
-  // Unlinked again: the footer is as it was.
-  await takeOff.getByRole('link', { name: 'Menus and footer' }).click()
-  await expect(page).toHaveURL(/\/admin\/site\/menus$/)
-  await page.getByRole('group', { name: 'Links under Customer care' }).getByRole('button', { name: 'Remove Shirt care' }).click()
-  await page.getByRole('button', { name: 'Save changes', exact: true }).click()
-  await expect(toast(page, 'Menus and footer saved.')).toBeVisible()
-  await shop.goto('/help/delivery')
-  await expect(shop.locator(`footer a[href="${href}"]`)).toHaveCount(0)
-
-  // Taken off the shop: 404 at once, its words kept as a draft.
-  await page.goto(editorUrl)
+  // Taken off the shop: 404 at once, its words kept as a draft, and the footer leaves its link out.
   await takeOff.getByRole('button', { name: 'Unpublish' }).click()
   const offDialog = page.getByRole('dialog', { name: `Unpublish ${href}?` })
+  await expect(offDialog.getByRole('link', { name: 'Menus and footer' })).toBeVisible()
   await offDialog.getByRole('button', { name: 'Unpublish page' }).click()
   await expect(toast(page, `Page ${href} unpublished. Its content is kept as a draft.`)).toBeVisible()
   const gone = await shop.goto(href)
   expect(gone?.status()).toBe(404)
+  await shop.goto('/help/delivery')
+  await expect(shop.locator(`footer a[href="${href}"]`)).toHaveCount(0)
 
-  // Removed for good: back to the list, and still 404.
+  // Unlinked: the footer is as it was, and the page can be removed.
+  await links.getByRole('link', { name: 'Menus and footer' }).click()
+  await expect(page).toHaveURL(/\/admin\/site\/menus$/)
+  await page.getByRole('group', { name: 'Links under Customer care' }).getByRole('button', { name: 'Remove Shirt care' }).click()
+  await page.getByRole('button', { name: 'Publish', exact: true }).click()
+  await expect(toast(page, 'Menus and footer published.')).toBeVisible()
+  await page.goto(editorUrl)
+
+  // Removed: back to the list, kept under Removed, and still 404.
   await expect(takeOff.getByRole('button', { name: 'Unpublish' })).toHaveCount(0)
   await takeOff.getByRole('button', { name: 'Remove page' }).click()
   await page.getByRole('dialog', { name: `Remove ${href}?` }).getByRole('button', { name: 'Remove page' }).click()
   await expect(page).toHaveURL(/\/admin\/site\/pages$/)
   await expect(toast(page, `Page ${href} removed.`)).toBeVisible()
   await expect(page.getByRole('link', { name: 'Shirt care', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('region', { name: /^Removed/ }).getByText('Shirt care').first()).toBeVisible()
   expect((await shop.goto(href))?.status()).toBe(404)
   await shop.close()
 })

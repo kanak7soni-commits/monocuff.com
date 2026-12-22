@@ -29,6 +29,12 @@ export function formatFullDate(date: Date): string {
   return fullDate.format(date)
 }
 
+/** "Thursday 29 October at 10 am", with the year when it is not this one ("Friday 1 January 2027 at 9 am"). */
+export function formatMoment(date: Date, now: Date = new Date()): string {
+  const year = istParts(date).year
+  return `${formatWeekdayDate(date)}${year === istParts(now).year ? '' : ` ${year}`} at ${formatTime(date)}`
+}
+
 /** "8:12 am", "1 pm" */
 export function formatTime(date: Date): string {
   const parts = timeOfDay.formatToParts(date)
@@ -44,6 +50,11 @@ export function hourLabel(hour24: number): string {
   if (hour24 === 12) return '12 noon'
   const h = hour24 % 12 || 12
   return `${h} ${hour24 % 24 < 12 ? 'am' : 'pm'}`
+}
+
+/** A moment's calendar day in India, as a date field holds it ("2026-10-31"). */
+export function istDay(date: Date = new Date()): string {
+  return date.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })
 }
 
 /** The calendar date in IST as y, m, d numbers, and the IST hour. */

@@ -1,0 +1,398 @@
+'use client'
+
+import Image from 'next/image'
+import { useRouter } from 'next/navigation'
+import { useRef, useState } from 'react'
+import { createOrderAction, findCustomerAction } from '@/app/actions/admin/orders'
+import type { PinCheckResult } from '@/app/actions/checkout'
+import { countLabel } from '@/lib/admin-format'
+import type { Discount } from '@/lib/discounts'
+import { EXAMPLE_ORDER_NUMBER } from '@/lib/ids'
+import { newOrderFigures, pastLimits, type NewOrderChoices, type OfficeSource } from '@/lib/new-order'
+import { needsReference, OFFICE_PAYMENTS, ORDER_SOURCES } from '@/lib/office-orders'
+import { parseRupees } from '@/lib/refunds'
+import type { ShopRules } from '@/lib/shop-rules'
+import type { NewOrderResult, replacementStart } from '@/server/admin/new-order'
+import type { OfficeItem } from '@/server/admin/order-items'
+import { fieldsFilled, FormAlert, useAdminForm } from '@/ui/admin/AdminForm'
+import { AdminSection } from '@/ui/admin/AdminSection'
+import { EMPTY_ADDRESS, OfficeAddress, type AddressValue } from '@/ui/admin/OfficeAddress'
+import { Button } from '@/ui/Button'
+import { Checkbox } from '@/ui/Checkbox'
+import { Field } from '@/ui/Field'
+import { Notice } from '@/ui/Notice'
+import { Price } from '@/ui/Price'
+import { QuantityStepper } from '@/ui/QuantityStepper'
+import { RadioCard, RadioCardGroup } from '@/ui/RadioCard'
+import { Select } from '@/ui/Select'
+import { TextInput } from '@/ui/TextInput'
+import { toast } from '@/ui/Toast'
+import { Typeset } from '@/ui/Typeset'
+import { ItemSearch } from './ItemSearch'
+import styles from './new-order.module.css'
+
+export interface NewOrderFormProps {
+  rules: ShopRules
+  offers: readonly Discount[]
+  offersWhatsapp: boolean
+  /** The order a replacement is for: its customer, address and items to start with. */
+  first: Awaited<ReturnType<typeof replacementStart>>
+  /** The number asked for when no replacement can be sent for it. */
+  refused: string | null
+  /** What is known of that order's PIN code. */
+  place: PinCheckResult | null
+}
+
+interface Line {
+  item: OfficeItem
+  quantity: number
+}
+
+const addressOf = (from: Partial<Record<keyof AddressValue, string | null>>): AddressValue =>
+  Object.fromEntries(Object.keys(EMPTY_ADDRESS).map((field) => [field, from[field as keyof AddressValue] ?? ''])) as unknown as AddressValue
+
+/**
+ * An order staff take: how it came, the items, the customer, the delivery, a discount and the payment,
+ * with the total beside them as the customer will pay it. The server works everything out again.
+ */
+export function NewOrderForm({ rules, offers, offersWhatsapp, first, refused, place: startingPlace }: NewOrderFormProps) {
+  const router = useRouter()
+  const [source, setSource] = useState<OfficeSource>(first || refused ? 'replacement' : 'phone')
+  const [lines, setLines] = useState<Line[]>(first?.lines ?? [])
+  const [mobile, setMobile] = useState(first?.customer.mobile ?? '')
+  const [email, setEmail] = useState(first?.customer.email ?? '')
+  const [address, setAddress] = useState<AddressValue>(first ? addressOf(first.customer.address) : EMPTY_ADDRESS)
+  const [place, setPlace] = useState<PinCheckResult | null>(startingPlace)
+  // A customer found brings an address of their own: the fields start again with what is known of its PIN code.
+  const [filled, setFilled] = useState(0)
+  const [found, setFound] = useState<string | null>(null)
+  const [noCash, setNoCash] = useState(false)
+  const [atStall, setAtStall] = useState(true)
+  const [delivery, setDelivery] = useState<'standard' | 'express'>('standard')
+  const [waiveFees, setWaiveFees] = useState(false)
+  const [amountOff, setAmountOff] = useState('')
+  const [payment, setPayment] = useState<NewOrderChoices['payment']>(rules.payMethods.includes('cod') ? 'cod' : 'upi')
+  // The order's own id, made once: pressed twice, or sent again after a lost answer, it is placed once.
+  const id = useRef<string | null>(null)
+  const looking = useRef(0)
+  const linesField = useRef<HTMLInputElement>(null)
+
+  const free = source === 'replacement'
+  const handedOver = source === 'stall' && atStall
+  const cod = rules.payMethods.includes('cod') && !handedOver && !noCash
+  const paidBy = payment === 'cod' && !cod ? 'cash' : payment
+  const express = place?.express
+  const choices: NewOrderChoices = { source, delivery: express && delivery === 'express' ? 'express' : 'standard', handedOver, waiveFees, payment: paidBy, amountOff: amountOff.trim() ? (parseRupees(amountOff) ?? 0) : null }
+  const priced = lines.map(({ item, quantity }) => ({ variantId: item.variantId, unitPrice: item.price, quantity, gstRule: item.gstRule, categoryId: item.categoryId, onSale: item.onSale }))
+  // Seen once per page: an offer that starts or ends while the form is open is told by the server.
+  const [now] = useState(() => new Date())
+  const figures = newOrderFigures(priced, choices, { rules, offers, remote: Boolean(place?.remote) && !handedOver, stateCode: place?.stateCode, now })
+  const t = figures.totals
+  const past = pastLimits(figures, lines, choices, rules)
+  const inOrder = new Map(lines.map((l) => [l.item.variantId, l.quantity]))
+
+  const form = useAdminForm<NewOrderResult>(
+    async (previous, data) => {
+      id.current ??= crypto.randomUUID()
+      data.set('id', id.current)
+      const result = await createOrderAction(previous, data)
+      // Prices and stock as they are now, when either changed while the form was open.
+      if (!result.ok && result.items) {
+        const latest = new Map(result.items.map((item) => [item.variantId, item]))
+        setLines((current) => current.map((l) => ({ ...l, item: latest.get(l.item.variantId) ?? { ...l.item, sellable: false } })))
+      }
+      return result
+    },
+    {
+      onSuccess: (result) => {
+        if (result.message) toast({ message: result.message })
+        if (result.number) router.replace(`/admin/orders/${result.number}`)
+      },
+    },
+  )
+
+  /** The items change without a field of their own, so the form is told: a problem with them no longer stands. */
+  function change(next: (current: Line[]) => Line[]) {
+    setLines(next)
+    fieldsFilled(linesField.current?.form, ['lines'])
+  }
+
+  function add(item: OfficeItem) {
+    change((current) =>
+      current.some((l) => l.item.variantId === item.variantId)
+        ? current.map((l) => (l.item.variantId === item.variantId ? { item, quantity: Math.min(item.stock, l.quantity + 1) } : l))
+        : [...current, { item, quantity: 1 }],
+    )
+  }
+
+  /** Fills in what is known of a customer once their number is complete, over blank fields and a customer found before. */
+  async function typedMobile(value: string) {
+    setMobile(value)
+    setFound(null)
+    setNoCash(false)
+    const digits = value.replace(/\D/g, '')
+    const request = ++looking.current
+    if (free || digits.length < 10 || (digits.length > 10 && !/^(0|91)/.test(digits))) return
+    const answer = await findCustomerAction(value).catch(() => null)
+    if (request !== looking.current || !answer?.ok) return
+    const customer = answer.customer
+    if (!customer) return setFound('New customer.')
+    setNoCash(customer.noCashOnDelivery)
+    setFound(
+      [
+        `${customer.hasAccount ? 'Customer with an account' : 'Earlier customer'}, ${customer.orders ? countLabel(customer.orders, 'order') : 'no orders yet'}.`,
+        customer.address ? 'Check that the address is right for this order.' : null,
+        customer.noCashOnDelivery ? 'Cash on delivery has been stopped for this customer.' : null,
+      ]
+        .filter(Boolean)
+        .join(' '),
+    )
+    if (customer.email) setEmail(customer.email)
+    if (customer.address) {
+      fieldsFilled(linesField.current?.form, Object.keys(EMPTY_ADDRESS))
+      setAddress(addressOf({ ...customer.address, fullName: customer.name }))
+      setPlace(answer.place)
+      setFilled((n) => n + 1)
+    } else if (customer.name) setAddress((a) => ({ ...a, fullName: a.fullName || customer.name }))
+  }
+
+  if (free && !first) return <ReplacementFor source={source} onSource={setSource} refused={refused} />
+
+  return (
+    <form onSubmit={form.onSubmit} noValidate className={styles.grid}>
+      <input ref={linesField} type="hidden" name="lines" value={JSON.stringify(lines.map((l) => ({ variantId: l.item.variantId, quantity: l.quantity })))} />
+      <input type="hidden" name="expectedTotal" value={t.total} />
+      <div className={styles.main}>
+        {first ? (
+          <>
+            <input type="hidden" name="source" value="replacement" />
+            <input type="hidden" name="replaces" value={first.number} />
+            <input type="hidden" name="payment" value="cash" />
+            <Notice tone="info">
+              Replacement for order {first.number}, free of charge. The items leave stock, and a delivery note goes with them in place of an invoice.
+            </Notice>
+          </>
+        ) : (
+          <AdminSection title="How the order was received">
+            <SourceField source={source} onSource={setSource} />
+            {source === 'stall' ? (
+              <Checkbox name="handedOver" label="The items have been handed over" hint="Nothing is dispatched, and no delivery is charged." checked={atStall} onChange={(e) => setAtStall(e.currentTarget.checked)} className={styles.tick} />
+            ) : null}
+          </AdminSection>
+        )}
+
+        <AdminSection title="Items" description={first ? 'Remove the items that are not being replaced.' : undefined} actions={<ItemSearch inOrder={inOrder} onAdd={add} />}>
+          {lines.length ? (
+            <ul className={styles.lines}>
+              {lines.map((line) => (
+                <ItemRow
+                  key={line.item.variantId}
+                  line={line}
+                  free={free}
+                  onQuantity={(quantity) => change((current) => current.map((l) => (l.item.variantId === line.item.variantId ? { ...l, quantity } : l)))}
+                  onRemove={() => change((current) => current.filter((l) => l.item.variantId !== line.item.variantId))}
+                />
+              ))}
+            </ul>
+          ) : (
+            <p className={styles.meta}>No items added yet.</p>
+          )}
+          {form.errors.lines && !form.problem ? (
+            <p role="alert" className={styles.problem}>
+              {form.errors.lines}
+            </p>
+          ) : null}
+        </AdminSection>
+
+        <AdminSection title="Customer">
+          <div className={styles.fields}>
+            <Field id="new-order-mobile" label="Mobile number" error={form.errors.mobile} hint={<span aria-live="polite">{found ?? (first ? 'Delivery updates are sent to this number.' : 'A customer with this number is found as you type.')}</span>}>
+              {(p) => <TextInput {...p} name="mobile" type="tel" inputMode="tel" autoComplete="off" maxLength={16} value={mobile} onChange={(e) => void typedMobile(e.target.value)} />}
+            </Field>
+            <Field id="new-order-email" label="Email address" optional error={form.errors.email} hint="For the confirmation and the GST invoice.">
+              {(p) => <TextInput {...p} name="email" type="email" autoComplete="off" maxLength={254} value={email} onChange={(e) => setEmail(e.target.value)} />}
+            </Field>
+            {handedOver ? (
+              <Field id="new-order-name" label="Full name" error={form.errors.fullName}>
+                {(p) => <TextInput {...p} name="fullName" autoComplete="off" maxLength={80} value={address.fullName} onChange={(e) => setAddress({ ...address, fullName: e.target.value })} />}
+              </Field>
+            ) : null}
+          </div>
+          {offersWhatsapp ? <Checkbox name="whatsappUpdates" label="The customer agreed to updates on WhatsApp" className={styles.tick} /> : null}
+        </AdminSection>
+
+        {handedOver ? null : (
+          <AdminSection title="Delivery">
+            <div className={styles.fields}>
+              <OfficeAddress key={filled} idPrefix="new-order" value={address} onChange={(patch) => setAddress((a) => ({ ...a, ...patch }))} errors={form.errors} place={place} onPlace={setPlace} />
+            </div>
+            {place && !place.notServed ? (
+              <RadioCardGroup legend="Delivery method" error={form.errors.deliveryMethod} className={styles.choice}>
+                <RadioCard name="deliveryMethod" value="standard" checked={choices.delivery === 'standard'} onChange={() => setDelivery('standard')} title="Standard delivery" description={`Arrives ${place.standardArrives}`} />
+                {express ? <RadioCard name="deliveryMethod" value="express" checked={choices.delivery === 'express'} onChange={() => setDelivery('express')} title="Express delivery" description={`Arrives ${express.arrives}`} /> : null}
+              </RadioCardGroup>
+            ) : null}
+            {free ? null : <Checkbox name="waiveFees" label="Waive the delivery and cash on delivery fees" checked={waiveFees} onChange={(e) => setWaiveFees(e.currentTarget.checked)} className={styles.tick} />}
+          </AdminSection>
+        )}
+
+        {free ? null : (
+          <>
+            <AdminSection title="Discount" description="A discount entered here replaces any current offer.">
+              <div className={styles.fields}>
+                <Field id="new-order-off" label="Amount off, in rupees" optional error={form.errors.amountOff}>
+                  {(p) => <TextInput {...p} name="amountOff" inputMode="decimal" autoComplete="off" value={amountOff} onChange={(e) => setAmountOff(e.target.value)} />}
+                </Field>
+                {amountOff.trim() ? (
+                  <Field id="new-order-why" label="Reason for the discount" hint="Kept in the office. The customer does not see it." error={form.errors.discountReason}>
+                    {(p) => <TextInput {...p} name="discountReason" autoComplete="off" maxLength={300} />}
+                  </Field>
+                ) : null}
+              </div>
+            </AdminSection>
+
+            <AdminSection title="Payment">
+              <RadioCardGroup legend="How the order is paid" error={form.errors.payment}>
+                {cod ? <RadioCard name="payment" value="cod" checked={paidBy === 'cod'} onChange={() => setPayment('cod')} title="Cash on delivery" description="The courier collects the payment on delivery." /> : null}
+                {OFFICE_PAYMENTS.map((option) => (
+                  <RadioCard key={option.value} name="payment" value={option.value} checked={paidBy === option.value} onChange={() => setPayment(option.value)} title={option.label} description="Already received">
+                    {needsReference(option.value) && paidBy === option.value ? (
+                      <Field id="new-order-reference" label="Payment reference (UTR)" error={form.errors.reference}>
+                        {(p) => <TextInput {...p} name="reference" autoComplete="off" spellCheck={false} maxLength={64} />}
+                      </Field>
+                    ) : null}
+                  </RadioCard>
+                ))}
+              </RadioCardGroup>
+            </AdminSection>
+          </>
+        )}
+      </div>
+
+      <section aria-labelledby="new-order-summary" className={styles.summary}>
+        <h2 id="new-order-summary" className={styles.summaryTitle}>
+          Order summary
+        </h2>
+        {lines.length ? (
+        <dl className={styles.totals}>
+          <div>
+            <dt>{countLabel(t.itemCount, 'item')}</dt>
+            <dd>
+              <Price amount={t.subtotal} />
+            </dd>
+          </div>
+          {figures.discount ? (
+            <div>
+              <dt>
+                <Typeset text={figures.discount.label} />
+              </dt>
+              <dd className="price">&minus;<Price amount={figures.discount.amount} /></dd>
+            </div>
+          ) : null}
+          {handedOver ? null : (
+            <div>
+              <dt>{t.delivery === 'express' ? 'Express delivery' : 'Delivery'}</dt>
+              <dd>{t.deliveryFee ? <Price amount={t.deliveryFee} /> : 'Free'}</dd>
+            </div>
+          )}
+          {t.codFee ? (
+            <div>
+              <dt>Cash on delivery fee</dt>
+              <dd>
+                <Price amount={t.codFee} />
+              </dd>
+            </div>
+          ) : null}
+          <div className={styles.total}>
+            <dt>Total</dt>
+            <dd aria-live="polite">
+              <Price amount={t.total} />
+            </dd>
+          </div>
+        </dl>
+        ) : null}
+        <p className={styles.meta}>{!lines.length ? 'Add an item to see the total.' : free ? 'Free of charge: the customer pays nothing.' : 'Inclusive of all taxes.'}</p>
+        {past.length ? (
+          <Notice tone="info" className={styles.past}>
+            <Typeset text={`${past.join(' ')} You can still place this order.`} />
+          </Notice>
+        ) : null}
+        <FormAlert form={form} summary />
+        <Button type="submit" fullWidth loading={form.pending} loadingLabel="Placing the order">
+          {free ? 'Send the replacement' : 'Place order'}
+        </Button>
+      </section>
+    </form>
+  )
+}
+
+function SourceField({ source, onSource }: { source: OfficeSource; onSource: (source: OfficeSource) => void }) {
+  return (
+    <div className={styles.fields}>
+      <Field id="new-order-source" label="Source">
+        {(p) => (
+          <Select {...p} name="source" value={source} onChange={(e) => onSource(e.target.value as OfficeSource)}>
+            {ORDER_SOURCES.filter((s) => s.value !== 'shop').map((s) => (
+              <option key={s.value} value={s.value}>
+                {s.label}
+              </option>
+            ))}
+          </Select>
+        )}
+      </Field>
+    </div>
+  )
+}
+
+/** Replacement chosen on an empty form: the first order's number brings its customer and items. */
+function ReplacementFor({ source, onSource, refused }: { source: OfficeSource; onSource: (source: OfficeSource) => void; refused: string | null }) {
+  return (
+    <form action="/admin/orders/new" className={styles.main}>
+      <AdminSection title="How the order was received">
+        <SourceField source={source} onSource={onSource} />
+      </AdminSection>
+      <AdminSection title="First order" description="The replacement starts with its customer, address and items.">
+        <div className={styles.fields}>
+          <Field
+            id="new-order-replaces"
+            label="Order number"
+            hint={`For example ${EXAMPLE_ORDER_NUMBER}`}
+            error={refused ? 'No replacement can be sent for this order. Check its number: an unpaid or cancelled order cannot be replaced.' : undefined}
+          >
+            {(p) => <TextInput {...p} name="replaces" defaultValue={refused ?? ''} autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={12} required />}
+          </Field>
+        </div>
+        <Button type="submit" className={styles.tick}>
+          Continue
+        </Button>
+      </AdminSection>
+    </form>
+  )
+}
+
+function ItemRow({ line: { item, quantity }, free, onQuantity, onRemove }: { line: Line; free: boolean; onQuantity: (quantity: number) => void; onRemove: () => void }) {
+  const named = `${item.name.replace(/^The /, 'the ')}, ${item.colourName}, ${item.sizeLabel}`
+  return (
+    <li className={styles.line}>
+      <Image src={item.image.src} alt="" width={96} height={120} sizes="56px" quality={60} className={styles.thumb} />
+      <div className={styles.text}>
+        <p className={styles.name}>{item.name}</p>
+        <p className={styles.meta}>
+          {item.colourName}, {item.sizeLabel}
+        </p>
+        {quantity > item.stock ? (
+          <p className={styles.problem}>{item.stock ? `Only ${item.stock} in stock` : 'Out of stock'}</p>
+        ) : (
+          <p className={styles.meta}>{item.stock} in stock</p>
+        )}
+        <div className={styles.lineEnd}>
+          <QuantityStepper value={quantity} max={Math.max(1, item.stock)} onChange={onQuantity} label={`Quantity of ${named}`} />
+          <Button type="button" variant="text" onClick={onRemove}>
+            Remove<span className="visually-hidden"> {named}</span>
+          </Button>
+        </div>
+      </div>
+      <Price amount={free ? 0 : item.price * quantity} />
+    </li>
+  )
+}

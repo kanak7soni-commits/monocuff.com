@@ -3,12 +3,14 @@ import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { Suspense } from 'react'
 import { ADMIN_HOME, ADMIN_PASSWORD, adminSignInHref, safeAdminPath } from '@/lib/admin-paths'
+import { recoveryCodesLeft } from '@/server/admin/recovery'
 import { getStaff } from '@/server/admin/session'
 import { AdminBare } from '@/ui/admin/AdminBare'
 import { ResetWhenHidden } from '@/ui/admin/ResetWhenHidden'
 import { Skeleton } from '@/ui/Skeleton'
 import { ChangePasswordForm } from './ChangePasswordForm'
 import styles from './password.module.css'
+import { RecoveryCodes } from './RecoveryCodes'
 
 export const metadata: Metadata = { title: 'Change password' }
 
@@ -17,7 +19,7 @@ type SearchParams = Promise<Record<string, string | string[] | undefined>>
 /**
  * /admin/password: a staff member changes their password, and must after signing in with a
  * temporary one (every other office page sends them here until they have). Other sessions of
- * theirs end; this browser stays signed in.
+ * theirs end; this browser stays signed in. Owners also make their recovery codes here.
  */
 export default function ChangePasswordPage({ searchParams }: { searchParams: SearchParams }) {
   return (
@@ -47,6 +49,11 @@ async function PasswordContent({ searchParams }: { searchParams: SearchParams })
       <ResetWhenHidden>
         <ChangePasswordForm email={staff.email} temporary={temporary} next={next} />
       </ResetWhenHidden>
+      {staff.role === 'owner' && !temporary ? (
+        <ResetWhenHidden>
+          <RecoveryCodes left={await recoveryCodesLeft(staff.id)} />
+        </ResetWhenHidden>
+      ) : null}
       {temporary ? null : (
         <p className={styles.back}>
           <Link href={next === ADMIN_PASSWORD ? ADMIN_HOME : next}>Back to the office</Link>

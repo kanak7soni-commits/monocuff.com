@@ -2,12 +2,13 @@ import 'server-only'
 
 import { eq } from 'drizzle-orm'
 import { cacheLife, cacheTag } from 'next/cache'
-import { nameInSentence } from '@/lib/listing'
+import { sentenceName } from '@/lib/listing'
 import { listedSide, MEN_ONLY, scopeForState, type ProductSide, type ShopScope, type ShopState } from '@/lib/sides'
 import type { Side } from '@/theme/store'
 import { getCategories, getProduct, listProducts, type ProductCardData, type ProductData } from './catalog'
 import { db } from './db/client'
 import { productImages } from './db/schema'
+import { priceLife } from './sale-dates'
 import { getShopScope } from './site/sides'
 
 /**
@@ -63,7 +64,7 @@ export async function getCompleteTheLook(slug: string, scope?: ShopScope): Promi
 
 async function completeTheLookIn(slug: string, state: ShopState): Promise<ProductCardData[]> {
   'use cache'
-  cacheLife('minutes')
+  await priceLife('minutes')
   cacheTag('catalog', 'stock', `product:${slug}`)
   const scope = scopeForState(state)
   const product = await getProduct(slug, scope)
@@ -101,7 +102,7 @@ export async function getYouMayAlsoLike(slug: string, limit = ALSO_LIKE_LIMIT, s
 
 async function youMayAlsoLikeIn(slug: string, limit: number, state: ShopState): Promise<AlsoLike> {
   'use cache'
-  cacheLife('minutes')
+  await priceLife('minutes')
   cacheTag('catalog', 'stock', `product:${slug}`)
 
   const scope = scopeForState(state)
@@ -138,7 +139,7 @@ async function alsoLikeFor(product: ProductData, limit: number, scope: ShopScope
   const found = categories.find((c) => c.slug === product.category.slug)
   const category =
     found && (!rules.linkNeedsAnother || found.count > 1)
-      ? { label: `All ${nameInSentence(found.name)} (${found.count})`, href: `/${side}/${found.slug}`, count: found.count }
+      ? { label: `All ${sentenceName(found)} (${found.count})`, href: `/${side}/${found.slug}`, count: found.count }
       : null
   return { items, category }
 }

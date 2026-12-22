@@ -1,0 +1,95 @@
+import 'server-only'
+
+import { countLabel } from '@/lib/admin-format'
+import { refused, type AdminResult } from '@/lib/admin-result'
+import { OWN_DELIVERY } from '@/lib/courier'
+import { MOST_AT_ONCE } from '@/lib/office-orders'
+import type { Paise } from '@/lib/money'
+import { denied } from './order-step'
+import { listOrders, markPacked, shipOrder } from './orders'
+import type { Actor } from './refunds'
+
+/*
+ * Several orders at once: those ticked on the Orders list are marked as packed together, and packed
+ * orders are dispatched from one table with an AWB for each. Each order takes the step it takes on its
+ * own page (markPacked, shipOrder), in its own transaction, with its own history and message, so one
+ * that is refused never holds up the others.
+ */
+
+export type TogetherResult = AdminResult<{
+  /** The orders the step was refused for, and why. */
+  notDone: { number: string; why: string }[]
+}>
+
+/** Mark packed, for each order ticked. Needs orders.fulfil. */
+export async function markManyPacked(actor: Actor, numbers: readonly string[]): Promise<TogetherResult> {
+  const no = denied(actor, 'orders.fulfil')
+  if (no) return no
+  if (!numbers.length) return refused('Tick the orders to mark as packed.')
+  const notDone: { number: string; why: string }[] = []
+  for (const number of numbers.slice(0, MOST_AT_ONCE)) {
+    const result = await markPacked(actor, { number })
+    if (!result.ok) notDone.push({ number, why: result.message })
+  }
+  const done = numbers.length - notDone.length
+  if (!done) return refused(notDone.map((n) => n.why).join(' '))
+  return { ok: true, message: `${countLabel(done, 'order')} marked as packed.`, notDone }
+}
+
+/** An order on the dispatch table. */
+export interface OrderToDispatch {
+  number: string
+  customer: string
+  city: string
+  items: number
+  express: boolean
+  /** The amount the courier collects; null for an order already paid, or free of charge. */
+  collect: Paise | null
+  estimatedDelivery: string
+}
+
+/** The packed orders waiting for the courier, the first placed at the top: those asked for by number, or all of them. */
+export async function ordersToDispatch(numbers?: readonly string[]): Promise<OrderToDispatch[]> {
+  const { rows } = await listOrders({ status: 'packed', numbers, sort: { key: 'placed', dir: 'asc' }, pageSize: MOST_AT_ONCE })
+  return rows.map((o) => ({
+    number: o.number,
+    customer: o.customer,
+    city: o.city,
+    items: o.items,
+    express: o.deliveryMethod === 'express',
+    collect: o.paymentMethod === 'cod' && o.total > 0 ? o.total : null,
+    estimatedDelivery: o.estimatedDelivery,
+  }))
+}
+
+export interface DispatchRow {
+  number: string
+  carrier: string
+  awb: string
+  arrives: string
+  code?: string
+}
+
+/** `errors`: each order that could not be dispatched, with the problem of each of its fields. */
+export type DispatchResult = AdminResult & { errors?: Record<string, Record<string, string>> }
+
+/**
+ * Mark dispatched, for each row with an AWB (or going by the shop's own delivery); a row left without
+ * one stays packed. A problem with a row is given back beside that row's field; the others are
+ * dispatched. Needs orders.fulfil.
+ */
+export async function dispatchMany(actor: Actor, rows: readonly DispatchRow[], now = new Date()): Promise<DispatchResult> {
+  const no = denied(actor, 'orders.fulfil')
+  if (no) return no
+  const ready = rows.slice(0, MOST_AT_ONCE).filter((r) => r.awb.trim() || r.carrier === OWN_DELIVERY)
+  if (!ready.length) return refused('Enter the AWB of each order the courier has collected.')
+  const errors: Record<string, Record<string, string>> = {}
+  let done = 0
+  for (const row of ready) {
+    const result = await shipOrder(actor, row, now)
+    if (result.ok) done += 1
+    else errors[row.number] = result.fieldErrors ?? { awb: result.message }
+  }
+  if (!done) return { ok: false, message: 'No orders were marked as dispatched. Please check the details marked.', errors }
+  return { ok: true, message: `${countLabel(done, 'order')} marked as dispatched. A message to each customer has been queued.`, errors }
+}

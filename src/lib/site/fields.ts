@@ -38,6 +38,9 @@ export function optionalProse(what: string, max: number) {
     .transform((value) => (value ? value : undefined))
 }
 
+/** A title for search engines, before the shop's name is added to it. */
+export const SEARCH_TITLE_MAX = 60
+
 /** A whole number in a range, for days, months, hours and counts. */
 export function count(what: string, min: number, max: number) {
   return z
@@ -187,3 +190,6 @@ export const hexSchema = z
   .trim()
   .regex(/^#[0-9a-f]{6}$/i, 'Enter the colour as # and six letters or numbers, for example #1a6047.')
   .transform((value) => value.toLowerCase())
+
+/** How many columns of links the footer has room for. */
+export const FOOTER_COLUMNS_MAX = 4

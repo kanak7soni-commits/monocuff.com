@@ -1,8 +1,8 @@
 /**
  * The store's rules that the shop's sums and promises follow: delivery (its fees and the free
  * delivery threshold, express when it is switched on, its PIN codes, fee and cut-off, standard days,
- * remote areas), the payment limits and the cash on delivery fee, and the seller's GST state (CGST +
- * SGST within it, IGST elsewhere). They are live settings, edited in the office (Settings, Policies
+ * remote areas), the payment limits and the cash on delivery fee, the seller's GST state (CGST +
+ * SGST within it, IGST elsewhere) and the GST on clothing. They are live settings, edited in the office (Settings, Policies
  * and Delivery; Contact and legal for the GSTIN), so the pure functions that use them
  * (src/lib/delivery, pricing, order-summary) take them as an argument rather than reading
  * src/theme/store.ts.
@@ -11,9 +11,10 @@
  * prop from its server parent. Plain data, safe to send to the browser.
  */
 
+import type { ClothingGst } from './gst'
 import type { Paise } from './money'
 import { offeredMethods, type PayMethod } from './pay-methods'
-import { sellerStateCode, type SiteSettings } from './site/settings'
+import { sellerStateCode, type PoliciesSettings, type SiteSettings } from './site/settings'
 import { startingSettings } from './site/starting-settings'
 import type { Holiday } from './working-days'
 
@@ -22,6 +23,8 @@ export type DeliveryZone = 'metro' | 'sameState' | 'rest' | 'remote'
 export interface ShopRules {
   /** The seller's GST state code, from the GSTIN's first two digits ("27" for Maharashtra). */
   sellerStateCode: string
+  /** GST on clothing: the price limit, the two rates and the next change (src/lib/gst.ts). */
+  clothingGst: ClothingGst
   /** Standard delivery is free when the goods, after any discount, come to this or more; below it, it costs `standardFee` (GST inclusive). */
   freeDeliveryFrom: Paise
   standardFee: Paise
@@ -66,6 +69,9 @@ export interface ShopRules {
   holdMinutes: number
   /** Added to an order paid in cash on delivery (GST inclusive). */
   codFee: Paise
+  /** How Sale items can be returned, and whether exchanges are offered (src/lib/return-terms.ts, itemReturns). */
+  saleReturns: PoliciesSettings['saleReturns']
+  exchangesOn: boolean
 }
 
 /** The rules from the store's settings. */
@@ -73,6 +79,7 @@ export function shopRules(settings: Pick<SiteSettings, 'contact' | 'policies' | 
   const { policies: p, delivery: d } = settings
   return {
     sellerStateCode: sellerStateCode(settings.contact.gstin),
+    clothingGst: structuredClone(settings.contact.clothingGst),
     freeDeliveryFrom: p.freeDeliveryFrom,
     standardFee: p.standardFee,
     remoteFee: p.remoteFee,
@@ -99,6 +106,8 @@ export function shopRules(settings: Pick<SiteSettings, 'contact' | 'policies' | 
     codExcludedPins: [...p.codExcludedPins],
     holdMinutes: p.holdMinutes,
     codFee: p.codFee,
+    saleReturns: p.saleReturns,
+    exchangesOn: p.exchangesOn,
   }
 }
 

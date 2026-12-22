@@ -18,6 +18,8 @@ import { NotifyMe } from '@/ui/NotifyMe'
 import { useShopChoices } from '@/ui/ShopChoices'
 import { Price } from '@/ui/Price'
 import { SignInLink } from '@/ui/SignInDrawer/SignInLink'
+import { useWording } from '@/ui/Brand'
+import { InlineText } from '@/ui/ContentPage/InlineText'
 import { Typeset } from '@/ui/Typeset'
 import { useWhenHidden } from '@/ui/useWhenHidden'
 import styles from './wishlist.module.css'
@@ -95,6 +97,7 @@ type Notice = { kind: 'removed'; piece: WishlistCardData; size: string | null; t
  * the filled heart that removes it, with Undo.
  */
 export function WishlistView({ pieces, unavailable = [], signedIn, shopHref }: WishlistViewProps) {
+  const words = useWording().wishlist
   const [removed, setRemoved] = useState<number[]>([])
   const [notice, setNotice] = useState<Notice | null>(null)
   const noticeRef = useRef<HTMLParagraphElement>(null)
@@ -174,8 +177,14 @@ export function WishlistView({ pieces, unavailable = [], signedIn, shopHref }: W
 
       {shown.length === 0 ? (
         <div className={styles.empty}>
-          <p className={styles.emptyText}>Your wishlist is empty</p>
-          <p className={styles.emptyHint}>Explore our new arrivals, and add the items you like to your wishlist.</p>
+          <p className={styles.emptyText}>
+            <Typeset text={words.heading} />
+          </p>
+          {words.text ? (
+            <p className={styles.emptyHint}>
+              <InlineText text={words.text} />
+            </p>
+          ) : null}
           <Link href={shopHref} className={styles.textLink}>
             Continue shopping
           </Link>

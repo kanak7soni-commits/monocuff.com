@@ -11,8 +11,9 @@ import { JournalIndexEditor } from './JournalIndexEditor'
 export const metadata: Metadata = { title: 'Journal page' }
 
 /**
- * /admin/site/journal/intro: the journal page's own words (the journal.index document): its title,
- * introduction and description for search engines, with a draft, Preview and versions.
+ * /admin/site/journal/intro: the journal page (the journal.index document): whether the journal is on
+ * the shop, its title, introduction and description for search engines, and the kinds of story, with
+ * a draft, Preview and versions.
  */
 export default function JournalIntroScreen() {
   return (
@@ -35,8 +36,9 @@ async function Editor() {
       version={document.info.version}
       state={draftLine(document.info)}
       hasDraft={document.info.hasDraft}
+      scheduledAt={document.info.scheduledAt?.toISOString() ?? null}
       facts={context.facts}
-      history={historyRows(history, document.info.version)}
+      history={historyRows(history)}
       readOnly={canEdit ? null : 'You can view the journal page. Only managers and owners can edit it.'}
     />
   )

@@ -1,0 +1,109 @@
+import 'server-only'
+
+import { and, desc, eq, inArray, notInArray, or } from 'drizzle-orm'
+import { customerDataPage, signInWays, type DataSection } from '@/lib/admin-customers'
+import { SECRET_TEMPLATES } from '@/lib/admin-format'
+import { CHANNEL_LABELS, templateLabel } from '@/lib/admin-messages'
+import { variantTitle } from '@/lib/admin-products'
+import { formatFullDate, formatTime } from '@/lib/dates'
+import { formatINR } from '@/lib/money'
+import { PAY_METHOD_LABELS } from '@/lib/pay-methods'
+import { formatMobile } from '../auth'
+import { customerPerson } from '../customer-data'
+import { db } from '../db/client'
+import { cartLines, carts, complaints, orderLines, orders, outbox, productColours, products, refunds, reviews, variants, wishlistItems, type AddressSnapshot } from '../db/schema'
+import { getSettings } from '../site'
+import { getCustomer } from './customers'
+import { statusChip } from '@/ui/admin/StatusChip'
+
+const day = (at: Date) => formatFullDate(at)
+const yes = (since: Date | null | undefined) => (since ? `Yes, since ${day(since)}` : 'No')
+const addressText = (a: Omit<AddressSnapshot, 'stateCode'>) =>
+  [a.fullName, a.line1, a.line2, a.landmark ? `Landmark: ${a.landmark}` : null, `${a.city}, ${a.stateName} ${a.pin}`, `Mobile ${formatMobile(a.mobile)}`].filter(Boolean).join('\n')
+
+/**
+ * Everything the shop holds about one customer, as one page to give them (the privacy policy's "Your
+ * rights"): their details, orders, returns, reviews, saved items, requests and messages. Internal
+ * notes and one-time codes are not in it. Null for an unknown customer.
+ */
+export async function customerFile(id: string, now: Date = new Date()): Promise<string | null> {
+  const customer = await getCustomer(id)
+  const person = customer ? await customerPerson(db, customer.userId ? { userId: customer.userId } : { mobile: customer.mobile! }) : null
+  if (!customer || !person) return null
+  const { orderIds, contacts, userId } = person
+  const [settings, placed, lines, paidBack, written, sent, saved, bag, raised] = await Promise.all([
+    getSettings(),
+    orderIds.length ? db.select().from(orders).where(inArray(orders.id, orderIds)).orderBy(desc(orders.createdAt)) : [],
+    orderIds.length ? db.select().from(orderLines).where(inArray(orderLines.orderId, orderIds)).orderBy(orderLines.id) : [],
+    orderIds.length ? db.select().from(refunds).where(inArray(refunds.orderId, orderIds)).orderBy(desc(refunds.createdAt)) : [],
+    userId ? db.select({ review: reviews, product: products.name }).from(reviews).innerJoin(products, eq(products.id, reviews.productId)).where(eq(reviews.userId, userId)) : [],
+    contacts.length
+      ? db.select().from(outbox).where(and(inArray(outbox.recipient, contacts), notInArray(outbox.template, [...SECRET_TEMPLATES]))).orderBy(desc(outbox.createdAt))
+      : [],
+    userId ? db.select({ name: products.name, size: wishlistItems.size, at: wishlistItems.createdAt }).from(wishlistItems).innerJoin(products, eq(products.id, wishlistItems.productId)).where(eq(wishlistItems.userId, userId)) : [],
+    userId
+      ? db
+          .select({ name: products.name, colour: productColours.name, size: variants.size, quantity: cartLines.quantity, at: cartLines.addedAt })
+          .from(cartLines)
+          .innerJoin(carts, eq(carts.id, cartLines.cartId))
+          .innerJoin(variants, eq(variants.id, cartLines.variantId))
+          .innerJoin(products, eq(products.id, variants.productId))
+          .innerJoin(productColours, eq(productColours.id, variants.colourId))
+          .where(eq(carts.userId, userId))
+      : [],
+    contacts.length ? db.select().from(complaints).where(or(inArray(complaints.mobile, contacts), inArray(complaints.email, contacts))).orderBy(desc(complaints.receivedAt)) : [],
+  ])
+  const numberOf = new Map(placed.map((o) => [o.id, o.number]))
+  const { newsletter, whatsappUpdates } = customer.consents
+  const sections: DataSection[] = [
+    {
+      title: 'Details',
+      facts: [
+        ['Name', customer.name ?? 'Not given'],
+        ['Mobile', customer.mobile ? formatMobile(customer.mobile) : 'Not given'],
+        ['Email address', customer.email ?? 'Not given'],
+        ['Account', customer.kind === 'account' ? `Created ${day(customer.joinedAt)}` : 'None. Orders were placed as a guest.'],
+        ...(customer.kind === 'account' ? ([['Signs in with', signInWays(customer)], ['Last signed in', customer.lastSignedInAt ? day(customer.lastSignedInAt) : 'Not recorded']] as const) : []),
+        ['Newsletter', newsletter.subscribed ? yes(newsletter.since) : newsletter.unsubscribedAt ? `Unsubscribed ${day(newsletter.unsubscribedAt)}` : 'No'],
+        ['Order updates on WhatsApp', yes(whatsappUpdates?.since)],
+      ],
+    },
+    { title: 'Saved addresses', head: ['Address'], rows: customer.addresses.map((a) => [addressText(a)]), empty: 'None.' },
+    {
+      title: 'Orders',
+      head: ['Order', 'Placed', 'Items', 'Delivery address', 'Billing address and GSTIN', 'Payment', 'Status'],
+      rows: placed.map((o) => [
+        `${o.number}${o.invoiceNumber ? `\nInvoice ${o.invoiceNumber}` : ''}`,
+        day(o.placedAt ?? o.createdAt),
+        lines
+          .filter((l) => l.orderId === o.id)
+          .map((l) => `${l.quantity} x ${variantTitle(l.name, l.size, l.colourName)}`)
+          .join('\n'),
+        `${addressText(o.shippingAddress)}\n${o.email}${o.deliveryInstructions ? `\nInstructions: ${o.deliveryInstructions}` : ''}`,
+        [o.billingAddress ? addressText(o.billingAddress) : 'Same as delivery', o.gstin].filter(Boolean).join('\n'),
+        `${formatINR(o.total)}, ${PAY_METHOD_LABELS[o.paymentMethod as keyof typeof PAY_METHOD_LABELS] ?? o.paymentMethod}`,
+        statusChip('order', o.status).label,
+      ]),
+      empty: 'None.',
+    },
+    { title: 'Returns', head: ['Return', 'Order', 'Requested', 'Status'], rows: customer.returns.map((r) => [r.number, r.orderNumber, day(r.createdAt), statusChip('return', r.status).label]), empty: 'None.' },
+    {
+      title: 'Refunds',
+      head: ['Order', 'Amount', 'Recorded', 'Status'],
+      rows: paidBack.map((r) => [numberOf.get(r.orderId) ?? '', formatINR(r.amount), day(r.createdAt), statusChip('refund', r.status).label]),
+      empty: 'None.',
+    },
+    { title: 'Reviews', head: ['Product', 'Rating', 'Review', 'Signed'], rows: written.map(({ review: r, product }) => [product, `${r.rating} of 5`, [r.title, r.body].filter(Boolean).join('\n'), `${r.name}, ${r.city}`]), empty: 'None.' },
+    { title: 'Wishlist', head: ['Product', 'Added'], rows: saved.map((w) => [w.size ? variantTitle(w.name, w.size, null) : w.name, day(w.at)]), empty: 'Empty.' },
+    { title: 'Bag', head: ['Product', 'Quantity', 'Added'], rows: bag.map((b) => [variantTitle(b.name, b.size, b.colour), String(b.quantity), day(b.at)]), empty: 'Empty.' },
+    { title: 'Notify me requests', head: ['Product', 'Requested'], rows: customer.notify.map((n) => [n.item, day(n.createdAt)]), empty: 'None.' },
+    { title: 'Complaints', head: ['Reference', 'Received', 'Complaint', 'Answer'], rows: raised.map((c) => [c.number, day(c.receivedAt), c.words, c.answer ?? 'Not yet answered']), empty: 'None.' },
+    {
+      title: 'Messages',
+      head: ['Date', 'Message', 'To', 'Text'],
+      rows: sent.map((m) => [`${day(m.createdAt)}, ${formatTime(m.createdAt)}`, `${templateLabel(m.template)}, ${CHANNEL_LABELS[m.channel]}`, m.recipient, [m.subject, m.body].filter(Boolean).join('\n')]),
+      empty: 'None.',
+    },
+  ]
+  return customerDataPage({ shop: settings.store.name, name: customer.name ?? customer.email ?? formatMobile(customer.mobile!), prepared: formatFullDate(now), contact: settings.contact.clientServices.email, sections })
+}

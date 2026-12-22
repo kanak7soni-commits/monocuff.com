@@ -1,0 +1,77 @@
+.top {
+  display: flex;
+  align-items: center;
+  min-height: var(--target-min);
+  font-size: var(--fs-ui);
+}
+
+.notDone {
+  margin-bottom: var(--s-4);
+}
+
+.tick {
+  width: 20px;
+  flex: none;
+}
+
+@media (pointer: coarse) {
+  .tick label::after {
+    inset: -12px;
+  }
+}
+
+/* What to do with the orders ticked: at the foot of the window while the list scrolls. */
+.dock {
+  display: none;
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+}
+
+.dock[data-open] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2) var(--s-4);
+  padding-block: var(--s-3);
+  border-top: 1px solid var(--ink);
+  background: var(--ground);
+}
+
+.count {
+  font-size: var(--fs-ui);
+  font-weight: 600;
+}
+
+.steps {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
+}
+
+.download {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target-min);
+  padding-inline: var(--s-3);
+  font-size: var(--fs-ui);
+}
+
+@media (max-width: 767.98px) {
+  .count {
+    width: 100%;
+  }
+
+  .steps {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    width: 100%;
+  }
+
+  .steps > * {
+    width: 100%;
+    justify-content: center;
+    padding-inline: var(--s-2);
+  }
+}

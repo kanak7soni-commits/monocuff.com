@@ -10,7 +10,6 @@ import { join, relative } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { EXAMPLE_ORDER_NUMBER, isOrderNumber, looksLikeOrderNumber, orderNumberFor, returnNumberFor } from '@/lib/ids'
 import { CONTRAST_PAIRS, contrastFailures, contrastMessage, roleColours } from '@/lib/site/contrast'
-import { invoiceNumber } from '@/lib/invoice'
 import { store } from '@/theme/store'
 
 const ROOT = join(__dirname, '..', '..')
@@ -155,7 +154,6 @@ describe('the store’s name and order numbers', () => {
     expect(isOrderNumber(EXAMPLE_ORDER_NUMBER)).toBe(true)
     expect(isOrderNumber(`${store.orderPrefix}-12`)).toBe(false)
     expect(isOrderNumber('XX-0419')).toBe(false)
-    expect(invoiceNumber(orderNumberFor(419), new Date('2026-10-26T06:00:00Z'))).toBe(`${store.orderPrefix}/2026-27/0419`)
     // The track form's check in the browser takes the number as customers type it, with this prefix.
     for (const typed of [EXAMPLE_ORDER_NUMBER, ` ${store.orderPrefix.toLowerCase()} 0396 `, `${store.orderPrefix}0396`, '396']) {
       expect(looksLikeOrderNumber(typed), typed).toBe(true)

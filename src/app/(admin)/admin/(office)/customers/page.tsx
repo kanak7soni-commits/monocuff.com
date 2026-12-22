@@ -1,32 +1,41 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { Suspense } from 'react'
-import { hrefWith, pageParam, param, sortParam, type SearchParamsRecord } from '@/lib/admin-query'
+import { CUSTOMER_KINDS, LAST_ORDERS, NEWSLETTER_CHOICES, ORDER_COUNTS, SPENT_FROM } from '@/lib/admin-customers'
+import { countLabel } from '@/lib/admin-format'
+import { hrefWith, pageParam, sortParam, type SearchParamsRecord } from '@/lib/admin-query'
+import { formatINR, rupees } from '@/lib/money'
 import { formatMobile } from '@/server/auth'
 import { CUSTOMER_PAGE_SIZE, CUSTOMER_SORTS, listCustomers, type CustomerListRow } from '@/server/admin/customers'
+import { can } from '@/server/admin/permissions'
 import { requireStaff } from '@/server/admin/session'
+import { countUnusedAccounts } from '@/server/unused-accounts'
 import { DataTable } from '@/ui/admin/DataTable'
-import { FilterSearch, FiltersBar } from '@/ui/admin/FiltersBar'
+import { DownloadLink } from '@/ui/admin/DownloadLink'
+import { FilterSearch, FilterSelect, FiltersBar } from '@/ui/admin/FiltersBar'
 import { PageHeader } from '@/ui/admin/PageHeader'
 import { Pagination } from '@/ui/admin/Pagination'
 import { Stamp } from '@/ui/admin/Stamp'
+import { Chip } from '@/ui/admin/StatusChip'
+import { Notice } from '@/ui/Notice'
 import { Price } from '@/ui/Price'
 import { Skeleton } from '@/ui/Skeleton'
 import styles from './customers.module.css'
+import { customerFilter } from './filter'
 
 export const metadata: Metadata = { title: 'Customers' }
 
 const PATH = '/admin/customers'
 
 /**
- * /admin/customers: everyone with an account, newest first, found by name, mobile number, email
- * address or one of their order numbers, with how many orders they placed and what they spent.
- * Read-only. Customers who checked out as guests are found on Orders (the empty search says so).
+ * /admin/customers: everyone with an account and everyone who ordered as a guest, newest first,
+ * found by name, mobile number, email address or one of their order numbers, and by what they
+ * ordered, spent and agreed to. Managers and owners can download the list shown.
  */
 export default function CustomersPage({ searchParams }: { searchParams: Promise<SearchParamsRecord> }) {
   return (
     <>
-      <PageHeader title="Customers" description="Customers with an account, newest first. Customers update their own details." />
+      <PageHeader title="Customers" description="Customers with an account and guests who have ordered, newest first." />
       <Suspense fallback={<Skeleton lines={10} />}>
         <CustomersList searchParams={searchParams} />
       </Suspense>
@@ -36,21 +45,43 @@ export default function CustomersPage({ searchParams }: { searchParams: Promise<
 
 async function CustomersList({ searchParams }: { searchParams: Promise<SearchParamsRecord> }) {
   const params = await searchParams
-  await requireStaff('customers.view', hrefWith(PATH, params, {}))
-  const q = param(params, 'q')
+  const staff = await requireStaff('customers.view', hrefWith(PATH, params, {}))
+  const filter = customerFilter(params)
   const sort = sortParam(params, CUSTOMER_SORTS, { key: 'joined', dir: 'desc' })
   const page = pageParam(params)
-  const { rows, total } = await listCustomers({ q, sort, page })
+  const [{ rows, total }, unused] = await Promise.all([listCustomers({ ...filter, sort, page }), countUnusedAccounts()])
   const now = new Date()
+  const active = Object.values(filter).filter(Boolean).length
 
   return (
     <>
-      <FiltersBar action={PATH} label="Find customers" keep={{ sort: params.sort ? sort.key : undefined, dir: params.sort ? sort.dir : undefined }} active={q ? 1 : 0}>
-        <FilterSearch name="q" label="Search" hint="Name, mobile number, email address or order number" defaultValue={q} />
+      <FiltersBar action={PATH} label="Find customers" keep={{ sort: params.sort ? sort.key : undefined, dir: params.sort ? sort.dir : undefined }} active={active}>
+        <FilterSearch name="q" label="Search" hint="Name, mobile number, email address or order number" defaultValue={filter.q} />
+        <FilterSelect name="kind" label="Customer" options={CUSTOMER_KINDS} defaultValue={filter.kind} />
+        <FilterSelect name="orders" label="Orders" allLabel="Any number" options={ORDER_COUNTS} defaultValue={filter.orders} />
+        <FilterSelect name="spent" label="Amount spent" allLabel="Any amount" options={SPENT_FROM.map((value) => ({ value, label: `${formatINR(rupees(Number(value)))} or more` }))} defaultValue={filter.spent} />
+        <FilterSelect name="last" label="Last order" allLabel="Any time" options={LAST_ORDERS} defaultValue={filter.last} />
+        <FilterSelect name="newsletter" label="Newsletter" options={NEWSLETTER_CHOICES} defaultValue={filter.newsletter} />
       </FiltersBar>
 
+      {params.erased ? (
+        <Notice tone="success" title="Personal data erased." className={styles.notice}>
+          Orders and invoices are kept, as required by law.
+        </Notice>
+      ) : null}
+      {unused.accounts ? (
+        <Notice tone="info" title={`${countLabel(unused.accounts, 'account')} not used for ${countLabel(unused.years, 'year')}.`} className={styles.notice}>
+          Each customer is sent a message, and the account is closed 48 hours after it has been sent. Change the period in <Link href="/admin/settings/policies#policies-accounts">Policies</Link>.
+        </Notice>
+      ) : null}
+      {total > 0 && can(staff.role, 'customers.edit') ? (
+        <p className={styles.download}>
+          <DownloadLink href={hrefWith(`${PATH}/export`, params, { page: undefined, erased: undefined })} label={`Download ${active ? 'filtered list' : 'list'} as CSV`} note={`${countLabel(total, 'customer')}, for a spreadsheet. Downloads are recorded in History.`} />
+        </p>
+      ) : null}
+
       <DataTable<CustomerListRow>
-        caption={q ? `Customers matching “${q}”` : 'Customers'}
+        caption={active ? 'Customers matching the filters' : 'Customers'}
         rows={rows}
         rowKey={(c) => c.id}
         sort={{ state: sort, path: PATH, params }}
@@ -77,6 +108,7 @@ async function CustomersList({ searchParams }: { searchParams: Promise<SearchPar
               </span>
             ),
           },
+          { key: 'kind', header: 'Type', cell: (c) => <Chip tone="neutral">{c.kind === 'guest' ? 'Guest' : 'Account'}</Chip> },
           {
             key: 'orders',
             header: 'Orders',
@@ -94,13 +126,12 @@ async function CustomersList({ searchParams }: { searchParams: Promise<SearchPar
             firstDir: 'desc',
             cell: (c) => (c.lastOrderAt ? <Stamp at={c.lastOrderAt} now={now} /> : <span className={styles.muted}>None</span>),
           },
-          { key: 'joined', header: 'Joined', sort: 'joined', firstDir: 'desc', phone: 'hide', cell: (c) => <Stamp at={c.joinedAt} now={now} /> },
+          { key: 'joined', header: 'Customer since', sort: 'joined', firstDir: 'desc', phone: 'hide', cell: (c) => <Stamp at={c.joinedAt} now={now} /> },
         ]}
         empty={
-          q ? (
+          active ? (
             <>
-              No customers match “{q}”. Guest customers do not have an account.{' '}
-              <Link href={hrefWith('/admin/orders', {}, { q })}>Search orders for “{q}”</Link>
+              No customers match these filters. <Link href={PATH}>Show all customers</Link>
             </>
           ) : (
             'No customers yet.'
@@ -108,11 +139,6 @@ async function CustomersList({ searchParams }: { searchParams: Promise<SearchPar
         }
       />
       <Pagination page={page} pageSize={CUSTOMER_PAGE_SIZE} total={total} path={PATH} params={params} noun={['customer', 'customers']} />
-      {q && total > 0 ? (
-        <p className={styles.guests}>
-          Guest customers do not have an account. <Link href={hrefWith('/admin/orders', {}, { q })}>Search orders for “{q}”</Link> to find their orders.
-        </p>
-      ) : null}
     </>
   )
 }

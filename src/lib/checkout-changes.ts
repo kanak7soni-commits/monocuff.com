@@ -7,6 +7,7 @@
 
 import { inSentence, pieceList } from '@/ui/ShopTheLook/words'
 import { formatINR, type Paise } from './money'
+import type { ItemReturns } from './return-terms'
 
 const PLACE_AGAIN = 'You have not been charged. Please review your order and place it again.'
 
@@ -42,8 +43,26 @@ export function laterArrivalRefusal(arrives: string): string {
   return `${laterArrivalLine(arrives)} ${PLACE_AGAIN}`
 }
 
-/** The refusal on Pay when items have become not returnable since checkout was shown: "The Striped Oxford is now sold as not returnable, unless faulty or not what you ordered. …" */
-export function noReturnsRefusal(names: readonly string[]): string {
-  const [first = '', ...rest] = names
-  return `${pieceList([first, ...rest.map(inSentence)])} ${names.length > 1 ? 'are' : 'is'} now sold as not returnable, unless faulty or not what you ordered. ${PLACE_AGAIN}`
+/** How far an item's own return terms go: not returnable, for exchange only, or as the policy says. */
+const strictness = (item: ItemReturns | undefined) => (item?.noReturns ? 2 : item?.exchangeOnly ? 1 : 0)
+
+/**
+ * The refusal on Pay when the terms of returning something are less favourable than checkout showed
+ * (changed in the office meanwhile, or by a sale that began): "The Striped Oxford is now sold as not
+ * returnable, unless faulty or not what you ordered. …", "… is now sold for exchange only, …", "A fee
+ * of ₹99 now applies to returns. …". Null when they are as shown.
+ */
+export function returnsRefusal(
+  now: { lines: readonly (ItemReturns & { variantId: number; name: string })[]; fee: Paise },
+  shown: { lines: readonly (ItemReturns & { variantId: number })[]; fee?: Paise },
+): string | null {
+  const stricter = now.lines.filter((item) => strictness(item) > strictness(shown.lines.find((line) => line.variantId === item.variantId)))
+  const sold = (as: string, items: typeof stricter) => {
+    const [first, ...rest] = [...new Set(items.map((item) => item.name))]
+    return first ? [`${pieceList([first, ...rest.map(inSentence)])} ${rest.length ? 'are' : 'is'} now sold ${as}, unless faulty or not what you ordered.`] : []
+  }
+  // The fee is taken from a refund, so it matters while something in the bag can be returned for one.
+  const fee = shown.fee !== undefined && now.fee > shown.fee && now.lines.some((item) => !strictness(item)) ? [`A fee of ${formatINR(now.fee)} now applies to returns.`] : []
+  const changes = [...sold('as not returnable', stricter.filter((item) => item.noReturns)), ...sold('for exchange only', stricter.filter((item) => !item.noReturns)), ...fee]
+  return changes.length ? [...changes, PLACE_AGAIN].join(' ') : null
 }

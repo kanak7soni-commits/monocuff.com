@@ -96,6 +96,27 @@ describe('inline links', () => {
     expect(parseInline('No links here.')).toEqual([{ kind: 'text', text: 'No links here.' }])
   })
 
+  it('reads **bold** and _italic_ words, in links too, and leaves other marks as typed', () => {
+    expect(parseInline('Free **returns** within _15 days_.')).toEqual([
+      { kind: 'text', text: 'Free ' },
+      { kind: 'text', text: 'returns', bold: true },
+      { kind: 'text', text: ' within ' },
+      { kind: 'text', text: '15 days', italic: true },
+      { kind: 'text', text: '.' },
+    ])
+    expect(parseInline('**_Both_**')).toEqual([{ kind: 'text', text: 'Both', bold: true, italic: true }])
+    // A link inside bold words, and a bold word inside a link; the address keeps its underscores.
+    expect(parseInline('**See [Diwali](/offers/a_b_c)**')).toEqual([
+      { kind: 'text', text: 'See ', bold: true },
+      { kind: 'link', text: 'Diwali', href: '/offers/a_b_c', runs: [{ text: 'Diwali', bold: true }] },
+    ])
+    expect(parseInline('[our **new** guide](/help/size-guide)')).toEqual([
+      { kind: 'link', text: 'our new guide', href: '/help/size-guide', runs: [{ text: 'our ' }, { text: 'new', bold: true }, { text: ' guide' }] },
+    ])
+    for (const typed of ['first_last@example.com', '4 ** 5 ** 6', 'A single * and a _ alone', '**', '__', '_ spaced _']) expect(plainText(typed), typed).toBe(typed)
+    expect(plainText('A **bold** [_link_](/help/returns)')).toBe('A bold link')
+  })
+
   it('reads link text in place of the syntax', () => {
     expect(plainText('See [Delivery](/help/delivery) and [Returns](/help/returns#refunds).')).toBe('See Delivery and Returns.')
   })
@@ -149,9 +170,9 @@ describe('content pages', () => {
     }
   })
 
-  it('answers between 8 and 12 questions on the FAQs page', () => {
+  it('answers between 8 and 12 questions on the FAQs page to start with, and two more once returns have a fee or limits', () => {
     const faqs = getContentPage('/help/faqs')!
-    const count = faqs.blocks.reduce((n, b) => n + (b.type === 'faq' ? b.items.length : 0), 0)
+    const count = faqs.blocks.reduce((n, b) => n + (b.type === 'faq' ? b.items.filter((item) => item.offered !== 'returnFee' && item.offered !== 'returnLimits').length : 0), 0)
     expect(count).toBeGreaterThanOrEqual(8)
     expect(count).toBeLessThanOrEqual(12)
   })
@@ -235,7 +256,7 @@ describe('journal stories', () => {
     for (const b of s.blocks) if (b.type === 'product') expect(productSlugs.has(b.slug), b.slug).toBe(true)
 
     expect(s.readNext).not.toBe(s.slug)
-    expect(getStory(s.readNext), s.readNext).toBeDefined()
+    expect(getStory(s.readNext!), s.readNext).toBeDefined()
 
     const ids = headingIds(s.blocks)
     expect(new Set(ids).size).toBe(ids.length)

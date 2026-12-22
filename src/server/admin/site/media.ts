@@ -1,13 +1,16 @@
 import 'server-only'
 
 import { randomUUID } from 'node:crypto'
-import { desc, eq } from 'drizzle-orm'
+import { asc, desc, eq } from 'drizzle-orm'
+import { IMAGE_ROLE_NAMES } from '@/lib/admin-products'
+import { editorialImage, isBuiltInImage } from '@/lib/images'
 import { refused, type AdminResult } from '@/lib/admin-result'
-import { MEDIA_TAG } from '@/lib/site/documents'
-import { builtInPhotos, matchesSearch, mediaKey, type LibraryPhoto, type MediaDetails } from '@/lib/site/media'
+import { DOCUMENT_KEYS, documentTag, MEDIA_TAG, PAGES_TAG, SETTINGS_TAG, STORIES_TAG } from '@/lib/site/documents'
+import { builtInPhotos, isProductPicture, matchesSearch, mediaKey, withPhotographReplaced, type LibraryKind, type LibraryPhoto, type MediaDetails, type Replacement } from '@/lib/site/media'
 import { stringsIn } from '@/lib/site/checks'
 import { db } from '../../db/client'
-import { media, siteDocuments, contentPages, journalStories } from '../../db/schema'
+import { fabrics, media, productColours, productImages, products } from '../../db/schema'
+import { documentRows, pageRows, storyRows } from '../../site/rows'
 import { fileStorage } from '../../storage'
 import { recordAction } from '../audit'
 import { processPhotograph } from '../images'
@@ -15,6 +18,7 @@ import { can } from '../permissions'
 import { refusalFor } from '../session'
 import { expireSiteContent } from '../shop-cache'
 import { staffNames, type Actor } from './engine'
+import { rewriteContent } from './rewrite'
 import { photographUsage, placesSentence, type Place } from './usage'
 
 /*
@@ -23,7 +27,7 @@ import { photographUsage, placesSentence, type Place } from './usage'
  * a 2,000 px-wide JPEG by `processPhotograph` (as product photographs are) and stored through
  * src/server/storage. A photograph in use (in any document, page or story, published or in a draft)
  * cannot be removed; removing one keeps its file, so an older version that used it can still be
- * restored. Uploading, changing and removing need content.edit; reading needs content.view.
+ * restored. Uploading, changing, replacing and removing need content.edit; reading needs content.view.
  */
 
 export interface LibraryEntry extends LibraryPhoto {
@@ -36,13 +40,13 @@ export interface LibraryEntry extends LibraryPhoto {
 /** Descriptions already written for each photograph in the site's content (the first one found), offered as a start when it is chosen. */
 async function describedAlts(): Promise<Map<string, string>> {
   const [documents, pages, stories] = await Promise.all([
-    db.select({ v: siteDocuments.published }).from(siteDocuments),
-    db.select({ v: contentPages.published }).from(contentPages),
-    db.select({ v: journalStories.published }).from(journalStories),
+    documentRows(),
+    pageRows(),
+    storyRows(),
   ])
   const alts = new Map<string, string>()
-  for (const { v } of [...documents, ...pages, ...stories]) {
-    const strings = stringsIn(v)
+  for (const { published } of [...documents, ...pages, ...stories]) {
+    const strings = stringsIn(published)
     for (const { path, text } of strings) {
       if (!path.endsWith('.src') && path !== 'src') continue
       const alt = strings.find((s) => s.path === `${path.slice(0, -3)}alt`)?.text
@@ -52,14 +56,40 @@ async function describedAlts(): Promise<Map<string, string>> {
   return alts
 }
 
-/** The library: uploaded photographs (newest first), then the built-in ones; `q` searches names, descriptions and credits. */
-export async function listLibrary({ q = '', kind = 'all' }: { q?: string; kind?: 'all' | 'uploaded' | 'built-in' } = {}): Promise<LibraryEntry[]> {
-  const [rows, usage, alts] = await Promise.all([
+/** The products' own photographs, by product, then those that came with the shop for a product and are on none now. */
+async function productPhotographs(usage: Map<string, Place[]>): Promise<LibraryEntry[]> {
+  const rows = await db
+    .select({ src: productImages.src, width: productImages.width, height: productImages.height, alt: productImages.alt, credit: productImages.credit, role: productImages.role, product: products.name, colour: productColours.name })
+    .from(productImages)
+    .innerJoin(products, eq(products.id, productImages.productId))
+    .leftJoin(productColours, eq(productColours.id, productImages.colourId))
+    .orderBy(asc(products.name), asc(productImages.sort), asc(productImages.id))
+  const entries = new Map<string, LibraryEntry>()
+  const add = (photo: Omit<LibraryPhoto, 'kind' | 'id'>) => {
+    if (!entries.has(photo.src)) entries.set(photo.src, { kind: 'product', id: null, ...photo, usedIn: usage.get(photo.src) ?? [], createdAt: null, uploadedBy: null })
+  }
+  for (const { src, width, height, alt, credit, role, product, colour } of rows) {
+    // A technical drawing is set apart on its product's page, and is of no use anywhere else.
+    if (role === 'flat') continue
+    add({ src, width, height, alt, credit, name: [product, colour, IMAGE_ROLE_NAMES[role].toLowerCase()].filter(Boolean).join(', ') })
+  }
+  for (const photo of builtInPhotos()) if (isProductPicture(photo.src)) add(photo)
+  return [...entries.values()]
+}
+
+/**
+ * The library: uploaded photographs (newest first), then the built-in ones; the products' own only
+ * when they are asked for (`kind: 'product'`), and those still without a description likewise
+ * (`undescribed`). `q` searches names, descriptions and credits.
+ */
+export async function listLibrary({ q = '', kind = 'all' }: { q?: string; kind?: 'all' | LibraryKind } = {}): Promise<LibraryEntry[]> {
+  const usage = await photographUsage()
+  if (kind === 'product') return (await productPhotographs(usage)).filter((p) => matchesSearch(p, q))
+  const [rows, alts] = await Promise.all([
     db
       .select({ id: media.id, src: media.url, width: media.width, height: media.height, name: media.name, alt: media.alt, credit: media.credit, createdAt: media.createdAt, uploadedBy: media.uploadedBy })
       .from(media)
       .orderBy(desc(media.createdAt), desc(media.id)),
-    photographUsage(),
     describedAlts(),
   ])
   const names = await staffNamesFor(rows.map((r) => r.uploadedBy))
@@ -76,9 +106,16 @@ export async function listLibrary({ q = '', kind = 'all' }: { q?: string; kind?:
     createdAt: r.createdAt,
     uploadedBy: r.uploadedBy ? (names.get(r.uploadedBy) ?? null) : null,
   }))
-  const builtIn: LibraryEntry[] = builtInPhotos(alts).map((p) => ({ ...p, usedIn: usage.get(p.src) ?? [], createdAt: null, uploadedBy: null }))
-  const all = kind === 'uploaded' ? uploaded : kind === 'built-in' ? builtIn : [...uploaded, ...builtIn]
+  const builtIn: LibraryEntry[] = builtInPhotos(alts)
+    .filter((p) => !isProductPicture(p.src))
+    .map((p) => ({ ...p, usedIn: usage.get(p.src) ?? [], createdAt: null, uploadedBy: null }))
+  const all = kind === 'uploaded' ? uploaded : kind === 'built-in' ? builtIn : kind === 'undescribed' ? uploaded.filter((p) => !p.alt) : [...uploaded, ...builtIn]
   return all.filter((p) => matchesSearch(p, q))
+}
+
+/** A photograph that came with the shop, by its address, with where it is used; null when there is none, or it is a product's. */
+export async function getBuiltInPhotograph(src: string): Promise<LibraryEntry | null> {
+  return (await listLibrary({ kind: 'built-in' })).find((photo) => photo.src === src) ?? null
 }
 
 const staffNamesFor = (ids: (string | null)[]) => staffNames(ids)
@@ -173,4 +210,36 @@ export async function removePhotograph(actor: Actor, id: number): Promise<AdminR
   })
   if (result.ok) expireSiteContent([MEDIA_TAG])
   return result
+}
+
+/**
+ * Puts another photograph in place of one wherever the site uses it: every document, page and
+ * story, on the shop and in drafts, and the fabrics' swatches, each kept as a version. Its
+ * description goes with it; titles and captions stay as written. A product's own photographs are
+ * changed on the product, and the picture for shared links in Store details.
+ */
+export async function replacePhotograph(actor: Actor, from: string, to: Replacement): Promise<AdminResult> {
+  if (!can(actor.role, 'content.edit')) return refused(refusalFor('content.edit'))
+  if (from === to.src) return { ok: false, message: 'Choose a different photograph.', fieldErrors: { src: 'This is the photograph being replaced. Choose another.' } }
+  if (!isBuiltInImage(to.src) && !(to.width && to.height)) return { ok: false, message: 'Choose the photograph again.', fieldErrors: { src: 'This photograph could not be read. Choose it again.' } }
+  const places = replaceable((await photographUsage()).get(from) ?? [])
+  if (!places.length) return refused('This photograph is no longer used on the site. Please reload the page.')
+  await db.transaction(async (tx) => {
+    // The picture for shared links is a file made from its photograph, so Store details makes it again.
+    await rewriteContent(tx, actor, (value, item) => (item.ref === 'settings.store' ? value : withPhotographReplaced(value, from, to)), { action: 'photograph_replaced', note: 'Photograph replaced', detail: { from, to: to.src } })
+    const swatches = await tx.select().from(fabrics).where(eq(fabrics.swatchImage, from)).for('update')
+    for (const fabric of swatches) {
+      const { width, height } = editorialImage(to)
+      await tx.update(fabrics).set({ swatchImage: to.src, swatchWidth: width, swatchHeight: height, swatchAlt: to.alt, version: fabric.version + 1, updatedAt: new Date(), updatedBy: actor.id }).where(eq(fabrics.id, fabric.id))
+      await recordAction(tx, actor, 'fabric.updated', 'fabric', fabric.slug, { name: fabric.name, changed: ['swatchImage'] })
+    }
+    await recordAction(tx, actor, 'media.replaced', 'media', from, { from, to: to.src })
+  })
+  expireSiteContent([SETTINGS_TAG, PAGES_TAG, STORIES_TAG, 'catalog', ...DOCUMENT_KEYS.map(documentTag)], ['editorial'])
+  return { ok: true, message: `Photograph replaced in ${placesSentence(places)}.` }
+}
+
+/** The uses of a photograph that Replace changes: all but a product's own and the picture for shared links. */
+export function replaceable(usedIn: readonly Place[]): Place[] {
+  return usedIn.filter((place) => !place.officeHref.startsWith('/admin/products/') && !place.officeHref.startsWith('/admin/settings/'))
 }

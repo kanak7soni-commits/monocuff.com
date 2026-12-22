@@ -1,25 +1,29 @@
 import 'server-only'
 
-import { and, desc, eq, inArray, or } from 'drizzle-orm'
+import { and, desc, eq, inArray, ne, or, sql } from 'drizzle-orm'
 import { cacheLife, cacheTag } from 'next/cache'
 import { pageFor, pageOnShop, storyFor, storyOnShop, type OffShop } from '@/content/text'
 import type { ContentPage, ContentSection, JournalStory, OfferedKey } from '@/content/types'
 import { toContentPage, toJournalStory } from '@/lib/site/content'
-import { announcementWithout, menusWithout } from '@/lib/site/catalogue'
+import { announcementLeading, menusLeading, wordingLeading } from '@/lib/site/catalogue'
 import { CATEGORIES_TAG, documentDefinition, documentTag, MEDIA_TAG, PAGES_TAG, pageTag, SETTINGS_TAG, SIDES_TAG, STORIES_TAG, storyTag, type DocumentKey, type DocumentValue } from '@/lib/site/documents'
 import { marksOffered, offeredMethods } from '@/lib/pay-methods'
 import { factValues, settingsWithFacts, wordsOnShop, type FactValues } from '@/lib/site/facts'
-import { announcementChangesAt, announcementLife, announcementStage } from '@/lib/site/announcement'
-import type { AnnouncementSettings, SiteSettings } from '@/lib/site/settings'
+import { announcementChangesAt, announcementStage } from '@/lib/site/announcement'
+import { lifeUntil } from '@/lib/site/schedule'
+import type { AnnouncementSettings, MenusSettings, SiteSettings } from '@/lib/site/settings'
+import { leadsSomewhere } from '@/lib/site/links'
 import { isStorySideOpen, linkIsOpen, scopeOf, type ShopScope } from '@/lib/sides'
-import { istParts } from '@/lib/dates'
+import { istDay } from '@/lib/dates'
 import { shopRules, type ShopRules } from '@/lib/shop-rules'
-import type { SizeCharts } from '@/lib/site/size-charts'
+import { SIZE_GUIDE_PAGE, withChartsInUse, type SizeCharts } from '@/lib/site/size-charts'
+import type { SizeSystem } from '@/lib/sizes'
 import { db } from '../db/client'
 import { categories, media, productImages, products } from '../db/schema'
-import { readFabricPlaces } from '../fabric-places'
 import { readCollectionSlugs } from '../listing-paths'
-import { readOffShopPaths } from '../off-shop'
+import { categoryShown } from '../off-shop'
+import { readOpenAddresses } from '../open-addresses'
+import { contentLife } from './rows'
 import { getSidesChanges } from './sides'
 import { readPublishedPages, readPublishedStories, readStoredDocument, readStoredSettings } from './stored'
 
@@ -37,28 +41,37 @@ import { readPublishedPages, readPublishedStories, readStoredDocument, readStore
  *   PAGES_TAG 'site:pages', pageTag(href) 'site:page:/help/returns'
  *   STORIES_TAG 'site:stories', storyTag(slug) 'site:story:<slug>'
  *   MEDIA_TAG 'site:media'            the photographs library
+ *
+ * Each is kept for hours, and no longer than the next draft with a "Publish on" time (contentLife in
+ * ./rows.ts), so scheduled changes appear by themselves.
  */
-
-const LIFE = 'hours'
 
 /**
  * Every setting the shop reads (store details, contact, policies, delivery, announcement, menus,
- * appearance, sides), with the facts in the announcement and menus filled in, and without the links
- * to what is off the shop with a category hidden in Catalogue, Categories (its collection, its
- * products, its fabric): they come back when it is shown again. The footer's payment marks are those
+ * standard wording, appearance, sides), with the facts in the announcement, menus and wording filled in, and without the links
+ * to what is not on the shop now (a hidden collection, a product, page or story not published, a
+ * fabric taken off): they come back with it. The footer's payment marks are those
  * of the ways to pay that are on.
  */
 export async function getSettings(): Promise<SiteSettings> {
   'use cache'
-  cacheLife(LIFE)
-  // The catalogue too: a product published in a hidden category is off the shop with it.
-  cacheTag(SETTINGS_TAG, CATEGORIES_TAG, 'catalog')
-  const [stored, hidden] = await Promise.all([readStoredSettings(), readOffShopPaths()])
+  await contentLife()
+  cacheTag(SETTINGS_TAG, CATEGORIES_TAG, PAGES_TAG, STORIES_TAG, 'catalog')
+  return settingsOnShop(await readStoredSettings())
+}
+
+/** Menus that are not on the shop (a draft, an earlier version) as the shop would show them now: for the office's preview. */
+export async function menusOnShop(menus: MenusSettings): Promise<MenusSettings> {
+  return (await settingsOnShop({ ...(await readStoredSettings()), menus })).menus
+}
+
+async function settingsOnShop(stored: SiteSettings): Promise<SiteSettings> {
+  const open = await readOpenAddresses(scopeOf(stored.sides).closed)
   const resolved = settingsWithFacts(stored)
   // The footer's payment marks follow the ways to pay that are on (Settings, Policies).
   const { footer } = resolved.menus
-  const settings = { ...resolved, menus: { ...resolved.menus, footer: { ...footer, ...marksOffered(footer, offeredMethods(stored.policies)) } } }
-  return hidden.size ? { ...settings, menus: menusWithout(settings.menus, hidden), announcement: announcementWithout(settings.announcement, hidden) } : settings
+  const menus = { ...resolved.menus, footer: { ...footer, ...marksOffered(footer, offeredMethods(stored.policies)) } }
+  return { ...resolved, menus: menusLeading(menus, open), announcement: announcementLeading(resolved.announcement, open), words: wordingLeading(resolved.words, open) }
 }
 
 /**
@@ -69,12 +82,13 @@ export async function getSettings(): Promise<SiteSettings> {
  */
 export async function getAnnouncement(): Promise<AnnouncementSettings | null> {
   'use cache'
-  cacheTag(SETTINGS_TAG, CATEGORIES_TAG, 'catalog')
+  cacheTag(SETTINGS_TAG, CATEGORIES_TAG, PAGES_TAG, STORIES_TAG, 'catalog')
+  await contentLife()
   const { announcement } = await getSettings()
   const now = new Date()
   const changesAt = announcement.on ? announcementChangesAt(announcement, now) : null
-  if (changesAt) cacheLife(announcementLife(changesAt, now))
-  else cacheLife(LIFE)
+  // The shorter of the two: its own days, or a menu or page waiting for its time.
+  if (changesAt) cacheLife(lifeUntil(changesAt, now))
   return announcement.on && announcement.text && announcementStage(announcement, now) === 'now' ? announcement : null
 }
 
@@ -89,7 +103,7 @@ export async function getShopRules(): Promise<ShopRules> {
 /** Every fact's value (src/lib/site/facts.ts), from the live settings. */
 export async function getFacts(): Promise<FactValues> {
   'use cache'
-  cacheLife(LIFE)
+  await contentLife()
   cacheTag(SETTINGS_TAG)
   return factValues(await readStoredSettings())
 }
@@ -97,7 +111,7 @@ export async function getFacts(): Promise<FactValues> {
 /** A document as published, with its facts filled in: `getDocument('home.women')`, `getDocument('collections')`. */
 export async function getDocument<K extends DocumentKey>(key: K): Promise<DocumentValue<K>> {
   'use cache'
-  cacheLife(LIFE)
+  await contentLife()
   cacheTag(documentTag(key), SETTINGS_TAG)
   const value = await readStoredDocument(key)
   if (!documentDefinition(key).facts) return value
@@ -118,75 +132,84 @@ export async function getSizeCharts(): Promise<SizeCharts> {
  */
 async function publishedPages(): Promise<ContentPage[]> {
   'use cache'
-  cacheLife(LIFE)
-  cacheTag(PAGES_TAG, SETTINGS_TAG, SIDES_TAG, CATEGORIES_TAG)
-  const [pages, settings, sides] = await Promise.all([readPublishedPages(), readStoredSettings(), getSidesChanges()])
+  await contentLife()
+  cacheTag(PAGES_TAG, STORIES_TAG, SETTINGS_TAG, SIDES_TAG, CATEGORIES_TAG, documentTag('size-charts'), 'catalog')
+  const [pages, settings, sides, charts, systems] = await Promise.all([readPublishedPages(), readStoredSettings(), getSidesChanges(), readStoredDocument('size-charts'), systemsOnShop()])
   const facts = factValues(settings)
   const scope = scopeOf(settings.sides)
   const off = await offShop(scope, settings)
-  const sidesChanged = sides.changedAt ? isoDayInIndia(sides.changedAt) : null
+  const sidesChanged = sides.changedAt ? istDay(sides.changedAt) : null
   return pages.flatMap((row) => {
     const document = wordsOnShop(row.document, settings, facts)
     // A page about WhatsApp has no title while the shop does not offer it: it is off the shop until it does.
     if (!document.title) return []
-    return [withSidesDate(pageOnShop(pageFor(toContentPage(row, document), scope.state), off), sidesChanged)]
+    const written = toContentPage(row, document)
+    const page = withSidesDate(pageOnShop(pageFor(written, scope.state), off), sidesChanged)
+    return [page.href === SIZE_GUIDE_PAGE ? { ...page, blocks: withChartsInUse(page.blocks, written.blocks, charts, systems) } : page]
   })
+}
+
+/** The size systems of the products on the shop, whose charts the size guide page shows. */
+async function systemsOnShop(): Promise<SizeSystem[]> {
+  const rows = await db.selectDistinct({ system: products.sizeSystem }).from(products).where(and(eq(products.status, 'active'), categoryShown))
+  return rows.map((row) => row.system)
 }
 
 /**
  * What is off the shop, for the written pages and stories (SIDES.md §11.2, §12.5; STITCHFORD.md
  * §4.6): the products of a side that is off and of the categories hidden in Catalogue, Categories,
- * with their own photographs; the links to addresses that no longer answer (the words stay); and
- * the parts that show only with a hidden category, or with something Settings has turned off (a way
- * to pay, the delivery code, Notify me). Read inside the cached reads of the pages and stories, which
- * are tagged with the catalogue through it.
+ * with their own photographs; the links and buttons to addresses that do not answer now (a link's
+ * words stay); and the parts that show only with a hidden category, with something Settings has turned
+ * off (a way to pay, the delivery code, Notify me, exchanges) or with items sold on other return terms
+ * when there are none. Read inside the cached reads of the pages and stories, which carry every tag it
+ * follows, and by the office's previews, so a draft reads as the shop would show it.
  */
-async function offShop(scope: ShopScope, { policies, delivery }: Pick<SiteSettings, 'policies' | 'delivery'>): Promise<OffShop> {
-  // What it hides follows the catalogue (a product moved to a category shown, a photograph added).
-  cacheTag('catalog')
+export async function offShop(scope: ShopScope, { policies, delivery }: Pick<SiteSettings, 'policies' | 'delivery'>): Promise<OffShop> {
   const closedSide = scope.closed
-  const [hiddenPaths, shownCategories, hiddenRows, stories, fabricRows] = await Promise.all([
-    readOffShopPaths(),
+  const [openPaths, shownCategories, hiddenRows, limited] = await Promise.all([
+    readOpenAddresses(closedSide),
     readCollectionSlugs(),
     db
       .select({ id: products.id, slug: products.slug })
       .from(products)
       .innerJoin(categories, eq(categories.id, products.categoryId))
       .where(and(eq(products.status, 'active'), closedSide ? or(eq(products.side, closedSide), eq(categories.hidden, true)) : eq(categories.hidden, true))),
-    closedSide ? readPublishedStories() : [],
-    closedSide ? readFabricPlaces() : [],
+    // Items that are not returned like the others (src/lib/return-terms.ts): the rule for all Sale items, said whether or not a sale is on, or an item's own.
+    policies.saleReturns !== 'policy'
+      ? [true]
+      : db
+          .select({ id: products.id })
+          .from(products)
+          .innerJoin(categories, eq(categories.id, products.categoryId))
+          .where(
+            and(
+              eq(products.status, 'active'),
+              eq(categories.hidden, false),
+              closedSide ? ne(products.side, closedSide) : undefined,
+              or(sql`${products.details} @> '{"noReturns":true}'`, sql`${products.details} @> '{"exchangeOnly":true}'`),
+            ),
+          )
+          .limit(1),
   ])
   const photos = hiddenRows.length ? await db.select({ src: productImages.src }).from(productImages).where(inArray(productImages.productId, hiddenRows.map((r) => r.id))) : []
   const offProducts = new Set(hiddenRows.map((r) => r.slug))
-  // Only the addresses hidden with the side or the category lose their links: its pages, its
-  // products, its stories and its fabrics. A link to an archived product or a story taken off
-  // reads as it always did (the office's checks see to those).
-  const closedPaths = new Set([
-    ...hiddenPaths,
-    ...hiddenRows.map((r) => `/products/${r.slug}`),
-    ...stories.filter((story) => story.document.side === closedSide).map((story) => `/journal/${story.slug}`),
-    ...fabricRows.filter((fabric) => fabric.side === closedSide).map((fabric) => `/fabrics/${fabric.slug}`),
-  ])
   const open = new Set(scope.open.flatMap((side) => shownCategories[side]))
   const offered: OfferedKey[] = [
     ...offeredMethods(policies),
     ...(delivery.deliveryCode === 'none' ? [] : (['deliveryCode'] as const)),
     ...(policies.notifyOn ? (['notify'] as const) : []),
     ...(delivery.notServed.length ? (['limitedArea'] as const) : []),
+    ...(policies.exchangesOn ? (['exchanges'] as const) : []),
+    ...(policies.returnFee > 0 ? (['returnFee'] as const) : []),
+    ...(limited.length ? (['returnLimits'] as const) : []),
   ]
   return {
     categoryShown: (slug) => open.has(slug),
     isOffered: (key) => offered.includes(key),
     products: offProducts,
     photographs: new Set(photos.map((p) => p.src)),
-    linkIsOpen: (href) => !closedPaths.has(href.split(/[?#]/)[0]!.replace(/\/+$/, '')) && linkIsOpen(href, scope),
+    linkIsOpen: (href) => leadsSomewhere(href, openPaths) && linkIsOpen(href, scope),
   }
-}
-
-/** "2026-10-31": the calendar day in India of a moment. */
-function isoDayInIndia(at: Date): string {
-  const { year, month, day } = istParts(at)
-  return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`
 }
 
 /** The pages that say what the shop keeps about a visitor, whose words follow the sides open (SIDES.md §12.4). */
@@ -201,7 +224,7 @@ function withSidesDate(page: ContentPage, sidesChanged: string | null): ContentP
 /** A written page on the shop by its address ("/help/returns", "/about"), facts filled in and shown as the shop sells now; or null. */
 export async function getPage(href: string): Promise<ContentPage | null> {
   'use cache'
-  cacheLife(LIFE)
+  await contentLife()
   cacheTag(PAGES_TAG, pageTag(href), SETTINGS_TAG)
   return (await publishedPages()).find((page) => page.href === href) ?? null
 }
@@ -217,12 +240,13 @@ export async function listPages(section?: ContentSection): Promise<ContentPage[]
  * sides and for the sides open (a story written for a side that is off is hidden with it, its
  * address answering the closed-side page, SIDES.md §11). `everySide` lists every published story
  * whatever the sides open: the static params' read, so a shell exists for every story's address.
+ * None while the journal is off (Site, Journal, Journal page), except with `whileOff`: the previews.
  */
-export async function listStories({ everySide = false }: { everySide?: boolean } = {}): Promise<JournalStory[]> {
+export async function listStories({ everySide = false, whileOff = false }: { everySide?: boolean; whileOff?: boolean } = {}): Promise<JournalStory[]> {
   'use cache'
-  cacheLife(LIFE)
-  cacheTag(STORIES_TAG, SETTINGS_TAG, SIDES_TAG, CATEGORIES_TAG)
-  const [stories, settings] = await Promise.all([readPublishedStories(), readStoredSettings()])
+  await contentLife()
+  cacheTag(STORIES_TAG, PAGES_TAG, SETTINGS_TAG, SIDES_TAG, CATEGORIES_TAG, 'catalog')
+  const [stories, settings] = await Promise.all([readPublishedStories({ whileOff }), readStoredSettings()])
   const facts = factValues(settings)
   const scope = scopeOf(settings.sides)
   const off = await offShop(scope, settings)
@@ -238,7 +262,7 @@ export async function listStories({ everySide = false }: { everySide?: boolean }
 /** A journal story on the shop by its address ("how-a-shirt-should-fit"), or null. */
 export async function getStory(slug: string): Promise<JournalStory | null> {
   'use cache'
-  cacheLife(LIFE)
+  await contentLife()
   cacheTag(STORIES_TAG, storyTag(slug), SETTINGS_TAG)
   return (await listStories()).find((story) => story.slug === slug) ?? null
 }
@@ -258,7 +282,7 @@ export interface MediaItem {
 /** The photographs uploaded to the library, newest first (the built-in ones are src/data/images.json). */
 export async function getMedia(): Promise<MediaItem[]> {
   'use cache'
-  cacheLife(LIFE)
+  cacheLife('hours')
   cacheTag(MEDIA_TAG)
   const rows = await db
     .select({ id: media.id, src: media.url, width: media.width, height: media.height, name: media.name, alt: media.alt, credit: media.credit, createdAt: media.createdAt })

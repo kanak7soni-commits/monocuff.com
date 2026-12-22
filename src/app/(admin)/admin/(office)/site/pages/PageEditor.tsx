@@ -2,29 +2,36 @@
 
 import { useRouter } from 'next/navigation'
 import { useId, useMemo, useState, type FormEvent } from 'react'
-import { discardPageDraftAction, removePageAction, restorePageAction, savePageAction, unpublishPageAction, type PageActionResult } from '@/app/actions/admin/site/pages'
+import { discardPageDraftAction, duplicatePageAction, removePageAction, restorePageAction, savePageAction, unpublishPageAction, unschedulePageAction, type PageActionResult } from '@/app/actions/admin/site/pages'
 import type { Block, ContentSection } from '@/content/types'
+import { istDay } from '@/lib/dates'
 import { anchorFor } from '@/lib/site/block-editing'
-import { CONTENT_SECTIONS, SECTION_PATHS, type PageDocument } from '@/lib/site/content'
+import { CONTENT_SECTIONS, CREDITS_PAGE, mayUnpublish, pageDocumentSchema, SECTION_PATHS, type PageDocument } from '@/lib/site/content'
 import { checkCopy, META_MAX } from '@/lib/site/copy-checks'
 import { pageFields } from '@/lib/site/copy-fields'
 import { withFacts, type FactOption, type FactValues } from '@/lib/site/facts'
 import { wordingNotes } from '@/lib/site/side-checks'
 import type { HistoryRow } from '@/lib/site/versions'
+import { siteIndexOf, type LinkChoice } from '@/lib/site/links'
 import type { PickedProduct } from '@/server/admin/site/products'
 import { FormAlert, useAdminForm } from '@/ui/admin/AdminForm'
-import { BlockEditor, SideOptions, ToolsContext, WordsField } from '@/ui/admin/BlockEditor'
+import { BlockEditor, sectionFieldLabel, SideOptions, ToolsContext, WordsField } from '@/ui/admin/BlockEditor'
 import { CopyNotes } from '@/ui/admin/CopyNotes'
-import { ConflictNotice, DraftBar, useDocumentState, type DraftIntent } from '@/ui/admin/DraftBar'
+import { CropPicker } from '@/ui/admin/CropPicker'
+import { ConflictNotice, DraftBar, intentOf, KeptWords, showInPreviewTab, useDocumentState, type DraftIntent } from '@/ui/admin/DraftBar'
 import { LinkField } from '@/ui/admin/LinkField'
+import { PhotoPicker } from '@/ui/admin/PhotoPicker'
 import { RepeatList } from '@/ui/admin/RepeatList'
+import { ToFinish, useToFinish } from '@/ui/admin/ToFinish'
 import { VersionHistory } from '@/ui/admin/VersionHistory'
 import { Button } from '@/ui/Button'
+import { Checkbox } from '@/ui/Checkbox'
 import { Field } from '@/ui/Field'
 import { Select } from '@/ui/Select'
 import { TextInput } from '@/ui/TextInput'
 import { toast } from '@/ui/Toast'
-import { TakeOff, todayInIndia, useShiftingErrors } from './editor-parts'
+import { ChangeAddress } from '../../_shell/ChangeAddress'
+import { AddressLine, CreditsWarning, Duplicate, PageLinks, TakeOff, Unpublish, useShiftingErrors } from './editor-parts'
 import styles from './pages.module.css'
 
 /** What each part of the page is called in notes and problems. */
@@ -39,7 +46,15 @@ const LABELS: Record<string, string> = {
   updated: 'Last updated',
   slug: 'Web address',
   section: 'Page type',
+  'hero.src': 'Photograph',
+  'hero.alt': 'Description of the photograph',
 }
+
+/** The frames a campaign's photograph fills (src/ui/ContentPage/CampaignPage.module.css). */
+const CAMPAIGN_FRAMES = [
+  { label: 'Computers', aspect: 21 / 9 },
+  { label: 'Phones', aspect: 4 / 5 },
+]
 
 const labelFor = (path: string) => {
   if (LABELS[path]) return LABELS[path]
@@ -49,42 +64,54 @@ const labelFor = (path: string) => {
 }
 
 /** The page as sent: empty optional parts left out, so the shop shows nothing for them. */
-function cleaned(value: PageDocument): PageDocument {
+function cleaned(value: PageDocument, section: ContentSection): PageDocument {
+  // A campaign page has one button, which may be left out.
+  const actions = section === 'offers' ? value.actions?.slice(0, 1).filter((action) => action.label.trim() || action.href.trim()) : value.actions
   return {
     ...value,
+    // Only a campaign page has a photograph above its title.
+    hero: section === 'offers' && value.hero?.src ? value.hero : undefined,
     intro: value.intro?.trim() ? value.intro : undefined,
     updated: value.updated || undefined,
-    actions: value.actions?.length ? value.actions : undefined,
+    actions: actions?.length ? actions : undefined,
   } as PageDocument
 }
 
 export interface PageEditorProps {
   /** Null while adding a page: the first save adds it. */
   id: number | null
-  /** The page's address (fixed once added); null while adding. */
+  /** The page's address; null while adding. */
   href: string | null
   section: ContentSection
-  /** One of the fixed pages (FIXED_PAGES): edited, never taken off the shop, removed or moved. */
+  /** One of the fixed pages (FIXED_PAGES): edited, never removed or moved. */
   fixed: boolean
+  /** Today, Indian time ("2026-10-29"): a page being published with an older Last updated is offered this one. */
+  today: string
+  /** Photographs in use that Credits names, for the warning before it is unpublished. */
+  credited?: readonly string[]
   value: PageDocument
   version: number
   /** The state line for the DraftBar ("Draft saved at 3:40 pm by Arjun Shah, not yet published."). */
   state: string
   hasDraft: boolean
+  /** When the draft goes on the shop by itself (ISO), or null. */
+  scheduledAt: string | null
   isPublished: boolean
   facts: readonly FactOption[]
-  paths: readonly string[]
+  linkChoices: readonly LinkChoice[]
   products: Record<string, PickedProduct>
   history: readonly HistoryRow[]
   /** What links to the page (it cannot be taken off the shop or removed until they change). */
   linkedFrom: readonly { label: string; officeHref: string }[]
+  /** The menus it can be added to with one press. */
+  addTo: readonly ('menu' | 'footer')[]
   /** Why this person cannot change it (assistants), or null. */
   readOnly: string | null
   canUpload: boolean
 }
 
 /**
- * A written page's editor (Site, Pages): its address, title, description for search engines (with
+ * A written page's editor (Site, Pages): its address (with Change address), title, description for search engines (with
  * its count against 160 characters, facts filled in), introduction, "Last updated", the buttons
  * after the introduction (the first filled, the second outlined) and the sections (BlockEditor),
  * each with "Replacement text" where SIDES.md gives it. Save draft, Preview, Publish and
@@ -92,7 +119,7 @@ export interface PageEditorProps {
  * last, refused (and said so before anyone tries) while anything links to it.
  */
 export function PageEditor(props: PageEditorProps) {
-  const { id, href, fixed, facts, paths, history, linkedFrom, readOnly, canUpload } = props
+  const { id, href, fixed, facts, linkChoices, history, linkedFrom, addTo, readOnly, canUpload } = props
   // Ids made for this editor: the office keeps a page it left mounted but hidden (Cache Components), so a fixed id would be on the page twice and the bar's buttons could send the hidden form.
   const uid = useId()
   const FORM = `${uid}form`
@@ -104,31 +131,38 @@ export function PageEditor(props: PageEditorProps) {
   const [slugTyped, setSlugTyped] = useState(false)
   const [intent, setIntent] = useState<DraftIntent | null>(null)
   const adding = id === null
+  // About and Credits, of the fixed pages, can be unpublished.
+  const closable = Boolean(href && mayUnpublish(href))
 
   const form = useAdminForm<PageActionResult>(savePageAction, {
     onSuccess: (result) => {
-      doc.saved(result)
+      if (result.value) doc.replace(result.value as PageDocument, result.version)
+      else doc.saved(result)
       if (result.message) toast({ message: result.message })
-      if (adding && result.id) router.replace(`/admin/site/pages/${result.id}`)
+      if (adding && result.id) {
+        showInPreviewTab(`/admin/preview/pages/${result.id}`)
+        router.replace(`/admin/site/pages/${result.id}`)
+      }
     },
   })
   const { errors, reorder } = useShiftingErrors(form.errors, form.result)
   const failed = form.result && !form.result.ok ? form.result : null
 
   const values = useMemo(() => Object.fromEntries(facts.map((f) => [f.name, f.value])) as FactValues, [facts])
-  const sent = cleaned(value)
+  const sent = useMemo(() => cleaned(value, section), [value, section])
   const notes = useMemo(() => {
-    const report = checkCopy(pageFields(sent), { facts: values, sitePaths: { paths } }).notes.filter((n) => !n.path.startsWith('blocks.'))
+    const report = checkCopy(pageFields(sent), { facts: values, sitePaths: siteIndexOf(linkChoices) }).notes.filter((n) => !n.path.startsWith('blocks.'))
     return [...report, ...wordingNotes([{ path: 'description', text: sent.description, oneSide: sent.descriptionOneSide }, { path: 'intro', text: sent.intro, oneSide: sent.introOneSide }])]
-  }, [sent, values, paths])
+  }, [sent, values, linkChoices])
+  const toFinish = useToFinish(pageDocumentSchema, sent, { copy: pageFields, values, linkChoices })
   const set = (next: Partial<PageDocument>) => setValue((current) => ({ ...current, ...next }))
   const descriptionLength = withFacts(value.description, values).length
   const prefix = SECTION_PATHS[section].prefix
+  const campaign = section === 'offers'
   const shownSlug = slugTyped ? slug : anchorFor(value.title || '') === 'section' ? '' : anchorFor(value.title || '')
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
-    const submitter = (event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null
-    setIntent(submitter?.value === 'publish' ? 'publish' : 'draft')
+    setIntent(intentOf(event))
     form.onSubmit(event)
   }
 
@@ -137,7 +171,7 @@ export function PageEditor(props: PageEditorProps) {
     name: '',
     facts,
     values,
-    paths,
+    linkChoices,
     canUpload,
     readOnly: Boolean(readOnly),
     variant: 'page' as const,
@@ -147,6 +181,16 @@ export function PageEditor(props: PageEditorProps) {
 
   return (
     <>
+      {id && href ? (
+        <AddressLine href={href} note={fixed ? (closable ? 'This is a fixed page. It can be edited, but its web address cannot be changed.' : 'This is a fixed page. It can be edited, but not unpublished, removed or moved.') : null}>
+          {readOnly || fixed ? null : doc.edited ? (
+            'Save your changes to change the web address.'
+          ) : (
+            <ChangeAddress kind="page" id={id} version={doc.version} prefix={prefix} slug={href.slice(prefix.length)} section={props.section} wasPublished={props.isPublished} />
+          )}
+        </AddressLine>
+      ) : null}
+      {readOnly ? null : <KeptWords id={`page-${id ?? 'new'}`} form={FORM} doc={doc} />}
       <form id={FORM} onSubmit={onSubmit} noValidate className={styles.form}>
         <input type="hidden" name="version" value={doc.version} />
         {id ? <input type="hidden" name="id" value={id} /> : null}
@@ -157,10 +201,9 @@ export function PageEditor(props: PageEditorProps) {
           <fieldset disabled={Boolean(readOnly)} className={styles.fields}>
             <legend className="visually-hidden">Page</legend>
 
-            <div className={styles.group}>
-              {adding ? (
-                <>
-                  <Field id={`${uid}section`} label="Page type" hint="Sets the start of the page’s web address." error={errors.section}>
+            {adding ? (
+              <div className={styles.group}>
+                  <Field id={`${uid}section`} label="Page type" hint={campaign ? 'For a festival, a launch or a sale: a photograph across the page, a button and rows of products.' : 'Sets the start of the page’s web address.'} error={errors.section}>
                     {(p) => (
                       <Select {...p} name="section" value={section} onChange={(e) => setSection(e.target.value as ContentSection)}>
                         {CONTENT_SECTIONS.map((s) => (
@@ -171,7 +214,7 @@ export function PageEditor(props: PageEditorProps) {
                       </Select>
                     )}
                   </Field>
-                  <Field id={`${uid}slug`} label="Web address" hint="Created from the title. It cannot be changed after the page is added." error={errors.slug}>
+                  <Field id={`${uid}slug`} label="Web address" hint="Created from the title. It can be changed later." error={errors.slug}>
                     {(p) => (
                       <span className={styles.slugRow}>
                         <span className={styles.prefix} aria-hidden="true">
@@ -192,15 +235,23 @@ export function PageEditor(props: PageEditorProps) {
                       </span>
                     )}
                   </Field>
-                </>
-              ) : (
-                <p className={styles.addressLine}>
-                  <span>Web address</span>
-                  <span className={styles.addressValue}>{href}</span>
-                  <span className={styles.note}>{fixed ? 'This is a fixed page. It can be edited, but not unpublished, removed or moved.' : 'Cannot be changed.'}</span>
-                </p>
-              )}
-            </div>
+              </div>
+            ) : null}
+
+            {campaign ? (
+              <div className={styles.group}>
+                <p className={styles.note}>The photograph is shown across the whole page, above the title. A wide photograph works best.</p>
+                <PhotoPicker
+                  legend="Photograph"
+                  value={value.hero ?? null}
+                  onChange={(photo) => set({ hero: photo ? { ...photo, position: photo.src === value.hero?.src ? value.hero.position : undefined } : undefined })}
+                  errors={{ src: errors['hero.src'], alt: errors['hero.alt'] }}
+                  canUpload={canUpload && !readOnly}
+                  name="hero"
+                />
+                {value.hero ? <CropPicker legend="Crop position" photo={value.hero} value={value.hero.position} onChange={(position) => set({ hero: { ...value.hero!, position } })} frames={CAMPAIGN_FRAMES} error={errors['hero.position']} /> : null}
+              </div>
+            ) : null}
 
             <div className={styles.group}>
               <WordsField id={`${uid}title`} name="title" label="Title" hint="Shown as the page heading and in the browser tab." value={value.title} onChange={(title) => set({ title })} error={errors.title} max={80} />
@@ -272,62 +323,78 @@ export function PageEditor(props: PageEditorProps) {
               />
             </div>
 
-            <div className={styles.group}>
-              <div className={styles.dateRow}>
-                <Field
-                  id={`${uid}updated`}
-                  label="Last updated"
-                  optional
-                  hint="Shown under the introduction, for example Last updated 26 October 2026. Leave blank to hide it."
-                  error={errors.updated}
-                >
-                  {(p) => <TextInput {...p} name="updated" type="date" value={value.updated ?? ''} onChange={(e) => set({ updated: (e.target.value || undefined) as PageDocument['updated'] })} />}
-                </Field>
-                {readOnly ? null : (
-                  <Button type="button" variant="secondary" onClick={() => set({ updated: todayInIndia() as PageDocument['updated'] })}>
-                    Today
-                  </Button>
-                )}
+            {campaign ? null : (
+              <div className={styles.group}>
+                <div className={styles.dateRow}>
+                  <Field
+                    id={`${uid}updated`}
+                    label="Last updated"
+                    optional
+                    hint="Shown under the introduction, for example Last updated 26 October 2026. Leave blank to hide it."
+                    error={errors.updated}
+                  >
+                    {(p) => <TextInput {...p} name="updated" type="date" value={value.updated ?? ''} onChange={(e) => set({ updated: (e.target.value || undefined) as PageDocument['updated'] })} />}
+                  </Field>
+                  {readOnly ? null : (
+                    <Button type="button" variant="secondary" onClick={() => set({ updated: istDay() as PageDocument['updated'] })}>
+                      Today
+                    </Button>
+            )}
               </div>
             </div>
+            )}
 
             <div className={styles.group}>
-              <RepeatList<{ label: string; href: string }>
-                legend="Buttons after the introduction"
-                hint="Up to two. The first is filled and the second is outlined."
-                items={value.actions ?? []}
-                onChange={(actions, order) => {
-                  reorder('actions', order)
-                  set({ actions })
-                }}
-                itemLabel={(action, i) => action.label || `Button ${i + 1}`}
-                newItem={readOnly ? undefined : () => ({ label: '', href: '' })}
-                addLabel="Add button"
-                max={2}
-                movable={!readOnly}
-                empty="No buttons added."
-                error={errors.actions}
-                render={(action, i, update) => (
-                  <LinkField
-                    legend={i === 0 ? 'Filled button' : 'Outlined button'}
-                    name={`actions.${i}`}
-                    value={action}
-                    onChange={(next) => update(next)}
-                    paths={paths}
-                    facts={facts}
-                    labelMax={60}
-                    labelHint="For example Read our returns policy."
-                    errors={{ label: errors[`actions.${i}.label`], href: errors[`actions.${i}.href`] }}
-                  />
-                )}
-              />
+              {campaign ? (
+                <LinkField
+                  legend="Button after the introduction"
+                  optional
+                  name="actions.0"
+                  value={value.actions?.[0] ?? { label: '', href: '' }}
+                  onChange={(action) => set({ actions: [action] })}
+                  linkChoices={linkChoices}
+                  facts={facts}
+                  labelHint="For example Shop the edit."
+                  errors={{ label: errors['actions.0.label'], href: errors['actions.0.href'] }}
+                />
+              ) : (
+                <RepeatList<{ label: string; href: string }>
+                  legend="Buttons after the introduction"
+                  hint="Up to two. The first is filled and the second is outlined."
+                  items={value.actions ?? []}
+                  onChange={(actions, order) => {
+                    reorder('actions', order)
+                    set({ actions })
+                  }}
+                  itemLabel={(action, i) => action.label || `Button ${i + 1}`}
+                  newItem={readOnly ? undefined : () => ({ label: '', href: '' })}
+                  addLabel="Add button"
+                  max={2}
+                  movable={!readOnly}
+                  empty="No buttons added."
+                  error={errors.actions}
+                  render={(action, i, update) => (
+                    <LinkField
+                      legend={i === 0 ? 'Filled button' : 'Outlined button'}
+                      name={`actions.${i}`}
+                      value={action}
+                      onChange={(next) => update(next)}
+                      linkChoices={linkChoices}
+                      facts={facts}
+                      labelMax={60}
+                      labelHint="For example Read our returns policy."
+                      errors={{ label: errors[`actions.${i}.label`], href: errors[`actions.${i}.href`] }}
+                    />
+                  )}
+                />
+              )}
             </div>
           </fieldset>
         </ToolsContext.Provider>
 
         <BlockEditor
           legend="Sections"
-          hint="Text, headings, tables, questions and photographs, in order. Open a section to edit it."
+          hint="Text, photographs, products, questions and more, in order. Open a section to edit it."
           blocks={value.blocks as Block[]}
           onChange={(blocks, order) => {
             reorder('blocks', order)
@@ -337,7 +404,7 @@ export function PageEditor(props: PageEditorProps) {
           name="blocks"
           variant="page"
           facts={facts}
-          paths={paths}
+          linkChoices={linkChoices}
           products={props.products}
           canUpload={canUpload}
           readOnly={Boolean(readOnly)}
@@ -345,20 +412,33 @@ export function PageEditor(props: PageEditorProps) {
 
         {failed?.conflict ? <ConflictNotice message={failed.message} /> : <FormAlert form={form} summary />}
         <CopyNotes notes={notes} labelFor={labelFor} />
+        {readOnly ? null : <ToFinish id={`${uid}finish`} problems={toFinish} labelFor={(path) => sectionFieldLabel(sent.blocks as Block[], path) ?? labelFor(path)} />}
       </form>
 
       <DraftBar
         form={FORM}
+        kept
         version={doc.version}
         state={adding ? 'New page. Not visible to customers until it is published.' : props.state}
         drafts
         hasDraft={props.hasDraft}
-        previewHref={id ? `/admin/preview/pages/${id}` : undefined}
+        previewHref={id ? `/admin/preview/pages/${id}` : null}
+        toFinish={{ id: `${uid}finish`, count: Object.keys(toFinish).length }}
         pending={form.pending}
         intent={intent}
-        discard={id ? { action: discardPageDraftAction, hidden: { id: String(id), version: String(doc.version) } } : undefined}
+        discard={id && props.isPublished ? { action: discardPageDraftAction, hidden: { id: String(id), version: String(doc.version) } } : undefined}
+        schedule={{ at: props.scheduledAt, error: errors.publishAt, cancel: id ? { action: unschedulePageAction, hidden: { id: String(id), version: String(doc.version) } } : undefined }}
+        option={
+          value.updated && value.updated < props.today && (doc.edited || props.hasDraft) ? (
+            <Checkbox form={FORM} name="dateToday" defaultChecked label="Set Last updated to today" />
+          ) : null
+        }
         readOnly={readOnly}
       />
+
+      {id ? <PageLinks id={id} isPublished={props.isPublished} fixed={fixed && !closable} linkedFrom={linkedFrom} addTo={readOnly ? [] : addTo} /> : null}
+
+      {id && !readOnly ? <Duplicate what="page" id={id} action={duplicatePageAction} /> : null}
 
       {id && href && !readOnly && !fixed ? (
         <TakeOff
@@ -374,10 +454,18 @@ export function PageEditor(props: PageEditorProps) {
         />
       ) : null}
 
+      {id && href && !readOnly && fixed && closable && props.isPublished ? (
+        <Unpublish href={href} linkedFrom={linkedFrom} hidden={{ id: String(id), version: String(doc.version) }} unpublish={unpublishPageAction}>
+          {href === CREDITS_PAGE ? <CreditsWarning photographs={props.credited ?? []} /> : null}
+        </Unpublish>
+      ) : null}
+
       {id ? (
         <div className={styles.history}>
           <VersionHistory
             versions={history}
+            of={{ kind: 'page', ref: String(id) }}
+            viewHref={`/admin/preview/pages/${id}`}
             outcome="The restored version is saved as a draft."
             restore={
               readOnly

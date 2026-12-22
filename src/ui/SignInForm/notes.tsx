@@ -1,5 +1,8 @@
 import Link from 'next/link'
 import { useId } from 'react'
+import type { WordingSettings } from '@/lib/site/wording'
+import { InlineText } from '@/ui/ContentPage/InlineText'
+import { Typeset } from '@/ui/Typeset'
 import styles from './notes.module.css'
 
 /*
@@ -13,9 +16,6 @@ export const SIGN_IN_TERMS_LINKS = {
   privacy: { href: '/legal/privacy', label: 'Privacy policy' },
 } as const
 
-/** The benefits of an account, as on the SignIn board. */
-export const ACCOUNT_BENEFITS = ['Track orders and returns', 'Keep your wishlist on every device', 'Check out faster'] as const
-
 interface NoteProps {
   /** 3 inside the drawer (its title is an h2), 2 on the page. */
   headingLevel?: 2 | 3
@@ -24,21 +24,30 @@ interface NoteProps {
   className?: string
 }
 
-/** "New to Stitchford?": how an account is created, and what it is for. `storeName` is the store's name now (Settings, Store details). */
-export function NewCustomerNote({ headingLevel = 3, className, storeName }: NoteProps & { storeName: string }) {
+/** "New to Stitchford?": how an account is created, and what it is for. `storeName` is the store's name now (Settings, Store details), `words` the owner's (Site, Standard wording). */
+export function NewCustomerNote({ headingLevel = 3, className, storeName, words }: NoteProps & { storeName: string; words: WordingSettings['signIn'] }) {
   const id = useId()
   const Heading = headingLevel === 2 ? 'h2' : 'h3'
+  if (!words.text && !words.benefits.length) return null
   return (
     <section aria-labelledby={id} className={className ? `${styles.note} ${className}` : styles.note}>
       <Heading id={id} className={styles.title}>
         New to {storeName}?
       </Heading>
-      <p className={styles.text}>We will create your account when you enter your code. With an account you can:</p>
-      <ul className={styles.benefits}>
-        {ACCOUNT_BENEFITS.map((benefit) => (
-          <li key={benefit}>{benefit}</li>
-        ))}
-      </ul>
+      {words.text ? (
+        <p className={styles.text}>
+          <InlineText text={words.text} />
+        </p>
+      ) : null}
+      {words.benefits.length ? (
+        <ul className={styles.benefits}>
+          {words.benefits.map((benefit, index) => (
+            <li key={index}>
+              <Typeset text={benefit} />
+            </li>
+          ))}
+        </ul>
+      ) : null}
     </section>
   )
 }

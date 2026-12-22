@@ -201,10 +201,10 @@ test.describe('customers', () => {
     await expect(arjun).toHaveURL('/admin/orders/SF-0396')
     await expect(arjun.getByRole('heading', { level: 1, name: 'Order SF-0396' })).toBeVisible()
 
-    // Nobody: a way to look among guests' orders instead.
+    // Nobody, among customers with an account and guests alike.
     await arjun.goto('/admin/customers?q=no-such-person')
-    await expect(main(arjun)).toContainText('No customers match “no-such-person”.')
-    await expect(main(arjun).getByRole('link', { name: 'Search orders for “no-such-person”' })).toHaveAttribute('href', '/admin/orders?q=no-such-person')
+    await expect(main(arjun)).toContainText('No customers match these filters.')
+    await expect(main(arjun).getByRole('link', { name: 'Show all customers' })).toHaveAttribute('href', '/admin/customers')
     await arjun.context().close()
   })
 })

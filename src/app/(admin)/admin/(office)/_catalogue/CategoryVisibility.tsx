@@ -1,7 +1,9 @@
 import { setCategoryHiddenAction } from '@/app/actions/admin/site/categories'
 import { countLabel } from '@/lib/admin-format'
 import type { OfficeCategory } from '@/server/admin/site/categories'
+import type { Place } from '@/server/admin/site/usage'
 import { ConfirmDialog } from '@/ui/admin/ConfirmDialog'
+import { LinkedFrom } from '@/ui/admin/LinkedFrom'
 
 /** "The Crew Neck T-Shirt, The Heavyweight T-Shirt and The Striped T-Shirt", or the first five and how many more. */
 function productNames(products: readonly { name: string }[]): string {
@@ -12,6 +14,8 @@ function productNames(products: readonly { name: string }[]): string {
 
 export interface CategoryVisibilityProps {
   category: Pick<OfficeCategory, 'id' | 'name' | 'path' | 'hidden' | 'published'>
+  /** What links to its page, the menus apart. */
+  links: readonly Place[]
   /** In a list's row the buttons read "Show" and "Hide"; screen readers hear which category. */
   compact?: boolean
 }
@@ -21,7 +25,7 @@ export interface CategoryVisibilityProps {
  * from the shop", each asked first, with what customers will see or no longer see: the category's
  * page, its links and its products, by name. Used in the list of categories and on a category's page.
  */
-export function CategoryVisibility({ category, compact = false }: CategoryVisibilityProps) {
+export function CategoryVisibility({ category, links, compact = false }: CategoryVisibilityProps) {
   const { name, path, published } = category
   const products = countLabel(published.length, 'product')
   const id = String(category.id)
@@ -62,6 +66,7 @@ export function CategoryVisibility({ category, compact = false }: CategoryVisibi
         {published.length ? `, or its ${products}: ${productNames(published)}. ${published.length === 1 ? 'It is' : 'They are'} also removed from New in, Sale and all other pages.` : '.'}
       </p>
       <p>Nothing is deleted, and you can show {name} again at any time. Existing orders are not affected.</p>
+      <LinkedFrom places={links}>The shop will not show these links until you show {name} again. The words around them stay.</LinkedFrom>
     </ConfirmDialog>
   )
 }

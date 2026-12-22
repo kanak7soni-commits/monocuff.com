@@ -10,9 +10,11 @@
  */
 
 import { standIn, STAND_IN_AMOUNTS } from '@/content/facts'
+import { STARTING_CLOTHING_GST } from '@/lib/gst'
 import { STARTING_HOUSE_FACE } from '@/theme/faces'
 import { store } from '@/theme/store'
 import { ALL_PAY_METHODS } from '@/lib/pay-methods'
+import { STARTING_RETURN_REASONS } from '@/lib/return-terms'
 import { MONDAY_TO_SATURDAY } from '@/lib/working-days'
 import { startingCouriers, type SiteSettings } from './settings'
 import { STANDARD_MESSAGES } from './shop-status'
@@ -47,6 +49,8 @@ export const startingSettings: SiteSettings = {
     clientServices: { phone: cs.phone, email: cs.email, hours: cs.hours },
     whatsapp: { on: true, phone: '' },
     grievanceOfficer: { ...store.grievanceOfficer },
+    invoice: { prefix: store.orderPrefix, pan: '', signatory: '', note: '' },
+    clothingGst: STARTING_CLOTHING_GST,
   },
   policies: {
     returnDays: p.returnDays,
@@ -76,6 +80,13 @@ export const startingSettings: SiteSettings = {
     newsletterTickOn: true,
     gstinOn: true,
     guestOn: true,
+    reviewsOn: true,
+    returnFee: 0,
+    exchangesOn: true,
+    exchangeHandover: 'pickup',
+    saleReturns: 'policy',
+    returnReasons: STARTING_RETURN_REASONS,
+    customerCancelOn: false,
     promises: {
       returnCheckDays: standIn.returnCheckDays,
       refundWindow: standIn.refundWindow,
@@ -132,6 +143,19 @@ export const startingSettings: SiteSettings = {
       acceptedPayments: [...store.footer.acceptedPayments],
       acceptedPaymentsSentence: store.footer.acceptedPaymentsSentence,
       regionLine: store.footer.regionLine,
+    },
+  },
+  words: {
+    // No links of its own: the shop's usual ones (src/lib/sides.ts, notFoundLinks).
+    notFound: { heading: 'Page not found', text: 'The page you are looking for may have moved or is no longer available.', links: [] },
+    bag: { heading: 'Your bag is empty', text: 'Explore our range, with {{freeDelivery}}.' },
+    wishlist: { heading: 'Your wishlist is empty', text: 'Explore our range, and add the items you like to your wishlist.' },
+    search: { text: 'Please check the spelling or try a more general term, such as “shirt” or “linen”.' },
+    error: { heading: 'Something went wrong', text: 'Please try again. If the problem continues, contact customer care on {{phoneLink}}.' },
+    signIn: {
+      heading: 'Sign in or create an account',
+      text: 'We will create your account when you enter your code. With an account you can:',
+      benefits: ['Track orders and returns', 'Keep your wishlist on every device', 'Check out faster'],
     },
   },
   appearance: {

@@ -33,7 +33,7 @@ export async function loadSettingsScreen<G extends SettingsGroup>(group: G, path
   const canEdit = can(staff.role, permission)
   return {
     document: document as EditableDocument<`settings.${G}`>,
-    history: historyRows(history, document.info.version),
+    history: historyRows(history),
     state: canEdit ? 'Changes appear in the shop as soon as you save.' : 'These are the current settings.',
     readOnly: canEdit ? null : settingsReadOnlyLine(permission),
     stated,

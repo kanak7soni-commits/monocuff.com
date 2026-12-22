@@ -3,8 +3,9 @@
 import { revalidatePath } from 'next/cache'
 import { headers } from 'next/headers'
 import { redirect } from 'next/navigation'
-import { ADMIN_PASSWORD, safeAdminPath } from '@/lib/admin-paths'
+import { ADMIN_HOME, ADMIN_PASSWORD, safeAdminPath } from '@/lib/admin-paths'
 import { STAFF_SIGN_IN_FAILED, changeOwnPassword, signInStaff } from '@/server/admin/auth'
+import { createRecoveryCodes, recoverWithCode, type RecoverResult, type RecoveryCodesResult } from '@/server/admin/recovery'
 import { getStaff } from '@/server/admin/session'
 
 /** The sign-in form's state between attempts (useActionState). The password is never sent back. */
@@ -64,4 +65,19 @@ export async function changePasswordAction(_previous: ChangePasswordState | null
     message: result.message,
     fieldErrors: errors ? { current: errors.current, new: errors.next } : undefined,
   }
+}
+
+/** The Forgotten password form's state after a refusal: only the address is given back. */
+export type RecoverState = Extract<RecoverResult, { ok: false }> & { email: string }
+
+/** Forgotten password: an owner's recovery code sets a new password and signs this browser in. */
+export async function recoverAction(_previous: RecoverState | null, form: FormData): Promise<RecoverState> {
+  const result = await recoverWithCode(Object.fromEntries(form), { userAgent: (await headers()).get('user-agent') })
+  if (!result.ok) return { ...result, email: String(form.get('email') ?? '').trim().slice(0, 254) }
+  redirect(ADMIN_HOME)
+}
+
+/** New recovery codes for the signed-in owner, returned once. */
+export async function createRecoveryCodesAction(_previous: RecoveryCodesResult | null, form: FormData): Promise<RecoveryCodesResult> {
+  return createRecoveryCodes(form.get('current'))
 }

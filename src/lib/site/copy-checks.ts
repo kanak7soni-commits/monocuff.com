@@ -16,11 +16,11 @@
  * Pure: the editor runs the same checks as the server, as the editor types.
  */
 
-import { linksIn } from '@/content/text'
+import { linksIn, parseInline } from '@/content/text'
 import { isBuiltInImage } from '@/lib/images'
 import { altProblem, HREF_PROBLEM, linkKind } from './fields'
 import { addressFactsProblem, factDefinition, strayBraces, unknownFacts, withFacts, type FactValues } from './facts'
-import { isKnownSitePath, type SitePathIndex } from './links'
+import { isKnownSitePath, waitingAt, type SitePathIndex } from './links'
 
 export interface CopyField {
   /** The form field's name, where its problem is shown ("blocks.3.text", "link.href"). */
@@ -77,21 +77,25 @@ function hrefProblem(href: string, ctx: CopyContext): string | null {
   const value = href.trim()
   const kind = linkKind(value)
   if (!kind) return HREF_PROBLEM
-  if (kind === 'site' && ctx.sitePaths && !isKnownSitePath(value, ctx.sitePaths)) {
+  if (kind === 'site' && ctx.sitePaths && !isKnownSitePath(value, ctx.sitePaths) && !waitingAt(value, ctx.sitePaths)) {
     return `There is no page at ${value.split(/[?#]/)[0]}. Check the address, or choose a page from the list.`
   }
   return null
 }
 
-/** The note for a product, or a link to one, that is not in the shop now ("/products/the-linen-shirt" or its address part); null for anything else. */
-function offShopNote(slug: string, ctx: CopyContext, link = false): string | null {
-  const name = ctx.offShop?.get(slug)
-  if (!name) return null
-  return link ? `${name} is not in the shop. The link does not open until the product is published.` : `${name} is not in the shop. It is left out until it is published.`
+/** The note for a product that is not in the shop now, by its address part; null for one that is. */
+function offShopNote(slug: string, ctx: CopyContext): string | null {
+  const name = ctx.offShop?.get(slug) ?? ctx.sitePaths?.waiting?.get(`/products/${slug}`)
+  return name ? `${name} is not in the shop. It is left out until it is published.` : null
 }
 
-/** The product a site address leads to: "/products/the-linen-shirt?colour=2" → "the-linen-shirt". */
-const productIn = (href: string) => /^\/products\/([^/?#]+)/.exec(href.trim())?.[1] ?? ''
+/** The note for a link to what is not on the shop now (a product, or a page or story still a draft), which the shop shows as plain words or leaves out; null for any other link. */
+function closedLinkNote(href: string, ctx: CopyContext): string | null {
+  const product = /^\/products\/([^/?#]+)/.exec(href.trim())?.[1]
+  const name = (product && ctx.offShop?.get(product)) || (ctx.sitePaths && waitingAt(href, ctx.sitePaths))
+  if (!name) return null
+  return product ? `${name} is not in the shop. The link does not open until the product is published.` : `${name} is not published yet. The link does not open until it is.`
+}
 
 /** A photograph the shop cannot show: a built-in one that does not exist, or an uploaded one without its size. */
 function photoProblem(src: string, size: CopyField['photo']): string | null {
@@ -203,7 +207,7 @@ export function checkCopy(fields: readonly CopyField[], ctx: CopyContext): CopyR
       case 'href': {
         if (!text.trim()) break
         // Facts inside the address are judged as written: a fact's value may change after this check.
-        const off = offShopNote(productIn(text), ctx, true)
+        const off = closedLinkNote(text, ctx)
         const message = addressFactsProblem(raw) ?? (off ? null : hrefProblem(text, ctx))
         if (message) problem(field.path, message)
         else if (off) notes.push({ path: field.path, message: off })
@@ -240,13 +244,15 @@ export function checkCopy(fields: readonly CopyField[], ctx: CopyContext): CopyR
         }
         if (field.links) {
           const written = linksIn(raw).map((link) => ({ link, message: addressFactsProblem(link.href) }))
-          const off = linksIn(text).flatMap((link) => offShopNote(productIn(link.href), ctx, true) ?? [])
+          const off = linksIn(text).flatMap((link) => closedLinkNote(link.href, ctx) ?? [])
           for (const message of off) notes.push({ path: field.path, message })
-          const checked = linksIn(text).map((link) => ({ link, message: offShopNote(productIn(link.href), ctx, true) ? null : hrefProblem(link.href, ctx) }))
+          const checked = linksIn(text).map((link) => ({ link, message: closedLinkNote(link.href, ctx) ? null : hrefProblem(link.href, ctx) }))
           const found = [...written, ...checked].find((entry) => entry.message)
           if (found?.message) problem(field.path, `The link “${found.link.text}”: ${found.message.charAt(0).toLowerCase()}${found.message.slice(1)}`)
         } else if (/\[[^\]]+\]\([^)]*\)/.test(text)) {
           notes.push({ path: field.path, message: 'Links cannot be used in this field. The square brackets will be shown as text.' })
+        } else if (parseInline(text).some((run) => run.kind === 'text' && (run.bold || run.italic))) {
+          notes.push({ path: field.path, message: 'Bold and italic cannot be used in this field. The marks will be shown as text.' })
         }
         for (const message of styleNotes(text)) notes.push({ path: field.path, message })
         break

@@ -11,7 +11,8 @@ import {
   safeReturnPath,
   signInHref,
 } from '@/lib/sign-in'
-import { ACCOUNT_BENEFITS, SIGN_IN_TERMS_LINKS } from '@/ui/SignInForm/notes'
+import { startingSettings } from '@/lib/site/starting-settings'
+import { NewCustomerNote, SIGN_IN_TERMS_LINKS } from '@/ui/SignInForm/notes'
 
 vi.mock('next/navigation', () => ({
   usePathname: () => '/women',
@@ -30,6 +31,7 @@ const inShop = (child: ReturnType<typeof h>) =>
   h(BrandProvider, {
     brand: { name: 'Stitchford', wordmark: 'Stitchford', logo: null, logoDark: null },
     contact: { phone: '+91 22 6900 0418', phoneHref: 'tel:+912269000418' },
+    words: startingSettings.words,
     children: child,
   })
 const { ShopChoicesProvider } = await import('@/ui/ShopChoices')
@@ -161,7 +163,12 @@ describe('sign-in notes', () => {
   })
 
   it('lists the three benefits from the SignIn board', () => {
-    expect(ACCOUNT_BENEFITS).toEqual(['Track orders and returns', 'Keep your wishlist on every device', 'Check out faster'])
+    const html = renderToStaticMarkup(h(NewCustomerNote, { storeName: 'Stitchford', words: startingSettings.words.signIn }))
+    for (const benefit of ['Track orders and returns', 'Keep your wishlist on every device', 'Check out faster']) expect(html).toContain(`<li>${benefit}</li>`)
+  })
+
+  it('leaves the note out when the owner has emptied it', () => {
+    expect(renderToStaticMarkup(h(NewCustomerNote, { storeName: 'Stitchford', words: { heading: 'Sign in', text: '', benefits: [] } }))).toBe('')
   })
 })
 

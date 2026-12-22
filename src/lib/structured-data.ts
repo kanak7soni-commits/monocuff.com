@@ -19,6 +19,7 @@ import { absoluteUrl, canonicalUrl } from './metadata'
 import { assertPaise, type Paise } from './money'
 import { deliveryFeeFor } from './pricing'
 import { lowStockOf } from './product-display'
+import { itemReturns, type ItemReturns } from './return-terms'
 import type { SiteSettings } from './site/settings'
 
 /** The settings the organisation and website nodes describe. */
@@ -230,7 +231,7 @@ export interface ProductLdInput {
   category: { name: string }
   fabric: { name: string } | null
   colours: readonly { name: string }[]
-  details: { styleCode: string; countryOfOrigin: string; noReturns?: boolean }
+  details: { styleCode: string; countryOfOrigin: string } & ItemReturns
   images: readonly { src: string; role: string }[]
 }
 
@@ -266,16 +267,22 @@ function productImageUrls(images: ProductLdInput['images']): string[] {
   return ordered.map((i) => absoluteUrl(i.src))
 }
 
-/** Free returns within the return window, with doorstep pickup. */
-export function returnPolicyNode(settings: Pick<SiteSettings, 'policies'>, noReturns = false): JsonLdNode {
-  if (noReturns) return { '@type': 'MerchantReturnPolicy', applicableCountry: 'IN', returnPolicyCategory: `${SCHEMA}/MerchantReturnNotPermitted` }
+/**
+ * Returns within the return window, with doorstep pickup: free, or for the return fee. An item that
+ * can only be exchanged, or not at all, is described as not returnable: there is no refund.
+ */
+export function returnPolicyNode(settings: Pick<SiteSettings, 'policies'>, item: ItemReturns = {}): JsonLdNode {
+  const { policies } = settings
+  if (item.noReturns || item.exchangeOnly) return { '@type': 'MerchantReturnPolicy', applicableCountry: 'IN', returnPolicyCategory: `${SCHEMA}/MerchantReturnNotPermitted` }
   return {
     '@type': 'MerchantReturnPolicy',
     applicableCountry: 'IN',
     returnPolicyCategory: `${SCHEMA}/MerchantReturnFiniteReturnWindow`,
-    merchantReturnDays: settings.policies.returnDays,
+    merchantReturnDays: policies.returnDays,
     returnMethod: `${SCHEMA}/ReturnByMail`,
-    returnFees: `${SCHEMA}/FreeReturn`,
+    ...(policies.returnFee > 0
+      ? { returnFees: `${SCHEMA}/ReturnFeesCustomerResponsibility`, returnShippingFeesAmount: { '@type': 'MonetaryAmount', value: paiseToDecimal(policies.returnFee), currency: CURRENCY } }
+      : { returnFees: `${SCHEMA}/FreeReturn` }),
   }
 }
 
@@ -329,7 +336,7 @@ export function productJsonLd(product: ProductLdInput, settings: OfferSettings, 
     availability: options.stock === undefined ? undefined : `${SCHEMA}/${availabilityFor(stockUnits(options.stock), lowStockOf(settings.policies).product)}`,
     itemCondition: `${SCHEMA}/NewCondition`,
     seller: organizationRef(settings.store.name),
-    hasMerchantReturnPolicy: returnPolicyNode(settings, product.details.noReturns),
+    hasMerchantReturnPolicy: returnPolicyNode(settings, itemReturns({ details: product.details, onSale: product.priorPrice !== null }, settings.policies)),
     shippingDetails: shippingDetailsNode(settings, product.price),
   }
 

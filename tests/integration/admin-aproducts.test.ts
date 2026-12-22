@@ -385,7 +385,7 @@ describe('adding a product', () => {
       styleCode: 'OX-101',
     })
     const changed = await saveDetails('owner', { ...fields, product: 'the-oxford-shirt', slug: 'the-new-oxford-shirt' })
-    expect(changed).toMatchObject({ ok: false, fieldErrors: { slug: expect.stringContaining('cannot be changed once the product has been published') } })
+    expect(changed).toMatchObject({ ok: false, fieldErrors: { slug: expect.stringContaining('Change its web address on the product’s own page') } })
     const saved = await saveDetails('owner', { ...fields, product: 'the-oxford-shirt' })
     expect(saved).toMatchObject({ ok: true, slug: 'the-oxford-shirt', message: 'The Oxford Shirt saved.' })
     expect((await productRow('the-oxford-shirt')).summary).toBe('An everyday button-down in soft Oxford cotton, cut and sewn in Bengaluru.')

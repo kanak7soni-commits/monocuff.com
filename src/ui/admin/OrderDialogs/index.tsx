@@ -1,0 +1,188 @@
+'use client'
+
+import { useId, useState, type ReactNode } from 'react'
+import { cancelItemAction, correctOrderAction, payRefundAction } from '@/app/actions/admin/orders'
+import { formatINR, type Paise } from '@/lib/money'
+import { FormDialog } from '@/ui/admin/FormDialog'
+import { OfficeAddress, type AddressValue } from '@/ui/admin/OfficeAddress'
+import { REFUND_ROUTE_FIELDS, RefundRoute, type RefundWay } from '@/ui/admin/RefundDialog'
+import { Checkbox } from '@/ui/Checkbox'
+import { Field } from '@/ui/Field'
+import { Select } from '@/ui/Select'
+import { TextInput } from '@/ui/TextInput'
+import styles from './OrderDialogs.module.css'
+
+/*
+ * The steps on an order's page whose fields depend on each other: cancelling an item, correcting the
+ * order's details and paying a refund. The simpler ones are ConfirmDialogs drawn by the page.
+ */
+
+export interface CancelItemDialogProps {
+  number: string
+  line: { id: number; title: string; quantity: number }
+  /** What will happen: the discount kept, the fees, and the refund or the cash to collect. */
+  children: ReactNode
+}
+
+const REASONS = [
+  { value: 'customer', label: 'Customer request' },
+  { value: 'unavailable', label: 'Item unavailable' },
+  { value: 'other', label: 'Other reason' },
+] as const
+
+/** Cancel an item, or some of its quantity: how many, why, and whether they go back into stock (not by default when the item is unavailable). */
+export function CancelItemDialog({ number, line, children }: CancelItemDialogProps) {
+  const id = useId()
+  return (
+    <FormDialog
+      title={`Cancel ${line.title.replace(/^The /, 'the ')}?`}
+      confirmLabel="Cancel item"
+      pendingLabel="Cancelling item"
+      cancelLabel="Keep item"
+      trigger={{ label: 'Cancel item', variant: 'text', hiddenText: `: ${line.title}` }}
+      hidden={{ number, line: String(line.id), ...(line.quantity === 1 ? { quantity: '1' } : {}) }}
+      action={cancelItemAction}
+      fieldNames={line.quantity > 1 ? ['quantity', 'reason'] : ['reason']}
+      intro={children}
+    >
+      {({ errors, pending }) => <CancelItemFields id={id} quantity={line.quantity} errors={errors} pending={pending} />}
+    </FormDialog>
+  )
+}
+
+function CancelItemFields({ id, quantity, errors, pending }: { id: string; quantity: number; errors: Record<string, string>; pending: boolean }) {
+  const [reason, setReason] = useState<string>(REASONS[0].value)
+  const [restock, setRestock] = useState(true)
+  return (
+    <>
+      {quantity > 1 ? (
+        <Field id={`${id}-quantity`} label="Quantity to cancel" hint={`The order has ${quantity}.`} error={errors.quantity}>
+          {(p) => <TextInput {...p} data-autofocus name="quantity" type="number" inputMode="numeric" min={1} max={quantity} defaultValue="1" disabled={pending} className={styles.quantity} />}
+        </Field>
+      ) : null}
+      <Field id={`${id}-reason`} label="Reason" error={errors.reason}>
+        {(p) => (
+          <Select
+            {...p}
+            {...(quantity > 1 ? {} : { 'data-autofocus': true })}
+            name="reason"
+            value={reason}
+            disabled={pending}
+            onChange={(event) => {
+              const next = event.currentTarget.value
+              if ((next === 'unavailable') !== (reason === 'unavailable')) setRestock(next !== 'unavailable')
+              setReason(next)
+            }}
+          >
+            {REASONS.map((r) => (
+              <option key={r.value} value={r.value}>
+                {r.label}
+              </option>
+            ))}
+          </Select>
+        )}
+      </Field>
+      <Checkbox
+        name="restock"
+        label="Return to stock"
+        hint="Only if it is on the shelf and can be sold."
+        checked={restock}
+        disabled={pending}
+        onChange={(event) => setRestock(event.currentTarget.checked)}
+      />
+    </>
+  )
+}
+
+export interface PayRefundDialogProps {
+  refundId: string
+  amount: Paise
+  variant: 'primary' | 'secondary'
+  /** Where "Original payment method" goes: "The card ending 1111, through the payment provider". */
+  original: string
+  /** Cash collected at the door went to no payment provider, and has no original payment method to go back to. */
+  cashOnDelivery: boolean
+  /** The office recorded the payment itself (UPI, a bank transfer or cash), so staff send it back themselves. */
+  byHand: 'transfer' | 'cash' | null
+  /** What the dialog says first, in place of its usual sentence. */
+  intro?: string
+}
+
+/** Pay a refund recorded as due: back the way the customer paid, or to a UPI ID or bank account instead. */
+export function PayRefundDialog({ refundId, amount, variant, original, cashOnDelivery, byHand, intro = 'A message will be queued for the customer, with the amount and when to expect it.' }: PayRefundDialogProps) {
+  const id = useId()
+  const [way, setWay] = useState<RefundWay>(cashOnDelivery ? 'upi' : 'original')
+  return (
+    <FormDialog
+      title="Pay this refund?"
+      confirmLabel={`Pay refund of ${formatINR(amount)}`}
+      pendingLabel="Paying refund"
+      trigger={{ label: `Pay refund of ${formatINR(amount)}`, variant }}
+      hidden={{ refundId }}
+      action={payRefundAction}
+      fieldNames={REFUND_ROUTE_FIELDS}
+      intro={<p>{intro}</p>}
+    >
+      {({ errors, pending }) => <RefundRoute id={id} way={way} onWay={setWay} original={original} cashOnDelivery={cashOnDelivery} byHand={byHand} dashboardReference errors={errors} pending={pending} />}
+    </FormDialog>
+  )
+}
+
+export interface EditDetailsDialogProps {
+  number: string
+  address: AddressValue
+  /** "98200 41873" */
+  mobile: string
+  email: string
+  /** Blank while the invoice is made out to the name on the delivery address. */
+  billingName: string
+  gstin: string
+  /** The delivery date promised now ("2026-10-31"). */
+  arrives: string
+}
+
+const DETAIL_FIELDS = ['fullName', 'pin', 'line1', 'line2', 'landmark', 'city', 'stateCode', 'mobile', 'email', 'billingName', 'gstin', 'arrives'] as const
+
+/** Edit details: what can be corrected on an order until it is dispatched, and whether the customer is told. */
+export function EditDetailsDialog({ number, address, ...details }: EditDetailsDialogProps) {
+  return (
+    <FormDialog
+      title={`Edit details of order ${number}`}
+      confirmLabel="Save details"
+      pendingLabel="Saving"
+      trigger={{ label: 'Edit details' }}
+      hidden={{ number }}
+      action={correctOrderAction}
+      fieldNames={DETAIL_FIELDS}
+      intro={<p>The prices and fees stay as charged. If the state changes, the GST is worked out again for it.</p>}
+    >
+      {({ errors, pending }) => <DetailFields address={address} {...details} errors={errors} pending={pending} />}
+    </FormDialog>
+  )
+}
+
+function DetailFields({ address, mobile, email, billingName, gstin, arrives, errors, pending }: Omit<EditDetailsDialogProps, 'number'> & { errors: Record<string, string>; pending: boolean }) {
+  const id = useId()
+  const [value, setValue] = useState(address)
+  return (
+    <>
+      <OfficeAddress idPrefix={`${id}-address`} value={value} onChange={(patch) => setValue((now) => ({ ...now, ...patch }))} errors={errors} />
+      <Field id={`${id}-mobile`} label="Mobile number" error={errors.mobile}>
+        {(p) => <TextInput {...p} name="mobile" type="tel" inputMode="tel" autoComplete="off" defaultValue={mobile} disabled={pending} />}
+      </Field>
+      <Field id={`${id}-email`} label="Email" error={errors.email}>
+        {(p) => <TextInput {...p} name="email" type="email" inputMode="email" autoComplete="off" defaultValue={email} disabled={pending} />}
+      </Field>
+      <Field id={`${id}-billing`} label="Billing name" optional hint="Leave blank to use the name above." error={errors.billingName}>
+        {(p) => <TextInput {...p} name="billingName" autoComplete="off" maxLength={80} defaultValue={billingName} disabled={pending} />}
+      </Field>
+      <Field id={`${id}-gstin`} label="GSTIN" optional error={errors.gstin}>
+        {(p) => <TextInput {...p} name="gstin" autoComplete="off" spellCheck={false} maxLength={15} defaultValue={gstin} disabled={pending} />}
+      </Field>
+      <Field id={`${id}-arrives`} label="Delivery date" error={errors.arrives}>
+        {(p) => <TextInput {...p} name="arrives" type="date" defaultValue={arrives} disabled={pending} />}
+      </Field>
+      <Checkbox name="tell" label="Notify the customer" hint="A message with the changes is queued." defaultChecked disabled={pending} />
+    </>
+  )
+}

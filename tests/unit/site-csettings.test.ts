@@ -42,6 +42,7 @@ import {
   storeToForm,
   wholeNumber,
 } from '@/lib/site/settings-forms'
+import { STARTING_RETURN_REASONS } from '@/lib/return-terms'
 import { startingSettings } from '@/lib/site/starting-settings'
 import { organizationNode, productJsonLd, type ProductLdInput } from '@/lib/structured-data'
 
@@ -289,7 +290,7 @@ describe('a Policies document stored before EMI, gift notes, gift cards, alterat
     for (const key of REMOVED) expect(parsed).not.toHaveProperty(key)
     for (const key of REMOVED_PROMISES) expect(parsed.promises).not.toHaveProperty(key)
     // Saved before the fees, the express switch, the order limits and checkout's choices too: they take the starting values (STITCHFORD.md §5).
-    expect(parsed).toEqual({ ...omit(older, REMOVED), ...STARTING_FEES, ...STARTING_PAY, ...STARTING_ORDERS, promises: omit(older.promises, REMOVED_PROMISES) })
+    expect(parsed).toEqual({ ...omit(older, REMOVED), ...STARTING_FEES, ...STARTING_PAY, ...STARTING_ORDERS, ...STARTING_RETURNS, promises: omit(older.promises, REMOVED_PROMISES) })
   })
 
   it('gives the shop its rules from the values it keeps, with nothing for EMI', () => {
@@ -346,6 +347,9 @@ describe('contact and menus documents stored before the atelier and the services
 const STARTING_FEES = { freeDeliveryFrom: 999_00, standardFee: 79_00, expressOn: false, codFee: 49_00 }
 
 /** The order limits, stock messages and checkout's choices, as the shop did without them. */
+/** Returns as they always were: free, exchanged at the pickup, Sale items like any other. */
+const STARTING_RETURNS = { returnFee: 0, exchangesOn: true, exchangeHandover: 'pickup', saleReturns: 'policy', returnReasons: STARTING_RETURN_REASONS }
+
 const STARTING_ORDERS = {
   remoteFee: null,
   expressFreeFrom: null,
@@ -361,6 +365,8 @@ const STARTING_ORDERS = {
   newsletterTickOn: true,
   gstinOn: true,
   guestOn: true,
+  reviewsOn: true,
+  customerCancelOn: false,
 }
 
 /** The ways to pay, cash on delivery's other rules and the time items are held, for a document saved before them. */
@@ -467,11 +473,12 @@ describe('the settings forms', () => {
 
 describe('which facts follow a setting (Pages that use this value)', () => {
   it('finds the facts a value changes, phrases included', () => {
-    expect(factsFollowing('policies', 'returnDays')).toEqual(['returnDays'])
+    expect(factsFollowing('policies', 'returnDays')).toEqual(['returnDays', 'returnsPromise', 'returnsPhrase', 'returnsAndExchanges', 'returnPolicy', 'fitHelp', 'saleReturnsPhrase'])
+    expect(factsFollowing('policies', 'exchangeHandover')).toEqual(['fitHelp', 'exchangeDelivery'])
     expect(factsFollowing('policies', 'expressCutoffHour')).toEqual(['expressCutoff'])
     // The phrases that word the free-delivery rule follow both of its settings.
-    expect(factsFollowing('policies', 'freeDeliveryFrom')).toEqual(['freeDeliveryFrom', 'freeDeliveryPromise', 'deliveryCharges'])
-    expect(factsFollowing('policies', 'standardFee')).toEqual(['deliveryFee', 'freeDeliveryPromise', 'deliveryCharges'])
+    expect(factsFollowing('policies', 'freeDeliveryFrom')).toEqual(['freeDeliveryFrom', 'freeDeliveryPromise', 'freeDelivery', 'deliveryCharges'])
+    expect(factsFollowing('policies', 'standardFee')).toEqual(['deliveryFee', 'freeDeliveryPromise', 'freeDelivery', 'deliveryCharges'])
     // {{cashOnDelivery}} words the cash on delivery terms from both: "free" at a fee of ₹0, "not available" at a limit of ₹0.
     expect(factsFollowing('policies', 'codFee')).toEqual(['codFee', 'cashOnDelivery'])
     expect(factsFollowing('policies', 'codMaxOrder')).toEqual(['paymentMethods', 'codMax', 'cashOnDelivery'])

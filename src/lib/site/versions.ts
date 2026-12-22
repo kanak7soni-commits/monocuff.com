@@ -2,13 +2,14 @@
  * How the office describes versions in words (CONTENT.md, Safe editing): who saved what and when,
  * whether a draft is waiting, and the refusal when someone else saved first. Pure: pass `now`.
  *
- *   draftLine(…)     "Draft saved at 3:40 pm by Arjun Shah, not yet published."
+ *   draftLine(…)     "Draft saved at 3:40 pm by Arjun Shah, not yet published.", or "Scheduled by Arjun
+ *                    Shah to be published on Thursday 29 October at 10 am."
  *   changedLine(…)   "Last changed today at 3:40 pm by Priya Nair."
  *   conflictMessage  "Priya Nair saved this at 3:40 pm. Open the latest version to see their changes."
  */
 
 import { formatStamp } from '@/lib/admin-format'
-import { formatDayMonth, formatFullDate, formatTime, formatWeekdayDate, istParts } from '@/lib/dates'
+import { formatDayMonth, formatFullDate, formatMoment, formatTime, formatWeekdayDate, istParts } from '@/lib/dates'
 
 function sameDay(a: Date, b: Date): boolean {
   const x = istParts(a)
@@ -57,6 +58,9 @@ export interface VersionState {
   updatedBy: string | null
   publishedAt: Date | null
   publishedBy: string | null
+  /** When the draft goes on the shop by itself, and who asked for it. */
+  scheduledAt: Date | null
+  scheduledBy: string | null
 }
 
 /**
@@ -64,6 +68,7 @@ export interface VersionState {
  * published.", "Published today at 9 am by Priya Nair.", "Not published yet."
  */
 export function draftLine(state: VersionState, now: Date = new Date()): string {
+  if (state.scheduledAt) return `Scheduled${state.scheduledBy ? ` by ${state.scheduledBy}` : ''} to be published on ${formatMoment(state.scheduledAt, now)}.`
   if (state.hasDraft) {
     const by = state.updatedBy ? ` by ${state.updatedBy}` : ''
     return `Draft saved ${whenPhrase(state.updatedAt, now)}${by}, not yet published.`
@@ -81,6 +86,13 @@ export function changedLine(at: Date | null, by: string | null, now: Date = new 
 }
 
 export type RevisionState = 'draft' | 'published'
+
+/** Where a page or story stands, as the lists and the editor's chip say it. */
+export function contentState(row: { isPublished: boolean; hasDraft: boolean; scheduledAt: Date | null }): { label: string; tone: 'positive' | 'attention' | 'neutral' } {
+  if (row.scheduledAt) return { label: 'Scheduled', tone: 'attention' }
+  if (!row.isPublished) return { label: 'Draft', tone: 'neutral' }
+  return row.hasDraft ? { label: 'Unpublished changes', tone: 'attention' } : { label: 'Published', tone: 'positive' }
+}
 
 /** What a version in the history was: "Published", "Draft", with its note ("Starting content"). */
 export function revisionLabel(revision: { state: RevisionState; note: string | null }): string {
@@ -109,9 +121,16 @@ export interface HistoryRow {
    * 10:46 am by Priya Nair", "Version 1, published yesterday at 10:34 pm during initial setup".
    */
   sentence: string
+  /** "In the shop" or "Current draft", when its words are the ones held now. */
+  mark: string | null
   /** It is what the editor holds now: it has no Restore. */
   current: boolean
 }
+
+/** How many versions a history is read at a time (Show older versions reads the next). */
+export const HISTORY_PAGE = 50
+
+const MARKS = { shop: 'In the shop', draft: 'Current draft' } as const
 
 /** A kept version in a sentence (HistoryRow.sentence). */
 export function versionSentence(revision: { version: number; state: RevisionState; note: string | null; createdAt: Date; staffName: string | null }, now: Date = new Date()): string {
@@ -122,8 +141,7 @@ export function versionSentence(revision: { version: number; state: RevisionStat
 
 /** The history's rows, newest first, from the versions kept (revisionsOf in src/server/admin/site/engine.ts). */
 export function historyRows(
-  revisions: readonly { id: number; version: number; state: RevisionState; note: string | null; createdAt: Date; staffName: string | null }[],
-  currentVersion: number,
+  revisions: readonly { id: number; version: number; state: RevisionState; note: string | null; createdAt: Date; staffName: string | null; holds: 'shop' | 'draft' | null; current: boolean }[],
   now: Date = new Date(),
 ): HistoryRow[] {
   return revisions.map((r) => ({
@@ -133,6 +151,7 @@ export function historyRows(
     when: formatStamp(r.createdAt, now),
     by: r.staffName ?? 'Initial setup',
     sentence: versionSentence(r, now),
-    current: r.version === currentVersion,
+    mark: r.holds ? MARKS[r.holds] : null,
+    current: r.current,
   }))
 }

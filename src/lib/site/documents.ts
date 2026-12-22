@@ -12,9 +12,9 @@
  */
 
 import type { z } from 'zod'
-import { collectionsDocumentSchema, homeDocumentSchema, journalIndexSchema } from './content'
+import { collectionsDocumentSchema, fabricsIndexSchema, homeDocumentSchema, journalIndexSchema } from './content'
 import type { CopyField } from './copy-checks'
-import { announcementFields, collectionsFields, homeFields, journalIndexFields, menusFields, storeFields } from './copy-fields'
+import { announcementFields, collectionsFields, fabricsIndexFields, homeFields, journalIndexFields, menusFields, storeFields, wordingFields } from './copy-fields'
 import { STORE_PATHS_WITH_FACTS } from './facts'
 import { SETTINGS_SCHEMAS, type SettingsGroup } from './settings'
 import { sizeChartsSchema } from './size-charts'
@@ -115,7 +115,19 @@ export const DOCUMENTS = {
       officeHref: '/admin/site/menus',
       facts: true,
     }),
+    drafts: true,
     copy: menusFields,
+  },
+  'settings.words': {
+    ...settings('words', {
+      label: 'Standard wording',
+      changes: 'The wording of Page not found, the empty bag and wishlist, searches without results, the error page and signing in.',
+      shopHref: '/',
+      edit: 'content.edit',
+      officeHref: '/admin/site/wording',
+      facts: true,
+    }),
+    copy: wordingFields,
   },
   'settings.appearance': settings('appearance', {
     label: 'Appearance',
@@ -160,8 +172,8 @@ export const DOCUMENTS = {
   },
   collections: {
     label: 'Collections',
-    changes: 'Collection introductions, Shop the look sections and the message shown for an empty collection.',
-    shopHref: '/men/oxford-shirts',
+    changes: 'Collection introductions, pictures, search results, opening order, filters, Shop the look and the message shown for an empty collection.',
+    shopHref: '/',
     drafts: true,
     facts: true,
     edit: 'content.edit',
@@ -179,6 +191,17 @@ export const DOCUMENTS = {
     schema: journalIndexSchema,
     copy: journalIndexFields,
     officeHref: '/admin/site/journal',
+  },
+  'fabrics.index': {
+    label: 'Fabrics page',
+    changes: 'The title, introduction and closing line of the Fabrics page, and whether the shop has a Fabrics section.',
+    shopHref: '/fabrics',
+    drafts: false,
+    facts: true,
+    edit: 'content.edit',
+    schema: fabricsIndexSchema,
+    copy: fabricsIndexFields,
+    officeHref: '/admin/site/fabrics',
   },
   'size-charts': {
     label: 'Size charts',

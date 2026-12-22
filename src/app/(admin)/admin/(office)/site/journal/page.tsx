@@ -2,20 +2,25 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { Suspense } from 'react'
 import { formatStamp } from '@/lib/admin-format'
+import { formatMoment } from '@/lib/dates'
 import { withFacts } from '@/lib/site/facts'
+import { contentState } from '@/lib/site/versions'
 import { can } from '@/server/admin/permissions'
 import { requireStaff } from '@/server/admin/session'
 import { readDocument } from '@/server/admin/site/documents'
 import { currentFacts } from '@/server/admin/site/engine'
 import { listOfficeStories, type OfficeStoryRow } from '@/server/admin/site/stories'
+import { removedItems } from '@/server/admin/site/removed'
 import { AdminSection } from '@/ui/admin/AdminSection'
 import { DataTable } from '@/ui/admin/DataTable'
 import { Chip } from '@/ui/admin/StatusChip'
 import { Button } from '@/ui/Button'
 import { contentDate } from '@/ui/ContentPage'
 import { Icon } from '@/ui/Icon'
+import { Notice } from '@/ui/Notice'
 import { Skeleton } from '@/ui/Skeleton'
 import { SiteScreenHeader } from '../../_shell/SiteScreen'
+import { Removed } from '../pages/Removed'
 import styles from '../pages/pages.module.css'
 import { OFF_FOR_CUSTOMERS } from '@/lib/admin-sides'
 import { getShopScope } from '@/server/site/sides'
@@ -23,11 +28,6 @@ import { getShopScope } from '@/server/site/sides'
 export const metadata: Metadata = { title: 'Journal' }
 
 const PATH = '/admin/site/journal'
-
-function storyState(row: OfficeStoryRow): { label: string; tone: 'positive' | 'attention' | 'neutral' } {
-  if (row.status === 'published') return row.hasDraft ? { label: 'Unpublished changes', tone: 'attention' } : { label: 'Published', tone: 'positive' }
-  return { label: 'Draft', tone: 'neutral' }
-}
 
 /**
  * /admin/site/journal: the journal's stories, newest first (the order the journal shows them),
@@ -47,7 +47,7 @@ export default function JournalScreen() {
 
 async function Stories() {
   const staff = await requireStaff('content.view', PATH)
-  const [rows, index, facts, scope] = await Promise.all([listOfficeStories(), readDocument('journal.index'), currentFacts(), getShopScope()])
+  const [rows, removed, index, facts, scope] = await Promise.all([listOfficeStories(), removedItems('story'), readDocument('journal.index'), currentFacts(), getShopScope()])
   const canEdit = can(staff.role, 'content.edit')
   const now = new Date()
   return (
@@ -63,6 +63,14 @@ async function Stories() {
           </Button>
         ) : null}
       </div>
+
+      {index.published.shown ? null : (
+        <Notice tone="info" title="The journal is hidden from the shop.">
+          <p>
+            Customers cannot see its stories or any link to them. To show it, open <Link href={`${PATH}/intro`}>Journal page</Link>.
+          </p>
+        </Notice>
+      )}
 
       <AdminSection title="Stories">
         <DataTable<OfficeStoryRow>
@@ -89,10 +97,15 @@ async function Stories() {
               key: 'state',
               header: 'Status',
               cell: (row) => {
-                const state = storyState(row)
+                const state = contentState({ ...row, isPublished: row.status === 'published' })
                 // A story stored for women stays editable, off the journal: the shop sells men only.
                 if (row.status === 'published' && scope.closed && row.side === scope.closed) return <span className={styles.note}>{OFF_FOR_CUSTOMERS}</span>
-                return <Chip tone={state.tone}>{state.label}</Chip>
+                return (
+                  <span className={styles.state}>
+                    <Chip tone={state.tone}>{state.label}</Chip>
+                    {row.scheduledAt ? <span className={styles.fixed}>{formatMoment(row.scheduledAt, now)}</span> : null}
+                  </span>
+                )
               },
             },
             { key: 'changed', header: 'Last change', cell: (row) => `${formatStamp(row.updatedAt, now)}${row.updatedBy ? `, ${row.updatedBy}` : ', initial setup'}` },
@@ -100,15 +113,17 @@ async function Stories() {
         />
       </AdminSection>
 
+      <Removed kind="story" items={removed} canEdit={canEdit} now={now} />
+
       <AdminSection
         title="Journal page"
-        description="The title, introduction and search engine description of /journal."
+        description="The title and introduction of /journal, whether the journal is shown, and the story categories."
         actions={<Link href={`${PATH}/intro`}>{canEdit ? 'Edit journal page' : 'View journal page'}</Link>}
       >
         <p>
           <strong>{withFacts(index.value.title, facts)}</strong>. {withFacts(index.value.intro, facts)}
         </p>
-        {index.info.hasDraft ? <p className={styles.note}>This page has unpublished changes.</p> : null}
+        {index.info.hasDraft ? <p className={styles.note}>{index.info.scheduledAt ? `This page has changes scheduled for ${formatMoment(index.info.scheduledAt, now)}.` : 'This page has unpublished changes.'}</p> : null}
       </AdminSection>
     </>
   )

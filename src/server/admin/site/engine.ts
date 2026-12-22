@@ -1,14 +1,18 @@
 import 'server-only'
 
-import { and, desc, eq, inArray } from 'drizzle-orm'
+import { and, desc, eq, inArray, lt, max, sql } from 'drizzle-orm'
 import type { AdminFailure, AdminSuccess } from '@/lib/admin-result'
+import { formatMoment } from '@/lib/dates'
 import { checkValue, type CheckOptions } from '@/lib/site/checks'
 import type { CopyContext, CopyIssue } from '@/lib/site/copy-checks'
+import { DRAFT_MAX, editorShape, unsafeAddresses } from '@/lib/site/drafts'
 import { factValues, withFacts, type FactValues } from '@/lib/site/facts'
-import { conflictMessage, type RevisionState } from '@/lib/site/versions'
+import { isDue, settled, type ScheduledRow } from '@/lib/site/schedule'
+import { conflictMessage, HISTORY_PAGE, type RevisionState } from '@/lib/site/versions'
 import type { z } from 'zod'
 import { db, type Tx } from '../../db/client'
-import { contentRevisions, staff as staffTable } from '../../db/schema'
+import { contentPages, contentRevisions, journalStories, siteDocuments, staff as staffTable } from '../../db/schema'
+import { documentRow, pageRow, storyRow } from '../../site/rows'
 import { readStoredSettings } from '../../site/stored'
 import { offShopProducts, sitePathIndex, shopProductSlugs } from './paths'
 
@@ -41,16 +45,15 @@ export interface VersionInfo {
   updatedBy: string | null
   publishedAt: Date | null
   publishedBy: string | null
+  /** When the draft goes on the shop by itself ("Publish on"), and who asked for it. */
+  scheduledAt: Date | null
+  scheduledBy: string | null
 }
 
-export interface VersionedRow {
+export interface VersionedRow extends ScheduledRow {
   version: number
-  draft: unknown
-  published: unknown
   updatedAt: Date
   updatedBy: string | null
-  publishedAt: Date | null
-  publishedBy: string | null
 }
 
 /** Staff names by id, for "saved by". */
@@ -63,7 +66,7 @@ export async function staffNames(ids: readonly (string | null | undefined)[], tx
 
 /** A row's version, with names. `isPublished` is passed by the caller (a page's status, or a document's stored value). */
 export async function versionInfo(row: VersionedRow, isPublished: boolean): Promise<VersionInfo> {
-  const names = await staffNames([row.updatedBy, row.publishedBy])
+  const names = await staffNames([row.updatedBy, row.publishedBy, row.scheduledBy])
   return {
     version: row.version,
     hasDraft: row.draft != null,
@@ -72,7 +75,71 @@ export async function versionInfo(row: VersionedRow, isPublished: boolean): Prom
     updatedBy: row.updatedBy ? (names.get(row.updatedBy) ?? null) : null,
     publishedAt: row.publishedAt,
     publishedBy: row.publishedBy ? (names.get(row.publishedBy) ?? null) : null,
+    scheduledAt: row.scheduledAt,
+    scheduledBy: row.scheduledBy ? (names.get(row.scheduledBy) ?? null) : null,
   }
+}
+
+/* ───────────────────────── Publish on ───────────────────────── */
+
+/** What a save is for: the draft, the shop now (`publish`), or the shop at a time (`at`). */
+export interface Publication {
+  publish: boolean
+  at?: Date | null
+}
+
+/** The row's columns once nothing is scheduled any more: every publish, discard, unpublish and restore. */
+export const NOT_SCHEDULED = { scheduledAt: null, scheduledBy: null } as const
+
+/** The refusal of a time that has already passed, on the field that holds it. */
+export function timeRefusal(at: Date | null | undefined, now: Date = new Date()): SiteFailure | null {
+  if (!at || at > now) return null
+  const message = 'Choose a date and time in the future.'
+  return { ok: false, message: `This date and time has already passed. ${message}`, fieldErrors: { publishAt: message } }
+}
+
+/** The refusal of an unfinished save of something already scheduled: what goes on the shop by itself is complete. */
+export function scheduledRefusal(at: Date, fieldErrors: Record<string, string>): SiteFailure {
+  return {
+    ok: false,
+    message: `Please check the highlighted fields. This is scheduled to be published on ${formatMoment(at)}, so it must be complete. To save an unfinished draft, cancel the schedule first.`,
+    fieldErrors,
+  }
+}
+
+/** What taking back a time says, and the refusal when there was none (its time came, or a colleague cancelled it). */
+export const UNSCHEDULED_MESSAGE = 'Schedule cancelled. The changes are kept as a draft and will not be published until you publish them.'
+export const NOTHING_SCHEDULED = 'This is no longer scheduled. Please reload the page.'
+
+/** "It will be published on Thursday 29 October at 10 am." */
+export const scheduledLine = (at: Date) => `It will be published on ${formatMoment(at)}.`
+
+/**
+ * A row locked for a change, as it stands now: a draft whose time has come is first written down as
+ * published (its version in the history too), so the change is made to what the shop already shows.
+ */
+export async function settleLocked<Row extends VersionedRow>(tx: Tx, stored: Row | undefined, kind: RevisionKind, ref: string, write: (row: Row) => Promise<unknown>): Promise<Row | null> {
+  if (!stored) return null
+  const row = settled(stored)
+  if (row === stored) return row
+  await write(row)
+  await tx
+    .update(contentRevisions)
+    .set({ state: 'published' })
+    .where(and(eq(contentRevisions.kind, kind), eq(contentRevisions.ref, ref), eq(contentRevisions.version, row.version)))
+  return row
+}
+
+/** The version whose time has come but which no save has written down as published yet, or null. */
+async function versionJustPublished(kind: RevisionKind, ref: string): Promise<number | null> {
+  const columns = <T extends typeof siteDocuments | typeof contentPages | typeof journalStories>(table: T) => ({ version: table.version, draft: table.draft, scheduledAt: table.scheduledAt })
+  const [row] =
+    kind === 'document'
+      ? await db.select(columns(siteDocuments)).from(siteDocuments).where(eq(siteDocuments.key, ref))
+      : kind === 'page'
+        ? await db.select(columns(contentPages)).from(contentPages).where(eq(contentPages.id, Number(ref)))
+        : await db.select(columns(journalStories)).from(journalStories).where(eq(journalStories.id, Number(ref)))
+  return row && isDue(row, new Date()) ? row.version : null
 }
 
 /**
@@ -101,10 +168,31 @@ export interface Revision {
   createdAt: Date
   /** Null for the starting content, loaded by a script. */
   staffName: string | null
+  /** Its words are the ones the shop shows now, or the draft waiting. */
+  holds: 'shop' | 'draft' | null
+  /** Its words are the ones the editor opens with. */
+  current: boolean
 }
 
-/** A document's, page's or story's versions, newest first. */
-export async function revisionsOf(kind: RevisionKind, ref: string, limit = 50): Promise<Revision[]> {
+/** The versions that hold the words in the shop now and the draft waiting: the newest with those very words, whatever their number. */
+async function versionsHeld(kind: RevisionKind, ref: string): Promise<{ shop: number | null; draft: number | null }> {
+  const row = kind === 'document' ? await documentRow(ref) : kind === 'page' ? await pageRow(Number(ref)) : await storyRow(Number(ref))
+  const onShop = row && (!('status' in row) || row.status === 'published') ? row.published : null
+  const holding = async (words: unknown): Promise<number | null> => {
+    if (words == null) return null
+    const [found] = await db
+      .select({ id: max(contentRevisions.id) })
+      .from(contentRevisions)
+      .where(and(eq(contentRevisions.kind, kind), eq(contentRevisions.ref, ref), sql`${contentRevisions.snapshot} = ${JSON.stringify(words)}::jsonb`))
+    return found?.id ?? null
+  }
+  const [shop, draft] = await Promise.all([holding(onShop), holding(row?.draft)])
+  return { shop, draft }
+}
+
+/** A document's, page's or story's versions, newest first: the latest ones, or those before the version `before` (its id). */
+export async function revisionsOf(kind: RevisionKind, ref: string, limit = HISTORY_PAGE, before?: number): Promise<Revision[]> {
+  const [published, held] = await Promise.all([versionJustPublished(kind, ref), versionsHeld(kind, ref)])
   const rows = await db
     .select({
       id: contentRevisions.id,
@@ -116,17 +204,24 @@ export async function revisionsOf(kind: RevisionKind, ref: string, limit = 50): 
     })
     .from(contentRevisions)
     .leftJoin(staffTable, eq(staffTable.id, contentRevisions.staffId))
-    .where(and(eq(contentRevisions.kind, kind), eq(contentRevisions.ref, ref)))
-    .orderBy(desc(contentRevisions.createdAt), desc(contentRevisions.id))
+    .where(and(eq(contentRevisions.kind, kind), eq(contentRevisions.ref, ref), before ? lt(contentRevisions.id, before) : undefined))
+    .orderBy(desc(contentRevisions.id))
     .limit(Math.min(Math.max(limit, 1), 200))
-  return rows.map((r) => ({ ...r, staffName: r.staffName ?? null }))
+  return rows.map((r) => ({
+    ...r,
+    state: r.version === published ? ('published' as const) : r.state,
+    staffName: r.staffName ?? null,
+    holds: r.id === held.draft ? ('draft' as const) : r.id === held.shop ? ('shop' as const) : null,
+    current: r.id === (held.draft ?? held.shop),
+  }))
 }
 
-/** One kept version, with what it held. */
-export async function revisionById(kind: RevisionKind, ref: string, id: number): Promise<{ id: number; version: number; createdAt: Date; snapshot: unknown } | null> {
+/** One kept version, with what it held and who saved it. */
+export async function revisionById(kind: RevisionKind, ref: string, id: number): Promise<{ id: number; version: number; state: RevisionState; note: string | null; createdAt: Date; staffName: string | null; snapshot: unknown } | null> {
   const [row] = await db
-    .select({ id: contentRevisions.id, version: contentRevisions.version, createdAt: contentRevisions.createdAt, snapshot: contentRevisions.snapshot })
+    .select({ id: contentRevisions.id, version: contentRevisions.version, state: contentRevisions.state, note: contentRevisions.note, createdAt: contentRevisions.createdAt, staffName: staffTable.name, snapshot: contentRevisions.snapshot })
     .from(contentRevisions)
+    .leftJoin(staffTable, eq(staffTable.id, contentRevisions.staffId))
     .where(and(eq(contentRevisions.id, id), eq(contentRevisions.kind, kind), eq(contentRevisions.ref, ref)))
   return row ?? null
 }
@@ -170,6 +265,60 @@ export async function checkForSave<Schema extends z.ZodType>(
     notes: result.notes,
   }
 }
+
+/** A value that may be saved, and what is still missing from it before it can be published. */
+export interface DraftVerdict<Value> {
+  ok: true
+  value: Value
+  notes: CopyIssue[]
+  finished: boolean
+  missing: Record<string, string>
+}
+
+/**
+ * The checks before a save: every one for what goes on the shop, now or at a time; a draft's
+ * (`checkForDraft`) for the rest.
+ */
+export async function checkFor<Schema extends z.ZodType>(
+  { publish, at }: Publication,
+  schema: Schema,
+  input: unknown,
+  options: Omit<CheckOptions<z.output<Schema>>, 'context'> & { titled?: boolean },
+): Promise<DraftVerdict<z.output<Schema>> | SiteFailure> {
+  if (!publish && !at) return checkForDraft(schema, input, options)
+  const verdict = await checkForSave(schema, input, options)
+  return verdict.ok ? { ...verdict, finished: true, missing: {} } : verdict
+}
+
+/**
+ * The checks before a draft is saved: a value that passes every check is kept as the shop would keep
+ * it; an unfinished one is kept as it was written, so nothing typed is lost. A draft needs its title
+ * (`titled`: pages and stories), and never holds an address of a kind the shop does not link to.
+ * Everything else is asked for when it is published. `finished` is false while something is missing,
+ * which `missing` then names by field.
+ */
+export async function checkForDraft<Schema extends z.ZodType>(
+  schema: Schema,
+  input: unknown,
+  { titled = false, ...options }: Omit<CheckOptions<z.output<Schema>>, 'context'> & { titled?: boolean },
+): Promise<DraftVerdict<z.output<Schema>> | SiteFailure> {
+  const verdict = await checkForSave(schema, input, options)
+  if (verdict.ok) return { ...verdict, finished: true, missing: {} }
+  const problems = unsafeAddresses(input)
+  const title = input && typeof input === 'object' ? (input as { title?: unknown }).title : undefined
+  if (titled && !(typeof title === 'string' && title.trim())) problems.title = 'Enter a title to save the draft.'
+  if (Object.keys(problems).length) {
+    return { ok: false, message: 'The draft could not be saved. Please correct the highlighted fields.', fieldErrors: problems, notes: verdict.notes }
+  }
+  if (!editorShape(schema, input)) {
+    const long = JSON.stringify(input ?? null).length > DRAFT_MAX
+    return { ok: false, message: long ? 'This draft is too long to save. Please shorten it or divide it into several pages.' : 'The form was not submitted completely. Please reload the page and try again.' }
+  }
+  return { ok: true, value: input as z.output<Schema>, notes: verdict.notes ?? [], finished: false, missing: verdict.fieldErrors ?? {} }
+}
+
+/** What a saved draft's message adds while something is missing from it. */
+export const UNFINISHED_LINE = 'Some details are still needed before it can be published.'
 
 /** The leaf paths that differ between two values ("text", "link.href"), for the audit log (at most 20). */
 export function changedPaths(before: unknown, after: unknown, path = ''): string[] {

@@ -59,6 +59,89 @@
   font-size: var(--fs-small);
 }
 
+/* What a new category needs before customers find it (Catalogue, Categories, Ready for the shop). */
+.ready {
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--line);
+  list-style: none;
+}
+
+.readyPoint {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  align-items: center;
+  gap: var(--s-1) var(--s-3);
+  min-height: 60px;
+  padding: var(--s-3) 0;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.readyDone {
+  color: var(--positive);
+}
+
+.readyMissing {
+  color: var(--ink-muted);
+}
+
+.readyName {
+  font-family: var(--font-body);
+  font-size: var(--fs-ui);
+  font-weight: 600;
+}
+
+.readySays,
+.readyAction {
+  grid-column: 2;
+  min-width: 0;
+}
+
+.readySays {
+  color: var(--ink-muted);
+  font-size: var(--fs-ui);
+  line-height: 1.5;
+}
+
+@media (min-width: 768px) {
+  .readyPoint {
+    grid-template-columns: 20px 7rem minmax(0, 1fr) auto;
+    column-gap: var(--s-4);
+  }
+
+  .readySays,
+  .readyAction {
+    grid-column: auto;
+  }
+}
+
+/* A product in a collection's list: its photograph, name and fabric. */
+.product {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  min-width: 0;
+}
+
+.productPhoto {
+  flex: none;
+  width: 48px;
+  height: 60px;
+  background: var(--surface-sunk);
+}
+
+.productImage {
+  display: block;
+  width: 48px;
+  height: 60px;
+  object-fit: cover;
+}
+
+.productWords {
+  display: grid;
+  min-width: 0;
+}
+
 /* Up and Down in a list's row: quiet buttons with a 44 px target, their words shown from 768 px. */
 .order {
   display: inline-flex;
@@ -164,6 +247,7 @@
   flex-wrap: wrap;
   align-items: baseline;
   gap: var(--s-1) var(--s-2);
+  margin-bottom: var(--s-4);
 }
 
 .addressPrefix {
@@ -191,4 +275,29 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
     align-items: start;
   }
+}
+
+/* What a change in the History changed: a line for each name or text, with Put back beside it. */
+.changes {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  list-style: none;
+}
+
+.change {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--s-3);
+  max-width: 48em;
+}
+
+/* The words customers see now, above the form that changes the rest. */
+.shownWords {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  max-width: 44em;
+  margin-bottom: var(--s-5);
 }

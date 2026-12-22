@@ -6,6 +6,7 @@ import { RATINGS, RATING_WORDS, REVIEW_STATUSES } from '@/lib/reviews'
 import { can } from '@/server/admin/permissions'
 import { listReviews, REVIEW_PAGE_SIZE, REVIEW_SORTS, reviewsWaiting, type ReviewRow } from '@/server/admin/reviews'
 import { requireStaff } from '@/server/admin/session'
+import { reviewsOffered } from '@/server/reviews'
 import { DataTable } from '@/ui/admin/DataTable'
 import { FilterSearch, FilterSelect, FiltersBar } from '@/ui/admin/FiltersBar'
 import { Pagination } from '@/ui/admin/Pagination'
@@ -47,14 +48,21 @@ async function ReviewsList({ searchParams }: { searchParams: Promise<SearchParam
   const rating = oneOf(params, 'rating', RATINGS.map(String))
   const sort = params.sort ? sortParam(params, REVIEW_SORTS, { key: 'written', dir: 'desc' }) : undefined
   const page = pageParam(params)
-  const [{ rows, total }, waiting] = await Promise.all([listReviews({ q, status, rating: rating ? Number(rating) : undefined, sort, page }), reviewsWaiting()])
+  const [{ rows, total }, waiting, offered] = await Promise.all([listReviews({ q, status, rating: rating ? Number(rating) : undefined, sort, page }), reviewsWaiting(), reviewsOffered()])
   const now = new Date()
   const active = [q, status, rating].filter(Boolean).length
 
   return (
     <>
       <p className={`${styles.note} ${own.standing}`}>
-        Reviews appear in the shop once you publish them. Please publish every genuine review, favourable or not.
+        {offered ? (
+          'Reviews appear in the shop once you publish them.'
+        ) : (
+          <>
+            Ratings and reviews are not shown in the shop. Everything here is kept, and appears again when you show them in <Link href="/admin/settings/policies#policies-reviews">Settings, Policies</Link>.
+          </>
+        )}{' '}
+        Please publish every genuine review, favourable or not.
         {can(staff.role, 'reviews.moderate') ? null : ' You can view reviews. Only managers and owners can publish them.'}
       </p>
       <QueueLinks label="Reviews by status" links={[{ label: 'To check', href: hrefWith(PATH, {}, { status: 'pending' }), count: waiting, current: status === 'pending' && active === 1 }]} />

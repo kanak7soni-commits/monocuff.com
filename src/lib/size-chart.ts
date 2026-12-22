@@ -10,7 +10,8 @@
 
 import { sizeCharts as startingCharts } from '@/content/size-charts'
 import type { SizeChartKey } from '@/content/types'
-import { heightLabel, ONE_SIZE, type SizeSystem } from './sizes'
+import { nameInSentence } from './listing'
+import { heightLabel, isAddedChart, ONE_SIZE, type AddedChartKey, type SizeSystem } from './sizes'
 import { STARTING_LOW_STOCK } from './product-display'
 
 /** A measurement staff added to a chart (Catalogue, Size guide): its name and unit. */
@@ -37,6 +38,64 @@ export interface BodyChartRow {
  */
 export interface BodyCharts extends Record<SizeChartKey, readonly BodyChartRow[]> {
   extra?: Partial<Record<SizeChartKey, readonly AddedMeasurement[] | undefined>>
+  /** The charts the owner added, for other garments. */
+  added?: readonly AddedChart[]
+}
+
+/** One column of an added chart: its name, and what it is measured in ('none' for a size by another name, "UK size"). */
+export interface AddedChartColumn {
+  label: string
+  unit: 'cm' | 'in' | 'none'
+}
+
+/** One measurement of an added chart, or a range ("98 to 102"), in its column's unit. */
+export type AddedChartValue = number | readonly [number, number]
+
+/** A size chart the owner added (Catalogue, Size guide): a garment's sizes and the measurements named for it. */
+export interface AddedChart {
+  key: AddedChartKey
+  /** "Kurta sizes" */
+  name: string
+  /** The drawing beside How to measure; null for none. */
+  drawing: 'shirt' | null
+  /** How to measure, in the owner's words. */
+  note?: string
+  columns: readonly AddedChartColumn[]
+  sizes: readonly { size: string; values: readonly AddedChartValue[] }[]
+}
+
+/** The added chart a size system names, if there is one. */
+export function addedChart(system: SizeSystem, charts: Pick<BodyCharts, 'added'>): AddedChart | null {
+  return isAddedChart(system) ? (charts.added?.find((chart) => chart.key === system) ?? null) : null
+}
+
+/** An added chart's figure in a unit: "98", "98–102" in centimetres, "38½–40" in inches; a size by another name as it is. */
+export function addedValue(value: AddedChartValue | undefined, from: AddedChartColumn['unit'], to: Unit, between = '–', inches: (value: number) => string = formatInches): string {
+  if (value === undefined) return MISSING
+  const one = (n: number) => {
+    if (from === 'none' || (from === 'cm' && to === 'cm')) return String(n)
+    if (to === 'cm') return formatMeasure(n * CM_PER_INCH, 'cm')
+    return inches(from === 'in' ? Math.round(n * 2) / 2 : cmToHalfInch(n))
+  }
+  return typeof value === 'number' ? one(value) : `${one(value[0])}${between}${one(value[1])}`
+}
+
+/** The letters of the shirt drawing (src/lib/drawings/shirt-flat.ts) and what each marks. */
+const DRAWN = { chest: 'A', length: 'B', sleeve: 'C', shoulder: 'D' } as const
+
+/** The letter an added chart's column has on its drawing: "Kurta length" is B. Each letter once, for its first column. */
+export function drawnPoints(chart: AddedChart): (string | undefined)[] {
+  const taken = new Set<string>()
+  return chart.columns.map((column) => {
+    if (chart.drawing !== 'shirt' || column.unit === 'none') return undefined
+    const words = column.label.toLowerCase().split(/[^a-z]+/)
+    // "Fits chest" is measured on the body, not on the garment.
+    if (words.includes('fits') || words.includes('body')) return undefined
+    const point = Object.entries(DRAWN).find(([word]) => words.includes(word))?.[1]
+    if (!point || taken.has(point)) return undefined
+    taken.add(point)
+    return point
+  })
 }
 
 /** The chart a size system reads; one size has none. */
@@ -53,7 +112,7 @@ export function chartRows(system: SizeSystem, charts: BodyCharts = STARTING_BODY
 
 /** The chart's sizes in order: where a new product starts, and how the size filter is ordered. */
 export function chartSizes(system: SizeSystem, charts: BodyCharts = STARTING_BODY_CHARTS): string[] {
-  return chartRows(system, charts).map((row) => row.size)
+  return (addedChart(system, charts)?.sizes ?? chartRows(system, charts)).map((row) => row.size)
 }
 
 const chartRow = (system: SizeSystem, size: string, charts: BodyCharts) => chartRows(system, charts).find((row) => row.size === size)
@@ -133,9 +192,9 @@ export interface GarmentMeasurement {
 const CM_PER_INCH = 2.54
 const MISSING = '—'
 
-/** Shirts and T-shirts are bought by the chest in inches in India, so the guide opens in inches; centimetres are a tap away. */
+/** Clothing is bought in inches in India, shirts and T-shirts by the chest, so the guide opens in inches; centimetres are a tap away. */
 export function defaultUnit(system: SizeSystem): Unit {
-  return CHART_OF[system] ? 'in' : 'cm'
+  return system === 'one-size' ? 'cm' : 'in'
 }
 
 export function inchesToCm(inches: number): number {
@@ -168,9 +227,17 @@ const halfInches = (cm: number) => formatInches(cmToHalfInch(cm))
 
 /**
  * The line under the size buttons once a size is chosen, from the product's chart:
- * "M (40) fits a chest of 38½ to 40 in (98 to 102 cm)." Null for a size the chart does not have.
+ * "M (40) fits a chest of 38½ to 40 in (98 to 102 cm)."; from a chart the owner added, what it says
+ * first: "Size M: fits waist 31 to 32½ in, length 40 in." Null for a size the chart does not have.
  */
 export function conversionLine(system: SizeSystem, size: string, charts: BodyCharts = STARTING_BODY_CHARTS): string | null {
+  const own = addedChart(system, charts)
+  if (own) {
+    const row = own.sizes.find((s) => s.size === size)
+    if (!row) return null
+    const said = own.columns.slice(0, 3).map((column, index) => `${nameInSentence(column.label)} ${addedValue(row.values[index], column.unit, 'in', ' to ')}${column.unit === 'none' ? '' : ' in'}`)
+    return `Size ${size}: ${said.join(', ')}.`
+  }
   const row = chartRow(system, size, charts)
   if (!row) return null
   const [a, b] = row.fitsChestCm
@@ -211,6 +278,8 @@ export interface SizeGuideColumn {
 export interface SizeGuideTable {
   /** "All measurements in centimetres" */
   caption: string
+  /** Whether it may be read in centimetres or in inches (an added chart may hold nothing measured). */
+  measured: boolean
   /** Column groups over the header ("Body measurements", "Shirt measurements, laid flat"); null when there is one group. */
   groups: { label: string; span: number }[] | null
   columns: SizeGuideColumn[]
@@ -257,26 +326,53 @@ export function sizeGuideTable({ system, sizes, measurements, unit, garment = 'G
   if (system === 'one-size') return null
   const order = sizes?.length ? [...sizes] : chartSizes(system, charts)
   if (!order.length) return null
+  const garmentRows = (measurements ?? []).filter((m) => order.some((size) => m.bySize[size] != null))
+  const flatColumns = garmentRows.map((m): SizeGuideColumn => ({ label: garmentColumnLabel(m.label), point: m.point, numeric: true }))
+  const flatCells = (size: string) =>
+    garmentRows.map((m) => {
+      const cm = m.bySize[size]
+      return cm == null ? MISSING : formatMeasure(cm, unit)
+    })
+  const caption = unit === 'cm' ? 'All measurements in centimetres' : 'All measurements in inches'
+
+  const chart = addedChart(system, charts)
+  if (chart) {
+    // The product's own measurements, when it has them, are the ones lettered on the drawing.
+    const points = garmentRows.length ? [] : drawnPoints(chart)
+    const measured = garmentRows.length > 0 || chart.columns.some((column) => column.unit !== 'none')
+    return {
+      caption: measured ? caption : chart.name,
+      measured,
+      groups: garmentRows.length
+        ? [
+            { label: '', span: 1 },
+            { label: chart.name, span: chart.columns.length },
+            { label: `${garment} measurements, laid flat`, span: garmentRows.length },
+          ]
+        : null,
+      columns: [{ label: 'Size', numeric: false }, ...chart.columns.map((column, index) => ({ label: column.label, point: points[index], numeric: true })), ...flatColumns],
+      rows: order.map((size) => {
+        const values = chart.sizes.find((s) => s.size === size)?.values ?? []
+        return { size, cells: [size, ...chart.columns.map((column, index) => addedValue(values[index], column.unit, unit)), ...flatCells(size)] }
+      }),
+    }
+  }
+
   const own = headings(system)
   // The measurements staff added follow the chart's own body measurements, in the unit shown.
   const added = addedMeasurements(system, charts)
   const head = { lead: own.lead, body: [...own.body, ...added.map((m) => m.label)] }
-  const garmentRows = (measurements ?? []).filter((m) => order.some((size) => m.bySize[size] != null))
 
   const columns: SizeGuideColumn[] = [
     ...head.lead.map((label, i) => ({ label, numeric: i > 0 })),
     ...head.body.map((label) => ({ label, numeric: true })),
-    ...garmentRows.map((m) => ({ label: garmentColumnLabel(m.label), point: m.point, numeric: true })),
+    ...flatColumns,
   ]
 
   const rows = order.map((size) => {
     const part = bodyPart(system, size, unit, charts)
     const more = added.map((m) => (m.cmBySize[size] == null ? MISSING : formatMeasure(m.cmBySize[size]!, unit)))
-    const flat = garmentRows.map((m) => {
-      const cm = m.bySize[size]
-      return cm == null ? MISSING : formatMeasure(cm, unit)
-    })
-    return { size, cells: [...part.lead, ...part.body, ...more, ...flat] }
+    return { size, cells: [...part.lead, ...part.body, ...more, ...flatCells(size)] }
   })
 
   const groups = garmentRows.length
@@ -288,7 +384,8 @@ export function sizeGuideTable({ system, sizes, measurements, unit, garment = 'G
     : null
 
   return {
-    caption: unit === 'cm' ? 'All measurements in centimetres' : 'All measurements in inches',
+    caption,
+    measured: true,
     groups,
     columns,
     rows,
@@ -380,9 +477,19 @@ export function defaultHeightBand(): HeightBand {
   return HEIGHT_BANDS.find((band) => band.id === '175-180')!
 }
 
-/** Whether a size system has a scale to step along: shirt and T-shirt sizes do, one size does not. */
+/** Letter sizes in wearing order, one step apart. */
+const LETTERS = ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', '3XL', '4XL', '5XL', '6XL']
+
+/** Whether each size is one step larger than the size before: S to 3XL, or numbers that grow. "M" and "M Tall" are not. */
+function onScale(sizes: readonly string[]): boolean {
+  const places = sizes.map((size) => (/^\d+$/.test(size) ? Number(size) : LETTERS.indexOf(size.toUpperCase().replace(/^2XL$/, 'XXL'))))
+  const letters = sizes.every((size) => !/^\d+$/.test(size))
+  return (letters || sizes.every((size) => /^\d+$/.test(size))) && places.every((place, index) => place >= 0 && (index === 0 || place > places[index - 1]!))
+}
+
+/** Whether a size system has a scale to step along: shirt and T-shirt sizes do, one size does not, and a chart the owner added does when its sizes are letters or numbers in order. */
 export function hasSizeFinder(system: SizeSystem, sizes: readonly string[]): boolean {
-  return CHART_OF[system] !== undefined && sizes.length > 1
+  return sizes.length > 1 && (CHART_OF[system] !== undefined || (isAddedChart(system) && onScale(sizes)))
 }
 
 /** The sizes a shopper can say they usually wear, each with its Indian size beneath ("M", "40"). */

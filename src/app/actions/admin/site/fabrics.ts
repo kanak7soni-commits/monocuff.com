@@ -2,7 +2,7 @@
 
 import { refused } from '@/lib/admin-result'
 import type { SiteResult } from '@/server/admin/site/engine'
-import { addFabric, moveFabric, removeFabric, updateFabric } from '@/server/admin/site/fabrics'
+import { addFabric, moveFabric, removeFabric, setFabricHidden, updateFabric } from '@/server/admin/site/fabrics'
 import { authorizeStaff } from '@/server/admin/session'
 import { done, idField, RELOAD, versionField } from './shared'
 
@@ -40,6 +40,16 @@ export async function updateFabricAction(_previous: unknown, form: FormData): Pr
   const value = valueOf(form)
   if (!value) return refused('The form was not submitted completely. Please try again.')
   return done(await updateFabric(access.staff, id.data, value, at.data))
+}
+
+/** Shows a fabric in the shop (`hidden` "false") or hides it ("true"). */
+export async function setFabricHiddenAction(_previous: unknown, form: FormData): Promise<SiteResult> {
+  const id = idField.safeParse(form.get('id'))
+  const hidden = form.get('hidden')
+  if (!id.success || (hidden !== 'true' && hidden !== 'false')) return refused(RELOAD)
+  const access = await authorizeStaff('content.edit')
+  if (!access.ok) return refused(access.message)
+  return done(await setFabricHidden(access.staff, id.data, hidden === 'true'))
 }
 
 /** Moves a fabric one place `up` or `down`. */

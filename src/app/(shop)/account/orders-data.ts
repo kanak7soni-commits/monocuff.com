@@ -2,13 +2,16 @@ import 'server-only'
 
 import { parcelCodeKind, parcelCourier, type ParcelCourier } from '@/lib/courier'
 import { addDays } from '@/lib/dates'
-import { deliveryHeadline, statusSentence, timelineFor, type OrderStatus } from '@/lib/order-status'
+import { deliveryHeadline, packedOn, statusSentence, timelineFor, type OrderStatus } from '@/lib/order-status'
+import { orderReturnTerms } from '@/lib/invoice'
+import type { ReturnTerms } from '@/lib/return-terms'
 import type { DeliveryCodeKind } from '@/lib/site/settings'
 import type { TrackingEvent } from '@/lib/tracking'
 import type { AccountReturn } from '@/server/account'
 import { getProductForOrder, getProductSlugs } from '@/server/catalog'
+import { returnsThroughCare } from '@/lib/office-orders'
 import type { listOrdersForUser, OrderView } from '@/server/orders'
-import { deliveredOn, returnsCloseOn, returnWindowOf } from '@/server/returns'
+import { deliveredOn, returnsCloseOn } from '@/server/returns'
 import { getSettings } from '@/server/site'
 import type { LineItemData } from './shared'
 
@@ -35,9 +38,11 @@ export interface AccountOrder {
   deliveredAt: Date | null
   /** The last day of the return window; null until delivered. */
   returnsCloseOn: Date | null
-  /** Days it can be returned in after delivery: the window promised with the order (Settings, Policies when it was placed). */
-  returnDays: number
+  /** The return promise it was sold with: its days and fee, and whether exchanges are offered now. */
+  returnTerms: ReturnTerms
   returnsOpen: boolean
+  /** Returns of this order are arranged with customer care (a replacement, a stall sale). */
+  returnsByCare: boolean
   /** "Arrives Tuesday 27 October", "Delivered on Tuesday 6 October" */
   headline: string
   /** "Confirmed. Arrives Thursday 29 October." */
@@ -54,7 +59,7 @@ export async function accountOrder(order: AnyOrder, allReturns: readonly Account
   const returns = allReturns.filter((r) => r.orderId === order.id && r.status !== 'cancelled')
   // What was bought, whatever the sides open (the after-sales read), and which pieces are on sale
   // now: a line's name links to its page only while it is (spec/SIDES.md §15).
-  const [products, onSale, { delivery }] = await Promise.all([
+  const [products, onSale, { delivery, policies }] = await Promise.all([
     Promise.all(order.lines.map((l) => (l.productId ? getProductForOrder(l.productSlug) : Promise.resolve(null)))),
     getProductSlugs(),
     getSettings(),
@@ -72,6 +77,7 @@ export async function accountOrder(order: AnyOrder, allReturns: readonly Account
     unitPrice: l.unitPrice,
     image: { src: l.imageSrc, alt: l.imageAlt },
     noReturns: l.noReturns,
+    exchangeOnly: l.exchangeOnly,
     href: products[i] && sold.has(l.productSlug) ? `/products/${l.productSlug}` : null,
   }))
   const returnable = order.lines
@@ -82,7 +88,7 @@ export async function accountOrder(order: AnyOrder, allReturns: readonly Account
     .filter((l) => l.quantity > 0)
   const deliveredAt = deliveredOn(order)
   const closes = returnsCloseOn(order)
-  const state = { status: order.status, estimatedDelivery: order.estimatedDelivery, deliveredAt }
+  const state = { status: order.status, estimatedDelivery: order.estimatedDelivery, deliveredAt, parcel: order.shipment?.state }
   return {
     id: order.id,
     number: order.number,
@@ -95,8 +101,9 @@ export async function accountOrder(order: AnyOrder, allReturns: readonly Account
     returnable,
     deliveredAt,
     returnsCloseOn: closes,
-    returnDays: returnWindowOf(order),
-    returnsOpen: Boolean(closes && closes > now),
+    returnTerms: orderReturnTerms(order, policies),
+    returnsOpen: Boolean(closes && closes > now) && !returnsThroughCare(order),
+    returnsByCare: returnsThroughCare(order),
     headline: deliveryHeadline(state, now),
     sentence: statusSentence(state, now),
     timeline: timelineFor({
@@ -105,7 +112,8 @@ export async function accountOrder(order: AnyOrder, allReturns: readonly Account
       createdAt: order.createdAt,
       estimatedDelivery: order.estimatedDelivery,
       shipmentEvents: order.shipment?.events,
-      packedAt: order.updatedAt,
+      packedAt: packedOn(order),
+      parcel: order.shipment?.state,
     }),
     parcel: parcelCourier(order.shipment, delivery),
     deliveryCode: order.shipment?.deliveryCode ?? null,
@@ -113,10 +121,13 @@ export async function accountOrder(order: AnyOrder, allReturns: readonly Account
   }
 }
 
-/** A return still worth showing at the top of the account: not cancelled, and not yet credited. */
+/** A return still worth showing at the top of the account: not cancelled, not yet credited, or with a parcel lately on its way to the customer. */
 export function isActiveReturn(ret: AccountReturn, now = new Date()): boolean {
   if (ret.status === 'cancelled') return false
-  if (ret.status === 'exchanged') return false
+  if (ret.status === 'exchanged' || ret.status === 'closed') {
+    const sent = ret.status === 'closed' ? ret.sentBack?.at : ret.newSize ? new Date(`${ret.newSize.sentOn}T12:00:00+05:30`) : null
+    return Boolean(sent && addDays(sent, 14) >= now)
+  }
   if (ret.status !== 'refunded') return true
   if (ret.refundExpectedBy) return new Date(`${ret.refundExpectedBy}T23:59:59+05:30`) >= now
   return Boolean(ret.refundedAt && addDays(ret.refundedAt, 14) >= now)

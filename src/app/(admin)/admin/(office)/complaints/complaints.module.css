@@ -1,0 +1,40 @@
+.add {
+  margin-bottom: var(--s-5);
+}
+
+.number {
+  display: grid;
+  gap: var(--s-1);
+}
+
+.muted {
+  color: var(--ink-muted);
+  font-size: var(--fs-ui);
+}
+
+.late {
+  color: var(--negative);
+}
+
+/* The customer's words and the shop's answer, as written. */
+.words {
+  max-width: 68ch;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0 var(--s-7);
+}
+
+.grid > * {
+  min-width: 0;
+}
+
+@media (min-width: 1280px) {
+  .grid {
+    grid-template-columns: minmax(0, 1fr) minmax(280px, 340px);
+  }
+}

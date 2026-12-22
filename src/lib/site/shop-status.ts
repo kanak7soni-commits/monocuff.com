@@ -72,6 +72,8 @@ const OPEN_WHILE_CLOSED = new Set([
   'pay',
   'sign-in',
   'track',
+  // Leaving the newsletter from a link in an email.
+  'unsubscribe',
   'admin',
   'api',
   'images',

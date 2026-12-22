@@ -19,14 +19,6 @@ import styles from './editor.module.css'
  * and a search result's likeness.
  */
 
-/**
- * Tells the DraftBar that the form changed (it listens for typing, and for this event): for changes
- * made without typing (a product picked, a row moved, a crop chosen, a switch turned).
- */
-export function markEdited(formId: string): void {
-  document.getElementById(formId)?.dispatchEvent(new Event('site-edit'))
-}
-
 /** A part of the page, in the order the shop shows it: a hairline above, its heading and what it does. */
 export function Part({ id, title, hint, children }: { id: string; title: string; hint?: ReactNode; children: ReactNode }) {
   return (

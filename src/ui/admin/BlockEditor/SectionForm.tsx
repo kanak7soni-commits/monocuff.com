@@ -1,7 +1,8 @@
 'use client'
 
-import type { Block, FaqItem, Figure, ListItem, OfferedKey, TableRow } from '@/content/types'
+import { PRODUCTS_COUNTS, PRODUCTS_MAX, type Block, type FaqItem, type Figure, type ListItem, type OfferedKey, type ProductsCount, type TableRow } from '@/content/types'
 import { addColumn, anchorFor, anchorsIn, asListItem, asTableRow, IMAGE_LAYOUTS, moveColumn, offeredLine, removeColumn, SIZE_CHART_LABELS, storedListItem, storedTableRow } from '@/lib/site/block-editing'
+import { choiceName } from '@/lib/site/links'
 import { plainText } from '@/content/text'
 import { Button } from '@/ui/Button'
 import { Checkbox } from '@/ui/Checkbox'
@@ -9,7 +10,9 @@ import { Field } from '@/ui/Field'
 import { Icon } from '@/ui/Icon'
 import { Select } from '@/ui/Select'
 import { TextInput } from '@/ui/TextInput'
-import { PhotoPicker } from '@/ui/admin/PhotoPicker'
+import { LinkField } from '@/ui/admin/LinkField'
+import { CropPicker, type CropFrame } from '@/ui/admin/CropPicker'
+import { PhotoPicker, type PickedPhoto } from '@/ui/admin/PhotoPicker'
 import { ProductPicker, type PickedProduct } from '@/ui/admin/ProductPicker'
 import { RepeatList } from '@/ui/admin/RepeatList'
 import { SideOptions, useTools, WordsField, type WordingOption } from './parts'
@@ -49,6 +52,10 @@ export function SectionForm({ block, index, blocks, update, errors, id, anchorFo
   const path = `${tools.name}.${index}`
   const story = tools.variant === 'story'
   const err = (rest: string) => errors[rest]
+  // A product no longer in the catalogue keeps its place under its address, to be taken out.
+  const productFor = (slug: string): PickedProduct =>
+    tools.products[slug] ?? { slug, name: slug, fabricLine: '', price: 0 as PickedProduct['price'], side: 'unisex', image: null, inShop: false, hiddenWith: null }
+  const collections = tools.linkChoices.flatMap((choice) => (choice.group === 'Collections' ? [{ slug: choice.href.split('/').at(-1)!, name: choiceName(choice) }] : []))
   const when = (
     <SideOptions
       id={`${id}-side`}
@@ -380,7 +387,7 @@ export function SectionForm({ block, index, blocks, update, errors, id, anchorFo
     case 'image':
       return (
         <>
-          <FigureFields figure={block} onChange={(figure) => update({ ...block, ...figure })} id={id} path={path} errors={errors} />
+          <FigureFields figure={block} onChange={(figure) => update({ ...block, ...figure })} id={id} path={path} errors={errors} frames={story && block.layout ? STORY_FRAMES[block.layout] : undefined} />
           <Field id={`${id}-layout`} label="Position on the page" hint={IMAGE_LAYOUTS.find((l) => l.value === (block.layout ?? 'wide'))?.hint}>
             {(p) => (
               <Select
@@ -425,6 +432,7 @@ export function SectionForm({ block, index, blocks, update, errors, id, anchorFo
                   path={`${path}.images.${i}`}
                   errors={prefixed(errors, `images.${i}`)}
                   legend={`Photograph ${i + 1}`}
+                  frames={GALLERY_FRAMES}
                 />
                 <SideOptions id={`${id}-g${i}-side`} what="this photograph" when={figure.shownWhen} onWhen={(shownWhen) => change({ ...figure, shownWhen })} whenError={err(`images.${i}.shownWhen`)} />
               </>
@@ -434,10 +442,97 @@ export function SectionForm({ block, index, blocks, update, errors, id, anchorFo
         </>
       )
 
+    case 'button':
+      return (
+        <>
+          <LinkField
+            legend="Button"
+            name={path}
+            value={block}
+            onChange={(link) => update({ ...block, ...link })}
+            linkChoices={tools.linkChoices}
+            facts={tools.facts}
+            labelHint="For example Shop linen shirts."
+            errors={{ label: err('label'), href: err('href') }}
+          />
+          {when}
+        </>
+      )
+
+    case 'products':
+      return (
+        <>
+          <WordsField
+            id={`${id}-title`}
+            name={`${path}.title`}
+            label="Title"
+            hint="Shown above the products, and hidden with them while none is in the shop."
+            value={block.title ?? ''}
+            onChange={(title) => update({ ...block, title: title || undefined })}
+            error={err('title')}
+            max={80}
+            optional
+          />
+          <Field id={`${id}-from`} label="Products to show">
+            {(p) => (
+              <Select
+                {...p}
+                name={`${path}.from`}
+                value={block.from}
+                onChange={(e) => update(e.target.value === 'newest' ? { ...block, from: 'newest', count: block.count ?? 4 } : { ...block, from: 'picked' })}
+              >
+                <option value="picked">Products you choose</option>
+                <option value="newest">The newest of a collection</option>
+              </Select>
+            )}
+          </Field>
+          {block.from === 'picked' ? (
+            <ProductPicker
+              legend="Products"
+              hint={`Up to ${PRODUCTS_MAX}, in order. Products that are not in the shop are left out.`}
+              value={block.slugs.map(productFor)}
+              onChange={(products) => {
+                products.forEach(tools.rememberProduct)
+                update({ ...block, slugs: products.map((product) => product.slug) })
+              }}
+              max={PRODUCTS_MAX}
+              error={err('slugs')}
+              itemErrors={prefixed(errors, 'slugs')}
+            />
+          ) : (
+            <div className={styles.cells}>
+              <Field id={`${id}-collection`} label="Collection" error={err('collection')}>
+                {(p) => (
+                  <Select {...p} name={`${path}.collection`} value={block.collection ?? ''} onChange={(e) => update({ ...block, collection: e.target.value || undefined })}>
+                    <option value="">Choose collection</option>
+                    {block.collection && !collections.some((c) => c.slug === block.collection) ? <option value={block.collection}>{block.collection} (removed)</option> : null}
+                    {collections.map((collection) => (
+                      <option key={collection.slug} value={collection.slug}>
+                        {collection.name}
+                      </option>
+                    ))}
+                  </Select>
+                )}
+              </Field>
+              <Field id={`${id}-count`} label="Number of products" hint="Updates as products are published.">
+                {(p) => (
+                  <Select {...p} name={`${path}.count`} value={block.count ?? 4} onChange={(e) => update({ ...block, count: Number(e.target.value) as ProductsCount })}>
+                    {PRODUCTS_COUNTS.map((count) => (
+                      <option key={count} value={count}>
+                        {count}
+                      </option>
+                    ))}
+                  </Select>
+                )}
+              </Field>
+            </div>
+          )}
+          {when}
+        </>
+      )
+
     case 'product': {
-      const picked: PickedProduct[] = block.slug
-        ? [tools.products[block.slug] ?? { slug: block.slug, name: block.slug, fabricLine: '', price: 0 as PickedProduct['price'], side: 'unisex', image: null, inShop: false, hiddenWith: null }]
-        : []
+      const picked: PickedProduct[] = block.slug ? [productFor(block.slug)] : []
       return (
         <>
           <ProductPicker
@@ -619,7 +714,21 @@ function TableColumns({
   )
 }
 
-/** A photograph (PhotoPicker), its title in italic and its caption. */
+/** A photograph as the picker gives it: another one starts from the middle of its frame. */
+export function figureFrom(photo: PickedPhoto | null, before: Pick<Figure, 'src'>): Partial<Figure> & { src: string; alt: string } {
+  if (!photo) return { src: '', width: undefined, height: undefined, alt: '', position: undefined }
+  return { src: photo.src, width: photo.width, height: photo.height, alt: photo.alt, ...(photo.src === before.src ? {} : { position: undefined }) }
+}
+
+/** The shapes a photograph is cropped to: in a gallery, and in a story by its place (elsewhere it is shown whole). */
+const GALLERY_FRAMES: readonly CropFrame[] = [{ label: 'In the gallery', aspect: 4 / 5 }]
+const STORY_FRAMES: Record<'full' | 'aside' | 'wide', readonly CropFrame[] | undefined> = {
+  full: [{ label: 'Across the page', aspect: 3 / 2 }],
+  aside: [{ label: 'Beside the text', aspect: 4 / 5 }],
+  wide: undefined,
+}
+
+/** A photograph (PhotoPicker), its crop where the shop crops it, its title in italic and its caption. */
 function FigureFields({
   figure,
   onChange,
@@ -627,6 +736,7 @@ function FigureFields({
   path,
   errors,
   legend = 'Photograph',
+  frames,
 }: {
   figure: Figure
   onChange: (next: Partial<Figure>) => void
@@ -634,6 +744,8 @@ function FigureFields({
   path: string
   errors: Readonly<Record<string, string>>
   legend?: string
+  /** The frames the shop crops it to, when it does: where the crop is chosen. */
+  frames?: readonly CropFrame[]
 }) {
   const tools = useTools()
   return (
@@ -641,11 +753,12 @@ function FigureFields({
       <PhotoPicker
         legend={legend}
         value={figure.src ? { src: figure.src, width: figure.width, height: figure.height, alt: figure.alt } : null}
-        onChange={(photo) => onChange(photo ? { src: photo.src, width: photo.width, height: photo.height, alt: photo.alt } : { src: '', width: undefined, height: undefined, alt: '' })}
+        onChange={(photo) => onChange(figureFrom(photo, figure))}
         errors={{ src: errors.src ?? errors.width, alt: errors.alt }}
         canUpload={tools.canUpload && !tools.readOnly}
         name={path}
       />
+      {frames && figure.src ? <CropPicker legend="Crop" photo={figure} value={figure.position} onChange={(position) => onChange({ position })} frames={frames} error={errors.position} /> : null}
       <WordsField
         id={`${id}-title`}
         name={`${path}.title`}

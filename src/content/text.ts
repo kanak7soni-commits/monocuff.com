@@ -4,30 +4,81 @@
  * show a page or story as the shop reads it in a state (both sides, Women only, Men only).
  */
 
+import { SPECIAL_COLLECTIONS } from '@/lib/listing'
 import { oneSide, shownIn } from '@/lib/sides'
 import type { Block, Conditional, ContentPage, Figure, JournalStory, ListItem, OfferedKey, OneSideWording, ShopState, TableRow } from './types'
 
-export type InlineRun = { kind: 'text'; text: string } | { kind: 'link'; text: string; href: string }
+/** Words set in one way: plain, bold, italic, or both. */
+export interface TextRun {
+  text: string
+  bold?: true
+  italic?: true
+}
+
+/** A run of words, or a link. `text` is always the plain words; a link with bold or italic in it gives its words as `runs` too. */
+export type InlineRun = ({ kind: 'text' } & TextRun) | { kind: 'link'; text: string; href: string; runs?: TextRun[] }
 
 const LINK = /\[([^\]]+)\]\(([^()\s]+)\)/g
+/** **bold**: from the first word to the last, so "4 ** 5" stays as typed. */
+const BOLD = /\*\*(?=[^\s*])([^*]*[^\s*])\*\*/g
+/** _italic_: only around whole words, so an address or a name such as first_last keeps its underscores. */
+const ITALIC = /(?<![\p{L}\p{N}_])_(?=[^\s_])([^_]*[^\s_])_(?![\p{L}\p{N}_])/gu
 
-/** "Read our [returns policy](/help/returns)." → text, link, text runs. */
+/** The words between two places in a text, split where bold or italic starts and ends, their marks left out. */
+type Styled = (start: number, end: number) => TextRun[]
+
+function styledRuns(text: string): Styled {
+  // The marks are looked for outside the links' addresses, which may hold underscores of their own.
+  const words = text.replace(LINK, (whole, label: string, href: string) => `[${label}](${href.replace(/[_*]/g, '-')})`)
+  const dropped = new Set<number>()
+  const spans = { bold: [] as [number, number][], italic: [] as [number, number][] }
+  for (const [kind, pattern, width] of [
+    ['bold', BOLD, 2],
+    ['italic', ITALIC, 1],
+  ] as const) {
+    for (const match of words.matchAll(pattern)) {
+      const end = match.index + match[0].length
+      spans[kind].push([match.index, end])
+      for (let i = 0; i < width; i++) dropped.add(match.index + i).add(end - 1 - i)
+    }
+  }
+  const within = (list: readonly [number, number][], at: number) => list.some(([from, to]) => at >= from && at < to)
+  return (start, end) => {
+    if (!dropped.size) return start < end ? [{ text: text.slice(start, end) }] : []
+    const runs: TextRun[] = []
+    for (let at = start; at < end; at++) {
+      if (dropped.has(at)) continue
+      const bold = within(spans.bold, at)
+      const italic = within(spans.italic, at)
+      const last = runs.at(-1)
+      if (last && Boolean(last.bold) === bold && Boolean(last.italic) === italic) last.text += text[at]!
+      else runs.push({ text: text[at]!, ...(bold ? { bold } : {}), ...(italic ? { italic } : {}) })
+    }
+    return runs
+  }
+}
+
+/** "Read our [returns policy](/help/returns)." → text, link, text runs; **bold** and _italic_ words as runs of their own. */
 export function parseInline(text: string): InlineRun[] {
+  const styled = styledRuns(text)
+  const plain = (start: number, end: number) => styled(start, end).map((run): InlineRun => ({ kind: 'text', ...run }))
   const runs: InlineRun[] = []
   let last = 0
   for (const match of text.matchAll(LINK)) {
-    const index = match.index ?? 0
-    if (index > last) runs.push({ kind: 'text', text: text.slice(last, index) })
-    runs.push({ kind: 'link', text: match[1]!, href: match[2]! })
-    last = index + match[0].length
+    runs.push(...plain(last, match.index))
+    const words = styled(match.index + 1, match.index + 1 + match[1]!.length)
+    runs.push({ kind: 'link', text: words.map((run) => run.text).join(''), href: match[2]!, ...(words.some((run) => run.bold || run.italic) ? { runs: words } : {}) })
+    last = match.index + match[0].length
   }
-  if (last < text.length) runs.push({ kind: 'text', text: text.slice(last) })
+  runs.push(...plain(last, text.length))
   return runs
 }
 
-/** The text as a reader sees it, with link syntax removed. */
+/** The text as a reader sees it, without the marks of links, bold and italic. */
 export function plainText(text: string): string {
-  return text.replace(LINK, '$1')
+  return parseInline(text)
+    .map((run) => run.text)
+    .join('')
 }
 
 /** Every link in a string. */
@@ -83,6 +134,10 @@ export function blockStrings(block: Block): string[] {
       return block.images.flatMap(figureStrings)
     case 'quote':
       return [block.text, block.cite, ...versions(block.oneSide)].filter((s): s is string => !!s)
+    case 'button':
+      return [block.label]
+    case 'products':
+      return block.title ? [block.title] : []
     case 'product':
     case 'sizeChart':
       return []
@@ -289,6 +344,13 @@ export function blocksOnShop(blocks: readonly Block[], off: OffShop): Block[] {
       }
       case 'product':
         return off.products.has(block.slug) ? [] : [block]
+      case 'button':
+        return isSitePath(block.href) && !off.linkIsOpen(block.href) ? [] : [block]
+      case 'products': {
+        if (block.from === 'newest') return block.collection && ((SPECIAL_COLLECTIONS as readonly string[]).includes(block.collection) || off.categoryShown(block.collection)) ? [block] : []
+        const slugs = block.slugs.filter((slug) => !off.products.has(slug))
+        return slugs.length ? [{ ...block, slugs }] : []
+      }
       case 'image':
         return off.photographs.has(block.src) ? [] : [figure(block)]
       case 'gallery': {

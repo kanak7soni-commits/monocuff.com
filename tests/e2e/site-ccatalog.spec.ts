@@ -438,8 +438,10 @@ test('the newsletter list is downloaded as a spreadsheet, safe to open', async (
   expect(download.suggestedFilename()).toMatch(/^newsletter-subscribers-\d{4}-\d{2}-\d{2}\.csv$/)
   const text = readFileSync((await download.path())!, 'utf8').replace(/^﻿/, '')
   const lines = text.split('\r\n')
-  expect(lines[0]).toBe('Email address,Signed up,Source,Unsubscribed')
-  expect(lines).toContain(`'=cmd.${who}@e2e.example.in,${lines.find((l) => l.startsWith("'=cmd"))?.split(',')[1]},Checkout,`)
+  expect(lines[0]).toBe('Email address,Signed up,Source,Unsubscribed,Unsubscribe link')
+  const [address, , source, left, link] = lines.find((l) => l.startsWith("'=cmd"))!.split(',')
+  expect([address, source, left]).toEqual([`'=cmd.${who}@e2e.example.in`, 'Checkout', ''])
+  expect(link).toMatch(/^http.*\/unsubscribe\//)
   expect(lines.some((line) => line.startsWith('='))).toBe(false)
   await db`delete from newsletter_subscribers where email like ${`%.${who}@e2e.example.in`}`
 })

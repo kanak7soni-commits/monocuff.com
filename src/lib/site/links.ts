@@ -1,16 +1,31 @@
 /**
  * Whether a site address goes somewhere: the office refuses a link to a page that does not exist
- * ("/help/retruns"). The server builds the index of addresses (sitePathIndex() in
- * src/server/site/paths.ts) from the pages, stories, collections, products and fabrics that are on
- * the shop, plus the routes every shop has; this checks an address against it. Pure.
+ * ("/help/retruns"). The server lists what a link can open (linkChoices() in
+ * src/server/admin/site/paths.ts): the pages, stories, collections, products and fabrics by name,
+ * with those not on the shop now marked. LinkField offers that list, and the checks look addresses
+ * up in its index, with the routes every shop has. Pure.
  */
 
 import { addressFactsProblem } from './facts'
 import { HREF_PROBLEM, linkKind } from './fields'
 
+export const LINK_GROUPS = ['Pages', 'Collections', 'Products', 'Fabrics', 'Journal'] as const
+export type LinkGroup = (typeof LINK_GROUPS)[number]
+
+/** Something a link can open, by the name staff know it by. */
+export interface LinkChoice {
+  href: string
+  name: string
+  group: LinkGroup
+  /** Not on the shop now: hidden with its category, or not published yet. The shop shows a link to it as plain words, or leaves the button out, until it is. */
+  off?: 'hidden' | 'unpublished'
+}
+
 export interface SitePathIndex {
-  /** Every address that answers, without a trailing slash ("/help/returns", "/men/oxford-shirts"). */
+  /** Every address that answers, without a trailing slash ("/help/returns", "/men/oxford-shirts"), those of hidden categories included. */
   paths: readonly string[]
+  /** The addresses of what is not published yet, with its name: a link to one is noted, never refused. */
+  waiting?: ReadonlyMap<string, string>
 }
 
 /**
@@ -34,6 +49,26 @@ export const FIXED_SHOP_PATHS = [
   '/fabrics',
 ] as const
 
+export const HOME_CHOICE: LinkChoice = { href: '/', name: 'Home page', group: 'Pages' }
+
+/** The shop's other screens a link may open, as the list names them. */
+export const SHOP_SCREENS: readonly LinkChoice[] = [
+  { href: '/search', name: 'Search', group: 'Pages' },
+  { href: '/track', name: 'Track an order', group: 'Pages' },
+  { href: '/account', name: 'Account', group: 'Pages' },
+  { href: '/sign-in', name: 'Sign in', group: 'Pages' },
+  { href: '/wishlist', name: 'Wishlist', group: 'Pages' },
+  { href: '/bag', name: 'Bag', group: 'Pages' },
+]
+
+/** The index the checks look addresses up in, from the list LinkField offers. */
+export function siteIndexOf(choices: readonly LinkChoice[]): SitePathIndex {
+  return {
+    paths: choices.filter((choice) => choice.off !== 'unpublished').map((choice) => choice.href),
+    waiting: new Map(choices.filter((choice) => choice.off === 'unpublished').map((choice) => [choice.href, choice.name])),
+  }
+}
+
 /** The page part of an address: no #anchor or ?query, no trailing slash. "/help/returns#refunds" → "/help/returns". */
 export function pagePath(href: string): string {
   const path = href.trim().split(/[?#]/)[0] ?? ''
@@ -47,23 +82,46 @@ export function isKnownSitePath(href: string, index: SitePathIndex): boolean {
   return index.paths.includes(path) || (FIXED_SHOP_PATHS as readonly string[]).includes(path)
 }
 
+/** The parts of the shop whose addresses come and go with what the owner publishes; every other address always answers. */
+const COMES_AND_GOES = new Set(['help', 'legal', 'about', 'credits', 'offers', 'journal', 'fabrics', 'products', 'men', 'women'])
+
+/** Whether a link on the shop opens something: another site, one of the shop's own screens, or an address that answers now (`open`, from src/server/open-addresses.ts). */
+export function leadsSomewhere(href: string, open: ReadonlySet<string>): boolean {
+  const path = pagePath(href)
+  if (!path.startsWith('/') || path.startsWith('//') || path === '/men' || path === '/women') return true
+  return !COMES_AND_GOES.has(path.split('/')[1]!) || open.has(path)
+}
+
+/** What an address opens once it is published ("Diwali", for "/offers/diwali" still a draft), or null. */
+export function waitingAt(href: string, index: SitePathIndex): string | null {
+  return isKnownSitePath(href, index) ? null : (index.waiting?.get(pagePath(href)) ?? null)
+}
+
 /**
  * The problem with an address as it is typed (LinkField; the server checks again on saving): not
  * an address the shop can open, or a site address with no page. Null when it is fine or empty. One
  * that holds facts is checked for facts that may be part of an address ({{phoneHref}}) only: their
  * values are the server's to fill in.
  */
-export function addressProblem(href: string, paths: readonly string[]): string | null {
+export function addressProblem(href: string, choices: readonly LinkChoice[]): string | null {
   const value = href.trim()
   if (!value) return null
   if (value.includes('{{')) return addressFactsProblem(value)
   const kind = linkKind(value)
   if (!kind) return HREF_PROBLEM
-  if (kind === 'site' && !isKnownSitePath(value, { paths })) return `There is no page at ${pagePath(value)}. Check the address, or choose a page from the list.`
+  const index = siteIndexOf(choices)
+  if (kind === 'site' && !isKnownSitePath(value, index) && !waitingAt(value, index)) return `There is no page at ${pagePath(value)}. Check the address, or choose a page from the list.`
   return null
 }
 
-/** Suggestions for an address field: the index's addresses, shortest first. */
-export function pathSuggestions(index: SitePathIndex, limit = 400): string[] {
-  return [...new Set([...FIXED_SHOP_PATHS, ...index.paths])].sort((a, b) => a.length - b.length || a.localeCompare(b)).slice(0, limit)
+/** "The Oxford Shirt (hidden)", "Diwali (not published)": a choice as the list and its links read. */
+export function choiceName(choice: LinkChoice): string {
+  return choice.off ? `${choice.name} (${choice.off === 'hidden' ? 'hidden' : 'not published'})` : choice.name
+}
+
+/** The choices whose name or address holds every word of a search, by group, in the list's order. */
+export function choicesMatching(choices: readonly LinkChoice[], query: string): { group: LinkGroup; choices: LinkChoice[] }[] {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean)
+  const found = choices.filter((choice) => words.every((word) => `${choice.name} ${choice.href}`.toLowerCase().includes(word)))
+  return LINK_GROUPS.map((group) => ({ group, choices: found.filter((choice) => choice.group === group) })).filter((g) => g.choices.length)
 }

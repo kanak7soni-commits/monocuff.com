@@ -1,0 +1,48 @@
+.group {
+  max-width: 44rem;
+}
+
+.all {
+  padding-bottom: var(--s-2);
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--s-4);
+  padding-block: var(--s-2) var(--s-3);
+  border-top: 1px solid var(--hairline);
+  font-size: var(--fs-ui);
+}
+
+.text {
+  min-width: 0;
+}
+
+.meta {
+  color: var(--ink-muted);
+}
+
+/* Level with the tick box's label. */
+.under {
+  padding-left: 32px;
+}
+
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  min-height: 60px;
+  padding-top: var(--s-3);
+  font-size: var(--fs-ui);
+}

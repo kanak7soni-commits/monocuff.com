@@ -27,6 +27,8 @@ export function journalIndexWith(f: FactValues) {
     title: 'Journal',
     description: `Style and care guides from ${f.name}: how a shirt should fit, how to choose between Oxford, poplin and linen, and how to care for cotton and linen.`,
     intro: 'Practical advice on choosing the right fit and fabric, and caring for your clothes.',
+    shown: true,
+    kinds: ['Fit', 'Fabric', 'Care'],
   }
 }
 
@@ -143,10 +145,11 @@ export function buildJournalStories(): JournalStory[] {
       text: 'Compare your measurements with those on the product page. If they are within 2 cm, the size is a good match. If the chest or shoulder differs by more than this, the shirt will fit differently from the one you own.',
     },
 
-    { type: 'h2', text: 'Size exchanges', id: 'exchanges' },
+    { type: 'h2', text: 'Size exchanges', id: 'exchanges', offered: 'exchanges' },
     {
       type: 'p',
       text: 'If your shirt does not fit, you can exchange it for another size free of charge, with doorstep pickup. See [Returns & exchanges](/help/returns) for details.',
+      offered: 'exchanges',
     },
   ]
 

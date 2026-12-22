@@ -9,10 +9,10 @@ import type { CareInstruction, ProductDetails } from '@/server/db/schema'
 import { hourLabel } from './dates'
 import { nameInSentence } from './listing'
 import { formatINR } from './money'
-import { totals } from './pricing'
+import { deliveryFeeFor } from './pricing'
 import { offeredMethods } from './pay-methods'
 import { cashOnDeliveryPhrase, deliveryChargesPhrase, expressChargePhrase } from './product-display'
-import { NO_RETURNS_SENTENCE } from './refunds'
+import { itemReturnsSentence, returnsPhrase, returnTerms, sentenceCase, type ItemReturns } from './return-terms'
 import { shopRules } from './shop-rules'
 import type { SiteSettings } from './site/settings'
 import { indianSize, type BodyCharts } from './size-chart'
@@ -223,22 +223,22 @@ export function sizesDeclaration(system: SizeSystem, sizes: readonly string[], c
  * refund window, and whether cash on delivery is offered at this price, with its fee. The delivery
  * charge and cash on delivery are worded as the help pages word them (src/lib/product-display.ts).
  * Every figure is the store's live settings (Settings, Policies and Delivery); whether one piece can
- * be paid in cash is worked out by totals(), as checkout does.
+ * be paid in cash follows what its delivery costs (`deliveryFeeFor`), as at checkout.
  */
-export function deliveryParagraphs(price: number, garment: string, settings: Pick<SiteSettings, 'policies' | 'delivery' | 'contact'>, noReturns = false): string[] {
+export function deliveryParagraphs(price: number, garment: string, settings: Pick<SiteSettings, 'policies' | 'delivery' | 'contact'>, item: ItemReturns = {}): string[] {
   const { policies, delivery } = settings
   const days = delivery.standardDays
   const piece = garment === 'Garment' ? 'the item' : `the ${nameInSentence(garment)}`
-  const one = totals([{ unitPrice: price, quantity: 1, gstRule: { kind: 'apparel' } }], shopRules(settings))
+  const deliveryFee = deliveryFeeFor('standard', price, shopRules(settings))
   const express = policies.expressOn
     ? ` Express next-day delivery is available in ${delivery.expressCities} for ${expressChargePhrase(policies)} when you order by ${hourLabel(policies.expressCutoffHour)}.`
     : ''
-  const tooMuch = one.goods + one.deliveryFee > policies.codMaxOrder
+  const tooMuch = price + deliveryFee > policies.codMaxOrder
   // Nothing about cash on delivery while it is not offered.
   const cash = !offeredMethods(policies).includes('cod') ? [] : [tooMuch ? `Cash on delivery is not available on orders above ${formatINR(policies.codMaxOrder)}.` : `${cashOnDeliveryPhrase(policies)}.`]
   return [
     `Standard delivery is ${deliveryChargesPhrase(policies)}. Orders are dispatched ${dispatchPhrase(delivery)}. Delivery to most PIN codes takes ${days.metro} to ${days.rest} working days from dispatch.${express}`,
-    `${noReturns ? NO_RETURNS_SENTENCE : `Free returns within ${policies.returnDays} days, with doorstep pickup.`} Refunds are made to your original payment method within ${policies.promises.refundWindow} after we receive ${piece}.`,
+    `${itemReturnsSentence(item) ?? `${sentenceCase(returnsPhrase(returnTerms(policies)))}, with doorstep pickup.`} Refunds are made to your original payment method within ${policies.promises.refundWindow} after we receive ${piece}.`,
     ...cash,
   ]
 }

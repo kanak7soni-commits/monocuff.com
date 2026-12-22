@@ -2,7 +2,7 @@ import type { CSSProperties } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
 import { coverSizes, editorialImage, ILLUSTRATION_NOTE, isIllustration } from '@/lib/images'
-import { nameInSentence } from '@/lib/listing'
+import { sentenceName } from '@/lib/listing'
 import { cardImageSizes, stockLine, type LowStock } from '@/lib/product-display'
 import { swatchAlt, swatchCaption } from '@/lib/site/catalogue'
 import type { HomeDocument } from '@/lib/site/content'
@@ -110,7 +110,7 @@ export async function FabricSection({ chosen, words, storeName, scope }: { chose
         </dl>
         <p className={styles.fabricLinks}>
           <Link href={`/fabrics/${fabric.slug}`} className={styles.textLink}>
-            {words.fabricLink || `Shop ${nameInSentence(fabric.name)}`} ({fabric.count})
+            {words.fabricLink || `Shop ${sentenceName(fabric)}`} ({fabric.count})
           </Link>
           <Link href="/fabrics" className={styles.textLink}>
             {words.fabricsLink} ({fabrics.length})

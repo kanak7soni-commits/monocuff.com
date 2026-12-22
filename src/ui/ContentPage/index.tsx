@@ -8,10 +8,13 @@ import type { SizeCharts } from '@/lib/site/size-charts'
 import type { ProductCardData } from '@/server/catalog'
 import { Button } from '@/ui/Button'
 import { Typeset } from '@/ui/Typeset'
-import { ContentBlocks, InlineText } from './Blocks'
+import { ContentBlocks } from './Blocks'
+import { InlineText } from './InlineText'
+import { CampaignPage } from './CampaignPage'
 import styles from './ContentPage.module.css'
 
-export { ContentBlocks, FigureView, InlineText, shopLabel, slugify, type ContentBlocksProps, type FigureViewProps, type InlineTextProps } from './Blocks'
+export { ContentBlocks, FigureView, shopLabel, slugify, type ContentBlocksProps, type FigureViewProps } from './Blocks'
+export { InlineText, type InlineTextProps } from './InlineText'
 
 export interface SectionNav {
   /** "Customer care", "About", "Legal" */
@@ -62,8 +65,16 @@ export interface ContentPageProps {
  * standfirst, "Last updated" on legal pages, at most one filled action, then the text. From
  * 1080 px a side column lists the other pages of the section and "On this page" (the page's
  * h2s); on smaller screens "On this page" opens above the text and the section's pages follow it.
+ * A campaign page has a layout of its own (CampaignPage).
  */
 export function ContentPage({ page, section = null, products, sizeCharts, children }: ContentPageProps) {
+  if (page.section === 'offers') {
+    return (
+      <CampaignPage page={page} products={products} sizeCharts={sizeCharts}>
+        {children}
+      </CampaignPage>
+    )
+  }
   const toc = page.blocks.flatMap((b) => (b.type === 'h2' ? [{ id: b.id, text: b.text }] : []))
   const showToc = toc.length >= 3
   // As in the footer, a link may be for computers or for phones only (Site, Menus and footer).

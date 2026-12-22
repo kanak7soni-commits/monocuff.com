@@ -88,7 +88,7 @@ These add to the glossary in DESIGN.md §13 (Bag, Wishlist, items, Sale, Free, S
 | Returns promise | Free returns within 15 days, with doorstep pickup. |
 | Offer | Any 2 shirts for ₹1,799. The discount is applied automatically in your bag. |
 | A generated picture | Image for illustration purposes only. |
-| Empty bag | **Your bag is empty** Explore our new arrivals, with free delivery on orders of ₹999 or more. |
+| Empty bag | **Your bag is empty** Explore our range, with free delivery on orders of ₹999 or more. |
 | Empty collection | **No products available** There are currently no linen shirts available. Please check back soon, or explore our other collections. |
 | Page not found | **Page not found** The page you are looking for may have moved or is no longer available. |
 | Error | **Something went wrong** Please try again. If the problem continues, contact customer care on +91 22 6900 0418. |

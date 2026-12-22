@@ -5,10 +5,12 @@ import { getBagCount } from '@/server/cart'
 import { getCategories, getFabrics, listProducts, type ProductCardData } from '@/server/catalog'
 import { getSignedInUser } from '@/server/session'
 import { searchesThatFind } from '@/server/listing'
-import { getAnnouncement, getSettings } from '@/server/site'
+import { getAnnouncement, getDocument, getSettings } from '@/server/site'
 import { getShopScope } from '@/server/site/sides'
+import { getStandingCollection } from '@/server/standing-collections'
 import { getWishlist } from '@/server/wishlist'
 import { editorialImage } from '@/lib/images'
+import { sentenceName } from '@/lib/listing'
 import { linksOn } from '@/lib/site/menus'
 import { brandOf, derivedSettings, type MenuPanel, type SiteNavItem, type SiteSettings } from '@/lib/site/settings'
 import type { ShopScope } from '@/lib/sides'
@@ -61,10 +63,12 @@ async function headerData(menus: SiteSettings['menus'], scope: ShopScope) {
   // a side turned off or on (spec/SIDES.md §20.8). Only the sides open are read and sent: a side that
   // is off has no menu, categories or search rows (§4.3, §4.6).
   const chosenSlugs = menus.nav.men.flatMap((item) => (item.panel?.kind === 'product' ? [item.panel.slug] : []))
-  const [chosen, fabrics, newIn, popular, ...sideData] = await Promise.all([
+  const newInCollection = await getStandingCollection('new-in')
+  const [{ pictures }, chosen, fabrics, newIn, popular, ...sideData] = await Promise.all([
+    getDocument('collections'),
     chosenSlugs.length ? listProducts({ slugs: chosenSlugs }, scope) : Promise.resolve([]),
     getFabrics(scope),
-    listProducts({ isNew: true, limit: 3 }, scope),
+    newInCollection.hidden ? Promise.resolve([]) : listProducts({ isNew: true, limit: 3 }, scope),
     // Popular searches that find nothing in the shop as it is are not offered (§4.6). While both sides
     // are open the list is as the editor set it, as it always was.
     scope.only ? searchesThatFind(menus.popularSearches, scope) : Promise.resolve(menus.popularSearches),
@@ -88,17 +92,22 @@ async function headerData(menus: SiteSettings['menus'], scope: ShopScope) {
     const counts = new Map(categories.map((c) => [`/${side}/${c.slug}`, c.count]))
     const featureFor = new Map(categories.map((c, index) => [`/${side}/${c.slug}`, toFeature(features[index] ?? fallback)]))
 
-    // The product or photograph beside the panel's lists. A chosen product that is not on sale gives its place to the automatic one.
+    const names = new Map(categories.map((c) => [`/${side}/${c.slug}`, c]))
+
+    // The collection's own picture (Site, Collections), or the product or photograph beside the panel's lists. A chosen product that is not on sale gives its place to the automatic one.
     const panelFor = (item: SiteNavItem): MegaMenuItem['panel'] => {
       const panel = panelOf(item, counts.has(item.href))
       if (panel.kind === 'none') return undefined
       if (panel.kind === 'photo') return { photo: { image: { ...panel.photo, ...editorialImage(panel.photo) }, text: panel.text, link: panel.link.href ? panel.link : null } }
+      const picture = panel.kind === 'auto' ? pictures?.[item.href.slice(1)] : undefined
+      if (picture) return { photo: { image: { ...picture, ...editorialImage(picture) }, text: names.get(item.href)?.name ?? item.label, link: { label: `Shop ${sentenceName(names.get(item.href) ?? { name: item.label })}`, href: item.href } } }
       const own = panel.kind === 'product' ? toFeature(chosen.find((card) => card.slug === panel.slug)) : null
       return { feature: own ?? featureFor.get(item.href) ?? toFeature(fallback) }
     }
 
     sides[side] = {
-      categories: categories.map((c) => ({ label: c.name, href: `/${side}/${c.slug}`, count: shownCount(c.count) })),
+      // An empty category waits for its first product.
+      categories: categories.filter((c) => c.count > 0).map((c) => ({ label: c.name, href: `/${side}/${c.slug}`, count: shownCount(c.count) })),
       items: linksOn('computers', menus.nav[side]).map((item) => ({
         label: item.label,
         href: item.href,
@@ -127,15 +136,14 @@ async function headerData(menus: SiteSettings['menus'], scope: ShopScope) {
   return {
     sides,
     sections,
-    fabrics: [
-      ...fabrics.map((f) => ({ label: f.name, href: `/fabrics/${f.slug}` })),
-      { label: 'All fabrics', href: '/fabrics' },
-    ],
+    // None on the shop, no column (the Fabrics section hidden, or every fabric).
+    fabrics: fabrics.length ? [...fabrics.map((f) => ({ label: f.name, href: `/fabrics/${f.slug}` })), { label: 'All fabrics', href: '/fabrics' }] : [],
     popularSearches: popular,
     search: {
       categories: searchCategories,
       fabrics: fabrics.map((f) => ({ name: f.name, href: `/fabrics/${f.slug}`, swatch: f.swatchImage })),
       newIn,
+      newInName: newInCollection.name,
     },
   }
 }
@@ -147,8 +155,9 @@ async function headerData(menus: SiteSettings['menus'], scope: ShopScope) {
  * Men switch under it on the two side home pages. The bag count, wishlist count and signed-in
  * state are request-time and stream in behind placeholders of exactly the same size.
  */
-export async function SiteHeader({ scope: given }: { scope?: ShopScope } = {}) {
-  const [settings, announcement, live] = await Promise.all([getSettings(), getAnnouncement(), getShopScope()])
+export async function SiteHeader({ scope: given, menus }: { scope?: ShopScope; menus?: SiteSettings['menus'] } = {}) {
+  const [stored, announcement, live] = await Promise.all([getSettings(), getAnnouncement(), getShopScope()])
+  const settings = menus ? { ...stored, menus } : stored
   const scope = given ?? live
   const data = await headerData(settings.menus, scope)
   // While the shop sells one side (spec/SIDES.md §4.2): no Women / Men switch, Search takes its place
@@ -257,6 +266,7 @@ export async function SiteHeader({ scope: given }: { scope?: ShopScope } = {}) {
           categories={data.search.categories}
           fabrics={data.search.fabrics}
           newIn={data.search.newIn}
+          newInName={data.search.newInName}
           words={{ brand, popularSearches: data.popularSearches, hours: settings.contact.clientServices.hours, phone: settings.contact.clientServices.phone, phoneHref, whatsappHref }}
         />
       </Suspense>

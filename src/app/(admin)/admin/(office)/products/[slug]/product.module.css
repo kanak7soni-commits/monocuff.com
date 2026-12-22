@@ -71,6 +71,14 @@
   margin: 0;
 }
 
+/* What can be done with a sale's dates, under the price form. */
+.saleDates {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2) var(--s-4);
+}
+
 .pair {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
@@ -83,11 +91,6 @@
   font-size: var(--fs-ui);
   line-height: 1.45;
   color: var(--ink-muted);
-}
-
-.places {
-  margin: 0;
-  padding-left: 1.2em;
 }
 
 .problems {

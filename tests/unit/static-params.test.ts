@@ -37,6 +37,7 @@ describe('static params never empty', () => {
       'src/app/(shop)/help/[slug]/page.tsx',
       'src/app/(shop)/journal/[slug]/page.tsx',
       'src/app/(shop)/legal/[slug]/page.tsx',
+      'src/app/(shop)/offers/[slug]/page.tsx',
       'src/app/(shop)/products/[slug]/page.tsx',
     ])
     for (const path of fromDatabase) {

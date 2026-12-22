@@ -66,6 +66,7 @@
 
 .modes {
   display: flex;
+  flex-wrap: wrap;
   gap: 0;
   margin-bottom: var(--s-4);
   border-bottom: 1px solid var(--hairline);
@@ -164,4 +165,8 @@
   .grid {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
+}
+
+.showMore {
+  margin-top: var(--s-4);
 }

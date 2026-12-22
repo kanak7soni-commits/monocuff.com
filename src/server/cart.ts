@@ -4,6 +4,7 @@ import { and, asc, eq, inArray, sql } from 'drizzle-orm'
 import { codeProblem, discountRowLabel, nextOffer, normaliseCode, type CodeOutcome, type DiscountLine } from '@/lib/discounts'
 import { totals, type Totals } from '@/lib/pricing'
 import { itemsLimit, overLimits, perItemLimit } from '@/lib/order-limits'
+import { itemReturns } from '@/lib/return-terms'
 import type { ShopRules } from '@/lib/shop-rules'
 import type { Paise } from '@/lib/money'
 import { leadPhotographs } from '@/lib/product-page'
@@ -15,6 +16,7 @@ import { db, type Tx } from './db/client'
 import { cartLines, carts, categories, productColours, productImages, products, variants } from './db/schema'
 import { discountFor, getOffers, standingOf } from './discounts'
 import { variantOffered } from './off-shop'
+import { settleSales } from './sale-dates'
 import { getViewer, requireViewer, type Viewer } from './session'
 import { getShopRules, getSizeCharts } from './site'
 import { getShopScope } from './site/sides'
@@ -45,8 +47,9 @@ export interface CartLineView {
   /** Its share of the bag's discount, for all its units. */
   discount: Paise
   image: { src: string; width: number; height: number; alt: string; position?: string }
-  /** Sold as not returnable (src/lib/refunds.ts, NO_RETURNS_NOTE). */
-  noReturns?: true
+  /** Sold as not returnable, or for exchange only, now (src/lib/return-terms.ts, itemReturns). */
+  noReturns?: boolean
+  exchangeOnly?: boolean
 }
 
 /** The discount on a bag: what its row says ("Any 2 shirts for ₹1,799", "Code WELCOME10") and what it takes off. */
@@ -132,6 +135,8 @@ export async function getBagCount(): Promise<number> {
 async function loadCart(cart: typeof carts.$inferSelect, viewer: Viewer, rules: ShopRules, scope?: ShopScope): Promise<CartView> {
   // Items held by an order whose time to pay has run out are on sale again.
   await releaseOverdueQuietly()
+  // A sale that has started or ended meanwhile changes what the lines cost.
+  await settleSales()
   const [rows, live, charts] = await Promise.all([db
     .select({
       line: cartLines,
@@ -187,7 +192,7 @@ async function loadCart(cart: typeof carts.$inferSelect, viewer: Viewer, rules: 
       image: img
         ? { src: img.src, width: img.width, height: img.height, alt: img.alt, ...(img.position ? { position: img.position } : {}) }
         : { src: '/images/products/placeholders/shirt.svg', width: 200, height: 300, alt: product.name },
-      ...(product.details.noReturns ? { noReturns: true as const } : {}),
+      ...itemReturns({ details: product.details, onSale: product.priorPrice !== null }, rules),
     }
   })
   // The sellable rule (SIDES.md §2.4, STITCHFORD.md §4.6): only lines of the sides open, the

@@ -232,19 +232,22 @@ describe('words that name a side in a search (searchTerms, §8.1)', () => {
 
 describe('the 404 page (§10.3)', () => {
   // One 404 page in every state: /women addresses are unknown ones (STITCHFORD.md §3).
+  const shown = [{ slug: 'new-in', name: 'New in' }, { slug: 'sale', name: 'Sale' }]
   it('offers New in, the first category with items, Track an order and customer care', () => {
-    expect(notFoundLinks(men, { name: 'Oxford shirts', slug: 'oxford-shirts' })).toEqual([
+    expect(notFoundLinks(men, shown, { name: 'Oxford shirts', slug: 'oxford-shirts' })).toEqual([
       { label: 'New in', href: '/men/new-in' },
       { label: 'Oxford shirts', href: '/men/oxford-shirts' },
       { label: 'Track an order', href: '/track' },
       { label: 'Contact customer care', href: '/help/contact' },
     ])
-    expect(notFoundLinks(men, null).map((l) => l.href)).toEqual(['/men/new-in', '/men/sale', '/track', '/help/contact'])
+    expect(notFoundLinks(men, shown, null).map((l) => l.href)).toEqual(['/men/new-in', '/men/sale', '/track', '/help/contact'])
     // With both open (never, while women stays off) the links are still the men's.
-    expect(notFoundLinks(both, null).map((l) => l.href)).toEqual(['/men/new-in', '/men/sale', '/track', '/help/contact'])
-    // Four rows always, so the layout never changes; no side words and no gift cards in any of them.
+    expect(notFoundLinks(both, shown, null).map((l) => l.href)).toEqual(['/men/new-in', '/men/sale', '/track', '/help/contact'])
+    // A collection hidden from the shop is not offered, and a renamed one goes by its name.
+    expect(notFoundLinks(men, [{ slug: 'new-in', name: 'Just arrived' }], null).map((l) => l.label)).toEqual(['Just arrived', 'Track an order', 'Contact customer care'])
+    // No side words and no gift cards in any of them.
     for (const scope of [women, men, both]) {
-      const links = notFoundLinks(scope, null)
+      const links = notFoundLinks(scope, shown, null)
       expect(links).toHaveLength(4)
       expect(links.map((l) => l.label).join(' ')).not.toMatch(/women|men|gift/i)
     }

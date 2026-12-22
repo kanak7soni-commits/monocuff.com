@@ -3,16 +3,18 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { Suspense } from 'react'
 import { countLabel } from '@/lib/admin-format'
-import { listActions } from '@/server/admin/audit'
 import { can } from '@/server/admin/permissions'
 import { requireStaff } from '@/server/admin/session'
 import { fabricFormValue, getOfficeFabric } from '@/server/admin/site/fabrics'
+import { fabricsSectionShown } from '@/server/fabric-places'
 import { placesSentence, whereLinked } from '@/server/admin/site/usage'
 import { AdminSection } from '@/ui/admin/AdminSection'
-import { Timeline } from '@/ui/admin/Timeline'
+import { Chip } from '@/ui/admin/StatusChip'
 import { Skeleton } from '@/ui/Skeleton'
 import { SiteScreenHeader } from '../../_shell/SiteScreen'
 import styles from '../../_catalogue/catalogue.module.css'
+import { FabricVisibility } from '../../_catalogue/FabricVisibility'
+import { WordHistory } from '../../_catalogue/WordHistory'
 import { FabricEditor } from '../FabricEditor'
 import { FabricRemoved } from './FabricRemoved'
 
@@ -38,21 +40,45 @@ async function Screen({ params }: { params: Promise<{ id: string }> }) {
   const fabric = await getOfficeFabric(id)
   if (!fabric) notFound()
   const canEdit = can(staff.role, 'content.edit')
-  const [links, history] = await Promise.all([whereLinked(`/fabrics/${fabric.slug}`), listActions({ entity: 'fabric', entityId: fabric.slug }, { limit: 30 })])
+  const [links, section] = await Promise.all([whereLinked(`/fabrics/${fabric.slug}`), fabricsSectionShown()])
+  const hidden = fabric.hidden || !section
 
   return (
     <>
-      <SiteScreenHeader section="fabrics" title={fabric.name} trail={[{ label: 'Fabrics', href: '/admin/fabrics' }, { label: fabric.name }]} shopHref={`/fabrics/${fabric.slug}`} noLastChange />
-      <FabricEditor
-        key={fabric.id}
-        id={fabric.id}
-        slug={fabric.slug}
-        value={fabricFormValue(fabric)}
-        version={fabric.version}
-        taken={[]}
-        canUpload={canEdit}
-        readOnly={canEdit ? null : 'You can view this fabric. Only managers and owners can edit it.'}
-      />
+      <SiteScreenHeader section="fabrics" title={fabric.name} trail={[{ label: 'Fabrics', href: '/admin/fabrics' }, { label: fabric.name }]} status={hidden ? <Chip tone="neutral">Hidden</Chip> : <Chip tone="positive">Visible</Chip>} shopHref={hidden || fabric.hiddenWith.length ? null : `/fabrics/${fabric.slug}`} noLastChange />
+      <AdminSection title="Details">
+        <FabricEditor
+          key={fabric.id}
+          id={fabric.id}
+          slug={fabric.slug}
+          value={fabricFormValue(fabric)}
+          version={fabric.version}
+          taken={[]}
+          canUpload={canEdit}
+          readOnly={canEdit ? null : 'You can view this fabric. Only managers and owners can edit it.'}
+        />
+      </AdminSection>
+
+      <AdminSection title="Visibility">
+        <div className={styles.stack}>
+          <p className={styles.note}>
+            {fabric.hidden ? (
+              'Hidden from the shop. Its products stay in the shop.'
+            ) : !section ? (
+              <>
+                Hidden, because the Fabrics section is hidden from the shop. To show it, open <Link href="/admin/site/fabrics">Site, Fabrics page</Link>.
+              </>
+            ) : fabric.hiddenWith.length ? (
+              `Hidden, because its products are in ${fabric.hiddenWith.join(' and ')}, which ${fabric.hiddenWith.length === 1 ? 'is' : 'are'} hidden from the shop.`
+            ) : (
+              <>
+                Visible to customers at <Link href={`/fabrics/${fabric.slug}`}>/fabrics/{fabric.slug}</Link>.
+              </>
+            )}
+          </p>
+          {canEdit ? <FabricVisibility fabric={fabric} /> : null}
+        </div>
+      </AdminSection>
 
       <AdminSection title="Products in this fabric">
         {fabric.products.length ? (
@@ -86,13 +112,7 @@ async function Screen({ params }: { params: Promise<{ id: string }> }) {
         </AdminSection>
       ) : null}
 
-      <div className={styles.history}>
-        <Timeline
-          heading="History"
-          entries={history.map((entry) => ({ id: entry.id, at: entry.createdAt, title: entry.label, by: entry.staff.name }))}
-          empty="No changes yet."
-        />
-      </div>
+      <WordHistory entity="fabric" entityId={fabric.slug} current={{ ...fabricFormValue(fabric) }} canEdit={canEdit} />
     </>
   )
 }

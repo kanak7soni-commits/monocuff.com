@@ -173,11 +173,11 @@ describe('a size is named wherever a customer meets it', () => {
     const added = await as('manager', async () =>
       createProductAction(null, form({ ...(await detailsFields({ sizeSystem: 'one-size' })), slug: 'the-several-shirt', price: '1,149', colourName: 'Sky', colourHex: '#bfd3e6', sizes: 'S, M, L' })),
     )
-    expect(added).toMatchObject({ ok: false, fieldErrors: { sizeSystem: 'This product has 3 sizes. Choose Shirt sizes or T-shirt sizes.' } })
+    expect(added).toMatchObject({ ok: false, fieldErrors: { sizeSystem: 'This product has 3 sizes. Choose Shirt sizes, T-shirt sizes or another size chart.' } })
 
     const fields = await detailsFields({ name: 'The Oxford Shirt', categoryId: String(await categoryId('oxford-shirts')), styleCode: 'OX-101', sizeSystem: 'one-size' })
     const edited = await saveDetails('manager', { ...fields, product: 'the-oxford-shirt' })
-    expect(edited).toMatchObject({ ok: false, fieldErrors: { sizeSystem: 'This product has 6 sizes. Choose Shirt sizes or T-shirt sizes.' } })
+    expect(edited).toMatchObject({ ok: false, fieldErrors: { sizeSystem: 'This product has 6 sizes. Choose Shirt sizes, T-shirt sizes or another size chart.' } })
     expect((await productRow('the-oxford-shirt')).sizeSystem).toBe('shirt')
 
     // One size is still for a product with a single size, and a second one is not added to it.

@@ -3,21 +3,27 @@ import { and, eq } from 'drizzle-orm'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { asBrowser, newBrowser, type Browser } from './setup'
 import { saveDocumentAction } from '@/app/actions/admin/site/documents'
-import { discardPageDraftAction, removePageAction, restorePageAction, savePageAction, unpublishPageAction } from '@/app/actions/admin/site/pages'
-import { removeStoryAction, restoreStoryAction, saveStoryAction, unpublishStoryAction } from '@/app/actions/admin/site/stories'
+import { discardPageDraftAction, duplicatePageAction, linkPageAction, removePageAction, restorePageAction, savePageAction, unpublishPageAction } from '@/app/actions/admin/site/pages'
+import { duplicateStoryAction, removeStoryAction, restoreStoryAction, saveStoryAction, unpublishStoryAction } from '@/app/actions/admin/site/stories'
+import { bringBackAction, olderVersionsAction } from '@/app/actions/admin/site/versions'
 import { plainText } from '@/content/text'
 import type { Block, ContentPage } from '@/content/types'
 import { pageDocumentOf } from '@/lib/site/content'
 import { startingFacts } from '@/lib/site/facts'
 import { signInStaff } from '@/server/admin/auth'
 import type { StaffRole } from '@/server/admin/permissions'
+import { readDocument } from '@/server/admin/site/documents'
 import { listOfficePages, pageHistory } from '@/server/admin/site/pages'
+import { linkChoices } from '@/server/admin/site/paths'
+import { removedItems } from '@/server/admin/site/removed'
 import { listOfficeStories, storyHistory } from '@/server/admin/site/stories'
-import { loadPageEditor, loadStoryEditor } from '@/server/admin/site/written'
+import { editorTitle, loadPageEditor, loadStoryEditor } from '@/server/admin/site/written'
 import { db } from '@/server/db/client'
 import { contentPages, contentRevisions, journalStories, rateLimitHits, siteDocuments, staffActions } from '@/server/db/schema'
 import { readEditorialPaths, readEditorialPathsWithSides } from '@/server/editorial-paths'
-import { getDocument, getPage, getStory, listPages, listStories } from '@/server/site'
+import { istDay } from '@/lib/dates'
+import { getDocument, getPage, getSettings, getStory, listPages, listStories } from '@/server/site'
+import { loadStartingContent } from '@/server/site/load'
 import { startingPages, startingStories } from '@/server/site/starting-content'
 
 /*
@@ -159,7 +165,7 @@ describe('Site, Pages: a page added, published, linked, taken off and removed th
     expect((await loadPageEditor(row.id))?.page.info.hasDraft).toBe(false)
   })
 
-  it('refuses to take a linked page off the shop, says where it is linked from, and lets it go once unlinked', async () => {
+  it('takes a linked page off the shop, the links to it then reading as plain words, and removes it for good once unlinked', async () => {
     const returns = await pageRow('/help/returns')
     const linked = { ...(returns.published as Record<string, unknown>) }
     const blocks = [...(linked.blocks as Block[]), { type: 'p', text: 'Washing it? [See shirt care](/help/shirt-care).' }]
@@ -172,15 +178,17 @@ describe('Site, Pages: a page added, published, linked, taken off and removed th
     const refused = await as('manager', () => removePageAction(null, form({ id: row.id, version: row.version })))
     expect(refused).toMatchObject({ ok: false })
     expect(refused.message).toBe('/help/shirt-care cannot be removed while Returns & exchanges (page) links to it. Remove those links first.')
-    expect((await as('manager', () => unpublishPageAction(null, form({ id: row.id, version: row.version })))).ok).toBe(false)
-
-    // Take the link out again (Returns back to its starting words), then the page can come off the shop and go.
-    const now = await pageRow('/help/returns')
-    expect((await as('manager', () => savePageAction(null, form({ id: now.id, version: now.version, value: JSON.stringify(linked), intent: 'publish' })))).ok).toBe(true)
+    const wordsOf = async () => (await getPage('/help/returns'))!.blocks.at(-1)
+    expect(await wordsOf()).toMatchObject({ text: 'Washing it? [See shirt care](/help/shirt-care).' })
     const off = await as('manager', () => unpublishPageAction(null, form({ id: row.id, version: row.version })))
     expect(off).toMatchObject({ ok: true, message: 'Page /help/shirt-care unpublished. Its content is kept as a draft.' })
     expect(await getPage('/help/shirt-care')).toBeNull()
     expect(await readEditorialPaths()).not.toContain('/help/shirt-care')
+    expect(await wordsOf()).toMatchObject({ text: 'Washing it? See shirt care.' })
+
+    // Take the link out again (Returns back to its starting words), then the page can go for good.
+    const now = await pageRow('/help/returns')
+    expect((await as('manager', () => savePageAction(null, form({ id: now.id, version: now.version, value: JSON.stringify(linked), intent: 'publish' })))).ok).toBe(true)
     const gone = await as('manager', () => removePageAction(null, form({ id: row.id, version: row.version + 1 })))
     expect(gone.ok).toBe(true)
     expect(await db.select().from(contentPages).where(eq(contentPages.href, '/help/shirt-care'))).toEqual([])
@@ -193,10 +201,11 @@ describe('Site, Pages: a page added, published, linked, taken off and removed th
   it('never removes or unpublishes a fixed page, and lets an assistant read but not change one', async () => {
     const about = await pageRow('/about')
     expect((await as('owner', () => removePageAction(null, form({ id: about.id, version: about.version })))).message).toBe('/about is a fixed page. It can be edited but not removed.')
-    expect((await as('owner', () => unpublishPageAction(null, form({ id: about.id, version: about.version })))).message).toBe('/about is a fixed page. It can be edited but not unpublished.')
+    // The footer links to About: it can be unpublished only once nothing does.
+    expect((await as('owner', () => unpublishPageAction(null, form({ id: about.id, version: about.version })))).message).toBe('/about cannot be unpublished while Menus and footer links to it. Remove those links first.')
     const editor = await loadPageEditor(about.id)
     expect(editor?.page.fixed).toBe(true)
-    expect(editor?.linkedFrom).toEqual([])
+    expect(editor?.linkedFrom.map((p) => p.label)).toEqual(['Menus and footer'])
     // Checkout links to the Terms: kept by address, on a database whose row is not marked fixed too.
     await db.update(contentPages).set({ fixed: false }).where(eq(contentPages.href, '/legal/terms'))
     const terms = await pageRow('/legal/terms')
@@ -208,6 +217,39 @@ describe('Site, Pages: a page added, published, linked, taken off and removed th
     expect(refused).toMatchObject({ ok: false, message: 'Only managers and owners can do this.' })
   })
 
+  it('unpublishes Credits once no page links to it, naming the photographs still in use, and publishes it again', async () => {
+    const credits = await pageRow('/credits')
+    const editor = await loadPageEditor(credits.id)
+    expect(editor?.linkedFrom.map((p) => p.label)).toEqual(['Terms of sale (page)'])
+    expect(editor?.credited).toEqual(expect.arrayContaining(['Folded shirts on shelves']))
+    expect((await as('manager', () => unpublishPageAction(null, form({ id: credits.id, version: credits.version })))).message).toMatch(/^\/credits cannot be unpublished while Terms of sale/)
+    const terms = await pageRow('/legal/terms')
+    const unlinked = JSON.parse(JSON.stringify(terms.published).replace('[Credits](/credits)', 'Credits'))
+    expect(await as('manager', () => savePageAction(null, form({ id: terms.id, version: terms.version, value: JSON.stringify(unlinked), intent: 'publish' })))).toMatchObject({ ok: true })
+    expect(await as('manager', () => unpublishPageAction(null, form({ id: credits.id, version: credits.version })))).toMatchObject({ ok: true })
+    expect(await getPage('/credits')).toBeNull()
+    expect((await as('owner', () => removePageAction(null, form({ id: credits.id, version: credits.version + 1 })))).ok).toBe(false)
+    expect(await as('manager', () => savePageAction(null, form({ id: credits.id, version: credits.version + 1, value: JSON.stringify(credits.published), intent: 'publish' })))).toMatchObject({ ok: true })
+    expect((await getPage('/credits'))?.title).toBe('Credits')
+  })
+
+  it('sets Last updated to the day a page is published when asked, and leaves it alone otherwise', async () => {
+    const terms = await pageRow('/legal/terms')
+    const value = JSON.stringify({ ...(terms.published as object), updated: '2026-01-02' })
+    const send = (version: number, more: Record<string, string>) => as('manager', () => savePageAction(null, form({ id: terms.id, version, value, ...more })))
+    // A draft keeps the date as it was typed.
+    expect(await send(terms.version, { intent: 'draft', dateToday: 'on' })).toMatchObject({ ok: true })
+    expect((await pageRow('/legal/terms')).draft).toMatchObject({ updated: '2026-01-02' })
+    expect(await send(terms.version + 1, { intent: 'publish' })).toMatchObject({ ok: true })
+    expect((await getPage('/legal/terms'))?.updated).toBe('2026-01-02')
+    expect(await send(terms.version + 2, { intent: 'publish', dateToday: 'on' })).toMatchObject({ ok: true, value: { updated: istDay() } })
+    expect((await getPage('/legal/terms'))?.updated).toBe(istDay())
+    // Scheduled: the day it will be published.
+    expect(await send(terms.version + 3, { intent: 'schedule', publishAt: '2030-03-04T10:00', dateToday: 'on' })).toMatchObject({ ok: true })
+    expect((await pageRow('/legal/terms')).draft).toMatchObject({ updated: '2030-03-04' })
+    expect(await as('manager', () => discardPageDraftAction(null, form({ id: terms.id, version: terms.version + 4 })))).toMatchObject({ ok: true })
+  })
+
   it('refuses words the shop cannot show, each beside its section, and saves nothing', async () => {
     const delivery = await pageRow('/help/delivery')
     const document = delivery.published as { blocks: Block[] }
@@ -215,15 +257,126 @@ describe('Site, Pages: a page added, published, linked, taken off and removed th
       ...document,
       blocks: [{ type: 'h2', text: 'Express for {{expressFee}}', id: 'express-fee' }, { type: 'p', text: '[Our sizes](/help/sizing)' }, { type: 'p', text: 'Within {{returnWindow}} days.', shownWhen: [] }, ...document.blocks],
     }
-    const result = await as('manager', () => savePageAction(null, form({ id: delivery.id, version: delivery.version, value: JSON.stringify(bad), intent: 'draft' })))
+    const result = await as('manager', () => savePageAction(null, form({ id: delivery.id, version: delivery.version, value: JSON.stringify(bad), intent: 'publish' })))
     expect(result.ok).toBe(false)
     if (result.ok) return
     expect(result.fieldErrors?.['blocks.2.shownWhen']).toBe('Choose at least one: Women and men, Women only or Men only.')
-    const second = await as('manager', () => savePageAction(null, form({ id: delivery.id, version: delivery.version, value: JSON.stringify({ ...bad, blocks: bad.blocks.map((b, i) => (i === 2 ? { type: 'p', text: 'Within {{returnWindow}} days.' } : b)) }), intent: 'draft' })))
+    const second = await as('manager', () => savePageAction(null, form({ id: delivery.id, version: delivery.version, value: JSON.stringify({ ...bad, blocks: bad.blocks.map((b, i) => (i === 2 ? { type: 'p', text: 'Within {{returnWindow}} days.' } : b)) }), intent: 'publish' })))
     expect(second.ok).toBe(false)
     if (second.ok) return
     expect(Object.keys(second.fieldErrors ?? {})).toEqual(expect.arrayContaining(['blocks.0.text', 'blocks.1.text', 'blocks.2.text']))
     expect((await pageRow('/help/delivery')).version).toBe(delivery.version)
+  })
+
+  it('keeps an unfinished draft: a title and an address are enough, and publishing asks for the rest', async () => {
+    const unfinished = { title: 'Diwali delivery dates', description: '', blocks: [{ type: 'p', text: 'See [the new page](/help/not-yet).' }, { type: 'image', src: '', alt: '' }] }
+    const send = (value: object, fields: Record<string, string | number>) => as('manager', () => savePageAction(null, form({ ...fields, value: JSON.stringify(value) })))
+    const untitled = await send({ ...unfinished, title: ' ' }, { section: 'help', slug: 'diwali-dates', version: 0, intent: 'draft' })
+    expect(untitled).toMatchObject({ ok: false, fieldErrors: { title: 'Enter a title to save the draft.' } })
+    // Publishing an unfinished new page refuses it whole: no draft is left behind.
+    const early = await send(unfinished, { section: 'help', slug: 'diwali-dates', version: 0, intent: 'publish' })
+    expect(early.ok).toBe(false)
+    expect(await pageRow('/help/diwali-dates')).toBeUndefined()
+
+    const added = await send(unfinished, { section: 'help', slug: 'diwali-dates', version: 0, intent: 'draft' })
+    expect(added).toMatchObject({ ok: true, message: 'Page /help/diwali-dates added as a draft. Some details are still needed before it can be published.' })
+    if (!added.ok) return
+    expect((await loadPageEditor(added.id!))?.page.value).toEqual(unfinished)
+    expect(await as('manager', () => savePageAction(null, form({ id: added.id!, version: 1, value: JSON.stringify(unfinished), intent: 'publish' })))).toMatchObject({ ok: false, fieldErrors: { 'blocks.1.src': 'Choose a photograph.' } })
+
+    // An address of a kind the shop never links to stays out, and so does anything that is not the editor's.
+    const unsafe = await send({ ...unfinished, blocks: [{ type: 'p', text: 'See [this](javascript:alert(1)).' }], actions: [{ label: 'Shop', href: '//other.example' }] }, { id: added.id!, version: 1, intent: 'draft' })
+    expect(unsafe.ok).toBe(false)
+    if (!unsafe.ok) expect(Object.keys(unsafe.fieldErrors ?? {}).sort()).toEqual(['actions.0.href'])
+    expect(await send({ ...unfinished, blocks: 'none' }, { id: added.id!, version: 1, intent: 'draft' })).toMatchObject({ ok: false, message: 'The form was not submitted completely. Please reload the page and try again.' })
+    expect((await pageRow('/help/diwali-dates')).version).toBe(1)
+    await as('manager', () => removePageAction(null, form({ id: added.id!, version: 1 })))
+  })
+})
+
+describe('a page or story duplicated', () => {
+  it('is a draft of the words saved last at an address of its own, whatever the original is', async () => {
+    const original = await pageRow('/help/delivery')
+    const copied = await as('manager', () => duplicatePageAction(null, form({ id: original.id })))
+    expect(copied).toMatchObject({ ok: true, href: '/help/delivery-copy', message: 'Page duplicated as a draft at /help/delivery-copy.' })
+    const copy = await pageRow('/help/delivery-copy')
+    expect(copy).toMatchObject({ status: 'draft', fixed: false, published: null })
+    expect(copy.draft).toEqual({ ...(original.published as Record<string, unknown>), title: `${(original.published as { title: string }).title} (copy)` })
+    // The copy of a copy is the next copy of the original.
+    expect(await as('manager', () => duplicatePageAction(null, form({ id: copy.id })))).toMatchObject({ ok: true, href: '/help/delivery-copy-2' })
+    expect(await as('assistant', () => duplicatePageAction(null, form({ id: original.id })))).toMatchObject({ ok: false })
+    expect(await as('manager', () => duplicatePageAction(null, form({ id: 99999 })))).toMatchObject({ ok: false, message: expect.stringContaining('could not be found') })
+
+    const [story] = await listOfficeStories()
+    const told = await as('manager', () => duplicateStoryAction(null, form({ id: story!.id })))
+    expect(told).toMatchObject({ ok: true, slug: `${story!.slug}-copy` })
+    // Every fixed page can be copied too, About among them.
+    for (const page of (await listOfficePages()).filter((p) => p.fixed)) expect(await as('owner', () => duplicatePageAction(null, form({ id: page.id })))).toMatchObject({ ok: true })
+    expect(await as('owner', () => editorTitle('page', String(copy.id)))).toMatch(/\(copy\)$/)
+    expect(await asBrowser(newBrowser(), () => editorTitle('page', String(copy.id)))).toBeNull()
+    await loadStartingContent(db, { reset: true })
+  })
+})
+
+describe('versions and what was removed', () => {
+  it('marks the versions held now, whatever their number, and reads the older ones by page', async () => {
+    const doc = (n: number) => ({ ...care, title: `Wash guide ${n}` })
+    const save = async (n: number, id: number, version: number, intent: string) => {
+      const result = await as('manager', () => savePageAction(null, form({ id, version, value: JSON.stringify(doc(n)), intent })))
+      if (!result.ok) throw new Error(result.message)
+      return result.version
+    }
+    const added = await as('manager', () => savePageAction(null, form({ section: 'help', slug: 'wash-guide', version: 0, value: JSON.stringify(doc(1)), intent: 'publish' })))
+    if (!added.ok) throw new Error(added.message)
+    const id = added.id!
+    let version = await save(2, id, added.version, 'draft')
+    const marks = async () => (await pageHistory(id)).filter((r) => r.holds).map((r) => [r.version, r.holds, r.current])
+    expect(await marks()).toEqual([[version, 'draft', true], [added.version, 'shop', false]])
+    // A draft discarded leaves the published words as the ones held, though a later number is stored.
+    expect((await as('manager', () => discardPageDraftAction(null, form({ id, version })))).ok).toBe(true)
+    expect(await marks()).toEqual([[added.version, 'shop', true]])
+
+    version += 1
+    for (let n = 3; n < 56; n++) version = await save(n, id, version, 'draft')
+    const latest = await as('assistant', async () => pageHistory(id))
+    expect(latest).toHaveLength(50)
+    const older = await as('assistant', () => olderVersionsAction('page', String(id), latest.at(-1)!.id))
+    expect(older.ok && older.rows.map((r) => r.version).at(-1)).toBe(1)
+    expect(older.ok && older.rows.find((r) => r.mark)?.mark).toBe('In the shop')
+    expect(await as('assistant', () => olderVersionsAction('document', 'nothing', 5))).toMatchObject({ ok: false })
+  })
+
+  it('lists a removed page and brings it back as a draft with its history, at its address', async () => {
+    const out = await pageRow('/help/wash-guide')
+    expect((await as('manager', () => unpublishPageAction(null, form({ id: out.id, version: out.version })))).ok).toBe(true)
+    const row = await pageRow('/help/wash-guide')
+    expect((await as('manager', () => removePageAction(null, form({ id: row.id, version: row.version })))).ok).toBe(true)
+    expect((await removedItems('page')).find((item) => item.id === row.id)).toMatchObject({ href: '/help/wash-guide', title: 'Wash guide 55', by: 'Arjun Shah' })
+    expect(await as('assistant', () => bringBackAction(null, form({ kind: 'page', id: row.id })))).toMatchObject({ ok: false })
+    // Another page has taken the address meanwhile.
+    const other = await as('manager', () => savePageAction(null, form({ section: 'help', slug: 'wash-guide', version: 0, value: JSON.stringify(care), intent: 'draft' })))
+    expect(await as('manager', () => bringBackAction(null, form({ kind: 'page', id: row.id })))).toMatchObject({ ok: false, message: expect.stringContaining('Another page now has the web address /help/wash-guide.') })
+    if (other.ok) await as('manager', () => removePageAction(null, form({ id: other.id!, version: other.version })))
+
+    expect(await as('manager', () => bringBackAction(null, form({ kind: 'page', id: row.id })))).toMatchObject({ ok: true, id: row.id, message: 'Wash guide 55 is a draft again. Publish it to show it in the shop.' })
+    const back = await pageRow('/help/wash-guide')
+    expect(back).toMatchObject({ id: row.id, status: 'draft', published: null, version: row.version + 1, draft: { title: 'Wash guide 55' } })
+    expect((await pageHistory(row.id))[0]).toMatchObject({ note: 'Brought back after it was removed', holds: 'draft', current: true })
+    expect((await removedItems('page')).some((item) => item.id === row.id)).toBe(false)
+    expect(await as('manager', () => bringBackAction(null, form({ kind: 'page', id: row.id })))).toMatchObject({ ok: false })
+    await as('manager', () => removePageAction(null, form({ id: row.id, version: back.version })))
+  })
+
+  it('brings a removed story back the same way', async () => {
+    const [row] = await db.select().from(journalStories).where(eq(journalStories.slug, 'oxford-poplin-or-linen'))
+    const added = await as('manager', () => saveStoryAction(null, form({ slug: 'a-story-to-remove', version: 0, value: JSON.stringify(row!.published), intent: 'draft' })))
+    if (!added.ok) throw new Error(added.message)
+    expect((await as('manager', () => removeStoryAction(null, form({ id: added.id!, version: added.version })))).ok).toBe(true)
+    expect((await removedItems('story'))[0]).toMatchObject({ id: added.id, href: '/journal/a-story-to-remove' })
+    expect(await as('manager', () => bringBackAction(null, form({ kind: 'story', id: added.id! })))).toMatchObject({ ok: true })
+    const [back] = await db.select().from(journalStories).where(eq(journalStories.id, added.id!))
+    expect(back).toMatchObject({ slug: 'a-story-to-remove', status: 'draft', storyDate: row!.storyDate })
+    await as('manager', () => removeStoryAction(null, form({ id: back!.id, version: back!.version })))
   })
 })
 
@@ -300,7 +453,7 @@ describe('Site, Journal: a story added, published and removed through the action
     expect(await db.select().from(journalStories).where(eq(journalStories.slug, 'monsoon-shirt'))).toEqual([])
   })
 
-  it('refuses a save over a newer version, restores an older version as the draft, and keeps a story offered as Read next on the journal', async () => {
+  it('refuses a save over a newer version, restores an older version as the draft, and keeps a story another links to from being removed for good', async () => {
     const base = startingStories().find((s) => s.slug === 'caring-for-cotton-and-linen')!.document
     const first = { ...base, title: 'Ironing a linen shirt', date: '2026-10-29', productSlugs: [], readNext: 'caring-for-cotton-and-linen' }
     const added = await as('owner', () => saveStoryAction(null, form({ slug: 'ironing-a-linen-shirt', version: 0, value: JSON.stringify(first), intent: 'publish' })))
@@ -328,17 +481,16 @@ describe('Site, Journal: a story added, published and removed through the action
     if (restored.ok) expect((restored.value as { title: string }).title).toBe('Ironing a linen shirt')
     expect((await as('assistant', () => restoreStoryAction(null, form({ id, version: at + 2, revision: oldest.id })))).ok).toBe(false)
 
-    // While another story offers it as Read next, it cannot leave the journal; the refusal says where.
+    // While another story links to it, it can leave the journal but not go for good; the refusal says where.
     const [care] = await db.select().from(journalStories).where(eq(journalStories.slug, 'caring-for-cotton-and-linen'))
-    const offering = await as('manager', () => saveStoryAction(null, form({ id: care!.id, version: care!.version, value: JSON.stringify({ ...(care!.published as object), readNext: 'ironing-a-linen-shirt' }), intent: 'publish' })))
+    const offering = await as('manager', () => saveStoryAction(null, form({ id: care!.id, version: care!.version, value: JSON.stringify({ ...(care!.published as object), readNext: 'ironing-a-linen-shirt', blocks: [{ type: 'p', text: 'Read [how to iron linen](/journal/ironing-a-linen-shirt).' }] }), intent: 'publish' })))
     expect(offering.ok).toBe(true)
-    const refused = await as('manager', () => unpublishStoryAction(null, form({ id, version: at + 2 })))
+    const refused = await as('manager', () => removeStoryAction(null, form({ id, version: at + 2 })))
     expect(refused).toMatchObject({ ok: false })
-    expect(refused.message).toBe('This story cannot be unpublished while Caring for cotton and linen (journal story) links to it or features it. Update those first.')
-    expect((await as('manager', () => removeStoryAction(null, form({ id, version: at + 2 })))).ok).toBe(false)
+    expect(refused.message).toBe('This story cannot be removed while Caring for cotton and linen (journal story) links to it or features it. Update those first.')
     expect(await getStory('ironing-a-linen-shirt')).not.toBeNull()
 
-    // Caring for cotton and linen offers its starting story again; then the new one can go.
+    // Caring for cotton and linen reads as it started; then the new one can go.
     const [careNow] = await db.select().from(journalStories).where(eq(journalStories.slug, 'caring-for-cotton-and-linen'))
     expect((await as('manager', () => saveStoryAction(null, form({ id: care!.id, version: careNow!.version, value: JSON.stringify(care!.published), intent: 'publish' })))).ok).toBe(true)
     expect((await as('manager', () => removeStoryAction(null, form({ id, version: at + 2 })))).ok).toBe(true)
@@ -358,6 +510,107 @@ describe('Site, Journal: a story added, published and removed through the action
     expect((await getDocument('journal.index')).intro).toBe('How our shirts are made, worn and washed.')
     // Back to the starting words.
     expect((await as('manager', () => saveDocumentAction(null, form({ key: 'journal.index', version: row!.version + 2, value: JSON.stringify(row!.published), intent: 'publish' })))).ok).toBe(true)
+  })
+})
+
+describe('a campaign page', () => {
+  const edit = {
+    title: 'The Diwali edit',
+    description: 'Shirts for the festival season: Oxford, poplin and linen in the colours of the evening, delivered across India in time for Diwali.',
+    intro: 'Shirts for the evenings ahead.',
+    hero: { src: '/images/editorial/linen-shirts-on-wooden-hangers.jpg', width: 1600, height: 1067, alt: 'Pale linen shirts on wooden hangers along a rail' },
+    actions: [{ label: 'Shop new arrivals', href: '/men/new-in' }],
+    blocks: [
+      { type: 'p', text: 'Every shirt here is **in stock** and _ready to send_.' },
+      { type: 'products', title: 'New this month', from: 'newest', slugs: [], collection: 'new-in', count: 4 },
+      { type: 'button', label: 'See how we deliver', href: '/help/delivery' },
+      { type: 'button', label: 'Our workshop', href: '/about/workshop' },
+    ],
+  }
+
+  it('opens at /offers/ with its photograph, its sections and only the buttons that lead somewhere, and is added to the footer and the menu with one press', async () => {
+    expect((await as('manager', () => savePageAction(null, form({ section: 'house', slug: 'workshop', version: 0, value: JSON.stringify({ ...care, title: 'Our workshop' }), intent: 'draft' })))).ok).toBe(true)
+    const added = await as('manager', () => savePageAction(null, form({ section: 'offers', slug: 'the-diwali-edit', version: 0, value: JSON.stringify(edit), intent: 'publish' })))
+    expect(added).toMatchObject({ ok: true, href: '/offers/the-diwali-edit' })
+    if (!added.ok) return
+    // The page about the workshop is a draft: noted, never refused, and its button waits for it.
+    expect(added.notes?.map((note) => note.path)).toContain('blocks.3.href')
+    const page = (await getPage('/offers/the-diwali-edit'))!
+    expect(page).toMatchObject({ section: 'offers', hero: { src: edit.hero.src }, actions: edit.actions })
+    expect(page.blocks.map((block) => block.type)).toEqual(['p', 'products', 'button'])
+    expect(await readEditorialPaths()).toContain('/offers/the-diwali-edit')
+
+    // Nothing links to it yet; the editor offers both menus.
+    const row = await pageRow('/offers/the-diwali-edit')
+    expect((await listOfficePages()).find((p) => p.id === row.id)?.unlinked).toBe(true)
+    expect((await loadPageEditor(row.id))?.addTo).toEqual(['footer', 'menu'])
+    expect((await as('assistant', () => linkPageAction(null, form({ id: row.id, place: 'menu' })))).ok).toBe(false)
+    expect(await as('manager', () => linkPageAction(null, form({ id: row.id, place: 'footer' })))).toMatchObject({ ok: true, message: 'Added to the footer as “The Diwali edit”. Move or rename the link in Menus and footer.' })
+    expect(await as('manager', () => linkPageAction(null, form({ id: row.id, place: 'menu' })))).toMatchObject({ ok: true })
+    expect(await as('manager', () => linkPageAction(null, form({ id: row.id, place: 'menu' })))).toMatchObject({ ok: true, message: 'This page is already in the menu.' })
+    const linked = async () => {
+      const { menus } = await getSettings()
+      return [menus.nav.men.some((l) => l.href === row.href), menus.footer.columns.some((c) => c.links.some((l) => l.href === row.href))]
+    }
+    expect(await linked()).toEqual([true, true])
+    expect((await listOfficePages()).find((p) => p.id === row.id)?.unlinked).toBe(false)
+    expect((await loadPageEditor(row.id))?.addTo).toEqual([])
+
+    // Taken off the shop, its links leave the menus and wait in them for its return.
+    expect((await as('manager', () => unpublishPageAction(null, form({ id: row.id, version: row.version })))).ok).toBe(true)
+    expect(await linked()).toEqual([false, false])
+    expect((await linkChoices()).find((choice) => choice.href === row.href)).toMatchObject({ name: 'The Diwali edit', group: 'Pages', off: 'unpublished' })
+    expect((await readDocument('settings.menus')).value.nav.men.some((l) => l.href === row.href)).toBe(true)
+    expect(await as('manager', () => linkPageAction(null, form({ id: row.id, place: 'footer' })))).toMatchObject({ ok: false, message: 'Publish the page first, then add a link to it.' })
+  })
+})
+
+describe('the journal’s own choices', () => {
+  const save = async (change: Record<string, unknown>) => {
+    const { value, info } = await readDocument('journal.index')
+    return as('manager', () => saveDocumentAction(null, form({ key: 'journal.index', version: info.version, value: JSON.stringify({ ...value, ...change }), intent: 'publish' })))
+  }
+
+  it('turn it off with its stories and every link to them, and on again', async () => {
+    const before = (await listStories()).map((s) => s.slug)
+    const stored = await save({ shown: false })
+    expect(stored.ok).toBe(true)
+    expect(tagsExpired()).toEqual(expect.arrayContaining(['site:doc:journal.index', 'site:stories']))
+    expect(await listStories()).toEqual([])
+    expect((await listStories({ whileOff: true })).map((s) => s.slug)).toEqual(before)
+    expect((await readEditorialPaths()).filter((path) => path.startsWith('/journal'))).toEqual([])
+    expect(JSON.stringify((await getSettings()).menus)).not.toContain('"/journal"')
+    expect((await linkChoices()).filter((choice) => choice.group === 'Journal' && !choice.off)).toEqual([])
+    // Saving words that link to it is still allowed while it is off.
+    expect((await readDocument('settings.menus')).value.footer.columns.some((c) => c.links.some((l) => l.href === '/journal'))).toBe(true)
+
+    expect((await save({ shown: true })).ok).toBe(true)
+    expect((await listStories()).map((s) => s.slug)).toEqual(before)
+    expect(JSON.stringify((await getSettings()).menus)).toContain('"/journal"')
+  })
+
+  it('hold the kinds of story, and a story needs no Read next', async () => {
+    expect(await save({ kinds: ['Fit', 'Fit'] })).toMatchObject({ ok: false, fieldErrors: { 'kinds.1': 'This category is already in the list.' } })
+    expect((await save({ kinds: ['Fit', 'Fabric', 'Style'] })).ok).toBe(true)
+    const base = { ...startingStories()[0]!.document, readNext: undefined }
+    const added = await as('manager', () => saveStoryAction(null, form({ slug: 'dressing-for-a-wedding', version: 0, value: JSON.stringify({ ...base, title: 'Dressing for a wedding', category: 'Style' }), intent: 'publish' })))
+    expect(added).toMatchObject({ ok: true })
+    if (!added.ok) return
+    expect(await getStory('dressing-for-a-wedding')).toMatchObject({ category: 'Style' })
+    const editor = await loadStoryEditor(added.id!)
+    expect(editor).toMatchObject({ kinds: ['Fit', 'Fabric', 'Style'], journalShown: true })
+    // A story of a kind since taken off the list keeps it.
+    expect((await save({ kinds: ['Fit', 'Fabric', 'Care'] })).ok).toBe(true)
+    expect((await getStory('dressing-for-a-wedding'))?.category).toBe('Style')
+    expect((await as('manager', () => removeStoryAction(null, form({ id: added.id!, version: added.version! })))).ok).toBe(true)
+  })
+
+  it('are read from a row stored before there were any', async () => {
+    const [row] = await db.select().from(siteDocuments).where(eq(siteDocuments.key, 'journal.index'))
+    const { title, description, intro } = row!.published as Record<string, unknown>
+    await db.update(siteDocuments).set({ published: { title, description, intro } }).where(eq(siteDocuments.key, 'journal.index'))
+    expect(await getDocument('journal.index')).toMatchObject({ shown: true, kinds: ['Fit', 'Fabric', 'Care'] })
+    await db.update(siteDocuments).set({ published: row!.published }).where(eq(siteDocuments.key, 'journal.index'))
   })
 })
 

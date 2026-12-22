@@ -24,8 +24,10 @@
   color: var(--ink-muted);
 }
 
-.guests {
-  margin-top: var(--s-4);
-  font-size: var(--fs-ui);
-  color: var(--ink-muted);
+.notice {
+  margin-bottom: var(--s-4);
+}
+
+.download {
+  margin-bottom: var(--s-4);
 }

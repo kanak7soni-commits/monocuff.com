@@ -1,9 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { CARE_SYMBOLS, SIZE_SYSTEMS, type CareSymbolKey } from '@/lib/admin-products'
-import { APPAREL_THRESHOLD } from '@/lib/gst'
-import { formatINR } from '@/lib/money'
+import { CARE_SYMBOLS, type CareSymbolKey } from '@/lib/admin-products'
 import type { SizeSystem } from '@/lib/sizes'
 import { Checkbox } from '@/ui/Checkbox'
 import { Field } from '@/ui/Field'
@@ -16,12 +14,19 @@ import styles from './details.module.css'
  * (Catalogue, Categories). Each is named as `detailsFromForm` reads it.
  */
 
-export function SizeSystemField({ id, value, error, onChange, hint }: { id: string; value: SizeSystem; error?: string; onChange: (next: SizeSystem) => void; hint?: string }) {
+export interface SizeSystemOption {
+  value: SizeSystem
+  label: string
+}
+
+/** The size system: the shop's own, and each size chart the owner has added (`sizeSystemOptions`). One since removed is kept until another is chosen. */
+export function SizeSystemField({ id, value, options, error, onChange, hint }: { id: string; value: SizeSystem; options: readonly SizeSystemOption[]; error?: string; onChange: (next: SizeSystem) => void; hint?: string }) {
   return (
     <Field id={`${id}-sizeSystem`} label="Size system" hint={hint} error={error}>
       {(f) => (
         <Select {...f} name="sizeSystem" value={value} onChange={(event) => onChange(event.currentTarget.value as SizeSystem)}>
-          {SIZE_SYSTEMS.map((s) => (
+          {options.some((s) => s.value === value) ? null : <option value={value}>A size chart that has been removed</option>}
+          {options.map((s) => (
             <option key={s.value} value={s.value}>
               {s.label}
             </option>
@@ -40,12 +45,12 @@ export function GstFields({ id, kind, rate, errors }: { id: string; kind: 'appar
       <Field
         id={`${id}-gstKind`}
         label="GST"
-        hint={gstKind === 'apparel' ? `5% on items priced up to ${formatINR(APPAREL_THRESHOLD)} before tax, and 18% above that.` : undefined}
+        hint={gstKind === 'apparel' ? 'By the price of the item before tax. The rates are set in Settings, Contact and legal.' : undefined}
         error={errors.gstKind}
       >
         {(f) => (
           <Select {...f} name="gstKind" value={gstKind} onChange={(event) => setGstKind(event.currentTarget.value as 'apparel' | 'fixed')}>
-            <option value="apparel">Clothing rate (5% or 18%)</option>
+            <option value="apparel">Clothing rate</option>
             <option value="fixed">Fixed rate</option>
           </Select>
         )}

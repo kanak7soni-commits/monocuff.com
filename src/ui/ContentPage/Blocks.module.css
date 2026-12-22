@@ -275,6 +275,58 @@
   margin-top: 32px;
 }
 
+/* A campaign page: words keep a column to read in; products and photographs take the page's width. */
+.roomy > * {
+  max-width: 760px;
+}
+
+.roomy > .products,
+.roomy > .gallery,
+.roomy > .image-full {
+  max-width: none;
+}
+
+@media (min-width: 1080px) {
+  .page.roomy .image-aside {
+    float: none;
+    width: auto;
+    max-width: 380px;
+    margin: 32px 0 0;
+  }
+}
+
+.products > .h2 {
+  margin-top: 0;
+  margin-bottom: 20px;
+}
+
+.page .products {
+  margin-top: 48px;
+  clear: both;
+}
+
+.page > .products:first-child {
+  margin-top: 0;
+}
+
+.page .products + * {
+  margin-top: 48px;
+}
+
+.buttonRow a {
+  /* A long label wraps rather than run off a 320 px screen. */
+  padding-block: 12px;
+  white-space: normal;
+}
+
+.page .buttonRow {
+  margin-top: 28px;
+}
+
+.page .buttonRow + :not(.products, .h2, .h3) {
+  margin-top: 28px;
+}
+
 /* ───────────── Stories (journal) ───────────── */
 
 .story {
@@ -314,7 +366,8 @@
   line-height: 1.55;
 }
 
-.story .note {
+.story .note,
+.story .buttonRow {
   margin: 0 0 1.2em;
 }
 

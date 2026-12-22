@@ -7,13 +7,17 @@ import { invalid, refused, type AdminResult } from '@/lib/admin-result'
 import { formatWeekdayDate } from '@/lib/dates'
 import { isOrderNumber } from '@/lib/ids'
 import { formatINR, type Paise } from '@/lib/money'
+import { OFFICE_PROVIDER } from '@/lib/office-orders'
+import { paymentMethodDetail } from '@/lib/order-summary'
 import {
+  feesInWords,
   maskAccount,
   parseRupees,
   refundDestination,
   refundExpectedBy,
   refundSpeed,
   refundSummary,
+  type OrderFees,
   type RefundMethod,
   type RefundPayee,
   type RefundSummary,
@@ -21,11 +25,13 @@ import {
 import { db, type Tx } from '../db/client'
 import { orders, payments, refunds, returns, staff as staffTable, type PaymentEvent } from '../db/schema'
 import { isTestPayments } from '../env'
+import { creditRefund } from '../invoices'
 import { sendRefundIssued } from '../messages'
+import { noticeRefundDue } from '../office-notices'
 import { REFUND_DUE, paymentProvider } from '../orders'
 import { getSettings } from '../site'
 import { isUpiId } from '../payments/types'
-import { recordAction } from './audit'
+import { recordAction, THE_CUSTOMER } from './audit'
 import { can, type StaffRole } from './permissions'
 import { refusalFor } from './session'
 import { Refusal, transact } from './tx'
@@ -103,7 +109,7 @@ function paidAndRefunded(summary: RefundSummary): string {
 
 const IFSC = /^[A-Z]{4}0[A-Z0-9]{6}$/
 
-const amountField = z
+export const amountField = z
   .string()
   .trim()
   .min(1, 'Enter the amount to refund, in rupees.')
@@ -116,7 +122,7 @@ const amountField = z
     return paise
   })
 
-const referenceField = z
+export const referenceField = z
   .string()
   .trim()
   .max(64, 'Enter a reference of up to 64 characters.')
@@ -124,57 +130,73 @@ const referenceField = z
   .optional()
   .transform((value) => value || undefined)
 
+/** The details a UPI ID or a bank account needs, for a refund paid there or an account kept for one. */
+const accountFields = {
+  upiId: z.string().trim().max(320).optional(),
+  accountName: z.string().trim().max(120).optional(),
+  accountNumber: z
+    .string()
+    .trim()
+    .transform((v) => v.replace(/\s+/g, ''))
+    .optional(),
+  ifsc: z
+    .string()
+    .trim()
+    .transform((v) => v.toUpperCase())
+    .optional(),
+}
+
+/** The account's details, checked for the way chosen. */
+function checkAccount(value: { method: RefundMethod; upiId?: string; accountName?: string; accountNumber?: string; ifsc?: string }, ctx: z.RefinementCtx) {
+  if (value.method === 'upi' && !isUpiId(value.upiId ?? '')) {
+    ctx.addIssue({ code: 'custom', path: ['upiId'], message: 'Enter the customer’s UPI ID, for example name@okicici.' })
+  }
+  if (value.method === 'bank') {
+    if ((value.accountName ?? '').length < 2) ctx.addIssue({ code: 'custom', path: ['accountName'], message: 'Enter the name on the bank account.' })
+    if (!/^\d{9,18}$/.test(value.accountNumber ?? '')) {
+      ctx.addIssue({ code: 'custom', path: ['accountNumber'], message: 'Enter the account number: 9 to 18 digits.' })
+    }
+    if (!IFSC.test(value.ifsc ?? '')) ctx.addIssue({ code: 'custom', path: ['ifsc'], message: 'Enter the 11-character IFSC, for example HDFC0000123.' })
+  }
+}
+
+/** Where a refund goes: the way, its account, and the transfer's reference. */
+const routeShape = {
+  method: z.enum(['original', 'upi', 'bank'], { message: 'Choose a refund method.' }),
+  ...accountFields,
+  reference: referenceField,
+}
+type RefundRoute = z.infer<z.ZodObject<typeof routeShape>>
+
+function checkRoute(value: RefundRoute, ctx: z.RefinementCtx): void {
+  checkAccount(value, ctx)
+  if (value.method !== 'original' && !value.reference) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['reference'],
+      message: 'Make the transfer first, then enter its reference (UTR).',
+    })
+  }
+}
+
 /**
- * The fields every refund form sends: the amount (rupees, as typed), where it goes, the details a
- * UPI ID or bank account needs, and the transfer's reference. Field names match the forms.
+ * The fields every refund form sends: the amount (rupees, as typed) and where it goes. Field names
+ * match the forms.
  */
-export const refundRouteFields = z
-  .object({
-    amount: amountField,
-    method: z.enum(['original', 'upi', 'bank'], { message: 'Choose a refund method.' }),
-    upiId: z.string().trim().max(320).optional(),
-    accountName: z.string().trim().max(120).optional(),
-    accountNumber: z
-      .string()
-      .trim()
-      .transform((v) => v.replace(/\s+/g, ''))
-      .optional(),
-    ifsc: z
-      .string()
-      .trim()
-      .transform((v) => v.toUpperCase())
-      .optional(),
-    reference: referenceField,
-  })
-  .superRefine((value, ctx) => {
-    if (value.method === 'upi' && !isUpiId(value.upiId ?? '')) {
-      ctx.addIssue({ code: 'custom', path: ['upiId'], message: 'Enter the customer’s UPI ID, for example name@okicici.' })
-    }
-    if (value.method === 'bank') {
-      if ((value.accountName ?? '').length < 2) ctx.addIssue({ code: 'custom', path: ['accountName'], message: 'Enter the name on the bank account.' })
-      if (!/^\d{9,18}$/.test(value.accountNumber ?? '')) {
-        ctx.addIssue({ code: 'custom', path: ['accountNumber'], message: 'Enter the account number: 9 to 18 digits.' })
-      }
-      if (!IFSC.test(value.ifsc ?? '')) ctx.addIssue({ code: 'custom', path: ['ifsc'], message: 'Enter the 11-character IFSC, for example HDFC0000123.' })
-    }
-    if (value.method !== 'original' && !value.reference) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['reference'],
-        message: 'Make the transfer first, then enter its reference (UTR).',
-      })
-    }
-  })
+export const refundRouteFields = z.object({ amount: amountField, ...routeShape }).superRefine(checkRoute)
+
+/** A UPI ID or a bank account in the customer's name, for a refund that cannot go back the way they paid. */
+export const refundAccountFields = z.object({ method: z.enum(['upi', 'bank'], { message: 'Choose a UPI ID or a bank account.' }), ...accountFields }).superRefine(checkAccount)
 
 /** Where a UPI or bank refund is paid, from the form's fields. */
-export function payeeOf(route: z.infer<typeof refundRouteFields>): RefundPayee | null {
+export function payeeOf(route: RefundRoute | z.infer<typeof refundAccountFields>): RefundPayee | null {
   if (route.method === 'upi') return { kind: 'upi', upiId: route.upiId!.trim() }
   if (route.method === 'bank') return { kind: 'bank', accountName: route.accountName!, accountNumber: route.accountNumber!, ifsc: route.ifsc! }
   return null
 }
 
 /** What the audit log keeps of a payee: never a full account number. */
-function payeeForAudit(payee: RefundPayee | null): Record<string, string> | undefined {
+export function payeeForAudit(payee: RefundPayee | null): Record<string, string> | undefined {
   if (!payee) return undefined
   return payee.kind === 'upi' ? { upiId: payee.upiId } : { account: maskAccount(payee.accountNumber), ifsc: payee.ifsc }
 }
@@ -191,6 +213,9 @@ interface RefundNotice {
   destination: string
   expectedBy: string
   dependsOnBank: boolean
+  fees: string | null
+  lowerBecause: string | null
+  courierPaid: Paise
 }
 
 type Settled = { ok: true; notice: RefundNotice } | { ok: false; message: string; fieldErrors?: Record<string, string> }
@@ -205,10 +230,18 @@ async function paymentOf(tx: Tx | typeof db, refund: Pick<RefundRow, 'paymentId'
 /**
  * Whether the payment provider pays this refund itself: back the way the customer paid, through a
  * provider that can refund, and not already made by staff in its dashboard (they then type the
- * reference it gave, and the provider must not be asked again).
+ * reference it gave, and the provider must not be asked again). A payment the office recorded itself
+ * (UPI, a bank transfer, cash) never went through a provider: staff send that money back themselves.
  */
 function providerPays(refund: Pick<RefundRow, 'method'>, payment: PaymentRow | undefined, reference: string | undefined): payment is PaymentRow {
-  return refund.method === 'original' && !reference && Boolean(paymentProvider().refund) && Boolean(payment)
+  return refund.method === 'original' && !reference && Boolean(paymentProvider().refund) && Boolean(payment) && payment!.provider !== OFFICE_PROVIDER
+}
+
+/** How a payment goes back, for the dialogs that ask: through the provider that took it, or by staff's own hand when the office recorded it. */
+export function refundsBack(payment: Pick<PaymentRow, 'provider' | 'method' | 'upiId' | 'cardLast4'> | null | undefined): { original: string; byHand: 'transfer' | 'cash' | null } {
+  if (!payment) return { original: 'The original payment method', byHand: null }
+  if (payment.provider !== OFFICE_PROVIDER) return { original: `${paymentMethodDetail(payment)}, through the payment provider`, byHand: null }
+  return payment.method === 'cash' ? { original: 'Cash', byHand: 'cash' } : { original: paymentMethodDetail(payment), byHand: 'transfer' }
 }
 
 /**
@@ -228,19 +261,20 @@ async function settle(
   now: Date,
 ): Promise<Settled> {
   const payment = await paymentOf(tx, refund)
-  if (!paidRef) {
+  // Cash handed back has no reference of its own.
+  const providerRef = paidRef ?? (refund.method === 'original' && payment?.method === 'cash' ? 'Cash' : undefined)
+  if (!providerRef) {
     return {
       ok: false,
       message: 'Please check the details.',
       fieldErrors: {
         reference:
-          refund.method === 'original'
+          refund.method === 'original' && payment?.provider !== OFFICE_PROVIDER
             ? 'Make the refund in the payment provider’s dashboard, then enter its reference.'
-            : 'Enter the transfer reference (UTR).',
+            : 'Make the transfer first, then enter its reference (UTR).',
       },
     }
   }
-  const providerRef = paidRef
 
   const [paid] = await tx
     .update(refunds)
@@ -258,22 +292,30 @@ async function settle(
   // The refund times the store promises now (Settings, Policies).
   const windows = (await getSettings()).policies.promises
   const expectedBy = refundExpectedBy(now, speed, windows)
+  // On an order already invoiced, a credit note takes it off the invoice.
+  const creditNote = await creditRefund(tx, order.id, refund, now)
   let returnNumber: string | null = null
+  let courierPaid = 0
+  const fees = refund.deliveryFee + refund.codFee
   if (refund.returnId) {
     const [ret] = await tx
       .update(returns)
-      .set({ status: 'refunded', refundedAt: now, refundExpectedBy: expectedBy.toISOString().slice(0, 10), refundAmount: refund.amount })
+      .set({ status: 'refunded', refundedAt: now, refundExpectedBy: expectedBy.toISOString().slice(0, 10), refundAmount: refund.amount - fees })
       .where(and(eq(returns.id, refund.returnId), eq(returns.status, 'received')))
-      .returning({ number: returns.number })
+      .returning({ number: returns.number, courierPaid: returns.courierPaid })
     returnNumber = ret?.number ?? null
+    courierPaid = ret?.courierPaid ?? 0
     if (ret) await recordAction(tx, actor, 'return.refunded', 'return', ret.number, { amount: refund.amount, refund: refund.id })
   }
   await recordAction(tx, actor, 'refund.processed', 'order', order.number, {
     refund: refund.id,
     amount: refund.amount,
     method: refund.method,
+    ...(payeeForAudit(refund.payee) ? { payee: payeeForAudit(refund.payee) } : {}),
     reference: providerRef,
+    ...(fees ? { fees } : {}),
     ...(returnNumber ? { returnNumber } : {}),
+    ...(creditNote ? { creditNote } : {}),
   })
 
   return {
@@ -293,6 +335,9 @@ async function settle(
       }),
       expectedBy: formatWeekdayDate(expectedBy),
       dependsOnBank: speed === 'slow',
+      fees: feesInWords({ delivery: refund.deliveryFee, cod: refund.codFee }),
+      lowerBecause: refund.customerNote,
+      courierPaid,
     },
   }
 }
@@ -307,6 +352,10 @@ export interface NewRefund {
   paymentId?: string | null
   returnId?: string | null
   note?: string | null
+  /** The parts of the amount that give the order's fees back (with a return's items). */
+  fees?: OrderFees
+  /** Why it is less than the price of the items, for the customer. */
+  customerNote?: string | null
 }
 
 export type RecordedRefund = { ok: true; refund: RefundRow } | { ok: false; message: string; fieldErrors?: Record<string, string> }
@@ -316,7 +365,7 @@ export type RecordedRefund = { ok: true; refund: RefundRow } | { ok: false; mess
  * it against what is left to refund: on the whole order, and on the payment it goes against. Used
  * by cancelling (src/server/admin/orders.ts), returns (./returns.ts) and issueRefund below.
  */
-export async function recordRefund(tx: Tx, actor: Actor, order: typeof orders.$inferSelect, input: NewRefund): Promise<RecordedRefund> {
+export async function recordRefund(tx: Tx, actor: Actor | null, order: typeof orders.$inferSelect, input: NewRefund): Promise<RecordedRefund> {
   const state = await refundState(tx, order.id)
   const { summary } = state
   if (summary.paid <= 0) return refused(`No payment has been received for order ${order.number}, so no refund can be issued.`)
@@ -355,8 +404,11 @@ export async function recordRefund(tx: Tx, actor: Actor, order: typeof orders.$i
       method: input.method,
       payee: input.payee,
       reason: input.reason,
+      deliveryFee: input.fees?.delivery ?? 0,
+      codFee: input.fees?.cod ?? 0,
+      customerNote: input.customerNote ?? null,
       status: 'pending',
-      staffId: actor.id,
+      staffId: actor?.id ?? null,
     })
     .returning()
   await recordAction(tx, actor, 'refund.issued', 'order', order.number, {
@@ -396,10 +448,13 @@ async function payThroughProvider(actor: Actor, refundId: string, now: Date): Pr
     return { ok: false, message: `${PROVIDER_DID_NOT_ANSWER}. The refund of ${formatINR(refund.amount)} is still due. Please try again in a few minutes.` }
   }
   return transact(async (tx): Promise<RefundOutcome> => {
-    // The order first, then the refund, as everywhere else.
-    const [order] = await tx.select().from(orders).where(eq(orders.id, refund.orderId)).for('update')
-    const [locked] = await tx.select().from(refunds).where(eq(refunds.id, refund.id)).for('update')
-    if (!order || !locked) return refused('This refund could not be found. Please reload the page.')
+    const both = await lockRefund(tx, refund)
+    if (!both) {
+      // Withdrawn while the provider was being asked: the money has gone, so its reference is kept in the log.
+      console.error(`[refunds] ${refund.id}: paid by the provider (${providerRef}) after it was withdrawn`)
+      return refused(`This refund was withdrawn while it was being paid. The payment provider has sent it, with the reference ${providerRef}. Please record it again with that reference.`)
+    }
+    const { order, refund: locked } = both
     if (locked.status !== 'pending') return refused('This refund has already been paid.')
     const settled = await settle(tx, actor, locked, order, providerRef, now)
     if (!settled.ok) throw new Refusal(settled)
@@ -422,8 +477,9 @@ export async function recordAndPay(
   /**
    * `lockReturn` checks, under the order's lock, what else the refund depends on (a return still
    * waiting for it): a sentence refuses it, `{ field, message }` puts the problem beside a field.
+   * `alsoRecord` writes what is kept with the refund, once it is recorded.
    */
-  options: { lockReturn?: (tx: Tx) => Promise<string | { field: string; message: string } | null> } = {},
+  options: { lockReturn?: (tx: Tx) => Promise<string | { field: string; message: string } | null>; alsoRecord?: (tx: Tx) => Promise<void> } = {},
   now = new Date(),
 ): Promise<RefundOutcome> {
   const recorded = await transact(async (tx): Promise<RefundOutcome | { ok: true; viaProvider: RefundRow }> => {
@@ -436,6 +492,7 @@ export async function recordAndPay(
     }
     const made = await recordRefund(tx, actor, order, input)
     if (!made.ok) return made
+    await options.alsoRecord?.(tx)
     if (providerPays(made.refund, await paymentOf(tx, made.refund), input.reference)) return { ok: true, viaProvider: made.refund }
     const settled = await settle(tx, actor, made.refund, order, input.reference, now)
     // Nothing is kept when the transfer's details are missing.
@@ -447,6 +504,7 @@ export async function recordAndPay(
   const paid = await payThroughProvider(actor, recorded.viaProvider.id, now)
   if (paid.ok || !paid.message.startsWith(PROVIDER_DID_NOT_ANSWER)) return paid
   // Recorded, not yet paid: the dialog closes and the order shows the refund to pay.
+  await noticeRefundDue({ amount: recorded.viaProvider.amount, orderNumber: number, why: 'The payment provider did not confirm it.' })
   return {
     ok: true,
     pending: true,
@@ -495,32 +553,74 @@ export async function issueRefund(actor: Actor, raw: unknown, now = new Date()):
   )
 }
 
-const paySchema = z.object({ refundId: z.string().uuid('This refund could not be found. Please reload the page.'), reference: referenceField })
+const refundIdField = z.string().uuid('This refund could not be found. Please reload the page.')
+const REFUND_NOT_FOUND = 'This refund could not be found. Please reload the page.'
+
+const paySchema = z.object({ refundId: refundIdField, ...routeShape, method: routeShape.method.default('original') }).superRefine(checkRoute)
 
 /**
  * Pays a refund recorded as to pay (a cancelled order's, or one the provider did not answer): back
- * the way the customer paid through the payment provider, or with the reference staff typed for a
- * transfer or a refund they made in the provider's dashboard (the provider is then not asked again).
+ * the way the customer paid through the payment provider; with the reference staff typed for a
+ * refund they made in the provider's dashboard (the provider is then not asked again); or to a UPI ID
+ * or bank account instead, once staff have made the transfer.
  */
 export async function payRefund(actor: Actor, raw: unknown, now = new Date()): Promise<AdminResult> {
   if (!can(actor.role, 'refunds.issue')) return refused(refusalFor('refunds.issue'))
   const parsed = paySchema.safeParse(raw)
   if (!parsed.success) return invalid(parsed.error)
-  const { refundId, reference } = parsed.data
+  const { refundId, method, reference } = parsed.data
   const [found] = await db.select().from(refunds).where(eq(refunds.id, refundId))
-  if (!found) return refused('This refund could not be found. Please reload the page.')
+  if (!found) return refused(REFUND_NOT_FOUND)
   if (found.status !== 'pending') return refused('This refund has already been paid.')
-  if (providerPays(found, await paymentOf(db, found), reference)) return payThroughProvider(actor, found.id, now)
+  if (method === 'original' && providerPays(found, await paymentOf(db, found), reference)) return payThroughProvider(actor, found.id, now)
   return transact(async (tx): Promise<AdminResult> => {
-    // The order first, then the refund, as everywhere else.
-    const [order] = await tx.select().from(orders).where(eq(orders.id, found.orderId)).for('update')
-    const [refund] = await tx.select().from(refunds).where(eq(refunds.id, refundId)).for('update')
-    if (!order || !refund) return refused('This refund could not be found. Please reload the page.')
+    const locked = await lockRefund(tx, found)
+    if (!locked) return refused(REFUND_NOT_FOUND)
+    const { order } = locked
+    let { refund } = locked
     if (refund.status !== 'pending') return refused('This refund has already been paid.')
+    if (method !== 'original') {
+      const [moved] = await tx.update(refunds).set({ method, payee: payeeOf(parsed.data) }).where(eq(refunds.id, refund.id)).returning()
+      refund = moved!
+    }
     const settled = await settle(tx, actor, refund, order, reference, now)
-    if (!settled.ok) return settled
+    if (!settled.ok) throw new Refusal(settled)
     await sendRefundIssued(settled.notice, tx)
     return { ok: true, message: `${formatINR(refund.amount)} refunded on order ${order.number}.` }
+  })
+}
+
+/** The refund and its order, the order locked first, as everywhere else. */
+async function lockRefund(tx: Tx, found: Pick<RefundRow, 'id' | 'orderId'>): Promise<{ order: typeof orders.$inferSelect; refund: RefundRow } | null> {
+  const [order] = await tx.select().from(orders).where(eq(orders.id, found.orderId)).for('update')
+  const [refund] = await tx.select().from(refunds).where(eq(refunds.id, found.id)).for('update')
+  return order && refund ? { order, refund } : null
+}
+
+const withdrawSchema = z.object({
+  refundId: refundIdField,
+  reason: z.string().trim().min(3, 'Enter the reason.').max(300, 'Use 300 characters or fewer.'),
+})
+
+/**
+ * Withdraws a refund recorded as to pay and not paid: the money can be refunded again, and the order
+ * keeps who withdrew it and why. The customer is not told: nothing had been sent. Needs refunds.issue.
+ */
+export async function withdrawRefund(actor: Actor, raw: unknown): Promise<AdminResult> {
+  if (!can(actor.role, 'refunds.issue')) return refused(refusalFor('refunds.issue'))
+  const parsed = withdrawSchema.safeParse(raw)
+  if (!parsed.success) return invalid(parsed.error)
+  const { refundId, reason } = parsed.data
+  const [found] = await db.select().from(refunds).where(eq(refunds.id, refundId))
+  if (!found) return refused(REFUND_NOT_FOUND)
+  return transact(async (tx): Promise<AdminResult> => {
+    const locked = await lockRefund(tx, found)
+    if (!locked) return refused(REFUND_NOT_FOUND)
+    const { order, refund } = locked
+    if (refund.status !== 'pending') return refused('This refund has already been paid, so it cannot be withdrawn.')
+    await tx.delete(refunds).where(eq(refunds.id, refund.id))
+    await recordAction(tx, actor, 'refund.withdrawn', 'order', order.number, { amount: refund.amount, reason: refund.reason, note: reason })
+    return { ok: true, message: `Refund of ${formatINR(refund.amount)} withdrawn from order ${order.number}.` }
   })
 }
 
@@ -538,6 +638,10 @@ export interface RefundView {
   providerRef: string | null
   returnId: string | null
   returnNumber: string | null
+  /** The parts of the amount that gave the order's fees back. */
+  fees: OrderFees
+  /** Why it is less than the price of the items, as the customer was told. */
+  customerNote: string | null
   paymentId: string | null
   createdAt: Date
   processedAt: Date | null
@@ -549,7 +653,7 @@ export async function listRefunds(orderId: string): Promise<RefundView[]> {
   const rows = await db
     .select({ refund: refunds, staffName: staffTable.name, returnNumber: returns.number })
     .from(refunds)
-    .innerJoin(staffTable, eq(staffTable.id, refunds.staffId))
+    .leftJoin(staffTable, eq(staffTable.id, refunds.staffId))
     .leftJoin(returns, eq(returns.id, refunds.returnId))
     .where(eq(refunds.orderId, orderId))
     .orderBy(desc(refunds.createdAt))
@@ -564,10 +668,12 @@ export async function listRefunds(orderId: string): Promise<RefundView[]> {
     providerRef: refund.providerRef,
     returnId: refund.returnId,
     returnNumber,
+    fees: { delivery: refund.deliveryFee, cod: refund.codFee },
+    customerNote: refund.customerNote,
     paymentId: refund.paymentId,
     createdAt: refund.createdAt,
     processedAt: refund.processedAt,
-    staffName,
+    staffName: staffName ?? THE_CUSTOMER,
   }))
 }
 

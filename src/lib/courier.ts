@@ -3,6 +3,7 @@
  * Pure and without the settings' schema, so client components can use it.
  */
 
+import { isCurrentParcel, type ParcelState } from './parcels'
 import type { DeliveryCodeKind } from './site/settings'
 
 /** An order the shop delivers itself, chosen in place of a courier when it is dispatched: it needs no tracking number. */
@@ -50,8 +51,8 @@ export function deliveryMobileHint(codeUsed: boolean): string {
  * its own delivery code, which the shop has sent (its own, or the courier's as typed at dispatch), and
  * one dispatched without a code will not be sent one by the shop.
  */
-export function parcelCodeKind(shipment: { deliveryCode: string | null } | null | undefined, kind: DeliveryCodeKind): DeliveryCodeKind {
-  if (!shipment) return kind
+export function parcelCodeKind(shipment: { deliveryCode: string | null; state?: ParcelState } | null | undefined, kind: DeliveryCodeKind): DeliveryCodeKind {
+  if (!shipment || !isCurrentParcel(shipment)) return kind
   if (shipment.deliveryCode) return 'shop'
   return kind === 'courier' ? 'courier' : 'none'
 }
@@ -67,10 +68,11 @@ export interface ParcelCourier {
 }
 
 export function parcelCourier(
-  shipment: { carrier: string; awb: string | null; trackingAddress?: string | null } | null | undefined,
+  shipment: { carrier: string; awb: string | null; trackingAddress?: string | null; state?: ParcelState } | null | undefined,
   delivery: { couriers: readonly Courier[] },
 ): ParcelCourier {
-  if (!shipment) return { carrier: null, awb: null, trackingUrl: null }
+  // A parcel that came back or was lost is no longer the order's: the next one has its own courier and number.
+  if (!shipment || !isCurrentParcel(shipment)) return { carrier: null, awb: null, trackingUrl: null }
   return { carrier: shipment.carrier, awb: shipment.awb, trackingUrl: courierTrackingUrl(delivery.couriers, shipment.carrier, shipment.awb, shipment.trackingAddress) }
 }
 

@@ -41,3 +41,16 @@ export function refusalSummary(result: AdminFailure, fieldNames: readonly string
   const others = problems.filter(([name]) => !fieldNames.includes(name)).map(([, message]) => message)
   return [...new Set([result.message, ...others])].filter((message) => !beside.has(message)).join(' ') || null
 }
+
+/** What became of one product when several were changed together. */
+export interface ProductOutcome {
+  slug: string
+  name: string
+  ok: boolean
+  message: string
+}
+
+/** The outcome in a sentence that names its product. */
+export function outcomeLine({ name, message }: Pick<ProductOutcome, 'name' | 'message'>): string {
+  return message.includes(name) ? message : `${name}: ${message}`
+}

@@ -1,7 +1,8 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { priceInHistory, priceInShop, priceOutcome } from '@/app/(admin)/admin/(office)/products/price-words'
+import { priceInShop, priceOutcome } from '@/app/(admin)/admin/(office)/products/price-words'
+import { priceInHistory } from '@/lib/product-history'
 import {
   lowestPriceBefore,
   offeredBefore,

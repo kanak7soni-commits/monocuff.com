@@ -10,7 +10,7 @@ import { deliveryMobileHint } from '@/lib/courier'
 import { MAX_INSTRUCTIONS } from '@/lib/order-limits'
 import { deliveryRowLabel } from '@/lib/order-summary'
 import { codAtPin } from '@/lib/pay-methods'
-import { returnsLine } from '@/lib/refunds'
+import { returnsLine, type ReturnTerms } from '@/lib/return-terms'
 import { formatMobileInput } from '@/lib/sign-in'
 import type { CartView } from '@/server/cart'
 import type { CheckoutDefaults, CheckoutTotals } from '@/server/checkout-defaults'
@@ -72,8 +72,8 @@ export interface CheckoutFormProps {
 
 /** What checkout states from the store's live settings. */
 export interface CheckoutWords {
-  /** "Free returns within 15 days" */
-  returnDays: number
+  /** "Free returns within 15 days, with doorstep pickup" */
+  returnTerms: ReturnTerms
   /** The newsletter's name and its line (Site, Menus and footer), as the footer and the account state them; null while it is not offered here. */
   newsletter: { title: string; text: string } | null
   /** Whether order updates on WhatsApp are offered (Settings, Contact and legal). */
@@ -326,7 +326,7 @@ export function CheckoutForm({
       deliveryMethod,
       payment: paymentInput(payment, method),
       // What this page shows, so a piece that became unavailable, or a date that moved, meanwhile is caught before anything is charged (§13.3).
-      expected: { lines: cart.lines.map((l) => ({ variantId: l.variantId, quantity: l.quantity, noReturns: l.noReturns })), total: totals.total, arrives: arrivesDay },
+      expected: { lines: cart.lines.map((l) => ({ variantId: l.variantId, quantity: l.quantity, noReturns: l.noReturns, exchangeOnly: l.exchangeOnly })), total: totals.total, arrives: arrivesDay, returnFee: words.returnTerms.fee },
     }
     startPlacing(async () => {
       // Only cash on delivery empties the bag at once (see EmptyBag).
@@ -713,7 +713,7 @@ export function CheckoutForm({
                       <TotalChangedRefusal total={formError.totalNow} reason={formError.reason} />
                     ) : (
                       <>
-                        {formError.message}
+                        <Typeset text={formError.message} />
                         {formError.toBag ? (
                           <>
                             {' '}
@@ -758,7 +758,9 @@ export function CheckoutForm({
             {note(pageStyles.notIncluded)}
             <p className={pageStyles.returns}>
               <Icon name="return" size={16} />
-              {returnsLine(words.returnDays, cart.lines)}
+              <span>
+                <Typeset text={returnsLine(words.returnTerms, cart.lines)} />
+              </span>
             </p>
           </aside>
         </div>

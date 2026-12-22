@@ -2,8 +2,9 @@
  * The block model for the site's written content: help, legal and house pages, and journal
  * stories. Content is plain typed data; pages render it with the shared components.
  *
- * Inline links: any text field may contain links written as [label](href), and nothing else in
- * the text is markup. `parseInline()` in ./text.ts splits a string into text and link runs.
+ * Inline marks: running text (paragraphs, points, notes, answers, table cells, introductions) may
+ * hold links written as [label](href), **bold** and _italic_, and nothing else in the text is
+ * markup. `parseInline()` in ./text.ts splits a string into text and link runs.
  * An href is either a site path ("/help/returns", "/legal/terms#refunds"), an https:// address,
  * a tel: number or a mailto: address.
  *
@@ -54,10 +55,11 @@ export interface Conditional {
 
 /**
  * What a part of a page can depend on, by its choice in Settings: the ways to pay, a delivery code,
- * Notify me, and PIN codes the shop does not deliver to.
+ * Notify me, PIN codes the shop does not deliver to, exchanges, a return fee, and items in the shop
+ * that cannot be returned or can only be exchanged.
  */
 export type OfferedKey = PayMethod | (typeof OTHER_OFFERS)[number]
-export const OTHER_OFFERS = ['deliveryCode', 'notify', 'limitedArea'] as const
+export const OTHER_OFFERS = ['deliveryCode', 'notify', 'limitedArea', 'exchanges', 'returnFee', 'returnLimits'] as const
 
 /** A question with its answer; one about something the shop may stop offering says what (`Conditional.offered`). */
 export interface FaqItem extends Pick<Conditional, 'offered'> {
@@ -88,6 +90,8 @@ export interface Figure {
   height?: number
   /** What is actually in the frame, for screen readers. */
   alt: string
+  /** The point kept in view where its frame is another shape ("50% 20%"); the centre when left out. */
+  position?: string
   /** Set in italic before the caption, as on the boards: "One layer at a time." */
   title?: string
   /** What the frame shows, then the model's height and size where a model is shown. */
@@ -131,6 +135,14 @@ export type Block = (
   | { type: 'quote'; text: string; cite?: string; oneSide?: OneSideWording }
   /** A product card beside the text, with "Shop the Oxford Shirt". `slug` is a catalogue product slug. */
   | { type: 'product'; slug: string }
+  /** A link drawn as a button (outlined: the page's own button after its introduction is the filled one). */
+  | { type: 'button'; label: string; href: string }
+  /**
+   * A row of product cards under an optional heading: the products chosen (`slugs`, in order), or
+   * the newest of a collection (`collection`: a category's address, "new-in" or "sale", with
+   * `count` of them). Left out, with its heading, while none of them is in the shop.
+   */
+  | { type: 'products'; title?: string; from: 'picked' | 'newest'; slugs: string[]; collection?: string; count?: ProductsCount }
   /**
    * A size chart as a table, drawn from the live size charts (Catalogue, Size guide in the office)
    * when the page renders, so the size guide page and drawer always agree. `unit` chooses
@@ -146,9 +158,15 @@ export type SizeChartKey = 'shirts' | 'tShirts'
 
 export type BlockType = Block['type']
 
-export type ContentSection = 'help' | 'legal' | 'house'
+/** How many of a collection's newest a Products section can show; as many can be chosen by hand. */
+export const PRODUCTS_COUNTS = [3, 4, 6, 8] as const
+export type ProductsCount = (typeof PRODUCTS_COUNTS)[number]
+export const PRODUCTS_MAX = 8
 
-/** A page of written content: help, legal, about, services, credits. */
+/** `offers` holds the campaign pages at /offers/…: a festival, a launch, a sale. */
+export type ContentSection = 'help' | 'legal' | 'house' | 'offers'
+
+/** A page of written content: help, legal, about, credits, campaigns. */
 export interface ContentPage {
   slug: string
   /** The route the page is served at. */
@@ -166,11 +184,10 @@ export interface ContentPage {
   updated?: IsoDate
   /** Links shown as buttons after the intro, at most one primary (the first). */
   actions?: { label: string; href: string }[]
+  /** Campaign pages: the photograph across the page above the title, with the point its frame keeps in view. */
+  hero?: Pick<Figure, 'src' | 'width' | 'height' | 'alt'> & { position?: string }
   blocks: Block[]
 }
-
-/** The kinds of shirt guide (STITCHFORD.md §8), shown above a story's title. */
-export type JournalCategory = 'Fit' | 'Fabric' | 'Care'
 
 /**
  * Seasonal grounds a story may borrow from its photographs (design/DESIGN.md §4.5). These are
@@ -186,7 +203,8 @@ export interface JournalStory {
   description: string
   /** The italic line under the title. */
   standfirst: string
-  category: JournalCategory
+  /** Its kind ("Fit"), shown above the title, from the owner's list (Site, Journal, Journal page). */
+  category: string
   /** Which side's journal the story belongs to; 'both' appears on Women and Men. */
   side: Side | 'both'
   /** Reading time, worked out from the text and photographs by `readingMinutes()` in ./text.ts. */
@@ -202,6 +220,6 @@ export interface JournalStory {
   blocks: Block[]
   /** Catalogue slugs for "Shop the story", in order. */
   productSlugs: string[]
-  /** The slug of the story offered as "Read next". */
-  readNext: string
+  /** The slug of the story offered as "Read next"; left out, the newest other story. */
+  readNext?: string
 }

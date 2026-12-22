@@ -55,6 +55,32 @@ export function staffChangeProblem(actorId: string, target: StaffSnapshot, chang
   }
 }
 
+const BROWSERS: readonly (readonly [RegExp, string])[] = [
+  [/Edg(?:e|A|iOS)?\//, 'Edge'],
+  [/SamsungBrowser\//, 'Samsung Internet'],
+  [/OPR\//, 'Opera'],
+  [/Firefox\/|FxiOS\//, 'Firefox'],
+  [/Chrome\/|CriOS\//, 'Chrome'],
+  [/Safari\//, 'Safari'],
+]
+const SYSTEMS: readonly (readonly [RegExp, string])[] = [
+  [/iPhone/, 'iPhone'],
+  [/iPad/, 'iPad'],
+  [/Android/, 'Android'],
+  [/Windows/, 'Windows'],
+  [/Mac OS X|Macintosh/, 'Mac'],
+  [/CrOS/, 'Chromebook'],
+  [/Linux/, 'Linux'],
+]
+
+/** "Chrome on Windows", from what the browser says of itself; "Unknown browser" when it says nothing known. */
+export function browserName(userAgent: string | null): string {
+  const named = (list: typeof BROWSERS) => list.find(([pattern]) => pattern.test(userAgent ?? ''))?.[1]
+  const browser = named(BROWSERS)
+  const system = named(SYSTEMS)
+  return browser && system ? `${browser} on ${system}` : (browser ?? system ?? 'Unknown browser')
+}
+
 /** "1 device", "2 devices". */
 function devices(n: number): string {
   return `${n} ${n === 1 ? 'device' : 'devices'}`
@@ -71,6 +97,15 @@ export function staffAuditDetail(action: string, detail: Record<string, unknown>
       return typeof detail.role === 'string' ? `Added as ${roleWithArticle(detail.role)}, with a temporary password.` : null
     case 'staff.role_changed':
       return typeof detail.from === 'string' && typeof detail.to === 'string' ? `From ${detail.from} to ${detail.to}.` : null
+    case 'staff.updated':
+      return [
+        typeof detail.nameTo === 'string' ? `Name from ${String(detail.nameFrom)} to ${detail.nameTo}.` : null,
+        typeof detail.emailTo === 'string' ? `Email address from ${String(detail.emailFrom)} to ${detail.emailTo}.` : null,
+      ]
+        .filter(Boolean)
+        .join(' ')
+    case 'staff.signed_out':
+      return typeof detail.browser === 'string' ? `${detail.browser}.` : null
     case 'staff.deactivated':
       return ended
     case 'staff.reactivated':

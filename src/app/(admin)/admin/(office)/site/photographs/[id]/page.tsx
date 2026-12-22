@@ -4,35 +4,42 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { Suspense } from 'react'
 import { formatStamp } from '@/lib/admin-format'
+import { param, type SearchParamsRecord } from '@/lib/admin-query'
 import { can } from '@/server/admin/permissions'
 import { requireStaff } from '@/server/admin/session'
-import { getUploadedPhotograph } from '@/server/admin/site/media'
+import { getBuiltInPhotograph, getUploadedPhotograph, replaceable } from '@/server/admin/site/media'
 import { placesSentence } from '@/server/admin/site/usage'
 import { AdminSection } from '@/ui/admin/AdminSection'
 import { KeyValue } from '@/ui/admin/KeyValue'
 import { Skeleton } from '@/ui/Skeleton'
 import { SiteScreenHeader } from '../../../_shell/SiteScreen'
-import { PhotographDetailsForm, RemovePhotograph } from '../PhotographForms'
+import { PhotographDetailsForm, RemovePhotograph, ReplacePhotograph } from '../PhotographForms'
 import styles from '../photographs.module.css'
 
 export const metadata: Metadata = { title: 'Photograph' }
 
-/** /admin/site/photographs/<id>: an uploaded photograph, where it is used, its details, and removing it once unused. */
-export default function PhotographPage({ params }: { params: Promise<{ id: string }> }) {
+/**
+ * /admin/site/photographs/<id>: an uploaded photograph, where it is used, putting another in its
+ * place, its details, and removing it once unused. /admin/site/photographs/included?photo=<address>:
+ * one that came with the shop, which can be replaced but not edited or removed.
+ */
+export default function PhotographPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<SearchParamsRecord> }) {
   return (
     <Suspense fallback={<Skeleton lines={12} />}>
-      <Photograph params={params} />
+      <Photograph params={params} searchParams={searchParams} />
     </Suspense>
   )
 }
 
-async function Photograph({ params }: { params: Promise<{ id: string }> }) {
+async function Photograph({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<SearchParamsRecord> }) {
   const { id } = await params
   const staff = await requireStaff('content.view', `/admin/site/photographs/${encodeURIComponent(id)}`)
   const photoId = Number(id)
-  if (!Number.isInteger(photoId) || photoId <= 0) notFound()
-  const photo = await getUploadedPhotograph(photoId)
-  if (!photo || photo.id == null) notFound()
+  const uploaded = Number.isInteger(photoId) && photoId > 0
+  if (!uploaded && id !== 'included') notFound()
+  const photo = uploaded ? await getUploadedPhotograph(photoId) : await getBuiltInPhotograph(param(await searchParams, 'photo') ?? '')
+  if (!photo) notFound()
+  const places = replaceable(photo.usedIn)
   const canEdit = can(staff.role, 'content.edit')
   return (
     <>
@@ -52,7 +59,7 @@ async function Photograph({ params }: { params: Promise<{ id: string }> }) {
             items={[
               // Proportional figures: tabular ones widen the thousands comma ("1 , 600"); .num is for digit-only spans.
               { label: 'Size', value: `${photo.width.toLocaleString('en-IN')} × ${photo.height.toLocaleString('en-IN')} pixels` },
-              { label: 'Uploaded', value: `${photo.createdAt ? formatStamp(photo.createdAt) : ''}${photo.uploadedBy ? ` by ${photo.uploadedBy}` : ''}` },
+              { label: 'Uploaded', value: photo.id === null ? 'Included with the shop' : `${photo.createdAt ? formatStamp(photo.createdAt) : ''}${photo.uploadedBy ? ` by ${photo.uploadedBy}` : ''}` },
               { label: 'Photograph by', value: photo.credit },
               {
                 label: 'Used in',
@@ -74,6 +81,15 @@ async function Photograph({ params }: { params: Promise<{ id: string }> }) {
       </div>
       {canEdit ? (
         <>
+          {places.length ? (
+            <AdminSection title="Replace photograph" description="Shows another photograph everywhere this one is used on the site.">
+              <ReplacePhotograph src={photo.src} name={photo.name} places={placesSentence(places)} />
+            </AdminSection>
+          ) : null}
+        </>
+      ) : null}
+      {canEdit && photo.id !== null ? (
+        <>
           <AdminSection title="Details">
             <PhotographDetailsForm id={photo.id} name={photo.name} alt={photo.alt} credit={photo.credit} />
           </AdminSection>
@@ -88,7 +104,7 @@ async function Photograph({ params }: { params: Promise<{ id: string }> }) {
       ) : (
         <AdminSection title="Details">
           <KeyValue items={[{ label: 'Description', value: photo.alt }]} />
-          <p className={styles.meta}>Only managers and owners can edit or remove photographs.</p>
+          <p className={styles.meta}>{canEdit ? 'This photograph came with the shop, so its details cannot be edited.' : 'Only managers and owners can edit or remove photographs.'}</p>
         </AdminSection>
       )}
     </>

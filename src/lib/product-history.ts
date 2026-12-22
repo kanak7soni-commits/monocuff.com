@@ -1,8 +1,7 @@
-import { countLabel } from '@/lib/admin-format'
-import { formatINR } from '@/lib/money'
-import type { AuditEntry } from '@/server/admin/audit'
 import type { products, ProductDetails } from '@/server/db/schema'
-import { priceInHistory, type RecordedChange } from './price-words'
+import { discountDates } from './admin-discounts'
+import { countLabel } from './admin-format'
+import { formatINR } from './money'
 
 /*
  * A product's History in words: what each entry changed, with every field named as the details form
@@ -13,12 +12,16 @@ type SavedColumn = 'name' | 'fabricLine' | 'side' | 'categoryId' | 'fabricId' | 
 export type ProductField = Extract<keyof typeof products.$inferSelect, SavedColumn> | keyof ProductDetails
 
 /** One line about what an entry changed: "₹68,500 to ₹59,000", "Summary and description". */
-export function historyDetail(entry: Pick<AuditEntry, 'action' | 'detail'>): string | undefined {
-  const d = entry.detail as Record<string, unknown>
+export function productHistoryDetail(entry: { action: string; detail: Record<string, unknown>; createdAt?: Date }): string | undefined {
+  const d = entry.detail
   switch (entry.action) {
-    case 'product.price_changed': {
-      return sentence([`${priceInHistory(d.from as RecordedChange)} to ${priceInHistory(d.to as RecordedChange)}`])
+    case 'product.price_changed':
+    case 'product.sale_ended': {
+      const change = sentence([`${priceInHistory(d.from as RecordedChange)} to ${priceInHistory(d.to as RecordedChange)}`])
+      return d.endsAt ? `${change}. ${datesOf(d, entry.createdAt)}` : change
     }
+    case 'product.sale_scheduled':
+      return `${formatINR(Number(d.salePrice))}. ${datesOf(d, entry.createdAt)}`
     case 'product.created':
       return [d.price ? formatINR(Number(d.price)) : '', d.colour ? `in ${String(d.colour)}, sizes ${((d.sizes as string[] | undefined) ?? []).join(', ')}` : ''].filter(Boolean).join(', ') || undefined
     case 'product.duplicated':
@@ -75,6 +78,12 @@ export function historyDetail(entry: Pick<AuditEntry, 'action' | 'detail'>): str
   }
 }
 
+/** When a sale starts and ends, as an entry keeps it. */
+function datesOf(detail: Record<string, unknown>, now = new Date()): string {
+  const at = (key: string) => (detail[key] ? new Date(String(detail[key])) : null)
+  return discountDates({ startsAt: at('startsAt'), endsAt: at('endsAt') }, now)
+}
+
 /** Every field the details form saves (and the ones only the starting catalogue sets), as History names it. */
 export const FIELD_WORDS: Record<ProductField, string> = {
   name: 'name',
@@ -111,6 +120,7 @@ export const FIELD_WORDS: Record<ProductField, string> = {
   piecesInPack: 'pieces in a pack',
   facts: 'more details',
   noReturns: 'whether it can be returned',
+  exchangeOnly: 'whether it can only be exchanged',
   sharing: 'search engines and shared links',
   making: 'how it is made',
 }
@@ -127,4 +137,18 @@ function roleWords(role: unknown): string {
 function sentence(words: string[]): string {
   const text = words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`
   return text.charAt(0).toUpperCase() + text.slice(1)
+}
+
+/** One side of a price change in the audit log. Entries from before the shop kept a record of its prices have no `priorPrice`. */
+export interface RecordedChange {
+  price?: number
+  salePrice?: number | null
+  priorPrice?: number | null
+}
+
+/** A price in a product's history: "₹899, was ₹1,049", "₹899 (sale price, MRP ₹1,049)", "₹1,049"; "no price" before a draft had one. */
+export function priceInHistory({ price = 0, salePrice, priorPrice }: RecordedChange = {}): string {
+  if (!price) return 'no price'
+  if (salePrice == null) return formatINR(price)
+  return priorPrice != null ? `${formatINR(salePrice)}, was ${formatINR(priorPrice)}` : `${formatINR(salePrice)} (sale price, MRP ${formatINR(price)})`
 }

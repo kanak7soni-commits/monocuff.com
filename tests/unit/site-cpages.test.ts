@@ -3,8 +3,9 @@ import { readNextFor } from '@/app/(shop)/journal/read-next'
 import { contentPages, journalStories } from '@/content'
 import { blocksFor, blocksOnShop, pageFor, storyFor, type OffShop } from '@/content/text'
 import type { Block } from '@/content/types'
-import { addColumn, anchorFor, BLOCK_KINDS, blockExcerpt, blockName, moveColumn, newBlock, productSlugsIn, removeColumn, storedListItem, storedTableRow } from '@/lib/site/block-editing'
-import { blockSchema } from '@/lib/site/content'
+import { addColumn, anchorFor, BLOCK_KINDS, blockExcerpt, blockName, markedWords, moveColumn, newBlock, productSlugsIn, removeColumn, storedListItem, storedTableRow } from '@/lib/site/block-editing'
+import { blockSchema, pageDocumentSchema } from '@/lib/site/content'
+import { blockFields } from '@/lib/site/copy-fields'
 import { PAIRED_NOTE, sideNotes, wordingNotes } from '@/lib/site/side-checks'
 import { normaliseShownWhen, oneSide, scopeOf, shownIn, shownWhenLine } from '@/lib/sides'
 
@@ -127,7 +128,7 @@ describe('the live checks of side conditions', () => {
 
 describe('the section editor’s helpers', () => {
   it('offers every kind of section in plain words, and each fresh one is the shape the schema expects once filled in', () => {
-    expect(BLOCK_KINDS.map((k) => k.label)).toEqual(['Paragraph', 'Heading', 'Subheading', 'List', 'Table', 'Note', 'Terms and descriptions', 'Questions and answers', 'Photograph', 'Photographs side by side', 'Quote', 'Product', 'Size chart'])
+    expect(BLOCK_KINDS.map((k) => k.label)).toEqual(['Paragraph', 'Heading', 'Subheading', 'List', 'Table', 'Note', 'Terms and descriptions', 'Questions and answers', 'Photograph', 'Photographs side by side', 'Quote', 'Product', 'Products', 'Button', 'Size chart'])
     for (const kind of BLOCK_KINDS) {
       const block = newBlock(kind.type)
       expect(block.type).toBe(kind.type)
@@ -158,6 +159,81 @@ describe('the section editor’s helpers', () => {
     const fill = (text: string) => text.replace('{{phoneLink}}', '[+91 22 6900 0418](tel:+912269000418)')
     expect(blockExcerpt({ type: 'p', text: 'Call {{phoneLink}}, Monday to Saturday.' }, undefined, fill)).toBe('Call +91 22 6900 0418, Monday to Saturday.')
     expect(blockName({ type: 'p', text: 'Call {{phoneLink}}.' }, 0, undefined, fill)).toBe('Paragraph: Call +91 22 6900 0418.')
+  })
+
+  it('sets words in bold or italic, and takes the marks off again', () => {
+    const put = (text: string, start: number, end: number, mark: '**' | '_') => {
+      const { from, to, words } = markedWords(text, start, end, mark)
+      return text.slice(0, from) + words + text.slice(to)
+    }
+    expect(put('Free returns today', 5, 13, '**')).toBe('Free **returns** today')
+    // With nothing highlighted: the word the cursor is in, or words to type over.
+    expect(put('Free returns today', 7, 7, '_')).toBe('Free _returns_ today')
+    expect(put('Free ', 5, 5, '**')).toBe('Free **bold text**')
+    // Again on marked words, with or without their marks highlighted.
+    expect(put('Free **returns** today', 7, 14, '**')).toBe('Free returns today')
+    expect(put('Free **returns** today', 5, 16, '**')).toBe('Free returns today')
+    expect(put('Free **returns** today', 7, 14, '_')).toBe('Free **_returns_** today')
+  })
+
+  it('holds a button and a row of products: chosen, up to eight and each once, or the newest of a collection', () => {
+    const shirts = Array.from({ length: 8 }, (_, i) => `shirt-${i + 1}`)
+    const ok = (block: unknown) => blockSchema.safeParse(block).success
+    expect(ok({ type: 'button', label: 'Shop linen shirts', href: '/men/linen-shirts' })).toBe(true)
+    expect(ok({ type: 'button', label: 'Shop', href: 'javascript:alert(1)' })).toBe(false)
+    expect(ok({ type: 'products', from: 'picked', slugs: shirts })).toBe(true)
+    expect(ok({ type: 'products', from: 'picked', slugs: [...shirts, 'shirt-9'] })).toBe(false)
+    expect(ok({ type: 'products', from: 'picked', slugs: ['shirt-1', 'shirt-1'] })).toBe(false)
+    expect(ok({ type: 'products', from: 'newest', slugs: [], collection: 'sale', count: 4 })).toBe(true)
+    expect(ok({ type: 'products', from: 'newest', slugs: [], count: 5, collection: 'sale' })).toBe(false)
+    const row: Block = { type: 'products', title: 'For the season', from: 'picked', slugs: ['shirt-1', 'shirt-2'] }
+    expect(blockExcerpt(row)).toBe('For the season')
+    expect(blockExcerpt({ ...row, title: undefined }, (slug) => (slug === 'shirt-1' ? 'The Oxford Shirt' : undefined))).toBe('The Oxford Shirt, shirt-2')
+    expect(productSlugsIn([row, { ...row, from: 'newest', collection: 'sale', slugs: ['shirt-9'] }])).toEqual(['shirt-1', 'shirt-2'])
+    // Only what the section shows is checked.
+    expect(blockFields([row, { ...row, title: undefined, from: 'newest', collection: 'linen-shirts' }], 'blocks').map((f) => [f.path, f.kind])).toEqual([
+      ['blocks.0.title', 'text'],
+      ['blocks.0.slugs.0', 'product'],
+      ['blocks.0.slugs.1', 'product'],
+      ['blocks.1.collection', 'category'],
+    ])
+  })
+
+  it('leaves out a button to somewhere off the shop, and a row of products with none left', () => {
+    const off: OffShop = {
+      categoryShown: (slug) => slug === 'linen-shirts',
+      products: new Set(['hidden-shirt']),
+      photographs: new Set(),
+      isOffered: () => true,
+      linkIsOpen: (href) => href !== '/offers/diwali',
+    }
+    const shown = blocksOnShop(
+      [
+        { type: 'button', label: 'Diwali', href: '/offers/diwali' },
+        { type: 'button', label: 'WhatsApp', href: 'https://wa.me/912269000418' },
+        { type: 'products', from: 'picked', slugs: ['hidden-shirt', 'the-oxford-shirt'] },
+        { type: 'products', from: 'picked', slugs: ['hidden-shirt'] },
+        { type: 'products', from: 'newest', slugs: [], collection: 't-shirts' },
+        { type: 'products', from: 'newest', slugs: [], collection: 'linen-shirts' },
+        { type: 'products', from: 'newest', slugs: [], collection: 'new-in' },
+        { type: 'p', text: 'Read about [**Diwali**](/offers/diwali).' },
+      ],
+      off,
+    )
+    expect(shown).toEqual([
+      { type: 'button', label: 'WhatsApp', href: 'https://wa.me/912269000418' },
+      { type: 'products', from: 'picked', slugs: ['the-oxford-shirt'] },
+      { type: 'products', from: 'newest', slugs: [], collection: 'linen-shirts' },
+      { type: 'products', from: 'newest', slugs: [], collection: 'new-in' },
+      { type: 'p', text: 'Read about **Diwali**.' },
+    ])
+  })
+
+  it('reads pages stored before campaign pages, with no photograph above the title', () => {
+    for (const page of contentPages) {
+      const document = Object.fromEntries(Object.entries(page).filter(([key]) => !['slug', 'href', 'section'].includes(key)))
+      expect(pageDocumentSchema.parse(document)).not.toHaveProperty('hero')
+    }
   })
 
   it('stores points and rows plainly unless they carry a condition or their own words', () => {

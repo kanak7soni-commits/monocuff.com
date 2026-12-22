@@ -14,6 +14,7 @@ import {
 } from '@/lib/discounts'
 import { db, type Tx } from './db/client'
 import { discounts, orders, products, users } from './db/schema'
+import { lifeUntil, settleSales } from './sale-dates'
 
 /**
  * Discount codes and offers as the shop reads them (STITCHFORD.md §6). The rules themselves are
@@ -64,26 +65,22 @@ export async function getOffers(): Promise<Discount[]> {
   return currentOffers(new Date())
 }
 
-const FIVE_MINUTES = 300
-const ONE_HOUR = 3_600
-
 /**
  * What a product page says of the offers that cover its product: "Any 2 shirts for ₹1,799". Part of
- * the page's static shell, so it is kept only until the next offer starts or stops (and at least
- * five minutes, below which a page could no longer hold it; the bag itself always follows the clock).
+ * the page's static shell, so it is kept only until the next offer, or the next sale, starts or
+ * stops (and at least five minutes: ./sale-dates.ts; the bag itself always follows the clock).
  */
 export async function getOfferLines(productId: number): Promise<string[]> {
   'use cache'
   cacheTag('catalog', DISCOUNTS_TAG)
   const now = new Date()
+  const saleChange = await settleSales(now)
   const [offers, [product]] = await Promise.all([
     currentOffers(now),
     db.select({ unitPrice: products.price, categoryId: products.categoryId, priorPrice: products.priorPrice }).from(products).where(eq(products.id, productId)),
   ])
-  const moments = offers.flatMap((offer) => [offer.startsAt, offer.endsAt]).filter((moment): moment is Date => moment !== null && moment > now)
-  const seconds = moments.length ? Math.ceil((Math.min(...moments.map(Number)) - now.getTime()) / 1000) : Infinity
-  const expire = Math.min(24 * ONE_HOUR, Math.max(FIVE_MINUTES, seconds))
-  cacheLife({ stale: FIVE_MINUTES, revalidate: Math.min(ONE_HOUR, expire - 1), expire })
+  const moments = [saleChange, ...offers.flatMap((offer) => [offer.startsAt, offer.endsAt])].filter((moment): moment is Date => moment !== null && moment > now)
+  cacheLife(lifeUntil('hours', moments.length ? new Date(Math.min(...moments.map(Number))) : null, now))
   return product ? offersFor(offers, { ...product, onSale: product.priorPrice !== null }, now) : []
 }
 

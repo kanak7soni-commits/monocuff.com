@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import { notFound } from 'next/navigation'
 import { pageMetadata } from '@/lib/metadata'
 import { getDocument, getSettings, listStories } from '@/server/site'
 import { getShopScope } from '@/server/site/sides'
@@ -15,5 +16,7 @@ export async function generateMetadata(): Promise<Metadata> {
  */
 export default async function JournalIndexPage() {
   const [index, stories, scope] = await Promise.all([getDocument('journal.index'), listStories(), getShopScope()])
+  // Off the shop (Site, Journal, Journal page): src/proxy.ts answers 404 before this, within its minute.
+  if (!index.shown) notFound()
   return <JournalIndexView index={index} stories={stories} only={scope.only} />
 }

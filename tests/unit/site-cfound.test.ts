@@ -24,7 +24,7 @@ import { FACTS, factValues, resolveFacts, startingFacts, tokenFacts, unknownFact
 import { errorsAfterReorder, errorsUnder, getIn, insertItem, moveItem, removeItem, rowsMoved, setIn } from '@/lib/site/edit'
 import { hrefShapeAllowed, isPhotoAddress, linkKind } from '@/lib/site/fields'
 import { builtInPhotos, photographCreditLine } from '@/lib/site/media'
-import { addressProblem, isKnownSitePath, pagePath } from '@/lib/site/links'
+import { addressProblem, choiceName, choicesMatching, isKnownSitePath, pagePath, siteIndexOf, waitingAt, type LinkChoice } from '@/lib/site/links'
 import { announcementSettingsSchema, SETTINGS_GROUPS, SETTINGS_SCHEMAS, whatsappHref, type SiteSettings } from '@/lib/site/settings'
 import { sizeChartsSchema, sizeChartTable } from '@/lib/site/size-charts'
 import { startingSettings } from '@/lib/site/starting-settings'
@@ -38,6 +38,9 @@ const copy = <T>(value: T): T => structuredClone(value)
 const ctx = { facts: startingFacts }
 
 /* ───────────────────────── Schemas ───────────────────────── */
+
+/** Pages a link can open, by address. */
+const choices = (...hrefs: string[]): LinkChoice[] => hrefs.map((href) => ({ href, name: href, group: 'Pages' }))
 
 describe('the schemas', () => {
   it('accept every starting document as stored, with its facts', () => {
@@ -102,7 +105,7 @@ describe('the schemas', () => {
     for (const href of ['/\\other.example', '/\\\\other.example', '/help\\..\\x']) {
       expect(linkKind(href), href).toBeNull()
       expect(hrefShapeAllowed(href), href).toBe(false)
-      expect(addressProblem(href, ['/help/returns']), href).not.toBeNull()
+      expect(addressProblem(href, choices('/help/returns')), href).not.toBeNull()
     }
     expect(linkKind('/help/returns#refunds')).toBe('site')
   })
@@ -175,7 +178,7 @@ describe('the starting content, stored with facts', () => {
       const keys: [CollectionKind, string][] = [['new-in', 'new-in'], ['sale', 'sale'], ...CATEGORIES.filter((c) => c.side === side).map((c): [CollectionKind, string] => ['category', c.slug])]
       for (const [kind, slug] of keys) {
         const key = `${side}/${kind === 'category' ? slug : kind}`
-        expect(words.introductions[key] ?? 'DESCRIPTION', key).toBe(collectionIntroduction(side, kind, slug, 'DESCRIPTION'))
+        expect(words.introductions[key] ?? 'DESCRIPTION', key).toBe(collectionIntroduction(side, slug, 'DESCRIPTION'))
       }
     }
   })
@@ -403,8 +406,8 @@ describe('the copy checks', () => {
     // Only the facts marked for addresses may be part of one.
     expect(FACTS.filter((f) => 'address' in f).map((f) => f.name).sort()).toEqual(['email', 'phoneHref', 'whatsappHref'])
     // The editor's own check says the same as the address is typed.
-    expect(addressProblem('/{{season}}', ['/about'])).toMatch(/“Season” cannot be part of an address/)
-    expect(addressProblem('mailto:{{email}}', ['/about'])).toBeNull()
+    expect(addressProblem('/{{season}}', choices('/about'))).toMatch(/“Season” cannot be part of an address/)
+    expect(addressProblem('mailto:{{email}}', choices('/about'))).toBeNull()
     // Every address of the starting menus is a link the footer and menus can show.
     const menus = resolveFacts(startingSiteSettings().menus, startingFacts)
     const hrefs: string[] = []
@@ -482,13 +485,13 @@ describe('versions in words', () => {
 
   it('describe a draft and the version on the shop', () => {
     const at = new Date('2026-10-30T15:40:00+05:30')
-    expect(draftLine({ hasDraft: true, isPublished: true, updatedAt: at, updatedBy: 'Arjun Shah', publishedAt: null, publishedBy: null }, now)).toBe(
+    expect(draftLine({ hasDraft: true, isPublished: true, updatedAt: at, updatedBy: 'Arjun Shah', publishedAt: null, publishedBy: null, scheduledAt: null, scheduledBy: null }, now)).toBe(
       'Draft saved at 3:40 pm by Arjun Shah, not yet published.',
     )
-    expect(draftLine({ hasDraft: false, isPublished: true, updatedAt: at, updatedBy: 'Arjun Shah', publishedAt: at, publishedBy: 'Arjun Shah' }, now)).toBe(
+    expect(draftLine({ hasDraft: false, isPublished: true, updatedAt: at, updatedBy: 'Arjun Shah', publishedAt: at, publishedBy: 'Arjun Shah', scheduledAt: null, scheduledBy: null }, now)).toBe(
       'Published today at 3:40 pm by Arjun Shah.',
     )
-    expect(draftLine({ hasDraft: false, isPublished: false, updatedAt: at, updatedBy: null, publishedAt: null, publishedBy: null }, now)).toBe('Not published yet.')
+    expect(draftLine({ hasDraft: false, isPublished: false, updatedAt: at, updatedBy: null, publishedAt: null, publishedBy: null, scheduledAt: null, scheduledBy: null }, now)).toBe('Not published yet.')
     expect(changedLine(null, null, now)).toBe('Not changed yet.')
     expect(changedLine(at, 'Priya Nair', now)).toBe('Last changed today at 3:40 pm by Priya Nair.')
   })
@@ -540,7 +543,7 @@ describe('the editors’ helpers', () => {
   })
 
   it('check an address as it is typed', () => {
-    const paths = ['/help/returns', '/help/delivery']
+    const paths = choices('/help/returns', '/help/delivery')
     expect(addressProblem('/help/returns#refunds', paths)).toBeNull()
     expect(addressProblem('/bag', paths)).toBeNull()
     expect(addressProblem('/help/retruns', paths)).toBe('There is no page at /help/retruns. Check the address, or choose a page from the list.')
@@ -549,17 +552,44 @@ describe('the editors’ helpers', () => {
     expect(addressProblem('tel:+912269000418', paths)).toBeNull()
   })
 
+  it('list what a link can open by name, with what is off the shop marked, and find it by its words', () => {
+    const list: LinkChoice[] = [
+      { href: '/help/returns', name: 'Returns and refunds', group: 'Pages' },
+      { href: '/offers/diwali', name: 'Diwali', group: 'Pages', off: 'unpublished' },
+      { href: '/men/t-shirts', name: 'T-shirts', group: 'Collections', off: 'hidden' },
+      { href: '/products/the-linen-shirt', name: 'The Linen Shirt', group: 'Products' },
+    ]
+    expect(list.map(choiceName)).toEqual(['Returns and refunds', 'Diwali (not published)', 'T-shirts (hidden)', 'The Linen Shirt'])
+    expect(choicesMatching(list, '').map((g) => [g.group, g.choices.length])).toEqual([
+      ['Pages', 2],
+      ['Collections', 1],
+      ['Products', 1],
+    ])
+    expect(choicesMatching(list, 'shirt').flatMap((g) => g.choices.map((c) => c.href))).toEqual(['/men/t-shirts', '/products/the-linen-shirt'])
+    expect(choicesMatching(list, 'refunds returns').flatMap((g) => g.choices.map((c) => c.href))).toEqual(['/help/returns'])
+    expect(choicesMatching(list, 'gloves')).toEqual([])
+    // What is hidden, and what is not published yet, can be linked to; the checks note the second.
+    expect(addressProblem('/men/t-shirts', list)).toBeNull()
+    expect(addressProblem('/offers/diwali', list)).toBeNull()
+    expect(waitingAt('/offers/diwali#shirts', siteIndexOf(list))).toBe('Diwali')
+    const report = checkCopy([{ path: 'f', text: 'See [Diwali](/offers/diwali).', kind: 'text', links: true }, { path: 'href', text: '/offers/diwali', kind: 'href' }], { facts: startingFacts, sitePaths: siteIndexOf(list) })
+    expect(report.problems).toEqual([])
+    expect(report.notes).toEqual([
+      { path: 'f', message: 'Diwali is not published yet. The link does not open until it is.' },
+      { path: 'href', message: 'Diwali is not published yet. The link does not open until it is.' },
+    ])
+  })
+
   it('list versions in words, the one open now without Restore', () => {
     const now = new Date('2026-10-29T10:10:00Z')
     const rows = historyRows(
       [
-        { id: 9, version: 3, state: 'published', note: null, createdAt: new Date('2026-10-29T10:00:00Z'), staffName: 'Priya Nair' },
-        { id: 1, version: 1, state: 'published', note: 'Starting content', createdAt: new Date('2026-10-21T12:30:00Z'), staffName: null },
+        { id: 9, version: 3, state: 'published', note: null, createdAt: new Date('2026-10-29T10:00:00Z'), staffName: 'Priya Nair', holds: 'shop', current: true },
+        { id: 1, version: 1, state: 'published', note: 'Starting content', createdAt: new Date('2026-10-21T12:30:00Z'), staffName: null, holds: null, current: false },
       ],
-      3,
       now,
     )
-    expect(rows[0]).toEqual({ id: 9, version: 3, label: 'Published', when: 'Today, 3:30 pm', by: 'Priya Nair', sentence: 'Version 3, published today at 3:30 pm by Priya Nair', current: true })
+    expect(rows[0]).toEqual({ id: 9, version: 3, label: 'Published', when: 'Today, 3:30 pm', by: 'Priya Nair', sentence: 'Version 3, published today at 3:30 pm by Priya Nair', mark: 'In the shop', current: true })
     expect(rows[1]).toMatchObject({ label: 'Published: Starting content', by: 'Initial setup', sentence: 'Version 1, published on 21 October at 6 pm during initial setup', current: false })
   })
 })

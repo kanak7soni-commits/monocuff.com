@@ -1,0 +1,69 @@
+.menu {
+  position: relative;
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+  min-height: var(--control-h);
+  padding-inline: 24px;
+  border: 1px solid var(--line);
+  font-family: var(--font-shop-stack);
+  font-size: var(--fs-body);
+  font-weight: 500;
+  cursor: pointer;
+  list-style: none;
+}
+
+.button::-webkit-details-marker {
+  display: none;
+}
+
+.button:hover,
+.menu[open] .button {
+  border-color: var(--ink);
+}
+
+.papers {
+  margin: 0;
+  padding: var(--s-2) 0;
+  border: 1px solid var(--hairline);
+  background: var(--surface);
+  list-style: none;
+}
+
+.paper {
+  display: flex;
+  align-items: center;
+  min-height: var(--target-min);
+  padding-inline: var(--s-4);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.paper:hover {
+  text-decoration: underline;
+}
+
+/* On a phone the list opens in its place, across the screen. */
+@media (max-width: 767.98px) {
+  .menu[open] {
+    flex: 1 0 100%;
+  }
+
+  .papers {
+    margin-top: var(--s-2);
+  }
+}
+
+@media (min-width: 768px) {
+  .papers {
+    position: absolute;
+    top: calc(100% + 4px);
+    right: 0;
+    z-index: 5;
+    min-width: 13rem;
+    box-shadow: var(--shadow-overlay);
+  }
+}

@@ -8,7 +8,7 @@ import {
   categoryDetailsSchema,
   categoryFields,
   categoryPath,
-  menuWithCategory,
+  menusWithout,
   newCategorySchema,
   type CategorySide,
 } from '@/lib/site/catalogue'
@@ -17,21 +17,25 @@ import type { CollectionsDocument } from '@/lib/site/content'
 import { CATEGORIES_TAG } from '@/lib/site/documents'
 import { factValues } from '@/lib/site/facts'
 import { conflictMessage, GONE_MESSAGE } from '@/lib/site/versions'
-import type { MenusSettings } from '@/lib/site/settings'
 import { notifyBackInStock, queuedMessages } from '../../back-in-stock'
 import { db, type Tx } from '../../db/client'
 import { categories, fabrics, products, variants, type NewProductDefaults } from '../../db/schema'
 import { recordOffering } from '../../price-history'
+import { settleSales } from '../../sale-dates'
 import { readStoredSettings } from '../../site/stored'
 import { recordAction } from '../audit'
 import { discountsOfCategory } from '../discounts'
 import { can } from '../permissions'
 import { refusalFor } from '../session'
 import { expireSiteContent } from '../shop-cache'
+import { sizeSystemProblem } from '../size-charts'
 import { transact } from '../tx'
-import { amendDocument, readDocument, saveDocument } from './documents'
+import { amendDocument } from './documents'
+import { renameLinks } from './renamed-links'
 import { staffNames, type Actor, type SiteFailure, type SiteResult } from './engine'
-import { placesSentence, whereLinked, type Place } from './usage'
+import { addMenuLink, changeMenus, type MenuPlace } from './menu-links'
+import { takenAddresses } from './paths'
+import { linkedPlaces, placesSentence, whereLinked, type Place } from './usage'
 
 /*
  * Catalogue, Categories: the shop's categories (Oxford shirts, T-shirts… under /men/), as the office
@@ -65,6 +69,8 @@ export interface OfficeCategory {
   side: CategorySide
   slug: string
   name: string
+  /** Its name as it reads inside a sentence; null works it out from the name. */
+  inSentence: string | null
   description: string | null
   /** Other words customers may type for it, read only by the shop's search. */
   searchWords: string | null
@@ -93,6 +99,7 @@ export async function listOfficeCategories(): Promise<OfficeCategory[]> {
       side: categories.side,
       slug: categories.slug,
       name: categories.name,
+      inSentence: categories.inSentence,
       description: categories.description,
       searchWords: categories.searchWords,
       itemName: categories.itemName,
@@ -121,25 +128,23 @@ export async function getOfficeCategory(id: number): Promise<OfficeCategory | nu
 export async function categoryLinks(category: Pick<OfficeCategory, 'side' | 'slug'>): Promise<Place[]> {
   const path = categoryPath(category.side, category.slug)
   if (!path) return []
-  return (await whereLinked(path)).filter((place) => place.officeHref !== '/admin/site/menus')
+  return outsideMenus(await whereLinked(path))
 }
 
-/** Whether the stored menus link to a category's collection, and from which of its lists. */
-export async function menuLinksTo(path: string): Promise<string[]> {
-  const { value } = await readDocument('settings.menus')
-  const where: string[] = []
-  if (value.nav.men.some((l) => l.href === path)) where.push('the menu')
-  if (value.menuLinks.some((l) => l.href === path)) where.push('the phone menu')
-  if (value.footer.columns.some((c) => c.links.some((l) => l.href === path))) where.push('the footer')
-  return where
+const outsideMenus = (places: readonly Place[]) => places.filter((place) => place.officeHref !== '/admin/site/menus')
+
+/** categoryLinks for every category of the list, by address. */
+export async function linksOfCategories(categories: readonly Pick<OfficeCategory, 'path'>[]): Promise<Map<string, Place[]>> {
+  const linked = await linkedPlaces()
+  return new Map(categories.flatMap(({ path }) => (path ? [[path, outsideMenus(linked.get(path) ?? [])] as const] : [])))
 }
 
-function permitted(actor: Actor): SiteFailure | null {
+export function permitted(actor: Actor): SiteFailure | null {
   return can(actor.role, 'content.edit') ? null : refused(refusalFor('content.edit'))
 }
 
-/** After any change: the catalogue's reads, the menus, pages and stories, and the proxy's lists (a hidden category takes its products and its fabric with it). */
-function expire(): void {
+/** After any change to a category or a collection: the catalogue's reads, the menus, pages and stories, and the proxy's lists (a hidden category takes its products and its fabric with it). */
+export function expireCollections(): void {
   expireSiteContent(['catalog', CATEGORIES_TAG], ['collections', 'products', 'editorial'])
 }
 
@@ -166,46 +171,44 @@ async function lockCategory(tx: Tx, id: number) {
   return row ?? null
 }
 
-async function conflict(tx: Tx, row: { version: number; updatedAt: Date; updatedBy: string | null }, version: number): Promise<SiteFailure | null> {
+export async function conflict(tx: Tx, row: { version: number; updatedAt: Date; updatedBy: string | null }, version: number): Promise<SiteFailure | null> {
   if (row.version === version) return null
   const name = row.updatedBy ? ((await staffNames([row.updatedBy], tx)).get(row.updatedBy) ?? null) : null
   return { ok: false, conflict: true, message: conflictMessage(name, row.updatedAt) }
 }
 
-/**
- * Changes the stored menus through the engine (versioned, audited, the shop's header follows).
- * `change` returns null when there is nothing to change.
- */
-async function changeMenus(actor: Actor, change: (menus: MenusSettings) => MenusSettings | null): Promise<{ ok: true; changed: boolean } | { ok: false; message: string }> {
-  const document = await readDocument('settings.menus')
-  const next = change(document.value)
-  if (!next) return { ok: true, changed: false }
-  const result = await saveDocument(actor, 'settings.menus', next, document.info.version, { publish: true })
-  if (result.ok) return { ok: true, changed: true }
-  return { ok: false, message: (result.fieldErrors ? Object.values(result.fieldErrors)[0] : undefined) ?? result.message }
+/** Adds a category to the menu or to the footer (its page, Ready for the shop). Hidden, its link waits with it. */
+export async function addCategoryLink(actor: Actor, id: number, where: MenuPlace): Promise<SiteResult> {
+  const denied = permitted(actor)
+  if (denied) return denied
+  const category = await getOfficeCategory(id)
+  if (!category?.path) return refused(GONE_MESSAGE)
+  const added = await addMenuLink(actor, { label: category.name, href: category.path }, where)
+  if (!added.ok) return refused(`${category.name} could not be added to the ${where}: ${added.message}`)
+  if (!added.changed) return { ok: true, version: category.version, message: `${category.name} is already in the ${where}.` }
+  await recordAction(db, actor, where === 'menu' ? 'category.added_to_menu' : 'category.added_to_footer', 'category', id, { slug: category.slug, name: category.name })
+  return { ok: true, version: category.version, message: `${category.name} added to the ${where}.${category.hidden ? ' Its link will appear when you show the category.' : ''}` }
 }
 
-/** The menus without any link to an address; a footer column left empty goes too. */
-function menusWithoutLink(menus: MenusSettings, path: string): MenusSettings {
-  const open = <T extends { href: string }>(links: readonly T[]) => links.filter((l) => l.href !== path)
+/** The collection words without anything of one collection's, or null when they hold nothing of it. */
+export function wordsWithout(words: CollectionsDocument, { side, slug }: { side: CategorySide; slug: string }): CollectionsDocument | null {
+  const key = `${side}/${slug}`
+  const lookRows = words.lookRows.filter((row) => row.side !== side || row.slug !== slug)
+  const parts = [words.introductions, words.search, words.pictures, words.sorts]
+  if (!parts.some((part) => part && key in part) && lookRows.length === words.lookRows.length) return null
+  const without = <T,>(part: Record<string, T>) => Object.fromEntries(Object.entries(part).filter(([at]) => at !== key))
   return {
-    ...menus,
-    nav: { women: open(menus.nav.women), men: open(menus.nav.men) },
-    menuLinks: open(menus.menuLinks),
-    footer: { ...menus.footer, columns: menus.footer.columns.map((c) => ({ ...c, links: open(c.links) })).filter((c) => c.links.length > 0) },
+    ...words,
+    introductions: without(words.introductions),
+    lookRows,
+    ...(words.search ? { search: without(words.search) } : {}),
+    ...(words.pictures ? { pictures: without(words.pictures) } : {}),
+    ...(words.sorts ? { sorts: without(words.sorts) } : {}),
   }
 }
 
-/** The collection words without a category's introduction and Shop the look row, or null when they hold neither. */
-function wordsWithout(words: CollectionsDocument, { side, slug }: { side: CategorySide; slug: string }): CollectionsDocument | null {
-  const key = `${side}/${slug}`
-  const lookRows = words.lookRows.filter((row) => row.side !== side || row.slug !== slug)
-  if (!(key in words.introductions) && lookRows.length === words.lookRows.length) return null
-  return { ...words, introductions: Object.fromEntries(Object.entries(words.introductions).filter(([at]) => at !== key)), lookRows }
-}
-
 /**
- * Adds a category (always for men): its name, address (checked: the form, New in and Sale, an
+ * Adds a category (always for men): its name, address (checked: the form, New in, Sale and All products, an
  * address a category has, hidden ones included) and description; shown on the shop at once or kept
  * hidden; with "Add to the menu", a link in the menu. Its collection answers at once.
  */
@@ -221,7 +224,7 @@ export async function addCategory(actor: Actor, input: unknown): Promise<SiteRes
   const result = await db.transaction(async (tx): Promise<SiteResult<{ id?: number; path?: string }>> => {
     // One addition at a time, so two people cannot take the same address.
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext('catalogue.categories'))`)
-    const taken = (await tx.select({ slug: categories.slug }).from(categories).where(eq(categories.side, value.side))).map((r) => r.slug)
+    const taken = await takenAddresses(tx)
     const problem = categoryAddressProblem(value.slug, value.side, taken)
     if (problem) return { ok: false, message: 'Please check the highlighted field. Your changes have not been saved.', fieldErrors: { slug: problem } }
     const [{ last } = { last: 0 }] = await tx.select({ last: sql<number>`coalesce(max(${categories.sort}), 0)::int` }).from(categories)
@@ -241,15 +244,10 @@ export async function addCategory(actor: Actor, input: unknown): Promise<SiteRes
     }
   })
   if (!result.ok) return result
-  expire()
+  expireCollections()
 
   if (value.addToMenu && result.path) {
-    const path = result.path
-    const shown = (await db.select({ side: categories.side, slug: categories.slug }).from(categories).where(eq(categories.side, value.side))).map((c) => `/${c.side}/${c.slug}`)
-    const menu = await changeMenus(actor, (menus) => {
-      const items = menuWithCategory(menus.nav[value.side], { label: value.name, href: path }, shown)
-      return items === menus.nav[value.side] ? null : { ...menus, nav: { ...menus.nav, [value.side]: items } }
-    })
+    const menu = await addMenuLink(actor, { label: value.name, href: result.path }, 'menu')
     return {
       ...result,
       message: menu.ok
@@ -286,6 +284,7 @@ export async function updateCategory(actor: Actor, id: number, input: unknown, n
     if (clash) return clash
     const changed: Record<string, { from: unknown; to: unknown }> = {}
     if (row.name !== value.name) changed.name = { from: row.name, to: value.name }
+    if (row.inSentence !== value.inSentence) changed.inSentence = { from: row.inSentence, to: value.inSentence }
     if ((row.description ?? null) !== value.description) changed.description = { from: row.description, to: value.description }
     if ((row.searchWords ?? null) !== value.searchWords) changed.searchWords = { from: row.searchWords, to: value.searchWords }
     if (row.itemName !== value.itemName) changed.itemName = { from: row.itemName, to: value.itemName }
@@ -294,6 +293,8 @@ export async function updateCategory(actor: Actor, id: number, input: unknown, n
     const newStart = !start || starts(start.data) === starts(row.newProduct) ? row.newProduct : start.data
     if (newStart !== row.newProduct) {
       changed.newProduct = { from: row.newProduct, to: newStart }
+      const system = newStart?.sizeSystem === row.newProduct?.sizeSystem ? null : await sizeSystemProblem(newStart?.sizeSystem)
+      if (system) return { ok: false, message: 'Please check the highlighted fields. Your changes have not been saved.', fieldErrors: { sizeSystem: system } }
       const fabricId = newStart?.fabricId
       if (fabricId && !(await tx.select({ id: fabrics.id }).from(fabrics).where(eq(fabrics.id, fabricId))).length) {
         return { ok: false, message: 'Please check the highlighted fields. Your changes have not been saved.', fieldErrors: { fabricId: 'Choose a fabric from the list, or None.' } }
@@ -301,23 +302,17 @@ export async function updateCategory(actor: Actor, id: number, input: unknown, n
     }
     if (!Object.keys(changed).length) return { ok: true, version: row.version, notes: words.notes, message: 'No changes to save.' }
     const next = row.version + 1
-    await tx.update(categories).set({ name: value.name, description: value.description, searchWords: value.searchWords, itemName: value.itemName, newProduct: newStart, version: next, updatedAt: new Date(), updatedBy: actor.id }).where(eq(categories.id, id))
+    await tx.update(categories).set({ name: value.name, inSentence: value.inSentence, description: value.description, searchWords: value.searchWords, itemName: value.itemName, newProduct: newStart, version: next, updatedAt: new Date(), updatedBy: actor.id }).where(eq(categories.id, id))
     await recordAction(tx, actor, 'category.updated', 'category', id, { side: row.side, slug: row.slug, changed })
     return { ok: true, version: next, notes: words.notes, message: `${value.name} saved.`, before: { name: row.name, side: row.side, slug: row.slug } }
   })
   if (!result.ok || !('before' in result) || !result.before) return result
-  expire()
+  expireCollections()
 
   const { before, ...done } = result
   const path = categoryPath(before.side, before.slug)
-  if (path && before.side !== 'unisex' && before.name !== value.name) {
-    const side = before.side
-    const follows = (l: { href: string; label: string }) => l.href === path && l.label === before.name
-    const menu = await changeMenus(actor, (menus) =>
-      menus.nav[side].some(follows) ? { ...menus, nav: { ...menus.nav, [side]: menus.nav[side].map((l) => (follows(l) ? { ...l, label: value.name } : l)) } } : null,
-    )
-    if (menu.ok && menu.changed) return { ...done, message: `${done.message} The menu link was also renamed.` }
-    if (!menu.ok) return { ...done, message: `${done.message} The menu link is still named “${before.name}”: ${menu.message}` }
+  if (path && before.side === 'men' && before.name !== value.name) {
+    return { ...done, message: `${done.message}${await renameLinks(actor, path, before.name, value.name)}` }
   }
   return done
 }
@@ -342,6 +337,8 @@ const listed = (parts: readonly string[]) => (parts.length < 2 ? (parts[0] ?? ''
 export async function setCategoryHidden(actor: Actor, id: number, hidden: boolean): Promise<SiteResult> {
   const denied = permitted(actor)
   if (denied) return denied
+  // A sale that started or ended while its category was shown, or hidden, is recorded as it was then.
+  await settleSales()
   const result = await transact(async (tx): Promise<SiteResult> => {
     await tx.select({ id: products.id }).from(products).where(eq(products.categoryId, id)).orderBy(asc(products.id)).for('update')
     const row = await lockCategory(tx, id)
@@ -380,7 +377,7 @@ export async function setCategoryHidden(actor: Actor, id: number, hidden: boolea
           }`,
     }
   })
-  if (result.ok) expire()
+  if (result.ok) expireCollections()
   return result
 }
 
@@ -415,7 +412,7 @@ export async function moveCategory(actor: Actor, id: number, direction: 'up' | '
     await recordAction(tx, actor, 'category.moved', 'category', id, { side: row.side, slug: row.slug, from: at + 1, to: to + 1 })
     return { ok: true, version: row.version, message: `${row.name} moved to position ${to + 1} of ${list.length}.` }
   })
-  if (result.ok) expire()
+  if (result.ok) expireCollections()
   return result
 }
 
@@ -460,7 +457,7 @@ export async function removeCategory(actor: Actor, id: number, version: number):
     return { ok: true, version: row.version + 1, message: `${row.name} removed.` }
   })
   if (!result.ok) return result
-  expire()
+  expireCollections()
 
   const { changed: wordsRemoved } = await amendDocument(actor, 'collections', (words) => wordsWithout(words, current))
   if (wordsRemoved) result.message = `${result.message} Its text in Site, Collections was also removed.`
@@ -468,7 +465,7 @@ export async function removeCategory(actor: Actor, id: number, version: number):
   const path = categoryPath(current.side, current.slug)
   if (path) {
     const menu = await changeMenus(actor, (menus) => {
-      const next = menusWithoutLink(menus, path)
+      const next = menusWithout(menus, path)
       return JSON.stringify(next) === JSON.stringify(menus) ? null : next
     })
     if (!menu.ok) return { ...result, message: `${result.message} Its menu links could not be removed: ${menu.message} Remove them in Site, Menus and footer.` }

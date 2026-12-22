@@ -21,6 +21,82 @@
   object-fit: cover;
 }
 
+/* The tick box of a row, clear of the row's own first line. */
+.pick {
+  min-height: 44px;
+  align-items: center;
+}
+
+/* What can be done to the products ticked, in view at the foot of the window: a hairline above, never a shadow. */
+.bulkBar {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2) var(--s-4);
+  padding: var(--s-3) 0;
+  border-top: 1px solid var(--ink);
+  background: var(--ground);
+}
+
+.bulkCount {
+  font-weight: 600;
+}
+
+.bulkChoice {
+  display: flex;
+  gap: var(--s-2);
+}
+
+.bulkPicks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-4);
+}
+
+.bulkNames {
+  max-height: 12rem;
+  margin: 0;
+  padding-left: 1.2em;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.notChanged {
+  margin-bottom: var(--s-4);
+}
+
+.notChanged ul {
+  margin: var(--s-2) 0;
+  padding-left: 1.2em;
+}
+
+/* What a new sale replaces, under what customers will see. */
+.replaces {
+  display: block;
+  margin-top: 4px;
+  color: var(--ink-muted);
+  font-size: var(--fs-small);
+}
+
+@media (max-width: 767.98px) {
+  .bulkChoice {
+    flex: 1 1 100%;
+    order: 2;
+  }
+
+  .bulkChoice > :first-child {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .bulkPicks {
+    margin-left: auto;
+  }
+}
+
 .names {
   display: flex;
   flex-direction: column;
@@ -61,4 +137,44 @@
   color: var(--ink-muted);
   font-size: var(--fs-small);
   line-height: 1.4;
+}
+
+/* ───────── The spreadsheet ───────── */
+
+.download {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+  min-height: var(--target-min);
+  color: var(--ink);
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* An arrow pointing down. */
+.downloadIcon {
+  transform: rotate(90deg);
+}
+
+.fileInput {
+  max-width: 100%;
+  min-height: var(--target-min);
+  font: inherit;
+}
+
+/* What an uploaded file would change. */
+.sheet {
+  display: grid;
+  gap: var(--s-5);
+  width: 100%;
+  min-width: 0;
+}
+
+.sheetProblems {
+  max-height: 20rem;
+  margin: var(--s-2) 0 0;
+  padding-left: 1.2em;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }

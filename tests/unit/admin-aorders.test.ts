@@ -18,7 +18,10 @@ import {
   istDayStart,
   likePattern,
   nextOrderStep,
+  newSizeGone,
+  newSizesToSend,
   nextReturnStep,
+  type ReturnFacts,
   normaliseAwb,
   orderNumberFromSearch,
   orderStands,
@@ -30,13 +33,11 @@ import {
 } from '@/lib/admin-orders'
 import { STARTING_RULES } from '@/lib/shop-rules'
 import { startingSettings } from '@/lib/site/starting-settings'
+import { isOurFault, mayBeDamaged, returnTerms, STARTING_RETURN_REASONS } from '@/lib/return-terms'
 import { addWorkingDays } from '@/lib/working-days'
 import {
-  FAULT_REASONS,
-  feesToRefundByHand,
-  isFaultReason,
+  maskedAccount,
   maskAccount,
-  RETURN_REASONS,
   returnFeesNote,
   parseRupees,
   refundDestination,
@@ -76,11 +77,32 @@ describe('the order of an order’s steps', () => {
   })
 
   it('takes a return from pickup to refund, or to exchanged when nothing is refunded', () => {
-    expect(nextReturnStep('pickup_scheduled', 14_500_00)).toBe('pick_up')
-    expect(nextReturnStep('picked_up', 14_500_00)).toBe('receive')
-    expect(nextReturnStep('received', 14_500_00)).toBe('refund')
-    expect(nextReturnStep('received', 0)).toBe('exchange')
-    expect(nextReturnStep('refunded', 14_500_00)).toBeNull()
+    const line = { exchangeSize: null as string | null, accepted: null as boolean | null, quantity: 1, receivedQuantity: null as number | null }
+    const refund: ReturnFacts = { status: 'pickup_scheduled', sentBy: 'pickup', refundAmount: 14_500_00, exchangeAt: 'pickup', exchangeSentOn: null, sentBackAt: null, lines: [line] }
+    const exchange: ReturnFacts = { ...refund, refundAmount: 0, lines: [{ ...line, exchangeSize: 'M' }] }
+    expect(nextReturnStep(refund)).toBe('pick_up')
+    expect(nextReturnStep({ ...refund, sentBy: 'customer' })).toBe('receive')
+    expect(nextReturnStep({ ...refund, status: 'picked_up' })).toBe('receive')
+    expect(nextReturnStep({ ...refund, status: 'received' })).toBe('refund')
+    expect(nextReturnStep({ ...exchange, status: 'received' })).toBe('exchange')
+    expect(nextReturnStep({ ...refund, status: 'refunded' })).toBeNull()
+
+    // A new size sent on its own is due from the moment the old one is collected, and completes the exchange.
+    const after: ReturnFacts = { ...exchange, exchangeAt: 'after' }
+    expect(newSizesToSend(after)).toBe(false)
+    expect(newSizesToSend({ ...after, status: 'picked_up' })).toBe(true)
+    expect(nextReturnStep({ ...after, status: 'received' })).toBe('send_new_size')
+    expect(nextReturnStep({ ...after, status: 'received', exchangeSentOn: '2026-10-30' })).toBe('exchange')
+    expect(newSizeGone({ ...after, status: 'received' })).toBe(false)
+    expect(newSizeGone({ ...exchange, status: 'picked_up' })).toBe(true)
+
+    // What is refused is sent back; with nothing else due the return is then closed.
+    const refused = [{ ...line, accepted: false, receivedQuantity: 1 }]
+    expect(nextReturnStep({ ...refund, status: 'received', refundAmount: 0, lines: refused })).toBe('send_back')
+    expect(nextReturnStep({ ...refund, status: 'received', refundAmount: 0, lines: refused, sentBackAt: new Date() })).toBe('close')
+    expect(nextReturnStep({ ...refund, status: 'refunded', lines: [line, ...refused] })).toBe('send_back')
+    // Nothing came of it: there is nothing to send back.
+    expect(nextReturnStep({ ...refund, status: 'received', refundAmount: 0, lines: [{ ...line, accepted: true, receivedQuantity: 0 }] })).toBe('close')
     expect(canCancelReturn('pickup_scheduled')).toBe(true)
     expect(canCancelReturn('picked_up')).toBe(false)
   })
@@ -185,12 +207,12 @@ describe('refunds', () => {
 })
 
 describe('why a refund is given', () => {
-  it('offers late express delivery only for an order sent by express, and a cancellation only once it is cancelled', () => {
-    // Express is off to start with (STITCHFORD.md §5), yet every order once offered "Late express delivery".
-    const offered = (status: string, deliveryMethod: string) => refundReasonsFor({ status, deliveryMethod }).map((r) => r.value)
-    expect(offered('delivered', 'standard')).toEqual(['goodwill', 'faulty', 'wrong_item', 'duplicate_payment', 'other'])
-    expect(offered('delivered', 'express')).toEqual(['goodwill', 'late_express', 'faulty', 'wrong_item', 'duplicate_payment', 'other'])
-    expect(offered('cancelled', 'standard')).toEqual(['goodwill', 'faulty', 'wrong_item', 'duplicate_payment', 'cancelled', 'other'])
+  it('offers a late delivery on every order, and a cancellation only once it is cancelled', () => {
+    const offered = (status: string) => refundReasonsFor({ status }).map((r) => r.value)
+    expect(offered('delivered')).toEqual(['goodwill', 'late_express', 'faulty', 'wrong_item', 'duplicate_payment', 'other'])
+    expect(offered('cancelled')).toEqual(['goodwill', 'late_express', 'faulty', 'wrong_item', 'duplicate_payment', 'cancelled', 'other'])
+    // The stored value is the one it always had, for the refunds already given.
+    expect(refundReasonLabel('late_express')).toBe('Delivery arrived late')
   })
 })
 
@@ -199,34 +221,31 @@ describe('a return and the order’s fees', () => {
   // terms promised them back for a faulty item or the wrong one (STITCHFORD.md §5).
   const both = { delivery: 79_00, cod: 49_00 }
 
-  it('puts the fault with us for damaged, wrong and misdescribed items only, among the reasons offered', () => {
-    expect([...FAULT_REASONS]).toEqual(['Not as described', 'Arrived damaged', 'Wrong item sent'])
-    for (const reason of FAULT_REASONS) expect(RETURN_REASONS).toContain(reason)
-    expect(RETURN_REASONS.filter((r) => !isFaultReason(r))).toEqual(['Too big', 'Too small', 'Changed my mind'])
-    expect(isFaultReason('')).toBe(false)
-    expect(isFaultReason(null)).toBe(false)
+  it('puts the fault with us for damaged, wrong, misdescribed and late items, as the return kept it', () => {
+    expect(STARTING_RETURN_REASONS.filter((r) => r.fault).map((r) => r.words)).toEqual(['Not as described', 'Arrived damaged', 'Wrong item sent', 'Delivery arrived late'])
+    // A return booked before the answer was kept is read by its words.
+    expect(isOurFault({ reason: 'Arrived damaged' })).toBe(true)
+    expect(isOurFault({ reason: 'Too big' })).toBe(false)
+    // What was decided when it was booked stands, whatever the reason is called now.
+    expect(isOurFault({ reason: 'Arrived damaged', ourFault: false })).toBe(false)
+    expect(isOurFault({ reason: 'A button came off', ourFault: true })).toBe(true)
+    expect(mayBeDamaged('Arrived damaged')).toBe(true)
+    expect(mayBeDamaged('Too small')).toBe(false)
   })
 
   it('tells the customer the fees stay paid unless the fault is ours, and that they come back when it is', () => {
-    expect(returnFeesNote(both, [])).toBe('The ₹79 delivery charge and the ₹49 cash on delivery fee are not refunded on a return, unless an item is damaged, faulty, not as described or not what you ordered.')
-    expect(returnFeesNote(both, ['Too big', 'Changed my mind'])).toBe(returnFeesNote(both, []))
-    expect(returnFeesNote({ delivery: 79_00, cod: 0 }, ['Too small'])).toBe('The ₹79 delivery charge is not refunded on a return, unless an item is damaged, faulty, not as described or not what you ordered.')
-    expect(returnFeesNote({ delivery: 0, cod: 49_00 }, [''])).toBe('The ₹49 cash on delivery fee is not refunded on a return, unless an item is damaged, faulty, not as described or not what you ordered.')
-    expect(returnFeesNote(both, ['Too big', 'Arrived damaged'])).toBe('We will also refund the ₹79 delivery charge and the ₹49 cash on delivery fee once we have checked the item.')
-    expect(returnFeesNote({ delivery: 79_00, cod: 0 }, ['Wrong item sent', 'Not as described'])).toBe('We will also refund the ₹79 delivery charge once we have checked the items.')
+    expect(returnFeesNote(both, 0)).toBe('The ₹79 delivery charge and the ₹49 cash on delivery fee are not refunded on a return, unless an item is damaged, faulty, not as described or not what you ordered.')
+    expect(returnFeesNote({ delivery: 79_00, cod: 0 }, 0)).toBe('The ₹79 delivery charge is not refunded on a return, unless an item is damaged, faulty, not as described or not what you ordered.')
+    expect(returnFeesNote({ delivery: 0, cod: 49_00 }, 0)).toBe('The ₹49 cash on delivery fee is not refunded on a return, unless an item is damaged, faulty, not as described or not what you ordered.')
+    expect(returnFeesNote(both, 1)).toBe('We will also refund the ₹79 delivery charge and the ₹49 cash on delivery fee once we have checked the item.')
+    expect(returnFeesNote({ delivery: 79_00, cod: 0 }, 2)).toBe('We will also refund the ₹79 delivery charge once we have checked the items.')
     // An order that paid no fees has nothing to say.
-    expect(returnFeesNote({ delivery: 0, cod: 0 }, ['Arrived damaged'])).toBeNull()
+    expect(returnFeesNote({ delivery: 0, cod: 0 }, 1)).toBeNull()
   })
 
-  it('asks staff to refund the fees by hand only for an item refunded because the fault is ours', () => {
-    expect(feesToRefundByHand(both, [{ reason: 'Arrived damaged', exchange: false }, { reason: 'Arrived damaged', exchange: false }, { reason: 'Wrong item sent', exchange: false }])).toEqual({
-      amount: 128_00,
-      words: 'the ₹79 delivery charge and the ₹49 cash on delivery fee',
-      reasons: ['Arrived damaged', 'Wrong item sent'],
-    })
-    // An exchange sends a replacement instead; a change of mind keeps the fees paid.
-    expect(feesToRefundByHand(both, [{ reason: 'Arrived damaged', exchange: true }, { reason: 'Changed my mind', exchange: false }])).toBeNull()
-    expect(feesToRefundByHand({ delivery: 0, cod: 0 }, [{ reason: 'Arrived damaged', exchange: false }])).toBeNull()
+  it('shows an account kept for a refund masked', () => {
+    expect(maskedAccount({ kind: 'upi', upiId: 'ananyarao@okaxis' })).toBe('UPI ID an••••@okaxis')
+    expect(maskedAccount({ kind: 'bank', accountName: 'Ananya Rao', accountNumber: '50100123459012', ifsc: 'HDFC0000123' })).toBe('Bank account •••• 9012, HDFC0000123')
   })
 
   it('shows the customer the note for the reasons chosen on the return page', async () => {
@@ -246,21 +265,22 @@ describe('a return and the order’s fees', () => {
       image: { src: '/images/products/placeholders/shirt.svg', alt: 'An ecru shirt with a Cuban collar', swatch: false },
       sizeOrder: ['L'],
       exchangeSizes: [],
-      exchangeNote: null,
+      exchangeNote: 'No other size of this item is in stock in this colour.',
       note: null,
     }
     const html = renderToStaticMarkup(
       h(ReturnRequest, {
         orderNumber: 'SF-0420',
         lines: [line],
-        reasons: [...RETURN_REASONS],
+        reasons: STARTING_RETURN_REASONS,
         pickupDates: [{ value: '2026-12-14', label: 'Monday 14 December' }],
         address: { fullName: 'Meera Iyer', lines: ['22 Hill Road'], landmark: null, mobile: '99002 10001' },
         refund: { destination: 'your card ending 1111', detail: 'Card ending 1111.', timing: 'within 5 to 7 working days of the item reaching us' },
         contact: { mobile: '99002 10001', email: null },
         pickupHours: 'between 10 am and 6 pm',
         checkDays: 2,
-        returnDays: 15,
+        terms: returnTerms(startingSettings.policies),
+        exchangeAt: 'pickup',
         carrier: 'Delhivery',
         helpHref: '/help/returns',
         helpLabel: 'Chat with us on WhatsApp',

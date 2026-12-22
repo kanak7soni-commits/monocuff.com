@@ -37,9 +37,9 @@ async function Editor() {
       version={document.info.version}
       state={document.info.hasDraft ? draftLine(document.info) : canEdit ? 'Changes appear in the shop as soon as you save.' : 'This is the current announcement.'}
       facts={context.facts}
-      paths={context.paths}
+      linkChoices={context.linkChoices}
       now={new Date().toISOString()}
-      history={historyRows(history, document.info.version)}
+      history={historyRows(history)}
       readOnly={canEdit ? null : 'You can view the announcement. Only managers and owners can edit it.'}
     />
   )

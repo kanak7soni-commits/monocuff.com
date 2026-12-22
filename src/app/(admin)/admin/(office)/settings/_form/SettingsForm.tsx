@@ -142,6 +142,7 @@ export function SettingsForm({ group, documentKey, fields, version, state, histo
       <div className={styles.history}>
         <VersionHistory
           versions={history}
+          of={{ kind: 'document', ref: documentKey }}
           outcome="The restored settings apply immediately to every page, message and order total that uses them."
           restore={
             readOnly
@@ -180,8 +181,8 @@ export interface SettingFieldProps {
   name: string
   label: string
   hint?: ReactNode
-  /** Text (default), a whole number, an amount in rupees, several lines, or a date and time (IST). */
-  kind?: 'text' | 'number' | 'rupees' | 'lines' | 'email' | 'tel' | 'datetime'
+  /** Text (default), a whole number, an amount in rupees, several lines, a date, or a date and time (IST). */
+  kind?: 'text' | 'number' | 'rupees' | 'lines' | 'email' | 'tel' | 'date' | 'datetime'
   /** Characters at most (also shown in the hint by the caller). */
   maxLength?: number
   /** "days", "hours", "months": said after a number. */
@@ -218,7 +219,7 @@ export function SettingField({ name, label, hint, kind = 'text', maxLength, unit
                 onChange={(event) => set(name, event.target.value)}
                 prefix={kind === 'rupees' ? '₹' : undefined}
                 inputMode={kind === 'number' ? 'numeric' : kind === 'rupees' ? 'decimal' : kind === 'tel' ? 'tel' : kind === 'email' ? 'email' : undefined}
-                type={kind === 'email' ? 'email' : kind === 'tel' ? 'tel' : kind === 'datetime' ? 'datetime-local' : 'text'}
+                type={kind === 'email' ? 'email' : kind === 'tel' ? 'tel' : kind === 'datetime' ? 'datetime-local' : kind === 'date' ? 'date' : 'text'}
                 autoComplete={autoComplete ?? 'off'}
                 maxLength={maxLength}
                 spellCheck={numeric ? false : undefined}

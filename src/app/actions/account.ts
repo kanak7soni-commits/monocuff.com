@@ -1,6 +1,7 @@
 'use server'
 
-import { refresh } from 'next/cache'
+import { refresh, revalidateTag } from 'next/cache'
+import { isOrderNumber } from '@/lib/ids'
 import {
   deleteAddress,
   saveAddress,
@@ -9,6 +10,7 @@ import {
   type AddressesResult,
   type DetailsResult,
 } from '@/server/account'
+import { cancelOwnOrder, type CancelOnlineResult } from '@/server/cancel-online'
 
 /**
  * The account pages' changes: details and communication choices, and saved addresses. Each checks
@@ -36,5 +38,16 @@ export async function deleteAddressAction(id: string): Promise<AddressesResult> 
 export async function setDefaultAddressAction(id: string): Promise<AddressesResult> {
   const result = await setDefaultAddress(id)
   if (result.ok) refresh()
+  return result
+}
+
+/** Cancel an order until it is packed, while the shop allows it (Settings, Policies). */
+export async function cancelOwnOrderAction(number: string): Promise<CancelOnlineResult> {
+  if (!isOrderNumber(number)) return { ok: false, message: 'We could not find this order. Please reload the page and try again.' }
+  const result = await cancelOwnOrder(number)
+  if (result.ok) {
+    revalidateTag('stock', 'max')
+    refresh()
+  }
   return result
 }

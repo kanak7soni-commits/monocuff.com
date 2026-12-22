@@ -20,16 +20,33 @@ const OWNERS: readonly StaffRole[] = ['owner']
  *
  * - `overview.view`, `orders.view`, `returns.view`, `customers.view`, `stock.view`,
  *   `products.view`, `messages.view`: open the section and read it.
- * - `messages.send`: send a message to a customer again, send a test email to oneself, and try the
- *   waiting messages now. Everyone: whoever answers the customer can send the message they are missing.
+ * - `messages.send`: write to a customer from an order, a return, a complaint or their page; send a
+ *   message again, send a test email to oneself, and try the waiting messages now. Everyone: whoever
+ *   answers the customer can send the message they are missing.
  * - `orders.fulfil`: Mark packed, Ship (shipment, delivery code, first tracking event), Add
- *   tracking event, Mark delivered.
- * - `orders.note`: add an internal note to an order.
- * - `orders.cancel`: cancel an order before it is shipped (restocks; a paid order gets a refund).
+ *   tracking event, Mark delivered; a failed delivery attempt and a parcel returned to us; hold and
+ *   release; and putting right a step of these (back to To pack, the courier or AWB, the latest
+ *   tracking update).
+ * - `orders.note`: add an internal note to an order, and remove one's own.
+ * - `orders.edit`: take an order (New order), correct an order's details, change an item's size, mark
+ *   an unpaid order as paid another way, undo Delivered, record a courier's cash on delivery payment
+ *   and remove anyone's note (owners and managers: these change what a customer pays or gets).
+ * - `orders.cancel`: cancel an order before it is shipped, or once its parcel came back or was lost
+ *   (restocks; a paid order gets a refund), cancel one of its items, and release an unpaid one.
+ * - `orders.export`: download orders and returns as a spreadsheet, and a month's GST (they hold
+ *   customers' personal data and the shop's takings).
  * - `refunds.issue`: record a refund against an order, a return or a payment marked refund due.
- * - `returns.process`: Mark picked up, Mark received (restock or not, with a condition note),
- *   Mark exchanged.
- * - `returns.cancel`: cancel a return (owners and managers: it ends a customer's request).
+ * - `returns.process`: book a return for a customer; change an item's outcome or the pickup; Mark
+ *   picked up, Mark received (accepted or refused, back into stock or not), Send the new size, Send
+ *   back what was refused, Mark exchanged; save the account a refund goes to.
+ * - `returns.cancel`: cancel a return, close one without a refund, and book one that the policy does
+ *   not allow (owners and managers: these end a customer's request, or go past what was promised).
+ * - `customers.edit`: change a customer's name, mobile number and email address, stop cash on delivery,
+ *   withdraw a consent for them, download the list or one customer's data, and erase it (owners and
+ *   managers: these change who can sign in, and take personal data out of the office).
+ * - `complaints.view`: open Complaints; `complaints.record`: record one, acknowledge it and add notes;
+ *   `complaints.answer`: give the shop's answer (owners and managers: it is the company's word).
+ * - `history.view`: everyone's changes in the office, and their download.
  * - `discounts.view`: open Discounts and see each code and offer, its uses and its orders.
  * - `discounts.edit`: add, change, pause and remove discount codes and offers (owners and managers:
  *   they change what customers pay, as prices do).
@@ -53,19 +70,25 @@ const OWNERS: readonly StaffRole[] = ['owner']
  *   restore a version of it (owners and managers: STITCHFORD.md §5).
  * - `settings.edit`: store details, contact and legal details, delivery and appearance; restore a
  *   version of these.
- * - `newsletter.manage`: see, export and remove newsletter subscribers.
+ * - `newsletter.manage`: see, add, export and remove newsletter subscribers, and mark them as left.
  */
 export const PERMISSIONS = {
   'overview.view': EVERYONE,
   'orders.view': EVERYONE,
   'orders.fulfil': EVERYONE,
   'orders.note': EVERYONE,
+  'orders.edit': MANAGERS,
   'orders.cancel': MANAGERS,
+  'orders.export': MANAGERS,
   'refunds.issue': MANAGERS,
   'returns.view': EVERYONE,
   'returns.process': EVERYONE,
   'returns.cancel': MANAGERS,
   'customers.view': EVERYONE,
+  'customers.edit': MANAGERS,
+  'complaints.view': EVERYONE,
+  'complaints.record': EVERYONE,
+  'complaints.answer': MANAGERS,
   'discounts.view': EVERYONE,
   'discounts.edit': MANAGERS,
   'stock.view': EVERYONE,
@@ -80,6 +103,7 @@ export const PERMISSIONS = {
   'messages.view': EVERYONE,
   'messages.send': EVERYONE,
   'staff.manage': OWNERS,
+  'history.view': OWNERS,
   'content.view': EVERYONE,
   'content.edit': MANAGERS,
   'settings.policies': MANAGERS,
@@ -134,8 +158,8 @@ export const ROLE_LABELS: Record<StaffRole, string> = {
 /** What each role can do, in a sentence, for the staff screen's role choice. */
 export const ROLE_DESCRIPTIONS: Record<StaffRole, string> = {
   owner: 'Full access, including staff accounts and all settings.',
-  manager: 'Cancels orders, issues refunds, manages products, prices and discounts, publishes customer reviews, and edits site content, policies and fees. Cannot manage staff accounts or change other settings.',
-  assistant: 'Packs and dispatches orders, processes returns and adjusts stock. Can view site content and settings but not change them. Cannot cancel orders, issue refunds, or change products, prices and discounts.',
+  manager: 'Takes, corrects and cancels orders, downloads orders and GST figures, issues refunds, updates customers, answers complaints, manages products, prices and discounts, publishes customer reviews, and edits site content, policies and fees. Cannot manage staff accounts or change other settings.',
+  assistant: 'Packs and dispatches orders, processes returns and adjusts stock. Can view site content and settings but not change them. Cannot take, correct or cancel orders, issue refunds, or change products, prices and discounts.',
 }
 
 /**
@@ -174,6 +198,7 @@ export const ADMIN_SECTIONS = [
   { key: 'orders', group: 'shop', label: 'Orders', href: '/admin/orders', permission: 'orders.view' },
   { key: 'returns', group: 'shop', label: 'Returns', href: '/admin/returns', permission: 'returns.view' },
   { key: 'customers', group: 'shop', label: 'Customers', href: '/admin/customers', permission: 'customers.view' },
+  { key: 'complaints', group: 'shop', label: 'Complaints', href: '/admin/complaints', permission: 'complaints.view' },
   { key: 'discounts', group: 'shop', label: 'Discounts', href: '/admin/discounts', permission: 'discounts.view', description: 'Discount codes, and offers that apply automatically.' },
   { key: 'newsletter', group: 'shop', label: 'Newsletter', href: '/admin/newsletter', permission: 'newsletter.manage', description: 'Subscribers from the footer, checkout and customer accounts.' },
   { key: 'messages', group: 'shop', label: 'Messages', href: '/admin/messages', permission: 'messages.view' },
@@ -184,19 +209,24 @@ export const ADMIN_SECTIONS = [
   { key: 'fabrics', group: 'catalogue', label: 'Fabrics', href: '/admin/fabrics', permission: 'content.view', description: 'Fabric pages, and the fabrics in menus, search and Shop by fabric.', shopHref: '/fabrics' },
   { key: 'size-guide', group: 'catalogue', label: 'Size guide', href: '/admin/size-guide', permission: 'content.view', description: 'Size charts on the size guide page and product pages.', shopHref: '/help/size-guide' },
   { key: 'site-home', group: 'site', label: 'Home page', href: '/admin/site/home', permission: 'content.view', description: 'Everything on the home page: the main photograph, the headline, the sections and their order.', shopHref: '/' },
-  { key: 'site-collections', group: 'site', label: 'Collections', href: '/admin/site/collections', permission: 'content.view', description: 'Collection introductions, Shop the look and the message for empty collections.', shopHref: '/men/oxford-shirts' },
-  { key: 'site-pages', group: 'site', label: 'Pages', href: '/admin/site/pages', permission: 'content.view', description: 'Help, legal and About pages, such as Delivery, Returns and Terms of sale.', shopHref: '/help/delivery' },
+  { key: 'site-collections', group: 'site', label: 'Collections', href: '/admin/site/collections', permission: 'content.view', description: 'Collection introductions, pictures, filters, opening order and Shop the look.' },
+  { key: 'site-fabrics', group: 'site', label: 'Fabrics page', href: '/admin/site/fabrics', permission: 'content.view', description: 'The words of the Fabrics page, and whether the shop has a Fabrics section.', shopHref: '/fabrics' },
+  { key: 'site-pages', group: 'site', label: 'Pages', href: '/admin/site/pages', permission: 'content.view', description: 'Help, legal and About pages, and campaign pages for a festival, a launch or a sale.', shopHref: '/help/delivery' },
   { key: 'site-journal', group: 'site', label: 'Journal', href: '/admin/site/journal', permission: 'content.view', description: 'Journal stories and the journal page.', shopHref: '/journal' },
   { key: 'site-menus', group: 'site', label: 'Menus and footer', href: '/admin/site/menus', permission: 'content.view', description: 'The main menu, phone menu, popular searches, social media pages and footer.', shopHref: '/' },
   { key: 'site-announcement', group: 'site', label: 'Announcement', href: '/admin/site/announcement', permission: 'content.view', description: 'The announcement bar at the top of every page.', shopHref: '/' },
+  { key: 'site-wording', group: 'site', label: 'Standard wording', href: '/admin/site/wording', permission: 'content.view', description: 'The wording of Page not found, the empty bag and wishlist, searches without results, the error page and signing in.' },
   { key: 'site-photographs', group: 'site', label: 'Photographs', href: '/admin/site/photographs', permission: 'content.view', description: 'Photographs for the home page, collections, pages and journal.' },
+  { key: 'site-addresses', group: 'site', label: 'Old addresses', href: '/admin/site/addresses', permission: 'content.view', description: 'Web addresses that send visitors to another page of the shop.' },
   { key: 'settings-status', group: 'settings', label: 'Shop status', href: '/admin/settings/status', permission: 'content.view', description: 'Whether the shop is open, not taking orders or closed, and the message customers see.', shopHref: '/' },
   { key: 'settings-store', group: 'settings', label: 'Store details', href: '/admin/settings/store', permission: 'content.view', description: 'Store name, logo, icon, season, and what search results and shared links show.', shopHref: '/' },
   { key: 'settings-contact', group: 'settings', label: 'Contact and legal', href: '/admin/settings/contact', permission: 'content.view', description: 'Telephone, WhatsApp, email, opening hours, company details and the Grievance Officer.', shopHref: '/help/contact' },
   { key: 'settings-policies', group: 'settings', label: 'Policies', href: '/admin/settings/policies', permission: 'content.view', description: 'Return window, delivery fees, payment methods, cash on delivery, order limits, stock messages, checkout and reply times.', shopHref: '/help/returns' },
   { key: 'settings-delivery', group: 'settings', label: 'Delivery', href: '/admin/settings/delivery', permission: 'content.view', description: 'Working days and holidays, delivery times and areas, PIN codes, couriers and the delivery code.', shopHref: '/help/delivery' },
   { key: 'settings-appearance', group: 'settings', label: 'Appearance', href: '/admin/settings/appearance', permission: 'content.view', description: 'Shop colours, heading font and wordmark letter spacing.', shopHref: '/' },
+  { key: 'settings-notices', group: 'settings', label: 'Office notices', href: '/admin/settings/notices', permission: 'content.view', description: 'The email addresses notified of new orders, returns, refunds and sizes that sell out.' },
   { key: 'staff', group: 'settings', label: 'Staff', href: '/admin/staff', permission: 'staff.manage', description: 'Staff accounts, roles and permissions.' },
+  { key: 'history', group: 'settings', label: 'History', href: '/admin/history', permission: 'history.view', description: 'Every change made in the office, by whom and when.' },
 ] as const satisfies readonly { key: string; group: AdminGroupKey; label: string; href: string; permission: Permission; description?: string; shopHref?: string }[]
 
 export type AdminSection = (typeof ADMIN_SECTIONS)[number]
@@ -230,7 +260,7 @@ export function sectionForPath(pathname: string): AdminSectionKey | null {
  * The permission needed to open an office page, for the proxy's redirect before anything renders:
  * the section's view permission ("/admin/staff/…" needs staff.manage), with the pages that only
  * make something new needing the right to make it ("/admin/products/new" needs products.create, "/admin/discounts/new"
- * discounts.edit), and
+ * discounts.edit, "/admin/orders/new" orders.edit), a month's GST the right to download it, and
  * a product's details page the right to edit them ("/admin/products/the-oxford-shirt/details", products.edit).
  * Null for pages every signed-in staff member may open (sign-in, password, no access). Pages and
  * actions check again for themselves.
@@ -238,7 +268,10 @@ export function sectionForPath(pathname: string): AdminSectionKey | null {
 export function permissionForPath(pathname: string): Permission | null {
   const path = pathname.replace(/\/+$/, '') || '/'
   if (path === '/admin/products/new') return 'products.create'
+  if (path === '/admin/products/sale' || path === '/admin/products/spreadsheet') return 'products.price'
   if (path === '/admin/discounts/new') return 'discounts.edit'
+  if (path === '/admin/orders/new') return 'orders.edit'
+  if (path === '/admin/orders/gst') return 'orders.export'
   // The Site and Settings overviews, and staff-only previews of drafts (/admin/preview/…).
   if (path === '/admin/site' || path === '/admin/settings' || path === '/admin/preview' || path.startsWith('/admin/preview/')) return 'content.view'
   // A product's words are edited on their own page (/admin/products/the-oxford-shirt/details).

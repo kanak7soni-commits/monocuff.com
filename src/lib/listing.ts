@@ -23,10 +23,19 @@ export const PAGE_SIZE = 12
 /** No collection shows more than this many pages at once. */
 export const MAX_PAGE = 50
 
-/** The two collections every side has besides its categories. */
-export const SPECIAL_COLLECTIONS = ['new-in', 'sale'] as const
+/** The collections the shop has besides its categories. */
+export const SPECIAL_COLLECTIONS = ['new-in', 'sale', 'all'] as const
 export type SpecialCollection = (typeof SPECIAL_COLLECTIONS)[number]
-export type CollectionKind = 'category' | SpecialCollection
+export const isSpecialCollection = (slug: string): slug is SpecialCollection => (SPECIAL_COLLECTIONS as readonly string[]).includes(slug)
+/** `picked`: hand-picked, holding the products the owner chose for it (Catalogue, Categories). */
+export type CollectionKind = 'category' | 'picked' | SpecialCollection
+
+/** What each of them is called and whether it is on the shop until the owner changes it (Catalogue, Categories). */
+export const STANDING_COLLECTIONS: Record<SpecialCollection, { name: string; hidden: boolean }> = {
+  'new-in': { name: 'New in', hidden: false },
+  sale: { name: 'Sale', hidden: false },
+  all: { name: 'All products', hidden: true },
+}
 
 /* ───────────────────────── Sort ───────────────────────── */
 
@@ -39,16 +48,45 @@ export const SORT_OPTIONS: readonly { value: ListingSort; label: string }[] = [
   { value: 'price-desc', label: 'Price: high to low' },
 ]
 
-/** New in opens newest first: that is its own order, so "Recommended" and "New in" are one choice there. */
-const NEW_IN_SORT_OPTIONS = SORT_OPTIONS.filter((o) => o.value !== 'new').map((o) => (o.value === 'recommended' ? { ...o, label: 'Newest first' } : o))
+/** The orders the owner may have a collection open in, in place of its own (Site, Collections). */
+export const OPENING_SORTS = ['new', 'price-asc', 'price-desc'] as const
+export type OpeningSort = (typeof OPENING_SORTS)[number]
 
-/** The orders a collection offers; the first, `recommended`, is the one it opens in. */
-export function sortOptionsFor(kind: CollectionKind): readonly { value: ListingSort; label: string }[] {
-  return kind === 'new-in' ? NEW_IN_SORT_OPTIONS : SORT_OPTIONS
+/** A collection as far as its order goes: `ownOrder` when the owner put New in's or Sale's products in order, `opensWith` when the owner chose the order it opens in. */
+export interface OrderedCollection {
+  kind: CollectionKind
+  ownOrder?: boolean
+  opensWith?: OpeningSort | null
 }
 
-export function sortLabel(sort: ListingSort, kind: CollectionKind): string {
-  const options = sortOptionsFor(kind)
+/**
+ * The order a collection opens in: the one the owner chose, else the shop's own order (`shop`: each
+ * item's `sort`), or, until the owner puts its products in order, New in newest first (`new`) and
+ * Sale with the largest reduction first.
+ */
+export function openingOrder({ kind, ownOrder, opensWith }: OrderedCollection): 'shop' | 'reduction' | OpeningSort {
+  if (opensWith) return opensWith
+  if (ownOrder) return 'shop'
+  return kind === 'new-in' ? 'new' : kind === 'sale' ? 'reduction' : 'shop'
+}
+
+/** What the first option is called: New in opens newest first, so "Recommended" and "New in" are one choice there. */
+const OPENING_LABEL: Record<ReturnType<typeof openingOrder>, string> = {
+  shop: 'Recommended',
+  reduction: 'Largest reduction',
+  new: 'Newest first',
+  'price-asc': 'Price: low to high',
+  'price-desc': 'Price: high to low',
+}
+
+/** The orders a collection offers; the first, `recommended`, is the one it opens in, which is not offered twice. */
+export function sortOptionsFor(collection: OrderedCollection): readonly { value: ListingSort; label: string }[] {
+  const opening = openingOrder(collection)
+  return SORT_OPTIONS.filter((o) => o.value !== opening).map((o) => (o.value === 'recommended' ? { ...o, label: OPENING_LABEL[opening] } : o))
+}
+
+export function sortLabel(sort: ListingSort, collection: OrderedCollection): string {
+  const options = sortOptionsFor(collection)
   return (options.find((o) => o.value === sort) ?? options[0]!).label
 }
 
@@ -62,29 +100,54 @@ export interface PriceBand {
 
 const R = (rupees: number): Paise => rupees * 100
 
-/**
- * Fixed bands across the shop, so a band means the same on every page, cut for shirts at ₹699 to
- * ₹1,199 (design/STITCHFORD.md §1). Prices include GST.
- */
-export const PRICE_BANDS: readonly PriceBand[] = [
-  { id: 'under-800', label: `Under ${formatINR(R(800))}`, matches: (p) => p < R(800) },
-  { id: '800-999', label: `${formatINR(R(800))} to ${formatINR(R(999))}`, matches: (p) => p >= R(800) && p < R(1_000) },
-  { id: 'from-1000', label: `${formatINR(R(1_000))} and above`, matches: (p) => p >= R(1_000) },
-]
-
+/** The band an address names ("under-800", "800-999", "from-1000", in whole rupees): any well-formed one, so a link to a band the prices have since moved past still narrows the view. */
 export function priceBand(id: string): PriceBand | undefined {
-  return PRICE_BANDS.find((b) => b.id === id)
+  const [, under] = /^under-(\d{1,7})$/.exec(id) ?? []
+  if (under) return { id, label: `Under ${formatINR(R(Number(under)))}`, matches: (p) => p < R(Number(under)) }
+  const [, from] = /^from-(\d{1,7})$/.exec(id) ?? []
+  if (from) return { id, label: `${formatINR(R(Number(from)))} and above`, matches: (p) => p >= R(Number(from)) }
+  const [, low, high] = /^(\d{1,7})-(\d{1,7})$/.exec(id) ?? []
+  if (!low || !high || Number(low) >= Number(high)) return undefined
+  return { id, label: `${formatINR(R(Number(low)))} to ${formatINR(R(Number(high)))}`, matches: (p) => p >= R(Number(low)) && p < R(Number(high) + 1) }
+}
+
+/** The round amounts, in rupees, that price bands may be cut at. */
+const BAND_STEPS = [100, 200, 500, 1_000, 2_000, 5_000, 10_000, 20_000, 50_000, 100_000]
+
+/**
+ * A collection's price bands, worked out from its prices: two to four, cut at round amounts, each
+ * holding an item. Shirts at ₹699 to ₹1,199 give "Under ₹800", "₹800 to ₹999" and "₹1,000 and
+ * above"; prices too close for a round amount to fall between give none. Prices include GST.
+ */
+export function priceBands(prices: readonly Paise[]): PriceBand[] {
+  if (!prices.length) return []
+  const lowest = Math.min(...prices)
+  const highest = Math.max(...prices)
+  for (const step of BAND_STEPS) {
+    // The round amounts above the lowest price, up to the highest.
+    const cuts: number[] = []
+    for (let at = (Math.floor(lowest / R(step)) + 1) * step; R(at) <= highest && cuts.length < 4; at += step) cuts.push(at)
+    if (cuts.length > 3) continue
+    // A band no item is in joins the one below it.
+    const kept = cuts.filter((at, index) => prices.some((p) => p >= R(at) && p < R(cuts[index + 1] ?? Infinity)))
+    if (!kept.length) return []
+    const ids = [`under-${kept[0]}`, ...kept.map((at, index) => (kept[index + 1] ? `${at}-${kept[index + 1]! - 1}` : `from-${at}`))]
+    return ids.map((id) => priceBand(id)!)
+  }
+  return []
 }
 
 /* ───────────────────────── The query in the address ───────────────────────── */
 
 export interface ListingQuery {
+  /** Category addresses ("oxford-shirts"), in All products and hand-picked collections. */
+  categories: string[]
   sizes: string[]
   /** Colour slugs ("brown-check"). */
   colours: string[]
   /** Fabric slugs ("oxford-cotton"). */
   fabrics: string[]
-  /** Price band ids ("40000-60000"). */
+  /** Price band ids ("800-999"). */
   prices: string[]
   sale: boolean
   sort: ListingSort
@@ -92,16 +155,16 @@ export interface ListingQuery {
   page: number
 }
 
-export type FacetKey = 'sizes' | 'colours' | 'fabrics' | 'prices'
+export type FacetKey = 'categories' | 'sizes' | 'colours' | 'fabrics' | 'prices'
 
 /** The parameter name for each filter: one value per parameter, repeated. */
-export const FACET_PARAM: Record<FacetKey, string> = { sizes: 'size', colours: 'colour', fabrics: 'fabric', prices: 'price' }
+export const FACET_PARAM: Record<FacetKey, string> = { categories: 'category', sizes: 'size', colours: 'colour', fabrics: 'fabric', prices: 'price' }
 
-export const FACET_TITLE: Record<FacetKey, string> = { sizes: 'Size', colours: 'Colour', fabrics: 'Fabric', prices: 'Price' }
+export const FACET_TITLE: Record<FacetKey, string> = { categories: 'Category', sizes: 'Size', colours: 'Colour', fabrics: 'Fabric', prices: 'Price' }
 
-export const FACET_KEYS: readonly FacetKey[] = ['sizes', 'colours', 'fabrics', 'prices']
+export const FACET_KEYS: readonly FacetKey[] = ['categories', 'sizes', 'colours', 'fabrics', 'prices']
 
-export const EMPTY_QUERY: ListingQuery = { sizes: [], colours: [], fabrics: [], prices: [], sale: false, sort: 'recommended', page: 1 }
+export const EMPTY_QUERY: ListingQuery = { categories: [], sizes: [], colours: [], fabrics: [], prices: [], sale: false, sort: 'recommended', page: 1 }
 
 type RawParams = Record<string, string | string[] | undefined> | URLSearchParams
 
@@ -131,6 +194,7 @@ export function parseListingQuery(params: RawParams): ListingQuery {
   const page = Number.parseInt(first(params, 'page') ?? '1', 10)
   const sale = first(params, 'sale')
   return {
+    categories: all(params, 'category').map((v) => v.toLowerCase()),
     sizes: all(params, 'size'),
     colours: all(params, 'colour').map((v) => v.toLowerCase()),
     fabrics: all(params, 'fabric').map((v) => v.toLowerCase()),
@@ -182,7 +246,7 @@ export function withoutFilters(query: ListingQuery): ListingQuery {
 
 /** How many filter values are on (the "(1)" in "Filter and sort (1)"); the sort is not a filter. */
 export function filterCount(query: ListingQuery): number {
-  return query.sizes.length + query.colours.length + query.fabrics.length + query.prices.length + (query.sale ? 1 : 0)
+  return FACET_KEYS.reduce((count, key) => count + query[key].length, query.sale ? 1 : 0)
 }
 
 /** True when the address asks for anything but the plain collection, so the view is kept out of search results. */
@@ -203,11 +267,13 @@ export function queryFromForm(data: FormData): ListingQuery {
 export interface ListingItem {
   id: number
   slug: string
+  /** `sort`: its place among the categories. */
+  category: { slug: string; name: string; sort: number }
   price: Paise
   /** The "was" price of an announced reduction; null when the shirt shows its price alone. */
   priorPrice: Paise | null
   isNew: boolean
-  /** The merchandiser's order ("Recommended"). */
+  /** Its place in the collection's own order ("Recommended"). */
   sort: number
   /** When it first went on sale, to the minute (`firstOffered` in src/server/catalog.ts), in milliseconds since 1970, for "New in". */
   firstOffered: number
@@ -225,7 +291,7 @@ export function isOnSale(item: Pick<ListingItem, 'price' | 'priorPrice'>): boole
 }
 
 /** Words that keep their capital inside a sentence: places, the fabrics and collars named after them, and T-shirts. */
-const PROPER_WORDS = /^(Oxford|Cuban|Madras|Irish|Shetland|Harris|Scottish|Italian|Portuguese|Tyrolean|Indian|T-shirts?)\b/
+const PROPER_WORDS = /^(Oxford|Cuban|Madras|Irish|Shetland|Harris|Scottish|Italian|Portuguese|Tyrolean|Indian|UK|US|EU|T-shirts?)\b/
 
 /**
  * A name as it reads inside a sentence: "Linen shirts" → "linen shirts", while "Oxford shirts"
@@ -234,6 +300,11 @@ const PROPER_WORDS = /^(Oxford|Cuban|Madras|Irish|Shetland|Harris|Scottish|Itali
  */
 export function nameInSentence(name: string): string {
   return PROPER_WORDS.test(name) ? name : name.charAt(0).toLowerCase() + name.slice(1)
+}
+
+/** The name of a category, collection or fabric inside a sentence: as the owner wrote it ("In a sentence"), else worked out. */
+export function sentenceName({ name, inSentence }: { name: string; inSentence?: string | null }): string {
+  return inSentence?.trim() || nameInSentence(name)
 }
 
 /** "Brown check" → "brown-check". */
@@ -275,13 +346,18 @@ function matchesSizeAndColour(item: ListingItem, sizes: readonly string[], colou
 /** True when the item is in the view the query describes (sort and page aside). */
 export function matchesQuery(item: ListingItem, query: ListingQuery): boolean {
   if (!matchesSizeAndColour(item, query.sizes, query.colours)) return false
+  if (query.categories.length && !query.categories.includes(item.category.slug)) return false
   if (query.fabrics.length && !query.fabrics.includes(item.fabric.slug)) return false
   if (query.prices.length && !query.prices.some((id) => priceBand(id)?.matches(item.price))) return false
   if (query.sale && !isOnSale(item)) return false
   return true
 }
 
-export function sortItems(items: readonly ListingItem[], sort: ListingSort): ListingItem[] {
+/** How much of its "was" price a reduction takes off, from 0 (none) to 1. */
+const reductionOf = (item: Pick<ListingItem, 'price' | 'priorPrice'>) => (isOnSale(item) ? 1 - item.price / item.priorPrice! : 0)
+
+/** The items in one of the orders customers choose, or with the largest reduction first (Sale's own opening order). */
+export function sortItems(items: readonly ListingItem[], sort: ListingSort | 'reduction'): ListingItem[] {
   const byOrder = (a: ListingItem, b: ListingItem) => a.sort - b.sort || a.id - b.id
   const sorted = [...items]
   switch (sort) {
@@ -291,6 +367,8 @@ export function sortItems(items: readonly ListingItem[], sort: ListingSort): Lis
       return sorted.sort((a, b) => b.price - a.price || byOrder(a, b))
     case 'new':
       return sorted.sort((a, b) => Number(b.isNew) - Number(a.isNew) || b.firstOffered - a.firstOffered || byOrder(a, b))
+    case 'reduction':
+      return sorted.sort((a, b) => reductionOf(b) - reductionOf(a) || byOrder(a, b))
     default:
       return sorted.sort(byOrder)
   }
@@ -311,11 +389,13 @@ export interface FacetOption {
 }
 
 export interface Facets {
+  /** The categories in All products or a hand-picked collection, when it holds more than one; none in any other. */
+  categories: FacetOption[]
   sizes: FacetOption[]
   colours: FacetOption[]
   fabrics: FacetOption[]
   prices: FacetOption[]
-  /** Null when nothing in the collection is reduced (or it is the Sale collection itself). */
+  /** Null when nothing in the collection is reduced, or everything is (Sale itself). */
   sale: { count: number; selected: boolean } | null
 }
 
@@ -400,13 +480,15 @@ function byCollectionCount(counts: Map<string, number>) {
  * never contradict the grid.
  */
 export function buildFacets(items: readonly ListingItem[], query: ListingQuery, kind: CollectionKind, chart?: ChartSizes): Facets {
+  const categories = new Map(kind === 'all' || kind === 'picked' ? items.map((item) => [item.category.slug, item.category]) : [])
   const sizes = new Map<string, SizeSystem>()
   const colours = new Map<string, { name: string; hex: string }>()
   const fabrics = new Map<string, string>()
   const colourTotals = new Map<string, number>()
   const fabricTotals = new Map<string, number>()
   for (const item of items) {
-    for (const v of item.variants) if (!sizes.has(v.size)) sizes.set(v.size, item.sizeSystem)
+    // A size sold as shirts and as something else is noted as the shirt size it is.
+    for (const v of item.variants) if (!sizes.has(v.size) || item.sizeSystem === 'shirt') sizes.set(v.size, item.sizeSystem)
     for (const c of item.colours) {
       if (!colours.has(c.slug)) colours.set(c.slug, { name: c.name, hex: c.hex })
       colourTotals.set(c.slug, (colourTotals.get(c.slug) ?? 0) + 1)
@@ -432,17 +514,31 @@ export function buildFacets(items: readonly ListingItem[], query: ListingQuery, 
   const fabricOptions = [...fabrics]
     .map(([slug, name]) => option('fabrics', slug, name))
     .sort(byCollectionCount(fabricTotals))
-  const priceOptions = PRICE_BANDS.filter((band) => items.some((item) => band.matches(item.price))).map((band) =>
-    option('prices', band.id, band.label),
-  )
+  const bands = priceBands(items.map((item) => item.price))
+  // A band the address asks for that is no longer one of them is listed while it is chosen.
+  const asked = query.prices.flatMap((id) => (bands.some((b) => b.id === id) ? [] : (priceBand(id) ?? []))).filter((band) => items.some((item) => band.matches(item.price)))
+  const priceOptions = [...bands, ...asked].map((band) => option('prices', band.id, band.label))
 
-  const anyOnSale = items.some(isOnSale)
+  const reduced = items.filter(isOnSale).length
   return {
+    categories: categories.size > 1 ? [...categories.values()].sort((a, b) => a.sort - b.sort).map((c) => option('categories', c.slug, c.name)) : [],
     sizes: sizeOptions,
     colours: colourOptions,
     fabrics: fabricOptions,
     prices: priceOptions,
-    sale: kind !== 'sale' && anyOnSale ? { count: countWith(items, { ...query, sale: true }), selected: query.sale } : null,
+    sale: kind !== 'sale' && reduced > 0 && reduced < items.length ? { count: countWith(items, { ...query, sale: true }), selected: query.sale } : null,
+  }
+}
+
+/** A filter the owner can leave out of every collection (Site, Collections). */
+export type FilterKey = FacetKey | 'sale'
+export const FILTER_KEYS: readonly FilterKey[] = [...FACET_KEYS, 'sale']
+
+/** The filters offered to customers: those with more than one choice, less the ones the owner left out. A link that already filters by another still works. */
+export function filtersOffered(facets: Facets, leftOut: readonly FilterKey[] = []): { facets: FacetKey[]; sale: boolean } {
+  return {
+    facets: FACET_KEYS.filter((key) => facets[key].length > 1 && !leftOut.includes(key)),
+    sale: facets.sale !== null && !leftOut.includes('sale'),
   }
 }
 
@@ -451,6 +547,7 @@ export function knownValues(query: ListingQuery, facets: Facets): ListingQuery {
   const keep = (key: FacetKey) => query[key].filter((v) => facets[key].some((o) => o.value === v))
   return {
     ...query,
+    categories: keep('categories'),
     sizes: keep('sizes'),
     colours: keep('colours'),
     fabrics: keep('fabrics'),
@@ -472,15 +569,16 @@ export interface ListingResult {
 }
 
 /** Filters, counts, sorts and pages a collection; `chart` orders and notes the sizes (sizeOrder). */
-export function runListing(items: readonly ListingItem[], rawQuery: ListingQuery, kind: CollectionKind, chart?: ChartSizes): ListingResult {
-  const newIn = kind === 'new-in'
+export function runListing(items: readonly ListingItem[], rawQuery: ListingQuery, collection: OrderedCollection, chart?: ChartSizes): ListingResult {
+  const { kind } = collection
+  const opening = openingOrder(collection)
   const firstPass = buildFacets(items, rawQuery, kind, chart)
   const found = knownValues(rawQuery, firstPass)
-  const known: ListingQuery = newIn && found.sort === 'new' ? { ...found, sort: 'recommended' } : found
+  const known: ListingQuery = found.sort === opening ? { ...found, sort: 'recommended' } : found
   const facets = sameFilters(known, rawQuery) ? firstPass : buildFacets(items, known, kind, chart)
   const matches = sortItems(
     items.filter((item) => matchesQuery(item, known)),
-    newIn && known.sort === 'recommended' ? 'new' : known.sort,
+    known.sort !== 'recommended' ? known.sort : opening === 'shop' ? 'recommended' : opening,
   )
   const pageCount = Math.max(1, Math.ceil(matches.length / PAGE_SIZE))
   const page = Math.min(known.page, pageCount)

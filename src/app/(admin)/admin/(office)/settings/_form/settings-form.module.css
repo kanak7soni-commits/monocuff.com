@@ -44,6 +44,13 @@
   align-items: start;
 }
 
+/* A second group of fields within a section. */
+.partTitle {
+  grid-column: 1 / -1;
+  font-size: var(--fs-body);
+  font-weight: 600;
+}
+
 .field {
   display: grid;
   gap: var(--s-1);
@@ -237,6 +244,12 @@
   font-size: var(--fs-small);
 }
 
+.reasonRow {
+  display: grid;
+  gap: var(--s-3) var(--s-5);
+  align-items: end;
+}
+
 .rowFields {
   display: grid;
   gap: var(--s-3) var(--s-4);
@@ -244,6 +257,16 @@
 }
 
 @media (min-width: 768px) {
+  .reasonRow {
+    grid-template-columns: 1fr auto auto;
+  }
+
+  /* Our fault and Offered sit on the middle of the reason's box. */
+  .reasonRow > :not(:first-child) {
+    min-height: 48px;
+    align-items: center;
+  }
+
   .rowFields {
     grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
   }

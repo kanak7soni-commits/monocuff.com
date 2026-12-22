@@ -6,7 +6,9 @@
  */
 
 import type { SizeChartKey } from '@/content/types'
-import { EXTRA_MEASUREMENTS_MAX, type ExtraColumn, type SizeCharts } from './size-charts'
+import type { AddedChart, AddedChartColumn, AddedChartValue } from '@/lib/size-chart'
+import type { AddedChartKey } from '@/lib/sizes'
+import { ADDED_CHART_LIMITS, EXTRA_MEASUREMENTS_MAX, type ExtraColumn, type SizeCharts } from './size-charts'
 
 export interface ChartColumn {
   /** The cell's path in a row: "uk", "chestIn.0". */
@@ -64,6 +66,18 @@ export type AddedColumns = Record<SizeChartKey, ExtraColumn[]>
 export interface ChartsInEditor {
   rows: EditableCharts
   extra: AddedColumns
+  /** The charts the owner added, as typed. */
+  added: AddedChartCells[]
+}
+
+/** A chart the owner added, as typed: every value as text, by row and column. */
+export interface AddedChartCells {
+  key: AddedChartKey
+  name: string
+  drawing: 'shirt' | ''
+  note: string
+  columns: AddedChartColumn[]
+  sizes: { size: string; values: string[] }[]
 }
 
 const UNIT_WORDS = { cm: 'centimetres', in: 'inches' } as const
@@ -96,7 +110,7 @@ export function chartsToCells(charts: SizeCharts): ChartsInEditor {
       Object.fromEntries(columns.map((column) => [column.key, String(cellOf(row, column.key) ?? '')])),
     )
   }
-  return { rows, extra }
+  return { rows, extra, added: (charts.added ?? []).map(addedToCells) }
 }
 
 /** "38.5" → 38.5, " 7½ " → 7.5; text that is not a number stays text, so the schema says so beside the cell. */
@@ -130,6 +144,7 @@ export function cellsToCharts(editor: ChartsInEditor): unknown {
     })
   }
   if (Object.keys(extra).length) out.extra = extra
+  if (editor.added.length) out.added = editor.added.map(cellsToAdded)
   return out
 }
 
@@ -143,7 +158,7 @@ export function addMeasurement(editor: ChartsInEditor, key: SizeChartKey): Chart
   const added = editor.extra[key] ?? []
   if (added.length >= EXTRA_MEASUREMENTS_MAX) return editor
   const cell = `more.${added.length}`
-  return { rows: { ...editor.rows, [key]: editor.rows[key].map((row) => ({ ...row, [cell]: '' })) }, extra: { ...editor.extra, [key]: [...added, { label: '', unit: 'cm' }] } }
+  return { ...editor, rows: { ...editor.rows, [key]: editor.rows[key].map((row) => ({ ...row, [cell]: '' })) }, extra: { ...editor.extra, [key]: [...added, { label: '', unit: 'cm' }] } }
 }
 
 /** Removes a measurement from a chart with its cells; the ones after it move up a place. */
@@ -159,7 +174,7 @@ export function removeMeasurement(editor: ChartsInEditor, key: SizeChartKey, ind
     }
     return next
   })
-  return { rows: { ...editor.rows, [key]: rows }, extra: { ...editor.extra, [key]: added.filter((_, at) => at !== index) } }
+  return { ...editor, rows: { ...editor.rows, [key]: rows }, extra: { ...editor.extra, [key]: added.filter((_, at) => at !== index) } }
 }
 
 /** Puts a removed measurement back where it was, with its cells (Undo). */
@@ -176,6 +191,42 @@ export function restoreMeasurement(editor: ChartsInEditor, key: SizeChartKey, in
     next[`more.${index}`] = cells[at] ?? ''
     return next
   })
-  return { rows: { ...editor.rows, [key]: rows }, extra: { ...editor.extra, [key]: added } }
+  return { ...editor, rows: { ...editor.rows, [key]: rows }, extra: { ...editor.extra, [key]: added } }
 }
 
+/* ───────────────────────── Charts the owner adds ───────────────────────── */
+
+const addedToCells = (chart: AddedChart): AddedChartCells => ({
+  key: chart.key,
+  name: chart.name,
+  drawing: chart.drawing ?? '',
+  note: chart.note ?? '',
+  columns: chart.columns.map((column) => ({ ...column })),
+  sizes: chart.sizes.map((row) => ({ size: row.size, values: row.values.map((value) => (typeof value === 'number' ? String(value) : value.join('–'))) })),
+})
+
+/** "98" → 98, "98-102", "98–102" or "98 to 102" → [98, 102]; anything else stays text, so the schema says so beside the cell. */
+export function valueOrText(text: string): AddedChartValue | string {
+  const [from, to, ...rest] = text.split(/\s*(?:–|—|-|to)\s*/i)
+  if (!from || to === undefined || rest.length) return numberOrText(text)
+  const range = [numberOrText(from), numberOrText(to)] as const
+  return typeof range[0] === 'number' && typeof range[1] === 'number' ? [range[0], range[1]] : text.trim()
+}
+
+const cellsToAdded = (chart: AddedChartCells): unknown => ({
+  key: chart.key,
+  name: chart.name.trim(),
+  drawing: chart.drawing || null,
+  ...(chart.note.trim() ? { note: chart.note.trim() } : {}),
+  columns: chart.columns.map((column) => ({ label: column.label.trim(), unit: column.unit })),
+  sizes: chart.sizes.map((row) => ({ size: row.size.trim(), values: chart.columns.map((_, index) => valueOrText(row.values[index] ?? '')) })),
+})
+
+/** A new chart with a key of its own (`id`: 8 letters and digits), the sizes given, and Chest and Length to fill in or rename. */
+export function blankChart(id: string, sizes: readonly string[]): AddedChartCells {
+  const columns: AddedChartColumn[] = [
+    { label: 'Chest', unit: 'cm' },
+    { label: 'Length', unit: 'cm' },
+  ]
+  return { key: `chart:${id}`, name: '', drawing: '', note: '', columns, sizes: sizes.slice(0, ADDED_CHART_LIMITS.sizes).map((size) => ({ size, values: columns.map(() => '') })) }
+}

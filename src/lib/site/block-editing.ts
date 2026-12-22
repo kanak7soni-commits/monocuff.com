@@ -10,6 +10,7 @@ import { OTHER_OFFERS, type Block, type Conditional, type ListItem, type Offered
 import { PAY_BY_WORDS, type PayMethod } from '@/lib/pay-methods'
 import { normaliseShownWhen, shownWhenLine } from '@/lib/sides'
 import { BLOCK_LABELS } from './content'
+import { SIZE_CHART_LABELS } from './size-charts'
 
 export type BlockType = Block['type']
 
@@ -34,14 +35,12 @@ export const BLOCK_KINDS: readonly BlockKind[] = [
   { type: 'gallery', label: BLOCK_LABELS.gallery, description: 'Two or three photographs in a row.' },
   { type: 'quote', label: BLOCK_LABELS.quote, description: 'A short quotation in large text, with its source.' },
   { type: 'product', label: BLOCK_LABELS.product, description: 'A product from the shop, with its price and a link.' },
+  { type: 'products', label: BLOCK_LABELS.products, description: 'Up to eight products, or the newest of a collection.' },
+  { type: 'button', label: BLOCK_LABELS.button, description: 'A link drawn as a button.' },
   { type: 'sizeChart', label: BLOCK_LABELS.sizeChart, description: 'A size chart from Catalogue, Size guide.' },
 ]
 
-/** The size charts, as staff know them. */
-export const SIZE_CHART_LABELS: Record<Extract<Block, { type: 'sizeChart' }>['chart'], string> = {
-  shirts: 'Shirt sizes',
-  tShirts: 'T-shirt sizes',
-}
+export { SIZE_CHART_LABELS }
 
 /** A photograph's places on the page. */
 export const IMAGE_LAYOUTS = [
@@ -83,6 +82,10 @@ export function newBlock(type: BlockType): Block {
       return { type: 'quote', text: '' }
     case 'product':
       return { type: 'product', slug: '' }
+    case 'products':
+      return { type: 'products', from: 'picked', slugs: [] }
+    case 'button':
+      return { type: 'button', label: '', href: '' }
     case 'sizeChart':
       return { type: 'sizeChart', chart: 'shirts', unit: 'cm' }
   }
@@ -129,6 +132,13 @@ export function blockExcerpt(block: Block, productName?: (slug: string) => strin
       return `${block.images.length} photographs`
     case 'product':
       return block.slug ? (productName?.(block.slug) ?? block.slug) : ''
+    case 'button':
+      return clip(block.label)
+    case 'products': {
+      if (block.title) return clip(block.title)
+      if (block.from === 'newest') return block.collection ? 'The newest of a collection' : ''
+      return clip(block.slugs.map((slug) => productName?.(slug) ?? slug).join(', '))
+    }
     case 'sizeChart':
       // A chart is shown in one unit at a time, so two of them are told apart by it.
       return `${SIZE_CHART_LABELS[block.chart]}, ${block.unit === 'in' ? 'inches' : 'centimetres'}`
@@ -145,6 +155,9 @@ const OFFER_LINES: Record<(typeof OTHER_OFFERS)[number], string> = {
   deliveryCode: 'Shown only while a delivery code is used',
   notify: 'Shown only while Notify me is on',
   limitedArea: 'Shown only while some PIN codes are not served',
+  exchanges: 'Shown only while exchanges are offered',
+  returnFee: 'Shown only while there is a return fee',
+  returnLimits: 'Shown only while some items cannot be returned',
 }
 
 /** "Shown only while customers can pay by UPI", for a part that follows a choice in Settings; null for the rest. */
@@ -180,6 +193,38 @@ export function anchorFor(text: string, taken: readonly string[] = []): string {
 /** Every heading address in the sections but the one at `except`. */
 export function anchorsIn(blocks: readonly Block[], except?: number): string[] {
   return blocks.flatMap((block, index) => (index !== except && (block.type === 'h2' || block.type === 'h3') && block.id ? [block.id] : []))
+}
+
+/* ───────────────────────── Bold and italic ───────────────────────── */
+
+/** A copy of a section, to go below it: the same words, and a heading link of its own. */
+export function copyBlock(blocks: readonly Block[], index: number): Block {
+  const copy = structuredClone(blocks[index]!)
+  if ('id' in copy && copy.id) copy.id = anchorFor(copy.text, anchorsIn(blocks))
+  return copy
+}
+
+/**
+ * What Bold and Italic put in the words, for a selection from `start` to `end`: the words marked
+ * (**words**, _words_), without the spaces around them; the word the cursor is in when nothing is
+ * highlighted; words to type over at an empty place; and the words without their marks when they had
+ * them. `from` and `to` are what `words` replaces.
+ */
+export function markedWords(text: string, start: number, end: number, mark: '**' | '_'): { from: number; to: number; words: string } {
+  let from = start
+  let to = end
+  if (from === to) {
+    while (from > 0 && /[\p{L}\p{N}’-]/u.test(text[from - 1]!)) from--
+    while (to < text.length && /[\p{L}\p{N}’-]/u.test(text[to]!)) to++
+    if (from === to) return { from, to, words: `${mark}${mark === '**' ? 'bold' : 'italic'} text${mark}` }
+  }
+  while (from < to && /\s/.test(text[from]!)) from++
+  while (to > from && /\s/.test(text[to - 1]!)) to--
+  const words = text.slice(from, to)
+  const size = mark.length
+  if (text.slice(from - size, from) === mark && text.slice(to, to + size) === mark) return { from: from - size, to: to + size, words }
+  if (words.length > 2 * size && words.startsWith(mark) && words.endsWith(mark)) return { from, to, words: words.slice(size, -size) }
+  return { from, to, words: `${mark}${words}${mark}` }
 }
 
 /* ───────────────────────── Points and rows ───────────────────────── */
@@ -262,7 +307,7 @@ export function moveColumn(table: Table, from: number, by: -1 | 1): Table {
   }
 }
 
-/** The product slugs a list of sections shows (product sections). */
+/** The product slugs a list of sections shows (Product and Products sections). */
 export function productSlugsIn(blocks: readonly Block[]): string[] {
-  return [...new Set(blocks.flatMap((block) => (block.type === 'product' && block.slug ? [block.slug] : [])))]
+  return [...new Set(blocks.flatMap((block) => (block.type === 'product' && block.slug ? [block.slug] : block.type === 'products' && block.from === 'picked' ? block.slugs : [])))]
 }

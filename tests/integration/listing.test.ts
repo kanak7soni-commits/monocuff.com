@@ -6,6 +6,7 @@
 import { execSync } from 'node:child_process'
 import { and, eq, inArray } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
+import { collectionTitle } from '@/content/collections'
 import { EMPTY_QUERY, PAGE_SIZE, type ListingQuery } from '@/lib/listing'
 import { searchAction } from '@/app/actions/search'
 import { getCategories, searchProducts } from '@/server/catalog'
@@ -13,7 +14,6 @@ import { SHOWN_PRODUCTS } from '../shown-products'
 import { db } from '@/server/db/client'
 import { productColours, productPrices, products, variants } from '@/server/db/schema'
 import {
-  collectionTitle,
   countSearchResults,
   getCollection,
   getCollectionParams,
@@ -158,11 +158,13 @@ describe('a view of a collection', () => {
       expect(view.cards.every((c) => c.product.priorPrice! > c.product.price)).toBe(true)
       expect(view.facets.sale).toBeNull()
 
-      // In a category, the Sale filter appears and narrows the view.
+      // Every denim shirt is reduced, so a Sale filter would leave nothing out: there is none, and an old link to it opens the collection.
       const denim = await getListingPage({ side: 'men', kind: 'category', slug: 'denim-shirts' }, q({ sale: true }))
-      expect(denim.facets.sale).toEqual({ count: 2, selected: true })
+      expect(denim.facets.sale).toBeNull()
       expect(denim.cards.map((c) => c.product.slug).sort()).toEqual(['the-chambray-shirt', 'the-denim-shirt'])
+      // Where some are reduced, the filter appears and narrows the view.
       const formal = await getListingPage({ side: 'men', kind: 'category', slug: 'formal-shirts' }, q({ sale: true }))
+      expect(formal.facets.sale).toEqual({ count: 1, selected: true })
       expect(formal.cards.map((c) => c.product.slug)).toEqual(['the-poplin-shirt'])
     } finally {
       await db.update(products).set({ compareAtPrice: null, priorPrice: null, reducedSince: null }).where(inArray(products.slug, reduced))

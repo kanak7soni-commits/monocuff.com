@@ -6,27 +6,28 @@ import {
   cardStockLine,
   fabricOf,
   filterColour,
-  nameInSentence,
   runListing,
-  SPECIAL_COLLECTIONS,
   type CollectionKind,
   type ListingItem,
   type ListingQuery,
   type ListingResult,
+  type OpeningSort,
 } from '@/lib/listing'
 import { lowStockOf } from '@/lib/product-display'
 import { MEN_ONLY, scopeForState, searchTerms, type ShopScope, type ShopState } from '@/lib/sides'
 import { asSizeSystem } from '@/lib/sizes'
 import type { Side } from '@/theme/store'
-import { firstOffered, getCategories, getCategory, listProducts, searchFor, sellableWhere, type ProductCardData } from './catalog'
+import { firstOffered, getCategories, getCategory, inPickedCollection, listProducts, searchFor, sellableWhere, type ProductCardData } from './catalog'
+import { priceLife } from './sale-dates'
 import { db } from './db/client'
-import { categories, fabrics, productColours, products, variants } from './db/schema'
+import { categories, collectionProducts, collections, fabrics, productColours, products, variants } from './db/schema'
 import { colourOffered, variantOffered } from './off-shop'
 import { getSettings, getSizeCharts } from './site'
 import { getShopScope } from './site/sides'
+import { getPickedCollections, getStandingCollections } from './standing-collections'
 
 /**
- * Collection pages (/men/oxford-shirts, /men/new-in, /men/sale) and the search results count.
+ * Collection pages (/men/oxford-shirts, /men/new-in, /men/sale, /men/all and hand-picked ones) and the search results count.
  * Kept apart from catalog.ts: the collection's products are read once, cached for a minute under
  * the "catalog" and "stock" tags like the cards, and filtered, counted and sorted by the pure
  * rules in src/lib/listing.ts.
@@ -35,13 +36,21 @@ import { getShopScope } from './site/sides'
 export interface Collection {
   side: Side
   kind: CollectionKind
-  /** The address segment: a category slug, "new-in" or "sale". */
+  /** The address segment: a category's or hand-picked collection's own, "new-in", "sale" or "all". */
   slug: string
   /** The heading: "Oxford shirts", "New in", "Sale". */
   name: string
+  /** The name inside a sentence as the owner wrote it; null works it out (`sentenceName`). */
+  inSentence?: string | null
   /** The category's description from the catalogue, when it is a category. */
   description: string | null
   path: string
+  /** Hidden from the shop: only the office's preview reads it. */
+  hidden: boolean
+  /** The owner put New in's or Sale's products in order (`openingOrder`, src/lib/listing.ts). */
+  ownOrder?: boolean
+  /** The order the owner has it open in (Site, Collections); the page adds it from the collection words. */
+  opensWith?: OpeningSort | null
 }
 
 export function asSide(value: string): Side | null {
@@ -49,20 +58,20 @@ export function asSide(value: string): Side | null {
 }
 
 /**
- * Every collection address, for generateStaticParams: each side's categories, New in and Sale.
+ * Every collection address, for generateStaticParams: each side's categories and hand-picked collections, New in, Sale and All
+ * products, those shown on the shop; one shown later is drawn on its first visit.
  * `everySide` lists every side the shop can open whatever the stored setting says, so a shell
  * exists for every address; static params always pass it. The shop sells men only
- * (STITCHFORD.md §3), so that is men alone and no women addresses are prerendered as 404 shells;
- * the list is never empty, since New in and Sale always exist.
+ * (STITCHFORD.md §3), so that is men alone and no women addresses are prerendered as 404 shells.
+ * The list is never empty, which a build does not allow: with nothing shown it names New in.
  */
 export async function getCollectionParams({ everySide = false }: { everySide?: boolean } = {}): Promise<{ side: Side; category: string }[]> {
   const scope = everySide ? MEN_ONLY : await getShopScope()
   const sides = scope.open
-  const lists = await Promise.all(sides.map((side) => getCategories(side, scope)))
-  return sides.flatMap((side, index) => [
-    ...lists[index]!.map((c) => ({ side, category: c.slug })),
-    ...SPECIAL_COLLECTIONS.map((category) => ({ side, category })),
-  ])
+  const [standing, ...lists] = await Promise.all([getStandingCollections(), ...sides.map((side) => getCategories(side, scope))])
+  const shown = standing.filter((c) => !c.hidden)
+  const params = sides.flatMap((side, index) => [...lists[index]!, ...shown].map((c) => ({ side, category: c.slug })))
+  return params.length ? params : [{ side: 'men', category: 'new-in' }]
 }
 
 /** The collection at /[side]/[category], or null when there is none (an unknown side or category, or a side that is off). */
@@ -72,11 +81,14 @@ export async function getCollection(sideParam: string, slug: string, scope?: Sho
   const live = scope ?? (await getShopScope())
   if (!live.open.includes(side)) return null
   const path = `/${side}/${slug}`
-  if (slug === 'new-in') return { side, kind: 'new-in', slug, name: 'New in', description: null, path }
-  if (slug === 'sale') return { side, kind: 'sale', slug, name: 'Sale', description: null, path }
+  const standing = (await getStandingCollections()).find((c) => c.slug === slug)
+  if (standing && !standing.hidden) return { side, kind: standing.slug, slug, name: standing.name, description: null, path, hidden: false, ownOrder: standing.ownOrder }
   const category = await getCategory(side, slug, live)
-  if (!category) return null
-  return { side, kind: 'category', slug, name: category.name, description: category.description, path }
+  if (category) return { side, kind: 'category', slug, name: category.name, inSentence: category.inSentence, description: category.description, path, hidden: category.hidden }
+  const picked = (await getPickedCollections()).find((c) => c.slug === slug)
+  if (picked && (!picked.hidden || live.hiddenToo)) return { side, kind: 'picked', slug, name: picked.name, inSentence: picked.inSentence, description: null, path, hidden: picked.hidden }
+  // The office's preview of a hidden one.
+  return standing && live.hiddenToo ? { side, kind: standing.slug, slug, name: standing.name, description: null, path, hidden: true, ownOrder: standing.ownOrder } : null
 }
 
 /**
@@ -90,15 +102,34 @@ export async function getListingItems(side: Side, kind: CollectionKind, slug: st
   return listingItemsIn(side, kind, slug, state, hiddenToo === true)
 }
 
+/**
+ * The places the owner gave the products of a hand-picked collection, or of New in or Sale: null
+ * while those are in the shop's own order. A product that joined New in or Sale later has none and
+ * comes first, the newest leading.
+ */
+async function ownPlaces(kind: CollectionKind, slug: string): Promise<Map<number, number> | null> {
+  if (kind === 'category' || kind === 'all') return null
+  const rows = await db
+    .select({ productId: collectionProducts.productId, sort: collectionProducts.sort })
+    .from(collections)
+    .leftJoin(collectionProducts, eq(collectionProducts.collectionId, collections.id))
+    .where(and(eq(collections.side, 'men'), eq(collections.slug, slug), or(eq(collections.picked, true), eq(collections.ownOrder, true))))
+  return rows.length ? new Map(rows.flatMap((row) => (row.productId === null ? [] : [[row.productId, row.sort!] as const]))) : null
+}
+
 async function listingItemsIn(side: Side, kind: CollectionKind, slug: string, state: ShopState, hiddenToo: boolean): Promise<ListingItem[]> {
   'use cache'
-  cacheLife('minutes')
+  await priceLife('minutes')
   cacheTag('catalog', 'stock')
+  return readListingItems(side, kind, slug, scopeForState(state, hiddenToo))
+}
 
-  const scope = scopeForState(state, hiddenToo)
+/** The same read afresh, for the office. */
+export async function readListingItems(side: Side, kind: CollectionKind, slug: string, scope: ShopScope): Promise<ListingItem[]> {
   if (!scope.open.includes(side)) return []
   const where: SQL[] = [sellableWhere(scope), or(eq(products.side, side), eq(products.side, 'unisex'))!]
   if (kind === 'category') where.push(eq(categories.slug, slug))
+  if (kind === 'picked') where.push(inPickedCollection(slug, scope))
   if (kind === 'new-in') where.push(eq(products.isNew, true))
   // Reductions the shop may announce (src/lib/prior-price.ts), not every shirt with a sale price set.
   if (kind === 'sale') where.push(isNotNull(products.priorPrice))
@@ -107,6 +138,7 @@ async function listingItemsIn(side: Side, kind: CollectionKind, slug: string, st
     .select({
       id: products.id,
       slug: products.slug,
+      category: { slug: categories.slug, name: categories.name, sort: categories.sort },
       price: products.price,
       priorPrice: products.priorPrice,
       isNew: products.isNew,
@@ -123,6 +155,7 @@ async function listingItemsIn(side: Side, kind: CollectionKind, slug: string, st
     .where(and(...where))
     .orderBy(asc(products.sort), asc(products.id))
   if (!rows.length) return []
+  const place = await ownPlaces(kind, slug)
 
   const ids = rows.map((r) => r.id)
   const [colourRows, variantRows] = await Promise.all([
@@ -143,10 +176,11 @@ async function listingItemsIn(side: Side, kind: CollectionKind, slug: string, st
   return rows.map((r) => ({
     id: r.id,
     slug: r.slug,
+    category: r.category,
     price: r.price,
     priorPrice: r.priorPrice,
     isNew: r.isNew,
-    sort: r.sort,
+    sort: place ? (place.get(r.id) ?? -r.firstOffered.getTime()) : r.sort,
     firstOffered: r.firstOffered.getTime(),
     sizeSystem: asSizeSystem(r.sizeSystem, new Set(variantRows.filter((v) => v.productId === r.id).map((v) => v.size)).size),
     fabric: fabricOf(r.fabricSlug && r.fabricName ? { slug: r.fabricSlug, name: r.fabricName } : null, r.fabricLine),
@@ -165,11 +199,11 @@ export interface ListingPage extends ListingResult {
 }
 
 /** One view of a collection: filtered, counted, sorted and paged, with its product cards. */
-export async function getListingPage(collection: Pick<Collection, 'side' | 'kind' | 'slug'>, query: ListingQuery, scope?: ShopScope): Promise<ListingPage> {
+export async function getListingPage(collection: Pick<Collection, 'side' | 'kind' | 'slug' | 'ownOrder' | 'opensWith'>, query: ListingQuery, scope?: ShopScope): Promise<ListingPage> {
   const live = scope ?? (await getShopScope())
   const [items, charts, settings] = await Promise.all([getListingItems(collection.side, collection.kind, collection.slug, live), getSizeCharts(), getSettings()])
   const low = lowStockOf(settings.policies)
-  const result = runListing(items, query, collection.kind, charts.shirts)
+  const result = runListing(items, query, collection, charts.shirts)
   const slugs = result.shown.map((item) => item.slug)
   const cards = slugs.length ? await listProducts({ slugs, limit: slugs.length }, live) : []
   const bySlug = new Map(cards.map((card) => [card.slug, card]))
@@ -207,15 +241,6 @@ async function countSearchResultsIn(query: string, state: ShopState): Promise<nu
   const [row] = await db.select({ count: sql<number>`count(*)::int` }).from(products).where(searchFor(q, scope).where)
   return row?.count ?? 0
 }
-
-/** "Men’s Oxford shirts", "Men’s new arrivals", "Men’s sale": the document title of a collection. */
-export function collectionTitle(collection: Pick<Collection, 'side' | 'kind' | 'name'>): string {
-  const owner = collection.side === 'men' ? 'Men’s' : 'Women’s'
-  if (collection.kind === 'new-in') return `${owner} new arrivals`
-  if (collection.kind === 'sale') return `${owner} sale`
-  return `${owner} ${nameInSentence(collection.name)}`
-}
-
 
 /**
  * The popular searches that find at least one piece in the shop as it is (spec/SIDES.md §4.6): the

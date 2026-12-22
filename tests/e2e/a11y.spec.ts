@@ -493,6 +493,8 @@ test('spaced-out text is never cut short', async ({ page }) => {
     await page.goto(path)
     await settled(page)
     await page.addStyleTag({ content: TEXT_SPACING })
+    // On phones a collection's introduction shows its first lines, and all of it at Read more.
+    if (path.startsWith('/men/') && !isDesktop(page)) await page.getByRole('main').getByRole('button', { name: 'Read more' }).click()
     const clipped = await page.evaluate(() =>
       [...document.querySelectorAll<HTMLElement>('main *')]
         .filter((el) => !el.closest('.visually-hidden, [aria-hidden="true"], dialog:not([open])'))

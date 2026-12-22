@@ -50,6 +50,7 @@ const STATUSES = {
     received: ['Received', 'attention'],
     refunded: ['Refunded', 'positive'],
     exchanged: ['Exchanged', 'positive'],
+    closed: ['Closed', 'neutral'],
     cancelled: ['Cancelled', 'neutral'],
   },
   stock: {
@@ -124,4 +125,15 @@ export function Chip({ tone = 'neutral', children, className }: { tone?: ChipTon
       {children}
     </span>
   )
+}
+
+/** A return's status in words: one the customer sends themselves has no pickup, and is waited for. */
+export function returnStatus(ret: { status: StatusOf<'return'>; sentBy: 'pickup' | 'customer' }): { label: string; tone: ChipTone } {
+  const waiting = ret.sentBy === 'customer' && (ret.status === 'requested' || ret.status === 'pickup_scheduled')
+  return waiting ? { label: 'Awaiting the parcel', tone: 'attention' } : statusChip('return', ret.status)
+}
+
+export function ReturnChip({ ret }: { ret: Parameters<typeof returnStatus>[0] }) {
+  const { label, tone } = returnStatus(ret)
+  return <Chip tone={tone}>{label}</Chip>
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { menusWithout } from '@/lib/site/catalogue'
-import { linksOn, menusOnShop } from '@/lib/site/menus'
+import { menusLeading } from '@/lib/site/catalogue'
+import { footerWithLink, linksOn, menusOnShop } from '@/lib/site/menus'
 import { menusSettingsSchema, navItemSchema, type MenusSettings } from '@/lib/site/settings'
 import { startingSettings } from '@/lib/site/starting-settings'
 
@@ -72,8 +72,41 @@ describe('the menu’s panels', () => {
 
   it('lose the link under a photograph while the category it leads to is hidden', () => {
     const menus = menusSettingsSchema.parse(withPanel({ kind: 'photo', photo, text: 'New linen', link: { label: 'Shop T-shirts', href: '/men/t-shirts' } }))
-    const [item] = menusWithout(menus, new Set(['/men/t-shirts'])).nav.men
+    const [item] = menusLeading(menus, new Set(['/men/linen-shirts'])).nav.men
     expect(item?.panel).toMatchObject({ kind: 'photo', text: 'New linen', link: { label: '', href: '' } })
+    expect(menusLeading(menus, new Set(['/men/linen-shirts', '/men/t-shirts'])).nav.men[0]?.panel).toMatchObject({ link: { label: 'Shop T-shirts', href: '/men/t-shirts' } })
+  })
+})
+
+describe('Add to the footer', () => {
+  const titled = (menus: MenusSettings | null, href: string) => menus?.footer.columns.find((column) => column.links.some((l) => l.href === href))?.title
+
+  it('puts a page beside the pages like it, and any other in the shortest column', () => {
+    const { menus } = startingSettings
+    expect(titled(footerWithLink(menus, { label: 'Shirt care', href: '/help/shirt-care' }), '/help/shirt-care')).toBe('Customer care')
+    expect(titled(footerWithLink(menus, { label: 'Warranty', href: '/legal/warranty' }), '/legal/warranty')).toBe('Legal')
+    expect(titled(footerWithLink(menus, { label: 'The Diwali edit', href: '/offers/diwali' }), '/offers/diwali')).toBe('About')
+    const care = footerWithLink(menus, { label: 'Shirt care', href: '/help/shirt-care' })!.footer.columns.find((column) => column.title === 'Customer care')!
+    expect(care.links.at(-1)).toEqual({ label: 'Shirt care', href: '/help/shirt-care' })
+  })
+
+  it('puts a collection in a column of their own, Shop, and the next one beside it', () => {
+    const { menus } = startingSettings
+    const link = { label: 'Overshirts', href: '/men/overshirts' }
+    // No column of the starting footer links to a collection.
+    const own = footerWithLink(menus, link)!
+    expect(own.footer.columns).toEqual([{ title: 'Shop', links: [link] }, ...menus.footer.columns])
+    expect(footerWithLink(own, link)).toBeNull()
+    const next = { label: 'Polos', href: '/men/polos' }
+    expect(footerWithLink(own, next)!.footer.columns[0]).toEqual({ title: 'Shop', links: [link, next] })
+    // A footer with every column it can hold and no collections: the shortest column.
+    const full = { ...menus, footer: { ...menus.footer, columns: [...menus.footer.columns, { title: 'More', links: [{ label: 'Stores', href: '/stores' }] }] } }
+    expect(footerWithLink(full, link)!.footer.columns).toHaveLength(4)
+    expect(titled(footerWithLink(full, link), link.href)).toBe('More')
+  })
+
+  it('leaves a footer that links to the page already', () => {
+    expect(footerWithLink(startingSettings.menus, { label: 'Delivery', href: '/help/delivery' })).toBeNull()
   })
 })
 

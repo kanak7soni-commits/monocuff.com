@@ -13,6 +13,7 @@
 import { campaigns, MAKING_BAND, servicesWith } from '@/content/campaign'
 import { collectionWordsWith } from '@/content/collections'
 import { contentPagesWith } from '@/content'
+import { fabricsIndex } from '@/content/fabrics'
 import { buildJournalStories, journalIndexWith } from '@/content/journal'
 import { sizeCharts } from '@/content/size-charts'
 import type { ContentSection } from '@/content/types'
@@ -68,6 +69,8 @@ export function startingDocument<K extends DocumentKey>(key: K): DocumentValue<K
         return collectionWordsWith(tokenFacts)
       case 'journal.index':
         return journalIndexWith(tokenFacts)
+      case 'fabrics.index':
+        return fabricsIndex
       case 'size-charts':
         return copy(sizeCharts)
     }

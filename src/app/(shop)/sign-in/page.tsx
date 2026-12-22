@@ -8,6 +8,7 @@ import { getSignedInUser } from '@/server/session'
 import { getSettings } from '@/server/site'
 import { SignInForm } from '@/ui/SignInForm'
 import { GuestOrderNote, NewCustomerNote, SignInTerms } from '@/ui/SignInForm/notes'
+import { Typeset } from '@/ui/Typeset'
 import styles from './sign-in.module.css'
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -38,6 +39,7 @@ export default async function SignInPage({ searchParams }: { searchParams: Searc
   const {
     store,
     policies: { guestOn },
+    words: { signIn: words },
   } = await getSettings()
 
   return (
@@ -47,7 +49,9 @@ export default async function SignInPage({ searchParams }: { searchParams: Searc
         <style>{'[data-sign-in-form]{display:none}'}</style>
       </noscript>
 
-      <h1 className={styles.title}>Sign in or create an account</h1>
+      <h1 className={styles.title}>
+        <Typeset text={words.heading} />
+      </h1>
 
       <div className={styles.layout}>
         <div className={styles.main}>
@@ -62,7 +66,7 @@ export default async function SignInPage({ searchParams }: { searchParams: Searc
         </div>
 
         <aside className={styles.aside} aria-label="About accounts">
-          <NewCustomerNote headingLevel={2} storeName={store.name} />
+          <NewCustomerNote headingLevel={2} storeName={store.name} words={words} />
           <GuestOrderNote headingLevel={2} />
         </aside>
 

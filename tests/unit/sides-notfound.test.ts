@@ -16,6 +16,10 @@ vi.mock('@/server/site/sides', () => ({
     return state.scope
   }),
 }))
+vi.mock('@/server/site', async () => {
+  const { startingSettings } = await import('@/lib/site/starting-settings')
+  return { getSettings: vi.fn(async () => startingSettings) }
+})
 vi.mock('next/headers', () => ({
   headers: vi.fn(async () => {
     state.headersRead++

@@ -1,5 +1,6 @@
 import { expect, test, type Browser, type Locator, type Page } from '@playwright/test'
 import postgres from 'postgres'
+import { linkTo } from './office'
 
 /*
  * Site, Home page and Site, Collections in the browser, at 1440 px (desktop) and 390 px (phone), on
@@ -237,7 +238,7 @@ test('the home page’s sections: hidden, moved, added and removed, and the shop
     await words.getByRole('textbox', { name: /^Paragraph/ }).fill('Light, breathable shirts for the season.')
     const link = words.getByRole('group', { name: 'First link (optional)' })
     await link.getByLabel('Link text').fill('Shop linen shirts')
-    await link.getByLabel('Link address').fill('/men/linen-shirts')
+    await linkTo(page, link, 'Linen shirts')
     await choosePhotograph(page, words, /hangers/i)
     await words.getByText('Dark background, across the full page').click()
 
@@ -295,8 +296,7 @@ test('the first screen closes up on the photograph and the headline, with the ow
     await page.getByRole('group', { name: 'Underlined word' }).locator('label').filter({ hasText: /^None$/ }).click()
     for (const name of ['Button (optional)', 'Second link (optional)']) {
       const link = page.getByRole('group', { name, exact: true })
-      await link.getByLabel('Link text').fill('')
-      await link.getByLabel('Link address').fill('')
+      await linkTo(page, link, 'No link')
     }
     // One description serves both photographs.
     await expect(page.getByRole('region', { name: 'Main photograph' }).getByRole('textbox', { name: 'Description' })).toHaveCount(1)
@@ -421,7 +421,7 @@ test('Shop by category and the journal: headings, a photograph with its link, a 
     await categories.getByRole('textbox', { name: /^Caption/ }).fill('Linen for warm days.')
     const link = categories.getByRole('group', { name: 'Link (optional)' })
     await link.getByLabel('Link text').fill('Shop linen shirts')
-    await link.getByLabel('Link address').fill('/men/linen-shirts')
+    await linkTo(page, link, 'Linen shirts')
     const journal = await openSection(page, 'From the journal')
     await journal.getByRole('textbox', { name: /^Heading/ }).fill('Stories')
     await journal.getByRole('textbox', { name: /^Link text/ }).fill('Read every story')

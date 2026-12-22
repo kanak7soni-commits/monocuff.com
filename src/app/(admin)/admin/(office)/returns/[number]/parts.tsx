@@ -1,0 +1,264 @@
+import {
+  cancelReturnAction,
+  changePickupAction,
+  closeReturnAction,
+  customerSendsAction,
+  markExchangedAction,
+  markPickedUpAction,
+  markReceivedAction,
+  refundReturnAction,
+  sendBackRefusedAction,
+  sendNewSizeAction,
+} from '@/app/actions/admin/returns'
+import { formatStamp } from '@/lib/admin-format'
+import {
+  canCancelReturn,
+  carriers,
+  inSentence,
+  istDateValue,
+  itemsToSendBack,
+  lineTitle,
+  newSizeGone,
+  newSizesToSend,
+  nextReturnStep,
+  RETURN_CANCEL_REASONS,
+  RETURN_CLOSE_REASONS,
+} from '@/lib/admin-orders'
+import { OWN_DELIVERY } from '@/lib/courier'
+import { formatWeekdayDate } from '@/lib/dates'
+import { formatINR } from '@/lib/money'
+import { feesInWords, maskedAccount } from '@/lib/refunds'
+import type { SiteSettings } from '@/lib/site/settings'
+import { can, type StaffRole } from '@/server/admin/permissions'
+import type { ReturnDetail } from '@/server/admin/returns'
+import { formatMobile } from '@/server/auth'
+import { pickupDates } from '@/server/returns'
+import { ActionButton } from '@/ui/admin/ActionButton'
+import { ConfirmDialog, type ConfirmField } from '@/ui/admin/ConfirmDialog'
+import { PayRefundDialog } from '@/ui/admin/OrderDialogs'
+import { ReceiveReturnDialog } from '@/ui/admin/ReceiveReturnDialog'
+import { RefundDialog } from '@/ui/admin/RefundDialog'
+import styles from '../../orders/[number]/order.module.css'
+
+/** "Thursday 29 October" from a stored day. */
+export const pickupDay = (date: string) => formatWeekdayDate(new Date(`${date}T12:00:00+05:30`))
+
+/** The courier and AWB of a parcel we send. */
+function parcelFields(settings: SiteSettings): ConfirmField[] {
+  const names = carriers(settings.delivery.couriers)
+  return [
+    { name: 'carrier', label: 'Courier', kind: 'select', options: names.map((c) => ({ value: c, label: c })), defaultValue: names[0] },
+    { name: 'awb', label: 'AWB', hint: `The tracking number on the courier’s label. Leave blank for ${OWN_DELIVERY}.`, autoComplete: 'off', maxLength: 40 },
+  ]
+}
+
+/** The return's steps, by its state: the next one as the primary button. */
+export function ReturnActions({ detail, role, settings, now }: { detail: ReturnDetail; role: StaffRole; settings: SiteSettings; now: Date }) {
+  const { ret, order, money, lines } = detail
+  const facts = { ...ret, lines }
+  const step = nextReturnStep(facts)
+  const n = ret.number
+  // A refund the payment provider did not answer is paid as it stands, never recorded a second time.
+  const waiting = detail.refunds.find((r) => r.status === 'pending') ?? null
+  const exchanges = lines.filter((l) => l.exchangeSize)
+  const amount = Math.min(ret.refundAmount, money.refundable)
+  const feeWords = feesInWords(order.fees)
+  const fault = lines.some((l) => l.ourFault && !l.exchangeSize && l.accepted !== false)
+  return (
+    <>
+      {step === 'pick_up' ? (
+        <ConfirmDialog
+          trigger={{ label: 'Mark as picked up', variant: 'primary' }}
+          title={`Mark return ${n} as picked up?`}
+          confirmLabel={`Mark return ${n} as picked up`}
+          pendingLabel="Saving"
+          hidden={{ number: n }}
+          action={markPickedUpAction}
+        >
+          <p>
+            Confirm only after the courier has collected the return.
+            {exchanges.length && ret.exchangeAt === 'pickup'
+              ? ` ${exchanges.map((l) => `Size ${l.exchangeSize}`).join(' and ')}, delivered at pickup, ${exchanges.length === 1 ? 'is' : 'are'} deducted from stock.`
+              : ''}{' '}
+            An email and an SMS are queued for the customer.
+          </p>
+        </ConfirmDialog>
+      ) : null}
+      {step === 'receive' ? (
+        <ReceiveReturnDialog
+          number={n}
+          action={markReceivedAction}
+          lines={lines.map((l) => ({
+            id: l.id,
+            title: lineTitle(l),
+            quantity: l.quantity,
+            reason: l.reason,
+            exchange: l.exchangeSize ? `${newSizeGone(ret) ? 'Exchanged' : 'Exchange'} for size ${l.exchangeSize}` : null,
+            exchanged: Boolean(l.exchangeSize) && newSizeGone(ret),
+          }))}
+        />
+      ) : null}
+      {step === 'refund' ? (
+        can(role, 'refunds.issue') ? (
+          waiting ? (
+            <PayRefundDialog
+              refundId={waiting.id}
+              amount={waiting.amount}
+              variant="primary"
+              {...order.refundsBack}
+              cashOnDelivery={order.paymentMethod === 'cod'}
+              intro={`This refund was recorded ${inSentence(formatStamp(waiting.createdAt, now))} and has not been paid. Once it is paid, the return is marked as refunded, and a message is queued for the customer with the amount and when to expect it.`}
+            />
+          ) : money.refundable > 0 ? (
+            <RefundDialog
+              // What it starts with follows the return: an item changed, or an account saved, starts it again.
+              key={`${amount} ${ret.refundAccount ? maskedAccount(ret.refundAccount) : ''}`}
+              title="Refund return"
+              confirmLabel={`Refund return ${n}`}
+              trigger={{ label: `Refund ${formatINR(amount)}`, variant: 'primary' }}
+              hidden={{ number: n }}
+              action={refundReturnAction}
+              amount={amount}
+              max={Math.min(ret.refundAmount + ret.fee, money.refundable)}
+              maxNote={ret.fee ? `The return fee of ${formatINR(ret.fee)} has been deducted from the amount.` : 'This is what was paid for the items accepted.'}
+              paidBy={order.paymentMethod}
+              {...order.refundsBack}
+              intro="The refund is processed immediately. The return is marked as refunded, and one message is queued for the customer with the amount, where it will be paid and when to expect it."
+              forReturn={{
+                fees: feeWords && money.refundable > amount ? { words: feeWords, amount: order.fees.delivery + order.fees.cod, due: fault } : null,
+                courierCap: settings.policies.promises.selfShipCap,
+                sentByCustomer: ret.sentBy === 'customer',
+                savedAccount: ret.refundAccount ? maskedAccount(ret.refundAccount) : null,
+              }}
+            />
+          ) : null
+        ) : (
+          <p className={styles.muted}>A manager or owner can issue this refund.</p>
+        )
+      ) : null}
+      {newSizesToSend(facts) ? (
+        <ConfirmDialog
+          trigger={{ label: 'Send the new size', variant: step === 'send_new_size' ? 'primary' : 'secondary' }}
+          title="Send the new size"
+          confirmLabel="Mark the new size as sent"
+          pendingLabel="Saving"
+          hidden={{ number: n }}
+          action={sendNewSizeAction}
+          fields={[...parcelFields(settings), { name: 'sentOn', label: 'Date sent', kind: 'date', defaultValue: istDateValue(now) }]}
+        >
+          <p>
+            {exchanges
+              .filter((l) => l.accepted !== false)
+              .map((l) => `${l.name}, size ${l.exchangeSize}`)
+              .join('; ')}
+            . The stock is deducted, and a message with the tracking details is queued for the customer.
+          </p>
+        </ConfirmDialog>
+      ) : null}
+      {itemsToSendBack(facts) ? (
+        <ConfirmDialog
+          trigger={{ label: 'Send back to the customer', variant: step === 'send_back' ? 'primary' : 'secondary' }}
+          title="Send back to the customer"
+          confirmLabel="Mark as sent back"
+          pendingLabel="Saving"
+          hidden={{ number: n }}
+          action={sendBackRefusedAction}
+          fields={parcelFields(settings)}
+        >
+          <p>
+            {lines
+              .filter((l) => l.accepted === false)
+              .map((l) => lineTitle(l))
+              .join('; ')}
+            . A message with the tracking details is queued for the customer.
+          </p>
+        </ConfirmDialog>
+      ) : null}
+      {step === 'exchange' ? <ActionButton label="Mark as exchanged" pendingLabel="Marking as exchanged" action={markExchangedAction} hidden={{ number: n }} /> : null}
+      {ret.status === 'received' && !waiting && !newSizesToSend(facts) && step !== 'exchange' && can(role, 'returns.cancel') ? (
+        <ConfirmDialog
+          trigger={{ label: 'Close without a refund', variant: step === 'close' ? 'primary' : 'secondary' }}
+          title={`Close return ${n} without a refund?`}
+          confirmLabel={`Close return ${n}`}
+          pendingLabel="Closing return"
+          hidden={{ number: n }}
+          action={closeReturnAction}
+          fields={[
+            { name: 'reason', label: 'Reason', kind: 'select', options: RETURN_CLOSE_REASONS, defaultValue: ret.refundAmount > 0 || order.replaces ? 'refunded' : lines.some((l) => l.accepted === false) ? 'refused' : 'other' },
+            { name: 'note', label: 'Note', kind: 'textarea', optional: true, hint: 'Visible to staff only.', maxLength: 500 },
+          ]}
+        >
+          <p>No money is refunded and no message is sent. Use this when the items were refunded from the order, or were not accepted.</p>
+        </ConfirmDialog>
+      ) : null}
+      {can(role, 'returns.cancel') && canCancelReturn(ret.status) ? (
+        <ConfirmDialog
+          trigger={{ label: 'Cancel return', variant: 'secondary' }}
+          title={`Cancel return ${n}?`}
+          confirmLabel={`Cancel return ${n}`}
+          pendingLabel="Cancelling return"
+          cancelLabel="Keep return"
+          hidden={{ number: n }}
+          action={cancelReturnAction}
+          fields={[
+            { name: 'reason', label: 'Reason', kind: 'select', options: RETURN_CANCEL_REASONS },
+            { name: 'note', label: 'Note', kind: 'textarea', optional: true, hint: 'Visible to staff only.', maxLength: 500 },
+          ]}
+        >
+          <p>{ret.sentBy === 'pickup' ? 'The pickup is cancelled and a' : 'A'} message is queued for the customer. They can request a new return within the return window.</p>
+        </ConfirmDialog>
+      ) : null}
+    </>
+  )
+}
+
+/** Change pickup, and The customer sends it: before the parcel has left the customer. */
+export function PickupActions({ detail, settings, now }: { detail: ReturnDetail; settings: SiteSettings; now: Date }) {
+  const { ret } = detail
+  const customer = ret.sentBy === 'customer'
+  const address = ret.pickupAddress
+  const days = [...new Set([...(ret.pickupDate ? [ret.pickupDate] : []), ...pickupDates(settings.delivery, now, 10)])].sort()
+  return (
+    <div className={styles.account}>
+      <ConfirmDialog
+        trigger={{ label: customer ? 'Book a pickup' : 'Change pickup', variant: 'secondary' }}
+        title={customer ? 'Book a pickup' : 'Change pickup'}
+        confirmLabel="Save pickup"
+        pendingLabel="Saving"
+        hidden={{ number: ret.number }}
+        action={changePickupAction}
+        fields={[
+          { name: 'pickupDate', label: 'Pickup date', kind: 'select', options: days.map((day) => ({ value: day, label: pickupDay(day) })), defaultValue: ret.pickupDate ?? days[0] },
+          { name: 'carrier', label: 'Courier', optional: true, defaultValue: customer ? '' : (ret.carrier ?? ''), maxLength: 60 },
+          { name: 'awb', label: 'AWB', optional: true, hint: 'The courier’s number for this pickup.', defaultValue: customer ? '' : (ret.awb ?? ''), maxLength: 40 },
+          { name: 'fullName', label: 'Name', defaultValue: address.fullName, maxLength: 80 },
+          { name: 'mobile', label: 'Mobile number', inputMode: 'tel', defaultValue: formatMobile(address.mobile) },
+          { name: 'line1', label: 'Flat or house number and building', defaultValue: address.line1, maxLength: 120 },
+          { name: 'line2', label: 'Street, area or locality', defaultValue: address.line2, maxLength: 120 },
+          { name: 'landmark', label: 'Landmark', optional: true, defaultValue: address.landmark ?? '', maxLength: 120 },
+          { name: 'city', label: 'City', defaultValue: address.city, maxLength: 60 },
+          { name: 'pin', label: 'PIN code', inputMode: 'numeric', defaultValue: address.pin, maxLength: 6 },
+        ]}
+      >
+        <p>A message is queued for the customer when the day or the address changes. The courier and AWB are for staff.</p>
+      </ConfirmDialog>
+      <ConfirmDialog
+        trigger={{ label: customer ? 'Change parcel details' : 'The customer sends it', variant: 'text' }}
+        title={customer ? 'Parcel from the customer' : 'The customer sends it'}
+        confirmLabel="Save"
+        pendingLabel="Saving"
+        hidden={{ number: ret.number }}
+        action={customerSendsAction}
+        fields={[
+          { name: 'carrier', label: 'Customer’s courier', optional: true, hint: 'Leave blank if the parcel has not been sent yet.', defaultValue: customer ? (ret.carrier ?? '') : '', maxLength: 60 },
+          { name: 'awb', label: 'AWB', optional: true, hint: 'From the customer’s courier receipt.', defaultValue: customer ? (ret.awb ?? '') : '', maxLength: 40 },
+        ]}
+      >
+        <p>
+          {customer ? 'A message is queued for the customer to confirm the details.' : 'There is no pickup. A message is queued for the customer with the address to send the parcel to, or to confirm the courier if it has been sent.'}
+          {detail.lines.some((l) => l.exchangeSize) && !customer ? ' The new size is sent once the parcel has been received.' : ''}
+        </p>
+      </ConfirmDialog>
+    </div>
+  )
+}

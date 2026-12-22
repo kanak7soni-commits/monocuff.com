@@ -28,6 +28,14 @@ const CATEGORIES = {
 
 const state = vi.hoisted(() => ({ scope: null as unknown as ShopScope, turnedOnAt: { women: null as Date | null, men: null as Date | null } }))
 
+// New in and Sale shown, All products off until the owner shows it (src/server/standing-collections.ts).
+vi.mock('@/server/standing-collections', () => ({
+  getStandingCollections: async () => [
+    { slug: 'new-in', name: 'New in', hidden: false, ownOrder: false },
+    { slug: 'sale', name: 'Sale', hidden: false, ownOrder: false },
+    { slug: 'all', name: 'All products', hidden: true, ownOrder: false },
+  ],
+}))
 vi.mock('@/server/catalog', () => ({
   getCategories: vi.fn(async (side: 'women' | 'men', scope: ShopScope) => (scope.open.includes(side) ? CATEGORIES[side] : [])),
   getProductSlugs: vi.fn(async (scope: ShopScope) => PRODUCTS.filter((p) => p.side === 'unisex' || scope.open.includes(p.side)).map((p) => p.slug)),
@@ -38,7 +46,9 @@ vi.mock('@/server/site', () => ({
   listPages: vi.fn(async () => contentPages),
   listStories: vi.fn(async () => journalStories.filter((s) => s.side === 'both' || state.scope.open.includes(s.side))),
   getSettings: vi.fn(async () => startingSettings),
+  getDocument: vi.fn(async () => ({ shown: true })),
 }))
+vi.mock('@/server/listing', () => ({ getListingItems: vi.fn(async () => [{ id: 1 }]) }))
 vi.mock('@/server/site/sides', () => ({
   getShopScope: vi.fn(async () => state.scope),
   getSidesChanges: vi.fn(async () => ({ changedAt: state.turnedOnAt.men ?? state.turnedOnAt.women, turnedOnAt: state.turnedOnAt })),

@@ -42,19 +42,32 @@ export function useUnsavedChanges(form: string, savedKey: unknown): boolean {
 }
 
 /**
+ * Tells the DraftBar that the form changed (it listens for typing, and for this event): for changes
+ * made without typing (a product picked, a row moved, a crop chosen, a switch turned).
+ */
+export function markEdited(formId: string): void {
+  document.getElementById(formId)?.dispatchEvent(new Event('site-edit'))
+}
+
+/**
  * Asks before changes not saved are left behind. Following a link inside the office (the
  * navigation, a breadcrumb, Overview) opens "Leave without saving?" with Leave without saving and
  * Stay; reloading, closing the tab or typing another address asks through the browser's own
  * question. Links that open a new tab, downloads, clicks with a modifier key and links within this
  * page are left alone. The browser's Back and Forward buttons cannot be held up in the App Router,
- * so they are not asked about.
+ * so they are not asked about: KeptWords offers the words back instead.
+ *
+ * Leaving loads the next page afresh: the router keeps a visited page as it was, and would show the
+ * words given up again on the way back.
+ *
+ * With `kept` (an editor that has KeptWords) it says the changes are kept in the browser.
  *
  * Leaving loads the next page afresh: the router keeps a visited page as it was, and would show the
  * words given up again on the way back.
  *
  * Render it while the form holds changes: `<LeaveGuard active={dirty && !readOnly} />`.
  */
-export function LeaveGuard({ active }: { active: boolean }) {
+export function LeaveGuard({ active, kept = false }: { active: boolean; kept?: boolean }) {
   const [leavingTo, setLeavingTo] = useState<string | null>(null)
   // Set once staff choose to leave, so the browser's own question is not asked as well.
   const released = useRef(false)
@@ -105,7 +118,7 @@ export function LeaveGuard({ active }: { active: boolean }) {
         window.location.assign(destination)
       }}
     >
-      <p>Your unsaved changes on this page will be lost.</p>
+      <p>{kept ? 'Your changes have not been saved. They are kept in this browser, and offered to you when you open this screen again.' : 'Your unsaved changes on this page will be lost.'}</p>
     </ConfirmDialog>
   )
 }

@@ -1,10 +1,7 @@
 import 'server-only'
 
-import { and, eq, sql } from 'drizzle-orm'
-import { db } from './db/client'
+import { sql } from 'drizzle-orm'
 import { categories, productColours, productImages, products, variants } from './db/schema'
-import { readFabricPlaces } from './fabric-places'
-import { readHiddenCollectionPaths } from './listing-paths'
 
 /**
  * SQL: the product's category is shown on the shop (Catalogue, Categories). With the product active
@@ -34,23 +31,3 @@ export const photographOffered = sql`(${column(productImages, 'colour_id')} is n
 
 /** SQL: how many colours the product (`products`) is offered in: a message names the colour when there is a choice. */
 export const coloursOffered = sql<number>`(select count(*) from ${productColours} c where c.product_id = ${products}.${sql.identifier('id')} and not c.hidden)::int`
-
-/**
- * Every address off the shop with a hidden category (STITCHFORD.md §4.6): the category's collection
- * ("/men/t-shirts"), its published products and a fabric only they use. The menus, the footer and
- * the announcement leave out their links to these (getSettings() in ./site), so nothing on the shop
- * leads to a page that answers 404; the stored settings keep them for when it is shown again.
- */
-export async function readOffShopPaths(): Promise<Set<string>> {
-  const collections = await readHiddenCollectionPaths()
-  if (!collections.size) return collections
-  const [hidden, fabrics] = await Promise.all([
-    db
-      .select({ slug: products.slug })
-      .from(products)
-      .innerJoin(categories, eq(categories.id, products.categoryId))
-      .where(and(eq(products.status, 'active'), eq(categories.hidden, true))),
-    readFabricPlaces(),
-  ])
-  return new Set([...collections, ...hidden.map((p) => `/products/${p.slug}`), ...fabrics.filter((f) => f.offShop).map((f) => `/fabrics/${f.slug}`)])
-}

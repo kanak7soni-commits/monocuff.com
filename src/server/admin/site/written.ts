@@ -1,19 +1,21 @@
 import 'server-only'
 
-import { asc, desc, eq } from 'drizzle-orm'
+import { creditedPhotographs } from '@/content/about'
 import type { ContentSection } from '@/content/types'
 import { productSlugsIn } from '@/lib/site/block-editing'
-import type { PageDocument, StoryDocument } from '@/lib/site/content'
+import { CREDITS_PAGE, type PageDocument, type StoryDocument } from '@/lib/site/content'
 import { scopeOf, type ShopState } from '@/lib/sides'
-import { db } from '../../db/client'
-import { journalStories } from '../../db/schema'
+import { pageRow, storyRow, storyRows } from '../../site/rows'
 import { readStoredSettings } from '../../site/stored'
+import { authorizeStaff } from '../session'
 import { editorContext, type EditorContext } from './editor'
 import { currentFacts, readableTitle, type Revision } from './engine'
 import { pageHistory, readPage, type EditablePage } from './pages'
 import { pickedProducts, type PickedProduct } from './products'
 import { readStory, storyHistory, type EditableStory } from './stories'
-import { placesSentence, whereLinked, whereStoryChosen, type Place } from './usage'
+import { readDocument } from './documents'
+import { menusWithoutPage, type MenuPlace } from './menu-links'
+import { photographUsage, whereLinked, whereStoryChosen, type Place } from './usage'
 
 /*
  * What the office's page and story editors read before they render (Site, Pages and Site,
@@ -34,9 +36,17 @@ export interface WrittenEditorBase {
 export interface PageEditorData extends WrittenEditorBase {
   page: EditablePage
   history: Revision[]
-  /** What links to it, for the Unpublish and Remove refusal shown before anyone tries. */
+  /** What links to it: said before it is unpublished, and what must change before it can be removed. */
   linkedFrom: Place[]
-  linkedSentence: string | null
+  /** The menus it can be added to with one press: empty unless it is published. */
+  addTo: MenuPlace[]
+  /** On Credits: the photographs it names that are still in use, by what they show. */
+  credited: string[]
+}
+
+async function creditedInUse(): Promise<string[]> {
+  const usage = await photographUsage()
+  return creditedPhotographs.filter((photograph) => usage.has(photograph.src)).map((photograph) => photograph.label)
 }
 
 async function productsFor(slugs: readonly string[]): Promise<Record<string, PickedProduct>> {
@@ -51,14 +61,16 @@ async function shopState(): Promise<ShopState> {
 export async function loadPageEditor(id: number): Promise<PageEditorData | null> {
   const page = await readPage(id)
   if (!page) return null
-  const [history, context, products, linkedFrom, state] = await Promise.all([
+  const [history, context, products, linkedFrom, addTo, state, credited] = await Promise.all([
     pageHistory(id),
     editorContext(),
     productsFor(productSlugsIn(page.value.blocks)),
-    page.fixed ? Promise.resolve([] as Place[]) : whereLinked(page.href, { kind: 'page', ref: String(id) }),
+    whereLinked(page.href, { kind: 'page', ref: String(id) }),
+    page.info.isPublished ? menusWithoutPage(page.href) : [],
     shopState(),
+    page.href === CREDITS_PAGE ? creditedInUse() : [],
   ])
-  return { page, history, context, products, linkedFrom, linkedSentence: linkedFrom.length ? placesSentence(linkedFrom) : null, state }
+  return { page, history, context, products, linkedFrom, addTo, state, credited }
 }
 
 /** A new page's starting words: a title to replace and one empty paragraph. */
@@ -84,21 +96,20 @@ export interface StoryEditorData extends WrittenEditorBase {
   history: Revision[]
   /** The stories on the journal it can offer as Read next (not itself). */
   stories: StoryOption[]
+  /** The kinds of story to choose from (Journal page). */
+  kinds: readonly string[]
+  /** Whether the journal is on the shop. */
+  journalShown: boolean
   linkedFrom: Place[]
-  linkedSentence: string | null
 }
 
 /** The stories on the journal, newest first, with their titles as staff read them. */
 export async function journalStoryOptions(except?: number): Promise<StoryOption[]> {
   const [rows, facts] = await Promise.all([
-    db
-      .select({ id: journalStories.id, slug: journalStories.slug, date: journalStories.storyDate, published: journalStories.published })
-      .from(journalStories)
-      .where(eq(journalStories.status, 'published'))
-      .orderBy(desc(journalStories.storyDate), asc(journalStories.id)),
+    storyRows(),
     currentFacts(),
   ])
-  return rows.filter((r) => r.id !== except).map((r) => ({ slug: r.slug, title: readableTitle(r.published, facts) ?? r.slug, date: r.date }))
+  return rows.filter((r) => r.status === 'published' && r.id !== except).map((r) => ({ slug: r.slug, title: readableTitle(r.published, facts) ?? r.slug, date: r.storyDate }))
 }
 
 /** A journal story for its editor, or null. */
@@ -106,40 +117,48 @@ export async function loadStoryEditor(id: number): Promise<StoryEditorData | nul
   const story = await readStory(id)
   if (!story) return null
   const slugs = [...story.value.productSlugs, ...productSlugsIn(story.value.blocks)]
-  const [history, context, products, stories, linked, chosen, state] = await Promise.all([
+  const [history, context, products, stories, linked, chosen, state, journal] = await Promise.all([
     storyHistory(id),
     editorContext(),
     productsFor(slugs),
     journalStoryOptions(id),
     whereLinked(`/journal/${story.slug}`, { kind: 'story', ref: String(id) }),
-    whereStoryChosen(story.slug, id),
+    whereStoryChosen(story.slug),
     shopState(),
+    readDocument('journal.index'),
   ])
   const linkedFrom = [...linked, ...chosen]
-  return { story, history, context, products, stories, linkedFrom, linkedSentence: linkedFrom.length ? placesSentence(linkedFrom) : null, state }
+  return { story, history, context, products, stories, linkedFrom, state, kinds: journal.published.kinds, journalShown: journal.published.shown }
 }
 
-/** A new story's starting words (today's date, the newest story as Read next). */
-export function blankStory(today: string, readNext: string): StoryDocument {
+/** A new story's starting words: today's date and the first kind of the list. */
+export function blankStory(today: string, category: string): StoryDocument {
   return {
     title: '',
     description: '',
     standfirst: '',
-    category: 'Fit',
+    category,
     side: 'both',
     author: '',
     date: today,
     hero: { src: '', alt: '' },
     blocks: [{ type: 'p', text: '' }],
     productSlugs: [],
-    readNext,
   } as unknown as StoryDocument
 }
 
 /** What the "Add a story" editor reads. */
-export async function loadNewStoryEditor(): Promise<WrittenEditorBase & { stories: StoryOption[] }> {
-  const [context, stories, state] = await Promise.all([editorContext(), journalStoryOptions(), shopState()])
-  return { context, products: {}, stories, state }
+export async function loadNewStoryEditor(): Promise<WrittenEditorBase & Pick<StoryEditorData, 'stories' | 'kinds'>> {
+  const [context, stories, state, journal] = await Promise.all([editorContext(), journalStoryOptions(), shopState(), readDocument('journal.index')])
+  return { context, products: {}, stories, state, kinds: journal.published.kinds }
 }
 
 export type { ContentSection }
+
+/** The title a page or story has now, for its editor's browser tab; null without one, or for someone not signed in. */
+export async function editorTitle(kind: 'page' | 'story', id: string): Promise<string | null> {
+  const number = Number(id)
+  if (!Number.isInteger(number) || number <= 0 || !(await authorizeStaff('content.view')).ok) return null
+  const [row, facts] = await Promise.all([kind === 'page' ? pageRow(number) : storyRow(number), currentFacts()])
+  return row ? readableTitle(row.draft, facts) || readableTitle(row.published, facts) || null : null
+}

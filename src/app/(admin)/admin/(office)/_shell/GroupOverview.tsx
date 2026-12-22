@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { Suspense } from 'react'
+import { Suspense, type ReactNode } from 'react'
 import { changedLine } from '@/lib/site/versions'
 import { ADMIN_GROUPS, can, GROUP_INTROS, sectionsInGroup, type AdminGroupKey } from '@/server/admin/permissions'
 import { requireStaff } from '@/server/admin/session'
@@ -10,14 +10,15 @@ import styles from './GroupOverview.module.css'
 
 /**
  * /admin/site and /admin/settings: every screen of the group with what it changes on the shop and
- * when it was last changed, the way phones and tablets reach the group (its name in the navigation).
+ * when it was last changed (after `children`, what waits to be done in it), the way phones and tablets reach the group (its name in the navigation).
  */
-export function GroupOverview({ group }: { group: AdminGroupKey }) {
+export function GroupOverview({ group, children }: { group: AdminGroupKey; children?: ReactNode }) {
   const { label, href } = ADMIN_GROUPS.find((g) => g.key === group)!
   return (
     <>
       <PageHeader title={label} description={GROUP_INTROS[group]} />
       <Suspense fallback={<Skeleton lines={10} />}>
+        {children}
         <Screens group={group} href={href} />
       </Suspense>
     </>

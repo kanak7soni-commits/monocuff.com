@@ -8,6 +8,7 @@ import { formatWeekdayDate } from './dates'
 import { discountRowLabel } from './discounts'
 import { formatINR, type Paise } from './money'
 import { splitTax } from './gst'
+import { OFFICE_PROVIDER } from './office-orders'
 import { feeBreakdown, withinCodLimits, type Totals } from './pricing'
 import type { ShopRules } from './shop-rules'
 
@@ -22,8 +23,9 @@ export interface StoredOrderLine {
   productSlug: string
   imageSrc: string
   imageAlt: string
-  /** Sold as not returnable. */
+  /** Sold as not returnable, or for exchange only (src/lib/return-terms.ts). */
   noReturns?: boolean
+  exchangeOnly?: boolean
 }
 
 /** A row for OrderSummary (the `SummaryLine` shape). */
@@ -38,6 +40,7 @@ export interface OrderSummaryRow {
   href?: string
   image: { src: string; alt: string }
   noReturns?: boolean
+  exchangeOnly?: boolean
 }
 
 /** Summary rows for an order's lines. `link: false` on the payment page, where leaving is not invited. */
@@ -53,7 +56,7 @@ export function orderSummaryRows(lines: readonly StoredOrderLine[], options: { l
     unitPrice: l.unitPrice,
     ...(link ? { href: `/products/${l.productSlug}` } : {}),
     image: { src: l.imageSrc, alt: l.imageAlt },
-    ...(l.noReturns ? { noReturns: true } : {}),
+    ...(l.noReturns ? { noReturns: true } : l.exchangeOnly ? { exchangeOnly: true } : {}),
   }))
 }
 
@@ -162,13 +165,14 @@ export function piecesInSentence(names: readonly string[]): string {
 export const REPLACED_BY_NEW_ORDER = 'Replaced by a new order'
 
 /**
- * The ways an order is paid: UPI, card, net banking and cash on delivery. EMI is not offered
+ * The ways an order is paid: UPI, card, net banking and cash on delivery at checkout, and a bank
+ * transfer or cash on an order the office takes or marks as paid (src/lib/office-orders.ts). EMI is not offered
  * (STITCHFORD.md §5); the database's type still holds the value for older payments
  * (src/server/db/schema.ts), and the words below read such a payment as the card it was made on.
  */
-export type PaymentMethod = 'upi' | 'card' | 'netbanking' | 'cod'
+export type PaymentMethod = 'upi' | 'card' | 'netbanking' | 'cod' | 'bank' | 'cash'
 
-/** "UPI", "card", "net banking", "cash on delivery": for "Paid ₹88,300 by UPI". */
+/** "UPI", "card", "net banking", "cash on delivery": for paidBy and lists of ways to pay. */
 export function paymentMethodName(method: PaymentMethod | null | undefined): string {
   switch (method) {
     case 'upi':
@@ -179,6 +183,10 @@ export function paymentMethodName(method: PaymentMethod | null | undefined): str
       return 'net banking'
     case 'cod':
       return 'cash on delivery'
+    case 'bank':
+      return 'bank transfer'
+    case 'cash':
+      return 'cash'
     case null:
     case undefined:
       return 'the payment method chosen'
@@ -186,6 +194,11 @@ export function paymentMethodName(method: PaymentMethod | null | undefined): str
       // An older payment the database still marks EMI: it was made on a credit card.
       return 'card'
   }
+}
+
+/** "by UPI", "by bank transfer", "in cash": for "Paid ₹88,300 by UPI". */
+export function paidBy(method: PaymentMethod | null | undefined): string {
+  return method === 'cash' ? 'in cash' : `by ${paymentMethodName(method)}`
 }
 
 /**
@@ -198,10 +211,15 @@ export function paymentChoice(method: PaymentMethod): string {
 }
 
 /** The payment method in a table row: "UPI, ananyarao@okicici", "Card ending 1111", "Net banking". */
-export function paymentMethodDetail(payment: { method: PaymentMethod; upiId?: string | null; cardLast4?: string | null }): string {
+export function paymentMethodDetail(payment: { method: PaymentMethod; provider?: string; upiId?: string | null; cardLast4?: string | null }): string {
   switch (payment.method) {
     case 'upi':
-      return payment.upiId ? `UPI, ${payment.upiId}` : 'UPI, by QR code'
+      // A payment the office recorded came some other way than the checkout's QR code.
+      return payment.upiId ? `UPI, ${payment.upiId}` : payment.provider === OFFICE_PROVIDER ? 'UPI' : 'UPI, by QR code'
+    case 'bank':
+      return 'Bank transfer'
+    case 'cash':
+      return 'Cash'
     case 'netbanking':
       return 'Net banking'
     case 'cod':

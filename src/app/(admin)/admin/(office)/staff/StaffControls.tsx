@@ -1,9 +1,10 @@
 'use client'
 
 import { useId } from 'react'
-import { addStaffAction, changeStaffRoleAction, deactivateStaffAction, reactivateStaffAction, resetStaffPasswordAction } from '@/app/actions/admin/staff'
+import { addStaffAction, changeStaffRoleAction, deactivateStaffAction, reactivateStaffAction, resetStaffPasswordAction, updateStaffAction } from '@/app/actions/admin/staff'
 import { roleWithArticle } from '@/lib/admin-staff'
 import { ConfirmDialog } from '@/ui/admin/ConfirmDialog'
+import { FormDialog } from '@/ui/admin/FormDialog'
 import { PasswordDialog } from '@/ui/admin/PasswordDialog'
 import { Field } from '@/ui/Field'
 import { RadioCard, RadioCardGroup } from '@/ui/RadioCard'
@@ -60,6 +61,33 @@ export function AddStaffButton({ roles }: { roles: readonly RoleOption[] }) {
   )
 }
 
+/** Edit a staff member's name and email address, one's own included. */
+export function EditStaffButton({ id, name, email }: { id: string; name: string; email: string }) {
+  const field = useId()
+  return (
+    <FormDialog
+      trigger={{ label: 'Edit details' }}
+      title="Edit staff member"
+      confirmLabel="Save changes"
+      pendingLabel="Saving"
+      hidden={{ id }}
+      action={updateStaffAction}
+      fieldNames={['name', 'email']}
+    >
+      {({ errors, pending }) => (
+        <>
+          <Field id={`${field}-name`} label="Full name" error={errors.name}>
+            {(props) => <TextInput {...props} name="name" defaultValue={name} autoComplete="off" maxLength={80} disabled={pending} data-autofocus />}
+          </Field>
+          <Field id={`${field}-email`} label="Email address" hint="Used to sign in. The password does not change." error={errors.email}>
+            {(props) => <TextInput {...props} name="email" type="email" inputMode="email" defaultValue={email} autoComplete="off" spellCheck={false} maxLength={254} disabled={pending} />}
+          </Field>
+        </>
+      )}
+    </FormDialog>
+  )
+}
+
 export interface StaffMemberActionsProps {
   id: string
   name: string
@@ -89,7 +117,7 @@ export function StaffMemberActions({ id, name, role, active, sessions, roles, la
   const signedOut = sessions ? ` ${first} is signed in on ${devices(sessions)} and will be signed out immediately.` : ''
 
   return (
-    <div className={styles.actions}>
+    <>
       {active && !lastOwner ? (
         <ConfirmDialog
           key="role"
@@ -175,6 +203,6 @@ export function StaffMemberActions({ id, name, role, active, sessions, roles, la
           </p>
         }
       />
-    </div>
+    </>
   )
 }

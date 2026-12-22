@@ -4,8 +4,9 @@ import { and, eq, isNull, sql } from 'drizzle-orm'
 import { cookies } from 'next/headers'
 import { z } from 'zod'
 import { db } from '@/server/db/client'
-import { categories, newsletterSubscribers, notifyRequests, productColours, products, variants } from '@/server/db/schema'
+import { categories, notifyRequests, productColours, products, variants } from '@/server/db/schema'
 import { sendBackInStockRequestConfirmed } from '@/server/messages'
+import { leaveNewsletter, subscribe, unsubscribeEmail } from '@/server/newsletter'
 import { coloursOffered, variantOffered } from '@/server/off-shop'
 import { normaliseMobile } from '@/server/auth'
 import { clientAddress, takeRate, waitPhrase } from '@/server/rate-limit'
@@ -34,16 +35,17 @@ export async function subscribeAction(email: unknown): Promise<{ ok: boolean; me
     { bucket: 'newsletter:address', key: address, max: 20, windowSeconds: HOUR },
   ])
   if (!allowed.ok) return { ok: false, message: `We could not complete your subscription. Please try again in ${waitPhrase(allowed.retryInSeconds)}.` }
-  // Signing up again after unsubscribing renews the consent.
-  await db
-    .insert(newsletterSubscribers)
-    .values({ email: parsed.data, source: 'footer' })
-    .onConflictDoUpdate({
-      target: newsletterSubscribers.email,
-      set: { unsubscribedAt: null, consentAt: sql`now()` },
-      setWhere: sql`${newsletterSubscribers.unsubscribedAt} is not null`,
-    })
+  await subscribe(db, parsed.data, 'footer')
   return { ok: true, message: 'Thank you for subscribing. We will email you about new arrivals, collections and offers.' }
+}
+
+/** The button on /unsubscribe/<link>: the signed link says whose address leaves, so no sign-in is needed. Pressing it twice is no error. */
+export async function unsubscribeAction(_previous: unknown, form: FormData): Promise<{ ok: boolean; message: string }> {
+  const link = form.get('link')
+  const email = typeof link === 'string' ? unsubscribeEmail(link) : null
+  if (!email) return { ok: false, message: 'This link is not valid. Please open the link in your latest email again.' }
+  await db.transaction((tx) => leaveNewsletter(tx, email))
+  return { ok: true, message: 'You have been unsubscribed.' }
 }
 
 /**

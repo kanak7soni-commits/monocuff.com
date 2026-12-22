@@ -10,7 +10,7 @@
  */
 import { existsSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import images from '@/data/images.json'
 import { housePagesWith, LICENCES } from '@/content/about'
 import { campaigns, servicesWith } from '@/content/campaign'
@@ -25,6 +25,9 @@ import { startingSettings } from '@/lib/site/starting-settings'
 import { CATEGORIES, FABRICS, PRODUCTS } from '@/server/data/catalogue'
 import { store } from '@/theme/store'
 import { figureCaption } from '@/ui/ContentPage/Blocks'
+
+// A page may hold product cards (Blocks), whose wishlist button reads the shop's settings for the server.
+vi.mock('@/app/actions/wishlist', () => ({ toggleWishlistAction: vi.fn() }))
 
 const PUBLIC = join(__dirname, '..', '..', 'public')
 const table = images as Record<string, BuiltInImage>

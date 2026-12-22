@@ -3,15 +3,15 @@ import 'server-only'
 import { eq } from 'drizzle-orm'
 import { cacheLife, cacheTag } from 'next/cache'
 import type { JournalStory } from '@/content/types'
-import { SPECIAL_COLLECTIONS } from '@/lib/listing'
-import { CATEGORIES_TAG, SETTINGS_TAG, SIDES_TAG } from '@/lib/site/documents'
+import { SETTINGS_TAG, SIDES_TAG } from '@/lib/site/documents'
 import type { ShownAddresses } from '@/lib/site/home'
 import { isProductShown, isStoryShown } from '@/lib/site/shown'
 import { scopeForState, type ShopScope, type ShopState } from '@/lib/sides'
 import { getCategories } from '../catalog'
 import { db } from '../db/client'
 import { categories, products } from '../db/schema'
-import { readOffShopPaths } from '../off-shop'
+import { openAddresses } from '../open-addresses'
+import { getStandingCollections } from '../standing-collections'
 import { listStories } from './index'
 import { getShopScope } from './sides'
 
@@ -51,18 +51,10 @@ export async function shownStories(scope?: ShopScope): Promise<JournalStory[]> {
   return stories.filter((story) => isStoryShown({ published: true, side: story.side }, live))
 }
 
-/** Every address that left the shop with a hidden category (STITCHFORD.md §4.6), its fabrics among them. */
-async function offShopPaths(): Promise<string[]> {
-  'use cache'
-  cacheLife('hours')
-  cacheTag('catalog', CATEGORIES_TAG)
-  return [...(await readOffShopPaths())]
-}
-
-/** Every address an editor's link can lead to that is shown now: products, stories and each open side's collections; and the fabrics that are not. */
+/** Every address an editor's link can lead to that is shown now: products, stories and each open side's collections; and the pages and fabrics on it. */
 export async function shownAddresses(scope?: ShopScope): Promise<ShownAddresses> {
   const live = scope ?? (await getShopScope())
-  const [slugs, stories, off, ...lists] = await Promise.all([shownProductSlugs(live), shownStories(live), offShopPaths(), ...live.open.map((side) => getCategories(side, live))])
-  const collections = live.open.flatMap((side, index) => [...lists[index]!.map((c) => `/${side}/${c.slug}`), ...SPECIAL_COLLECTIONS.map((slug) => `/${side}/${slug}`)])
-  return { products: new Set(slugs), stories: new Set(stories.map((s) => s.slug)), collections: new Set(collections), sides: live.open, offShop: new Set(off) }
+  const [slugs, stories, open, standing, ...lists] = await Promise.all([shownProductSlugs(live), shownStories(live), openAddresses(), getStandingCollections(), ...live.open.map((side) => getCategories(side, live))])
+  const collections = live.open.flatMap((side, index) => [...lists[index]!.map((c) => `/${side}/${c.slug}`), ...standing.filter((c) => !c.hidden).map((c) => `/${side}/${c.slug}`)])
+  return { products: new Set(slugs), stories: new Set(stories.map((s) => s.slug)), collections: new Set(collections), sides: live.open, open }
 }

@@ -8,9 +8,9 @@ import { formatINR, type Paise } from '@/lib/money'
 import { payOnlineInstead, type PayMethod } from '@/lib/pay-methods'
 import { bagGroupSentence, justUnavailable } from '@/lib/no-longer-available'
 import type { Totals } from '@/lib/pricing'
-import { returnsLine } from '@/lib/refunds'
+import { returnsLine, type ReturnTerms } from '@/lib/return-terms'
 import type { CartLineView, CartView } from '@/server/cart'
-import type { Side } from '@/theme/store'
+import type { HomeLink } from '@/lib/site/home'
 import { inSentence, type BagLineChange } from '@/ui/BagLine'
 import { Button } from '@/ui/Button'
 import { Icon } from '@/ui/Icon'
@@ -19,7 +19,8 @@ import { Notice } from '@/ui/Notice'
 import { lineDetail } from '@/ui/OrderSummary'
 import { readRememberedPin } from '@/ui/PinCheck'
 import { ShopStatusNotice, useNotTakingOrders } from '@/ui/ShopStatus'
-import { useOnlySide } from '@/ui/SideSwitch/side'
+import { useWording } from '@/ui/Brand'
+import { InlineText } from '@/ui/ContentPage/InlineText'
 import { Typeset } from '@/ui/Typeset'
 import { useWhenHidden } from '@/ui/useWhenHidden'
 import styles from './BagDrawer.module.css'
@@ -29,21 +30,21 @@ import styles from './BagDrawer.module.css'
  * checkout buttons, the empty state and the "No longer available" group.
  */
 
-/** What the bag promises, from the store's live settings (Settings, Policies): the return window, the ways to pay, the UPI limit and free delivery. */
+/** What the bag promises, from the store's live settings (Settings, Policies): the return window, the ways to pay and the UPI limit. */
 export interface BagPromises {
-  returnDays: number
+  returnTerms: ReturnTerms
   /** The ways to pay offered, in order: without UPI, nothing about it. */
   payMethods: readonly PayMethod[]
   upiMaxPerTransaction: Paise
-  /** Standard delivery is free from this much in goods, and costs `standardFee` below it. */
-  freeDeliveryFrom: Paise
-  standardFee: Paise
+  /** Where an empty bag sends the customer (`shopLink`): "Shop new arrivals", while New in is on the shop. */
+  shop: HomeLink
 }
 
 /** Given by BagProvider (its server parent, ShopFrame, reads the settings). */
 export const BagPromisesContext = createContext<BagPromises | null>(null)
 
-function useBagPromises(): BagPromises {
+/** The shop’s promises for the bag, and for a look bought from a page (src/ui/ShopTheLook). */
+export function useBagPromises(): BagPromises {
   const promises = useContext(BagPromisesContext)
   if (!promises) throw new Error('The bag’s pieces render inside BagProvider.')
   return promises
@@ -241,7 +242,7 @@ export function BagNotice({ editor }: { editor: BagEditor }) {
  * status), or what to change while the bag is past a limit of an order (Settings, Policies).
  */
 export function CheckoutActions({ totals, lines, refusal }: { totals: Totals; lines: CartView['lines']; refusal: string | null }) {
-  const { returnDays, payMethods, upiMaxPerTransaction } = useBagPromises()
+  const { returnTerms, payMethods, upiMaxPerTransaction } = useBagPromises()
   const notTaking = useNotTakingOrders()
   if (notTaking) return <ShopStatusNotice status={notTaking} />
   if (refusal) {
@@ -267,33 +268,32 @@ export function CheckoutActions({ totals, lines, refusal }: { totals: Totals; li
       )}
       <p className={styles.policy}>
         <Icon name="return" size={16} />
-        {returnsLine(returnDays, lines)}
+        <span>
+          <Typeset text={returnsLine(returnTerms, lines)} />
+        </span>
       </p>
     </div>
   )
 }
 
-export function EmptyBag({ side, compact = false }: { side: Side; compact?: boolean }) {
-  const { freeDeliveryFrom, standardFee } = useBagPromises()
-  // "Shop new arrivals" while the shop sells one side: the side's name only told the sides apart (SIDES.md §3, §13.1).
-  const only = useOnlySide()
+/** The empty bag, in the drawer and on its page: the owner's words (Site, Standard wording) and the ways on. */
+export function EmptyBag({ compact = false }: { compact?: boolean }) {
+  const words = useWording().bag
+  const { shop } = useBagPromises()
   return (
     <div className={compact ? `${styles.empty} ${styles.emptyCompact}` : styles.empty}>
       <div className={styles.emptyPanel}>
-        <p className={styles.emptyTitle}>Your bag is empty</p>
-        <p className={styles.emptyText}>
-          {freeDeliveryFrom > 0 && standardFee > 0 ? (
-            <>
-              Explore our new arrivals, with free delivery on orders of <span className="price">{formatINR(freeDeliveryFrom)}</span> or
-              more.
-            </>
-          ) : (
-            'Explore our new arrivals, with free delivery across India.'
-          )}
+        <p className={styles.emptyTitle}>
+          <Typeset text={words.heading} />
         </p>
+        {words.text ? (
+          <p className={styles.emptyText}>
+            <InlineText text={words.text} />
+          </p>
+        ) : null}
       </div>
-      <Button href={`/${side}/new-in`} size="lg" fullWidth>
-        {only ? 'Shop new arrivals' : side === 'men' ? 'Shop men’s new arrivals' : 'Shop women’s new arrivals'}
+      <Button href={shop.href} size="lg" fullWidth>
+        {shop.label}
       </Button>
       <Button href="/wishlist" variant="secondary" size="lg" fullWidth className={styles.inkOutline}>
         View your wishlist

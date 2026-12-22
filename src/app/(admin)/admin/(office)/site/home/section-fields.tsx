@@ -1,11 +1,12 @@
 'use client'
 
 import { useId } from 'react'
-import { nameInSentence } from '@/lib/listing'
+import { sentenceName } from '@/lib/listing'
 import { SERVICE_ROWS_MAX, type HomeDocument, type HomeItemsSection, type HomeMakingBand, type HomeServicesBand, type HomeWordsSection } from '@/lib/site/content'
 import type { FactOption } from '@/lib/site/facts'
 import { HOME_WORDS, JOURNAL_BAND_SIZE, type HomeWord } from '@/lib/site/home'
 import type { Side } from '@/lib/sides'
+import type { LinkChoice } from '@/lib/site/links'
 import type { CategoryChoice, FabricChoice, StoryChoice } from '@/server/admin/site/home-editors'
 import type { PickedProduct } from '@/server/admin/site/products'
 import { WordsField } from '@/ui/admin/BlockEditor'
@@ -36,7 +37,7 @@ export interface SectionTools {
   reorder: (prefix: string, order: number[]) => void
   productFor: (slug: string) => PickedProduct
   remember: (products: readonly PickedProduct[]) => void
-  paths: readonly string[]
+  linkChoices: readonly LinkChoice[]
   facts: readonly FactOption[]
   canUpload: boolean
   readOnly: boolean
@@ -63,7 +64,7 @@ const CATEGORY_FRAMES = [
 ]
 
 export function CategoriesFields({ tools, categories }: { tools: SectionTools; categories: readonly CategoryChoice[] }) {
-  const { value, set, errors, productFor, remember, paths, facts, canUpload } = tools
+  const { value, set, errors, productFor, remember, linkChoices, facts, canUpload } = tools
   const { categoryFeature: feature, categoryList: list = { counts: true, leftOut: [] } } = value
   const change = (next: Partial<HomeDocument['categoryFeature']>) => set({ categoryFeature: { ...feature, ...next } })
   const product = feature.slug ? productFor(feature.slug) : null
@@ -71,7 +72,7 @@ export function CategoriesFields({ tools, categories }: { tools: SectionTools; c
   return (
     <>
       <p className={styles.partHint}>
-        Lists the categories with published products, in the order set in <EditorLink href="/admin/categories">Catalogue, Categories</EditorLink>.
+        Lists the categories and hand-picked collections with published products, in the order set in <EditorLink href="/admin/categories">Catalogue, Categories</EditorLink>.
       </p>
       <HomeWordField word="categories" label="Heading" tools={tools} />
       <fieldset className={styles.choices} aria-describedby="category-list-hint">
@@ -102,7 +103,7 @@ export function CategoriesFields({ tools, categories }: { tools: SectionTools; c
           />
           {photo ? <CropPicker legend="Crop position" photo={photo} value={photo.position} onChange={(position) => change({ photo: { ...photo, position } })} frames={CATEGORY_FRAMES} error={errors['categoryFeature.photo.position']} /> : null}
           <WordsField id="category-caption" name="categoryFeature.caption" label="Caption" hint="The photographer’s name is added after it." value={feature.caption ?? ''} onChange={(caption) => change({ caption })} error={errors['categoryFeature.caption']} max={120} optional />
-          <LinkField legend="Link (optional)" name="categoryFeature.link" value={feature.link ?? NO_LINK} onChange={(link) => change({ link })} paths={paths} facts={facts} errors={linkErrors(errors, 'categoryFeature.link')} labelHint="Shown under the photograph. Hidden if the linked page is unpublished." />
+          <LinkField legend="Link" optional name="categoryFeature.link" value={feature.link ?? NO_LINK} onChange={(link) => change({ link })} linkChoices={linkChoices} facts={facts} errors={linkErrors(errors, 'categoryFeature.link')} labelHint="Shown under the photograph. Hidden if the linked page is unpublished." />
         </>
       ) : feature.show === 'none' ? null : (
         <>
@@ -127,12 +128,13 @@ export function CategoriesFields({ tools, categories }: { tools: SectionTools; c
 export function FabricFields({ tools, fabrics }: { tools: SectionTools; fabrics: readonly FabricChoice[] }) {
   const id = useId()
   const { value, set, errors } = tools
-  const withProducts = fabrics.filter((f) => f.shirts > 0)
+  const withProducts = fabrics.filter((f) => f.shirts > 0 && !f.hidden)
   const fabric = withProducts.find((f) => f.slug === value.fabric) ?? withProducts[0]
   return (
     <>
       <p className={styles.partHint}>
-        Shows one fabric’s swatch, origin, weight and products, from <EditorLink href="/admin/fabrics">Catalogue, Fabrics</EditorLink>. If it has no published products, the first fabric that has some is shown.
+        Shows one fabric’s swatch, origin, weight and products, from <EditorLink href="/admin/fabrics">Catalogue, Fabrics</EditorLink>. If it is hidden or has no published products, the first fabric that has some is shown.
+        {fabrics.length && fabrics.every((f) => f.hidden) ? ' All fabrics are hidden from the shop, so this section is hidden too.' : null}
       </p>
       <HomeWordField word="fabric" label="Label above the fabric’s name" tools={tools} />
       <Field id={id} label="Fabric" error={errors.fabric}>
@@ -141,14 +143,14 @@ export function FabricFields({ tools, fabrics }: { tools: SectionTools; fabrics:
             <option value="">First fabric with published products</option>
             {fabrics.map((fabric) => (
               <option key={fabric.slug} value={fabric.slug}>
-                {fabric.shirts ? `${fabric.name} (${fabric.shirts === 1 ? '1 product' : `${fabric.shirts} products`})` : `${fabric.name} (no published products)`}
+                {fabric.hidden ? `${fabric.name} (hidden)` : fabric.shirts ? `${fabric.name} (${fabric.shirts === 1 ? '1 product' : `${fabric.shirts} products`})` : `${fabric.name} (no published products)`}
               </option>
             ))}
           </Select>
         )}
       </Field>
       <div className={styles.pair}>
-        <HomeWordField word="fabricLink" label="Link to the fabric’s products" hint="The number of products is added after it." standard={fabric ? `Shop ${nameInSentence(fabric.name)}` : undefined} tools={tools} />
+        <HomeWordField word="fabricLink" label="Link to the fabric’s products" hint="The number of products is added after it." standard={fabric ? `Shop ${sentenceName(fabric)}` : undefined} tools={tools} />
         <HomeWordField word="fabricsLink" label="Link to all fabrics" hint="The number of fabrics is added after it." tools={tools} />
       </div>
     </>
@@ -226,7 +228,7 @@ type ServiceRow = HomeServicesBand['rows'][number]
 
 export function ServicesFields({ services, tools }: { services: HomeServicesBand; tools: SectionTools }) {
   const id = useId()
-  const { set, errors, reorder, readOnly, paths, facts } = tools
+  const { set, errors, reorder, readOnly, linkChoices, facts } = tools
   const change = (next: Partial<HomeServicesBand>) => set({ services: { ...services, ...next } })
   const { assistance } = services
   const setAssistance = (next: Partial<HomeServicesBand['assistance']>) => change({ assistance: { ...assistance, ...next } })
@@ -255,15 +257,15 @@ export function ServicesFields({ services, tools }: { services: HomeServicesBand
               <WordsField id={`${id}${index}text`} name={`services.rows.${index}.text`} label="Text" value={row.text} onChange={(text) => update({ ...row, text })} error={errors[`services.rows.${index}.text`]} multiline rows={2} max={160} />
             </div>
             <LinkField
-              legend="Link (optional)"
+              legend="Link"
+              optional
               name={`services.rows.${index}`}
               value={{ label: '', href: row.href ?? '' }}
               onChange={({ href }) => update({ ...row, href })}
-              paths={paths}
+              linkChoices={linkChoices}
               facts={facts}
               errors={{ href: errors[`services.rows.${index}.href`] }}
               addressOnly
-              addressHint="The page this service opens, such as /help/returns. Leave blank for no link."
             />
           </>
         )}
@@ -287,7 +289,7 @@ export function JournalFields({ side, stories, tools }: { side: Side; stories: r
   const count = value.journalCount ?? JOURNAL_BAND_SIZE
   return (
     <>
-      <p className={styles.partHint}>One main story, with up to three beside it. The section is hidden while no stories are published.</p>
+      <p className={styles.partHint}>One main story, with up to three beside it. The section is hidden while no stories are published, or while the journal is hidden from the shop.</p>
       <div className={styles.pair}>
         <HomeWordField word="journal" label="Heading" tools={tools} />
         <HomeWordField word="journalLink" label="Link text" hint="Opens the journal page." tools={tools} />
@@ -315,16 +317,16 @@ const NO_LINK = { label: '', href: '' }
 
 export function WordsFields({ section, at, update, tools }: { section: HomeWordsSection; at: string; update: (next: HomeWordsSection) => void; tools: SectionTools }) {
   const id = useId()
-  const { errors, paths, facts, canUpload } = tools
+  const { errors, linkChoices, facts, canUpload } = tools
   const set = (next: Partial<HomeWordsSection>) => update({ ...section, ...next })
   const { photo } = section
   return (
     <>
       <WordsField id={`${id}heading`} name={`${at}.heading`} label="Heading" value={section.heading} onChange={(heading) => set({ heading })} error={errors[`${at}.heading`]} max={60} />
       <WordsField id={`${id}text`} name={`${at}.text`} label="Paragraph" value={section.text ?? ''} onChange={(text) => set({ text })} error={errors[`${at}.text`]} multiline rows={4} max={400} optional />
-      <LinkField legend="First link (optional)" name={`${at}.primary`} value={section.primary ?? NO_LINK} onChange={(primary) => set({ primary })} paths={paths} facts={facts} errors={linkErrors(errors, `${at}.primary`)} labelHint="For example Shop linen shirts. Hidden if the linked page is unpublished." />
+      <LinkField legend="First link" optional name={`${at}.primary`} value={section.primary ?? NO_LINK} onChange={(primary) => set({ primary })} linkChoices={linkChoices} facts={facts} errors={linkErrors(errors, `${at}.primary`)} labelHint="For example Shop linen shirts. Hidden if the linked page is unpublished." />
       <Checkbox label="Show the first link as a button" checked={section.button} onChange={(e) => set({ button: e.target.checked })} />
-      <LinkField legend="Second link (optional)" name={`${at}.secondary`} value={section.secondary ?? NO_LINK} onChange={(secondary) => set({ secondary })} paths={paths} facts={facts} errors={linkErrors(errors, `${at}.secondary`)} />
+      <LinkField legend="Second link" optional name={`${at}.secondary`} value={section.secondary ?? NO_LINK} onChange={(secondary) => set({ secondary })} linkChoices={linkChoices} facts={facts} errors={linkErrors(errors, `${at}.secondary`)} />
       <PhotoPicker
         legend="Photograph (optional)"
         value={photo ?? null}
@@ -384,20 +386,20 @@ const COUNTS = [3, 4, 6] as const
 
 export function ItemsFields({ section, at, update, tools, categories }: { section: HomeItemsSection; at: string; update: (next: HomeItemsSection) => void; tools: SectionTools; categories: readonly CategoryChoice[] }) {
   const id = useId()
-  const { errors, paths, facts, reorder, productFor, remember } = tools
+  const { errors, linkChoices, facts, reorder, productFor, remember } = tools
   const set = (next: Partial<HomeItemsSection>) => update({ ...section, ...next })
   return (
     <>
       <WordsField id={`${id}heading`} name={`${at}.heading`} label="Heading" value={section.heading} onChange={(heading) => set({ heading })} error={errors[`${at}.heading`]} max={60} />
       <WordsField id={`${id}text`} name={`${at}.text`} label="Text" hint="Shown under the heading. Up to 200 characters." value={section.text ?? ''} onChange={(text) => set({ text })} error={errors[`${at}.text`]} max={200} optional />
-      <LinkField legend="Link (optional)" name={`${at}.link`} value={section.link ?? NO_LINK} onChange={(link) => set({ link })} paths={paths} facts={facts} errors={linkErrors(errors, `${at}.link`)} labelHint="Shown beside the heading, for example Shop all linen shirts. Hidden if the linked page is unpublished." />
+      <LinkField legend="Link" optional name={`${at}.link`} value={section.link ?? NO_LINK} onChange={(link) => set({ link })} linkChoices={linkChoices} facts={facts} errors={linkErrors(errors, `${at}.link`)} labelHint="Shown beside the heading, for example Shop all linen shirts. Hidden if the linked page is unpublished." />
       <Choices
         legend="Products to show"
         value={section.from}
         onChange={(from) => set({ from })}
         options={[
           { value: 'picked', label: 'Choose products', hint: 'Three to six products, in order. Unpublished products are left out.' },
-          { value: 'category', label: 'Newest products in a category', hint: 'Updates as products are published.' },
+          { value: 'category', label: 'Newest products in a category', hint: 'Updates as products are published. A hand-picked collection keeps its own order.' },
         ]}
       />
       {section.from === 'picked' ? (

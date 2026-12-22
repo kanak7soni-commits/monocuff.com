@@ -9,6 +9,7 @@ import { conflictMessage, GONE_MESSAGE } from '@/lib/site/versions'
 import { db, type Tx } from '../db/client'
 import { categories, discounts, orders, products, staff, staffActions } from '../db/schema'
 import { discountOf, DISCOUNTS_TAG } from '../discounts'
+import { settleSales } from '../sale-dates'
 import { listActions, recordAction, type AuditEntry } from './audit'
 import { can } from './permissions'
 import { refusalFor } from './session'
@@ -111,6 +112,7 @@ export interface DiscountOptions {
 }
 
 export async function discountOptions(): Promise<DiscountOptions> {
+  await settleSales()
   const [named, sold] = await Promise.all([
     db.select({ id: categories.id, name: categories.name, hidden: categories.hidden }).from(categories).orderBy(asc(categories.sort), asc(categories.id)),
     db

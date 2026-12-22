@@ -1,0 +1,28 @@
+.linked > * {
+  margin: 0;
+}
+
+.linked .title {
+  font-weight: 500;
+}
+
+.linked .places {
+  margin: var(--s-1) 0 0;
+  padding-left: 1.2em;
+}
+
+/* Each link is a line of its own, tall enough to press. */
+.places a {
+  display: inline-block;
+  padding-block: 4px;
+}
+
+.linked .places + p {
+  margin-top: var(--s-2);
+}
+
+@media (pointer: coarse) {
+  .places a {
+    padding-block: 12px;
+  }
+}

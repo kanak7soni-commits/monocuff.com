@@ -15,6 +15,7 @@ import {
   PRODUCT_LABELS,
   publishProblems,
   skuFor,
+  slugField,
   storedPrices,
   styleCodeFor,
   type DuplicateInput,
@@ -23,6 +24,8 @@ import {
   type ProductStatus,
   type PublishProblem,
   type ToPack,
+  sizeSystemOptions,
+  type ChartSizeNames,
 } from '@/lib/admin-products'
 import { formatINR, type Paise } from '@/lib/money'
 import type { GstRule } from '@/lib/gst'
@@ -49,14 +52,17 @@ import {
 } from '../db/schema'
 import { priceStateOf, recordedPrices, recordOffering, recordPrice, recordPublished, recordWithdrawn, type RecordedPrice } from '../price-history'
 import { photographOffered, variantOffered } from '../off-shop'
+import { settleProduct, settleSales } from '../sale-dates'
 import { getSettings, getSizeCharts } from '../site'
 import { auditLabel, recordAction, type AuditEntry } from './audit'
+import { sizeSystemProblem } from './size-charts'
 import { givePhotographsTo } from './images'
 import { can, type Permission } from './permissions'
 import { changedSince, type ProductResult } from './product-changes'
 import { Refusal, transact } from './tx'
 import { refusalFor, type StaffViewer } from './session'
 import { queuedMessages } from '../back-in-stock'
+import { expireAddresses, followAddress, keepOldAddress, movedLine } from './site/addresses'
 import { placesSentence, whereProductShown } from './site/usage'
 import { moveStock } from '../stock-movements'
 import { notifyBackInStock, piecesToPack } from './stock'
@@ -70,7 +76,7 @@ import { notifyBackInStock, piecesToPack } from './stock'
  * expire the catalogue's cache so the shop shows the change (src/app/actions/admin/products.ts).
  */
 
-type Staff = Pick<StaffViewer, 'id' | 'role'>
+export type Staff = Pick<StaffViewer, 'id' | 'role'>
 
 function denied(staff: Staff, permission: Permission) {
   return can(staff.role, permission) ? null : refused(refusalFor(permission))
@@ -137,7 +143,8 @@ const stockTotal = sql<number>`coalesce((select sum(v.stock) ${offeredSizes}), 0
 const sizeCount = sql<number>`(select count(*) ${offeredSizes})::int`
 const soldOutCount = sql<number>`(select count(*) ${offeredSizes} and v.stock <= 0)::int`
 
-function listWhere(filter: ProductListFilter, low: number): SQL | undefined {
+/** The products a filter finds. Also what the spreadsheet downloads (./spreadsheet.ts). */
+export function listWhere(filter: ProductListFilter, low: number): SQL | undefined {
   const where: SQL[] = []
   const q = filter.q?.trim()
   if (q) {
@@ -161,6 +168,7 @@ function listWhere(filter: ProductListFilter, low: number): SQL | undefined {
 }
 
 export async function listOfficeProducts(filter: ProductListFilter): Promise<{ rows: ProductListRow[]; total: number }> {
+  await settleSales()
   const where = listWhere(filter, (await getSettings()).policies.officeLowStock)
   const sort = filter.sort ?? { key: 'name', dir: 'asc' }
   const direction = sort.dir === 'desc' ? desc : asc
@@ -288,6 +296,10 @@ export interface OfficeProduct {
   priorPrice: Paise | null
   /** The lowest price it was offered at in the last 30 days, which a new sale price is judged against; null when it was not in the shop. */
   lowestRecentPrice: Paise | null
+  /** A sale set to start by itself. */
+  nextSale: { price: Paise; startsAt: Date; endsAt: Date | null } | null
+  /** When the sale it is in ends by itself. */
+  saleEndsAt: Date | null
   /** Every price it was offered at in the shop, newest first. */
   recordedPrices: RecordedPrice[]
   gstRule: GstRule
@@ -320,6 +332,7 @@ export interface OfficeProduct {
 
 /** Everything the office shows and edits for one product, by its address; null when there is none. */
 export async function getOfficeProduct(slug: string): Promise<OfficeProduct | null> {
+  await settleSales()
   const [row] = await db
     .select({ product: products, category: categories })
     .from(products)
@@ -376,6 +389,8 @@ export async function getOfficeProduct(slug: string): Promise<OfficeProduct | nu
     salePrice: prices.salePrice,
     priorPrice: p.status === 'active' && !row.category.hidden ? p.priorPrice : (reductionOnPublish(priceStateOf(p), recorded, now)?.priorPrice ?? null),
     lowestRecentPrice: lowestPriceBefore(recorded, now),
+    nextSale: p.nextSalePrice !== null && p.saleStartsAt ? { price: p.nextSalePrice, startsAt: p.saleStartsAt, endsAt: p.saleEndsAt } : null,
+    saleEndsAt: p.saleStartsAt ? null : p.saleEndsAt,
     recordedPrices: recorded.reverse(),
     gstRule: p.gstRule,
     hsn: p.hsn,
@@ -499,15 +514,17 @@ export async function productFormOptions() {
     categories: categoryRows.map(({ newProduct, ...c }) => ({ ...c, sizeSystem: newProductValues({ slug: c.slug, newProduct }).sizeSystem })),
     fabrics: fabricRows,
     products: productRows.map(({ slug, name, fabricLine, measurements }) => ({ slug, name, fabricLine, measurements: measurements ?? [] })),
-    chartSizes: { shirt: chartSizes('shirt', charts), 't-shirt': chartSizes('t-shirt', charts) },
+    chartSizes: Object.fromEntries(sizeSystemOptions(charts).map(({ value }) => [value, chartSizes(value, charts)])) as ChartSizeNames,
+    sizeSystems: sizeSystemOptions(charts),
   }
 }
 
 /* ───────────────────────── Writing ───────────────────────── */
 
-async function lockProduct(tx: Tx, slug: string) {
+/** The product's row, locked, once any sale of it that has started or ended meanwhile is settled. */
+export async function lockProduct(tx: Tx, slug: string) {
   const [row] = await tx.select().from(products).where(eq(products.slug, slug)).for('update')
-  return row ?? null
+  return row ? settleProduct(tx, row) : null
 }
 
 const NOT_FOUND = 'This product could not be found. Please go back to Products.'
@@ -538,7 +555,8 @@ function detailsColumns(input: ProductDetailsInput, previous?: ProductDetails) {
     maker: input.makerName && input.makerAddress ? { name: input.makerName, address: input.makerAddress } : undefined,
     piecesInPack: input.piecesInPack,
     facts: input.facts.length ? input.facts : undefined,
-    noReturns: input.noReturns || undefined,
+    noReturns: input.returns === 'none' || undefined,
+    exchangeOnly: input.returns === 'exchange' || undefined,
     sharing: input.shareTitle || input.shareDescription || input.shareImageId ? { title: input.shareTitle, description: input.shareDescription, imageId: input.shareImageId ?? undefined } : undefined,
   }
   // Undefined keys are left out of the stored JSON.
@@ -566,8 +584,8 @@ const CHOSEN_LISTS = ['completeTheLook', 'alsoLike'] as const
 /** Problems with the choices that need the database: the category (one of the shop's), the fabric, the products for Complete the look; and with its sizes: the size system and the model's size. */
 async function checkChoices(tx: Tx, input: ProductDetailsInput, sizes: readonly string[], ownSlug: string): Promise<Record<string, string>> {
   const errors: Record<string, string> = {}
-  const oneSize = oneSizeProblem(input.sizeSystem, sizes.length)
-  if (oneSize) errors.sizeSystem = oneSize
+  const system = oneSizeProblem(input.sizeSystem, sizes.length) ?? (await sizeSystemProblem(input.sizeSystem))
+  if (system) errors.sizeSystem = system
   if (input.modelSize && !sizes.includes(input.modelSize)) errors.modelSize = 'Choose one of the product’s sizes.'
   const [category] = await tx.select({ side: categories.side }).from(categories).where(eq(categories.id, input.categoryId))
   if (!category || category.side !== input.side) errors.categoryId = 'Choose a category.'
@@ -630,12 +648,12 @@ export async function createProduct(staff: Staff, input: NewProductInput): Promi
     if (taken) return { ok: false as const, message: 'Please check the details.', fieldErrors: { slug: 'This web address is already in use. Please choose another.' } }
     const errors = await checkChoices(tx, input.details, input.colour?.sizes ?? [], input.slug)
     if (Object.keys(errors).length) return { ok: false as const, message: 'Please check the details.', fieldErrors: errors }
-    const [{ next } = { next: 0 }] = await tx.select({ next: sql<number>`coalesce(max(${products.sort}), 0) + 1` }).from(products)
+    const { first, next } = await newPlace(tx)
     const details = { ...input.details, styleCode: input.details.styleCode || (await freeStyleCode(tx, input.details.name, next)) }
     const [product] = await tx
       .insert(products)
       // A price still to come is kept as 0, which only a draft has (publishProblems asks for it).
-      .values({ slug: input.slug, ...detailsColumns(details), ...storedPrices(input.prices?.price ?? 0, input.prices?.salePrice ?? null), status: 'draft', sort: next })
+      .values({ slug: input.slug, ...detailsColumns(details), ...storedPrices(input.prices?.price ?? 0, input.prices?.salePrice ?? null), status: 'draft', sort: first })
       .returning({ id: products.id })
     if (input.colour) {
       const colourId = await insertColour(tx, { id: product!.id, styleCode: details.styleCode }, input.colour, 0, input.colour.sizes.map((size, sort) => ({ size, sort })))
@@ -658,6 +676,12 @@ async function freeStyleCode(tx: Tx, name: string, from: number): Promise<string
     const [used] = await tx.select({ id: products.id }).from(products).where(sql`upper(${products.details}->>'styleCode') = ${code}`).limit(1)
     if (!used) return code
   }
+}
+
+/** Where a new product goes: first in the shop's order, before every other; `next` numbers its style code. */
+async function newPlace(tx: Tx): Promise<{ first: number; next: number }> {
+  const [row] = await tx.select({ first: sql<number>`coalesce(min(${products.sort}), 1)::int - 1`, next: sql<number>`count(*)::int` }).from(products)
+  return row!
 }
 
 /** Writes a colour with each size at no stock, and SKUs from the style code and the colour's place. */
@@ -789,7 +813,7 @@ export async function updateProductDetails(
 ): Promise<ProductResult<{ slug: string }>> {
   const refusal = denied(staff, 'products.edit')
   if (refusal) return refusal
-  return db.transaction(async (tx) => {
+  const result = await db.transaction(async (tx) => {
     const product = await lockProduct(tx, slug)
     if (!product) return refused(NOT_FOUND)
     if (product.version !== version) return changedSince(tx, product.id, DETAILS_CHANGED)
@@ -808,7 +832,7 @@ export async function updateProductDetails(
     const everOut = newDetails && (product.status === 'active' || (await wasOrdered(tx, product.id)) || (await wasPublished(product.id, tx)))
     if (input.newSlug && input.newSlug !== slug) {
       if (everOut) {
-        errors.slug = 'The web address cannot be changed once the product has been published.'
+        errors.slug = 'The product has been published since. Change its web address on the product’s own page.'
       } else {
         const [taken] = await tx.select({ id: products.id }).from(products).where(eq(products.slug, input.newSlug))
         if (taken) errors.slug = 'This web address is already in use. Please choose another.'
@@ -841,16 +865,7 @@ export async function updateProductDetails(
         notified = await notifyBackInStock(tx, offered.filter((v) => v.stock > 0).map((v) => v.id))
       }
     }
-    if (nextSlug !== slug) {
-      // Other products' Complete the look and You may also like follow the new address.
-      for (const list of CHOSEN_LISTS) {
-        await tx.execute(sql`
-          update products set details = jsonb_set(details, array[${list}]::text[], (
-            select coalesce(jsonb_agg(case when value = to_jsonb(${slug}::text) then to_jsonb(${nextSlug}::text) else value end), '[]'::jsonb)
-            from jsonb_array_elements(details->${list}::text)))
-          where details->${list}::text @> to_jsonb(array[${slug}::text])`)
-      }
-    }
+    if (nextSlug !== slug) await followProductAddress(tx, staff, slug, nextSlug)
     await recordAction(tx, staff, 'product.updated', 'product', nextSlug, {
       productId: product.id,
       changed,
@@ -859,6 +874,49 @@ export async function updateProductDetails(
     })
     return { ok: true as const, slug: nextSlug, message: `${input.name} saved.${notified ? ` ${queuedMessages(notified)} to say it is in stock.` : ''}` }
   })
+  if (result.ok && result.slug !== slug) expireAddresses()
+  return result
+}
+
+/** What names a product by its address follows a new one: other products' Complete the look and You may also like, and every link and choice in the site's content. Answers how many pages and menus changed. */
+async function followProductAddress(tx: Tx, staff: Staff, slug: string, nextSlug: string): Promise<number> {
+  for (const list of CHOSEN_LISTS) {
+    await tx.execute(sql`
+      update products set details = jsonb_set(details, array[${list}]::text[], (
+        select coalesce(jsonb_agg(case when value = to_jsonb(${slug}::text) then to_jsonb(${nextSlug}::text) else value end), '[]'::jsonb)
+        from jsonb_array_elements(details->${list}::text)))
+      where details->${list}::text @> to_jsonb(array[${slug}::text])`)
+  }
+  return followAddress(tx, staff, { from: `/products/${slug}`, to: `/products/${nextSlug}` })
+}
+
+/**
+ * Gives a product that has been in the shop another web address: links to it and orders of it
+ * follow, and the old address sends visitors to the new one. (Until then the address is one of its
+ * details.) Needs products.edit.
+ */
+export async function changeProductAddress(staff: Staff, slug: string, typed: string, version: number): Promise<ProductResult<{ slug: string }>> {
+  const refusal = denied(staff, 'products.edit')
+  if (refusal) return refusal
+  const next = slugField.safeParse(typed)
+  const problem = (message: string) => ({ ok: false as const, message: 'Please check the highlighted field. The web address has not been changed.', fieldErrors: { slug: message } })
+  if (!next.success) return problem(next.error.issues[0]!.message)
+  const result = await db.transaction(async (tx) => {
+    const product = await lockProduct(tx, slug)
+    if (!product) return refused(NOT_FOUND)
+    if (product.version !== version) return changedSince(tx, product.id, DETAILS_CHANGED)
+    if (next.data === slug) return problem('This is the address it has now. Enter another.')
+    const [taken] = await tx.select({ id: products.id }).from(products).where(eq(products.slug, next.data))
+    if (taken) return problem('This web address is already in use. Please choose another.')
+    await tx.update(products).set({ slug: next.data, version: product.version + 1 }).where(eq(products.id, product.id))
+    const links = await followProductAddress(tx, staff, slug, next.data)
+    await tx.update(orderLines).set({ productSlug: next.data }).where(eq(orderLines.productId, product.id))
+    await keepOldAddress(tx, staff, { from: `/products/${slug}`, to: `/products/${next.data}` })
+    await recordAction(tx, staff, 'product.address_changed', 'product', next.data, { productId: product.id, changed: ['slug'], slug: { from: slug, to: next.data } })
+    return { ok: true as const, slug: next.data, message: `The web address is now /products/${next.data}.${movedLine(links, `/products/${slug}`)}` }
+  })
+  if (result.ok) expireAddresses()
+  return result
 }
 
 /**
@@ -873,8 +931,13 @@ export async function updateProductPrice(staff: Staff, slug: string, input: Pric
     const product = await lockProduct(tx, slug)
     if (!product) return refused(NOT_FOUND)
     const before = officePrices(product)
+    if (product.nextSalePrice !== null && product.nextSalePrice >= input.price) {
+      return { ok: false as const, message: 'Please check the price.', fieldErrors: { price: `A sale at ${formatINR(product.nextSalePrice)} is set to start. Enter a higher price, or cancel that sale first.` } }
+    }
     if (before.price === input.price && before.salePrice === input.salePrice) return { ok: true as const, message: 'No changes to save.' }
     if (seen !== undefined && seen !== asSeen(before.price, before.salePrice)) return changedSince(tx, product.id, eq(staffActions.action, 'product.price_changed'))
+    // With no sale price there is nothing left to end by itself.
+    if (input.salePrice == null && !product.saleStartsAt) await tx.update(products).set({ saleEndsAt: null }).where(eq(products.id, product.id))
     const reduction = await recordPrice(tx, product, storedPrices(input.price, input.salePrice))
     const hiddenWith = await hiddenCategoryOf(tx, product.categoryId)
     const onSale = product.status === 'active' && !hiddenWith
@@ -980,7 +1043,7 @@ export async function duplicateProduct(staff: Staff, slug: string, input: Duplic
     if (!product) return refused(NOT_FOUND)
     const [taken] = await tx.select({ id: products.id }).from(products).where(eq(products.slug, input.slug))
     if (taken) return { ok: false as const, message: 'Please check the details.', fieldErrors: { slug: 'This web address is already in use. Please choose another.' } }
-    const [{ next } = { next: 0 }] = await tx.select({ next: sql<number>`coalesce(max(${products.sort}), 0) + 1` }).from(products)
+    const { first, next } = await newPlace(tx)
     const styleCode = input.styleCode || (await freeStyleCode(tx, input.name, next))
     const { fabricLine, side, categoryId, fabricId, gstRule, hsn, sizeSystem, summary, searchWords, details } = product
     const [copy] = await tx
@@ -994,7 +1057,7 @@ export async function duplicateProduct(staff: Staff, slug: string, input: Duplic
         details: { ...details, styleCode, sharing: undefined },
         isNew: true,
         status: 'draft',
-        sort: next,
+        sort: first,
       })
       .returning({ id: products.id })
     const colours = await tx.select().from(productColours).where(eq(productColours.productId, product.id)).orderBy(asc(productColours.sort), asc(productColours.id))
@@ -1157,7 +1220,7 @@ export async function addSize(staff: Staff, slug: string, size: string, stock: O
     const sizes = await sizesOf(tx, product.id)
     if (sizes.some((s) => s.size.toLowerCase() === size.toLowerCase())) return { ok: false as const, message: 'Please check the size.', fieldErrors: { size: `This product already has size ${size}.` } }
     if (sizes.length >= 12) return refused('A product can have up to 12 sizes.')
-    if (sizes.length && product.sizeSystem === 'one-size') return refused('This product is sold in one size. To add more, first choose Shirt sizes or T-shirt sizes under Edit details, Size and fit.')
+    if (sizes.length && product.sizeSystem === 'one-size') return refused('This product is sold in one size. To add more, first choose another size system under Edit details, Size and fit.')
     const colours = await tx.select().from(productColours).where(eq(productColours.productId, product.id)).orderBy(asc(productColours.sort), asc(productColours.id))
     if (!colours.length) return refused('Add a colour before adding sizes.')
     const sort = (sizes.at(-1)?.sort ?? -1) + 1

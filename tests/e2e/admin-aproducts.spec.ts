@@ -285,7 +285,7 @@ test.describe('what the product page says', () => {
       await form.getByRole('button', { name: 'Add a detail' }).click()
       await form.getByLabel('Name', { exact: true }).last().fill('Buttons')
       await form.getByLabel('Detail', { exact: true }).last().fill('Corozo nut')
-      await form.getByText('Cannot be returned or exchanged').click()
+      await form.getByLabel('Returns', { exact: true }).selectOption('none')
       const also = form.getByRole('group', { name: 'You may also like' })
       for (const name of ['The Denim Shirt', 'The Linen Shirt']) {
         await form.getByRole('button', { name: 'Add product' }).last().click()
@@ -317,7 +317,7 @@ test.describe('what the product page says', () => {
       // Taken off in the office, the shop says what it said before.
       await page.goto(`/admin/products/${slug}/details`)
       await form.getByLabel('Badge').fill(seeded!.label ?? '')
-      await form.getByText('Cannot be returned or exchanged').click()
+      await form.getByLabel('Returns', { exact: true }).selectOption('policy')
       for (const name of ['Buttons', 'The Linen Shirt', 'The Denim Shirt']) await form.getByRole('button', { name: `Remove ${name}`, exact: true }).click()
       await form.getByRole('button', { name: 'Save changes' }).click()
       await expect(page).toHaveURL(`/admin/products/${slug}`)

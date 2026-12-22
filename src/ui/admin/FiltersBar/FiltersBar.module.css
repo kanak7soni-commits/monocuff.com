@@ -88,6 +88,44 @@
   pointer-events: none;
 }
 
+.all {
+  min-width: 0;
+}
+
+.moreSummary {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+  min-height: var(--target-min);
+  font-size: var(--fs-ui);
+  cursor: pointer;
+  list-style: none;
+}
+
+.moreSummary::-webkit-details-marker {
+  display: none;
+}
+
+.moreSummary:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.moreMark {
+  transition: transform var(--dur-quick) var(--ease);
+}
+
+.more[open] .moreMark {
+  transform: rotate(180deg);
+}
+
+.moreFields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s-3);
+  padding-block: var(--s-1) var(--s-2);
+}
+
 .actions {
   display: flex;
   flex-wrap: wrap;
@@ -118,6 +156,10 @@
 }
 
 @media (min-width: 768px) {
+  .moreFields {
+    grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+  }
+
   .fields {
     grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
   }
@@ -134,8 +176,11 @@
     gap: var(--s-4);
   }
 
-  .fields {
+  .all {
     flex: 1 1 auto;
+  }
+
+  .fields {
     grid-template-columns: minmax(16rem, 2fr) repeat(auto-fit, minmax(9.5rem, 1fr));
   }
 
@@ -150,7 +195,16 @@
     padding-bottom: 0;
   }
 
-  .bar:has(.hint) .actions {
+  /* With more fields under the first row, the buttons keep level with that row. */
+  .bar:has(.more) {
+    align-items: flex-start;
+  }
+
+  .bar:has(.more) .actions {
+    margin-top: calc(var(--fs-small) * 1.6 + 4px);
+  }
+
+  .bar:has(.hint):not(:has(.more)) .actions {
     margin-bottom: calc(var(--fs-small) * 1.6 + 4px);
   }
 }

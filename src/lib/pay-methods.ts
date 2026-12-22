@@ -9,6 +9,10 @@ import type { Paise } from './money'
 export const PAY_METHODS = ['upi', 'card', 'netbanking', 'cod'] as const
 export type PayMethod = (typeof PAY_METHODS)[number]
 
+export function isPayMethod(method: string): method is PayMethod {
+  return (PAY_METHODS as readonly string[]).includes(method)
+}
+
 /** One way to pay as the settings hold it, in the order customers see. */
 export interface PayMethodSetting {
   method: PayMethod
@@ -36,6 +40,15 @@ export interface PayPolicies {
 export function offeredMethods(policies: PayPolicies): PayMethod[] {
   const limit: Partial<Record<PayMethod, Paise>> = { upi: policies.upiMaxPerTransaction, cod: policies.codMaxOrder }
   return policies.payMethods.filter((m) => m.on && limit[m.method] !== 0).map((m) => m.method)
+}
+
+/**
+ * The ways offered to a customer who is not given cash on delivery (the customer's page in the office):
+ * every other one. While cash on delivery is the only way to pay, it stays, or nothing could be ordered.
+ */
+export function withoutCash(offered: readonly PayMethod[]): PayMethod[] {
+  const others = offered.filter((m) => m !== 'cod')
+  return others.length ? others : [...offered]
 }
 
 /** "a", "a or b", "a, b or c". */

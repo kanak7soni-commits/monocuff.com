@@ -1,0 +1,31 @@
+.form {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s-4);
+}
+
+.form > * {
+  width: 100%;
+  max-width: 560px;
+}
+
+.form > button {
+  width: auto;
+}
+
+.note,
+.muted {
+  color: var(--ink-muted);
+}
+
+.address,
+.muted {
+  overflow-wrap: anywhere;
+}
+
+.target {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1);
+}

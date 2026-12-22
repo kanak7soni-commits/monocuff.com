@@ -1,17 +1,32 @@
 'use client'
 
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import type { AdminResult } from '@/lib/admin-result'
+import { istDateTimeValue } from '@/lib/site/shop-status'
 import { Button } from '@/ui/Button'
+import { Field } from '@/ui/Field'
+import { TextInput } from '@/ui/TextInput'
 import { ConfirmDialog } from '@/ui/admin/ConfirmDialog'
 import { Icon } from '@/ui/Icon'
 import { LeaveGuard, useUnsavedChanges } from './LeaveGuard'
+import { closePreviewTab, openPreviewTab, showInPreviewTab } from './preview-tab'
 import styles from './DraftBar.module.css'
 
 export { ConflictNotice } from './ConflictNotice'
-export { LeaveGuard, useUnsavedChanges } from './LeaveGuard'
+export { KeptWords } from './KeptWords'
+export { LeaveGuard, markEdited, useUnsavedChanges } from './LeaveGuard'
+export { showInPreviewTab } from './preview-tab'
 export { useDocumentState, type DocumentState } from './useDocumentState'
 
-export type DraftIntent = 'draft' | 'publish'
+export type DraftIntent = 'draft' | 'publish' | 'schedule'
+
+/** Which of the bar's buttons sent the form (`intent` in its data). */
+export function intentOf(event: { nativeEvent: Event }): DraftIntent {
+  const value = ((event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null)?.value
+  return value === 'publish' || value === 'schedule' ? value : 'draft'
+}
+
+type Action = (previous: AdminResult | null, form: FormData) => Promise<AdminResult>
 
 export interface DraftBarProps {
   /** The id of the editor's <form>: the bar's buttons submit it from outside (so Discard can be a dialog of its own). */
@@ -27,14 +42,27 @@ export interface DraftBarProps {
   drafts: boolean
   /** A draft is waiting (Discard changes and Preview are offered). */
   hasDraft?: boolean
-  /** The staff-only preview of the draft (opens in a new tab), see PreviewFrame. */
-  previewHref?: string
+  /** The staff-only preview of the draft (opens in a new tab), see PreviewFrame; null for a page or story still to be added, which has one once it is saved. */
+  previewHref?: string | null
+  /** The editor keeps unsaved words in the browser (KeptWords), so leaving does not lose them. */
+  kept?: boolean
   /** Pressed button's work is under way. */
   pending: boolean
   /** Which button was pressed last (`intent` in the form's data). */
   intent?: DraftIntent | null
+  /** What still has to be filled in before it can be published: the list's id (ToFinish) and how many fields it names. */
+  toFinish?: { id: string; count: number }
   /** Discards the draft: discardDocumentDraftAction with `hidden` ({ key, version }). */
-  discard?: { action: (previous: AdminResult | null, form: FormData) => Promise<AdminResult>; hidden: Record<string, string> }
+  discard?: { action: Action; hidden: Record<string, string> }
+  /**
+   * Publish on: the date and time (Indian time) a draft goes on the shop by itself, sent as
+   * `publishAt` with intent=schedule. `at` is the time it is scheduled for now (ISO), `offered` one to
+   * start from when none is ("2026-10-29T10:00": a story's own date still to come), which opens the field, `error` the server's problem
+   * with it, and `cancel` takes it back (left out until something has been saved).
+   */
+  schedule?: { at: string | null; offered?: string; error?: string; cancel?: { action: Action; hidden: Record<string, string> } }
+  /** A choice that goes with publishing ("Set Last updated to today"): a field of the form, sent by its `form` attribute. */
+  option?: ReactNode
   /** Why this person cannot change it ("Only owners can change the store’s settings."); the buttons are then left out. */
   readOnly?: string | null
   /** "Publish" by default; "Save changes" for a document without drafts. */
@@ -45,30 +73,68 @@ export interface DraftBarProps {
  * The bar at the foot of every Site and Settings editor, in view while the form scrolls: what state
  * the words are in ("Draft saved at 3:40 pm by Arjun Shah, not yet published." or "Unsaved
  * changes."), and the one primary action. With drafts: Save draft, Preview (the real shop page
- * with the draft, for staff only), Publish, and Discard changes (asked first: the shop is unchanged
- * and the draft stays in the history). Without: Save changes, which publishes at once. Asks
+ * with the draft, for staff only; Save and preview while something is unsaved), Publish, and Discard changes (asked first: the shop is unchanged
+ * and the draft stays in the history). Publish on, beside Publish, opens the date and time for the
+ * draft to go on the shop by itself; once it is scheduled the bar says when, and offers to change the
+ * time or cancel it. Without drafts: Save changes, which publishes at once. Asks
  * before leaving the screen with changes not saved, by a link in the office or by the browser
  * (LeaveGuard).
  *
- * Its buttons submit the editor's form by id (`form`), and send `intent` = draft | publish. While
+ * Its buttons submit the editor's form by id (`form`), and send `intent` = draft | publish | schedule. While
  * the work is under way the pressed button shows it and keeps focus (a disabled button would drop
  * focus to the top of the page); neither button sends the form again until it is done.
  */
-export function DraftBar({ form, version, state, drafts, hasDraft = false, previewHref, pending, intent, discard, readOnly, publishLabel }: DraftBarProps) {
+export function DraftBar({ form, version, state, drafts, hasDraft = false, previewHref, kept, pending, intent, toFinish, discard, schedule, option, readOnly, publishLabel }: DraftBarProps) {
   const dirty = useUnsavedChanges(form, version)
+  const panelId = useId()
+  // Save and preview: the tab it opened shows the draft once it is saved, and closes if it is not.
+  const before = useRef({ version, pending })
+  useEffect(() => {
+    if (version !== before.current.version) {
+      if (previewHref) showInPreviewTab(previewHref)
+    } else if (before.current.pending && !pending) closePreviewTab()
+    before.current = { version, pending }
+  }, [version, pending, previewHref])
+  // Open while there is a problem with the time, or one is offered; its button opens and closes it until the next save.
+  const [pressed, setPressed] = useState<{ version: number; open: boolean } | null>(null)
+  const choosing = Boolean(schedule) && !readOnly && (pressed?.version === version ? pressed.open : Boolean(schedule?.error || (schedule?.offered && !schedule.at)))
 
-  const line = dirty && !readOnly ? (drafts ? 'Unsaved changes. Save them as a draft, or publish to update the shop.' : 'Unsaved changes. They appear in the shop as soon as you save.') : state
+  const line = dirty && !readOnly ? (drafts ? (schedule?.at ? 'Unsaved changes. The scheduled draft does not include them until you save.' : 'Unsaved changes. Save them as a draft, or publish to update the shop.') : 'Unsaved changes. They appear in the shop as soon as you save.') : state
 
   return (
     <div className={styles.bar}>
       <p className={styles.state} aria-live="polite">
         {dirty && !readOnly ? <Icon name="info" size={16} className={styles.icon} /> : null}
-        <span>{line}</span>
+        <span>
+          {line}
+          {toFinish?.count && !readOnly ? (
+            <>
+              {' '}
+              <a href={`#${toFinish.id}`} className={styles.finish}>
+                {toFinish.count === 1 ? '1 detail' : `${toFinish.count} details`} to finish before publishing
+              </a>
+            </>
+          ) : null}
+        </span>
       </p>
+      {option && !readOnly ? <div className={styles.option}>{option}</div> : null}
       {readOnly ? (
         <p className={styles.readOnly}>{readOnly}</p>
       ) : (
         <div className={styles.actions}>
+          {schedule?.at && schedule.cancel && !dirty ? (
+            <ConfirmDialog
+              title="Cancel the schedule?"
+              confirmLabel="Cancel schedule"
+              pendingLabel="Cancelling the schedule"
+              cancelLabel="Keep schedule"
+              trigger={{ label: 'Cancel schedule', variant: 'text' }}
+              hidden={schedule.cancel.hidden}
+              action={schedule.cancel.action}
+            >
+              <p>The changes are kept as a draft and will not be published until you publish them.</p>
+            </ConfirmDialog>
+          ) : null}
           {drafts && hasDraft && discard && !dirty ? (
             <ConfirmDialog
               title="Discard changes?"
@@ -79,7 +145,7 @@ export function DraftBar({ form, version, state, drafts, hasDraft = false, previ
               hidden={discard.hidden}
               action={discard.action}
             >
-              <p>The shop does not change. The draft stays in the version history and can be restored.</p>
+              <p>The shop does not change. {schedule?.at ? 'The draft will not be published, and stays in the version history.' : 'The draft stays in the version history and can be restored.'}</p>
             </ConfirmDialog>
           ) : null}
           {drafts && previewHref && hasDraft && !dirty ? (
@@ -87,6 +153,10 @@ export function DraftBar({ form, version, state, drafts, hasDraft = false, previ
               Preview
               <span className="visually-hidden"> the draft (opens in a new tab)</span>
             </a>
+          ) : drafts && previewHref !== undefined && (dirty || previewHref === null) ? (
+            <Button type={pending ? 'button' : 'submit'} form={form} name="intent" value="draft" variant="text" onClick={pending ? undefined : openPreviewTab}>
+              Save and preview
+            </Button>
           ) : null}
           {drafts ? (
             <Button
@@ -101,6 +171,11 @@ export function DraftBar({ form, version, state, drafts, hasDraft = false, previ
               Save draft
             </Button>
           ) : null}
+          {schedule ? (
+            <Button type="button" variant="secondary" aria-expanded={choosing} aria-controls={choosing ? panelId : undefined} onClick={() => setPressed({ version, open: !choosing })}>
+              {schedule.at ? 'Change time' : 'Publish on'}
+            </Button>
+          ) : null}
           <Button
             type={pending ? 'button' : 'submit'}
             form={form}
@@ -109,11 +184,21 @@ export function DraftBar({ form, version, state, drafts, hasDraft = false, previ
             loading={pending && (intent === 'publish' || !drafts)}
             loadingLabel={drafts ? 'Publishing' : 'Saving'}
           >
-            {publishLabel ?? (drafts ? 'Publish' : 'Save changes')}
+            {publishLabel ?? (drafts ? (schedule?.at ? 'Publish now' : 'Publish') : 'Save changes')}
           </Button>
         </div>
       )}
-      <LeaveGuard active={dirty && !readOnly} />
+      {choosing && schedule ? (
+        <div className={styles.schedule} id={panelId}>
+          <Field id={`${panelId}at`} label="Publish on" hint="Indian time. The changes appear in the shop within a few minutes of this time." error={schedule.error}>
+            {(p) => <TextInput {...p} key={schedule.at ?? schedule.offered} form={form} name="publishAt" type="datetime-local" defaultValue={schedule.at ? istDateTimeValue(schedule.at) : schedule.offered} />}
+          </Field>
+          <Button type={pending ? 'button' : 'submit'} form={form} name="intent" value="schedule" variant="secondary" loading={pending && intent === 'schedule'} loadingLabel="Scheduling">
+            Schedule
+          </Button>
+        </div>
+      ) : null}
+      <LeaveGuard active={dirty && !readOnly} kept={kept} />
     </div>
   )
 }

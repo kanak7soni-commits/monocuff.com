@@ -3,26 +3,30 @@ import { and, asc, desc, eq, like } from 'drizzle-orm'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { asBrowser, jar, newBrowser, type Browser } from './setup'
 import { restoreDocumentAction, saveDocumentAction } from '@/app/actions/admin/site/documents'
+import { versionChangesAction } from '@/app/actions/admin/site/versions'
 import { savePageAction } from '@/app/actions/admin/site/pages'
 import { saveSettingsAction } from '@/app/actions/admin/site/settings'
 import type { Block } from '@/content/types'
 import { isInterState, orderReturnDays, orderSeller, sellerSnapshot } from '@/lib/invoice'
 import { formatINR } from '@/lib/money'
 import { contactToForm, deliveryToForm, policiesToForm, statusToForm, storeToForm, type FlatForm, type FormGroup } from '@/lib/site/settings-forms'
+import { drawableMenus } from '@/lib/site/drafts'
+import { istDateTimeValue } from '@/lib/site/shop-status'
 import { startingSettings } from '@/lib/site/starting-settings'
 import { signInStaff } from '@/server/admin/auth'
 import type { StaffRole } from '@/server/admin/permissions'
 import { documentHistory, readDocument } from '@/server/admin/site/documents'
+import { changeMenus, linkPageInMenus } from '@/server/admin/site/menu-links'
 import { whereSettingsStated } from '@/server/admin/site/settings'
 import { factUsage } from '@/server/admin/site/usage'
 import { addToBag, getCart, setLineQuantity } from '@/server/cart'
 import { getDeliveryTotals } from '@/server/checkout-defaults'
 import { db } from '@/server/db/client'
-import { contentPages, contentRevisions, orders, outbox, products, rateLimitHits, siteDocuments, staffActions, variants } from '@/server/db/schema'
+import { contentPages, contentRevisions, orders, outbox, products, rateLimitHits, siteDocuments, staff, staffActions, variants } from '@/server/db/schema'
 import { checkPinAction } from '@/app/actions/checkout'
 import { placeOrder, retryPayment } from '@/server/orders'
 import { getPaymentPage } from '@/server/payment-page'
-import { getSettings, getShopRules } from '@/server/site'
+import { getSettings, getShopRules, menusOnShop } from '@/server/site'
 import { loadStartingContent } from '@/server/site/load'
 
 /*
@@ -91,7 +95,7 @@ async function saveSettings(role: StaffRole, group: FormGroup, changes: FlatForm
 async function saveMenus(role: StaffRole, change: (menus: typeof startingSettings.menus) => typeof startingSettings.menus) {
   const document = await readDocument('settings.menus')
   const value = change(structuredClone(document.value))
-  return asBrowser(office[role]!, () => saveDocumentAction(null, formOf({ key: 'settings.menus', version: String(document.info.version), value: JSON.stringify(value) })))
+  return asBrowser(office[role]!, () => saveDocumentAction(null, formOf({ key: 'settings.menus', version: String(document.info.version), value: JSON.stringify(value), intent: 'publish' })))
 }
 
 /** A size of a product, in its first colour. */
@@ -179,6 +183,63 @@ describe('who may change the settings', () => {
     expect(menus.nav.men.map((l) => l.label)).toContain('Size guide')
     expect(menus.nav.men.at(-1)).toEqual({ label: 'Sale', href: '/men/sale', emphasis: 'sale' })
     expect(menus.footer.regionLine).toBe(startingSettings.menus.footer.regionLine)
+  })
+})
+
+describe('a draft of the menus and footer', () => {
+  const save = (intent: string, change: (menus: typeof startingSettings.menus) => typeof startingSettings.menus, more: Record<string, string> = {}) =>
+    readDocument('settings.menus').then((document) =>
+      asBrowser(office.manager!, () => saveDocumentAction(null, formOf({ key: 'settings.menus', version: String(document.info.version), value: JSON.stringify(change(structuredClone(document.value))), intent, ...more }))),
+    )
+  const withLink = (label: string) => (m: typeof startingSettings.menus) => ({ ...m, menuLinks: [...m.menuLinks, { label, href: '/help/size-guide' }] })
+
+  it('leaves the shop as it is until it is published, keeps an unfinished link out of its preview, and has its own preview words', async () => {
+    const before = (await getSettings()).menus
+    expect(await save('draft', (m) => ({ ...withLink('Find your size')(m), footer: { ...m.footer, columns: [...m.footer.columns.slice(0, 3), { title: 'New', links: [{ label: '', href: '' }] }] } }))).toMatchObject({ ok: true })
+    expect((await getSettings()).menus).toEqual(before)
+    const document = await readDocument('settings.menus')
+    expect(document.info.hasDraft).toBe(true)
+    const preview = await menusOnShop(drawableMenus(document.value))
+    expect(preview.menuLinks.at(-1)?.label).toBe('Find your size')
+    expect(preview.footer.columns.map((c) => c.title)).not.toContain('New')
+    expect(await save('publish', (m) => m)).toMatchObject({ ok: false })
+    expect(await save('publish', (m) => ({ ...m, footer: before.footer }))).toMatchObject({ ok: true })
+    expect((await getSettings()).menus.menuLinks.at(-1)?.label).toBe('Find your size')
+  })
+
+  it('goes on the shop at its time', async () => {
+    expect(await save('schedule', withLink('Sizes'), { publishAt: istDateTimeValue(new Date(Date.now() + 3_600_000).toISOString()) })).toMatchObject({ ok: true })
+    expect((await getSettings()).menus.menuLinks.map((l) => l.label)).not.toContain('Sizes')
+    await db.update(siteDocuments).set({ scheduledAt: new Date(Date.now() - 60_000) }).where(eq(siteDocuments.key, 'settings.menus'))
+    expect((await getSettings()).menus.menuLinks.map((l) => l.label)).toContain('Sizes')
+  })
+
+  it('is kept, and not published, when a page is added to the footer from its own screen', async () => {
+    await save('draft', withLink('Not yet'))
+    const [page] = await db.select().from(contentPages).where(eq(contentPages.href, '/legal/cookies'))
+    const [someone] = await db.select().from(staff).limit(1)
+    const actor = { id: someone!.id, name: 'Priya Nair', role: 'manager' as const }
+    // Out of the footer first, on the shop and in the draft, then back.
+    const without = (m: typeof startingSettings.menus) => ({ ...m, footer: { ...m.footer, columns: m.footer.columns.map((c) => ({ ...c, links: c.links.filter((l) => l.href !== '/legal/cookies') })) } })
+    expect(await changeMenus(actor, without)).toMatchObject({ ok: true, changed: true })
+    expect(await linkPageInMenus(actor, page!.id, 'footer')).toMatchObject({ ok: true })
+    const { value, published, info } = await readDocument('settings.menus')
+    for (const menus of [value, published]) expect(menus.footer.columns.some((c) => c.links.some((l) => l.href === '/legal/cookies'))).toBe(true)
+    expect(info.hasDraft).toBe(true)
+    expect(published.menuLinks.map((l) => l.label)).not.toContain('Not yet')
+    expect(value.menuLinks.map((l) => l.label)).toContain('Not yet')
+  })
+})
+
+describe('restoring earlier settings', () => {
+  it('lists first what will change, in the words of the screen', async () => {
+    await saveSettings('owner', 'policies', { standardFee: '99' })
+    const [now, first] = await documentHistory('settings.policies')
+    expect(await asBrowser(office.owner!, () => versionChangesAction('settings.policies', first!.id))).toEqual({ ok: true, changes: [{ what: 'Standard delivery fee', from: '₹99', to: '₹79' }] })
+    expect(await asBrowser(office.owner!, () => versionChangesAction('settings.policies', now!.id))).toEqual({ ok: true, changes: [] })
+    // Another document's version, and pages, which have View, have no such list.
+    expect(await asBrowser(office.owner!, () => versionChangesAction('settings.delivery', first!.id))).toMatchObject({ ok: false })
+    expect(await asBrowser(office.owner!, () => versionChangesAction('home.men', first!.id))).toMatchObject({ ok: false })
   })
 })
 
@@ -369,7 +430,8 @@ describe('two people, versions and the history', () => {
 describe('Pages that use this value', () => {
   it('lists the stored pages whose words state a value, through its facts', async () => {
     const stated = await whereSettingsStated('policies', ['returnDays', 'expressFee', 'codMaxOrder', 'promises.faultMonths'])
-    expect(stated.returnDays!.facts.map((f) => f.name)).toEqual(['returnDays'])
+    // The number itself, and the phrases that say it.
+    expect(stated.returnDays!.facts.map((f) => f.name)).toEqual(expect.arrayContaining(['returnDays', 'returnsPromise', 'returnsAndExchanges']))
     expect(stated.returnDays!.places.map((p) => p.label)).toEqual(expect.arrayContaining([expect.stringMatching(/Returns/)]))
     for (const place of stated.returnDays!.places) expect(place.officeHref).toMatch(/^\/admin\//)
     expect(stated.codMaxOrder!.facts.map((f) => f.name)).toEqual(['paymentMethods', 'codMax', 'cashOnDelivery'])

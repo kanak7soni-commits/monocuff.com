@@ -5,9 +5,10 @@
  */
 
 import type { Block, OneSideWording } from '@/content/types'
-import type { CollectionsDocument, HomeDocument, HomeMakingBand, HomeSection, HomeServicesBand, JournalIndexDocument, PageDocument, StoryDocument } from './content'
+import type { CollectionsDocument, FabricsIndexDocument, HomeDocument, HomeMakingBand, HomeSection, HomeServicesBand, JournalIndexDocument, PageDocument, StoryDocument } from './content'
 import type { CopyField } from './copy-checks'
 import type { AnnouncementSettings, MenusSettings, StoreSettings } from './settings'
+import type { WordingSettings } from './wording'
 
 type Photo = { src: string; width?: number; height?: number; alt: string }
 type Figure = Photo & { title?: string; caption?: string; titleOneSide?: OneSideWording; captionOneSide?: OneSideWording }
@@ -89,6 +90,17 @@ export function blockFields(blocks: readonly Block[], prefix: string): CopyField
         ]
       case 'product':
         return [{ path: `${at}.slug`, text: block.slug, kind: 'product' }]
+      case 'button':
+        return linkFields(block, at)
+      case 'products':
+        return [
+          ...written(`${at}.title`, block.title),
+          ...(block.from === 'picked'
+            ? block.slugs.map((slug, i): CopyField => ({ path: `${at}.slugs.${i}`, text: slug, kind: 'product' }))
+            : block.collection
+              ? [{ path: `${at}.collection`, text: block.collection, kind: 'category' as const }]
+              : []),
+        ]
       case 'sizeChart':
         return []
     }
@@ -106,6 +118,7 @@ export function pageFields(page: PageDocument): CopyField[] {
       { path: `actions.${i}.label`, text: action.label, kind: 'text' },
       { path: `actions.${i}.href`, text: action.href, kind: 'href' },
     ]),
+    ...(page.hero ? photoFields(page.hero, 'hero') : []),
     ...blockFields(page.blocks, 'blocks'),
   ]
 }
@@ -119,8 +132,6 @@ export function storyFields(story: StoryDocument): CopyField[] {
     ...(story.teaser ? figureFields(story.teaser, 'teaser') : []),
     ...blockFields(story.blocks, 'blocks'),
     ...story.productSlugs.map((slug, i): CopyField => ({ path: `productSlugs.${i}`, text: slug, kind: 'product' })),
-    // "Read next" must be a story on the journal.
-    { path: 'readNext', text: `/journal/${story.readNext}`, kind: 'href' },
   ]
 }
 
@@ -129,6 +140,16 @@ export function journalIndexFields(index: JournalIndexDocument): CopyField[] {
     { path: 'title', text: index.title, kind: 'text' },
     { path: 'description', text: index.description, kind: 'meta' },
     { path: 'intro', text: index.intro, kind: 'text' },
+    ...(index.kinds ?? []).map((kind, i): CopyField => ({ path: `kinds.${i}`, text: kind, kind: 'text' })),
+  ]
+}
+
+export function fabricsIndexFields(index: FabricsIndexDocument): CopyField[] {
+  return [
+    { path: 'title', text: index.title, kind: 'text' },
+    { path: 'description', text: index.description, kind: 'meta' },
+    { path: 'intro', text: index.intro, kind: 'text' },
+    ...(index.closing ? [{ path: 'closing', text: index.closing, kind: 'text', links: true } as const] : []),
   ]
 }
 
@@ -234,7 +255,13 @@ export function collectionsFields(collections: CollectionsDocument): CopyField[]
   ]
   return [
     ...Object.entries(collections.introductions).map(([key, text]): CopyField => ({ path: `introductions.${key}`, text, kind: 'text', links: true })),
-    ...collections.lookRows.flatMap((row, i): CopyField[] => [
+    ...Object.entries(collections.search ?? {}).flatMap(([key, search]): CopyField[] => [
+      { path: `search.${key}.title`, text: search.title ?? '', kind: 'text' },
+      { path: `search.${key}.description`, text: search.description ?? '', kind: 'meta' },
+    ]),
+    ...Object.entries(collections.pictures ?? {}).flatMap(([key, picture]) => photoFields(picture, `pictures.${key}`)),
+    // Hidden, a row is not checked until it is shown again.
+    ...collections.lookRows.flatMap((row, i): CopyField[] => row.shown === false ? [] : [
       { path: `lookRows.${i}.eyebrow`, text: row.eyebrow, kind: 'text' },
       { path: `lookRows.${i}.title`, text: row.title, kind: 'text' },
       { path: `lookRows.${i}.caption`, text: row.caption, kind: 'text' },
@@ -273,6 +300,26 @@ export function announcementFields(announcement: AnnouncementSettings): CopyFiel
     { path: 'text', text: announcement.text, kind: 'text' },
     { path: 'shortText', text: announcement.shortText, kind: 'text' },
     ...linkFields(announcement.link, 'link'),
+  ]
+}
+
+/** The standard wording's words and links. The sentence of the error page may hold a link (customer care's telephone). */
+export function wordingFields(words: WordingSettings): CopyField[] {
+  const { notFound, bag, wishlist, search, error, signIn } = words
+  const part = (key: string, value: { heading: string; text: string }): CopyField[] => [
+    { path: `${key}.heading`, text: value.heading, kind: 'text' },
+    ...sentence(`${key}.text`, value.text),
+  ]
+  const sentence = (path: string, text: string): CopyField[] => (text ? [{ path, text, kind: 'text', links: true }] : [])
+  return [
+    ...part('notFound', notFound),
+    ...notFound.links.flatMap((link, i) => linkFields(link, `notFound.links.${i}`)),
+    ...part('bag', bag),
+    ...part('wishlist', wishlist),
+    ...sentence('search.text', search.text),
+    ...part('error', error),
+    ...part('signIn', signIn),
+    ...signIn.benefits.map((benefit, i): CopyField => ({ path: `signIn.benefits.${i}`, text: benefit, kind: 'text' })),
   ]
 }
 

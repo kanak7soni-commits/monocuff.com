@@ -1,11 +1,16 @@
+import { Fragment } from 'react'
 import Link from 'next/link'
+import { streetLines, townAndState } from '@/lib/address'
 import { formatFullDate } from '@/lib/dates'
-import { amountInWords, invoiceNumber, isInterState, orderSeller } from '@/lib/invoice'
-import { orderDiscountLabel, paymentMethodName } from '@/lib/order-summary'
+import { refundReasonLabel } from '@/lib/admin-orders'
+import { amountInWords } from '@/lib/invoice'
+import { paidOnDelivery } from '@/lib/office-orders'
+import { orderDiscountLabel, paidBy } from '@/lib/order-summary'
 import { stateByCode } from '@/lib/states'
-import { formatInvoiceAmount, halfRate, invoiceRows, orderFees } from '@/lib/tax-invoice'
+import { formatInvoiceAmount, halfRate, orderInvoice } from '@/lib/tax-invoice'
 import { formatMobile } from '@/server/auth'
 import type { AddressSnapshot } from '@/server/db/schema'
+import type { CreditNote } from '@/server/invoices'
 import type { OrderView } from '@/server/orders'
 import { brandOf } from '@/lib/site/settings'
 import { getSettings } from '@/server/site'
@@ -15,22 +20,25 @@ import { Wordmark } from '@/ui/Wordmark'
 import { PrintButton } from './PrintButton'
 import styles from './invoice.module.css'
 
-function Address({ a, gstin }: { a: AddressSnapshot; gstin?: string | null }) {
+export function Address({ a, gstin }: { a: AddressSnapshot; gstin?: string | null }) {
   return (
     <p className={styles.address}>
       <strong>{a.fullName}</strong>
       <br />
-      {a.line1}
-      <br />
-      {a.line2}
+      {streetLines(a).map((line, i) => (
+        <Fragment key={line}>
+          {i ? <br /> : null}
+          {line}
+        </Fragment>
+      ))}
       {a.landmark ? (
         <>
           <br />
           Landmark: {a.landmark}
         </>
       ) : null}
-      <br />
-      {a.city}, {a.stateName} <span className="num">{a.pin}</span>
+      {streetLines(a).length ? <br /> : null}
+      {townAndState(a)} {a.pin ? <span className="num">{a.pin}</span> : null}
       <br />
       State code <span className="num">{a.stateCode}</span>
       {gstin ? (
@@ -70,48 +78,53 @@ export type InvoiceOrder = Pick<
   | 'discountCode'
   | 'discountLabel'
   | 'seller'
+  | 'invoiceNumber'
+  | 'invoicedAt'
+  | 'invoiceDetails'
 > & {
   lines: readonly Pick<OrderView['lines'][number], 'name' | 'fabricLine' | 'colourName' | 'sizeLabel' | 'hsn' | 'quantity' | 'unitPrice' | 'discount' | 'taxable' | 'tax' | 'gstRate'>[]
-  payments: readonly Pick<OrderView['payments'][number], 'status' | 'providerRef'>[]
+  payments: readonly Pick<OrderView['payments'][number], 'status' | 'providerRef' | 'collectedAs'>[]
 }
 
 /**
  * The GST tax invoice for an order, with the way back (`back`) and Print above it. Shared by the
  * customer's page (/invoice/SF-0396) and the office's copy (/admin/orders/SF-0396/invoice).
  *
+ * With `credit` it is that credit note instead: the same sheet, for what it takes off the invoice.
+ *
  * The seller (legal name, registered office, GSTIN and its state) is the one kept with the order
  * when it was placed, so a GSTIN changed later in the office never rewrites an invoice; an order
  * placed before sellers were kept names the starting content's (src/theme/store.ts), which every
- * deployment stores with it (scripts/setup-db.ts). The store's name and the ways to
- * reach customer care are the live settings.
+ * deployment stores with it (scripts/setup-db.ts). The number, the date and the lines set in Settings
+ * are the invoice's own (src/server/invoices.ts). The store's name and the ways to reach customer
+ * care are the live settings.
  */
-export async function TaxInvoice({ order, back }: { order: InvoiceOrder; back: string }) {
+export async function TaxInvoice({ order, credit, back }: { order: InvoiceOrder; credit?: CreditNote; back: string }) {
   const settings = await getSettings()
   const { contact } = settings
-  const sold = orderSeller(order)
   const placed = order.placedAt ?? order.createdAt
-  const interState = isInterState(order, sold)
+  const invoice = orderInvoice(order, order.lines)
+  const { seller: sold, interState } = invoice
+  const { rows, totals } = credit
+    ? { rows: credit.rows, totals: { taxable: credit.taxable, cgst: credit.cgst, sgst: credit.sgst, igst: credit.igst, total: credit.amount } }
+    : invoice
+  const issued = credit?.issuedAt ?? order.invoicedAt ?? placed
+  const details = (credit ? credit.details : order.invoiceDetails) ?? {}
   const supply = stateByCode(order.placeOfSupply)
   const seller = stateByCode(sold.stateCode)
   const billing = order.billingAddress ?? order.shippingAddress
   const paid = order.payments.find((p) => p.status === 'captured')
-  const { rows, totals } = invoiceRows({
-    lines: order.lines.map((l) => ({
-      description: l.name,
-      detail: `${l.fabricLine.replace(/^in /, '')}, ${l.colourName}, ${l.sizeLabel.charAt(0).toLowerCase()}${l.sizeLabel.slice(1)}`,
-      hsn: l.hsn,
-      quantity: l.quantity,
-      unitPrice: l.unitPrice,
-      discount: l.discount,
-      taxable: l.taxable,
-      tax: l.tax,
-      gstRate: l.gstRate,
-    })),
-    fees: orderFees(order),
-    interState,
-    cgst: order.cgst,
-  })
-  const discount = orderDiscountLabel(order)
+  const discount = credit ? null : orderDiscountLabel(order)
+  const what = credit ? 'credit note' : 'invoice'
+  const payment = credit
+    ? `Reason: ${refundReasonLabel(credit.reason).toLowerCase()}.`
+    : order.status === 'cancelled'
+      ? 'The order was cancelled, and a credit note issued against this invoice.'
+      : order.paymentMethod === 'cod'
+        ? order.status === 'delivered'
+          ? `Paid ${paidOnDelivery(order.payments)}.`
+          : 'To be paid in cash on delivery.'
+        : `Paid ${paidBy(order.paymentMethod)} on ${formatFullDate(placed)}${paid?.providerRef ? `, payment reference ${paid.providerRef}` : ''}.`
   const money = (amount: number) => <span className="price">{formatInvoiceAmount(amount)}</span>
 
   return (
@@ -122,7 +135,7 @@ export async function TaxInvoice({ order, back }: { order: InvoiceOrder; back: s
         </Link>
         <noscript>
           <style>{'[data-print-button]{display:none}'}</style>
-          <p className={styles.noscript}>Use your browser&rsquo;s Print command to print this invoice or save it as a PDF.</p>
+          <p className={styles.noscript}>Use your browser&rsquo;s Print command to print this {what} or save it as a PDF.</p>
         </noscript>
         <PrintButton />
       </div>
@@ -141,6 +154,12 @@ export async function TaxInvoice({ order, back }: { order: InvoiceOrder; back: s
               <br />
               GSTIN {sold.gstin}
               <br />
+              {details.pan ? (
+                <>
+                  PAN {details.pan}
+                  <br />
+                </>
+              ) : null}
               {sold.cin ? (
                 <>
                   CIN {sold.cin}
@@ -152,17 +171,26 @@ export async function TaxInvoice({ order, back }: { order: InvoiceOrder; back: s
           </div>
           <div className={styles.meta}>
             <h1 id="invoice-title" className={styles.title}>
-              Tax invoice
+              {credit ? 'Credit note' : 'Tax invoice'}
             </h1>
             <dl className={styles.metaList}>
               <div>
-                <dt>Invoice number</dt>
-                <dd>{invoiceNumber(order.number, placed)}</dd>
+                <dt>{credit ? 'Credit note number' : 'Invoice number'}</dt>
+                <dd>{credit?.number ?? order.invoiceNumber}</dd>
               </div>
               <div>
-                <dt>Invoice date</dt>
-                <dd>{formatFullDate(placed)}</dd>
+                <dt>{credit ? 'Credit note date' : 'Invoice date'}</dt>
+                <dd>{formatFullDate(issued)}</dd>
               </div>
+              {credit ? (
+                <div>
+                  <dt>Against tax invoice</dt>
+                  <dd>
+                    {order.invoiceNumber}
+                    {order.invoicedAt ? `, ${formatFullDate(order.invoicedAt)}` : null}
+                  </dd>
+                </div>
+              ) : null}
               <div>
                 <dt>Order number</dt>
                 <dd>{order.number}</dd>
@@ -191,8 +219,12 @@ export async function TaxInvoice({ order, back }: { order: InvoiceOrder; back: s
             <Address a={order.shippingAddress} />
             <p className={styles.small}>
               Mobile <span className="num">{formatMobile(order.mobile)}</span>
-              <br />
-              {order.email}
+              {order.email ? (
+                <>
+                  <br />
+                  {order.email}
+                </>
+              ) : null}
             </p>
           </div>
         </section>
@@ -233,8 +265,9 @@ export async function TaxInvoice({ order, back }: { order: InvoiceOrder; back: s
                     {row.detail ? <span className={styles.itemDetail}>{row.detail}</span> : null}
                   </th>
                   <td className={`${styles.left} num`}>{row.code}</td>
-                  <td className="num">{row.quantity}</td>
-                  <td>{money(row.unitTaxable)}</td>
+                  {/* A credit note for part of the price, with no item returned, counts no pieces. */}
+                  <td className="num">{row.quantity || null}</td>
+                  <td>{row.quantity ? money(row.unitTaxable) : null}</td>
                   {discount ? <td>{money(row.discount)}</td> : null}
                   <td>{money(row.taxable)}</td>
                   {interState ? (
@@ -264,14 +297,9 @@ export async function TaxInvoice({ order, back }: { order: InvoiceOrder; back: s
         <div className={styles.foot}>
           <div className={styles.words}>
             <h2 className={styles.label}>Amount in words</h2>
-            <p>{amountInWords(order.total)}</p>
+            <p>{amountInWords(totals.total)}</p>
             <p className={styles.small}>
-              {order.paymentMethod === 'cod'
-                ? order.status === 'delivered'
-                  ? 'Paid in cash on delivery.'
-                  : 'To be paid in cash on delivery.'
-                : `Paid by ${paymentMethodName(order.paymentMethod)} on ${formatFullDate(placed)}${paid?.providerRef ? `, payment reference ${paid.providerRef}` : ''}.`}{' '}
-              Prices include GST.
+              {payment} {credit ? 'Amounts' : 'Prices'} include GST.
             </p>
             {discount ? (
               <p className={styles.small}>
@@ -301,7 +329,7 @@ export async function TaxInvoice({ order, back }: { order: InvoiceOrder; back: s
                 </div>
               </>
             )}
-            {order.deliveryFee ? null : (
+            {order.deliveryFee || credit ? null : (
               <div>
                 <dt>Delivery</dt>
                 <dd>Free</dd>
@@ -309,13 +337,23 @@ export async function TaxInvoice({ order, back }: { order: InvoiceOrder; back: s
             )}
             <div className={styles.grand}>
               <dt>Total</dt>
-              <dd>{money(order.total)}</dd>
+              <dd>{money(totals.total)}</dd>
             </div>
           </dl>
         </div>
 
         <footer className={styles.footer}>
-          <p>This is a computer-generated invoice and needs no signature.</p>
+          {details.note ? (
+            <p>
+              <Typeset text={details.note} />
+            </p>
+          ) : null}
+          {details.signatory ? (
+            <p>
+              For {sold.legalName}: {details.signatory}, authorised signatory.
+            </p>
+          ) : null}
+          <p>This is a computer-generated {what} and needs no signature.</p>
           <p>
             {sold.legalName}, {sold.registeredOffice}. Customer care {contact.clientServices.phone}, {contact.clientServices.email}. Grievance
             Officer: {contact.grievanceOfficer.name}, {contact.grievanceOfficer.email}.

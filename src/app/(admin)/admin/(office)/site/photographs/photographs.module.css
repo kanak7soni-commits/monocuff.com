@@ -88,3 +88,69 @@
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
+
+.file {
+  display: block;
+  width: 100%;
+  min-height: var(--control-h);
+  padding: var(--s-2);
+  border: 1px dashed var(--line);
+  background: var(--surface);
+  font-size: var(--fs-ui);
+}
+
+.file:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.rejected {
+  display: grid;
+  gap: var(--s-1);
+  margin: 0;
+  padding: 0;
+  color: var(--negative);
+  font-size: var(--fs-small);
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+
+.added {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.addedRow {
+  display: grid;
+  grid-template-columns: 80px minmax(0, 1fr);
+  gap: var(--s-3);
+  padding: var(--s-4) 0;
+  border-top: 1px solid var(--hairline);
+}
+
+.addedImage {
+  width: 80px;
+  height: 100px;
+  object-fit: cover;
+  background: var(--surface-sunk);
+}
+
+.addedFields {
+  display: grid;
+  gap: var(--s-3);
+  min-width: 0;
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2) var(--s-3);
+  align-items: center;
+}
+
+.missing {
+  color: var(--ink);
+  font-weight: 600;
+  font-size: var(--fs-small);
+}

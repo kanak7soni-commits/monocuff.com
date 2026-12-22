@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import { Suspense } from 'react'
-import { POLICY_AMOUNTS, POLICY_COUNTS, POLICY_OPTIONAL_AMOUNTS, POLICY_SWITCHES, PROMISE_COUNTS, PROMISE_WORDS, policiesToForm } from '@/lib/site/settings-forms'
+import { POLICY_AMOUNTS, POLICY_CHOICES, POLICY_COUNTS, POLICY_OPTIONAL_AMOUNTS, POLICY_SWITCHES, PROMISE_COUNTS, PROMISE_WORDS, policiesToForm } from '@/lib/site/settings-forms'
 
 import { Skeleton } from '@/ui/Skeleton'
 import { TestModeNotice } from '../../_shell/TestModeNotice'
@@ -17,6 +17,7 @@ const STATED = [
   ...POLICY_OPTIONAL_AMOUNTS,
   ...POLICY_COUNTS,
   ...POLICY_SWITCHES,
+  ...POLICY_CHOICES,
   'payMethods',
   'codExcludedPins',
   'promises.selfShipCap',
@@ -31,6 +32,7 @@ const PARTS = [
   { href: '#policies-cod', label: 'Cash on delivery' },
   { href: '#policies-orders', label: 'Orders and stock' },
   { href: '#policies-checkout', label: 'Checkout' },
+  { href: '#policies-reviews', label: 'Customer reviews' },
   { href: '#policies-service', label: 'Customer care' },
   { href: '#policies-accounts', label: 'Accounts' },
 ]
@@ -44,7 +46,7 @@ const RELATED = [
 ]
 
 /**
- * /admin/settings/policies: the return window, the delivery and cash on delivery
+ * /admin/settings/policies: the return window, what a return costs, exchanges, Sale items and the reasons for a return, the delivery and cash on delivery
  * fees, free delivery, express, the payment methods and their limits, the limits of an order, stock
  * messages, checkout's optional parts and every service promise the site states. Under
  * each value, the pages whose words state it. Owners and managers change it; everyone in the office

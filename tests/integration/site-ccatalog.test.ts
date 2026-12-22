@@ -7,11 +7,13 @@ import sharp from 'sharp'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { asBrowser, newBrowser, type Browser } from './setup'
 import { GET as exportSubscribersRoute } from '@/app/(admin)/admin/(office)/newsletter/export/route'
-import { removeSubscriberAction } from '@/app/actions/admin/newsletter'
+import { addSubscriberAction, recordLeaversAction, removeSubscriberAction } from '@/app/actions/admin/newsletter'
 import { addCategoryAction, moveCategoryAction, removeCategoryAction, setCategoryHiddenAction, updateCategoryAction } from '@/app/actions/admin/site/categories'
 import { restoreDocumentAction, saveDocumentAction } from '@/app/actions/admin/site/documents'
 import { addFabricAction, moveFabricAction, removeFabricAction, updateFabricAction } from '@/app/actions/admin/site/fabrics'
 import { removePhotographAction } from '@/app/actions/admin/site/photographs'
+import { unsubscribeAction } from '@/app/actions/subscriptions'
+import { subscribe, unsubscribeEmail, unsubscribeUrl } from '@/server/newsletter'
 import { pathsChangedAt } from '@/lib/catalogue-changes'
 import { productCrumbs } from '@/lib/product-page'
 import { MEN_ONLY, withHidden } from '@/lib/sides'
@@ -178,7 +180,7 @@ describe('categories', () => {
     const reserved = await as('manager', () => addCategoryAction(null, form({ side: 'men', name: 'New in', slug: 'new-in', description: '', shown: 'on' })))
     expect(reserved).toMatchObject({ ok: false, fieldErrors: { slug: '/men/new-in is reserved for New in. Choose another web address.' } })
     const taken = await as('manager', () => addCategoryAction(null, form({ side: 'men', name: 'Linen', slug: 'linen-shirts', description: '', shown: 'on' })))
-    expect(errorsOf(taken).slug).toBe('There is already a category at /men/linen-shirts.')
+    expect(errorsOf(taken).slug).toBe('There is already a page at /men/linen-shirts. Choose another web address.')
     const badForm = await as('manager', () => addCategoryAction(null, form({ side: 'men', name: 'Resort shirts', slug: 'resort shirts!', description: '', shown: 'on' })))
     expect(errorsOf(badForm).slug).toMatch(/^Use lower-case letters/)
     // An amount may be written in any words (src/ui/Typeset); a curly bracket may not.
@@ -204,7 +206,7 @@ describe('categories', () => {
     expect((await productFormOptions()).categories.map((c) => c.slug)).toContain('resort-shirts')
     const id = added.ok ? added.id! : 0
     expect(await audit('category', id)).toEqual(['category.created'])
-    expect((await listActions({ entity: 'document', entityId: 'settings.menus' }, { limit: 1 }))[0]?.action).toBe('document.saved')
+    expect((await listActions({ entity: 'document', entityId: 'settings.menus' }, { limit: 1 }))[0]?.action).toBe('document.published')
 
     // Added hidden, and without a menu link: off the shop until it is shown.
     const hiddenFromStart = await as('owner', () => addCategoryAction(null, form({ side: 'men', name: 'Overshirts', slug: 'overshirts', description: '' })))
@@ -218,7 +220,7 @@ describe('categories', () => {
     const row = (await category('men', 'resort-shirts'))!
     const renamed = await as('manager', () => updateCategoryAction(null, form({ id: String(row.id), version: String(row.version), name: 'Holiday shirts', description: 'For beaches and weddings.' })))
     expect(renamed).toMatchObject({ ok: true, version: row.version + 1 })
-    expect(renamed.message).toBe('Holiday shirts saved. The menu link was also renamed.')
+    expect(renamed.message).toBe('Holiday shirts saved. Links named “Resort shirts” were also renamed in Menus and footer.')
     expect((await getSettings()).menus.nav.men.find((item) => item.href === '/men/resort-shirts')?.label).toBe('Holiday shirts')
     expect(await getCollection('men', 'resort-shirts')).toMatchObject({ name: 'Holiday shirts', description: 'For beaches and weddings.' })
 
@@ -604,7 +606,15 @@ describe('the newsletter subscribers', () => {
     expect(response.headers.get('content-disposition')).toMatch(/^attachment; filename="newsletter-subscribers-\d{4}-\d{2}-\d{2}\.csv"$/)
     expect(response.headers.get('cache-control')).toBe('private, no-store')
     const text = (await response.text()).replace(/^﻿/, '')
-    expect(text.split('\r\n')).toEqual(['Email address,Signed up,Source,Unsubscribed', 'meera.iyer@example.in,2026-10-30,Footer,', 'rohan.mehta@example.in,2026-10-12,Checkout,', "'=hyperlink@example.in,2026-09-02,Account,", ''])
+    // Each row ends with the address the mailing service puts in its emails, which opens that subscriber's page only.
+    const link = (email: string) => unsubscribeUrl(email)
+    expect(text.split('\r\n')).toEqual([
+      'Email address,Signed up,Source,Unsubscribed,Unsubscribe link',
+      `meera.iyer@example.in,2026-10-30,Footer,,${link('meera.iyer@example.in')}`,
+      `rohan.mehta@example.in,2026-10-12,Checkout,,${link('rohan.mehta@example.in')}`,
+      `'=hyperlink@example.in,2026-09-02,Account,,${link('=hyperlink@example.in')}`,
+      '',
+    ])
     const left = await (await download('owner', '?state=left')).text()
     expect(left).toContain('left.early@example.in,2026-08-02,Footer,2026-09-01')
     const [entry] = await listActions({ entity: 'subscriber', entityId: 'list' }, { limit: 1 })
@@ -612,6 +622,39 @@ describe('the newsletter subscribers', () => {
 
     expect((await download('assistant')).status).toBe(403)
     expect((await download(null)).status).toBe(401)
+  })
+
+  it('are added with how they agreed, and marked as unsubscribed with the date kept', async () => {
+    const add = (fields: Record<string, string>) => as('manager', () => addSubscriberAction(null, form(fields)))
+    expect(await add({ email: 'nita@example.in', agreed: '' })).toMatchObject({ ok: false, fieldErrors: { agreed: 'Select how the person agreed.' } })
+    expect(await add({ email: 'Nita@Example.in', agreed: 'phone' })).toMatchObject({ ok: true })
+    expect(await add({ email: 'nita@example.in', agreed: 'email' })).toMatchObject({ ok: false, fieldErrors: { email: 'This address already receives the newsletter.' } })
+    const read = async () => (await db.select().from(newsletterSubscribers).where(eq(newsletterSubscribers.email, 'nita@example.in')))[0]!
+    expect(await read()).toMatchObject({ source: 'phone', unsubscribedAt: null })
+
+    const leave = (emails: string) => as('manager', () => recordLeaversAction(null, form({ emails })))
+    expect(await leave('nita@example.in, not-an-address')).toMatchObject({ ok: false, fieldErrors: { emails: 'not-an-address is not an email address.' } })
+    expect(await leave('NITA@example.in\nnobody@example.in')).toMatchObject({ ok: true, message: '1 address marked as unsubscribed. 1 did not receive the newsletter.' })
+    expect((await read()).unsubscribedAt).toBeInstanceOf(Date)
+    expect(await leave('nita@example.in')).toMatchObject({ ok: false })
+    // Signing up again in the shop clears the date.
+    await subscribe(db, 'nita@example.in', 'footer')
+    expect(await read()).toMatchObject({ source: 'footer', unsubscribedAt: null })
+  })
+
+  it('leave by the signed link in an email, for their own address only', async () => {
+    await subscribe(db, 'tara@example.in', 'footer')
+    const link = unsubscribeUrl('Tara@example.in').split('/unsubscribe/')[1]!
+    expect(unsubscribeEmail(link)).toBe('tara@example.in')
+    const [name, signed] = link.split('.')
+    for (const forged of ['', name!, `${name}.`, `${Buffer.from('meera.iyer@example.in').toString('base64url')}.${signed}`]) {
+      expect(await unsubscribeAction(null, form({ link: forged }))).toMatchObject({ ok: false })
+    }
+    expect(await unsubscribeAction(null, form({ link }))).toMatchObject({ ok: true })
+    expect(await unsubscribeAction(null, form({ link }))).toMatchObject({ ok: true })
+    const [row] = await db.select().from(newsletterSubscribers).where(eq(newsletterSubscribers.email, 'tara@example.in'))
+    expect(row!.unsubscribedAt).toBeInstanceOf(Date)
+    await db.delete(newsletterSubscribers).where(inArray(newsletterSubscribers.email, ['tara@example.in', 'nita@example.in']))
   })
 
   it('are removed one at a time when asked, audited with the address masked', async () => {

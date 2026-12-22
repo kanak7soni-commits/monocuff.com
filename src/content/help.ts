@@ -103,7 +103,7 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
     { type: 'h2', text: 'Size assistance', id: 'advice' },
     {
       type: 'p',
-      text: `Unsure of your size? Our customer care team will help you choose. ${whatsapp('Chat with us on WhatsApp')} or call ${f.phoneLink}, ${f.hours}. If an item does not fit, you can exchange it for another size free of charge within ${f.returnDays} days of delivery. See [Returns & exchanges](/help/returns) for details.`,
+      text: `Unsure of your size? Our customer care team will help you choose. ${whatsapp('Chat with us on WhatsApp')} or call ${f.phoneLink}, ${f.hours}. If an item does not fit, you can ${f.fitPromise} within ${f.returnDays} days of delivery. See [Returns & exchanges](/help/returns) for details.`,
     },
   ]
 
@@ -196,8 +196,8 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
     href: '/help/returns',
     section: 'help',
     title: 'Returns & exchanges',
-    description: `Free returns and size exchanges within ${f.returnDays} days of delivery, with doorstep pickup. Refunds are made to your original payment method.`,
-    intro: `You can return an item, or exchange it for another size, within ${f.returnDays} days of delivery. Both are free, with doorstep pickup.`,
+    description: `${f.returnsAndExchanges}, with doorstep pickup. Refunds are made to your original payment method.`,
+    intro: `${f.returnPolicy}`,
     blocks: [
       { type: 'h2', text: 'Returning or exchanging an item', id: 'how' },
       {
@@ -205,7 +205,8 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
         ordered: true,
         items: [
           'Sign in and open [Orders & returns](/account). Choose the order and the item you would like to return.',
-          'Give a reason for the return, and choose a refund or an exchange for another size.',
+          'Give a reason for the return.',
+          { text: 'Choose a refund or an exchange for another size.', offered: 'exchanges' },
           `Choose a pickup date from the next three working days. Pickups take place ${f.pickupHours}.`,
           'Pack the item in its original bag with all tags attached. The courier will check the tags at pickup.',
         ],
@@ -218,21 +219,28 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
       { type: 'h2', text: 'Return conditions', id: 'conditions' },
       {
         type: 'p',
-        text: `Items can be returned within ${f.returnDays} days of delivery if they are unworn, unwashed and unaltered, with all tags attached and in their original bag. The same conditions apply to sale items.`,
+        text: `Items can be returned within ${f.returnDays} days of delivery if they are unworn, unwashed and unaltered, with all tags attached and in their original bag. ${f.saleReturns}`,
+      },
+      {
+        type: 'p',
+        text: 'Some items cannot be returned, or can only be exchanged for another size. This is stated on the product page, in your bag and at checkout, before you place your order. You can still return these items if they are faulty, delivered late or not what you ordered.',
+        offered: 'returnLimits',
       },
       {
         type: 'p',
         text: 'We cannot accept items that have been worn, washed or altered, that have make-up or perfume marks, or that are returned without their tags. These conditions do not affect your rights if an item is faulty.',
       },
 
-      { type: 'h2', text: 'Exchanges', id: 'exchanges' },
+      { type: 'h2', text: 'Exchanges', id: 'exchanges', offered: 'exchanges' },
       {
         type: 'p',
-        text: `Exchanges for another size are free. When you request the return, choose an exchange and the size you would like. The courier will deliver the new size when collecting the original item. If the new size does not fit, please call or message customer care within ${f.returnDays} days of the first delivery, and we will arrange its return.`,
+        text: `Exchanges for another size are free. When you request the return, choose an exchange and the size you would like. ${f.exchangeDelivery} If the new size does not fit, please call or message customer care within ${f.returnDays} days of the first delivery, and we will arrange its return.`,
+        offered: 'exchanges',
       },
       {
         type: 'p',
         text: 'If the size you need is sold out, we will refund you instead. To change to a different style or colour, please return the item for a refund and place a new order.',
+        offered: 'exchanges',
       },
 
       { type: 'h2', text: 'Refunds', id: 'refunds' },
@@ -259,6 +267,11 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
         type: 'p',
         text: 'We refund the amount you paid for the items you return. Delivery charges and cash on delivery fees are not refunded on a return, unless the item is damaged, faulty, not as described or not what you ordered, or the order arrived late for a reason within our control. If an order is cancelled before it is dispatched, we refund the full amount you paid, including any delivery charge.',
       },
+      {
+        type: 'p',
+        text: `A fee of ${f.returnFee} is taken from the refund for each return. The fee does not apply if an item is faulty, not as described, delivered late or not what you ordered.`,
+        offered: 'returnFee',
+      },
 
       { type: 'h2', text: 'If pickup is not available', id: 'self-ship' },
       {
@@ -276,10 +289,11 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
         text: `If a manufacturing defect appears within ${f.faultMonths} months of delivery, we will replace the item or refund you. This does not cover normal wear and tear, accidental damage, or damage caused by not following the care label.`,
       },
 
-      { type: 'h2', text: 'Returning a gift', id: 'gifts' },
+      { type: 'h2', text: 'Returning a gift', id: 'gifts', offered: 'exchanges' },
       {
         type: 'p',
         text: `If you received an item as a gift and would like another size, please call or message customer care with the order number within ${f.returnDays} days of delivery, and we will arrange the exchange. Refunds are made to the original payment method of the person who placed the order.`,
+        offered: 'exchanges',
       },
     ],
   }
@@ -371,11 +385,21 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
           },
           {
             question: 'What if an item does not fit?',
-            answer: `You can exchange it for another size free of charge within ${f.returnDays} days of delivery. Request the exchange in [Orders & returns](/account), and the courier will deliver the new size when collecting the original item. If your size is sold out, we will refund you instead.`,
+            answer: `${f.fitHelp}`,
           },
           {
             question: 'How do I return an item?',
-            answer: `Request a return in [Orders & returns](/account) within ${f.returnDays} days of delivery, and choose a date for free doorstep pickup. Refunds are made to your original payment method once we receive the item, within ${f.fastRefundWindow} for UPI and ${f.refundWindow} for cards and net banking. See [Returns & exchanges](/help/returns) for details.`,
+            answer: `Request a return in [Orders & returns](/account) within ${f.returnDays} days of delivery, and choose a date for ${f.doorstepPickup}. Refunds are made to your original payment method once we receive the item, within ${f.fastRefundWindow} for UPI and ${f.refundWindow} for cards and net banking. See [Returns & exchanges](/help/returns) for details.`,
+          },
+          {
+            question: 'Is there a fee for returns?',
+            answer: `Yes. A fee of ${f.returnFee} is taken from the refund for each return. The fee does not apply if an item is faulty, not as described, delivered late or not what you ordered.`,
+            offered: 'returnFee',
+          },
+          {
+            question: 'Can every item be returned?',
+            answer: 'Most items can. Some cannot be returned, or can only be exchanged for another size, which is stated on the product page, in your bag and at checkout. You can still return these items if they are faulty, delivered late or not what you ordered.',
+            offered: 'returnLimits',
           },
         ],
       },
@@ -413,7 +437,7 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
           },
           {
             question: 'Can I change or cancel my order?',
-            answer: `You can cancel your order free of charge until it is dispatched, usually ${f.dispatchTime}, and we will refund the full amount you paid. Please call or message us as soon as possible. To change a size or colour, cancel the order and place a new one. After delivery, you can exchange an item for another size free of charge within ${f.returnDays} days.`,
+            answer: `You can cancel your order free of charge until it is dispatched, usually ${f.dispatchTime}, and we will refund the full amount you paid. ${f.howToCancel} To change a size or colour, cancel the order and place a new one. If an item does not fit, you can ${f.fitPromise} within ${f.returnDays} days of delivery.`,
           },
           {
             question: 'Will I receive a GST invoice?',

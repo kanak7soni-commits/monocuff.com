@@ -43,7 +43,7 @@ function DuplicateFields({ errors, pending, photographs }: FormDialogFieldsProps
       <Field id={`${id}-name`} label="Name" hint="For example The Oxford Shirt." error={errors.name}>
         {(f) => <TextInput {...f} name="name" value={name} onChange={(e) => setName(e.currentTarget.value)} maxLength={80} autoComplete="off" disabled={pending} data-autofocus />}
       </Field>
-      <Field id={`${id}-slug`} label="Web address" hint="It can be changed until the product is published." error={errors.slug}>
+      <Field id={`${id}-slug`} label="Web address" hint="It can be changed later." error={errors.slug}>
         {(f) => (
           <TextInput {...f} name="slug" prefix="/products/" value={slug ?? slugify(name)} onChange={(e) => setSlug(e.currentTarget.value)} maxLength={80} autoComplete="off" autoCapitalize="none" spellCheck={false} disabled={pending} />
         )}

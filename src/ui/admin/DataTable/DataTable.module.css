@@ -189,6 +189,10 @@ tbody tr:hover > .cell {
     justify-self: end;
   }
 
+  .table tbody tr:has(> .cell[data-phone='start']) {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+
   .cell[data-phone='line'] {
     display: grid;
     grid-column: 1 / -1;

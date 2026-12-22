@@ -6,7 +6,7 @@ import { coverSizes, editorialImage } from '@/lib/images'
 import { otherFabrics, otherFabricsForm, swatchAlt, swatchCaption } from '@/lib/site/catalogue'
 import { pageMetadata } from '@/lib/metadata'
 import { cardImageSizes, lowStockOf, stockLine } from '@/lib/product-display'
-import { nameInSentence } from '@/lib/listing'
+import { sentenceName } from '@/lib/listing'
 import { slugParams } from '@/lib/static-params'
 import { breadcrumbJsonLd } from '@/lib/structured-data'
 import { BOTH_OPEN } from '@/lib/sides'
@@ -23,7 +23,7 @@ import { Typeset } from '@/ui/Typeset'
 import styles from '../fabrics.module.css'
 
 /*
- * One fabric: where it is woven, its weight, what it is like, a photograph of it, and the pieces
+ * One fabric: where it is made, its weight, what it is like, a photograph of it, and the pieces
  * made in it. Prerendered for every fabric in the catalogue; an unknown slug is a 404.
  */
 export const instant = false
@@ -52,8 +52,8 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const swatch = swatchOf(fabric)
   return pageMetadata({
     store: settings.store,
-    title: `${fabric.name} fabric guide`,
-    description: clip(`${fabric.name}, woven in ${fabric.origin}. ${fabric.description}`),
+    title: fabric.searchTitle ?? `${fabric.name} fabric guide`,
+    description: fabric.searchDescription ?? clip(`${fabric.name}, ${fabric.knitted ? 'made' : 'woven'} in ${fabric.origin}. ${fabric.description}`),
     path: `/fabrics/${fabric.slug}`,
     image: { ...swatch, alt: swatchAlt(fabric) },
   })
@@ -144,12 +144,12 @@ export default async function FabricPage({ params }: { params: Promise<{ slug: s
       <section aria-labelledby="fabric-pieces" className={styles.section}>
         <div className={styles.sectionHead}>
           <h2 id="fabric-pieces" className={styles.h2}>
-            Styles in {nameInSentence(fabric.name)}
+            Styles in {sentenceName(fabric)}
           </h2>
           {products.length ? <p className={styles.count}>{itemCount(products.length)}</p> : null}
         </div>
         {products.length ? (
-          <ProductGrid columns={COLUMNS} label={`Styles in ${nameInSentence(fabric.name)}`}>
+          <ProductGrid columns={COLUMNS} label={`Styles in ${sentenceName(fabric)}`}>
             {products.map((product) => (
               <ProductCard
                 key={product.id}
@@ -161,7 +161,7 @@ export default async function FabricPage({ params }: { params: Promise<{ slug: s
           </ProductGrid>
         ) : (
           <p className={styles.empty}>
-            There are currently no products available in {nameInSentence(fabric.name)}.{' '}
+            There are currently no products available in {sentenceName(fabric)}.{' '}
             <Link href="/fabrics">Explore our other fabrics</Link>, or <Link href="/help/contact">contact customer care</Link> for assistance.
           </p>
         )}

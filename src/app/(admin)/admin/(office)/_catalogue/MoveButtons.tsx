@@ -12,22 +12,24 @@ export interface MoveButtonsProps {
   name: string
   first: boolean
   last: boolean
-  /** A Server Action taking `direction` (up or down) with the hidden fields. */
+  /** Offers First too, for a long list. */
+  toFirst?: boolean
+  /** A Server Action taking `direction` (first, up or down) with the hidden fields. */
   action: (previous: unknown, form: FormData) => Promise<AdminResult>
   hidden: Record<string, string>
 }
 
 /**
- * Up and Down for a row of a saved list (Categories, Fabrics): each press saves the new order at
+ * Up and Down for a row of a saved list (Categories, Fabrics), and First for a collection's products: each press saves the new order at
  * once, says where the row went ("Linen shirts moved to position 2 of 5.") and keeps the keyboard on
  * the button pressed, which moves with its row when the page refreshes.
  */
-export function MoveButtons({ name, first, last, action, hidden }: MoveButtonsProps) {
+export function MoveButtons({ name, first, last, toFirst = false, action, hidden }: MoveButtonsProps) {
   const [pending, start] = useTransition()
   const [error, setError] = useState<string | null>(null)
   useWhenHidden(() => setError(null))
 
-  const move = (direction: 'up' | 'down') =>
+  const move = (direction: 'first' | 'up' | 'down') =>
     start(async () => {
       setError(null)
       const form = new FormData()
@@ -46,6 +48,11 @@ export function MoveButtons({ name, first, last, action, hidden }: MoveButtonsPr
   return (
     <>
       <span className={styles.order}>
+        {toFirst ? (
+          <button type="button" className={styles.control} disabled={first || pending} onClick={() => move('first')} aria-label={`Move ${name} first`}>
+            First
+          </button>
+        ) : null}
         <button type="button" className={styles.control} disabled={first || pending} onClick={() => move('up')} aria-label={`Move ${name} up`}>
           <Icon name="chevron-down" size={16} className={styles.up} />
           <span aria-hidden="true">Up</span>

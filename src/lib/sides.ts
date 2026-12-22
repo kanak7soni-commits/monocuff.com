@@ -244,14 +244,14 @@ export interface HelpfulLink {
 }
 
 /**
- * The ordinary 404 page's four links: New in, the first category with items (`firstCategory`), or
- * Sale, Track an order and customer care. Four rows always, so the layout never changes.
+ * The ordinary 404 page's links: New in, the first category with items (`firstCategory`), or else
+ * Sale, each while it is on the shop (`shown`, by the name it has), Track an order and customer care.
  */
-export function notFoundLinks(scope: ShopScope, firstCategory?: { name: string; slug: string } | null): HelpfulLink[] {
+export function notFoundLinks(scope: ShopScope, shown: readonly { slug: string; name: string }[], firstCategory?: { name: string; slug: string } | null): HelpfulLink[] {
   const side = scope.only ?? 'men'
+  const collections = [shown.find((c) => c.slug === 'new-in'), firstCategory ?? shown.find((c) => c.slug === 'sale')]
   return [
-    { label: 'New in', href: `/${side}/new-in` },
-    firstCategory ? { label: firstCategory.name, href: `/${side}/${firstCategory.slug}` } : { label: 'Sale', href: `/${side}/sale` },
+    ...collections.flatMap((c) => (c ? [{ label: c.name, href: `/${side}/${c.slug}` }] : [])),
     { label: 'Track an order', href: '/track' },
     { label: 'Contact customer care', href: '/help/contact' },
   ]

@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import postgres from 'postgres'
+import { anotherAddress } from './office'
 
 /*
  * How every office editor treats the person using it, at 1440 px (desktop) and 390 px (phone): a
@@ -16,7 +17,7 @@ const db = postgres(process.env.TEST_DATABASE_URL ?? 'postgres://tenter:tenter@1
 const PASSWORD = 'stitchford-office-2026'
 const EMAIL = { owner: 'priya@stitchford.com', manager: 'arjun@stitchford.com', assistant: 'neha@stitchford.com' } as const
 /** The announcement's starting words as stored, its promise and days as facts (STITCHFORD.md §5, §8). */
-const STARTING_ANNOUNCEMENT = '{{freeDeliveryPromise}}, and free returns within {{returnDays}} days.'
+const STARTING_ANNOUNCEMENT = '{{freeDeliveryPromise}}, and {{returnsPhrase}}.'
 
 test.beforeEach(async ({ page }) => {
   await db`delete from rate_limit_hits where bucket like 'staff-%'`
@@ -204,18 +205,18 @@ test('a field’s problem clears once the field is changed, and a refused fabric
   expect(after!.version).toBe(before!.version)
 
   // The same on a screen whose rows can move (Menus and footer): a menu link's address holding a
-  // fact is refused on Save, and corrected, its problem goes before any save.
+  // fact is refused on Publish, and corrected, its problem goes before any save.
   await page.goto('/admin/site/menus')
   await expect(page.getByRole('heading', { level: 1, name: 'Menus and footer' })).toBeVisible()
-  const address = page.getByRole('group', { name: 'Link 1' }).first().getByLabel('Link address', { exact: true })
+  const address = await anotherAddress(page, page.getByRole('group', { name: 'Link 1' }).first())
   const [menus] = await db<{ version: number }[]>`select version from site_documents where key = 'settings.menus'`
-  const was = await address.inputValue()
+  const was = '/men/new-in'
   await address.fill('/{{season}}')
-  const save = page.getByRole('button', { name: 'Save changes', exact: true })
+  const save = page.getByRole('button', { name: 'Publish', exact: true })
   await save.click()
   // The field's own check says the same as the server when the field is left, so wait for the
-  // server's answer (Saving back to Save) before correcting it.
-  await expect(page.getByRole('button', { name: 'Saving', exact: true })).toHaveCount(0)
+  // server's answer (Publishing back to Publish) before correcting it.
+  await expect(page.getByRole('button', { name: 'Publishing', exact: true })).toHaveCount(0)
   await expect(save).toBeVisible()
   const refusal = /“Season” cannot be part of an address/
   await expect(page.getByRole('alert').filter({ hasText: refusal }).first()).toBeVisible()
@@ -248,9 +249,9 @@ test('a field’s problem clears once the field is changed, and a refused fabric
 test('a field corrected while its save is on its way gets no problem from the answer, and focus stays in it', async ({ page }) => {
   await signIn(page, 'manager', '/admin/site/menus')
   await expect(page.getByRole('heading', { level: 1, name: 'Menus and footer' })).toBeVisible()
-  const address = page.getByRole('group', { name: 'Link 1' }).first().getByLabel('Link address', { exact: true })
+  const address = await anotherAddress(page, page.getByRole('group', { name: 'Link 1' }).first())
   const [menus] = await db<{ version: number }[]>`select version from site_documents where key = 'settings.menus'`
-  const was = await address.inputValue()
+  const was = '/men/new-in'
   // The save is held on its way until the field has been corrected.
   let release: () => void = () => {}
   const held = new Promise<void>((resolve) => {
@@ -262,9 +263,9 @@ test('a field corrected while its save is on its way gets no problem from the an
   })
   try {
     await address.fill('/{{season}}')
-    const save = page.getByRole('button', { name: 'Save changes', exact: true })
+    const save = page.getByRole('button', { name: 'Publish', exact: true })
     await save.click()
-    const saving = page.getByRole('button', { name: 'Saving', exact: true })
+    const saving = page.getByRole('button', { name: 'Publishing', exact: true })
     await expect(saving).toHaveAttribute('aria-disabled', 'true')
     await address.fill(was)
     await expect(address).not.toHaveAttribute('aria-invalid', 'true')

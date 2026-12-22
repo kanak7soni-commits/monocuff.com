@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import { Suspense } from 'react'
-import { historyRows } from '@/lib/site/versions'
+import { draftLine, historyRows } from '@/lib/site/versions'
 import { can } from '@/server/admin/permissions'
 import { requireStaff } from '@/server/admin/session'
 import { loadDocumentEditor } from '@/server/admin/site/editor'
@@ -17,8 +17,8 @@ export const metadata: Metadata = { title: 'Menus and footer' }
 /**
  * /admin/site/menus: the menu, the phone menu's links,
  * popular searches and the footer. Everyone in the office can see it; managers and owners change it.
- * Saved, the header (its static placeholder included), the phone menu, search and the footer show
- * it on the next page load.
+ * Kept as a draft, with a preview, until it is published or its time comes; then the header (its
+ * static placeholder included), the phone menu, search and the footer show it on the next page load.
  */
 export default function MenusPage() {
   return (
@@ -43,10 +43,12 @@ async function Editor() {
     <MenusEditor
       value={document.value}
       version={document.info.version}
-      state={canEdit ? 'Changes appear in the shop as soon as you save.' : 'These are the current menus and footer.'}
+      state={draftLine(document.info)}
+      hasDraft={document.info.hasDraft}
+      scheduledAt={document.info.scheduledAt?.toISOString() ?? null}
       facts={context.facts}
-      paths={context.paths}
-      history={historyRows(history, document.info.version)}
+      linkChoices={context.linkChoices}
+      history={historyRows(history)}
       readOnly={canEdit ? null : 'You can view the menus and footer. Only managers and owners can edit them.'}
       notOffered={notOffered}
       categoryPaths={categoryPaths}

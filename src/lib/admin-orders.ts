@@ -5,15 +5,21 @@
  *
  *   confirmed → packed → shipped → out_for_delivery → delivered
  *   confirmed | packed → cancelled (restocked; a paid order gets a pending refund)
+ *   shipped | out_for_delivery → packed (the parcel came back: sent again or cancelled)
+ *                              → confirmed (lost by the courier and sent again) | cancelled (lost)
  *
- *   pickup_scheduled → picked_up → received → refunded (or exchanged, when nothing in it is refunded)
+ *   pickup_scheduled → picked_up → received → refunded (or exchanged, when nothing in it is refunded,
+ *   or closed, when nothing is due); sent by the customer, it is received without a pickup
  *   requested | pickup_scheduled → cancelled
  */
 
 import { store } from '@/theme/store'
 import { formatWeekdayDate } from './dates'
 import { formatINR } from './money'
+import { collectedPhrase, orderSourceLabel, type CollectedAs } from './office-orders'
 import type { OrderStatus } from './order-status'
+import { paidBy, type PaymentMethod } from './order-summary'
+import { ATTEMPT_REASONS, type ParcelState } from './parcels'
 import { OWN_DELIVERY, type Courier } from './courier'
 
 /** What staff choose from when an order is dispatched: the couriers that are on (Settings, Delivery), the usual one first, then the shop's own delivery. */
@@ -27,9 +33,17 @@ export const CANCEL_REASONS = [
   { value: 'unavailable', label: 'Item unavailable' },
   { value: 'undeliverable', label: 'Courier cannot deliver to this address' },
   { value: 'payment', label: 'Payment not confirmed' },
+  { value: 'undelivered', label: 'Returned by the courier' },
+  { value: 'lost', label: 'Lost by the courier' },
   { value: 'other', label: 'Other reason' },
 ] as const
 export type CancelReason = (typeof CANCEL_REASONS)[number]['value']
+
+/** The reasons offered for an order: "Returned by the courier" only for one whose parcel came back, and first; a lost parcel has a step of its own. */
+export function cancelReasonsFor(order: { parcel: ParcelState | null }): readonly { value: CancelReason; label: string }[] {
+  const usual = CANCEL_REASONS.filter((r) => r.value !== 'undelivered' && r.value !== 'lost')
+  return order.parcel === 'back' ? [...CANCEL_REASONS.filter((r) => r.value === 'undelivered'), ...usual] : usual
+}
 
 export function cancelReasonLabel(reason: string): string {
   return CANCEL_REASONS.find((r) => r.value === reason)?.label ?? 'Other reason'
@@ -45,7 +59,7 @@ export type TrackingKind = (typeof TRACKING_KINDS)[number]['value']
 /** Why a refund is given, as staff choose it on an order's page (Issue refund). */
 export const REFUND_REASONS = [
   { value: 'goodwill', label: 'Goodwill gesture' },
-  { value: 'late_express', label: 'Late express delivery' },
+  { value: 'late_express', label: 'Delivery arrived late' },
   { value: 'faulty', label: 'Faulty item' },
   { value: 'wrong_item', label: 'Wrong item sent' },
   { value: 'duplicate_payment', label: 'Duplicate payment' },
@@ -55,18 +69,19 @@ export const REFUND_REASONS = [
 export type RefundReason = (typeof REFUND_REASONS)[number]['value']
 
 /**
- * The reasons Issue refund offers on an order's page: "Order cancelled" once it is, and
- * "Late express delivery" only for an order sent by express, which is switched off to
- * start with (STITCHFORD.md §5).
+ * The reasons Issue refund offers on an order's page: "Order cancelled" only once it is. The terms
+ * promise a refund for any delivery that is late through our fault, so that reason is on every
+ * order; its value keeps the name it had when only express orders offered it.
  */
-export function refundReasonsFor(order: { status: string; deliveryMethod: string }) {
-  return REFUND_REASONS.filter((r) => (r.value !== 'cancelled' || order.status === 'cancelled') && (r.value !== 'late_express' || order.deliveryMethod === 'express'))
+export function refundReasonsFor(order: { status: string }) {
+  return REFUND_REASONS.filter((r) => r.value !== 'cancelled' || order.status === 'cancelled')
 }
 
 /** Reasons the office records for itself: a return refunded, and a payment taken after its order had closed. */
 const RECORDED_REASONS: Record<string, string> = {
   returned: 'Items returned',
   refund_due: 'Payment received after the order was closed',
+  items_cancelled: 'Items cancelled',
 }
 
 export function refundReasonLabel(reason: string): string {
@@ -129,26 +144,69 @@ export function orderStands(status: OrderStatus): string {
   }
 }
 
-export type ReturnStatus = 'requested' | 'pickup_scheduled' | 'picked_up' | 'received' | 'refunded' | 'exchanged' | 'cancelled'
-export type ReturnStep = 'pick_up' | 'receive' | 'refund' | 'exchange'
+export type ReturnStatus = 'requested' | 'pickup_scheduled' | 'picked_up' | 'received' | 'refunded' | 'exchanged' | 'closed' | 'cancelled'
+export type ReturnStep = 'pick_up' | 'receive' | 'refund' | 'send_new_size' | 'send_back' | 'exchange' | 'close'
+
+/** What decides a return's next step. */
+export interface ReturnFacts {
+  status: ReturnStatus
+  sentBy: 'pickup' | 'customer'
+  refundAmount: number
+  exchangeAt: 'pickup' | 'after'
+  exchangeSentOn: string | null
+  sentBackAt: Date | null
+  /** Each item: the size it is exchanged for, if any, whether it was accepted (null until it is received), and how many are booked and came. */
+  lines: readonly { exchangeSize: string | null; accepted: boolean | null; quantity: number; receivedQuantity: number | null }[]
+}
+
+const came = (line: ReturnFacts['lines'][number]) => line.receivedQuantity ?? line.quantity
+
+/** The new size of every item accepted has left stock: at the pickup, or in a parcel of its own. */
+export function newSizeGone(ret: Pick<ReturnFacts, 'status' | 'exchangeAt' | 'exchangeSentOn'>): boolean {
+  return ret.exchangeAt === 'pickup' ? !canCancelReturn(ret.status) && ret.status !== 'cancelled' : ret.exchangeSentOn !== null
+}
+
+/** A new size is still to be sent: the old item has been collected or received, and is not refused. */
+export function newSizesToSend(ret: ReturnFacts): boolean {
+  const back = ret.status === 'picked_up' || ret.status === 'received' || ret.status === 'refunded'
+  return back && ret.exchangeAt === 'after' && !ret.exchangeSentOn && ret.lines.some((l) => l.exchangeSize && l.accepted !== false && came(l) > 0)
+}
+
+/** Items were refused and are still with us. */
+export function itemsToSendBack(ret: ReturnFacts): boolean {
+  return (ret.status === 'received' || ret.status === 'refunded') && !ret.sentBackAt && ret.lines.some((l) => l.accepted === false && came(l) > 0)
+}
 
 /**
- * The next step for a return: collect it, receive it, then refund it (or, when
- * nothing in it is refunded, close it as exchanged).
+ * The next step for a return: collect it (unless the customer sends it), receive it, then refund it,
+ * send the new size, send back what was refused, and complete it. A refund comes first of these.
  */
-export function nextReturnStep(status: ReturnStatus, refundAmount: number): ReturnStep | null {
-  switch (status) {
+export function nextReturnStep(ret: ReturnFacts): ReturnStep | null {
+  switch (ret.status) {
     case 'requested':
     case 'pickup_scheduled':
-      return 'pick_up'
+      return ret.sentBy === 'customer' ? 'receive' : 'pick_up'
     case 'picked_up':
       return 'receive'
     case 'received':
-      return refundAmount > 0 ? 'refund' : 'exchange'
+      if (ret.refundAmount > 0) return 'refund'
+      if (newSizesToSend(ret)) return 'send_new_size'
+      if (itemsToSendBack(ret)) return 'send_back'
+      return ret.lines.some((l) => l.exchangeSize && l.accepted !== false) ? 'exchange' : 'close'
+    case 'refunded':
+      return newSizesToSend(ret) ? 'send_new_size' : itemsToSendBack(ret) ? 'send_back' : null
     default:
       return null
   }
 }
+
+/** Why a received return is closed without a refund. */
+export const RETURN_CLOSE_REASONS = [
+  { value: 'refunded', label: 'Already refunded' },
+  { value: 'refused', label: 'Items not accepted' },
+  { value: 'other', label: 'Other reason' },
+] as const
+export type ReturnCloseReason = (typeof RETURN_CLOSE_REASONS)[number]['value']
 
 /** Where a return stands, for the same refusals: "Return RT-0121 has been picked up, so it can no longer be cancelled." */
 export function returnStands(status: ReturnStatus): string {
@@ -164,6 +222,8 @@ export function returnStands(status: ReturnStatus): string {
       return 'has been refunded'
     case 'exchanged':
       return 'has been exchanged'
+    case 'closed':
+      return 'has been closed without a refund'
     case 'cancelled':
       return 'has been cancelled'
   }
@@ -256,6 +316,20 @@ export function lineTitle(line: { name: string; colourName: string; size: string
 
 const money = (paise: unknown) => (typeof paise === 'number' ? formatINR(paise) : null)
 const text = (value: unknown) => (typeof value === 'string' && value.trim() ? value.trim() : null)
+/** Words typed by staff, ended as a sentence. */
+const ended = (value: unknown) => (text(value) ? `${text(value)!.replace(/[.\s]+$/, '')}.` : null)
+
+/** Staff's own words as a sentence: "The customer asked us to wait." */
+export function sentenceOf(value: unknown): string | null {
+  const words = text(value)?.replace(/[.\s]+$/, '')
+  return words ? `${words.charAt(0).toUpperCase()}${words.slice(1)}.` : null
+}
+
+/** A stored day ("2026-10-31") in a sentence: "Saturday 31 October". */
+const day = (value: unknown) => formatWeekdayDate(new Date(`${value}T12:00:00+05:30`))
+
+/** "Blue Dart, AWB 77312045881" */
+const parcel = (value: { carrier?: unknown; awb?: unknown }) => `${text(value.carrier) ?? 'Courier'}${text(value.awb) ? `, AWB ${value.awb}` : ''}`
 
 /** Where an audited refund went, from the masked payee the log keeps. */
 function auditedRoute(method: unknown, payee: unknown): string {
@@ -273,22 +347,88 @@ function auditedRoute(method: unknown, payee: unknown): string {
 export function auditDetail(action: string, detail: Record<string, unknown>): string | null {
   const parts: (string | null)[] = []
   switch (action) {
+    case 'order.packed':
+      if (text(detail.invoice)) parts.push(`GST invoice ${detail.invoice} issued.`)
+      break
     case 'order.shipped':
-      parts.push(`${text(detail.carrier) ?? 'Courier'}${text(detail.awb) ? `, AWB ${detail.awb}` : ''}.`)
-      if (text(detail.arrives)) parts.push(`Arrives ${formatWeekdayDate(new Date(`${detail.arrives}T12:00:00+05:30`))}.`)
+      if (detail.again) parts.push('Sent again.')
+      parts.push(`${parcel(detail)}.`)
+      if (text(detail.arrives)) parts.push(`Arrives ${day(detail.arrives)}.`)
       break
     case 'order.tracking_added':
     case 'order.out_for_delivery':
       parts.push(`${text(detail.label) ?? 'Update'}${text(detail.location) ? `, ${detail.location}` : ''}.`)
-      if (text(detail.arrives)) parts.push(`New delivery date ${formatWeekdayDate(new Date(`${detail.arrives}T12:00:00+05:30`))}.`)
+      if (text(detail.arrives)) parts.push(`New delivery date ${day(detail.arrives)}.`)
       break
     case 'order.delivered':
-      if (money(detail.cashCollected)) parts.push(`${money(detail.cashCollected)} collected in cash.`)
+      if (money(detail.cashCollected)) parts.push(`${money(detail.cashCollected)} collected ${collectedPhrase(detail.collectedAs as CollectedAs | undefined)}.`)
+      break
+    case 'order.delivery_attempted':
+      parts.push(`${ATTEMPT_REASONS.find((r) => r.value === detail.reason)?.label ?? 'Other reason'}.`)
+      if (detail.comingBack) parts.push('Returning to us.')
+      if (text(detail.arrives)) parts.push(`New delivery date ${day(detail.arrives)}.`)
+      break
+    case 'order.returned_to_us':
+      parts.push(`${parcel(detail)}.`)
+      break
+    case 'order.lost':
+      parts.push(`${parcel(detail)}.`, detail.next === 'again' ? `Sent again, to arrive ${day(detail.arrives)}.` : null, sentenceOf(detail.note))
+      break
+    case 'order.parcel_changed':
+      parts.push(`Now ${parcel(detail)}; it was ${parcel((detail.was ?? {}) as object)}.`, sentenceOf(detail.reason))
+      break
+    case 'order.tracking_removed':
+      parts.push(`${text(detail.label) ?? 'Update'}${text(detail.location) ? `, ${detail.location}` : ''}.`, sentenceOf(detail.reason))
+      break
+    case 'order.unpacked':
+    case 'order.held':
+      parts.push(sentenceOf(detail.reason))
+      break
+    case 'order.delivery_undone':
+      if (money(detail.cashCollected)) parts.push(`${money(detail.cashCollected)} is waiting to be collected again.`)
+      parts.push(sentenceOf(detail.reason))
+      break
+    case 'order.note_removed':
+      parts.push(`Written by ${text(detail.writer) ?? 'staff'}.`, sentenceOf(detail.reason))
+      break
+    case 'order.created':
+      parts.push(text(detail.source) ? `${orderSourceLabel(String(detail.source))}.` : null, detail.discount ? `Discount of ${money(detail.discount)}: ${sentenceOf(detail.discountReason)}` : null, detail.feesWaived ? 'Fees waived.' : null, text(detail.invoice) ? `GST invoice ${detail.invoice} issued.` : null)
+      break
+    case 'order.replacement_sent':
+      parts.push(`Order ${detail.number}, free of charge.`)
+      break
+    case 'order.details_changed':
+      // Once the customer's data has been erased, only what was changed is known.
+      for (const change of Array.isArray(detail.changes) ? (detail.changes as { field: string; from?: string; to?: string }[]) : []) {
+        parts.push(change.from && change.to ? `${change.field}: ${change.from} changed to ${change.to}.` : `${change.field} changed.`)
+      }
+      break
+    case 'order.item_cancelled':
+      parts.push(`${text(detail.item) ?? 'Item'}, quantity ${detail.quantity}.`, `${cancelReasonLabel(String(detail.reason ?? 'other'))}.`)
+      parts.push(detail.restocked ? 'Returned to stock.' : 'Not returned to stock.')
+      if (detail.total !== detail.totalWas) parts.push(`Total ${money(detail.totalWas)} changed to ${money(detail.total)}.`)
+      if (money(detail.refund)) parts.push(`Refund of ${money(detail.refund)} due.`)
+      break
+    case 'order.size_changed':
+      parts.push(`${text(detail.item) ?? 'Item'}: size ${detail.from} changed to size ${detail.to}, quantity ${detail.quantity}.`, detail.restocked ? null : `Size ${detail.from} not returned to stock.`)
+      break
+    case 'order.paid_another_way':
+      parts.push(`${money(detail.amount) ?? ''} ${paidBy(detail.method as PaymentMethod)}${text(detail.reference) ? `, reference ${detail.reference}` : ''}.`)
+      break
+    case 'order.courier_paid':
+      parts.push(`${money(detail.amount) ?? ''} from ${text(detail.carrier) ?? 'the courier'} on ${day(detail.paidOn)}, reference ${detail.reference}.`)
+      break
+    case 'order.courier_payment_removed':
+      parts.push(`${money(detail.amount) ?? ''} from ${text(detail.carrier) ?? 'the courier'}, reference ${detail.reference}.`, sentenceOf(detail.reason))
+      break
+    case 'refund.withdrawn':
+      parts.push(`${money(detail.amount) ?? ''}. ${refundReasonLabel(String(detail.reason ?? 'other'))}.`, sentenceOf(detail.note))
       break
     case 'order.cancelled':
       parts.push(`${cancelReasonLabel(String(detail.reason ?? 'other'))}.`)
       if (typeof detail.restocked === 'number') parts.push(`${detail.restocked} ${detail.restocked === 1 ? 'item' : 'items'} returned to stock.`)
       if (money(detail.refund)) parts.push(`Refund of ${money(detail.refund)} due.`)
+      if (text(detail.creditNote)) parts.push(`Credit note ${detail.creditNote} issued.`)
       parts.push(text(detail.note))
       break
     case 'refund.issued':
@@ -296,7 +436,9 @@ export function auditDetail(action: string, detail: Record<string, unknown>): st
       parts.push(text(detail.note))
       break
     case 'refund.processed':
-      parts.push(`${money(detail.amount) ?? ''} refunded${text(detail.reference) ? `, reference ${detail.reference}` : ''}.`)
+      parts.push(`${money(detail.amount) ?? ''} refunded${detail.payee ? ` ${auditedRoute(detail.method, detail.payee)}` : ''}${text(detail.reference) ? `, reference ${detail.reference}` : ''}.`)
+      if (money(detail.fees)) parts.push(`Includes ${money(detail.fees)} of the order’s fees.`)
+      if (text(detail.creditNote)) parts.push(`Credit note ${detail.creditNote} issued.`)
       break
     case 'return.picked_up': {
       const sizes = Array.isArray(detail.handedOver) ? (detail.handedOver as string[]) : []
@@ -304,13 +446,46 @@ export function auditDetail(action: string, detail: Record<string, unknown>): st
       break
     }
     case 'return.received': {
-      const lines = Array.isArray(detail.lines) ? (detail.lines as { name?: string; restocked?: boolean; note?: string | null }[]) : []
+      // `restocked` was yes or no before each item was counted.
+      const lines = Array.isArray(detail.lines)
+        ? (detail.lines as { name?: string; received?: number; booked?: number; restocked?: boolean | number; refusal?: string | null; note?: string | null }[])
+        : []
       for (const line of lines) {
-        const note = line.note?.trim().replace(/[.\s]+$/, '')
-        parts.push(`${line.name ?? 'Item'}: ${line.restocked ? 'returned to stock' : 'not returned to stock'}.${note ? ` ${note}.` : ''}`)
+        const counted = line.received !== undefined && line.booked !== undefined && line.received < line.booked ? `${line.received} of ${line.booked} received, ` : ''
+        const stock =
+          line.refusal ? 'not accepted' : typeof line.restocked === 'number' && line.restocked > 0 && line.restocked < (line.received ?? 1) ? `${line.restocked} returned to stock` : line.restocked ? 'returned to stock' : 'not returned to stock'
+        parts.push(`${line.name ?? 'Item'}: ${counted}${stock}.`)
+        parts.push(ended(line.refusal), ended(line.note))
       }
       break
     }
+    case 'return.booked':
+      parts.push(detail.sentBy === 'customer' ? 'The customer sends the parcel.' : text(detail.pickup) ? `Pickup on ${formatWeekdayDate(new Date(`${detail.pickup}T12:00:00+05:30`))}.` : null)
+      if (text(detail.lateReason)) parts.push(`Accepted outside the policy: ${ended(detail.lateReason)}`)
+      break
+    case 'return.item_changed':
+      parts.push(`${text(detail.name) ?? 'Item'}: ${text(detail.size) ? `exchange for size ${detail.size}` : 'refund'}.`)
+      break
+    case 'return.pickup_changed':
+      if (text(detail.pickup)) parts.push(`${formatWeekdayDate(new Date(`${detail.pickup}T12:00:00+05:30`))}.`)
+      if (text(detail.carrier)) parts.push(`${detail.carrier}${text(detail.awb) ? `, AWB ${detail.awb}` : ''}.`)
+      if (detail.address) parts.push('Address changed.')
+      break
+    case 'return.sent_by_customer':
+    case 'return.new_size_sent':
+    case 'return.sent_back':
+      if (text(detail.carrier)) parts.push(`${detail.carrier}${text(detail.awb) ? `, AWB ${detail.awb}` : ''}.`)
+      break
+    case 'return.closed':
+      parts.push(`${RETURN_CLOSE_REASONS.find((r) => r.value === detail.reason)?.label ?? 'Other reason'}.`)
+      parts.push(text(detail.note))
+      break
+    case 'return.account_saved':
+      parts.push(ended(detail.account))
+      break
+    case 'return.courier_paid':
+      parts.push(`${money(detail.amount) ?? ''}${text(detail.reference) ? `, reference ${detail.reference}` : ''}.`)
+      break
     case 'return.refunded':
       parts.push(money(detail.amount) ? `${money(detail.amount)} refunded.` : null)
       break
@@ -337,6 +512,10 @@ export function refundBackTo(payment: { method: string; cardLast4?: string | nul
       return payment.upiId ? `the UPI account ${payment.upiId}` : 'the UPI account it was paid from'
     case 'netbanking':
       return 'the bank account it was paid from'
+    case 'bank':
+      return 'the bank account it was paid from'
+    case 'cash':
+      return 'the customer in cash'
     case 'cod':
       return 'a UPI ID or bank account in the customer’s name'
     default:

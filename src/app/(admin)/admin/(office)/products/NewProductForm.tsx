@@ -14,7 +14,7 @@ import { Select } from '@/ui/Select'
 import { TextInput } from '@/ui/TextInput'
 import { toast } from '@/ui/Toast'
 import { OpeningStock } from './OpeningStock'
-import { SizeSystemField } from './ProductFields'
+import { SizeSystemField, type SizeSystemOption } from './ProductFields'
 import { priceOutcome } from './price-words'
 import styles from './details.module.css'
 
@@ -23,6 +23,7 @@ export interface NewProductFormProps {
   categories: { id: number; name: string; hidden: boolean; sizeSystem: SizeSystem }[]
   /** The sizes of each live size chart (Catalogue, Size guide). */
   chartSizes: ChartSizeNames
+  sizeSystems: readonly SizeSystemOption[]
   /** The category to start with, when the page was opened from one. */
   categoryId?: number
 }
@@ -31,7 +32,7 @@ export interface NewProductFormProps {
  * Add product: a name and a category are enough to save a draft. Its price and its first colour
  * with its sizes may be added at once; the product's own page then lists what is still to come.
  */
-export function NewProductForm({ categories, chartSizes, categoryId }: NewProductFormProps) {
+export function NewProductForm({ categories, chartSizes, sizeSystems, categoryId }: NewProductFormProps) {
   const id = useId()
   const router = useRouter()
   const [name, setName] = useState('')
@@ -111,7 +112,7 @@ export function NewProductForm({ categories, chartSizes, categoryId }: NewProduc
                 <Field id={`${id}-colourHex`} label="Swatch colour" error={e.colourHex}>
                   {(f) => <input {...f} type="color" name="colourHex" defaultValue={DEFAULT_SWATCH.toLowerCase()} className={styles.colourInput} />}
                 </Field>
-                <SizeSystemField id={id} value={system} error={e.sizeSystem} onChange={setChosenSystem} hint="Sets the size guide customers see." />
+                <SizeSystemField id={id} value={system} options={sizeSystems} error={e.sizeSystem} onChange={setChosenSystem} hint="Sets the size guide customers see." />
                 <Field id={`${id}-sizes`} label="Sizes" hint="In display order, separated by commas." error={e.sizes}>
                   {(f) => <TextInput {...f} name="sizes" value={sizes} onChange={(event) => setTypedSizes(event.currentTarget.value)} autoComplete="off" />}
                 </Field>

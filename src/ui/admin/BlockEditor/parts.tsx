@@ -2,9 +2,11 @@
 
 import { createContext, useContext, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import type { OneSideWording, ShopState } from '@/content/types'
+import { markedWords } from '@/lib/site/block-editing'
 import type { FactOption, FactValues } from '@/lib/site/facts'
 import { STATE_LABELS } from '@/lib/site/side-checks'
 import { normaliseShownWhen, SHOP_STATES, shownWhenLine } from '@/lib/sides'
+import type { LinkChoice } from '@/lib/site/links'
 import type { PickedProduct } from '@/server/admin/site/products'
 import { Button } from '@/ui/Button'
 import { Checkbox } from '@/ui/Checkbox'
@@ -25,7 +27,7 @@ export interface EditorTools {
   name: string
   facts: readonly FactOption[]
   values: FactValues
-  paths: readonly string[]
+  linkChoices: readonly LinkChoice[]
   canUpload: boolean
   readOnly: boolean
   /** Written pages set their words in the shop face; stories set everything in the house face. */
@@ -61,7 +63,7 @@ export interface WordsFieldProps {
   multiline?: boolean
   rows?: number
   max?: number
-  /** Links can be written in it ([words](address)): Add link is offered. */
+  /** Links, bold and italic can be written in it: Add link, Bold and Italic are offered. */
   links?: boolean
   optional?: boolean
   /** What the shop says while the field is empty, shown in it in grey. */
@@ -69,8 +71,8 @@ export interface WordsFieldProps {
 }
 
 /**
- * A field of words with, under it, Add link (where links can go) and Insert from Settings. Both put their
- * text at the cursor the way typing would, so the form's value follows. Words holding a fact or a
+ * A field of words with, under it, Add link, Bold and Italic (where they can go) and Insert from
+ * Settings. Each puts its text at the cursor the way typing would, so the form's value follows. Words holding a fact or a
  * link say under them how the shop reads them ("On the shop: Free returns within 15 days.").
  */
 export function WordsField({ id, name, label, hint, value, onChange, error, multiline = false, rows = 4, max, links = false, optional = false, placeholder }: WordsFieldProps) {
@@ -88,11 +90,42 @@ export function WordsField({ id, name, label, hint, value, onChange, error, mult
       </Field>
       {tools.readOnly ? null : (
         <div className={styles.tools}>
-          {links ? <AddLink target={id} /> : null}
+          {links ? (
+            <>
+              <AddLink target={id} />
+              <MarkButton target={id} mark="**" label="Bold" />
+              <MarkButton target={id} mark="_" label="Italic" />
+            </>
+          ) : null}
           <FactsMenu facts={tools.facts} target={id} links={links} />
         </div>
       )}
     </div>
+  )
+}
+
+/* ───────────────────────── Bold and italic ───────────────────────── */
+
+/**
+ * "Bold" and "Italic": the words highlighted in the field `target`, or the word the cursor is in, set
+ * between marks (**words**, _words_) the shop draws as bold or italic; pressed again, the marks go.
+ */
+function MarkButton({ target, mark, label }: { target: string; mark: '**' | '_'; label: string }) {
+  function apply() {
+    const element = document.getElementById(target) as HTMLInputElement | HTMLTextAreaElement | null
+    if (!element) return
+    const text = element.value
+    const at = visited.has(element) ? { start: element.selectionStart ?? text.length, end: element.selectionEnd ?? text.length } : { start: text.length, end: text.length }
+    const { from, to, words } = markedWords(text, at.start, at.end, mark)
+    insertAtCursor(element, words, { start: from, end: to })
+    // The words stay highlighted, so the button takes the marks off again.
+    if (words.startsWith(mark)) element.setSelectionRange(from + mark.length, from + words.length - mark.length)
+    else element.setSelectionRange(from, from + words.length)
+  }
+  return (
+    <Button type="button" variant="text" onClick={apply}>
+      {label}
+    </Button>
   )
 }
 
@@ -105,7 +138,7 @@ export function WordsField({ id, name, label, hint, value, onChange, error, mult
  * the form; Esc closes it and returns to the field.
  */
 export function AddLink({ target }: { target: string }) {
-  const { paths, facts } = useTools()
+  const { linkChoices, facts } = useTools()
   const id = useId()
   const [open, setOpen] = useState(false)
   const [link, setLink] = useState<LinkValue>({ label: '', href: '' })
@@ -142,7 +175,7 @@ export function AddLink({ target }: { target: string }) {
     const href = link.href.trim()
     const problems = {
       label: label ? (/[[\]]/.test(label) ? 'Square brackets cannot be used in link text.' : undefined) : 'Enter the link text.',
-      href: href ? (addressProblem(href, paths) ?? undefined) : 'Enter an address, or choose a page from the list.',
+      href: href ? (addressProblem(href, linkChoices) ?? undefined) : 'Enter an address, or choose a page from the list.',
     }
     if (problems.label || problems.href) {
       setErrors(problems)
@@ -175,7 +208,7 @@ export function AddLink({ target }: { target: string }) {
       </Button>
       {open ? (
         <div id={`${id}-panel`} ref={panelRef} className={styles.panel} role="group" aria-label="Add link" onKeyDown={onKeyDown}>
-          <LinkField legend="Link" value={link} onChange={setLink} paths={paths} facts={facts} errors={errors} labelMax={80} labelHint="For example our size guide." />
+          <LinkField legend="Link" value={link} onChange={setLink} linkChoices={linkChoices} facts={facts} errors={errors} labelMax={80} labelHint="For example our size guide." />
           <div className={styles.panelActions}>
             <Button type="button" variant="secondary" onClick={add}>
               Insert link

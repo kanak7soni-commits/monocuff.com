@@ -11,10 +11,13 @@
  */
 
 import { hourLabel } from '@/content/facts'
+import { formatFullDate } from '@/lib/dates'
+import { clothingRatesPhrase, type ClothingGst } from '@/lib/gst'
 import { formatINR } from '@/lib/money'
 import { listed, payByPhrase } from '@/lib/pay-methods'
 import { couriersOn, usualCourier } from '@/lib/courier'
 import { cashOnDeliveryPhrase, deliveryChargesPhrase, expressChargePhrase, freeDeliveryPhrase } from '@/lib/product-display'
+import { returnCostSentence, returnsAndExchangesPhrase, returnsPhrase, returnTerms, sentenceCase } from '@/lib/return-terms'
 import { dispatchPhrase, weekdaysPhrase } from '@/lib/working-days'
 import { store } from '@/theme/store'
 import { menusOnShop } from './menus'
@@ -67,6 +70,46 @@ function standardTimes(s: SiteSettings): string {
     : `${days.metro} working days to ${cities}, ${days.sameState} to the rest of ${homeState(s)}, ${days.rest} to the rest of India`
 }
 
+/**
+ * To complete "GST on clothing is …": the rates with the day they began, and the next change with its
+ * own day, so the words stay true on both sides of it.
+ */
+function clothingGstPhrase(gst: ClothingGst): string {
+  const day = (iso: string) => formatFullDate(new Date(`${iso}T12:00:00+05:30`))
+  const now = `${clothingRatesPhrase(gst)}, under the rates in force from ${day(gst.from)}`
+  return gst.next ? `${now}. From ${day(gst.next.from)}, it is ${clothingRatesPhrase(gst.next)}` : now
+}
+
+/** The help page's opening: how long, an exchange while it is offered, and what each costs. */
+function returnPolicySentences(s: SiteSettings): string {
+  const terms = returnTerms(s.policies)
+  return `You can return an item${terms.exchanges ? ', or exchange it for another size,' : ''} within ${terms.days} days of delivery. ${returnCostSentence(terms)}`
+}
+
+const exchangeDelivery = (s: SiteSettings) =>
+  s.policies.exchangeHandover === 'pickup' ? 'the courier will deliver the new size when collecting the original item' : 'we will send the new size once the original item has been collected'
+
+/** The answer to "What if an item does not fit?". */
+function fitHelp(s: SiteSettings): string {
+  const { returnDays, exchangesOn } = s.policies
+  return exchangesOn
+    ? `You can exchange it for another size free of charge within ${returnDays} days of delivery. Request the exchange in [Orders & returns](/account), and ${exchangeDelivery(s)}. If your size is sold out, we will refund you instead.`
+    : `You can return it within ${returnDays} days of delivery. Request the return in [Orders & returns](/account), and place a new order for the size you need.`
+}
+
+/** How Sale items can be returned (Settings, Policies): a sentence for the help page, and words for the Sale page's introduction. */
+function saleReturns(s: SiteSettings): { sentence: string; phrase: string } {
+  const { returnDays, saleReturns: rule } = s.policies
+  if (rule === 'policy') return { sentence: 'The same conditions apply to sale items.', phrase: `${returnsPhrase(returnTerms(s.policies))} and doorstep pickup` }
+  if (rule === 'exchange') {
+    return {
+      sentence: 'Sale items can be exchanged for another size, but not returned for a refund, unless they are faulty, delivered late or not what you ordered.',
+      phrase: `free size exchanges within ${returnDays} days`,
+    }
+  }
+  return { sentence: 'Sale items cannot be returned or exchanged, unless they are faulty, delivered late or not what you ordered.', phrase: 'delivery across India' }
+}
+
 const mailLink = (email: string) => `[${email}](mailto:${email})`
 
 /*
@@ -92,6 +135,7 @@ export const FACTS = [
   { name: 'registeredOffice', label: 'Registered office', description: 'The company’s registered address.', group: 'Contact', compute: (s) => s.contact.registeredOffice },
   { name: 'gstin', label: 'GSTIN', description: 'The company’s GST number.', group: 'Contact', compute: (s) => s.contact.gstin },
   { name: 'cin', label: 'Company CIN', description: 'The company’s Corporate Identity Number, for the terms and the contact page.', group: 'Contact', whenSet: true, compute: (s) => s.contact.cin },
+  { name: 'clothingGst', label: 'GST on clothing', description: 'To complete “GST on clothing is …”: the rates, the price limit and the date they began, with the next change once you have entered it.', group: 'Contact', compute: (s) => clothingGstPhrase(s.contact.clothingGst) },
   { name: 'homeState', label: 'Home state', description: 'The state in which the company is registered, taken from the GSTIN.', group: 'Contact', compute: homeState },
   { name: 'phone', label: 'Telephone number', description: 'The customer care telephone number, as text.', group: 'Contact', compute: (s) => s.contact.clientServices.phone },
   { name: 'phoneHref', label: 'Telephone link address', description: 'The address to use in a link that starts a call, for example [Call us](…).', group: 'Contact', address: 'href', compute: (s) => telHref(s.contact.clientServices.phone) },
@@ -108,9 +152,28 @@ export const FACTS = [
 
   // Policies: the money rules (STITCHFORD.md §5) and the return window
   { name: 'returnDays', label: 'Days to return', description: 'The number of days after delivery within which an item can be returned or exchanged.', group: 'Policies', compute: (s) => String(s.policies.returnDays) },
+  { name: 'returnsPromise', label: 'Returns wording', description: 'A phrase to start a sentence, for example “Free returns within 15 days”, or “Returns within 15 days for a fee of ₹99” when there is a return fee.', group: 'Policies', compute: (s) => sentenceCase(returnsPhrase(returnTerms(s.policies))) },
+  { name: 'returnsPhrase', label: 'Returns wording, within a sentence', description: 'The same phrase for the middle of a sentence, for example “free returns within 15 days”.', group: 'Policies', compute: (s) => returnsPhrase(returnTerms(s.policies)) },
+  {
+    name: 'returnsAndExchanges',
+    label: 'Returns and exchanges wording',
+    description: 'A phrase to start a sentence, for example “Free returns and size exchanges within 15 days of delivery”. Exchanges are named only while you offer them.',
+    group: 'Policies',
+    // The number stays with its unit, as in the home page’s row of services.
+    compute: (s) => sentenceCase(returnsAndExchangesPhrase(returnTerms(s.policies), `within ${s.policies.returnDays}\u00a0days of delivery`, 'size exchanges')),
+  },
+  { name: 'returnPolicy', label: 'Return policy in brief', description: 'Sentences that say how long customers have, whether they can exchange, and what it costs.', group: 'Policies', compute: returnPolicySentences },
+  { name: 'fitPromise', label: 'If an item does not fit', description: 'To complete “If an item does not fit, you can …”, for example “exchange it for another size free of charge”, or “return it” while exchanges are not offered.', group: 'Policies', compute: (s) => (s.policies.exchangesOn ? 'exchange it for another size free of charge' : 'return it') },
+  { name: 'fitHelp', label: 'What to do if an item does not fit', description: 'Sentences that explain how to exchange an item, or how to return it while exchanges are not offered.', group: 'Policies', link: true, compute: fitHelp },
+  { name: 'exchangeDelivery', label: 'Delivery of an exchange', description: 'A sentence that says when the new size is delivered: at the pickup, or sent afterwards.', group: 'Policies', compute: (s) => `${sentenceCase(exchangeDelivery(s))}.` },
+  { name: 'doorstepPickup', label: 'Pickup wording', description: '“free doorstep pickup”, or “doorstep pickup” when there is a return fee.', group: 'Policies', compute: (s) => (s.policies.returnFee > 0 ? 'doorstep pickup' : 'free doorstep pickup') },
+  { name: 'returnFee', label: 'Return fee', description: 'The fee taken from the refund of a return, for example ₹99. It is not charged for a faulty, incorrect or late item.', group: 'Policies', compute: (s) => formatINR(s.policies.returnFee) },
+  { name: 'saleReturns', label: 'Returns of Sale items', description: 'A sentence that says how Sale items can be returned.', group: 'Policies', compute: (s) => saleReturns(s).sentence },
+  { name: 'saleReturnsPhrase', label: 'Returns of Sale items, within a sentence', description: 'To complete “Shop at sale prices, with …”, for example “free returns within 15 days and doorstep pickup”.', group: 'Policies', compute: (s) => saleReturns(s).phrase },
   { name: 'freeDeliveryFrom', label: 'Free standard delivery from', description: 'The order value from which standard delivery is free, after any discount, for example ₹999.', group: 'Policies', compute: (s) => formatINR(s.policies.freeDeliveryFrom) },
   { name: 'deliveryFee', label: 'Standard delivery fee', description: 'The fee for standard delivery on orders below the free delivery amount, for example ₹79.', group: 'Policies', compute: (s) => formatINR(s.policies.standardFee) },
   { name: 'freeDeliveryPromise', label: 'Free delivery wording', description: 'A phrase to start a sentence, for example “Free delivery on orders of ₹999 or more”, or “Free delivery across India” when standard delivery is free on every order.', group: 'Policies', compute: (s) => freeDeliveryPhrase(s.policies) },
+  { name: 'freeDelivery', label: 'Free delivery wording, within a sentence', description: 'The same phrase for the middle of a sentence, for example “free delivery on orders of ₹999 or more”, or “free delivery across India”.', group: 'Policies', compute: (s) => freeDeliveryPhrase(s.policies).replace(/^F/, 'f') },
   { name: 'deliveryCharges', label: 'Delivery charges wording', description: 'A phrase to complete “Standard delivery is …”, for example “free on orders of ₹999 or more, and ₹79 below that”, or “free on every order” when there is no delivery fee.', group: 'Policies', compute: (s) => deliveryChargesPhrase(s.policies) },
   { name: 'expressFee', label: 'Express delivery fee', description: 'The fee for next-day express delivery, when it is offered, for example ₹149, or ₹149 (free on orders of ₹2,999 or more) when larger orders have free express delivery.', group: 'Policies', express: true, compute: (s) => expressChargePhrase(s.policies) },
   { name: 'expressCutoff', label: 'Express cut-off time', description: 'Express orders placed before this time are dispatched the same day, for example 1 pm.', group: 'Policies', express: true, compute: (s) => hourLabel(s.policies.expressCutoffHour) },
@@ -141,6 +204,18 @@ export const FACTS = [
       s.policies.gstinOn
         ? 'For a business invoice, enter your GSTIN at checkout before you pay, and use the business name and address as the billing address. A GSTIN cannot be added to an invoice after it has been issued.'
         : 'Invoices with a business GSTIN are currently unavailable.',
+  },
+
+  {
+    name: 'howToCancel',
+    label: 'How to cancel an order',
+    description: 'Sentences on how a customer cancels an order: with customer care, or in the account and in Track an order while customers can cancel online.',
+    group: 'Policies',
+    link: true,
+    compute: (s) =>
+      s.policies.customerCancelOn
+        ? 'You can cancel an order online until it is packed, in your [account](/account) or in [Track an order](/track). After that, please call or message customer care as soon as possible.'
+        : 'To cancel, please call or message customer care as soon as possible.',
   },
 
   // Service promises
@@ -279,11 +354,11 @@ export function factToken(name: FactName): string {
 }
 
 /**
- * The settings groups whose words may hold facts: the announcement and the menus. The other
+ * The settings groups whose words may hold facts: the announcement, the menus and the standard wording. The other
  * groups are what facts are worked out from, so they hold none (the office refuses them there),
  * but for the store's words for search engines (STORE_PATHS_WITH_FACTS).
  */
-export const GROUPS_WITH_FACTS: readonly SettingsGroup[] = ['announcement', 'menus']
+export const GROUPS_WITH_FACTS: readonly SettingsGroup[] = ['announcement', 'menus', 'words']
 
 /** The store details that may hold facts: the title and description for search engines, which no fact is worked out from. */
 export const STORE_PATHS_WITH_FACTS = ['description', 'titleLine', 'oneSide'] as const
@@ -298,7 +373,7 @@ export function wordsOnShop<T>(value: T, settings: SiteSettings, values: FactVal
   return offersWhatsapp(settings) ? filled : withoutWhatsapp(filled, values.phoneHref)
 }
 
-/** The settings as the shop uses them: the facts in the announcement, the menus and the store's words for search engines filled in, and the links kept hidden left out. */
+/** The settings as the shop uses them: the facts in the announcement, the menus, the standard wording and the store's words for search engines filled in, and the links kept hidden left out. */
 export function settingsWithFacts(settings: SiteSettings, values: FactValues = factValues(settings)): SiteSettings {
   const resolved = { ...settings }
   for (const group of GROUPS_WITH_FACTS) (resolved as Record<SettingsGroup, unknown>)[group] = wordsOnShop(settings[group], settings, values)

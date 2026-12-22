@@ -12,7 +12,21 @@ import { COLOUR_FAMILY_NAMES } from './colours'
 import type { GstRule } from './gst'
 import type { Paise } from './money'
 import { garmentWord } from './product-page'
-import { LONGEST_SIZE, SIZE_SYSTEM_VALUES, type SizeSystem } from './sizes'
+import type { BodyCharts } from './size-chart'
+import { isSizeSystem, LONGEST_SIZE, SIZE_PATTERN, type SizeSystem } from './sizes'
+
+/** How an item can be sent back, as staff choose it. A faulty or incorrect item always can be. */
+export const PRODUCT_RETURNS = [
+  { value: 'policy', label: 'As the returns policy', summary: 'As the returns policy' },
+  { value: 'exchange', label: 'Exchange only', summary: 'Exchange only, unless faulty or incorrect' },
+  { value: 'none', label: 'Not returnable', summary: 'Cannot be returned or exchanged, unless faulty or incorrect' },
+] as const
+export type ProductReturns = (typeof PRODUCT_RETURNS)[number]['value']
+
+export function productReturns(details: { noReturns?: boolean; exchangeOnly?: boolean }): ProductReturns {
+  return details.noReturns ? 'none' : details.exchangeOnly ? 'exchange' : 'policy'
+}
+
 
 /* ───────────────────────── Money ───────────────────────── */
 
@@ -123,8 +137,8 @@ export function slugify(name: string): string {
 
 export const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 
-/** Addresses a product cannot take: /admin/products/new is the page that adds one. */
-export const RESERVED_SLUGS: readonly string[] = ['new']
+/** Addresses a product cannot take: pages of the office's own under /admin/products. */
+export const RESERVED_SLUGS: readonly string[] = ['new', 'sale', 'spreadsheet']
 
 /** Paragraphs typed in one box, separated by an empty line. */
 export function paragraphs(text: string): string[] {
@@ -155,9 +169,9 @@ export type ProductSide = 'women' | 'men' | 'unisex'
 /* ───────────────────────── Sizes, colours, care ───────────────────────── */
 
 /**
- * The size systems: which chart a product's size guide, size finder and conversion line use. Fixed
- * in code (src/server/site/README.md, "Fixed in code"); `sizes` are only what a new product starts
- * with. The labels name the system without a range, since the charts' sizes are edited in Catalogue,
+ * The shop's own size systems: which chart a product's size guide, size finder and conversion line
+ * use; the owner adds others as size charts (`sizeSystemOptions`). `sizes` are only what a new
+ * product starts with. The labels name the system without a range, since the charts' sizes are edited in Catalogue,
  * Size guide and a product's own sizes on its page. One size is for a product with a single size.
  */
 export const SIZE_SYSTEMS: readonly { value: SizeSystem; label: string; sizes: readonly string[] }[] = [
@@ -166,11 +180,18 @@ export const SIZE_SYSTEMS: readonly { value: SizeSystem; label: string; sizes: r
   { value: 'one-size', label: 'One size', sizes: ['One size'] },
 ]
 
-export { SIZE_SYSTEM_VALUES }
+/** The size systems to choose from: the shop's own, then the charts the owner added, by name. */
+export function sizeSystemOptions(charts: Pick<BodyCharts, 'added'>): { value: SizeSystem; label: string }[] {
+  return [...SIZE_SYSTEMS.map(({ value, label }) => ({ value, label })), ...(charts.added ?? []).map((chart) => ({ value: chart.key, label: chart.name }))]
+}
+
+/** A size system as a form sends it; the server checks that a chart named by its key is still there. */
+export const SIZE_SYSTEM_PROBLEM = 'Choose a size system.'
+const sizeSystemField = z.custom<SizeSystem>((value) => typeof value === 'string' && isSizeSystem(value), SIZE_SYSTEM_PROBLEM)
 
 /** Why One size does not suit a product with several sizes, or null: the size a customer chooses would not be named. */
 export function oneSizeProblem(system: SizeSystem, sizeCount: number): string | null {
-  return system === 'one-size' && sizeCount > 1 ? `This product has ${sizeCount} sizes. Choose Shirt sizes or T-shirt sizes.` : null
+  return system === 'one-size' && sizeCount > 1 ? `This product has ${sizeCount} sizes. Choose Shirt sizes, T-shirt sizes or another size chart.` : null
 }
 
 /** The sizes of each live size chart (Catalogue, Size guide), smallest first. */
@@ -186,8 +207,7 @@ export function sizesFor(system: SizeSystem, charts?: ChartSizeNames): readonly 
   return SIZE_SYSTEMS.find((s) => s.value === system)?.sizes ?? []
 }
 
-/** A size as it is written on the size buttons: "M", "3XL", "40", "One size". */
-export const SIZE_PATTERN = /^[A-Za-z0-9][A-Za-z0-9 ./½-]*$/
+export { SIZE_PATTERN }
 
 export const sizeSchema = z
   .string()
@@ -419,7 +439,7 @@ export const productDetailsSchema = z
       .max(20, 'Keep the style code to 20 characters.')
       .default('')
       .refine((v) => v === '' || /^[A-Z0-9][A-Z0-9-]+$/.test(v), 'Use capital letters, numbers and hyphens only, for example OX-101.'),
-    sizeSystem: z.enum(SIZE_SYSTEM_VALUES, { error: 'Choose a size system.' }),
+    sizeSystem: sizeSystemField,
     fit: optionalText(300, 'the fit note'),
     guideNote: optionalText(300, 'the size guide note'),
     modelHeight: optionalNumber('Enter the height in whole centimetres, for example 177.').refine(
@@ -475,7 +495,8 @@ export const productDetailsSchema = z
       )
       .max(FACT_ROWS, `Enter up to ${FACT_ROWS} details.`)
       .default([]),
-    noReturns: z.boolean().default(false),
+    /** How it can be sent back: as Settings, Policies says, for another size only, or not at all. */
+    returns: z.enum(PRODUCT_RETURNS.map((r) => r.value) as ['policy', 'exchange', 'none']).default('policy'),
     shareTitle: optionalText(70, 'the title'),
     shareDescription: optionalText(200, 'the description'),
     shareImageId: optionalId('Choose one of the product’s photographs.'),
@@ -511,7 +532,7 @@ export const newProductSchema = z
     hsn: hsnField,
     gstKind: z.enum(['apparel', 'fixed'], { error: 'Choose a GST rate.' }),
     gstRate: optionalNumber(GST_RATE),
-    sizeSystem: z.enum(SIZE_SYSTEM_VALUES, { error: 'Choose a size system.' }),
+    sizeSystem: sizeSystemField,
     fabricId: optionalId('Choose a fabric from the list, or None.'),
     care: careField,
     careNote: optionalText(400, 'the care note'),
@@ -587,7 +608,7 @@ export const MEASUREMENT_ROWS = 6
  * The details form's fields as the schema reads them. The form names its fields after the
  * schema (name, fabricLine…) with these exceptions: `care.<symbol>` (ticked) and
  * `careLabel.<symbol>`, `measurements.<n>.label|point|size.<size>`, `facts.<n>.label|text`, `look` and
- * `alsoLike` (one for each product, in order), `isNew` and `noReturns` (ticked).
+ * `alsoLike` (one for each product, in order), `isNew` (ticked).
  */
 export function detailsFromForm(form: FormData): Record<string, unknown> {
   const text = (name: string) => {
@@ -652,7 +673,7 @@ export function detailsFromForm(form: FormData): Record<string, unknown> {
     makerName: text('makerName'),
     makerAddress: text('makerAddress'),
     facts,
-    noReturns: form.get('noReturns') != null,
+    returns: text('returns'),
     shareTitle: text('shareTitle'),
     shareDescription: text('shareDescription'),
     shareImageId: text('shareImageId'),

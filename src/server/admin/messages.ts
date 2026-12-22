@@ -1,26 +1,31 @@
 import 'server-only'
 
 import { and, count, desc, eq, gt, ilike, inArray, isNotNull, isNull, ne, notInArray, or, sql, type SQL } from 'drizzle-orm'
+import { z } from 'zod'
 import { SECRET_TEMPLATES, bodyForStaff, countLabel } from '@/lib/admin-format'
 import { likePattern } from '@/lib/admin-orders'
 import { CHANNEL_LABELS, MESSAGE_PROBLEMS, messageState, recipientLabel, type MessageChannel, type MessageProblem, type MessageState } from '@/lib/admin-messages'
 import { pageWindow } from '@/lib/admin-query'
-import { refused, type AdminResult } from '@/lib/admin-result'
+import { invalid, refused, type AdminResult } from '@/lib/admin-result'
 import { db } from '../db/client'
-import { outbox } from '../db/schema'
+import { complaints, orders, outbox, returns, users } from '../db/schema'
 import { env } from '../env'
-import { writeTestEmail } from '../messages'
+import { sendWritten, writeTestEmail } from '../messages'
 import { sendDueMessages, sendMessageNow } from '../send-messages'
 import { senderFor, type SendOutcome } from '../senders'
 import { getSettings } from '../site'
 import { recordAction } from './audit'
+import { getCustomer } from './customers'
+import { can } from './permissions'
+import type { Actor } from './refunds'
+import { refusalFor } from './session'
 
 /*
  * The outbox in the office (ADMIN.md, screen 8): every message written to customers, newest first,
  * with its words and where it stands (sent, waiting, failed, not sent), and which services send them.
- * Staff can send a message again. A customer's one-time sign-in code is never shown (bodyForStaff) nor
- * sent again, and those messages are never matched by a search of the text, so a code cannot be found
- * by guessing.
+ * Staff can send a message again, and write an email to a customer themselves. A customer's one-time
+ * sign-in code is never shown (bodyForStaff) nor sent again, and those messages are never matched by a
+ * search of the text, so a code cannot be found by guessing.
  */
 
 export const MESSAGE_PAGE_SIZE = 50
@@ -124,6 +129,21 @@ export async function listMessages(filter: MessageFilter = {}): Promise<{ rows: 
 export async function sentTemplates(): Promise<string[]> {
   const rows = await db.selectDistinct({ template: outbox.template }).from(outbox)
   return rows.map((r) => r.template).sort()
+}
+
+/** The mobile numbers of the customers with these email addresses, on their account or their latest order. */
+export async function mobilesOf(emails: readonly string[]): Promise<Map<string, string>> {
+  const wanted = [...new Set(emails.map((e) => e.toLowerCase()))]
+  if (!wanted.length) return new Map()
+  const [accounts, placed] = await Promise.all([
+    db.select({ email: sql<string>`lower(${users.email})`, mobile: users.mobile }).from(users).where(inArray(sql`lower(${users.email})`, wanted)),
+    db
+      .selectDistinctOn([sql`lower(${orders.email})`], { email: sql<string>`lower(${orders.email})`, mobile: orders.mobile })
+      .from(orders)
+      .where(and(inArray(sql`lower(${orders.email})`, wanted), isNull(orders.customerErasedAt)))
+      .orderBy(sql`lower(${orders.email})`, desc(orders.createdAt)),
+  ])
+  return new Map([...placed, ...accounts].flatMap((c) => (c.mobile ? [[c.email, c.mobile] as const] : [])))
 }
 
 /** The messages sent about one order or return (their number in the text) to its customer, newest first. */
@@ -240,4 +260,40 @@ export async function sendWaitingMessages(actor: { id: string }): Promise<AdminR
   const done = sent ? `${countLabel(sent, 'message')} sent.` : null
   if (trouble) return refused([done, problemWords(trouble), waiting ? `${countLabel(waiting, 'message')} still waiting.` : null].filter(Boolean).join(' '))
   return { ok: true, message: [done ?? 'No messages were waiting.', waiting ? `${countLabel(waiting, 'message')} still waiting.` : null].filter(Boolean).join(' ') }
+}
+
+/* ───────────────────────── Written by the office ───────────────────────── */
+
+const writtenSchema = z.object({
+  about: z.enum(['order', 'return', 'customer', 'complaint']),
+  ref: z.string().trim().min(1).max(60),
+  subject: z.string().trim().min(3, 'Enter a subject.').max(120, 'Use 120 characters or fewer.'),
+  body: z.string().trim().min(3, 'Enter a message.').max(4000, 'Use 4,000 characters or fewer.'),
+})
+
+/** Where an email about something goes: the address on the order, the account or the complaint, read here and never taken from the form. */
+async function addressFor(about: z.output<typeof writtenSchema>['about'], ref: string): Promise<string | null> {
+  if (about === 'customer') return (await getCustomer(ref))?.email ?? null
+  if (about === 'complaint') return (await db.select({ email: complaints.email }).from(complaints).where(eq(complaints.number, ref)))[0]?.email ?? null
+  if (about === 'order') return (await db.select({ email: orders.email }).from(orders).where(and(eq(orders.number, ref), isNull(orders.customerErasedAt))))[0]?.email ?? null
+  return (
+    (await db.select({ email: orders.email }).from(returns).innerJoin(orders, eq(orders.id, returns.orderId)).where(and(eq(returns.number, ref), isNull(orders.customerErasedAt))))[0]?.email ?? null
+  )
+}
+
+/** Queues an email in the member of staff's own words (messages.send), signed as every email is. */
+export async function writeToCustomer(actor: Actor, raw: unknown): Promise<AdminResult> {
+  if (!can(actor.role, 'messages.send')) return refused(refusalFor('messages.send'))
+  const parsed = writtenSchema.safeParse(raw)
+  if (!parsed.success) return invalid(parsed.error)
+  const { about, ref, body } = parsed.data
+  const email = await addressFor(about, ref)
+  if (!email) return refused('There is no email address for this customer.')
+  // The number in the text is what lists the message on the order's, return's or complaint's page.
+  const subject = about === 'customer' || `${parsed.data.subject} ${body}`.includes(ref) ? parsed.data.subject : `${parsed.data.subject} (${ref})`
+  await db.transaction(async (tx) => {
+    await sendWritten({ email, subject, body }, tx)
+    await recordAction(tx, actor, `${about}.written_to`, about, ref)
+  })
+  return { ok: true, message: 'Email queued.' }
 }

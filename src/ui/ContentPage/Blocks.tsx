@@ -1,50 +1,21 @@
 import Image from 'next/image'
 import Link from 'next/link'
 import { Fragment, type CSSProperties } from 'react'
-import { isSitePath, itemText, parseInline, rowCells } from '@/content/text'
-import type { Block, Figure, SizeChartKey } from '@/content/types'
-import { coverSizes, editorialImage, photoCredit } from '@/lib/images'
-import { linkKind } from '@/lib/site/fields'
+import { itemText, rowCells } from '@/content/text'
+import { PRODUCTS_MAX, type Block, type Figure, type SizeChartKey } from '@/content/types'
+import { coverSizes, cropStyle, editorialImage, photoCredit } from '@/lib/images'
 import { sizeChartTable, type SizeCharts } from '@/lib/site/size-charts'
-import type { ProductCardData } from '@/server/catalog'
+import { cardImageSizes, lowStockOf, stockLine } from '@/lib/product-display'
+import type { ListFilter, ProductCardData } from '@/server/catalog'
 import { Accordion } from '@/ui/Accordion'
 import { Button } from '@/ui/Button'
 import { Notice } from '@/ui/Notice'
 import { Price } from '@/ui/Price'
+import { ProductCard } from '@/ui/ProductCard'
+import { ProductGrid } from '@/ui/ProductGrid'
 import { Typeset } from '@/ui/Typeset'
+import { InlineText } from './InlineText'
 import styles from './Blocks.module.css'
-
-/* ───────────────────────── Inline text ───────────────────────── */
-
-export interface InlineTextProps {
-  /** Text that may hold links written as [label](href). */
-  text: string
-}
-
-/**
- * Text with its [label](href) links: site paths as `<Link>`, and https:, tel: and mailto:
- * addresses as plain `<a>` (https: links open in the same tab). An address of any other kind
- * (which the office refuses on saving) shows its words without a link.
- */
-export function InlineText({ text }: InlineTextProps) {
-  return (
-    <>
-      {parseInline(text).map((run, index) =>
-        run.kind === 'text' || !linkKind(run.href) ? (
-          <Typeset key={index} text={run.text} />
-        ) : isSitePath(run.href) ? (
-          <Link key={index} href={run.href}>
-            <Typeset text={run.text} />
-          </Link>
-        ) : (
-          <a key={index} href={run.href}>
-            <Typeset text={run.text} />
-          </a>
-        ),
-      )}
-    </>
-  )
-}
 
 /* ───────────────────────── Blocks ───────────────────────── */
 
@@ -63,6 +34,8 @@ export interface ContentBlocksProps {
    * them the starting charts (src/content/size-charts.ts) are drawn.
    */
   sizeCharts?: SizeCharts
+  /** The sections have the whole page's width (a campaign page): a row of products runs four across. */
+  roomy?: boolean
   className?: string
 }
 
@@ -95,23 +68,23 @@ export function slugify(text: string): string {
 
 const isAside = (block: Block) => block.type === 'product' || (block.type === 'image' && block.layout === 'aside')
 const isWide = (block: Block) =>
-  block.type === 'gallery' || block.type === 'quote' || (block.type === 'image' && block.layout !== 'aside')
+  block.type === 'gallery' || block.type === 'quote' || block.type === 'products' || (block.type === 'image' && block.layout !== 'aside')
 
 /**
  * Renders the content model (src/content/types.ts). Every block is plain semantic HTML: headings
  * with anchors, lists, tables with captions that scroll inside their own box on phones, notes,
  * term lists, questions as an accordion, captioned photographs and the pull quote.
  */
-export function ContentBlocks({ blocks: given, variant = 'page', products = {}, sizeCharts, className }: ContentBlocksProps) {
+export function ContentBlocks({ blocks: given, variant = 'page', products = {}, sizeCharts, roomy = false, className }: ContentBlocksProps) {
   // A size chart is drawn as the table it stands for: from the charts given, or read live where it is drawn (LiveSizeChart).
   const blocks = sizeCharts && given.some((b) => b.type === 'sizeChart') ? given.map((b) => (b.type === 'sizeChart' ? sizeChartTable(sizeCharts, b.chart, b.unit) : b)) : given
   if (variant === 'story') return <StoryBlocks blocks={blocks} products={products} className={className} />
   // A photograph among the first few blocks is on screen as the page opens (the About page's).
   const leadImage = blocks.findIndex((block) => block.type === 'image')
   return (
-    <div className={className ? `${styles.page} ${className}` : styles.page}>
+    <div className={[styles.page, roomy ? styles.roomy : null, className].filter(Boolean).join(' ')}>
       {blocks.map((block, index) => (
-        <BlockView key={index} block={block} variant="page" products={products} eager={index === leadImage && index < 3} />
+        <BlockView key={index} block={block} variant="page" products={products} roomy={roomy} eager={index === leadImage && index < 3} />
       ))}
     </div>
   )
@@ -139,7 +112,7 @@ function StoryBlocks({ blocks, products, className }: { blocks: Block[]; product
         if (segment.wide) {
           const block = segment.blocks[0]!
           const uneven = block.type === 'gallery' ? gallery++ % 2 === 1 : false
-          return <BlockView key={segmentIndex} block={block} variant="story" products={products} uneven={uneven} />
+          return <BlockView key={segmentIndex} block={block} variant="story" products={products} uneven={uneven} roomy />
         }
         const textCount = segment.blocks.filter((b) => !isAside(b)).length
         let textBefore = 0
@@ -176,11 +149,12 @@ interface BlockViewProps {
   products: Record<string, ProductCardData>
   lede?: boolean
   uneven?: boolean
+  roomy?: boolean
   /** A photograph block loads at once (it is near the top of the page). */
   eager?: boolean
 }
 
-function BlockView({ block, variant, products, lede = false, uneven = false, eager = false }: BlockViewProps) {
+function BlockView({ block, variant, products, lede = false, uneven = false, roomy = false, eager = false }: BlockViewProps) {
   const story = variant === 'story'
   switch (block.type) {
     case 'p':
@@ -261,7 +235,9 @@ function BlockView({ block, variant, products, lede = false, uneven = false, eag
             : coverSizes('(min-width: 1440px) 1120px, (min-width: 1080px) 78vw, 92vw', photo, 3 / 2)
         : layout === 'aside'
           ? '(min-width: 1080px) 300px, 92vw'
-          : '(min-width: 1080px) 720px, 92vw'
+          : roomy && layout === 'full'
+            ? '(min-width: 1440px) 1312px, 92vw'
+            : '(min-width: 1080px) 720px, 92vw'
       return <FigureView figure={block} sizes={sizes} eager={eager} className={styles[`image-${layout}`]} />
     }
     case 'gallery':
@@ -273,7 +249,7 @@ function BlockView({ block, variant, products, lede = false, uneven = false, eag
               figure={figure}
               // Gallery photographs fill 4 : 5 frames.
               sizes={coverSizes(
-                story ? '(min-width: 1440px) 656px, (min-width: 768px) 46vw, 92vw' : '(min-width: 1080px) 350px, (min-width: 768px) 46vw, 92vw',
+                story || roomy ? '(min-width: 1440px) 656px, (min-width: 768px) 46vw, 92vw' : '(min-width: 1080px) 350px, (min-width: 768px) 46vw, 92vw',
                 editorialImage(figure),
                 4 / 5,
               )}
@@ -299,6 +275,16 @@ function BlockView({ block, variant, products, lede = false, uneven = false, eag
           {block.cite ? <figcaption className={styles.cite}><Typeset text={block.cite} /></figcaption> : null}
         </figure>
       )
+    case 'button':
+      return (
+        <p className={styles.buttonRow}>
+          <Button href={block.href} variant="secondary">
+            <Typeset text={block.label} />
+          </Button>
+        </p>
+      )
+    case 'products':
+      return <LiveProducts block={block} roomy={roomy} />
     case 'product': {
       const product = products[block.slug]
       if (!product) return null
@@ -337,6 +323,47 @@ const DIGITS_ONLY = /^[\d\s]+$/
 async function LiveSizeChart({ chart, unit }: { chart: SizeChartKey; unit?: 'cm' | 'in' }) {
   const { getSizeCharts } = await import('@/server/site')
   return <ContentTable block={sizeChartTable(await getSizeCharts(), chart, unit)} />
+}
+
+/**
+ * A row of products as the shop sells them now: the ones chosen, in order, or the newest of a
+ * collection, with their stock lines. Nothing, its title included, while none of them is in the shop.
+ */
+async function LiveProducts({ block, roomy }: { block: Extract<Block, { type: 'products' }>; roomy: boolean }) {
+  const [{ listProducts }, { getCardStock }, { getSettings }] = await Promise.all([import('@/server/catalog'), import('@/server/editorial'), import('@/server/site')])
+  const products = await listProducts(productsFilter(block))
+  if (!products.length) return null
+  const [stock, settings] = await Promise.all([getCardStock(products.map((product) => product.id)), getSettings()])
+  const low = lowStockOf(settings.policies)
+  const columns = productsColumns(products.length, roomy)
+  return (
+    <section className={styles.products} aria-label={block.title ? undefined : 'Products'} aria-labelledby={block.title ? `products-${slugify(block.title)}` : undefined}>
+      {block.title ? (
+        <h2 id={`products-${slugify(block.title)}`} className={styles.h2}>
+          <Typeset text={block.title} />
+        </h2>
+      ) : null}
+      <ProductGrid columns={columns} label={block.title}>
+        {products.map((product) => (
+          <ProductCard key={product.id} product={product} stockLine={stock[product.id] ? stockLine(stock[product.id]!, low) : null} sizes={cardImageSizes(columns)} />
+        ))}
+      </ProductGrid>
+    </section>
+  )
+}
+
+/** What a Products section shows of the catalogue: the products chosen, or a collection's newest (New in and Sale are views across the categories). */
+function productsFilter(block: Extract<Block, { type: 'products' }>): ListFilter {
+  if (block.from === 'picked') return { side: 'men', slugs: block.slugs, limit: PRODUCTS_MAX }
+  const collection = block.collection === 'new-in' ? { isNew: true } : block.collection === 'sale' ? { onSale: true } : { category: block.collection }
+  return { side: 'men', ...collection, sort: 'new', limit: block.count ?? 4 }
+}
+
+/** Cards across: in the page's whole width four, or three where that leaves the last row fuller; beside a side list, three or two. */
+function productsColumns(count: number, roomy: boolean) {
+  const three = count === 3 || count === 5 || count === 6
+  const narrow = count === 2 || count === 4 ? 2 : 3
+  return { phone: count === 1 ? 1 : 2, tablet: narrow, desktop: roomy ? (three || count < 3 ? 3 : 4) : narrow } as const
 }
 
 function ContentTable({ block }: { block: Extract<Block, { type: 'table' }> }) {
@@ -420,6 +447,7 @@ export function FigureView({ figure, sizes, className, preload = false, eager = 
           height={height}
           alt={figure.alt}
           sizes={sizes}
+          style={cropStyle(figure)}
           // A technical drawing is an SVG, served as it is (the image optimiser takes photographs only).
           unoptimized={/\.svg$/i.test(src)}
           {...(preload ? { preload: true } : { loading: eager ? ('eager' as const) : ('lazy' as const) })}

@@ -12,6 +12,7 @@ import { resolveFacts, type FactOption, type FactValues } from '@/lib/site/facts
 import type { AnnouncementSettings } from '@/lib/site/settings'
 import type { HistoryRow } from '@/lib/site/versions'
 import { withoutWhatsapp } from '@/lib/site/whatsapp'
+import type { LinkChoice } from '@/lib/site/links'
 import type { SiteResult } from '@/server/admin/site/engine'
 import { FormAlert, useAdminForm } from '@/ui/admin/AdminForm'
 import { CopyNotes } from '@/ui/admin/CopyNotes'
@@ -42,7 +43,7 @@ export interface AnnouncementEditorProps {
   /** The state line for the DraftBar, worked out on the server. */
   state: string
   facts: readonly FactOption[]
-  paths: readonly string[]
+  linkChoices: readonly LinkChoice[]
   /** When the page was read, to say whether the announcement's days include today. */
   now: string
   history: readonly HistoryRow[]
@@ -68,7 +69,7 @@ function daysLine(value: AnnouncementSettings, now: Date): string | null {
  * versions with Restore. Sent as named fields to saveAnnouncementAction with the version it was
  * opened at.
  */
-export function AnnouncementEditor({ value: stored, version, state, facts, paths, now, history, readOnly }: AnnouncementEditorProps) {
+export function AnnouncementEditor({ value: stored, version, state, facts, linkChoices, now, history, readOnly }: AnnouncementEditorProps) {
   // The value and the version held, kept right while the page refreshes after a save or a restore.
   const doc = useDocumentState(stored, version)
   const { value, setValue } = doc
@@ -126,6 +127,7 @@ export function AnnouncementEditor({ value: stored, version, state, facts, paths
         <input type="hidden" name="version" value={doc.version} />
         <input type="hidden" name="on" value={value.on ? 'on' : ''} />
         <input type="hidden" name="checkout" value={value.checkout ? 'on' : ''} />
+        <input type="hidden" name="link" value={value.link.href} />
         <fieldset disabled={Boolean(readOnly)} className={styles.fields}>
           <legend className="visually-hidden">Announcement</legend>
           <Switch
@@ -155,11 +157,12 @@ export function AnnouncementEditor({ value: stored, version, state, facts, paths
 
           <div className={styles.group}>
             <LinkField
-              legend="Link (optional)"
+              legend="Link"
+              optional
               name="link"
               value={value.link}
               onChange={(link) => set({ link })}
-              paths={paths}
+              linkChoices={linkChoices}
               facts={facts}
               labelMax={32}
               labelHint="Shown after the full text, for example Find your size. Up to 32 characters. Leave both fields blank for no link."
@@ -203,6 +206,7 @@ export function AnnouncementEditor({ value: stored, version, state, facts, paths
       <div className={styles.history}>
         <VersionHistory
           versions={history}
+          of={{ kind: 'document', ref: KEY }}
           outcome="The restored version is published immediately."
           restore={
             readOnly

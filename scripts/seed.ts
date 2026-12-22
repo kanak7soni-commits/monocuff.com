@@ -14,14 +14,18 @@ import { sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/postgres-js'
 import postgres from 'postgres'
 import { usualCourier } from '@/lib/courier'
+import { creditNoteRows } from '../src/lib/credit-note'
 import type { GstRule } from '../src/lib/gst'
-import { sellerSnapshot } from '../src/lib/invoice'
+import { documentNumber, financialYear, sellerSnapshot } from '../src/lib/invoice'
 import { orderNumberFor, returnNumberFor } from '../src/lib/ids'
 import { hashPassword } from '../src/lib/password'
 import { priceLine, totals } from '../src/lib/pricing'
 import { averageTenths, reviewerName } from '../src/lib/reviews'
 import { STARTING_RULES } from '../src/lib/shop-rules'
+import { CREDIT_NOTE_PREFIX } from '../src/lib/site/settings'
 import { startingSettings } from '../src/lib/site/starting-settings'
+import { orderInvoice } from '../src/lib/tax-invoice'
+import { store } from '../src/theme/store'
 import { rupees } from '../src/lib/money'
 import { sizeLabel, STARTING_BODY_CHARTS } from '../src/lib/size-chart'
 import type { SizeSystem } from '../src/lib/sizes'
@@ -62,13 +66,15 @@ function ist(isoLocal: string): Date {
 async function reset() {
   const tables = [
     'staff_actions', 'staff_sessions', 'stock_movements', 'order_notes', 'refunds', 'staff',
-    'return_lines', 'returns', 'shipments', 'payments', 'order_lines', 'orders', 'discounts', 'outbox', 'newsletter_subscribers',
+    'complaints', 'complaint_notes', 'customer_notes', 'cod_blocks', 'staff_recovery_codes', 'office_notices',
+    'credit_notes', 'document_counters', 'return_lines', 'returns', 'shipments', 'payments', 'order_lines', 'orders', 'discounts', 'outbox', 'newsletter_subscribers',
     'reviews', 'notify_requests', 'wishlist_items', 'cart_lines', 'carts', 'addresses', 'otp_challenges', 'rate_limit_hits', 'sessions', 'users',
-    'variants', 'product_images', 'product_colours', 'product_prices', 'products', 'fabrics', 'categories',
+    'variants', 'product_images', 'product_colours', 'product_prices', 'products', 'fabrics', 'categories', 'collection_products', 'collections',
   ]
   await db.execute(sql.raw(`TRUNCATE ${tables.map((t) => `"${t}"`).join(', ')} RESTART IDENTITY CASCADE`))
   await db.execute(sql`ALTER SEQUENCE order_number_seq RESTART WITH 419`)
   await db.execute(sql`ALTER SEQUENCE return_number_seq RESTART WITH 120`)
+  await db.execute(sql`ALTER SEQUENCE complaint_number_seq RESTART WITH 1`)
 }
 
 const DAY_MS = 86_400_000
@@ -332,6 +338,9 @@ async function seedCustomers(variantIndex: Map<string, { id: number; productId: 
         seller: sellerSnapshot(startingSettings.contact),
         returnDays: startingSettings.policies.returnDays,
         shippingAddress: snapshot,
+        // Invoiced the day it was placed, by its order number, as every order was before invoices had a series of their own.
+        invoiceNumber: documentNumber(store.orderPrefix, financialYear(placedAt), Number(input.number.split('-')[1])),
+        invoicedAt: placedAt,
         whatsappUpdates: true,
         estimatedDelivery: input.estimated,
         placedAt,
@@ -414,6 +423,8 @@ async function seedCustomers(variantIndex: Map<string, { id: number; productId: 
     estimated: '2026-10-27',
   })
 
+  await db.insert(s.documentCounters).values({ kind: 'invoice', year: financialYear(sf0396.order.invoicedAt!), last: 396 })
+
   // Sent with the store's own courier (Settings, Delivery), as the office offers first.
   const carrier = usualCourier(startingSettings.delivery)
   await db.insert(s.shipments).values([
@@ -484,6 +495,30 @@ async function seedCustomers(variantIndex: Map<string, { id: number; productId: 
         processedAt: refundedAt,
       })
       .returning()
+    // The credit note the refund took off the order's invoice.
+    const credited = creditNoteRows({
+      invoice: orderInvoice(sf0371.order, sf0371.lines).rows,
+      credited: [],
+      amount: refund!.amount,
+      parts: [{ row: sf0371.lines.indexOf(shirtLine), amount: refund!.amount, quantity: 1 }],
+    })
+    const of = (key: 'taxable' | 'cgst' | 'sgst' | 'igst') => credited.reduce((t, r) => t + r[key], 0)
+    const year = financialYear(refundedAt)
+    await db.insert(s.creditNotes).values({
+      number: documentNumber(CREDIT_NOTE_PREFIX, year, 1),
+      orderId: sf0371.order.id,
+      refundId: refund!.id,
+      returnId: ret!.id,
+      reason: 'returned',
+      rows: credited,
+      amount: refund!.amount,
+      taxable: of('taxable'),
+      cgst: of('cgst'),
+      sgst: of('sgst'),
+      igst: of('igst'),
+      issuedAt: refundedAt,
+    })
+    await db.insert(s.documentCounters).values({ kind: 'credit_note', year, last: 1 })
     await db.update(s.orders).set({ paymentStatus: 'partially_refunded' }).where(sql`${s.orders.id} = ${sf0371.order.id}`)
     // The office's history of the return and the order, as Refund return writes it.
     await db.insert(s.staffActions).values([

@@ -116,6 +116,7 @@ describe('POST /api/cron/expire-orders', () => {
         messagesWaiting: 0,
         pruned: expect.any(Number),
         staffSessionsEnded: expect.any(Number),
+        unusedAccounts: { closed: expect.any(Number), noticed: expect.any(Number) },
       })
     } finally {
       vi.doUnmock('@/server/orders')

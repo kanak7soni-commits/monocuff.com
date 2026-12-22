@@ -170,7 +170,7 @@ test('a review from the order to the product page, changed, declined and removed
 
   // The product page: seven reviews, 29 stars between them.
   await shop.reload()
-  const rated = main(shop).getByRole('link', { name: 'Rated 4.1 out of 5 from 7 reviews' })
+  const rated = main(shop).getByRole('link', { name: 'Rated 4.1 out of 5 from 7 reviews', exact: true })
   await expect(rated).toBeVisible()
   await rated.click()
   const reviews = main(shop).getByRole('region', { name: 'Customer reviews' })
@@ -202,7 +202,7 @@ test('a review from the order to the product page, changed, declined and removed
   await main(page).getByRole('button', { name: 'Submit review' }).click()
   await expect(main(page).getByRole('heading', { name: 'Your review has been received' })).toBeVisible()
   await shop.goto(`/products/${journey.slug}`)
-  await expect(main(shop).getByRole('link', { name: 'Rated 4.2 out of 5 from 6 reviews' })).toBeVisible()
+  await expect(main(shop).getByRole('link', { name: 'Rated 4.2 out of 5 from 6 reviews', exact: true })).toBeVisible()
   await expect(main(shop).getByText('Light and well made')).toHaveCount(0)
 
   // Not published, for a reason that is not the rating.

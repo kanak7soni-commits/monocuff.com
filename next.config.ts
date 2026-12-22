@@ -23,35 +23,37 @@ const siteIsHttps = (hostSiteUrl() ?? '').startsWith('https://')
  * - style-src needs 'unsafe-inline' for the style attributes next/image and React write.
  * - Fonts are self-hosted by next/font and images are served from this origin (next/image
  *   has no remote patterns), so both stay on 'self' (plus data:/blob: for image placeholders).
- * - frame-ancestors 'none' (with X-Frame-Options DENY for older browsers) blocks framing.
+ * - frame-ancestors 'none' (with X-Frame-Options DENY for older browsers) blocks framing; the
+ *   office's previews alone may be framed, by this origin.
  * - form-action 'self': forms post to Server Actions on this origin. A hosted payment page
  *   (Razorpay, Cashfree, PayU) will need its checkout domains added to script-src, frame-src,
  *   connect-src and form-action when the real gateway is connected.
  * - upgrade-insecure-requests only when the site itself is served over HTTPS, so local and
  *   end-to-end runs on http://localhost keep working.
  */
-const contentSecurityPolicy = [
-  "default-src 'self'",
-  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ''}`,
-  "style-src 'self' 'unsafe-inline'",
-  // Product photographs uploaded from the office live in Vercel Blob when it is connected.
-  "img-src 'self' data: blob: https://*.public.blob.vercel-storage.com",
-  "font-src 'self'",
-  // 'self' covers same-origin WebSockets in current browsers; ws: is added for the dev server's hot reload.
-  `connect-src 'self'${isDev ? ' ws: wss:' : ''}`,
-  "media-src 'self'",
-  "worker-src 'self' blob:",
-  "manifest-src 'self'",
-  "frame-src 'self'",
-  "object-src 'none'",
-  "base-uri 'self'",
-  "form-action 'self'",
-  "frame-ancestors 'none'",
-  ...(isProduction && siteIsHttps ? ['upgrade-insecure-requests'] : []),
-].join('; ')
+const contentSecurityPolicy = (framedBy: "'none'" | "'self'") =>
+  [
+    "default-src 'self'",
+    `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ''}`,
+    "style-src 'self' 'unsafe-inline'",
+    // Product photographs uploaded from the office live in Vercel Blob when it is connected.
+    "img-src 'self' data: blob: https://*.public.blob.vercel-storage.com",
+    "font-src 'self'",
+    // 'self' covers same-origin WebSockets in current browsers; ws: is added for the dev server's hot reload.
+    `connect-src 'self'${isDev ? ' ws: wss:' : ''}`,
+    "media-src 'self'",
+    "worker-src 'self' blob:",
+    "manifest-src 'self'",
+    "frame-src 'self'",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    `frame-ancestors ${framedBy}`,
+    ...(isProduction && siteIsHttps ? ['upgrade-insecure-requests'] : []),
+  ].join('; ')
 
 const securityHeaders = [
-  { key: 'Content-Security-Policy', value: contentSecurityPolicy },
+  { key: 'Content-Security-Policy', value: contentSecurityPolicy("'none'") },
   { key: 'X-Content-Type-Options', value: 'nosniff' },
   { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
   { key: 'X-Frame-Options', value: 'DENY' },
@@ -82,6 +84,14 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       { source: '/:path*', headers: securityHeaders },
+      // The office's previews may be framed by the site itself: Phone width shows one in a frame (src/ui/admin/PreviewFrame).
+      {
+        source: '/admin/preview/:path*',
+        headers: [
+          { key: 'Content-Security-Policy', value: contentSecurityPolicy("'self'") },
+          { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
+        ],
+      },
       /*
        * Prefetches of a route's shared shell (the links in the header and on every page) are
        * answered from the prerendered pages with "s-maxage=60, stale-while-revalidate=3540", which

@@ -1,5 +1,6 @@
 import { expect, test, type Browser, type Page } from '@playwright/test'
 import postgres from 'postgres'
+import { linkTo } from './office'
 
 /*
  * The store's settings in the browser, at 1440 px (desktop) and 390 px (phone): a value changed in
@@ -69,6 +70,15 @@ async function save(page: Page, label: string) {
   await expect(toast(page, `${label} saved.`).last()).toBeVisible()
 }
 
+/** Publishes the menus open in `page` (they have a draft, unlike the settings' own screens), once the confirmation of an earlier publish is gone. */
+async function publishMenus(page: Page) {
+  // A confirmation waits while the pointer rests on it, as it does after a press at the foot of a phone.
+  await page.mouse.move(0, 0)
+  await expect(toast(page, 'Menus and footer published.')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Publish', exact: true }).click()
+  await expect(toast(page, 'Menus and footer published.')).toBeVisible()
+}
+
 /** Restores the starting version of the screen open in `page`. */
 async function restoreStarting(page: Page) {
   // The history lists the latest ten versions first: in a long run, after every spec's changes to
@@ -80,6 +90,8 @@ async function restoreStarting(page: Page) {
   await starting.getByRole('button', { name: 'Restore' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Restore version 1' }).click()
   await expect(toast(page, /version 1 restored/)).toBeVisible()
+  // The menus come back as a draft.
+  if (await toast(page, /version 1 restored as a draft/).count()) await publishMenus(page)
 }
 
 /** Puts a screen back to its starting version from a fresh browser (afterAll). */
@@ -176,8 +188,8 @@ test('a link added to the menu shows in the header and the phone menu at once', 
   const added = menu.getByRole('group', { name: /^Link \d+$/ }).last()
   await expect(added.getByLabel('Link text')).toHaveValue('')
   await added.getByLabel('Link text').fill('Credits')
-  await added.getByLabel('Link address').fill('/credits')
-  await save(page, 'Menus and footer')
+  await linkTo(page, added, 'Credits')
+  await publishMenus(page)
 
   // The static shell itself has it: the navigation's placeholder, sent before anything streams.
   const html = await (await page.request.get('/')).text()

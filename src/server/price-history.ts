@@ -83,11 +83,12 @@ async function openPeriod(tx: Tx, productId: number, price: Paise, priorPrice: P
  * reduction it may announce. While the product is on sale, its record closes the last price and
  * opens the new one; otherwise nothing was offered, so nothing is recorded, and the reduction is
  * judged when it goes back on sale (recordPublished, recordOffering). Answers with the reduction
- * announced now.
+ * announced now. `on` is the moment the change belongs to when it was set beforehand
+ * (./sale-dates.ts); now otherwise.
  */
-export async function recordPrice(tx: Tx, product: PricedProduct, stored: { price: Paise; compareAtPrice: Paise | null }): Promise<Reduction | null> {
+export async function recordPrice(tx: Tx, product: PricedProduct, stored: { price: Paise; compareAtPrice: Paise | null }, on?: Date): Promise<Reduction | null> {
   const history = await recordedPrices(tx, product.id)
-  const at = momentAfter(history)
+  const at = momentAfter(history, on)
   const offered = await isOffered(tx, product)
   const reduction = reductionAfterChange(priceStateOf(product), { price: stored.price, onSale: stored.compareAtPrice != null }, history, at, offered)
   await tx

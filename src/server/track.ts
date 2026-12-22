@@ -3,12 +3,13 @@ import 'server-only'
 import { and, asc, eq, ne } from 'drizzle-orm'
 import { parcelCodeKind, parcelCourier, usualCourier, type ParcelCourier } from '@/lib/courier'
 import { formatWeekdayDate } from '@/lib/dates'
-import { orderReturnDays } from '@/lib/invoice'
-import { noReturnsIn } from '@/lib/refunds'
+import { orderReturnTerms } from '@/lib/invoice'
+import { limitedReturnsIn, type LimitedReturns, type ReturnTerms } from '@/lib/return-terms'
 import { EXAMPLE_ORDER_NUMBER, ORDER_PREFIX, orderNumberFor } from '@/lib/ids'
 import { arrivalLabel } from '@/lib/order-summary'
-import { deliveryHeadline, mobileEnding, statusName, statusSentence, timelineFor, type OrderStatus } from '@/lib/order-status'
-import type { DeliveryCodeKind } from '@/lib/site/settings'
+import { deliveryHeadline, mobileEnding, packedOn, statusName, statusSentence, timelineFor, type OrderStatus } from '@/lib/order-status'
+import { onlineCancellation } from '@/lib/cancel-online'
+import type { DeliveryCodeKind, SiteSettings } from '@/lib/site/settings'
 import type { TrackingEvent } from '@/lib/tracking'
 import { normaliseMobile } from './auth'
 import { db } from './db/client'
@@ -86,17 +87,21 @@ export interface TrackedOrder {
   mobileEnding: string
   /** The courier named before the parcel is collected: the store's (Settings, Delivery). */
   storeCarrier: string
-  /** Days it can be returned in after delivery: the window promised with the order, else the store's now. */
-  returnDays: number
-  /** All or some of its items are sold as not returnable. */
-  noReturns?: 'all' | 'some'
+  /** The return promise the order was sold with, and its items sold on other terms. */
+  returnTerms: ReturnTerms
+  limitedReturns?: LimitedReturns
+  /** It can be cancelled here: what happens to the payment. Null when it cannot. */
+  cancel: string | null
 }
 
 export type TrackResult =
   | { ok: true; order: TrackedOrder }
   | { ok: false; message: string; fieldErrors?: { number?: string; mobile?: string }; limited?: boolean }
 
-export async function trackOrder(rawNumber: unknown, rawMobile: unknown, now = new Date()): Promise<TrackResult> {
+type Lookup = { ok: true; order: typeof orders.$inferSelect; settings: SiteSettings } | Extract<TrackResult, { ok: false }>
+
+/** The order an order number and its mobile number name, within the limits on looking orders up. */
+export async function findTrackedOrder(rawNumber: unknown, rawMobile: unknown, now = new Date()): Promise<Lookup> {
   const number = normaliseOrderNumber(rawNumber)
   const mobile = typeof rawMobile === 'string' ? normaliseMobile(rawMobile) : null
   if (!number || !mobile) {
@@ -137,55 +142,63 @@ export async function trackOrder(rawNumber: unknown, rawMobile: unknown, now = n
     .where(and(eq(orders.number, number), eq(orders.mobile, mobile), ne(orders.status, 'pending_payment')))
     .limit(1)
   if (!order) return { ok: false, message: NOT_FOUND_MESSAGE }
+  return { ok: true, order, settings }
+}
 
+export async function trackOrder(rawNumber: unknown, rawMobile: unknown, now = new Date()): Promise<TrackResult> {
+  const found = await findTrackedOrder(rawNumber, rawMobile, now)
+  return found.ok ? { ok: true, order: await trackedOrder(found.order, found.settings, now) } : found
+}
+
+/** What tracking shows of an order whose number and mobile number were given. */
+export async function trackedOrder(order: typeof orders.$inferSelect, settings: SiteSettings, now = new Date()): Promise<TrackedOrder> {
   const [lines, [shipment]] = await Promise.all([
     db.select().from(orderLines).where(eq(orderLines.orderId, order.id)).orderBy(asc(orderLines.id)),
     db.select().from(shipments).where(eq(shipments.orderId, order.id)).limit(1),
   ])
   const deliveredAt = (() => {
     if (order.status !== 'delivered') return null
-    const scan = shipment?.events.find((e) => e.label === 'Delivered')
+    const scan = shipment?.events.findLast((e) => e.label === 'Delivered')
     return scan ? new Date(scan.at) : new Date(`${order.estimatedDelivery}T12:00:00+05:30`)
   })()
-  const state = { status: order.status, estimatedDelivery: order.estimatedDelivery, deliveredAt }
+  const state = { status: order.status, estimatedDelivery: order.estimatedDelivery, deliveredAt, parcel: shipment?.state }
   const timeline = timelineFor({
     status: order.status,
     placedAt: order.placedAt,
     createdAt: order.createdAt,
     estimatedDelivery: order.estimatedDelivery,
     shipmentEvents: shipment?.events,
-    packedAt: order.updatedAt,
+    packedAt: packedOn(order),
+    parcel: shipment?.state,
   })
 
   return {
-    ok: true,
-    order: {
-      number: order.number,
-      placedOn: formatWeekdayDate(order.placedAt ?? order.createdAt),
-      status: order.status,
-      statusName: statusName(order.status),
-      headline: deliveryHeadline(state, now),
-      sentence: statusSentence(state, now),
-      estimated: arrivalLabel(order.estimatedDelivery),
-      deliveryMethod: order.deliveryMethod,
-      parcel: parcelCourier(shipment, settings.delivery),
-      codeKind: parcelCodeKind(shipment, settings.delivery.deliveryCode),
-      events: timeline?.events ?? [],
-      upcoming: timeline?.upcoming ?? null,
-      lines: lines.map((l) => ({
-        id: l.id,
-        name: l.name,
-        fabricLine: l.fabricLine,
-        colourName: l.colourName,
-        sizeLabel: l.sizeLabel,
-        quantity: l.quantity,
-        image: { src: l.imageSrc, alt: l.imageAlt },
-      })),
-      deliverTo: `${order.shippingAddress.city}, ${order.shippingAddress.stateName}`,
-      mobileEnding: mobileEnding(order.mobile),
-      storeCarrier: usualCourier(settings.delivery),
-      returnDays: orderReturnDays(order),
-      noReturns: noReturnsIn(lines),
-    },
+    number: order.number,
+    placedOn: formatWeekdayDate(order.placedAt ?? order.createdAt),
+    status: order.status,
+    statusName: statusName(order.status),
+    headline: deliveryHeadline(state, now),
+    sentence: statusSentence(state, now),
+    estimated: arrivalLabel(order.estimatedDelivery),
+    deliveryMethod: order.deliveryMethod,
+    parcel: parcelCourier(shipment, settings.delivery),
+    codeKind: parcelCodeKind(shipment, settings.delivery.deliveryCode),
+    events: timeline?.events ?? [],
+    upcoming: timeline?.upcoming ?? null,
+    lines: lines.map((l) => ({
+      id: l.id,
+      name: l.name,
+      fabricLine: l.fabricLine,
+      colourName: l.colourName,
+      sizeLabel: l.sizeLabel,
+      quantity: l.quantity,
+      image: { src: l.imageSrc, alt: l.imageAlt },
+    })),
+    deliverTo: `${order.shippingAddress.city}, ${order.shippingAddress.stateName}`,
+    mobileEnding: mobileEnding(order.mobile),
+    storeCarrier: usualCourier(settings.delivery),
+    returnTerms: orderReturnTerms(order, settings.policies),
+    limitedReturns: limitedReturnsIn(lines),
+    cancel: onlineCancellation(order, settings.policies),
   }
 }

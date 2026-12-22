@@ -8,6 +8,7 @@ import { housePagesWith } from '@/content/about'
 import { campaigns, services, servicesWith } from '@/content/campaign'
 import { collectionDescription, collectionWordsWith } from '@/content/collections'
 import { buildJournalStories, journalIndexWith } from '@/content/journal'
+import { pageOnShop, type OffShop } from '@/content/text'
 import { FIXED_PAGES, JOURNAL_CATEGORIES } from '@/lib/site/content'
 import { FACTS, factValues, startingFacts } from '@/lib/site/facts'
 import { startingSettings } from '@/lib/site/starting-settings'
@@ -160,10 +161,13 @@ describe('what the returns pages promise to pay back', () => {
   })
 })
 
+/** Nothing hidden, and returns free with no items sold on other terms, as the shop starts: the sentences about a fee are left out. */
+const AT_FIRST: OffShop = { categoryShown: () => true, products: new Set(), photographs: new Set(), isOffered: (key) => key !== 'returnFee' && key !== 'returnLimits', linkIsOpen: () => true }
+
 describe('the free-delivery rule in the starting pages', () => {
   const words = (settings: typeof startingSettings) => {
     const f = factValues(settings)
-    return [...helpPagesWith(f), ...legalPagesWith(f)].flatMap((page) => [page.description ?? '', page.intro ?? '', ...page.blocks.map((block) => JSON.stringify(block))]).join(' ')
+    return [...helpPagesWith(f), ...legalPagesWith(f)].map((page) => pageOnShop(page, AT_FIRST)).flatMap((page) => [page.description ?? '', page.intro ?? '', ...page.blocks.map((block) => JSON.stringify(block))]).join(' ')
   }
 
   it('states the threshold and the fee as the settings have them', () => {
@@ -183,7 +187,7 @@ describe('the free-delivery rule in the starting pages', () => {
 describe('cash on delivery in the starting pages', () => {
   const words = (settings: typeof startingSettings) => {
     const f = factValues(settings)
-    return [...helpPagesWith(f), ...legalPagesWith(f)].map((page) => JSON.stringify(page)).join(' ')
+    return [...helpPagesWith(f), ...legalPagesWith(f)].map((page) => pageOnShop(page, AT_FIRST)).map((page) => JSON.stringify(page)).join(' ')
   }
 
   it('states the limit and the fee as the settings have them, and reads right when either is ₹0', () => {
@@ -197,10 +201,10 @@ describe('cash on delivery in the starting pages', () => {
 })
 
 describe('a collection’s description for search results', () => {
-  it('falls back to the free returns, not free delivery, which starts at an amount (STITCHFORD.md §5)', () => {
+  it('falls back to words no setting can make untrue: delivery across India, not what it or a return costs (STITCHFORD.md §5)', () => {
     const fallback = collectionDescription(null, 'Linen shirts', 'Stitchford')
-    expect(fallback).toBe('Linen shirts from Stitchford, with free returns across India.')
-    expect(fallback).not.toMatch(/delivery/i)
+    expect(fallback).toBe('Linen shirts from Stitchford, delivered across India.')
+    expect(fallback).not.toMatch(/free/i)
     // An introduction long enough to describe the collection is used instead.
     expect(collectionDescription('Linen shirts woven in Kerala and cut for the heat. More below.', 'Linen shirts', 'Stitchford')).toBe(
       'Linen shirts woven in Kerala and cut for the heat.',

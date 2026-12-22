@@ -1,22 +1,25 @@
 import 'server-only'
 
 import { and, count, desc, eq, gte, ilike, isNotNull, isNull, lt, sql, type SQL } from 'drizzle-orm'
-import { maskedEmail, type SubscriberRow, type SubscriberState } from '@/lib/admin-newsletter'
+import { z } from 'zod'
+import { CONSENT_WAYS, maskedEmail, type SubscriberRow, type SubscriberState } from '@/lib/admin-newsletter'
 import { istDayStart } from '@/lib/admin-orders'
 import { pageWindow } from '@/lib/admin-query'
 import { addDays } from '@/lib/dates'
-import { refused, type AdminResult } from '@/lib/admin-result'
+import { invalid, refused, type AdminResult } from '@/lib/admin-result'
 import { db } from '../db/client'
 import { newsletterSubscribers } from '../db/schema'
+import { leaveNewsletter, subscribe } from '../newsletter'
 import { recordAction } from './audit'
 import { can } from './permissions'
+import type { Actor } from './refunds'
 import { refusalFor } from './session'
 
 /*
  * Shop, Newsletter: who receives the newsletter (signed up in the footer, at checkout or in their
  * account), found by email address and the day they signed up, downloaded as a spreadsheet for the
- * mailing service, and removed one at a time when someone asks (newsletter.manage: owners and
- * managers). Removing deletes the address; the audit log keeps it masked ("pr•••@example.in").
+ * mailing service, added with how the person agreed, marked as left (the date is kept, as the proof),
+ * and removed one at a time when someone asks (newsletter.manage: owners and managers). Removing deletes the address; the audit log keeps it masked ("pr•••@example.in").
  */
 
 export const SUBSCRIBER_PAGE_SIZE = 50
@@ -79,7 +82,7 @@ export async function exportSubscribers(filter: Omit<SubscriberFilter, 'page'> =
  * Removes one address from the list (asked first on the screen): deleted, so it receives nothing
  * more and is no longer kept. They can sign up again themselves. Audited with the address masked.
  */
-export async function removeSubscriber(actor: { id: string; role: 'owner' | 'manager' | 'assistant' }, email: string): Promise<AdminResult> {
+export async function removeSubscriber(actor: Actor, email: string): Promise<AdminResult> {
   if (!can(actor.role, 'newsletter.manage')) return refused(refusalFor('newsletter.manage'))
   const address = email.trim().toLowerCase()
   return db.transaction(async (tx) => {
@@ -87,5 +90,45 @@ export async function removeSubscriber(actor: { id: string; role: 'owner' | 'man
     if (!row) return refused('This address is no longer on the list. It may already have been removed.')
     await recordAction(tx, actor, 'subscriber.removed', 'subscriber', maskedEmail(row.email), { source: row.source, signedUp: row.consentAt.toISOString(), left: row.unsubscribedAt?.toISOString() ?? null })
     return { ok: true, message: `${row.email} removed from the newsletter list.` }
+  })
+}
+
+const EMAIL_NEEDED = 'Enter an email address, for example name@example.in.'
+const addSchema = z.object({
+  email: z.string().trim().toLowerCase().max(254).email(EMAIL_NEEDED),
+  agreed: z.enum(CONSENT_WAYS.map((way) => way.value) as [string, ...string[]], { message: 'Select how the person agreed.' }),
+})
+
+/** Adds a person who asked to receive the newsletter, with how they agreed; a person who had left is a subscriber again from now. */
+export async function addSubscriber(actor: Actor, raw: unknown): Promise<AdminResult> {
+  if (!can(actor.role, 'newsletter.manage')) return refused(refusalFor('newsletter.manage'))
+  const parsed = addSchema.safeParse(raw)
+  if (!parsed.success) return invalid(parsed.error)
+  const { email, agreed } = parsed.data
+  return db.transaction(async (tx) => {
+    const [row] = await tx.select().from(newsletterSubscribers).where(eq(newsletterSubscribers.email, email)).for('update')
+    if (row && !row.unsubscribedAt) return { ok: false, message: 'Please check the details.', fieldErrors: { email: 'This address already receives the newsletter.' } }
+    await subscribe(tx, email, agreed)
+    await recordAction(tx, actor, 'subscriber.added', 'subscriber', maskedEmail(email), { source: agreed })
+    return { ok: true, message: `${email} added to the newsletter list.` }
+  })
+}
+
+/** Marks addresses as unsubscribed, keeping them with the date: one from the list, or those pasted from the mailing service. Addresses not on the list are left out. */
+export async function recordLeavers(actor: Actor, raw: string): Promise<AdminResult> {
+  if (!can(actor.role, 'newsletter.manage')) return refused(refusalFor('newsletter.manage'))
+  const beside = (message: string): AdminResult => ({ ok: false, message, fieldErrors: { emails: message } })
+  const emails = [...new Set(raw.toLowerCase().split(/[\s,;]+/).filter(Boolean))]
+  if (!emails.length) return beside('Enter at least one email address.')
+  if (emails.length > 5000) return beside('Enter 5,000 addresses or fewer at a time.')
+  const wrong = emails.find((email) => !z.string().max(254).email().safeParse(email).success)
+  if (wrong) return beside(`${wrong.slice(0, 60)} is not an email address.`)
+  return db.transaction(async (tx) => {
+    let left = 0
+    for (const email of emails) if (await leaveNewsletter(tx, email)) left += 1
+    if (!left) return beside(emails.length === 1 ? 'This address does not receive the newsletter.' : 'None of these addresses receive the newsletter.')
+    await recordAction(tx, actor, 'subscriber.left', 'subscriber', emails.length === 1 ? maskedEmail(emails[0]!) : 'list', emails.length === 1 ? {} : { count: left })
+    const others = emails.length - left
+    return { ok: true, message: `${left} ${left === 1 ? 'address' : 'addresses'} marked as unsubscribed.${others ? ` ${others} did not receive the newsletter.` : ''}` }
   })
 }

@@ -15,6 +15,11 @@ export interface FiltersBarProps {
   active?: number
   /** FilterSearch, FilterSelect, FilterDate. */
   children: ReactNode
+  /** Fields needed less often, under "More filters", which is open while any of them is applied. */
+  more?: ReactNode
+  /** How many of `more` are applied. */
+  moreActive?: number
+  submitLabel?: string
   className?: string
 }
 
@@ -30,7 +35,7 @@ export interface FiltersBarProps {
  *     <FilterDate name="from" label="Placed from" defaultValue={from} />
  *   </FiltersBar>
  */
-export function FiltersBar({ action, label, keep, active = 0, children, className }: FiltersBarProps) {
+export function FiltersBar({ action, label, keep, active = 0, children, more, moreActive = 0, submitLabel = 'Apply filters', className }: FiltersBarProps) {
   const clearHref = (() => {
     const kept = new URLSearchParams()
     for (const [name, value] of Object.entries(keep ?? {})) if (value) kept.set(name, value)
@@ -40,10 +45,22 @@ export function FiltersBar({ action, label, keep, active = 0, children, classNam
   return (
     <Form action={action} role="search" aria-label={label} className={className ? `${styles.bar} ${className}` : styles.bar}>
       {Object.entries(keep ?? {}).map(([name, value]) => (value ? <input key={name} type="hidden" name={name} value={value} /> : null))}
-      <div className={styles.fields}>{children}</div>
+      <div className={styles.all}>
+        <div className={styles.fields}>{children}</div>
+        {more ? (
+          // A new key once they are applied or cleared, so it opens and closes with the address.
+          <details key={moreActive > 0 ? 'open' : 'closed'} open={moreActive > 0} className={styles.more}>
+            <summary className={styles.moreSummary}>
+              <Icon name="chevron-down" size={16} className={styles.moreMark} />
+              More filters
+            </summary>
+            <div className={styles.moreFields}>{more}</div>
+          </details>
+        ) : null}
+      </div>
       <div className={styles.actions}>
         <button type="submit" className={styles.apply}>
-          Apply filters
+          {submitLabel}
         </button>
         {active > 0 ? (
           <Link href={clearHref} className={styles.clear}>

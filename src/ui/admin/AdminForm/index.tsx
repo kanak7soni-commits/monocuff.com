@@ -10,6 +10,14 @@ import styles from './AdminForm.module.css'
 /** Said when a refusal's fields have all been changed since the form was sent. */
 export const NOT_SAVED = 'Your changes have not been saved. Please try again.'
 
+/**
+ * Tells an office form that some of its fields were filled in for the person (a city from its PIN
+ * code, a customer found by mobile), as typing would: the problems shown beside them go.
+ */
+export function fieldsFilled(form: HTMLFormElement | null | undefined, names: readonly string[]): void {
+  for (const name of names) (form?.elements.namedItem(name) as Element | null)?.dispatchEvent(new Event('input', { bubbles: true }))
+}
+
 /** A Server Action from src/app/actions/admin/* (or a function with the same shape). */
 export type AdminFormAction<Result extends AdminResult<object>> = (previous: Result | null, form: FormData) => Promise<Result>
 
@@ -186,7 +194,8 @@ export function FormAlert<Result extends AdminResult<object>>({ form, summary = 
   const failed = form.result && !form.result.ok ? form.result : null
   if (!failed) return null
   if (!form.problem) {
-    if (!summary) return null
+    // Every field it was about has been changed since: nothing is left beside any of them.
+    if (!summary || Object.keys(form.errors).length === 0) return null
     return (
       <p className={[styles.summary, className].filter(Boolean).join(' ')} tabIndex={-1} data-form-alert>
         {failed.message} Errors are shown beside each field.

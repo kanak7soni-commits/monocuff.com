@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import { Suspense } from 'react'
 import { requireStaff } from '@/server/admin/session'
-import { listOfficeCategories } from '@/server/admin/site/categories'
+import { takenAddresses } from '@/server/admin/site/paths'
 import { Skeleton } from '@/ui/Skeleton'
 import { FreshVisit } from '@/ui/useWhenHidden'
 import { SiteScreenHeader } from '../../_shell/SiteScreen'
@@ -23,10 +23,10 @@ export default function NewCategoryScreen() {
 
 async function Screen() {
   await requireStaff('content.edit', '/admin/categories/new')
-  const rows = await listOfficeCategories()
+  const taken = await takenAddresses()
   return (
     <FreshVisit>
-      <NewCategoryForm taken={rows.map((r) => r.slug)} />
+      <NewCategoryForm taken={taken} />
     </FreshVisit>
   )
 }

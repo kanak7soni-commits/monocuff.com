@@ -1,8 +1,10 @@
 'use server'
 
+import { z } from 'zod'
 import { invalid, refused, type AdminResult } from '@/lib/admin-result'
-import { mediaDetailsSchema, type LibraryPhoto } from '@/lib/site/media'
-import { listLibrary, removePhotograph, updatePhotograph } from '@/server/admin/site/media'
+import { photoSrcSchema } from '@/lib/site/fields'
+import { LIBRARY_PAGE, mediaDetailsSchema, replacementSchema, type LibraryPhoto } from '@/lib/site/media'
+import { listLibrary, removePhotograph, replacePhotograph, updatePhotograph } from '@/server/admin/site/media'
 import { authorizeStaff } from '@/server/admin/session'
 import { done, idField, RELOAD } from './shared'
 
@@ -31,10 +33,53 @@ export async function removePhotographAction(_previous: unknown, form: FormData)
   return done(await removePhotograph(access.staff, photo.data))
 }
 
-/** The library for PhotoPicker: up to 60 photographs matching `q`, uploaded ones first. Everyone in the office. */
-export async function pickerPhotographsAction(q: string): Promise<{ ok: true; photos: LibraryPhoto[] } | { ok: false; message: string }> {
+/** Saves the details of several photographs just uploaded, all or none: `photos` as JSON, each problem under `<id>.<field>`. Managers and owners. */
+export async function savePhotographDetailsAction(_previous: unknown, form: FormData): Promise<AdminResult> {
+  const access = await authorizeStaff('content.edit')
+  if (!access.ok) return refused(access.message)
+  let sent: unknown
+  try {
+    sent = JSON.parse(String(form.get('photos') ?? ''))
+  } catch {
+    return refused(RELOAD)
+  }
+  const list = z.array(z.object({ id: idField, name: z.string(), alt: z.string(), credit: z.string() })).min(1).max(100).safeParse(sent)
+  if (!list.success) return refused(RELOAD)
+  const fieldErrors: Record<string, string> = {}
+  const ready = list.data.flatMap(({ id, ...details }) => {
+    const parsed = mediaDetailsSchema.safeParse(details)
+    if (parsed.success) return [{ id, details: parsed.data }]
+    for (const issue of parsed.error.issues) fieldErrors[`${id}.${issue.path.join('.')}`] ??= issue.message
+    return []
+  })
+  if (Object.keys(fieldErrors).length) return { ok: false, message: 'Please check the highlighted fields. The details have not been saved.', fieldErrors }
+  for (const { id, details } of ready) {
+    const saved = await updatePhotograph(access.staff, id, details)
+    if (!saved.ok) return done(saved)
+  }
+  return done({ ok: true, message: ready.length === 1 ? 'Photograph details saved.' : `Details of ${ready.length} photographs saved.` })
+}
+
+/** The problems of a replacement, under the names the picker's fields have in the form. */
+const atPhoto = (result: AdminResult): AdminResult => (result.ok || !result.fieldErrors ? result : { ...result, fieldErrors: Object.fromEntries(Object.entries(result.fieldErrors).map(([name, problem]) => [`photo.${name}`, problem])) })
+
+/** Puts the photograph chosen (`photo.src`, `.width`, `.height`, `.alt`) in place of `from` everywhere the site uses it. Managers and owners. */
+export async function replacePhotographAction(_previous: unknown, form: FormData): Promise<AdminResult> {
+  const access = await authorizeStaff('content.edit')
+  if (!access.ok) return refused(access.message)
+  const from = photoSrcSchema.safeParse(form.get('from'))
+  if (!from.success) return refused(RELOAD)
+  const size = (name: string) => (form.get(name) ? Number(form.get(name)) : undefined)
+  const to = replacementSchema.safeParse({ src: form.get('photo.src') ?? '', width: size('photo.width'), height: size('photo.height'), alt: form.get('photo.alt') ?? '' })
+  if (!to.success) return atPhoto(invalid(to.error))
+  return done(atPhoto(await replacePhotograph(access.staff, from.data, to.data)))
+}
+
+/** The library for PhotoPicker, a page at a time: the photographs matching `q`, uploaded ones first, or the products' own. Everyone in the office. */
+export async function pickerPhotographsAction(q: string, { products = false, from = 0 }: { products?: boolean; from?: number } = {}): Promise<{ ok: true; photos: LibraryPhoto[]; total: number } | { ok: false; message: string }> {
   const access = await authorizeStaff('content.view')
   if (!access.ok) return { ok: false, message: access.message }
-  const photos = await listLibrary({ q: typeof q === 'string' ? q.slice(0, 80) : '' })
-  return { ok: true, photos: photos.slice(0, 60).map(({ kind, id, src, width, height, name, alt, credit }) => ({ kind, id, src, width, height, name, alt, credit })) }
+  const photos = await listLibrary({ q: typeof q === 'string' ? q.slice(0, 80) : '', kind: products === true ? 'product' : 'all' })
+  const start = Number.isInteger(from) && from > 0 ? from : 0
+  return { ok: true, total: photos.length, photos: photos.slice(start, start + LIBRARY_PAGE).map(({ kind, id, src, width, height, name, alt, credit }) => ({ kind, id, src, width, height, name, alt, credit })) }
 }

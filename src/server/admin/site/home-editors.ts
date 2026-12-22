@@ -1,16 +1,19 @@
 import 'server-only'
 
-import { asc, desc, eq, inArray, sql } from 'drizzle-orm'
+import { and, asc, eq, inArray, sql } from 'drizzle-orm'
 import { collectionKey, withEmptyWords } from '@/content/collections'
 import type { CollectionsDocument, HomeDocument } from '@/lib/site/content'
 import { factValues, withFacts } from '@/lib/site/facts'
 import { homeKey } from '@/lib/site/home'
 import { homeWithDefaults } from '@/lib/site/home-defaults'
 import { isProductShown, isStoryShown } from '@/lib/site/shown'
-import { SPECIAL_COLLECTIONS, type CollectionKind } from '@/lib/listing'
+import type { CollectionKind } from '@/lib/listing'
 import { scopeOf, type ShopState, type Side } from '@/lib/sides'
 import { db } from '../../db/client'
-import { categories, fabrics, journalStories, products } from '../../db/schema'
+import { categories, collectionProducts, collections, fabrics, products } from '../../db/schema'
+import { fabricsSectionShown } from '../../fabric-places'
+import { readPickedCollections, readStandingCollections } from '../../listing-paths'
+import { storyRows } from '../../site/rows'
 import { readStoredSettings } from '../../site/stored'
 import { documentHistory, readDocument, type EditableDocument } from './documents'
 import { editorContext, type EditorContext } from './editor'
@@ -22,17 +25,20 @@ import { pickedProducts, type PickedProduct } from './products'
  * (request-time, inside Suspense): the document (its draft when there is one) with its versions,
  * the facts and the site's addresses, the products and stories its picks name (with whether each is
  * shown on the shop now, src/lib/site/shown.ts), the stories the journal section can offer, and every
- * collection of each side (its categories, New in and Sale). Client components get plain data.
+ * collection of each side (its categories, New in, Sale and All products). Client components get plain data.
  */
 
 /** A fabric the page can feature, with how many products are on sale in it (none: the section shows another). */
 export interface FabricChoice {
   slug: string
   name: string
+  inSentence: string | null
   shirts: number
+  /** Hidden from the shop, by itself or with the Fabrics section: the page shows another. */
+  hidden: boolean
 }
 
-/** A category the page can list, and a row of items take its newest from. */
+/** A category or hand-picked collection the page can list, and a row of items be filled from. */
 export interface CategoryChoice {
   slug: string
   name: string
@@ -65,7 +71,7 @@ export interface HomeEditorData {
   state: ShopState
   /** Every fabric, in the catalogue's order, for the featured fabric. */
   fabrics: FabricChoice[]
-  /** Every category, in the shop's order, for Shop by category and a row of its newest items. */
+  /** Every category and hand-picked collection, in the shop's order, for Shop by category and a row of items. */
   categories: CategoryChoice[]
 }
 
@@ -90,11 +96,7 @@ async function shownProductSlugsNow(state: ReturnType<typeof scopeOf>): Promise<
 /** The journal's stories shown on the shop now, newest first, as the section offers them. */
 export async function journalBandChoices(): Promise<StoryChoice[]> {
   const [rows, settings] = await Promise.all([
-    db
-      .select({ slug: journalStories.slug, status: journalStories.status, date: journalStories.storyDate, published: journalStories.published })
-      .from(journalStories)
-      .where(eq(journalStories.status, 'published'))
-      .orderBy(desc(journalStories.storyDate), asc(journalStories.id)),
+    storyRows(),
     readStoredSettings(),
   ])
   const facts = factValues(settings)
@@ -103,7 +105,7 @@ export async function journalBandChoices(): Promise<StoryChoice[]> {
     const story = (row.published ?? {}) as { title?: string; side?: StoryChoice['side']; category?: string }
     const side = story.side ?? 'both'
     if (!isStoryShown({ published: row.status === 'published', side }, scope)) return []
-    return [{ slug: row.slug, title: story.title ? withFacts(story.title, facts) : row.slug, side, category: story.category ?? '', date: row.date }]
+    return [{ slug: row.slug, title: story.title ? withFacts(story.title, facts) : row.slug, side, category: story.category ?? '', date: row.storyDate }]
   })
 }
 
@@ -121,16 +123,7 @@ export async function loadHomeEditor(side: Side): Promise<HomeEditorData> {
     journalBandChoices(),
     readStoredSettings(),
     fabricStoryChoices(),
-    db
-      .select({
-        slug: categories.slug,
-        name: categories.name,
-        hidden: categories.hidden,
-        products: sql<number>`(select count(*)::int from ${products} p where p.category_id = ${categories}.${sql.identifier('id')} and p.status = 'active')`,
-      })
-      .from(categories)
-      .where(eq(categories.side, 'men'))
-      .orderBy(asc(categories.sort), asc(categories.id)),
+    collectionChoices(),
   ])
   const scope = scopeOf(settings.sides)
   return {
@@ -146,16 +139,47 @@ export async function loadHomeEditor(side: Side): Promise<HomeEditorData> {
   }
 }
 
-/** Every fabric with the number of shirts on sale in it, in the catalogue's order (uncached: the office reads fresh). */
+/** The categories, then the hand-picked collections, each with how many of its products are published. */
+async function collectionChoices(): Promise<CategoryChoice[]> {
+  const [own, picked] = await Promise.all([
+    db
+      .select({
+        slug: categories.slug,
+        name: categories.name,
+        hidden: categories.hidden,
+        products: sql<number>`(select count(*)::int from ${products} p where p.category_id = ${categories}.${sql.identifier('id')} and p.status = 'active')`,
+      })
+      .from(categories)
+      .where(eq(categories.side, 'men'))
+      .orderBy(asc(categories.sort), asc(categories.id)),
+    db
+      .select({
+        slug: collections.slug,
+        name: collections.name,
+        hidden: collections.hidden,
+        products: sql<number>`(select count(*)::int from ${collectionProducts} cp join ${products} p on p.id = cp.product_id join ${categories} c on c.id = p.category_id where cp.collection_id = ${collections}.${sql.identifier('id')} and p.status = 'active' and not c.hidden)`,
+      })
+      .from(collections)
+      .where(and(eq(collections.side, 'men'), eq(collections.picked, true)))
+      .orderBy(asc(collections.sort), asc(collections.id)),
+  ])
+  return [...own, ...picked]
+}
+
+/** Every fabric with the number of products on sale in it, in the catalogue's order (uncached: the office reads fresh). */
 async function fabricStoryChoices(): Promise<FabricChoice[]> {
-  return db
+  const section = await fabricsSectionShown()
+  const rows = await db
     .select({
       slug: fabrics.slug,
       name: fabrics.name,
+      inSentence: fabrics.inSentence,
+      hidden: fabrics.hidden,
       shirts: sql<number>`(select count(*)::int from ${products} p join ${categories} c on c.id = p.category_id where p.fabric_id = ${fabrics}.${sql.identifier('id')} and p.status = 'active' and not c.hidden)`,
     })
     .from(fabrics)
     .orderBy(asc(fabrics.sort), asc(fabrics.id))
+  return rows.map((row) => ({ ...row, hidden: row.hidden || !section }))
 }
 
 /** The collection words with the starting empty-collection words filled in where missing, draft and published alike. */
@@ -166,15 +190,17 @@ async function readCollections(): Promise<EditableDocument<'collections'>> {
 
 /* ───────────────────────── Collections ───────────────────────── */
 
-/** A collection as the office lists it: the categories (hidden ones too, marked), New in and Sale. */
+/** A collection as the office lists it, hidden ones marked: the categories, the hand-picked collections, New in, Sale and All products. */
 export interface OfficeCollection {
   side: Side
   kind: CollectionKind
-  /** The address part: a category's, new-in or sale. */
+  /** The address part: a category's or hand-picked collection's own, new-in, sale or all. */
   slug: string
   /** The words' key: "men/oxford-shirts". */
   key: string
   name: string
+  /** The name inside a sentence as the owner wrote it; null works it out. */
+  inSentence: string | null
   path: string
   /** The category's own description from the catalogue: shown when the collection has no introduction. */
   description: string | null
@@ -182,38 +208,52 @@ export interface OfficeCollection {
   hidden: boolean
 }
 
-const SPECIAL_NAMES: Record<(typeof SPECIAL_COLLECTIONS)[number], string> = { 'new-in': 'New in', sale: 'Sale' }
-
 /**
- * Every collection of the shop, in the order the menu shows them: its categories, then New in and
- * Sale. The shop sells men only, so these are the collections under /men/; words stored for a
+ * Every collection of the shop, in the order the menu shows them: its categories, the hand-picked
+ * collections, then New in, Sale and All products. The shop sells men only, so these are the collections under /men/; words stored for a
  * women's collection stay in the document, never shown and not offered.
  */
 export async function officeCollections(): Promise<OfficeCollection[]> {
-  const rows = await db
-    .select({ side: categories.side, slug: categories.slug, name: categories.name, description: categories.description, hidden: categories.hidden })
-    .from(categories)
-    .where(inArray(categories.side, ['men']))
-    .orderBy(asc(categories.sort), asc(categories.id))
+  const [rows, picked, standing] = await Promise.all([
+    db
+      .select({ side: categories.side, slug: categories.slug, name: categories.name, inSentence: categories.inSentence, description: categories.description, hidden: categories.hidden })
+      .from(categories)
+      .where(inArray(categories.side, ['men']))
+      .orderBy(asc(categories.sort), asc(categories.id)),
+    readPickedCollections(),
+    readStandingCollections(),
+  ])
+  const own = (side: Side, kind: CollectionKind, { slug, name, inSentence, hidden }: { slug: string; name: string; inSentence?: string | null; hidden: boolean }, description: string | null = null): OfficeCollection => ({
+    side,
+    kind,
+    slug,
+    key: collectionKey(side, slug),
+    name,
+    inSentence: inSentence ?? null,
+    path: `/${side}/${slug}`,
+    description,
+    hidden,
+  })
   return (['men'] as const).flatMap((side): OfficeCollection[] => [
-    ...rows
-      .filter((row) => row.side === side)
-      .map((row) => ({ side, kind: 'category' as const, slug: row.slug, key: collectionKey(side, 'category', row.slug), name: row.name, path: `/${side}/${row.slug}`, description: row.description, hidden: row.hidden })),
-    ...SPECIAL_COLLECTIONS.map((slug) => ({ side, kind: slug, slug, key: collectionKey(side, slug, slug), name: SPECIAL_NAMES[slug], path: `/${side}/${slug}`, description: null, hidden: false })),
+    ...rows.filter((row) => row.side === side).map((row) => own(side, 'category', row, row.description)),
+    ...picked.map((row) => own(side, 'picked', row)),
+    ...standing.map((row) => own(side, row.slug, row)),
   ])
 }
 
-/** Which parts of the collection words differ between two values: each collection's key, and "shared" for the empty words. */
+/** Which parts of the collection words differ between two values: each collection's key, and "shared" for the filters and the empty words. */
 export function collectionsChanged(a: CollectionsDocument, b: CollectionsDocument): Set<string> {
   const changed = new Set<string>()
-  const keys = new Set([...Object.keys(a.introductions), ...Object.keys(b.introductions), ...a.lookRows.map((r) => `${r.side}/${r.slug}`), ...b.lookRows.map((r) => `${r.side}/${r.slug}`)])
+  const keys = new Set([a, b].flatMap((doc) => [...[doc.introductions, doc.search, doc.pictures, doc.sorts].flatMap((part) => Object.keys(part ?? {})), ...doc.lookRows.map((r) => `${r.side}/${r.slug}`)]))
   // Compared by value, never as JSON text: the database keeps an object's keys in its own order.
   const same = (x: unknown, y: unknown) => changedPaths(x ?? null, y ?? null).length === 0
   const rowOf = (doc: CollectionsDocument, key: string) => doc.lookRows.find((r) => `${r.side}/${r.slug}` === key) ?? null
+  const partsOf = (doc: CollectionsDocument, key: string) => [doc.introductions[key], doc.search?.[key], doc.pictures?.[key], doc.sorts?.[key], rowOf(doc, key)]
   for (const key of keys) {
-    if ((a.introductions[key] ?? null) !== (b.introductions[key] ?? null) || !same(rowOf(a, key), rowOf(b, key))) changed.add(key)
+    const other = partsOf(b, key)
+    if (partsOf(a, key).some((part, index) => !same(part, other[index]))) changed.add(key)
   }
-  if (!same(a.empty, b.empty)) changed.add('shared')
+  if (!same(a.empty, b.empty) || !same(a.filtersLeftOut ?? [], b.filtersLeftOut ?? [])) changed.add('shared')
   return changed
 }
 
@@ -245,7 +285,7 @@ export interface CollectionEditorData {
 /** Names the collections whose changes wait in the draft, as staff read them. */
 function waitingLabels(keys: readonly string[], collections: readonly OfficeCollection[]): { key: string; label: string }[] {
   return keys.map((key) => {
-    if (key === 'shared') return { key, label: 'Empty collections' }
+    if (key === 'shared') return { key, label: 'Filters and empty collections' }
     const found = collections.find((c) => c.key === key)
     return { key, label: found ? found.name : key }
   })

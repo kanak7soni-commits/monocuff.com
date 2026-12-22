@@ -134,6 +134,10 @@
   overflow-wrap: anywhere;
 }
 
+.addressLine {
+  display: block;
+}
+
 .factNote {
   display: block;
   margin-top: var(--s-1);

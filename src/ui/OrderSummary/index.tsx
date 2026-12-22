@@ -4,7 +4,7 @@ import type { ReactNode } from 'react'
 import { cropStyle } from '@/lib/images'
 import type { Paise } from '@/lib/money'
 import type { Totals } from '@/lib/pricing'
-import { NO_RETURNS_NOTE } from '@/lib/refunds'
+import { itemReturnsNote } from '@/lib/return-terms'
 import { Price } from '@/ui/Price'
 import { Typeset } from '@/ui/Typeset'
 import styles from './OrderSummary.module.css'
@@ -27,6 +27,7 @@ export interface SummaryLine {
   image: { src: string; alt: string; width?: number; height?: number; position?: string }
   /** Sold as not returnable: said under the item. */
   noReturns?: boolean
+  exchangeOnly?: boolean
 }
 
 export interface OrderSummaryProps<L extends SummaryLine = SummaryLine> {
@@ -185,9 +186,11 @@ export function OrderSummary<L extends SummaryLine>({
         </p>
       )}
       <p className={styles.notes}>
-        <span>
-          Includes GST of <Price amount={wholeRupees(totals.tax)} size="sm" className={styles.inline} />
-        </span>
+        {totals.tax ? (
+          <span>
+            Includes GST of <Price amount={wholeRupees(totals.tax)} size="sm" className={styles.inline} />
+          </span>
+        ) : null}
         {note ? <span>{note}</span> : null}
       </p>
 
@@ -220,7 +223,7 @@ function SummaryRow({ line }: { line: SummaryLine }) {
         <span className={styles.meta}>
           Qty <span className="num">{line.quantity}</span>
         </span>
-        {line.noReturns ? <span className={styles.meta}>{NO_RETURNS_NOTE}</span> : null}
+        {itemReturnsNote(line) ? <span className={styles.meta}>{itemReturnsNote(line)}</span> : null}
       </div>
       <div className={styles.prices}>
         <Price amount={total} />

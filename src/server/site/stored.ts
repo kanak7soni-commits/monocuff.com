@@ -1,17 +1,18 @@
 import 'server-only'
 
-import { asc, desc, eq, inArray } from 'drizzle-orm'
 import type { z } from 'zod'
 import type { ContentSection } from '@/content/types'
 import { earlierBandsSchema, pageDocumentSchema, storyDocumentSchema, type HomeDocument, type PageDocument, type StoryDocument } from '@/lib/site/content'
 import { documentDefinition, SETTINGS_KEYS, type DocumentKey, type DocumentValue } from '@/lib/site/documents'
 import { SETTINGS_GROUPS, settingsKey, type SiteSettings } from '@/lib/site/settings'
 import { db } from '../db/client'
-import { contentPages, journalStories, siteDocuments } from '../db/schema'
+import { contentPages } from '../db/schema'
+import { documentRow, documentRows, pageRows, storyRows } from './rows'
 import { startingDocument, startingPages, startingSiteSettings, startingStories } from './starting-content'
 
 /*
- * The site's stored content as the shop reads it, uncached: what is published, each value checked
+ * The site's stored content as the shop reads it, uncached: what is published (a draft whose time has
+ * come included, ./rows.ts), each value checked
  * against its schema. A value that fails (bad data written by hand, or a schema that has grown
  * stricter since) is replaced by the starting content for that document and logged, so the shop
  * never breaks on bad data. Before the starting content has been loaded (content_pages empty), the
@@ -40,7 +41,7 @@ export function checked<Schema extends z.ZodType>(schema: Schema, stored: unknow
 
 /** Every settings group as stored (published), facts not filled in. */
 export async function readStoredSettings(): Promise<SiteSettings> {
-  const rows = await db.select({ key: siteDocuments.key, published: siteDocuments.published }).from(siteDocuments).where(inArray(siteDocuments.key, [...SETTINGS_KEYS]))
+  const rows = await documentRows([...SETTINGS_KEYS])
   const stored = new Map(rows.map((r) => [r.key, r.published]))
   const starting = startingSiteSettings()
   return Object.fromEntries(
@@ -53,7 +54,7 @@ export async function readStoredSettings(): Promise<SiteSettings> {
 
 /** A document as published, facts not filled in. */
 export async function readStoredDocument<K extends DocumentKey>(key: K): Promise<DocumentValue<K>> {
-  const [row] = await db.select({ published: siteDocuments.published }).from(siteDocuments).where(eq(siteDocuments.key, key))
+  const row = await documentRow(key)
   const value = checked(documentDefinition(key).schema, row?.published, () => startingDocument(key), key) as DocumentValue<K>
   return withEarlierBands(key, value)
 }
@@ -70,7 +71,7 @@ export async function withEarlierBands<K extends DocumentKey>(key: K, value: Doc
   if (key !== 'home.men') return value
   const home = value as HomeDocument
   if (home.making && home.services) return value
-  const [row] = await db.select({ published: siteDocuments.published }).from(siteDocuments).where(eq(siteDocuments.key, EARLIER_BANDS_KEY))
+  const row = await documentRow(EARLIER_BANDS_KEY)
   if (!row) return value
   const bands = checked(earlierBandsSchema, row.published, () => ({}), EARLIER_BANDS_KEY)
   return { ...home, making: home.making ?? bands.making, services: home.services ?? bands.services } as DocumentValue<K>
@@ -93,11 +94,7 @@ export interface StoredPage {
 /** The written pages on the shop, in each section's order, facts not filled in. */
 export async function readPublishedPages(): Promise<StoredPage[]> {
   if (!(await contentLoaded())) return startingPages().map(({ href, section, slug, sort, document }) => ({ href, section, slug, sort, document }))
-  const rows = await db
-    .select({ href: contentPages.href, section: contentPages.section, slug: contentPages.slug, sort: contentPages.sort, published: contentPages.published })
-    .from(contentPages)
-    .where(eq(contentPages.status, 'published'))
-    .orderBy(asc(contentPages.section), asc(contentPages.sort), asc(contentPages.id))
+  const rows = (await pageRows()).filter((row) => row.status === 'published')
   const starting = new Map(startingPages().map((p) => [p.href, p.document]))
   return rows.flatMap((row) => {
     const fallback = starting.get(row.href)
@@ -107,6 +104,11 @@ export async function readPublishedPages(): Promise<StoredPage[]> {
   })
 }
 
+/** Whether the journal is on the shop (Site, Journal, Journal page): off, nothing under /journal answers. */
+export async function journalShown(): Promise<boolean> {
+  return (await readStoredDocument('journal.index')).shown
+}
+
 export interface StoredStory {
   slug: string
   date: string
@@ -114,17 +116,14 @@ export interface StoredStory {
 }
 
 /** The journal stories on the shop, newest first, facts not filled in. */
-export async function readPublishedStories(): Promise<StoredStory[]> {
+export async function readPublishedStories({ whileOff = false }: { whileOff?: boolean } = {}): Promise<StoredStory[]> {
+  if (!whileOff && !(await journalShown())) return []
   if (!(await contentLoaded())) return startingStories()
-  const rows = await db
-    .select({ slug: journalStories.slug, date: journalStories.storyDate, published: journalStories.published })
-    .from(journalStories)
-    .where(eq(journalStories.status, 'published'))
-    .orderBy(desc(journalStories.storyDate), desc(journalStories.id))
+  const rows = (await storyRows()).filter((row) => row.status === 'published')
   const starting = new Map(startingStories().map((s) => [s.slug, s.document]))
   return rows.flatMap((row) => {
     const fallback = starting.get(row.slug)
     const document = checked(storyDocumentSchema, row.published, () => fallback ?? (null as unknown as StoryDocument), `story ${row.slug}`)
-    return document ? [{ slug: row.slug, date: document.date ?? row.date, document }] : []
+    return document ? [{ slug: row.slug, date: document.date ?? row.storyDate, document }] : []
   })
 }

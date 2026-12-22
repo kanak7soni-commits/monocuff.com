@@ -1,4 +1,6 @@
 import type { Metadata } from 'next'
+import { plainText } from '@/content/text'
+import { getSettings } from '@/server/site'
 import { NotFoundBody } from './index'
 
 /*
@@ -9,14 +11,10 @@ import { NotFoundBody } from './index'
  * static page.
  */
 
-const NOT_FOUND: Metadata = {
-  title: 'Page not found',
-  description: 'The page you are looking for may have moved or is no longer available.',
-}
-
 /** The 404's title and description. Next.js adds noindex to 404s. */
-export function notFoundMetadata(): Metadata {
-  return NOT_FOUND
+export async function notFoundMetadata(): Promise<Metadata> {
+  const { heading, text } = (await getSettings()).words.notFound
+  return { title: heading, description: plainText(text) || undefined }
 }
 
 /** The 404 body. The page supplies `<main>`. */

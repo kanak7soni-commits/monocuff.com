@@ -11,6 +11,7 @@ import { siteJsonLd } from '@/lib/structured-data'
 import { getProduct, type ProductCardData } from '@/server/catalog'
 import { countNewArrivals, getCardStock, getLookPieces } from '@/server/editorial'
 import { homePicks, photographCredit } from '@/server/site/home'
+import { getStandingCollection } from '@/server/standing-collections'
 import type { Side } from '@/theme/store'
 import { Button } from '@/ui/Button'
 import { ChalkUnderline } from '@/ui/ChalkUnderline'
@@ -56,7 +57,7 @@ export interface HomeViewProps {
 export async function HomeView({ side, home, settings }: HomeViewProps) {
   const scope = scopeOf(settings.sides)
   const picks = await homePicks(side, home, scope)
-  const words = homeWords(home.words)
+  const words = homeWords(home.words, (await getStandingCollection('new-in')).name)
   const newShown = picks.newIn
 
   // Every catalogue read takes the page's scope: the live one on the shop, the proposed one in the

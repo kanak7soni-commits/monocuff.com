@@ -390,7 +390,7 @@ another category.
 | Express delivery | **Off** (the switch and its fee of ₹149 stay in Settings for later) |
 | Cash on delivery | Orders up to **₹3,000**; a COD fee of **₹49** |
 | UPI limit | ₹1,00,000 a transaction (unchanged) |
-| Returns | **15 days** from delivery; free doorstep pickup; free size exchanges (the existing exchange flow) |
+| Returns | **15 days** from delivery; free doorstep pickup; free size exchanges; no return fee. The window, the fee, exchanges, the reasons and the rule for Sale items are settings (§13.6) |
 | Refunds | To the original payment; for COD, to the customer's UPI ID or bank account (as the existing returns flow asks) |
 | EMI | Not offered (removed from the bag, product page, checkout, payment and footer) |
 | Gift wrap and gift notes | Not offered (removed from checkout, order and invoice) |
@@ -425,16 +425,24 @@ another category.
 - An order keeps its fees, the GST inside each and its total from the moment it is placed: a fee
   changed later applies to new orders only. The payment asks for the order's total. Choosing cash on
   delivery at checkout (which replaces an unpaid order) adds its fee; paying online drops it.
-- A return refunds what was paid for the units returned; the delivery and COD fees are not refunded
-  on a return (staff can still refund them by hand in the office). When an item comes back faulty,
-  not as described or not what was ordered, the fees are refunded too, as the help page and the
-  terms promise: the return page says so for those reasons, and the office's return page asks staff
-  to refund the fees with Issue refund once the item is checked. An order cancelled before
-  dispatch is refunded everything taken, fees included. Size exchanges stay free.
+- A return refunds what was paid for the units returned, less the return fee when there is one; the
+  delivery and COD fees are not refunded. When the reason is the shop's fault (an item faulty, not as
+  described, not what was ordered, or late), nothing is deducted and those fees are refunded too, as
+  the help page and the terms promise: the return page says so for those reasons, and the office's
+  refund includes the fees, ticked to start with. An order cancelled before dispatch is refunded
+  everything taken, fees included. Size exchanges stay free.
 - Dispatch: standard orders leave the next working day; the cut-off hour belongs to express, whose
   orders leave the same day when placed before it, and applies only while express is on. While
   express is off, no page, fact menu or message offers or promises express or next-day delivery,
   and the server refuses an express order.
+- **GST invoices.** An order takes the next invoice number of the financial year when it is marked as
+  packed (a sale handed over at a stall: when it is placed), and a replacement has none. Moved back or
+  changed before it is dispatched, it keeps the number and date, and the invoice follows the change. A
+  refund on an invoiced order issues a credit note, in a series of its own (CN), dated the day it is
+  paid; from then on the order's items and state can no longer be changed. Invoices and credit notes
+  keep the prefix, PAN, signatory and note of their day. For the owner's accountant to confirm (§11).
+- **The GST rates on clothing** are settings with the day they began. New rates can be entered ahead
+  of time with the day they begin; an order keeps the rates it was placed with.
 - Owners and managers change the money rules (Settings, Policies; the `settings.policies`
   permission); assistants see them; every change is in the audit log with its versions.
 
@@ -556,8 +564,8 @@ editorial photographs, sample reviews, sample offer and code, carrier.
   confirms them with the real company, address, GSTIN and Grievance Officer in place, and checks the
   retention periods, the governing courts (Mumbai, from the stand-in registered office) and the
   refund for an order delivered late (the terms promise it, delivery included; the return page
-  offers "arrived late" as a reason for express orders only, so staff refund the fees of a late
-  standard order by hand). Still to do with the lawyer:
+  offers "Delivery arrived late" on every order, and its refund includes the fees). Still to do with
+  the lawyer:
   - The payment partner: the terms name it, with its contact details and its charge-back route,
     once a gateway is connected (§10; E-Commerce Rules 2020, rule 7(1)(c)).
   - The E-Commerce Rules' amendment of 2026, in force from 1 January 2027. Done: a reduced price
@@ -578,10 +586,15 @@ editorial photographs, sample reviews, sample offer and code, carrier.
   are credited, name no product, and are replaced by photographs of Stitchford's own shirts before
   launch. When every product has its own photographs, take the sentence about illustrations out of
   the terms (`/legal/terms`) too.
-- **Promises kept by hand** (no office screen does them yet): booking a return pickup for an order
-  placed as a guest; the return of a shirt received in an exchange, within the window from the first
-  delivery (the help page asks the customer to call or message customer care); refunding the fees
-  of a late standard order.
+- **For the owner's accountant:** the day a GST invoice is dated (when the order is packed); GST on the
+  delivery and cash on delivery fees at the goods' rate; GST on a pack by the value of one piece; and the
+  credit notes (§5): one for every refund on an invoiced order, a refund without a return included, and
+  for the whole of what is left when an order is cancelled after it was packed.
+- **The next invoice number.** Trial orders take invoice numbers too. Clear the sample data (Settings,
+  Store details) and check the next number (Settings, Contact and legal) before the first real sale.
+- **A promise kept by hand** (no office screen does it yet): the return of an item received in an
+  exchange, within the window from the first delivery. The help page asks the customer to call or message
+  customer care; staff refund it on the order and correct the stock.
 - **Words written as plain words, not facts:** the catalogue's facts the journal's fabric guide
   repeats (the weights and the 55 to 45 blend); change them with the range. The room a shirt gives
   (5 to 9 cm, a Cuban collar shirt 9 to 13 cm, in every size) in the help page's size guide, the fit
@@ -602,7 +615,8 @@ editorial photographs, sample reviews, sample offer and code, carrier.
 | Sale prices (5) | Done: every price a shirt is offered at is recorded with the change that made it (migration 0013; publishing, archiving and the seed included), the "was" price on every card, page, search result, the bag's wishlist and the structured data is worked out from the record, Sale holds only reductions the rule allows, the office says what a price will show before it is saved and lists the prices in the shop, and the terms and the Sale page say what "was" means (migration 0015 for a database loaded earlier, whose record starts at each shirt's current price) |
 | Discounts (6) | Done: codes and automatic offers (a percentage with an optional cap, an amount off, any N for a price, a percentage off N or more), the rules and their split across the lines in src/lib/discounts.ts, who may use a code in src/server/discounts.ts, one discount an order (the larger saving, the offer when both save the same) with the reason when a code is not used; shown in the bag, its drawer, checkout, the payment page, the order, the messages, the invoice (its own column) and, for offers, on the pages of the products they cover; GST, the free-delivery threshold and the COD and UPI limits follow the discounted value; a refund returns what was paid, to the paisa, however the items come back; Shop, Discounts in the office (managers and owners) with the worked example beside the form and every change in the audit log (migration 0016). The seed starts with the offer and the code of this section, both stand-ins; a shop already loaded starts with none |
 | Reviews (7) | Done: written from a delivered order in the account, one for each product and customer, and changed or removed there at any time (src/server/reviews.ts, src/lib/reviews.ts); read and published by managers and owners in Catalogue, Reviews, on the version they read, with the reason a customer is told when one is not published; the average, the fit, the newest five with more a button away and the structured data on the product page, the average on every card, all following a decision at once; reviews to check on the office overview; the guidelines on the terms page and what is kept in the privacy policy (migration 0017) |
-| What the owner controls (13) | The home page, the shop's identity and menus, the shop's rules and products: done (13.1 to 13.4, migrations 0018 to 0024). To do: orders, returns, customers, staff and invoices; categories and collections; pages, journal and photographs; the words of messages |
+| What the owner controls (13) | Done: the home page, the shop's identity and menus, its rules and its products (13.1 to 13.4, migrations 0018 to 0024); orders, returns, invoices, customers, complaints and staff; the catalogue; pages, the journal, menus and photographs (13.5 to 13.9, migrations 0028 to 0033). To do: the words of messages |
+| Messages and signing in (4.7, 10) | Done: emails are sent through Resend once its key is set, with retries, and the office shows whether each message was sent (migration 0026); customers sign in with a one-time code by SMS or by email (migration 0027). SMS and WhatsApp wait for the owner's accounts |
 | Verification and docs | To do |
 
 ## 13. What the owner controls
@@ -754,3 +768,115 @@ rules below are the ones a builder must keep; the screens' own words say the res
 - A product that leaves the shop is marked and left out wherever the site's words show it (the home
   page, Shop the look, stories, menus) and never stops those screens from saving. Customers can still
   exchange it while another size is in stock.
+
+### 13.5 Orders (Shop, Orders; Settings, Policies)
+
+- **New order.** Managers and owners take an order by phone, on WhatsApp or at a stall. Each order keeps
+  its source, and Orders filters by it. Items are priced and taxed as at checkout. The limits on cash on
+  delivery, quantity and the smallest order may be passed; stock, PIN codes and a customer for whom
+  cash on delivery was stopped may not.
+- **A discount given by staff** reads "Discount on this order". It replaces a running offer, needs a
+  reason and never takes an order below ₹0.
+- **A replacement** is free of charge and linked to its first order. It takes stock, has a delivery
+  note in place of an invoice, and counts neither in the sales figures nor among the customer's orders.
+- **Until the first dispatch** the details, a size or an item can be changed. When an item is cancelled,
+  the others keep their share of the discount, the fees stay as charged, and the refund is what was paid
+  for the item. After it, an order is sent again whole or cancelled.
+- **Undelivered parcels.** A failed attempt, a parcel returning to us and one lost by the courier are
+  recorded on the order. Meanwhile customers read "Delivery not completed", with no delivery code.
+- **Steps can be undone:** back to To pack, the latest tracking update, a wrong courier or AWB, and
+  Delivered, for one day and not after a refund, a return or the courier's payment.
+- **Running late** counts from the day after the delivery date given to the customer (Indian time).
+- **Cash with the courier** lists cash and courier UPI collected by outside couriers and not yet paid
+  to the shop. Money paid to the shop's own UPI and own deliveries are not in it.
+- **Several orders at once:** up to 100 can be packed, dispatched, printed or downloaded together, with
+  an AWB for each parcel.
+- **Paper.** The GST invoice prints in the office from Packed, and customers open theirs from dispatch.
+  Packing slips carry no amounts, address labels print four A6 to an A4 sheet, and the picking list
+  leaves out orders on hold.
+- **Customers can cancel online** (off to start with): the whole order, until it is packed. The items
+  return to stock and a refund due is recorded. The FAQs and the terms follow the setting. A replacement
+  is cancelled by customer care.
+
+### 13.6 Returns, refunds and GST (Shop, Returns; Settings, Policies, Contact and legal)
+
+- **A return fee** (₹0 to start with, at most ₹1,000) is taken from the refund, once for each return.
+  It is never charged for an exchange or when any item in the return is the shop's fault, and an order
+  keeps the fee it was placed with.
+- **The reasons** are the owner's list, each with Offered and Our fault. At least one reason marked Our
+  fault stays offered, and "Delivery arrived late" is offered on every order. The law does not allow a
+  shop to refuse, or charge for, the return of a faulty, incorrect or late item, so no setting can.
+- **An item is sold** on the returns policy, for exchange only, or as not returnable, and one setting
+  covers every Sale item. Customers read it on the product page, in the bag and at checkout, and the
+  order keeps it. While exchanges are off, "exchange only" means not returnable for new orders, and an
+  item of an earlier order can be refunded instead.
+- **Exchanges** can be switched off. The new size is handed over at the pickup or sent afterwards;
+  always afterwards when the customer sends the parcel.
+- **Staff can book a return** for a customer, change an item or its pickup, and record a parcel the
+  customer sends. Outside the policy it takes a manager and a reason. Replacements, and stall sales
+  without an address, are returned through customer care: an address is asked for when a pickup or a new
+  size needs one, and a replacement's refund is issued on its first order.
+- **Refused items** are always sent back, with the reason the customer reads. A return can be closed
+  without a refund, and no message is sent. A return the customer sends reads "Awaiting the parcel"
+  until it is received.
+- **The customer's courier charge**, reimbursed up to the limit in Policies, is an expense of the shop:
+  never part of the refund, nor of a credit note.
+- **GST for a month** lists the invoices and credit notes issued in it, each by its own date, and leaves
+  out test payments and replacements.
+
+### 13.7 Customers, complaints and staff (Shop; Settings, Staff, Office notices, History)
+
+- **Customers** lists accounts and guests, a guest by mobile number. Managers and owners correct a
+  customer's details, stop cash on delivery for one, withdraw a consent at the customer's request,
+  write to them and download a copy of their data. A consent is given only by the customer.
+- **Erasing** a customer keeps orders, payments, invoices and answered complaints, as the law asks, and
+  waits for anything still open. History keeps their number and address masked.
+- **An unused account** is closed 48 hours after its notice was sent. A notice never sent closes nothing.
+- **Complaints** have a GR number, and are acknowledged and answered in writing within the times the
+  grievance policy gives.
+- **The newsletter's unsubscribe link** is signed, and works without signing in and while the shop is
+  closed.
+- **Staff.** An owner can hold ten recovery codes, each of which sets a new password once. Owners see
+  every change in History, and can sign a device out.
+- **Office notices** email the addresses the owner lists about new orders, returns, refunds and sizes that
+  sell out. They name the order, return or size, never the customer.
+
+### 13.8 The catalogue (Catalogue; Site, Collections, Fabrics page)
+
+- **Collections.** Beside the categories the shop has New in, Sale and All products (hidden to start
+  with), each of which can be renamed, shown or hidden, and collections of products chosen by hand.
+- **The order of products** is one order for the whole shop: every category, All products and search
+  follow it, and a new product starts first. New in opens with the newest and Sale with the largest
+  reduction until the owner orders them by hand.
+- **Sales with dates** may be set on several products at once, as a percentage (to the whole rupee) or
+  one price, with a start and an end in Indian time. The "was" price is judged when the sale starts (§5).
+- **Size charts** can be added for other garments. The size guide shows an added chart only while a
+  product in the shop uses it, and a chart in use cannot be removed.
+- **A category's page** says what it still needs before customers find it, and adds its menu and footer
+  links. A category without items is left out of the menu, and Shop by category goes when nothing is
+  listed.
+- **Fabrics** can be hidden one by one, or the whole Fabrics section at once, with every link to them.
+- **Prices and stock** can be downloaded, changed in a spreadsheet and uploaded; every change is shown
+  before it is made.
+- **Ratings and reviews** can be hidden from the shop. They are kept, and appear again when shown.
+
+### 13.9 Pages, the journal, menus and photographs (Site)
+
+- **Campaign pages** live at /offers/<name>: a photograph across the page, a title, an introduction, one
+  button, then sections. The shop starts with none.
+- **Drafts** may be saved unfinished. What is missing is listed as "To finish before publishing", and the
+  full checks run on Publish. Pages, stories, the journal page, the home page, collections and menus can be
+  published at a set time (Indian time); the change shows within a few minutes of it.
+- **Links** are chosen by name, or typed as another address. A link to something not in the shop reads as
+  plain words, and a button, tile or menu link to it is left out until it returns.
+- **Taking something off the shop** says first what links to it. A page still linked to can be
+  unpublished, not removed. About and Credits can be unpublished once nothing links to them; the other
+  fixed pages can be neither unpublished, removed nor moved.
+- **Web addresses** of pages, stories, products, categories and fabrics can be changed: links follow, and the
+  old address sends visitors to the new one (Old addresses, where the owner adds others).
+- **Earlier versions** can be viewed and restored; a removed page or story comes back as a draft.
+- **The journal** can be hidden as a whole, its story categories are the owner's list (Fit, Fabric and Care
+  to start with), and "Read next" is optional.
+- **Standard wording** holds the shop's standing lines: Page not found, the empty bag and wishlist, a
+  search without results, the error page and signing in.
+- **Photographs** can be uploaded several at once, cropped, and replaced everywhere they are used.

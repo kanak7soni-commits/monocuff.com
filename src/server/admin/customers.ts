@@ -1,22 +1,26 @@
 import 'server-only'
 
-import { and, asc, count, desc, eq, ilike, inArray, isNull, like, or, sql, type SQL } from 'drizzle-orm'
-import { z } from 'zod'
+import { and, asc, desc, eq, inArray, isNull, or, sql, type SQL } from 'drizzle-orm'
+import { customerRef, guestRef, LAST_ORDERS, ORDER_COUNTS } from '@/lib/admin-customers'
 import { likePattern, orderNumberFromSearch } from '@/lib/admin-orders'
+import { variantTitle } from '@/lib/admin-products'
 import { pageWindow, type SortState } from '@/lib/admin-query'
-import type { Paise } from '@/lib/money'
+import { rupees, type Paise } from '@/lib/money'
 import { stateByCode } from '@/lib/states'
+import { codBlocked } from '../cod-blocks'
 import { db } from '../db/client'
-import { addresses, newsletterSubscribers, orders, refunds, returnLines, returns, users } from '../db/schema'
+import { addresses, customerNotes, newsletterSubscribers, notifyRequests, orders, productColours, products, refunds, returnLines, returns, staff, users, variants } from '../db/schema'
 
 /*
- * Customers in the office (ADMIN.md, screen 7): everyone with an account, found by name, mobile
- * number, email address or one of their order numbers, and one customer's contact details,
- * consents, saved addresses, orders and returns. Read-only: customers change their own details in
- * their account. The pages check `customers.view` (every role).
+ * Customers in the office (ADMIN.md, screen 7): everyone with an account, and everyone who ordered as
+ * a guest (one row for each mobile number no account has), found by name, mobile number, email address
+ * or one of their order numbers, and one customer's contact details, consents, saved addresses, orders,
+ * returns, Notify me requests and notes. Reading needs `customers.view` (every role); what staff change
+ * is in ./customer-changes.ts.
  *
  * "Orders" are orders placed (paid, or confirmed for cash on delivery); checkouts never paid for
- * are left out. "Spent" adds up the stored totals of orders placed and not cancelled.
+ * are left out. "Spent" adds up the stored totals of orders placed and not cancelled. An order whose
+ * customer had their data erased stays in Orders and belongs to nobody here.
  */
 
 export const CUSTOMER_PAGE_SIZE = 50
@@ -29,84 +33,120 @@ type ReturnRow = typeof returns.$inferSelect
 export interface CustomerFilter {
   /** A name, mobile number (however typed), email address, or an order number of theirs. */
   q?: string
+  kind?: 'account' | 'guest'
+  /** Values of src/lib/admin-customers.ts: ORDER_COUNTS, SPENT_FROM, LAST_ORDERS, NEWSLETTER_CHOICES. */
+  orders?: string
+  spent?: string
+  last?: string
+  newsletter?: string
   sort?: SortState<CustomerSort>
   page?: number
   pageSize?: number
 }
 
 export interface CustomerListRow {
+  /** The account's id, or a guest's mobile number without the plus: the customer's address in the office. */
   id: string
+  kind: 'account' | 'guest'
   name: string | null
   email: string | null
   /** E.164. */
   mobile: string | null
+  city: string | null
+  /** When the account was made, or a guest first ordered. */
   joinedAt: Date
   orders: number
   spent: Paise
   lastOrderAt: Date | null
+  newsletter: boolean
 }
 
-/** The customer's row in the list ("users"."id" written out: inside a subquery on orders a bare "id" would be the order's). */
-const userId = sql.raw('"users"."id"')
-const placedOrders = sql`${orders.userId} = ${userId} and ${orders.placedAt} is not null`
-const orderCount = sql<number>`(select count(*) from ${orders} where ${placedOrders})::int`
-const spentTotal = sql<string>`(select coalesce(sum(${orders.total}), 0) from ${orders} where ${placedOrders} and ${orders.status} <> 'cancelled')::bigint`
-const lastOrder = sql<Date | null>`(select max(${orders.placedAt}) from ${orders} where ${placedOrders})`
+/**
+ * Accounts and guests as one list. A guest is a mobile number that placed orders without signing in,
+ * unless an account signs in with that number or the email address: those orders are on the account's page.
+ * A replacement sent free of charge is on its customer's page, and is not counted as an order.
+ */
+const people = sql`(
+  select u.id::text as id, 'account' as kind, u.name, u.email, u.mobile, u.created_at as joined,
+    coalesce(o.orders, 0)::int as orders, coalesce(o.spent, 0)::bigint as spent, o.last_order,
+    coalesce((select a.city from addresses a where a.user_id = u.id order by a.is_default desc, a.created_at desc limit 1), o.city) as city
+  from users u
+  left join lateral (
+    select count(*) filter (where source <> 'replacement') as orders, sum(total) filter (where status <> 'cancelled') as spent, max(placed_at) as last_order,
+      (array_agg(shipping_address->>'city' order by placed_at desc))[1] as city
+    from orders where user_id = u.id and placed_at is not null
+  ) o on true
+  union all
+  select substr(o.mobile, 2), 'guest', (array_agg(o.shipping_address->>'fullName' order by o.placed_at desc))[1], (array_agg(nullif(lower(o.email), '') order by o.placed_at desc))[1], o.mobile, min(o.placed_at),
+    (count(*) filter (where o.source <> 'replacement'))::int, coalesce(sum(o.total) filter (where o.status <> 'cancelled'), 0)::bigint, max(o.placed_at),
+    (array_agg(o.shipping_address->>'city' order by o.placed_at desc))[1]
+  from orders o
+  where o.user_id is null and o.placed_at is not null and o.customer_erased_at is null
+    and not exists (select 1 from users u where u.mobile = o.mobile or (u.email_verified_at is not null and lower(u.email) = lower(o.email)))
+  group by o.mobile
+)`
+const subscribedNow = sql`exists (select 1 from newsletter_subscribers n where n.email = lower(p.email) and n.unsubscribed_at is null)`
 
-function conditions(filter: CustomerFilter): SQL | undefined {
+function conditions(filter: CustomerFilter): SQL {
+  const where: SQL[] = []
   const q = filter.q?.trim()
-  if (!q) return undefined
-  const match: SQL[] = [ilike(users.name, likePattern(q)), ilike(users.email, likePattern(q))]
-  // A mobile number however it is typed ("98200 41873", "+91 98200 41873"), from four digits.
-  const digits = q.replace(/\D/g, '')
-  if (digits.length >= 4 && /^[\d\s+()-]+$/.test(q)) match.push(like(users.mobile, likePattern(digits.length > 10 ? digits.slice(-10) : digits)))
-  // One of their order numbers ("SF-0418", "sf418").
-  const number = /[a-z]/i.test(q) || q.includes('-') ? orderNumberFromSearch(q) : null
-  if (number) match.push(sql`exists (select 1 from ${orders} where ${orders.userId} = ${userId} and ${orders.number} = ${number})`)
-  return or(...match)
+  if (q) {
+    const match: SQL[] = [sql`p.name ilike ${likePattern(q)}`, sql`p.email ilike ${likePattern(q)}`]
+    // A mobile number however it is typed ("98200 41873", "+91 98200 41873"), from four digits.
+    const digits = q.replace(/\D/g, '')
+    if (digits.length >= 4 && /^[\d\s+()-]+$/.test(q)) match.push(sql`p.mobile like ${likePattern(digits.length > 10 ? digits.slice(-10) : digits)}`)
+    // One of their order numbers ("SF-0418", "sf418").
+    const number = /[a-z]/i.test(q) || q.includes('-') ? orderNumberFromSearch(q) : null
+    if (number) match.push(sql`exists (select 1 from orders o where o.number = ${number} and (o.user_id::text = p.id or (p.kind = 'guest' and o.user_id is null and o.mobile = p.mobile)))`)
+    where.push(sql`(${sql.join(match, sql` or `)})`)
+  }
+  if (filter.kind) where.push(sql`p.kind = ${filter.kind}`)
+  const placed = ORDER_COUNTS.find((o) => o.value === filter.orders)
+  if (placed) where.push(sql`p.orders >= ${placed.from}`)
+  if (placed?.to != null) where.push(sql`p.orders <= ${placed.to}`)
+  if (filter.spent) where.push(sql`p.spent >= ${rupees(Number(filter.spent))}`)
+  const last = LAST_ORDERS.find((o) => o.value === filter.last)
+  if (last?.within) where.push(sql`p.last_order >= now() - make_interval(days => ${last.within})`)
+  if (last?.before) where.push(sql`p.last_order < now() - make_interval(days => ${last.before})`)
+  if (filter.newsletter) where.push(filter.newsletter === 'yes' ? subscribedNow : sql`not ${subscribedNow}`)
+  return where.length ? sql.join(where, sql` and `) : sql`true`
+}
+
+async function readCustomers(filter: CustomerFilter, limit: number, offset: number): Promise<CustomerListRow[]> {
+  const sort = filter.sort ?? { key: 'joined', dir: 'desc' }
+  const column = { joined: sql`p.joined`, name: sql`lower(p.name)`, orders: sql`p.orders`, spent: sql`p.spent`, last: sql`p.last_order` }[sort.key]
+  const rows = (await db.execute(sql`
+    select p.*, ${subscribedNow} as newsletter from ${people} p where ${conditions(filter)}
+    order by ${column} ${sql.raw(sort.dir === 'asc' ? 'asc' : 'desc')} nulls last, p.joined desc, p.id
+    limit ${limit} offset ${offset}`)) as unknown as (Omit<CustomerListRow, 'joinedAt' | 'lastOrderAt'> & { joined: string; last_order: string | null })[]
+  return rows.map((r) => ({
+    id: r.id,
+    kind: r.kind,
+    name: r.name,
+    email: r.email,
+    mobile: r.mobile,
+    city: r.city,
+    joinedAt: new Date(r.joined),
+    orders: Number(r.orders),
+    spent: Number(r.spent),
+    lastOrderAt: r.last_order ? new Date(r.last_order) : null,
+    newsletter: Boolean(r.newsletter),
+  }))
 }
 
 /** One page of customers, newest first unless sorted otherwise, and how many match. */
 export async function listCustomers(filter: CustomerFilter = {}): Promise<{ rows: CustomerListRow[]; total: number }> {
-  const where = conditions(filter)
-  const sort = filter.sort ?? { key: 'joined', dir: 'desc' }
-  const direction = sort.dir === 'asc' ? 'asc' : 'desc'
-  const column: SQL = {
-    joined: sql`${users.createdAt}`,
-    name: sql`lower(${users.name})`,
-    orders: sql`${orderCount}`,
-    spent: sql`${spentTotal}`,
-    last: sql`${lastOrder}`,
-  }[sort.key]
   const { offset, limit } = pageWindow(filter.page ?? 1, filter.pageSize ?? CUSTOMER_PAGE_SIZE)
-  const [rows, [counted]] = await Promise.all([
-    db
-      .select({
-        id: users.id,
-        name: users.name,
-        email: users.email,
-        mobile: users.mobile,
-        joinedAt: users.createdAt,
-        orders: orderCount,
-        spent: spentTotal,
-        lastOrderAt: lastOrder,
-      })
-      .from(users)
-      .where(where)
-      .orderBy(sql`${column} ${sql.raw(direction)} nulls last`, desc(users.createdAt), asc(users.id))
-      .offset(offset)
-      .limit(limit),
-    db.select({ total: count() }).from(users).where(where),
+  const [rows, counted] = await Promise.all([
+    readCustomers(filter, limit, offset),
+    db.execute(sql`select count(*)::int as n from ${people} p where ${conditions(filter)}`) as unknown as Promise<{ n: number }[]>,
   ])
-  return {
-    rows: rows.map((r) => ({
-      ...r,
-      orders: Number(r.orders),
-      spent: Number(r.spent),
-      lastOrderAt: r.lastOrderAt ? new Date(r.lastOrderAt) : null,
-    })),
-    total: counted?.total ?? 0,
-  }
+  return { rows, total: Number(counted[0]?.n ?? 0) }
+}
+
+/** Every customer matching the filters, for the download. */
+export function exportCustomers(filter: CustomerFilter): Promise<CustomerListRow[]> {
+  return readCustomers(filter, 100_000, 0)
 }
 
 /* ───────────────────────── One customer ───────────────────────── */
@@ -131,6 +171,7 @@ export interface CustomerOrderRow {
   status: OrderRow['status']
   paymentStatus: OrderRow['paymentStatus']
   paymentMethod: OrderRow['paymentMethod']
+  source: OrderRow['source']
   total: Paise
   items: number
   /** Placed without signing in, with this customer's email address or mobile number. */
@@ -141,6 +182,7 @@ export interface CustomerReturnRow {
   number: string
   orderNumber: string
   status: ReturnRow['status']
+  sentBy: ReturnRow['sentBy']
   resolution: ReturnRow['resolution']
   refundAmount: Paise
   items: number
@@ -152,12 +194,24 @@ export interface Consent {
   since: Date
 }
 
+export interface CustomerNote {
+  id: number
+  body: string
+  createdAt: Date
+  staffName: string
+}
+
 export interface CustomerDetail {
+  /** The account's id, or a guest's mobile number without the plus. */
   id: string
+  kind: 'account' | 'guest'
+  /** Null for a guest. */
+  userId: string | null
   name: string | null
   email: string | null
   mobile: string | null
   joinedAt: Date
+  lastSignedInAt: Date | null
   /** Signs in with a code sent to the email address (the mobile number, when there is one, always does). */
   emailSignsIn: boolean
   consents: {
@@ -169,10 +223,16 @@ export interface CustomerDetail {
   addresses: CustomerAddress[]
   /** Orders placed signed in, newest first. */
   orders: CustomerOrderRow[]
-  /** Orders placed as a guest with the same email address or mobile number, newest first. */
+  /** Orders placed as a guest with the mobile number or email address the customer signs in with, newest first. */
   guestOrders: CustomerOrderRow[]
   returns: CustomerReturnRow[]
+  /** Sizes they asked to be told about, newest first; `notifiedAt` once they were. */
+  notify: { id: number; item: string; createdAt: Date; notifiedAt: Date | null }[]
+  notes: CustomerNote[]
+  /** Not offered cash on delivery. */
+  codBlocked: boolean
   totals: {
+    /** Orders placed; a replacement sent free of charge is not counted. */
     orders: number
     /** Stored totals of orders placed and not cancelled. */
     spent: Paise
@@ -180,8 +240,6 @@ export interface CustomerDetail {
     refunded: Paise
   }
 }
-
-const customerId = z.string().uuid()
 
 /** Where a newsletter signing-up came from, in words. */
 export function newsletterSource(source: string): string {
@@ -192,6 +250,14 @@ export function newsletterSource(source: string): string {
       return 'in their account'
     case 'footer':
       return 'from the newsletter form'
+    case 'phone':
+      return 'by telephone, added by the office'
+    case 'email':
+      return 'by email, added by the office'
+    case 'whatsapp':
+      return 'on WhatsApp, added by the office'
+    case 'in-person':
+      return 'in person, added by the office'
     default:
       return `from ${source.replace(/[-_]/g, ' ')}`
   }
@@ -206,6 +272,7 @@ async function ordersWhere(where: SQL, asGuest: boolean): Promise<CustomerOrderR
       status: orders.status,
       paymentStatus: orders.paymentStatus,
       paymentMethod: orders.paymentMethod,
+      source: orders.source,
       total: orders.total,
       items: sql<number>`(select coalesce(sum(ol.quantity), 0) from order_lines ol where ol.order_id = "orders"."id")::int`,
     })
@@ -216,32 +283,71 @@ async function ordersWhere(where: SQL, asGuest: boolean): Promise<CustomerOrderR
   return rows.map((r) => ({ ...r, placedAt: r.placedAt!, items: Number(r.items), asGuest }))
 }
 
+/** The notes on a customer: those on their account, and those on their mobile number (as a guest). */
+export async function customerNotesFor(userId: string | null, mobile: string | null): Promise<CustomerNote[]> {
+  const whose = [...(userId ? [eq(customerNotes.userId, userId)] : []), ...(mobile ? [eq(customerNotes.mobile, mobile)] : [])]
+  if (!whose.length) return []
+  return db
+    .select({ id: customerNotes.id, body: customerNotes.body, createdAt: customerNotes.createdAt, staffName: staff.name })
+    .from(customerNotes)
+    .innerJoin(staff, eq(staff.id, customerNotes.staffId))
+    .where(or(...whose))
+    .orderBy(desc(customerNotes.createdAt), desc(customerNotes.id))
+}
+
 /**
- * One customer by account id, with everything the office may read about them; null for an
- * unknown or malformed id.
+ * One customer by their address in the office (an account's id, or a guest's mobile number), with
+ * everything the office may read about them; null for an unknown or malformed one.
  */
 export async function getCustomer(id: string): Promise<CustomerDetail | null> {
-  if (!customerId.safeParse(id).success) return null
-  const [user] = await db.select().from(users).where(eq(users.id, id)).limit(1)
-  if (!user) return null
+  const ref = customerRef(id)
+  if (!ref) return null
+  const [user] = await db
+    .select()
+    .from(users)
+    .where(ref.kind === 'account' ? eq(users.id, ref.id) : eq(users.mobile, ref.mobile))
+    .limit(1)
+  if (!user && ref.kind === 'account') return null
+  const mobile = user ? user.mobile : ref.kind === 'guest' ? ref.mobile : null
 
+  // An address the customer typed and never confirmed may be someone else's: it brings no orders with it.
   const guestMatch: SQL[] = []
-  if (user.email) guestMatch.push(sql`lower(${orders.email}) = ${user.email.toLowerCase()}`)
-  if (user.mobile) guestMatch.push(eq(orders.mobile, user.mobile))
+  if (user?.email && user.emailVerifiedAt) guestMatch.push(sql`lower(${orders.email}) = ${user.email.toLowerCase()}`)
+  if (mobile) guestMatch.push(eq(orders.mobile, mobile))
 
-  const [saved, own, guest, newsletter] = await Promise.all([
-    db.select().from(addresses).where(eq(addresses.userId, id)).orderBy(desc(addresses.isDefault), asc(addresses.createdAt)),
-    ordersWhere(eq(orders.userId, id), false),
-    guestMatch.length ? ordersWhere(and(isNull(orders.userId), or(...guestMatch))!, true) : Promise.resolve([]),
-    user.email
-      ? db.select().from(newsletterSubscribers).where(eq(newsletterSubscribers.email, user.email.toLowerCase())).limit(1)
-      : Promise.resolve([]),
+  const [saved, own, guest] = await Promise.all([
+    user ? db.select().from(addresses).where(eq(addresses.userId, user.id)).orderBy(desc(addresses.isDefault), asc(addresses.createdAt)) : [],
+    user ? ordersWhere(eq(orders.userId, user.id), false) : [],
+    guestMatch.length ? ordersWhere(and(isNull(orders.userId), isNull(orders.customerErasedAt), or(...guestMatch))!, true) : [],
+  ])
+  if (!user && !guest.length) return null
+  // A guest is who their latest order says.
+  const [latest] = user ? [] : await db.select({ email: orders.email, address: orders.shippingAddress }).from(orders).where(eq(orders.id, guest[0]!.id))
+  const email = (user ? user.email : latest?.email)?.toLowerCase() || null
+  const contacts = [mobile, email].filter((c): c is string => Boolean(c))
+
+  const [[subscriber], notify, notes, blocked] = await Promise.all([
+    email ? db.select().from(newsletterSubscribers).where(eq(newsletterSubscribers.email, email)).limit(1) : [],
+    contacts.length
+      ? db
+          .select({ id: notifyRequests.id, name: products.name, colour: productColours.name, size: variants.size, createdAt: notifyRequests.createdAt, notifiedAt: notifyRequests.notifiedAt })
+          .from(notifyRequests)
+          .innerJoin(variants, eq(variants.id, notifyRequests.variantId))
+          .innerJoin(products, eq(products.id, variants.productId))
+          .innerJoin(productColours, eq(productColours.id, variants.colourId))
+          .where(inArray(notifyRequests.contact, contacts))
+          .orderBy(desc(notifyRequests.createdAt))
+          .limit(50)
+      : [],
+    customerNotesFor(user?.id ?? null, mobile),
+    codBlocked(contacts),
   ])
 
   const orderIds = [...own, ...guest].map((o) => o.id)
   // What was refunded is set against what they spent: their own orders, not cancelled (a
   // cancelled order's refund gives back money the spending never counted; guest orders are apart).
-  const counted = own.filter((o) => o.status !== 'cancelled')
+  const theirs = user ? own : guest
+  const counted = theirs.filter((o) => o.status !== 'cancelled')
   const spentIds = counted.map((o) => o.id)
   const [returnRows, [refunded]] = orderIds.length
     ? await Promise.all([
@@ -250,6 +356,7 @@ export async function getCustomer(id: string): Promise<CustomerDetail | null> {
             number: returns.number,
             orderNumber: orders.number,
             status: returns.status,
+            sentBy: returns.sentBy,
             resolution: returns.resolution,
             refundAmount: returns.refundAmount,
             createdAt: returns.createdAt,
@@ -268,16 +375,18 @@ export async function getCustomer(id: string): Promise<CustomerDetail | null> {
       ])
     : [[], [{ amount: '0' }]]
 
-  const subscriber = newsletter[0]
   return {
-    id: user.id,
-    name: user.name,
-    email: user.email,
-    mobile: user.mobile,
-    joinedAt: user.createdAt,
-    emailSignsIn: Boolean(user.email && user.emailVerifiedAt),
+    id: user ? user.id : guestRef(mobile!),
+    kind: user ? 'account' : 'guest',
+    userId: user?.id ?? null,
+    name: user ? user.name : (latest?.address.fullName ?? null),
+    email,
+    mobile,
+    joinedAt: user ? user.createdAt : guest.at(-1)!.placedAt,
+    lastSignedInAt: user?.lastSignedInAt ?? null,
+    emailSignsIn: Boolean(user?.email && user.emailVerifiedAt),
     consents: {
-      whatsappUpdates: user.marketingWhatsappConsentAt ? { since: user.marketingWhatsappConsentAt } : null,
+      whatsappUpdates: user?.marketingWhatsappConsentAt ? { since: user.marketingWhatsappConsentAt } : null,
       newsletter:
         subscriber && !subscriber.unsubscribedAt
           ? { subscribed: true, since: subscriber.consentAt, source: subscriber.source }
@@ -298,8 +407,11 @@ export async function getCustomer(id: string): Promise<CustomerDetail | null> {
     orders: own,
     guestOrders: guest,
     returns: returnRows.map((r) => ({ ...r, items: Number(r.items) })),
+    notify: notify.map((n) => ({ id: n.id, item: variantTitle(n.name, n.size, n.colour), createdAt: n.createdAt, notifiedAt: n.notifiedAt })),
+    notes,
+    codBlocked: blocked,
     totals: {
-      orders: own.length,
+      orders: theirs.filter((o) => o.source !== 'replacement').length,
       spent: counted.reduce((sum, o) => sum + o.total, 0),
       refunded: Number(refunded?.amount ?? 0),
     },

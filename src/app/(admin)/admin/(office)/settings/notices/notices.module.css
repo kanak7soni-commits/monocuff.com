@@ -1,0 +1,41 @@
+.add {
+  margin-bottom: var(--s-5);
+}
+
+.note {
+  max-width: 72ch;
+  margin-top: var(--s-5);
+  font-size: var(--fs-ui);
+  line-height: 1.5;
+  color: var(--ink-muted);
+}
+
+.email {
+  overflow-wrap: anywhere;
+}
+
+.rowActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--s-4);
+}
+
+.choices {
+  display: grid;
+  gap: var(--s-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.legend {
+  margin-bottom: var(--s-2);
+  padding: 0;
+}
+
+.problem {
+  display: flex;
+  gap: var(--s-2);
+  align-items: center;
+  color: var(--negative);
+}

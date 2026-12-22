@@ -4,6 +4,7 @@ import type { ReactNode } from 'react'
 import { formatINR } from '@/lib/money'
 import {
   filterCount,
+  filtersOffered,
   isRefinedView,
   itemCount,
   parseListingQuery,
@@ -42,7 +43,7 @@ export const GRID_ID = 'collection-grid'
 export async function ViewCount({ collection, searchParams, scope }: { collection: Collection; searchParams: SearchParams; scope?: ShopScope }) {
   const query = parseListingQuery(await searchParams)
   const items = await getListingItems(collection.side, collection.kind, collection.slug, scope)
-  return <>{itemCount(runListing(items, query, collection.kind).total)}</>
+  return <>{itemCount(runListing(items, query, collection).total)}</>
 }
 
 /* ───────────────────────── Results ───────────────────────── */
@@ -59,12 +60,14 @@ export interface CollectionResultsProps {
   renderLook: RenderLook | null
   /** The collection words (Site, Collections): published, or the draft in the staff preview. */
   words: CollectionWords
+  /** The row of products the look follows (LookRow.after). */
+  lookAfter?: LookRowContent['after']
   /** What the shop sells now (with the hidden categories too, in the staff preview of one). */
   scope: ShopScope
 }
 
 /** Filters, applied filters, the grid and "Load more" for the view the address describes. */
-export async function CollectionResults({ collection, searchParams, renderLook, words, scope }: CollectionResultsProps) {
+export async function CollectionResults({ collection, searchParams, renderLook, lookAfter, words, scope }: CollectionResultsProps) {
   const requested = parseListingQuery(await searchParams)
   const view = await getListingPage(collection, requested, scope)
   const { query, facets, total, cards, collectionTotal } = view
@@ -79,11 +82,11 @@ export async function CollectionResults({ collection, searchParams, renderLook, 
       {isRefinedView(requested) ? <meta name="robots" content="noindex, follow" /> : null}
       <ListingFrame
         path={collection.path}
-        kind={collection.kind}
+        collection={{ kind: collection.kind, ownOrder: collection.ownOrder, opensWith: collection.opensWith }}
         query={query}
         announcement={total === 0 ? 'No items match these filters' : showingLabel(shown, total)}
       >
-        <FilterControls facets={facets} total={total} />
+        <FilterControls facets={facets} offered={filtersOffered(facets, words.filtersLeftOut)} total={total} />
         {total === 0 ? (
           <NoMatches query={query} collectionTotal={collectionTotal} />
         ) : (
@@ -102,6 +105,7 @@ export async function CollectionResults({ collection, searchParams, renderLook, 
                   />
                 )),
                 showLook ? renderLook : null,
+                lookAfter,
               )}
             </ProductGrid>
             </div>
@@ -114,15 +118,16 @@ export async function CollectionResults({ collection, searchParams, renderLook, 
 }
 
 /**
- * Puts the look row after the first full row: after three items from 768 px (three columns) and
- * after four on phones (two columns), or after the last item when there are fewer. With two items
+ * Puts the look row after a full row (`row`, the first unless the owner chose another): after three
+ * items for each row from 768 px (three columns) and after the row those end in on phones (two
+ * columns: four, six or ten items), or after the last item when there are fewer. With two items
  * or fewer it follows the first row on phones too, inside the first screen (the 4:5 cards are
  * short), so its photograph is fetched at once rather than lazily.
  */
-function withLook(cards: ReactNode[], look: RenderLook | null): ReactNode[] {
+function withLook(cards: ReactNode[], look: RenderLook | null, row: LookRowContent['after'] = 1): ReactNode[] {
   if (!look) return cards
-  const wide = Math.min(3, cards.length)
-  const phone = Math.min(4, cards.length)
+  const wide = Math.min(3 * row, cards.length)
+  const phone = Math.min(2 * Math.ceil((3 * row) / 2), cards.length)
   const out: ReactNode[] = []
   for (let i = 0; i <= cards.length; i++) {
     if (wide === phone && i === wide) {
@@ -258,6 +263,7 @@ export async function LookRow({ look, side, copy = 'all', eager = false }: { loo
         quality={75}
         loading={eager ? 'eager' : 'lazy'}
         className={styles.lookImage}
+        style={look.image.position ? { objectPosition: look.image.position } : undefined}
       />
       <div className={styles.lookText}>
         <p className={styles.lookEyebrow}>
@@ -306,7 +312,7 @@ export async function LookRow({ look, side, copy = 'all', eager = false }: { loo
  * the look row in its place and the tape measure's room (with "Load more" when the collection runs
  * to a second page), so nothing moves when the results arrive.
  */
-export function ResultsSkeleton({ count, renderLook, more }: { count: number; renderLook: RenderLook | null; more: boolean }) {
+export function ResultsSkeleton({ count, renderLook, lookAfter, more }: { count: number; renderLook: RenderLook | null; lookAfter?: LookRowContent['after']; more: boolean }) {
   const cards = Array.from({ length: count }, (_, index) => (
     <div key={index} className={styles.skeletonCard} aria-hidden="true">
       <Skeleton className={styles.skeletonImage} />
@@ -329,7 +335,7 @@ export function ResultsSkeleton({ count, renderLook, more }: { count: number; re
       <div className={styles.skeletonPhoneBar} aria-hidden="true">
         <Skeleton width={168} height={44} />
       </div>
-      <ProductGrid className={styles.grid}>{withLook(cards, renderLook)}</ProductGrid>
+      <ProductGrid className={styles.grid}>{withLook(cards, renderLook, lookAfter)}</ProductGrid>
       <div className={styles.skeletonMore} aria-hidden="true">
         <div className={styles.skeletonTape}>
           <Skeleton width={150} className={styles.skeletonLine} />

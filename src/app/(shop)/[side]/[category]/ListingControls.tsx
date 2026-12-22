@@ -33,11 +33,12 @@ import {
   withoutFilters,
   withSale,
   withSort,
-  type CollectionKind,
   type FacetKey,
   type FacetOption,
+  type filtersOffered,
   type Facets,
   type ListingQuery,
+  type OrderedCollection,
 } from '@/lib/listing'
 import { Button } from '@/ui/Button'
 import { Drawer } from '@/ui/Drawer'
@@ -68,8 +69,8 @@ function useHydrated(): boolean {
 
 interface ListingContextValue {
   path: string
-  /** Which collection it is: New in opens newest first (`sortOptionsFor`). */
-  kind: CollectionKind
+  /** Which collection it is, for the orders it offers (`sortOptionsFor`). */
+  collection: OrderedCollection
   /** The view shown, or the one being loaded while a change is under way. */
   query: ListingQuery
   pending: boolean
@@ -87,7 +88,7 @@ function useListing(): ListingContextValue {
 export interface ListingFrameProps {
   /** The collection's address without a query: "/men/oxford-shirts". */
   path: string
-  kind: CollectionKind
+  collection: OrderedCollection
   query: ListingQuery
   /** Read out after each change: "Showing 12 of 18 items". */
   announcement: string
@@ -95,7 +96,7 @@ export interface ListingFrameProps {
 }
 
 /** Holds the view being shown and changes it; marks the results as busy while a change loads. */
-export function ListingFrame({ path, kind, query, announcement, children }: ListingFrameProps) {
+export function ListingFrame({ path, collection, query, announcement, children }: ListingFrameProps) {
   const router = useRouter()
   const [pending, startTransition] = useTransition()
   const [optimistic, setOptimistic] = useOptimistic(query)
@@ -113,7 +114,7 @@ export function ListingFrame({ path, kind, query, announcement, children }: List
   )
 
   return (
-    <ListingContext value={{ path, kind, query: optimistic, pending, go }}>
+    <ListingContext value={{ path, collection, query: optimistic, pending, go }}>
       <div className={styles.frame} data-pending={pending || undefined} aria-busy={pending || undefined}>
         {children}
       </div>
@@ -153,8 +154,12 @@ export function FilterLink({ query, replace, onNavigate, children, ...rest }: Fi
 
 /* ───────────────────────── Filters ───────────────────────── */
 
+/** The filters shown as controls (`filtersOffered`); the applied ones keep their chips whichever they are. */
+type Offered = ReturnType<typeof filtersOffered>
+
 export interface FilterControlsProps {
   facets: Facets
+  offered: Offered
   /** Items in the view. */
   total: number
 }
@@ -164,7 +169,7 @@ export interface FilterControlsProps {
  * the applied filters with "Clear all", and on phones the sticky "Filter and sort (1)" button
  * that opens the filter sheet.
  */
-export function FilterControls({ facets, total }: FilterControlsProps) {
+export function FilterControls({ facets, offered, total }: FilterControlsProps) {
   const { query, go } = useListing()
   const hydrated = useHydrated()
   const [sheetOpen, setSheetOpen] = useState(false)
@@ -184,6 +189,7 @@ export function FilterControls({ facets, total }: FilterControlsProps) {
 
   const chips = appliedFilters(query, facets)
   const count = filterCount(query)
+  const controlName = offered.facets.length || offered.sale ? 'Filter and sort' : 'Sort'
 
   // A removed chip takes its link with it: focus moves to the chip now in its place, or, when
   // none are left, to the first filter (from 768 px) or the "Filter and sort" button (phones).
@@ -207,7 +213,7 @@ export function FilterControls({ facets, total }: FilterControlsProps) {
 
   return (
     <>
-      <FilterBar facets={facets} total={total} hydrated={hydrated} change={change} onPanelOpen={startSession} />
+      <FilterBar facets={facets} offered={offered} total={total} hydrated={hydrated} change={change} onPanelOpen={startSession} />
 
       {chips.length > 0 ? (
         <div className={styles.applied}>
@@ -241,7 +247,7 @@ export function FilterControls({ facets, total }: FilterControlsProps) {
           >
             <Icon name="filter" size={18} />
             <span>
-              Filter and sort{count > 0 ? <span className="num"> ({count})</span> : null}
+              {controlName}{count > 0 ? <span className="num"> ({count})</span> : null}
             </span>
           </button>
         ) : (
@@ -249,10 +255,10 @@ export function FilterControls({ facets, total }: FilterControlsProps) {
             <summary className={styles.sheetTrigger}>
               <Icon name="filter" size={18} />
               <span>
-                Filter and sort{count > 0 ? <span className="num"> ({count})</span> : null}
+                {controlName}{count > 0 ? <span className="num"> ({count})</span> : null}
               </span>
             </summary>
-            <SheetForm facets={facets} total={total} change={change} hydrated={false} />
+            <SheetForm facets={facets} offered={offered} total={total} change={change} hydrated={false} />
           </details>
         )}
         {chips.length > 0 ? (
@@ -273,7 +279,7 @@ export function FilterControls({ facets, total }: FilterControlsProps) {
         <Drawer
           open={sheetOpen}
           onClose={() => setSheetOpen(false)}
-          title="Filter and sort"
+          title={controlName}
           side="bottom"
           closeLabel="Close filters"
           className={styles.sheetDialog}
@@ -281,7 +287,7 @@ export function FilterControls({ facets, total }: FilterControlsProps) {
           footerClassName={styles.sheetFooter}
           footer={<SheetFooter total={total} count={count} onDone={() => setSheetOpen(false)} hydrated />}
         >
-          <SheetForm facets={facets} total={total} change={change} hydrated />
+          <SheetForm facets={facets} offered={offered} total={total} change={change} hydrated />
         </Drawer>
       ) : null}
     </>
@@ -308,12 +314,13 @@ interface ChangeProps {
 
 function FilterBar({
   facets,
+  offered,
   total,
   hydrated,
   change,
   onPanelOpen,
-}: { facets: Facets; total: number; onPanelOpen: () => void } & ChangeProps) {
-  const { path, kind, query } = useListing()
+}: { facets: Facets; offered: Offered; total: number; onPanelOpen: () => void } & ChangeProps) {
+  const { path, collection, query } = useListing()
   const formRef = useRef<HTMLFormElement>(null)
 
   // Esc and a press outside close the open panel.
@@ -357,15 +364,13 @@ function FilterBar({
     if (event.currentTarget.open) onPanelOpen()
   }
 
-  const facetsShown = (['sizes', 'colours', 'fabrics', 'prices'] as const).filter((key) => facets[key].length > 0)
-
   return (
     <form ref={formRef} method="get" action={path} className={styles.bar} onSubmit={submit} aria-label="Filter and sort">
       <div className={styles.barFilters} role="group" aria-label="Filters">
-        {facetsShown.map((key) => (
+        {offered.facets.map((key) => (
           <FacetPanel key={key} facetKey={key} options={facets[key]} total={total} change={change} onToggle={newSession} />
         ))}
-        {facets.sale ? (
+        {offered.sale ? (
           <label className={styles.toggle}>
             <input
               type="checkbox"
@@ -389,13 +394,13 @@ function FilterBar({
       <details name="listing-panel" className={`${styles.panelHost} ${styles.sortHost}`} onToggle={newSession}>
         <summary className={styles.sortButton}>
           <span>
-            Sort: <b className={styles.sortValue}>{sortLabel(query.sort, kind)}</b>
+            Sort: <b className={styles.sortValue}>{sortLabel(query.sort, collection)}</b>
           </span>
           <Icon name="chevron-down" size={12} strokeWidth={1.4} className={styles.chevron} />
         </summary>
         <div className={`${styles.panel} ${styles.sortPanel}`}>
           <ul className={styles.options} aria-label="Sort by">
-            {sortOptionsFor(kind).map((option) => {
+            {sortOptionsFor(collection).map((option) => {
               const current = query.sort === option.value
               return (
                 <li key={option.value}>
@@ -544,8 +549,9 @@ function OptionRow({
 
 /* ───────────── The phone sheet ───────────── */
 
-function SheetForm({ facets, total, change, hydrated }: { facets: Facets; total: number } & ChangeProps) {
-  const { path, kind, query } = useListing()
+function SheetForm({ facets, offered, total, change, hydrated }: { facets: Facets; offered: Offered; total: number } & ChangeProps) {
+  const shown = (key: FacetKey) => offered.facets.includes(key)
+  const { path, collection, query } = useListing()
   const sizeNote = sizeConversionNote(facets.sizes.map((o) => ({ ...o, selected: query.sizes.includes(o.value) })))
 
   return (
@@ -560,7 +566,7 @@ function SheetForm({ facets, total, change, hydrated }: { facets: Facets; total:
       <fieldset className={`${styles.sheetSection} ${styles.rowsSection}`}>
         <legend className={styles.sheetHeading}>Sort by</legend>
         <div className={styles.sortRadios}>
-          {sortOptionsFor(kind).map((option) => (
+          {sortOptionsFor(collection).map((option) => (
             <Radio
               key={option.value}
               name="sort"
@@ -574,7 +580,9 @@ function SheetForm({ facets, total, change, hydrated }: { facets: Facets; total:
         </div>
       </fieldset>
 
-      {facets.sizes.length ? (
+      {shown('categories') ? <SheetRows facetKey="categories" options={facets.categories} change={change} /> : null}
+
+      {shown('sizes') ? (
         <fieldset className={styles.sheetSection}>
           <legend className={styles.sheetHeading}>Size</legend>
           <Link href={SIZE_GUIDE_HREF} className={styles.sheetGuide}>
@@ -605,7 +613,7 @@ function SheetForm({ facets, total, change, hydrated }: { facets: Facets; total:
         </fieldset>
       ) : null}
 
-      {facets.colours.length ? (
+      {shown('colours') ? (
         <fieldset className={styles.sheetSection}>
           <legend className={styles.sheetHeading}>Colour</legend>
           <div className={styles.colourTiles}>
@@ -633,22 +641,10 @@ function SheetForm({ facets, total, change, hydrated }: { facets: Facets; total:
         </fieldset>
       ) : null}
 
-      {(['fabrics', 'prices'] as const).map((key) =>
-        facets[key].length ? (
-          <fieldset key={key} className={`${styles.sheetSection} ${styles.rowsSection}`}>
-            <legend className={styles.sheetHeading}>{FACET_TITLE[key]}</legend>
-            <ul className={styles.sheetOptions}>
-              {facets[key].map((option) => (
-                <li key={option.value}>
-                  <OptionRow facetKey={key} option={option} change={change} />
-                </li>
-              ))}
-            </ul>
-          </fieldset>
-        ) : null,
-      )}
+      {shown('fabrics') ? <SheetRows facetKey="fabrics" options={facets.fabrics} change={change} /> : null}
+      {shown('prices') ? <SheetRows facetKey="prices" options={facets.prices} change={change} /> : null}
 
-      {facets.sale ? (
+      {offered.sale ? (
         <div className={`${styles.sheetSection} ${styles.saleSection}`}>
           <label className={styles.saleSwitch}>
             <span>Sale only</span>
@@ -668,6 +664,23 @@ function SheetForm({ facets, total, change, hydrated }: { facets: Facets; total:
 
       {hydrated ? null : <SheetFooter total={total} count={filterCount(query)} hydrated={false} />}
     </form>
+  )
+}
+
+/** A filter of the sheet as a list of rows; nothing when it has no choices. */
+function SheetRows({ facetKey, options, change }: { facetKey: FacetKey; options: FacetOption[]; change: ChangeProps['change'] }) {
+  if (!options.length) return null
+  return (
+    <fieldset className={`${styles.sheetSection} ${styles.rowsSection}`}>
+      <legend className={styles.sheetHeading}>{FACET_TITLE[facetKey]}</legend>
+      <ul className={styles.sheetOptions}>
+        {options.map((option) => (
+          <li key={option.value}>
+            <OptionRow facetKey={facetKey} option={option} change={change} />
+          </li>
+        ))}
+      </ul>
+    </fieldset>
   )
 }
 

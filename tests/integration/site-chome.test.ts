@@ -169,6 +169,18 @@ describe('Site, Home page: a home page through the actions', () => {
     expect(await versionOf('home.men')).toBe(v)
   })
 
+  it('keeps an unfinished draft of the page, and publishes it only once it is finished', async () => {
+    const v = await versionOf('home.men')
+    const start = startingDocument('home.men')
+    const unfinished = { ...start, headline: { text: '', chalk: 'day' }, sections: [{ type: 'words', shown: true, heading: '', button: false, place: 'left', ground: 'page' }] }
+    expect(await save('manager', 'home.men', unfinished, v, 'draft')).toMatchObject({ ok: true, message: 'Home page draft saved. Some details are still needed before it can be published.' })
+    expect((await readDocument('home.men')).value).toEqual(unfinished)
+    expect((await getDocument('home.men')).headline.text).toBe(start.headline.text)
+    const refused = await as('manager', () => publishDocumentAction(null, form({ key: 'home.men', version: v + 1 })))
+    expect(refused).toMatchObject({ ok: false, fieldErrors: { 'headline.text': 'Enter the headline.', 'sections.0.heading': 'Enter the heading.' } })
+    expect(await as('manager', () => discardDocumentDraftAction(null, form({ key: 'home.men', version: v + 1 })))).toMatchObject({ ok: true })
+  })
+
   it('keeps a story the band offers from being removed from the journal, saying where it is chosen', async () => {
     const v = await versionOf('home.men')
     expect(await save('manager', 'home.men', { ...startingDocument('home.men'), journal: ['oxford-poplin-or-linen'] }, v, 'publish')).toMatchObject({ ok: true })
@@ -346,7 +358,7 @@ describe('Site, Home page: every word of Why choose us and Services', () => {
     expect(document.value.making).toStrictEqual(BANDS.making)
     // The facts stay facts, so saving it keeps the days following the policies.
     expect(document.value.services).toEqual(BANDS.services)
-    expect(returns.text).toContain('{{returnDays}}')
+    expect(returns.text).toContain('{{returnsAndExchanges}}')
     // The shop has no stored words for them: HomeView shows the starting words in their place.
     expect((await getDocument('home.men')).making).toBeUndefined()
     await db.update(siteDocuments).set({ published: startingDocument('home.men') }).where(eq(siteDocuments.key, 'home.men'))
@@ -471,7 +483,7 @@ describe('Site, Home page: its sections', () => {
   })
 
   it('refuse a category or an item that does not exist, by its field', async () => {
-    const refused = await save('manager', 'home.men', { ...startingDocument('home.men'), sections: [{ ...row, products: ['the-linen-shirt', 'the-oxford-shirt', 'no-such-shirt'] }, { ...row, from: 'category', products: [], category: 'kurtas' }] }, await versionOf('home.men'), 'draft')
+    const refused = await save('manager', 'home.men', { ...startingDocument('home.men'), sections: [{ ...row, products: ['the-linen-shirt', 'the-oxford-shirt', 'no-such-shirt'] }, { ...row, from: 'category', products: [], category: 'kurtas' }] }, await versionOf('home.men'), 'publish')
     expect(refused.ok).toBe(false)
     if (refused.ok) return
     expect(Object.keys(refused.fieldErrors ?? {}).sort()).toEqual(['sections.0.products.2', 'sections.1.category'])
@@ -522,7 +534,7 @@ describe('Site, Home page: New in, Shop by category and the first screen', () =>
     // Six fit across the page: every new product after the chosen ones, and no more than there are.
     await publish({ newIn: { shown: true, picks: chosen, count: 6 } })
     expect(await newIn()).toEqual([...chosen, ...start])
-    const refused = await save('manager', 'home.men', { ...startingDocument('home.men'), newIn: { shown: true, picks: ['no-such-shirt'] } }, await versionOf('home.men'), 'draft')
+    const refused = await save('manager', 'home.men', { ...startingDocument('home.men'), newIn: { shown: true, picks: ['no-such-shirt'] } }, await versionOf('home.men'), 'publish')
     expect(refused).toMatchObject({ ok: false, fieldErrors: { 'newIn.picks.0': 'This product is not in the shop. Choose a product from the list.' } })
   })
 
@@ -671,7 +683,7 @@ describe('Site, Collections: the collection words through the actions', () => {
     expect(tagsExpired()).toContain('site:doc:collections')
     const shop = await getDocument('collections')
     expect(shop.introductions['men/linen-shirts']).toBe('Cotton-linen for the heat of Winter 2026.')
-    expect(lookRowFor('men', 'category', 'cuban-collar-shirts', shop)?.eyebrow).toBe('Winter 2026')
+    expect(lookRowFor('men', 'cuban-collar-shirts', shop)?.eyebrow).toBe('Winter 2026')
     expect((await lastAudit('collections'))?.action).toBe('document.published')
   })
 
@@ -679,14 +691,14 @@ describe('Site, Collections: the collection words through the actions', () => {
     const v = await versionOf('collections')
     const words = (await readDocument('collections')).value
     const row = words.lookRows[0]!
-    const result = await save('manager', 'collections', { ...words, lookRows: [{ ...row, productSlugs: ['the-missing-shirt'] }, row] }, v, 'draft')
+    const result = await save('manager', 'collections', { ...words, lookRows: [{ ...row, productSlugs: ['the-missing-shirt'] }, row] }, v, 'publish')
     expect(result.ok).toBe(false)
     if (result.ok) return
     expect(result.fieldErrors?.['lookRows.1.slug']).toBe('This collection already has a Shop the look section.')
-    const missing = await save('manager', 'collections', { ...words, lookRows: [{ ...row, productSlugs: ['the-missing-shirt'] }] }, v, 'draft')
+    const missing = await save('manager', 'collections', { ...words, lookRows: [{ ...row, productSlugs: ['the-missing-shirt'] }] }, v, 'publish')
     if (missing.ok) throw new Error('saved a piece not in the shop')
     expect(missing.fieldErrors?.['lookRows.0.productSlugs.0']).toBe('This product is not in the shop. Choose a product from the list.')
-    const none = await save('manager', 'collections', { ...words, lookRows: [{ ...row, productSlugs: [] }] }, v, 'draft')
+    const none = await save('manager', 'collections', { ...words, lookRows: [{ ...row, productSlugs: [] }] }, v, 'publish')
     if (none.ok) throw new Error('saved a row without pieces')
     expect(none.fieldErrors?.['lookRows.0.productSlugs']).toBe('Choose at least one product.')
   })

@@ -3,7 +3,7 @@ import 'server-only'
 import { and, asc, desc, eq, inArray, ne, not, or, sql } from 'drizzle-orm'
 import { revalidateTag } from 'next/cache'
 import { z } from 'zod'
-import { laterArrivalLine, laterArrivalRefusal, noReturnsRefusal, sameLineSet, totalChangedRefusal } from '@/lib/checkout-changes'
+import { laterArrivalLine, laterArrivalRefusal, returnsRefusal, sameLineSet, totalChangedRefusal } from '@/lib/checkout-changes'
 import { MAX_INSTRUCTIONS } from '@/lib/order-limits'
 import { deliveryOptions, dispatchDate, expressOffered, isRemote, pinListed } from '@/lib/delivery'
 import { formatWeekdayDate } from '@/lib/dates'
@@ -11,9 +11,11 @@ import { orderNumberFor } from '@/lib/ids'
 import { orderSeller, sellerSnapshot } from '@/lib/invoice'
 import { formatINR } from '@/lib/money'
 import { orderTotals, paidInCash } from '@/lib/order-summary'
-import { codAtPin, PAY_METHOD_LABELS, type PayMethod } from '@/lib/pay-methods'
+import { codAtPin, PAY_METHOD_LABELS, withoutCash, type PayMethod } from '@/lib/pay-methods'
+import { clothingRatesOn } from '@/lib/gst'
 import { priceLine, totals, type Totals } from '@/lib/pricing'
-import { noReturnsIn, REFUND_DUE } from '@/lib/refunds'
+import { REFUND_DUE } from '@/lib/refunds'
+import { limitedReturnsIn } from '@/lib/return-terms'
 import { shopRules, type ShopRules } from '@/lib/shop-rules'
 import { stateByCode } from '@/lib/states'
 import { unavailableRefusal } from '@/lib/no-longer-available'
@@ -29,7 +31,6 @@ import {
   addresses,
   cartLines,
   carts,
-  newsletterSubscribers,
   orderLines,
   orders,
   payments,
@@ -41,9 +42,12 @@ import {
   type AddressSnapshot,
   type PaymentEvent,
 } from './db/schema'
+import { codBlocked } from './cod-blocks'
 import { codeRefusedNow, discountFor, type DiscountCustomer } from './discounts'
 import { isTestPayments } from './env'
 import { sendOrderConfirmation } from './messages'
+import { noticeNewOrder, noticeRefundDue } from './office-notices'
+import { subscribe } from './newsletter'
 import { categoryShown, variantOffered } from './off-shop'
 import { lookupPinCode } from './pincode'
 import { getViewer, requireViewer } from './session'
@@ -105,15 +109,29 @@ export function paymentProvider(): PaymentProvider {
 
 /* ───────────────────────── Checkout input ───────────────────────── */
 
-const addressSchema = z.object({
+/** An address as checkout and the office (New order, Edit details) take it. */
+export const addressSchema = z.object({
   fullName: z.string().trim().min(2, 'Enter the full name.').max(80),
   pin: z.string().trim().regex(/^[1-9]\d{5}$/, 'Enter a 6-digit PIN code, for example 400050.'),
   line1: z.string().trim().min(3, 'Enter the flat or house number and building.').max(120),
   line2: z.string().trim().min(3, 'Enter the street, area or locality.').max(120),
   landmark: z.string().trim().max(120).optional().nullable(),
   city: z.string().trim().min(2, 'Enter the city.').max(60),
-  stateCode: z.string().refine((c) => !!stateByCode(c), 'Choose a state.'),
+  stateCode: z.string('Choose a state.').refine((c) => !!stateByCode(c), 'Choose a state.'),
 })
+
+/** A business's GSTIN, in capitals; blank for none. */
+export const gstinField = z
+  .string()
+  .trim()
+  .toUpperCase()
+  .regex(/^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/, 'Enter a 15-character GSTIN, for example 27ABCDE1234F1Z5.')
+  .optional()
+  .nullable()
+  .or(z.literal(''))
+
+export const EMAIL_PROBLEM = 'Enter an email address, for example name@example.in.'
+export const MOBILE_PROBLEM = 'Enter a 10-digit mobile number, for example 98200 41873.'
 
 /**
  * The payment methods the shop accepts. EMI is not one (STITCHFORD.md §5): a payment asked for by EMI,
@@ -139,41 +157,35 @@ const paymentSchema = z.discriminatedUnion(
  * the same is dropped with any other key this does not name, as zod objects do.
  */
 export const checkoutSchema = z.object({
-  mobile: z.string().refine((m) => !!normaliseMobile(m), 'Enter a 10-digit mobile number, for example 98200 41873.'),
-  email: z.string().trim().toLowerCase().max(254, 'Enter an email address, for example name@example.in.').email('Enter an email address, for example name@example.in.'),
+  mobile: z.string().refine((m) => !!normaliseMobile(m), MOBILE_PROBLEM),
+  email: z.string().trim().toLowerCase().max(254, EMAIL_PROBLEM).email(EMAIL_PROBLEM),
   whatsappUpdates: z.boolean(),
   newsletter: z.boolean(),
   address: addressSchema,
   billingSame: z.boolean(),
   billingAddress: addressSchema.optional().nullable(),
-  gstin: z
-    .string()
-    .trim()
-    .toUpperCase()
-    .regex(/^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/, 'Enter a 15-character GSTIN, for example 27ABCDE1234F1Z5.')
-    .optional()
-    .nullable()
-    .or(z.literal('')),
+  gstin: gstinField,
   /** Asked for only while Settings, Policies offers it; dropped otherwise. */
   deliveryInstructions: z.string().trim().max(MAX_INSTRUCTIONS, `Please keep the delivery instructions to ${MAX_INSTRUCTIONS} characters.`).optional().nullable(),
   deliveryMethod: z.enum(['standard', 'express']),
   payment: paymentSchema,
   /**
-   * What the page showed: each line (variant and quantity, and whether it is sold as not
-   * returnable), the total in paise and the delivery date. When a piece shown has become unavailable
-   * since (spec/SIDES.md §13.3), the bag's lines have changed, or the total worked out now differs or
-   * the date is later (a fee, limit, price or holiday changed in the office meanwhile), nothing is
-   * reserved or charged and the page says what changed instead, so the shopper gets only what they
-   * agreed to.
+   * What the page showed: each line (variant and quantity, and whether it is sold as not returnable
+   * or for exchange only), the total and the fee of a return in paise, and the delivery date. When a
+   * piece shown has become unavailable since (spec/SIDES.md §13.3), the bag's lines have changed, or
+   * the total worked out now differs, the date is later or the return terms are stricter (a fee,
+   * limit, price or holiday changed in the office meanwhile), nothing is reserved or charged and the
+   * page says what changed instead, so the shopper gets only what they agreed to.
    */
   expected: z
     .object({
       lines: z
-        .array(z.object({ variantId: z.number().int().positive(), quantity: z.number().int().positive(), noReturns: z.boolean().optional() }))
+        .array(z.object({ variantId: z.number().int().positive(), quantity: z.number().int().positive(), noReturns: z.boolean().optional(), exchangeOnly: z.boolean().optional() }))
         // As many as the most items an order may be allowed (Settings, Policies).
         .max(500),
       total: z.number().int().nonnegative(),
       arrives: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+      returnFee: z.number().int().nonnegative().optional(),
     })
     .optional(),
 })
@@ -217,7 +229,8 @@ function codeRefusedResult(reason: string, total: number): PlaceOrderResult {
   return { ok: false, message: `${reason} ${totalChangedRefusal(total).text}`, changed: { total, reason } }
 }
 
-function snapshot(a: z.infer<typeof addressSchema>, mobile: string): AddressSnapshot {
+/** The address as an order keeps it. */
+export function snapshot(a: z.infer<typeof addressSchema>, mobile: string): AddressSnapshot {
   return {
     fullName: a.fullName,
     mobile,
@@ -231,9 +244,16 @@ function snapshot(a: z.infer<typeof addressSchema>, mobile: string): AddressSnap
   }
 }
 
-async function nextOrderNumber(tx: Tx): Promise<string> {
+export async function nextOrderNumber(tx: Tx): Promise<string> {
   const [row] = (await tx.execute(sql`select nextval('order_number_seq')::int as n`)) as unknown as [{ n: number }]
   return orderNumberFor(row.n)
+}
+
+/** An account's mobile number and email address, for a choice made about the customer (./cod-blocks.ts). */
+async function accountContacts(userId: string | null): Promise<(string | null)[]> {
+  if (!userId) return []
+  const [user] = await db.select({ mobile: users.mobile, email: users.email }).from(users).where(eq(users.id, userId))
+  return user ? [user.mobile, user.email] : []
 }
 
 /* ───────────────────────── Place an order ───────────────────────── */
@@ -279,6 +299,7 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
   }
 
   const viewer = await requireViewer()
+  if (await codBlocked([mobile, input.email, ...(await accountContacts(viewer.userId))])) rules.payMethods = withoutCash(rules.payMethods)
   if (!settings.policies.guestOn && !viewer.userId) return { ok: false, message: 'Please sign in to place your order.', signIn: true }
   if (input.gstin && !settings.policies.gstinOn) {
     return { ok: false, message: GSTIN_UNAVAILABLE, fieldErrors: { gstin: GSTIN_UNAVAILABLE } }
@@ -321,7 +342,9 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
     discount: discount?.byLine.get(l.id) ?? 0,
   }))
   // The fees and their GST are fixed here, with the order (STITCHFORD.md §5): cash on delivery adds its fee.
-  const t = totals(pricedInput, rules, { delivery: chosen.method, remote, payment: input.payment.method, placeOfSupplyStateCode: pinInfo.state.code })
+  const t = totals(pricedInput, rules, { delivery: chosen.method, remote, payment: input.payment.method, placeOfSupplyStateCode: pinInfo.state.code, now })
+  // The GST rates on clothing the day it is placed, kept with its lines (Settings, Contact and legal).
+  const clothing = clothingRatesOn(rules.clothingGst, now)
 
   // What the page showed, compared with the bag now (§13.3): a piece shown that has become
   // unavailable since (a side turned off while the shopper was paying) leaves the order, and the
@@ -333,9 +356,9 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
     // The bag changed in another tab (a size swapped at the same price, a quantity), or a piece is
     // back on sale: the page is drawn again with the bag as it is.
     if (!sameLineSet(input.expected.lines, cart.lines)) return { ok: false, message: BAG_CHANGED, changed: { total: t.total, lines: true } }
-    // An item made not returnable in the office while checkout was open: the page is drawn again with its note.
-    const unsaid = cart.lines.filter((l) => l.noReturns && !input.expected!.lines.some((e) => e.variantId === l.variantId && e.noReturns))
-    if (unsaid.length) return { ok: false, message: noReturnsRefusal([...new Set(unsaid.map((l) => l.name))]), changed: { total: t.total, lines: true } }
+    // Return terms made stricter in the office while checkout was open: the page is drawn again with what applies now.
+    const stricter = returnsRefusal({ lines: cart.lines, fee: settings.policies.returnFee }, { lines: input.expected.lines, fee: input.expected.returnFee })
+    if (stricter) return { ok: false, message: stricter, changed: { total: t.total, lines: true } }
   }
   // A code the bag applied that is not for this customer leaves the bag, with the reason and the
   // new total: nobody pays more than they were shown.
@@ -463,6 +486,7 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
         placeOfSupply: pinInfo.state.code,
         seller: sellerSnapshot(settings.contact),
         returnDays: settings.policies.returnDays,
+        returnFee: settings.policies.returnFee,
         shippingAddress: shipping,
         billingAddress: billing,
         gstin: input.gstin || null,
@@ -478,7 +502,7 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
     await tx.insert(orderLines).values(
       cart.lines.map((l, index) => {
         const p = productById.get(l.productId)!
-        const priced = priceLine(pricedInput[index]!)
+        const priced = priceLine(pricedInput[index]!, clothing)
         return {
           orderId: order.id,
           variantId: l.variantId,
@@ -499,6 +523,7 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
           tax: priced.tax,
           hsn: p.hsn,
           noReturns: l.noReturns ?? false,
+          exchangeOnly: l.exchangeOnly ?? false,
         }
       }),
     )
@@ -542,7 +567,7 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
     }
     // Only while the shop offers it at all (Site, Menus and footer) and at checkout (Settings, Policies).
     if (input.newsletter && settings.menus.footer.newsletter.on && settings.policies.newsletterTickOn) {
-      await tx.insert(newsletterSubscribers).values({ email: input.email, source: 'checkout' }).onConflictDoNothing()
+      await subscribe(tx, input.email, 'checkout')
     }
     // Cash on delivery is confirmed at once, so its bag loses the lines ordered with the order.
     if (isCod) await emptyCart(cart.id!, tx, cart.lines.map((l) => l.variantId))
@@ -563,7 +588,7 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
         return gstRule ? [{ unitPrice: l.unitPrice, quantity: l.quantity, gstRule, discount: l.discount }] : []
       }),
       rules,
-      { delivery: chosen.method, remote, payment: choice.method, placeOfSupplyStateCode: pinInfo.state.code },
+      { delivery: chosen.method, remote, payment: choice.method, placeOfSupplyStateCode: pinInfo.state.code, now },
     ).total
   }
   if (!result.ok) {
@@ -598,8 +623,9 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
       codFee: t.codFee,
       arrives: formatWeekdayDate(chosen.arrives),
       cashOnDelivery: true,
-      noReturns: noReturnsIn(cart.lines),
+      returns: { limited: limitedReturnsIn(cart.lines), fee: result.order.returnFee },
     })
+    await noticeNewOrder(result.order)
     return { ok: true, orderNumber: result.order.number, paymentId: result.payment.id, next: { kind: 'complete' } }
   }
 
@@ -657,6 +683,7 @@ export async function applyPaymentOutcome(paymentId: string, outcome: PaymentOut
         .update(payments)
         .set({ events: sql`${payments.events} || ${JSON.stringify(late)}::jsonb` })
         .where(eq(payments.id, payment.id))
+      if (order) await noticeRefundDue({ amount: payment.amount, orderNumber: order.number, why: `${unwanted}.` }, tx)
       console.error(`[payments] ${payment.id}: ${unwanted.toLowerCase()}; refund due`)
       return null
     }
@@ -689,16 +716,16 @@ export async function applyPaymentOutcome(paymentId: string, outcome: PaymentOut
 }
 
 /** Once an order that waited for its payment is confirmed: empties the bag that placed it and confirms by email and SMS or WhatsApp. */
-async function confirmOrdered(confirmed: typeof orders.$inferSelect, cashOnDelivery: boolean): Promise<void> {
+export async function confirmOrdered(confirmed: typeof orders.$inferSelect, cashOnDelivery: boolean, via: Tx | typeof db = db): Promise<void> {
   const cartRow = confirmed.userId
-    ? await db.select().from(carts).where(eq(carts.userId, confirmed.userId)).limit(1)
+    ? await via.select().from(carts).where(eq(carts.userId, confirmed.userId)).limit(1)
     : confirmed.sessionId
-      ? await db.select().from(carts).where(eq(carts.sessionId, confirmed.sessionId)).limit(1)
+      ? await via.select().from(carts).where(eq(carts.sessionId, confirmed.sessionId)).limit(1)
       : []
-  const ordered = await db.select({ variantId: orderLines.variantId, noReturns: orderLines.noReturns }).from(orderLines).where(eq(orderLines.orderId, confirmed.id))
+  const ordered = await via.select({ variantId: orderLines.variantId, noReturns: orderLines.noReturns, exchangeOnly: orderLines.exchangeOnly }).from(orderLines).where(eq(orderLines.orderId, confirmed.id))
   if (cartRow[0]) {
     // Only the lines ordered leave the bag; a line no longer available stays until it is removed (§13.4).
-    await emptyCart(cartRow[0].id, db, ordered.flatMap((l) => (l.variantId ? [l.variantId] : [])))
+    await emptyCart(cartRow[0].id, via, ordered.flatMap((l) => (l.variantId ? [l.variantId] : [])))
   }
   await sendOrderConfirmation({
     email: confirmed.email,
@@ -712,8 +739,9 @@ async function confirmOrdered(confirmed: typeof orders.$inferSelect, cashOnDeliv
     codFee: confirmed.codFee,
     arrives: formatWeekdayDate(new Date(`${confirmed.estimatedDelivery}T12:00:00+05:30`)),
     cashOnDelivery,
-    noReturns: noReturnsIn(ordered),
-  })
+    returns: { limited: limitedReturnsIn(ordered), fee: confirmed.returnFee },
+  }, via)
+  await noticeNewOrder(cashOnDelivery ? { ...confirmed, paymentMethod: 'cod' } : confirmed, via)
 }
 
 /**
@@ -736,6 +764,7 @@ export async function retryPayment(orderNumber: string, raw: unknown, expectedTo
   const choice = parsed.data
   const settings = await getSettings()
   const rules = shopRules(settings)
+  if (await codBlocked([order.mobile, order.email, ...(await accountContacts(order.userId))])) rules.payMethods = withoutCash(rules.payMethods)
   const unpaid = orderTotals(order, rules)
   const refusal = methodRefusal(choice.method, unpaid, order.shippingAddress.pin, rules)
   if (refusal) return { ok: false, message: refusal, fieldErrors: { payment: refusal } }
@@ -816,7 +845,7 @@ async function payInCash(order: OrderView, t: Totals, expectedTotal: unknown): P
 }
 
 /** Only one payment attempt is open at a time: an earlier one (a UPI request still waiting in the app, say) is withdrawn, so approving it later cannot pay for the order twice (see applyPaymentOutcome). */
-async function withdrawOpenPayments(tx: Tx, orderId: string): Promise<void> {
+export async function withdrawOpenPayments(tx: Tx, orderId: string): Promise<void> {
   await tx
     .update(payments)
     .set({ status: 'cancelled', failureReason: ANOTHER_WAY_TO_PAY })
@@ -839,13 +868,15 @@ export async function getOrderForViewer(number: string) {
     : eq(orders.sessionId, viewer.sessionId)
   const [order] = await db.select().from(orders).where(and(eq(orders.number, number), owner)).limit(1)
   if (!order) return null
-  const [lines, paymentRows, shipmentRows, returnRows] = await Promise.all([
+  const [lines, paymentRows, shipmentRows, returnRows, [first]] = await Promise.all([
     db.select().from(orderLines).where(eq(orderLines.orderId, order.id)).orderBy(asc(orderLines.id)),
     db.select().from(payments).where(eq(payments.orderId, order.id)).orderBy(desc(payments.createdAt)),
     db.select().from(shipments).where(eq(shipments.orderId, order.id)),
     db.select().from(returns).where(eq(returns.orderId, order.id)),
+    order.replacesOrderId ? db.select({ number: orders.number }).from(orders).where(eq(orders.id, order.replacesOrderId)) : [],
   ])
-  return { ...order, lines, payments: paymentRows, shipment: shipmentRows[0] ?? null, returns: returnRows }
+  // `replaces`: the order a replacement was sent for.
+  return { ...order, lines, payments: paymentRows, shipment: shipmentRows[0] ?? null, returns: returnRows, replaces: first?.number ?? null }
 }
 
 export async function getPaymentForViewer(paymentId: string) {

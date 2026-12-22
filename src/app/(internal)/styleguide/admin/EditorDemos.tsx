@@ -5,7 +5,6 @@ import type { AdminResult } from '@/lib/admin-result'
 import { checkCopy } from '@/lib/site/copy-checks'
 import { announcementFields } from '@/lib/site/copy-fields'
 import { factOptions, startingFacts } from '@/lib/site/facts'
-import { FIXED_SHOP_PATHS } from '@/lib/site/links'
 import { startingSettings } from '@/lib/site/starting-settings'
 import type { HistoryRow } from '@/lib/site/versions'
 import { AdminSection } from '@/ui/admin/AdminSection'
@@ -19,18 +18,18 @@ import { RepeatList } from '@/ui/admin/RepeatList'
 import { VersionHistory } from '@/ui/admin/VersionHistory'
 import { Field } from '@/ui/Field'
 import { TextInput } from '@/ui/TextInput'
+import { LINK_CHOICES } from './link-choices'
 import styles from './admin-styleguide.module.css'
 
 type DemoAction = (previous: AdminResult | null, form: FormData) => Promise<AdminResult>
 
 const FACTS = factOptions(startingFacts)
-const PATHS = [...FIXED_SHOP_PATHS, '/help/delivery', '/help/returns', '/help/contact', '/help/size-guide', '/men/oxford-shirts']
 
 const HISTORY: HistoryRow[] = [
-  { id: 4, version: 4, label: 'Published', when: 'Today, 3:40 pm', by: 'Priya Nair', sentence: 'Version 4, published today at 3:40 pm by Priya Nair', current: true },
-  { id: 3, version: 3, label: 'Draft', when: 'Today, 11:05 am', by: 'Arjun Shah', sentence: 'Version 3, a draft saved today at 11:05 am by Arjun Shah', current: false },
-  { id: 2, version: 2, label: 'Published', when: 'Tuesday 27 October, 9:12 am', by: 'Arjun Shah', sentence: 'Version 2, published on Tuesday 27 October at 9:12 am by Arjun Shah', current: false },
-  { id: 1, version: 1, label: 'Published: Starting content', when: '21 October, 6:00 pm', by: 'Initial setup', sentence: 'Version 1, published on 21 October at 6 pm when the shop was loaded', current: false },
+  { id: 4, version: 4, label: 'Published', when: 'Today, 3:40 pm', by: 'Priya Nair', sentence: 'Version 4, published today at 3:40 pm by Priya Nair', mark: 'In the shop', current: true },
+  { id: 3, version: 3, label: 'Draft', when: 'Today, 11:05 am', by: 'Arjun Shah', sentence: 'Version 3, a draft saved today at 11:05 am by Arjun Shah', mark: null, current: false },
+  { id: 2, version: 2, label: 'Published', when: 'Tuesday 27 October, 9:12 am', by: 'Arjun Shah', sentence: 'Version 2, published on Tuesday 27 October at 9:12 am by Arjun Shah', mark: null, current: false },
+  { id: 1, version: 1, label: 'Published: Starting content', when: '21 October, 6:00 pm', by: 'Initial setup', sentence: 'Version 1, published on 21 October at 6 pm when the shop was loaded', mark: null, current: false },
 ]
 
 const PRODUCTS: PickedProduct[] = [
@@ -63,12 +62,12 @@ export function EditorDemos({ demoAction }: { demoAction: DemoAction }) {
           newItem={() => ({ label: '', href: '' })}
           addLabel="Add a link"
           max={6}
-          render={(item, index, update) => <LinkField legend={`Link ${index + 1}`} value={item} onChange={update} paths={PATHS} labelMax={48} />}
+          render={(item, index, update) => <LinkField legend={`Link ${index + 1}`} value={item} onChange={update} linkChoices={LINK_CHOICES} labelMax={48} />}
         />
       </AdminSection>
 
-      <AdminSection title="LinkField" description="Words and address; suggests the site's pages and says at once when an address has no page (here /help/fitings).">
-        <LinkField legend="Button" value={link} onChange={setLink} paths={PATHS} labelMax={32} errors={{ href: 'There is no page at /help/fitings. Check the address, or choose a page from the list.' }} />
+      <AdminSection title="LinkField" description="Words, and what they open: chosen by name from a list with a search box, or another address. An address with no page is said at once (here /help/fitings).">
+        <LinkField legend="Button" value={link} onChange={setLink} linkChoices={LINK_CHOICES} labelMax={32} errors={{ href: 'There is no page at /help/fitings. Check the address, or choose a page from the list.' }} />
       </AdminSection>
 
       <AdminSection title="FactsMenu and CopyNotes" description="Insert from Settings at the cursor; house-style notes as staff type (they never stop saving).">
@@ -90,7 +89,7 @@ export function EditorDemos({ demoAction }: { demoAction: DemoAction }) {
       </AdminSection>
 
       <AdminSection title="VersionHistory" description="Every version kept; Restore asks first and keeps the version it replaces.">
-        <VersionHistory versions={HISTORY} outcome="The restored version is saved as a draft." restore={{ action: demoAction, hidden: { key: 'home.women', version: '4' } }} />
+        <VersionHistory versions={HISTORY} of={{ kind: 'document', ref: 'home.men' }} viewHref="/admin/preview/home/men" outcome="The restored version is saved as a draft." restore={{ action: demoAction, hidden: { key: 'home.women', version: '4' } }} />
       </AdminSection>
 
       <AdminSection title="DraftBar" description="The foot of an editor: the state in words and the one primary action. With drafts (below) and without (Save changes).">
@@ -107,6 +106,7 @@ export function EditorDemos({ demoAction }: { demoAction: DemoAction }) {
           hasDraft
           previewHref="/styleguide/admin"
           pending={false}
+          schedule={{ at: null }}
           discard={{ action: demoAction, hidden: { key: 'home.women', version: '4' } }}
         />
         <DraftBar form="demo-draft-form" version={4} state="This is the current announcement." drafts={false} pending={false} readOnly="You can view the announcement. Only managers and owners can edit it." />

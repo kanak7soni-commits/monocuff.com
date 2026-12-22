@@ -1,0 +1,152 @@
+import { execSync } from 'node:child_process'
+import { eq } from 'drizzle-orm'
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { asBrowser, jar, newBrowser } from './setup'
+import { actor } from './office-orders'
+import { recordAction } from '@/server/admin/audit'
+import { changeOwnPassword, signInStaff } from '@/server/admin/auth'
+import { exportHistory, historyPeople, listHistory } from '@/server/admin/history'
+import { createRecoveryCodes, recoverWithCode, recoveryCodesLeft } from '@/server/admin/recovery'
+import { getStaff } from '@/server/admin/session'
+import { deactivateStaff, getStaffMember, reactivateStaff, signOutStaffDevice, updateStaff } from '@/server/admin/staff'
+import { db } from '@/server/db/client'
+import { rateLimitHits, staff, staffActions, staffRecoveryCodes, staffSessions } from '@/server/db/schema'
+
+/* Owners' recovery codes, a staff member's details and devices, and the history of everyone's changes. */
+
+const PASSWORD = 'stitchford-office-2026'
+const PRIYA = 'priya@stitchford.com'
+const ARJUN = 'arjun@stitchford.com'
+
+beforeAll(() => {
+  execSync('npx tsx scripts/migrate.ts && npx tsx scripts/seed.ts', { env: process.env, stdio: 'pipe' })
+})
+beforeEach(async () => {
+  jar.clear()
+  await db.delete(rateLimitHits)
+})
+
+async function office(email: string, password = PASSWORD, userAgent = 'Mozilla/5.0 (Windows NT 10.0) Chrome/141.0 Safari/537.36') {
+  const browser = newBrowser()
+  const result = await asBrowser(browser, () => signInStaff(email, password, { userAgent }))
+  if (!result.ok) throw new Error(result.message)
+  return browser
+}
+
+describe('recovery codes', () => {
+  it('are made by an owner with their password, ten at a time, and kept only as hashes', async () => {
+    const priya = await office(PRIYA)
+    expect(await asBrowser(await office(ARJUN), () => createRecoveryCodes(PASSWORD))).toMatchObject({ ok: false, message: 'Only owners can create recovery codes.' })
+    expect(await asBrowser(priya, () => createRecoveryCodes('not-the-password'))).toMatchObject({ ok: false, fieldErrors: { current: 'Incorrect current password.' } })
+    const made = await asBrowser(priya, () => createRecoveryCodes(PASSWORD))
+    if (!made.ok) throw new Error(made.message)
+    expect(made.codes).toHaveLength(10)
+    const { id } = await actor('owner')
+    expect(await recoveryCodesLeft(id)).toBe(10)
+    const stored = await db.select().from(staffRecoveryCodes)
+    for (const code of made.codes) expect(JSON.stringify(stored)).not.toContain(code)
+    // New codes replace the old.
+    const again = await asBrowser(priya, () => createRecoveryCodes(PASSWORD))
+    if (!again.ok) throw new Error(again.message)
+    expect(await recoverWithCode({ email: PRIYA, code: made.codes[0], password: 'a-new-long-password-1' })).toMatchObject({ ok: false, fieldErrors: { code: 'Incorrect email address or recovery code.' } })
+    expect(await recoveryCodesLeft(id)).toBe(10)
+  })
+
+  it('set a new password once, sign every other device out, and sign this one in', async () => {
+    const elsewhere = await office(PRIYA)
+    const made = await asBrowser(elsewhere, () => createRecoveryCodes(PASSWORD))
+    if (!made.ok) throw new Error(made.message)
+    const { id } = await actor('owner')
+    const here = newBrowser()
+    const use = (fields: object) => asBrowser(here, () => recoverWithCode({ email: PRIYA, code: made.codes[0], password: 'a-new-long-password-1', ...fields }))
+    expect(await use({ password: 'short' })).toMatchObject({ ok: false, fieldErrors: { password: expect.any(String) } })
+    expect(await use({ email: ARJUN })).toMatchObject({ ok: false })
+    expect(await use({ email: 'nobody@example.in' })).toMatchObject({ ok: false })
+    // Typed in capitals, without the hyphens.
+    expect(await use({ code: made.codes[0]!.toUpperCase().replace(/-/g, ' ') })).toEqual({ ok: true })
+    expect((await asBrowser(here, () => getStaff()))?.id).toBe(id)
+    expect(await asBrowser(elsewhere, () => getStaff())).toBeNull()
+    expect(await use({})).toMatchObject({ ok: false })
+    expect(await recoveryCodesLeft(id)).toBe(9)
+    expect((await signInStaff(PRIYA, PASSWORD)).ok).toBe(false)
+    expect(await asBrowser(here, () => changeOwnPassword('a-new-long-password-1', PASSWORD))).toEqual({ ok: true })
+  })
+
+  it('stop after five wrong tries, and end with the account', async () => {
+    for (let i = 0; i < 5; i++) await recoverWithCode({ email: PRIYA, code: `wrong-${i}`, password: 'a-new-long-password-1' })
+    expect(await recoverWithCode({ email: PRIYA, code: 'wrong', password: 'a-new-long-password-1' })).toMatchObject({ ok: false, message: expect.stringMatching(/^Too many attempts/) })
+    const priya = await actor('owner')
+    const arjun = await actor('manager')
+    await db.insert(staffRecoveryCodes).values({ codeHash: 'x', staffId: arjun.id })
+    expect(await deactivateStaff(priya, { id: arjun.id })).toMatchObject({ ok: true })
+    expect(await recoveryCodesLeft(arjun.id)).toBe(0)
+    expect(await reactivateStaff(priya, { id: arjun.id })).toMatchObject({ ok: true })
+  })
+})
+
+describe('a staff member’s details and devices', () => {
+  it('changes a name and email address, never to one in use, and only for owners', async () => {
+    const priya = await actor('owner')
+    const neha = await actor('assistant')
+    expect(await updateStaff(await actor('manager'), { id: neha.id, name: 'Neha', email: 'n@stitchford.com' })).toMatchObject({ ok: false })
+    expect(await updateStaff(priya, { id: neha.id, name: 'Neha Kulkarni', email: PRIYA })).toMatchObject({ ok: false, fieldErrors: { email: expect.stringContaining('already belongs to Priya') } })
+    expect(await updateStaff(priya, { id: neha.id, name: 'Neha Kulkarni-Rao', email: 'NEHA.RAO@stitchford.com' })).toMatchObject({ ok: true })
+    expect((await signInStaff('neha.rao@stitchford.com', PASSWORD)).ok).toBe(true)
+    expect(await updateStaff(priya, { id: neha.id, name: 'Neha Kulkarni', email: 'neha@stitchford.com' })).toMatchObject({ ok: true })
+    expect(await updateStaff(priya, { id: neha.id, name: 'Neha Kulkarni', email: 'neha@stitchford.com' })).toMatchObject({ ok: false, message: 'No details have been changed.' })
+    // An owner edits their own too.
+    expect(await updateStaff(priya, { id: priya.id, name: 'Priya N Nair', email: PRIYA })).toMatchObject({ ok: true })
+    expect(await updateStaff(priya, { id: priya.id, name: 'Priya Nair', email: PRIYA })).toMatchObject({ ok: true })
+  })
+
+  it('lists the devices signed in and signs one out, leaving the others', async () => {
+    const neha = await actor('assistant')
+    await db.delete(staffSessions).where(eq(staffSessions.staffId, neha.id))
+    const till = await office('neha@stitchford.com')
+    const phone = await office('neha@stitchford.com', PASSWORD, 'Mozilla/5.0 (Linux; Android 16) Chrome/141.0 Mobile Safari/537.36')
+    const priya = await actor('owner')
+    const seen = (await getStaffMember(priya, neha.id))!.signedInOn
+    expect(seen.map((d) => d.browser).sort()).toEqual(['Chrome on Android', 'Chrome on Windows'])
+    const lost = seen.find((d) => d.browser === 'Chrome on Android')!
+    // Only from the account it belongs to.
+    expect(await signOutStaffDevice(priya, { id: priya.id, session: lost.id })).toMatchObject({ ok: false })
+    expect(await signOutStaffDevice(priya, { id: neha.id, session: lost.id })).toMatchObject({ ok: true })
+    expect(await signOutStaffDevice(priya, { id: neha.id, session: lost.id })).toMatchObject({ ok: false })
+    expect(await asBrowser(phone, () => getStaff())).toBeNull()
+    expect((await asBrowser(till, () => getStaff()))?.id).toBe(neha.id)
+  })
+})
+
+describe('the history', () => {
+  it('holds everyone’s changes, named and linked, and is narrowed by person, section and days', async () => {
+    const priya = await actor('owner')
+    const arjun = await actor('manager')
+    await db.delete(staffActions)
+    await recordAction(db, arjun, 'document.saved', 'document', 'settings.policies', { version: 2 })
+    await recordAction(db, arjun, 'document.saved', 'document', 'settings.announcement', { version: 2 })
+    await recordAction(db, arjun, 'product.price_changed', 'product', 'the-oxford-shirt', { from: { price: 104_900 }, to: { price: 114_900 } })
+    await recordAction(db, priya, 'page.removed', 'page', '/help/old', { id: 999_999, title: 'An old page' })
+    await recordAction(db, priya, 'staff.signed_in', 'staff', priya.id)
+    await recordAction(db, priya, 'customer.erased', 'customer', '+91 99••• ••001', { who: '+91 99••• ••001' })
+
+    const all = await listHistory()
+    expect(all.total).toBe(6)
+    const by = (action: string) => all.entries.find((e) => e.action === action)!
+    expect(by('product.price_changed').subject).toEqual({ name: 'The Oxford Shirt', href: '/admin/products/the-oxford-shirt' })
+    expect(by('page.removed').subject).toEqual({ name: 'An old page (page)', href: null })
+    expect(by('staff.signed_in').subject).toBeNull()
+    expect(by('customer.erased').subject).toEqual({ name: '+91 99••• ••001', href: null })
+    expect(all.entries.filter((e) => e.action === 'document.saved').map((e) => e.subject)).toEqual([
+      { name: 'Announcement', href: '/admin/site/announcement' },
+      { name: 'Policies', href: '/admin/settings/policies' },
+    ])
+
+    expect((await listHistory({ person: arjun.id })).total).toBe(3)
+    expect((await listHistory({ section: 'settings' })).entries.map((e) => e.entityId)).toEqual(['settings.policies'])
+    expect((await listHistory({ section: 'site' })).entries.map((e) => e.entityId).sort()).toEqual(['/help/old', 'settings.announcement'])
+    expect((await listHistory({ to: '2020-01-01' })).total).toBe(0)
+    expect((await historyPeople()).map((p) => p.name)).toEqual(['Arjun Shah', 'Priya Nair'])
+    expect((await exportHistory({ person: priya.id })).map((r) => r.what)).toEqual(['Personal data erased', 'Signed in', 'Page removed'])
+    expect(await db.select().from(staff)).toHaveLength(3)
+  })
+})

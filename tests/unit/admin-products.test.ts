@@ -273,8 +273,8 @@ describe('a product’s own badge, facts, maker, pack and sharing', () => {
 
   it('reads the facts and the chosen products from the form in their order', () => {
     const data = new FormData()
-    for (const [name, value] of [['facts.0.label', 'Collar'], ['facts.0.text', 'Spread'], ['alsoLike', 'the-linen-shirt'], ['alsoLike', 'the-oxford-shirt'], ['noReturns', 'on']]) data.append(name!, value!)
-    expect(detailsFromForm(data)).toMatchObject({ facts: [{ label: 'Collar', text: 'Spread' }], alsoLike: ['the-linen-shirt', 'the-oxford-shirt'], noReturns: true })
+    for (const [name, value] of [['facts.0.label', 'Collar'], ['facts.0.text', 'Spread'], ['alsoLike', 'the-linen-shirt'], ['alsoLike', 'the-oxford-shirt'], ['returns', 'none']]) data.append(name!, value!)
+    expect(detailsFromForm(data)).toMatchObject({ facts: [{ label: 'Collar', text: 'Spread' }], alsoLike: ['the-linen-shirt', 'the-oxford-shirt'], returns: 'none' })
     expect(problem({ alsoLike: ['the-linen-shirt', 'the-linen-shirt'] })).toEqual([['alsoLike', 'Choose each product only once.']])
   })
 })

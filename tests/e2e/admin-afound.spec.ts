@@ -19,14 +19,14 @@ const STAFF = {
 } as const
 /** The office's navigation in its groups (CONTENT.md, Office navigation), every section an owner has. */
 const GROUPS = {
-  Shop: ['Overview', 'Orders', 'Returns', 'Customers', 'Discounts', 'Newsletter', 'Messages'],
+  Shop: ['Overview', 'Orders', 'Returns', 'Customers', 'Complaints', 'Discounts', 'Newsletter', 'Messages'],
   // The shop sells men's clothing only: there is no Women and Men screen.
   Catalogue: ['Products', 'Stock', 'Reviews', 'Categories', 'Fabrics', 'Size guide'],
-  Site: ['Home page', 'Collections', 'Pages', 'Journal', 'Menus and footer', 'Announcement', 'Photographs'],
-  Settings: ['Shop status', 'Store details', 'Contact and legal', 'Policies', 'Delivery', 'Appearance', 'Staff'],
+  Site: ['Home page', 'Collections', 'Pages', 'Journal', 'Menus and footer', 'Announcement', 'Standard wording', 'Photographs', 'Old addresses'],
+  Settings: ['Shop status', 'Store details', 'Contact and legal', 'Policies', 'Delivery', 'Appearance', 'Office notices', 'Staff', 'History'],
 } as const
-/** What each role does not see: staff accounts are the owner's, the newsletter the owner's and managers'. */
-const LEFT_OUT = { owner: [], manager: ['Staff'], assistant: ['Staff', 'Newsletter'] } as const
+/** What each role does not see: staff accounts and History are the owner's, the newsletter the owner's and managers'. */
+const LEFT_OUT = { owner: [], manager: ['Staff', 'History'], assistant: ['Staff', 'History', 'Newsletter'] } as const
 const sectionsOf = (role: keyof typeof LEFT_OUT, group?: keyof typeof GROUPS) =>
   (group ? [...GROUPS[group]] : Object.values(GROUPS).flat()).filter((s) => !(LEFT_OUT[role] as readonly string[]).includes(s))
 
@@ -195,7 +195,9 @@ test.describe('the office for each role', () => {
       // From 1080 px every group and section in a column; on phones the four groups, then the
       // sections of the group in use (Shop, on the overview).
       const expected = isPhone(page) ? [...Object.keys(GROUPS), ...sectionsOf(role, 'Shop')] : sectionsOf(role)
-      await expect(office(page).getByRole('link')).toHaveText(expected)
+      // Orders and Returns say how much waits in them, when something does.
+      const waits: Record<string, RegExp> = { Orders: /^Orders(\d+ orders? to pack)?$/, Returns: /^Returns(\d+ open returns?)?$/ }
+      await expect(office(page).getByRole('link')).toHaveText(expected.map((name) => waits[name] ?? name))
       await expect(office(page).getByRole('link', { name: 'Overview' })).toHaveAttribute('aria-current', 'page')
       // Every section in the navigation can be reached: 44 px targets on touch, at least 24 px with a mouse (WCAG 2.2, 2.5.8).
       for (const link of await office(page).getByRole('link').all()) {

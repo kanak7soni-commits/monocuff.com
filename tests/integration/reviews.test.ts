@@ -3,15 +3,20 @@ import { and, asc, eq, sql } from 'drizzle-orm'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { asBrowser, jar, newBrowser, type Browser } from './setup'
 import { publishReviewAction, rejectReviewAction } from '@/app/actions/admin/reviews'
+import { saveSettingsAction } from '@/app/actions/admin/site/settings'
 import { moreReviewsAction, removeReviewAction, submitReviewAction } from '@/app/actions/reviews'
+import { productJsonLd } from '@/lib/structured-data'
+import { policiesToForm } from '@/lib/site/settings-forms'
 import { signInStaff } from '@/server/admin/auth'
 import type { StaffRole } from '@/server/admin/permissions'
 import { getReviewDetail, listReviews, reviewsWaiting } from '@/server/admin/reviews'
+import { readDocument } from '@/server/admin/site/documents'
 import { getProduct, listProducts } from '@/server/catalog'
 import { db } from '@/server/db/client'
 import { orderLines, orders, products, rateLimitHits, reviews, staff, staffActions, users } from '@/server/db/schema'
 import { getProductReviews, getReviewForm, moreReviews, reviewableLines } from '@/server/reviews'
 import { signInAs } from '@/server/session'
+import { getSettings } from '@/server/site'
 
 /*
  * Customer reviews (STITCHFORD.md §7) against a real database: who may review what, one review for
@@ -56,7 +61,7 @@ async function buyer(name: string, status: 'delivered' | 'shipped' = 'delivered'
   const [like] = await db.select().from(orderLines).where(eq(orderLines.orderId, sample!.id)).orderBy(asc(orderLines.id))
   const [placed] = await db
     .insert(orders)
-    .values({ ...sample!, id: undefined, number, userId: user!.id, status, shippingAddress: { ...sample!.shippingAddress, fullName: name, city: 'Bengaluru' } })
+    .values({ ...sample!, id: undefined, number, invoiceNumber: null, userId: user!.id, status, shippingAddress: { ...sample!.shippingAddress, fullName: name, city: 'Bengaluru' } })
     .returning()
   const [bought] = await db
     .insert(orderLines)
@@ -254,6 +259,33 @@ describe('a review', () => {
     await write(isha)
     await publish(isha)
     expect((await db.select({ at: products.updatedAt }).from(products).where(eq(products.id, productId)))[0]!.at).toEqual(before)
+  })
+})
+
+describe('reviews not shown in the shop', () => {
+  const show = async (reviewsOn: boolean) => {
+    const { value, info } = await readDocument('settings.policies')
+    return as('manager', () => saveSettingsAction(null, formOf({ group: 'policies', version: info.version, ...policiesToForm({ ...value, reviewsOn }) })))
+  }
+
+  it('leave every card, page and search result and are not asked for, kept in the office for the day they return', async () => {
+    const before = await average()
+    const meera = await buyer('Meera Pillai')
+    expect(await show(false)).toMatchObject({ ok: true })
+    try {
+      expect(await getProduct(SLUG)).toMatchObject({ rating: null, reviewCount: 0 })
+      for (const card of await listProducts({})) expect(card).toMatchObject({ rating: null, reviewCount: 0 })
+      expect(JSON.stringify(productJsonLd((await getProduct(SLUG))!, await getSettings()))).not.toMatch(/Rating|Review/)
+      expect((await moreReviewsAction(SLUG, 2_000_000_000)).reviews).toEqual([])
+      expect(await reviewableLines(ananya, 'SF-0322')).toEqual([])
+      expect(await write(meera)).toEqual({ ok: false, message: 'Reviews are currently unavailable.' })
+      expect((await listReviews({})).total).toBeGreaterThan(0)
+      expect(await average()).toEqual(before)
+    } finally {
+      expect(await show(true)).toMatchObject({ ok: true })
+    }
+    expect(await getProduct(SLUG)).toMatchObject({ rating: before!.rating, reviewCount: before!.count })
+    expect((await reviewableLines(ananya, 'SF-0322')).length).toBeGreaterThan(0)
   })
 })
 

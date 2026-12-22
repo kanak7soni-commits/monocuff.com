@@ -10,23 +10,24 @@ import { pageMetadata } from '@/lib/metadata'
 import { formatINR, type Paise } from '@/lib/money'
 import {
   arrivalLabel,
-  deliveryRowLabel,
   itemNames,
   orderDiscountLabel,
   orderSummaryRows,
   orderTotals,
-  paymentMethodName,
+  paidBy,
   REPLACED_BY_NEW_ORDER,
 } from '@/lib/order-summary'
-import { NO_RETURNS_ORDER, noReturnsIn, receivedTooLate } from '@/lib/refunds'
+import { receivedTooLate } from '@/lib/refunds'
+import { limitedItemsSentence, limitedOrderSentence, limitedReturnsIn, returnsAndExchangesPhrase, sentenceCase } from '@/lib/return-terms'
 import { cardImageSizes, lowStockOf, stockLine, type LowStock } from '@/lib/product-display'
 import { signInHref } from '@/lib/sign-in'
 import { isOrderNumber } from '@/lib/ids'
-import { orderReturnDays } from '@/lib/invoice'
+import { OFFICE_PROVIDER, paidOnDelivery } from '@/lib/office-orders'
+import { orderReturnTerms } from '@/lib/invoice'
 import { shopRules } from '@/lib/shop-rules'
 import { derivedSettings } from '@/lib/site/settings'
 import { homeSide } from '@/lib/sides'
-import { deliveryHeadline, isDispatched } from '@/lib/order-status'
+import { deliveryHeadline, deliveryRow, isComingBack, isDispatched, NOT_DELIVERED, notDeliveredNote } from '@/lib/order-status'
 import { railPlan } from '@/lib/rails'
 import { istDay } from '@/lib/working-days'
 import { getAllProductSlugs, getProduct, getProductSlugs, getStock, listProducts, type ProductCardData } from '@/server/catalog'
@@ -44,6 +45,7 @@ import { ProductCard } from '@/ui/ProductCard'
 import { ProductGrid } from '@/ui/ProductGrid'
 import { Selvedge } from '@/ui/Selvedge'
 import { Skeleton } from '@/ui/Skeleton'
+import { Typeset } from '@/ui/Typeset'
 import { WhatsappUpdates } from './WhatsappUpdates'
 import styles from './order.module.css'
 
@@ -89,6 +91,8 @@ async function OrderContent({ params }: { params: Params }) {
     if (latest) redirect(`/checkout/pay/${latest.id}`)
     notFound()
   }
+  // An order staff took, or sent as a replacement, never came through checkout: its page is the account's.
+  if (order.source !== 'shop') redirect(`/account/orders/${order.number}`)
   if (order.status === 'cancelled') {
     const reason = order.placedAt
       ? 'cancelled'
@@ -112,17 +116,20 @@ async function Confirmation({ order }: { order: OrderView }) {
   // Once dispatched, the parcel's own courier and delivery code; before then, what the settings say now.
   const parcel = isDispatched(order.status) ? order.shipment : null
   const delivered = order.status === 'delivered'
+  // Where its parcel is, when it has one: one coming back to the shop, or back with it, brings no delivery.
+  const state = { status: order.status, estimatedDelivery: order.estimatedDelivery, deliveredAt: deliveredOn(order), parcel: order.shipment?.state }
+  const comingBack = isComingBack(state)
   const codeKind = parcelCodeKind(parcel, settings.delivery.deliveryCode)
   const firstName = order.shippingAddress.fullName.trim().split(/\s+/)[0] ?? ''
   const mobile = formatMobile(order.mobile)
-  const arrives = arrivalLabel(order.estimatedDelivery)
   const placedAt = order.placedAt ?? order.createdAt
   const dispatchBy = dispatchDay(order, dispatchDate(placedAt, rules, order.deliveryMethod))
   const isCod = order.paymentMethod === 'cod'
   const paid = order.payments.find((p) => p.status === 'captured') ?? null
   const signedIn = Boolean(order.userId)
   const a = order.shippingAddress
-  const noReturns = noReturnsIn(order.lines)
+  const limited = limitedReturnsIn(order.lines)
+  const terms = orderReturnTerms(order, settings.policies)
   const [rows, active, onSale] = await Promise.all([orderSummaryRows(order.lines), getAllProductSlugs(), getProductSlugs()])
   // Order lines are what was sold and always show; a piece whose side is turned off keeps its
   // photograph, name and price, without a link to a page that is not on the shop (§13.4). (Other
@@ -148,14 +155,16 @@ async function Confirmation({ order }: { order: OrderView }) {
 
   const paymentLines: string[] = []
   if (paid?.upiId) paymentLines.push(`UPI ID ${paid.upiId}`)
-  if (paid?.method === 'upi' && !paid.upiId) paymentLines.push('Paid by scanning a UPI QR code')
+  if (paid?.method === 'upi' && !paid.upiId && paid.provider !== OFFICE_PROVIDER) paymentLines.push('Paid by scanning a UPI QR code')
   if (paid?.cardLast4) paymentLines.push(`Card ending ${paid.cardLast4}`)
   if (paid?.providerRef) paymentLines.push(`Payment reference ${paid.providerRef}`)
   if (order.gstin) paymentLines.push(`Business invoice for GSTIN ${order.gstin}`)
 
   const cash = formatINR(order.total)
   const phoneNumber = <span className="num">{mobile}</span>
-  const steps: { title: string; body: ReactNode }[] = parcel
+  const steps: { title: string; body: ReactNode }[] = comingBack
+    ? [{ title: NOT_DELIVERED, body: notDeliveredNote(parcel !== null) }]
+    : parcel
     ? [
         {
           title: delivered ? 'Your order has been delivered' : 'Your order is on its way',
@@ -172,7 +181,7 @@ async function Confirmation({ order }: { order: OrderView }) {
           body: `We will send your tracking number ${onWhatsapp ? 'on WhatsApp and by email' : 'by SMS and email'} as soon as ${usualCourier(settings.delivery)} collects your parcel.`,
         },
       ]
-  if (!delivered) {
+  if (!delivered && !comingBack) {
     steps.push(
       codeKind === 'none'
         ? {
@@ -201,16 +210,16 @@ async function Confirmation({ order }: { order: OrderView }) {
           },
     )
   }
-  const days = orderReturnDays(order)
+  const outcome = terms.exchanges ? 'an exchange or a refund' : 'a return'
   steps.push({
-    title: noReturns === 'all' ? 'If an item is faulty' : `Free returns and exchanges within ${days} days`,
+    title: limited?.all ? (limited.exchange ? 'Exchanges' : 'If an item is faulty') : sentenceCase(returnsAndExchangesPhrase(terms)),
     body: `${
-      noReturns === 'all'
-        ? `${NO_RETURNS_ORDER} ${signedIn ? 'Request a return from your account' : 'Please contact customer care'} within ${days} days of delivery.`
+      limited?.all
+        ? `${limitedOrderSentence(limited)} ${signedIn ? `Request a return${limited.exchange ? ' or exchange' : ''} from your account` : 'Please contact customer care'} within ${terms.days} days of delivery.`
         : signedIn
-          ? 'If an item does not fit, request an exchange or a refund from your account and choose a date for doorstep pickup.'
-          : 'If an item does not fit, contact customer care to arrange an exchange or a refund, with doorstep pickup.'
-    }${noReturns === 'some' ? ' Items marked as not returnable can be returned only if they are faulty or not what you ordered.' : ''}`,
+          ? `If an item does not fit, request ${outcome} from your account and choose a date for doorstep pickup.`
+          : `If an item does not fit, contact customer care to arrange ${outcome}, with doorstep pickup.`
+    }${limited && !limited.all ? ` ${limitedItemsSentence(limited)}` : ''}`,
   })
 
   return (
@@ -225,7 +234,7 @@ async function Confirmation({ order }: { order: OrderView }) {
         </p>
         <h1 className={styles.title}>{firstName ? `Thank you, ${firstName}` : 'Thank you'}</h1>
         <p className={styles.lead}>
-          Your order number is {order.number}. We have emailed your order confirmation to {order.email} and will send delivery updates{' '}
+          Your order number is {order.number}. {order.email ? `We have emailed your order confirmation to ${order.email} and will send` : 'We will send'} delivery updates{' '}
           {updatesBy} to <span className="num">{mobile}</span>.
         </p>
       </div>
@@ -237,7 +246,7 @@ async function Confirmation({ order }: { order: OrderView }) {
             <h2 id="f-delivery" className={styles.factLabel}>
               Delivery
             </h2>
-            <p className={styles.factValue}>{deliveryHeadline({ status: order.status, estimatedDelivery: order.estimatedDelivery, deliveredAt: deliveredOn(order) })}</p>
+            <p className={styles.factValue}>{deliveryHeadline(state)}</p>
             <p className={styles.factLine}>
               {order.deliveryMethod === 'express' ? 'Express delivery' : 'Standard delivery'} with{' '}
               {courierInSentence(parcel?.carrier ?? usualCourier(settings.delivery))}
@@ -273,7 +282,7 @@ async function Confirmation({ order }: { order: OrderView }) {
                 </>
               ) : (
                 <>
-                  Paid <Price amount={order.total} className={styles.inherit} /> by {paymentMethodName(order.paymentMethod)}
+                  Paid <Price amount={order.total} className={styles.inherit} /> {paidBy(order.paymentMethod)}
                 </>
               )}
             </p>
@@ -312,7 +321,9 @@ async function Confirmation({ order }: { order: OrderView }) {
                     {index + 1}
                   </span>
                   <div className={styles.stepText}>
-                    <span className={styles.stepTitle}>{step.title}</span>
+                    <span className={styles.stepTitle}>
+                      <Typeset text={step.title} />
+                    </span>
                     <div className={styles.stepBody}>{step.body}</div>
                   </div>
                 </li>
@@ -376,8 +387,8 @@ async function Confirmation({ order }: { order: OrderView }) {
             lines={lines}
             totals={orderTotals(order, rules)}
             discountLabel={orderDiscountLabel(order)}
-            deliveryLabel={deliveryRowLabel(order.deliveryMethod, arrives)}
-            note={isCod ? `${delivered ? 'Paid' : 'Payable'} in cash on delivery` : `Paid in full by ${paymentMethodName(order.paymentMethod)}`}
+            deliveryLabel={deliveryRow({ ...state, deliveryMethod: order.deliveryMethod })}
+            note={isCod ? (delivered ? `Paid ${paidOnDelivery(order.payments)}` : 'Payable in cash on delivery') : `Paid in full ${paidBy(order.paymentMethod)}`}
           />
         </aside>
       </div>

@@ -4,6 +4,7 @@ import { recordAction } from '@/server/admin/audit'
 import { exportSubscribers } from '@/server/admin/newsletter'
 import { can } from '@/server/admin/permissions'
 import { db } from '@/server/db/client'
+import { unsubscribeUrl } from '@/server/newsletter'
 import { getStaff } from '@/server/admin/session'
 
 /**
@@ -27,7 +28,7 @@ export async function GET(request: Request): Promise<Response> {
   }
   const rows = await exportSubscribers(filter)
   await recordAction(db, staff, 'subscriber.exported', 'subscriber', 'list', { count: rows.length, ...Object.fromEntries(Object.entries(filter).filter(([, value]) => value)) })
-  return new Response(`﻿${subscribersCsv(rows)}`, {
+  return new Response(`﻿${subscribersCsv(rows.map((row) => ({ ...row, unsubscribeUrl: unsubscribeUrl(row.email) })))}`, {
     headers: {
       'Content-Type': 'text/csv; charset=utf-8',
       'Content-Disposition': `attachment; filename="${subscribersFileName()}"`,

@@ -164,10 +164,20 @@ export function refundDestination(input: RefundDestinationInput): string {
     case 'upi':
       return input.upiId ? `the UPI account you paid from (${input.upiId})` : 'the UPI account you paid from'
     case 'netbanking':
+    case 'bank':
       return 'the bank account you paid from'
+    case 'cash':
+      return 'you in cash'
     default:
       return 'your original payment method'
   }
+}
+
+/** An account kept for a refund, as staff see it once saved: "UPI ID an••••@okaxis", "Bank account •••• 9012, HDFC0000123". */
+export function maskedAccount(payee: RefundPayee): string {
+  if (payee.kind === 'bank') return `Bank account ${maskAccount(payee.accountNumber)}, ${payee.ifsc}`
+  const [name = '', bank = ''] = payee.upiId.split('@')
+  return `UPI ID ${name.slice(0, 2)}••••@${bank}`
 }
 
 /** The refund's route for staff, in a table cell: "Original payment", "UPI ID ananya@okaxis", "Bank account •••• 9012". */
@@ -178,49 +188,6 @@ export function refundRouteForStaff(method: RefundMethod, payee: RefundPayee | n
 }
 
 /* ───────────────────────── Returns and the order's fees ───────────────────────── */
-
-/** Why an item is sent back: the choices on the return page, stored with each returned item. */
-export const RETURN_REASONS = ['Too big', 'Too small', 'Not as described', 'Changed my mind', 'Arrived damaged', 'Wrong item sent'] as const
-
-export type ReturnReason = (typeof RETURN_REASONS)[number]
-
-/**
- * The reasons that put the fault with us: the item arrived damaged, is not as the product page
- * described it, or is not what was ordered. A return refunds what was paid for the items sent
- * back, never the order's delivery and cash on delivery fees (STITCHFORD.md §5). For these reasons
- * the returns help page and the terms promise the fees back as well, so the return page tells the
- * customer they will be refunded, and the office's return page asks staff to refund them by hand
- * (Issue refund on the order) once the item has been checked.
- */
-export const FAULT_REASONS: readonly ReturnReason[] = ['Not as described', 'Arrived damaged', 'Wrong item sent']
-
-export function isFaultReason(reason: string | null | undefined): boolean {
-  return (FAULT_REASONS as readonly string[]).includes(reason ?? '')
-}
-
-/* Items sold as not returnable (Catalogue, Products, Edit details): a faulty or wrong item can always come back. */
-
-/** On the product page, and the refusal of any other reason on the return page. */
-export const NO_RETURNS_SENTENCE = 'This item cannot be returned or exchanged, unless it is faulty or not what you ordered.'
-
-/** Under the item in the bag, at checkout and on the order. */
-export const NO_RETURNS_NOTE = 'Not returnable unless faulty or not what you ordered.'
-
-/** For an order of such items only: on the order's pages and in its messages. */
-export const NO_RETURNS_ORDER = 'The items in this order can be returned only if they are faulty or not what you ordered.'
-
-/** Whether all, or some, of an order's or a bag's items are sold as not returnable. */
-export function noReturnsIn(lines: readonly { noReturns?: boolean }[]): 'all' | 'some' | undefined {
-  const kept = lines.filter((l) => l.noReturns).length
-  return kept === 0 ? undefined : kept === lines.length ? 'all' : 'some'
-}
-
-/** The bag's and checkout's line on returns, for the items in it: "Free returns within 15 days, with doorstep pickup". */
-export function returnsLine(days: number, lines: readonly { noReturns?: boolean }[]): string {
-  const kept = noReturnsIn(lines)
-  if (kept === 'all') return 'Returns are accepted if an item is faulty or not what you ordered'
-  return `Free returns within ${days} days, with doorstep pickup${kept ? ', except where stated' : ''}`
-}
 
 /** The delivery and cash on delivery fees an order was charged (paise; 0 for a fee not charged). */
 export interface OrderFees {
@@ -238,34 +205,25 @@ function feeList(fees: OrderFees): { words: string; count: number } | null {
 }
 
 /**
- * What the return page says under the refund about the order's fees, from the reasons given for
- * the items sent back for a refund (an exchange leaves the fees as they are). Until a reason puts
- * the fault with us: "The ₹79 delivery charge is not refunded on a return, unless an item is
- * damaged, faulty, not as described or not what you ordered." Once one does: "We will also refund the ₹79 delivery charge
- * once we have checked the item." Null when the order was charged no fees.
+ * What the return page says under the refund about the order's fees. A return refunds what was paid
+ * for the items sent back, never the order's delivery and cash on delivery fees (STITCHFORD.md §5),
+ * unless the fault is ours. `faulty` counts the items to be refunded whose reason puts it with us (an
+ * exchange leaves the fees as they are). With none: "The ₹79 delivery charge is not refunded on a
+ * return, unless an item is damaged, faulty, not as described or not what you ordered." With one: "We
+ * will also refund the ₹79 delivery charge once we have checked the item." Null when the order was
+ * charged no fees.
  */
-export function returnFeesNote(fees: OrderFees, refundReasons: readonly string[]): string | null {
+export function returnFeesNote(fees: OrderFees, faulty: number): string | null {
   const list = feeList(fees)
   if (!list) return null
-  const faulty = refundReasons.filter(isFaultReason).length
   if (faulty) return `We will also refund ${list.words} once we have checked the ${faulty > 1 ? 'items' : 'item'}.`
   const sentence = `${list.words} ${list.count > 1 ? 'are' : 'is'} not refunded on a return, unless an item is damaged, faulty, not as described or not what you ordered.`
   return sentence.charAt(0).toUpperCase() + sentence.slice(1)
 }
 
-/**
- * The fees staff refund by hand once a return is checked: the order's delivery and cash on
- * delivery fees, when an item sent back for a refund came back for a reason that puts the fault
- * with us (the return's own refund covers only the items). Null when there is nothing to add.
- */
-export function feesToRefundByHand(
-  fees: OrderFees,
-  lines: readonly { reason: string; exchange: boolean }[],
-): { amount: Paise; words: string; reasons: string[] } | null {
-  const list = feeList(fees)
-  const reasons = [...new Set(lines.filter((l) => !l.exchange && isFaultReason(l.reason)).map((l) => l.reason))]
-  if (!list || !reasons.length) return null
-  return { amount: fees.delivery + fees.cod, words: list.words, reasons }
+/** The order's fees in words, for the refund of a return: "the ₹79 delivery charge and the ₹49 cash on delivery fee"; null for none. */
+export function feesInWords(fees: OrderFees): string | null {
+  return feeList(fees)?.words ?? null
 }
 
 /* ───────────────────────── Payments that came too late ───────────────────────── */

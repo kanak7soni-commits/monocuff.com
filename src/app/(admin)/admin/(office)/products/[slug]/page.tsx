@@ -2,20 +2,26 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { Suspense } from 'react'
+import { clearSaleDatesAction } from '@/app/actions/admin/bulk'
 import { setStatusAction } from '@/app/actions/admin/products'
+import { discountDates } from '@/lib/admin-discounts'
 import { countLabel, formatStamp } from '@/lib/admin-format'
-import { SIZE_SYSTEMS, sizesFor, toPackLine, variantTitle } from '@/lib/admin-products'
+import { PRODUCT_RETURNS, productReturns, sizesFor, toPackLine, variantTitle } from '@/lib/admin-products'
 import { asSizeSystem } from '@/lib/sizes'
-import { gstRatePercent } from '@/lib/gst'
+import { clothingRatesOn, clothingRatesPhrase, gstRatePercent } from '@/lib/gst'
+import { formatINR } from '@/lib/money'
 import { can } from '@/server/admin/permissions'
 import { getOfficeProduct, productFormOptions, productHistory, type OfficeProduct, type OfficeVariant } from '@/server/admin/products'
 import { whereProductShown, type Place } from '@/server/admin/site/usage'
 import { requireStaff } from '@/server/admin/session'
+import { getSettings } from '@/server/site'
 import type { RecordedPrice } from '@/server/price-history'
+import { ActionButton } from '@/ui/admin/ActionButton'
 import { AdminSection } from '@/ui/admin/AdminSection'
 import { ConfirmDialog } from '@/ui/admin/ConfirmDialog'
 import { DataTable } from '@/ui/admin/DataTable'
 import { KeyValue } from '@/ui/admin/KeyValue'
+import { LinkedFrom } from '@/ui/admin/LinkedFrom'
 import { PageHeader } from '@/ui/admin/PageHeader'
 import { Notice } from '@/ui/Notice'
 import { Chip, StatusChip, stockStatus } from '@/ui/admin/StatusChip'
@@ -24,8 +30,9 @@ import { Timeline } from '@/ui/admin/Timeline'
 import { Button } from '@/ui/Button'
 import { Price } from '@/ui/Price'
 import { Skeleton } from '@/ui/Skeleton'
-import { historyDetail } from '../history-words'
+import { productHistoryDetail } from '@/lib/product-history'
 import { priceInShop } from '../price-words'
+import { ChangeAddress } from '../../_shell/ChangeAddress'
 import { DeleteProduct, DuplicateProduct } from './CopyAndDelete'
 import { Photographs } from './Photographs'
 import { ColourForm, ColourList, PriceForm, ShowOrHide, SizeForm, SizeList, SkuForm } from './ProductParts'
@@ -155,6 +162,7 @@ async function ProductOffice({ params }: { params: Params }) {
                   ]}
                 />
               )}
+              <SaleDates product={product} now={now} mayPrice={may.price} />
               <p className={styles.preview}>
                 The “was” price is the lowest price of the 30 days before the reduction, as the E-Commerce Rules require. It is calculated from the{' '}
                 <a href="#prices-in-the-shop">price history</a>.
@@ -230,7 +238,10 @@ async function ProductOffice({ params }: { params: Params }) {
               ) : null
             }
           >
-            <DetailsSummary product={product} looks={options.products} fabrics={options.fabrics} />
+            <DetailsSummary product={product} looks={options.products} fabrics={options.fabrics} sizeSystems={options.sizeSystems} />
+            {may.edit && product.everPublished ? (
+              <ChangeAddress kind="product" id={product.id} version={product.version} prefix="/products/" slug={product.slug} wasPublished />
+            ) : null}
           </AdminSection>
 
           <AdminSection
@@ -242,10 +253,35 @@ async function ProductOffice({ params }: { params: Params }) {
           </AdminSection>
 
           <AdminSection title="History">
-            <Timeline now={now} entries={history.map((entry) => ({ id: entry.id, at: entry.createdAt, title: entry.label, by: entry.staff.name, detail: historyDetail(entry) }))} empty="No changes yet." />
+            <Timeline now={now} entries={history.map((entry) => ({ id: entry.id, at: entry.createdAt, title: entry.label, by: entry.staff.name, detail: productHistoryDetail(entry) }))} empty="No changes yet." />
           </AdminSection>
         </div>
       </div>
+    </>
+  )
+}
+
+/* ───────────────────────── Sale dates ───────────────────────── */
+
+/** A sale set to start or to end by itself, with a way to cancel it, and the page that sets one. */
+function SaleDates({ product, now, mayPrice }: { product: OfficeProduct; now: Date; mayPrice: boolean }) {
+  const { nextSale, saleEndsAt } = product
+  return (
+    <>
+      {nextSale ? (
+        <p>
+          A sale at <span className="price">{formatINR(nextSale.price)}</span> is set to start. {discountDates(nextSale, now)}.
+        </p>
+      ) : saleEndsAt ? (
+        <p>The sale ends automatically. {discountDates({ startsAt: null, endsAt: saleEndsAt }, now)}.</p>
+      ) : null}
+      {mayPrice ? (
+        <div className={styles.saleDates}>
+          {nextSale ? <ActionButton label="Cancel the scheduled sale" pendingLabel="Cancelling the sale" action={clearSaleDatesAction} hidden={{ products: product.slug }} variant="secondary" /> : null}
+          {saleEndsAt ? <ActionButton label="Remove the end date" pendingLabel="Removing the end date" action={clearSaleDatesAction} hidden={{ products: product.slug }} variant="secondary" /> : null}
+          {product.price ? <Link href={`/admin/products/sale?products=${product.slug}`}>Set a sale with dates</Link> : null}
+        </div>
+      ) : null}
     </>
   )
 }
@@ -306,6 +342,11 @@ function StatusPanel({ product, mayEdit, mayPublish, mayDelete, closed, places }
           Ready to publish. No size is in stock, so it would show as sold out. <a href="#sizes-and-stock">Add stock</a>
         </p>
       ) : null}
+      {mayPublish && product.status === 'archived' ? (
+        <p className={styles.muted}>
+          /products/{product.slug} shows Page not found. <Link href={`/admin/site/addresses?from=${encodeURIComponent(`/products/${product.slug}`)}`}>Send its visitors to another page</Link>
+        </p>
+      ) : null}
       {mayPublish ? (
         <div className={styles.statusButtons}>
           {publish}
@@ -357,19 +398,7 @@ const AFTER_SHOP = 'Customers who bought it can still return it, or exchange it 
 
 /** Where the site shows the product or links to it, said before it leaves the shop. */
 function ShownIn({ places }: { places: readonly Place[] }) {
-  if (!places.length) return null
-  return (
-    <>
-      <p>These parts of the site show this product or link to it. It will be left out of them, and links in the text of a page or story will no longer open.</p>
-      <ul className={styles.places}>
-        {places.map((place) => (
-          <li key={place.officeHref + place.label}>
-            <Link href={place.officeHref}>{place.label}</Link>
-          </li>
-        ))}
-      </ul>
-    </>
-  )
+  return <LinkedFrom places={places}>The shop will leave the product out of these, and show links to it in a text as plain words, until you publish it again.</LinkedFrom>
 }
 
 /* ───────────────────────── Sizes and stock ───────────────────────── */
@@ -443,12 +472,13 @@ function VariantsTable({ product, low, mayEdit, mayAdjust }: { product: OfficePr
 
 /* ───────────────────────── Details ───────────────────────── */
 
-function DetailsSummary({ product, looks, fabrics }: { product: OfficeProduct; looks: { slug: string; name: string }[]; fabrics: { id: number; name: string }[] }) {
+async function DetailsSummary({ product, looks, fabrics, sizeSystems }: { product: OfficeProduct; looks: { slug: string; name: string }[]; fabrics: { id: number; name: string }[]; sizeSystems: { value: string; label: string }[] }) {
   const d = product.details
-  const rate = gstRatePercent(product.gstRule, product.salePrice ?? product.price)
+  const clothing = clothingRatesOn((await getSettings()).contact.clothingGst)
+  const rate = gstRatePercent(product.gstRule, product.salePrice ?? product.price, clothing)
   const gst =
     product.gstRule.kind === 'apparel'
-      ? `Clothing rate: 5% up to ₹2,500 before tax, 18% above. Currently ${rate}%.`
+      ? `Clothing rate: ${clothingRatesPhrase(clothing)}. Currently ${rate}%.`
       : `Fixed rate: ${product.gstRule.ratePercent}%`
   const nameOf = (slug: string) => looks.find((p) => p.slug === slug)?.name ?? slug
   const look = (d.completeTheLook ?? []).map(nameOf)
@@ -466,19 +496,19 @@ function DetailsSummary({ product, looks, fabrics }: { product: OfficeProduct; l
           hint: d.manufactureMonth ? `Made in ${d.manufactureMonth}` : d.importMonth ? `Imported in ${d.importMonth}` : undefined,
         },
         { label: 'Care', value: d.care.length ? d.care.map((c) => c.label).join('. ') + '.' : null },
-        { label: 'Sizes', value: SIZE_SYSTEMS.find((s) => s.value === asSizeSystem(product.sizeSystem, product.sizes.length))?.label ?? product.sizeSystem },
+        { label: 'Sizes', value: sizeSystems.find((s) => s.value === asSizeSystem(product.sizeSystem, product.sizes.length))?.label ?? product.sizeSystem },
         { label: 'Fit', value: d.fit ?? null },
         { label: 'HSN', value: product.hsn ? <span className="num">{product.hsn}</span> : null },
         { label: 'GST', value: gst },
         { label: 'Badge', value: product.label },
-        { label: 'Returns', value: d.noReturns ? 'Cannot be returned or exchanged, unless faulty or incorrect' : 'Can be returned' },
+        { label: 'Returns', value: PRODUCT_RETURNS.find((r) => r.value === productReturns(d))!.summary },
         ...(d.piecesInPack ? [{ label: 'Pieces in a pack', value: d.piecesInPack }] : []),
         ...(d.maker ? [{ label: 'Manufacturer or packer', value: `${d.maker.name}, ${d.maker.address}` }] : []),
         ...(d.facts?.length ? [{ label: 'More details', value: d.facts.map((f) => `${f.label}: ${f.text}`).join('. ') }] : []),
         { label: 'Show in New in', value: product.isNew ? 'Yes' : 'No' },
         { label: 'Complete the look', value: look.length ? look.join(', ') : null },
         { label: 'You may also like', value: d.alsoLike?.length ? d.alsoLike.map(nameOf).join(', ') : 'Chosen automatically' },
-        { label: 'Web address', value: `/products/${product.slug}`, hint: product.everPublished ? 'Cannot be changed.' : 'Can be changed until the product is published.' },
+        { label: 'Web address', value: `/products/${product.slug}` },
       ]}
     />
   )

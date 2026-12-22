@@ -3,15 +3,17 @@ import Link from 'next/link'
 import { Suspense } from 'react'
 import { formatDay, formatStamp } from '@/lib/admin-format'
 import { formatINR } from '@/lib/money'
-import { dateParam, hrefWith, oneOf, pageParam, param, sortParam, type SearchParamsRecord } from '@/lib/admin-query'
-import { RETURN_PAGE_SIZE, RETURN_SORTS, RETURN_STATUSES, listReturns, returnQueueCounts, type ReturnListRow } from '@/server/admin/returns'
+import { OVERVIEW_LINKS } from '@/lib/admin-overview'
+import { hrefWith, pageParam, type SearchParamsRecord } from '@/lib/admin-query'
+import { can } from '@/server/admin/permissions'
+import { RETURN_PAGE_SIZE, listReturns, returnFilterFrom, returnQueueCounts, type ReturnListRow } from '@/server/admin/returns'
 import { requireStaff } from '@/server/admin/session'
 import { DataTable } from '@/ui/admin/DataTable'
 import { FilterDate, FilterSearch, FilterSelect, FiltersBar } from '@/ui/admin/FiltersBar'
 import { PageHeader } from '@/ui/admin/PageHeader'
 import { Pagination } from '@/ui/admin/Pagination'
 import { QueueLinks } from '@/ui/admin/QueueLinks'
-import { StatusChip, statusOptions } from '@/ui/admin/StatusChip'
+import { ReturnChip, statusOptions } from '@/ui/admin/StatusChip'
 import { Skeleton } from '@/ui/Skeleton'
 import styles from '../orders/orders.module.css'
 
@@ -19,7 +21,7 @@ export const metadata: Metadata = { title: 'Returns' }
 
 const PATH = '/admin/returns'
 
-/** /admin/returns: every return, newest first, with the queues (to pick up, picked up, received) and filters. */
+/** /admin/returns: every return, newest first, with the queues (to pick up, picked up, to refund or close) and filters. */
 export default function ReturnsPage({ searchParams }: { searchParams: Promise<SearchParamsRecord> }) {
   return (
     <>
@@ -32,15 +34,12 @@ export default function ReturnsPage({ searchParams }: { searchParams: Promise<Se
 }
 
 async function ReturnsList({ searchParams }: { searchParams: Promise<SearchParamsRecord> }) {
-  await requireStaff('returns.view', PATH)
+  const staff = await requireStaff('returns.view', PATH)
   const params = await searchParams
-  const q = param(params, 'q')
-  const status = oneOf(params, 'status', RETURN_STATUSES)
-  const from = dateParam(params, 'from')
-  const to = dateParam(params, 'to')
-  const sort = sortParam(params, RETURN_SORTS, { key: 'requested', dir: 'desc' })
+  const filter = returnFilterFrom(params)
+  const { q, status, from, to, sort } = filter
   const page = pageParam(params)
-  const [{ rows, total }, queues] = await Promise.all([listReturns({ q, status, from, to, sort, page }), returnQueueCounts()])
+  const [{ rows, total }, queues] = await Promise.all([listReturns({ ...filter, page }), returnQueueCounts()])
   const now = new Date()
   const active = [q, status, from, to].filter(Boolean).length
   const only = (s: string) => hrefWith(PATH, {}, { status: s })
@@ -52,7 +51,7 @@ async function ReturnsList({ searchParams }: { searchParams: Promise<SearchParam
         links={[
           { label: 'Pickup scheduled', href: only('pickup_scheduled'), count: queues.toPickUp, current: status === 'pickup_scheduled' && active === 1 },
           { label: 'Picked up', href: only('picked_up'), count: queues.pickedUp, current: status === 'picked_up' && active === 1 },
-          { label: 'Received', href: only('received'), count: queues.received, current: status === 'received' && active === 1 },
+          { label: 'To refund or close', href: OVERVIEW_LINKS.toClose, count: queues.received, current: status === 'received' && active === 1 },
         ]}
       />
       <FiltersBar action={PATH} label="Filter returns" keep={{ sort: params.sort ? sort.key : undefined, dir: params.sort ? sort.dir : undefined }} active={active}>
@@ -79,7 +78,7 @@ async function ReturnsList({ searchParams }: { searchParams: Promise<SearchParam
               </Link>
             ),
           },
-          { key: 'status', header: 'Status', phone: 'title', cell: (r) => <StatusChip kind="return" status={r.status} /> },
+          { key: 'status', header: 'Status', phone: 'title', cell: (r) => <ReturnChip ret={r} /> },
           {
             key: 'order',
             header: 'Order',
@@ -106,7 +105,7 @@ async function ReturnsList({ searchParams }: { searchParams: Promise<SearchParam
             header: 'Pickup',
             sort: 'pickup',
             firstDir: 'asc',
-            cell: (r) => (r.pickupDate ? formatDay(new Date(`${r.pickupDate}T12:00:00+05:30`), now) : 'Not scheduled'),
+            cell: (r) => (r.pickupDate ? formatDay(new Date(`${r.pickupDate}T12:00:00+05:30`), now) : r.sentBy === 'customer' ? 'Sent by the customer' : 'Not scheduled'),
           },
           { key: 'requested', header: 'Requested', sort: 'requested', firstDir: 'desc', cell: (r) => formatStamp(r.createdAt, now) },
           {
@@ -129,6 +128,16 @@ async function ReturnsList({ searchParams }: { searchParams: Promise<SearchParam
         }
       />
       <Pagination page={page} pageSize={RETURN_PAGE_SIZE} total={total} path={PATH} params={params} noun={['return', 'returns']} />
+      {can(staff.role, 'orders.export') ? (
+        <p className={styles.downloads}>
+          {total ? (
+            <a href={hrefWith(`${PATH}/export`, params, { page: null })} download>
+              Download {active ? 'these' : 'all'} returns as a spreadsheet
+            </a>
+          ) : null}
+          <Link href="/admin/orders/gst">Credit notes and GST for a month</Link>
+        </p>
+      ) : null}
     </>
   )
 }

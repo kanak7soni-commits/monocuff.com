@@ -28,13 +28,3 @@ export function announcementChangesAt(days: Days, now: Date): Date | null {
   const moments = [days.from ? startOf(days.from) : null, days.until ? endOf(days.until) : null]
   return moments.find((moment) => moment && moment > now) ?? null
 }
-
-/**
- * How long a page may keep the announcement (seconds, for cacheLife): the 'hours' profile, cut short
- * to end with the day that changes it, so a notice comes and goes by itself. Five minutes at the
- * least, because Next.js leaves anything shorter out of the static shell.
- */
-export function announcementLife(changesAt: Date, now: Date): { stale: number; revalidate: number; expire: number } {
-  const left = Math.max(1, Math.ceil((changesAt.getTime() - now.getTime()) / 1000))
-  return { stale: 300, revalidate: Math.min(3_600, left), expire: Math.min(86_400, Math.max(300, left + 1)) }
-}

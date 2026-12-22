@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { Suspense } from 'react'
-import { removeSubscriberAction } from '@/app/actions/admin/newsletter'
+import { recordLeaversAction, removeSubscriberAction } from '@/app/actions/admin/newsletter'
 import { countLabel } from '@/lib/admin-format'
 import { subscriberSource, type SubscriberRow } from '@/lib/admin-newsletter'
 import { dateParam, hrefWith, oneOf, pageParam, param, type SearchParamsRecord } from '@/lib/admin-query'
@@ -10,14 +10,15 @@ import { requireStaff } from '@/server/admin/session'
 import { getSettings } from '@/server/site'
 import { ConfirmDialog } from '@/ui/admin/ConfirmDialog'
 import { DataTable } from '@/ui/admin/DataTable'
+import { DownloadLink } from '@/ui/admin/DownloadLink'
 import { FilterDate, FilterSearch, FilterSelect, FiltersBar } from '@/ui/admin/FiltersBar'
 import { Pagination } from '@/ui/admin/Pagination'
 import { Stamp } from '@/ui/admin/Stamp'
 import { Chip } from '@/ui/admin/StatusChip'
-import { Icon } from '@/ui/Icon'
 import { Skeleton } from '@/ui/Skeleton'
 import { SiteScreenHeader } from '../_shell/SiteScreen'
 import styles from '../_catalogue/catalogue.module.css'
+import { AddSubscriber, RecordLeavers } from './AddSubscriber'
 import newsletterStyles from './newsletter.module.css'
 
 export const metadata: Metadata = { title: 'Newsletter' }
@@ -26,8 +27,8 @@ const PATH = '/admin/newsletter'
 
 /**
  * /admin/newsletter: the people who receive the newsletter, newest first, found by email address
- * and the day they signed up; the list (as filtered) downloaded as a spreadsheet; one removed when
- * they ask, after a question. Owners and managers (newsletter.manage); assistants are sent to the
+ * and the day they signed up; the list (as filtered) downloaded as a spreadsheet; a person added
+ * with how they agreed, marked as unsubscribed, or removed when they ask. Owners and managers (newsletter.manage); assistants are sent to the
  * no-access page.
  */
 export default function NewsletterScreen({ searchParams }: { searchParams: Promise<SearchParamsRecord> }) {
@@ -77,14 +78,16 @@ async function SubscribersList({ searchParams }: { searchParams: Promise<SearchP
           </span>
         </p>
         {total > 0 ? (
-          <a href={download} download className={newsletterStyles.download}>
-            <Icon name="arrow-right" size={16} className={newsletterStyles.downloadIcon} />
-            <span className={newsletterStyles.downloadLabel}>Download {active ? 'filtered list' : 'list'} as CSV</span>
-            <span className={newsletterStyles.downloadNote}>
-              {countLabel(total, noun, state === 'left' ? 'unsubscribed addresses' : 'subscribers')}, for a spreadsheet or mailing service
-            </span>
-          </a>
+          <DownloadLink
+            href={download}
+            label={`Download ${active ? 'filtered list' : 'list'} as CSV`}
+            note={`${countLabel(total, noun, state === 'left' ? 'unsubscribed addresses' : 'subscribers')}, for a spreadsheet or mailing service. The unsubscribe link for each address goes in every email you send.`}
+          />
         ) : null}
+        <div className={newsletterStyles.actions}>
+          <AddSubscriber />
+          <RecordLeavers />
+        </div>
       </div>
 
       <FiltersBar action={PATH} label="Find subscribers" active={active}>
@@ -128,9 +131,22 @@ async function SubscribersList({ searchParams }: { searchParams: Promise<SearchP
           },
           {
             key: 'remove',
-            header: 'Remove',
-            width: '10rem',
+            header: 'Actions',
+            width: '14rem',
             cell: (row) => (
+              <span className={newsletterStyles.rowActions}>
+              {row.unsubscribedAt ? null : (
+                <ConfirmDialog
+                  title={`Mark ${row.email} as unsubscribed?`}
+                  confirmLabel="Mark as unsubscribed"
+                  pendingLabel="Saving"
+                  trigger={{ label: 'Mark as unsubscribed', variant: 'text', hiddenText: `: ${row.email}` }}
+                  hidden={{ emails: row.email }}
+                  action={recordLeaversAction}
+                >
+                  <p>The address no longer receives the newsletter. It stays on the list with today’s date, as a record of the request.</p>
+                </ConfirmDialog>
+              )}
               <ConfirmDialog
                 title={`Remove ${row.email}?`}
                 confirmLabel={`Remove ${row.email}`}
@@ -144,6 +160,7 @@ async function SubscribersList({ searchParams }: { searchParams: Promise<SearchP
                   remove the address there too.
                 </p>
               </ConfirmDialog>
+              </span>
             ),
           },
         ]}

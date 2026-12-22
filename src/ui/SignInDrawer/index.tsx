@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState, type MouseEvent, type RefObje
 import { latestOrderAction } from '@/app/actions/auth'
 import type { LatestOrderNote } from '@/lib/latest-order'
 import { safeReturnPath } from '@/lib/sign-in'
-import { useBrand } from '@/ui/Brand'
+import { useBrand, useWording } from '@/ui/Brand'
 import { Button } from '@/ui/Button'
 import { Drawer } from '@/ui/Drawer'
 import { Icon } from '@/ui/Icon'
@@ -28,8 +28,6 @@ export interface SignInDrawerProps {
   returnFocusRef?: RefObject<HTMLElement | null>
 }
 
-const TITLE = 'Sign in or create an account'
-
 /**
  * The SignIn board: "Sign in or create an account" in a drawer from the right (a full-width
  * sheet on phones). The first step shows who an account is for and how to track a
@@ -39,6 +37,7 @@ const TITLE = 'Sign in or create an account'
  */
 export function SignInDrawer({ open, onClose, next, firstName, returnFocusRef }: SignInDrawerProps) {
   const brand = useBrand()
+  const words = useWording().signIn
   const [step, setStep] = useState<SignInStep>('address')
   const [done, setDone] = useState<SignInSuccess | null>(null)
   const [latest, setLatest] = useState<LatestOrderNote | null>(null)
@@ -111,7 +110,7 @@ export function SignInDrawer({ open, onClose, next, firstName, returnFocusRef }:
     <Drawer
       open={open}
       onClose={onClose}
-      title={done ? 'You are signed in' : TITLE}
+      title={done ? 'You are signed in' : words.heading}
       footer={footer}
       bodyClassName={styles.body}
       footerClassName={styles.footer}
@@ -151,7 +150,7 @@ export function SignInDrawer({ open, onClose, next, firstName, returnFocusRef }:
           <SignInForm variant="drawer" next={returnPath ?? undefined} onSuccess={onSuccess} onStepChange={setStep} />
           {step === 'address' ? (
             <>
-              <NewCustomerNote storeName={brand.name} />
+              <NewCustomerNote storeName={brand.name} words={words} />
               <GuestOrderNote onNavigate={closeOnNavigate} />
             </>
           ) : null}

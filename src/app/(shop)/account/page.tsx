@@ -6,13 +6,14 @@ import { Suspense } from 'react'
 import { usualCourier } from '@/lib/courier'
 import { formatDayMonth } from '@/lib/dates'
 import { pageMetadata } from '@/lib/metadata'
-import { DELIVERY_DELAYED, isDispatched, isInProgress, isInTransit, statusName } from '@/lib/order-status'
+import { DELIVERY_DELAYED, isDispatched, isInProgress, isInTransit, NOT_DELIVERED, notDeliveredNote, statusName } from '@/lib/order-status'
 import { arrivalLabel } from '@/lib/order-summary'
 import { listAccountReturns } from '@/server/account'
 import { formatMobile } from '@/server/auth'
 import { listOrdersForUser } from '@/server/orders'
 import { getSettings } from '@/server/site'
 import { getShopScope } from '@/server/site/sides'
+import { shopLink } from '@/server/standing-collections'
 import { derivedSettings } from '@/lib/site/settings'
 import { Button } from '@/ui/Button'
 import { Icon } from '@/ui/Icon'
@@ -21,6 +22,7 @@ import { CourierLine, deliveryCodeWords } from '@/ui/ParcelWords'
 import { Price } from '@/ui/Price'
 import { Selvedge } from '@/ui/Selvedge'
 import { Skeleton } from '@/ui/Skeleton'
+import { Typeset } from '@/ui/Typeset'
 import { TrackingTimeline } from '@/ui/TrackingTimeline'
 import { AccountFrame, Greeting } from './AccountFrame'
 import { accountOrder, isActiveReturn, type AccountOrder } from './orders-data'
@@ -116,11 +118,12 @@ async function FeaturedOrder({ order, mobile }: { order: AccountOrder; mobile: s
           </h2>
           {order.parcel.carrier ? (
             <CourierLine parcel={order.parcel} status={order.status} className={styles.shipping} />
-          ) : (
+          ) : order.headline === NOT_DELIVERED ? null : (
             <p className={styles.shipping}>
               {statusName(order.status)}. We will send your tracking number as soon as {usualCourier(settings.delivery)} collects your parcel.
             </p>
           )}
+          {order.headline === NOT_DELIVERED ? <p className={styles.shipping}>{notDeliveredNote(order.parcel.carrier !== null)}</p> : null}
           {order.headline === DELIVERY_DELAYED ? (
             <p className={shared.muted}>
               We are sorry for the delay. Your order was expected on {arrivalLabel(order.estimatedDelivery)}. For an update, please{' '}
@@ -142,7 +145,7 @@ async function FeaturedOrder({ order, mobile }: { order: AccountOrder; mobile: s
             ))}
           </ul>
 
-          {isInTransit(order.status) && codeWords ? (
+          {isInTransit(order.status) && order.headline !== NOT_DELIVERED && codeWords ? (
             <p className={shared.note}>
               <Icon name="mobile" className={shared.noteIcon} />
               <span>{codeWords}</span>
@@ -203,17 +206,22 @@ function OrderRow({ order }: { order: AccountOrder }) {
 
 function returnNotes(order: AccountOrder): string[] {
   const notes: string[] = []
+  const listed = (lines: AccountOrder['returns'][number]['lines']) => {
+    const names = lines.map((l) => shortName(l.name))
+    return names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : (names[0] ?? '')
+  }
   for (const ret of order.returns) {
-    const names = ret.lines.map((l) => shortName(l.name))
-    const list = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : (names[0] ?? '')
+    const refused = listed(ret.lines.filter((l) => l.accepted === false))
+    const list = listed(ret.lines.filter((l) => l.accepted !== false))
     const booked = ret.status === 'requested' || ret.status === 'pickup_scheduled'
-    const kind = ret.resolution === 'exchange' ? 'exchange' : 'return'
+    const kind = ret.resolution === 'exchange' || ret.status === 'exchanged' ? 'exchange' : 'return'
     // As the office moves it on: booked, then done once the courier has called; or called off.
     if (ret.status === 'cancelled') notes.push(`${list} ${kind} cancelled`)
     else if (booked) notes.push(`${list} ${kind} booked`)
-    else notes.push(`${list} ${kind === 'exchange' ? 'exchanged' : 'returned'}`)
+    else if (list) notes.push(`${list} ${kind === 'exchange' ? 'exchanged' : 'returned'}`)
+    if (refused) notes.push(`${refused} not accepted for return`)
   }
-  if (order.status === 'delivered' && !order.returnsOpen) notes.push('Return window closed')
+  if (order.status === 'delivered' && !order.returnsOpen && !order.returnsByCare) notes.push('Return window closed')
   return notes
 }
 
@@ -315,6 +323,7 @@ function EarlierOrders({ orders, now }: { orders: AccountOrder[]; now: Date }) {
 
 async function NoOrders() {
   const [{ policies }, scope] = await Promise.all([getSettings(), getShopScope()])
+  const shop = await shopLink(scope.only ?? 'men', scope)
   return (
     <section aria-labelledby="h-none" className={styles.empty}>
       <h2 id="h-none" className={shared.h2}>
@@ -329,24 +338,17 @@ async function NoOrders() {
         ) : (
           'across India'
         )}
-        , and returns are free within {policies.returnDays} days, with doorstep pickup.
+        ,{' '}
+        {policies.returnFee > 0 ? (
+          <Typeset text={`and a return within ${policies.returnDays} days costs ${formatINR(policies.returnFee)}, with doorstep pickup.`} />
+        ) : (
+          `and returns are free within ${policies.returnDays} days, with doorstep pickup.`
+        )}
       </p>
       <div className={shared.actions}>
-        {/* One link while the shop sells one side: the side's name only told the sides apart (SIDES.md §3, §15). */}
-        {scope.only ? (
-          <Link href={`/${scope.only}/new-in`} className={shared.textLink}>
-            Shop new arrivals
-          </Link>
-        ) : (
-          <>
-            <Link href="/women/new-in" className={shared.textLink}>
-              Shop women&rsquo;s new arrivals
-            </Link>
-            <Link href="/men/new-in" className={shared.textLink}>
-              Shop men&rsquo;s new arrivals
-            </Link>
-          </>
-        )}
+        <Link href={shop.href} className={shared.textLink}>
+          {shop.label}
+        </Link>
       </div>
     </section>
   )

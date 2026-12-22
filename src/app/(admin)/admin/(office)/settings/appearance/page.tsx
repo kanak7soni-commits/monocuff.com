@@ -47,7 +47,7 @@ async function Editor() {
       version={document.info.version}
       book={book}
       brand={brandOf(settings)}
-      history={historyRows(history, document.info.version)}
+      history={historyRows(history)}
       readOnly={canEdit ? null : 'You can view these settings. Only owners can change them.'}
     />
   )

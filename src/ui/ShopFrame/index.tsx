@@ -1,10 +1,13 @@
 import { Suspense, type ReactNode } from 'react'
 import { offeredMethods } from '@/lib/pay-methods'
+import { returnTerms } from '@/lib/return-terms'
 import type { ShopScope } from '@/lib/sides'
+import type { MenusSettings } from '@/lib/site/settings'
 import { getShopChoices } from '@/server/shop-choices'
 import { getShopStatus } from '@/server/shop-status'
 import { getSettings } from '@/server/site'
 import { getShopScope } from '@/server/site/sides'
+import { shopLink } from '@/server/standing-collections'
 import { BagDrawer, BagProvider } from '@/ui/BagDrawer'
 import { ShopChoicesProvider } from '@/ui/ShopChoices'
 import { ShopStatusProvider } from '@/ui/ShopStatus'
@@ -24,6 +27,8 @@ export interface ShopFrameProps {
   deferPath?: boolean
   /** The shop's scope when it is not the live one (the office's preview of a side turned off or on, spec/SIDES.md §20.8). */
   scope?: ShopScope
+  /** The menus and footer when they are not the live ones (the office's preview of a draft of them, `menusOnShop`). */
+  menus?: MenusSettings
 }
 
 /**
@@ -31,27 +36,27 @@ export interface ShopFrameProps {
  * the bag drawer (BagProvider, so any page can call useBag().openBag) and the toast region.
  * Used by the (shop) layout and by the 404 page, which renders outside that layout.
  */
-export function ShopFrame({ children, deferPath = false, scope }: ShopFrameProps) {
-  const frame = <Frame scope={scope}>{children}</Frame>
+export function ShopFrame({ children, deferPath = false, scope, menus }: ShopFrameProps) {
+  const frame = <Frame scope={scope} menus={menus}>{children}</Frame>
   return deferPath ? <DeferPath>{frame}</DeferPath> : frame
 }
 
-async function Frame({ children, scope: given }: { children: ReactNode; scope?: ShopScope }) {
+async function Frame({ children, scope: given, menus }: { children: ReactNode; scope?: ShopScope; menus?: MenusSettings }) {
   // The shop's scope is in the static shell (it reads no request); the Client Components under the
   // frame (the menus, search, the bag drawer) take it from <ShopScopeProvider>, never from the cookie.
   const [{ policies }, live, status, choices] = await Promise.all([getSettings(), getShopScope(), getShopStatus(), getShopChoices()])
   const scope = given ?? live
+  const shop = await shopLink(scope.only ?? 'men', scope)
   return (
     <ShopScopeProvider scope={scope}>
     <ShopStatusProvider status={status.mode === 'open' ? null : status}>
     <ShopChoicesProvider choices={choices}>
     <BagProvider
       promises={{
-        returnDays: policies.returnDays,
+        returnTerms: returnTerms(policies),
         payMethods: offeredMethods(policies),
         upiMaxPerTransaction: policies.upiMaxPerTransaction,
-        freeDeliveryFrom: policies.freeDeliveryFrom,
-        standardFee: policies.standardFee,
+        shop,
       }}
     >
       <div className={styles.frame}>
@@ -64,11 +69,11 @@ async function Frame({ children, scope: given }: { children: ReactNode; scope?: 
             <StaffBar />
           </Suspense>
         ) : null}
-        <SiteHeader scope={scope} />
+        <SiteHeader scope={scope} menus={menus} />
         <main id="main" tabIndex={-1} className={styles.main}>
           {children}
         </main>
-        <SiteFooter />
+        <SiteFooter menus={menus} />
       </div>
       <Suspense fallback={null}>
         <BagDrawer />

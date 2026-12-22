@@ -10,16 +10,16 @@ import {
   orderSummaryRows,
   orderTotals,
   paidInCash,
-  type PaymentMethod,
   paymentMethodDetail,
 } from '@/lib/order-summary'
-import { codAtPin } from '@/lib/pay-methods'
+import { codAtPin, isPayMethod, withoutCash, type PayMethod } from '@/lib/pay-methods'
 import type { Totals } from '@/lib/pricing'
 import { encodeQr, qrSvgPath } from '@/lib/qr'
 import { receivedTooLate } from '@/lib/refunds'
 import { shopRules, type ShopRules } from '@/lib/shop-rules'
 import { derivedSettings } from '@/lib/site/settings'
 import type { ShopStatus } from '@/lib/site/shop-status'
+import { codBlocked } from './cod-blocks'
 import { getPaymentForViewer, paymentProvider } from './orders'
 import { readShopStatus } from './shop-status'
 import { getSettings } from './site'
@@ -33,7 +33,7 @@ export type PaymentPageStatus = 'created' | 'pending' | 'captured' | 'failed' | 
 
 export interface PaymentPageView {
   paymentId: string
-  method: PaymentMethod
+  method: PayMethod
   /** UPI only: a request to the shopper's UPI ID, or a QR code to scan. */
   flow: 'collect' | 'qr' | null
   status: PaymentPageStatus
@@ -90,8 +90,10 @@ export async function getPaymentPage(paymentId: string, now = new Date()): Promi
   const found = await getPaymentForViewer(paymentId)
   if (!found) return null
   const { payment, order } = found
+  // A payment recorded by staff has no page of its own: there was nothing to approve.
+  if (!isPayMethod(payment.method)) return null
   const provider = paymentProvider()
-  const [settings, shop] = await Promise.all([getSettings(), readShopStatus(now)])
+  const [settings, shop, noCash] = await Promise.all([getSettings(), readShopStatus(now), codBlocked([order.mobile, order.email])])
   const payee = { upiId: settings.contact.upiPayee, name: settings.contact.legalName }
   const rules = shopRules(settings)
   const { whatsappHref, phoneHref } = derivedSettings(settings)
@@ -127,7 +129,7 @@ export async function getPaymentPage(paymentId: string, now = new Date()): Promi
     hostedPageUrl: payment.method === 'card' || payment.method === 'netbanking' ? (provider.hostedPageUrl?.(payment.id) ?? null) : null,
     payee: payee.name,
     rules: {
-      payMethods: rules.payMethods,
+      payMethods: noCash ? withoutCash(rules.payMethods) : rules.payMethods,
       upiMaxPerTransaction: rules.upiMaxPerTransaction,
       codMaxOrder: rules.codMaxOrder,
       codMinOrder: rules.codMinOrder,

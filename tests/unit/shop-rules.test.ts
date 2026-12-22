@@ -202,6 +202,8 @@ describe('the facts written pages use', () => {
     expect(facts).toMatchObject({ dispatchTime: 'within 2 working days', dispatchDays: 'Monday to Friday', courierDays: 'Monday to Saturday', carrier: 'DTDC', couriers: 'DTDC and India Post', maxPerItem: '8' })
     expect(facts.deliveryCodeSent).toMatch(/^The courier may send/)
     expect(facts.businessInvoice).not.toMatch(/at checkout/)
+    expect(facts.howToCancel).toBe('To cancel, please call or message customer care as soon as possible.')
+    expect(factValues({ ...startingSettings, policies: policies({ customerCancelOn: true }) }).howToCancel).toContain('[Track an order](/track)')
   })
 
   it('are listed beside the setting they follow', () => {
@@ -211,5 +213,6 @@ describe('the facts written pages use', () => {
     expect(factsFollowing('delivery', 'deliveryCode', startingSettings)).toContain('deliveryCodeSent')
     expect(factsFollowing('policies', 'remoteFee', startingSettings)).not.toEqual([])
     expect(factsFollowing('policies', 'gstinOn', startingSettings)).toContain('businessInvoice')
+    expect(factsFollowing('policies', 'customerCancelOn', startingSettings)).toEqual(['howToCancel'])
   })
 })

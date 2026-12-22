@@ -1,0 +1,41 @@
+'use client'
+
+import { useId } from 'react'
+import { editCustomerAction } from '@/app/actions/admin/customers'
+import { FormDialog } from '@/ui/admin/FormDialog'
+import { Field } from '@/ui/Field'
+import { TextInput } from '@/ui/TextInput'
+
+/** Edit customer: the details of an account, with the reason for the change. */
+export function EditCustomer({ id, name, mobile, email, emailSignsIn }: { id: string; name: string; mobile: string; email: string; emailSignsIn: boolean }) {
+  const field = useId()
+  return (
+    <FormDialog
+      title="Edit customer"
+      confirmLabel="Save changes"
+      pendingLabel="Saving"
+      trigger={{ label: 'Edit customer', variant: 'secondary' }}
+      hidden={{ customer: id }}
+      action={editCustomerAction}
+      fieldNames={['name', 'mobile', 'email', 'reason']}
+      intro={<p>The customer is notified of a new mobile number or email address at both the old and the new one. If they sign in with it, they are signed out on all devices. Orders already placed keep the details they were placed with.</p>}
+    >
+      {({ errors, pending }) => (
+        <>
+          <Field id={`${field}-name`} label="Name" optional error={errors.name}>
+            {(p) => <TextInput {...p} name="name" defaultValue={name} maxLength={80} autoComplete="off" disabled={pending} data-autofocus />}
+          </Field>
+          <Field id={`${field}-mobile`} label="Mobile number" optional={!mobile} hint="The customer signs in with a code sent to this number." error={errors.mobile}>
+            {(p) => <TextInput {...p} name="mobile" type="tel" inputMode="tel" defaultValue={mobile} maxLength={20} autoComplete="off" disabled={pending} />}
+          </Field>
+          <Field id={`${field}-email`} label="Email address" optional={!emailSignsIn} hint={emailSignsIn ? 'The customer signs in with a code sent to this address.' : 'For order updates. The customer does not sign in with this address.'} error={errors.email}>
+            {(p) => <TextInput {...p} name="email" type="email" defaultValue={email} maxLength={254} autoComplete="off" disabled={pending} />}
+          </Field>
+          <Field id={`${field}-reason`} label="Reason" hint="Kept in History, for example: requested by telephone, order number confirmed." error={errors.reason}>
+            {(p) => <TextInput {...p} name="reason" maxLength={300} autoComplete="off" disabled={pending} />}
+          </Field>
+        </>
+      )}
+    </FormDialog>
+  )
+}

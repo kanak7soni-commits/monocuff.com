@@ -45,15 +45,25 @@ office page stays in memory for the next person at a shared computer.
   Never delete a staff row: the audit log refers to it. Deactivate instead.
 - `staff_sessions` (id = SHA-256 of the cookie token, staff_id, created_at, last_seen_at,
   expires_at, user_agent).
-- `staff_actions`, the audit log (staff_id, action, entity, entity_id, detail jsonb, created_at).
+- `staff_actions`, the audit log (staff_id, null for what a customer did to their own order; action, entity, entity_id, detail jsonb, created_at).
 - `stock_movements` (variant_id, delta ≠ 0, `stock_after`, reason `received | correction | damaged |
   given_out | returned | exchange | order | order_cancelled | order_expired`, staff_id, order_id, return_id,
   note). Each size's history starts with its opening stock as `received` ("Opening stock"): the
   migration writes it for sizes that had stock before the office existed, and the seed for its own.
-- `order_notes` (order_id, staff_id, body), never shown to customers.
+- `order_notes` (order_id, staff_id, body), `customer_notes` and `complaint_notes`, never shown to customers.
+- What staff do with orders. `orders`: `source` (`shop | phone |
+  whatsapp | stall | replacement`), `replaces_order_id`, `discount_reason` (why staff took an amount
+  off), `packed_at` (null for orders packed before it was kept), `held_at` and `hold_reason`.
+  `payments`: `collected_as` (`cash | upi | upi_shop`: how cash on delivery was collected; null
+  for orders delivered before it was kept, which are not in Cash with the courier) and `courier_payment_id`; the payment methods `bank` and `cash` are recorded by staff only,
+  with the provider `office`. `shipments` stays one row for each order: `state` (`with_courier |
+  coming_back | back | lost`) says where the parcel is, and `earlier` keeps the couriers and AWBs of
+  parcels that came back or were lost when the order was sent again.
+- `courier_payments` (carrier, paid_on, reference, amount, staff_id): one transfer from a courier,
+  covering the cash on delivery payments that name it.
 - `refunds` (order_id, return_id, payment_id, amount in paise > 0, method `original | upi | bank`,
   payee jsonb for UPI or bank details, reason, status `pending | processed`, provider_ref,
-  staff_id, created_at, processed_at). `payment_id` is the payment refunded: a payment whose
+  staff_id (null when a customer cancelled online), created_at, processed_at). `payment_id` is the payment refunded: a payment whose
   events include `REFUND_DUE` (src/server/orders.ts) is settled once a refund names it.
 - Indexes for the lists: orders by created_at, (status, created_at), (payment_status,
   created_at), email, mobile; returns by (status, created_at); payments' events (GIN, for
@@ -75,23 +85,30 @@ needs content.view.
 | Permission | owner | manager | assistant | Covers |
 |---|---|---|---|---|
 | `overview.view`, `orders.view`, `returns.view`, `customers.view`, `stock.view`, `products.view`, `messages.view` | yes | yes | yes | Open and read the section |
-| `orders.fulfil` | yes | yes | yes | Mark as packed, Mark as dispatched, Add tracking update, Mark as delivered |
-| `orders.note` | yes | yes | yes | Internal notes |
-| `returns.process` | yes | yes | yes | Mark as picked up, Mark as received (restock or not), Mark as exchanged |
+| `orders.fulfil` | yes | yes | yes | Mark as packed, Mark as dispatched, Add tracking update, Mark as delivered; Delivery attempt failed, Returned to us, Hold and Release from hold; Move back to To pack, Change courier or AWB, Remove latest update |
+| `orders.note` | yes | yes | yes | Internal notes: add one, remove one's own |
+| `orders.edit` | yes | yes | no | New order and replacements, Edit details, Change size, Paid another way, Undo Delivered, the couriers' cash on delivery payments, removing anyone's note |
+| `returns.process` | yes | yes | yes | Book a return for a customer, change an item or the pickup, Mark as picked up, Mark as received (accepted or refused, back into stock or not), Send the new size, Send back, Mark as exchanged, the refund account |
+| `messages.send` | yes | yes | yes | Write to a customer from an order, a return, a complaint or their page; send a message again, a test email, or the waiting messages now |
+| `complaints.view`, `complaints.record` | yes | yes | yes | Read complaints; record, acknowledge and correct one, add notes |
+| `complaints.answer` | yes | yes | no | Send the shop's answer to a complaint |
+| `customers.edit` | yes | yes | no | A customer's details, cash on delivery, consents, their data's download and erasure, the list's download |
 | `stock.adjust` | yes | yes | yes | Stock adjustments with a reason |
-| `orders.cancel` | yes | yes | no | Cancel before shipping |
+| `orders.export` | yes | yes | no | Download orders and returns as spreadsheets; GST by month |
+| `orders.cancel` | yes | yes | no | Cancel before shipping, or once the parcel is back or lost; cancel an item; release an unpaid order |
 | `refunds.issue` | yes | yes | no | Record a refund (order, return, or a payment marked refund due) |
-| `returns.cancel` | yes | yes | no | Cancel a return |
+| `returns.cancel` | yes | yes | no | Cancel a return, close one without a refund, book one after the return window or against an item's terms (with a reason) |
 | `products.edit` | yes | yes | no | Words, images, colours, sizes |
 | `products.price` | yes | yes | no | Price and sale price |
 | `products.publish` | yes | yes | no | Draft, active, archived |
 | `products.create` | yes | yes | no | New products; duplicate a product; delete one never published or ordered |
-| `staff.manage` | yes | no | no | Add, change role, deactivate, reset password |
+| `staff.manage` | yes | no | no | Add, edit name and email, change role, deactivate, reset password, sign out one device |
+| `history.view` | yes | no | no | Settings, History and its download |
 | `content.view` | yes | yes | yes | Every Site and Settings screen, Categories, Fabrics, Size guide, previews of drafts |
 | `content.edit` | yes | yes | no | Home page, collections, pages, journal, menus and footer, announcement, categories, fabrics, size charts, photographs; restoring their versions |
 | `settings.policies` | yes | yes | no | Policies: the money rules (free delivery, the delivery and cash on delivery fees, express on or off, the payment limits), the return window and the service promises; restoring its versions (STITCHFORD.md §5) |
-| `settings.edit` | yes | no | no | Store details, contact and legal, delivery, appearance; restoring their versions |
-| `newsletter.manage` | yes | yes | no | Newsletter subscribers (see, export, remove) |
+| `settings.edit` | yes | no | no | Store details, contact and legal, delivery, appearance, office notices; restoring their versions; clearing the sample data |
+| `newsletter.manage` | yes | yes | no | Newsletter subscribers (see, export, add, mark as unsubscribed, remove) |
 | `discounts.view` | yes | yes | yes | The Discounts section: codes, offers, their dates and the orders that used them |
 | `discounts.edit` | yes | yes | no | Add, change, pause, resume and remove discount codes and offers |
 | `reviews.view` | yes | yes | yes | The Reviews section: what customers wrote, and what became of it |
@@ -130,6 +147,12 @@ minutes."). A successful sign-in clears that email address's count. `changeOwnPa
 at least 12 characters, ends the staff member's other sessions. Actions:
 `staffSignInAction`, `staffSessionAction`, `changePasswordAction` (src/app/actions/admin/auth.ts);
 signing out is `POST /admin/sign-out` (same-site only).
+
+An owner who forgets the password uses a **recovery code** (recovery.ts): `createRecoveryCodes(current)`
+makes ten under Change password, shown once and kept only as hashes (`staff_recovery_codes`), replacing
+any earlier ones; `recoverWithCode({ email, code, password })` on `/admin/recover` (Forgotten password on
+the sign-in page) uses one up, sets the new password, ends every other session and signs in, under the
+same limits as signing in. Deactivating an owner or resetting their password ends their codes.
 
 ## Writing a change: the pattern
 
@@ -216,15 +239,16 @@ export async function markPackedAction(_previous: AdminResult | null, form: Form
   measurements, under its own name, address and style code; no stock, sale price or badge, its
   photographs only when ticked) and `deleteProduct` (only one never published or ordered, and not
   while a page of the site shows it; its history stays). Drafts can be archived too.
-  `/admin/products/new` is reserved: no product can take the address `new`.
-  A field added to the details needs its words in `history-words.ts` (the type check and
+  `/admin/products/new` and `/admin/products/sale` are reserved: no product can take those addresses.
+  A field added to the details needs its words in `src/lib/product-history.ts` (the type check and
   tests/unit/product-history.test.ts ask for them).
 - **What a product can say of its own** (`ProductDetails`, all optional): `facts` (more lines of
   Product details), `maker` (Manufacturer or packer; `makerRows` in src/lib/product-page.ts is where a
   maker for the whole store would be read), `piecesInPack` (net quantity, price of each piece, and the
   clothing GST rate by the value of a piece, `GstRule.pieces`), `noReturns` (said on the product page,
   in the bag, at checkout, on the order and in its messages; copied to `order_lines.no_returns` when
-  the order is placed; `requestReturn` then takes only `FAULT_REASONS`), `sharing` (title,
+  the order is placed; `requestReturn` then takes only the reasons marked Our fault), `exchangeOnly` (the same,
+  but another size can be asked for; `order_lines.exchange_only`; never both), `sharing` (title,
   description and photograph for search engines and shared links), `completeTheLook` and `alsoLike`
   (src/server/related.ts; an empty `alsoLike` lets the shop choose).
 - **Prices in the shop** (`src/server/price-history.ts`, `src/lib/prior-price.ts`; STITCHFORD.md §5):
@@ -234,6 +258,21 @@ export async function markPackedAction(_previous: AdminResult | null, form: Form
   (`products.prior_price`): the lowest price of the 30 days before the reduction. The shop shows
   `priorPrice` as "was" and nothing else; the MRP (`ProductData.mrp`) is only declared under Product
   details. `price-words.ts` holds what the office says about it.
+- **Sales** (`sales.ts`, src/lib/sale.ts, src/server/sale-dates.ts): `setSale` reduces several products
+  by a percentage (to the whole rupee) or to one price, now or between two moments (Indian time);
+  `endSale` and `clearSaleDates` undo it. A sale to come waits in `products.next_sale_price` and
+  `sale_starts_at`, an end in `sale_ends_at`; there is no scheduled job. Whoever reads prices settles
+  what is due first (`settleSales`, `settleProduct`: `recordPrice` dated at the boundary, so the "was"
+  rule and the record hold), and a cached read that shows a price takes `priceLife()` instead of
+  `cacheLife()`, so it expires at the next boundary. Read prices in a new place the same way.
+- **Several products at once** (`bulk.ts`, `BulkActions.tsx`): `changeProducts` runs the same function as
+  each product's own page, one transaction a product, and answers with what was changed and, by name,
+  what was not and why (`ProductOutcome`, `NotChanged.tsx`).
+- **Spreadsheet** (`spreadsheet.ts`, src/lib/product-sheet.ts, `/admin/products/spreadsheet`): the
+  download has one row a size and follows the list's filters; the upload changes prices and stock only.
+  `planSheet` works out every change and names each row it cannot use; `applySheet` makes the plan staff
+  saw (its key comes back with the upload) and shows a new one when the shop has changed since. "Stock
+  when downloaded" tells an edited stock from one that has only sold since.
 - **Photographs** (`images.ts`): uploaded through the route handler
   `POST /admin/products/<slug>/photographs` (a photograph is up to 15 MB; Server Actions take 1 MB),
   which src/proxy.ts leaves out so the body is not buffered twice. `processPhotograph` checks the
@@ -285,21 +324,67 @@ Track an order read the order at request time and show the new state on their ne
 
 | Step | Function | Permission | Status | Stock | Message |
 |---|---|---|---|---|---|
-| Mark as packed | `markPacked` | `orders.fulfil` | confirmed → packed | | |
+| Mark as packed | `markPacked` | `orders.fulfil` | confirmed → packed; the GST invoice gets its number and date (`issueInvoice`) | | |
 | Mark as dispatched | `shipOrder` (a courier from Settings, Delivery and its AWB, or Own delivery without one; the courier's delivery code when it gives one; delivery date) | `orders.fulfil` | packed → shipped; shipment, delivery code as Settings, Delivery says (a 4-digit one made here to start with), first scans | | `order-dispatched`: AWB, the courier's tracking page or /track, GST invoice (and its link with an account); code to the mobile only |
+| Several at once | `markManyPacked`, `dispatchMany` (orders-together.ts: the two steps above for each order ticked, up to 100; each is done or refused on its own, and the refusals say why) | `orders.fulfil` | as above | | as above |
 | Add tracking update | `addTrackingEvent` (in transit at a place, or out for delivery; new date) | `orders.fulfil` | shipped ⇄ out_for_delivery | | `out-for-delivery` (code again), `delivery-date-changed` |
-| Mark as delivered | `markDelivered` (date and time) | `orders.fulfil` | → delivered; cash on delivery captured | | `order-delivered` with the last day to return |
-| Cancel order | `cancelOrder` (reason, note, `restock`: the lines that go back into stock) | `orders.cancel` | confirmed or packed → cancelled | `order_cancelled`, Notify me | `order-cancelled`; a paid order leaves a pending refund |
-| Release the items | `releaseUnpaidOrder` (Overview, Unpaid orders) | `orders.cancel` | pending_payment → cancelled | `order_expired`, Notify me | |
+| Mark as delivered | `markDelivered` (date and time; cash on delivery: how it was collected and how much, never more than the total) | `orders.fulfil` | → delivered; cash on delivery captured | | `order-delivered` with the last day to return |
+| Cancel order | `cancelOrder` (reason, note, `restock`: the lines that go back into stock) | `orders.cancel` | confirmed or packed (a parcel back with us included) → cancelled | `order_cancelled`, Notify me | `order-cancelled`; a paid order leaves a pending refund |
+| Cancel this order (the customer) | `cancelOwnOrder`, `cancelTrackedOrder` (src/server/cancel-online.ts, while Settings, Policies allows it) | none | confirmed → cancelled | all of it, `order_cancelled`, Notify me | as Cancel order; the history says by the customer |
+| Release the items | `releaseUnpaidOrder` (Overview, Unpaid orders; the order's page) | `orders.cancel` | pending_payment → cancelled | `order_expired`, Notify me | |
 | Issue refund | `issueRefund` (amount in rupees, method, payee, reference) | `refunds.issue` | payment status follows | | `refund-issued` with amount, where, and the day by |
 | Pay a refund due | `payRefund` | `refunds.issue` | pending → processed | | `refund-issued` |
-| Add note | `addOrderNote` | `orders.note` | | | |
+| Withdraw refund | `withdrawRefund` (a refund not yet paid, with a reason) | `refunds.issue` | removed | | |
+| New order | `createOrder` (new-order.ts) | `orders.edit` | confirmed; a stall sale handed over: delivered | `order` | `order-confirmed`, `replacement-confirmed` or `stall-receipt` |
+| Edit details | `correctOrder` (order-changes.ts: name, address, mobile, email, billing name, GSTIN) | `orders.edit` | GST worked out again when the state changes | | `order-updated`, when ticked |
+| Change size | `changeItemSize` | `orders.edit` | packed → confirmed | the new size out, the old back when ticked | `order-items-changed` |
+| Cancel item | `cancelItem` (all of it, or a quantity) | `orders.cancel` | packed → confirmed; a paid order leaves a pending refund | back when ticked, Notify me | `order-items-changed` |
+| Hold, Release from hold | `holdOrder`, `releaseHold` | `orders.fulfil` | out of To pack until released | | |
+| Paid another way | `markPaidAnotherWay` (UPI, bank transfer or cash, reference) | `orders.edit` | pending_payment → confirmed | | `order-confirmed` |
+| Delivery attempt failed | `recordAttempt` (order-parcels.ts: reason; the courier tries again, or it is coming back) | `orders.fulfil` | | | `delivery-attempted` |
+| Returned to us | `markReturnedToUs` | `orders.fulfil` | shipped → packed, parcel `back` | | |
+| Send again | `shipOrder` with a new AWB | `orders.fulfil` | packed → shipped | | `order-dispatched` |
+| Lost by the courier | `reportLost` (send the same items again, or cancel) | `orders.cancel` | → confirmed, or cancelled | the items again; never back | `order-sent-again` or `order-cancelled` |
+| Move back to To pack | `undoPacked` | `orders.fulfil` | packed → confirmed | | |
+| Change courier or AWB | `changeParcel` | `orders.fulfil` | | | `parcel-changed`, when ticked |
+| Remove latest update | `removeTrackingUpdate` | `orders.fulfil` | follows the updates left | | |
+| Undo Delivered | `undoDelivered` (within a day; refused after a refund, a return or the courier's payment) | `orders.edit` | delivered → shipped or out_for_delivery; cash on delivery to be collected again | | `delivery-corrected`, when ticked |
+| Record the courier's payment, Remove | `recordCourierPayment`, `removeCourierPayment` (courier-money.ts) | `orders.edit` | | | |
+| Add note, Remove note | `addOrderNote`, `removeOrderNote` (its writer, or orders.edit; History keeps the reason, not the words) | `orders.note` | | | |
 | Mark as picked up | `markPickedUp` | `returns.process` | → picked_up | `exchange` (sizes handed over) | `return-picked-up` |
-| Mark as received | `markReceived` (per line: restock, condition) | `returns.process` | → received | `returned`, Notify me | `return-received` |
-| Refund return | `refundReturn` | `refunds.issue` | → refunded | | `return-refunded` |
+| Book a return | `bookReturn` (items, quantity, reason, refund or size, pickup day or sent by the customer) | `returns.process`; outside the policy also `returns.cancel` and a reason | → pickup_scheduled | | `return-scheduled` |
+| Change an item | `changeReturnItem` (a refund, or another size in stock) | `returns.process` | | | `return-changed` |
+| Change pickup, Book a pickup | `changePickup` (day, address, mobile, courier, AWB) | `returns.process` | | | `return-pickup-changed`, when the day, address or mobile changes |
+| The customer sends it | `customerSends` (courier, AWB) | `returns.process` | stays pickup_scheduled, no pickup date | | `return-sent-by-customer` |
+| Mark as received | `markReceived` (per line: how many came, how many go back into stock, accepted or refused with a reason) | `returns.process` | → received | `returned`, Notify me | `return-received`, with what was refused or missing |
+| Send the new size | `sendNewSize` (courier, AWB, date) | `returns.process` | received → exchanged when nothing else is due | `exchange` | `return-new-size-sent` |
+| Send back to the customer | `sendBackRefused` (courier, AWB) | `returns.process` | received → closed or exchanged when nothing else is due | | `return-sent-back` |
+| Refund return | `refundReturn` (amount, the order's fees, a courier charge reimbursed) | `refunds.issue` | → refunded | | `return-refunded` |
+| Close without a refund | `closeReturn` (reason) | `returns.cancel` | received → closed | | |
 | Mark as exchanged | `markExchanged` | `returns.process` | received → exchanged | | |
 | Cancel return | `cancelReturn` | `returns.cancel` | before pickup → cancelled | | `return-cancelled` |
 
+- **New order** (`/admin/orders/new`, new-order.ts; the sums `newOrderFigures` and the limits
+  `pastLimits` in src/lib/new-order.ts, shared by the form and the server). The items are priced and
+  taxed as at checkout and the server works everything out again: a price, offer or stock changed
+  since is said and nothing is placed. An amount off takes the place of a running offer, needs a
+  reason and never takes the total below ₹0. Managers may pass the cash on delivery and
+  items-per-order limits (the form says so), never the stock. A replacement (`?replaces=<number>`)
+  has every price at ₹0, no payment and no invoice; `/admin/orders/<number>/delivery-note` prints what
+  goes with it. Replacements are left out of the sales figures. A replacement and a stall sale without
+  an address are returned through customer care (`returnsThroughCare`, src/lib/office-orders.ts).
+- **Items before dispatch** (src/lib/order-changes.ts): the items that stay keep the share of the
+  discount they were given and the fees stay as charged, so what leaves is refunded at what was
+  paid for it. These steps end with the first dispatch (`shipments` has a row); after it, an order is
+  sent again whole or cancelled. The last item is cancelled with Cancel order.
+- **Parcels** (src/lib/parcels.ts): `state` and the scans together say where a parcel is.
+  `isComingBack` (src/lib/order-status.ts) covers both on its way back and back with us; the stage
+  shortcuts leave out held orders and those coming back, which have their own (`?view=on_hold`,
+  `?view=coming_back`), and the Overview lists them under Parcels returning to us. Customers read
+  "Delivery not completed" and no delivery code meanwhile.
+- **Cash with the courier** (`/admin/orders/cash`): cash on delivery collected by a courier in cash or
+  by its own UPI, until the transfer that brings it is recorded. Money paid to the shop's own UPI,
+  and orders delivered by the shop's own team, are never in it.
 - **Unpaid orders** (src/server/unpaid-orders.ts) hold their items until `payment_due_by`, the time
   set in Settings, Policies (`holdMinutes`, 10 to 60). `releaseOverdueOrders()` gives up those past it:
   `getStock()` and the bag call it as they read the stock, the scheduled job and new checkouts through
@@ -322,11 +407,11 @@ Track an order read the order at request time and show the new state on their ne
   the colours, wordmark or logo and legal name of the settings (src/server/email-look.ts).
 - **Refunds** (`refunds.ts`, sums in src/lib/refunds.ts): recorded against one payment, never more
   than that payment took less its refunds, nor than the order's paid less refunded, nor (a return)
-  than the items sent back for a refund. A return refunds the items only: the order's delivery and
-  cash on delivery fees stay paid (STITCHFORD.md §5), and the refund dialogs say what was paid for
-  them; a manager can still refund them with Issue refund, and the return's page asks for that
-  when an item came back for a reason that puts the fault with us (`FAULT_REASONS`: not as
-  described, arrived damaged, wrong item sent), as the help page and the terms promise.
+  than the items sent back for a refund. A return refunds the items accepted, less the order's return
+  fee if it has one; its dialog has a tick to refund the delivery and cash on delivery fees too,
+  ticked to start with when a reason marked Our fault (Settings, Policies; kept on
+  `return_lines.our_fault`) is among the items, and a tick for the customer's own courier charge, up to
+  the limit in Policies, kept on the return as an expense and never as part of the refund.
   Cancelling refunds everything taken,
   the fees included. `original` goes through the payment provider (the refund's
   id is the idempotency key): the refund is first saved as pending in its own transaction, the
@@ -340,15 +425,33 @@ Track an order read the order at request time and show the new state on their ne
   UPI ID or bank account once staff have made the transfer and typed its reference (UTR), in one
   transaction; the audit keeps only the account's last four digits.
   `listRefundsOwed()` lists pending refunds and payments marked `refund_due` not yet covered,
-  oldest first (for the overview); `refundOwedCondition()` is the same test in SQL (the orders
+  oldest first (for the Overview); `refundOwedCondition()` is the same test in SQL (the orders
   list's "Refund due" filter, which also shows a checkout never placed whose payment arrived late).
 - **Reads**: `listOrders`, `orderQueueCounts`, `getOrderDetail` (lines with HSN and GST, payments
   and events, shipment, returns, refunds and what is left, notes, audit, account, SKUs);
   `listReturns`, `returnQueueCounts`, `getReturnDetail`; `listMessages`, `sentTemplates`,
   `messagesAbout(reference, recipients)` (bodies through `bodyForStaff`, sign-in codes never
   searchable), `sendingStatus` (each channel's provider).
-- **The GST invoice**: `/admin/orders/<number>/invoice` (the `(print)` group) renders the shop's
-  `TaxInvoice` for staff once the order has shipped.
+- **The GST invoice**: src/server/invoices.ts numbers it: `issueInvoice(tx, orderId)` gives the order its
+  number and date once, as it is marked as packed (a stall sale handed over: as it is placed), from a
+  counter for each financial year (`document_counters`, locked while it moves), and is the only code that
+  numbers anything. A replacement has none. An order moved back or changed before it is dispatched keeps its
+  number and date, and the invoice follows the change. A refund paid on an invoiced order issues a credit
+  note in a series of its own (`creditRefund`, `creditCancelled`; the rows are worked out in
+  src/lib/credit-note.ts and kept in `credit_notes`), printed at
+  `/admin/orders/<number>/credit-notes/<id>` and listed on both order pages; from then on the order's items
+  and state can no longer be changed.
+- **Paper** (the `(print)` group): `/admin/orders/<number>/invoice` renders the shop's `TaxInvoice`
+  for staff once the order is packed (`hasInvoice`, src/lib/office-orders.ts; customers open theirs once
+  it is dispatched, `customerHasInvoice`). `/admin/orders/packing-slips` (one to a page, no amounts), `/labels` (A6, four to an
+  A4 sheet) and `/picking-list` (every size to collect, orders on hold left out) read the orders named in
+  `?orders=SF-0419,SF-0420` (`numbersFrom`, `hrefForOrders`: up to 100); order-papers.ts reads them,
+  src/lib/office-papers.ts words them.
+- **Downloads** (`orders.export`; download.ts checks the staff member and records it): `/admin/orders/export`
+  and `/admin/returns/export` give the list as it is filtered, a row for each order or item returned, up to 5,000
+  orders or returns (order-export.ts; columns and safe cells in src/lib/office-downloads.ts). `/admin/orders/gst` shows a
+  month's GST and `/admin/orders/gst/export` its two files, invoices and credit notes, each by the date it
+  was issued (gst.ts). Orders paid in test mode are left out and counted.
 
 ## Discounts (discounts.ts, src/lib/admin-discounts.ts)
 
@@ -441,17 +544,48 @@ itself, and is guarded:
   orders' **stored** totals (`total`, `tax_total`), never recomputed. An order counts on the day it
   was placed (`placed_at`: paid, or confirmed for cash on delivery); one cancelled since is left out
   and counted apart; a checkout never paid for has no `placed_at`. `overviewWork(limit?)` gives the
-  first few of each list of work waiting and how many there are: orders to pack (oldest first),
+  first few of each list of work waiting and how many there are: complaints to answer, orders to pack (oldest first),
   packed orders waiting for the courier, unpaid checkouts (still open first), refunds owed
   (`listRefundsOwed`), returns to pick up and to receive (earliest pickup first), low stock (1 to `officeLowStock()`, Settings, Policies;
-  products in the shop) and sold-out sizes with Notify me requests waiting.
-- **Customers** (`customers.ts`, read-only, `customers.view`): `listCustomers({ q, sort, page })`
-  finds accounts by name, mobile number however typed, email address or one of their order numbers
-  (sorts `joined`, `name`, `orders`, `spent`, `last`); `getCustomer(id)` gives contact details,
-  consents with their dates (order updates on WhatsApp; the newsletter, with where it was signed up
-  for or when it was left), saved addresses, orders placed signed in, orders placed **as a guest
-  with the same email address or mobile number** (shown apart, "probably theirs"), returns of
-  both, and what they spent and were refunded.
+  products in the shop), sold-out sizes with Notify me requests waiting, and drafts of the site
+  that nobody has published or scheduled (`draftsWaiting`, site/waiting.ts); deliveries running late
+  (`isRunningLate`, src/lib/order-status.ts: from the day after the delivery date), returns received and
+  not yet refunded or closed, with the working days left of the days the shop promises (`workingDaysLeft`). The page reads
+  itself again each minute while it is open. `navigationCounts()` gives the counts beside Orders and
+  Returns in the navigation: orders to pack, and returns not yet closed.
+- **Customers** (`customers.ts`, `customers.view`): `listCustomers({ q, kind, orders, spent, last,
+  newsletter, sort, page })` lists accounts and guests in one list: a guest is everyone who ordered
+  signed out with one mobile number, and is addressed by its digits (`/admin/customers/919820041873`,
+  `guestRef`, src/lib/admin-customers.ts) until an account has that number. `exportCustomers` is the
+  same list as a download. `getCustomer(id)` gives contact details, consents with their dates, saved
+  addresses, how they sign in, orders (those placed signed out with the same mobile number or
+  confirmed email address apart), returns, notes, and what they spent and were refunded.
+- **Changes to a customer** (`customer-changes.ts`, `customers.edit`): name, mobile and email. What a
+  customer signs in with (`users.mobile`, or `users.email` once `email_verified_at` is set) can be
+  changed but not removed, and belongs to one account; changing it signs them out everywhere, and the
+  old and the new one are told. No cash on delivery (`cod_blocks`, by account and contact; src/server/cod-blocks.ts tells
+  checkout), withdrawing a consent, notes (`orders.note`; shown on their orders too).
+  `customerFile` is a copy of their data as one page. **Erasing** has one way, src/server/customer-data.ts:
+  `customerPerson` (everything that is theirs), `stillNeeded` (an order, return, refund or complaint
+  still open: nothing is erased yet), `eraseCustomer`. Orders, invoices and answered complaints stay.
+- **Unused accounts** (src/server/unused-accounts.ts, run by `/api/cron/expire-orders`): accounts with
+  no sign-in, visit or order for the years in Settings, Policies are sent a notice, and erased by the
+  same steps 48 hours after `outbox.sent_at` of that notice. A notice never sent closes nothing. The
+  Customers page says how many accounts are due.
+- **Sample data** (`sample-data.ts`, `settings.edit`): Settings, Store details offers to clear the
+  seeded orders and customers while they exist. A sample order is known by the payment the seed gave
+  it (`pay_seed_<number>`), a sample customer by mobile number and email address together.
+- **Complaints** (`complaints.ts`, src/lib/complaints.ts): recorded with a reference number (GR-0001,
+  `complaint_number_seq`), acknowledged within 48 hours (`complaint-acknowledged`, with a copy) and
+  answered within one month (`complaint-answered`), as /legal/grievance promises. The answer is final.
+- **Office notices** (`office-notices.ts` for the screen, src/server/office-notices.ts for the
+  messages): each address in Settings, Office notices is emailed about new orders, returns booked,
+  refunds to pay and sizes an order sells out (`office-*` templates). They never carry the customer's
+  details. The list is empty to start.
+- **History** (`history.ts`, `history.view`): the whole audit log by day, with filters and a
+  download. Names and links come from `subjectsOf` (audit-subjects.ts), the words from
+  `historyDetail` (src/lib/admin-history.ts): give a new entity both, and a place in
+  `HISTORY_SECTIONS`.
 - **Staff** (`staff.ts`, actions in `src/app/actions/admin/staff.ts`, owners only, `staff.manage`):
   `listStaff`, `getStaffMember` (what they changed in the office, sign-ins left out; changes made to
   the account and by whom; devices signed in now), `addStaff` (name, email, role; a temporary
@@ -467,7 +601,7 @@ itself, and is guarded:
   and the staff member's in one statement in id order and checks again that the one acting is still
   an active owner, so two owners demoting each other at once leave one owner. Audit actions
   `staff.created`, `staff.role_changed` `{ from, to }`, `staff.deactivated` `{ sessionsEnded }`,
-  `staff.reactivated`, `staff.password_reset` `{ sessionsEnded }`; `staffAuditDetail` writes them in words.
+  `staff.reactivated`, `staff.password_reset` `{ sessionsEnded }`, `staff.updated`, `staff.signed_out`; `staffAuditDetail` writes them in words.
 
 ### The lists' addresses (URL conventions)
 
@@ -477,12 +611,14 @@ staff would have chosen there. Changing a filter returns to page 1 (`hrefWith`).
 
 | List | Parameters |
 |---|---|
-| `/admin/orders` | `q` (number, name, mobile, email), `status` (an order status), `payment` (a payment status or `refund_due`), `from`, `to` (`YYYY-MM-DD`, day placed in India), `sort` `placed` \| `total`, `dir` `asc` \| `desc`, `page` |
-| `/admin/returns` | `q`, `status` (a return status), `from`, `to`, `sort` `requested` \| `pickup` \| `amount`, `dir`, `page` |
+| `/admin/orders` | `q` (number, name, mobile, email, AWB, product, colour or SKU, city or PIN code), `status` (an order status), `payment` (a payment status, `refund_due` or `with_courier`), `method` (a way to pay), `delivery` (`standard`, `express`), `courier` (its name), `source` (`shop`, `phone`, `whatsapp`, `stall`, `replacement`), `view` (`on_hold`, `coming_back`, `late`), `orders` (numbers separated by commas), `from`, `to` (`YYYY-MM-DD`, day placed in India), `sort` `placed` \| `arrives` \| `total`, `dir` `asc` \| `desc`, `page` |
+| `/admin/returns` | `q`, `status` (a return status), `from`, `to`, `sort` `requested` \| `pickup` \| `received` \| `amount`, `dir`, `page` |
 | `/admin/stock` | `q`, `state` `low` \| `sold_out` \| `waiting`, `side`, `product` (slug), `all=1` (drafts and archived too), `sort` `product` \| `stock` \| `waiting`, `dir`, `page` |
 | `/admin/stock/movements` | `q` (product, colour or SKU), `reason`, `by` (a staff id), `page` |
-| `/admin/customers` | `q` (name, mobile, email, order number), `sort` `joined` \| `name` \| `orders` \| `spent` \| `last`, `dir`, `page` |
+| `/admin/customers` | `q` (name, mobile, email, order number), `kind` `account` \| `guest`, `orders`, `spent`, `last`, `newsletter` (values in src/lib/admin-customers.ts), `sort` `joined` \| `name` \| `orders` \| `spent` \| `last`, `dir`, `page` |
 | `/admin/messages` | `q` (recipient or words), `channel`, `template`, `state` `sent` \| `waiting` \| `failed` \| `unsent`, `page` |
+| `/admin/complaints` | `q` (reference, name, mobile, email, order number), `status` `acknowledge` \| `answer` \| `answered`, `page` |
+| `/admin/history` | `person` (a staff id), `section` (`HISTORY_SECTIONS`), `from`, `to`, `page` |
 
 The overview's links are `OVERVIEW_LINKS` and `ordersPlacedHref(from, to)` in
 src/lib/admin-overview.ts (for example orders to pack: `/admin/orders?status=confirmed&sort=placed&dir=asc`).

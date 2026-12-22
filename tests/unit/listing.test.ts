@@ -20,7 +20,9 @@ import {
   matchesSearch,
   PAGE_SIZE,
   parseListingQuery,
-  PRICE_BANDS,
+  filtersOffered,
+  priceBand,
+  priceBands,
   queryFromForm,
   runListing,
   showingLabel,
@@ -43,6 +45,7 @@ const q = (over: Partial<ListingQuery> = {}): ListingQuery => ({ ...EMPTY_QUERY,
 function item(over: Partial<ListingItem> & { id: number }): ListingItem {
   return {
     slug: `p-${over.id}`,
+    category: { slug: 'oxford-shirts', name: 'Oxford shirts', sort: 0 },
     price: 999_00,
     priorPrice: null,
     isNew: false,
@@ -116,6 +119,7 @@ describe('the address', () => {
       utm_source: 'mail',
     })
     expect(query).toEqual({
+      categories: [],
       sizes: ['S', 'M', 'L'],
       colours: ['white'],
       fabrics: [],
@@ -178,10 +182,55 @@ describe('matching', () => {
     expect(items.filter((i) => matchesQuery(i, q({ sale: true }))).map((i) => i.id)).toEqual([4])
   })
 
-  it('files each price in exactly one band', () => {
-    for (const paise of [599_00, 799_99, 800_00, 999_00, 999_99, 1_000_00, 1_199_00, 1_48_000_00]) {
-      expect(PRICE_BANDS.filter((b) => b.matches(paise)), String(paise)).toHaveLength(1)
+  it('works price bands out from the prices: two to four, at round amounts, each price in exactly one and none empty', () => {
+    const R = (rupees: number) => rupees * 100
+    const labels = (rupees: number[]) => priceBands(rupees.map(R)).map((b) => b.label)
+    expect(labels([699, 799, 899, 999, 1_199])).toEqual(['Under ₹800', '₹800 to ₹999', '₹1,000 and above'])
+    expect(labels([999, 1_299])).toEqual(['Under ₹1,200', '₹1,200 and above'])
+    expect(labels([2_499, 3_999, 5_499, 7_999])).toEqual(['Under ₹4,000', '₹4,000 to ₹5,999', '₹6,000 and above'])
+    expect(labels([500, 600, 700, 10_000])).toEqual(['Under ₹10,000', '₹10,000 and above'])
+    // One price, prices no round amount falls between, and none.
+    expect(labels([999, 999])).toEqual([])
+    expect(labels([1_010, 1_050])).toEqual([])
+    expect(priceBands([])).toEqual([])
+    for (const prices of [[599, 799, 800, 999, 1_000, 1_199], [450, 1_48_000], [899, 949, 1_099, 1_249, 1_599, 2_999]]) {
+      const bands = priceBands(prices.map(R))
+      expect(bands.length).toBeGreaterThanOrEqual(2)
+      expect(bands.length).toBeLessThanOrEqual(4)
+      for (const price of prices) expect(bands.filter((b) => b.matches(R(price))), String(price)).toHaveLength(1)
+      for (const band of bands) expect(prices.some((price) => band.matches(R(price))), band.id).toBe(true)
     }
+  })
+
+  it('reads any well-formed band in an address, so an old link still narrows the view, and lists it while it is chosen', () => {
+    expect(priceBand('800-999')?.matches(999_99)).toBe(true)
+    expect(priceBand('999-800')).toBeUndefined()
+    expect(priceBand('cheap')).toBeUndefined()
+    const { query, facets, matches } = runListing(items, q({ prices: ['under-5000'] }), { kind: 'category' })
+    expect(query.prices).toEqual(['under-5000'])
+    expect(facets.prices.at(-1)).toMatchObject({ value: 'under-5000', label: 'Under ₹5,000', selected: true })
+    expect(matches).toHaveLength(items.length)
+  })
+
+  it('offers a filter only when it has more than one choice and the owner has not left it out', () => {
+    const facets = buildFacets(items, q({}), 'category')
+    expect(filtersOffered(facets)).toEqual({ facets: ['sizes', 'colours', 'fabrics', 'prices'], sale: true })
+    expect(filtersOffered(facets, ['fabrics', 'sale'])).toEqual({ facets: ['sizes', 'colours', 'prices'], sale: false })
+    // One item: one fabric and one price, so neither filter; its colours and sizes are still choices.
+    expect(filtersOffered(buildFacets(items.slice(0, 1), q({}), 'category'))).toEqual({ facets: ['sizes', 'colours'], sale: false })
+  })
+
+  it('opens in the order the owner chose, which is not offered twice', () => {
+    const collection = { kind: 'sale', opensWith: 'price-asc' } as const
+    expect(sortOptionsFor(collection).map((o) => [o.value, o.label])).toEqual([
+      ['recommended', 'Price: low to high'],
+      ['new', 'New in'],
+      ['price-desc', 'Price: high to low'],
+    ])
+    const prices = runListing(items, q({}), collection).matches.map((i) => i.price)
+    expect(prices).toEqual([...prices].sort((a, b) => a - b))
+    // An old link that asks for the same order reads as the opening one.
+    expect(runListing(items, q({ sort: 'price-asc' }), collection).query.sort).toBe('recommended')
   })
 })
 
@@ -219,13 +268,13 @@ describe('facets', () => {
   })
 
   it('lists only the price bands the collection has', () => {
-    expect(buildFacets(items, EMPTY_QUERY, 'category').prices.map((o) => o.value)).toEqual(['under-800', 'from-1000'])
+    expect(buildFacets(items, EMPTY_QUERY, 'category').prices.map((o) => o.value)).toEqual(['under-1000', 'from-1000'])
   })
 })
 
 describe('running a view', () => {
   it('drops values the collection does not have, so chips and counts agree with the grid', () => {
-    const result = runListing(items, q({ sizes: ['ZZ'], colours: ['white'] }), 'category')
+    const result = runListing(items, q({ sizes: ['ZZ'], colours: ['white'] }), { kind: 'category' })
     expect(result.query.sizes).toEqual([])
     expect(result.total).toBe(2)
   })
@@ -239,22 +288,44 @@ describe('running a view', () => {
 
   it('opens New in newest first, items first offered together in the merchandiser’s order', () => {
     const arrivals = [item({ id: 1, isNew: true, firstOffered: 1 }), item({ id: 2, isNew: true, firstOffered: 1 }), item({ id: 3, isNew: true, firstOffered: 9 })]
-    const ids = (query: Partial<ListingQuery>, kind: 'new-in' | 'category') => runListing(arrivals, q(query), kind).shown.map((i) => i.id)
+    const ids = (query: Partial<ListingQuery>, kind: 'new-in' | 'category') => runListing(arrivals, q(query), { kind }).shown.map((i) => i.id)
     expect(ids({}, 'new-in')).toEqual([3, 1, 2])
     expect(ids({}, 'category')).toEqual([1, 2, 3])
     // Its own order is not also offered as another; the address that asks for it is the plain view.
-    expect(sortOptionsFor('new-in').map((o) => o.label)).toEqual(['Newest first', 'Price: low to high', 'Price: high to low'])
-    expect(sortLabel('recommended', 'new-in')).toBe('Newest first')
-    expect(sortLabel('recommended', 'category')).toBe('Recommended')
-    expect(runListing(arrivals, q({ sort: 'new' }), 'new-in').query.sort).toBe('recommended')
+    expect(sortOptionsFor({ kind: 'new-in' }).map((o) => o.label)).toEqual(['Newest first', 'Price: low to high', 'Price: high to low'])
+    expect(sortLabel('recommended', { kind: 'new-in' })).toBe('Newest first')
+    expect(sortLabel('recommended', { kind: 'category' })).toBe('Recommended')
+    expect(runListing(arrivals, q({ sort: 'new' }), { kind: 'new-in' }).query.sort).toBe('recommended')
+  })
+
+  it('opens Sale with the largest reduction first, and either collection in the owner’s order once there is one', () => {
+    const reduced = [item({ id: 1, price: 900_00, priorPrice: 1_000_00 }), item({ id: 2, price: 500_00, priorPrice: 1_000_00 }), item({ id: 3, price: 1_400_00, priorPrice: 2_000_00 })]
+    const ids = (collection: { kind: 'sale' | 'new-in'; ownOrder?: boolean }) => runListing(reduced, EMPTY_QUERY, collection).shown.map((i) => i.id)
+    expect(ids({ kind: 'sale' })).toEqual([2, 3, 1])
+    expect(sortLabel('recommended', { kind: 'sale' })).toBe('Largest reduction')
+    expect(ids({ kind: 'sale', ownOrder: true })).toEqual([1, 2, 3])
+    expect(sortLabel('recommended', { kind: 'sale', ownOrder: true })).toBe('Recommended')
+    expect(sortOptionsFor({ kind: 'new-in', ownOrder: true }).map((o) => o.value)).toEqual(['recommended', 'new', 'price-asc', 'price-desc'])
+  })
+
+  it('filters All products by category, in the categories’ order, and no other collection', () => {
+    const mixed = [item({ id: 1, category: { slug: 'trousers', name: 'Trousers', sort: 2 } }), item({ id: 2 }), item({ id: 3 })]
+    const view = runListing(mixed, parseListingQuery({ category: 'trousers' }), { kind: 'all' })
+    expect(view.shown.map((i) => i.id)).toEqual([1])
+    expect(view.facets.categories.map((o) => [o.label, o.count, o.selected])).toEqual([['Oxford shirts', 2, false], ['Trousers', 1, true]])
+    expect(listingSearch(view.query)).toBe('?category=trousers')
+    expect(appliedFilters(view.query, view.facets)[0]).toMatchObject({ label: 'Category: Trousers', removeLabel: 'Remove filter: category trousers' })
+    // One category offers no choice, and a category's own page none either.
+    expect(runListing([mixed[1]!, mixed[2]!], EMPTY_QUERY, { kind: 'all' }).facets.categories).toEqual([])
+    expect(runListing(mixed, parseListingQuery({ category: 'trousers' }), { kind: 'category' }).total).toBe(3)
   })
 
   it('shows whole pages, and holds the page within range', () => {
     const many = Array.from({ length: 30 }, (_, i) => item({ id: i + 1 }))
-    expect(runListing(many, EMPTY_QUERY, 'category')).toMatchObject({ total: 30, pageCount: 3 })
-    expect(runListing(many, EMPTY_QUERY, 'category').shown).toHaveLength(PAGE_SIZE)
-    expect(runListing(many, q({ page: 2 }), 'category').shown).toHaveLength(PAGE_SIZE * 2)
-    const last = runListing(many, q({ page: 9 }), 'category')
+    expect(runListing(many, EMPTY_QUERY, { kind: 'category' })).toMatchObject({ total: 30, pageCount: 3 })
+    expect(runListing(many, EMPTY_QUERY, { kind: 'category' }).shown).toHaveLength(PAGE_SIZE)
+    expect(runListing(many, q({ page: 2 }), { kind: 'category' }).shown).toHaveLength(PAGE_SIZE * 2)
+    const last = runListing(many, q({ page: 9 }), { kind: 'category' })
     expect(last.query.page).toBe(3)
     expect(last.shown).toHaveLength(30)
   })
@@ -266,7 +337,6 @@ describe('words', () => {
     expect(itemCount(18)).toBe('18 items')
     expect(showingLabel(6, 18)).toBe('Showing 6 of 18 items')
     expect(showItemsLabel(1)).toBe('Show 1 item')
-    expect(PRICE_BANDS.map((b) => b.label)).toEqual(['Under ₹800', '₹800 to ₹999', '₹1,000 and above'])
   })
 
   it('labels the applied filters and their remove links', () => {

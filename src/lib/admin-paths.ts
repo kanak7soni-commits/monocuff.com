@@ -11,6 +11,8 @@ export const ADMIN_SIGN_IN = '/admin/sign-in'
 export const ADMIN_NO_ACCESS = '/admin/no-access'
 /** Where a staff member chooses a new password (and must, after a temporary one). */
 export const ADMIN_PASSWORD = '/admin/password'
+/** Forgotten password: an owner sets a new one with a recovery code, signed out. */
+export const ADMIN_RECOVER = '/admin/recover'
 /**
  * Signing out: a plain form POST to a route handler, so the browser loads the sign-in page afresh
  * and no office page (customers' details, an order) stays in memory for the next person at a
@@ -37,7 +39,7 @@ export function safeAdminPath(raw: unknown): string {
   if (!path) return ADMIN_HOME
   const pathname = path.split(/[?#]/, 1)[0] ?? ''
   if (!isAdminPath(pathname)) return ADMIN_HOME
-  if (pathname === ADMIN_SIGN_IN || pathname.startsWith(`${ADMIN_SIGN_IN}/`) || pathname === ADMIN_SIGN_OUT) return ADMIN_HOME
+  if (pathname === ADMIN_SIGN_IN || pathname.startsWith(`${ADMIN_SIGN_IN}/`) || pathname === ADMIN_RECOVER || pathname === ADMIN_SIGN_OUT) return ADMIN_HOME
   return path
 }
 

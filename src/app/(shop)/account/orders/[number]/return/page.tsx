@@ -1,5 +1,7 @@
 import type { Metadata } from 'next'
 import { notFound, redirect } from 'next/navigation'
+import { streetLines, townAndState } from '@/lib/address'
+import { returnsThroughCare } from '@/lib/office-orders'
 import { connection } from 'next/server'
 import { Suspense } from 'react'
 import { usualCourier } from '@/lib/courier'
@@ -7,11 +9,12 @@ import { formatDayMonth, formatWeekdayDate } from '@/lib/dates'
 import { pageMetadata } from '@/lib/metadata'
 import { sizeLabel } from '@/lib/size-chart'
 import { isOrderNumber } from '@/lib/ids'
+import { returnsPhrase, returnTerms, sentenceCase } from '@/lib/return-terms'
 import { derivedSettings, type Promises } from '@/lib/site/settings'
 import { listAccountReturns, type AccountReturn, type PaidWith } from '@/server/account'
 import { formatMobile } from '@/server/auth'
 import { getProductForOrder, getStock } from '@/server/catalog'
-import { deliveredOn, getReturnable, RETURN_REASONS, type ReturnableLine } from '@/server/returns'
+import { deliveredOn, getReturnable, type ReturnableLine } from '@/server/returns'
 import { getSettings, getSizeCharts } from '@/server/site'
 import { Breadcrumbs } from '@/ui/Breadcrumbs'
 import { Button } from '@/ui/Button'
@@ -29,7 +32,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   return pageMetadata({
     store,
     title: valid ? `Return items from order ${number}` : 'Return items',
-    description: `Choose the items you would like to return, a refund or an exchange, and a pickup date. Returns are free within ${policies.returnDays} days, with doorstep pickup.`,
+    description: `Choose the items you would like to return, ${policies.exchangesOn ? 'a refund or an exchange' : 'a reason'}, and a pickup date. ${sentenceCase(returnsPhrase(returnTerms(policies)))}, with doorstep pickup.`,
     path: valid ? `/account/orders/${number}/return` : '/account',
     noIndex: true,
   })
@@ -85,7 +88,7 @@ async function ReturnContent({ params }: { params: Params }) {
           <p className={styles.lead}>
             {order.status === 'cancelled'
               ? `Order ${order.number} was cancelled, so no return is required.`
-              : `Order ${order.number} has not been delivered yet. You can return or exchange items within ${info.returnDays} days of delivery, with free doorstep pickup.`}
+              : `Order ${order.number} has not been delivered yet. You can return ${info.terms.exchanges ? 'or exchange ' : ''}items within ${info.terms.days} days of delivery, with ${info.terms.fee ? '' : 'free '}doorstep pickup.`}
           </p>
         </div>
         <div className={styles.closedActions}>
@@ -105,8 +108,14 @@ async function ReturnContent({ params }: { params: Params }) {
         <div className={styles.intro}>
           <h1 className={styles.title}>Return items</h1>
           <p className={styles.lead}>
-            Order {order.number} was delivered on {formatDayMonth(delivered)}. The {info.returnDays}-day return window closed on{' '}
-            {formatWeekdayDate(info.closesOn)}, so these items can no longer be returned.
+            {returnsThroughCare(order) ? (
+              `To return or exchange an item from order ${order.number}, please contact customer care.`
+            ) : (
+              <>
+                Order {order.number} was delivered on {formatDayMonth(delivered)}. The {info.terms.days}-day return window closed on{' '}
+                {formatWeekdayDate(info.closesOn)}, so these items can no longer be returned.
+              </>
+            )}
           </p>
           <p className={styles.body}>
             If a manufacturing defect appears within {promises.faultMonths} {promises.faultMonths === 1 ? 'month' : 'months'} of delivery, we will
@@ -141,11 +150,11 @@ async function ReturnContent({ params }: { params: Params }) {
         lines={[...lines]
           .sort((a, b) => Number(b.available > 0) - Number(a.available > 0))
           .map((line) => ({ ...line, note: noteFor(line, returns, order.number) }))}
-        reasons={[...RETURN_REASONS]}
+        reasons={info.reasons}
         pickupDates={info.pickupDates.map((value) => ({ value, label: formatWeekdayDate(new Date(`${value}T12:00:00+05:30`)) }))}
         address={{
           fullName: a.fullName,
-          lines: [a.line1, a.line2, `${a.city}, ${a.stateName} ${a.pin}`],
+          lines: [...streetLines(a), `${townAndState(a)} ${a.pin}`],
           landmark: a.landmark ?? null,
           mobile,
         }}
@@ -153,7 +162,8 @@ async function ReturnContent({ params }: { params: Params }) {
         contact={{ mobile, email: order.email || user.email || null }}
         pickupHours={promises.pickupHours}
         checkDays={promises.returnCheckDays}
-        returnDays={info.returnDays}
+        terms={info.terms}
+        exchangeAt={info.exchangeAt}
         carrier={usualCourier(settings.delivery)}
         helpHref={help}
         helpLabel={helpLabel}
@@ -165,7 +175,7 @@ async function ReturnContent({ params }: { params: Params }) {
 
 type OrderLine = NonNullable<Awaited<ReturnType<typeof getReturnable>>>['order']['lines'][number]
 
-/** Each line with the sizes it could be exchanged for: the same colour, in stock now, other than the size bought. */
+/** Each line with the sizes it could be exchanged for: the same colour, in stock now. The size bought is among them, for an item we got wrong. */
 async function lineOptions(lines: ReturnableLine[], orderLines: OrderLine[]): Promise<Omit<ReturnLineOption, 'note'>[]> {
   const charts = await getSizeCharts()
   return Promise.all(
@@ -173,7 +183,7 @@ async function lineOptions(lines: ReturnableLine[], orderLines: OrderLine[]): Pr
       const ordered = orderLines.find((l) => l.id === line.orderLineId)
       let exchangeSizes: ReturnLineOption['exchangeSizes'] = []
       let sizeOrder: string[] = []
-      let exchangeNote: string | null = 'This item is no longer available, so it cannot be exchanged. You can return it for a refund.'
+      let exchangeNote = 'This item is no longer available, so it cannot be exchanged.'
       if (ordered?.productId && ordered.variantId) {
         // The after-sales read: an item bought keeps its exchange sizes whether or not it is still sold (spec/SIDES.md §15).
         const [product, stock] = await Promise.all([getProductForOrder(ordered.productSlug), getStock(ordered.productId, { exchange: true })])
@@ -182,15 +192,12 @@ async function lineOptions(lines: ReturnableLine[], orderLines: OrderLine[]): Pr
           const inColour = product.variants.filter((v) => v.colourId === variant.colourId)
           sizeOrder = inColour.map((v) => v.size)
           exchangeSizes = inColour
-            .filter((v) => v.size !== ordered.size && (stock[v.id] ?? 0) > 0)
+            .filter((v) => (stock[v.id] ?? 0) > 0)
             .map((v) => ({ size: v.size, label: sizeLabel(product.sizeSystem, v.size, charts) }))
           exchangeNote =
             product.sizeSystem === 'one-size'
-              ? 'This item is available in one size only, so it cannot be exchanged. You can return it for a refund.'
-              : exchangeSizes.length
-                ? null
-                : `Other sizes in ${line.colourName} are currently sold out. You can return this item for a refund.`
-          if (product.sizeSystem === 'one-size') exchangeSizes = []
+              ? 'This item is available in one size only, so it cannot be exchanged.'
+              : `Other sizes in ${line.colourName} are currently sold out.`
         }
       }
       return {
@@ -210,6 +217,7 @@ async function lineOptions(lines: ReturnableLine[], orderLines: OrderLine[]): Pr
         exchangeSizes,
         exchangeNote,
         noReturns: line.noReturns,
+        exchangeOnly: line.exchangeOnly,
       }
     }),
   )
@@ -221,14 +229,18 @@ function noteFor(line: Omit<ReturnLineOption, 'note'>, returns: AccountReturn[],
   const ret = returns.find((r) => r.orderNumber === orderNumber && r.status !== 'cancelled' && r.lines.some((l) => l.orderLineId === line.orderLineId))
   if (!ret) return { text: 'Already returned.', link: null }
   const pickup = ret.pickupDate ? formatWeekdayDate(new Date(`${ret.pickupDate}T12:00:00+05:30`)) : null
-  const exchanged = ret.lines.find((l) => l.orderLineId === line.orderLineId)?.exchangeSize
+  const returned = ret.lines.find((l) => l.orderLineId === line.orderLineId)
+  const exchanged = returned?.exchangeSize
+  if (returned?.accepted === false) return { text: 'Not accepted for return.', link: { label: 'View your return', href: `/account/orders/${orderNumber}` } }
   switch (ret.status) {
     case 'refunded':
       return { text: `Returned. Refund issued${ret.refundedAt ? ` on ${formatDayMonth(ret.refundedAt)}` : ''}.`, link: { label: 'Track your refund', href: `/account/orders/${orderNumber}` } }
     case 'exchanged':
       return { text: `Exchanged${exchanged ? ` for size ${exchanged}` : ''}.`, link: null }
+    case 'closed':
+      return { text: 'Returned. This return is closed.', link: { label: 'View your return', href: `/account/orders/${orderNumber}` } }
     case 'received':
-      return { text: 'Return received. We are checking the item and will then issue your refund.', link: { label: 'Track your return', href: `/account/orders/${orderNumber}` } }
+      return { text: exchanged ? 'Return received.' : 'Return received. We are checking the item and will then issue your refund.', link: { label: 'Track your return', href: `/account/orders/${orderNumber}` } }
     case 'picked_up':
       return { text: 'Picked up by the courier and on its way to us.', link: { label: 'Track your return', href: `/account/orders/${orderNumber}` } }
     default:

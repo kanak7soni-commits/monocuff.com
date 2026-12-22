@@ -137,7 +137,10 @@
 }
 
 .noticeAction {
-  display: block;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-3) var(--s-5);
   margin-top: var(--s-3);
 }
 
@@ -188,29 +191,9 @@
 }
 
 /* Notes */
-.notes {
-  display: flex;
-  flex-direction: column;
-  margin: 0 0 var(--s-5);
-  padding: 0;
-  list-style: none;
-}
-
-.note {
-  padding-block: var(--s-3);
-  border-top: 1px solid var(--hairline);
-}
-
-.note:first-child {
-  padding-top: 0;
-  border-top: 0;
-}
-
-.noteBody {
-  font-size: var(--fs-ui);
-  line-height: 1.5;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
+.customerNotes {
+  display: grid;
+  gap: var(--s-2);
 }
 
 /* Messages */
@@ -247,4 +230,37 @@
 .messageSubject {
   font-size: var(--fs-ui);
   color: var(--ink-muted);
+}
+
+/* A return's saved refund account, with the button that changes it. */
+.account {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  margin-block: var(--s-4);
+}
+
+/* The steps beside what they change: the parcel's under Delivery, an item's in its row. */
+.steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-3);
+  margin-top: var(--s-5);
+}
+
+.itemSteps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--s-4);
+}
+
+.itemSteps:empty {
+  display: none;
+}
+
+/* A notice above the page's sections or a table. */
+.notice {
+  margin-bottom: var(--s-4);
 }

@@ -3,9 +3,11 @@
 import { useId, useState } from 'react'
 import { nameInSentence } from '@/lib/listing'
 import {
+  addedChart,
   bodyMeasureNotes,
   defaultHeightBand,
   defaultUnit,
+  drawnPoints,
   garmentLength,
   hasSizeFinder,
   HEIGHT_BANDS,
@@ -14,6 +16,7 @@ import {
   modelNote,
   recommendSize,
   sizeGuideTable,
+  STARTING_BODY_CHARTS,
   type BodyCharts,
   type GarmentMeasurement,
   type Unit,
@@ -22,6 +25,7 @@ import type { SizeSystem } from '@/lib/sizes'
 import { Drawer } from '@/ui/Drawer'
 import { PatternPaper } from '@/ui/PatternPaper'
 import { useShopChoices } from '@/ui/ShopChoices'
+import { Typeset } from '@/ui/Typeset'
 import { Measure } from '@/ui/Typeset/Measure'
 import { ShirtFlat } from './ShirtFlat'
 import { SizeFinder, type SizeFinderState } from './SizeFinder'
@@ -132,15 +136,21 @@ export function SizeGuideDrawer({
     onChoose?.(size)
     onClose()
   }
-  const points = (measurements ?? []).filter((m) => sizes?.some((s) => m.bySize[s] != null) ?? true)
+  const own = (measurements ?? []).filter((m) => sizes?.some((s) => m.bySize[s] != null) ?? true)
+  // A chart the owner added gives its columns the drawing's letters while the product has no measurements of its own.
+  const chart = addedChart(system, help.charts ?? STARTING_BODY_CHARTS)
+  const drawn = chart ? drawnPoints(chart) : []
+  const points: { label: string; point: string }[] = own.length ? own : (chart?.columns ?? []).flatMap((column, index) => (drawn[index] ? [{ label: column.label, point: drawn[index] }] : []))
+  const drawing = chart ? chart.drawing !== null : points.length > 0
   const notes = bodyMeasureNotes(system)
   const model_ = modelNote(model)
   // The tape lies across the chest when the product gives A (src/lib/drawings/shirt-flat.ts).
   const tape = points.some((p) => p.point === 'A') ? ' with a tape measure across the chest' : ''
-  const flatLabel = `Drawing of the ${nameInSentence(garment)} laid flat${tape}, marked ${points
-    .map((p) => `${p.point} for ${p.label.split(/[,\s]/)[0]?.toLowerCase()}`)
+  const letters = points
+    .map((p) => `${p.point} for ${(own.length ? p.label.split(/[,\s]/)[0]! : p.label).toLowerCase()}`)
     .join(', ')
-    .replace(/, ([^,]*)$/, ' and $1')}`
+    .replace(/, ([^,]*)$/, ' and $1')
+  const flatLabel = `Drawing of the ${nameInSentence(garment)} laid flat${tape}${letters ? `, marked ${letters}` : ''}`
 
   return (
     <Drawer
@@ -161,7 +171,7 @@ export function SizeGuideDrawer({
             <h3 id={`${id}-measurements`} className={styles.h3}>
               Measurements
             </h3>
-            {table ? (
+            {table?.measured ? (
               <div role="group" aria-label="Units" className={styles.units}>
                 {(['cm', 'in'] as const).map((u) => (
                   <button key={u} type="button" aria-pressed={unit === u} onClick={() => setUnit(u)} className={styles.unit}>
@@ -256,18 +266,23 @@ export function SizeGuideDrawer({
           />
         ) : null}
 
-        {notes.length || points.length ? (
+        {notes.length || points.length || drawing || chart?.note ? (
           <section aria-labelledby={`${id}-how`} className={`${styles.section} ${styles.ruled}`}>
             <h3 id={`${id}-how`} className={styles.h3}>
               How to measure
             </h3>
-            <div className={points.length ? styles.how : undefined}>
-              {points.length ? (
+            <div className={drawing ? styles.how : undefined}>
+              {drawing ? (
                 <PatternPaper className={styles.paper}>
                   <ShirtFlat points={points.map((p) => p.point)} label={flatLabel} />
                 </PatternPaper>
               ) : null}
               <div className={styles.howText}>
+                {chart?.note ? (
+                  <p>
+                    <Typeset text={chart.note} />
+                  </p>
+                ) : null}
                 {points.length ? (
                   <div className={styles.block}>
                     <span className={styles.subhead}>{garment} measurements, laid flat</span>

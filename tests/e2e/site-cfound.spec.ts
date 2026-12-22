@@ -19,7 +19,7 @@ const PASSWORD = 'stitchford-office-2026'
 const EMAIL = { owner: 'priya@stitchford.com', manager: 'arjun@stitchford.com', assistant: 'neha@stitchford.com' } as const
 /** The announcement's starting words as stored, its promise and days as facts, and as the shop shows them (STITCHFORD.md §5, §8). */
 const STARTING = {
-  text: '{{freeDeliveryPromise}}, and free returns within {{returnDays}} days.',
+  text: '{{freeDeliveryPromise}}, and {{returnsPhrase}}.',
   shortText: '{{freeDeliveryPromise}}',
 }
 const STARTING_SHOWN = {
@@ -113,7 +113,7 @@ test('the announcement: changed in the office, seen on the shop at once, turned 
   await expect(shopLine(shop, isPhone, changed)).toBeVisible()
 
   // Off: no line above the header at all.
-  const openNow = page.getByRole('listitem').filter({ hasText: 'Current version' })
+  const openNow = page.getByRole('listitem').filter({ hasText: 'In the shop' })
   const before = (await openNow.textContent()) ?? ''
   await page.getByRole('switch', { name: 'Show the announcement' }).click()
   await page.getByRole('button', { name: 'Save changes', exact: true }).click()
@@ -173,25 +173,30 @@ test('photographs: uploaded to the library, chosen in the photograph picker, and
   const name = `E2E cuff close-up ${testInfo.project.name}`
   const folder = await mkdtemp(join(tmpdir(), 'stitchford-e2e-photo-'))
   const file = join(folder, 'cuff-close-up.jpg')
+  const second = join(folder, 'cuff-open.jpg')
   await writeFile(file, await sharp({ create: { width: 2400, height: 1600, channels: 3, background: { r: 120, g: 110, b: 96 } } }).jpeg().toBuffer())
+  await writeFile(second, await sharp({ create: { width: 1800, height: 1800, channels: 3, background: { r: 200, g: 205, b: 210 } } }).jpeg().toBuffer())
 
   try {
     await signIn(page, 'manager', '/admin/site/photographs')
     await expect(page.getByRole('heading', { level: 1, name: 'Photographs' })).toBeVisible()
-    await page.getByLabel('Photograph', { exact: true }).setInputFiles(file)
-    await page.getByLabel('Name').fill(name)
-    await page.getByLabel('Description').fill('The cuff of a sky blue Oxford shirt, its button done up, on a table by the window.')
-    await page.getByRole('button', { name: 'Upload photograph' }).click()
-    await expect(toast(page, `${name} added to the library.`)).toBeVisible()
-    await expect(page.getByRole('link', { name })).toBeVisible()
-    const [row] = await db<{ url: string; width: number }[]>`select url, width from media where name = ${name}`
-    expect(row?.width).toBe(2000)
-    uploadedFiles.push(row!.url)
+    // Two at once, each with its name and description after it is uploaded.
+    await page.getByLabel('Photographs to upload').setInputFiles([file, second])
+    await expect(page.getByLabel('Name', { exact: true })).toHaveCount(2)
+    await page.getByLabel('Name', { exact: true }).first().fill(name)
+    await page.getByLabel('Description', { exact: true }).first().fill('The cuff of a sky blue Oxford shirt, its button done up, on a table by the window.')
+    await page.getByLabel('Name', { exact: true }).last().fill(`${name}, open`)
+    await page.getByLabel('Description', { exact: true }).last().fill('The same cuff, its button undone.')
+    await page.getByRole('button', { name: 'Save details' }).click()
+    await expect(page.getByRole('link', { name })).toHaveCount(2)
+    const added = await db<{ name: string; url: string; width: number }[]>`select name, url, width from media where name like ${`${name}%`} order by name`
+    expect(added.map((photo) => [photo.name, photo.width])).toEqual([[name, 2000], [`${name}, open`, 1800]])
+    uploadedFiles.push(...added.map((photo) => photo.url))
 
     // Found by the library's search.
     await page.getByLabel('Search').fill('cuff close-up')
     await page.getByRole('button', { name: 'Apply filters' }).click()
-    await expect(page.getByText(/^1 photograph match\.$/)).toBeVisible()
+    await expect(page.getByText(/^2 photographs match\.$/)).toBeVisible()
 
     // Chosen in an editor's photograph picker (the style guide's, on this local test build).
     await page.goto('/styleguide/admin')
@@ -199,21 +204,23 @@ test('photographs: uploaded to the library, chosen in the photograph picker, and
     await picker.getByRole('button', { name: 'Change photograph' }).click()
     const panel = page.getByRole('dialog', { name: 'Change photograph' })
     await panel.getByLabel('Search photographs').fill('cuff close-up')
-    await panel.getByRole('button', { name: new RegExp(name) }).click()
+    await panel.getByRole('button', { name: new RegExp(`${name}(?!, open)`) }).click()
     await expect(panel).toBeHidden()
     await expect(picker.getByLabel('Description')).toBeFocused()
     await expect(picker.getByLabel('Description')).toHaveValue('The cuff of a sky blue Oxford shirt, its button done up, on a table by the window.')
 
     // Not used anywhere, so it can be removed.
-    await page.goto('/admin/site/photographs')
-    await page.getByRole('link', { name }).click()
-    await expect(page).toHaveURL(/\/admin\/site\/photographs\/\d+$/)
-    await expect(page.getByRole('heading', { level: 1, name })).toBeVisible()
-    await expect(page.getByText('Not in use.').filter({ visible: true })).toHaveCount(1)
-    await page.getByRole('button', { name: 'Remove photograph' }).click()
-    await page.getByRole('dialog').getByRole('button', { name: 'Remove photograph' }).click()
-    await expect(page).toHaveURL(/\/admin\/site\/photographs$/)
-    await expect(page.getByRole('link', { name })).toHaveCount(0)
+    for (const each of [`${name}, open`, name]) {
+      await page.goto('/admin/site/photographs')
+      await page.getByRole('link', { name: each }).click()
+      await expect(page).toHaveURL(/\/admin\/site\/photographs\/\d+$/)
+      await expect(page.getByRole('heading', { level: 1, name: each, exact: true })).toBeVisible()
+      await expect(page.getByText('Not in use.').filter({ visible: true })).toHaveCount(1)
+      await page.getByRole('button', { name: 'Remove photograph' }).click()
+      await page.getByRole('dialog').getByRole('button', { name: 'Remove photograph' }).click()
+      await expect(page).toHaveURL(/\/admin\/site\/photographs$/)
+      await expect(page.getByRole('link', { name: each })).toHaveCount(0)
+    }
   } finally {
     await rm(folder, { recursive: true, force: true })
   }

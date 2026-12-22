@@ -26,7 +26,7 @@ export interface FormDialogProps {
   pendingLabel?: string
   cancelLabel?: string
   /** The button that opens the dialog. */
-  trigger: { label: string; variant?: 'primary' | 'secondary' | 'text'; fullWidth?: boolean }
+  trigger: { label: string; variant?: 'primary' | 'secondary' | 'text'; fullWidth?: boolean; /** Read after the label by screen readers only, when several buttons share a label. */ hiddenText?: string }
   /** Sent with the form, unseen ({ number: 'RT-0120' }). */
   hidden?: Record<string, string>
   action: ConfirmAction
@@ -74,6 +74,7 @@ export function FormDialog({
         }}
       >
         {trigger.label}
+        {trigger.hiddenText ? <span className="visually-hidden">{trigger.hiddenText}</span> : null}
       </Button>
       <Drawer open={open} onClose={() => setOpen(false)} title={title} side="bottom" width={520}>
         {generation > 0 ? (

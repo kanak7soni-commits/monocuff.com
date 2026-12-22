@@ -4,7 +4,7 @@ import { unstable_rethrow } from 'next/navigation'
 import { Suspense } from 'react'
 import { ILLUSTRATION_NOTE, isIllustration } from '@/lib/images'
 import { formatINR } from '@/lib/money'
-import { NO_RETURNS_SENTENCE } from '@/lib/refunds'
+import { itemReturns, itemReturnsSentence, returnsPhrase, returnTerms, sentenceCase } from '@/lib/return-terms'
 import { cardImageSizes, lowStockOf, pinCheckDelivery, stockLine, type LowStock, type PinCheckDelivery } from '@/lib/product-display'
 import {
   careLabelLines,
@@ -196,7 +196,9 @@ export async function ProductView({ product, look, alsoLike, settings, charts, s
               <div className={`${styles.serviceRow} ${styles.serviceLine}`}>
                 <Icon name="return" size={20} className={styles.serviceIcon} />
                 <p className={styles.serviceText}>
-                  <span>{product.details.noReturns ? NO_RETURNS_SENTENCE : `Free returns within ${policies.returnDays} days, with doorstep pickup.`}</span>
+                  <span>
+                    <Typeset text={itemReturnsSentence(itemReturns({ details: product.details, onSale: product.priorPrice !== null }, policies)) ?? `${sentenceCase(returnsPhrase(returnTerms(policies)))}, with doorstep pickup.`} />
+                  </span>
                 </p>
               </div>
               {whatsappHref ? (
@@ -455,7 +457,7 @@ function accordionItems(product: ProductData, garment: string, settings: SiteSet
       title: 'Delivery & returns',
       content: (
         <>
-          {deliveryParagraphs(product.price, garment, settings, d.noReturns).map((paragraph) => (
+          {deliveryParagraphs(product.price, garment, settings, itemReturns({ details: d, onSale: product.priorPrice !== null }, settings.policies)).map((paragraph) => (
             <p key={paragraph}>
               <Typeset text={paragraph} />
             </p>

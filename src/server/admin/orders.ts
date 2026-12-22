@@ -1,7 +1,7 @@
 import 'server-only'
 
 import { randomInt } from 'node:crypto'
-import { and, asc, count, desc, eq, gte, ilike, inArray, like, lt, ne, or, sql, type SQL } from 'drizzle-orm'
+import { and, asc, count, desc, eq, gte, ilike, inArray, like, lt, ne, not, or, sql, type SQL } from 'drizzle-orm'
 import { z } from 'zod'
 import {
   canCancelOrder,
@@ -11,29 +11,31 @@ import {
   carriers,
   daysBetween,
   isAwb,
-  istDateTime,
   istDateValue,
   istDayStart,
   likePattern,
   normaliseAwb,
   orderNumberFromSearch,
-  orderStands,
   TRACKING_KINDS,
   type CancelReason,
 } from '@/lib/admin-orders'
 import { countLabel } from '@/lib/admin-format'
-import { pageWindow, type SortState } from '@/lib/admin-query'
+import { dateParam, oneOf, pageWindow, param, sortParam, type SearchParamsRecord, type SortState } from '@/lib/admin-query'
 import { invalid, refused, type AdminResult } from '@/lib/admin-result'
 import { courierInSentence, OWN_DELIVERY, parcelCourier } from '@/lib/courier'
 import { addDays, formatFullDate, formatWeekdayDate } from '@/lib/dates'
 import { isOrderNumber } from '@/lib/ids'
-import { invoiceNumber, isInterState, orderReturnDays, orderSeller } from '@/lib/invoice'
+import { orderReturnDays } from '@/lib/invoice'
 import { formatINR, type Paise } from '@/lib/money'
-import { arrivalDate, arrivalLabel } from '@/lib/order-summary'
+import { collectedPhrase, COLLECTED_AS, isReplacement, numbersFrom, ORDER_SOURCES, type CollectedAs, type OrderSource } from '@/lib/office-orders'
+import { isRunningLate } from '@/lib/order-status'
+import { arrivalLabel, type PaymentMethod } from '@/lib/order-summary'
+import { isCurrentParcel, type ParcelState } from '@/lib/parcels'
 import { listed } from '@/lib/pay-methods'
-import { noReturnsIn, refundDestination, refundSummary, type RefundSummary } from '@/lib/refunds'
+import { parseRupees, refundDestination, refundSummary, type RefundSummary } from '@/lib/refunds'
+import { limitedReturnsIn } from '@/lib/return-terms'
 import { stateByCode } from '@/lib/states'
-import { invoiceRows, orderFees } from '@/lib/tax-invoice'
+import { orderInvoice } from '@/lib/tax-invoice'
 import { db, type Tx } from '../db/client'
 import {
   orderLines,
@@ -42,13 +44,15 @@ import {
   payments,
   returns,
   shipments,
-  staffActions,
   staff as staffTable,
   users,
   variants,
+  courierPayments,
+  type EarlierParcel,
   type PaymentEvent,
   type TrackingEvent,
 } from '../db/schema'
+import { creditCancelled, creditNotesOf, issueInvoice, type CreditNote } from '../invoices'
 import {
   sendDeliveryDateChanged,
   sendOrderCancelled,
@@ -56,16 +60,32 @@ import {
   sendOrderDispatched,
   sendOutForDelivery,
   type InvoiceForMessage,
-  type OrderRecipient,
 } from '../messages'
 import { getSettings } from '../site'
 import { moveStock } from '../stock-movements'
 import { queuedMessages } from '../back-in-stock'
 import { releaseWithin } from '../unpaid-orders'
 import { listActions, recordAction, type AuditEntry } from './audit'
-import { can, type Permission } from './permissions'
+import { courierHoldsCash } from './courier-money'
+import {
+  arrivalField,
+  checkArrival,
+  denied,
+  fieldProblem,
+  handedOver,
+  heldRefusal,
+  isUniqueViolation,
+  lockOrder,
+  optionalArrivalField,
+  ORDER_NOT_FOUND,
+  orderIs,
+  orderNumber,
+  recipientOf,
+  stampFrom,
+  type OrderRow,
+  type OrderStatus,
+} from './order-step'
 import { listRefunds, paymentRefundDue, paymentTook, recordRefund, refundOwedCondition, refundState, type Actor, type RefundView } from './refunds'
-import { refusalFor } from './session'
 import { notifyBackInStock } from './stock'
 import { Refusal, transact } from './tx'
 
@@ -82,25 +102,40 @@ import { Refusal, transact } from './tx'
  *   confirmed | packed → cancelled (restocked; a paid order leaves a refund to pay)
  */
 
-type OrderRow = typeof orders.$inferSelect
-type OrderStatus = OrderRow['status']
 type PaymentStatus = OrderRow['paymentStatus']
 
 /* ───────────────────────── The list ───────────────────────── */
 
 export const ORDER_PAGE_SIZE = 50
-export const ORDER_SORTS = ['placed', 'total'] as const
+export const ORDER_SORTS = ['placed', 'arrives', 'total'] as const
 export type OrderSort = (typeof ORDER_SORTS)[number]
 export const ORDER_STATUSES = orders.status.enumValues
-/** The payment filter: the order's payment status, or money owed back (`refund_due`). */
-export const PAYMENT_FILTERS = [...orders.paymentStatus.enumValues, 'refund_due'] as const
+/** The payment filter: the order's payment status, money owed back (`refund_due`), or cash the courier collected and has not paid us (`with_courier`). */
+export const PAYMENT_FILTERS = [...orders.paymentStatus.enumValues, 'refund_due', 'with_courier'] as const
 export type PaymentFilter = (typeof PAYMENT_FILTERS)[number]
 
+/** Orders that need attention, whatever their stage: on hold, with a parcel coming back or back with us, or past their delivery date. */
+export const ORDER_VIEWS = ['on_hold', 'coming_back', 'late'] as const
+export type OrderSetApart = (typeof ORDER_VIEWS)[number]
+
+export const ORDER_PAYMENT_METHODS = ['upi', 'card', 'netbanking', 'cod', 'bank', 'cash'] as const satisfies readonly PaymentMethod[]
+export const DELIVERY_METHODS = orders.deliveryMethod.enumValues
+
 export interface OrderFilter {
-  /** Order number, customer name, mobile number or email address. */
+  /** Order number, customer name, mobile number or email address, AWB, product, colour or SKU, city or PIN code. */
   q?: string
   status?: OrderStatus
   payment?: PaymentFilter
+  /** How it is paid for, whatever its payment's status now. */
+  method?: PaymentMethod
+  delivery?: OrderRow['deliveryMethod']
+  /** The courier its parcel is with, or was. */
+  courier?: string
+  /** Only these orders, by number (those ticked on the list). */
+  numbers?: readonly string[]
+  view?: OrderSetApart
+  /** How it came: through the shop, or taken by staff. */
+  source?: OrderSource
   /** Placed on or after this day (YYYY-MM-DD, IST). */
   from?: string
   /** Placed on or before this day. */
@@ -129,11 +164,60 @@ export interface OrderListRow {
   items: number
   /** A refund to pay, or a payment marked refund due that refunds do not cover yet. */
   refundOwed: boolean
+  held: boolean
+  source: OrderSource
+  parcel: ParcelState | null
+  /** "2026-10-31" */
+  estimatedDelivery: string
+  /** Its delivery date has passed, and it has not been delivered. */
+  late: boolean
+}
+
+/** The filters an address holds (/admin/orders?status=…): the list, its download and what is printed from it read them alike. */
+export function orderFilterFrom(params: SearchParamsRecord): OrderFilter & { sort: SortState<OrderSort> } {
+  return {
+    q: param(params, 'q'),
+    status: oneOf(params, 'status', ORDER_STATUSES),
+    payment: oneOf(params, 'payment', PAYMENT_FILTERS),
+    method: oneOf(params, 'method', ORDER_PAYMENT_METHODS),
+    delivery: oneOf(params, 'delivery', DELIVERY_METHODS),
+    courier: param(params, 'courier'),
+    view: oneOf(params, 'view', ORDER_VIEWS),
+    source: oneOf(params, 'source', ORDER_SOURCES.map((s) => s.value)),
+    from: dateParam(params, 'from'),
+    to: dateParam(params, 'to'),
+    numbers: numbersFrom(params.orders),
+    sort: sortParam(params, ORDER_SORTS, { key: 'placed', dir: 'desc' }),
+  }
 }
 
 const placedAt = sql<Date>`coalesce(${orders.placedAt}, ${orders.createdAt})`
 
-function listConditions(filter: OrderFilter): SQL | undefined {
+/*
+ * Orders on hold, and parcels coming back or back with us, have lists of their own: the stages of
+ * work (To pack, Packed, Dispatched) leave them out, so nobody packs or chases them there.
+ */
+const onHold = sql`${orders.heldAt} is not null`
+const comingBack = sql`exists (select 1 from ${shipments} s where s.order_id = "orders"."id" and ((s.state = 'coming_back' and "orders"."status" in ('shipped', 'out_for_delivery')) or (s.state = 'back' and "orders"."status" = 'packed')))`
+const inStages = and(not(onHold), not(comingBack))!
+
+/** Past its delivery date in India and not delivered, wherever it stands (isRunningLate in src/lib/order-status.ts, in SQL): its customer reads "Delivery delayed". */
+const runningLate = (now: Date) => and(inArray(orders.status, ['confirmed', 'packed', 'shipped', 'out_for_delivery']), lt(orders.estimatedDelivery, istDateValue(now)), not(comingBack))!
+
+/** Orders with an item matching every word typed ("oxford sky", "SF-OX-SKY-M"). */
+function itemMatches(q: string): SQL {
+  const words = q.split(/\s+/).filter(Boolean).slice(0, 8)
+  const each = words.map((word) => sql`concat_ws(' ', ol.name, ol.colour_name, ol.size, v.sku) ilike ${likePattern(word)}`)
+  return sql`exists (select 1 from ${orderLines} ol left join ${variants} v on v.id = ol.variant_id where ol.order_id = "orders"."id" and ${sql.join(each, sql` and `)})`
+}
+
+/** Orders with a parcel of this AWB, now or before they were sent again. */
+function awbMatches(awb: string): SQL {
+  return sql`exists (select 1 from ${shipments} s where s.order_id = "orders"."id" and (s.awb like ${likePattern(awb)} or exists (select 1 from jsonb_array_elements(s.earlier) e where e->>'awb' like ${likePattern(awb)})))`
+}
+
+/** The conditions of a filter, for a query on `orders`: the list, its counts and its download share them. */
+export function listConditions(filter: OrderFilter, now = new Date()): SQL | undefined {
   const where: SQL[] = []
   const q = filter.q?.trim()
   if (q) {
@@ -143,7 +227,12 @@ function listConditions(filter: OrderFilter): SQL | undefined {
       ilike(orders.number, likePattern(q)),
       ilike(orders.email, likePattern(q)),
       sql`${orders.shippingAddress}->>'fullName' ilike ${likePattern(q)}`,
+      sql`${orders.shippingAddress}->>'city' ilike ${likePattern(q)}`,
+      itemMatches(q),
     ]
+    const awb = normaliseAwb(q)
+    if (awb.length >= 5 && /^[A-Z0-9]+$/.test(awb)) match.push(awbMatches(awb))
+    if (/^\d{3}\s?\d{3}$/.test(q)) match.push(sql`${orders.shippingAddress}->>'pin' = ${digits}`)
     if (number) match.push(eq(orders.number, number))
     // A mobile number however it is typed ("98200 41873", "+91 98200…"), from four digits.
     if (digits.length >= 4 && /^[\d\s+()-]+$/.test(q)) match.push(like(orders.mobile, likePattern(digits.length > 10 ? digits.slice(-10) : digits)))
@@ -156,7 +245,17 @@ function listConditions(filter: OrderFilter): SQL | undefined {
     // payment taken after the time ran out), which the Refund due list must show, as its count does.
     where.push(sql`not (${orders.status} = 'cancelled' and ${orders.placedAt} is null)`)
   }
+  if (filter.numbers) where.push(filter.numbers.length ? inArray(orders.number, [...filter.numbers]) : sql`false`)
+  if (filter.method) where.push(eq(orders.paymentMethod, filter.method))
+  if (filter.delivery) where.push(eq(orders.deliveryMethod, filter.delivery))
+  if (filter.courier) where.push(sql`exists (select 1 from ${shipments} s where s.order_id = "orders"."id" and s.carrier = ${filter.courier})`)
+  if (filter.view === 'on_hold') where.push(onHold)
+  else if (filter.view === 'coming_back') where.push(comingBack)
+  else if (filter.view === 'late') where.push(runningLate(now))
+  else if (filter.status === 'confirmed' || filter.status === 'packed' || filter.status === 'shipped') where.push(inStages)
+  if (filter.source) where.push(eq(orders.source, filter.source))
   if (filter.payment === 'refund_due') where.push(refundOwedCondition())
+  else if (filter.payment === 'with_courier') where.push(courierHoldsCash())
   else if (filter.payment) where.push(eq(orders.paymentStatus, filter.payment))
   const from = istDayStart(filter.from)
   const to = istDayStart(filter.to)
@@ -166,11 +265,16 @@ function listConditions(filter: OrderFilter): SQL | undefined {
   return where.length ? and(...where) : undefined
 }
 
+/** Newest first unless sorted otherwise. */
+export function listOrder(sort: SortState<OrderSort> = { key: 'placed', dir: 'desc' }): SQL[] {
+  const column = sort.key === 'total' ? orders.total : sort.key === 'arrives' ? orders.estimatedDelivery : placedAt
+  return [sort.dir === 'asc' ? asc(column) : desc(column), desc(orders.number)]
+}
+
 /** One page of orders, newest first unless sorted otherwise, and how many match in all. */
 export async function listOrders(filter: OrderFilter = {}): Promise<{ rows: OrderListRow[]; total: number }> {
   const where = listConditions(filter)
-  const sort = filter.sort ?? { key: 'placed', dir: 'desc' }
-  const column = sort.key === 'total' ? orders.total : placedAt
+  const now = new Date()
   const { offset, limit } = pageWindow(filter.page ?? 1, filter.pageSize ?? ORDER_PAGE_SIZE)
   const [rows, [counted]] = await Promise.all([
     db
@@ -190,10 +294,14 @@ export async function listOrders(filter: OrderFilter = {}): Promise<{ rows: Orde
         codFee: orders.codFee,
         items: sql<number>`(select coalesce(sum(ol.quantity), 0) from order_lines ol where ol.order_id = "orders"."id")::int`,
         refundOwed: sql<boolean>`${refundOwedCondition()}`,
+        held: sql<boolean>`${onHold}`,
+        source: orders.source,
+        parcel: sql<ParcelState | null>`(select s.state from shipments s where s.order_id = "orders"."id" limit 1)`,
+        estimatedDelivery: orders.estimatedDelivery,
       })
       .from(orders)
       .where(where)
-      .orderBy(sort.dir === 'asc' ? asc(column) : desc(column), desc(orders.number))
+      .orderBy(...listOrder(filter.sort))
       .offset(offset)
       .limit(limit),
     db.select({ total: count() }).from(orders).where(where),
@@ -216,23 +324,52 @@ export async function listOrders(filter: OrderFilter = {}): Promise<{ rows: Orde
       codFee: r.codFee,
       items: Number(r.items),
       refundOwed: Boolean(r.refundOwed),
+      held: Boolean(r.held),
+      source: r.source,
+      parcel: r.parcel,
+      estimatedDelivery: r.estimatedDelivery,
+      late: isRunningLate(r, now),
     })),
     total: counted?.total ?? 0,
   }
 }
 
-/** How many orders wait at each step, for the shortcuts above the list. */
-export async function orderQueueCounts(): Promise<{ confirmed: number; packed: number; shipped: number; outForDelivery: number; refundOwed: number }> {
-  const [byStatus, [owed]] = await Promise.all([
-    db
-      .select({ status: orders.status, n: count() })
-      .from(orders)
-      .where(inArray(orders.status, ['confirmed', 'packed', 'shipped', 'out_for_delivery']))
-      .groupBy(orders.status),
-    db.select({ n: count() }).from(orders).where(refundOwedCondition()),
+export interface OrderQueues {
+  confirmed: number
+  packed: number
+  shipped: number
+  outForDelivery: number
+  refundOwed: number
+  onHold: number
+  comingBack: number
+  withCourier: number
+  late: number
+}
+
+/** The couriers orders have gone out with, for the filter. */
+export async function couriersUsed(): Promise<string[]> {
+  const rows = await db.selectDistinct({ carrier: shipments.carrier }).from(shipments).orderBy(asc(shipments.carrier))
+  return rows.map((r) => r.carrier)
+}
+
+/** How many orders wait at each step, for the shortcuts above the list: each counts what its link lists. */
+export async function orderQueueCounts(): Promise<OrderQueues> {
+  const countOf = async (filter: OrderFilter) => {
+    const [row] = await db.select({ n: count() }).from(orders).where(listConditions(filter))
+    return row?.n ?? 0
+  }
+  const [confirmed, packed, shipped, outForDelivery, refundOwed, held, back, withCourier, late] = await Promise.all([
+    countOf({ status: 'confirmed' }),
+    countOf({ status: 'packed' }),
+    countOf({ status: 'shipped' }),
+    countOf({ status: 'out_for_delivery' }),
+    countOf({ payment: 'refund_due' }),
+    countOf({ view: 'on_hold' }),
+    countOf({ view: 'coming_back' }),
+    countOf({ payment: 'with_courier' }),
+    countOf({ view: 'late' }),
   ])
-  const of = (status: OrderStatus) => byStatus.find((r) => r.status === status)?.n ?? 0
-  return { confirmed: of('confirmed'), packed: of('packed'), shipped: of('shipped'), outForDelivery: of('out_for_delivery'), refundOwed: owed?.n ?? 0 }
+  return { confirmed, packed, shipped, outForDelivery, refundOwed, onHold: held, comingBack: back, withCourier, late }
 }
 
 /* ───────────────────────── One order ───────────────────────── */
@@ -241,6 +378,7 @@ export interface OrderNoteView {
   id: number
   body: string
   createdAt: Date
+  staffId: string
   staffName: string
 }
 
@@ -248,6 +386,7 @@ export interface OrderReturnSummary {
   id: string
   number: string
   status: (typeof returns.$inferSelect)['status']
+  sentBy: (typeof returns.$inferSelect)['sentBy']
   resolution: 'refund' | 'exchange'
   refundAmount: Paise
   items: number
@@ -261,12 +400,19 @@ export interface OrderDetail {
   shipment: (typeof shipments.$inferSelect) | null
   returns: OrderReturnSummary[]
   refunds: RefundView[]
+  /** What refunds and a cancellation took off the GST invoice, oldest first. */
+  creditNotes: CreditNote[]
   /** What was paid, refunded and can still be refunded. */
   money: RefundSummary
   notes: OrderNoteView[]
   history: AuditEntry[]
   /** The customer's account, when the order was placed signed in. */
   account: { id: string; name: string | null; email: string | null; mobile: string | null; orders: number } | null
+  /** For a replacement: the order it replaces. And the replacements sent for this one. */
+  replaces: { number: string } | null
+  replacements: { number: string; status: OrderStatus }[]
+  /** The courier's payment that brought this order's cash to the shop, when it has. */
+  courierPayment: { paidOn: string; reference: string } | null
   /** Each line's SKU, by variant id, while the size is still in the catalogue (for packing). */
   skus: Record<number, string>
 }
@@ -276,7 +422,7 @@ export async function getOrderDetail(number: string): Promise<OrderDetail | null
   if (!isOrderNumber(number)) return null
   const [order] = await db.select().from(orders).where(eq(orders.number, number)).limit(1)
   if (!order) return null
-  const [lines, paymentRows, [shipment], returnRows, refundRows, noteRows, history, account] = await Promise.all([
+  const [lines, paymentRows, [shipment], returnRows, refundRows, credits, noteRows, history, account, [replaces], replacements] = await Promise.all([
     db.select().from(orderLines).where(eq(orderLines.orderId, order.id)).orderBy(asc(orderLines.id)),
     db.select().from(payments).where(eq(payments.orderId, order.id)).orderBy(asc(payments.createdAt)),
     db.select().from(shipments).where(eq(shipments.orderId, order.id)).limit(1),
@@ -285,6 +431,7 @@ export async function getOrderDetail(number: string): Promise<OrderDetail | null
         id: returns.id,
         number: returns.number,
         status: returns.status,
+        sentBy: returns.sentBy,
         resolution: returns.resolution,
         refundAmount: returns.refundAmount,
         createdAt: returns.createdAt,
@@ -294,8 +441,9 @@ export async function getOrderDetail(number: string): Promise<OrderDetail | null
       .where(eq(returns.orderId, order.id))
       .orderBy(desc(returns.createdAt)),
     listRefunds(order.id),
+    creditNotesOf(order.id),
     db
-      .select({ id: orderNotes.id, body: orderNotes.body, createdAt: orderNotes.createdAt, staffName: staffTable.name })
+      .select({ id: orderNotes.id, body: orderNotes.body, createdAt: orderNotes.createdAt, staffId: orderNotes.staffId, staffName: staffTable.name })
       .from(orderNotes)
       .innerJoin(staffTable, eq(staffTable.id, orderNotes.staffId))
       .where(eq(orderNotes.orderId, order.id))
@@ -315,7 +463,13 @@ export async function getOrderDetail(number: string): Promise<OrderDetail | null
           .limit(1)
           .then((rows) => rows[0] ?? null)
       : Promise.resolve(null),
+    order.replacesOrderId ? db.select({ number: orders.number }).from(orders).where(eq(orders.id, order.replacesOrderId)) : Promise.resolve([]),
+    db.select({ number: orders.number, status: orders.status }).from(orders).where(eq(orders.replacesOrderId, order.id)).orderBy(asc(orders.createdAt)),
   ])
+  const covered = paymentRows.find((p) => p.courierPaymentId !== null)?.courierPaymentId
+  const [courierPayment] = covered
+    ? await db.select({ paidOn: courierPayments.paidOn, reference: courierPayments.reference }).from(courierPayments).where(eq(courierPayments.id, covered))
+    : []
   const money = refundSummary(
     paymentRows.map((p) => ({ id: p.id, amount: p.amount, method: p.method, taken: paymentTook(p), refundDue: paymentRefundDue(p) })),
     refundRows.map((r) => ({ paymentId: r.paymentId, amount: r.amount, status: r.status })),
@@ -330,84 +484,15 @@ export async function getOrderDetail(number: string): Promise<OrderDetail | null
     shipment: shipment ?? null,
     returns: returnRows.map((r) => ({ ...r, items: Number(r.items) })),
     refunds: refundRows,
+    creditNotes: credits,
     money,
     notes: noteRows,
     history,
     account: account ? { ...account, orders: Number(account.orders) } : null,
+    replaces: replaces ?? null,
+    replacements,
+    courierPayment: courierPayment ?? null,
   }
-}
-
-/* ───────────────────────── Shared pieces of the steps ───────────────────────── */
-
-const orderNumber = z.string().trim().refine(isOrderNumber, 'This order could not be found. Please reload the page.')
-
-/** The permission check every step starts with, as a refusal to return. */
-function denied(actor: Actor, permission: Permission): AdminResult | null {
-  return can(actor.role, permission) ? null : refused(refusalFor(permission))
-}
-
-async function lockOrder(tx: Tx, number: string): Promise<OrderRow | null> {
-  const [order] = await tx.select().from(orders).where(eq(orders.number, number)).for('update')
-  return order ?? null
-}
-
-/** "Order SF-0421 has been delivered", for refusals. */
-function orderIs(order: OrderRow): string {
-  return `Order ${order.number} ${orderStands(order.status)}`
-}
-
-/** Updates go by email, and by WhatsApp when the customer chose it for this order or for their account, otherwise by SMS. */
-async function recipientOf(order: OrderRow, tx: Tx | typeof db = db): Promise<OrderRecipient> {
-  let whatsapp = order.whatsappUpdates
-  if (!whatsapp && order.userId) {
-    const [user] = await tx.select({ consent: users.marketingWhatsappConsentAt }).from(users).where(eq(users.id, order.userId)).limit(1)
-    whatsapp = Boolean(user?.consent)
-  }
-  return { email: order.email, mobile: order.mobile, whatsapp, orderNumber: order.number }
-}
-
-/** A time typed by staff (IST), or now; refused when it is in the future or before `notBefore`. */
-function stampFrom(raw: string | undefined, now: Date, notBefore: Date | null, field: string): { ok: true; at: Date } | { ok: false; result: AdminResult } {
-  if (!raw) return { ok: true, at: now }
-  const at = istDateTime(raw)
-  if (!at) return { ok: false, result: { ok: false, message: 'Please check the details.', fieldErrors: { [field]: 'Enter the date and time, for example 29 October at 2:15 pm.' } } }
-  // A few minutes' grace for a clock that runs a little fast.
-  if (at.getTime() > now.getTime() + 5 * 60_000) {
-    return { ok: false, result: { ok: false, message: 'Please check the details.', fieldErrors: { [field]: 'The time cannot be in the future.' } } }
-  }
-  if (notBefore && at.getTime() < notBefore.getTime() - 60_000) {
-    return {
-      ok: false,
-      result: { ok: false, message: 'Please check the details.', fieldErrors: { [field]: `Enter a time after ${formatWeekdayDate(notBefore)}, when the parcel was handed to the courier.` } },
-    }
-  }
-  return { ok: true, at }
-}
-
-/** A delivery date typed by staff (checkArrival says how far ahead it may be). */
-const arrivalField = z
-  .string()
-  .trim()
-  .refine((v) => istDayStart(v) !== null, 'Enter the delivery date, for example 31 October.')
-
-/** The most days staff may put a delivery date ahead: after today, or after the date the customer was given when that is later. */
-const ARRIVAL_DAYS = 30
-
-/** Why a delivery date typed by staff cannot be saved for an order due on `estimated` ("2026-10-29"), or null when it can. */
-function checkArrival(value: string, now: Date, estimated: string, field = 'arrives'): AdminResult | null {
-  const wrong = (message: string): AdminResult => ({ ok: false, message: 'Please check the details.', fieldErrors: { [field]: message } })
-  const today = istDateValue(now)
-  if (daysBetween(today, value) < 0) return wrong('The delivery date cannot be in the past.')
-  const toCome = daysBetween(today, estimated) > 0
-  const from = toCome ? estimated : today
-  if (daysBetween(from, value) <= ARRIVAL_DAYS) return null
-  return wrong(toCome ? `Enter a date no later than ${formatWeekdayDate(addDays(arrivalDate(from), ARRIVAL_DAYS))}.` : `Enter a date within the next ${ARRIVAL_DAYS} days.`)
-}
-
-/** When the courier collected the parcel: the "Dispatched with…" scan ("Shipped with…" in orders sent before the wording changed). */
-function shippedAt(shipment: { events: readonly TrackingEvent[]; createdAt: Date }): Date {
-  const scan = shipment.events.find((e) => /^(Dispatched|Shipped)\b/.test(e.label))
-  return scan ? new Date(scan.at) : shipment.createdAt
 }
 
 /* ───────────────────────── Mark packed ───────────────────────── */
@@ -422,12 +507,15 @@ export async function markPacked(actor: Actor, raw: unknown): Promise<AdminResul
   if (!parsed.success) return invalid(parsed.error)
   return transact(async (tx): Promise<AdminResult> => {
     const order = await lockOrder(tx, parsed.data.number)
-    if (!order) return refused('This order could not be found. Please reload the page.')
+    if (!order) return refused(ORDER_NOT_FOUND)
     if (order.status === 'packed') return refused(`Order ${order.number} is already packed.`)
     if (order.status !== 'confirmed') return refused(`${orderIs(order)}, so it cannot be packed.`)
-    // updated_at says when it was packed, for the customer's tracking (timelineFor's packedAt).
-    await tx.update(orders).set({ status: 'packed', updatedAt: new Date() }).where(eq(orders.id, order.id))
-    await recordAction(tx, actor, 'order.packed', 'order', order.number)
+    const held = heldRefusal(order)
+    if (held) return held
+    await tx.update(orders).set({ status: 'packed', packedAt: new Date() }).where(eq(orders.id, order.id))
+    // A replacement has a delivery note instead.
+    const invoice = await issueInvoice(tx, order.id)
+    await recordAction(tx, actor, 'order.packed', 'order', order.number, invoice ? { invoice } : {})
     return { ok: true, message: `Order ${order.number} marked as packed.` }
   })
 }
@@ -441,6 +529,8 @@ const shipSchema = z.object({
   // The shop's own delivery needs no tracking number; a courier's does.
   awb: z.string().trim().max(60).optional().transform((v) => normaliseAwb(v ?? '')),
   arrives: arrivalField,
+  /** When the courier collected it, when that was earlier than now. */
+  collectedAt: z.string().trim().optional(),
   // Asked for only while the courier's own delivery codes are used (Settings, Delivery).
   code: z
     .string()
@@ -454,32 +544,14 @@ const shipSchema = z.object({
   else if (!isAwb(value.awb)) ctx.addIssue({ code: 'custom', path: ['awb'], message: 'Enter the AWB as printed on the label: 6 to 30 letters and digits.' })
 })
 
-/** The GST tax invoice's facts for the dispatch email (the same rows as the printed invoice). */
-function invoiceFor(order: OrderRow, lines: readonly (typeof orderLines.$inferSelect)[]): InvoiceForMessage {
+/** The GST tax invoice's facts for the dispatch email and a stall sale's receipt (the same rows as the printed invoice). */
+export function invoiceFor(order: OrderRow, lines: readonly (typeof orderLines.$inferSelect)[]): InvoiceForMessage {
   // The seller kept with the order: a GSTIN changed since applies to new orders only.
-  const seller = orderSeller(order)
-  const interState = isInterState(order, seller)
-  const { rows, totals } = invoiceRows({
-    lines: lines.map((l) => ({
-      description: l.name,
-      detail: `${l.colourName}, ${l.sizeLabel.charAt(0).toLowerCase()}${l.sizeLabel.slice(1)}`,
-      hsn: l.hsn,
-      quantity: l.quantity,
-      unitPrice: l.unitPrice,
-      discount: l.discount,
-      taxable: l.taxable,
-      tax: l.tax,
-      gstRate: l.gstRate,
-    })),
-    fees: orderFees(order),
-    interState,
-    cgst: order.cgst,
-  })
+  const { seller, interState, rows, totals } = orderInvoice(order, lines)
   const billing = order.billingAddress ?? order.shippingAddress
-  const placed = order.placedAt ?? order.createdAt
   return {
-    number: invoiceNumber(order.number, placed),
-    date: formatFullDate(placed),
+    number: order.invoiceNumber!,
+    date: formatFullDate(order.invoicedAt!),
     billedTo: `${billing.fullName}, ${billing.city}, ${billing.stateName}`,
     gstin: order.gstin,
     placeOfSupply: `${stateByCode(order.placeOfSupply)?.name ?? order.shippingAddress.stateName}, code ${order.placeOfSupply}`,
@@ -496,7 +568,9 @@ function invoiceFor(order: OrderRow, lines: readonly (typeof orderLines.$inferSe
  * courier and AWB, the delivery code when one is used (a 4-digit one made here, or the courier's own
  * as typed) and the first tracking scans, and sets the delivery date (a later one is said in the
  * message). The customer is sent the tracking number and link, the code (to the mobile only) and the
- * GST tax invoice. Needs orders.fulfil.
+ * GST tax invoice (none for a replacement sent free of charge). An order whose parcel came back, or
+ * was lost and packed again, is sent again this way: the first parcel is kept with the new one.
+ * Needs orders.fulfil.
  */
 export async function shipOrder(actor: Actor, raw: unknown, now = new Date()): Promise<AdminResult> {
   const no = denied(actor, 'orders.fulfil')
@@ -507,19 +581,27 @@ export async function shipOrder(actor: Actor, raw: unknown, now = new Date()): P
   const settings = await getSettings()
   const { couriers, deliveryCode: codes } = settings.delivery
   const awb = input.carrier === OWN_DELIVERY ? null : input.awb
-  if (!carriers(couriers).includes(input.carrier)) return { ok: false, message: 'Please check the details.', fieldErrors: { carrier: 'Choose the courier.' } }
+  if (!carriers(couriers).includes(input.carrier)) return fieldProblem('carrier', 'Choose the courier.')
   // The courier's tracking page as it is now, kept with the parcel: its link stays when the courier is renamed or removed.
   const trackingAddress = couriers.find((c) => c.name === input.carrier)?.trackingUrl || null
 
   return transact(async (tx): Promise<AdminResult> => {
     const order = await lockOrder(tx, input.number)
-    if (!order) return refused('This order could not be found. Please reload the page.')
+    if (!order) return refused(ORDER_NOT_FOUND)
     if (order.status === 'confirmed') return refused(`Order ${order.number} has not been packed yet. Mark it as packed first.`)
     if (order.status !== 'packed') return refused(`${orderIs(order)}, so it cannot be marked as dispatched.`)
+    const held = heldRefusal(order)
+    if (held) return held
     const wrong = checkArrival(input.arrives, now, order.estimatedDelivery)
     if (wrong) return wrong
-    const [existing] = await tx.select({ id: shipments.id }).from(shipments).where(eq(shipments.orderId, order.id)).limit(1)
-    if (existing) return refused(`Order ${order.number} has already been dispatched. Please reload the page.`)
+    const [before] = await tx.select().from(shipments).where(eq(shipments.orderId, order.id)).limit(1)
+    if (before && isCurrentParcel(before)) return refused(`Order ${order.number} has already been dispatched. Please reload the page.`)
+    if (before && awb && before.awb === awb) return fieldProblem('awb', 'This is the AWB of the first parcel. Enter the AWB of the new one.')
+    // Staff often mark both steps after the courier has left, so it may be earlier than the packing was marked.
+    const lastEnd = before?.events.at(-1)?.at
+    const earliest = lastEnd ? { at: new Date(lastEnd), when: 'when the last parcel was closed' } : { at: order.placedAt ?? order.createdAt, when: 'when the order was placed' }
+    const stamp = stampFrom(input.collectedAt, now, earliest, 'collectedAt')
+    if (!stamp.ok) return stamp.result
     const [taken] = awb
       ? await tx
           .select({ number: orders.number })
@@ -528,21 +610,28 @@ export async function shipOrder(actor: Actor, raw: unknown, now = new Date()): P
           .where(and(eq(shipments.awb, awb), ne(shipments.orderId, order.id)))
           .limit(1)
       : []
-    if (taken) return { ok: false, message: 'Please check the details.', fieldErrors: { awb: `This AWB is already used for order ${taken.number}. Please check the label.` } }
+    if (taken) return fieldProblem('awb', `This AWB is already used for order ${taken.number}. Please check the label.`)
 
-    const [packed] = (await listActionsWithin(tx, order.number, 'order.packed')).slice(-1)
     const deliveryCode = codes === 'shop' ? String(randomInt(1000, 10_000)) : codes === 'courier' ? input.code : null
+    // Packed again after the first parcel was lost; one that came back is still packed.
+    const packedAt = Math.min((order.packedAt ?? order.updatedAt).getTime(), stamp.at.getTime())
     const events: TrackingEvent[] = [
-      { at: (packed ?? now).toISOString(), label: 'Packed' },
-      { at: now.toISOString(), label: `Dispatched with ${courierInSentence(input.carrier)}` },
+      ...(lastEnd && packedAt < Date.parse(lastEnd) ? [] : [{ at: new Date(packedAt).toISOString(), label: 'Packed' }]),
+      { at: stamp.at.toISOString(), label: `Dispatched with ${courierInSentence(input.carrier)}` },
     ]
     try {
-      await tx.insert(shipments).values({ orderId: order.id, carrier: input.carrier, awb, trackingAddress, deliveryCode, events })
-    } catch (error) {
-      // Another order was shipped with this AWB a moment ago (shipments_carrier_awb_unique).
-      if (isUniqueViolation(error)) {
-        throw new Refusal({ ok: false, message: 'Please check the details.', fieldErrors: { awb: 'This AWB is already used for another order. Please check the label.' } })
+      if (before) {
+        const first: EarlierParcel = { carrier: before.carrier, awb: before.awb, at: before.events.at(-1)?.at ?? now.toISOString(), end: before.state === 'lost' ? 'lost' : 'back' }
+        await tx
+          .update(shipments)
+          .set({ carrier: input.carrier, awb, trackingAddress, deliveryCode, state: 'with_courier', earlier: [...before.earlier, first], events: [...before.events, ...events] })
+          .where(eq(shipments.id, before.id))
+      } else {
+        await tx.insert(shipments).values({ orderId: order.id, carrier: input.carrier, awb, trackingAddress, deliveryCode, events })
       }
+    } catch (error) {
+      // Another order was dispatched with this AWB a moment ago (shipments_carrier_awb_unique).
+      if (isUniqueViolation(error)) throw new Refusal(fieldProblem('awb', 'This AWB is already used for another order. Please check the label.'))
       throw error
     }
     const moved = input.arrives !== order.estimatedDelivery
@@ -552,8 +641,13 @@ export async function shipOrder(actor: Actor, raw: unknown, now = new Date()): P
       ...(awb ? { awb } : {}),
       arrives: input.arrives,
       ...(moved ? { estimateWas: order.estimatedDelivery } : {}),
+      ...(input.collectedAt ? { at: stamp.at.toISOString() } : {}),
+      ...(before ? { again: true } : {}),
     })
     const lines = await tx.select().from(orderLines).where(eq(orderLines.orderId, order.id)).orderBy(asc(orderLines.id))
+    // Issued when it was packed; an order packed before invoices were numbered then has it from now.
+    await issueInvoice(tx, order.id, now)
+    const [invoiced] = await tx.select().from(orders).where(eq(orders.id, order.id))
     await sendOrderDispatched(
       {
         ...(await recipientOf(order, tx)),
@@ -562,27 +656,17 @@ export async function shipOrder(actor: Actor, raw: unknown, now = new Date()): P
         deliveryCode,
         arrives: arrivalLabel(input.arrives),
         arrivesWas: daysBetween(order.estimatedDelivery, input.arrives) > 0 ? arrivalLabel(order.estimatedDelivery) : null,
-        invoice: invoiceFor(order, lines),
+        invoice: isReplacement(order) ? null : invoiceFor(invoiced!, lines),
         hasAccount: Boolean(order.userId),
       },
       tx,
     )
-    const sent = [awb ? 'the tracking number' : null, deliveryCode ? 'the delivery code' : null, 'the GST invoice', daysBetween(order.estimatedDelivery, input.arrives) > 0 ? 'the later delivery date' : null].filter((part) => part !== null)
+    const sent = [awb ? 'the tracking number' : null, deliveryCode ? 'the delivery code' : null, isReplacement(order) ? null : 'the GST invoice', daysBetween(order.estimatedDelivery, input.arrives) > 0 ? 'the later delivery date' : null].filter((part) => part !== null)
     return {
       ok: true,
-      message: `Order ${order.number} marked as dispatched with ${courierInSentence(input.carrier)}${awb ? `, AWB ${awb}` : ''}. A message to the customer has been queued, with ${listed(sent, 'and')}.`,
+      message: `Order ${order.number} marked as dispatched with ${courierInSentence(input.carrier)}${awb ? `, AWB ${awb}` : ''}. A message to the customer has been queued${sent.length ? `, with ${listed(sent, 'and')}` : ''}.`,
     }
   })
-}
-
-/** When an audit action happened to an order, oldest first, read inside the caller's transaction. */
-async function listActionsWithin(tx: Tx, number: string, action: string): Promise<Date[]> {
-  const rows = await tx
-    .select({ at: staffActions.createdAt })
-    .from(staffActions)
-    .where(and(eq(staffActions.entity, 'order'), eq(staffActions.entityId, number), eq(staffActions.action, action)))
-    .orderBy(asc(staffActions.createdAt))
-  return rows.map((r) => r.at)
 }
 
 /* ───────────────────────── Tracking updates ───────────────────────── */
@@ -593,12 +677,7 @@ const trackingSchema = z
     kind: z.enum(TRACKING_KINDS.map((k) => k.value) as ['in_transit', 'out_for_delivery'], { message: 'Choose a status.' }),
     place: z.string().trim().max(80, 'Use 80 characters or fewer.').optional(),
     at: z.string().trim().optional(),
-    arrives: z
-      .string()
-      .trim()
-      .optional()
-      .transform((v) => v || undefined)
-      .refine((v) => v === undefined || istDayStart(v) !== null, 'Enter the new delivery date, for example 31 October.'),
+    arrives: optionalArrivalField,
   })
   .superRefine((value, ctx) => {
     if (value.kind === 'in_transit' && (value.place ?? '').length < 2) {
@@ -620,12 +699,12 @@ export async function addTrackingEvent(actor: Actor, raw: unknown, now = new Dat
   const { delivery } = await getSettings()
   return transact(async (tx): Promise<AdminResult> => {
     const order = await lockOrder(tx, input.number)
-    if (!order) return refused('This order could not be found. Please reload the page.')
+    if (!order) return refused(ORDER_NOT_FOUND)
     const [shipment] = await tx.select().from(shipments).where(eq(shipments.orderId, order.id)).limit(1)
     if (!canMarkDelivered(order.status) || !shipment) return refused(`${orderIs(order)}, so tracking updates cannot be added.`)
     const wrong = input.arrives ? checkArrival(input.arrives, now, order.estimatedDelivery) : null
     if (wrong) return wrong
-    const stamp = stampFrom(input.at, now, shippedAt(shipment), 'at')
+    const stamp = stampFrom(input.at, now, handedOver(shipment), 'at')
     if (!stamp.ok) return stamp.result
 
     const city = order.shippingAddress.city
@@ -635,7 +714,8 @@ export async function addTrackingEvent(actor: Actor, raw: unknown, now = new Dat
         : { at: stamp.at.toISOString(), label: 'In transit', location: input.place! }
     await tx
       .update(shipments)
-      .set({ events: sql`${shipments.events} || ${JSON.stringify([event])}::jsonb` })
+      // Out for delivery again: the parcel is not coming back after all.
+      .set({ events: sql`${shipments.events} || ${JSON.stringify([event])}::jsonb`, ...(input.kind === 'out_for_delivery' ? { state: 'with_courier' as const } : {}) })
       .where(eq(shipments.id, shipment.id))
     // Back in transit (a missed delivery returned to the hub) is shipped again, not out for delivery.
     const status: OrderStatus = input.kind === 'out_for_delivery' ? 'out_for_delivery' : 'shipped'
@@ -670,11 +750,17 @@ export async function addTrackingEvent(actor: Actor, raw: unknown, now = new Dat
 
 /* ───────────────────────── Mark delivered ───────────────────────── */
 
-const deliveredSchema = z.object({ number: orderNumber, at: z.string().trim().optional() })
+const deliveredSchema = z.object({
+  number: orderNumber,
+  at: z.string().trim().optional(),
+  /** Cash on delivery: how it was collected, and how much (left out: in cash, in full). */
+  collectedAs: z.enum(COLLECTED_AS.map((c) => c.value) as [CollectedAs, ...CollectedAs[]], { message: 'Choose how the payment was collected.' }).default('cash'),
+  collected: z.string().trim().optional(),
+})
 
 /**
- * Mark delivered, with the day and time the courier gave. Cash on delivery is then collected, so
- * the order is paid. The customer is told, with the last day to return. Needs orders.fulfil.
+ * Mark delivered, with the day and time the courier gave. Cash on delivery is then collected, in
+ * cash or by UPI, so the order is paid; the payment holds what was collected. The customer is told, with the last day to return. Needs orders.fulfil.
  */
 export async function markDelivered(actor: Actor, raw: unknown, now = new Date()): Promise<AdminResult> {
   const no = denied(actor, 'orders.fulfil')
@@ -684,25 +770,31 @@ export async function markDelivered(actor: Actor, raw: unknown, now = new Date()
 
   return transact(async (tx): Promise<AdminResult> => {
     const order = await lockOrder(tx, parsed.data.number)
-    if (!order) return refused('This order could not be found. Please reload the page.')
+    if (!order) return refused(ORDER_NOT_FOUND)
     if (order.status === 'delivered') return refused(`Order ${order.number} is already marked as delivered.`)
     const [shipment] = await tx.select().from(shipments).where(eq(shipments.orderId, order.id)).limit(1)
     if (!canMarkDelivered(order.status) || !shipment) return refused(`${orderIs(order)}, so it cannot be marked as delivered.`)
-    const stamp = stampFrom(parsed.data.at, now, shippedAt(shipment), 'at')
+    const stamp = stampFrom(parsed.data.at, now, handedOver(shipment), 'at')
     if (!stamp.ok) return stamp.result
     const at = stamp.at
+    const cod = order.paymentMethod === 'cod'
+    const amount = cod && parsed.data.collected ? parseRupees(parsed.data.collected) : order.total
+    if (amount === null || (amount <= 0 && order.total > 0)) return fieldProblem('collected', 'Enter the amount collected in rupees, for example 1149 or 1,149.')
+    if (cod && amount > order.total) return fieldProblem('collected', `The order total is ${formatINR(order.total)}. Enter that amount or less.`)
 
     const event: TrackingEvent = { at: at.toISOString(), label: 'Delivered', location: order.shippingAddress.city }
     await tx
       .update(shipments)
-      .set({ events: sql`${shipments.events} || ${JSON.stringify([event])}::jsonb` })
+      .set({ events: sql`${shipments.events} || ${JSON.stringify([event])}::jsonb`, state: 'with_courier' })
       .where(eq(shipments.id, shipment.id))
     let cash = false
-    if (order.paymentMethod === 'cod') {
-      const collected: PaymentEvent = { at: at.toISOString(), type: 'captured', detail: 'Cash collected on delivery' }
+    const how = parsed.data.collectedAs
+    if (cod) {
+      const short = amount < order.total ? `, ${formatINR(order.total - amount)} less than the order total` : ''
+      const collected: PaymentEvent = { at: at.toISOString(), type: 'captured', detail: `${how === 'cash' ? 'Cash collected on delivery' : 'Paid by UPI on delivery'}${short}` }
       const paid = await tx
         .update(payments)
-        .set({ status: 'captured', events: sql`${payments.events} || ${JSON.stringify([collected])}::jsonb` })
+        .set({ status: 'captured', amount, collectedAs: how, events: sql`${payments.events} || ${JSON.stringify([collected])}::jsonb` })
         .where(and(eq(payments.orderId, order.id), eq(payments.method, 'cod'), inArray(payments.status, ['created', 'pending'])))
         .returning({ id: payments.id })
       cash = paid.length > 0
@@ -711,7 +803,7 @@ export async function markDelivered(actor: Actor, raw: unknown, now = new Date()
       .update(orders)
       .set({ status: 'delivered', ...(cash ? { paymentStatus: 'paid' as const } : {}) })
       .where(eq(orders.id, order.id))
-    await recordAction(tx, actor, 'order.delivered', 'order', order.number, { at: at.toISOString(), ...(cash ? { cashCollected: order.total } : {}) })
+    await recordAction(tx, actor, 'order.delivered', 'order', order.number, { at: at.toISOString(), ...(cash ? { cashCollected: amount, collectedAs: how } : {}) })
     await sendOrderDelivered(
       {
         ...(await recipientOf(order, tx)),
@@ -719,13 +811,16 @@ export async function markDelivered(actor: Actor, raw: unknown, now = new Date()
         // The window promised with the order (orderReturnDays: the starting one for an order placed before it was kept).
         returnUntil: formatWeekdayDate(addDays(at, orderReturnDays(order))),
         hasAccount: Boolean(order.userId),
-        noReturns: noReturnsIn(await tx.select({ noReturns: orderLines.noReturns }).from(orderLines).where(eq(orderLines.orderId, order.id))),
+        returns: {
+          limited: limitedReturnsIn(await tx.select({ noReturns: orderLines.noReturns, exchangeOnly: orderLines.exchangeOnly }).from(orderLines).where(eq(orderLines.orderId, order.id))),
+          fee: order.returnFee,
+        },
       },
       tx,
     )
     return {
       ok: true,
-      message: `Order ${order.number} marked as delivered${cash ? `, and ${formatINR(order.total)} collected in cash` : ''}. A message to the customer has been queued.`,
+      message: `Order ${order.number} marked as delivered${cash ? `, and ${formatINR(amount)} collected ${collectedPhrase(how)}` : ''}. A message to the customer has been queued.`,
     }
   })
 }
@@ -736,7 +831,7 @@ const cancelSchema = z.object({
   number: orderNumber,
   reason: z.enum(CANCEL_REASONS.map((r) => r.value) as [CancelReason, ...CancelReason[]], { message: 'Choose a reason.' }),
   note: z.string().trim().max(500, 'Use 500 characters or fewer.').optional(),
-  /** The order's lines whose items go back into stock ("12,13"); left out, all of them unless the reason is that an item is unavailable. */
+  /** The order's lines whose items go back into stock ("12,13"); left out, all of them unless they are unavailable or lost. */
   restock: z
     .string()
     .regex(/^(\d{1,9}(,\d{1,9})*)?$/, 'Please reload the page.')
@@ -754,7 +849,7 @@ export interface CancelOutcome {
 }
 
 /**
- * Cancel an order before the courier has it. The items staff tick go back into stock (sizes that
+ * Cancel an order before the courier has it, or once its parcel is back with us or lost. The items staff tick go back into stock (sizes that
  * come back send their Notify me messages); one that cannot be sold, damaged or not on the shelf,
  * stays out, so the shop does not sell it again. Open payment attempts are closed, and money taken is recorded as
  * a refund to pay, back the way the customer paid. The customer is told why, and about the
@@ -769,77 +864,96 @@ export async function cancelOrder(actor: Actor, raw: unknown): Promise<AdminResu
 
   return transact(async (tx): Promise<AdminResult<Partial<CancelOutcome>>> => {
     const order = await lockOrder(tx, input.number)
-    if (!order) return refused('This order could not be found. Please reload the page.')
+    if (!order) return refused(ORDER_NOT_FOUND)
     if (order.status === 'cancelled') return refused(`Order ${order.number} is already cancelled.`)
     if (order.status === 'pending_payment') return refused(`Order ${order.number} is awaiting payment. It is cancelled automatically if payment is not received in time. You can release its items on the Overview.`)
     if (!canCancelOrder(order.status)) {
       return refused(`${orderIs(order)}, so it can no longer be cancelled. Once it is delivered, the customer can return it.`)
     }
-
-    // The items back on sale, sizes in variant order (as the order engine takes them).
-    const lines = await tx.select().from(orderLines).where(eq(orderLines.orderId, order.id)).orderBy(asc(orderLines.variantId))
-    let restocked = 0
-    const back: number[] = []
-    for (const line of lines) {
-      if (!line.variantId || !(input.restock ? input.restock.includes(line.id) : input.reason !== 'unavailable')) continue
-      const moved = await moveStock(tx, {
-        variantId: line.variantId,
-        delta: line.quantity,
-        reason: 'order_cancelled',
-        orderId: order.id,
-        staffId: actor.id,
-        note: cancelReasonLabel(input.reason),
-      })
-      if (!moved.ok) continue
-      restocked += line.quantity
-      if (moved.backInStock) back.push(line.variantId)
-    }
-    const notified = await notifyBackInStock(tx, back)
-
-    await tx
-      .update(payments)
-      .set({ status: 'cancelled', failureReason: 'Order cancelled' })
-      .where(and(eq(payments.orderId, order.id), inArray(payments.status, ['created', 'pending'])))
-    await tx.update(orders).set({ status: 'cancelled', paymentDueBy: null }).where(eq(orders.id, order.id))
-
-    // Money taken goes back: one refund to pay for each payment with something left on it.
-    const state = await refundState(tx, order.id)
-    let refund = 0
-    let destination: string | null = null
-    for (const payment of state.summary.payments) {
-      if (payment.refundable <= 0) continue
-      const row = state.payments.find((p) => p.id === payment.id)!
-      if (row.method === 'cod') continue
-      const recorded = await recordRefund(tx, actor, order, {
-        method: 'original',
-        amount: payment.refundable,
-        reason: payment.refundDue ? 'refund_due' : 'cancelled',
-        payee: null,
-        paymentId: payment.id,
-      })
-      if (!recorded.ok) throw new Refusal(recorded)
-      refund += payment.refundable
-      destination ??= refundDestination({ method: 'original', paidBy: row.method, cardLast4: row.cardLast4, upiId: row.upiId })
-    }
-
-    await recordAction(tx, actor, 'order.cancelled', 'order', order.number, {
-      from: order.status,
-      reason: input.reason,
-      ...(input.note ? { note: input.note } : {}),
-      restocked,
-      ...(refund ? { refund } : {}),
-      ...(notified ? { notified } : {}),
-    })
-    await sendOrderCancelled({ ...(await recipientOf(order, tx)), reason: input.reason, refund: refund ? { amount: refund, destination: destination! } : null }, tx)
-    const items = restocked ? ` and ${countLabel(restocked, 'item')} returned to stock` : ', with nothing returned to stock'
-    return {
-      ok: true,
-      restocked,
-      refund,
-      notified,
-      message: `Order ${order.number} cancelled${items}.${refund ? ` A refund of ${formatINR(refund)} is due. Pay it under Payment and refunds.` : ''} A message to the customer has been queued.`,
-    }
+    return closeOrder(tx, actor, order, input)
   })
+}
+
+/**
+ * Closes a locked order inside the caller's transaction: its items back into stock as asked, its open
+ * payments closed, a refund recorded for what was paid, its history and the customer's message. `actor`
+ * is null when the customer cancels it online (src/server/cancel-online.ts).
+ */
+export async function closeOrder(
+  tx: Tx,
+  actor: Actor | null,
+  order: OrderRow,
+  input: { reason: CancelReason; note?: string; restock?: readonly number[] },
+): Promise<AdminResult<CancelOutcome>> {
+  // The items back on sale, sizes in variant order (as the order engine takes them).
+  const lines = await tx.select().from(orderLines).where(eq(orderLines.orderId, order.id)).orderBy(asc(orderLines.variantId))
+  let restocked = 0
+  const back: number[] = []
+  for (const line of lines) {
+    if (!line.variantId || !(input.restock ? input.restock.includes(line.id) : input.reason !== 'unavailable' && input.reason !== 'lost')) continue
+    const moved = await moveStock(tx, {
+      variantId: line.variantId,
+      delta: line.quantity,
+      reason: 'order_cancelled',
+      orderId: order.id,
+      staffId: actor?.id ?? null,
+      note: cancelReasonLabel(input.reason),
+    })
+    if (!moved.ok) continue
+    restocked += line.quantity
+    if (moved.backInStock) back.push(line.variantId)
+  }
+  const notified = await notifyBackInStock(tx, back)
+
+  await tx
+    .update(payments)
+    .set({ status: 'cancelled', failureReason: 'Order cancelled' })
+    .where(and(eq(payments.orderId, order.id), inArray(payments.status, ['created', 'pending'])))
+  await tx.update(orders).set({ status: 'cancelled', paymentDueBy: null, heldAt: null, holdReason: null }).where(eq(orders.id, order.id))
+
+  // Money taken goes back: one refund to pay for each payment with something left on it.
+  const state = await refundState(tx, order.id)
+  let refund = 0
+  let destination: string | null = null
+  let refundId: string | null = null
+  for (const payment of state.summary.payments) {
+    if (payment.refundable <= 0) continue
+    const row = state.payments.find((p) => p.id === payment.id)!
+    if (row.method === 'cod') continue
+    const recorded = await recordRefund(tx, actor, order, {
+      method: 'original',
+      amount: payment.refundable,
+      reason: payment.refundDue ? 'refund_due' : 'cancelled',
+      payee: null,
+      paymentId: payment.id,
+    })
+    if (!recorded.ok) throw new Refusal(recorded)
+    refund += payment.refundable
+    if (!payment.refundDue) refundId ??= recorded.refund.id
+    destination ??= refundDestination({ method: 'original', paidBy: row.method, cardLast4: row.cardLast4, upiId: row.upiId })
+  }
+
+  // An order already packed has its GST invoice: a credit note takes back all that is left of it.
+  const creditNote = await creditCancelled(tx, order.id, refundId)
+
+  await recordAction(tx, actor, 'order.cancelled', 'order', order.number, {
+    from: order.status,
+    reason: input.reason,
+    ...(input.note ? { note: input.note } : {}),
+    restocked,
+    ...(refund ? { refund } : {}),
+    ...(creditNote ? { creditNote } : {}),
+    ...(notified ? { notified } : {}),
+  })
+  await sendOrderCancelled({ ...(await recipientOf(order, tx)), reason: input.reason, refund: refund ? { amount: refund, destination: destination! } : null }, tx)
+  const items = restocked ? ` and ${countLabel(restocked, 'item')} returned to stock` : ', with nothing returned to stock'
+  return {
+    ok: true,
+    restocked,
+    refund,
+    notified,
+    message: `Order ${order.number} cancelled${items}.${refund ? ` A refund of ${formatINR(refund)} is due. Pay it under Payment and refunds.` : ''} A message to the customer has been queued.`,
+  }
 }
 
 const releaseSchema = z.object({ number: orderNumber })
@@ -857,7 +971,7 @@ export async function releaseUnpaidOrder(actor: Actor, raw: unknown): Promise<Ad
   if (!parsed.success) return invalid(parsed.error)
   return transact(async (tx): Promise<AdminResult> => {
     const order = await lockOrder(tx, parsed.data.number)
-    if (!order) return refused('This order could not be found. Please reload the page.')
+    if (!order) return refused(ORDER_NOT_FOUND)
     const restocked = await releaseWithin(tx, order.id, 'expired')
     if (!restocked) return refused(`Order ${order.number} is no longer awaiting payment. Please reload the page.`)
     const notified = await notifyBackInStock(tx, restocked)
@@ -881,15 +995,9 @@ export async function addOrderNote(actor: Actor, raw: unknown): Promise<AdminRes
   if (!parsed.success) return invalid(parsed.error)
   return transact(async (tx): Promise<AdminResult> => {
     const [order] = await tx.select({ id: orders.id, number: orders.number }).from(orders).where(eq(orders.number, parsed.data.number))
-    if (!order) return refused('This order could not be found. Please reload the page.')
+    if (!order) return refused(ORDER_NOT_FOUND)
     const [note] = await tx.insert(orderNotes).values({ orderId: order.id, staffId: actor.id, body: parsed.data.body }).returning({ id: orderNotes.id })
     await recordAction(tx, actor, 'order.note_added', 'order', order.number, { note: note!.id })
     return { ok: true, message: 'Note added.' }
   })
-}
-
-/** True for PostgreSQL's unique-violation error (23505), as thrown by the driver or wrapped by Drizzle. */
-function isUniqueViolation(error: unknown): boolean {
-  const e = error as { code?: string; cause?: { code?: string } } | null
-  return e?.code === '23505' || e?.cause?.code === '23505'
 }

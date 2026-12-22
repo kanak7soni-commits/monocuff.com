@@ -2,15 +2,19 @@
 
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { Block } from '@/content/types'
-import { BLOCK_KINDS, blockExcerpt, blockName, blockWhenLine, newBlock, type BlockType } from '@/lib/site/block-editing'
+import { BLOCK_KINDS, blockExcerpt, blockName, blockWhenLine, copyBlock, newBlock, type BlockType } from '@/lib/site/block-editing'
 import { BLOCK_LABELS } from '@/lib/site/content'
 import { checkCopy, type CopyIssue } from '@/lib/site/copy-checks'
 import { blockFields } from '@/lib/site/copy-fields'
 import { getIn, insertItem, moveItem, removeItem } from '@/lib/site/edit'
 import { withFacts, type FactOption, type FactValues } from '@/lib/site/facts'
 import { sideNotes } from '@/lib/site/side-checks'
+import { siteIndexOf, type LinkChoice } from '@/lib/site/links'
 import type { PickedProduct } from '@/server/admin/site/products'
+import { Button } from '@/ui/Button'
+import { Field } from '@/ui/Field'
 import { Icon } from '@/ui/Icon'
+import { Select } from '@/ui/Select'
 import { toast } from '@/ui/Toast'
 import { CopyNotes } from '@/ui/admin/CopyNotes'
 import { AddMenu } from './AddMenu'
@@ -19,6 +23,7 @@ import { SectionForm } from './SectionForm'
 import styles from './BlockEditor.module.css'
 
 export { AddMenu } from './AddMenu'
+export { figureFrom } from './SectionForm'
 export { WordsField, SideOptions, AddLink, ToolsContext } from './parts'
 
 export interface BlockEditorProps {
@@ -41,8 +46,8 @@ export interface BlockEditorProps {
   variant: 'page' | 'story'
   /** Every fact with its value now (editorContext().facts). */
   facts: readonly FactOption[]
-  /** Every address on the shop (editorContext().paths), for links. */
-  paths: readonly string[]
+  /** What a link can open, by name (editorContext().linkChoices). */
+  linkChoices: readonly LinkChoice[]
   /** The products the sections show, by address (pickedProducts on the server). */
   products?: Readonly<Record<string, PickedProduct>>
   /** Managers and owners can upload photographs in place. */
@@ -75,6 +80,7 @@ function partLabel(path: string): string {
   if (parts[0] === 'items') return `${parts[2] === 'question' ? 'Question' : parts[2] === 'answer' ? 'Answer' : parts[2] === 'term' ? 'Term' : 'Point'} ${number('items')}${side}`
   if (parts[0] === 'rows') return `Row ${number('rows')}`
   if (parts[0] === 'head') return `Column ${number('head')} heading`
+  if (parts[0] === 'slugs' && number('slugs')) return `Product ${number('slugs')}`
   if (parts[0] === 'images') return `Photograph ${number('images')}`
   const names: Record<string, string> = {
     text: 'Text',
@@ -88,14 +94,29 @@ function partLabel(path: string): string {
     src: 'Photograph',
     cite: 'Attribution',
     slug: 'Product',
+    slugs: 'Products',
+    collection: 'Collection',
+    count: 'Number of products',
+    label: 'Link text',
+    href: 'Link',
   }
   return `${names[parts[0]!] ?? 'Section'}${side}`
 }
 
+/** What a field of the sections is called outside their editor ("Section 2, Photograph: description of the photograph"), by its path ("blocks.1.alt"). */
+export function sectionFieldLabel(blocks: readonly Block[], path: string, name = 'blocks'): string | null {
+  const [, index, rest = ''] = new RegExp(`^${name}\\.(\\d+)(?:\\.(.+))?$`).exec(path) ?? []
+  const block = index === undefined ? undefined : blocks[Number(index)]
+  if (!block) return null
+  const part = rest ? partLabel(rest) : 'Section'
+  const where = `Section ${Number(index) + 1}, ${BLOCK_LABELS[block.type]}`
+  return part === 'Section' || part === 'Text' ? where : `${where}: ${part.charAt(0).toLowerCase()}${part.slice(1)}`
+}
+
 /**
  * The sections of a written page or a journal story (the block model of src/content/types.ts):
- * each listed by its kind and first words, opened to edit with its own form, moved up or down,
- * removed (with Undo for a few seconds), and added from a plain menu at the end or below the
+ * each listed by its kind and first words, opened to edit with its own form, moved up or down or to
+ * a chosen position, duplicated, removed (with Undo for a few seconds), and added from a plain menu at the end or below the
  * section being edited. Every form has Add link ([words](address) with the site's pages
  * suggested), the facts menu, "Visibility", and live checks: what would stop
  * saving and the house-style notes, under the section they are about. Sections with a problem the
@@ -111,7 +132,7 @@ export function BlockEditor({
   name = 'blocks',
   variant,
   facts,
-  paths,
+  linkChoices,
   products: initialProducts = {},
   canUpload,
   readOnly = false,
@@ -132,7 +153,7 @@ export function BlockEditor({
   const rowKeys = rowKeysOf(keys, blocks)
 
   const values = useMemo(() => Object.fromEntries(facts.map((f) => [f.name, f.value])) as FactValues, [facts])
-  const report = useMemo(() => checkCopy(blockFields(blocks, name), { facts: values, sitePaths: { paths } }), [blocks, name, values, paths])
+  const report = useMemo(() => checkCopy(blockFields(blocks, name), { facts: values, sitePaths: siteIndexOf(linkChoices) }), [blocks, name, values, linkChoices])
   const sides = useMemo(() => sideNotes(blocks, name), [blocks, name])
   const productName = (slug: string) => products[slug]?.name
   // What staff read in the list and in buttons: the words with their facts filled in ("within 30 days"), links as their words.
@@ -148,7 +169,7 @@ export function BlockEditor({
     name,
     facts,
     values,
-    paths,
+    linkChoices,
     canUpload,
     readOnly,
     variant,
@@ -209,16 +230,15 @@ export function BlockEditor({
     })
   }
 
-  function move(index: number, by: -1 | 1) {
-    const to = index + by
-    if (to < 0 || to >= blocks.length) return
+  function move(index: number, to: number, act: 'up' | 'down' | 'move') {
+    if (to < 0 || to >= blocks.length || to === index) return
     const order = moveItem(
       blocks.map((_, i) => i),
       index,
       to,
     )
     setKeys(moveItem(rowKeys, index, to))
-    focusNext.current = { key: rowKeys[index]!, act: by < 0 ? 'up' : 'down' }
+    focusNext.current = { key: rowKeys[index]!, act }
     setSaid(`${label(blocks[index]!, index)} moved to position ${to + 1} of ${blocks.length}.`)
     onChange(moveItem(blocks, index, to), order)
   }
@@ -261,14 +281,23 @@ export function BlockEditor({
     })
   }
 
+  /** A copy below the section. A heading's link address must be its own, so the copy's is left to follow its words. */
+  function duplicate(index: number) {
+    const block = copyBlock(blocks, index)
+    insert(block, index + 1, `${label(blocks[index]!, index)} duplicated as section ${index + 2} of ${blocks.length + 1}.`)
+  }
+
   function add(type: BlockType, at: number) {
+    insert(newBlock(type), at, `${BLOCK_LABELS[type]} added as section ${at + 1} of ${blocks.length + 1}.`)
+  }
+
+  function insert(block: Block, at: number, announced: string) {
     const key = highest.current + 1
-    const block = newBlock(type)
     setKeys(insertItem(rowKeys, key, at))
     setFresh((s) => new Set(s).add(key))
     setOpen(key, true)
     focusNext.current = { key, act: 'first' }
-    setSaid(`${BLOCK_LABELS[type]} added as section ${at + 1} of ${blocks.length + 1}.`)
+    setSaid(announced)
     const order = insertItem(
       blocks.map((_, i) => i),
       -1,
@@ -332,11 +361,11 @@ export function BlockEditor({
                   </button>
                   {readOnly ? null : (
                     <span className={styles.controls}>
-                      <button type="button" className={styles.control} data-act="up" disabled={index === 0} onClick={() => move(index, -1)} aria-label={`Move ${sectionName} up`}>
+                      <button type="button" className={styles.control} data-act="up" disabled={index === 0} onClick={() => move(index, index - 1, 'up')} aria-label={`Move ${sectionName} up`}>
                         <Icon name="chevron-down" size={16} className={styles.up} />
                         <span aria-hidden="true">Up</span>
                       </button>
-                      <button type="button" className={styles.control} data-act="down" disabled={index === blocks.length - 1} onClick={() => move(index, 1)} aria-label={`Move ${sectionName} down`}>
+                      <button type="button" className={styles.control} data-act="down" disabled={index === blocks.length - 1} onClick={() => move(index, index + 1, 'down')} aria-label={`Move ${sectionName} down`}>
                         <Icon name="chevron-down" size={16} />
                         <span aria-hidden="true">Down</span>
                       </button>
@@ -392,7 +421,19 @@ export function BlockEditor({
                       </div>
                     ) : null}
                     <CopyNotes notes={notes} labelFor={partLabel} />
-                    {readOnly ? null : <AddMenu label="Add section below" kinds={kinds} onAdd={(type) => add(type, index + 1)} />}
+                    {readOnly ? null : (
+                      <>
+                        {blocks.length > 1 ? <MoveTo index={index} count={blocks.length} name={sectionName} onMove={(to) => move(index, to, 'move')} /> : null}
+                        <div className={styles.bodyActions}>
+                          <AddMenu label="Add section below" kinds={kinds} onAdd={(type) => add(type, index + 1)} />
+                          {blocks.length < 120 ? (
+                            <Button type="button" variant="secondary" onClick={() => duplicate(index)}>
+                              Duplicate section<span className="visually-hidden">: {sectionName}</span>
+                            </Button>
+                          ) : null}
+                        </div>
+                      </>
+                    )}
                   </div>
                 ) : null}
               </li>
@@ -405,5 +446,35 @@ export function BlockEditor({
         </p>
       </section>
     </ToolsContext.Provider>
+  )
+}
+
+/** Moves the open section straight to a place in the page, for a page too long to step through. */
+function MoveTo({ index, count, name, onMove }: { index: number; count: number; name: string; onMove: (to: number) => void }) {
+  const id = useId()
+  const [to, setTo] = useState(index)
+  const [from, setFrom] = useState(index)
+  if (from !== index) {
+    // Moved, or others moved around it: the choice starts from where it is now.
+    setFrom(index)
+    setTo(index)
+  }
+  return (
+    <div className={styles.moveTo}>
+      <Field id={id} label="Move to position">
+        {(p) => (
+          <Select {...p} data-act="move" value={String(to)} onChange={(e) => setTo(Number(e.target.value))}>
+            {Array.from({ length: count }, (_, i) => (
+              <option key={i} value={i}>
+                {i === index ? `${i + 1} (now)` : i === 0 ? '1 (first)' : i === count - 1 ? `${i + 1} (last)` : i + 1}
+              </option>
+            ))}
+          </Select>
+        )}
+      </Field>
+      <Button type="button" variant="secondary" disabled={to === index} onClick={() => onMove(to)}>
+        Move<span className="visually-hidden"> {name}</span>
+      </Button>
+    </div>
   )
 }

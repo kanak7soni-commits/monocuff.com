@@ -4,6 +4,7 @@ import { Suspense } from 'react'
 import { historyRows } from '@/lib/site/versions'
 import { can } from '@/server/admin/permissions'
 import { requireStaff } from '@/server/admin/session'
+import { chartUses, usedBy } from '@/server/admin/size-charts'
 import { documentHistory, readDocument } from '@/server/admin/site/documents'
 import { Skeleton } from '@/ui/Skeleton'
 import { SiteScreenHeader } from '../_shell/SiteScreen'
@@ -13,7 +14,8 @@ import { SizeChartsEditor } from './SizeChartsEditor'
 export const metadata: Metadata = { title: 'Size guide' }
 
 /**
- * /admin/size-guide: the shirt size chart (the `size-charts` document). Everyone in the office
+ * /admin/size-guide: the size charts of shirts and T-shirts and those the owner adds for other
+ * garments (the `size-charts` document). Everyone in the office
  * reads it; managers and owners change it and restore an earlier version. New products start with
  * its sizes. The words of the size guide page around the chart are in Site, Pages.
  */
@@ -30,7 +32,7 @@ export default function SizeGuideScreen() {
 
 async function Editor() {
   const staff = await requireStaff('content.view', '/admin/size-guide')
-  const [document, history] = await Promise.all([readDocument('size-charts'), documentHistory('size-charts')])
+  const [document, history, uses] = await Promise.all([readDocument('size-charts'), documentHistory('size-charts'), chartUses()])
   const canEdit = can(staff.role, 'content.edit')
   return (
     <>
@@ -42,7 +44,8 @@ async function Editor() {
       <SizeChartsEditor
         value={document.value}
         version={document.info.version}
-        history={historyRows(history, document.info.version)}
+            history={historyRows(history)}
+            uses={Object.fromEntries(Object.entries(uses).map(([key, use]) => [key, usedBy(use)]))}
         readOnly={canEdit ? null : 'You can view the size charts. Only managers and owners can edit them.'}
       />
     </>

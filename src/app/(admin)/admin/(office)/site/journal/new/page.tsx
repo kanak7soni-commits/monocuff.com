@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import { Suspense } from 'react'
+import { istDay } from '@/lib/dates'
 import { requireStaff } from '@/server/admin/session'
 import { blankStory, loadNewStoryEditor } from '@/server/admin/site/written'
 import { Skeleton } from '@/ui/Skeleton'
@@ -26,22 +27,24 @@ export default function NewStoryScreen() {
 
 async function Screen() {
   await requireStaff('content.edit', '/admin/site/journal/new')
-  const { context, stories, state } = await loadNewStoryEditor()
-  const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })
+  const { context, stories, state, kinds } = await loadNewStoryEditor()
+  const today = istDay()
   return (
     <FreshVisit>
       <StoryEditor
         id={null}
         slug={null}
-        value={blankStory(today, stories[0]?.slug ?? '')}
+        value={blankStory(today, kinds[0]!)}
         version={0}
         state="New story. Not visible to customers until it is published."
         hasDraft={false}
+        scheduledAt={null}
         isPublished={false}
         facts={context.facts}
-        paths={context.paths}
+        linkChoices={context.linkChoices}
         products={{}}
         stories={stories}
+        kinds={kinds}
         history={[]}
         linkedFrom={[]}
         shopState={state}

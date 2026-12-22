@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { amountInWords, financialYear, invoiceNumber, numberInWords } from '@/lib/invoice'
+import { amountInWords, documentNumber, financialYear, numberInWords } from '@/lib/invoice'
 import { rupees } from '@/lib/money'
 
 describe('numberInWords (Indian system)', () => {
@@ -22,6 +22,12 @@ describe('invoice numbering', () => {
     expect(financialYear(new Date('2026-10-25T06:00:00Z'))).toBe('2026-27')
     expect(financialYear(new Date('2027-03-31T18:00:00Z'))).toBe('2026-27') // 31 March 23:30 IST
     expect(financialYear(new Date('2027-03-31T19:00:00Z'))).toBe('2027-28') // 1 April 00:30 IST
-    expect(invoiceNumber('SF-0419', new Date('2026-10-26T06:00:00Z'))).toBe('SF/2026-27/0419')
+  })
+
+  it('never writes more than the 16 characters GST allows', () => {
+    expect(documentNumber('SF', '2026-27', 419)).toBe('SF/2026-27/0419')
+    expect(documentNumber('SFD', '2026-27', 419)).toBe('SFD/2026-27/0419')
+    expect(documentNumber('SFD', '2026-27', 10_419)).toBe('SFD/26-27/10419')
+    expect(documentNumber('SFD', '2026-27', 999_999)).toHaveLength(16)
   })
 })

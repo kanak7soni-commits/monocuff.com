@@ -1,34 +1,63 @@
 import 'server-only'
 
-import { and, asc, eq, sql } from 'drizzle-orm'
+import { and, asc, eq, inArray, sql } from 'drizzle-orm'
 import { refused } from '@/lib/admin-result'
 import type { ContentSection } from '@/content/types'
-import { CONTENT_SECTIONS, isFixedPage, pageDocumentSchema, SECTION_PATHS, type PageDocument } from '@/lib/site/content'
+import { CONTENT_SECTIONS, isFixedPage, mayUnpublish, pageDocumentSchema, SECTION_PATHS, type PageDocument } from '@/lib/site/content'
 import { pageFields } from '@/lib/site/copy-fields'
-import { PAGES_TAG, pageTag } from '@/lib/site/documents'
+import { CATEGORIES_TAG, PAGES_TAG, pageTag } from '@/lib/site/documents'
 import { addressPart } from '@/lib/site/fields'
-import { GONE_MESSAGE, restoredNote } from '@/lib/site/versions'
+import { GONE_MESSAGE, HISTORY_PAGE, restoredNote } from '@/lib/site/versions'
 import { db, type Tx } from '../../db/client'
 import { contentPages } from '../../db/schema'
+import { pageRow, pageRows } from '../../site/rows'
 import { recordAction } from '../audit'
 import { can } from '../permissions'
 import { refusalFor } from '../session'
 import { expireSiteContent } from '../shop-cache'
-import { addRevision, changedPaths, checkForSave, conflictFor, currentFacts, readableTitle, revisionById, revisionsOf, staffNames, versionInfo, type Actor, type Revision, type SiteResult, type VersionInfo } from './engine'
-import { placesSentence, whereLinked } from './usage'
+import { withAddressesNow } from './addresses'
+import { asCopy, freeCopyOf } from './copies'
+import {
+  addRevision,
+  changedPaths,
+  checkFor,
+  conflictFor,
+  currentFacts,
+  NOT_SCHEDULED,
+  NOTHING_SCHEDULED,
+  readableTitle,
+  revisionById,
+  revisionsOf,
+  scheduledLine,
+  scheduledRefusal,
+  settleLocked,
+  staffNames,
+  timeRefusal,
+  UNFINISHED_LINE,
+  UNSCHEDULED_MESSAGE,
+  versionInfo,
+  type Actor,
+  type Publication,
+  type Revision,
+  type SiteResult,
+  type VersionInfo,
+} from './engine'
+import { linkedPlaces, placesSentence, whereLinked } from './usage'
 
 /*
- * The office's engine for the written pages (content_pages): the help, legal and house pages.
+ * The office's engine for the written pages (content_pages): the help, legal, house and campaign pages.
  * The same pattern as documents (./documents.ts): drafts, publish, versions, the conflict refusal,
  * audit entries and cache tags, with what pages add:
  *
- * - a page lives at `href` (/help/<slug>, /legal/<slug>, /about/<slug>), fixed once created; the
- *   fixed pages (FIXED_PAGES: /about, the Terms, Delivery…) are editable but cannot be unpublished, removed or moved out
- *   of their section;
+ * - a page lives at `href` (/help/<slug>, /legal/<slug>, /about/<slug>, /offers/<slug>), which
+ *   ./addresses.ts changes; the fixed pages (FIXED_PAGES: /about, the Terms, Delivery…) are editable
+ *   but keep their address and cannot be removed, nor unpublished, but for About and Credits once
+ *   nothing links to them;
  * - a new page starts as a draft, not on the shop; publishing it opens its address at once (the
  *   proxy's list of addresses is read again), unpublishing or removing it closes it (404);
- * - unpublishing and removing are refused while a menu, the footer, a button, the announcement or
- *   another page or story links to it, and the refusal says where;
+ * - unpublishing may leave links behind (the shop shows them as plain words, or leaves the menu link
+ *   or button out, until the page is back; the dialog lists them); removing is refused while
+ *   anything links to it, and the refusal says where (./removed.ts brings a removed page back);
  * - `movePage` changes the order within a section (the side list of the section's pages).
  *
  * Every write needs content.edit.
@@ -47,15 +76,19 @@ export interface OfficePageRow {
   title: string
   status: 'draft' | 'published'
   hasDraft: boolean
+  /** When the draft goes on the shop by itself, or null. */
+  scheduledAt: Date | null
   version: number
   updatedAt: Date
   /** Who saved it last (null for the starting content, loaded by a script). */
   updatedBy: string | null
+  /** Published, with nothing on the site linking to it (the shop's own screens link to most fixed pages). */
+  unlinked: boolean
 }
 
 /** Every page, by section and order, for the Pages screen (titles with their facts filled in, and who changed each last). */
 export async function listOfficePages(): Promise<OfficePageRow[]> {
-  const [rows, facts] = await Promise.all([db.select().from(contentPages).orderBy(asc(contentPages.section), asc(contentPages.sort), asc(contentPages.id)), currentFacts()])
+  const [rows, facts, linked] = await Promise.all([pageRows(), currentFacts(), linkedPlaces()])
   const titleOf = (value: unknown) => readableTitle(value, facts)
   const names = await staffNames(rows.map((r) => r.updatedBy))
   return rows.map((r) => ({
@@ -68,9 +101,11 @@ export async function listOfficePages(): Promise<OfficePageRow[]> {
     title: titleOf(r.draft) ?? titleOf(r.published) ?? r.href,
     status: r.status,
     hasDraft: r.draft != null,
+    scheduledAt: r.scheduledAt,
     version: r.version,
     updatedAt: r.updatedAt,
     updatedBy: r.updatedBy ? (names.get(r.updatedBy) ?? null) : null,
+    unlinked: r.status === 'published' && mayUnpublish(r.href) && !linked.has(r.href),
   }))
 }
 
@@ -89,7 +124,7 @@ export interface EditablePage {
 
 /** A page for its editor, or null. */
 export async function readPage(id: number): Promise<EditablePage | null> {
-  const [row] = await db.select().from(contentPages).where(eq(contentPages.id, id))
+  const row = await pageRow(id)
   if (!row) return null
   const value = (row.draft ?? row.published) as PageDocument
   return {
@@ -105,8 +140,8 @@ export async function readPage(id: number): Promise<EditablePage | null> {
 }
 
 /** A page's versions, newest first. */
-export async function pageHistory(id: number, limit = 50): Promise<Revision[]> {
-  return revisionsOf('page', String(id), limit)
+export async function pageHistory(id: number, before?: number): Promise<Revision[]> {
+  return revisionsOf('page', String(id), HISTORY_PAGE, before)
 }
 
 function denied(actor: Actor): string | null {
@@ -115,14 +150,16 @@ function denied(actor: Actor): string | null {
 
 async function lockPage(tx: Tx, id: number) {
   const [row] = await tx.select().from(contentPages).where(eq(contentPages.id, id)).for('update')
-  return row ?? null
+  return settleLocked(tx, row, 'page', String(id), (now) => tx.update(contentPages).set(now).where(eq(contentPages.id, id)))
 }
 
 function expire(href: string, addresses: boolean) {
-  expireSiteContent([PAGES_TAG, pageTag(href)], addresses ? ['editorial'] : [])
+  // Links to a page that opened or closed come back or go, everywhere on the shop.
+  expireSiteContent([PAGES_TAG, pageTag(href), ...(addresses ? [CATEGORIES_TAG] : [])], addresses ? ['editorial'] : [])
 }
 
-const check = (input: unknown) => checkForSave(pageDocumentSchema, input, { copy: pageFields, factsAllowed: true })
+/** Every check for what goes on the shop; a draft needs its title and safe addresses, and the rest is asked for on publishing. */
+const check = (input: unknown, publication: Publication) => checkFor(publication, pageDocumentSchema, input, { copy: pageFields, factsAllowed: true, titled: true })
 
 /** The address a new page in a section would have: "/help/" + its address part. */
 export function pageHref(section: ContentSection, slug: string): string {
@@ -133,15 +170,18 @@ export function pageHref(section: ContentSection, slug: string): string {
  * Adds a page to Help, Legal or About, as a draft (not on the shop until published). Its
  * address cannot change afterwards. Needs content.edit.
  */
-export async function createPage(actor: Actor, input: { section: string; slug: string; document: unknown }): Promise<SiteResult<{ id: number; href: string }>> {
+export async function createPage(actor: Actor, input: { section: string; slug: string; document: unknown; publication?: Publication }): Promise<SiteResult<{ id: number; href: string }>> {
   const no = denied(actor)
   if (no) return refused(no)
-  if (!(CONTENT_SECTIONS as readonly string[]).includes(input.section)) return { ok: false, message: 'Please check the details.', fieldErrors: { section: 'Choose Help, Legal or About.' } }
+  if (!(CONTENT_SECTIONS as readonly string[]).includes(input.section)) return { ok: false, message: 'Please check the details.', fieldErrors: { section: 'Choose Help, Legal, About or Campaign.' } }
   const section = input.section as ContentSection
   const slug = addressPart('the web address').safeParse(input.slug)
   if (!slug.success) return { ok: false, message: 'Please check the details.', fieldErrors: { slug: slug.error.issues[0]!.message } }
   const href = pageHref(section, slug.data)
-  const verdict = await check(input.document)
+  const publication = input.publication ?? { publish: false }
+  const late = timeRefusal(publication.at)
+  if (late) return late
+  const verdict = await check(input.document, publication)
   if (!verdict.ok) return verdict
   return db
     .transaction(async (tx): Promise<SiteResult<{ id: number; href: string }>> => {
@@ -157,7 +197,7 @@ export async function createPage(actor: Actor, input: { section: string; slug: s
         .returning({ id: contentPages.id })
       await addRevision(tx, { kind: 'page', ref: String(row!.id), version: 1, snapshot: verdict.value, state: 'draft', staffId: actor.id })
       await recordAction(tx, actor, 'page.created', 'page', href, { id: row!.id, section })
-      return { ok: true, id: row!.id, href, version: 1, notes: verdict.notes, message: `Page ${href} added as a draft. Publish it to show it in the shop.` }
+      return { ok: true, id: row!.id, href, version: 1, notes: verdict.notes, message: `Page ${href} added as a draft. ${verdict.finished ? 'Publish it to show it in the shop.' : UNFINISHED_LINE}` }
     })
     .catch((error: unknown) => {
       // Two people adding the same address at once: the unique index decides.
@@ -168,11 +208,30 @@ export async function createPage(actor: Actor, input: { section: string; slug: s
     })
 }
 
-/** Saves a page's words as its draft, or (publish) puts them on the shop at once. */
-export async function savePage(actor: Actor, id: number, input: unknown, version: number, { publish }: { publish: boolean }): Promise<SiteResult> {
+/**
+ * A copy of a page as a draft, at an address of its own: the words staff see now (the draft, or what
+ * is in the shop), its title marked as a copy. A fixed page can be copied; the copy is an ordinary one.
+ */
+export async function duplicatePage(actor: Actor, id: number): Promise<SiteResult<{ id: number; href: string }>> {
   const no = denied(actor)
   if (no) return refused(no)
-  const verdict = await check(input)
+  const row = await pageRow(id)
+  if (!row) return refused(NOT_FOUND)
+  const slug = await freeCopyOf(row.slug, async (slugs) => {
+    const taken = await db.select({ slug: contentPages.slug }).from(contentPages).where(and(eq(contentPages.section, row.section), inArray(contentPages.slug, slugs)))
+    return taken.map((page) => page.slug)
+  })
+  const created = await createPage(actor, { section: row.section, slug, document: asCopy(row.draft ?? row.published) })
+  return created.ok ? { ...created, message: `Page duplicated as a draft at ${created.href}.` } : created
+}
+
+/** Saves a page's words as its draft, or (publish) puts them on the shop at once. */
+export async function savePage(actor: Actor, id: number, input: unknown, version: number, { publish, at = null }: Publication): Promise<SiteResult> {
+  const no = denied(actor)
+  if (no) return refused(no)
+  const late = timeRefusal(at)
+  if (late) return late
+  const verdict = await check(input, { publish, at })
   if (!verdict.ok) return verdict
   let href = ''
   let opened = false
@@ -182,6 +241,9 @@ export async function savePage(actor: Actor, id: number, input: unknown, version
     href = row.href
     const conflict = await conflictFor(tx, row, version)
     if (conflict) return conflict
+    // Saving a draft that is already scheduled keeps its time, so it stays complete.
+    const due = publish ? null : (at ?? row.scheduledAt)
+    if (due && !verdict.finished) return scheduledRefusal(due, verdict.missing)
     const next = row.version + 1
     const now = new Date()
     opened = publish && row.status !== 'published'
@@ -189,20 +251,25 @@ export async function savePage(actor: Actor, id: number, input: unknown, version
       .update(contentPages)
       .set(
         publish
-          ? { published: verdict.value, draft: null, status: 'published', version: next, updatedAt: now, updatedBy: actor.id, publishedAt: now, publishedBy: actor.id }
-          : { draft: verdict.value, version: next, updatedAt: now, updatedBy: actor.id },
+          ? { published: verdict.value, draft: null, status: 'published', version: next, updatedAt: now, updatedBy: actor.id, publishedAt: now, publishedBy: actor.id, ...NOT_SCHEDULED }
+          : { draft: verdict.value, version: next, updatedAt: now, updatedBy: actor.id, ...(at ? { scheduledAt: at, scheduledBy: actor.id } : {}) },
       )
       .where(eq(contentPages.id, id))
     await addRevision(tx, { kind: 'page', ref: String(id), version: next, snapshot: verdict.value, state: publish ? 'published' : 'draft', staffId: actor.id })
-    await recordAction(tx, actor, publish ? 'page.published' : 'page.draft_saved', 'page', row.href, { id, version: next, changed: changedPaths(row.draft ?? row.published, verdict.value) })
+    await recordAction(tx, actor, publish ? 'page.published' : at ? 'page.scheduled' : 'page.draft_saved', 'page', row.href, { id, version: next, ...(at ? { at: at.toISOString() } : {}), changed: changedPaths(row.draft ?? row.published, verdict.value) })
     return {
       ok: true,
       version: next,
       notes: verdict.notes,
-      message: publish ? `Page ${row.href} published.` : `Page draft saved. Publish it to update ${row.href} in the shop.`,
+      message: publish
+        ? `Page ${row.href} published.`
+        : at
+          ? `Page ${row.href} scheduled. ${scheduledLine(at)}`
+          : `Page draft saved. ${due ? scheduledLine(due) : verdict.finished ? `Publish it to update ${row.href} in the shop.` : UNFINISHED_LINE}`,
     }
   })
-  if (result.ok && publish) expire(href, opened)
+  // A time set or moved too: the shop's cached reads end at the next one.
+  if (result.ok && (publish || at)) expire(href, opened)
   return result
 }
 
@@ -210,9 +277,9 @@ export async function savePage(actor: Actor, id: number, input: unknown, version
 export async function publishPage(actor: Actor, id: number, version: number): Promise<SiteResult> {
   const no = denied(actor)
   if (no) return refused(no)
-  const [current] = await db.select({ draft: contentPages.draft, published: contentPages.published }).from(contentPages).where(eq(contentPages.id, id))
+  const current = await pageRow(id)
   if (!current) return refused(NOT_FOUND)
-  const verdict = await check(current.draft ?? current.published)
+  const verdict = await check(current.draft ?? current.published, { publish: true })
   if (!verdict.ok) return { ...verdict, message: 'The page could not be published. Please correct the highlighted fields.' }
   let href = ''
   let opened = false
@@ -228,13 +295,34 @@ export async function publishPage(actor: Actor, id: number, version: number): Pr
     const now = new Date()
     await tx
       .update(contentPages)
-      .set({ published: verdict.value, draft: null, status: 'published', version: next, updatedAt: now, updatedBy: actor.id, publishedAt: now, publishedBy: actor.id })
+      .set({ published: verdict.value, draft: null, status: 'published', version: next, updatedAt: now, updatedBy: actor.id, publishedAt: now, publishedBy: actor.id, ...NOT_SCHEDULED })
       .where(eq(contentPages.id, id))
     await addRevision(tx, { kind: 'page', ref: String(id), version: next, snapshot: verdict.value, state: 'published', staffId: actor.id })
     await recordAction(tx, actor, 'page.published', 'page', row.href, { id, version: next, changed: changedPaths(row.published, verdict.value) })
     return { ok: true, version: next, notes: verdict.notes, message: `Page ${row.href} published.` }
   })
   if (result.ok) expire(href, opened)
+  return result
+}
+
+/** Takes back the time a page was to go on the shop: its draft stays, and nothing is published. */
+export async function unschedulePage(actor: Actor, id: number, version: number): Promise<SiteResult> {
+  const no = denied(actor)
+  if (no) return refused(no)
+  let href = ''
+  const result = await db.transaction(async (tx): Promise<SiteResult> => {
+    const row = await lockPage(tx, id)
+    if (!row) return refused(GONE_MESSAGE)
+    href = row.href
+    const conflict = await conflictFor(tx, row, version)
+    if (conflict) return conflict
+    if (!row.scheduledAt) return refused(NOTHING_SCHEDULED)
+    const next = row.version + 1
+    await tx.update(contentPages).set({ ...NOT_SCHEDULED, version: next, updatedAt: new Date(), updatedBy: actor.id }).where(eq(contentPages.id, id))
+    await recordAction(tx, actor, 'page.unscheduled', 'page', row.href, { id, version: next, from: row.scheduledAt.toISOString() })
+    return { ok: true, version: next, message: UNSCHEDULED_MESSAGE }
+  })
+  if (result.ok) expire(href, false)
   return result
 }
 
@@ -250,29 +338,37 @@ export async function discardPageDraft(actor: Actor, id: number, version: number
     if (row.draft == null) return refused('There are no unpublished changes to discard.')
     if (row.published == null) return refused('This page has never been published, so its draft cannot be discarded. Remove the page instead.')
     const next = row.version + 1
-    await tx.update(contentPages).set({ draft: null, version: next, updatedAt: new Date(), updatedBy: actor.id }).where(eq(contentPages.id, id))
+    await tx.update(contentPages).set({ draft: null, version: next, updatedAt: new Date(), updatedBy: actor.id, ...NOT_SCHEDULED }).where(eq(contentPages.id, id))
     await recordAction(tx, actor, 'page.draft_discarded', 'page', row.href, { id, version: next })
     return { ok: true, version: next, message: 'Page changes discarded. The shop has not changed, and the draft remains in the version history.' }
   })
 }
 
-/** Why a page cannot be taken off the shop: a fixed page, or links to it (listed). Null when it can. */
-async function closingProblem(row: { id: number; href: string; fixed: boolean }, what: 'unpublished' | 'removed'): Promise<string | null> {
-  // By its address as well as its row: a database loaded before a page joined FIXED_PAGES keeps it too.
-  if (row.fixed || isFixedPage(row.href)) return `${row.href} is a fixed page. It can be edited but not ${what}.`
+/** Why a page cannot be taken off the shop: the shop's own screens link to a fixed page; About and Credits, which they do not, wait until no menu or page links to them. Null when it can. */
+async function unpublishProblem(row: { id: number; href: string }): Promise<string | null> {
+  if (!mayUnpublish(row.href)) return `${row.href} is a fixed page. It can be edited but not unpublished.`
+  if (!isFixedPage(row.href)) return null
   const places = await whereLinked(row.href, { kind: 'page', ref: String(row.id) })
-  if (places.length) return `${row.href} cannot be ${what} while ${placesSentence(places)} link${places.length === 1 ? 's' : ''} to it. Remove those links first.`
+  return places.length ? `${row.href} cannot be unpublished while ${placesSentence(places)} link${places.length === 1 ? 's' : ''} to it. Remove those links first.` : null
+}
+
+/** Why a page cannot be removed: a fixed page, or links to it (listed), which could then never open and would stop what holds them from being saved. Null when it can. */
+async function removalProblem(row: { id: number; href: string; fixed: boolean }): Promise<string | null> {
+  // By its address as well as its row: a database loaded before a page joined FIXED_PAGES keeps it too.
+  if (row.fixed || isFixedPage(row.href)) return `${row.href} is a fixed page. It can be edited but not removed.`
+  const places = await whereLinked(row.href, { kind: 'page', ref: String(row.id) })
+  if (places.length) return `${row.href} cannot be removed while ${placesSentence(places)} link${places.length === 1 ? 's' : ''} to it. Remove those links first.`
   return null
 }
 
-/** Takes a page off the shop (its address answers 404); its words are kept as the draft. */
+/** Takes a page off the shop (its address answers 404, and links to it read as plain words or leave the menus: src/server/open-addresses.ts); its words are kept as the draft. */
 export async function unpublishPage(actor: Actor, id: number, version: number): Promise<SiteResult> {
   const no = denied(actor)
   if (no) return refused(no)
-  const [current] = await db.select().from(contentPages).where(eq(contentPages.id, id))
+  const current = await pageRow(id)
   if (!current) return refused(NOT_FOUND)
   if (current.status !== 'published') return refused('This page is not published.')
-  const problem = await closingProblem(current, 'unpublished')
+  const problem = await unpublishProblem(current)
   if (problem) return refused(problem)
   const result = await db.transaction(async (tx): Promise<SiteResult> => {
     const row = await lockPage(tx, id)
@@ -282,7 +378,7 @@ export async function unpublishPage(actor: Actor, id: number, version: number): 
     const next = row.version + 1
     await tx
       .update(contentPages)
-      .set({ status: 'draft', draft: row.draft ?? row.published, version: next, updatedAt: new Date(), updatedBy: actor.id })
+      .set({ status: 'draft', draft: row.draft ?? row.published, version: next, updatedAt: new Date(), updatedBy: actor.id, ...NOT_SCHEDULED })
       .where(eq(contentPages.id, id))
     await recordAction(tx, actor, 'page.unpublished', 'page', row.href, { id, version: next })
     return { ok: true, version: next, message: `Page ${row.href} unpublished. Its content is kept as a draft.` }
@@ -291,13 +387,13 @@ export async function unpublishPage(actor: Actor, id: number, version: number): 
   return result
 }
 
-/** Removes a page for good (refused for fixed pages and while anything links to it). Its versions stay in the history. */
+/** Removes a page (refused for fixed pages and while anything links to it). Its versions stay, and ./removed.ts can bring it back. */
 export async function removePage(actor: Actor, id: number, version: number): Promise<SiteResult> {
   const no = denied(actor)
   if (no) return refused(no)
-  const [current] = await db.select().from(contentPages).where(eq(contentPages.id, id))
+  const current = await pageRow(id)
   if (!current) return refused(NOT_FOUND)
-  const problem = await closingProblem(current, 'removed')
+  const problem = await removalProblem(current)
   if (problem) return refused(problem)
   const result = await db.transaction(async (tx): Promise<SiteResult> => {
     const row = await lockPage(tx, id)
@@ -305,7 +401,7 @@ export async function removePage(actor: Actor, id: number, version: number): Pro
     const conflict = await conflictFor(tx, row, version)
     if (conflict) return conflict
     await tx.delete(contentPages).where(eq(contentPages.id, id))
-    await recordAction(tx, actor, 'page.removed', 'page', row.href, { id, title: readableTitle(row.draft ?? row.published, await currentFacts()) })
+    await recordAction(tx, actor, 'page.removed', 'page', row.href, { id, version: row.version, title: readableTitle(row.draft ?? row.published, await currentFacts()) })
     return { ok: true, version: row.version, message: `Page ${row.href} removed.` }
   })
   if (result.ok) expire(current.href, true)
@@ -339,17 +435,17 @@ export async function restorePage(actor: Actor, id: number, revisionId: number, 
   if (no) return refused(no)
   const revision = await revisionById('page', String(id), revisionId)
   if (!revision) return refused('This version could not be found. Please reload the page.')
-  const verdict = await check(revision.snapshot)
-  if (!verdict.ok) return { ...verdict, message: 'This version cannot be restored because part of it is out of date, for example a link to a page that has been removed. Please choose another version, or edit the current one.' }
+  const verdict = await check(await withAddressesNow(revision.snapshot), { publish: false })
+  if (!verdict.ok) return { ...verdict, message: 'This version cannot be restored because part of it can no longer be used. Please choose another version, or edit the current one.' }
   return db.transaction(async (tx): Promise<SiteResult> => {
     const row = await lockPage(tx, id)
     if (!row) return refused(GONE_MESSAGE)
     const conflict = await conflictFor(tx, row, version)
     if (conflict) return conflict
     const next = row.version + 1
-    await tx.update(contentPages).set({ draft: verdict.value, version: next, updatedAt: new Date(), updatedBy: actor.id }).where(eq(contentPages.id, id))
+    await tx.update(contentPages).set({ draft: verdict.value, version: next, updatedAt: new Date(), updatedBy: actor.id, ...NOT_SCHEDULED }).where(eq(contentPages.id, id))
     await addRevision(tx, { kind: 'page', ref: String(id), version: next, snapshot: verdict.value, state: 'draft', staffId: actor.id, note: restoredNote(revision) })
     await recordAction(tx, actor, 'page.restored', 'page', row.href, { id, version: next, from: revision.version })
-    return { ok: true, version: next, notes: verdict.notes, message: `Version ${revision.version} restored as a draft. Publish it to update the shop.` }
+    return { ok: true, version: next, notes: verdict.notes, message: `Version ${revision.version} restored as a draft. ${row.scheduledAt ? 'It is no longer scheduled. ' : ''}${verdict.finished ? 'Publish it to update the shop.' : UNFINISHED_LINE}` }
   })
 }

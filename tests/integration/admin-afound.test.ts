@@ -576,7 +576,7 @@ describe('the stock ledger', () => {
     // SF-0371's pieces are no longer in the catalogue: receiving them puts nothing back, and says so.
     const [ret] = await db.select().from(returns).where(eq(returns.number, requested.returnNumber))
     const [line] = await db.select().from(returnLines).where(eq(returnLines.returnId, ret!.id))
-    const restocked = await db.transaction((tx) => restockReturned(tx, ret!.id, [{ returnLineId: line!.id }], null))
+    const restocked = await db.transaction((tx) => restockReturned(tx, ret!.id, [{ returnLineId: line!.id, quantity: 1 }], null))
     expect(restocked).toEqual([{ returnLineId: line!.id, variantId: null, quantity: 1, backInStock: false }])
     expect(await movementsOf(eq(stockMovements.returnId, ret!.id))).toHaveLength(0)
   })
@@ -597,7 +597,7 @@ describe('the stock ledger', () => {
     const [line] = await db.insert(returnLines).values({ returnId: ret!.id, orderLineId: bought!.id, quantity: 1, paid: bought!.unitPrice, reason: 'Too big' }).returning()
     const neha = await staffId(NEHA)
     const stockBefore = await stockOf(size.id)
-    const restocked = await db.transaction((tx) => restockReturned(tx, ret!.id, [{ returnLineId: line!.id, note: 'As new, tags on' }], neha))
+    const restocked = await db.transaction((tx) => restockReturned(tx, ret!.id, [{ returnLineId: line!.id, quantity: 1, note: 'As new, tags on' }], neha))
     expect(restocked).toEqual([{ returnLineId: line!.id, variantId: size.id, quantity: 1, backInStock: stockBefore === 0 }])
     expect(await stockOf(size.id)).toBe(stockBefore + 1)
     expect(await movementsOf(eq(stockMovements.returnId, ret!.id))).toEqual([
@@ -606,7 +606,7 @@ describe('the stock ledger', () => {
 
     // A line of another return is refused, and nothing changes.
     const [other] = await db.select({ id: returns.id }).from(returns).where(eq(returns.number, 'RT-0119'))
-    await expect(db.transaction((tx) => restockReturned(tx, other!.id, [{ returnLineId: line!.id }], neha))).rejects.toThrow(/not part of this return/)
+    await expect(db.transaction((tx) => restockReturned(tx, other!.id, [{ returnLineId: line!.id, quantity: 1 }], neha))).rejects.toThrow(/not part of this return/)
     expect(await movementsOf(eq(stockMovements.returnId, other!.id))).toHaveLength(0)
     expect(await stockOf(size.id)).toBe(stockBefore + 1)
   })

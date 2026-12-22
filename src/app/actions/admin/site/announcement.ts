@@ -9,7 +9,7 @@ import { done, RELOAD, versionField } from './shared'
 
 /**
  * Saves the announcement (Site, Announcement), the worked example of src/server/site/README.md:
- * a form sent as named fields (`on`, `text`, `shortText`, `link.label`, `link.href`) with the
+ * a form sent as named fields (`on`, `text`, `shortText`, `link.label`, `link`) with the
  * `version` it was opened at. Managers and owners (content.edit). Publishes at once: the shop's
  * announcement bar shows it on the next page load. Problems come back by field name.
  */

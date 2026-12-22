@@ -2,7 +2,7 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { readTimeLabel } from '@/content/text'
 import type { Figure, JournalStory } from '@/content/types'
-import { coverSizes, editorialImage } from '@/lib/images'
+import { coverSizes, cropStyle, editorialImage } from '@/lib/images'
 import type { Side } from '@/theme/store'
 import { Typeset } from '@/ui/Typeset'
 import styles from './StoryCard.module.css'
@@ -99,6 +99,7 @@ export function StoryCard({
           height={image.height}
           alt={figure.alt}
           sizes={coverSizes(sizes ?? SIZES[variant], image, frames ?? FRAME[variant])}
+          style={cropStyle(figure)}
           className={styles.image}
           preload={preload}
         />

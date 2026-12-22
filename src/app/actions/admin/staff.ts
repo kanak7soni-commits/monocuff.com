@@ -3,7 +3,7 @@
 import { refresh } from 'next/cache'
 import type { AdminResult } from '@/lib/admin-result'
 import { authorizeStaff, type StaffViewer } from '@/server/admin/session'
-import { addStaff, changeStaffRole, deactivateStaff, reactivateStaff, resetStaffPassword, type WithPassword } from '@/server/admin/staff'
+import { addStaff, changeStaffRole, deactivateStaff, reactivateStaff, resetStaffPassword, signOutStaffDevice, updateStaff, type WithPassword } from '@/server/admin/staff'
 
 /*
  * Staff accounts (src/app/(admin)/admin/(office)/staff), owners only (`staff.manage`). Each action
@@ -62,4 +62,14 @@ export async function reactivateStaffAction(_previous: AdminResult<WithPassword>
 /** Give a staff member a new temporary password (returned once) and sign them out everywhere. */
 export async function resetStaffPasswordAction(_previous: AdminResult<WithPassword> | null, form: FormData): Promise<AdminResult<WithPassword>> {
   return run(form, (staff, input) => resetStaffPassword(staff, input))
+}
+
+/** Change a staff member's name or email address. */
+export async function updateStaffAction(_previous: AdminResult | null, form: FormData): Promise<AdminResult> {
+  return run(form, (staff, input) => updateStaff(staff, input))
+}
+
+/** Sign a staff member out on one device. */
+export async function signOutStaffDeviceAction(_previous: AdminResult | null, form: FormData): Promise<AdminResult> {
+  return run(form, (staff, input) => signOutStaffDevice(staff, input))
 }

@@ -1,19 +1,24 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { Suspense, type ReactNode } from 'react'
-import { countLabel, formatStamp } from '@/lib/admin-format'
+import { countLabel, formatDay, formatStamp } from '@/lib/admin-format'
 import { inSentence, istDateValue } from '@/lib/admin-orders'
 import { OVERVIEW_LINKS, dayLabel, nearestRupee, ordersPlacedHref, rangeLabel, type Figures } from '@/lib/admin-overview'
+import { complaintDue } from '@/lib/complaints'
 import { variantTitle } from '@/lib/admin-products'
 import { formatTime } from '@/lib/dates'
 import { formatINR } from '@/lib/money'
+import { arrivalDate } from '@/lib/order-summary'
+import { addWorkingDays, workingDaysLeft, type WorkingCalendar } from '@/lib/working-days'
 import { overviewFigures, overviewWork, type DayFigures, type OverviewWork, type StockWorkRow } from '@/server/admin/overview'
 import { can } from '@/server/admin/permissions'
 import { requireStaff } from '@/server/admin/session'
 import { AdminSection } from '@/ui/admin/AdminSection'
 import { DataTable } from '@/ui/admin/DataTable'
+import { OrderChips } from '@/ui/admin/OrderChips'
 import { PageHeader } from '@/ui/admin/PageHeader'
-import { Chip } from '@/ui/admin/StatusChip'
+import { RefreshEachMinute } from '@/ui/admin/RefreshEachMinute'
+import { Chip, StatusChip } from '@/ui/admin/StatusChip'
 import { Skeleton } from '@/ui/Skeleton'
 import { Icon } from '@/ui/Icon'
 import styles from './overview.module.css'
@@ -22,10 +27,10 @@ import type { Side } from '@/lib/sides'
 import { TestModeNotice } from './_shell/TestModeNotice'
 import { opensAtWords } from '@/lib/site/shop-status'
 import { readShopStatus } from '@/server/shop-status'
+import { getSettings } from '@/server/site'
 import { getShopScope } from '@/server/site/sides'
-import { ConfirmDialog } from '@/ui/admin/ConfirmDialog'
+import { ReleaseOrderDialog } from '@/ui/admin/ReleaseOrderDialog'
 import { Notice } from '@/ui/Notice'
-import { releaseUnpaidOrderAction } from '@/app/actions/admin/orders'
 
 /** A figure that adds up many orders, to the rupee. */
 const rupees = (amount: number) => formatINR(nearestRupee(amount))
@@ -35,9 +40,10 @@ export const metadata: Metadata = { title: 'Overview' }
 /**
  * /admin: the overview. Today and the last seven days (orders, sales including and excluding GST,
  * the average order value), from the orders' stored totals by the day in India, and what needs
- * attention: orders to pack, refunds due, returns to pick up and to receive, low stock and
- * out-of-stock sizes with Notify me requests, unpaid orders, reviews to check. Each list shows the first few and leads to its
- * filtered list (OVERVIEW_LINKS).
+ * attention: orders to pack, parcels coming back, deliveries running late, refunds due, returns to
+ * pick up, to receive and to refund or close, low stock and out-of-stock sizes with Notify me requests,
+ * unpaid orders, reviews to check, drafts of the site. Each list shows the first few and leads to its
+ * filtered list (OVERVIEW_LINKS). Read again each minute while it is in view.
  */
 export default function OverviewPage() {
   return (
@@ -64,9 +70,10 @@ function OverviewSkeleton() {
 async function Overview() {
   const staff = await requireStaff('overview.view', '/admin')
   const now = new Date()
-  const [figures, work, scope, status] = await Promise.all([overviewFigures(now), overviewWork(), getShopScope(), readShopStatus(now)])
+  const [figures, work, scope, status, settings] = await Promise.all([overviewFigures(now), overviewWork(), getShopScope(), readShopStatus(now), getSettings()])
   return (
     <>
+      <RefreshEachMinute />
       <div className={styles.notices}>
         <TestModeNotice />
         {status.mode === 'open' ? null : (
@@ -106,7 +113,7 @@ async function Overview() {
       </p>
 
       <h2 className={styles.workTitle}>Needs attention</h2>
-      <WorkLists work={work} now={now} closed={scope.closed} canRelease={can(staff.role, 'orders.cancel')} />
+      <WorkLists work={work} now={now} closed={scope.closed} canRelease={can(staff.role, 'orders.cancel')} checkDays={settings.policies.promises.returnCheckDays} calendar={settings.delivery} />
     </>
   )
 }
@@ -248,7 +255,7 @@ function stockTitle(row: StockWorkRow): string {
   return variantTitle(row.productName, row.size, row.colours > 1 ? row.colourName : null)
 }
 
-function WorkLists({ work, now, closed, canRelease }: { work: OverviewWork; now: Date; closed: Side | null; canRelease: boolean }) {
+function WorkLists({ work, now, closed, canRelease, checkDays, calendar }: { work: OverviewWork; now: Date; closed: Side | null; canRelease: boolean; checkDays: number; calendar: WorkingCalendar }) {
   const today = istDateValue(now)
   const stamp = (at: Date) => inSentence(formatStamp(at, now))
   return (
@@ -276,9 +283,56 @@ function WorkLists({ work, now, closed, canRelease }: { work: OverviewWork; now:
             key={o.id}
             href={`/admin/orders/${o.number}`}
             title={<span className="num">{o.number}</span>}
-            chips={o.deliveryMethod === 'express' ? <Chip tone="attention">Express</Chip> : null}
-            meta={`${o.customer}, ${o.city}. ${countLabel(o.items, 'item')}, placed ${stamp(o.placedAt)}.`}
+            chips={<OrderChips order={o} />}
+            meta={`${[o.customer, o.city].filter(Boolean).join(', ')}. ${countLabel(o.items, 'item')}, placed ${stamp(o.placedAt)}.`}
             end={<span className="price">{formatINR(o.total)}</span>}
+          />
+        ))}
+      </WorkSection>
+
+      <WorkSection
+        title="Parcels returning to us"
+        total={work.comingBack.total}
+        shown={work.comingBack.rows.length}
+        description="Orders that could not be delivered, and are returning or have returned to us. Send them again, or cancel them."
+        href={OVERVIEW_LINKS.comingBack}
+        noun={['returning parcel', 'returning parcels']}
+        empty="No parcels returning to us."
+      >
+        {work.comingBack.rows.map((o) => (
+          <WorkRow
+            key={o.id}
+            href={`/admin/orders/${o.number}`}
+            title={<span className="num">{o.number}</span>}
+            chips={<OrderChips order={o} />}
+            meta={`${[o.customer, o.city].filter(Boolean).join(', ')}. ${countLabel(o.items, 'item')}, placed ${stamp(o.placedAt)}.`}
+            end={<span className="price">{formatINR(o.total)}</span>}
+          />
+        ))}
+      </WorkSection>
+
+      <WorkSection
+        title="Deliveries running late"
+        total={work.late.total}
+        shown={work.late.rows.length}
+        description="Past the delivery date given to the customer, the longest overdue first."
+        href={OVERVIEW_LINKS.late}
+        noun={['late delivery', 'late deliveries']}
+        empty="No deliveries running late."
+      >
+        {work.late.rows.map((o) => (
+          <WorkRow
+            key={o.id}
+            href={`/admin/orders/${o.number}`}
+            title={<span className="num">{o.number}</span>}
+            chips={
+              <>
+                <StatusChip kind="order" status={o.status} />
+                <OrderChips order={o} />
+              </>
+            }
+            meta={`${[o.customer, o.city].filter(Boolean).join(', ')}. ${countLabel(o.items, 'item')}, placed ${stamp(o.placedAt)}.`}
+            end={<span className={styles.late}>Due {inSentence(formatDay(arrivalDate(o.estimatedDelivery), now))}</span>}
           />
         ))}
       </WorkSection>
@@ -307,6 +361,26 @@ function WorkLists({ work, now, closed, canRelease }: { work: OverviewWork; now:
                 : `Payment received after the order was closed. Refund due since ${stamp(r.since)}.`
             }
             end={<span className="price">{formatINR(r.amount)}</span>}
+          />
+        ))}
+      </WorkSection>
+
+      <WorkSection
+        title="Complaints to answer"
+        total={work.complaints.total}
+        shown={work.complaints.rows.length}
+        description="Longest waiting first."
+        href={OVERVIEW_LINKS.complaints}
+        noun={['complaint to answer', 'complaints to answer']}
+        empty="No complaints to answer."
+      >
+        {work.complaints.rows.map((c) => (
+          <WorkRow
+            key={c.number}
+            href={`/admin/complaints/${c.number}`}
+            title={<span className="num">{c.number}</span>}
+            meta={`${c.name}. ${complaintDue(c, now)!.text}.`}
+            chips={complaintDue(c, now)!.late ? <Chip tone="negative">Overdue</Chip> : undefined}
           />
         ))}
       </WorkSection>
@@ -371,6 +445,39 @@ function WorkLists({ work, now, closed, canRelease }: { work: OverviewWork; now:
             end={r.resolution === 'refund' ? <span className="price">{formatINR(r.refundAmount)}</span> : null}
           />
         ))}
+      </WorkSection>
+
+      <WorkSection
+        title="Returns to refund or close"
+        total={work.toClose.total}
+        shown={work.toClose.rows.length}
+        description={`Received, oldest first. Customers are told that returns are checked within ${countLabel(checkDays, 'working day')}.`}
+        href={OVERVIEW_LINKS.toClose}
+        noun={['return to refund or close', 'returns to refund or close']}
+        empty="No returns to refund or close."
+      >
+        {work.toClose.rows.map((r) => {
+          const left = r.receivedAt ? workingDaysLeft(now, addWorkingDays(r.receivedAt, checkDays, 'shop', calendar), 'shop', calendar) : null
+          return (
+            <WorkRow
+              key={r.id}
+              href={`/admin/returns/${r.number}`}
+              title={
+                <>
+                  Return <span className="num">{r.number}</span>
+                </>
+              }
+              chips={
+                <>
+                  {r.resolution === 'exchange' ? <Chip tone="neutral">Exchange</Chip> : null}
+                  {left === null ? <Chip tone="negative">Overdue</Chip> : <Chip tone={left ? 'neutral' : 'attention'}>{left ? `${countLabel(left, 'working day')} left` : 'Due today'}</Chip>}
+                </>
+              }
+              meta={`${r.customer}, ${r.city}. ${countLabel(r.items, 'item')} from order ${r.orderNumber}${r.receivedAt ? `, received ${stamp(r.receivedAt)}` : ''}.`}
+              end={r.refundAmount ? <span className="price">{formatINR(r.refundAmount)}</span> : null}
+            />
+          )
+        })}
       </WorkSection>
 
       <WorkSection
@@ -441,21 +548,7 @@ function WorkLists({ work, now, closed, canRelease }: { work: OverviewWork; now:
               }`}
               end={<span className="price">{formatINR(o.total)}</span>}
               action={
-                canRelease ? (
-                  <ConfirmDialog
-                    trigger={{ label: 'Release the items', variant: 'text', hiddenText: ` of order ${o.number}` }}
-                    title={`Release the items of order ${o.number}?`}
-                    confirmLabel="Release the items"
-                    pendingLabel="Releasing the items"
-                    hidden={{ number: o.number }}
-                    action={releaseUnpaidOrderAction}
-                  >
-                    <p>
-                      The order is cancelled and its items return to stock.
-                      {open ? ' The customer may still be paying.' : null} A payment that arrives later is marked as a refund due.
-                    </p>
-                  </ConfirmDialog>
-                ) : null
+                canRelease ? <ReleaseOrderDialog number={o.number} payable={open} variant="text" /> : null
               }
             />
           )
@@ -481,6 +574,30 @@ function WorkLists({ work, now, closed, canRelease }: { work: OverviewWork; now:
               <>
                 <span className="num">{r.rating}</span> out of 5
               </>
+            }
+          />
+        ))}
+      </WorkSection>
+
+      <WorkSection
+        title="Drafts waiting"
+        total={work.drafts.total}
+        shown={work.drafts.rows.length}
+        description="Changes to the site that are not in the shop yet, latest first."
+        href="/admin/site"
+        noun={['draft', 'drafts']}
+        empty="No drafts waiting."
+      >
+        {work.drafts.rows.map((d) => (
+          <WorkRow
+            key={d.officeHref}
+            href={d.officeHref}
+            title={d.label}
+            meta={`Saved ${stamp(d.updatedAt)}${d.updatedBy ? ` by ${d.updatedBy}` : ''}.`}
+            end={
+              <a href={d.previewHref} target="_blank" rel="noopener" className={styles.preview}>
+                Preview<span className="visually-hidden"> {d.label}</span>
+              </a>
             }
           />
         ))}

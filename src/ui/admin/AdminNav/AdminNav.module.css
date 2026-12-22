@@ -54,6 +54,19 @@
   text-transform: uppercase;
 }
 
+.count {
+  display: inline-block;
+  min-width: 1.6em;
+  margin-left: var(--s-2);
+  padding: 1px 5px;
+  background: var(--ink);
+  color: var(--surface);
+  font-size: var(--fs-label);
+  font-weight: 600;
+  line-height: 1.4;
+  text-align: center;
+}
+
 .link:hover,
 .groupLink:hover {
   text-decoration: underline;

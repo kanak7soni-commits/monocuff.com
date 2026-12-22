@@ -9,6 +9,7 @@ import { orderLines, orders, products, reviews } from './db/schema'
 import { getProduct } from './catalog'
 import { takeRate, waitPhrase } from './rate-limit'
 import { getSignedInUser } from './session'
+import { getSettings } from './site'
 
 /*
  * Customer reviews (STITCHFORD.md §7). Only a customer who bought a product and had it delivered may
@@ -98,12 +99,18 @@ export async function getProductReviews(productId: number): Promise<ProductRevie
 /** The reviews of a product on the shop that come after one already shown. */
 export async function moreReviews(slug: string, afterId: number): Promise<ReviewPage> {
   const product = await getProduct(slug)
-  if (!product) return { reviews: [], more: false }
+  // None while the shop does not show reviews (src/server/catalog.ts).
+  if (!product?.reviewCount) return { reviews: [], more: false }
   const [after] = await db
     .select({ id: reviews.id, writtenAt: reviews.writtenAt })
     .from(reviews)
     .where(and(eq(reviews.id, afterId), eq(reviews.productId, product.id)))
   return after ? publishedReviews(product.id, REVIEWS_MORE, after) : { reviews: [], more: false }
+}
+
+/** Whether the shop shows ratings and reviews, and asks for them (Settings, Policies). */
+export async function reviewsOffered(): Promise<boolean> {
+  return (await getSettings()).policies.reviewsOn
 }
 
 /* ───────────────────────── From the account ───────────────────────── */
@@ -126,9 +133,11 @@ export interface ReviewableLine {
 
 /**
  * The items of a customer's delivered order they can review, one line for each product, with what
- * became of a review they wrote. Products no longer in the catalogue are left out.
+ * became of a review they wrote. Products no longer in the catalogue are left out. None while the
+ * shop does not show reviews (Settings, Policies).
  */
 export async function reviewableLines(userId: string, orderNumber: string): Promise<ReviewableLine[]> {
+  if (!(await reviewsOffered())) return []
   const rows = await db
     .select({ orderLineId: orderLines.id, productId: products.id, name: orderLines.name, status: reviews.status, rejection: reviews.rejection })
     .from(orderLines)
@@ -200,6 +209,7 @@ const DAY = 86_400
 export async function submitReview(orderNumber: unknown, orderLineId: unknown, raw: unknown, now = new Date()): Promise<ReviewResult> {
   const user = await getSignedInUser()
   if (!user) return { ok: false, message: 'Please sign in to write a review.' }
+  if (!(await reviewsOffered())) return { ok: false, message: 'Reviews are currently unavailable.' }
   const form = await getReviewForm(typeof orderNumber === 'string' ? orderNumber : '', Number(orderLineId))
   if (!form) return { ok: false, message: 'This item can no longer be reviewed.' }
   const parsed = reviewSchema.safeParse(raw)

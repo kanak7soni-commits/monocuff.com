@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import { Suspense } from 'react'
 import type { ContentSection } from '@/content/types'
+import { istDay } from '@/lib/dates'
 import { CONTENT_SECTIONS } from '@/lib/site/content'
 import { requireStaff } from '@/server/admin/session'
 import { blankPage, loadNewPageEditor } from '@/server/admin/site/written'
@@ -39,16 +40,19 @@ async function Screen({ searchParams }: { searchParams: Promise<Record<string, s
         href={null}
         section={section}
         fixed={false}
+        today={istDay()}
         value={blankPage()}
         version={0}
         state="New page. Not visible to customers until it is published."
         hasDraft={false}
+        scheduledAt={null}
         isPublished={false}
         facts={context.facts}
-        paths={context.paths}
+        linkChoices={context.linkChoices}
         products={{}}
         history={[]}
         linkedFrom={[]}
+        addTo={[]}
         readOnly={null}
         canUpload
       />

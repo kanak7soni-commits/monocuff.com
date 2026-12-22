@@ -3,9 +3,12 @@ import Link from 'next/link'
 import { Suspense } from 'react'
 import { countLabel } from '@/lib/admin-format'
 import { moveCategoryAction } from '@/app/actions/admin/site/categories'
+import { moveCollectionAction } from '@/app/actions/admin/site/collections'
 import { can } from '@/server/admin/permissions'
 import { requireStaff } from '@/server/admin/session'
-import { listOfficeCategories, type OfficeCategory } from '@/server/admin/site/categories'
+import { linksOfCategories, listOfficeCategories, type OfficeCategory } from '@/server/admin/site/categories'
+import { listStandingCollections, type OfficeStandingCollection } from '@/server/admin/site/collections'
+import { listPickedCollections, type OfficePickedCollection } from '@/server/admin/site/picked-collections'
 import { AdminSection } from '@/ui/admin/AdminSection'
 import { DataTable } from '@/ui/admin/DataTable'
 import { Chip } from '@/ui/admin/StatusChip'
@@ -14,6 +17,7 @@ import { Icon } from '@/ui/Icon'
 import { Skeleton } from '@/ui/Skeleton'
 import { SiteScreenHeader } from '../_shell/SiteScreen'
 import { CategoryVisibility } from '../_catalogue/CategoryVisibility'
+import { CollectionVisibility } from '../_catalogue/CollectionVisibility'
 import { MoveButtons } from '../_catalogue/MoveButtons'
 import styles from '../_catalogue/catalogue.module.css'
 
@@ -25,7 +29,7 @@ const PATH = '/admin/categories'
  * /admin/categories: the shop's categories (Oxford shirts, T-shirts…) in their order, shown or
  * hidden, with the published products in each. Everyone in the office reads it; managers and owners
  * add, change, reorder, show or hide (a whole section with its products, STITCHFORD.md §4.6) and
- * remove them. The words beside a collection's heading are written in Site, Collections.
+ * remove them. The hand-picked collections follow, then New in, Sale and All products, shown or hidden the same way. The words beside a collection's heading are written in Site, Collections.
  */
 export default function CategoriesScreen() {
   return (
@@ -40,7 +44,8 @@ export default function CategoriesScreen() {
 
 async function CategoriesList() {
   const staff = await requireStaff('content.view', PATH)
-  const rows = await listOfficeCategories()
+  const [rows, picked, standing] = await Promise.all([listOfficeCategories(), listPickedCollections(), listStandingCollections()])
+  const links = await linksOfCategories(rows)
   const canEdit = can(staff.role, 'content.edit')
 
   return (
@@ -89,7 +94,7 @@ async function CategoriesList() {
             { key: 'items', header: 'Published products', width: '14%', cell: (row) => countLabel(row.published.length, 'product') },
             ...(canEdit
               ? [
-                  { key: 'visibility', header: 'Show or hide', cell: (row: OfficeCategory) => <CategoryVisibility category={row} compact /> },
+                  { key: 'visibility', header: 'Show or hide', cell: (row: OfficeCategory) => <CategoryVisibility category={row} links={links.get(row.path ?? '') ?? []} compact /> },
                   {
                     key: 'order',
                     header: 'Position',
@@ -100,6 +105,79 @@ async function CategoriesList() {
                   },
                 ]
               : []),
+          ]}
+        />
+      </AdminSection>
+      <AdminSection
+        title="Hand-picked collections"
+        description="Pages of products you choose from any category, such as The Office Edit. They are listed after the categories."
+        actions={
+          canEdit ? (
+            <Button href={`${PATH}/new-collection`} variant="secondary" icon={<Icon name="plus" size={16} />}>
+              Add hand-picked collection
+            </Button>
+          ) : undefined
+        }
+      >
+        <DataTable<OfficePickedCollection>
+          caption="Hand-picked collections"
+          rows={picked}
+          rowKey={(row) => row.slug}
+          empty={<p className={styles.note}>No hand-picked collections yet.</p>}
+          isMuted={(row) => row.hidden}
+          columns={[
+            {
+              key: 'name',
+              header: 'Collection',
+              width: '22%',
+              phone: 'title',
+              cell: (row) => (
+                <Link href={`/admin/site/collections${row.path}`} className={styles.name}>
+                  {row.name}
+                </Link>
+              ),
+            },
+            { key: 'path', header: 'Web address', width: '20%', cell: (row) => <span className={styles.address}>{row.path}</span> },
+            { key: 'state', header: 'Visibility', width: '16%', cell: (row) => (row.hidden ? <Chip tone="neutral">Hidden</Chip> : <Chip tone="positive">Visible</Chip>) },
+            { key: 'items', header: 'Published products', width: '14%', cell: (row) => countLabel(row.products, 'product') },
+            ...(canEdit
+              ? [
+                  { key: 'visibility', header: 'Show or hide', cell: (row: OfficePickedCollection) => <CollectionVisibility collection={row} compact /> },
+                  {
+                    key: 'order',
+                    header: 'Position',
+                    cell: (row: OfficePickedCollection) => {
+                      const index = picked.indexOf(row)
+                      return <MoveButtons name={row.name} first={index === 0} last={index === picked.length - 1} action={moveCollectionAction} hidden={{ slug: row.slug }} />
+                    },
+                  },
+                ]
+              : []),
+          ]}
+        />
+      </AdminSection>
+      <AdminSection title="New in, Sale and All products" description="These collections bring together products from every category. Open one to rename it or to put its products in order.">
+        <DataTable<OfficeStandingCollection>
+          caption="New in, Sale and All products"
+          rows={standing}
+          rowKey={(row) => row.slug}
+          isMuted={(row) => row.hidden}
+          columns={[
+            {
+              key: 'name',
+              header: 'Collection',
+              width: '22%',
+              phone: 'title',
+              cell: (row) => (
+                <Link href={`/admin/site/collections${row.path}`} className={styles.name}>
+                  {row.name}
+                </Link>
+              ),
+            },
+            { key: 'path', header: 'Web address', width: '20%', cell: (row) => <span className={styles.address}>{row.path}</span> },
+            { key: 'state', header: 'Visibility', width: '16%', cell: (row) => (row.hidden ? <Chip tone="neutral">Hidden</Chip> : <Chip tone="positive">Visible</Chip>) },
+            { key: 'items', header: 'Products', width: '14%', cell: (row) => countLabel(row.products, 'product') },
+            ...(canEdit ? [{ key: 'visibility', header: 'Show or hide', cell: (row: OfficeStandingCollection) => <CollectionVisibility collection={row} compact /> }] : []),
           ]}
         />
       </AdminSection>

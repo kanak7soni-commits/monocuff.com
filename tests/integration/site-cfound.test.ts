@@ -8,7 +8,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { asBrowser, newBrowser, type Browser } from './setup'
 import { saveAnnouncementAction } from '@/app/actions/admin/site/announcement'
 import { discardDocumentDraftAction, restoreDocumentAction, saveDocumentAction } from '@/app/actions/admin/site/documents'
-import { pickerPhotographsAction, removePhotographAction, updatePhotographAction } from '@/app/actions/admin/site/photographs'
+import { pickerPhotographsAction, removePhotographAction, replacePhotographAction, savePhotographDetailsAction, updatePhotographAction } from '@/app/actions/admin/site/photographs'
 import { discardStoryDraftAction } from '@/app/actions/admin/site/stories'
 import { pathsChangedAt } from '@/lib/catalogue-changes'
 import { DOCUMENT_KEYS } from '@/lib/site/documents'
@@ -19,10 +19,14 @@ import { discardDocumentDraft, documentHistory, publishDocument, readDocument, r
 import { listLibrary, removePhotograph, uploadPhotograph } from '@/server/admin/site/media'
 import { createPage, listOfficePages, publishPage, removePage, savePage, unpublishPage } from '@/server/admin/site/pages'
 import { createStory, publishStory, removeStory, restoreStory, saveStory, storyHistory, unpublishStory } from '@/server/admin/site/stories'
+import { subjectsOf } from '@/server/admin/audit-subjects'
 import { whereLinked } from '@/server/admin/site/usage'
+import { draftsWaiting } from '@/server/admin/site/waiting'
+import { overviewWork } from '@/server/admin/overview'
+import { getStaffMember } from '@/server/admin/staff'
 import { lastChange } from '@/server/admin/site/overview'
 import { db } from '@/server/db/client'
-import { contentPages, contentRevisions, journalStories, media, products, rateLimitHits, siteDocuments, staff, staffActions } from '@/server/db/schema'
+import { categories, contentPages, contentRevisions, journalStories, media, products, rateLimitHits, siteDocuments, staff, staffActions } from '@/server/db/schema'
 import { readEditorialPaths } from '@/server/editorial-paths'
 import { loadStartingContent } from '@/server/site/load'
 import { readPublishedPages, readPublishedStories, readStoredDocument, readStoredSettings } from '@/server/site/stored'
@@ -104,7 +108,7 @@ const announcementForm = (version: number, changes: Partial<Record<string, strin
     text: ANNOUNCEMENT.text,
     shortText: ANNOUNCEMENT.shortText,
     'link.label': ANNOUNCEMENT.link.label,
-    'link.href': ANNOUNCEMENT.link.href,
+    link: ANNOUNCEMENT.link.href,
     ...(changes as Record<string, string>),
   })
 
@@ -134,6 +138,28 @@ describe('the announcement (the worked example)', () => {
     expect(audit).toMatchObject({ action: 'document.saved' })
     expect((audit!.detail as { changed: string[] }).changed).toEqual(['text'])
     expect(await lastChange('site-announcement')).toMatchObject({ by: 'Arjun Shah' })
+  })
+
+  it('shares its engine with the standard wording: saved by a manager, read by the shop at once, its links kept to the shop', async () => {
+    const key = 'settings.words'
+    const before = await versionOf(key)
+    const words = startingSettings.words
+    const next = {
+      ...words,
+      bag: { heading: 'Nothing in your bag yet', text: 'Returns are free within {{returnDays}} days.' },
+      notFound: { ...words.notFound, links: [{ label: 'Linen shirts', href: '/men/linen-shirts' }, { label: 'Delivery', href: '/help/delivery' }] },
+    }
+    const save = (value: unknown, version: number, role: StaffRole = 'manager') => as(role, () => saveDocumentAction(null, form({ key, version: String(version), value: JSON.stringify(value) })))
+    expect(await save(next, before, 'assistant')).toMatchObject({ ok: false })
+    expect(await save({ ...next, notFound: { ...next.notFound, links: [{ label: 'Diwali', href: '/offers/no-such-page' }] } }, before)).toMatchObject({ ok: false, fieldErrors: { 'notFound.links.0.href': expect.any(String) } })
+    expect(await save(next, before)).toMatchObject({ ok: true, version: before + 1 })
+    const shown = (await getSettings()).words
+    expect(shown.bag).toEqual({ heading: 'Nothing in your bag yet', text: `Returns are free within ${startingSettings.policies.returnDays} days.` })
+    expect(shown.notFound.links).toEqual(next.notFound.links)
+    await db.update(categories).set({ hidden: true }).where(eq(categories.slug, 'linen-shirts'))
+    expect((await getSettings()).words.notFound.links).toEqual([next.notFound.links[1]])
+    await db.update(categories).set({ hidden: false }).where(eq(categories.slug, 'linen-shirts'))
+    expect(await lastChange('site-wording')).toMatchObject({ by: 'Arjun Shah' })
   })
 
   it('is refused to an assistant, by the action and by the engine, and nothing changes', async () => {
@@ -170,12 +196,12 @@ describe('the announcement (the worked example)', () => {
   it('checks before saving: unknown facts, links to no page and long lines are refused beside their fields', async () => {
     const at = await versionOf('settings.announcement')
     const result = await as('owner', () =>
-      saveAnnouncementAction(null, announcementForm(at, { text: 'Returns within {{returnDay}} days of delivery, always.', 'link.href': '/help/retruns', shortText: 'x'.repeat(61) })),
+      saveAnnouncementAction(null, announcementForm(at, { text: 'Returns within {{returnDay}} days of delivery, always.', link: '/help/retruns', shortText: 'x'.repeat(61) })),
     )
     expect(result.ok).toBe(false)
     if (result.ok) return
     expect(result.fieldErrors?.shortText).toBe('Keep the short text for phones to 60 characters.')
-    const facts = await as('owner', () => saveAnnouncementAction(null, announcementForm(at, { text: 'Returns within {{returnDay}} days of delivery, always.', 'link.href': '/help/retruns' })))
+    const facts = await as('owner', () => saveAnnouncementAction(null, announcementForm(at, { text: 'Returns within {{returnDay}} days of delivery, always.', link: '/help/retruns' })))
     expect(facts.ok).toBe(false)
     if (facts.ok) return
     expect(facts.fieldErrors?.text).toMatch(/“returnDay” is not recognised/)
@@ -199,7 +225,7 @@ describe('the announcement (the worked example)', () => {
     const result = await as('manager', () => restoreDocumentAction(null, form({ key: 'settings.announcement', version: String(at), revision: String(starting.id) })))
     expect(result).toMatchObject({ ok: true, version: at + 1 })
     expect(await readStoredDocument('settings.announcement')).toEqual(startingDocument('settings.announcement'))
-    const [latest] = await documentHistory('settings.announcement', 1)
+    const [latest] = await documentHistory('settings.announcement')
     expect(latest!.note).toMatch(/^Restored from version 1/)
     expect(tagsExpired()).toEqual(expect.arrayContaining(['site:doc:settings.announcement', 'site:settings']))
   })
@@ -308,7 +334,7 @@ describe('documents with drafts', () => {
 
   it('refuses an amount in the house typeface and a chalk mark that is not a word of the headline', async () => {
     const home = startingDocument('home.women')
-    const result = await saveDocument(await actor('owner'), 'home.women', { ...home, heroTitle: 'Express from {{expressFee}}', headline: { ...home.headline, chalk: 'nowhere' } }, await versionOf('home.women'), { publish: false })
+    const result = await saveDocument(await actor('owner'), 'home.women', { ...home, heroTitle: 'Express from {{expressFee}}', headline: { ...home.headline, chalk: 'nowhere' } }, await versionOf('home.women'), { publish: true })
     expect(result.ok).toBe(false)
     if (result.ok) return
     expect(result.fieldErrors?.['headline.chalk']).toMatch(/must match a word in the headline/)
@@ -374,7 +400,7 @@ describe('two people editing a page', () => {
 })
 
 describe('journal stories', () => {
-  it('are added as drafts, published onto the journal at once, offered as Read next, and removed only when nothing offers them', async () => {
+  it('are added as drafts, published onto the journal at once, offered as Read next, and removed only when nothing links to them', async () => {
     const manager = await actor('manager')
     const base = startingStories()[0]!.document
     const document = { ...base, title: 'A morning at the cutting table', date: '2026-10-30', readNext: startingStories()[1]!.slug }
@@ -393,17 +419,16 @@ describe('journal stories', () => {
     // Newest first.
     expect((await readPublishedStories())[0]!.slug).toBe('cutting-table')
 
-    // Another story offers it as Read next: it cannot be taken off the journal, and the refusal says where.
+    // Another story links to it: it can be taken off the journal but not removed for good, and the refusal says where.
     const [other] = await db.select().from(journalStories).where(eq(journalStories.slug, startingStories()[1]!.slug))
     const otherDocument = other!.published as Record<string, unknown>
-    const offered = await saveStory(manager, other!.id, { ...otherDocument, readNext: 'cutting-table' }, other!.version, { publish: true })
+    const offered = await saveStory(manager, other!.id, { ...otherDocument, readNext: 'cutting-table', blocks: [{ type: 'p', text: 'See [the cutting table](/journal/cutting-table).' }] }, other!.version, { publish: true })
     expect(offered.ok).toBe(true)
     const refused = await removeStory(manager, created.id, 2)
     expect(refused.ok).toBe(false)
     expect(refused.message).toMatch(/cannot be removed while .*journal story.* feature/)
-    expect((await unpublishStory(manager, created.id, 2)).ok).toBe(false)
 
-    // Read next set back (restored from the history): now it can go.
+    // The link taken out again (restored from the history): now it can go, though a draft still offers it as Read next.
     const history = await storyHistory(other!.id)
     const before = history.find((h) => h.version === other!.version)!
     const restored = await restoreStory(manager, other!.id, before.id, other!.version + 1)
@@ -435,13 +460,61 @@ describe('journal stories', () => {
     expect((await readPublishedStories()).find((s) => s.slug === story!.slug)!.document.title).toBe(published.title)
   })
 
-  it('refuse a product that is not in the shop and a Read next story that does not exist', async () => {
+  it('refuse a product that is not in the shop, and never a Read next story that has since been removed (the newest shows instead)', async () => {
     const base = startingStories()[0]!.document
-    const result = await createStory(await actor('owner'), { slug: 'nothing-here', document: { ...base, productSlugs: ['the-missing-shirt'], readNext: 'no-such-story' } })
+    const result = await createStory(await actor('owner'), { slug: 'nothing-here', document: { ...base, productSlugs: ['the-missing-shirt'], readNext: 'no-such-story' }, publication: { publish: true } })
     expect(result.ok).toBe(false)
     if (result.ok) return
     expect(result.fieldErrors?.['productSlugs.0']).toMatch(/not in the shop/)
-    expect(result.fieldErrors?.readNext).toMatch(/no page at \/journal\/no-such-story/)
+    expect(result.fieldErrors).not.toHaveProperty('readNext')
+  })
+})
+
+describe('drafts waiting, and what a person changed', () => {
+  it('lists every draft with where to open and preview it, and names what each entry is about', async () => {
+    await loadStartingContent(db, { reset: true })
+    await db.delete(staffActions)
+    expect(await draftsWaiting()).toEqual([])
+    const manager = await actor('manager')
+    const page = (await listOfficePages()).find((p) => p.href === '/help/delivery')!
+    const [row] = await db.select().from(contentPages).where(eq(contentPages.id, page.id))
+    const words = row!.published as { title: string }
+    expect(await savePage(manager, page.id, { ...words, title: 'Delivery and shipping' }, row!.version, { publish: false })).toMatchObject({ ok: true })
+    const [waiting] = await draftsWaiting()
+    expect(waiting).toMatchObject({ label: 'Delivery and shipping (page)', officeHref: `/admin/site/pages/${page.id}`, previewHref: `/admin/preview/pages/${page.id}`, updatedBy: manager.name, scheduledAt: null })
+    expect((await overviewWork()).drafts).toMatchObject({ total: 1, rows: [{ label: 'Delivery and shipping (page)' }] })
+
+    // One with a set time still shows on Site, and no longer asks for anyone on Overview.
+    await db.update(contentPages).set({ scheduledAt: new Date(Date.now() + 86_400_000) }).where(eq(contentPages.id, page.id))
+    expect((await draftsWaiting())[0]!.scheduledAt).toBeInstanceOf(Date)
+    expect((await overviewWork()).drafts.total).toBe(0)
+
+    const entry = (entity: string, entityId: string, detail: Record<string, unknown> = {}) => ({ entity, entityId, detail }) as Parameters<typeof subjectsOf>[0][number]
+    expect(
+      await subjectsOf([
+        entry('page', '/help/an-old-address', { id: page.id }),
+        entry('page', '/offers/gone', { id: 99_999, title: 'The Diwali edit' }),
+        entry('document', 'settings.policies'),
+        entry('media', '99999', { name: 'Oxford shirt cuff' }),
+        entry('address', '/pages/returns'),
+        entry('order', 'SF-0419'),
+        entry('collection', '/men/new-in'),
+        entry('message', 'waiting', { sent: 2, waiting: 0 }),
+      ]),
+    ).toEqual([
+      { name: 'Delivery and shipping (page)', href: `/admin/site/pages/${page.id}` },
+      { name: 'The Diwali edit (page)', href: null },
+      { name: 'Policies', href: '/admin/settings/policies' },
+      { name: 'Oxford shirt cuff', href: null },
+      { name: '/pages/returns', href: '/admin/site/addresses' },
+      { name: 'Order SF-0419', href: '/admin/orders/SF-0419' },
+      { name: 'New in', href: '/admin/site/collections/men/new-in' },
+      null,
+    ])
+    const owner = await actor('owner')
+    const activity = (await getStaffMember(owner, manager.id))!.activity
+    expect(activity.find((e) => e.action === 'page.draft_saved')).toMatchObject({ subject: 'Delivery and shipping (page)', href: `/admin/site/pages/${page.id}` })
+    await loadStartingContent(db, { reset: true })
   })
 })
 
@@ -510,6 +583,63 @@ describe('the photographs library', () => {
     await as('manager', () => updatePhotographAction(null, form({ ...details, credit: store.name })))
     expect(await photographCredit(uploaded.photo.src, store.name)).toBeNull()
     expect((await as('manager', () => removePhotographAction(null, form({ id })))).ok).toBe(true)
+  })
+
+  it('takes several with their details to follow, marks those still without a description, and saves the details together', async () => {
+    const sent = []
+    for (const name of ['Washing line', 'Folded linen']) sent.push(await uploadPhotograph(await actor('manager'), await jpeg(), { name, alt: '', credit: null }))
+    const ids = sent.map((result) => (result.ok ? result.photo.id! : 0))
+    expect((await listLibrary({ kind: 'undescribed' })).map((p) => p.id).sort()).toEqual([...ids].sort())
+    const photos = (alts: string[]) => form({ photos: JSON.stringify(ids.map((id, i) => ({ id, name: `Linen ${i + 1}`, alt: alts[i], credit: '' }))) })
+    const refused = await as('manager', () => savePhotographDetailsAction(null, photos(['A white linen shirt drying on a line in the shade.', 'Shirt'])))
+    expect(refused).toMatchObject({ ok: false, fieldErrors: { [`${ids[1]}.alt`]: expect.any(String) } })
+    expect((await listLibrary({ kind: 'undescribed' })).length).toBe(2)
+    expect(await as('assistant', () => savePhotographDetailsAction(null, photos(['x', 'y'])))).toMatchObject({ ok: false })
+    expect(await as('manager', () => savePhotographDetailsAction(null, photos(['A white linen shirt drying on a line in the shade.', 'Folded linen shirts in three colours on a table.'])))).toMatchObject({ ok: true, message: 'Details of 2 photographs saved.' })
+    expect(await listLibrary({ kind: 'undescribed' })).toEqual([])
+    for (const id of ids) expect((await removePhotograph(await actor('manager'), id)).ok).toBe(true)
+  })
+
+  it('keeps the products’ photographs apart, says which product uses each, and counts the picture for shared links', async () => {
+    const all = await listLibrary()
+    expect(all.some((p) => p.src.startsWith('/images/products/'))).toBe(false)
+    expect(all.find((p) => p.src === '/images/brand/share.png')?.usedIn[0]?.label).toMatch(/shared links/)
+    const products = await listLibrary({ kind: 'product', q: 'the oxford shirt' })
+    expect(products.length).toBeGreaterThan(2)
+    expect(products[0]).toMatchObject({ kind: 'product', id: null, usedIn: [{ officeHref: '/admin/products/the-oxford-shirt#photographs' }] })
+    const picker = await as('assistant', () => pickerPhotographsAction('', { products: true }))
+    expect(picker.ok && picker.photos.length).toBe(48)
+    const more = await as('assistant', () => pickerPhotographsAction('', { products: true, from: 48 }))
+    expect(picker.ok && more.ok && more.photos[0]!.src).not.toBe(picker.ok && picker.photos[0]!.src)
+  })
+
+  it('replaces a photograph everywhere it is used, in the shop and in drafts, with the description of the new one', async () => {
+    const from = '/images/editorial/folded-shirts-on-shelves.jpg'
+    const places = (await listLibrary({ q: 'folded shirts on shelves' }))[0]!.usedIn
+    expect(places.length).toBeGreaterThan(0)
+    const uploaded = await uploadPhotograph(await actor('manager'), await jpeg(), { name: 'Counter, December', alt: 'A tailor’s tape and scissors on an oak counter.', credit: null })
+    if (!uploaded.ok) throw new Error(uploaded.message)
+    const { photo } = uploaded
+    const [story] = await db.select().from(journalStories).orderBy(journalStories.id).limit(1)
+    await db.update(journalStories).set({ draft: { ...(story!.published as Record<string, unknown>), hero: { src: from, alt: 'Folded shirts stacked on wooden shelves.' } } }).where(eq(journalStories.id, story!.id))
+    const replace = (role: 'manager' | 'assistant', fields: Record<string, string>) => as(role, () => replacePhotographAction(null, form({ from, 'photo.src': photo.src, 'photo.width': String(photo.width), 'photo.height': String(photo.height), 'photo.alt': photo.alt, ...fields })))
+    expect(await replace('assistant', {})).toMatchObject({ ok: false })
+    expect(await replace('manager', { 'photo.alt': '' })).toMatchObject({ ok: false, fieldErrors: { 'photo.alt': expect.any(String) } })
+    expect(await replace('manager', { 'photo.src': from })).toMatchObject({ ok: false, fieldErrors: { 'photo.src': expect.any(String) } })
+
+    cache.tags = []
+    expect(await replace('manager', {})).toMatchObject({ ok: true, message: expect.stringMatching(/^Photograph replaced in /) })
+    expect(tagsExpired()).toEqual(expect.arrayContaining(['site:pages', 'site:stories', 'catalog']))
+    expect((await listLibrary({ q: 'folded shirts on shelves' }))[0]!.usedIn).toEqual([])
+    expect((await listLibrary({ q: 'Counter, December' }))[0]!.usedIn.length).toBe(places.length + 1)
+    const [after] = await db.select().from(journalStories).where(eq(journalStories.id, story!.id))
+    expect(after!.draft).toMatchObject({ hero: { src: photo.src, width: photo.width, alt: photo.alt } })
+    expect(after!.published).toEqual(story!.published)
+    const [kept] = await db.select().from(contentRevisions).where(and(eq(contentRevisions.kind, 'story'), eq(contentRevisions.ref, String(story!.id)))).orderBy(desc(contentRevisions.id)).limit(1)
+    expect(kept).toMatchObject({ state: 'draft', note: 'Photograph replaced' })
+    // Not used any more, so there is nothing left to replace.
+    expect(await replace('manager', {})).toMatchObject({ ok: false, message: expect.stringContaining('no longer used') })
+    await loadStartingContent(db, { reset: true })
   })
 
   it('refuses a file that is not a photograph', async () => {

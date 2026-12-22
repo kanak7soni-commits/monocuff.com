@@ -6,6 +6,7 @@
  *   product answers 404 straight away, and a product published a moment ago opens);
  * - `collections`: a category added, removed, shown or hidden, or a side turned on or off;
  * - `editorial`: a written page, journal story or fabric added, published, unpublished or removed.
+ * - `redirects`: an old address added, removed or changed (Site, Old addresses);
  * - `status`: the shop opened, paused or closed in the office (Settings, Shop status).
  *
  * Kept on `globalThis` because the proxy and the Server Actions are bundled separately but run in
@@ -16,12 +17,13 @@
  * Pure (no request, no database), so the proxy can import it.
  */
 
-export type PathList = 'products' | 'collections' | 'editorial' | 'status'
+export type PathList = 'products' | 'collections' | 'editorial' | 'redirects' | 'status'
 
 const KEYS: Record<PathList, symbol> = {
   products: Symbol.for('storefront.catalogue-changed-at'),
   collections: Symbol.for('storefront.collections-changed-at'),
   editorial: Symbol.for('storefront.editorial-changed-at'),
+  redirects: Symbol.for('storefront.redirects-changed-at'),
   status: Symbol.for('storefront.status-changed-at'),
 }
 

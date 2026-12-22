@@ -1,16 +1,18 @@
 import 'server-only'
 
-import { and, asc, count, eq, gt, gte, isNotNull, lt, lte, sql, type SQL } from 'drizzle-orm'
+import { and, asc, count, eq, gt, gte, inArray, isNotNull, isNull, lt, lte, ne, sql, type SQL } from 'drizzle-orm'
 import { addUp, fillDays, istDays, OVERVIEW_LIST_SIZE, type DayTally, type DayWindow, type Figures } from '@/lib/admin-overview'
 import type { Paise } from '@/lib/money'
 import { store } from '@/theme/store'
 import { db } from '../db/client'
 import { notifyRequests, orders, productColours, products, returns, variants } from '../db/schema'
 import { categoryShown, variantOffered } from '../off-shop'
+import { listComplaints, type ComplaintRow } from './complaints'
 import { listOrders, type OrderListRow } from './orders'
 import { listRefundsOwed, type RefundOwed } from './refunds'
 import { listReturns, type ReturnListRow } from './returns'
 import { listReviews, type ReviewRow } from './reviews'
+import { draftsWaiting, type WaitingDraft } from './site/waiting'
 import { officeLowStock } from './stock'
 
 /*
@@ -48,7 +50,7 @@ const zone = (() => {
 /** The calendar day an order was placed on, in India ("orders"."placed_at" written out: it is grouped by too). */
 const placedDay = sql<string>`to_char(${sql.raw('"orders"."placed_at"')} at time zone ${zone}, 'YYYY-MM-DD')`
 
-/** Each day's orders in the window (placed, by IST day), as stored. */
+/** Each day's orders in the window (placed, by IST day), as stored. A replacement sent free of charge is not a sale. */
 async function tallies(window: readonly DayWindow[]): Promise<DayTally[]> {
   const first = window[0]!
   const last = window[window.length - 1]!
@@ -61,7 +63,7 @@ async function tallies(window: readonly DayWindow[]): Promise<DayTally[]> {
       cancelled: sql<number>`count(*) filter (where ${orders.status} = 'cancelled')::int`,
     })
     .from(orders)
-    .where(and(isNotNull(orders.placedAt), gte(orders.placedAt, first.start), lt(orders.placedAt, last.end)))
+    .where(and(isNotNull(orders.placedAt), ne(orders.source, 'replacement'), gte(orders.placedAt, first.start), lt(orders.placedAt, last.end)))
     .groupBy(placedDay)
   return rows.map((r) => ({ day: r.day, orders: Number(r.orders), sales: Number(r.sales), tax: Number(r.tax), cancelled: Number(r.cancelled) }))
 }
@@ -117,9 +119,15 @@ export interface StockWorkRow {
 }
 
 export interface OverviewWork {
+  /** Drafts of the site waiting for someone to publish them, latest first (one with a set time publishes itself). */
+  drafts: { total: number; rows: WaitingDraft[] }
   toPack: WorkList<OrderListRow>
   /** Packed and waiting for the courier (a count: the list is the Orders screen's). */
   toShip: number
+  /** Parcels coming back, or back with the shop. */
+  comingBack: WorkList<OrderListRow>
+  /** Past their delivery date and not delivered. */
+  late: WorkList<OrderListRow>
   unpaid: WorkList<UnpaidRow>
   /** Refunds to pay and payments marked refund due, oldest first, with what is owed in all. */
   refundsOwed: WorkList<RefundOwed> & { amount: Paise }
@@ -127,11 +135,15 @@ export interface OverviewWork {
   /** Returns requested without a pickup scheduled (rare: the shop schedules one as the return is made). */
   requested: number
   toReceive: WorkList<ReturnListRow>
+  /** Received, and waiting for their refund or exchange. */
+  toClose: WorkList<ReturnListRow>
   lowStock: WorkList<StockWorkRow>
   /** The office's low stock number (Settings, Policies). */
   lowStockAt: number
   /** Sold-out sizes with Notify me requests waiting. */
   soldOutWaiting: WorkList<StockWorkRow>
+  /** Complaints not yet answered, the longest waiting first. */
+  complaints: WorkList<ComplaintRow>
   /** Customers' reviews waiting to be checked and published. */
   reviews: WorkList<ReviewRow>
 }
@@ -196,37 +208,58 @@ async function unpaidWork(limit: number): Promise<WorkList<UnpaidRow>> {
 
 /**
  * The lists of work waiting, the first `limit` of each (the one to do first at the top) and how
- * many there are: orders to pack (oldest first), unpaid checkouts, money owed back, returns to
- * pick up (earliest pickup first) and to receive, sizes running low, sold-out sizes customers are
+ * many there are: orders to pack (oldest first; those on hold wait in a list of their own), parcels
+ * coming back, orders past their delivery date, unpaid checkouts, money owed back, returns to
+ * pick up (earliest pickup first), to receive and to refund or close (first received first), sizes running low, sold-out sizes customers are
  * waiting for, and reviews to check (oldest first). Sizes count only for products on sale.
  */
 export async function overviewWork(limit = OVERVIEW_LIST_SIZE): Promise<OverviewWork> {
   const low = await officeLowStock()
   const oldestFirst = { key: 'placed', dir: 'asc' } as const
   const byPickup = { key: 'pickup', dir: 'asc' } as const
-  const [toPack, [toShip], unpaid, owed, toPickUp, [requested], toReceive, lowStock, soldOutWaiting, reviews] = await Promise.all([
+  const [toPack, toShip, comingBack, late, unpaid, owed, toPickUp, [requested], toReceive, toClose, lowStock, soldOutWaiting, reviews, drafts, unanswered] = await Promise.all([
     listOrders({ status: 'confirmed', sort: oldestFirst, pageSize: limit }),
-    db.select({ n: count() }).from(orders).where(eq(orders.status, 'packed')),
+    listOrders({ status: 'packed', pageSize: 1 }),
+    listOrders({ view: 'coming_back', sort: oldestFirst, pageSize: limit }),
+    listOrders({ view: 'late', sort: { key: 'arrives', dir: 'asc' }, pageSize: limit }),
     unpaidWork(limit),
     listRefundsOwed(500),
     listReturns({ status: 'pickup_scheduled', sort: byPickup, pageSize: limit }),
     db.select({ n: count() }).from(returns).where(eq(returns.status, 'requested')),
     listReturns({ status: 'picked_up', sort: byPickup, pageSize: limit }),
+    listReturns({ status: 'received', sort: { key: 'received', dir: 'asc' }, pageSize: limit }),
     stockWork(and(gt(variants.stock, 0), lte(variants.stock, low)), [asc(variants.stock)], limit),
     stockWork(and(lte(variants.stock, 0), sql`${waitingCount} > 0`), [sql`${waitingCount} desc`], limit),
     listReviews({ status: 'pending', sort: { key: 'written', dir: 'asc' }, pageSize: limit }),
+    draftsWaiting(),
+    listComplaints({ open: true, pageSize: limit }),
   ])
+  const unpublished = drafts.filter((draft) => !draft.scheduledAt)
   return {
     toPack: { total: toPack.total, rows: toPack.rows },
-    toShip: toShip?.n ?? 0,
+    toShip: toShip.total,
+    comingBack: { total: comingBack.total, rows: comingBack.rows },
+    late: { total: late.total, rows: late.rows },
     unpaid,
     refundsOwed: { total: owed.length, rows: owed.slice(0, limit), amount: owed.reduce((sum, o) => sum + o.amount, 0) },
     toPickUp: { total: toPickUp.total, rows: toPickUp.rows },
     requested: requested?.n ?? 0,
     toReceive: { total: toReceive.total, rows: toReceive.rows },
+    toClose: { total: toClose.total, rows: toClose.rows },
     lowStock,
     lowStockAt: low,
     soldOutWaiting,
+    complaints: unanswered,
     reviews,
+    drafts: { total: unpublished.length, rows: unpublished.slice(0, limit) },
   }
+}
+
+/** What waits in the sections of the navigation: orders to pack, and returns not yet closed. */
+export async function navigationCounts(): Promise<{ orders: number; returns: number }> {
+  const [[toPack], [open]] = await Promise.all([
+    db.select({ n: count() }).from(orders).where(and(eq(orders.status, 'confirmed'), isNull(orders.heldAt))),
+    db.select({ n: count() }).from(returns).where(inArray(returns.status, ['requested', 'pickup_scheduled', 'picked_up', 'received'])),
+  ])
+  return { orders: toPack?.n ?? 0, returns: open?.n ?? 0 }
 }

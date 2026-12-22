@@ -7,10 +7,11 @@
  */
 
 import { z } from 'zod'
-import { OTHER_OFFERS, type Block, type ContentPage, type ContentSection, type Figure, type JournalStory, type OneSideWording, type ShopState } from '@/content/types'
+import { OTHER_OFFERS, PRODUCTS_COUNTS, PRODUCTS_MAX, type Block, type ContentPage, type ContentSection, type Figure, type JournalStory, type OneSideWording, type ShopState } from '@/content/types'
+import { FILTER_KEYS, OPENING_SORTS, type FilterKey } from '@/lib/listing'
 import { PAY_METHODS } from '@/lib/pay-methods'
 import { normaliseShownWhen, SHOP_STATES } from '@/lib/sides'
-import { ADDRESS_PART, addressPart, altSchema, cropSchema, hrefSchema, isoDateSchema, line, linkSchema, optionalProse, photoSrcSchema, productSlugSchema, prose } from './fields'
+import { ADDRESS_PART, addressPart, altSchema, cropSchema, hrefSchema, isoDateSchema, line, linkSchema, optionalProse, photoSrcSchema, productSlugSchema, prose, SEARCH_TITLE_MAX } from './fields'
 import { ADDED_SECTIONS_MAX, BUILT_IN_SECTIONS, chalkProblem, HOME_WORDS, isAddedSection, JOURNAL_BAND_SIZE, type HomeWord } from './home'
 import { servicesAsRows } from './home-defaults'
 
@@ -70,6 +71,8 @@ export const figureSchema = z.object({
   width: pixels,
   height: pixels,
   alt: altSchema,
+  /** The point kept in view where its frame is another shape; the centre when left out. */
+  position: cropSchema,
   /** Set in italic before the caption. */
   title: optionalProse('the photograph’s title', 80),
   caption: optionalProse('the caption', 300),
@@ -87,6 +90,15 @@ export const framedPhotoSchema = z.object({
 })
 
 /* ───────────────────────── Blocks ───────────────────────── */
+
+/** Each address once in a list: a second time is refused at its place ("look.2"). */
+function onlyOnce(message: string) {
+  return (list: readonly string[], ctx: z.RefinementCtx) => {
+    list.forEach((item, index) => {
+      if (list.indexOf(item) !== index) ctx.addIssue({ code: 'custom', path: [index], message })
+    })
+  }
+}
 
 const anchor = z
   .string({ error: 'Enter the heading link.' })
@@ -150,6 +162,23 @@ export const blockSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('gallery'), images: z.array(figureSchema.extend(when)).min(2, 'A gallery has two or three photographs.').max(3, 'A gallery has two or three photographs.'), ...when }),
   z.object({ type: z.literal('quote'), text: prose('the quotation', 300), cite: optionalProse('the attribution', 100), oneSide: oneSideSchema('the quotation', 300), ...when }),
   z.object({ type: z.literal('product'), slug: productSlugSchema, ...when }),
+  z.object({ type: z.literal('button'), ...linkSchema.shape, ...when }),
+  z
+    .object({
+      type: z.literal('products'),
+      title: line('the heading', 80, { min: 0 })
+        .optional()
+        .transform((value) => value || undefined),
+      from: z.enum(['picked', 'newest'], { error: 'Choose which products to show.' }),
+      slugs: z.array(productSlugSchema).max(PRODUCTS_MAX, `Choose up to ${PRODUCTS_MAX} products.`).superRefine(onlyOnce('This product is already in the list.')),
+      collection: addressPart('the collection').optional(),
+      count: z.literal([...PRODUCTS_COUNTS], { error: 'Choose how many products to show.' }).optional(),
+      ...when,
+    })
+    .superRefine((section, ctx) => {
+      if (section.from === 'picked' && !section.slugs.length) ctx.addIssue({ code: 'custom', path: ['slugs'], message: 'Choose at least one product.' })
+      if (section.from === 'newest' && !section.collection) ctx.addIssue({ code: 'custom', path: ['collection'], message: 'Choose a collection.' })
+    }),
   z.object({ type: z.literal('sizeChart'), chart: z.enum(['shirts', 'tShirts']), unit: z.enum(['cm', 'in']).optional(), ...when }),
 ])
 
@@ -169,24 +198,28 @@ export const BLOCK_LABELS: Record<Block['type'], string> = {
   gallery: 'Photographs side by side',
   quote: 'Quote',
   product: 'Product',
+  products: 'Products',
+  button: 'Button',
   sizeChart: 'Size chart',
 }
 
 /* ───────────────────────── Written pages ───────────────────────── */
 
-export const CONTENT_SECTIONS = ['help', 'legal', 'house'] as const satisfies readonly ContentSection[]
+export const CONTENT_SECTIONS = ['help', 'legal', 'house', 'offers'] as const satisfies readonly ContentSection[]
 
 /** Where each section's pages live, and what the office calls it. */
 export const SECTION_PATHS: Record<ContentSection, { prefix: string; label: string }> = {
   help: { prefix: '/help/', label: 'Help' },
   legal: { prefix: '/legal/', label: 'Legal' },
   house: { prefix: '/about/', label: 'About' },
+  offers: { prefix: '/offers/', label: 'Campaign' },
 }
 
 /**
  * Pages the shop's own screens link to by address (checkout, sign in, the newsletter, product pages,
- * the bag, the header): editable, never unpublished, removed or moved. A link added in code to
- * another written page means adding that page here (tests/unit/fixed-pages.test.ts).
+ * the bag, the header), and About and Credits: editable, never removed or moved. A link added in code to
+ * another written page means adding that page here (tests/unit/fixed-pages.test.ts). Only
+ * those the shop can do without (`mayUnpublish`) can be unpublished.
  */
 export const FIXED_PAGES = [
   '/about',
@@ -203,6 +236,14 @@ export function isFixedPage(href: string): boolean {
   return (FIXED_PAGES as readonly string[]).includes(href)
 }
 
+/** The credits for the photographs, data and typefaces in use. */
+export const CREDITS_PAGE = '/credits'
+
+/** Whether a page can be unpublished: every page but the fixed ones, and of those About and Credits, which no screen of the shop links to (once no menu or page does either). */
+export function mayUnpublish(href: string): boolean {
+  return !isFixedPage(href) || href === '/about' || href === CREDITS_PAGE
+}
+
 /** A written page as stored: its words and sections. Its address, section and order are the row's. */
 export const pageDocumentSchema = z.object({
   /** The H1, and the browser tab's title. */
@@ -216,6 +257,8 @@ export const pageDocumentSchema = z.object({
   updated: isoDateSchema.optional(),
   /** Buttons after the introduction; the first is the page's one filled button. */
   actions: z.array(linkSchema).max(2, 'A page can have up to two buttons.').optional(),
+  /** Campaign pages: the photograph across the page above the title. */
+  hero: framedPhotoSchema.optional(),
   blocks: blocksSchema,
 })
 export type PageDocument = z.output<typeof pageDocumentSchema>
@@ -234,21 +277,11 @@ export function pageDocumentOf(page: ContentPage): PageDocument {
 
 /* ───────────────────────── Journal ───────────────────────── */
 
+/** The kinds of story the journal starts with (STITCHFORD.md §8). The owner edits the list in Site, Journal, Journal page. */
 export const JOURNAL_CATEGORIES = ['Fit', 'Fabric', 'Care'] as const
 
-/*
- * The journal holds shirt guides (STITCHFORD.md §8), so its kinds are Fit, Fabric and Care. A story
- * stored under one of the kinds the shop started with (or an earlier version of one, restored) reads
- * as the kind nearest to it rather than failing its checks and dropping off the journal, and is saved
- * again under it: Fittings as Fit, Making as Fabric and Travel as Care. Stitchford offers no fittings,
- * so a story about one is about fit at most.
- */
-const EARLIER_CATEGORIES: Readonly<Record<string, (typeof JOURNAL_CATEGORIES)[number]>> = { Fittings: 'Fit', Making: 'Fabric', Travel: 'Care' }
+const storyCategorySchema = line('the category', 24).refine((value) => !/[{}]/.test(value), 'Curly brackets cannot be used in this field.')
 
-const storyCategorySchema = z.preprocess(
-  (value) => (typeof value === 'string' && Object.hasOwn(EARLIER_CATEGORIES, value) ? EARLIER_CATEGORIES[value] : value),
-  z.enum(JOURNAL_CATEGORIES, { error: 'Choose a category for the story.' }),
-)
 export const JOURNAL_THEMES = ['slate', 'sage', 'rust'] as const
 
 export const storyDocumentSchema = z.object({
@@ -256,6 +289,7 @@ export const storyDocumentSchema = z.object({
   description: line('the description for search engines', 300, { min: 50 }),
   /** The italic line under the title. */
   standfirst: line('the summary', 300),
+  /** Its kind, from the journal's list when it was chosen: one taken off the list since stays on the story. */
   category: storyCategorySchema,
   /** Which journal it belongs to: Women, Men or both. */
   side: z.enum(['women', 'men', 'both'], { error: 'Choose Women, Men or both.' }),
@@ -270,8 +304,8 @@ export const storyDocumentSchema = z.object({
   blocks: blocksSchema,
   /** "Shop the story", in order. */
   productSlugs: z.array(productSlugSchema).max(6, 'Choose up to 6 products.'),
-  /** The story offered as "Read next" (its address). */
-  readNext: addressPart('the Read next story'),
+  /** The story offered as "Read next" (its address); left out, the newest other story. */
+  readNext: z.preprocess((value) => value || undefined, addressPart('the Read next story').optional()),
 })
 export type StoryDocument = z.output<typeof storyDocumentSchema>
 
@@ -291,22 +325,34 @@ export const journalIndexSchema = z.object({
   title: line('the title', 60),
   description: line('the description for search engines', 300, { min: 50 }),
   intro: line('the introduction', 200),
+  /** Off, the journal and its stories leave the shop with every link to them. */
+  shown: z.boolean().default(true),
+  /** The kinds a story may be, in the order the editor offers them. */
+  kinds: z
+    .array(storyCategorySchema)
+    .min(1, 'Add at least one category.')
+    .max(8, 'Add up to 8 categories.')
+    .superRefine(onlyOnce('This category is already in the list.'))
+    .default([...JOURNAL_CATEGORIES]),
 })
 export type JournalIndexDocument = z.output<typeof journalIndexSchema>
+
+/** The Fabrics page (/fabrics): its words, and whether the shop has a Fabrics section at all. */
+export const fabricsIndexSchema = z.object({
+  /** False takes the section off the shop: its page, every fabric's, their links and the home page's fabric band. */
+  shown: z.boolean(),
+  title: line('the title', 60),
+  description: line('the description for search engines', 300, { min: 50 }),
+  intro: line('the introduction', 200),
+  /** Under the fabrics; a line that links to a page not on the shop waits until it is. */
+  closing: optionalProse('the closing line', 300),
+})
+export type FabricsIndexDocument = z.output<typeof fabricsIndexSchema>
 
 /* ───────────────────────── The home page ───────────────────────── */
 
 /** The most rows Services can hold. */
 export const SERVICE_ROWS_MAX = 4
-
-/** Each address once in a list: a second time is refused at its place ("look.2"). */
-function onlyOnce(message: string) {
-  return (list: readonly string[], ctx: z.RefinementCtx) => {
-    list.forEach((item, index) => {
-      if (list.indexOf(item) !== index) ctx.addIssue({ code: 'custom', path: [index], message })
-    })
-  }
-}
 
 const shirts = (max: number) =>
   z.array(productSlugSchema).max(max, `Choose up to ${max} products.`).superRefine(onlyOnce('This product is already in the list.'))
@@ -576,7 +622,12 @@ export const lookRowSchema = z.object({
   title: line('the title', 60),
   caption: line('the caption', 160),
   productSlugs: shirts(4).refine((list) => list.length > 0, 'Choose at least one product.'),
-  image: framedPhotoSchema.omit({ position: true }),
+  /** Its crop: the row's frame is 3:2. */
+  image: framedPhotoSchema,
+  /** False keeps the row's words and leaves it out of the shop. */
+  shown: z.boolean().optional(),
+  /** The row of products it follows; left out, the first. */
+  after: z.union([z.literal(1), z.literal(2), z.literal(3)], { error: 'Choose where the section is shown.' }).optional(),
 })
 
 const emptySentenceSchema = z.object({
@@ -613,10 +664,28 @@ export const collectionsDocumentSchema = z.object({
         }
       })
     }),
+  /** By collection: its title and description for search engines; one left blank is worked out. */
+  search: z
+    .record(
+      collectionKeySchema,
+      z.object({
+        title: line('the title for search engines', SEARCH_TITLE_MAX, { min: 0 })
+          .optional()
+          .transform((value) => value || undefined),
+        description: optionalProse('the description for search engines', 200),
+      }),
+    )
+    .optional(),
+  /** By collection: the photograph beside its panel in the menu, and shown with a shared link. */
+  pictures: z.record(collectionKeySchema, framedPhotoSchema).optional(),
+  /** By collection: the order it opens in, in place of its own. */
+  sorts: z.record(collectionKeySchema, z.enum(OPENING_SORTS)).optional(),
+  /** The filters no collection offers. */
+  filtersLeftOut: z.array(z.enum(FILTER_KEYS as [FilterKey, ...FilterKey[]])).max(FILTER_KEYS.length).optional(),
   /** What an empty collection says; missing from a value stored before it was editable (the starting words stand in). */
   empty: emptyWordsSchema.optional(),
 })
 export type CollectionsDocument = z.output<typeof collectionsDocumentSchema>
 
-export { hrefSchema, linkSchema }
+export { hrefSchema, linkSchema, SEARCH_TITLE_MAX }
 export type { Figure }

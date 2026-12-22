@@ -9,6 +9,7 @@ import { photographCreditLine } from '@/lib/site/media'
 import type { ShopScope, Side } from '@/lib/sides'
 import { store } from '@/theme/store'
 import { getCategories, listProducts, type ProductCardData } from '../catalog'
+import { getStandingCollection, shopLink } from '../standing-collections'
 import { getDocument, getMedia, getSettings } from './index'
 import { shownAddresses, shownProductSlugs, shownStories } from './shown'
 
@@ -65,11 +66,11 @@ export type ItemsRow = Pick<HomeItemsSection, 'type' | 'heading' | 'text'> & { l
 export interface HomePicks {
   /** The look's pieces shown, in order: none leaves the caption alone. */
   look: string[]
-  /** New in's items: the owner's choice, then the newest; none while it is hidden or nothing is new. */
+  /** New in's items: the owner's choice, then the newest; none while the section or the collection is hidden, or nothing is new. */
   newIn: ProductCardData[]
   /** The picture beside Shop by category, or none (the index then takes the full width). */
   feature: CategoryPicture | null
-  /** The page's one filled button: the editor's, or "Shop new arrivals" when its address is not shown; none when there is no button. */
+  /** The page's one filled button: the editor's, or `shopLink` ("Shop new arrivals") when its address is not shown; none when there is no button. */
   primary: (HomeLink & { standIn: boolean }) | null
   /** The second link in the words for this state, or none when its address is not shown. */
   secondary: HomeLink | null
@@ -86,7 +87,7 @@ const creditOf = async (photo: { src: string } | undefined) => (photo ? photogra
 /** New in's items as the page shows them: the owner's choice still on the shop, then the newest. */
 async function newInShown(home: HomeDocument, side: Side, shown: ReadonlySet<string>, scope: ShopScope): Promise<ProductCardData[]> {
   const { shown: on = true, picks = [], count = NEW_IN_SHOWN } = home.newIn ?? {}
-  if (!on) return []
+  if (!on || (await getStandingCollection('new-in')).hidden) return []
   // As many more as there are choices, so the newest still fill the section when some of them are chosen.
   const newest = await listProducts({ side, isNew: true, limit: count + picks.length }, scope)
   if (!picks.length) return newest
@@ -131,7 +132,8 @@ async function sectionShown(section: HomeSection, home: HomeDocument, side: Side
     const picked = section.from === 'picked' ? shownPicks(section.products, addresses.products) : []
     const products =
       section.from === 'category'
-        ? await listProducts({ side, category: section.category, sort: 'new', limit: section.count }, scope)
+        ? // A category's newest; a hand-picked collection keeps its own order.
+          await listProducts({ side, category: section.category, sort: (await getCategories(side, scope)).find((c) => c.slug === section.category)?.picked ? 'recommended' : 'new', limit: section.count }, scope)
         : picked.length
           ? await listProducts({ side, slugs: picked }, scope)
           : []
@@ -162,16 +164,17 @@ async function featureStandIn(side: Side, shown: ReadonlySet<string>, scope: Sho
 export async function homePicks(side: Side, home: HomeDocument, scope: ShopScope): Promise<HomePicks> {
   const [slugs, stories, addresses] = await Promise.all([shownProductSlugs(scope), shownStories(scope), shownAddresses(scope)])
   const shown = new Set(slugs)
-  const [newIn, feature, sections] = await Promise.all([
+  const [newIn, feature, standIn, sections] = await Promise.all([
     newInShown(home, side, shown, scope),
     categoryPicture(home.categoryFeature, side, addresses, scope),
+    shopLink(side, scope),
     Promise.all(homeSections(home.sections).map((section) => sectionShown(section, home, side, addresses, scope))),
   ])
   return {
     look: shownPicks(home.look, shown),
     newIn,
     feature,
-    primary: primaryLink(home.primary, side, addresses),
+    primary: primaryLink(home.primary, standIn, addresses),
     secondary: secondaryLink(home.secondary, home.secondaryOneSide, scope, addresses),
     intro: introFor(home.intro, home.introOneSide, scope),
     journal: journalBand(home.journal, stories, side, home.journalCount),

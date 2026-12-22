@@ -18,15 +18,20 @@ export interface ActionButtonProps {
   action: ConfirmAction
   /** Sent with it, unseen: { number: 'SF-0421' }. */
   hidden: Record<string, string>
-  variant?: 'primary' | 'secondary'
+  variant?: 'primary' | 'secondary' | 'text'
   fullWidth?: boolean
+  /** Words read after the label by screen readers only, when several buttons share a label. */
+  hiddenText?: string
+  /** After it succeeds; by default its message is shown as a toast. */
+  onDone?: (result: Extract<AdminResult, { ok: true }>) => void
 }
 
-function Submit({ label, pendingLabel, variant, fullWidth }: Pick<ActionButtonProps, 'label' | 'pendingLabel' | 'variant' | 'fullWidth'>) {
+function Submit({ label, hiddenText, pendingLabel, variant, fullWidth }: Pick<ActionButtonProps, 'label' | 'hiddenText' | 'pendingLabel' | 'variant' | 'fullWidth'>) {
   const { pending } = useFormStatus()
   return (
     <Button type="submit" variant={variant} fullWidth={fullWidth} loading={pending} loadingLabel={pendingLabel}>
       {label}
+      {hiddenText ? <span className="visually-hidden">{hiddenText}</span> : null}
     </Button>
   )
 }
@@ -36,7 +41,7 @@ function Submit({ label, pendingLabel, variant, fullWidth }: Pick<ActionButtonPr
  * one button in a form, so it works as soon as the page arrives. Success is confirmed with a toast
  * (the page refreshes to the next step); a refusal is announced beside the button.
  */
-export function ActionButton({ label, pendingLabel, action, hidden, variant = 'primary', fullWidth }: ActionButtonProps) {
+export function ActionButton({ label, pendingLabel, action, hidden, variant = 'primary', fullWidth, hiddenText, onDone }: ActionButtonProps) {
   const [error, setError] = useState<string | null>(null)
   useWhenHidden(() => setError(null))
 
@@ -49,7 +54,8 @@ export function ActionButton({ label, pendingLabel, action, hidden, variant = 'p
       result = { ok: false, message: 'Your changes could not be saved. Please check your connection and try again.' }
     }
     if (result.ok) {
-      if (result.message) toast({ message: result.message })
+      if (onDone) onDone(result)
+      else if (result.message) toast({ message: result.message })
     } else {
       setError(result.message)
     }
@@ -60,7 +66,7 @@ export function ActionButton({ label, pendingLabel, action, hidden, variant = 'p
       {Object.entries(hidden).map(([name, value]) => (
         <input key={name} type="hidden" name={name} value={value} />
       ))}
-      <Submit label={label} pendingLabel={pendingLabel} variant={variant} fullWidth={fullWidth} />
+      <Submit label={label} hiddenText={hiddenText} pendingLabel={pendingLabel} variant={variant} fullWidth={fullWidth} />
       {error ? (
         <p role="alert" className={styles.alert}>
           <Icon name="alert" size={16} />

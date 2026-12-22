@@ -101,6 +101,7 @@ describe('customer messages', () => {
       deliveryFee: 79_00,
       codFee: 0,
       arrives: 'Thursday 29 October',
+      returns: { fee: 0 },
     })
     const email = await latest('ananya.rao@gmail.com', 'order-confirmed')
     const whatsapp = await latest('+919820041873', 'order-confirmed')
@@ -135,6 +136,7 @@ describe('customer messages', () => {
         deliveryFee: 0,
         codFee: 0,
         arrives: 'Monday 2 November',
+        returns: { fee: 0 },
       })
     } finally {
       await db.update(siteDocuments).set({ published: policies!.published }).where(eq(siteDocuments.key, 'settings.policies'))
@@ -164,6 +166,7 @@ describe('customer messages', () => {
       deliveryFee: 0,
       codFee: 49_00,
       arrives: 'Friday 30 October',
+      returns: { fee: 0 },
       cashOnDelivery: true,
     })
     const sms = await latest('+919900012345', 'order-confirmed')

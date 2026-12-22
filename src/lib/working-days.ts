@@ -64,6 +64,15 @@ export function addWorkingDays(from: Date, days: number, whose: DaysOf, calendar
   return day
 }
 
+/** How many working days are left until `day`, not counting today: 0 when it is today, null once it has passed. */
+export function workingDaysLeft(now: Date, day: Date, whose: DaysOf, calendar: WorkingCalendar): number | null {
+  const last = istDay(day)
+  if (istDay(now) > last) return null
+  let left = 0
+  for (let at = addDays(now, 1); istDay(at) <= last; at = addDays(at, 1)) if (isWorkingDay(at, whose, calendar)) left += 1
+  return left
+}
+
 /* ───────────────────────── In words ───────────────────────── */
 
 /** "Monday to Saturday", "Monday to Friday and Sunday", "Tuesday, Thursday and Saturday". */

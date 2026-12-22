@@ -6,17 +6,18 @@ import { requireStaff } from '@/server/admin/session'
 import { loadCollectionsSharedEditor } from '@/server/admin/site/home-editors'
 import { Skeleton } from '@/ui/Skeleton'
 import { SiteScreenHeader } from '../../../_shell/SiteScreen'
+import { FirstCollectionLink } from '../FirstCollectionLink'
 import { SharedEditor } from '../SharedEditor'
 
-export const metadata: Metadata = { title: 'Empty collections' }
+export const metadata: Metadata = { title: 'Filters and empty collections' }
 
-const TITLE = 'Empty collections'
+const TITLE = 'Filters and empty collections'
 
-/** /admin/site/collections/shared: the words every collection shares: what an empty collection says. */
+/** /admin/site/collections/shared: what every collection shares: the filters it offers and what an empty one says. */
 export default function SharedCollectionsScreen() {
   return (
     <>
-      <SiteScreenHeader section="site-collections" title={TITLE} trail={[{ label: 'Collections', href: '/admin/site/collections' }, { label: TITLE }]} />
+      <SiteScreenHeader section="site-collections" title={TITLE} trail={[{ label: 'Collections', href: '/admin/site/collections' }, { label: TITLE }]} actions={<FirstCollectionLink />} />
       <Suspense fallback={<Skeleton lines={14} />}>
         <Editor />
       </Suspense>
@@ -38,11 +39,12 @@ async function Editor() {
       version={document.info.version}
       state={draftLine(document.info)}
       hasDraft={document.info.hasDraft}
+      scheduledAt={document.info.scheduledAt?.toISOString() ?? null}
       waiting={waiting}
       facts={context.facts}
-      paths={context.paths}
-      history={historyRows(history, document.info.version)}
-      readOnly={canEdit ? null : 'You can view these messages. Only managers and owners can edit them.'}
+          linkChoices={context.linkChoices}
+          history={historyRows(history)}
+          readOnly={canEdit ? null : 'You can view these settings. Only managers and owners can edit them.'}
       canUpload={canEdit}
     />
   )

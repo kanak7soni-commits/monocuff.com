@@ -1,27 +1,21 @@
 import type { Metadata } from 'next'
-import Link from 'next/link'
+import { notFound } from 'next/navigation'
+import { linksIn } from '@/content/text'
 import { pageMetadata } from '@/lib/metadata'
 import { fabricIndexForm, fabricIndexSizes } from '@/lib/site/catalogue'
+import { leadsSomewhere } from '@/lib/site/links'
 import { getFabrics } from '@/server/catalog'
-import { getSettings, getStory } from '@/server/site'
+import { openAddresses } from '@/server/open-addresses'
+import { getDocument, getSettings } from '@/server/site'
+import { InlineText } from '@/ui/ContentPage/InlineText'
 import { FabricCard } from '@/ui/FabricCard'
+import { Typeset } from '@/ui/Typeset'
 import styles from './fabrics.module.css'
 
-/** The description for search engines: true of every fabric, whatever the shop makes in it (design/brand/voice.md). */
-const DESCRIPTION = 'A guide to our fabrics: how each one feels, what it weighs, where it is woven, how to care for it and what it is used for.'
-
 export async function generateMetadata(): Promise<Metadata> {
-  const settings = await getSettings()
-  return pageMetadata({
-    title: 'Fabrics',
-    description: DESCRIPTION,
-    path: '/fabrics',
-    store: settings.store,
-  })
+  const [index, settings] = await Promise.all([getDocument('fabrics.index'), getSettings()])
+  return pageMetadata({ title: index.title, description: index.description, path: '/fabrics', store: settings.store })
 }
-
-/** The story the closing line links to; the line goes while the story is not on the shop. */
-const FABRIC_GUIDE = 'oxford-poplin-or-linen'
 
 /*
  * The swatch grid follows how many fabrics there are (SIDES.md §9, decision 30, and
@@ -30,18 +24,23 @@ const FABRIC_GUIDE = 'oxford-poplin-or-linen'
  * tablets), and one or two fabrics in the first columns of three with the closing line beside them.
  */
 
-/** Shop by fabric: every fabric we use, as photographed swatches, each leading to its page. */
+/** Shop by fabric: every fabric we use, as photographed swatches, each leading to its page. Its words are Site, Fabrics page. */
 export default async function FabricsPage() {
-  const [fabrics, guide] = await Promise.all([getFabrics(), getStory(FABRIC_GUIDE)])
+  const [index, fabrics, open] = await Promise.all([getDocument('fabrics.index'), getFabrics(), openAddresses()])
+  if (!index.shown) notFound()
+  // A closing line that points to a story or page not on the shop waits until it is.
+  const closing = index.closing && linksIn(index.closing).every((link) => leadsSomewhere(link.href, open)) ? index.closing : null
   const form = fabricIndexForm(fabrics.length)
   const sizes = fabricIndexSizes(form)
   const formClass = form.kind === 'columns' ? styles[`columns${form.columns}`] : styles.beside
   return (
     <div className={`page-width ${styles.page}`}>
       <header className={styles.header}>
-        <h1 className={styles.title}>Fabrics</h1>
+        <h1 className={styles.title}>
+          <Typeset text={index.title} />
+        </h1>
         <p className={styles.intro}>
-          Learn how each of our fabrics feels, where it is woven and what it is used for.
+          <Typeset text={index.intro} />
         </p>
       </header>
       <div className={form.kind === 'beside' ? styles.besideFrame : undefined}>
@@ -52,10 +51,9 @@ export default async function FabricsPage() {
             </li>
           ))}
         </ul>
-        {guide ? (
+        {closing ? (
           <p className={styles.footnote}>
-            Need help choosing? Our guide to <Link href={guide.href}>Oxford, poplin and linen</Link> compares their weight and feel, and
-            explains when to wear each.
+            <InlineText text={closing} />
           </p>
         ) : null}
       </div>

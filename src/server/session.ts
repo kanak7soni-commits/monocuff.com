@@ -88,6 +88,8 @@ export async function signInAs(userId: string): Promise<void> {
   await db.transaction(async (tx) => {
     if (previous) await mergeIntoUser(tx, previous.sessionId, userId, maxPerItem)
     await createSession(userId, tx)
+    // Signing in keeps an account from being closed as unused (./unused-accounts.ts).
+    await tx.update(users).set({ lastSignedInAt: sql`now()`, closingNoticeAt: null }).where(eq(users.id, userId))
     if (previous) await tx.delete(sessions).where(eq(sessions.id, previous.sessionId))
   })
 }

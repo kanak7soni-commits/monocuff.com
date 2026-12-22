@@ -1,0 +1,41 @@
+.frame {
+  width: 100%;
+}
+
+/* On phones the first two lines, until Read more is pressed. */
+@media (max-width: 767.98px) {
+  .text:not([data-open]) {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+
+  /* With no script there is no Read more, so the words show in full. */
+  @media (scripting: none) {
+    .text:not([data-open]) {
+      display: block;
+    }
+  }
+}
+
+.more {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--fs-small);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+
+@media (min-width: 768px) {
+  .more {
+    display: none;
+  }
+}

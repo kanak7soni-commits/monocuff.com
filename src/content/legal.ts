@@ -61,7 +61,7 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
       },
       {
         type: 'p',
-        text: 'GST on clothing is 5% where the value of a piece before tax is ₹2,500 or less, and 18% where it is higher, under the rates in force from 22 September 2025. All items we currently sell are taxed at 5%. Your order summary shows the GST included in the total, and your GST invoice gives the full breakdown.',
+        text: `GST on clothing is ${f.clothingGst}. Your order summary shows the GST included in the total, and your GST invoice gives the full breakdown.`,
       },
       {
         type: 'p',
@@ -101,7 +101,7 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
       { type: 'h2', text: 'Cancelling an order', id: 'cancelling' },
       {
         type: 'p',
-        text: `You may cancel an order free of charge until it is dispatched, usually ${f.dispatchTime}. To cancel, please call or message customer care as soon as possible. We do not charge a cancellation fee, and a cancelled order is refunded in full, including any delivery charge. Once an order has been dispatched, you may refuse the delivery or return the order under our returns policy.`,
+        text: `You may cancel an order free of charge until it is dispatched, usually ${f.dispatchTime}. ${f.howToCancel} We do not charge a cancellation fee, and a cancelled order is refunded in full, including any delivery charge. Once an order has been dispatched, you may refuse the delivery or return the order under our returns policy.`,
       },
 
       { type: 'h2', text: 'Payment', id: 'payment' },
@@ -146,7 +146,17 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
       { type: 'h2', text: 'Returns and exchanges', id: 'returns' },
       {
         type: 'p',
-        text: `You may return any item within ${f.returnDays} days of delivery, with free doorstep pickup where available, provided that the item is unworn, unwashed and unaltered, with its tags attached and in its original bag. You may also exchange an item, free of charge, for the same item in another size. Items that have been worn, washed or altered cannot be returned unless they are faulty. Our [Returns & exchanges](/help/returns) page sets out the full policy, which forms part of these terms.`,
+        text: `You may return an item within ${f.returnDays} days of delivery, with ${f.doorstepPickup} where available, provided that the item is unworn, unwashed and unaltered, with its tags attached and in its original bag. Items that have been worn, washed or altered cannot be returned unless they are faulty. Our [Returns & exchanges](/help/returns) page sets out the full policy, which forms part of these terms.`,
+      },
+      {
+        type: 'p',
+        text: 'You may also exchange an item, free of charge, for the same item in another size.',
+        offered: 'exchanges',
+      },
+      {
+        type: 'p',
+        text: 'Some items cannot be returned, or can only be exchanged for another size. This is stated on the product page, in your bag and at checkout, before you place your order. You can still return these items if they are faulty, delivered late or not what you ordered.',
+        offered: 'returnLimits',
       },
       {
         type: 'p',
@@ -161,6 +171,11 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
       {
         type: 'p',
         text: 'The refund for a return is the amount you paid for the items returned. Any delivery charge and cash on delivery fee are not refunded on a return, unless the item is damaged, faulty, not as described or not what you ordered, or the order arrived late for a reason within our control.',
+      },
+      {
+        type: 'p',
+        text: `A fee of ${f.returnFee} is taken from the refund for each return. The fee does not apply if an item is faulty, not as described, delivered late or not what you ordered.`,
+        offered: 'returnFee',
       },
 
       { type: 'h2', text: 'Faulty, damaged or incorrect items', id: 'faults' },

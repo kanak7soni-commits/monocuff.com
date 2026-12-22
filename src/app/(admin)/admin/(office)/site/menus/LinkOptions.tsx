@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import type { FactOption } from '@/lib/site/facts'
 import type { LinkShows, MenuPanel, SiteNavItem } from '@/lib/site/settings'
+import type { LinkChoice } from '@/lib/site/links'
 import type { PickedProduct } from '@/server/admin/site/products'
 import { CropPicker } from '@/ui/admin/CropPicker'
 import { LinkField } from '@/ui/admin/LinkField'
@@ -61,14 +62,14 @@ export interface PanelFieldsProps {
   /** The products chosen in the stored menus, by address. */
   products: Record<string, PickedProduct>
   facts: readonly FactOption[]
-  paths: readonly string[]
+  linkChoices: readonly LinkChoice[]
   canUpload: boolean
   /** The server's problems with the panel ("slug", "photo.src", "link.href"). */
   errors: Readonly<Record<string, string>>
 }
 
 /** The panel a link of the menu opens on computers: none, or the categories and fabrics with a product or a photograph beside them. */
-export function PanelFields({ id, item, onChange, isCategory, products, facts, paths, canUpload, errors }: PanelFieldsProps) {
+export function PanelFields({ id, item, onChange, isCategory, products, facts, linkChoices, canUpload, errors }: PanelFieldsProps) {
   const [picked, setPicked] = useState<Record<string, PickedProduct>>({})
   // What was entered for each kind, so that trying another keeps it until the menus are saved.
   const [kept, setKept] = useState<Partial<Record<MenuPanel['kind'], MenuPanel>>>({})
@@ -137,10 +138,9 @@ export function PanelFields({ id, item, onChange, isCategory, products, facts, p
             legend="Link under the text"
             value={panel.link}
             onChange={(link) => change({ ...panel, link })}
-            paths={paths}
+            linkChoices={linkChoices}
             facts={facts}
             labelMax={32}
-            addressHint={null}
             errors={{ label: errors['link.label'], href: errors['link.href'] }}
           />
         </div>

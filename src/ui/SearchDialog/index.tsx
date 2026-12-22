@@ -15,6 +15,8 @@ import { newThisWeekForm, searchCategoryForm } from '@/lib/rails'
 import { searchTerms, scopeForState } from '@/lib/sides'
 import { useOnlySide, useSide } from '@/ui/SideSwitch/side'
 import { Skeleton } from '@/ui/Skeleton'
+import { useWording } from '@/ui/Brand'
+import { InlineText } from '@/ui/ContentPage/InlineText'
 import { Typeset } from '@/ui/Typeset'
 import { WishlistButton } from '@/ui/WishlistButton'
 import { Wordmark } from '@/ui/Wordmark'
@@ -44,8 +46,9 @@ export interface SearchDialogProps {
   /** Categories with items, across both sides, for the empty state and as matches while typing. */
   categories: SearchCategory[]
   fabrics: SearchFabric[]
-  /** Shown when nothing matches ("New in"). */
+  /** Shown when nothing matches, under New in's name; none while New in is hidden. */
   newIn: ProductCardData[]
+  newInName: string
   /** The store's words the dialog states, from the live settings (src/server/site getSettings()). */
   words: SearchWords
 }
@@ -90,7 +93,7 @@ interface Results {
  * Close button and a press on the scrim close it, and focus returns to the opener. Uses the
  * path, so render it inside <Suspense>.
  */
-export function SearchDialog({ categories, fabrics, newIn, words }: SearchDialogProps) {
+export function SearchDialog({ categories, fabrics, newIn, newInName, words }: SearchDialogProps) {
   const open = useSearchOpen()
   const router = useRouter()
   const pathname = usePathname()
@@ -315,7 +318,7 @@ export function SearchDialog({ categories, fabrics, newIn, words }: SearchDialog
           ) : !showing ? (
             <ResultsSkeleton />
           ) : showing.products.length === 0 ? (
-            <NoResults query={showing.query} newIn={newIn} onPick={pick} />
+            <NoResults query={showing.query} newIn={newIn} newInName={newInName} onPick={pick} />
           ) : (
             <Found results={showing} categories={categories} fabrics={fabrics} onPick={pick} dimmed={loading} matchQuery={matchQuery(showing.query, only)} />
           )}
@@ -475,21 +478,26 @@ function Found({
   )
 }
 
-function NoResults({ query, newIn, onPick }: { query: string; newIn: ProductCardData[]; onPick: (q: string) => void }) {
+function NoResults({ query, newIn, newInName, onPick }: { query: string; newIn: ProductCardData[]; newInName: string; onPick: (q: string) => void }) {
+  const words = useWording().search
   // Fewer than three new pieces: the compact rows at every width, not a card grid with empty columns (SIDES.md §4.6).
   const fewNew = newThisWeekForm(newIn.length) === 'rows'
   return (
     <div className={`${styles.split} ${styles.noResults}`}>
       <div className={styles.aside}>
         <h2 className={styles.noResultsTitle}>No results for “{query}”</h2>
-        <p className={styles.lede}>Please check the spelling or try a more general term, such as “shirt” or “linen”.</p>
+        {words.text ? (
+          <p className={styles.lede}>
+            <InlineText text={words.text} />
+          </p>
+        ) : null}
         <PopularSearches onPick={onPick} />
         <AskUs ruled />
       </div>
       {newIn.length > 0 ? (
         <section aria-labelledby="search-new-in" className={styles.section}>
           <h2 id="search-new-in" className={styles.sectionTitle}>
-            New in
+            <Typeset text={newInName} />
           </h2>
           {fewNew ? null : (
             <ul className={styles.cards}>

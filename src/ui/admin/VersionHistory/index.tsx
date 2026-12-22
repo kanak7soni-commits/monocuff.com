@@ -1,16 +1,22 @@
 'use client'
 
-import { useId, useState } from 'react'
+import { useId, useState, useTransition } from 'react'
+import { olderVersionsAction } from '@/app/actions/admin/site/versions'
 import type { AdminResult } from '@/lib/admin-result'
-import type { HistoryRow } from '@/lib/site/versions'
+import { HISTORY_PAGE, type HistoryRow } from '@/lib/site/versions'
 import { ConfirmDialog } from '@/ui/admin/ConfirmDialog'
 import { Button } from '@/ui/Button'
 import { toast } from '@/ui/Toast'
+import { RestoreChanges } from './RestoreChanges'
 import styles from './VersionHistory.module.css'
 
 export interface VersionHistoryProps {
   /** Newest first (historyRows() in src/lib/site/versions.ts, worked out on the server). */
   versions: readonly HistoryRow[]
+  /** Whose versions they are, to read the older ones: a document's key, a page's or a story's id. */
+  of: { kind: 'document' | 'page' | 'story'; ref: string }
+  /** The staff-only preview of it, which shows a version with `?version=` ("/admin/preview/pages/3"): View on each row. */
+  viewHref?: string
   /**
    * Restores a version: restoreDocumentAction with `hidden` ({ key, version }); each row adds
    * `revision`. Leave it out for someone who cannot change this (the list is still shown).
@@ -35,14 +41,29 @@ export interface VersionHistoryProps {
 
 /**
  * Every version saved of a document, page or story, newest first: which version, published or a
- * draft, when and by whom. Restore brings an older one back as a new version, after asking (nothing
- * is lost: the version it replaces stays in the list). Long histories show the latest ten first.
+ * draft, when and by whom, and which holds the words in the shop now and the draft waiting. View
+ * opens the page as that version had it. Restore brings an older one back as a new version, after asking, and lists what will change in the settings (nothing
+ * is lost: the version it replaces stays in the list). Long histories show the latest ten first, then the
+ * rest of those read, then older ones as they are asked for.
  */
-export function VersionHistory({ versions, restore, outcome, title = 'Version history', initial = 10 }: VersionHistoryProps) {
+export function VersionHistory({ versions, of, viewHref, restore, outcome, title = 'Version history', initial = 10 }: VersionHistoryProps) {
   const [all, setAll] = useState(false)
   // Made for this list: the office keeps the editor it left mounted but hidden, so a fixed id would be on the page twice.
   const titleId = useId()
-  const shown = all ? versions : versions.slice(0, initial)
+  // The older versions asked for, kept while the page refreshes the latest ones above them.
+  const [older, setOlder] = useState<{ rows: HistoryRow[]; done: boolean }>({ rows: [], done: false })
+  const [loading, startLoading] = useTransition()
+  const rows = [...versions, ...older.rows.filter((row) => !versions.some((v) => v.id === row.id))]
+  const more = !older.done && versions.length >= HISTORY_PAGE
+  const shown = all ? rows : rows.slice(0, initial)
+
+  function showOlder() {
+    startLoading(async () => {
+      const result = await olderVersionsAction(of.kind, of.ref, rows.at(-1)!.id).catch(() => null)
+      if (!result?.ok) toast({ message: result?.message ?? 'The older versions could not be loaded. Please check your connection and try again.' })
+      else setOlder((current) => ({ rows: [...current.rows, ...result.rows], done: result.rows.length < HISTORY_PAGE }))
+    })
+  }
   return (
     <section className={styles.history} aria-labelledby={titleId}>
       <h2 id={titleId} className={styles.title}>
@@ -58,13 +79,18 @@ export function VersionHistory({ versions, restore, outcome, title = 'Version hi
                 Version <span className="num">{row.version}</span>
               </span>
               <span className={styles.label}>{row.label}</span>
-              {row.current ? <span className={styles.current}>Current version</span> : null}
+              {row.mark ? <span className={styles.current}>{row.mark}</span> : null}
             </div>
             <p className={styles.meta}>
               {row.when}, {row.by}
             </p>
-            {restore && !row.current ? (
-              <div className={styles.restore}>
+            <div className={styles.restore}>
+              {viewHref ? (
+                <a href={`${viewHref}${viewHref.includes('?') ? '&' : '?'}version=${row.id}`} target="_blank" rel="noopener" className={styles.view}>
+                  View<span className="visually-hidden"> version {row.version} (opens in a new tab)</span>
+                </a>
+              ) : null}
+              {restore && !row.current ? (
                 <ConfirmDialog
                   title={`Restore version ${row.version}?`}
                   confirmLabel={`Restore version ${row.version}`}
@@ -81,16 +107,24 @@ export function VersionHistory({ versions, restore, outcome, title = 'Version hi
                   <p>
                     {row.sentence}, will be restored as a new version. {outcome} The current version stays in the history.
                   </p>
+                  {of.ref.startsWith('settings.') || of.ref === 'size-charts' ? <RestoreChanges documentKey={of.ref} revision={row.id} /> : null}
                 </ConfirmDialog>
-              </div>
-            ) : null}
+              ) : null}
+            </div>
           </li>
         ))}
       </ol>
-      {versions.length > initial ? (
-        <Button type="button" variant="text" onClick={() => setAll((v) => !v)} aria-expanded={all}>
-          {all ? 'Show latest versions only' : `Show all ${versions.length} versions`}
-        </Button>
+      {rows.length > initial ? (
+        <div className={styles.more}>
+          {all && more ? (
+            <Button type="button" variant="text" onClick={showOlder} loading={loading} loadingLabel="Loading older versions">
+              Show older versions
+            </Button>
+          ) : null}
+          <Button type="button" variant="text" onClick={() => setAll((v) => !v)} aria-expanded={all}>
+            {all ? 'Show latest versions only' : more ? `Show the latest ${rows.length} versions` : `Show all ${rows.length} versions`}
+          </Button>
+        </div>
       ) : null}
     </section>
   )

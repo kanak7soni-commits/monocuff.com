@@ -53,6 +53,14 @@ function randomIndex(size: number): number {
  * ("kq7m-x3pt-9wnc-h2fd", about 79 bits). The staff member chooses their own when they sign in.
  */
 export function generateStaffPassword(): string {
-  const groups = Array.from({ length: 4 }, () => Array.from({ length: 4 }, () => ALPHABET[randomIndex(ALPHABET.length)]).join(''))
-  return groups.join('-')
+  return groupsOfFour(4)
+}
+
+/** One of an owner's recovery codes: three groups of four ("kq7m-x3pt-9wnc", about 59 bits), each used once. */
+export function generateRecoveryCode(): string {
+  return groupsOfFour(3)
+}
+
+function groupsOfFour(groups: number): string {
+  return Array.from({ length: groups }, () => Array.from({ length: 4 }, () => ALPHABET[randomIndex(ALPHABET.length)]).join('')).join('-')
 }

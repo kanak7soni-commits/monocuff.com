@@ -15,6 +15,8 @@ import { StatusChip, statusOptions } from '@/ui/admin/StatusChip'
 import { Button } from '@/ui/Button'
 import { Price } from '@/ui/Price'
 import { Skeleton } from '@/ui/Skeleton'
+import { BulkActions, PickBox, type BulkChoice } from './BulkActions'
+import { DownloadProducts } from './DownloadProducts'
 import styles from './products.module.css'
 import { notOnSaleLine } from '@/lib/admin-sides'
 import { officeLowStock } from '@/server/admin/stock'
@@ -32,7 +34,7 @@ const stockChoices = (low: number) =>
 /**
  * /admin/products (ADMIN.md, screen 5): the catalogue as a table, with its side and category,
  * status, price (and sale price), stock across its sizes, and search by name, style code or SKU.
- * Owners and managers add products from here.
+ * Owners and managers add products from here, and change several at once by ticking them (./BulkActions.tsx).
  */
 export default function ProductsPage({ searchParams }: { searchParams: Promise<SearchParamsRecord> }) {
   return (
@@ -42,7 +44,7 @@ export default function ProductsPage({ searchParams }: { searchParams: Promise<S
         description="Manage your products, prices, photographs, colours and sizes."
         actions={
           <Suspense fallback={null}>
-            <AddProduct />
+            <ProductActions />
           </Suspense>
         }
       />
@@ -53,15 +55,24 @@ export default function ProductsPage({ searchParams }: { searchParams: Promise<S
   )
 }
 
-async function AddProduct() {
+async function ProductActions() {
   const staff = await getStaff()
-  if (!staff || !can(staff.role, 'products.create')) return null
-  return <Button href="/admin/products/new">Add product</Button>
+  if (!staff) return null
+  return (
+    <>
+      {can(staff.role, 'products.price') ? (
+        <Button href="/admin/products/spreadsheet" variant="text">
+          Upload prices and stock
+        </Button>
+      ) : null}
+      {can(staff.role, 'products.create') ? <Button href="/admin/products/new">Add product</Button> : null}
+    </>
+  )
 }
 
 async function ProductsList({ searchParams }: { searchParams: Promise<SearchParamsRecord> }) {
   const params = await searchParams
-  await requireStaff('products.view', hrefWith(PATH, params, {}))
+  const staff = await requireStaff('products.view', hrefWith(PATH, params, {}))
   const q = param(params, 'q')
   const status = oneOf(params, 'status', ['draft', 'active', 'archived'] as const)
   const stock = oneOf(params, 'stock', ['sold_out', 'low'] as const)
@@ -73,6 +84,12 @@ async function ProductsList({ searchParams }: { searchParams: Promise<SearchPara
   const [{ rows, total }, scope, low] = await Promise.all([listOfficeProducts({ q, status, stock, categoryId, sort, page }), getShopScope(), officeLowStock()])
   const active = [q, status, stock, categoryId].filter(Boolean).length
   const now = new Date()
+  const choices: BulkChoice[] = [
+    ...(can(staff.role, 'products.price') ? (['sale'] as const) : []),
+    ...(can(staff.role, 'products.edit') ? (['new-in', 'not-new-in', 'category'] as const) : []),
+    ...(can(staff.role, 'products.publish') ? (['publish', 'draft', 'archive'] as const) : []),
+  ]
+  const categoryChoices = options.categories.map((c) => ({ value: String(c.id), label: c.hidden ? `${c.name} (hidden)` : c.name }))
 
   return (
     <>
@@ -81,19 +98,22 @@ async function ProductsList({ searchParams }: { searchParams: Promise<SearchPara
         <FilterSelect
           name="category"
           label="Category"
-          options={options.categories.map((c) => ({ value: String(c.id), label: c.hidden ? `${c.name} (hidden)` : c.name }))}
+          options={categoryChoices}
           defaultValue={categoryId ? String(categoryId) : undefined}
         />
         <FilterSelect name="status" label="Status" options={statusOptions('product')} defaultValue={status} />
         <FilterSelect name="stock" label="Stock" options={stockChoices(low)} defaultValue={stock} allLabel="Any" />
       </FiltersBar>
+      <BulkActions products={rows.map(({ slug, name }) => ({ slug, name }))} choices={choices} categories={categoryChoices}>
       <DataTable<ProductListRow>
         caption="Products"
         rows={rows}
         rowKey={(p) => p.id}
+        rowHeader="name"
         sort={{ state: sort, path: PATH, params }}
         isMuted={(p) => p.status === 'archived'}
         columns={[
+          ...(choices.length ? [{ key: 'pick', header: 'Choose', width: '4.5rem', phone: 'start' as const, cell: (p: ProductListRow) => <PickBox slug={p.slug} name={p.name} /> }] : []),
           {
             key: 'name',
             header: 'Product',
@@ -153,6 +173,8 @@ async function ProductsList({ searchParams }: { searchParams: Promise<SearchPara
           </>
         }
       />
+      </BulkActions>
+      {total ? <DownloadProducts label={active ? 'Download these products as CSV' : 'Download all products as CSV'} filters={{ q, category: categoryId, status, stock }} /> : null}
       <Pagination page={page} pageSize={PRODUCTS_PAGE_SIZE} total={total} path={PATH} params={params} noun={['product', 'products']} />
     </>
   )

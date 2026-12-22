@@ -8,6 +8,7 @@
  * and the rows add up to the order's total.
  */
 
+import { isInterState, orderSeller, type SellerSnapshot } from './invoice'
 import type { Paise } from './money'
 
 /**
@@ -181,6 +182,40 @@ export function invoiceRows(input: InvoiceInput): { rows: InvoiceRow[]; totals: 
     total: sum('total'),
   }
   return { rows, totals }
+}
+
+/** An order's own columns its invoice is drawn from. */
+export type InvoicedOrder = Parameters<typeof orderFees>[0] & {
+  placeOfSupply: string
+  seller: SellerSnapshot | null
+  cgst: Paise
+  sgst: Paise
+  igst: Paise
+}
+
+/** An order's line as its invoice names it. */
+export interface InvoicedLine extends Omit<InvoiceLineInput, 'description' | 'detail'> {
+  name: string
+  fabricLine: string
+  colourName: string
+  sizeLabel: string
+}
+
+/** The rows of an order's GST invoice, as printed, emailed, credited and downloaded: its lines in the order they were bought, then its fees. */
+export function orderInvoice(order: InvoicedOrder, lines: readonly InvoicedLine[]) {
+  const seller = orderSeller(order)
+  const interState = isInterState(order, seller)
+  const { rows, totals } = invoiceRows({
+    lines: lines.map((l) => ({
+      ...l,
+      description: l.name,
+      detail: `${l.fabricLine.replace(/^in /, '')}, ${l.colourName}, ${l.sizeLabel.charAt(0).toLowerCase()}${l.sizeLabel.slice(1)}`,
+    })),
+    fees: orderFees(order),
+    interState,
+    cgst: order.cgst,
+  })
+  return { seller, interState, rows, totals }
 }
 
 /** "9%" for CGST on an 18% line; "2.5%" on a 5% line. */

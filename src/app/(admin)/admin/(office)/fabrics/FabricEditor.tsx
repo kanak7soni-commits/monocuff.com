@@ -4,7 +4,8 @@ import { useRouter } from 'next/navigation'
 import { useId, useMemo, useState } from 'react'
 import { addFabricAction, updateFabricAction } from '@/app/actions/admin/site/fabrics'
 import { CATEGORY_ADDRESS_MAX, fabricAddressProblem, fabricFields, suggestedCategoryAddress, type FabricValue } from '@/lib/site/catalogue'
-import { checkCopy } from '@/lib/site/copy-checks'
+import { SEARCH_TITLE_MAX } from '@/lib/site/content'
+import { checkCopy, META_MAX } from '@/lib/site/copy-checks'
 import type { FactValues } from '@/lib/site/facts'
 import type { SiteResult } from '@/server/admin/site/engine'
 import { FormAlert, useAdminForm } from '@/ui/admin/AdminForm'
@@ -12,10 +13,13 @@ import { CopyNotes } from '@/ui/admin/CopyNotes'
 import { ConflictNotice, DraftBar, useDocumentState } from '@/ui/admin/DraftBar'
 import { PhotoPicker } from '@/ui/admin/PhotoPicker'
 import { Button } from '@/ui/Button'
+import { Checkbox } from '@/ui/Checkbox'
 import { Field } from '@/ui/Field'
 import { Textarea } from '@/ui/Textarea'
 import { TextInput } from '@/ui/TextInput'
 import { toast } from '@/ui/Toast'
+import { InSentenceField } from '../_catalogue/InSentenceField'
+import { ChangeAddress } from '../_shell/ChangeAddress'
 import styles from '../_catalogue/catalogue.module.css'
 
 const NO_FACTS = {} as FactValues
@@ -27,6 +31,9 @@ const LABELS: Record<string, string> = {
   weight: 'Weight',
   description: 'Description',
   usedFor: 'Used for',
+  inSentence: 'In a sentence',
+  searchTitle: 'Title for search engines',
+  searchDescription: 'Description for search engines',
   'swatch.src': 'Swatch photograph',
   'swatch.alt': 'Swatch description',
   'oneSide.usedFor.men': 'Used for (replacement)',
@@ -59,6 +66,7 @@ export function FabricEditor({ id, slug: storedSlug, value: stored, version, tak
   const [slug, setSlug] = useState('')
   const [slugTyped, setSlugTyped] = useState(false)
   const [left, setLeft] = useState(false)
+  const [hidden, setHidden] = useState(false)
   const adding = id === null
   const form = useAdminForm<SiteResult<{ id?: number; path?: string }>>(adding ? addFabricAction : updateFabricAction, {
     onSuccess: (result) => {
@@ -75,7 +83,7 @@ export function FabricEditor({ id, slug: storedSlug, value: stored, version, tak
   const set = <K extends keyof FabricValue>(key: K, next: FabricValue[K]) => setValue((v) => ({ ...v, [key]: next }))
   const setOneSide = (field: 'usedFor' | 'description', side: 'women' | 'men', text: string) =>
     setValue((v) => ({ ...v, oneSide: { ...v.oneSide, [field]: { ...v.oneSide[field], [side]: text } } }))
-  const sent = adding ? { ...value, slug: address } : value
+  const sent = adding ? { ...value, slug: address, hidden } : value
   // The shop sells men only and, with one side open, shows a fabric's men's "one side" words in
   // place of the main ones. Fabrics start with none, so the boxes are offered only for a fabric
   // stored with them (or a problem in them), to change or clear them; once offered they stay while
@@ -85,6 +93,13 @@ export function FabricEditor({ id, slug: storedSlug, value: stored, version, tak
 
   return (
     <>
+      {id && storedSlug ? (
+        <div className={styles.addressLine}>
+          <span className={styles.muted}>Web address</span>
+          <span className={styles.address}>/fabrics/{storedSlug}</span>
+          {readOnly ? null : doc.edited ? <span className={styles.muted}>Save your changes to change the web address.</span> : <ChangeAddress kind="fabric" id={id} version={doc.version} prefix="/fabrics/" slug={storedSlug} wasPublished />}
+        </div>
+      ) : null}
       <form id={`${formId}-form`} onSubmit={form.onSubmit} noValidate className={styles.form}>
         {id ? <input type="hidden" name="id" value={id} /> : null}
         <input type="hidden" name="version" value={doc.version} />
@@ -100,7 +115,7 @@ export function FabricEditor({ id, slug: storedSlug, value: stored, version, tak
               <Field
                 id={`${formId}-slug`}
                 label="Web address"
-                hint="Created from the name. It cannot be changed after the fabric is added."
+                hint="Created from the name. It can be changed later."
                 error={errors.slug ?? liveProblem ?? undefined}
               >
                 {(p) => (
@@ -120,24 +135,20 @@ export function FabricEditor({ id, slug: storedSlug, value: stored, version, tak
                   />
                 )}
               </Field>
-            ) : (
-              <div className={styles.addressLine}>
-                <span className={styles.muted}>Web address</span>
-                <span className={styles.address}>/fabrics/{storedSlug}</span>
-                <span className={styles.muted}>The web address cannot be changed.</span>
-              </div>
-            )}
+            ) : null}
           </div>
+          <InSentenceField id={`${formId}-inSentence`} name={value.name} value={value.inSentence ?? ''} error={errors.inSentence} onChange={(next) => set('inSentence', next || null)} example="Kota doria" />
 
           <div className={styles.group}>
             <div className={styles.pair}>
-              <Field id={`${formId}-origin`} label="Origin" hint="Where the fabric is woven, for example Ahmedabad, Gujarat. Up to 60 characters." error={errors.origin}>
+              <Field id={`${formId}-origin`} label="Origin" hint="Where the fabric is made, for example Ahmedabad, Gujarat. Up to 60 characters." error={errors.origin}>
                 {(p) => <TextInput {...p} name="origin" value={value.origin} maxLength={60} onChange={(e) => set('origin', e.target.value)} />}
               </Field>
               <Field id={`${formId}-weight`} label="Weight" optional hint="For example 140 g per square metre. Up to 40 characters." error={errors.weight}>
                 {(p) => <TextInput {...p} name="weight" value={value.weight ?? ''} maxLength={40} onChange={(e) => set('weight', e.target.value || null)} />}
               </Field>
             </div>
+            <Checkbox label="Knitted fabric" hint="Search results then say “made in” and not “woven in”." checked={value.knitted} onChange={(e) => set('knitted', e.target.checked)} />
             <Field id={`${formId}-description`} label="Description" hint="One or two sentences on how the fabric feels and how it is made, shown on its page. Up to 400 characters." error={errors.description}>
               {(p) => <Textarea {...p} name="description" value={value.description} maxLength={400} rows={4} onChange={(e) => set('description', e.target.value)} />}
             </Field>
@@ -158,6 +169,17 @@ export function FabricEditor({ id, slug: storedSlug, value: stored, version, tak
             <p className={styles.groupText}>A square close-up, shown on the Fabrics page, the fabric’s page, Shop by fabric, search and as the colour swatches on product pages.</p>
           </div>
 
+          <div className={styles.group}>
+            <h2 className={styles.groupTitle}>Search results</h2>
+            <p className={styles.groupText}>What Google and shared links show for this page. Leave a field blank to use the automatic text.</p>
+            <Field id={`${formId}-searchTitle`} label="Title for search engines" optional hint={`Automatic: ${value.name.trim() || 'the name'} fabric guide. The shop’s name is added after it. Up to ${SEARCH_TITLE_MAX} characters.`} error={errors.searchTitle}>
+              {(p) => <TextInput {...p} name="searchTitle" value={value.searchTitle ?? ''} maxLength={SEARCH_TITLE_MAX} onChange={(e) => set('searchTitle', e.target.value || null)} />}
+            </Field>
+            <Field id={`${formId}-searchDescription`} label="Description for search engines" optional hint={`Automatic: the name, where it is ${value.knitted ? 'made' : 'woven'} and the description above. Up to ${META_MAX} characters.`} error={errors.searchDescription}>
+              {(p) => <Textarea {...p} name="searchDescription" value={value.searchDescription ?? ''} maxLength={META_MAX} rows={3} onChange={(e) => set('searchDescription', e.target.value || null)} />}
+            </Field>
+          </div>
+
           {oneSideOpen ? (
             <div className={styles.group}>
               <h2 className={styles.groupTitle}>Replacement text</h2>
@@ -173,6 +195,9 @@ export function FabricEditor({ id, slug: storedSlug, value: stored, version, tak
         </fieldset>
         {failed?.conflict ? <ConflictNotice message={failed.message} /> : <FormAlert form={form} summary />}
         <CopyNotes notes={notes} labelFor={(path) => LABELS[path] ?? path} />
+        {adding ? (
+          <Checkbox label="Keep the fabric hidden from the shop for now" hint="Its page and links appear when you show it." checked={hidden} onChange={(e) => setHidden(e.target.checked)} />
+        ) : null}
         {adding ? (
           <div className={styles.actions}>
             <Button type="submit" loading={form.pending} loadingLabel="Adding the fabric">

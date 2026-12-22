@@ -69,6 +69,27 @@
   color: var(--ink-muted);
 }
 
+.devices {
+  list-style: none;
+  border-top: 1px solid var(--hairline);
+}
+
+.device {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  padding: var(--s-2) 0;
+  border-bottom: 1px solid var(--hairline);
+  font-size: var(--fs-ui);
+}
+
+.seen {
+  display: block;
+  font-size: var(--fs-small);
+  color: var(--ink-muted);
+}
+
 .grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

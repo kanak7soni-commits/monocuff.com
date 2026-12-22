@@ -4,13 +4,24 @@
  * How a product is sized: 'shirt' and 't-shirt', letter sizes charted in Catalogue, Size guide (the
  * chest each fits, and the Indian size, the chest in inches a size is named for: M is a 40), each
  * with its own chart because the two are cut differently; or 'one-size', with nothing to choose. The
- * chart's sizes are where a new product starts; each product keeps its own list.
+ * chart's sizes are where a new product starts; each product keeps its own list. A chart the owner
+ * adds there ("Kurta sizes") is a system of its own, by its key: "chart:4f0c91ab".
  */
-export type SizeSystem = 'shirt' | 't-shirt' | 'one-size'
+export type SizeSystem = 'shirt' | 't-shirt' | 'one-size' | AddedChartKey
 
-export const SIZE_SYSTEM_VALUES = ['shirt', 't-shirt', 'one-size'] as const satisfies readonly SizeSystem[]
+/** The key of a size chart added in the office, which never changes, whatever its name becomes. */
+export type AddedChartKey = `chart:${string}`
 
-/** The most characters of a size's name ("XL", "3XL", "One size"): what a size button holds. */
+const ADDED_CHART = /^chart:[a-z0-9]{4,16}$/
+export const isAddedChart = (value: string): value is AddedChartKey => ADDED_CHART.test(value)
+
+/** Whether a value names a size system. A chart's key may be of a chart since removed: the server checks it. */
+export const isSizeSystem = (value: string): value is SizeSystem => value === 'shirt' || value === 't-shirt' || value === 'one-size' || isAddedChart(value)
+
+/** A size as it is written on the size buttons: "M", "3XL", "40", "One size". */
+export const SIZE_PATTERN = /^[A-Za-z0-9][A-Za-z0-9 ./½-]*$/
+
+/** The most characters of a size's name: what a size button holds. */
 export const LONGEST_SIZE = 12
 
 /** The size of a product that comes in one. */
@@ -30,12 +41,12 @@ export function startingSize(sizes: readonly { size: string }[], system?: SizeSy
 /**
  * A size system as stored: the systems of the shop this one was built from (women's letter sizes,
  * men's chest sizes and letter sizes, gloves) read as shirts, so a row written before the change
- * still shows its sizes; T-shirts and one size are kept as they are. One size is only for a product
+ * still shows its sizes; T-shirts, a chart the owner added and one size are kept as they are. One size is only for a product
  * with a single size: with several (`sizeCount`), which the office refuses but an older row may
  * hold, the size a customer chooses must be named wherever it is written, so it reads as shirts too.
  */
 export function asSizeSystem(value: string, sizeCount = 1): SizeSystem {
-  if (value === 't-shirt') return value
+  if (value === 't-shirt' || isAddedChart(value)) return value
   return value === 'one-size' && sizeCount <= 1 ? value : 'shirt'
 }
 

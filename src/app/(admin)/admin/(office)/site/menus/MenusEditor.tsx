@@ -1,22 +1,26 @@
 'use client'
 
 import { useMemo, useRef, useState, type FormEvent } from 'react'
-import { restoreDocumentAction, saveDocumentAction } from '@/app/actions/admin/site/documents'
+import { discardDocumentDraftAction, restoreDocumentAction, saveDocumentAction, unscheduleDocumentAction } from '@/app/actions/admin/site/documents'
+import { menuInCategoryOrder } from '@/lib/site/catalogue'
 import { checkCopy } from '@/lib/site/copy-checks'
 import { menusFields } from '@/lib/site/copy-fields'
 import { errorsAfterReorder, errorsUnder, rowsMoved } from '@/lib/site/edit'
 import { withFacts, type FactOption, type FactValues } from '@/lib/site/facts'
-import { SOCIAL_SERVICES, socialName, type MenusSettings, type SiteMenuLink, type SiteNavItem, type SocialLink, type SocialService } from '@/lib/site/settings'
+import { menusSettingsSchema, SOCIAL_SERVICES, socialName, type MenusSettings, type SiteMenuLink, type SiteNavItem, type SocialLink, type SocialService } from '@/lib/site/settings'
 import type { HistoryRow } from '@/lib/site/versions'
+import type { LinkChoice } from '@/lib/site/links'
 import type { SiteResult } from '@/server/admin/site/engine'
 import type { PickedProduct } from '@/server/admin/site/products'
 import { FormAlert, useAdminForm } from '@/ui/admin/AdminForm'
 import { CopyNotes } from '@/ui/admin/CopyNotes'
-import { ConflictNotice, DraftBar, useDocumentState } from '@/ui/admin/DraftBar'
+import { ConflictNotice, DraftBar, intentOf, KeptWords, useDocumentState, type DraftIntent } from '@/ui/admin/DraftBar'
 import { FactsMenu, hintWithReading, onTheShop } from '@/ui/admin/FactsMenu'
 import { LinkField } from '@/ui/admin/LinkField'
 import { RepeatList } from '@/ui/admin/RepeatList'
+import { ToFinish, useToFinish } from '@/ui/admin/ToFinish'
 import { VersionHistory } from '@/ui/admin/VersionHistory'
+import { Button } from '@/ui/Button'
 import { Checkbox } from '@/ui/Checkbox'
 import { Field } from '@/ui/Field'
 import { Select } from '@/ui/Select'
@@ -31,6 +35,7 @@ const FORM = 'menus-form'
 const ADDRESSES =
   'Link to a page of the shop, such as /help/returns, or enter a full address: https:// for a website, tel: for a telephone number or mailto: for an email address.'
 const KEY = 'settings.menus'
+const PREVIEW = '/admin/preview/menus'
 const SERVICES = Object.keys(SOCIAL_SERVICES) as SocialService[]
 
 type Column = MenusSettings['footer']['columns'][number]
@@ -39,8 +44,11 @@ export interface MenusEditorProps {
   value: MenusSettings
   version: number
   state: string
+  hasDraft: boolean
+  /** When the draft goes on the shop by itself (ISO), or null. */
+  scheduledAt: string | null
   facts: readonly FactOption[]
-  paths: readonly string[]
+  linkChoices: readonly LinkChoice[]
   history: readonly HistoryRow[]
   /** Why this person cannot change it (assistants), or null. */
   readOnly: string | null
@@ -76,12 +84,13 @@ function labelFor(path: string): string {
  * Site, Menus and footer: the menu (the order, the Sale colour, where each link shows and the panel
  * it opens), the phone menu's links, the item counts, popular searches, the store's pages on social
  * media, and the footer's newsletter, columns, payment marks and lines. Every link is checked as it
- * is typed (LinkField) and again on saving; words may hold facts ({{name}}). Saved as a whole with
- * saveDocumentAction, on the shop at once (the header's navigation and its placeholder included).
+ * is typed (LinkField) and again on publishing; words may hold facts ({{name}}). Kept as a draft with a
+ * preview until it is published or its time comes (the header's navigation and its placeholder follow at once).
  */
-export function MenusEditor({ value: stored, version, state, facts, paths, history, readOnly, notOffered = [], categoryPaths, products }: MenusEditorProps) {
+export function MenusEditor({ value: stored, version, state, hasDraft, scheduledAt, facts, linkChoices, history, readOnly, notOffered = [], categoryPaths, products }: MenusEditorProps) {
   const doc = useDocumentState(stored, version)
   const { value, setValue } = doc
+  const [intent, setIntent] = useState<DraftIntent | null>(null)
   const form = useAdminForm<SiteResult>(saveDocumentAction, {
     onSuccess: (result) => {
       doc.saved(result)
@@ -99,6 +108,7 @@ export function MenusEditor({ value: stored, version, state, facts, paths, histo
 
   const values = useMemo(() => Object.fromEntries(facts.map((f) => [f.name, f.value])) as FactValues, [facts])
   const notes = useMemo(() => checkCopy(menusFields(value), { facts: values }).notes, [value, values])
+  const toFinish = useToFinish(menusSettingsSchema, value, { copy: menusFields, values, linkChoices })
   const formRef = useRef<HTMLFormElement>(null)
   const update = (next: (current: MenusSettings) => MenusSettings) => {
     setValue(next)
@@ -107,10 +117,22 @@ export function MenusEditor({ value: stored, version, state, facts, paths, histo
   }
   const disabled = Boolean(readOnly)
 
+  // The links to categories in the order of Catalogue, Categories; the other links stay where they are.
+  const [arranged, setArranged] = useState(0)
+  const inOrder = menuInCategoryOrder(value.nav.men, categoryPaths)
+  function arrangeByCategory() {
+    const before = value.nav.men
+    update((v) => ({ ...v, nav: { ...v.nav, men: [...menuInCategoryOrder(v.nav.men, categoryPaths)] } }))
+    reordered('nav.men', inOrder.map((item) => before.indexOf(item)))
+    setArranged((n) => n + 1)
+    toast({ message: 'Menu links are in the categories’ order. Save to update the shop.' })
+  }
+
   // The shop sells men only, so the menu is the men's (nav.men); the women's list is dormant and
   // empty, kept as stored, and not offered.
   const navList = (side: 'men') => (
     <RepeatList<SiteNavItem>
+      key={arranged}
       legend="Menu"
       hint="Shown under the header on computers, and at the top of the phone menu. Up to 12 links of up to 32 characters each; about 10 fit on one line on most computers."
       items={value.nav[side]}
@@ -131,10 +153,9 @@ export function MenusEditor({ value: stored, version, state, facts, paths, histo
             name={`nav.${side}.${i}`}
             value={item}
             onChange={(link) => change({ ...item, ...link })}
-            paths={paths}
+            linkChoices={linkChoices}
             facts={facts}
             labelMax={32}
-            addressHint={null}
             errors={{ label: errors[`nav.${side}.${i}.label`], href: errors[`nav.${side}.${i}.href`] }}
           />
           <div className={styles.options} role="group" aria-label={`Options for ${item.label || rowName(item, i)}`}>
@@ -147,7 +168,7 @@ export function MenusEditor({ value: stored, version, state, facts, paths, histo
                 isCategory={categoryPaths.includes(item.href)}
                 products={products}
                 facts={facts}
-                paths={paths}
+                linkChoices={linkChoices}
                 canUpload={!disabled}
                 errors={errorsUnder(errors, `nav.${side}.${i}.panel`)}
               />
@@ -186,10 +207,9 @@ export function MenusEditor({ value: stored, version, state, facts, paths, histo
             name={`${path}.${i}`}
             value={item}
             onChange={(link) => change({ ...item, ...link })}
-            paths={paths}
+            linkChoices={linkChoices}
             facts={facts}
             labelMax={labelMax}
-            addressHint={null}
             errors={{ label: errors[`${path}.${i}.label`], href: errors[`${path}.${i}.href`] }}
           />
           <Checkbox label="Hide this link" checked={item.show === 'hidden'} disabled={disabled} onChange={(event) => change({ ...item, show: event.currentTarget.checked ? 'hidden' : 'all' })} />
@@ -200,10 +220,14 @@ export function MenusEditor({ value: stored, version, state, facts, paths, histo
 
   return (
     <>
+      {readOnly ? null : <KeptWords id="menus" form={FORM} doc={doc} />}
       <form
         id={FORM}
         ref={formRef}
-        onSubmit={(event: FormEvent<HTMLFormElement>) => form.onSubmit(event)}
+        onSubmit={(event: FormEvent<HTMLFormElement>) => {
+          setIntent(intentOf(event))
+          form.onSubmit(event)
+        }}
         noValidate
         className={styles.form}
       >
@@ -221,6 +245,11 @@ export function MenusEditor({ value: stored, version, state, facts, paths, histo
               Links appear in the shop in this order. Tablets show the phone menu. On computers, a link can open a panel with the shop’s categories and fabrics, and a product or photograph beside them. {ADDRESSES}
             </p>
             {navList('men')}
+            {inOrder === value.nav.men || disabled ? null : (
+              <Button type="button" variant="text" onClick={arrangeByCategory}>
+                Use the categories’ order
+              </Button>
+            )}
             <Switch
               checked={value.itemCounts}
               onChange={(itemCounts) => update((v) => ({ ...v, itemCounts }))}
@@ -416,10 +445,9 @@ export function MenusEditor({ value: stored, version, state, facts, paths, histo
                             name={`footer.columns.${c}.links.${i}`}
                             value={link}
                             onChange={(next) => changeLink({ ...link, ...next })}
-                            paths={paths}
+                            linkChoices={linkChoices}
                             facts={facts}
                             labelMax={48}
-                            addressHint={null}
                             errors={{ label: under[`links.${i}.label`], href: under[`links.${i}.href`] }}
                           />
                           <div className={styles.options} role="group" aria-label={`Options for ${link.label || rowName(link, i)}`}>
@@ -490,14 +518,31 @@ export function MenusEditor({ value: stored, version, state, facts, paths, histo
 
         {failed?.conflict ? <ConflictNotice message={failed.message} /> : <FormAlert form={form} summary />}
         <CopyNotes notes={notes} labelFor={labelFor} />
+        {readOnly ? null : <ToFinish id="menus-finish" problems={toFinish} labelFor={labelFor} />}
       </form>
 
-      <DraftBar form={FORM} version={doc.version} state={state} drafts={false} pending={form.pending} readOnly={readOnly} />
+      <DraftBar
+        form={FORM}
+        kept
+        version={doc.version}
+        state={state}
+        drafts
+        hasDraft={hasDraft}
+        previewHref={PREVIEW}
+        toFinish={{ id: 'menus-finish', count: Object.keys(toFinish).length }}
+        pending={form.pending}
+        intent={intent}
+        discard={{ action: discardDocumentDraftAction, hidden: { key: KEY, version: String(doc.version) } }}
+        schedule={{ at: scheduledAt, error: errors.publishAt, cancel: { action: unscheduleDocumentAction, hidden: { key: KEY, version: String(doc.version) } } }}
+        readOnly={readOnly}
+      />
 
       <div className={styles.history}>
         <VersionHistory
           versions={history}
-          outcome="The restored version is published immediately to the header, phone menu, search and footer."
+          of={{ kind: 'document', ref: KEY }}
+          viewHref={PREVIEW}
+          outcome="The restored version is saved as a draft."
           restore={
             readOnly
               ? undefined

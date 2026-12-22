@@ -1,26 +1,37 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { notFound } from 'next/navigation'
+import { notFound, redirect } from 'next/navigation'
 import { Suspense } from 'react'
+import { addCustomerNoteAction, eraseCustomerAction, setCustomerCodAction, withdrawConsentAction } from '@/app/actions/admin/customers'
 import { countLabel, formatDay } from '@/lib/admin-format'
 import { inSentence } from '@/lib/admin-orders'
+import { signInWays } from '@/lib/admin-customers'
 import { hrefWith } from '@/lib/admin-query'
 import { formatFullDate } from '@/lib/dates'
+import { orderSourceLabel } from '@/lib/office-orders'
 import { offersWhatsapp } from '@/lib/site/settings'
 import { formatMobile } from '@/server/auth'
 import { getCustomer, newsletterSource, type CustomerAddress, type CustomerDetail, type CustomerOrderRow, type CustomerReturnRow } from '@/server/admin/customers'
+import { can } from '@/server/admin/permissions'
 import { requireStaff } from '@/server/admin/session'
 import { getSettings } from '@/server/site'
 import { AdminSection } from '@/ui/admin/AdminSection'
+import { ConfirmDialog } from '@/ui/admin/ConfirmDialog'
+import { WriteToCustomer } from '@/ui/admin/CustomerMessage'
 import { DataTable } from '@/ui/admin/DataTable'
+import { DownloadLink } from '@/ui/admin/DownloadLink'
 import { KeyValue } from '@/ui/admin/KeyValue'
+import { NoteForm } from '@/ui/admin/NoteForm'
+import { NoteList } from '@/ui/admin/NoteList'
+import { OrderPaymentChip } from '@/ui/admin/OrderChips'
 import { PageHeader } from '@/ui/admin/PageHeader'
-import { Chip, StatusChip } from '@/ui/admin/StatusChip'
+import { Chip, ReturnChip, StatusChip } from '@/ui/admin/StatusChip'
 import { Stamp } from '@/ui/admin/Stamp'
 import { Price } from '@/ui/Price'
 import { Skeleton } from '@/ui/Skeleton'
 import styles from '../customers.module.css'
 import detail from './customer.module.css'
+import { EditCustomer } from './EditCustomer'
 
 export const metadata: Metadata = { title: 'Customer' }
 
@@ -29,9 +40,11 @@ type Params = Promise<{ id: string }>
 const CRUMB = { label: 'Customers', href: '/admin/customers' }
 
 /**
- * /admin/customers/<id>: one customer, read-only. Their orders and returns (each leading to its
- * page in the office), with orders placed as a guest under the same email address or mobile number
- * beside them; how to reach them, what they agreed to receive and when, and their saved addresses.
+ * /admin/customers/<id>: one customer, by their account's id or, for a guest, their mobile number.
+ * Their orders and returns (each leading to its page in the office), with orders placed as a guest
+ * with the mobile number or email address they sign in with beside them; how to reach them, what they agreed to
+ * receive and when, their saved addresses and Notify me requests, and internal notes. Managers and
+ * owners edit the details, stop cash on delivery, withdraw a consent, and download or erase the data.
  */
 export default function CustomerPage({ params }: { params: Params }) {
   return (
@@ -54,19 +67,37 @@ function displayName(customer: CustomerDetail): string {
 
 async function CustomerOffice({ params }: { params: Params }) {
   const { id } = await params
-  await requireStaff('customers.view', `/admin/customers/${encodeURIComponent(id)}`)
+  const staff = await requireStaff('customers.view', `/admin/customers/${encodeURIComponent(id)}`)
   const [customer, settings] = await Promise.all([getCustomer(id), getSettings()])
   if (!customer) notFound()
+  // A guest's address leads to the account once there is one with that number.
+  if (customer.id !== id) redirect(`/admin/customers/${customer.id}`)
   const now = new Date()
   const name = displayName(customer)
-  const lastOrder = customer.orders[0]
+  const guest = customer.kind === 'guest'
+  const theirs = guest ? customer.guestOrders : customer.orders
+  const lastOrder = theirs[0]
+  const whatsapp = offersWhatsapp(settings)
+  const canEdit = can(staff.role, 'customers.edit')
 
   return (
     <>
       <PageHeader
         breadcrumbs={[CRUMB, { label: name }]}
         title={name}
-        description={`Customer since ${formatFullDate(customer.joinedAt)}. ${countLabel(customer.totals.orders, 'order')}${
+        status={
+          <>
+            {guest ? <Chip tone="neutral">Guest</Chip> : null}
+            {customer.codBlocked ? <Chip tone="attention">No cash on delivery</Chip> : null}
+          </>
+        }
+        actions={
+          <>
+            <WriteToCustomer about="customer" reference={customer.id} email={customer.email} mobile={whatsapp ? customer.mobile : null} subject="" />
+            {canEdit && !guest ? <EditCustomer id={customer.id} name={customer.name ?? ''} mobile={customer.mobile ? formatMobile(customer.mobile).replace(/^\+91 /, '') : ''} email={customer.email ?? ''} emailSignsIn={customer.emailSignsIn} /> : null}
+          </>
+        }
+        description={`${guest ? 'First ordered' : 'Customer since'} ${formatFullDate(customer.joinedAt)}. ${countLabel(customer.totals.orders, 'order')}${
           lastOrder ? `, the last ${inSentence(formatDay(lastOrder.placedAt, now))}` : ''
         }.`}
       />
@@ -79,30 +110,73 @@ async function CustomerOffice({ params }: { params: Params }) {
           </a>
         ) : null}
         {customer.email ? <a href={`mailto:${customer.email}`}>Email {customer.email}</a> : null}
-        <a href="#customer-details">Message preferences and saved addresses</a>
+        <a href="#customer-details">{guest ? 'Message preferences and notes' : 'Message preferences, addresses and notes'}</a>
       </p>
 
       <div className={detail.grid}>
         <div className={detail.main}>
           <AdminSection title="Orders" description={ordersLine(customer)}>
-            <OrdersTable rows={customer.orders} now={now} caption={`Orders placed by ${name}`} empty="No orders yet." />
+            <OrdersTable rows={theirs} now={now} caption={`Orders placed by ${name}`} empty="No orders yet." />
           </AdminSection>
 
-          {customer.guestOrders.length ? (
+          {!guest && customer.guestOrders.length ? (
             <AdminSection
               title="Guest orders"
-              description="Orders placed without signing in, with the same email address or mobile number. Check the name and address to confirm."
+              description="Orders placed without signing in, with the mobile number or email address this customer signs in with."
             >
-              <OrdersTable rows={customer.guestOrders} now={now} caption="Guest orders with the same email address or mobile number" empty="None." />
+              <OrdersTable rows={customer.guestOrders} now={now} caption="Guest orders with the customer’s mobile number or email address" empty="None." />
             </AdminSection>
           ) : null}
 
           <AdminSection title="Returns">
             <ReturnsTable rows={customer.returns} now={now} />
           </AdminSection>
+
+          {customer.notify.length ? (
+            <AdminSection title="Notify me requests" description="Sold-out sizes the customer asked to be notified about.">
+              <DataTable<CustomerDetail['notify'][number]>
+                caption="Notify me requests"
+                rows={customer.notify}
+                rowKey={(n) => n.id}
+                columns={[
+                  { key: 'item', header: 'Item', phone: 'title', cell: (n) => n.item },
+                  { key: 'asked', header: 'Requested', cell: (n) => <Stamp at={n.createdAt} now={now} /> },
+                  { key: 'told', header: 'Customer notified', cell: (n) => (n.notifiedAt ? <Stamp at={n.notifiedAt} now={now} /> : 'Not yet') },
+                ]}
+              />
+            </AdminSection>
+          ) : null}
+
+          {canEdit ? (
+            <AdminSection
+              title="Personal data"
+              description="Under the privacy policy, a customer can ask for a copy of their personal data, or for it to be erased, and must be answered within one month. Please confirm the person’s identity first."
+            >
+              <div className={detail.data}>
+                <DownloadLink href={`/admin/customers/${customer.id}/data`} label="Download their data" note="One file with their details, orders, reviews and messages, to send to the customer. Recorded in History." />
+                <ConfirmDialog
+                  trigger={{ label: guest ? 'Erase personal data' : 'Close account and erase data', variant: 'secondary' }}
+                  title={guest ? 'Erase personal data?' : 'Close account and erase data?'}
+                  confirmLabel={guest ? 'Erase personal data' : 'Close account and erase data'}
+                  pendingLabel="Erasing"
+                  cancelLabel="Keep"
+                  hidden={{ customer: customer.id }}
+                  action={eraseCustomerAction}
+                >
+                  <p>
+                    {guest
+                      ? 'This removes the customer’s messages, Notify me requests, newsletter subscription and notes.'
+                      : 'This removes the account, saved addresses, bag, wishlist, reviews, messages, Notify me requests, newsletter subscription and notes.'}{' '}
+                    Orders, payments, invoices and answered complaints are kept, as required by law. This cannot be undone.
+                  </p>
+                  <p>The customer is sent a confirmation.</p>
+                </ConfirmDialog>
+              </div>
+            </AdminSection>
+          ) : null}
         </div>
 
-        <aside id="customer-details" className={detail.side} aria-label="Contact, message preferences and addresses" tabIndex={-1}>
+        <aside id="customer-details" className={detail.side} aria-label="Contact, message preferences and notes" tabIndex={-1}>
           <AdminSection title="Contact">
             <KeyValue
               layout="stacked"
@@ -122,15 +196,41 @@ async function CustomerOffice({ params }: { params: Params }) {
                   value: customer.email ? <a href={`mailto:${customer.email}`}>{customer.email}</a> : null,
                   hint: customer.email ? <MessagesLink to={customer.email} label="Messages to this address" /> : undefined,
                 },
-                { label: 'Signs in with', value: signInWays(customer) },
+                ...(guest ? [] : [{ label: 'Signs in with', value: signInWays(customer) }]),
               ]}
             />
           </AdminSection>
 
           <AdminSection title="Message preferences" description="What the customer has agreed to receive. Order confirmations and delivery updates are always sent.">
-            <KeyValue layout="stacked" items={consentItems(customer, offersWhatsapp(settings))} />
+            <KeyValue layout="stacked" items={consentItems(customer, whatsapp && !guest, canEdit)} />
           </AdminSection>
 
+          <AdminSection title="Cash on delivery">
+            <p className={detail.cod}>{customer.codBlocked ? 'Not offered to this customer. Checkout shows the other ways to pay.' : 'Offered to this customer, as set in Policies.'}</p>
+            {canEdit ? (
+              <ConfirmDialog
+                trigger={{ label: customer.codBlocked ? 'Offer cash on delivery' : 'Stop cash on delivery', variant: 'secondary' }}
+                title={customer.codBlocked ? 'Offer cash on delivery?' : 'Stop cash on delivery?'}
+                confirmLabel={customer.codBlocked ? 'Offer cash on delivery' : 'Stop cash on delivery'}
+                pendingLabel="Saving"
+                hidden={{ customer: customer.id, offered: customer.codBlocked ? 'yes' : 'no' }}
+                action={setCustomerCodAction}
+              >
+                <p>
+                  {customer.codBlocked
+                    ? 'The customer can pay on delivery again.'
+                    : 'Orders with this mobile number or email address can be paid by the other methods only. Orders already placed do not change. The customer is not notified.'}
+                </p>
+              </ConfirmDialog>
+            ) : null}
+          </AdminSection>
+
+          <AdminSection title="Internal notes" description="Never shown to the customer. Also listed on their orders.">
+            <NoteList notes={customer.notes} now={now} empty="No notes yet." />
+            {can(staff.role, 'orders.note') ? <NoteForm number={customer.id} action={addCustomerNoteAction} /> : null}
+          </AdminSection>
+
+          {guest ? null : (
           <AdminSection title="Saved addresses">
             {customer.addresses.length ? (
               <ul className={detail.addresses}>
@@ -144,6 +244,7 @@ async function CustomerOffice({ params }: { params: Params }) {
               <p className={styles.muted}>No saved addresses.</p>
             )}
           </AdminSection>
+          )}
         </aside>
       </div>
     </>
@@ -158,14 +259,8 @@ function MessagesLink({ to, label }: { to: string; label: string }) {
   )
 }
 
-function signInWays(customer: CustomerDetail): string {
-  if (customer.mobile && customer.emailSignsIn) return 'Code by SMS or email'
-  if (customer.emailSignsIn) return 'Code by email'
-  return customer.mobile ? 'Code by SMS' : 'Not set up'
-}
-
 function ordersLine(customer: CustomerDetail) {
-  if (!customer.totals.orders) return 'Orders placed while signed in.'
+  if (customer.kind === 'account' && !customer.totals.orders) return 'Orders placed while signed in.'
   return (
     <>
       Total spent <span className="price">{formatPaise(customer.totals.spent)}</span>, excluding cancelled orders
@@ -184,21 +279,27 @@ function formatPaise(amount: number) {
 }
 
 /** What the customer agreed to receive; the WhatsApp choice only while the shop offers WhatsApp (Settings, Contact and legal). */
-function consentItems(customer: CustomerDetail, whatsappOffered: boolean) {
+function consentItems(customer: CustomerDetail, whatsappOffered: boolean, canEdit: boolean) {
+  const withdraw = (which: 'newsletter' | 'whatsapp', label: string, title: string, what: string) =>
+    canEdit ? (
+      <ConfirmDialog trigger={{ label, variant: 'text' }} title={title} confirmLabel={label} pendingLabel="Saving" hidden={{ customer: customer.id, which }} action={withdrawConsentAction}>
+        <p>{what} Do this only at the customer’s request. Only the customer can agree again.</p>
+      </ConfirmDialog>
+    ) : null
   const { whatsappUpdates, newsletter } = customer.consents
   return [
     ...(whatsappOffered
       ? [
           {
             label: 'Order updates on WhatsApp',
-            value: <span className={detail.chipLine}>{whatsappUpdates ? <Chip tone="positive">Yes</Chip> : <Chip tone="neutral">No, by SMS</Chip>}</span>,
+            value: <span className={detail.chipLine}>{whatsappUpdates ? <Chip tone="positive">Yes</Chip> : <Chip tone="neutral">No, by SMS</Chip>}{whatsappUpdates ? withdraw('whatsapp', 'Stop WhatsApp updates', 'Stop WhatsApp updates?', 'Order updates will be sent by SMS instead.') : null}</span>,
             hint: whatsappUpdates ? `Since ${formatFullDate(whatsappUpdates.since)}` : undefined,
           },
         ]
       : []),
     {
       label: 'Newsletter',
-      value: <span className={detail.chipLine}>{newsletter.subscribed ? <Chip tone="positive">Subscribed</Chip> : <Chip tone="neutral">Not subscribed</Chip>}</span>,
+      value: <span className={detail.chipLine}>{newsletter.subscribed ? <Chip tone="positive">Subscribed</Chip> : <Chip tone="neutral">Not subscribed</Chip>}{newsletter.subscribed ? withdraw('newsletter', 'Unsubscribe', 'Unsubscribe this customer?', 'The customer will no longer receive the newsletter.') : null}</span>,
       hint: newsletter.subscribed
         ? `Since ${formatFullDate(newsletter.since)}, ${newsletterSource(newsletter.source)}`
         : newsletter.unsubscribedAt
@@ -247,9 +348,19 @@ function OrdersTable({ rows, now, caption, empty }: { rows: CustomerOrderRow[]; 
             </Link>
           ),
         },
-        { key: 'status', header: 'Status', phone: 'title', cell: (o) => <StatusChip kind="order" status={o.status} /> },
+        {
+          key: 'status',
+          header: 'Status',
+          phone: 'title',
+          cell: (o) => (
+            <>
+              <StatusChip kind="order" status={o.status} />
+              {o.source === 'shop' ? null : <Chip>{orderSourceLabel(o.source)}</Chip>}
+            </>
+          ),
+        },
         { key: 'placed', header: 'Placed', cell: (o) => <Stamp at={o.placedAt} now={now} /> },
-        { key: 'payment', header: 'Payment', phone: 'hide', cell: (o) => <StatusChip kind="payment" status={o.paymentStatus} /> },
+        { key: 'payment', header: 'Payment', phone: 'hide', cell: (o) => <OrderPaymentChip source={o.source} status={o.paymentStatus} /> },
         { key: 'items', header: 'Items', align: 'end', width: '5rem', phone: 'hide', cell: (o) => <span className="num">{o.items}</span> },
         { key: 'total', header: 'Total', align: 'end', width: '8rem', cell: (o) => <Price amount={o.total} size="sm" /> },
       ]}
@@ -277,7 +388,7 @@ function ReturnsTable({ rows, now }: { rows: CustomerReturnRow[]; now: Date }) {
             </Link>
           ),
         },
-        { key: 'status', header: 'Status', phone: 'title', cell: (r) => <StatusChip kind="return" status={r.status} /> },
+        { key: 'status', header: 'Status', phone: 'title', cell: (r) => <ReturnChip ret={r} /> },
         {
           key: 'order',
           header: 'Order',

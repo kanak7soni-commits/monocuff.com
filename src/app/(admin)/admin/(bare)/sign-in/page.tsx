@@ -1,7 +1,8 @@
 import type { Metadata } from 'next'
+import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { Suspense } from 'react'
-import { safeAdminPath } from '@/lib/admin-paths'
+import { ADMIN_RECOVER, safeAdminPath } from '@/lib/admin-paths'
 import { getStaff } from '@/server/admin/session'
 import { getSettings } from '@/server/site'
 import { AdminBare } from '@/ui/admin/AdminBare'
@@ -33,7 +34,9 @@ export default async function StaffSignInPage({ searchParams }: { searchParams: 
       <Suspense fallback={null}>
         <NextField next={next} />
       </Suspense>
-      <p className={styles.help}>Forgotten your password or locked out? Ask an owner to reset it.</p>
+      <p className={styles.help}>
+        <Link href={ADMIN_RECOVER}>Forgotten password</Link>
+      </p>
     </AdminBare>
   )
 }

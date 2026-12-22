@@ -3,12 +3,16 @@ import { connection } from 'next/server'
 import { Suspense } from 'react'
 import { checkPinAction } from '@/app/actions/checkout'
 import { pageMetadata } from '@/lib/metadata'
+import { normaliseMobile } from '@/server/auth'
 import { getCart } from '@/server/cart'
+import { codBlocked } from '@/server/cod-blocks'
 import { getCheckoutDefaults, getDeliveryTotals } from '@/server/checkout-defaults'
 import { NETBANKING_BANKS } from '@/server/payments/types'
 import { readShopStatus } from '@/server/shop-status'
 import { getSettings } from '@/server/site'
+import { withoutCash } from '@/lib/pay-methods'
 import { offersWhatsapp } from '@/lib/site/settings'
+import { returnTerms } from '@/lib/return-terms'
 import { signInHref } from '@/lib/sign-in'
 import { shopRules } from '@/lib/shop-rules'
 import { Button } from '@/ui/Button'
@@ -104,6 +108,7 @@ async function CheckoutContent({ searchParams }: { searchParams: SearchParams })
 
   // The limits, fees and promises shown are the store's live settings; placing the order checks the same ones.
   const rules = shopRules(settings)
+  if (await codBlocked([normaliseMobile(defaults.mobile), defaults.email])) rules.payMethods = withoutCash(rules.payMethods)
   const pin = defaults.address?.pin
   const [totalsByMethod, pinInfo] = await Promise.all([getDeliveryTotals(cart, rules), pin ? checkPinAction(pin) : null])
   const asked = typeof query.pay === 'string' ? query.pay : null
@@ -123,7 +128,7 @@ async function CheckoutContent({ searchParams }: { searchParams: SearchParams })
       now={new Date().toISOString()}
       rules={rules}
       words={{
-        returnDays: settings.policies.returnDays,
+        returnTerms: returnTerms(settings.policies),
         newsletter:
           settings.menus.footer.newsletter.on && settings.policies.newsletterTickOn
             ? { title: settings.menus.footer.newsletter.title, text: settings.menus.footer.newsletter.text }
