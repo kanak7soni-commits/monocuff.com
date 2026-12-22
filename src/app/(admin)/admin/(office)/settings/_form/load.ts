@@ -11,8 +11,8 @@ import { whereSettingsStated, type StatedIn } from '@/server/admin/site/settings
 /*
  * What a Settings screen reads at request time (inside Suspense), checked for the staff member:
  * the settings document, its versions, the state line, whether this person may change it (the
- * screen's own permission: owners and managers for Shop status and Policies, owners for the others), and, when
- * asked, where each value is stated in the site's stored words.
+ * screen's own permission: owners and managers for Shop status, Policies and Delivery, owners for the
+ * others), and, when asked, where each value is stated in the site's stored words.
  */
 
 export interface SettingsScreen<G extends SettingsGroup> {

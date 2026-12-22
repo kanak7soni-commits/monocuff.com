@@ -13,7 +13,7 @@ import { arrivalDate } from '@/lib/order-summary'
 import { FIGURES_COUNT, excludedLine, nearestRupee, type Figures } from '@/lib/sales-figures'
 import { addWorkingDays, workingDaysLeft, type WorkingCalendar } from '@/lib/working-days'
 import { FAILED_DAYS } from '@/server/admin/messages'
-import { overviewFigures, overviewWork, type DayFigures, type OverviewWork, type StockWorkRow } from '@/server/admin/overview'
+import { overviewFigures, overviewWork, type DayFigures, type OverviewFigures, type OverviewWork, type StockWorkRow } from '@/server/admin/overview'
 import { can } from '@/server/admin/permissions'
 import { requireStaff } from '@/server/admin/session'
 import { AdminSection } from '@/ui/admin/AdminSection'
@@ -43,9 +43,9 @@ const rupees = (amount: number) => formatINR(nearestRupee(amount))
 export const metadata: Metadata = { title: 'Overview' }
 
 /**
- * /admin: the overview. Today and the last seven days (orders, sales including and excluding GST,
- * the average order value), from the orders' stored totals by the day in India, and what needs
- * attention: orders to pack, parcels coming back, deliveries running late, refunds due, returns to
+ * /admin: the overview. For managers and owners (figures.view), today and the last seven days: orders,
+ * sales including and excluding GST and the average order value, counted as Sales figures counts them.
+ * For everyone, what needs attention: orders to pack, parcels coming back, deliveries running late, refunds due, returns to
  * pick up, to receive and to complete, low stock and out-of-stock sizes with Notify me requests,
  * unpaid orders, reviews to check, messages that could not be sent, drafts of the site. Each list shows
  * the first few and leads to its filtered list (OVERVIEW_LINKS). Read again each minute while it is in view.
@@ -53,7 +53,7 @@ export const metadata: Metadata = { title: 'Overview' }
 export default function OverviewPage() {
   return (
     <>
-      <PageHeader title="Overview" description="Sales today, and the orders, returns and stock that need attention." />
+      <PageHeader title="Overview" description="The orders, returns and stock that need attention." />
       <Suspense fallback={<OverviewSkeleton />}>
         <Overview />
       </Suspense>
@@ -75,7 +75,7 @@ function OverviewSkeleton() {
 async function Overview() {
   const staff = await requireStaff('overview.view', '/admin')
   const now = new Date()
-  const [figures, work, scope, status, settings] = await Promise.all([overviewFigures(now), overviewWork(), getShopScope(), readShopStatus(now), getSettings()])
+  const [figures, work, scope, status, settings] = await Promise.all([can(staff.role, 'figures.view') ? overviewFigures(now) : null, overviewWork(), getShopScope(), readShopStatus(now), getSettings()])
   return (
     <>
       <RefreshEachMinute />
@@ -96,6 +96,19 @@ async function Overview() {
           </Notice>
         ) : null}
       </div>
+      {figures ? <RecentSales figures={figures} /> : null}
+
+      <h2 className={styles.workTitle}>Needs attention</h2>
+      <WorkLists work={work} now={now} closed={scope.closed} canRelease={can(staff.role, 'orders.cancel')} checkDays={settings.policies.promises.returnCheckDays} calendar={settings.delivery} />
+    </>
+  )
+}
+
+/* ───────────────────────── Figures ───────────────────────── */
+
+function RecentSales({ figures }: { figures: OverviewFigures }) {
+  return (
+    <>
       <div className={styles.periods}>
         <AdminSection
           title="Today"
@@ -124,14 +137,9 @@ async function Overview() {
       <p className={styles.footnote}>
         {FIGURES_COUNT} Refunds are not taken off here: <Link href="/admin/sales">Sales figures</Link> has them, for any dates, with what each product sold.
       </p>
-
-      <h2 className={styles.workTitle}>Needs attention</h2>
-      <WorkLists work={work} now={now} closed={scope.closed} canRelease={can(staff.role, 'orders.cancel')} checkDays={settings.policies.promises.returnCheckDays} calendar={settings.delivery} />
     </>
   )
 }
-
-/* ───────────────────────── Figures ───────────────────────── */
 
 function PeriodFigures({ figures }: { figures: Figures }) {
   const excluded = excludedLine(figures)

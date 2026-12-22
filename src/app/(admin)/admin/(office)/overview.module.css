@@ -68,6 +68,7 @@
 
 .footnote {
   max-width: 70ch;
+  margin-bottom: var(--s-8);
   font-size: var(--fs-small);
   line-height: 1.5;
   color: var(--ink-muted);
@@ -77,7 +78,7 @@
 
 /* Under the page's h1 (28–34 px) and over the sections' titles (22 px): never louder than the page title. */
 .workTitle {
-  margin: var(--s-8) 0 var(--s-5);
+  margin-bottom: var(--s-5);
   font-size: clamp(24px, 22.9px + 0.28vw, 28px);
   line-height: var(--lh-heading);
   letter-spacing: var(--tracking-heading);

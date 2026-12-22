@@ -122,7 +122,7 @@ async function bagWith(slug: string, size: string) {
 }
 
 describe('who may change the settings', () => {
-  it('lets owners save every settings screen, and refuses managers and assistants all but Policies and Shop status', async () => {
+  it('lets owners save every settings screen, managers Shop status, Policies and Delivery, and assistants none', async () => {
     const changes: Record<FormGroup, FlatForm> = {
       store: { season: 'Spring 2027' },
       contact: { 'clientServices.hours': 'Monday to Sunday, 10 am to 8 pm IST' },
@@ -131,15 +131,15 @@ describe('who may change the settings', () => {
       status: { mode: 'paused' },
     }
     for (const group of Object.keys(changes) as FormGroup[]) {
-      // The money rules and the shop's status are owners' and managers' (STITCHFORD.md §5); the rest of the settings are owners'.
-      const managers = group === 'policies' || group === 'status'
+      // The money rules, the shop's status and its delivery are owners' and managers' (STITCHFORD.md §5); the rest of the settings are owners'.
+      const managers = group === 'policies' || group === 'status' || group === 'delivery'
       const refusedRoles = managers ? (['assistant'] as const) : (['manager', 'assistant'] as const)
       for (const role of refusedRoles) {
         const refused = await saveSettings(role, group, changes[group])
         expect(refused, `${role} ${group}`).toMatchObject({ ok: false, message: managers ? 'Only managers and owners can do this.' : 'Only owners can do this.' })
       }
       const before = await readDocument(`settings.${group}`)
-      const saved = await saveSettings('owner', group, changes[group])
+      const saved = await saveSettings(managers ? 'manager' : 'owner', group, changes[group])
       expect(saved, group).toMatchObject({ ok: true, version: before.info.version + 1 })
     }
     const settings = await getSettings()

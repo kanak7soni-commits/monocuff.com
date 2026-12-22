@@ -95,7 +95,7 @@ needs content.view.
 | `customers.edit` | yes | yes | no | A customer's details, cash on delivery, consents, their data's download and erasure, the list's download |
 | `stock.adjust` | yes | yes | yes | Stock adjustments with a reason |
 | `orders.export` | yes | yes | no | Download orders and returns as spreadsheets; GST by month |
-| `figures.view` | yes | yes | no | Shop, Sales figures, and its downloads |
+| `figures.view` | yes | yes | no | The shop's takings: Sales figures and its downloads, the figures on Overview, and what each customer spent |
 | `orders.cancel` | yes | yes | no | Cancel before shipping, or once the parcel is back or lost; cancel an item; release an unpaid order |
 | `refunds.issue` | yes | yes | no | Record a refund (order, return, or a payment marked refund due) |
 | `returns.cancel` | yes | yes | no | Cancel a return, close one without a refund, book one after the return window or against an item's terms (with a reason) |
@@ -107,8 +107,8 @@ needs content.view.
 | `history.view` | yes | no | no | Settings, History and its download |
 | `content.view` | yes | yes | yes | Every Site and Settings screen, Categories, Fabrics, Size guide, previews of drafts |
 | `content.edit` | yes | yes | no | Home page, collections, pages, journal, menus and footer, announcement, categories, fabrics, size charts, photographs; restoring their versions |
-| `settings.policies` | yes | yes | no | Policies: the money rules (free delivery, the delivery and cash on delivery fees, express on or off, the payment limits), the return window and the service promises; restoring its versions (STITCHFORD.md §5) |
-| `settings.edit` | yes | no | no | Store details, contact and legal, delivery, appearance, office notices; restoring their versions; clearing the sample data |
+| `settings.policies` | yes | yes | no | Shop status; Policies: the money rules (free delivery, the delivery and cash on delivery fees, express on or off, the payment limits), the return window and the service promises; Delivery: working days, holidays, delivery times, PIN codes and couriers; restoring their versions (STITCHFORD.md §5) |
+| `settings.edit` | yes | no | no | Store details, contact and legal, appearance, office notices; restoring their versions; clearing the sample data |
 | `newsletter.manage` | yes | yes | no | Newsletter subscribers (see, export, add, mark as unsubscribed, remove) |
 | `discounts.view` | yes | yes | yes | The Discounts section: codes, offers, their dates and the orders that used them |
 | `discounts.edit` | yes | yes | no | Add, change, pause, resume and remove discount codes and offers |
@@ -587,7 +587,8 @@ itself, and is guarded:
 
 - **Overview** (`overview.ts`, pure parts in src/lib/admin-overview.ts; page `(office)/page.tsx`,
   `overview.view`): `overviewFigures(now?)` gives today and the last seven days (today included),
-  counted as Sales figures counts them (below). `overviewWork(limit?)` gives the first few of each
+  counted as Sales figures counts them (below), for those with `figures.view`; an assistant's Overview
+  starts at what needs attention. `overviewWork(limit?)` gives the first few of each
   list of work waiting and how many there are: complaints to answer, orders to pack (oldest first),
   packed orders waiting for the courier, unpaid checkouts (still open first), refunds owed
   (`listRefundsOwed`), returns to pick up and to receive (earliest pickup first), low stock (1 to `officeLowStock()`, Settings, Policies;
@@ -619,7 +620,8 @@ itself, and is guarded:
   customer, placed signed in or not. `exportCustomers` is the
   same list as a download. `getCustomer(id)` gives contact details, consents with their dates, saved
   addresses, how they sign in, orders (those placed signed out with the same mobile number or
-  confirmed email address apart), returns, notes, and what they spent and were refunded.
+  confirmed email address apart), returns, notes, and what they spent and were refunded. What a customer
+  spent, as a figure, filter, sort and column of the download, needs `figures.view`.
 - **Whose order, whose data** (src/server/customer-data.ts, used by the list, a customer's page, their data file,
   erasing and the unused accounts, so that they agree). An order placed signed out is an account's
   when it carries what signed the account in at the time (`guestOrdersOfAccounts`). `customerPerson`
@@ -686,7 +688,7 @@ staff would have chosen there. Changing a filter returns to page 1 (`hrefWith`).
 | `/admin/sales` | `from`, `to` (`YYYY-MM-DD`, days in India; this month when left out) |
 | `/admin/stock` | `q`, `state` `low` \| `sold_out` \| `waiting`, `side`, `product` (slug), `all=1` (drafts and archived too), `sort` `product` \| `stock` \| `waiting`, `dir`, `page` |
 | `/admin/stock/movements` | `q` (product, colour or SKU), `reason`, `by` (a staff id), `page` |
-| `/admin/customers` | `q` (name, mobile, email, order number), `kind` `account` \| `guest`, `orders`, `spent`, `last`, `newsletter` (values in src/lib/admin-customers.ts), `sort` `joined` \| `name` \| `orders` \| `spent` \| `last`, `dir`, `page` |
+| `/admin/customers` | `q` (name, mobile, email, order number), `kind` `account` \| `guest`, `orders`, `spent` (with `figures.view`), `last`, `newsletter` (values in src/lib/admin-customers.ts), `sort` `joined` \| `name` \| `orders` \| `spent` \| `last`, `dir`, `page` |
 | `/admin/messages` | `q` (recipient or words), `channel`, `template`, `state` `sent` \| `waiting` \| `failed` \| `unsent`, `page` |
 | `/admin/complaints` | `q` (reference, name, mobile, email, order number), `status` `acknowledge` \| `answer` \| `answered`, `page` |
 | `/admin/history` | `person` (a staff id), `section` (`HISTORY_SECTIONS`), `from`, `to`, `page` |

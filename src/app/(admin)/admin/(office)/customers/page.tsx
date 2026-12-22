@@ -10,6 +10,7 @@ import { CUSTOMER_PAGE_SIZE, CUSTOMER_SORTS, listCustomers, type CustomerListRow
 import { can } from '@/server/admin/permissions'
 import { requireStaff } from '@/server/admin/session'
 import { countUnusedAccounts } from '@/server/unused-accounts'
+import { Count } from '@/ui/admin/Count'
 import { DataTable } from '@/ui/admin/DataTable'
 import { DownloadLink } from '@/ui/admin/DownloadLink'
 import { FilterSearch, FilterSelect, FiltersBar } from '@/ui/admin/FiltersBar'
@@ -30,7 +31,8 @@ const PATH = '/admin/customers'
 /**
  * /admin/customers: everyone with an account and everyone who ordered as a guest, newest first,
  * found by name, mobile number, email address or one of their order numbers, and by what they
- * ordered, spent and agreed to. Managers and owners can download the list shown.
+ * ordered and agreed to. Managers and owners also see, filter and sort by what each spent
+ * (figures.view), and can download the list shown.
  */
 export default function CustomersPage({ searchParams }: { searchParams: Promise<SearchParamsRecord> }) {
   return (
@@ -46,8 +48,9 @@ export default function CustomersPage({ searchParams }: { searchParams: Promise<
 async function CustomersList({ searchParams }: { searchParams: Promise<SearchParamsRecord> }) {
   const params = await searchParams
   const staff = await requireStaff('customers.view', hrefWith(PATH, params, {}))
-  const filter = customerFilter(params)
-  const sort = sortParam(params, CUSTOMER_SORTS, { key: 'joined', dir: 'desc' })
+  const seesSpent = can(staff.role, 'figures.view')
+  const filter = customerFilter(params, staff.role)
+  const sort = sortParam(params, seesSpent ? CUSTOMER_SORTS : CUSTOMER_SORTS.filter((key) => key !== 'spent'), { key: 'joined', dir: 'desc' })
   const page = pageParam(params)
   const [{ rows, total }, unused] = await Promise.all([listCustomers({ ...filter, sort, page }), countUnusedAccounts()])
   const now = new Date()
@@ -59,7 +62,7 @@ async function CustomersList({ searchParams }: { searchParams: Promise<SearchPar
         <FilterSearch name="q" label="Search" hint="Name, mobile number, email address or order number" defaultValue={filter.q} />
         <FilterSelect name="kind" label="Customer" options={CUSTOMER_KINDS} defaultValue={filter.kind} />
         <FilterSelect name="orders" label="Orders" allLabel="Any number" options={ORDER_COUNTS} defaultValue={filter.orders} />
-        <FilterSelect name="spent" label="Amount spent" allLabel="Any amount" options={SPENT_FROM.map((value) => ({ value, label: `${formatINR(rupees(Number(value)))} or more` }))} defaultValue={filter.spent} />
+        {seesSpent ? <FilterSelect name="spent" label="Amount spent" allLabel="Any amount" options={SPENT_FROM.map((value) => ({ value, label: `${formatINR(rupees(Number(value)))} or more` }))} defaultValue={filter.spent} /> : null}
         <FilterSelect name="last" label="Last order" allLabel="Any time" options={LAST_ORDERS} defaultValue={filter.last} />
         <FilterSelect name="newsletter" label="Newsletter" options={NEWSLETTER_CHOICES} defaultValue={filter.newsletter} />
       </FiltersBar>
@@ -116,9 +119,11 @@ async function CustomersList({ searchParams }: { searchParams: Promise<SearchPar
             firstDir: 'desc',
             align: 'end',
             width: '6rem',
-            cell: (c) => <span className="num">{c.orders.toLocaleString('en-IN')}</span>,
+            cell: (c) => <Count n={c.orders} />,
           },
-          { key: 'spent', header: 'Spent', sort: 'spent', firstDir: 'desc', align: 'end', width: '8rem', cell: (c) => (c.spent ? <Price amount={c.spent} size="sm" /> : <span className={styles.muted}>None</span>) },
+          ...(seesSpent
+            ? [{ key: 'spent', header: 'Spent', sort: 'spent', firstDir: 'desc', align: 'end', width: '8rem', cell: (c: CustomerListRow) => (c.spent ? <Price amount={c.spent} size="sm" /> : <span className={styles.muted}>None</span>) } as const]
+            : []),
           {
             key: 'last',
             header: 'Last order',

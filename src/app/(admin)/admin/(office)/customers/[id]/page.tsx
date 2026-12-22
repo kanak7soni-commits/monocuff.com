@@ -45,7 +45,7 @@ const CRUMB = { label: 'Customers', href: '/admin/customers' }
  * Their orders and returns (each leading to its page in the office), with orders placed as a guest
  * with a mobile number or email address they signed in with beside them; how to reach them, what they agreed to
  * receive and when, their saved addresses and Notify me requests, and internal notes. Managers and
- * owners edit the details, stop cash on delivery, withdraw a consent, and download or erase the data.
+ * owners see what they spent in all, edit the details, stop cash on delivery, withdraw a consent, and download or erase the data.
  */
 export default function CustomerPage({ params }: { params: Params }) {
   return (
@@ -117,7 +117,7 @@ async function CustomerOffice({ params }: { params: Params }) {
 
       <div className={detail.grid}>
         <div className={detail.main}>
-          <AdminSection title="Orders" description={ordersLine(customer)}>
+          <AdminSection title="Orders" description={ordersLine(customer, can(staff.role, 'figures.view'))}>
             <OrdersTable rows={theirs} now={now} caption={`Orders placed by ${name}`} empty="No orders yet." />
           </AdminSection>
 
@@ -263,8 +263,10 @@ function MessagesLink({ to, label }: { to: string; label: string }) {
   )
 }
 
-function ordersLine(customer: CustomerDetail) {
-  if (customer.kind === 'account' && !customer.totals.orders) return 'Orders placed while signed in.'
+/** What they spent in all is for those who may see the shop's takings (figures.view). */
+function ordersLine(customer: CustomerDetail, seesSpent: boolean) {
+  if (customer.kind === 'account' && !(seesSpent && customer.totals.orders)) return 'Orders placed while signed in.'
+  if (!seesSpent) return undefined
   return (
     <>
       Total spent <span className="price">{formatPaise(customer.totals.spent)}</span>, excluding cancelled orders

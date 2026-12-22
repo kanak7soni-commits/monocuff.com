@@ -312,8 +312,8 @@ test('an assistant sees the money rules without changing them', async ({ page })
   await expect(page.getByRole('button', { name: 'Save changes', exact: true })).toHaveCount(0)
 })
 
-test('a manager changes the policies, and sees the store’s other settings without changing them', async ({ page }) => {
-  // The money rules are owners' and managers' (STITCHFORD.md §5).
+test('a manager changes the policies and delivery, and sees the store’s other settings without changing them', async ({ page }) => {
+  // The money rules, and how orders are delivered, are owners' and managers' (STITCHFORD.md §5).
   await signIn(page, 'manager', '/admin/settings/policies')
   await expect(page.getByRole('heading', { level: 1, name: 'Policies' })).toBeVisible()
   await expect(page.getByText('You can view these settings.', { exact: false })).toHaveCount(0)
@@ -321,7 +321,10 @@ test('a manager changes the policies, and sees the store’s other settings with
   await expect(page.getByLabel('Standard delivery fee')).toBeEnabled()
   await expect(page.getByLabel('Cash on delivery fee')).toBeEnabled()
   await expect(page.getByRole('button', { name: 'Save changes', exact: true })).toBeVisible()
-  for (const path of ['/admin/settings/store', '/admin/settings/contact', '/admin/settings/delivery']) {
+  await page.goto('/admin/settings/delivery')
+  await expect(page.getByText('You can view these settings.', { exact: false })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Save changes', exact: true })).toBeVisible()
+  for (const path of ['/admin/settings/store', '/admin/settings/contact']) {
     await page.goto(path)
     await expect(page.getByText('You can view these settings. Only owners can change them.')).toBeVisible()
     await expect(page.getByRole('button', { name: 'Save changes', exact: true })).toHaveCount(0)

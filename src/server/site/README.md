@@ -154,7 +154,7 @@ content stored with token facts, resolved with the starting settings, is exactly
 | `settings.store` | Settings, Store details | no | settings.edit | no |
 | `settings.contact` | Settings, Contact and legal | no | settings.edit | no |
 | `settings.policies` | Settings, Policies (the money rules and every service promise) | no | settings.policies | no |
-| `settings.delivery` | Settings, Delivery | no | settings.edit | no |
+| `settings.delivery` | Settings, Delivery | no | settings.policies | no |
 | `settings.announcement` | Site, Announcement | no | content.edit | yes |
 | `settings.words` | Site, Standard wording | no | content.edit | yes |
 | `settings.menus` | Site, Menus and footer | yes | content.edit | yes |
@@ -271,8 +271,8 @@ twice). Each action's first argument is typed `unknown` so it fits `useAdminForm
 |---|---|---|---|---|
 | `content.view` | yes | yes | yes | Every Site and Settings screen, Categories, Fabrics, Size guide, previews |
 | `content.edit` | yes | yes | no | Home page, collections, pages, journal, menus and footer, announcement, categories, fabrics, size charts, photographs, the words of the messages; restoring their versions |
-| `settings.policies` | yes | yes | no | Shop status; Policies: the money rules (free delivery, the delivery and cash on delivery fees, express, the payment methods and their limits), the return window and the service promises; restoring its versions (STITCHFORD.md §5) |
-| `settings.edit` | yes | no | no | Store details, contact and legal, delivery, appearance; restoring their versions |
+| `settings.policies` | yes | yes | no | Shop status; Policies: the money rules (free delivery, the delivery and cash on delivery fees, express, the payment methods and their limits), the return window and the service promises; Delivery: working days, holidays, delivery times, PIN codes and couriers; restoring their versions (STITCHFORD.md §5) |
+| `settings.edit` | yes | no | no | Store details, contact and legal, appearance; restoring their versions |
 | `newsletter.manage` | yes | yes | no | Newsletter subscribers (add, mark as unsubscribed, remove, download) |
 
 The navigation is grouped (`ADMIN_GROUPS`, `groupsFor(role)`): Shop, Catalogue, Site, Settings.
@@ -520,7 +520,7 @@ the courier as they are now; their wording is the owner's ("The words of the mes
 | `/admin/settings/store` | `settings.store` | owners | Name, wordmark, the office's name; the logo for light and dark backgrounds and the icon (`BrandFileField`: uploaded as they are chosen to `settings/store/upload`, shown in the shop once saved); the home page's title words and description for search engines, facts allowed, with a search-result preview; the verification codes from Google and Meta (`verification`, the code or the whole tag; `siteMetadata` writes the tags on every page); how a text wordmark fits the header (`WordmarkPreview`); the picture for shared links (`SharePictureField`); the season; the wording while one side is closed |
 | `/admin/settings/contact` | `settings.contact` | owners | Customer care (telephone: a landline, a mobile or a toll-free 1800 or 1860 number, src/lib/site/telephone.ts; email; hours), WhatsApp (offered or not, and its own number), the company (CIN, optional; legal name, registered office (returns sent by courier go there), GSTIN with the GST state it implies, and that a new one applies to new orders only; the UPI ID for payments), the manufacturer when it is another company (named on product pages and by the terms of sale), the GST invoice (the prefix of its number, PAN, signatory, a note; the next number is changed below the form, `InvoiceNumbers`, and never to one already used), GST on clothing with its next change, the Grievance Officer |
 | `/admin/settings/policies` | `settings.policies` | managers and owners | Returns and refunds: the days, the return fee (₹0 is free; never charged when a reason is marked Our fault), exchanges offered or not and how the new size is delivered (at the pickup, or sent afterwards), the terms of Sale items, and the reasons a customer chooses from (words, order, offered, Our fault; one field, `returnReasons`). The fee, the days and each item's terms are kept with the order when it is placed (`orderReturnTerms`, src/lib/return-terms.ts); delivery fees: free standard delivery from (rupees), the standard fee, a fee for remote areas (optional), express offered or not (a choice), its fee, the amount it is free from (optional) and its cut-off hour; payment: each way to pay on or off and in the owner's order (one field, `payMethodsText`), the UPI limit and the minutes an unpaid order keeps its items (10 to 60); cash on delivery: its smallest and largest order, its fee and the PIN codes (or their first digits) without it; orders and stock: the most of one item and of all items in an order, the smallest order, low stock shown to customers or not and from how many, the office's own low stock number, Notify me; checkout: ordering without an account, delivery instructions, the GSTIN field, the newsletter tick; customers cancelling an order online until it is packed (`customerCancelOn`, off to start with; the `howToCancel` fact follows it); and every service promise (refund times, reply times, pickup hours…). No alteration window, alteration time, fitting length or careers address: Stitchford offers none of them (STITCHFORD.md §8) |
-| `/admin/settings/delivery` | `settings.delivery` | owners | Working days (the weekdays of dispatch and of the courier, days to prepare an order, the same-day cut-off, holidays); standard working days by zone; express PIN code prefixes and the cities phrase customers read; remote prefixes; PIN codes not served and their message; PIN codes added or corrected; the couriers with their tracking addresses, the usual one first; the delivery code. Its lists of rows are each one hidden field (`listText`, `rowsFrom`; settings/_form/lists.tsx) |
+| `/admin/settings/delivery` | `settings.delivery` | managers and owners | Working days (the weekdays of dispatch and of the courier, days to prepare an order, the same-day cut-off, holidays); standard working days by zone; express PIN code prefixes and the cities phrase customers read; remote prefixes; PIN codes not served and their message; PIN codes added or corrected; the couriers with their tracking addresses, the usual one first; the delivery code. Its lists of rows are each one hidden field (`listText`, `rowsFrom`; settings/_form/lists.tsx) |
 | `/admin/site/menus` | `settings.menus` | managers and owners | The navigation (order, sale emphasis; where each link shows: computers and phones, one of them, or hidden; the panel a category's link opens on computers: none, with its first product, with a chosen product or with a photograph and words; the number of items beside the categories, on or off; the two-sided shop's Women menu, if one is stored, is kept unread), the phone menu's links, popular searches, the store's pages on social media (up to 6; `SocialLinks` in the footer and the phone menu, `sameAs` in the structured data), the footer's newsletter (offered or not: switched off, the footer, checkout, account and the order page stop offering it and sign-ups are refused; its title and line), its columns and links, the payment marks and the optional sentence and region line; every address checked with LinkField |
 
 **Shop status** (`settings.status`; src/lib/site/shop-status.ts, pure; src/server/shop-status.ts).
@@ -567,10 +567,10 @@ line under it). The server refuses the rest (`methodRefusal`, orders.ts). An unp
 delivery (`retryPayment` with `cod` and the total shown): the fee is added, the open attempt withdrawn and the
 order confirmed.
 
-Owners edit the other Settings screens; managers edit Shop status and Policies (`settings.policies`: the money rules
-are theirs to change too, STITCHFORD.md §5) and see the other three read-only ("You can see these
-settings but not change them. Only owners can."); assistants read every screen ("Only managers and
-owners can." on Policies). Each value's
+Managers and owners edit Shop status, Policies and Delivery (`settings.policies`: the money rules and how
+orders are delivered are the managers' to change too, STITCHFORD.md §5). Owners alone edit the others,
+which managers see read-only ("You can view these settings. Only owners can change them."); assistants
+read every screen ("Only managers and owners can change them." on those three). Each value's
 field lists **Pages that use this value**: the facts that follow it (`factsFollowing(group, path)`,
 worked out by changing the value a little and seeing which facts move, so a new fact is covered
 without a list to keep; the express switch also lists the express facts, `{{expressFee}}` and

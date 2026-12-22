@@ -44,9 +44,9 @@ const RELATED = [
 
 /**
  * /admin/settings/delivery: working days and holidays, standard delivery times, express cities,
- * remote areas, PIN codes not served, added or corrected, the couriers and the delivery code. Owners
- * change it; everyone in the office can see it. Saved, the PIN code check, checkout, tracking, messages
- * and the pages that state them follow at once.
+ * remote areas, PIN codes not served, added or corrected, the couriers and the delivery code. Owners and
+ * managers change it; everyone in the office can see it. Saved, the PIN code check, checkout, tracking,
+ * messages and the pages that state them follow at once.
  */
 export default function DeliveryPage() {
   return (

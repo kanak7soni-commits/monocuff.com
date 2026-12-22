@@ -65,9 +65,9 @@ import { getDyeBook } from '../../site/dye-book'
  * - A draft can be given a time to go on the shop (`at`), and lose it again (`unscheduleDocument`).
  *   Publishing, discarding and restoring clear it.
  *
- * Who may write: the document's `edit` permission (content.edit; settings.policies for the
- * Policies and Shop status screens, owners and managers; settings.edit for the owner's other settings). Reading needs
- * content.view, checked by the page.
+ * Who may write: the document's `edit` permission (content.edit; settings.policies for the Shop status,
+ * Policies and Delivery screens, owners and managers; settings.edit for the owner's other settings).
+ * Reading needs content.view, checked by the page.
  */
 
 export interface EditableDocument<K extends DocumentKey> {

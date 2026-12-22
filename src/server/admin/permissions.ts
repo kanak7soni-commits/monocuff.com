@@ -67,10 +67,11 @@ const OWNERS: readonly StaffRole[] = ['owner']
  * - `content.edit`: edit and publish the home pages, collection words, written pages, journal,
  *   menus and footer, announcement, categories, fabrics and size charts; upload photographs to
  *   the library and change or remove them; restore a version of any of these.
- * - `settings.policies`: the Shop status screen, and the Policies screen: the money rules (delivery and cash on delivery fees,
- *   free delivery, express, the payment limits), the return window and the service promises;
- *   restore a version of it (owners and managers: STITCHFORD.md §5).
- * - `settings.edit`: store details, contact and legal details, delivery and appearance; restore a
+ * - `settings.policies`: the Shop status screen; the Policies screen: the money rules (delivery and cash
+ *   on delivery fees, free delivery, express, the payment limits), the return window and the service
+ *   promises; and the Delivery screen: working days, holidays, delivery times, PIN codes and couriers.
+ *   Restore a version of these (owners and managers: STITCHFORD.md §5).
+ * - `settings.edit`: store details, contact and legal details, appearance and office notices; restore a
  *   version of these.
  * - `newsletter.manage`: see, add, export and remove newsletter subscribers, and mark them as left.
  */
@@ -144,8 +145,8 @@ export function whoMay(permission: Permission): string {
 }
 
 /**
- * The line on a Settings screen for someone who may look but not change it: an assistant on
- * Policies (the money rules, STITCHFORD.md §5), a manager or assistant on the others.
+ * The line on a Settings screen for someone who may look but not change it: an assistant on Shop
+ * status, Policies and Delivery, a manager or assistant on the others.
  */
 export function settingsReadOnlyLine(permission: Permission): string {
   return `You can view these settings. Only ${whoMay(permission)} can change them.`
@@ -161,8 +162,8 @@ export const ROLE_LABELS: Record<StaffRole, string> = {
 /** What each role can do, in a sentence, for the staff screen's role choice. */
 export const ROLE_DESCRIPTIONS: Record<StaffRole, string> = {
   owner: 'Full access, including staff accounts and all settings.',
-  manager: 'Takes, corrects and cancels orders, downloads orders and GST figures, issues refunds, updates customers, answers complaints, manages products, prices and discounts, publishes customer reviews, and edits site content, policies and fees. Cannot manage staff accounts or change other settings.',
-  assistant: 'Packs and dispatches orders, processes returns and adjusts stock. Can view site content and settings but not change them. Cannot take, correct or cancel orders, issue refunds, or change products, prices and discounts.',
+  manager: 'Sees sales figures, takes, corrects and cancels orders, downloads orders and GST figures, issues refunds, updates customers, answers complaints, manages products, prices and discounts, publishes customer reviews, and edits site content, policies, fees and delivery. Cannot manage staff accounts or change other settings.',
+  assistant: 'Packs and dispatches orders, processes returns and adjusts stock. Can view site content and settings but not change them. Cannot see sales figures, take, correct or cancel orders, issue refunds, or change products, prices and discounts.',
 }
 
 /**
@@ -181,14 +182,14 @@ export type AdminGroupKey = (typeof ADMIN_GROUPS)[number]['key']
 
 /**
  * The line under the Site and Settings overviews' titles. Settings says who changes its screens,
- * so it follows the table above: owners change every screen (`settings.edit`), managers the
- * Shop status and Policies screens too (`settings.policies`), and everyone can open them (`content.view`). A unit
- * test holds the sentence to the table.
+ * so it follows the table above: owners change every screen (`settings.edit`), managers the Shop
+ * status, Policies and Delivery screens too (`settings.policies`), and everyone can open them
+ * (`content.view`). A unit test holds the sentence to the table and to DOCUMENTS.
  */
 export const GROUP_INTROS: Partial<Record<AdminGroupKey, string>> = {
   site: 'The shop’s content: home page, collections, pages, journal, menus and photographs.',
   settings:
-    'Store details and policies used across the shop. Owners can change all settings, managers can change Shop status and Policies, and all staff can view them.',
+    'Store details and policies used across the shop. Owners can change all settings, managers can change Shop status, Policies and Delivery, and all staff can view them.',
 }
 
 /**

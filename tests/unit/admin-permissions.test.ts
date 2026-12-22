@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { DOCUMENTS } from '@/lib/site/documents'
 import {
   ADMIN_SECTIONS,
   ALL_PERMISSIONS,
@@ -15,6 +16,7 @@ import {
   settingsReadOnlyLine,
   groupsFor,
   sectionsFor,
+  sectionsInGroup,
   type Permission,
   type StaffRole,
 } from '@/server/admin/permissions'
@@ -70,9 +72,9 @@ const EXPECTED: Record<Permission, StaffRole[]> = {
   'content.view': everyone,
   // Home pages, collection words, written pages, journal, menus and footer, announcement, categories, fabrics, size charts, photographs
   'content.edit': managers,
-  // The Policies screen: the money rules (fees, free delivery, express, payment limits), the return window and the service promises (STITCHFORD.md §5)
+  // Shop status; Policies: the money rules (fees, free delivery, express, payment limits), the return window and the service promises (STITCHFORD.md §5); Delivery: holidays, delivery times, PIN codes, couriers
   'settings.policies': managers,
-  // Store details, contact and legal, delivery, appearance, Women and Men; restoring their versions
+  // Store details, contact and legal, appearance, office notices; restoring their versions
   'settings.edit': ['owner'],
   // Newsletter subscribers: see, export, remove
   'newsletter.manage': managers,
@@ -129,13 +131,15 @@ describe('the permission table', () => {
     expect(can('manager', 'settings.policies')).toBe(true)
     expect(can('manager', 'settings.edit')).toBe(false)
     expect(intro).toMatch(/Owners can change all settings/)
-    expect(intro).toMatch(/managers can change Shop status and Policies/)
+    expect(intro).toMatch(/managers can change Shop status, Policies and Delivery/)
+    const managersChange = sectionsInGroup('settings').filter(({ href }) => Object.values(DOCUMENTS).some((document) => document.officeHref === href && can('manager', document.edit)))
+    expect(managersChange.map((section) => section.label)).toEqual(['Shop status', 'Policies', 'Delivery'])
     expect(intro).not.toMatch(/Only owners/)
     expect(PERMISSIONS['content.view']).toEqual(everyone)
     expect(intro).toMatch(/all staff can view them/)
   })
 
-  it('tells an assistant on Policies, and a manager on the other settings, who can change them', () => {
+  it('tells an assistant on Policies and Delivery, and a manager on the other settings, who can change them', () => {
     // Assistants see the money rules but only managers and owners change them (STITCHFORD.md §5).
     expect(can('assistant', 'settings.policies')).toBe(false)
     expect(settingsReadOnlyLine('settings.policies')).toBe('You can view these settings. Only managers and owners can change them.')
