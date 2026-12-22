@@ -30,9 +30,11 @@ import {
   refundReasonsFor,
   TRACKING_KINDS,
 } from '@/lib/admin-orders'
+import { asSeen } from '@/lib/admin-products'
 import { OWN_DELIVERY } from '@/lib/courier'
 import { formatINR } from '@/lib/money'
 import { COLLECTED_AS, hasInvoice, hrefForOrders, OFFICE_PAYMENTS } from '@/lib/office-orders'
+import { itemSeen, itemsSeen } from '@/lib/order-changes'
 import { arrivalLabel } from '@/lib/order-summary'
 import { isDispatched } from '@/lib/order-status'
 import { ATTEMPT_REASONS, removableScan } from '@/lib/parcels'
@@ -168,7 +170,7 @@ export async function OrderActions({ detail, role, now }: { detail: OrderDetail;
           title={back ? 'Send again' : 'Mark as dispatched'}
           confirmLabel={`Mark order ${n} as dispatched`}
           pendingLabel="Saving"
-          hidden={{ number: n }}
+          hidden={{ number: n, seen: order.estimatedDelivery }}
           action={shipOrderAction}
           fields={[
             { name: 'carrier', label: 'Courier', kind: 'select', options: carriers(couriers).map((c) => ({ value: c, label: c })), defaultValue: carriers(couriers)[0] },
@@ -253,6 +255,7 @@ export async function OrderActions({ detail, role, now }: { detail: OrderDetail;
           action={cancelOrderAction}
           reasons={cancelReasonsFor({ parcel: shipment?.state ?? null })}
           lines={detail.lines.map((l) => ({ id: l.id, title: lineTitle(l), quantity: l.quantity }))}
+          seen={itemsSeen(detail.lines)}
         >
           <p>
             {money.refundable > 0 ? (
@@ -366,7 +369,7 @@ export async function DeliverySteps({ detail, role, now }: { detail: OrderDetail
         title="Record the parcel as lost"
         confirmLabel="Record the parcel as lost"
         pendingLabel="Saving"
-        hidden={{ number: n }}
+        hidden={{ number: n, seen: order.estimatedDelivery }}
         action={reportLostAction}
         fields={[
           {
@@ -402,7 +405,7 @@ export async function DeliverySteps({ detail, role, now }: { detail: OrderDetail
         title="Change courier or AWB"
         confirmLabel="Save"
         pendingLabel="Saving"
-        hidden={{ number: n }}
+        hidden={{ number: n, seen: asSeen(shipment.carrier, shipment.awb) }}
         action={changeParcelAction}
         fields={[
           { name: 'carrier', label: 'Courier', kind: 'select', options: options.map((c) => ({ value: c, label: c })), defaultValue: shipment.carrier },
@@ -485,7 +488,7 @@ export function ItemSteps({ detail, line, sizes, role }: { detail: OrderDetail; 
           title="Change size"
           confirmLabel="Change size"
           pendingLabel="Changing size"
-          hidden={{ number: order.number, line: String(line.id), ...(line.quantity === 1 ? { quantity: '1' } : {}) }}
+          hidden={{ number: order.number, line: String(line.id), seen: itemSeen(line), ...(line.quantity === 1 ? { quantity: '1' } : {}) }}
           action={changeItemSizeAction}
           fields={[
             { name: 'variant', label: 'New size', kind: 'select', options: available.map((s) => ({ value: String(s.variantId), label: `${s.sizeLabel}, ${s.stock} in stock` })) },
@@ -500,7 +503,7 @@ export function ItemSteps({ detail, line, sizes, role }: { detail: OrderDetail; 
         </ConfirmDialog>
       ) : null}
       {can(role, 'orders.cancel') && !only ? (
-        <CancelItemDialog number={order.number} line={{ id: line.id, title: lineTitle(line), quantity: line.quantity }}>
+        <CancelItemDialog number={order.number} line={{ id: line.id, title: lineTitle(line), quantity: line.quantity, seen: itemSeen(line) }}>
           <p>
             {order.discount ? 'The items that stay keep their share of the discount already given, even if the order no longer meets its conditions. ' : ''}
             {order.deliveryFee || order.codFee ? 'The fees stay as charged. ' : ''}

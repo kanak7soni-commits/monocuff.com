@@ -3,6 +3,7 @@ import 'server-only'
 import { and, asc, desc, eq, ne } from 'drizzle-orm'
 import { z } from 'zod'
 import { carriers, isAwb, lineTitle, normaliseAwb } from '@/lib/admin-orders'
+import { asSeen } from '@/lib/admin-products'
 import { invalid, refused, type AdminResult } from '@/lib/admin-result'
 import { courierInSentence, OWN_DELIVERY, parcelCourier } from '@/lib/courier'
 import { isInTransit } from '@/lib/order-status'
@@ -27,7 +28,9 @@ import { recordAction } from './audit'
 import { closeOrder, type CancelOutcome } from './orders'
 import {
   arrivalField,
+  changedSince,
   checkArrival,
+  dateChangedSince,
   denied,
   fieldProblem,
   handedOver,
@@ -37,8 +40,10 @@ import {
   ORDER_NOT_FOUND,
   orderIs,
   orderNumber,
+  PARCEL_STEPS,
   reasonField,
   recipientOf,
+  seenField,
   stampFrom,
   tickField,
   type OrderRow,
@@ -171,6 +176,8 @@ const lostSchema = z
     number: orderNumber,
     next: z.enum(['again', 'refund'], { message: 'Choose what happens next.' }),
     arrives: z.string().trim().optional(),
+    /** The delivery date the page showed. */
+    seen: seenField,
     note: z.string().trim().max(500, 'Use 500 characters or fewer.').optional(),
   })
   .superRefine((value, ctx) => {
@@ -194,7 +201,7 @@ export async function reportLost(actor: Actor, raw: unknown, now = new Date()): 
     const found = await onItsWay(tx, input.number, 'its parcel cannot be recorded as lost')
     if (!found.ok) return found.result
     const { order, shipment } = found
-    const wrong = input.next === 'again' ? checkArrival(input.arrives!, now, order.estimatedDelivery) : null
+    const wrong = input.next === 'again' ? ((await dateChangedSince(tx, order, { arrives: input.arrives!, seen: input.seen })) ?? checkArrival(input.arrives!, now, order.estimatedDelivery)) : null
     if (wrong) return wrong
     const lost = { carrier: shipment.carrier, ...(shipment.awb ? { awb: shipment.awb } : {}), ...(input.note ? { note: input.note } : {}) }
     await tx
@@ -251,6 +258,8 @@ export async function undoPacked(actor: Actor, raw: unknown): Promise<AdminResul
 const parcelSchema = z
   .object({
     number: orderNumber,
+    /** The courier and AWB the page showed (asSeen). */
+    seen: seenField,
     carrier: z.string().trim().min(1, 'Choose the courier.'),
     awb: z
       .string()
@@ -278,6 +287,7 @@ export async function changeParcel(actor: Actor, raw: unknown): Promise<AdminRes
     const found = await onItsWay(tx, input.number, 'its courier and AWB cannot be changed')
     if (!found.ok) return found.result
     const { order, shipment } = found
+    if (input.seen !== undefined && input.seen !== asSeen(shipment.carrier, shipment.awb)) return changedSince(tx, order, PARCEL_STEPS)
     if (input.carrier !== shipment.carrier && !carriers(delivery.couriers).includes(input.carrier)) return fieldProblem('carrier', 'Choose the courier.')
     if (input.carrier === shipment.carrier && awb === shipment.awb) return fieldProblem('awb', 'Change the courier or the AWB, or close this without saving.')
     const [taken] = awb

@@ -80,7 +80,7 @@ export function DispatchTable({ orders, carriers, askCode, today }: DispatchTabl
     if (pending) return
     setProblem(null)
     start(async () => {
-      const result = await dispatchManyAction(orders.map((o) => ({ number: o.number, ...row(o) }))).catch(() => ({
+      const result = await dispatchManyAction(orders.map((o) => ({ number: o.number, seen: o.estimatedDelivery, ...row(o) }))).catch(() => ({
         ok: false as const,
         message: 'Your changes could not be saved. Please check your connection and try again.',
         errors: undefined,

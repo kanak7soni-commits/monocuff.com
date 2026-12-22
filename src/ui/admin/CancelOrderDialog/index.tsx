@@ -14,6 +14,8 @@ export interface CancelOrderDialogProps {
   number: string
   /** The order's items: "The Oxford Shirt in White, size M". */
   lines: readonly { id: number; title: string; quantity: number }[]
+  /** The items as the page shows them (itemsSeen): one added since would be left out of stock. */
+  seen: string
   /** The reasons offered, the likeliest first (cancelReasonsFor). */
   reasons: readonly { value: CancelReason; label: string }[]
   action: ConfirmAction
@@ -27,7 +29,7 @@ export interface CancelOrderDialogProps {
  * damaged item is not sold again, and staff tick those that are on the shelf. The form sends
  * `lines` ("12,13") and `restock-12` for each one ticked.
  */
-export function CancelOrderDialog({ number, lines, reasons, action, children }: CancelOrderDialogProps) {
+export function CancelOrderDialog({ number, lines, seen, reasons, action, children }: CancelOrderDialogProps) {
   const id = useId()
   return (
     <FormDialog
@@ -36,7 +38,7 @@ export function CancelOrderDialog({ number, lines, reasons, action, children }: 
       pendingLabel="Cancelling order"
       cancelLabel="Keep order"
       trigger={{ label: 'Cancel order', variant: 'secondary' }}
-      hidden={{ number, lines: lines.map((l) => l.id).join(',') }}
+      hidden={{ number, seen, lines: lines.map((l) => l.id).join(',') }}
       action={action}
       fieldNames={['reason', 'note']}
       intro={children}

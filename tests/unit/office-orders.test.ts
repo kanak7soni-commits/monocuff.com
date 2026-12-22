@@ -4,7 +4,7 @@ import type { Discount } from '@/lib/discounts'
 import type { GstRule } from '@/lib/gst'
 import { newOrderFigures, pastLimits, type NewOrderChoices, type NewOrderLine } from '@/lib/new-order'
 import { collectedPhrase, handedOverAtStall, paidOnDelivery, returnsThroughCare, STAFF_DISCOUNT_LABEL } from '@/lib/office-orders'
-import { lineLess, lineOf, orderFigures } from '@/lib/order-changes'
+import { billingShown, detailsSeen, itemSeen, itemsSeen, lineLess, lineOf, orderFigures } from '@/lib/order-changes'
 import { deliveryHeadline, statusSentence, timelineFor } from '@/lib/order-status'
 import { attemptLabel, BACK_LABEL, COMING_BACK_LABEL, currentScans, LOST_LABEL, removableScan, stateAfter } from '@/lib/parcels'
 import { priceLine } from '@/lib/pricing'
@@ -77,6 +77,42 @@ describe('an item taken out of an order', () => {
     const f = orderFigures([line], { deliveryFee: 0, codFee: 4_900 }, { seller: '27', placeOfSupply: '27' })
     expect(f).toMatchObject({ subtotal: 99_900, discount: 14_950, total: 89_850, igst: 0 })
     expect(f.cgst + f.sgst).toBe(f.taxTotal)
+  })
+})
+
+describe('what Edit details and the item steps are opened with', () => {
+  const to = { fullName: 'Meera Iyer', line1: '22 Lavelle Road', line2: 'Ashok Nagar', landmark: null, city: 'Bengaluru', stateName: 'Karnataka', pin: '560001' }
+  const office = { ...to, line1: '9 Residency Road', line2: 'Richmond Town', pin: '560025' }
+  const order = { shippingAddress: to, billingAddress: null, mobile: '+919820041873', email: 'meera@example.in', gstin: null, estimatedDelivery: '2026-10-30' }
+
+  it('fills in the billing name whenever the order has a billing address of its own, even under the same name', () => {
+    expect(billingShown(order)).toEqual({ name: '', address: null })
+    expect(billingShown({ ...order, billingAddress: office })).toEqual({ name: 'Meera Iyer', address: '9 Residency Road, Richmond Town, Bengaluru, Karnataka 560025' })
+    expect(billingShown({ ...order, billingAddress: { ...to, fullName: 'Iyer Textiles' } })).toEqual({ name: 'Iyer Textiles', address: null })
+    expect(billingShown({ ...order, billingAddress: { ...to, landmark: 'Opposite the park' } }).address).toContain('22 Lavelle Road')
+  })
+
+  it('tells one version of the details from the next, whichever of them changed', () => {
+    const versions = [
+      order,
+      { ...order, shippingAddress: { ...to, landmark: 'Opposite the park' } },
+      { ...order, shippingAddress: office },
+      { ...order, billingAddress: to },
+      { ...order, billingAddress: office },
+      { ...order, gstin: '29ABCDE1234F1Z5' },
+      { ...order, mobile: '+919820041999' },
+      { ...order, email: '' },
+      { ...order, estimatedDelivery: '2026-10-31' },
+    ].map(detailsSeen)
+    expect(new Set(versions).size).toBe(versions.length)
+    expect(detailsSeen({ ...order })).toBe(versions[0])
+  })
+
+  it('tells an item from the same line with another size or quantity, and lists items in one order', () => {
+    expect(new Set([itemSeen({ size: 'M', quantity: 2 }), itemSeen({ size: 'M', quantity: 1 }), itemSeen({ size: 'L', quantity: 2 })]).size).toBe(3)
+    const [a, b] = [{ id: 4, size: 'M', quantity: 1 }, { id: 5, size: 'L', quantity: 1 }] as const
+    expect(itemsSeen([b, a])).toBe(itemsSeen([a, b]))
+    expect(itemsSeen([a])).not.toBe(itemsSeen([a, b]))
   })
 })
 

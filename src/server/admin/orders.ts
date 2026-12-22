@@ -28,6 +28,7 @@ import { isOrderNumber } from '@/lib/ids'
 import { orderReturnDays } from '@/lib/invoice'
 import { formatINR, type Paise } from '@/lib/money'
 import { collectedPhrase, COLLECTED_AS, isReplacement, numbersFrom, ORDER_SOURCES, type CollectedAs, type OrderSource } from '@/lib/office-orders'
+import { itemsSeen } from '@/lib/order-changes'
 import { isRunningLate } from '@/lib/order-status'
 import { arrivalLabel, type PaymentMethod } from '@/lib/order-summary'
 import { isCurrentParcel, type ParcelState } from '@/lib/parcels'
@@ -69,18 +70,22 @@ import { listActions, recordAction, type AuditEntry } from './audit'
 import { courierHoldsCash } from './courier-money'
 import {
   arrivalField,
+  changedSince,
   checkArrival,
+  dateChangedSince,
   denied,
   fieldProblem,
   handedOver,
   heldRefusal,
   isUniqueViolation,
+  ITEM_STEPS,
   lockOrder,
   optionalArrivalField,
   ORDER_NOT_FOUND,
   orderIs,
   orderNumber,
   recipientOf,
+  seenField,
   stampFrom,
   type OrderRow,
   type OrderStatus,
@@ -531,6 +536,8 @@ const shipSchema = z.object({
   // The shop's own delivery needs no tracking number; a courier's does.
   awb: z.string().trim().max(60).optional().transform((v) => normaliseAwb(v ?? '')),
   arrives: arrivalField,
+  /** The delivery date the page showed. */
+  seen: seenField,
   /** When the courier collected it, when that was earlier than now. */
   collectedAt: z.string().trim().optional(),
   // Asked for only while the courier's own delivery codes are used (Settings, Delivery).
@@ -594,7 +601,7 @@ export async function shipOrder(actor: Actor, raw: unknown, now = new Date()): P
     if (order.status !== 'packed') return refused(`${orderIs(order)}, so it cannot be marked as dispatched.`)
     const held = heldRefusal(order)
     if (held) return held
-    const wrong = checkArrival(input.arrives, now, order.estimatedDelivery)
+    const wrong = (await dateChangedSince(tx, order, input)) ?? checkArrival(input.arrives, now, order.estimatedDelivery)
     if (wrong) return wrong
     const [before] = await tx.select().from(shipments).where(eq(shipments.orderId, order.id)).limit(1)
     if (before && isCurrentParcel(before)) return refused(`Order ${order.number} has already been dispatched. Please reload the page.`)
@@ -833,6 +840,8 @@ const cancelSchema = z.object({
   number: orderNumber,
   reason: z.enum(CANCEL_REASONS.map((r) => r.value) as [CancelReason, ...CancelReason[]], { message: 'Choose a reason.' }),
   note: z.string().trim().max(500, 'Use 500 characters or fewer.').optional(),
+  /** The items the page listed (itemsSeen). */
+  seen: seenField,
   /** The order's lines whose items go back into stock ("12,13"); left out, all of them unless they are unavailable or lost. */
   restock: z
     .string()
@@ -872,6 +881,8 @@ export async function cancelOrder(actor: Actor, raw: unknown): Promise<AdminResu
     if (!canCancelOrder(order.status)) {
       return refused(`${orderIs(order)}, so it can no longer be cancelled. Once it is delivered, the customer can return it.`)
     }
+    // An item added by a change of size since is not on the list staff ticked, so it would never go back into stock.
+    if (input.seen !== undefined && input.seen !== itemsSeen(await tx.select().from(orderLines).where(eq(orderLines.orderId, order.id)))) return changedSince(tx, order, ITEM_STEPS)
     return closeOrder(tx, actor, order, input)
   })
 }

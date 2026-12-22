@@ -336,7 +336,7 @@ Track an order read the order at request time and show the new state on their ne
 | Pay a refund due | `payRefund` | `refunds.issue` | pending → processed | | `refund-issued` |
 | Withdraw refund | `withdrawRefund` (a refund not yet paid, with a reason) | `refunds.issue` | removed | | |
 | New order | `createOrder` (new-order.ts) | `orders.edit` | confirmed; a stall sale handed over: delivered | `order` | `order-confirmed`, `replacement-confirmed` or `stall-receipt` |
-| Edit details | `correctOrder` (order-changes.ts: name, address, mobile, email, billing name, GSTIN) | `orders.edit` | GST worked out again when the state changes | | `order-updated`, when ticked |
+| Edit details | `correctOrder` (order-changes.ts: name, address, mobile, email, billing name, GSTIN, delivery date; once its invoice has gone with a first parcel, not the state, billing name or GSTIN) | `orders.edit` | GST worked out again when the state changes | | `order-updated`, when ticked |
 | Change size | `changeItemSize` | `orders.edit` | packed → confirmed | the new size out, the old back when ticked | `order-items-changed` |
 | Cancel item | `cancelItem` (all of it, or a quantity) | `orders.cancel` | packed → confirmed; a paid order leaves a pending refund | back when ticked, Notify me | `order-items-changed` |
 | Put on hold, Release from hold | `holdOrder`, `releaseHold` | `orders.fulfil` | out of To pack until released | | |
@@ -373,6 +373,12 @@ Track an order read the order at request time and show the new state on their ne
   has every price at ₹0, no payment and no invoice; `/admin/orders/<number>/delivery-note` prints what
   goes with it. Replacements are left out of the sales figures. A replacement and a stall sale without
   an address are returned through customer care (`returnsThroughCare`, src/lib/office-orders.ts).
+- **Two people at one order**: a form on an order's page sends what it was opened with (`seen`:
+  `detailsSeen`, `itemSeen` and `itemsSeen` in src/lib/order-changes.ts, the courier and AWB, the delivery
+  date), and the step compares it with the order under its lock. When someone else has changed it since,
+  nothing is saved: `changedSince` (order-step.ts) answers `conflict: true` with who and when, and the
+  dialog shows it with Open latest version. So an old page never puts an old value back, or takes an item
+  away twice.
 - **Items before dispatch** (src/lib/order-changes.ts): the items that stay keep the share of the
   discount they were given and the fees stay as charged, so what leaves is refunded at what was
   paid for it. These steps end with the first dispatch (`shipments` has a row); after it, an order is
@@ -436,7 +442,9 @@ Track an order read the order at request time and show the new state on their ne
   number and date once, as it is marked as packed (a stall sale handed over: as it is placed), from a
   counter for each financial year (`document_counters`, locked while it moves), and is the only code that
   numbers anything. A replacement has none. An order moved back or changed before it is dispatched keeps its
-  number and date, and the invoice follows the change. A refund paid on an invoiced order issues a credit
+  number and date, and the invoice follows the change. Once it has gone with a parcel it stays as the
+  customer received it, even when that parcel comes back or is lost: another state, billing name or GSTIN is
+  refused, and a corrected delivery name or address leaves the first as the billing address. A refund paid on an invoiced order issues a credit
   note in a series of its own (`creditRefund`, `creditCancelled`; the rows are worked out in
   src/lib/credit-note.ts and kept in `credit_notes`), printed at
   `/admin/orders/<number>/credit-notes/<id>` and listed on both order pages; from then on the order's items

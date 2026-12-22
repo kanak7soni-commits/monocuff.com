@@ -447,6 +447,32 @@ test.describe('more that staff do with orders', () => {
     await arjun.context().close()
   })
 
+  test('details opened before someone else corrected them are not written over theirs, and the latest is one press away', async ({ browser, viewport }) => {
+    const order = await makeOrder()
+    const priya = await office(browser, 'owner', viewport)
+    const arjun = await office(browser, 'manager', viewport)
+    for (const page of [priya, arjun]) await open(page, `/admin/orders/${order.number}`)
+    const title = `Edit details of order ${order.number}`
+    await step(arjun, 'Edit details', title, 'Save details', (dialog) => dialog.getByLabel('Flat, house no., building').fill('Flat 14B, Sea Breeze Apartments'))
+
+    await main(priya).getByRole('button', { name: 'Edit details' }).click()
+    const dialog = priya.getByRole('dialog', { name: title })
+    await dialog.getByLabel('Full name').fill('Ananya S. Rao')
+    await dialog.getByRole('button', { name: 'Save details' }).click()
+    const refusal = dialog.getByRole('alert').filter({ hasText: 'Your changes were not saved.' })
+    await expect(refusal).toContainText(/Arjun .+ changed this order at .+ Open the latest version to see their changes\./)
+    await refusal.getByRole('button', { name: 'Open latest version' }).click()
+    await expect(main(priya).getByText('Flat 14B, Sea Breeze Apartments').first()).toBeVisible()
+
+    // From the latest version it is saved, and keeps the address.
+    await priya.waitForLoadState('networkidle')
+    await step(priya, 'Edit details', title, 'Save details', (again) => again.getByLabel('Full name').fill('Ananya S. Rao'))
+    await expect(main(priya).getByText('Ananya S. Rao').first()).toBeVisible()
+    await expect(main(priya).getByText('Flat 14B, Sea Breeze Apartments').first()).toBeVisible()
+    await priya.context().close()
+    await arjun.context().close()
+  })
+
   test('a replacement is sent for a delivered order, with a delivery note in place of an invoice', async ({ browser, viewport }) => {
     const order = await makeOrder({ status: 'packed' })
     const arjun = await office(browser, 'manager', viewport)

@@ -1,15 +1,16 @@
 import 'server-only'
 
-import { eq } from 'drizzle-orm'
+import { and, desc, eq, inArray } from 'drizzle-orm'
 import { z } from 'zod'
 import { daysBetween, istDateTime, istDateValue, istDayStart, orderStands } from '@/lib/admin-orders'
 import { refused, type AdminFailure } from '@/lib/admin-result'
 import { addDays, formatWeekdayDate } from '@/lib/dates'
 import { isOrderNumber } from '@/lib/ids'
-import { arrivalDate } from '@/lib/order-summary'
+import { arrivalDate, arrivalLabel } from '@/lib/order-summary'
 import { dispatchScan } from '@/lib/parcels'
+import { whenPhrase } from '@/lib/site/versions'
 import { db, type Tx } from '../db/client'
-import { orders, users, type TrackingEvent } from '../db/schema'
+import { orders, staff, staffActions, users, type TrackingEvent } from '../db/schema'
 import type { OrderRecipient } from '../messages'
 import { can, type Permission } from './permissions'
 import type { Actor } from './refunds'
@@ -61,6 +62,37 @@ export function orderIs(order: OrderRow): string {
 /** An order on hold is not packed or dispatched until it is released. */
 export function heldRefusal(order: OrderRow): AdminFailure | null {
   return order.heldAt ? refused(`Order ${order.number} is on hold (${order.holdReason}). Release it first.`) : null
+}
+
+/** What the page showed when a form was opened (`asSeen`), sent back with it: a page of the office always sends it. */
+export const seenField = z.string().optional()
+
+/** The steps after which what a form was opened with may no longer be so: an order's details and its delivery date, its items, its parcel. */
+export const DETAIL_STEPS = ['order.details_changed', 'order.shipped', 'order.tracking_added', 'order.out_for_delivery', 'order.delivery_attempted', 'order.tracking_removed', 'order.lost'] as const
+export const ITEM_STEPS = ['order.item_cancelled', 'order.size_changed'] as const
+export const PARCEL_STEPS = ['order.parcel_changed', 'order.shipped'] as const
+
+/**
+ * The refusal for a form on an order's page that was opened before the change it would undo: who made
+ * that change, and when, from the order's history. `steps` are the ones it may have been, of which the
+ * newest is named. The form shows it with a button that opens the latest version (FormDialog).
+ */
+export async function changedSince(tx: Tx, order: OrderRow, steps: readonly string[]): Promise<AdminFailure> {
+  const [last] = await tx
+    .select({ name: staff.name, at: staffActions.createdAt })
+    .from(staffActions)
+    .innerJoin(staff, eq(staff.id, staffActions.staffId))
+    .where(and(eq(staffActions.entity, 'order'), eq(staffActions.entityId, order.number), inArray(staffActions.action, [...steps])))
+    .orderBy(desc(staffActions.createdAt), desc(staffActions.id))
+    .limit(1)
+  const who = last ? `${last.name} changed this order ${whenPhrase(last.at)}` : 'This order has been changed since you opened it'
+  return { ok: false, conflict: true, message: `${who}. Open the latest version to see ${last ? 'their' : 'the'} changes.` }
+}
+
+/** The same for a delivery date a form was opened with (`seen`): sent back as it was, it would put the old date in place of the one the customer has been given since. */
+export async function dateChangedSince(tx: Tx, order: OrderRow, input: { arrives: string; seen?: string }): Promise<AdminFailure | null> {
+  if (input.seen === undefined || input.seen === order.estimatedDelivery || input.arrives === order.estimatedDelivery) return null
+  return { ...(await changedSince(tx, order, DETAIL_STEPS)), fieldErrors: { arrives: `The delivery date is now ${arrivalLabel(order.estimatedDelivery)}.` } }
 }
 
 /** Updates go by email, and by WhatsApp when the customer chose it for this order or for their account, otherwise by SMS. */

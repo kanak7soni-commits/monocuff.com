@@ -10,7 +10,8 @@ import { REFUND_REASONS, auditDetail, canCancelOrder, inSentence, nextOrderStep,
 import { OWN_DELIVERY } from '@/lib/courier'
 import { isInterState, orderSeller } from '@/lib/invoice'
 import { formatINR } from '@/lib/money'
-import { collectedPhrase, handedOverAtStall } from '@/lib/office-orders'
+import { collectedPhrase, handedOverAtStall, isReplacement } from '@/lib/office-orders'
+import { billingShown, detailsSeen } from '@/lib/order-changes'
 import { arrivalLabel, orderDiscountLabel, paymentChoice, paymentMethodDetail } from '@/lib/order-summary'
 import { deliveryHeadline, packedOn, timelineFor } from '@/lib/order-status'
 import { refundRouteForStaff } from '@/lib/refunds'
@@ -514,6 +515,7 @@ export async function CustomerSection({ detail, role }: { detail: OrderDetail; r
   const toMobile = byMobile(await getSettings(), order.whatsappUpdates)
   const updates = [order.email && reaches('email') ? 'Email' : null, toMobile?.replace(/^(on|by) /, '') ?? null].filter((way) => way !== null)
   const billing = order.billingAddress
+  const billed = billingShown(order)
   const supply = stateByCode(order.placeOfSupply)
   return (
     <AdminSection
@@ -522,10 +524,13 @@ export async function CustomerSection({ detail, role }: { detail: OrderDetail; r
         canCancelOrder(order.status) && can(role, 'orders.edit') ? (
           <EditDetailsDialog
             number={order.number}
+            seen={detailsSeen(order)}
             address={{ ...order.shippingAddress, landmark: order.shippingAddress.landmark ?? '' }}
             mobile={formatMobile(order.mobile)}
             email={order.email}
-            billingName={billing && billing.fullName !== order.shippingAddress.fullName ? billing.fullName : ''}
+            billingName={billed.name}
+            billingAddress={billed.address}
+            invoiceSent={detail.shipment !== null && !isReplacement(order)}
             gstin={order.gstin ?? ''}
             arrives={order.estimatedDelivery}
           />

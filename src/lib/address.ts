@@ -21,6 +21,11 @@ export function townAndState(address: Pick<WrittenAddress, 'city' | 'stateName'>
   return [address.city, address.stateName].filter(Boolean).join(', ')
 }
 
+/** Whether two addresses are the same place, whoever they name. */
+export function sameAddress(a: WrittenAddress & { landmark?: string | null }, b: WrittenAddress & { landmark?: string | null }): boolean {
+  return addressInline(a) === addressInline(b) && (a.landmark ?? '') === (b.landmark ?? '')
+}
+
 /** The whole address in one sentence's worth: "Flat 402, Sea Breeze Apartments, Turner Road, Bandra West, Mumbai, Maharashtra 400050". */
 export function addressInline(address: WrittenAddress): string {
   return `${[...streetLines(address), townAndState(address)].join(', ')}${address.pin ? ` ${address.pin}` : ''}`

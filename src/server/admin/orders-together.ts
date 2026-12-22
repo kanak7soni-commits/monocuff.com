@@ -67,6 +67,8 @@ export interface DispatchRow {
   carrier: string
   awb: string
   arrives: string
+  /** The delivery date the table showed: a row whose date someone else has changed since is not dispatched with the old one. */
+  seen?: string
   code?: string
 }
 
