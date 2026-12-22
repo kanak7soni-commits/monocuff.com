@@ -17,7 +17,7 @@ import { collectionsDocumentSchema, fabricsIndexSchema, homeDocumentSchema, jour
 import type { CopyField } from './copy-checks'
 import { announcementFields, collectionsFields, fabricsIndexFields, homeFields, journalIndexFields, menusFields, storeFields, wordingFields } from './copy-fields'
 import { STORE_PATHS_WITH_FACTS } from './facts'
-import { messageSettingsSchema } from './messages'
+import { messageProblems, messageSettingsSchema } from './messages'
 import { SETTINGS_SCHEMAS, type SettingsGroup } from './settings'
 import { sizeChartsSchema } from './size-charts'
 
@@ -37,7 +37,7 @@ export interface DocumentDefinition<Schema extends z.ZodTypeAny = z.ZodTypeAny> 
    * Its words may hold facts ({{returnDays}}): all of them, none, or only those at the paths
    * listed. Off for the settings that facts are worked out from (store details but for its words
    * for search engines, contact, policies, delivery), so a fact never refers to itself. The shop's
-   * messages hold details of their own instead (src/lib/site/messages.ts).
+   * messages hold details of their own instead, with their own check (src/lib/site/messages.ts).
    */
   facts: FactsAllowed
   edit: EditPermission
@@ -220,8 +220,8 @@ export const DOCUMENTS = {
     label: 'Message wording',
     changes: 'The wording of the shop’s emails, SMS and WhatsApp messages, which of them are sent, and how every email is signed.',
     shopHref: '/',
-    drafts: false,
-    facts: 'own',
+    drafts: true,
+    facts: messageProblems,
     edit: 'content.edit',
     schema: messageSettingsSchema,
     officeHref: '/admin/messages/wording',

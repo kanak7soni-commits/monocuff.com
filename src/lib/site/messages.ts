@@ -165,6 +165,8 @@ type KindDefinition = Pick<MessageKind, 'label' | 'group' | 'when' | 'details' |
 const PROMISED = 'The shop’s pages promise this message.'
 const ASKED = 'The customer has asked for this message.'
 const MONEY = 'It confirms a payment or a refund.'
+/** For a message staff choose to send or not each time. */
+export const CHOSEN = 'You choose each time whether to send it.'
 const SECURITY = 'It protects the customer’s account.'
 const RETURN_FACTS = ['returnNumber', 'returnKind'] as const
 const PARCEL = ['courier', 'trackingNumber'] as const
@@ -210,7 +212,7 @@ const KINDS: Record<MessageKindKey, KindDefinition> = {
     when: 'When you correct an order’s details and choose to notify the customer.',
     details: ['orderNumber', 'changes'],
     keep: ['orderNumber', 'changes'],
-    always: 'You choose each time whether to send it.',
+    always: CHOSEN,
   },
   'order-items-changed': {
     label: 'Order items changed',
@@ -277,7 +279,7 @@ const KINDS: Record<MessageKindKey, KindDefinition> = {
     when: 'When you change the courier or tracking number of an order and choose to notify the customer.',
     details: ['orderNumber', ...PARCEL, 'trackingLink', 'trackingPage'],
     keep: ['orderNumber', 'trackingNumber'],
-    always: 'You choose each time whether to send it.',
+    always: CHOSEN,
   },
   'delivery-attempted': {
     label: 'Delivery attempted',
@@ -309,7 +311,7 @@ const KINDS: Record<MessageKindKey, KindDefinition> = {
     when: 'When an order was marked as delivered by mistake and you choose to notify the customer.',
     details: ['orderNumber', 'trackingPage'],
     keep: ['orderNumber'],
-    always: 'You choose each time whether to send it.',
+    always: CHOSEN,
   },
 
   'refund-issued': {
@@ -602,6 +604,7 @@ export const messageKind = (key: MessageKindKey): MessageKind => BY_KEY.get(key)
 /** The texts of a message, as the owner edits them. */
 export const MESSAGE_FIELDS = ['subject', 'email', 'mobile'] as const
 export type MessageField = (typeof MESSAGE_FIELDS)[number]
+export const MESSAGE_FIELD_NAMES: Record<MessageField, string> = { subject: 'subject', email: 'email text', mobile: 'SMS and WhatsApp text' }
 export const startingWords = (key: MessageKindKey): MessageWords => MESSAGE_WORDS[key]
 /** The texts a kind has: no text for the mobile number in one that goes by email only. */
 export const fieldsOf = (key: MessageKindKey): MessageField[] => MESSAGE_FIELDS.filter((field) => startingWords(key)[field] !== undefined)
@@ -712,6 +715,28 @@ export function withMessage(settings: MessageSettings, key: MessageKindKey, chan
   return { ...settings, kinds }
 }
 
+/** What every email shares: who it comes from and how it ends. */
+export const EMAIL_SETTINGS = ['signOff', 'senderName', 'replyTo', 'footer'] as const
+type EmailSetting = (typeof EMAIL_SETTINGS)[number]
+const EMAIL_SETTING_NAMES: Record<EmailSetting, string> = { signOff: 'Closing words', senderName: 'Sender’s name', replyTo: 'Reply address', footer: 'Line at the foot' }
+export const EMAIL_SETTINGS_LABEL = 'Sender and closing words'
+
+/** What a draft changes: the kinds, in the order the office lists them, then `emails` for what every email shares. */
+export function messagesChanged(published: MessageSettings, draft: MessageSettings): (MessageKindKey | 'emails')[] {
+  const differs = (key: MessageKindKey) => (['off', ...MESSAGE_FIELDS] as const).some((part) => published.kinds[key]?.[part] !== draft.kinds[key]?.[part])
+  return [...MESSAGE_KINDS.map((kind) => kind.key).filter(differs), ...(EMAIL_SETTINGS.some((name) => published[name] !== draft[name]) ? (['emails'] as const) : [])]
+}
+
+/** What is named by `messagesChanged`, as the office lists it. */
+export const messagePartLabel = (part: MessageKindKey | 'emails'): string => (part === 'emails' ? EMAIL_SETTINGS_LABEL : messageKind(part).label)
+
+/** A field by its path, for a list of problems: "Order confirmed: email text", "Closing words". */
+export function messageFieldLabel(path: string): string {
+  const [, key, field] = path.split('.')
+  if (key && isMessageKind(key)) return `${messageKind(key).label}: ${MESSAGE_FIELD_NAMES[field as MessageField] ?? 'on or off'}`
+  return EMAIL_SETTING_NAMES[path as EmailSetting] ?? path
+}
+
 /** The texts a kind is written with: the owner's, or the starting words where there are none, or where theirs name a detail the message no longer has. */
 export function wordsFor(settings: MessageSettings, key: MessageKindKey): MessageWords {
   const changed = settings.kinds[key]
@@ -727,7 +752,7 @@ export const isReworded = (settings: MessageSettings, key: MessageKindKey): bool
 export const isMessageOn = (settings: MessageSettings, key: MessageKindKey): boolean => messageKind(key).always !== null || !settings.kinds[key]?.off
 
 /** Who an email comes from and where a reply goes: the owner's choice, else the store's name and the address of customer care. */
-export function messageSender(settings: MessageSettings, shop: Pick<SiteSettings, 'store' | 'contact'>): { name: string; replyTo: string } {
+export function messageSender(settings: MessageSettings, shop: { store: Pick<SiteSettings['store'], 'name'>; contact: { clientServices: Pick<SiteSettings['contact']['clientServices'], 'email'> } }): { name: string; replyTo: string } {
   return { name: settings.senderName ?? shop.store.name, replyTo: settings.replyTo ?? shop.contact.clientServices.email }
 }
 
@@ -851,8 +876,24 @@ function filled(text: string, value: (name: string) => string): string {
 }
 
 /** A message as it goes out: the texts of its kind with their details, each email ending with the closing words. */
-export function composeMessage(settings: MessageSettings, key: MessageKindKey, details: { email: Details; mobile: Details }): { subject: string; email: string; mobile: string | null } {
-  const words = wordsFor(settings, key)
+export function composeMessage(settings: MessageSettings, key: MessageKindKey, details: MessageDetails): ComposedMessage {
+  return composeWords(wordsFor(settings, key), settings, details)
+}
+
+/** What the details of a message say in each text. */
+export interface MessageDetails {
+  email: Details
+  mobile: Details
+}
+
+export interface ComposedMessage {
+  subject: string
+  email: string
+  mobile: string | null
+}
+
+/** The same for words as they are typed, whatever `messageProblems` says of them (the office's preview). */
+export function composeWords(words: MessageWords, settings: MessageSettings, details: MessageDetails): ComposedMessage {
   return {
     subject: compose(words.subject, details.email).replace(/\s+/g, ' '),
     email: `${compose(words.email, details.email)}\n\n${compose(messageEnds(settings).signOff, details.email)}`,

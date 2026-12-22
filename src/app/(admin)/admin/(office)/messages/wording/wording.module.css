@@ -1,0 +1,207 @@
+/* Messages, Wording: the list, and the editors with their preview (hairlines and spacing, no boxes). */
+
+.lead {
+  display: grid;
+  gap: var(--s-3);
+  justify-items: start;
+  margin-bottom: var(--s-5);
+}
+
+.note {
+  max-width: 46rem;
+  color: var(--ink-muted);
+  font-size: var(--fs-small);
+  line-height: 1.5;
+}
+
+.note a,
+.parts a {
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: var(--thread);
+  text-underline-offset: 3px;
+}
+
+/* The groups of messages, to go straight to one. */
+.parts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--s-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--fs-ui);
+}
+
+.parts a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target-min);
+}
+
+.group {
+  scroll-margin-top: var(--s-4);
+}
+
+.kind {
+  display: grid;
+  gap: 2px;
+}
+
+.name {
+  justify-self: start;
+  font-weight: 600;
+}
+
+.when {
+  max-width: 34rem;
+  color: var(--ink-muted);
+  font-size: var(--fs-small);
+  font-weight: 400;
+}
+
+.muted {
+  color: var(--ink-muted);
+}
+
+.lines {
+  white-space: pre-line;
+}
+
+.waiting {
+  margin-top: var(--s-3);
+}
+
+/* The editor: the words, and beside them from 1080 px the message as the customer receives it. */
+.editor {
+  display: grid;
+  gap: var(--s-6) var(--s-7);
+  align-items: start;
+}
+
+.form {
+  display: grid;
+  gap: var(--s-5);
+  min-width: 0;
+}
+
+.fieldset {
+  display: grid;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.part {
+  display: grid;
+  gap: var(--s-4);
+  min-width: 0;
+  padding: var(--s-5) 0 var(--s-6);
+  border-top: 1px solid var(--hairline);
+}
+
+.partHead {
+  display: grid;
+  gap: var(--s-1);
+}
+
+.partTitle {
+  font-size: 22px;
+  line-height: 1.2;
+}
+
+.field {
+  display: grid;
+  gap: var(--s-1);
+  min-width: 0;
+}
+
+.always {
+  max-width: 46rem;
+}
+
+.changed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--s-3);
+  font-size: var(--fs-ui);
+}
+
+.preview {
+  display: grid;
+  gap: var(--s-3);
+  min-width: 0;
+  padding-top: var(--s-5);
+  border-top: 1px solid var(--hairline);
+}
+
+.previewTitle {
+  margin-top: var(--s-4);
+  font-family: var(--font-shop-stack);
+  font-size: var(--fs-body);
+  font-weight: 600;
+}
+
+.message {
+  display: grid;
+  gap: var(--s-3);
+  min-width: 0;
+}
+
+.envelope {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  font-size: var(--fs-small);
+  line-height: 1.5;
+}
+
+.envelope > div {
+  display: grid;
+  grid-template-columns: 5.5rem minmax(0, 1fr);
+  gap: var(--s-2);
+}
+
+.envelope dt,
+.address,
+.length {
+  color: var(--ink-muted);
+}
+
+.envelope dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.frame {
+  display: block;
+  width: 100%;
+  border: 1px solid var(--hairline);
+  background: var(--surface);
+}
+
+.text {
+  padding: var(--s-3) var(--s-4);
+  border: 1px solid var(--hairline);
+  background: var(--surface);
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.length {
+  font-size: var(--fs-small);
+  line-height: 1.5;
+}
+
+.history {
+  margin-top: var(--s-7);
+}
+
+@media (min-width: 1080px) {
+  .editor {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr);
+  }
+}

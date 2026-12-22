@@ -3,7 +3,7 @@ import 'server-only'
 import { courierTrackingUrl, couriersOn } from '@/lib/courier'
 import { orderNumberFor, returnNumberFor } from '@/lib/ids'
 import { sellerSnapshot } from '@/lib/invoice'
-import type { Details, MessageKindKey } from '@/lib/site/messages'
+import type { MessageDetails, MessageKindKey } from '@/lib/site/messages'
 import type { SiteSettings } from '@/lib/site/settings'
 import { invoiceRows } from '@/lib/tax-invoice'
 import * as say from '../message-details'
@@ -14,17 +14,8 @@ import * as say from '../message-details'
  * (../message-details.ts) from the store's settings now.
  */
 
-/** What the details of a kind say in each text, the store's own included. */
-export interface MessageSample {
-  email: Details
-  mobile: Details
-}
-
-/**
- * A sample of every kind for the office's preview, as the store's settings write it now: one order of a
- * shirt, and what may happen to it. Every kind is sampled with everything that can apply to one message.
- */
-export function sampleDetails(s: SiteSettings): Record<MessageKindKey, MessageSample> {
+/** Every kind with everything that can apply to one message, the store's own details included. */
+export function sampleDetails(s: SiteSettings): Record<MessageKindKey, MessageDetails> {
   const orderNumber = orderNumberFor(419)
   const customer = { email: 'ananya@example.com', mobile: '+919820041873', whatsapp: false, orderNumber }
   const total = 1_598_00
@@ -104,5 +95,5 @@ export function sampleDetails(s: SiteSettings): Record<MessageKindKey, MessageSa
     say.complaintAnswered({ number: 'CN-0007', answer: 'We have checked the parcel with the courier and have sent you a replacement.' }),
   ]
   const shop = say.shopDetails(s)
-  return Object.fromEntries(written.map(({ kind, details, mobile }) => [kind, { email: { ...shop, ...details }, mobile: { ...shop, ...details, ...mobile } }])) as Record<MessageKindKey, MessageSample>
+  return Object.fromEntries(written.map(({ kind, details, mobile }) => [kind, { email: { ...shop, ...details }, mobile: { ...shop, ...details, ...mobile } }])) as Record<MessageKindKey, MessageDetails>
 }

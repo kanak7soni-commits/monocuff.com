@@ -4,6 +4,7 @@ import { MESSAGE_TEMPLATES } from '@/lib/admin-messages'
 import {
   compose,
   composeMessage,
+  composeWords,
   detailDefinition,
   detailsFor,
   detailsToKeep,
@@ -16,8 +17,11 @@ import {
   MESSAGE_GROUPS,
   MESSAGE_KINDS,
   messageEnds,
+  messageFieldLabel,
   messageKind,
+  messagePartLabel,
   messageProblems,
+  messagesChanged,
   messageSender,
   messageSettingsSchema,
   namesIn,
@@ -264,5 +268,25 @@ describe('the length of an SMS', () => {
     expect(smsLength(`${'a'.repeat(152)}€${'a'.repeat(152)}`)).toMatchObject({ characters: 306, parts: 3 })
     // Two code units, as a phone counts them.
     expect(smsLength('\u{1F600}').characters).toBe(2)
+  })
+})
+
+describe('what a draft changes, in the office’s words', () => {
+  it('names the messages in their order, then what every email shares', () => {
+    const published: MessageSettings = { kinds: { 'order-delivered': { off: true }, 'notify-me': { mobile: 'Noted: {{item}}' } }, signOff: 'Regards' }
+    expect(messagesChanged(published, structuredClone(published))).toEqual([])
+    const draft: MessageSettings = { kinds: { 'order-delivered': {}, 'notify-me': { mobile: 'Noted: {{item}}' }, 'order-confirmed': { subject: 'Thank you' } }, senderName: 'Orders' }
+    const changed = messagesChanged(published, draft)
+    expect(changed).toEqual(['order-confirmed', 'order-delivered', 'emails'])
+    expect(changed.map(messagePartLabel)).toEqual(['Order confirmed', 'Order delivered', 'Sender and closing words'])
+  })
+
+  it('names a field by its path', () => {
+    expect(['kinds.order-confirmed.email', 'kinds.sign-in-code.mobile', 'kinds.order-delivered.off', 'replyTo'].map(messageFieldLabel)).toEqual(['Order confirmed: email text', 'Sign-in code: SMS and WhatsApp text', 'Order delivered: on or off', 'Reply address'])
+  })
+
+  it('shows the words as they are typed, a problem in them included', () => {
+    const words = { subject: 'Order {{orderNumber}}', email: 'Refund {{gone}}. Thank you.', mobile: 'Hello' }
+    expect(composeWords(words, { kinds: {}, signOff: 'Regards' }, { email: { orderNumber: 'SF-0419' }, mobile: {} })).toEqual({ subject: 'Order SF-0419', email: 'Thank you.\n\nRegards', mobile: 'Hello' })
   })
 })

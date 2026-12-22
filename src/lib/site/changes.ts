@@ -13,7 +13,7 @@ import { weekdaysPhrase } from '@/lib/working-days'
 import { HOUSE_FACES } from '@/theme/faces'
 import { colourName } from './appearance'
 import { tokenFacts, withFacts, type FactValues } from './facts'
-import { fieldsOf, MESSAGE_KINDS, withDetailNames, type MessageField } from './messages'
+import { fieldsOf, MESSAGE_FIELD_NAMES, MESSAGE_KINDS, withDetailNames } from './messages'
 import { NAMED_COLOURS, SOCIAL_SERVICES, type SocialService } from './settings'
 import { opensAtWords, type ShopMode } from './shop-status'
 import { WORDING_PARTS } from './wording'
@@ -73,7 +73,6 @@ const chartValues: Read = (value) => (Array.isArray(value) && value.length ? val
 const messageWords: Read = (value) => (typeof value === 'string' ? withDetailNames(value) : 'Original words')
 /** A setting that follows the shop's own while it is blank. */
 const followed = (label: string, follows: string): Told => ({ label, read: (value) => (value ? String(value) : follows) })
-const FIELD_NAMES: Record<MessageField, string> = { subject: 'subject', email: 'email text', mobile: 'SMS and WhatsApp text' }
 
 /** Every part of the documents whose versions are compared, by its path; the unit test holds each document to this list. */
 export const TOLD = {
@@ -243,7 +242,7 @@ export const TOLD = {
     ...Object.fromEntries(
       MESSAGE_KINDS.flatMap((kind): [string, Told][] => [
         ...(kind.always === null ? [[`kinds.${kind.key}.off`, { label: kind.label, read: (off) => (off ? 'Off' : 'On') }] satisfies [string, Told]] : []),
-        ...fieldsOf(kind.key).map((field): [string, Told] => [`kinds.${kind.key}.${field}`, { label: `${kind.label}: ${FIELD_NAMES[field]}`, read: messageWords }]),
+        ...fieldsOf(kind.key).map((field): [string, Told] => [`kinds.${kind.key}.${field}`, { label: `${kind.label}: ${MESSAGE_FIELD_NAMES[field]}`, read: messageWords }]),
       ]),
     ),
     signOff: { label: 'Closing words of every email', read: messageWords },

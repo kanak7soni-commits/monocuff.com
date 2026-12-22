@@ -8,7 +8,8 @@ import { signInStaff } from '@/server/admin/auth'
 import { sampleDetails } from '@/server/admin/message-samples'
 import { sendingStatus } from '@/server/admin/messages'
 import type { StaffRole } from '@/server/admin/permissions'
-import { documentHistory, readDocument, restoreDocument, saveDocument } from '@/server/admin/site/documents'
+import { documentHistory, publishDocument, readDocument, restoreDocument, saveDocument } from '@/server/admin/site/documents'
+import { draftsWaiting } from '@/server/admin/site/waiting'
 import { db } from '@/server/db/client'
 import { outbox, rateLimitHits, siteDocuments, staff, staffActions } from '@/server/db/schema'
 import * as messages from '@/server/messages'
@@ -43,7 +44,7 @@ beforeAll(async () => {
 /** Every test starts with nothing changed. */
 beforeEach(async () => {
   await db.delete(outbox)
-  await db.update(siteDocuments).set({ published: { kinds: {} } }).where(eq(siteDocuments.key, 'messages'))
+  await db.update(siteDocuments).set({ published: { kinds: {} }, draft: null }).where(eq(siteDocuments.key, 'messages'))
 })
 
 async function owner() {
@@ -79,10 +80,10 @@ describe('saving the words', () => {
     const value = withMessage(NOTHING, 'order-delivered', { subject: 'Order {{orderNumber}} has arrived', email: undefined, off: false })
     expect(await send('assistant', value, info.version)).toMatchObject({ ok: false })
     expect((await readDocument('messages')).info.version).toBe(info.version)
-    expect(await send('manager', value, info.version)).toMatchObject({ ok: true, message: 'Message wording saved.' })
+    expect(await send('manager', value, info.version)).toMatchObject({ ok: true, message: 'Message wording published.' })
     expect((await readDocument('messages')).value).toEqual({ kinds: { 'order-delivered': { subject: 'Order {{orderNumber}} has arrived' } } })
     const [action] = await db.select().from(staffActions).where(eq(staffActions.entityId, 'messages')).orderBy(desc(staffActions.id)).limit(1)
-    expect(action).toMatchObject({ action: 'document.saved', detail: { changed: ['kinds.order-delivered'] } })
+    expect(action).toMatchObject({ action: 'document.published', detail: { changed: ['kinds.order-delivered'] } })
     // Someone who opened the screen before that is asked to look again.
     expect(await send('manager', NOTHING, info.version)).toMatchObject({ ok: false })
   })
@@ -90,25 +91,43 @@ describe('saving the words', () => {
   it('refuses a detail the message does not have, one that is missing, and switching off what is always sent', async () => {
     expect(await save(withMessage(NOTHING, 'refund-issued', { email: 'We have refunded order {{orderNumber}}.' }))).toEqual({
       ok: false,
-      message: '“Refund amount” must stay in this text. Use Insert a detail to put it back. Your changes have not been saved.',
+      message: 'Please check the highlighted field. Your changes have not been saved.',
+      notes: [],
       fieldErrors: { 'kinds.refund-issued.email': '“Refund amount” must stay in this text. Use Insert a detail to put it back.' },
     })
     const several = withMessage(withMessage({ ...NOTHING, signOff: 'Order {{orderNumber}}' }, 'order-confirmed', { off: true }), 'notify-me', { mobile: 'Noted. {{nothing}}' })
     const refusal = await save(several)
-    expect(refusal).toMatchObject({ ok: false, message: 'Your changes have not been saved. Please correct the highlighted fields.' })
+    expect(refusal).toMatchObject({ ok: false, message: 'Please check the 3 highlighted fields. Your changes have not been saved.' })
     expect(Object.keys((refusal as { fieldErrors: object }).fieldErrors).sort()).toEqual(['kinds.notify-me.mobile', 'kinds.order-confirmed.off', 'signOff'])
     expect((await readDocument('messages')).value).toEqual(NOTHING)
   })
 
-  it('keeps every version, to restore, and checks an old one again', async () => {
+  it('keeps every version, to restore as a draft that is checked again as it is published', async () => {
     await saved({ ...NOTHING, signOff: 'Regards,\n{{storeName}}' })
     await saved(NOTHING)
     const [, earlier] = await documentHistory('messages')
     const version = (await readDocument('messages')).info.version
     expect(await restoreDocument(await owner(), 'messages', earlier!.id, version)).toMatchObject({ ok: true })
-    expect((await readDocument('messages')).value.signOff).toBe('Regards,\n{{storeName}}')
+    const restored = await readDocument('messages')
+    expect(restored).toMatchObject({ value: { signOff: 'Regards,\n{{storeName}}' }, published: NOTHING, info: { hasDraft: true } })
     await db.execute(sql`update content_revisions set snapshot = '{"kinds":{},"signOff":"From {{gone}}"}' where id = ${earlier!.id}`)
-    expect(await restoreDocument(await owner(), 'messages', earlier!.id, version + 1)).toMatchObject({ ok: false, message: expect.stringMatching(/^This version cannot be restored\. “gone” is a detail this text does not have\..* The shop has not changed\.$/) })
+    expect(await restoreDocument(await owner(), 'messages', earlier!.id, version + 1)).toMatchObject({ ok: true, message: expect.stringContaining('Some details are still needed') })
+    expect(await publishDocument(await owner(), 'messages', version + 2)).toMatchObject({ ok: false, fieldErrors: { signOff: expect.stringContaining('“gone” is a detail this text does not have.') } })
+  })
+
+  it('keeps a draft that nothing is written with, unfinished words included, until it is published', async () => {
+    const draft = async (value: unknown) => saveDocument(await owner(), 'messages', value, (await readDocument('messages')).info.version, { publish: false })
+    expect(await draft(withMessage(NOTHING, 'order-delivered', { subject: 'It has arrived', email: 'Delivered.', off: true }))).toMatchObject({ ok: true, message: expect.stringContaining('Some details are still needed') })
+    await messages.sendOrderDelivered({ ...ANANYA, ...DELIVERED }, db)
+    expect((await written())[0]!.subject).toBe('Your order SF-0418 has been delivered')
+    expect(await publishDocument(await owner(), 'messages', (await readDocument('messages')).info.version)).toMatchObject({ ok: false, fieldErrors: { 'kinds.order-delivered.email': expect.stringContaining('“Order number” must stay in this text.') } })
+
+    await draft(withMessage(NOTHING, 'order-delivered', { subject: 'It has arrived' }))
+    expect((await draftsWaiting()).map(({ label, officeHref, previewHref }) => ({ label, officeHref, previewHref }))).toContainEqual({ label: 'Message wording', officeHref: '/admin/messages/wording', previewHref: null })
+    expect(await publishDocument(await owner(), 'messages', (await readDocument('messages')).info.version)).toMatchObject({ ok: true })
+    await db.delete(outbox)
+    await messages.sendOrderDelivered({ ...ANANYA, ...DELIVERED }, db)
+    expect((await written())[0]!.subject).toBe('It has arrived')
   })
 })
 

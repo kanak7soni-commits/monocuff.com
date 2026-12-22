@@ -37,11 +37,14 @@ async function Drafts() {
           {
             key: 'preview',
             header: 'Preview',
-            cell: (draft) => (
-              <a href={draft.previewHref} target="_blank" rel="noopener">
-                Preview<span className="visually-hidden"> {draft.label}</span>
-              </a>
-            ),
+            cell: (draft) =>
+              draft.previewHref ? (
+                <a href={draft.previewHref} target="_blank" rel="noopener">
+                  Preview<span className="visually-hidden"> {draft.label}</span>
+                </a>
+              ) : (
+                'Shown where it is edited'
+              ),
           },
         ]}
       />

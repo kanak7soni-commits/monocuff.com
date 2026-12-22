@@ -116,7 +116,7 @@ export async function getDocument<K extends DocumentKey>(key: K): Promise<Docume
   cacheTag(documentTag(key), SETTINGS_TAG)
   const value = await readStoredDocument(key)
   const { facts } = documentDefinition(key)
-  if (!facts || facts === 'own') return value
+  if (!facts || typeof facts === 'function') return value
   return wordsOnShop(value, await readStoredSettings())
 }
 

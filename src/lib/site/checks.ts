@@ -25,14 +25,17 @@ export function stringsIn(value: unknown, path = ''): { path: string; text: stri
 }
 
 /**
- * Where a document's words may hold facts: everywhere, nowhere, or only at the paths listed. `own`: they
- * hold details of the document's own in the same braces (the shop's messages), which it checks itself.
+ * Where a document's words may hold facts: everywhere, nowhere, or only at the paths listed. A function:
+ * they hold details of the document's own in the same braces (the shop's messages), and it gives their
+ * problems by path.
  */
-export type FactsAllowed = boolean | readonly string[] | 'own'
+export type FactsAllowed = boolean | readonly string[] | DetailCheck
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- each document checks its own value type
+export type DetailCheck = (value: any) => Record<string, string>
 
 /** Facts that do not exist anywhere in the value, or any fact where facts cannot be used. */
 export function factProblems(value: unknown, { allowed }: { allowed: FactsAllowed }): CopyIssue[] {
-  if (allowed === 'own') return []
+  if (typeof allowed === 'function') return Object.entries(allowed(value)).map(([path, message]) => ({ path, message }))
   const problems: CopyIssue[] = []
   const mayHoldFacts = (path: string) => (typeof allowed === 'boolean' ? allowed : allowed.some((at) => path === at || path.startsWith(`${at}.`)))
   for (const { path, text } of stringsIn(value)) {

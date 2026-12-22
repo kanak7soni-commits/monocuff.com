@@ -14,7 +14,7 @@ export interface KeptWordsProps<T> {
   id: string
   /** The id of the editor's <form>, told when the words come back so its bar says they are unsaved. */
   form: string
-  doc: DocumentState<T>
+  doc: Pick<DocumentState<T>, 'value' | 'version' | 'edited' | 'setValue'>
 }
 
 /** Storage can be full, or off in a private window: the editor then works as it does without it. */

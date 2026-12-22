@@ -624,9 +624,11 @@ function WorkLists({ work, now, closed, canRelease, checkDays, calendar }: { wor
             title={d.label}
             meta={`Saved ${stamp(d.updatedAt)}${d.updatedBy ? ` by ${d.updatedBy}` : ''}.`}
             end={
-              <a href={d.previewHref} target="_blank" rel="noopener" className={styles.preview}>
-                Preview<span className="visually-hidden"> {d.label}</span>
-              </a>
+              d.previewHref ? (
+                <a href={d.previewHref} target="_blank" rel="noopener" className={styles.preview}>
+                  Preview<span className="visually-hidden"> {d.label}</span>
+                </a>
+              ) : null
             }
           />
         ))}
