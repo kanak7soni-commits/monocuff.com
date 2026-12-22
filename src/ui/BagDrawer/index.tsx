@@ -10,6 +10,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   type MouseEvent,
   type ReactNode,
 } from 'react'
@@ -62,6 +63,7 @@ const BagApiContext = createContext<BagApi | null>(null)
 const BagStoreContext = createContext<BagStore | null>(null)
 
 const CLOSED: BagState = { open: false, opened: 0, cart: null, added: false, loading: false, loadError: null }
+const subscribeNothing = () => () => {}
 
 /**
  * Holds the bag drawer's state for the shop layout. Put BagDrawer anywhere inside it. `promises` is
@@ -136,7 +138,11 @@ export function BagDrawer() {
   const pathname = usePathname()
   const side = useSide()
   const lastPath = useRef(pathname)
-  const { state, setCart, retry } = store ?? { state: CLOSED, setCart: () => {}, retry: () => {} }
+  // An item can be added while the drawer is still on its way from the server, which draws it
+  // closed: it starts that way, so it matches the page it joins, and opens in the next moment.
+  const ready = useSyncExternalStore(subscribeNothing, () => true, () => false)
+  const { setCart, retry } = store ?? { setCart: () => {}, retry: () => {} }
+  const state = ready && store ? store.state : CLOSED
   const { closeBag } = useBag()
 
   // Following a link out of the drawer (a product name, "View your wishlist") closes it.
