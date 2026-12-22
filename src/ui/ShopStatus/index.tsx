@@ -7,8 +7,8 @@ import { Typeset } from '@/ui/Typeset'
 
 const ShopStatusContext = createContext<ShopStatus | null>(null)
 
-/** Given by the page frame (its server parent reads `getShopStatus()`). */
-export function ShopStatusProvider({ status, children }: { status: ShopStatus; children: ReactNode }) {
+/** Given by the page frame (its server parent reads `getShopStatus()`); null while the shop is open, so a message kept for later stays in the office. */
+export function ShopStatusProvider({ status, children }: { status: ShopStatus | null; children: ReactNode }) {
   return <ShopStatusContext value={status}>{children}</ShopStatusContext>
 }
 
@@ -28,7 +28,7 @@ export function useNotTakingOrders(): ShopStatus | null {
     const timer = setTimeout(() => setOpened(status), Math.min(left, LONGEST_WAIT))
     return () => clearTimeout(timer)
   }, [status])
-  if (!status || status.mode === 'open' || opened === status) return null
+  if (!status || opened === status) return null
   return status
 }
 

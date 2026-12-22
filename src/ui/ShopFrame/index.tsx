@@ -41,7 +41,7 @@ async function Frame({ children, scope: given }: { children: ReactNode; scope?: 
   const scope = given ?? live
   return (
     <ShopScopeProvider scope={scope}>
-    <ShopStatusProvider status={status}>
+    <ShopStatusProvider status={status.mode === 'open' ? null : status}>
     <BagProvider
       promises={{
         returnDays: policies.returnDays,
