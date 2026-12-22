@@ -218,7 +218,7 @@ export const DOCUMENTS = {
   },
   messages: {
     label: 'Message wording',
-    changes: 'The wording of the shop’s emails and text messages, which of them are sent, and how every email is signed.',
+    changes: 'The wording of the shop’s emails, SMS and WhatsApp messages, which of them are sent, and how every email is signed.',
     shopHref: '/',
     drafts: false,
     facts: 'own',

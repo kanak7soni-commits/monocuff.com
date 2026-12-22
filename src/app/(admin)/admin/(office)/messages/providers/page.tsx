@@ -42,9 +42,9 @@ const WITHOUT: Record<MessageChannel, string> = {
   whatsapp: 'Order updates by WhatsApp are saved in Messages and are not sent.',
 }
 
-function describe({ channel, provider, from, replyTo }: ChannelStatus): string {
+function describe({ channel, provider, name, from, replyTo }: ChannelStatus): string {
   if (!provider) return WITHOUT[channel]
-  return from ? `Sent by ${provider} from ${from}. Replies go to ${replyTo}.` : `Sent by ${provider}.`
+  return from ? `Sent by ${provider} from ${name}, ${from}. Replies go to ${replyTo}.` : `Sent by ${provider}.`
 }
 
 async function Providers() {

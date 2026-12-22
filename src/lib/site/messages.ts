@@ -15,14 +15,13 @@ import { z } from 'zod'
 import { MESSAGE_ENDS, MESSAGE_WORDS, type MessageWords } from '@/content/messages'
 import type { MessageChannel } from '@/lib/admin-messages'
 import { line, prose } from './fields'
+import type { SiteSettings } from './settings'
 
 /* ───────────────────────── Details ───────────────────────── */
 
 export interface DetailDefinition {
   /** What the office calls it: "Order number". */
   label: string
-  /** What it reads like in a message. */
-  example: string
   /** A whole sentence, or several, worked out for the order; empty when there is nothing to say. */
   sentence?: true
   /** An address: a sentence may end with it, without a full stop. */
@@ -37,96 +36,88 @@ export interface DetailDefinition {
 
 /** The store's own details, for any message, the closing words and the line at the foot of every email. */
 export const SHOP_DETAILS = {
-  storeName: { label: 'Store name', example: 'Stitchford' },
-  callUs: { label: 'How to call or WhatsApp customer care', example: 'call or WhatsApp us on +91 22 6900 0418' },
-  carePhone: { label: 'Customer care telephone', example: '+91 22 6900 0418' },
-  careEmail: { label: 'Customer care email address', example: 'care@stitchford.com' },
-  careHours: { label: 'Opening hours', example: 'Monday to Saturday, 10 am to 7 pm IST' },
-  shopPage: { label: 'Address of the shop', example: 'https://stitchford.com', link: true },
-  legalName: { label: 'Legal name', example: 'Stitchford Clothing Private Limited' },
-  registeredOffice: { label: 'Registered office', example: '4 Mill Lane, Lower Parel, Mumbai 400013' },
+  storeName: { label: 'Store name' },
+  callUs: { label: 'How to call or WhatsApp customer care' },
+  carePhone: { label: 'Customer care telephone' },
+  careEmail: { label: 'Customer care email address' },
+  careHours: { label: 'Opening hours' },
+  shopPage: { label: 'Address of the shop', link: true },
+  legalName: { label: 'Legal name' },
+  registeredOffice: { label: 'Registered office' },
 } as const satisfies Record<string, DetailDefinition>
 
 /** The details of single messages. A name means the same in every message that has it. */
 const MESSAGE_DETAILS = {
-  code: { label: 'Sign-in code', example: '418207', textOnly: true },
-  firstName: { label: 'Customer’s first name', example: 'Ananya', joins: true },
+  code: { label: 'Sign-in code', textOnly: true },
+  firstName: { label: 'Customer’s first name', joins: true },
 
-  orderNumber: { label: 'Order number', example: 'SF-0419' },
-  replacedOrder: { label: 'Number of the order replaced', example: 'SF-0418' },
-  deliveryDate: { label: 'Delivery date', example: 'Thursday 29 October' },
-  previousDate: { label: 'Delivery date given before', example: 'Tuesday 27 October' },
-  deliveredOn: { label: 'Day of delivery', example: 'Thursday 29 October' },
-  usualCourier: { label: 'Your usual courier', example: 'Delhivery', phrase: true },
-  total: { label: 'Order total', example: '₹1,598' },
-  totalSentence: { label: 'The total, or the cash to keep ready', example: 'The total is ₹1,598, with free delivery.', sentence: true },
-  discount: { label: 'Discount amount', example: '₹199' },
-  discountName: { label: 'Discount name', example: 'any 2 shirts for ₹1,799' },
-  paidBy: { label: 'How it was paid', example: 'by UPI', joins: true },
-  howToReturn: {
-    label: 'How to return or exchange an item',
-    example: 'If an item does not fit, you can exchange it for another size or return it within 15 days of delivery. Both are free, with doorstep pickup.',
-    sentence: true,
-  },
-  returnRequestSentence: { label: 'Where to request a return', example: 'To request a return or exchange, visit your account at https://stitchford.com/account/orders/SF-0419', sentence: true },
-  invoiceSentence: {
-    label: 'Introduction to the GST invoice',
-    example: 'Your GST tax invoice is included below. You can also view and print it from your account at https://stitchford.com/invoice/SF-0419',
-    sentence: true,
-  },
-  invoice: { label: 'GST invoice', example: 'The full GST tax invoice', textOnly: true },
-  changes: { label: 'What has changed', example: 'Size M has been changed to size L for the Oxford Shirt in Sky.', sentence: true },
-  newTotalSentence: { label: 'New total and any refund', example: 'The new total is ₹799. We will refund ₹799 to your card ending 4417 within 5 to 7 working days.', sentence: true },
-  cancelReason: { label: 'Reason for the cancellation', example: 'because an item in it is no longer available', joins: true },
+  orderNumber: { label: 'Order number' },
+  replacedOrder: { label: 'Number of the order replaced' },
+  deliveryDate: { label: 'Delivery date' },
+  previousDate: { label: 'Delivery date given before' },
+  deliveredOn: { label: 'Day of delivery' },
+  usualCourier: { label: 'Your usual courier', phrase: true },
+  total: { label: 'Order total' },
+  totalSentence: { label: 'The total, or the cash to keep ready', sentence: true },
+  discount: { label: 'Discount amount' },
+  discountName: { label: 'Discount name' },
+  paidBy: { label: 'How it was paid', joins: true },
+  howToReturn: { label: 'How to return or exchange an item', sentence: true },
+  returnRequestSentence: { label: 'Where to request a return', sentence: true },
+  invoiceSentence: { label: 'Introduction to the GST invoice', sentence: true },
+  invoice: { label: 'GST invoice', textOnly: true },
+  changes: { label: 'What has changed', sentence: true },
+  newTotalSentence: { label: 'New total and any refund', sentence: true },
+  cancelReason: { label: 'Reason for the cancellation', joins: true },
 
-  courier: { label: 'Courier', example: 'Delhivery', phrase: true },
-  trackingNumber: { label: 'Tracking number (AWB)', example: '77312045881' },
-  trackingLink: { label: 'Tracking link', example: 'The courier’s tracking page, or Track an order in the shop', link: true },
-  trackingPage: { label: 'Address of Track an order', example: 'https://stitchford.com/track', link: true },
-  courierPage: { label: 'Courier and its tracking page', example: 'Delhivery at https://www.delhivery.com/track/package/77312045881', link: true },
-  courierLink: { label: 'Courier’s tracking page', example: 'https://www.delhivery.com/track/package/77312045881', link: true },
-  arrivalSentence: { label: 'When it will arrive, and any delay', example: 'It will arrive on Thursday 29 October.', sentence: true },
-  deliveryCodeSentence: { label: 'Delivery code', example: 'Your delivery code is 4821. Please share it with the courier only at the time of delivery.', sentence: true, textOnly: true },
-  attemptReason: { label: 'Why it could not be delivered', example: 'no one was available to receive the parcel', joins: true },
-  nextStep: { label: 'What happens next', example: 'The courier will try again on Saturday 31 October. Please keep your phone nearby.', sentence: true },
+  courier: { label: 'Courier', phrase: true },
+  trackingNumber: { label: 'Tracking number (AWB)' },
+  trackingLink: { label: 'Tracking link', link: true },
+  trackingPage: { label: 'Address of Track an order', link: true },
+  courierPage: { label: 'Courier and its tracking page', link: true },
+  courierLink: { label: 'Courier’s tracking page', link: true },
+  arrivalSentence: { label: 'When it will arrive, and any delay', sentence: true },
+  deliveryCodeSentence: { label: 'Delivery code', sentence: true, textOnly: true },
+  attemptReason: { label: 'Why it could not be delivered', joins: true },
+  nextStep: { label: 'What happens next', sentence: true },
 
-  refundAmount: { label: 'Refund amount', example: '₹1,598' },
-  refundTo: { label: 'Where the refund is paid', example: 'your card ending 4417', phrase: true },
-  refundDate: { label: 'When the refund arrives', example: 'Monday 2 November, depending on your bank' },
-  refundSentence: { label: 'Refund, or that nothing was charged', example: 'We will refund ₹1,598 to your card ending 4417.', sentence: true },
-  lowerReason: { label: 'Reason for a lower refund', example: 'a button is missing' },
-  courierCharge: { label: 'Courier charge reimbursed', example: '₹85' },
+  refundAmount: { label: 'Refund amount' },
+  refundTo: { label: 'Where the refund is paid', phrase: true },
+  refundDate: { label: 'When the refund arrives' },
+  refundSentence: { label: 'Refund, or that nothing was charged', sentence: true },
+  lowerReason: { label: 'Reason for a lower refund' },
+  courierCharge: { label: 'Courier charge reimbursed' },
 
-  returnKind: { label: '“return” or “exchange”', example: 'return' },
-  returnNumber: { label: 'Return number', example: 'RT-0120' },
-  handoverSentence: { label: 'When the parcel is collected, or where to send it', example: 'The courier will collect your parcel on Friday 30 October, between 10 am and 6 pm.', sentence: true },
-  newSizeSentence: { label: 'When a new size is dispatched', example: 'We will dispatch size L once the courier has collected your parcel.', sentence: true },
-  checkTime: { label: 'Time to check a return', example: '2 working days' },
-  pickupDate: { label: 'Pickup date', example: 'Friday 30 October' },
-  pickupHours: { label: 'Pickup hours', example: 'between 10 am and 6 pm' },
-  pickupAddress: { label: 'Pickup address', example: '12 Hill Road, Bandra West, Mumbai 400050' },
-  returnAddress: { label: 'Address for returns', example: 'Stitchford Clothing Private Limited, 4 Mill Lane, Lower Parel, Mumbai 400013' },
-  andDelivered: { label: '“and delivered” with the new size', example: 'and delivered size L', joins: true },
-  notAccepted: { label: 'Items missing or not accepted', example: 'We could not accept the Oxford Shirt in Sky, size M: the shirt has been worn. We will send this item back to you and share the tracking details.', sentence: true },
-  newSizes: { label: 'New size', example: 'size L', phrase: true },
-  newSizeHas: { label: '“new size has” or “new sizes have”', example: 'new size has' },
-  andPickupHave: { label: '“has” or “and its pickup have”', example: 'and its pickup have', joins: true },
-  andPickup: { label: '“and its pickup”, when there was one', example: 'and its pickup', joins: true },
-  returnWindowSentence: { label: 'Until when a return can be requested', example: 'You can still request a return or exchange until Friday 13 November.', sentence: true },
+  returnKind: { label: '“return” or “exchange”' },
+  returnNumber: { label: 'Return number' },
+  handoverSentence: { label: 'When the parcel is collected, or where to send it', sentence: true },
+  newSizeSentence: { label: 'When a new size is dispatched', sentence: true },
+  checkTime: { label: 'Time to check a return' },
+  pickupDate: { label: 'Pickup date' },
+  pickupHours: { label: 'Pickup hours' },
+  pickupAddress: { label: 'Pickup address' },
+  returnAddress: { label: 'Address for returns' },
+  andDelivered: { label: '“and delivered” with the new size', joins: true },
+  notAccepted: { label: 'Items missing or not accepted', sentence: true },
+  newSizes: { label: 'New size', phrase: true },
+  newSizeHas: { label: '“new size has” or “new sizes have”' },
+  andPickupHave: { label: '“has” or “and its pickup have”', joins: true },
+  andPickup: { label: '“and its pickup”, when there was one', joins: true },
+  returnWindowSentence: { label: 'Until when a return can be requested', sentence: true },
 
-  item: { label: 'Item, with its colour and size', example: 'the Oxford Shirt in Sky, size M,', phrase: true },
-  productLink: { label: 'Address of the product', example: 'https://stitchford.com/products/the-oxford-shirt', link: true },
+  item: { label: 'Item, with its colour and size', phrase: true },
+  productLink: { label: 'Address of the product', link: true },
 
-  mobileEnding: { label: 'Last digits of the mobile number', example: '1873' },
-  signInSentence: { label: 'That the address is used to sign in', example: 'Please use it to sign in. You have been signed out on all devices.', sentence: true },
-  unusedYears: { label: 'How long the account was not used', example: '3 years' },
-  noticeTime: { label: 'Time until the account is closed', example: '48 hours' },
-  signInPage: { label: 'Address of the sign-in page', example: 'https://stitchford.com/sign-in', link: true },
+  mobileEnding: { label: 'Last digits of the mobile number' },
+  signInSentence: { label: 'That the address is used to sign in', sentence: true },
+  unusedYears: { label: 'How long the account was not used' },
+  noticeTime: { label: 'Time until the account is closed' },
+  signInPage: { label: 'Address of the sign-in page', link: true },
 
-  complaintNumber: { label: 'Complaint number', example: 'CN-0007' },
-  answerDate: { label: 'Date of the answer', example: '29 November 2026' },
-  complaint: { label: 'Complaint as recorded', example: 'The parcel arrived open.', textOnly: true },
-  answer: { label: 'Your answer', example: 'We have sent you a new shirt.', textOnly: true },
+  complaintNumber: { label: 'Complaint number' },
+  answerDate: { label: 'Date of the answer' },
+  complaint: { label: 'Complaint as recorded', textOnly: true },
+  answer: { label: 'Your answer', textOnly: true },
 } as const satisfies Record<string, DetailDefinition>
 
 export type ShopDetailName = keyof typeof SHOP_DETAILS
@@ -503,7 +494,7 @@ const KINDS: Record<MessageKindKey, KindDefinition> = {
   'mobile-changed': {
     label: 'Mobile number changed',
     group: 'Accounts',
-    when: 'When an account’s mobile number is changed. The text message goes to the old number.',
+    when: 'When an account’s mobile number is changed. The SMS goes to the old number.',
     channels: BY_SMS,
     details: ['mobileEnding'],
     keep: ['mobileEnding'],
@@ -513,7 +504,7 @@ const KINDS: Record<MessageKindKey, KindDefinition> = {
     template: 'mobile-changed',
     label: 'New mobile number',
     group: 'Accounts',
-    when: 'The text message goes to the new number of an account. The email is sent when the account had no number before.',
+    when: 'The SMS goes to the new number of an account. The email is sent when the account had no number before.',
     channels: BY_SMS,
     details: ['mobileEnding'],
     keep: ['mobileEnding'],
@@ -620,6 +611,25 @@ export function detailsFor(key: MessageKindKey, field: MessageField): DetailName
   return [...messageKind(key).details, ...SHOP_DETAIL_NAMES].filter((name) => field !== 'subject' || !detailDefinition(name).textOnly)
 }
 
+export interface DetailOption {
+  name: DetailName
+  label: string
+  /** What Insert a detail puts in the text: "{{orderNumber}}". */
+  token: string
+  /** What it says in the sample message (its first line), or empty when it does not apply to it. */
+  example: string
+  mustStay: boolean
+}
+
+const optionsOf = (names: readonly DetailName[], sample: Details, keep: readonly DetailName[] = []): DetailOption[] =>
+  names.map((name) => ({ name, label: detailDefinition(name).label, token: detailToken(name), example: (sample[name] ?? '').split('\n')[0]!, mustStay: keep.includes(name) }))
+
+/** The details of a text for Insert a detail, with what each says in a sample (src/server/admin/message-samples.ts). */
+export const detailOptions = (key: MessageKindKey, field: MessageField, sample: Details): DetailOption[] => optionsOf(detailsFor(key, field), sample, detailsToKeep(key, field))
+
+/** The details for the closing words and the line at the foot. */
+export const endOptions = (sample: Details): DetailOption[] => optionsOf(SHOP_DETAIL_NAMES, sample)
+
 /** The details that must stay in a text: those of `keep` its starting words have. The subject may lose any. */
 export function detailsToKeep(key: MessageKindKey, field: MessageField): DetailName[] {
   if (field === 'subject') return []
@@ -640,7 +650,7 @@ const kindSchema = z.object({
   off: z.boolean({ error: 'Choose whether this message is sent.' }).optional(),
   subject: line('the subject', MESSAGE_LIMITS.subject).optional(),
   email: words('the email text', MESSAGE_LIMITS.email),
-  mobile: words('the text message', MESSAGE_LIMITS.mobile),
+  mobile: words('the SMS and WhatsApp text', MESSAGE_LIMITS.mobile),
 })
 
 /** What the owner has changed of one kind. */
@@ -716,6 +726,11 @@ export const isReworded = (settings: MessageSettings, key: MessageKindKey): bool
 /** Whether a kind is sent. One that is always sent is, whatever is stored. */
 export const isMessageOn = (settings: MessageSettings, key: MessageKindKey): boolean => messageKind(key).always !== null || !settings.kinds[key]?.off
 
+/** Who an email comes from and where a reply goes: the owner's choice, else the store's name and the address of customer care. */
+export function messageSender(settings: MessageSettings, shop: Pick<SiteSettings, 'store' | 'contact'>): { name: string; replyTo: string } {
+  return { name: settings.senderName ?? shop.store.name, replyTo: settings.replyTo ?? shop.contact.clientServices.email }
+}
+
 /** The closing words of every email, and the line at its foot, the owner's or the starting ones. */
 export function messageEnds(settings: MessageSettings): { signOff: string; footer: string } {
   const usable = (own: string | undefined, starting: string) => (own && !wordsProblem(own, SHOP_DETAIL_NAMES) ? own : starting)
@@ -766,9 +781,6 @@ export function messageProblems(settings: MessageSettings): Record<string, strin
   }
   return problems
 }
-
-/** The details for the closing words and the line at the foot. */
-export const detailsForEnds = (): ShopDetailName[] => SHOP_DETAIL_NAMES
 
 /* ───────────────────────── Putting a text together ───────────────────────── */
 

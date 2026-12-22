@@ -1,16 +1,17 @@
 import 'server-only'
 
 import { courierTrackingUrl, couriersOn } from '@/lib/courier'
+import { orderNumberFor, returnNumberFor } from '@/lib/ids'
 import { sellerSnapshot } from '@/lib/invoice'
 import type { Details, MessageKindKey } from '@/lib/site/messages'
 import type { SiteSettings } from '@/lib/site/settings'
 import { invoiceRows } from '@/lib/tax-invoice'
-import * as say from './message-details'
+import * as say from '../message-details'
 
 /*
  * A sample of every message for the office's preview (Messages, Wording): the details of one order of a
  * shirt and what may happen to it, worked out by the functions the shop's own messages are written with
- * (./message-details.ts) from the store's settings now.
+ * (../message-details.ts) from the store's settings now.
  */
 
 /** What the details of a kind say in each text, the store's own included. */
@@ -24,7 +25,7 @@ export interface MessageSample {
  * shirt, and what may happen to it. Every kind is sampled with everything that can apply to one message.
  */
 export function sampleDetails(s: SiteSettings): Record<MessageKindKey, MessageSample> {
-  const orderNumber = 'SF-0419'
+  const orderNumber = orderNumberFor(419)
   const customer = { email: 'ananya@example.com', mobile: '+919820041873', whatsapp: false, orderNumber }
   const total = 1_598_00
   const refund = { amount: total, destination: 'your card ending 4417' }
@@ -46,7 +47,7 @@ export function sampleDetails(s: SiteSettings): Record<MessageKindKey, MessageSa
     total,
     seller,
   }
-  const booked = { returnNumber: 'RT-0120', newSizes: [], sizesFollow: false, exchangeOnly: false, refund, missing: [], refused: [] }
+  const booked = { returnNumber: returnNumberFor(120), newSizes: [], sizesFollow: false, exchangeOnly: false, refund, missing: [], refused: [] }
   const exchange = { ...booked, newSizes: ['L'], exchangeOnly: true, refund: null }
   const aReturn: say.AboutReturn = { returnNumber: booked.returnNumber, kind: 'return' }
   const anExchange: say.AboutReturn = { ...aReturn, kind: 'exchange' }
@@ -58,7 +59,7 @@ export function sampleDetails(s: SiteSettings): Record<MessageKindKey, MessageSa
   const written = [
     say.signInCode('418207'),
     say.orderConfirmed(s, { ...confirmed, discount: { label: 'Any 2 shirts for ₹1,598', amount: 200_00 } }),
-    say.orderConfirmed(s, { ...confirmed, orderNumber: 'SF-0420', replaces: orderNumber }),
+    say.orderConfirmed(s, { ...confirmed, orderNumber: orderNumberFor(420), replaces: orderNumber }),
     say.stallReceipt(s, { ...confirmed, paid: 'by UPI', returnUntil: 'Friday 13 November', invoice }),
     say.orderUpdated(s, { orderNumber, changes: ['It will be delivered to 12 Hill Road, Bandra West, Mumbai 400050.'] }),
     say.orderItemsChanged(s, { orderNumber, change: 'The Oxford Shirt in Navy, size M has been cancelled.', total: 799_00, refund: { ...refund, amount: 799_00 }, cashOnDelivery: false }),
@@ -100,7 +101,7 @@ export function sampleDetails(s: SiteSettings): Record<MessageKindKey, MessageSa
     say.accountClosed({ hadAccount: true }),
     say.accountClosed({ hadAccount: false }),
     say.complaintAcknowledged({ number: 'CN-0007', answerBy: '29 November 2026', words: 'The parcel arrived open.' }),
-    say.complaintAnswered({ number: 'CN-0007', answer: 'We have checked the parcel with the courier and have sent you a new shirt.' }),
+    say.complaintAnswered({ number: 'CN-0007', answer: 'We have checked the parcel with the courier and have sent you a replacement.' }),
   ]
   const shop = say.shopDetails(s)
   return Object.fromEntries(written.map(({ kind, details, mobile }) => [kind, { email: { ...shop, ...details }, mobile: { ...shop, ...details, ...mobile } }])) as Record<MessageKindKey, MessageSample>

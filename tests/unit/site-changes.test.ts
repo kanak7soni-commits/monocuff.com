@@ -2,11 +2,21 @@ import { describe, expect, it } from 'vitest'
 import { changesBetween, isCompared, TOLD, type ComparedKey } from '@/lib/site/changes'
 import { startingFacts } from '@/lib/site/facts'
 import { DOCUMENTS } from '@/lib/site/documents'
+import { fieldsOf, MESSAGE_KINDS } from '@/lib/site/messages'
 import { startingSettings } from '@/lib/site/starting-settings'
 import { fabricsIndex } from '@/content/fabrics'
 import { sizeCharts } from '@/content/size-charts'
 
 const settings = startingSettings
+
+/** Every message in other words, and those that can be switched off. */
+const everyMessageChanged = {
+  kinds: Object.fromEntries(MESSAGE_KINDS.map(({ key, always }) => [key, { ...(always === null ? { off: true } : {}), ...Object.fromEntries(fieldsOf(key).map((field) => [field, 'Other words'])) }])),
+  signOff: 'Other words',
+  senderName: 'Orders',
+  replyTo: 'orders@example.com',
+  footer: 'Other words',
+}
 
 /** Every path of a document that holds a value, a list counting as one ("footer.newsletter.title", "couriers"). */
 function leaves(value: unknown, path = ''): string[] {
@@ -19,7 +29,7 @@ describe('what restoring a version changes', () => {
     const undrafted = Object.entries(DOCUMENTS).filter(([key, d]) => !d.drafts && key !== 'settings.sides')
     for (const [key] of undrafted) expect(isCompared(key), key).toBe(true)
     for (const [key, told] of Object.entries(TOLD)) {
-      const start = key === 'size-charts' ? sizeCharts : key === 'fabrics.index' ? fabricsIndex : settings[key.slice('settings.'.length) as keyof typeof settings]
+      const start = key === 'size-charts' ? sizeCharts : key === 'fabrics.index' ? fabricsIndex : key === 'messages' ? everyMessageChanged : settings[key.slice('settings.'.length) as keyof typeof settings]
       const missing = leaves(DOCUMENTS[key as ComparedKey].schema.parse(start)).filter((path) => !Object.keys(told).some((name) => name === path || name.startsWith(`${path}.`)))
       // The women's menu is no longer edited (STITCHFORD.md §3).
       expect(missing.filter((path) => path !== 'nav.women'), key).toEqual([])
@@ -37,6 +47,16 @@ describe('what restoring a version changes', () => {
     expect(changes.find((c) => c.what === 'Payment methods')?.to).not.toContain('Cash')
     expect(changes).toHaveLength(5)
     expect(changesBetween('settings.policies', now, structuredClone(now))).toEqual([])
+  })
+
+  it('reads the words of the messages, with each detail by its name', () => {
+    const now = { kinds: { 'order-delivered': { subject: 'Order {{orderNumber}} delivered' } }, senderName: 'Stitchford orders' }
+    expect(changesBetween('messages', now, { kinds: { 'order-delivered': { off: true } }, footer: '{{legalName}}' })).toEqual([
+      { what: 'Order delivered', from: 'On', to: 'Off' },
+      { what: 'Order delivered: subject', from: 'Order “Order number” delivered', to: 'Original words' },
+      { what: 'Sender’s name', from: 'Stitchford orders', to: 'The store name' },
+      { what: 'Line at the foot of every email', from: 'Original words', to: '“Legal name”' },
+    ])
   })
 
   it('reads the return rules and the tax on clothing', () => {

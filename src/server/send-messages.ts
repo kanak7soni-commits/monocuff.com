@@ -4,13 +4,13 @@ import { after } from 'next/server'
 import { and, asc, count, eq, inArray, isNotNull, isNull, lte, or, sql, type SQL } from 'drizzle-orm'
 import type { MessageProblem } from '@/lib/admin-messages'
 import { emailHtml } from '@/lib/email-html'
+import { messageSender } from '@/lib/site/messages'
 import { getProductSlugs } from './catalog'
 import { db } from './db/client'
 import { outbox } from './db/schema'
-import { emailLook } from './email-look'
-import { env } from './env'
+import { emailFrom, emailLook } from './email-look'
 import { connectedChannels, senderFor, type SendOutcome, type Senders } from './senders'
-import { getSettings } from './site'
+import { getMessageSettings, getSettings } from './site'
 
 /*
  * Sending what the shop writes to its customers (the outbox, src/server/messages.ts), through the
@@ -203,17 +203,17 @@ async function handOver(row: Row, senders?: Senders): Promise<SendOutcome> {
   if (!sender) return { ok: false, problem: 'unavailable', detail: null }
   try {
     if (!(await onSaleStill(row))) return { ok: false, problem: 'off-sale', detail: null }
-    const settings = await getSettings()
-    const care = settings.contact.clientServices.email
+    const [settings, messages] = await Promise.all([getSettings(), getMessageSettings()])
+    const { name, replyTo } = messageSender(messages, settings)
     const email = row.channel === 'email'
     return await sender.send({
       key: row.sendKey,
       to: row.recipient,
       subject: row.subject,
       text: row.body,
-      html: email ? emailHtml({ subject: row.subject ?? settings.store.name, text: row.body, look: emailLook(settings) }) : null,
-      from: { name: settings.store.name, address: env.EMAIL_FROM ?? care },
-      replyTo: care,
+      html: email ? emailHtml({ subject: row.subject ?? settings.store.name, text: row.body, look: emailLook(settings, messages) }) : null,
+      from: { name, address: emailFrom(settings) },
+      replyTo,
     })
   } catch (error) {
     console.error(`[messages] a message (${row.template}, ${row.channel}) could not be handed over`, error)

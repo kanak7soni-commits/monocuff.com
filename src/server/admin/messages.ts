@@ -7,13 +7,14 @@ import { likePattern } from '@/lib/admin-orders'
 import { CHANNEL_LABELS, MESSAGE_PROBLEMS, messageState, recipientLabel, type MessageChannel, type MessageProblem, type MessageState } from '@/lib/admin-messages'
 import { pageWindow } from '@/lib/admin-query'
 import { invalid, refused, type AdminResult } from '@/lib/admin-result'
+import { messageSender } from '@/lib/site/messages'
 import { db } from '../db/client'
 import { complaints, orders, outbox, returns, users } from '../db/schema'
-import { env } from '../env'
+import { emailFrom } from '../email-look'
 import { sendWritten, writeTestEmail } from '../messages'
 import { sendDueMessages, sendMessageNow } from '../send-messages'
 import { senderFor, type SendOutcome } from '../senders'
-import { getSettings } from '../site'
+import { getMessageSettings, getSettings } from '../site'
 import { recordAction } from './audit'
 import { getCustomer } from './customers'
 import { can } from './permissions'
@@ -170,7 +171,8 @@ export interface ChannelStatus {
   channel: MessageChannel
   /** The provider that carries it ("Resend"), or null while none does. */
   provider: string | null
-  /** Emails: the address they come from, and where a reply goes. */
+  /** Emails: the name and the address they come from, and where a reply goes. */
+  name: string | null
   from: string | null
   replyTo: string | null
 }
@@ -183,18 +185,19 @@ export interface SendingStatus {
 
 /** Which channels have a provider, and the messages held up at it. */
 export async function sendingStatus(): Promise<SendingStatus> {
-  const [settings, [held]] = await Promise.all([
+  const [settings, messages, [held]] = await Promise.all([
     getSettings(),
+    getMessageSettings(),
     db
       .select({ messages: count(), problem: sql<MessageProblem>`(array_agg(${outbox.problem} order by ${outbox.createdAt} desc))[1]` })
       .from(outbox)
       .where(and(inState('waiting'), isNotNull(outbox.problem), ne(outbox.problem, 'off-sale'))),
   ])
-  const care = settings.contact.clientServices.email
+  const { name, replyTo } = messageSender(messages, settings)
   const channels = (['email', 'sms', 'whatsapp'] as const).map((channel): ChannelStatus => {
     const provider = senderFor(channel)?.service ?? null
     const email = provider !== null && channel === 'email'
-    return { channel, provider, from: email ? (env.EMAIL_FROM ?? care) : null, replyTo: email ? care : null }
+    return { channel, provider, name: email ? name : null, from: email ? emailFrom(settings) : null, replyTo: email ? replyTo : null }
   })
   return { channels, held: held?.messages ? { messages: held.messages, problem: problemWords(held.problem) } : null }
 }

@@ -29,9 +29,10 @@ export function CourierLine({ parcel, status, className }: { parcel: ParcelCouri
  * known, or that it has been sent (the shop's goes out as the parcel is dispatched); null where none
  * is used. `kind` is the parcel's (parcelCodeKind); `ending` when only the last digits of the mobile
  * number are shown; `byEmail` while no message of the shop's reaches a mobile number, so its code goes
- * to the order's email address instead (src/server/senders/updates.ts).
+ * to the order's email address instead (src/server/senders/updates.ts); `again` while the code is sent
+ * a second time, with the message Out for delivery.
  */
-export function deliveryCodeWords({ kind, code, mobile, ending, byEmail }: { kind: DeliveryCodeKind; code: string | null; mobile: string | null; ending?: boolean; byEmail?: boolean }): ReactNode {
+export function deliveryCodeWords({ kind, code, mobile, ending, byEmail, again = true }: { kind: DeliveryCodeKind; code: string | null; mobile: string | null; ending?: boolean; byEmail?: boolean; again?: boolean }): ReactNode {
   const to = mobile ? (
     <>
       {' '}
@@ -43,7 +44,7 @@ export function deliveryCodeWords({ kind, code, mobile, ending, byEmail }: { kin
     return (
       <>
         Your delivery code is <strong className="num">{code}</strong>. Please share it with the courier only when your parcel arrives.
-        {byEmail ? ' We will also send it by email on the day of delivery.' : to ? <> We will also send it{to} on the day of delivery.</> : null}
+        {!again ? null : byEmail ? ' We will also send it by email on the day of delivery.' : to ? <> We will also send it{to} on the day of delivery.</> : null}
       </>
     )
   }

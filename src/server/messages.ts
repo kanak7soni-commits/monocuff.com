@@ -58,15 +58,19 @@ interface Recipient {
   whatsapp?: boolean
 }
 
-/** Writes a message in the owner's words, or the starting ones, to each address given; nothing while its kind is switched off. */
-async function write(s: SiteSettings, { kind, details, mobile }: Written, to: Recipient, via: MessageWriter): Promise<void> {
+/**
+ * Writes a message in the owner's words, or the starting ones, to each address given. Nothing while its
+ * kind is switched off: answers whether this kind is sent, for what the office says of it.
+ */
+async function write(s: SiteSettings, { kind, details, mobile }: Written, to: Recipient, via: MessageWriter): Promise<boolean> {
   const messages = await getMessageSettings()
-  if (!isMessageOn(messages, kind)) return
+  if (!isMessageOn(messages, kind)) return false
   const { template, channels } = messageKind(kind)
   const all = { ...say.shopDetails(s), ...details }
   const texts = composeMessage(messages, kind, { email: all, mobile: { ...all, ...mobile } })
   if (to.email) await queue('email', to.email, template, texts.email, texts.subject, via)
   if (to.mobile && texts.mobile) await queue(channels.includes('whatsapp') ? mobileChannel(s, to.whatsapp ?? false) : 'sms', to.mobile, template, texts.mobile, undefined, via)
+  return true
 }
 
 /** An email in words of its own (written by staff, a test), with the closing words of every email. */
@@ -120,20 +124,20 @@ export async function sendDeliveryDateChanged(input: OrderRecipient & say.DateCh
   await write(s, say.deliveryDateChanged(s, input), input, via)
 }
 
-/** On the day of delivery, with the delivery code, when one is used, sent again to the mobile number on the order. */
-export async function sendOutForDelivery(input: OrderRecipient & say.MessageParcel & { deliveryCode: string | null }, via: MessageWriter = db) {
+/** On the day of delivery (answers whether this message is sent), with the delivery code, when one is used, sent again to the mobile number on the order. */
+export async function sendOutForDelivery(input: OrderRecipient & say.MessageParcel & { deliveryCode: string | null }, via: MessageWriter = db): Promise<boolean> {
   const s = await getSettings()
-  await write(s, say.outForDelivery(s, input), input, via)
+  return write(s, say.outForDelivery(s, input), input, via)
 }
 
 /**
  * Delivered, with the return window. A customer with an account requests a return from it; a guest
  * contacts customer care (help: "If you checked out as a guest, please call or message customer care
- * with your order number, and we will arrange the pickup for you.").
+ * with your order number, and we will arrange the pickup for you."). Answers whether this message is sent.
  */
-export async function sendOrderDelivered(input: OrderRecipient & say.Delivered, via: MessageWriter = db) {
+export async function sendOrderDelivered(input: OrderRecipient & say.Delivered, via: MessageWriter = db): Promise<boolean> {
   const s = await getSettings()
-  await write(s, say.orderDelivered(s, input), input, via)
+  return write(s, say.orderDelivered(s, input), input, via)
 }
 
 /** An order cancelled (before it was dispatched, or once its parcel came back or was lost), with the refund to come when it was paid. */
@@ -214,10 +218,10 @@ export async function sendReturnScheduled(input: ByEmailAndSms & say.ReturnBooke
   await write(s, say.returnBooked(s, input), input, via)
 }
 
-/** The courier has collected the return (and delivered any new sizes at the same time). */
-export async function sendReturnPickedUp(input: ByEmailAndSms & say.PickedUp, via: MessageWriter = db) {
+/** The courier has collected the return (and delivered any new sizes at the same time). Answers whether this message is sent. */
+export async function sendReturnPickedUp(input: ByEmailAndSms & say.PickedUp, via: MessageWriter = db): Promise<boolean> {
   const s = await getSettings()
-  await write(s, say.returnPickedUp(s, input), input, via)
+  return write(s, say.returnPickedUp(s, input), input, via)
 }
 
 /**

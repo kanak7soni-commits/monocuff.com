@@ -41,6 +41,12 @@ describe('the delivery code', () => {
     )
   })
 
+  it('is not said to come again while the message on the day of delivery is switched off', () => {
+    for (const byEmail of [false, true]) {
+      expect(text(deliveryCodeWords({ kind: 'shop', code: '4821', mobile, byEmail, again: false }))).toBe('Your delivery code is 4821. Please share it with the courier only when your parcel arrives.')
+    }
+  })
+
   it('from the courier comes to the mobile number, whatever the shop sends', () => {
     expect(text(deliveryCodeWords({ kind: 'courier', code: null, mobile, byEmail: true }))).toBe('The courier may send a delivery code to 98200 41873. Please share it only when your parcel arrives.')
     expect(deliveryCodeWords({ kind: 'none', code: null, mobile, byEmail: true })).toBeNull()

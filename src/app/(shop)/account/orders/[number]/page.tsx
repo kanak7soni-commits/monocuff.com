@@ -341,7 +341,7 @@ const REVIEW_STATES = { pending: 'Your review is being checked.', published: 'Yo
 /** Where the order is: the delivery headline, carrier and AWB, the delivery code, and the tracking steps. */
 async function StatusPanel({ view, mobile, invoice, cancel }: { view: AccountOrder; mobile: string; invoice: boolean; cancel: string | null }) {
   const settings = await getSettings()
-  const codeWords = deliveryCodeWords({ kind: view.codeKind, code: view.deliveryCode, mobile, byEmail: view.codeByEmail })
+  const codeWords = deliveryCodeWords({ kind: view.codeKind, code: view.deliveryCode, mobile, byEmail: view.codeByEmail, again: view.codeAgain })
   return (
     <section aria-labelledby="h-status" className={styles.status}>
       <Selvedge />

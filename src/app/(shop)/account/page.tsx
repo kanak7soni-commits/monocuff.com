@@ -102,7 +102,7 @@ async function Overview() {
 async function FeaturedOrder({ order, mobile }: { order: AccountOrder; mobile: string | null }) {
   const settings = await getSettings()
   const care = derivedSettings(settings)
-  const codeWords = deliveryCodeWords({ kind: order.codeKind, code: order.deliveryCode, mobile, byEmail: order.codeByEmail })
+  const codeWords = deliveryCodeWords({ kind: order.codeKind, code: order.deliveryCode, mobile, byEmail: order.codeByEmail, again: order.codeAgain })
   const kickerId = `o-${order.number}-k`
   const headingId = `o-${order.number}`
   return (

@@ -1,0 +1,241 @@
+import { execFileSync } from 'node:child_process'
+import { asc, desc, eq, sql } from 'drizzle-orm'
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { asBrowser, newBrowser, type Browser } from './setup'
+import { saveDocumentAction } from '@/app/actions/admin/site/documents'
+import { compose, composeMessage, detailOptions, fieldsOf, MESSAGE_KINDS, withMessage, type MessageSettings } from '@/lib/site/messages'
+import { signInStaff } from '@/server/admin/auth'
+import { sampleDetails } from '@/server/admin/message-samples'
+import { sendingStatus } from '@/server/admin/messages'
+import type { StaffRole } from '@/server/admin/permissions'
+import { documentHistory, readDocument, restoreDocument, saveDocument } from '@/server/admin/site/documents'
+import { db } from '@/server/db/client'
+import { outbox, rateLimitHits, siteDocuments, staff, staffActions } from '@/server/db/schema'
+import * as messages from '@/server/messages'
+import { sendDueMessages } from '@/server/send-messages'
+import type { MessageSender, OutgoingMessage } from '@/server/senders'
+import { sendsMessage } from '@/server/senders/updates'
+import { getSettings } from '@/server/site'
+
+/*
+ * The owner's words for the shop's messages (the `messages` document; Messages, Wording) against a real
+ * database: who saves them and what is refused, what is written and sent with them, the messages switched
+ * off, and the samples of the office's preview. What the shop writes while nobody has changed anything
+ * is message-words.test.ts.
+ */
+
+vi.mock('next/cache', () => ({ cacheLife: () => {}, cacheTag: () => {}, updateTag: () => {}, revalidateTag: () => {}, refresh: () => {} }))
+
+const PASSWORD = 'stitchford-office-2026'
+const EMAIL: Record<StaffRole, string> = { owner: 'priya@stitchford.com', manager: 'arjun@stitchford.com', assistant: 'neha@stitchford.com' }
+const office: Partial<Record<StaffRole, Browser>> = {}
+
+beforeAll(async () => {
+  execFileSync('sh', ['-c', 'npx tsx scripts/migrate.ts && npx tsx scripts/seed.ts'], { env: process.env, stdio: 'pipe' })
+  await db.delete(rateLimitHits)
+  for (const role of ['manager', 'assistant'] as const) {
+    const browser = newBrowser()
+    expect((await asBrowser(browser, () => signInStaff(EMAIL[role], PASSWORD))).ok).toBe(true)
+    office[role] = browser
+  }
+}, 180_000)
+
+/** Every test starts with nothing changed. */
+beforeEach(async () => {
+  await db.delete(outbox)
+  await db.update(siteDocuments).set({ published: { kinds: {} } }).where(eq(siteDocuments.key, 'messages'))
+})
+
+async function owner() {
+  const [row] = await db.select({ id: staff.id, role: staff.role, name: staff.name }).from(staff).where(eq(staff.email, EMAIL.owner))
+  return row!
+}
+/** Saves the document as the owner. */
+async function save(value: unknown) {
+  return saveDocument(await owner(), 'messages', value, (await readDocument('messages')).info.version, { publish: true })
+}
+async function saved(value: MessageSettings) {
+  expect(await save(value)).toMatchObject({ ok: true })
+}
+/** What is stored, as it is, whatever its checks say: words kept from an earlier version of the shop. */
+const store = (value: unknown) => db.update(siteDocuments).set({ published: value }).where(eq(siteDocuments.key, 'messages'))
+const written = async () => (await db.select().from(outbox).orderBy(asc(outbox.createdAt))).map((m) => ({ channel: m.channel, template: m.template, subject: m.subject, body: m.body }))
+
+const NOTHING: MessageSettings = { kinds: {} }
+const ANANYA = { email: 'ananya.rao@gmail.com', mobile: '+919820041873', whatsapp: false, orderNumber: 'SF-0418' }
+const PARCEL = { carrier: 'Delhivery', awb: '77312045881', trackingUrl: null, deliveryCode: '4821' }
+const DELIVERED = { deliveredOn: 'Thursday 29 October', returnUntil: 'Friday 13 November', returns: { fee: 0 }, hasAccount: true }
+const RECEIVED = { ...ANANYA, returnNumber: 'RT-0120', newSizes: [], sizesFollow: false, exchangeOnly: false, refund: { amount: 1_598_00, destination: 'your card ending 4417' }, missing: [], refused: [] }
+
+describe('saving the words', () => {
+  const send = (role: StaffRole, value: unknown, version: number) => {
+    const form = new FormData()
+    for (const [name, field] of Object.entries({ key: 'messages', version: String(version), intent: 'publish', value: JSON.stringify(value) })) form.append(name, field)
+    return asBrowser(office[role]!, () => saveDocumentAction(null, form))
+  }
+
+  it('is for managers and owners, and keeps only what differs from the starting words', async () => {
+    const { info } = await readDocument('messages')
+    const value = withMessage(NOTHING, 'order-delivered', { subject: 'Order {{orderNumber}} has arrived', email: undefined, off: false })
+    expect(await send('assistant', value, info.version)).toMatchObject({ ok: false })
+    expect((await readDocument('messages')).info.version).toBe(info.version)
+    expect(await send('manager', value, info.version)).toMatchObject({ ok: true, message: 'Message wording saved.' })
+    expect((await readDocument('messages')).value).toEqual({ kinds: { 'order-delivered': { subject: 'Order {{orderNumber}} has arrived' } } })
+    const [action] = await db.select().from(staffActions).where(eq(staffActions.entityId, 'messages')).orderBy(desc(staffActions.id)).limit(1)
+    expect(action).toMatchObject({ action: 'document.saved', detail: { changed: ['kinds.order-delivered'] } })
+    // Someone who opened the screen before that is asked to look again.
+    expect(await send('manager', NOTHING, info.version)).toMatchObject({ ok: false })
+  })
+
+  it('refuses a detail the message does not have, one that is missing, and switching off what is always sent', async () => {
+    expect(await save(withMessage(NOTHING, 'refund-issued', { email: 'We have refunded order {{orderNumber}}.' }))).toEqual({
+      ok: false,
+      message: '“Refund amount” must stay in this text. Use Insert a detail to put it back. Your changes have not been saved.',
+      fieldErrors: { 'kinds.refund-issued.email': '“Refund amount” must stay in this text. Use Insert a detail to put it back.' },
+    })
+    const several = withMessage(withMessage({ ...NOTHING, signOff: 'Order {{orderNumber}}' }, 'order-confirmed', { off: true }), 'notify-me', { mobile: 'Noted. {{nothing}}' })
+    const refusal = await save(several)
+    expect(refusal).toMatchObject({ ok: false, message: 'Your changes have not been saved. Please correct the highlighted fields.' })
+    expect(Object.keys((refusal as { fieldErrors: object }).fieldErrors).sort()).toEqual(['kinds.notify-me.mobile', 'kinds.order-confirmed.off', 'signOff'])
+    expect((await readDocument('messages')).value).toEqual(NOTHING)
+  })
+
+  it('keeps every version, to restore, and checks an old one again', async () => {
+    await saved({ ...NOTHING, signOff: 'Regards,\n{{storeName}}' })
+    await saved(NOTHING)
+    const [, earlier] = await documentHistory('messages')
+    const version = (await readDocument('messages')).info.version
+    expect(await restoreDocument(await owner(), 'messages', earlier!.id, version)).toMatchObject({ ok: true })
+    expect((await readDocument('messages')).value.signOff).toBe('Regards,\n{{storeName}}')
+    await db.execute(sql`update content_revisions set snapshot = '{"kinds":{},"signOff":"From {{gone}}"}' where id = ${earlier!.id}`)
+    expect(await restoreDocument(await owner(), 'messages', earlier!.id, version + 1)).toMatchObject({ ok: false, message: expect.stringMatching(/^This version cannot be restored\. “gone” is a detail this text does not have\..* The shop has not changed\.$/) })
+  })
+})
+
+describe('the owner’s words', () => {
+  it('are what the shop writes, each text on its own', async () => {
+    await saved(withMessage(NOTHING, 'order-dispatched', { subject: 'On its way: {{orderNumber}}', mobile: '{{storeName}}: order {{orderNumber}} left with {{courier}}, AWB {{trackingNumber}}.\n{{deliveryCodeSentence}}' }))
+    await messages.sendOrderDispatched({ ...ANANYA, ...PARCEL, arrives: null, invoice: null, hasAccount: true })
+    const [email, sms] = await written()
+    expect(email).toMatchObject({ channel: 'email', template: 'order-dispatched', subject: 'On its way: SF-0418' })
+    expect(email!.body).toMatch(/^Your Stitchford order SF-0418 has been dispatched with Delhivery\. Your tracking number \(AWB\) is 77312045881\./)
+    expect(sms).toEqual({
+      channel: 'sms',
+      template: 'order-dispatched',
+      subject: null,
+      body: 'Stitchford: order SF-0418 left with Delhivery, AWB 77312045881.\nYour delivery code is 4821. Please share it with the courier only at the time of delivery.',
+    })
+    // The delivery code stays out of the email while a message reaches the mobile number.
+    expect(email!.body).not.toContain('4821')
+  })
+
+  it('give way to the starting words where they name a detail the shop no longer has', async () => {
+    await store({ kinds: { 'order-delivered': { subject: 'Arrived: {{orderNumber}}', email: 'Order {{orderNumber}}: {{gone}}' }, 'a-kind-no-longer-sent': { subject: 'x' } }, signOff: 'From {{gone}}' })
+    await messages.sendOrderDelivered({ ...ANANYA, ...DELIVERED }, db)
+    const [email] = await written()
+    expect(email!.subject).toBe('Arrived: SF-0418')
+    expect(email!.body).toMatch(/^Your Stitchford order SF-0418 was delivered on Thursday 29 October\./)
+    expect(email!.body).toMatch(/Stitchford customer care$/)
+  })
+
+  it('close every email, those staff write and a test included, and never an SMS', async () => {
+    await saved({ ...NOTHING, signOff: 'Regards,\n{{storeName}}, {{carePhone}}' })
+    const { phone } = (await getSettings()).contact.clientServices
+    await messages.sendSignInCodeByEmail(ANANYA.email, '418207')
+    await messages.sendSignInCode(ANANYA.mobile, '418207')
+    await messages.sendWritten({ email: ANANYA.email, subject: 'Your order', body: 'We have found your button.' })
+    await messages.writeTestEmail(EMAIL.owner)
+    const [code, sms, letter, test] = await written()
+    for (const email of [code, letter, test]) expect(email!.body.endsWith(`\n\nRegards,\nStitchford, ${phone}`), email!.template).toBe(true)
+    expect(letter!.body).toBe(`We have found your button.\n\nRegards,\nStitchford, ${phone}`)
+    expect(sms!.body).toBe('418207 is your Stitchford sign-in code. It expires in 10 minutes. Do not share it with anyone.')
+  })
+})
+
+describe('a message switched off', () => {
+  it('is not written, is promised nowhere, and the others are', async () => {
+    expect(await sendsMessage('out-for-delivery')).toBe(true)
+    expect(await messages.sendOutForDelivery({ ...ANANYA, ...PARCEL })).toBe(true)
+    await db.delete(outbox)
+    await saved(['out-for-delivery', 'order-delivered', 'return-picked-up', 'return-received'].reduce((value, kind) => withMessage(value, kind as 'order-delivered', { off: true }), NOTHING))
+    expect(await sendsMessage('out-for-delivery')).toBe(false)
+    expect(await messages.sendOutForDelivery({ ...ANANYA, ...PARCEL })).toBe(false)
+    expect(await messages.sendOrderDelivered({ ...ANANYA, ...DELIVERED })).toBe(false)
+    expect(await messages.sendReturnPickedUp(RECEIVED)).toBe(false)
+    await messages.sendReturnReceived(RECEIVED)
+    expect(await written()).toEqual([])
+
+    // The exchange with nothing left to come, and the return that did not arrive as booked, are messages of their own.
+    expect(await messages.sendReturnPickedUp({ ...RECEIVED, newSizes: ['L'], exchangeOnly: true, refund: null })).toBe(true)
+    await messages.sendReturnReceived({ ...RECEIVED, refused: [{ name: 'The Oxford Shirt', reason: 'worn' }] })
+    expect((await written()).map((m) => [m.template, m.channel])).toEqual([['return-picked-up', 'email'], ['return-picked-up', 'sms'], ['return-received', 'email'], ['return-received', 'sms']])
+  })
+
+  it('is written all the same when it is always sent, whatever is stored', async () => {
+    await store({ kinds: { 'sign-in-code': { off: true } } })
+    await messages.sendSignInCode(ANANYA.mobile, '418207')
+    expect(await written()).toHaveLength(1)
+  })
+})
+
+describe('how an email leaves', () => {
+  async function sent(): Promise<OutgoingMessage> {
+    const taken: OutgoingMessage[] = []
+    const email: MessageSender = {
+      service: 'Stand-in',
+      channel: 'email',
+      async send(message) {
+        taken.push(message)
+        return { ok: true, reference: 'ref' }
+      },
+    }
+    await db.insert(outbox).values({ channel: 'email', recipient: ANANYA.email, template: 'order-confirmed', subject: 'Your order', body: 'Thank you.', nextAttemptAt: sql`now()` })
+    await sendDueMessages({ senders: { email } })
+    return taken[0]!
+  }
+
+  it('names the store and its customer care, with the registered office at the foot, until the owner says otherwise', async () => {
+    const { store: shop, contact } = await getSettings()
+    const before = await sent()
+    expect(before).toMatchObject({ from: { name: shop.name, address: contact.clientServices.email }, replyTo: contact.clientServices.email })
+    expect(before.html).toContain(`${contact.legalName}, ${contact.registeredOffice}`)
+
+    await saved({ ...NOTHING, senderName: 'Stitchford orders', replyTo: 'orders@stitchford.com', footer: '{{storeName}}, {{registeredOffice}}. GST registered.' })
+    const after = await sent()
+    // The address it comes from is the hosting's, and stays.
+    expect(after).toMatchObject({ from: { name: 'Stitchford orders', address: contact.clientServices.email }, replyTo: 'orders@stitchford.com' })
+    expect(after.html).toContain(`Stitchford, ${contact.registeredOffice}. GST registered.`)
+    expect(after.html).not.toContain(contact.legalName)
+    expect((await sendingStatus()).channels[0]).toEqual({ channel: 'email', provider: null, name: null, from: null, replyTo: null })
+  })
+})
+
+describe('the samples of the preview', () => {
+  it('fill in every detail of every message, as the shop’s settings say them', async () => {
+    const settings = await getSettings()
+    const samples = sampleDetails(settings)
+    const empty: string[] = []
+    for (const { key, details } of MESSAGE_KINDS) {
+      const sample = samples[key]
+      expect(sample, key).toBeDefined()
+      empty.push(...details.filter((name) => !sample.email[name]).map((name) => `${key}: ${name}`))
+      const { subject, email, mobile } = composeMessage(NOTHING, key, sample)
+      for (const text of [subject, email, mobile ?? 'Not sent.']) {
+        expect(text, key).not.toMatch(/\{\{|\}\}|undefined|  |\n\n\n| [.,]/)
+        expect(text.trim(), key).not.toBe('')
+      }
+      for (const field of fieldsOf(key)) for (const { token, example } of detailOptions(key, field, sample.email)) expect(compose(token, sample.email).split('\n')[0]!.toLowerCase(), `${key}: ${token}`).toBe(example.replace(/,$/, '').toLowerCase())
+    }
+    // A return is sampled without a new size, and Delhivery's tracking page has no address in the starting settings.
+    expect(empty).toEqual([
+      'order-dispatched: courierPage',
+      'return-scheduled: newSizeSentence',
+      'return-picked-up: andDelivered',
+      'return-picked-up: newSizeSentence',
+      'return-received: newSizeSentence',
+      'return-not-accepted: newSizeSentence',
+      'return-new-size-sent: courierLink',
+      'return-sent-back: courierLink',
+    ])
+  })
+})

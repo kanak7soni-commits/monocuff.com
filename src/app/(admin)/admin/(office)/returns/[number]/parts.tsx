@@ -28,6 +28,7 @@ import { OWN_DELIVERY } from '@/lib/courier'
 import { formatWeekdayDate } from '@/lib/dates'
 import { formatINR } from '@/lib/money'
 import { feesInWords, maskedAccount } from '@/lib/refunds'
+import { isMessageOn, type MessageSettings } from '@/lib/site/messages'
 import type { SiteSettings } from '@/lib/site/settings'
 import { can, type StaffRole } from '@/server/admin/permissions'
 import type { ReturnDetail } from '@/server/admin/returns'
@@ -53,7 +54,7 @@ function parcelFields(settings: SiteSettings): ConfirmField[] {
 }
 
 /** The return's steps, by its state: the next one as the primary button. */
-export function ReturnActions({ detail, role, settings, now }: { detail: ReturnDetail; role: StaffRole; settings: SiteSettings; now: Date }) {
+export function ReturnActions({ detail, role, settings, messages, now }: { detail: ReturnDetail; role: StaffRole; settings: SiteSettings; messages: MessageSettings; now: Date }) {
   const { ret, order, money, lines } = detail
   const facts = { ...ret, lines }
   const step = nextReturnStep(facts)
@@ -61,6 +62,8 @@ export function ReturnActions({ detail, role, settings, now }: { detail: ReturnD
   // A refund the payment provider did not answer is paid as it stands, never recorded a second time.
   const waiting = detail.refunds.find((r) => r.status === 'pending') ?? null
   const exchanges = lines.filter((l) => l.exchangeSize)
+  // The pickup is the end of an exchange whose new sizes the courier hands over.
+  const completes = exchanges.length === lines.length && ret.exchangeAt === 'pickup'
   const amount = Math.min(ret.refundAmount, money.refundable)
   const feeWords = feesInWords(order.fees)
   const fault = lines.some((l) => l.ourFault && !l.exchangeSize && l.accepted !== false)
@@ -79,14 +82,15 @@ export function ReturnActions({ detail, role, settings, now }: { detail: ReturnD
             Confirm only after the courier has collected the return.
             {exchanges.length && ret.exchangeAt === 'pickup'
               ? ` ${exchanges.map((l) => `Size ${l.exchangeSize}`).join(' and ')}, delivered at pickup, ${exchanges.length === 1 ? 'is' : 'are'} deducted from stock.`
-              : ''}{' '}
-            A message is queued for the customer.
+              : ''}
+            {isMessageOn(messages, completes ? 'exchange-completed' : 'return-picked-up') ? ' A message is queued for the customer.' : ''}
           </p>
         </ConfirmDialog>
       ) : null}
       {step === 'receive' ? (
         <ReceiveReturnDialog
           number={n}
+          told={isMessageOn(messages, ret.refundAmount > 0 ? 'return-received' : 'exchange-received')}
           action={markReceivedAction}
           lines={lines.map((l) => ({
             id: l.id,

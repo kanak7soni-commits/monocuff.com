@@ -20,7 +20,7 @@ import { mobileChannel } from './senders/updates'
 /*
  * What the details of every message say (src/lib/site/messages.ts names them): for each occasion the
  * kind of message it is written with and its details, from what happened and the store's live settings.
- * The senders (./messages.ts) and the samples of the office's preview (./message-samples.ts) use the same
+ * The senders (./messages.ts) and the samples of the office's preview (./admin/message-samples.ts) use the same
  * functions, so a preview says what the shop sends. A detail that does not apply is left empty, and its
  * sentence then leaves the text.
  */

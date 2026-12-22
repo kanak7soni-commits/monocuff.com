@@ -735,14 +735,12 @@ export async function addTrackingEvent(actor: Actor, raw: unknown, now = new Dat
     const to = await recipientOf(order, tx)
     // The code the customer was sent when the order was dispatched, whatever Settings says since.
     const code = shipment.deliveryCode
-    if (input.kind === 'out_for_delivery') {
-      await sendOutForDelivery({ ...to, ...parcelCourier(shipment, delivery), carrier: shipment.carrier, deliveryCode: code }, tx)
-    }
+    const announced = input.kind === 'out_for_delivery' && (await sendOutForDelivery({ ...to, ...parcelCourier(shipment, delivery), carrier: shipment.carrier, deliveryCode: code }, tx))
     if (moved) {
       await sendDeliveryDateChanged({ ...to, arrives: arrivalLabel(moved), was: arrivalLabel(order.estimatedDelivery), later: daysBetween(order.estimatedDelivery, moved) > 0 }, tx)
     }
-    const told = [input.kind === 'out_for_delivery' && code ? 'the delivery code' : null, moved ? 'the new delivery date' : null].filter(Boolean)
-    const sent = input.kind === 'out_for_delivery' || moved
+    const told = [announced && code ? 'the delivery code' : null, moved ? 'the new delivery date' : null].filter(Boolean)
+    const sent = announced || moved
     return {
       ok: true,
       message: `Tracking update “${event.label}” added to order ${order.number}.${sent ? ` A message to the customer has been queued${told.length ? `, with ${told.join(' and ')}` : ''}.` : ''}`,
@@ -806,7 +804,7 @@ export async function markDelivered(actor: Actor, raw: unknown, now = new Date()
       .set({ status: 'delivered', ...(cash ? { paymentStatus: 'paid' as const } : {}) })
       .where(eq(orders.id, order.id))
     await recordAction(tx, actor, 'order.delivered', 'order', order.number, { at: at.toISOString(), ...(cash ? { cashCollected: amount, collectedAs: how } : {}) })
-    await sendOrderDelivered(
+    const told = await sendOrderDelivered(
       {
         ...(await recipientOf(order, tx)),
         deliveredOn: formatWeekdayDate(at),
@@ -822,7 +820,7 @@ export async function markDelivered(actor: Actor, raw: unknown, now = new Date()
     )
     return {
       ok: true,
-      message: `Order ${order.number} marked as delivered${cash ? `, and ${formatINR(amount)} collected ${collectedPhrase(how)}` : ''}. A message to the customer has been queued.`,
+      message: `Order ${order.number} marked as delivered${cash ? `, and ${formatINR(amount)} collected ${collectedPhrase(how)}` : ''}.${told ? ' A message to the customer has been queued.' : ''}`,
     }
   })
 }

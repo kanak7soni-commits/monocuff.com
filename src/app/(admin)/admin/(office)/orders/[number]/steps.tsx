@@ -38,6 +38,7 @@ import { isDispatched } from '@/lib/order-status'
 import { ATTEMPT_REASONS, removableScan } from '@/lib/parcels'
 import { listed } from '@/lib/pay-methods'
 import { rupeesInput } from '@/lib/refunds'
+import { isMessageOn } from '@/lib/site/messages'
 import type { ByMobile } from '@/lib/updates'
 import type { OrderDetail } from '@/server/admin/orders'
 import { UNDO_DELIVERED_HOURS } from '@/server/admin/order-parcels'
@@ -46,7 +47,7 @@ import { can, type StaffRole } from '@/server/admin/permissions'
 import { paymentRefundDue, paymentTook, refundsBack } from '@/server/admin/refunds'
 import { reaches } from '@/server/senders'
 import { byMobile } from '@/server/senders/updates'
-import { getSettings } from '@/server/site'
+import { getMessageSettings, getSettings } from '@/server/site'
 import { ActionButton } from '@/ui/admin/ActionButton'
 import { CancelOrderDialog } from '@/ui/admin/CancelOrderDialog'
 import { ConfirmDialog, type ConfirmField } from '@/ui/admin/ConfirmDialog'
@@ -116,7 +117,7 @@ function dispatchMessage({ email, toMobile, invoice, code }: { email: boolean; t
  * Cancelling and refunding appear for managers and owners only (the server checks again).
  */
 export async function OrderActions({ detail, role, now }: { detail: OrderDetail; role: StaffRole; now: Date }) {
-  const settings = await getSettings()
+  const [settings, messages] = await Promise.all([getSettings(), getMessageSettings()])
   const { couriers, deliveryCode } = settings.delivery
   const { order, money, shipment } = detail
   const n = order.number
@@ -209,7 +210,7 @@ export async function OrderActions({ detail, role, now }: { detail: OrderDetail;
               { name: 'arrives', label: 'New delivery date', kind: 'date', optional: true, hint: 'Enter only if the date has changed. A message is queued for the customer.' },
             ]}
           >
-            <p>The update appears in the customer’s order tracking. Out for delivery also sends the customer a message{shipment?.deliveryCode ? ' with their delivery code' : ''}.</p>
+            <p>The update appears in the customer’s order tracking.{isMessageOn(messages, 'out-for-delivery') ? ` Out for delivery also sends the customer a message${shipment?.deliveryCode ? ' with their delivery code' : ''}.` : ''}</p>
           </ConfirmDialog>
           <ConfirmDialog
             trigger={{ label: 'Mark as delivered', variant: step === 'deliver' && !comingBack ? 'primary' : 'secondary' }}
@@ -228,7 +229,7 @@ export async function OrderActions({ detail, role, now }: { detail: OrderDetail;
                 : []),
             ]}
           >
-            <p>A message is queued for the customer, with the last date for returns.</p>
+            {isMessageOn(messages, 'order-delivered') ? <p>A message is queued for the customer, with the last date for returns.</p> : null}
           </ConfirmDialog>
         </>
       ) : null}

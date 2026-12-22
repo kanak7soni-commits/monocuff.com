@@ -73,7 +73,7 @@ const chartValues: Read = (value) => (Array.isArray(value) && value.length ? val
 const messageWords: Read = (value) => (typeof value === 'string' ? withDetailNames(value) : 'Original words')
 /** A setting that follows the shop's own while it is blank. */
 const followed = (label: string, follows: string): Told => ({ label, read: (value) => (value ? String(value) : follows) })
-const FIELD_NAMES: Record<MessageField, string> = { subject: 'subject', email: 'email text', mobile: 'text message' }
+const FIELD_NAMES: Record<MessageField, string> = { subject: 'subject', email: 'email text', mobile: 'SMS and WhatsApp text' }
 
 /** Every part of the documents whose versions are compared, by its path; the unit test holds each document to this list. */
 export const TOLD = {

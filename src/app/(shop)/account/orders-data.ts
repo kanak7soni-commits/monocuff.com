@@ -12,7 +12,7 @@ import { getProductForOrder, getProductSlugs } from '@/server/catalog'
 import { returnsThroughCare } from '@/lib/office-orders'
 import type { listOrdersForUser, OrderView } from '@/server/orders'
 import { deliveredOn, returnsCloseOn } from '@/server/returns'
-import { byMobile } from '@/server/senders/updates'
+import { byMobile, sendsMessage } from '@/server/senders/updates'
 import { getSettings } from '@/server/site'
 import type { LineItemData } from './shared'
 
@@ -55,6 +55,8 @@ export interface AccountOrder {
   /** Whether and by whom this parcel's delivery code is sent, and whether by email (no message reaches the mobile number). */
   codeKind: DeliveryCodeKind
   codeByEmail: boolean
+  /** Whether the code is sent again on the day of delivery. */
+  codeAgain: boolean
 }
 
 export async function accountOrder(order: AnyOrder, allReturns: readonly AccountReturn[], now = new Date()): Promise<AccountOrder> {
@@ -122,6 +124,7 @@ export async function accountOrder(order: AnyOrder, allReturns: readonly Account
     deliveryCode: order.shipment?.deliveryCode ?? null,
     codeKind: parcelCodeKind(order.shipment, delivery.deliveryCode),
     codeByEmail: !byMobile(settings, order.whatsappUpdates),
+    codeAgain: await sendsMessage('out-for-delivery'),
   }
 }
 
