@@ -101,7 +101,7 @@ export async function editCustomer(actor: Actor, raw: unknown): Promise<AdminRes
     const person = await find(tx, parsed.data.customer)
     if (!person.userId) return refused('A guest has no account to edit.')
     const [user] = await tx.select().from(users).where(eq(users.id, person.userId))
-    if (seen !== undefined && seen !== asSeen(user!.name, user!.mobile, user!.email)) {
+    if (seen !== undefined && seen !== asSeen(user!.name, user!.mobile, user!.email?.toLowerCase() ?? null)) {
       return { ok: false, conflict: true, message: 'These details have been changed since you opened them. Open the latest version to see the changes.' }
     }
     if (user!.mobile && !mobile) throw beside('mobile', 'Enter the mobile number. The customer uses it to sign in.')

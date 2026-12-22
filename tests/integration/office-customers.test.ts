@@ -1,6 +1,6 @@
 import { execSync } from 'node:child_process'
-import { eq, inArray } from 'drizzle-orm'
-import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { eq, inArray, sql } from 'drizzle-orm'
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { asBrowser, newBrowser } from './setup'
 import { actor, contact, deliver, nextAwb, orderOf, packAndShip, place, sent, setStock, stockOf, variant } from './office-orders'
 import { guestRef } from '@/lib/admin-customers'
@@ -175,6 +175,43 @@ describe('editing a customer', () => {
     await db.update(users).set({ name: 'Meera S. Iyer' }).where(eq(users.id, customer.id))
     expect(await editCustomer(arjun, { ...latest, name: 'Meera Rao' })).toEqual(changed)
     expect(await editCustomer(arjun, { ...latest, seen: await seen(), name: 'Meera Rao' })).toMatchObject({ ok: true })
+  })
+
+  it('is not refused for an address kept in capitals', async () => {
+    const who = await account({ email: `Meera.${contact().email}` })
+    const { name, mobile, email } = (await getCustomer(who.id))!
+    expect(await editCustomer(await actor('manager'), { customer: who.id, seen: asSeen(name, mobile, email), name: 'Meera Rao', mobile: who.typed, email, reason: 'Married name' })).toMatchObject({ ok: true })
+  })
+
+  it('at the very moment the customer saves their own details keeps both, with what the account had before', async () => {
+    /** Saves the customer's name while staff, who hold the account, change `set`. */
+    const together = async (who: Awaited<ReturnType<typeof account>>, set: Partial<typeof users.$inferInsert>) => {
+      let saving!: ReturnType<typeof updateDetails>
+      await db.transaction(async (tx) => {
+        await tx.select().from(users).where(eq(users.id, who.id)).for('update')
+        saving = asBrowser(who.browser, () => updateDetails({ name: 'Meera Nair' }))
+        // It has read the account and waits for this change.
+        await vi.waitFor(async () => {
+          const [waiting] = (await db.execute(sql`select count(*)::int as n from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'`)) as unknown as { n: number }[]
+          expect(waiting!.n).toBeGreaterThan(0)
+        }, 10_000)
+        await tx.update(users).set(set).where(eq(users.id, who.id))
+      })
+      return saving
+    }
+    const until = new Date().toISOString()
+    const typed = await account({ emailVerifiedAt: null })
+    const next = contact()
+    const before = { contact: typed.email, until, signedIn: false }
+    expect(await together(typed, { email: next.email, formerContacts: [before] })).toMatchObject({ ok: true })
+    expect((await db.select().from(users).where(eq(users.id, typed.id)))[0]).toMatchObject({ name: 'Meera Nair', email: next.email, formerContacts: [before] })
+
+    // A new number signs the customer out, and their page then asks them to sign in.
+    const other = await account()
+    const number = { contact: other.mobile, until, signedIn: true }
+    const now = contact()
+    expect(await together(other, { mobile: now.mobile, formerContacts: [number] })).toMatchObject({ ok: false, message: expect.stringContaining('sign in again') })
+    expect((await db.select().from(users).where(eq(users.id, other.id)))[0]).toMatchObject({ name: 'Meera Iyer', mobile: now.mobile, formerContacts: [number] })
   })
 
   it('tells both numbers of a new mobile, signs the customer out, and keeps their choices', async () => {
@@ -508,13 +545,18 @@ describe('a number or address an account had before', () => {
     const arjun = await actor('manager')
     const now = contact()
     await editCustomer(arjun, { customer: customer.id, name: 'Meera Iyer', mobile: now.typed, email: customer.email, reason: 'New number' })
+    await db.insert(notifyRequests).values({ variantId: oxford, contact: customer.mobile })
+    // Theirs alone, what was asked for with it is in their file.
+    expect(await customerFile(customer.id)).toContain('The Oxford Shirt')
     // The number has been given to another person since.
     const next = { ...contact(), typed: customer.typed, mobile: customer.mobile, browser: newBrowser() }
     const theirs = await order(next, 'cod')
     if (!theirs.ok) throw new Error(theirs.message)
     expect((await getCustomer(customer.id))!.guestOrders).toEqual([])
     expect((await getCustomer(guestRef(customer.mobile)))).toMatchObject({ kind: 'guest', email: next.email })
-    expect(await customerFile(customer.id)).not.toContain(theirs.orderNumber)
+    const file = await customerFile(customer.id)
+    expect(file).not.toContain(theirs.orderNumber)
+    expect(file).not.toContain('The Oxford Shirt')
     const before = (await messagesTo(customer.mobile)).length
     expect(await eraseByStaff(arjun, { customer: customer.id })).toMatchObject({ ok: true })
     expect((await messagesTo(customer.mobile)).length).toBe(before)
