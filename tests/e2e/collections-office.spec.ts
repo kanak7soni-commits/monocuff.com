@@ -5,11 +5,11 @@ import { closeDb, expectNoOverflow, expectProfessionalCopy, interactive, restore
 
 /*
  * What the owner decides about the range, at 1440 px (desktop) and 390 px (phone): a collection picked
- * by hand, the order of a collection's products, New in and the Fabrics section taken off the shop, a
- * collection's opening order and filters, a name put back from the History with its links, the menu in
- * the categories' order, a size chart for another garment, a sale on several products, reviews not
- * shown, and prices and stock from a spreadsheet. Each is changed in the office, seen in the shop at
- * once, and put back through the office.
+ * by hand, the order of a collection's products, New in and the Fabrics section taken off the shop, All
+ * products shown without a menu link, a collection's opening order and filters, a name put back from the
+ * History with its links, the menu in the categories' order, a size chart for another garment, a sale on
+ * several products, reviews not shown, and prices and stock from a spreadsheet. Each is changed in the
+ * office, seen in the shop at once, and put back through the office.
  */
 
 test.setTimeout(120_000)
@@ -31,9 +31,9 @@ test.afterAll(async ({ browser }) => {
   await closeDb()
 })
 
-/** Removes a hand-picked collection a test left behind, and shows New in again. */
+/** Removes a hand-picked collection a test left behind, shows New in again and hides All products. */
 async function tidyCollections(browser: Browser) {
-  const left = await db<{ slug: string; picked: boolean }[]>`select slug, picked from collections where picked or (slug = 'new-in' and hidden)`
+  const left = await db<{ slug: string; picked: boolean }[]>`select slug, picked from collections where picked or (slug = 'new-in' and hidden) or (slug = 'all' and not hidden)`
   if (!left.length) return
   const page = await browser.newPage()
   for (const { slug, picked } of left) {
@@ -42,10 +42,10 @@ async function tidyCollections(browser: Browser) {
       await page.getByRole('button', { name: 'Remove collection' }).click()
       await page.getByRole('dialog').getByRole('button', { name: /^Remove / }).click()
     } else {
-      await page.getByRole('button', { name: 'Show in the shop' }).click()
-      await page.getByRole('dialog').getByRole('button', { name: /^Show / }).click()
+      const back = slug === 'all' ? { trigger: 'Hide from the shop', button: /^Hide / } : { trigger: 'Show in the shop', button: /^Show / }
+      await confirm(page, back.trigger, back.button)
     }
-    await expect(toast(page, /removed|shown/).first()).toBeVisible()
+    await expect(toast(page, /removed|shown|hidden/).first()).toBeVisible()
   }
   await page.close()
 }
@@ -150,8 +150,24 @@ test('New in taken off the shop with its links, and shown again', async ({ page,
   await shop.goto('/')
   await expect(shop.locator('a[href^="/men/new-in"]')).toHaveCount(0)
   await confirm(page, 'Show in the shop', 'Show New in')
-  await expect(toast(page, /New in shown in the shop/)).toBeVisible()
+  await expect(toast(page, 'New in shown in the shop at /men/new-in, with its menu links.')).toBeVisible()
   expect((await shop.goto('/men/new-in'))?.status()).toBe(200)
+  await shop.close()
+})
+
+test('All products shown while no menu links to it: the office says so, and where to add a link', async ({ page, browser }) => {
+  const shop = await visitor(browser, page)
+  await openOffice(page, '/admin/site/collections/men/all')
+  await expect(main(page).getByText('It is not linked from the menus. To add a link, open Site, Menus and footer.')).toBeVisible()
+  await confirm(page, 'Show in the shop', 'Show All products')
+  await expect(toast(page, 'All products shown in the shop at /men/all. It has no menu link of its own yet. To add one, open Site, Menus and footer.')).toBeVisible()
+  await expectNoOverflow(page, 'All products in the office')
+  expect((await shop.goto('/men/all'))?.status()).toBe(200)
+  await shop.goto('/men/oxford-shirts')
+  await expect(shop.locator('a[href^="/men/all"]')).toHaveCount(0)
+  await confirm(page, 'Hide from the shop', 'Hide All products')
+  await expect(toast(page, /All products hidden from the shop/)).toBeVisible()
+  expect((await shop.goto('/men/all'))?.status()).toBe(404)
   await shop.close()
 })
 
@@ -227,6 +243,10 @@ test('the menu arranged in the categories’ order', async ({ page }) => {
 
 test('the Fabrics section and one fabric, taken off the shop and shown again', async ({ page, browser }) => {
   const shop = await visitor(browser, page)
+  // Every product in Cotton jersey is a T-shirt: while T-shirts are hidden, so is the fabric, and the list says so.
+  await openOffice(page, '/admin/fabrics')
+  await expect(page.getByRole('row').filter({ hasText: 'Cotton jersey' })).toContainText('Hidden')
+  await expect(page.getByRole('row').filter({ hasText: 'Chambray' })).toContainText('Visible')
   const [row] = await db<{ id: number }[]>`select id from fabrics where slug = 'chambray'`
   await openOffice(page, `/admin/fabrics/${row!.id}`)
   await confirm(page, 'Hide from the shop', 'Hide Chambray')

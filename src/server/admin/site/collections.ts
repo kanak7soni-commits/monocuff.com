@@ -14,6 +14,7 @@ import { readPickedCollections, readStandingCollections, type StandingCollection
 import { settleSales } from '../../sale-dates'
 import { recordAction } from '../audit'
 import { conflict, expireCollections, permitted } from './categories'
+import { linksFound } from './menu-links'
 import { renameLinks } from './renamed-links'
 import type { Actor, SiteResult } from './engine'
 
@@ -97,6 +98,7 @@ export async function renameCollection(actor: Actor, slug: string, input: unknow
 export async function setCollectionHidden(actor: Actor, slug: string, hidden: boolean): Promise<SiteResult> {
   const denied = permitted(actor)
   if (denied) return denied
+  const { links, note } = await linksFound(path(slug))
   const result = await db.transaction(async (tx): Promise<SiteResult> => {
     const row = await lockCollection(tx, slug)
     if (!row) return refused(GONE_MESSAGE)
@@ -108,7 +110,7 @@ export async function setCollectionHidden(actor: Actor, slug: string, hidden: bo
     return {
       ok: true,
       version: row.version,
-      message: hidden ? `${row.name} hidden from the shop. Its page and its links are no longer visible to customers.` : `${row.name} shown in the shop at ${path(slug)}, with its menu links.`,
+      message: hidden ? `${row.name} hidden from the shop. Its page and its links are no longer visible to customers.` : `${row.name} shown in the shop at ${path(slug)}${links ? `, with ${links}` : ''}.${note}`,
     }
   })
   if (result.ok) expireCollections()

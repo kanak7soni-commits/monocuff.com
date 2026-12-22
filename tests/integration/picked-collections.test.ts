@@ -85,7 +85,7 @@ describe('a hand-picked collection', () => {
 
   it('holds the products chosen, in their order, and is then listed wherever categories are', async () => {
     expect(await choose(PRODUCTS, [])).toMatchObject({ ok: true })
-    expect(await show(false)).toMatchObject({ ok: true })
+    expect(await show(false)).toMatchObject({ ok: true, message: 'The Office Edit shown in the shop at /men/office-edit, with its menu links.' })
     expect(await listed()).toEqual(PRODUCTS)
     expect((await listProducts({ side: 'men', category: 'office-edit' })).map((p) => p.slug)).toEqual(PRODUCTS)
     expect((await getCategories('men', MEN_ONLY)).at(-1)).toMatchObject({ slug: 'office-edit', name: 'The Office Edit', count: 3, picked: true })
@@ -129,6 +129,12 @@ describe('a hand-picked collection', () => {
     await act(addCollectionAction, { name: 'Gifts', slug: 'gifts' })
     expect(await act(moveCollectionAction, { slug: 'gifts', direction: 'up' })).toMatchObject({ ok: true, message: 'Gifts moved to position 1 of 2.' })
     expect((await listPickedCollections()).map((c) => c.slug)).toEqual(['gifts', 'office-edit'])
+    // Gifts was added without a menu link.
+    expect(await act(setCollectionHiddenAction, { slug: 'gifts', hidden: 'false' })).toMatchObject({
+      ok: true,
+      message: 'Gifts shown in the shop at /men/gifts. It has no menu link of its own yet. To add one, open Site, Menus and footer.',
+    })
+    await act(setCollectionHiddenAction, { slug: 'gifts', hidden: 'true' })
     await show(true)
     expect(await getCollection('men', 'office-edit')).toBeNull()
     expect(await listProducts({ side: 'men', category: 'office-edit' })).toEqual([])

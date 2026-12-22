@@ -55,7 +55,7 @@ async function Screen({ params }: { params: Promise<{ id: string }> }) {
   const category = await getOfficeCategory(id)
   if (!category) notFound()
   const canEdit = can(staff.role, 'content.edit')
-  const [links, menus, fabrics, charts, words, facts, [first]] = await Promise.all([categoryLinks(category), category.path ? menuLinksTo(category.path) : Promise.resolve([]), listOfficeFabrics(), getSizeCharts(), readDocument('collections'), currentFacts(), pickedProducts(category.published.slice(0, 1).map((p) => p.slug))])
+  const [links, menus, fabrics, charts, words, facts, [first]] = await Promise.all([categoryLinks(category), category.path ? menuLinksTo(category.path) : { lists: [], shown: [] }, listOfficeFabrics(), getSizeCharts(), readDocument('collections'), currentFacts(), pickedProducts(category.published.slice(0, 1).map((p) => p.slug))])
   // The words customers see beside its heading: the published introduction, else its description.
   const key = collectionKey('men', category.slug)
   const shownWords = collectionIntroduction('men', category.slug, category.description, words.published)
@@ -120,7 +120,7 @@ async function Screen({ params }: { params: Promise<{ id: string }> }) {
           ) : (
             <p className={styles.note}>
               Visible to customers at <a href={category.path!} target="_blank" rel="noopener" className={styles.inlineLink}>{category.path}<span className="visually-hidden"> (opens in a new tab)</span></a>
-              {menus.length ? `, linked from ${menus.join(', ').replace(/, ([^,]*)$/, ' and $1')}` : ', not linked from the menus'}.
+              {menus.shown.length ? `, linked from ${menus.shown.join(', ').replace(/, ([^,]*)$/, ' and $1')}` : ', not linked from the menus'}.
             </p>
           )}
           {links.length ? (
@@ -157,7 +157,7 @@ async function Screen({ params }: { params: Promise<{ id: string }> }) {
               {category.name} cannot be removed while {placesSentence(links)} {links.length === 1 ? 'links' : 'link'} to it. Change {links.length === 1 ? 'that link' : 'those links'} first, or hide the category instead.
             </p>
           ) : (
-            <CategoryRemoved id={category.id} name={category.name} version={category.version} path={category.path} menus={menus} />
+            <CategoryRemoved id={category.id} name={category.name} version={category.version} path={category.path} menus={menus.lists} />
           )}
         </AdminSection>
       ) : null}

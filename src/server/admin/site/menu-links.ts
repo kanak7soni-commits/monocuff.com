@@ -2,11 +2,12 @@ import 'server-only'
 
 import { refused } from '@/lib/admin-result'
 import { documentDefinition } from '@/lib/site/documents'
-import { menuWithCategory } from '@/lib/site/catalogue'
+import { menusLeading, menuWithCategory } from '@/lib/site/catalogue'
 import { pagePath } from '@/lib/site/links'
-import { footerWithLink } from '@/lib/site/menus'
+import { footerWithLink, menusOnShop } from '@/lib/site/menus'
 import type { MenusSettings } from '@/lib/site/settings'
 import { readCategoryPaths } from '../../listing-paths'
+import { readOpenAddresses } from '../../open-addresses'
 import { pageRow } from '../../site/rows'
 import { can } from '../permissions'
 import { refusalFor } from '../session'
@@ -38,15 +39,38 @@ export async function changeMenus(actor: Actor, change: (menus: MenusSettings) =
 
 const MENU_NAMES = { menu: 'the menu', phone: 'the phone menu', footer: 'the footer' } as const
 
-/** Whether the menus on the shop link to an address, or to a filtered view of it, and from which of their lists ("the menu", "the footer"). */
-export async function menuLinksTo(path: string): Promise<string[]> {
-  const { published: value } = await readDocument('settings.menus')
+/** Which lists of these menus link to an address, or to a filtered view of it ("the menu", "the footer"). */
+function listsLinking(menus: MenusSettings, path: string): string[] {
   const where: string[] = []
   const leads = (link: { href: string }) => pagePath(link.href) === path
-  if (value.nav.men.some((l) => leads(l) || (l.panel?.kind === 'photo' && leads(l.panel.link)))) where.push(MENU_NAMES.menu)
-  if (value.menuLinks.some(leads)) where.push(MENU_NAMES.phone)
-  if (value.footer.columns.some((c) => c.links.some(leads))) where.push(MENU_NAMES.footer)
+  if (menus.nav.men.some((l) => leads(l) || (l.panel?.kind === 'photo' && leads(l.panel.link)))) where.push(MENU_NAMES.menu)
+  if (menus.menuLinks.some(leads)) where.push(MENU_NAMES.phone)
+  if (menus.footer.columns.some((c) => c.links.some(leads))) where.push(MENU_NAMES.footer)
   return where
+}
+
+export interface MenuLinks {
+  /** Every list of the menus that links to it: "the menu", "the phone menu", "the footer". */
+  lists: string[]
+  /** Those whose link customers find while its page is in the shop: not one kept hidden (Hide this link). */
+  shown: string[]
+}
+
+/** Whether the menus on the shop link to an address, or to a filtered view of it, and from where. */
+export async function menuLinksTo(path: string): Promise<MenuLinks> {
+  const [{ published }, open] = await Promise.all([readDocument('settings.menus'), readOpenAddresses(null)])
+  return { lists: listsLinking(published, path), shown: listsLinking(menusLeading(menusOnShop(published), open.add(path)), path) }
+}
+
+/** What a message says of the links customers find to a page once it is shown: `links` ("its menu links", or "" for none), and a `note` while no menu links to it, or its link there is hidden. */
+export async function linksFound(path: string): Promise<{ links: string; note: string }> {
+  const { lists, shown } = await menuLinksTo(path)
+  const inMenu = (where: string[]) => where.some((list) => list !== MENU_NAMES.footer)
+  if (inMenu(shown)) return { links: 'its menu links', note: '' }
+  return {
+    links: shown.length ? 'its footer link' : '',
+    note: inMenu(lists) ? ' Its menu link is hidden. To show it, open Site, Menus and footer.' : ' It has no menu link of its own yet. To add one, open Site, Menus and footer.',
+  }
 }
 
 export type MenuPlace = 'menu' | 'footer'
@@ -63,8 +87,8 @@ export async function addMenuLink(actor: Actor, link: { label: string; href: str
 
 /** The menus a published page could still be added to with one press. */
 export async function menusWithoutPage(path: string): Promise<MenuPlace[]> {
-  const linked = await menuLinksTo(path)
-  return (['footer', 'menu'] as const).filter((place) => !linked.includes(MENU_NAMES[place]))
+  const { lists } = await menuLinksTo(path)
+  return (['footer', 'menu'] as const).filter((place) => !lists.includes(MENU_NAMES[place]))
 }
 
 /** Adds a link to a published page, under its title: in the menu before Sale, or in the footer's column of pages like it. The owner moves or renames it in Menus and footer. */

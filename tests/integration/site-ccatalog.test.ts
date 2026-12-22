@@ -29,6 +29,7 @@ import type { SiteResult } from '@/server/admin/site/engine'
 import { documentHistory, readDocument } from '@/server/admin/site/documents'
 import { listOfficeFabrics } from '@/server/admin/site/fabrics'
 import { listLibrary, uploadPhotograph } from '@/server/admin/site/media'
+import { changeMenus } from '@/server/admin/site/menu-links'
 import { productFormOptions } from '@/server/admin/products'
 import { getCategories, getCategory, getFabrics, getProduct } from '@/server/catalog'
 import { db } from '@/server/db/client'
@@ -214,6 +215,10 @@ describe('categories', () => {
     expect((await readCollectionSlugs()).men).not.toContain('overshirts')
     expect(await getCategory('men', 'overshirts')).toBeNull()
     expect((await getSettings()).menus.nav.men.map((item) => item.href)).not.toContain('/men/overshirts')
+    const overshirts = (await category('men', 'overshirts'))!
+    const show = (hidden: boolean) => as('owner', () => setCategoryHiddenAction(null, form({ id: String(overshirts.id), hidden: String(hidden) })))
+    expect((await show(false)).message).toBe('Overshirts shown in the shop at /men/overshirts. It has no menu link of its own yet. To add one, open Site, Menus and footer.')
+    await show(true)
   })
 
   it('are renamed and described, the menu link that read the old name following, and a stale form refused', async () => {
@@ -270,6 +275,15 @@ describe('categories', () => {
     expect((await readCollectionSlugs()).men).toContain('linen-shirts')
     expect((await getProduct('the-linen-shirt'))!.category.shown).toBe(true)
     expect(await audit('category', linen.id)).toEqual(['category.hidden', 'category.shown'])
+
+    // Its link kept hidden in Menus and footer (Hide this link): customers do not find it, and the message says so.
+    const show = async (hidden: boolean) => (await as('manager', () => setCategoryHiddenAction(null, form({ id: String(linen.id), hidden: String(hidden) })))).message
+    const link = async (show: 'hidden' | 'all') =>
+      expect(await changeMenus(await actor('manager'), (menus) => ({ ...menus, nav: { ...menus.nav, men: menus.nav.men.map((item) => (item.href === '/men/linen-shirts' ? { ...item, show } : item)) } }))).toMatchObject({ ok: true, changed: true })
+    await link('hidden')
+    await show(true)
+    expect(await show(false)).toBe('Linen shirts shown in the shop at /men/linen-shirts, with its 2 products. Its menu link is hidden. To show it, open Site, Menus and footer.')
+    await link('all')
   })
 
   it('are reordered, the shop’s lists following', async () => {

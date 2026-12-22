@@ -5,12 +5,14 @@ import { ConfirmDialog } from '@/ui/admin/ConfirmDialog'
 
 export interface FabricVisibilityProps {
   fabric: Pick<OfficeFabric, 'id' | 'name' | 'slug' | 'hidden' | 'onSale'>
+  /** "when you show T-shirts, the category of its products", while something else keeps it off the shop (`fabricWaits`). */
+  waits: string | null
   /** In a list's row the buttons read "Show" and "Hide"; screen readers hear which fabric. */
   compact?: boolean
 }
 
 /** Shows a fabric in the shop or hides it, asked first as for a category (./CategoryVisibility.tsx). */
-export function FabricVisibility({ fabric, compact = false }: FabricVisibilityProps) {
+export function FabricVisibility({ fabric, waits, compact = false }: FabricVisibilityProps) {
   const { id, name, slug, hidden, onSale } = fabric
   const verb = hidden ? 'Show' : 'Hide'
   const place = hidden ? 'in the shop' : 'from the shop'
@@ -24,7 +26,9 @@ export function FabricVisibility({ fabric, compact = false }: FabricVisibilityPr
       action={setFabricHiddenAction}
     >
       {hidden ? (
-        <p>Customers will see the page at /fabrics/{slug}, and the fabric on the Fabrics page, in the menu and in search.</p>
+        <p>
+          Customers will see the page at /fabrics/{slug}, and the fabric on the Fabrics page, in the menu and in search{waits ? `, ${waits}` : ''}.
+        </p>
       ) : (
         <>
           <p>Customers will no longer see the page at /fabrics/{slug}, or the fabric on the Fabrics page or the home page, in the menu or in search.</p>

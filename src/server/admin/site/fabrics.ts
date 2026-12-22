@@ -2,12 +2,14 @@ import 'server-only'
 
 import { asc, eq, sql } from 'drizzle-orm'
 import { refused } from '@/lib/admin-result'
+import { listed } from '@/lib/pay-methods'
 import { fabricAddressProblem, fabricFields, fabricSchema, newFabricSchema, swatchAlt, type FabricValue } from '@/lib/site/catalogue'
 import { checkCopy } from '@/lib/site/copy-checks'
 import { factValues } from '@/lib/site/facts'
 import { conflictMessage, GONE_MESSAGE } from '@/lib/site/versions'
 import { db, type Tx } from '../../db/client'
 import { categories, fabrics, products, type FabricOneSide } from '../../db/schema'
+import { fabricsSectionShown } from '../../fabric-places'
 import { readStoredSettings } from '../../site/stored'
 import { recordAction } from '../audit'
 import { can } from '../permissions'
@@ -100,6 +102,19 @@ export async function getOfficeFabric(id: number): Promise<OfficeFabric | null> 
   return (await listOfficeFabrics()).find((f) => f.id === id) ?? null
 }
 
+/**
+ * When customers will see a fabric that is off the shop with the Fabrics section, or with the
+ * categories of its products, though it is not hidden itself: "when you show T-shirts, the category of
+ * its products". Null when nothing else keeps it off.
+ */
+export function fabricWaits({ hiddenWith }: Pick<OfficeFabric, 'hiddenWith'>, section: boolean): string | null {
+  const first = [
+    ...(section ? [] : ['the Fabrics section in Site, Fabrics page']),
+    ...(hiddenWith.length ? [`${listed(hiddenWith, 'or')}, the ${hiddenWith.length === 1 ? 'category' : 'categories'} of its products`] : []),
+  ]
+  return first.length ? `when you show ${first.join(', and ')}` : null
+}
+
 /** A fabric as its editor holds it. */
 export function fabricFormValue(fabric: OfficeFabric | null): FabricValue {
   if (!fabric) return { name: '', inSentence: null, origin: '', knitted: false, weight: null, description: '', usedFor: '', searchTitle: null, searchDescription: null, swatch: { src: '', width: null, height: null, alt: '' }, oneSide: {} }
@@ -173,6 +188,8 @@ export async function addFabric(actor: Actor, input: unknown): Promise<SiteResul
   const verdict = await check(newFabricSchema, input)
   if (!verdict.ok) return verdict
   const { slug, hidden, ...value } = verdict.value
+  const waits = fabricWaits({ hiddenWith: [] }, await fabricsSectionShown())
+  const seen = waits ? `will appear in the shop ${waits}` : `is now visible at /fabrics/${slug}`
   const result = await db.transaction(async (tx): Promise<SiteResult<{ id?: number; path?: string }>> => {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext('catalogue.fabrics'))`)
     const taken = (await tx.select({ slug: fabrics.slug }).from(fabrics)).map((r) => r.slug)
@@ -184,7 +201,7 @@ export async function addFabric(actor: Actor, input: unknown): Promise<SiteResul
       .values({ slug, ...columns(value), hidden, sort: last + 1, version: 1, updatedAt: new Date(), updatedBy: actor.id })
       .returning({ id: fabrics.id })
     await recordAction(tx, actor, 'fabric.created', 'fabric', slug, { name: value.name, hidden })
-    return { ok: true, version: 1, id: row!.id, path: `/fabrics/${slug}`, notes: verdict.notes, message: hidden ? `${value.name} added. The fabric is hidden until you show it.` : `${value.name} added. Its page is now visible at /fabrics/${slug}.` }
+    return { ok: true, version: 1, id: row!.id, path: `/fabrics/${slug}`, notes: verdict.notes, message: hidden ? `${value.name} added. The fabric is hidden until you show it.` : `${value.name} added. Its page ${seen}.` }
   })
   if (result.ok) expire()
   return result
@@ -232,6 +249,9 @@ export async function updateFabric(actor: Actor, id: number, input: unknown, ver
 export async function setFabricHidden(actor: Actor, id: number, hidden: boolean): Promise<SiteResult> {
   const denied = permitted(actor)
   if (denied) return denied
+  const [fabric, section] = await Promise.all([getOfficeFabric(id), fabricsSectionShown()])
+  if (!fabric) return refused(GONE_MESSAGE)
+  const waits = fabricWaits(fabric, section)
   const result = await db.transaction(async (tx): Promise<SiteResult> => {
     const row = await lockFabric(tx, id)
     if (!row) return refused(GONE_MESSAGE)
@@ -241,7 +261,11 @@ export async function setFabricHidden(actor: Actor, id: number, hidden: boolean)
     return {
       ok: true,
       version: row.version,
-      message: hidden ? `${row.name} hidden from the shop. Its page and its links are no longer visible to customers.` : `${row.name} shown in the shop at /fabrics/${row.slug}, with its links.`,
+      message: hidden
+        ? `${row.name} hidden from the shop. Its page and its links are no longer visible to customers.`
+        : waits
+          ? `${row.name} will appear in the shop ${waits}.`
+          : `${row.name} shown in the shop at /fabrics/${row.slug}, with its links.`,
     }
   })
   if (result.ok) expire()

@@ -11,10 +11,13 @@ import { collectionTitle } from '@/content/collections'
 import type { AdminResult } from '@/lib/admin-result'
 import { EMPTY_QUERY } from '@/lib/listing'
 import { MEN_ONLY, withHidden } from '@/lib/sides'
+import { menusWithout } from '@/lib/site/catalogue'
+import type { SiteNavItem } from '@/lib/site/settings'
 import { signInStaff } from '@/server/admin/auth'
 import { duplicateProduct } from '@/server/admin/products'
 import type { StaffRole } from '@/server/admin/permissions'
 import { collectionOrder, listStandingCollections } from '@/server/admin/site/collections'
+import { addMenuLink, changeMenus, menuLinksTo } from '@/server/admin/site/menu-links'
 import { listProducts } from '@/server/catalog'
 import { db } from '@/server/db/client'
 import { categories, collections, products, rateLimitHits, staff, staffActions } from '@/server/db/schema'
@@ -277,6 +280,44 @@ describe('New in, Sale and All products', () => {
     await show('new-in', false)
     await show('all', true)
     expect(await onShop('all')).toBeNull()
+  })
+
+  it('names the links customers find when a collection is shown, and where to add one while no menu links to it', async () => {
+    const MISSING = 'It has no menu link of its own yet. To add one, open Site, Menus and footer.'
+    const shown = async (slug: string) => {
+      await show(slug, true)
+      return (await show(slug, false)).message
+    }
+    const add = async (place: 'menu' | 'footer') => expect(await addMenuLink(await owner(), { label: 'All products', href: '/men/all' }, place)).toEqual({ ok: true, changed: true })
+    /** Changes the menu's own links. */
+    const menu = async (change: (item: SiteNavItem) => SiteNavItem) =>
+      expect(await changeMenus(await owner(), (menus) => ({ ...menus, nav: { ...menus.nav, men: menus.nav.men.map(change) } }))).toEqual({ ok: true, changed: true })
+
+    expect(await shown('new-in')).toBe('New in shown in the shop at /men/new-in, with its menu links.')
+    expect(await shown('sale')).toBe('Sale shown in the shop at /men/sale, with its menu links.')
+    // Nothing leads to All products until the owner adds a link.
+    expect(await shown('all')).toBe(`All products shown in the shop at /men/all. ${MISSING}`)
+    expect(await menuLinksTo('/men/all')).toEqual({ lists: [], shown: [] })
+    await add('footer')
+    expect(await shown('all')).toBe(`All products shown in the shop at /men/all, with its footer link. ${MISSING}`)
+    await add('menu')
+    expect(await shown('all')).toBe('All products shown in the shop at /men/all, with its menu links.')
+    expect(await menuLinksTo('/men/all')).toEqual({ lists: ['the menu', 'the footer'], shown: ['the menu', 'the footer'] })
+
+    // Customers do not find a link kept hidden (Hide this link), nor one under a link that is off the shop itself.
+    await menu((item) => (item.href === '/men/all' ? { ...item, show: 'hidden' } : item))
+    expect(await shown('all')).toBe('All products shown in the shop at /men/all, with its footer link. Its menu link is hidden. To show it, open Site, Menus and footer.')
+    expect(await menuLinksTo('/men/all')).toEqual({ lists: ['the menu', 'the footer'], shown: ['the footer'] })
+    expect(await changeMenus(await owner(), (menus) => menusWithout(menus, '/men/all'))).toMatchObject({ ok: true })
+    const photograph = { src: '/images/fabrics/cotton-poplin.jpg', alt: 'White cotton poplin, close up' }
+    await menu((item) => (item.href === '/men/sale' ? { ...item, panel: { kind: 'photo', photo: photograph, text: 'Every shirt', link: { label: 'Shop all products', href: '/men/all' } } } : item))
+    expect(await shown('all')).toBe('All products shown in the shop at /men/all, with its menu links.')
+    await show('sale', true)
+    expect(await shown('all')).toBe('All products shown in the shop at /men/all. Its menu link is hidden. To show it, open Site, Menus and footer.')
+
+    await show('sale', false)
+    expect(await changeMenus(await owner(), (menus) => menusWithout(menus, '/men/all'))).toMatchObject({ ok: true })
+    await show('all', true)
   })
 
   it('keeps its address: no category may take it, and one that had it first holds it back', async () => {
