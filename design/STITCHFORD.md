@@ -320,7 +320,8 @@ Load more, as a collection does. Women's and luxury fabrics go.
 beside it (managers and owners), and the same switch is on the category's own page. Before
 anything changes, a dialog says what will: the page, the menu links and the products by name. Showing
 a category names its menu links only when customers find one; otherwise the message says where to add
-one, or that its link is hidden. Several products moved out of a hidden category at once are treated as
+one, or that its link is hidden. A collection's own screen in the office says the same at any time.
+Several products moved out of a hidden category at once are treated as
 one is: customers waiting for a size in stock are notified.
 
 **Hidden means hidden.** A product is on sale while it is published, its side is open **and its
@@ -904,7 +905,7 @@ rules below are the ones a builder must keep; the screens' own words say the res
 - **Prices and stock** can be downloaded, changed in a spreadsheet and uploaded; every change is shown
   before it is made. The file also holds each figure as downloaded: a cell left alone changes nothing,
   and one edited from a figure the shop no longer has is listed with both figures and not applied. A
-  comma counts only between thousands or lakhs.
+  comma counts only between thousands or lakhs, and a point never does.
 - **Ratings and reviews** can be hidden from the shop. They are kept, and appear again when shown.
 
 ### 13.9 Pages, the journal, menus and photographs (Site)
