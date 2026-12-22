@@ -241,8 +241,8 @@ describe('trouble', () => {
 
   it('holds a back-in-stock message while its product is off sale, and lets the others go', async () => {
     const body = (slug: string) => `Size M is back in stock. You can order it at http://localhost:3000/products/${slug}.`
-    const held = await written({ template: 'back-in-stock', body: body('the-poplin-shirt') })
-    const other = await written({ template: 'back-in-stock', body: body('the-oxford-shirt') })
+    const held = await written({ template: 'back-in-stock', productSlug: 'the-poplin-shirt', body: body('the-poplin-shirt') })
+    const other = await written({ template: 'back-in-stock', productSlug: 'the-oxford-shirt', body: body('the-oxford-shirt') })
     await db.update(products).set({ status: 'archived' }).where(eq(products.slug, 'the-poplin-shirt'))
     const { taken, senders } = service()
     expect(await sendDueMessages({ senders })).toEqual({ sent: 1, failed: 0, waiting: 1, trouble: null })

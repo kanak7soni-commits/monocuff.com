@@ -4,6 +4,7 @@ import { EMAIL_SETTINGS_LABEL } from '@/lib/site/messages'
 import { PageHeader } from '@/ui/admin/PageHeader'
 import { Skeleton } from '@/ui/Skeleton'
 import { loadWording, WORDING_PATH } from '../load'
+import { NotInUse } from '../NotInUse'
 import { SenderEditor } from './SenderEditor'
 
 export const metadata: Metadata = { title: EMAIL_SETTINGS_LABEL }
@@ -28,6 +29,11 @@ export default function SenderScreen() {
 }
 
 async function Editor() {
-  const { screen, samples } = await loadWording(`${WORDING_PATH}/sender`)
-  return <SenderEditor screen={screen} sample={samples['order-confirmed']} />
+  const { screen, published, samples } = await loadWording(`${WORDING_PATH}/sender`)
+  return (
+    <>
+      <NotInUse published={published} part="emails" />
+      <SenderEditor screen={screen} sample={samples['order-confirmed']} />
+    </>
+  )
 }

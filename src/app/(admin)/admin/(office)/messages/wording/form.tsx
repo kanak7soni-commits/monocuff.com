@@ -124,7 +124,8 @@ export function WordingEditor<Part>({ screen, part, words, fields, preview }: Wo
         toFinish={{ id: finishId, count: Object.keys(missing).length }}
         pending={form.pending}
         intent={intent}
-        discard={{ action: discardDocumentDraftAction, hidden }}
+        updates="messages"
+        discard={{ action: discardDocumentDraftAction, hidden, also: others.map(messagePartLabel).join(', ') }}
         schedule={{ at: screen.scheduledAt, error: form.errors.publishAt, cancel: { action: unscheduleDocumentAction, hidden } }}
         readOnly={readOnly}
       />
@@ -172,13 +173,13 @@ function insertGroups(options: readonly DetailOption[]) {
   const offered = (own: boolean): InsertOption[] =>
     options
       .filter((option) => !(option.name in SHOP_DETAILS) === own)
-      .map(({ label, token, example, mustStay }) => {
+      .map(({ label, token, example, mustStay, sometimes }) => {
         const long = example.length > 32
         return {
           label,
           token,
           value: long ? '' : example || 'Not in this example',
-          description: [mustStay ? 'Must stay in this text.' : '', long ? example : ''].filter(Boolean).join(' ') || undefined,
+          description: [mustStay ? 'Must stay in this text.' : '', sometimes ? 'Does not always apply.' : '', long ? example : ''].filter(Boolean).join(' ') || undefined,
         }
       })
   return [

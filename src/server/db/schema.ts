@@ -1128,6 +1128,8 @@ export const outbox = pgTable(
     template: text('template').notNull(),
     subject: text('subject'),
     body: text('body').notNull(),
+    /** The product a back-in-stock message offers: it is sent only while that is on sale. */
+    productSlug: text('product_slug'),
     createdAt: createdAt(),
     sentAt: timestamp('sent_at', { withTimezone: true }),
     failedAt: timestamp('failed_at', { withTimezone: true }),

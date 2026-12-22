@@ -1075,7 +1075,8 @@ code reaches every shop that has not changed that text:
 `{ kinds: { [kind]: { off?, subject?, email?, mobile? } }, signOff?, senderName?, replyTo?, footer? }`.
 
 - **src/lib/site/messages.ts** (pure; the office's screens use it in the browser). `MESSAGE_KINDS`: each
-  kind's group, when it is sent, channels, details, those that must stay (`keep`), and why it is always
+  kind's group, when it is sent, channels, details, those that must stay (`keep`), those that are empty in some
+  messages (`sometimes`), and why it is always
   sent (`always`) or what customers miss without it (`without`, for those that can be switched off: Out
   for delivery, Order delivered, Return picked up, Exchange completed, Return received, Exchange
   received). A kind is finer than the `template` its messages are listed under: an order cancelled by the
@@ -1085,10 +1086,15 @@ code reaches every shop that has not changed that text:
 - **Details** are written `{{orderNumber}}`. They are not the site's facts: in `DOCUMENTS` the document's
   `facts` is a check of its own, `messageProblems`, run with the others as it is published or scheduled,
   by path (`kinds.order-dispatched.email`): a detail the message does not have, one that must stay and is
-  missing, a kind that cannot be switched off. A draft is saved with them, to finish later. The schema itself checks lengths only, so a detail renamed in the code costs the owner one text
-  (its starting words are used), never the document.
-- **`compose(text, details)`** leaves out a sentence, or words in brackets, with a detail that does not
-  apply; a line of which nothing remains goes with it. A sentence that states what must stay is kept.
+  missing, a curly bracket left over, one of `sometimes` in the same sentence (or brackets) as one that must
+  stay, which would leave a hole, and a text of which nothing would be left (`messageTextProblem`). A draft is saved with them, to finish later. The schema itself checks lengths only, so a detail renamed in the code costs the owner one text
+  (its starting words are used), never the document; `messagesNotInUse` tells the screens, which say so. The
+  switch of a kind that is always sent is dropped as the document is read.
+- **`compose(text, details, keep)`** leaves out a sentence, or words in brackets, with a detail that does not
+  apply; a line of which nothing remains goes with it. One that states what must stay in its message
+  (`keep`) is kept. Sentences end at a full stop or at Hindi's danda, not after "No." or "Rs.".
+- **What a message is about** is kept beside its words, never read from them: a back-in-stock message leaves
+  only while the product in `outbox.product_slug` is on sale (src/server/send-messages.ts).
 - **src/server/message-details.ts** works out what the details say; src/server/messages.ts writes with
   them (`write`), and src/server/admin/message-samples.ts samples every kind for the preview.
 - **The ends of an email**: the closing words (`signOff`), the name it comes from and where a reply goes
@@ -1107,7 +1113,8 @@ code reaches every shop that has not changed that text:
   (`composeWords`, which `composeMessage` uses for the messages themselves), and the text for the mobile
   number with its length. The WhatsApp half of a heading shows only while WhatsApp is offered.
 
-Adding a kind: its words in src/content/messages.ts, its row in `KINDS`, its details' sentences in
+Adding a kind: its words in src/content/messages.ts, its row in `KINDS` (`sometimes` is held to its conditions by
+the test below), its details' sentences in
 message-details.ts with a sample, its sender in messages.ts, its name in src/lib/admin-messages.ts and its
 conditions in tests/integration/message-words.test.ts, which holds every starting text word for word.
 

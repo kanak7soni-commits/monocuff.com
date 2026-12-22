@@ -27,7 +27,7 @@ export function SenderEditor({ screen, sample }: { screen: WordingScreen; sample
       words={SHARED}
       fields={(form) => <Fields form={form} screen={screen} sample={sample} />}
       preview={(value) => {
-        const { subject, email } = composeWords(wordsFor(value, 'order-confirmed'), value, sample)
+        const { subject, email } = composeWords('order-confirmed', wordsFor(value, 'order-confirmed'), value, sample)
         return (
           <>
             <p className={styles.note}>Order confirmed, with an example order and today’s settings.</p>

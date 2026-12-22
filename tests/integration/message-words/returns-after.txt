@@ -328,6 +328,21 @@ Stitchford customer care
 
 We have dispatched the Oxford Shirt in Sky, size M, from your Stitchford return RT-0120 back to you with Blue Dart (AWB 50412288). You can track it at https://www.delhivery.com/track/package/77312045881 If you have any questions, please call or WhatsApp us on +91 22 6900 0418.
 
+════ items sent back, own delivery
+
+── return-sent-back, email to ananya.rao@gmail.com
+Subject: Items from your return RT-0120 are on their way back to you
+
+We have dispatched the Oxford Shirt in Sky, size M, from your Stitchford return RT-0120 back to you with our own delivery team.
+
+If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
+
+Stitchford customer care
+
+── return-sent-back, sms to +919820041873
+
+We have dispatched the Oxford Shirt in Sky, size M, from your Stitchford return RT-0120 back to you with our own delivery team. If you have any questions, please call or WhatsApp us on +91 22 6900 0418.
+
 ════ return cancelled by the customer, with a pickup
 
 ── return-cancelled, email to ananya.rao@gmail.com
