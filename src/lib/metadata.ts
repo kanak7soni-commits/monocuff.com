@@ -206,11 +206,12 @@ export function openGraphImage(image: ShareImage = defaultShareImage()) {
 /**
  * Site-wide defaults for the root layout's `metadata`: the title template, description,
  * `metadataBase`, the icons, and Open Graph and Twitter defaults including the share image. `store`
- * and `description` are the store's live settings; `title` is the browser tab's title on a page with
- * none of its own ("Stitchford: men’s clothing").
+ * and `description` are the store's live settings, its verification codes for Google and Meta
+ * included; `title` is the browser tab's title on a page with none of its own ("Stitchford: men’s
+ * shirts").
  */
-export function siteMetadata({ store, description, title = store.name }: { store: PageStore; description: string; title?: string }): Metadata {
-  const { name } = store
+export function siteMetadata({ store, description, title = store.name }: { store: PageStore & Pick<StoreSettings, 'verification'>; description: string; title?: string }): Metadata {
+  const { name, verification } = store
   const image = openGraphImage(storeShareImage(store))
   return {
     metadataBase: new URL(`${siteUrl()}/`),
@@ -229,7 +230,19 @@ export function siteMetadata({ store, description, title = store.name }: { store
     },
     twitter: { card: 'summary_large_image', title: name, description, images: [image] },
     formatDetection: { telephone: false },
+    verification: {
+      ...(verification.google ? { google: verification.google } : {}),
+      ...(verification.meta ? { other: { 'facebook-domain-verification': verification.meta } } : {}),
+    },
   }
+}
+
+/**
+ * The home page's metadata: the store's own title and description (Settings, Store details), with
+ * the title whole, not followed by the store's name again.
+ */
+export function homeMetadata({ store, title, description }: { store: PageStore; title: string; description: string }): Metadata {
+  return { ...pageMetadata({ title, description, path: '/', store }), title: { absolute: title } }
 }
 
 /* ───────────────────────── Per-page metadata ───────────────────────── */

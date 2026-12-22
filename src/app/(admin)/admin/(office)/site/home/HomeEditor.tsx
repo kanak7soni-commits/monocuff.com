@@ -3,9 +3,9 @@
 import { useId, useMemo, useState, type FormEvent } from 'react'
 import { discardDocumentDraftAction, restoreDocumentAction, saveDocumentAction } from '@/app/actions/admin/site/documents'
 import type { HomeDocument } from '@/lib/site/content'
-import { checkCopy, META_MAX } from '@/lib/site/copy-checks'
+import { checkCopy } from '@/lib/site/copy-checks'
 import { homeFields } from '@/lib/site/copy-fields'
-import { withFacts, type FactOption, type FactValues } from '@/lib/site/facts'
+import { type FactOption, type FactValues } from '@/lib/site/facts'
 import { homeKey } from '@/lib/site/home'
 import type { Side } from '@/lib/sides'
 import type { HistoryRow } from '@/lib/site/versions'
@@ -26,12 +26,10 @@ import { Field } from '@/ui/Field'
 import { Select } from '@/ui/Select'
 import { toast } from '@/ui/Toast'
 import { useShiftingErrors } from '../pages/editor-parts'
-import { Between, ChalkChoice, EditorLink, HeadlinePreview, JournalPicks, markEdited, OneSideDisclosure, Part, SearchPreview } from './parts'
+import { Between, ChalkChoice, EditorLink, HeadlinePreview, JournalPicks, markEdited, OneSideDisclosure, Part } from './parts'
 import styles from './editor.module.css'
 
 const LABELS: Record<string, string> = {
-  title: 'Title',
-  description: 'Description for search engines',
   'hero.src': 'Photograph on tablets and computers',
   'hero.alt': 'Description of the photograph',
   'phoneHero.src': 'Photograph on phones',
@@ -90,7 +88,6 @@ export interface HomeEditorProps {
   fabrics: readonly FabricChoice[]
   /** The season, which the label above the headline names while it is left empty. */
   season: string
-  storeName: string
   bandsHasDraft: boolean
   history: readonly HistoryRow[]
   readOnly: string | null
@@ -132,7 +129,6 @@ export function HomeEditor(props: HomeEditorProps) {
   }
   const remember = (list: readonly PickedProduct[]) => setKnown((current) => ({ ...current, ...Object.fromEntries(list.map((p) => [p.slug, p])) }))
   const sideName = side === 'men' ? 'men’s' : 'women’s'
-  const descriptionLength = withFacts(value.description, values).length
   const feature = value.categoryFeature.slug ? productFor(known, value.categoryFeature.slug) : null
   const linkErrors = (path: string) => ({ label: errors[`${path}.label`], href: errors[`${path}.href`] })
 
@@ -348,13 +344,10 @@ export function HomeEditor(props: HomeEditorProps) {
               />
             </Part>
 
-            <Part id={`${uid}search`} title="Search engine listing" hint="Shown in search results, shared links and the browser tab, not on the page.">
-              <WordsField id={`${uid}title`} name="title" label="Title" hint={`Followed by | ${props.storeName}.`} value={value.title ?? ''} onChange={(title) => set({ title })} error={errors.title} max={60} />
-              <WordsField id={`${uid}description`} name="description" label="Description for search engines" hint="One or two sentences." value={value.description} onChange={(description) => set({ description })} error={errors.description} multiline rows={3} />
-              <p className={descriptionLength > META_MAX ? styles.countOver : styles.count} aria-live="polite">
-                <span className="num">{descriptionLength}</span> of <span className="num">{META_MAX}</span> characters, including inserted facts{descriptionLength > META_MAX ? `: ${descriptionLength - META_MAX} too many.` : '.'}
+            <Part id={`${uid}search`} title="Search engine listing">
+              <p className={styles.note}>
+                The home page’s title and description in search results and shared links are set in <EditorLink href="/admin/settings/store">Settings, Store details</EditorLink>.
               </p>
-              <SearchPreview title={`${withFacts(value.title ?? '', values)} | ${props.storeName}`} address={`/${side}`} description={withFacts(value.description, values)} />
             </Part>
           </fieldset>
         </ToolsContext.Provider>

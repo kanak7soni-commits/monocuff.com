@@ -16,7 +16,7 @@ import { join } from 'node:path'
 import ts from 'typescript'
 import { describe, expect, it } from 'vitest'
 import { housePagesWith } from '@/content/about'
-import { campaignsWith, servicesWith } from '@/content/campaign'
+import { campaigns, servicesWith } from '@/content/campaign'
 import { collectionWordsWith } from '@/content/collections'
 import { facts, standIn } from '@/content/facts'
 import { helpPagesWith } from '@/content/help'
@@ -70,7 +70,7 @@ function messageTemplates(): { where: string; text: string }[] {
 }
 
 const PAGES = {
-  home: { ...campaignsWith(f), services: servicesWith(f) },
+  home: { ...campaigns, services: servicesWith(f) },
   collections: collectionWordsWith(f),
   house: housePagesWith(f),
   journal: { index: journalIndexWith(f), stories: buildJournalStories() },

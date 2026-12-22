@@ -28,7 +28,7 @@ async function fetchPage(request: APIRequestContext, path: string, headers: Reco
 test('the home page is /, and /men answers 308 to it with the query kept', async ({ request }) => {
   const home = await fetchPage(request, '/?utm_source=letter')
   expect(home.status).toBe(200)
-  expect(home.html).toContain('<title>Men’s shirts | Stitchford</title>')
+  expect(home.html).toContain('<title>Stitchford: men’s shirts</title>')
   const men = await fetchPage(request, '/men?utm_source=letter')
   expect(men.status).toBe(308)
   expect(men.location).toMatch(/\/\?utm_source=letter$/)

@@ -25,11 +25,12 @@ export function stringsIn(value: unknown, path = ''): { path: string; text: stri
 }
 
 /** Facts that do not exist anywhere in the value, or any fact where facts cannot be used. */
-export function factProblems(value: unknown, { allowed }: { allowed: boolean }): CopyIssue[] {
+export function factProblems(value: unknown, { allowed }: { allowed: boolean | readonly string[] }): CopyIssue[] {
   const problems: CopyIssue[] = []
+  const mayHoldFacts = (path: string) => (typeof allowed === 'boolean' ? allowed : allowed.some((at) => path === at || path.startsWith(`${at}.`)))
   for (const { path, text } of stringsIn(value)) {
     const names = factsIn(text)
-    if (names.length && !allowed) {
+    if (names.length && !mayHoldFacts(path)) {
       problems.push({ path, message: 'Facts cannot be used in this field. Enter the text itself.' })
       continue
     }
@@ -49,8 +50,8 @@ export function factProblems(value: unknown, { allowed }: { allowed: boolean }):
 export interface CheckOptions<Value> {
   /** Which words are which, for the copy checks. */
   copy?: (value: Value) => CopyField[]
-  /** Whether facts may be used in its words. */
-  factsAllowed: boolean
+  /** Whether facts may be used in its words, or the paths where they may. */
+  factsAllowed: boolean | readonly string[]
   /** The facts' values, and the site's addresses and products to check links against. */
   context: CopyContext
 }

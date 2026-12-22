@@ -49,7 +49,6 @@ async function SideEditor({ side }: { side: Side }) {
       products={data.products}
       stories={data.stories}
       season={settings.store.season}
-      storeName={settings.store.name}
       bandsHasDraft={data.bandsHasDraft}
       fabrics={data.fabrics}
       history={historyRows(data.history, data.document.info.version)}

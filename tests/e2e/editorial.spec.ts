@@ -86,7 +86,7 @@ test('the home page shows the real catalogue, and every link in it resolves', as
   const main = page.locator('main')
   // The approved lines (design/brand/voice.md): the label, the headline and the two links.
   await expect(main.getByRole('heading', { level: 1 })).toHaveText('Shirts for every occasion')
-  await expect(page).toHaveTitle('Men’s shirts | Stitchford')
+  await expect(page).toHaveTitle('Stitchford: men’s shirts')
   await expect(main.getByText('Made in India', { exact: true }).first()).toBeVisible()
   await expect(main.getByRole('link', { name: 'Shop new arrivals', exact: true })).toHaveAttribute('href', '/men/new-in')
   await expect(main.getByRole('link', { name: 'Size guide', exact: true })).toHaveAttribute('href', '/help/size-guide')

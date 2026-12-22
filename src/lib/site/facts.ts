@@ -244,9 +244,13 @@ export function factToken(name: FactName): string {
 
 /**
  * The settings groups whose words may hold facts: the announcement and the menus. The other
- * groups are what facts are worked out from, so they hold none (the office refuses them there).
+ * groups are what facts are worked out from, so they hold none (the office refuses them there),
+ * but for the store's words for search engines (STORE_PATHS_WITH_FACTS).
  */
 export const GROUPS_WITH_FACTS: readonly SettingsGroup[] = ['announcement', 'menus']
+
+/** The store details that may hold facts: the title and description for search engines, which no fact is worked out from. */
+export const STORE_PATHS_WITH_FACTS = ['description', 'titleLine', 'oneSide'] as const
 
 /**
  * Stored words as the shop shows them: their facts filled in from the settings, and WhatsApp left
@@ -258,10 +262,11 @@ export function wordsOnShop<T>(value: T, settings: SiteSettings, values: FactVal
   return offersWhatsapp(settings) ? filled : withoutWhatsapp(filled, values.phoneHref)
 }
 
-/** The settings as the shop uses them: the facts in the announcement and the menus filled in, and the links kept hidden left out. */
+/** The settings as the shop uses them: the facts in the announcement, the menus and the store's words for search engines filled in, and the links kept hidden left out. */
 export function settingsWithFacts(settings: SiteSettings, values: FactValues = factValues(settings)): SiteSettings {
   const resolved = { ...settings }
   for (const group of GROUPS_WITH_FACTS) (resolved as Record<SettingsGroup, unknown>)[group] = wordsOnShop(settings[group], settings, values)
+  for (const path of STORE_PATHS_WITH_FACTS) resolved.store = { ...resolved.store, [path]: wordsOnShop(settings.store[path], settings, values) }
   return { ...resolved, menus: menusOnShop(resolved.menus) }
 }
 

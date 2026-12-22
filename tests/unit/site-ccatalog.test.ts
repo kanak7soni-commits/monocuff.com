@@ -16,7 +16,7 @@ import {
   appearanceFailures,
   appearanceProblems,
   appearanceStyle,
-  colourName,
+  colourCode, colourName,
   contrastReport,
   dyeBookFrom,
   houseFaceVariable,
@@ -363,14 +363,16 @@ describe('the dye book', () => {
     expect(book.roles['--thread']).toBe('madras-green')
     expect(book.roles['--sale']).toBe('bengal-red')
     expect(book.wordmarkTracking).toBe(0.34)
-    expect(appearanceFromTokens(tokens).colours).toEqual(book.colours)
+    // The buttons are the ink until they have a colour of their own, so none is stored for them.
+    expect(book.colours.button).toBe(book.colours.ink)
+    expect({ ...appearanceFromTokens(tokens).colours, button: book.colours.ink }).toEqual(book.colours)
   })
 
   it('names each colour and says where it shows in the shop’s words, never a variable', () => {
     expect(colourName('oxford-deep')).toBe('Oxford deep')
     expect(colourName('madras-green')).toBe('Madras green')
     expect(colourName('inv-muted')).toBe('Secondary text on dark')
-    expect(rolesOf(book, 'ink')).toEqual(expect.arrayContaining(['Text, icons and filled buttons', 'The overlay behind side drawers and dialogs']))
+    expect(rolesOf(book, 'ink')).toEqual(expect.arrayContaining(['Text, icons and chosen sizes', 'The overlay behind side drawers and dialogs']))
     expect(rolesOf(book, 'oxford')).toContain('Page background')
     for (const key of NAMED_COLOURS) {
       const roles = rolesOf(book, key)
@@ -432,6 +434,25 @@ describe('what the shop sets on <html>', () => {
     expect(houseFaceVariable('albert-sans')).toBe('--font-house')
     expect(houseFaceVariable('baskervville')).toBe('--font-house-baskervville')
     expect(houseFaceVariable('brygada-1918')).toBe('--font-house-brygada-1918')
+  })
+
+  it('gives filled buttons their own colour with words that read on it, and the ink’s until they have one', () => {
+    // An ink changed before buttons had a colour of their own takes them with it, as it did.
+    expect(paletteOf(appearance({ ink: '#1a2a4a' }), book).button).toBe('#1a2a4a')
+    expect(appearanceStyle(appearance({ ink: '#1a2a4a' }), book)).toEqual({ '--c-ink': '#1a2a4a' })
+    // Kept once chosen, whatever the ink.
+    expect(appearanceStyle(appearance({ ink: '#1a2a4a', button: book.colours.ink }), book)).toMatchObject({ '--c-button': book.colours.ink, '--button-text': 'var(--c-poplin)' })
+    expect(appearanceStyle(appearance({ button: '#1A6047' }), book)).toEqual({ '--c-button': '#1a6047', '--button-text': 'var(--c-poplin)', '--button-hover': 'color-mix(in srgb, var(--c-button) 85%, var(--c-ink))' })
+    expect(appearanceStyle(appearance({ button: '#f2c14e' }), book)).toMatchObject({ '--button-text': 'var(--c-ink)', '--button-hover': 'color-mix(in srgb, var(--c-button) 85%, var(--c-poplin))' })
+    expect(appearanceProblems(appearance({ button: '#f2c14e' }), book)).toEqual({})
+    // Ink and panels both too close to one mid tone: refused beside the buttons.
+    expect(appearanceProblems(appearance({ button: '#7a8f86', ink: '#3a4a44' }), book)['colours.button']).toMatch(/^Text on filled buttons is too faint to read/)
+  })
+
+  it('reads a colour’s code typed with or without its #', () => {
+    expect(colourCode('#1a6047')).toBe('#1a6047')
+    expect(colourCode(' 1A6047 ')).toBe('#1a6047')
+    for (const text of ['', '#1a6', '1a604', 'green!', '##1a6047']) expect(colourCode(text), text).toBeNull()
   })
 
   it('gives the browser bar the page background', () => {

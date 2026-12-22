@@ -27,6 +27,7 @@ export const startingSettings: SiteSettings = {
     sharePicture: null,
     description: store.description,
     titleLine: store.titleLine,
+    verification: { google: '', meta: '' },
     oneSide: {
       description: { ...store.oneSide.description },
       titleLine: { ...store.oneSide.titleLine },

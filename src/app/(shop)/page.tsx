@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
-import { pageMetadata } from '@/lib/metadata'
-import { defaultHomeTitle } from '@/lib/site/home'
-import { getDocument, getSettings } from '@/server/site'
+import { homeMetadata } from '@/lib/metadata'
+import { storeWording } from '@/lib/site/settings'
+import { getSettings } from '@/server/site'
 import { homeContent } from '@/server/site/home'
 import { HomeView } from './[side]/HomeView'
 
@@ -15,18 +15,14 @@ import { HomeView } from './[side]/HomeView'
  */
 
 /*
- * Shared, the home page shows the brand's share image (the wordmark and "We only make shirts.",
+ * Its title and description for search engines are the store's (Settings, Store details). Shared,
+ * the home page shows the brand's share image (the wordmark and "We only make shirts.",
  * STITCHFORD.md §2.2) rather than its photograph: link previews are wide, and the photographs are
  * portrait, so a preview would crop the shirt to a strip.
  */
 export async function generateMetadata(): Promise<Metadata> {
-  const [home, settings] = await Promise.all([getDocument('home.men'), getSettings()])
-  return pageMetadata({
-    title: home.title ?? defaultHomeTitle(),
-    description: home.description,
-    path: '/',
-    store: settings.store,
-  })
+  const settings = await getSettings()
+  return homeMetadata({ store: settings.store, ...storeWording(settings) })
 }
 
 export default async function Home() {

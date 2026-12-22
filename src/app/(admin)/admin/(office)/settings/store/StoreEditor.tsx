@@ -1,8 +1,10 @@
 'use client'
 
+import { META_MAX } from '@/lib/site/copy-checks'
+import type { FactOption } from '@/lib/site/facts'
 import { storeToForm, type FlatForm } from '@/lib/site/settings-forms'
 import type { HistoryRow } from '@/lib/site/versions'
-import { LiveNote, Section, SettingField, SettingsForm, useFormValues, type StatedIn } from '../_form/SettingsForm'
+import { LiveNote, Section, SettingField, SettingsForm, useFactReader, useFormValues, type StatedIn } from '../_form/SettingsForm'
 import styles from '../_form/settings-form.module.css'
 import { BrandFileField, IconPreview, LogoPreview, WordmarkPreview } from './BrandFileField'
 import { SharePictureField } from './SharePictureField'
@@ -16,18 +18,21 @@ export interface StoreEditorProps {
   stated: Record<string, StatedIn>
   /** Whether this person may add photographs to the library. */
   canUpload: boolean
+  facts: readonly FactOption[]
+  /** The shop's address as search results show it. */
+  address: string
 }
 
 /**
  * Settings, Store details: the store's name and wordmark, the office's name, the logo for light and
- * dark grounds, the icon, what search engines and the browser tab show, the picture for shared links
- * and the season.
+ * dark grounds, the icon, the home page's title and description in search results, the picture for
+ * shared links, the codes for Google and Meta and the season.
  *
  * The shop sells men's shirts only, and with one side open it shows the men's "one side" words in
- * place of the description and tab words when they are written. The store starts with none, so
+ * place of the description and title when they are written. The store starts with none, so
  * that section is offered only where words stored before are there, to read, change or clear them.
  */
-export function StoreEditor({ canUpload, ...props }: StoreEditorProps) {
+export function StoreEditor({ canUpload, address, ...props }: StoreEditorProps) {
   const standard = props.fields.name?.trim() || 'standard'
   const oneSideStored = Boolean(props.fields['oneSide.description.men']?.trim() || props.fields['oneSide.titleLine.men']?.trim())
   return (
@@ -47,9 +52,9 @@ export function StoreEditor({ canUpload, ...props }: StoreEditorProps) {
         <BrandFileField kind="icon" label="Icon" hint="A square PNG or WebP picture, up to 2 MB and at least 512 by 512 pixels." restore="Use the standard icon" preview={<IconPreview />} />
       </Section>
 
-      <Section id="store-search" title="Search engines and browser tab" description="Used in search results, shared links and the browser tab for pages without their own description or title.">
-        <SettingField name="description" label="Description" kind="lines" hint="One or two sentences, 50 to 160 characters." maxLength={160} />
-        <SettingField name="titleLine" label="Title after the store name" hint="The browser tab shows the store name, a colon and this text. Up to 80 characters." maxLength={80} wide after={<SearchPreview />} />
+      <Section id="store-search" title="Home page in search results" description="Shown when the home page appears in search results, in shared links and in the browser tab. Other pages show their own title and description.">
+        <SettingField name="titleLine" label="Title after the store name" hint="Follows the store name and a colon. Up to 80 characters; search engines usually show about 60 in total." maxLength={80} wide facts />
+        <SettingField name="description" label="Description" kind="lines" hint="One or two sentences, 50 to 160 characters with the values of any facts." facts after={<SearchPreview address={address} />} />
       </Section>
 
       <Section
@@ -60,30 +65,43 @@ export function StoreEditor({ canUpload, ...props }: StoreEditorProps) {
         <SharePictureField canUpload={canUpload && !props.readOnly} />
       </Section>
 
+      <Section id="store-verification" title="Google and Meta" description="Codes that confirm to Google Search Console and Meta Business Suite that you own this website. Each is added to every page of the shop and is not visible to customers.">
+        <SettingField name="verification.google" label="Google verification code" optional hint="In Search Console, choose the HTML tag method, then copy the tag or the code in it." maxLength={300} />
+        <SettingField name="verification.meta" label="Meta verification code" optional hint="In Meta Business Suite, under Domains, choose the meta tag method, then copy the tag or the code in it." maxLength={300} />
+      </Section>
+
       <Section id="store-season" title="Season" description="Shown on the home page, New in and the collections.">
         <SettingField name="season" label="Season" hint="For example Winter 2026. Up to 30 characters." maxLength={30} />
       </Section>
 
       {oneSideStored ? (
         <Section id="store-one-side" title="Replacement text" description="Shown in place of the description and title above. Leave both fields empty to use the text above.">
-          <SettingField name="oneSide.description.men" label="Replacement description" kind="lines" maxLength={160} optional />
-          <SettingField name="oneSide.titleLine.men" label="Replacement title" maxLength={80} optional wide />
+          <SettingField name="oneSide.description.men" label="Replacement description" kind="lines" maxLength={300} optional facts />
+          <SettingField name="oneSide.titleLine.men" label="Replacement title" maxLength={80} optional wide facts />
         </Section>
       ) : null}
     </SettingsForm>
   )
 }
 
-/** How a search result shows the store's pages, from what is typed. */
-function SearchPreview() {
+/** How a search result shows the home page, from what is typed, with the values of its facts. */
+function SearchPreview({ address }: { address: string }) {
   const values = useFormValues()
-  const title = `${values.name?.trim() || 'Store name'}: ${values.titleLine?.trim() || '…'}`
+  const read = useFactReader()
+  // The replacement text, where there is some, is what the shop shows.
+  const words = (name: 'titleLine' | 'description') => read(values[`oneSide.${name}.men`]?.trim() || values[name]?.trim() || '')
+  const description = words('description')
   return (
     <div className={styles.preview}>
       <span className={styles.previewLabel}>Search result preview</span>
-      <span className={styles.previewTitle}>{title}</span>
-      <span className={styles.previewText}>{values.description?.trim() || 'The description appears here.'}</span>
-      <LiveNote>Pages without their own title show “{title}” in the browser tab.</LiveNote>
+      <span className={styles.previewTitle}>
+        {values.name?.trim() || 'Store name'}: {words('titleLine') || '…'}
+      </span>
+      <span className={styles.previewText}>{address}</span>
+      <span className={styles.previewText}>{description || 'The description appears here.'}</span>
+      <LiveNote>
+        {description.length > META_MAX ? `The description has ${description.length} characters. Keep it to ${META_MAX}.` : `The description has ${description.length} of ${META_MAX} characters.`}
+      </LiveNote>
     </div>
   )
 }

@@ -200,6 +200,7 @@ describe('the starting content, stored with facts', () => {
       logoDark: null,
       icon: null,
       sharePicture: null,
+      verification: { google: '', meta: '' },
     })
     expect(settings.contact.gstin).toBe(store.gstin)
     expect(settings.contact.clientServices).toStrictEqual({ phone: store.clientServices.phone, email: store.clientServices.email, hours: store.clientServices.hours })

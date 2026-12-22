@@ -7,7 +7,7 @@
 import type { Block, OneSideWording } from '@/content/types'
 import type { CollectionsDocument, HomeBandsDocument, HomeDocument, JournalIndexDocument, PageDocument, StoryDocument } from './content'
 import type { CopyField } from './copy-checks'
-import type { AnnouncementSettings, MenusSettings } from './settings'
+import type { AnnouncementSettings, MenusSettings, StoreSettings } from './settings'
 
 type Photo = { src: string; width?: number; height?: number; alt: string }
 type Figure = Photo & { title?: string; caption?: string; titleOneSide?: OneSideWording; captionOneSide?: OneSideWording }
@@ -140,8 +140,6 @@ const linkFields = (link: { label: string; href: string }, path: string): CopyFi
 export function homeFields(home: HomeDocument): CopyField[] {
   const oneSideLinks = (['women', 'men'] as const).flatMap((side) => (home.secondaryOneSide?.[side] ? linkFields(home.secondaryOneSide[side]!, `secondaryOneSide.${side}`) : []))
   return [
-    ...(home.title ? [{ path: 'title', text: home.title, kind: 'text' as const }] : []),
-    { path: 'description', text: home.description, kind: 'meta' },
     ...photoFields(home.hero, 'hero'),
     ...photoFields(home.phoneHero, 'phoneHero'),
     { path: 'heroTitle', text: home.heroTitle, kind: 'text' },
@@ -214,6 +212,16 @@ export function collectionsFields(collections: CollectionsDocument): CopyField[]
           { path: 'empty.sale', text: empty.sale, kind: 'text' as const },
         ]
       : []),
+  ]
+}
+
+/** The store's words for search engines: the home page's title and description. */
+export function storeFields(store: StoreSettings): CopyField[] {
+  return [
+    { path: 'description', text: store.description, kind: 'meta' },
+    { path: 'titleLine', text: store.titleLine, kind: 'text' },
+    ...oneSideFields(store.oneSide.description, 'oneSide.description', { kind: 'meta' }),
+    ...oneSideFields(store.oneSide.titleLine, 'oneSide.titleLine', { kind: 'text' }),
   ]
 }
 

@@ -2,7 +2,7 @@
 
 import { useId, useMemo, useState, type CSSProperties, type FormEvent } from 'react'
 import { restoreDocumentAction, saveDocumentAction } from '@/app/actions/admin/site/documents'
-import { appearanceProblems, appearanceStyle, colourName, contrastReport, houseFaceVariable, paletteOf, rolesOf, startingAppearance, type DyeBook } from '@/lib/site/appearance'
+import { appearanceProblems, appearanceStyle, colourCode, colourName, contrastReport, houseFaceVariable, paletteOf, rolesOf, startingAppearance, type DyeBook } from '@/lib/site/appearance'
 import type { AppearanceSettings, Brand, NamedColour } from '@/lib/site/settings'
 import type { HistoryRow } from '@/lib/site/versions'
 import { wordmarkDrawing } from '@/lib/wordmark'
@@ -12,6 +12,7 @@ import { FormAlert, useAdminForm } from '@/ui/admin/AdminForm'
 import { ConflictNotice, DraftBar, useDocumentState } from '@/ui/admin/DraftBar'
 import { VersionHistory } from '@/ui/admin/VersionHistory'
 import { Icon } from '@/ui/Icon'
+import { TextInput } from '@/ui/TextInput'
 import { toast } from '@/ui/Toast'
 import { Wordmark } from '@/ui/Wordmark'
 import styles from './appearance.module.css'
@@ -21,7 +22,8 @@ const KEY = 'settings.appearance'
 /** The colours in the groups staff think of them in. */
 const GROUPS: { title: string; note: string; colours: NamedColour[] }[] = [
   { title: 'Backgrounds', note: 'The page, panels, labels and drawings.', colours: ['oxford', 'oxford-deep', 'poplin', 'sky', 'marker-paper'] },
-  { title: 'Text and borders', note: 'Text, buttons, field borders and divider lines.', colours: ['ink', 'graphite', 'pencil', 'rule'] },
+  { title: 'Text and borders', note: 'Text, icons, field borders and divider lines.', colours: ['ink', 'graphite', 'pencil', 'rule'] },
+  { title: 'Buttons', note: 'Filled buttons. The words on them are light or dark, whichever reads better on the colour.', colours: ['button'] },
   { title: 'Accents', note: 'The stripe at the top of the page, “In stock”, underlined words, sale prices and errors.', colours: ['madras-green', 'bengal-red'] },
   { title: 'Footer and dark sections', note: 'Dark backgrounds, with the text, borders, stripe and focus outline on them.', colours: ['madras-green-deep', 'inv-text', 'inv-body', 'inv-muted', 'inv-small', 'inv-line', 'sprig', 'inv-hairline'] },
 ]
@@ -38,8 +40,8 @@ export interface AppearanceEditorProps {
 }
 
 /**
- * Settings, Appearance: the named colours of the dye book, each with its swatch, name and where it
- * shows; a check of every pair of DESIGN.md §4.3 as colours change (a palette whose text would be
+ * Settings, Appearance: the named colours of the dye book, each with its swatch, name, code (typed or
+ * picked) and where it shows; a check of every pair of DESIGN.md §4.3 as colours change (a palette whose text would be
  * too faint is refused on saving, the pair named beside its colours); the shop's parts drawn in the
  * edited palette; the house typeface, each shown in its own face; the wordmark's spacing; and
  * "Restore default colours". Owners change it; managers and assistants read it.
@@ -67,8 +69,22 @@ export function AppearanceEditor({ value: stored, version, book, history, readOn
   // The drawing (src/theme/logo.ts) is shown while the wordmark is the word it spells; the spacing is for one set as text.
   const drawn = wordmarkDrawing(brand.wordmark) !== null
 
-  const setColour = (key: NamedColour, hex: string) => setValue((v) => ({ ...v, colours: { ...v.colours, [key]: hex.toLowerCase() } }))
+  // A code being typed, by colour, until it is one: sent as it is, so the save says what is wrong with it.
+  const [typed, setTyped] = useState<Partial<Record<NamedColour, string>>>({})
+  const setColour = (key: NamedColour, hex: string) => {
+    setTyped((current) => ({ ...current, [key]: undefined }))
+    setValue((v) => ({ ...v, colours: { ...v.colours, [key]: hex.toLowerCase() } }))
+  }
+  const typeCode = (key: NamedColour, text: string) => {
+    const code = colourCode(text)
+    if (code) setColour(key, code)
+    // Kept as typed until the field is left, so "1a6047" does not gain its # under the cursor.
+    setTyped((current) => ({ ...current, [key]: text }))
+  }
+  const leaveCode = (key: NamedColour) => setTyped((current) => (colourCode(current[key] ?? '') ? { ...current, [key]: undefined } : current))
+  const sent = { ...value, colours: { ...value.colours, ...Object.fromEntries(Object.entries(typed).filter(([, text]) => text !== undefined && !colourCode(text))) } }
   const restoreStarting = () => {
+    setTyped({})
     setValue((v) => ({ ...v, colours: { ...starting.colours } }))
     setAnnounce('The default colours are restored in the form. Save your changes to apply them to the shop.')
     toast({ message: 'The default colours are restored in the form. Save your changes to apply them to the shop.' })
@@ -80,7 +96,7 @@ export function AppearanceEditor({ value: stored, version, book, history, readOn
       <form id={`${formId}-form`} onSubmit={(event: FormEvent<HTMLFormElement>) => form.onSubmit(event)} noValidate className={styles.layout}>
         <input type="hidden" name="key" value={KEY} />
         <input type="hidden" name="version" value={doc.version} />
-        <input type="hidden" name="value" value={JSON.stringify(value)} />
+        <input type="hidden" name="value" value={JSON.stringify(sent)} />
         <p className="visually-hidden" aria-live="polite">
           {announce}
         </p>
@@ -93,7 +109,7 @@ export function AppearanceEditor({ value: stored, version, book, history, readOn
               <h2 id={`${formId}-colours`} className={styles.title}>
                 Colours
               </h2>
-              <p className={styles.text}>Each colour applies to the items listed below it, on every page of the shop. The office is not affected.</p>
+              <p className={styles.text}>Each colour applies to the items listed below it, on every page of the shop. Choose a colour, or enter its code, such as {book.colours['madras-green']}. The office is not affected.</p>
               {readOnly ? null : (
                 <button type="button" className={styles.textButton} onClick={restoreStarting} disabled={changedCount === 0}>
                   Restore default colours
@@ -124,6 +140,21 @@ export function AppearanceEditor({ value: stored, version, book, history, readOn
                           value={current}
                           onChange={(e) => setColour(key, e.target.value)}
                           aria-describedby={`${id}-roles${problem ? ` ${id}-problem` : ''}`}
+                          aria-invalid={problem ? true : undefined}
+                        />
+                        <TextInput
+                          aria-label={`${colourName(key)} code`}
+                          className={styles.code}
+                          value={typed[key] ?? current}
+                          onChange={(e) => typeCode(key, e.target.value)}
+                          onBlur={() => leaveCode(key)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') e.preventDefault()
+                          }}
+                          autoComplete="off"
+                          spellCheck={false}
+                          maxLength={7}
+                          aria-describedby={problem ? `${id}-problem` : undefined}
                           aria-invalid={problem ? true : undefined}
                         />
                         <p id={`${id}-roles`} className={styles.roles}>

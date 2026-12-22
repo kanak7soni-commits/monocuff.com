@@ -27,6 +27,7 @@ src/ui/README.md ("Site editors") first.
 | The settings screens' forms, both ways, and which facts follow a setting | `src/lib/site/settings-forms.ts`, `src/lib/site/setting-facts.ts` |
 | The settings screens' shared form | `src/app/(admin)/admin/(office)/settings/_form/*` (`SettingsForm`, `loadSettingsScreen`) |
 | The logo, the icon and the picture for shared links | `src/server/admin/site/brand-files.ts` checks and stores an uploaded logo (kept a PNG or WebP; only empty margins are cut) or icon (five PNG sizes); `share-picture.ts` cuts the chosen photograph to 1200 × 630 as Store details is saved. The shop reads them from `settings.store`: `Wordmark`, `siteIcons` and `webManifest` (src/lib/metadata.ts), /favicon.ico (src/app/favicon.ico, which answers with the store's icon or the drawn one), `storeShareImage`, `organizationNode` |
+| What a menu link does, and where | `src/lib/site/menus.ts`: `linksOn(links, 'computer' \| 'phone')`, `menusOnShop`; `src/lib/site/announcement.ts`: whether the notice is due today; `src/lib/wordmark.ts`: the size a text wordmark fits its header at |
 | The store's name, wordmark, logo and customer care's telephone for Client Components | `src/ui/Brand` (`BrandProvider` in the root layout, `useBrand`, `useClientServices`) |
 
 ## Data (src/server/db/schema.ts, migration drizzle/0005_site_content.sql)
@@ -76,7 +77,7 @@ the same. Order updates go by SMS whatever was chosen, and the choice is not off
 
 | Function | Returns | Tags |
 |---|---|---|
-| `getSettings()` | `SiteSettings` (store, contact, policies, delivery, announcement, menus, appearance, sides), facts in the announcement and menus filled in, WhatsApp left out while it is not offered | `site:settings` |
+| `getSettings()` | `SiteSettings` (store, contact, policies, delivery, announcement, menus, appearance, sides), facts in the announcement, the menus and the store's search words filled in, the hidden menu links left out, WhatsApp left out while it is not offered | `site:settings` |
 | `getFacts()` | `FactValues`: every fact's value from the live settings | `site:settings` |
 | `getShopRules()` | `ShopRules`: what the sums and promises follow (`shopRules(await getSettings())`) | `site:settings` |
 | `getDocument(key)` | the published document, facts filled in (`getDocument('home.men')`) | `site:doc:<key>`, `site:settings` |
@@ -111,21 +112,23 @@ written, since a fact's value may change after the check ("/{{season}}" read /ab
 looser `hrefShapeAllowed`, so a value stored before this rule never falls back as a whole; the
 footer, like the announcement and inline links, shows the words of an address that is not one the
 shop opens without a link. The settings that facts are worked out from (store, contact,
-policies, delivery, appearance, sides) hold no facts; the announcement and menus may.
+policies, delivery, appearance, sides) hold no facts; the announcement and menus may, and so may
+three values of the store, which no fact is worked out from: the search description, the title words
+and their one-side versions (`STORE_PATHS_WITH_FACTS`, src/lib/site/facts.ts).
 
 **Facts that follow the open sides** (spec/SIDES.md §12.3): `{{sidesPhrase}}` ("men") and
 `{{clothingPhrase}}` ("men’s clothing") are worked out from `settings.sides`, which is pinned to men
 only (group Shop in the facts menu). The store-wide
 wording follows the sides too: `storeWording(settings)` (src/lib/site/settings.ts) gives the
-description (search engines, link previews, structured data) and the default title ("Stitchford: men’s
-clothing"), each with the one-side version written in Settings, Store details
+description (search engines, link previews, structured data) and the home page's title ("Stitchford: men’s
+shirts", `homeMetadata` in src/lib/metadata.ts), each with the one-side version written in Settings, Store details
 (`store.oneSide.description.women`, `.titleLine.men`…; empty keeps the main words); the root
 layout's metadata uses it. The region line under the footer and the phone menu is a menus value
 (`menus.footer.regionLine`) that staff write; it may use these facts.
 
 **Adding a fact**: add a row to `FACTS` with a plain label and description; if the starting content
 should use it, write it as `f.newFact` in the src/content builder (the content files take a facts
-object `f`: `helpPagesWith(f)`, `campaignsWith(f)`…). The unit test proves that the starting
+object `f`: `helpPagesWith(f)`, `servicesWith(f)`…). The unit test proves that the starting
 content stored with token facts, resolved with the starting settings, is exactly today's content.
 
 ## Documents (src/lib/site/documents.ts)
@@ -258,17 +261,18 @@ frame (`current` when nothing is waiting to be published, so the band does not c
 
 ## Worked example: the announcement, end to end
 
-1. **Schema and starting value**: `announcementSettingsSchema` (on, text ≤ 140, shortText ≤ 60, link
-   label ≤ 32 and address) in settings.ts; the starting value from `store.announcement` with `on: true`
+1. **Schema and starting value**: `announcementSettingsSchema` (on, text ≤ 140; optional: shortText ≤ 60, link
+   label ≤ 32 and address, first and last day; whether checkout shows it) in settings.ts; the starting value from `store.announcement` with `on: true`
    (starting-settings.ts); `DOCUMENTS['settings.announcement']` (content.edit, facts allowed,
    `announcementFields` for the copy checks).
-2. **Shop**: `SiteHeader` reads `getSettings()` and renders `AnnouncementBar` (src/ui/SiteHeader/
-   Announcement.tsx), nothing when off. Cached in the static shell; tagged `site:settings`.
+2. **Shop**: `SiteHeader` and, when chosen, `CheckoutHeader` render `AnnouncementBar` (src/ui/AnnouncementBar)
+   from `getAnnouncement()`, nothing when off or outside its days (India's date). Cached in the static
+   shell for minutes while it has days, since no save marks the day it ends; tagged `site:settings`.
 3. **Screen**: `/admin/site/announcement/page.tsx`: `SiteScreenHeader section="site-announcement"`,
    then in Suspense `requireStaff('content.view')`, `loadDocumentEditor('settings.announcement')`, and
    `AnnouncementEditor` with the value, version, state line, facts, addresses, history and `readOnly`.
 4. **Editor** (`AnnouncementEditor.tsx`): a live preview of both lines with facts filled in; Switch
-   (hidden `on`), the lines with `FactsMenu`, `LinkField name="link"`, hidden `version`; `useAdminForm
+   (hidden `on`, and `checkout`), its days, the lines with `FactsMenu`, `LinkField name="link"`, hidden `version`; `useAdminForm
    (saveAnnouncementAction)`; `ConflictNotice` on `conflict`, else `FormAlert`; `CopyNotes` from
    `checkCopy` as staff type; `DraftBar drafts={false}`; `VersionHistory` with `restoreDocumentAction`.
 5. **Action**: `saveAnnouncementAction` → `authorizeStaff('content.edit')` → `announcementFromForm`
@@ -421,11 +425,11 @@ the courier as they are now; their wording is fixed in code (below).
 
 | Screen | Document | Who changes it | What it holds |
 |---|---|---|---|
-| `/admin/settings/store` | `settings.store` | owners | Name, wordmark, the office's name; the logo for light and dark backgrounds and the icon (`BrandFileField`: uploaded as they are chosen to `settings/store/upload`, shown in the shop once saved); description and the text after the name in the browser tab, with a search-result preview; the picture for shared links (`SharePictureField`); the season; the wording while one side is closed |
+| `/admin/settings/store` | `settings.store` | owners | Name, wordmark, the office's name; the logo for light and dark backgrounds and the icon (`BrandFileField`: uploaded as they are chosen to `settings/store/upload`, shown in the shop once saved); the home page's title words and description for search engines, facts allowed, with a search-result preview; the verification codes from Google and Meta (`verification`, the code or the whole tag; `siteMetadata` writes the tags on every page); how a text wordmark fits the header (`WordmarkPreview`); the picture for shared links (`SharePictureField`); the season; the wording while one side is closed |
 | `/admin/settings/contact` | `settings.contact` | owners | Customer care (telephone: a landline, a mobile or a toll-free 1800 or 1860 number, src/lib/site/telephone.ts; email; hours), WhatsApp (offered or not, and its own number), the company (CIN, optional; legal name, registered office (returns sent by courier go there), GSTIN with the GST state it implies, and that a new one applies to new orders only; the UPI ID for payments), the Grievance Officer |
 | `/admin/settings/policies` | `settings.policies` | managers and owners | Returns and refunds; delivery: free standard delivery from (rupees), the standard fee, express offered or not (a choice), its fee and cut-off hour; paying: the UPI and cash-on-delivery limits and the cash on delivery fee in rupees; and every service promise (refund times, reply times, pickup hours…). No alteration window, alteration time, fitting length or careers address: Stitchford offers none of them (STITCHFORD.md §8) |
 | `/admin/settings/delivery` | `settings.delivery` | owners | Express PIN code prefixes and the cities phrase customers read, standard working days by zone, remote prefixes, the carrier |
-| `/admin/site/menus` | `settings.menus` | managers and owners | The navigation (order, sale emphasis; the two-sided shop's Women menu, if one is stored, is kept unread), the phone menu's links, popular searches, the store's pages on social media (up to 6; `SocialLinks` in the footer and the phone menu, `sameAs` in the structured data), the footer's newsletter title and line, its columns and links, the payment marks and sentence, the region line; every address checked with LinkField |
+| `/admin/site/menus` | `settings.menus` | managers and owners | The navigation (order, sale emphasis; where each link shows: computers and phones, one of them, or hidden; the panel a category's link opens on computers: none, with its first product, with a chosen product or with a photograph and words; the number of items beside the categories, on or off; the two-sided shop's Women menu, if one is stored, is kept unread), the phone menu's links, popular searches, the store's pages on social media (up to 6; `SocialLinks` in the footer and the phone menu, `sameAs` in the structured data), the footer's newsletter (offered or not: switched off, the footer, checkout, account and the order page stop offering it and sign-ups are refused; its title and line), its columns and links, the payment marks and the optional sentence and region line; every address checked with LinkField |
 
 Owners edit the four Settings screens; managers edit Policies (`settings.policies`: the money rules
 are theirs to change too, STITCHFORD.md §5) and see the other three read-only ("You can see these
@@ -523,7 +527,7 @@ filters).
 
 | Route | Reads | Notes |
 |---|---|---|
-| `/` (`(shop)/page.tsx`, drawn by `HomeView.tsx`; `/men` answers 308 to it) | `getDocument('home.men')`, `getDocument('home.bands')`, `getSettings()`; `homePicks(side, home, scope)` (src/server/site/home.ts) | Static shell (every read cached; nothing reads the request). The title and description for search engines and the share image are the document's (`title` falls back to `defaultHomeTitle()`, "Men’s shirts", for a value stored before it was editable). `HomeView` is shared with the staff preview. |
+| `/` (`(shop)/page.tsx`, drawn by `HomeView.tsx`; `/men` answers 308 to it) | `getDocument('home.men')`, `getDocument('home.bands')`, `getSettings()`; `homePicks(side, home, scope)` (src/server/site/home.ts) | Static shell (every read cached; nothing reads the request). The title and description for search engines are Store details' (`homeMetadata` with `storeWording(settings)`); the share image is the document's. `HomeView` is shared with the staff preview. |
 | `/{side}/{category}`, New in, Sale (`[category]/page.tsx`, drawn by `CollectionView.tsx`) | `getDocument('collections')`: `collectionIntroduction`, `lookRowFor`, `emptyCollection` (src/content/collections.ts, each taking the words given) | The introduction of any collection by its key (`collectionKey(side, kind, slug)`: "men/denim-shirts", "men/new-in", "men/sale"; a category without one shows its catalogue description); one shop-the-look row per collection; the empty-collection words (no fittings tile: a short last row stays short). `CollectionView` is shared with the staff preview. |
 
 **What the documents hold** (schemas in src/lib/site/content.ts, starting values from
@@ -598,7 +602,7 @@ no new actions were needed):
 | Screen | What it does |
 |---|---|
 | `/admin/site/home` | The two home pages and the bands they share, each with where it stands (Published, Unpublished changes), its last change and View |
-| `/admin/site/home/men` (`HomeEditor`; the dormant women's home has no editor) | The page's parts in the order the shop shows them: the main photograph and the phone's (PhotoPicker, `CropPicker` with the frames it is shown in: 4 : 5 from 768 px, a wide crop on phones, "Use the same photograph on phones"), its caption, Shop the look (ProductPicker); the label above the headline; the headline, its underlined word chosen from the headline's words (`ChalkChoice`, refused when the word has gone) with the headline drawn as the shop marks it, the paragraph and its one-side version, the button and second link (LinkField) and its one-side version (`OneSideDisclosure`, "While the shop sells men’s clothing only"); the photograph beside Shop by category with its crop; the featured fabric (every fabric, with its published products); the journal stories ("Newest four stories" or chosen stories, up to four, from the published stories, with what the band shows now, `JournalPicks`); the title and description with a search-result likeness and the description's count. The bands edited elsewhere are named in their place, linked. FactsMenu and CopyNotes; DraftBar with Preview; VersionHistory |
+| `/admin/site/home/men` (`HomeEditor`; the dormant women's home has no editor) | The page's parts in the order the shop shows them: the main photograph and the phone's (PhotoPicker, `CropPicker` with the frames it is shown in: 4 : 5 from 768 px, a wide crop on phones, "Use the same photograph on phones"), its caption, Shop the look (ProductPicker); the label above the headline; the headline, its underlined word chosen from the headline's words (`ChalkChoice`, refused when the word has gone) with the headline drawn as the shop marks it, the paragraph and its one-side version, the button and second link (LinkField) and its one-side version (`OneSideDisclosure`, "While the shop sells men’s clothing only"); the photograph beside Shop by category with its crop; the featured fabric (every fabric, with its published products); the journal stories ("Newest four stories" or chosen stories, up to four, from the published stories, with what the band shows now, `JournalPicks`); where the title and description for search engines are changed (Settings, Store details). The bands edited elsewhere are named in their place, linked. FactsMenu and CopyNotes; DraftBar with Preview; VersionHistory |
 | `/admin/site/home/bands` (`BandsEditor`, "Why choose us and services") | Why choose us (its title and up to three points, added and removed) and Services (title, the delivery and returns headings and texts, saying the page each opens, size assistance and the WhatsApp link text); Preview opens the home page with the draft. No gifting or atelier band to edit (STITCHFORD.md §8) |
 | `/admin/site/collections` | Every collection of each side (its categories from the database, hidden ones marked, then New in and Sale) with its introduction's first words and whether it has a look row; what a waiting draft changes; the shared words (what an empty collection says) |
 | `/admin/site/collections/[side]/[slug]` (`CollectionEditor`) | One collection: its introduction (links allowed), its Shop the look section (add, remove; eyebrow, title, caption, pieces, photograph, what shows now), and its empty words as the shop would say them. The collection words are one document, so the draft is shared: the editor names the other collections whose changes wait in it, and problems that belong to another collection (a piece taken off the shop) are listed with where to change them (`problemsElsewhere`) |
@@ -608,12 +612,12 @@ no new actions were needed):
 The editors are fed by src/server/admin/site/home-editors.ts: `loadHomeEditor(side)`,
 `loadBandsEditor()`, `loadCollectionsOverview()`, `loadCollectionEditor(side, slug)`,
 `loadCollectionsSharedEditor()`, `officeCollections()`, `journalBandChoices()`; a value stored
-before a field existed is opened with what the shop shows in its place (`homeWithDefaults`,
-`bandsWithDefaults`, `collectionsWithDefaults`), so saving it changes nothing on the shop.
+before a field existed is opened with what the shop shows in its place (`bandsWithDefaults`,
+`collectionsWithDefaults`), so saving it changes nothing on the shop.
 `collectionsChanged(a, b)` says which collections a draft changes (compared by value: the database
 keeps an object's keys in its own order, so never compare stored documents as JSON text).
 Shared pieces: `Part`, `Between`, `OneSideDisclosure`, `ChalkChoice`, `HeadlinePreview`,
-`JournalPicks`, `SearchPreview`, `markEdited` (site/home/parts.tsx); `CropPicker` (src/ui/admin).
+`JournalPicks`, `markEdited` (site/home/parts.tsx); `CropPicker` (src/ui/admin).
 
 **Publishing shows at once: the route's shared shell.** A route with `generateStaticParams` has,
 besides each page (/men/oxford-shirts, /men/denim-shirts), one shell Next.js shares between its
@@ -740,7 +744,7 @@ download in the audit log.
 | `/admin/categories/[id]` | as above | Name and description (Save in the bar, conflict notice); the address; Visibility (Hide from the shop, asked first, saying what happens and which pages link to it in their words; Show in the shop; while it is hidden, a note naming the pages, stories and home page whose words still link to it, each linked to its editor, as those links are not shown until the category is); its products, linked to Products filtered by it; Remove (asked first; or why not, with the link to move its products); its changes. The product editor's category list and the Products filter mark a hidden category “(hidden from the shop)” (`productFormOptions()` carries `hidden`). |
 | `/admin/fabrics`, `/admin/fabrics/new`, `/admin/fabrics/[id]` | as above | The list with swatches and Up and Down; `FabricEditor`: name and address, origin, weight, description, used for, the swatch (`PhotoPicker`, upload in place) with its description, "Alternative text"; the products made in it; Remove (asked first, or why not); its changes |
 | `/admin/size-guide` | as above | `SizeChartsEditor`: each chart a table (on phones each size a group of labelled cells), a size added, moved or removed (Undo), measurements of the shop's own added, named, measured in cm or in, removed (Undo); every cell checked as it is left, the problem beside it; versions with Restore |
-| `/admin/settings/appearance` | everyone reads; owners change | `AppearanceEditor`: the colours in four groups, each a swatch, its name, where it shows in the shop's words (`ROLE_WORDS`) and a colour input, "Restore default …" and "Restore default colours"; the contrast check of every pair, live; the house typeface, each face shown in itself; the wordmark's spacing; a preview of the shop's parts in the edited palette (sticky from 1080 px); versions with Restore |
+| `/admin/settings/appearance` | everyone reads; owners change | `AppearanceEditor`: the colours in five groups, each a swatch, its name, where it shows in the shop's words (`ROLE_WORDS`), a colour input and its code to type (`colourCode`, with or without #); Buttons is the ink until it has a colour of its own, and the words on filled buttons are the light surface or the ink, whichever reads better (`appearanceStyle`); "Restore default …" and "Restore default colours"; the contrast check of every pair, live; the house typeface, each face shown in itself; the wordmark's spacing; a preview of the shop's parts in the edited palette (sticky from 1080 px); versions with Restore |
 | `/admin/newsletter` | managers and owners (assistants are sent to the no-access page) | Counts, Download (the list as filtered), search by address and dates, who receives it, who left; Remove, asked first; the empty state |
 
 **The fabric pages by count** (SIDES.md §9, decision 30; `fabricIndexForm`, `otherFabricsForm`,
@@ -880,6 +884,8 @@ is left with an empty column:
 | `tests/integration/site-cfound.test.ts` | The engine per role against a real database: the announcement's action as each role, conflicts (documents and pages), drafts, publish, discard (a story's draft discarded leaves it as published), restore, audit entries, cache tags expired, the proxy's lists (pages and stories opened and closed at once), removal refused while linked or offered, the checks before saving, a stored value that fails falling back, the photographs library (upload, search, name, description and credit changed by a manager and refused to an assistant, "Photograph by" under it on the home pages, in use not removable), `loadStartingContent` (empty tables, only what is missing, never over a change, reset) and `scripts/setup-db.ts` against a database that already has products |
 | `tests/integration/setup-db.test.ts` | Every deployment's `scripts/setup-db.ts`: a shop that started with an empty catalogue (`SEED_SAMPLE_DATA=false`, its first owner from `ADMIN_EMAIL`) keeps its owner, its audit log and the owner's changes on the next deployment, never loaded with sample data; sample data only into a brand-new database, never the sample staff; the starting seller and return window stored with orders that have none, once, and never over an order's own; the seed refusing to run with NODE_ENV=production or VERCEL set |
 | `tests/e2e/site-cfound.spec.ts` | On a production build, at 1440 and 390 px: the announcement changed in the office and seen on the shop at once, turned off and on, restored; two editors and the conflict refusal; a photograph uploaded, picked and removed; the grouped navigation per role (an assistant reads but cannot change; a manager has no settings or staff); a staff-only preview of a draft |
+| `tests/integration/site-identity.test.ts` | The store's identity against a real database: logos, icon and shared picture stored and refused; WhatsApp, telephone numbers and CIN; social pages; the announcement's days and checkout; hidden links, panels and the newsletter switch; the home page's search words with facts, the verification codes, and `drizzle/content/p2-search-words.sql`, which carries the home page's earlier title and description to Store details (run once at the deployment that brings them) |
+| `tests/e2e/site-identity.spec.ts` | On a production build, at 1440 and 390 px: each of these changed in the office, seen on the shop, and restored; a long wordmark clear of the header's buttons from 320 px; the buttons' colour typed as its code |
 | `tests/unit/site-csettings.test.ts` | The pure functions with settings passed in: express only while switched on, where the prefixes say, at the fee set; express sent the same day before the cut-off hour, standard the next working day, zones and days; the delivery and cash on delivery fees and the free-delivery amount set; the money rules' starting values, filled in for a document saved without them, and refused out of range in plain words; the UPI and cash-on-delivery limits, and no EMI; a Policies document stored before EMI was taken out (STITCHFORD.md §5) still parsing with its other values; the GST state from the GSTIN (CGST + SGST or IGST, the seller kept with an order); refund dates by the window set; the product page's delivery, returns and cash-on-delivery words; the store's name, company and courier in metadata and structured data; the description and default title per open side; the side facts; the settings forms both ways (rupees, lists) for every screen, problems under list fields; which facts follow a setting |
 | `tests/integration/site-csettings.test.ts` | Every settings screen saved per role (owners; managers for Policies only; assistants refused) and the menus (managers and owners); a manager changing the fees and the express switch, audited; express refused while off and charged at the fee set once on; the delivery and cash on delivery fees set charged to new orders only; problems under their fields with nothing saved; rupees as typed; every menu link checked, an unknown fact refused; the conflict refusal naming who saved; restore as a new version; the audit entry and `site:settings` expired; Pages that use this value; a Policies document stored before EMI was taken out read, saved and restored with its other values; checkout and order placement following a changed cash-on-delivery and UPI limit, EMI refused whatever the form sends, the express fee; express PIN code prefixes and standard days changed in Delivery, followed by the PIN check and order placement; Pay refused, with nothing reserved and the new total, when the express fee, a price or the bag changed while checkout was open, and cash on delivery when its limit was lowered; a new GSTIN for new orders only, each order keeping its seller and return window (and an order placed before they were kept, the starting content's); messages with the store's name and courier now |
 | `tests/e2e/site-csettings.spec.ts` | On a production build, at 1440 and 390 px: the cash-on-delivery limit lowered below a shirt's price and checkout refusing it with the reason (then back, and offered again); customer care's telephone changed and followed by the footer, the contact page and the WhatsApp links; a link added to the menu by a manager, in the static shell's navigation placeholder, the header and the phone menu at once; express switched on with its fee changed and followed by the product page's delivery check and words and checkout's order summary, the fee then put back while the shopper is paying, and Pay refused with the new total, and express switched off again with nothing promising it; the store's name and wordmark changed and followed by the browser tab, the header (static shell) and the footer; a manager changes the Policies and reads the other settings without changing them; everything restored afterwards |

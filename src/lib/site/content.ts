@@ -304,17 +304,15 @@ const linkOneSideSchema = z
 
 /**
  * One side's home page (home.women, home.men): the campaign of src/content/campaign.ts. Fields added
- * after the starting content was first loaded (`title`, the one-side words, the neck label and the
- * fabric story's fabric) may be missing from a stored value: the shop then uses the side's own title,
- * the main words, the season and the first fabric with shirts. The gifting band's pieces (`gifts`)
- * went with the band (STITCHFORD.md §8): a value stored with them still parses (the key is dropped) and
- * is saved again without them.
+ * after the starting content was first loaded (the one-side words, the neck label and the fabric
+ * story's fabric) may be missing from a stored value: the shop then uses the main words, the season
+ * and the first fabric with shirts. The gifting band's pieces (`gifts`) went with the band
+ * (STITCHFORD.md §8), and the page's title and description for search engines are the store's
+ * (Settings, Store details): a value stored with them still parses (the keys are dropped) and is
+ * saved again without them.
  */
 export const homeDocumentSchema = z
   .object({
-    /** The browser tab's and search results' title, before " | Stitchford": "Women’s clothing". */
-    title: line('the title', 60).optional(),
-    description: line('the description for search engines', 300, { min: 50 }),
     /** The full-width photograph from 768 px. */
     hero: framedPhotoSchema,
     /** The phone's photograph. */

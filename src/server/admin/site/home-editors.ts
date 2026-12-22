@@ -5,7 +5,7 @@ import { MAKING_BAND, servicesWith } from '@/content/campaign'
 import { collectionKey, withEmptyWords } from '@/content/collections'
 import type { CollectionsDocument, HomeBandsDocument, HomeDocument } from '@/lib/site/content'
 import { factValues, tokenFacts, withFacts } from '@/lib/site/facts'
-import { defaultHomeTitle, homeKey } from '@/lib/site/home'
+import { homeKey } from '@/lib/site/home'
 import { isProductShown, isStoryShown } from '@/lib/site/shown'
 import { SPECIAL_COLLECTIONS, type CollectionKind } from '@/lib/listing'
 import { scopeOf, type ShopState, type Side } from '@/lib/sides'
@@ -61,13 +61,9 @@ export interface HomeEditorData {
 
 /*
  * A value stored before a field was editable has none: the editors start from what the shop shows
- * in its place (the side's title, the starting words of Our services, the starting
- * empty-collection words), so saving keeps the page as it is.
+ * in its place (the starting words of Our services, the starting empty-collection
+ * words), so saving keeps the page as it is.
  */
-
-export function homeWithDefaults(side: Side, value: HomeDocument): HomeDocument {
-  return { ...value, title: value.title ?? defaultHomeTitle() }
-}
 
 export function bandsWithDefaults(value: HomeBandsDocument): HomeBandsDocument {
   // The bands as the shop shows them, their facts kept as facts: a part or row stored before it was
@@ -132,7 +128,7 @@ export async function loadHomeEditor(side: Side): Promise<HomeEditorData> {
   const scope = scopeOf(settings.sides)
   return {
     side,
-    document: { ...document, value: homeWithDefaults(side, document.value as HomeDocument) },
+    document: { ...document, value: document.value as HomeDocument },
     history,
     context,
     products: picked,

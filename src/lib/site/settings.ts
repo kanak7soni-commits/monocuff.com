@@ -72,6 +72,15 @@ export type SharePicture = z.output<typeof sharePictureSchema>
 /** A value a stored document may not have yet (saved before the setting existed): then there is none. */
 const orNone = <Schema extends z.ZodType>(schema: Schema) => schema.nullish().transform((value) => value ?? null)
 
+/** A site verification code: the code itself, taken out of the whole tag when that is what was copied. */
+const verificationCode = (form: RegExp, service: string) =>
+  z
+    .string()
+    .trim()
+    .transform((value) => /\bcontent\s*=\s*["']([^"']*)["']/i.exec(value)?.[1]?.trim() ?? value)
+    .refine((value) => !value || form.test(value), `Enter the code from ${service}: letters and numbers without spaces, at least 20 characters.`)
+    .default('')
+
 export const storeSettingsSchema = z.object({
   /** As customers read it ("About …", the browser tab, messages). */
   name: line('the store name', 40),
@@ -85,14 +94,18 @@ export const storeSettingsSchema = z.object({
   icon: orNone(iconSchema),
   /** The picture for links to pages without a picture of their own; none: the drawn one. */
   sharePicture: orNone(sharePictureSchema),
-  /** For search engines and link previews when a page has none of its own. */
-  description: line('the description for search engines', 160, { min: 50 }),
-  /** The browser tab on a page without a title of its own reads the name, a colon and these words. */
+  /**
+   * The home page's description in search results and shared links, and that of any page without
+   * its own. It may hold facts, so its figures follow the policies: 160 characters with their
+   * values (storeFields), a little more as stored.
+   */
+  description: line('the description for search engines', 300, { min: 50 }),
+  /** The home page's title, and that of any page without its own: the name, a colon and these words, which may hold facts. */
   titleLine: line('the title after the store name', 80).default(store.titleLine),
   /** The description and the title's words while one side of the shop is closed (SIDES.md §12.4). */
   oneSide: z
     .object({
-      description: oneSideWording('the description', 160),
+      description: oneSideWording('the description', 300),
       titleLine: oneSideWording('the title after the store name', 80),
     })
     .default({}),
@@ -100,12 +113,19 @@ export const storeSettingsSchema = z.object({
   season: line('the season', 30),
   /** The office's name, in its header and the browser tab. */
   officeName: line('the office name', 40),
+  /** The codes that prove to Google and Meta that the shop is the store's own, in every page's head; empty: none. */
+  verification: z
+    .object({
+      google: verificationCode(/^[\w-]{20,100}$/, 'Google'),
+      meta: verificationCode(/^[a-z0-9]{20,64}$/i, 'Meta'),
+    })
+    .default({ google: '', meta: '' }),
 })
 export type StoreSettings = z.output<typeof storeSettingsSchema>
 
 /**
- * The store's description (search engines, link previews, structured data) and the browser tab's
- * title on pages without one of their own, in the wording for the sides open now.
+ * The home page's description and title, which pages without their own share (search engines, link
+ * previews, the browser tab), in the wording for the sides open now.
  */
 export function storeWording(settings: Pick<SiteSettings, 'store' | 'sides'>): { description: string; title: string } {
   const { state } = scopeOf(settings.sides)
@@ -533,6 +553,7 @@ export const NAMED_COLOURS = [
   'sprig',
   'bengal-red',
   'marker-paper',
+  'button',
   'inv-text',
   'inv-body',
   'inv-muted',
@@ -543,7 +564,7 @@ export const NAMED_COLOURS = [
 export type NamedColour = (typeof NAMED_COLOURS)[number]
 
 export const appearanceSettingsSchema = z.object({
-  /** Each named colour as #rrggbb. A colour left out keeps tokens.css's value. */
+  /** Each named colour as #rrggbb. A colour left out keeps tokens.css's value; the buttons' (`button`) then follow the ink. */
   colours: z.partialRecord(z.enum(NAMED_COLOURS), hexSchema),
   /** The house typeface, a key of HOUSE_FACES in src/theme/faces.ts. */
   houseFace: z.enum(HOUSE_FACE_KEYS, { error: 'Choose a heading typeface.' }),

@@ -55,12 +55,12 @@
   outline-color: var(--focus-inverse);
 }
 
-/* Primary: ink fill. Hover deepens the ink and underlines the label. */
+/* Primary: filled with the buttons' colour (the ink, unless the office gave it its own). Hover deepens it and underlines the label. */
 .primary {
   min-height: var(--primary-h);
-  border-color: var(--ink);
-  background: var(--ink);
-  color: var(--surface);
+  border-color: var(--button);
+  background: var(--button);
+  color: var(--button-text);
 }
 
 .primary.lg {
@@ -68,9 +68,9 @@
 }
 
 .primary:hover {
-  border-color: var(--inverse);
-  background: var(--inverse);
-  color: var(--surface);
+  border-color: var(--button-hover);
+  background: var(--button-hover);
+  color: var(--button-text);
 }
 
 /* Secondary: thread outline. */

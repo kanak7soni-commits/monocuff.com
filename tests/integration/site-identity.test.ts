@@ -1,20 +1,20 @@
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { NextRequest } from 'next/server'
 import sharp, { type Sharp } from 'sharp'
-import { and, asc, desc, eq } from 'drizzle-orm'
+import { and, asc, desc, eq, sql } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { asBrowser, jar, newBrowser, type Browser } from './setup'
 import { saveDocumentAction } from '@/app/actions/admin/site/documents'
 import { saveSettingsAction } from '@/app/actions/admin/site/settings'
 import { subscribeAction } from '@/app/actions/subscriptions'
 import { POST as uploadBrandFile } from '@/app/(admin)/admin/(office)/settings/store/upload/route'
-import { siteMetadata } from '@/lib/metadata'
+import { homeMetadata, siteMetadata } from '@/lib/metadata'
 import { BRAND_FILE_JPEG, BRAND_FILE_MAX_BYTES, BRAND_FILE_SVG, BRAND_FILE_TOO_LARGE, type BrandFileKind } from '@/lib/site/brand-files'
 import { stringsIn } from '@/lib/site/checks'
-import { NEWSLETTER_OFF, type AnnouncementSettings, type MenusSettings, type StoreIcon, type StoreLogo } from '@/lib/site/settings'
+import { NEWSLETTER_OFF, storeWording, type AnnouncementSettings, type MenusSettings, type StoreIcon, type StoreLogo } from '@/lib/site/settings'
 import { contactToForm, fileText, storeToForm, type FlatForm } from '@/lib/site/settings-forms'
 import { updateDetails } from '@/server/account'
 import { signInStaff } from '@/server/admin/auth'
@@ -23,7 +23,7 @@ import { readDocument } from '@/server/admin/site/documents'
 import { sendCode, verifyCode } from '@/server/auth'
 import { addToBag } from '@/server/cart'
 import { db } from '@/server/db/client'
-import { newsletterSubscribers, orders, outbox, products, rateLimitHits, users, variants } from '@/server/db/schema'
+import { newsletterSubscribers, orders, outbox, products, rateLimitHits, siteDocuments, users, variants } from '@/server/db/schema'
 import { sendOrderConfirmation } from '@/server/messages'
 import { setOrderWhatsappUpdates } from '@/server/order-updates'
 import { placeOrder } from '@/server/orders'
@@ -337,5 +337,53 @@ describe('the newsletter', () => {
     await on(true)
     expect(await asBrowser(visitor, () => subscribeAction('new.reader@example.in'))).toMatchObject({ ok: true })
     expect(await addresses()).toHaveLength(before.length + 1)
+  })
+})
+
+describe('what search engines show', () => {
+  it('is the store’s title and description on the home page, their facts following the policies', async () => {
+    expect(await save('store', { titleLine: 'shirts, returned free within {{returnDays}} days', description: 'Shop men’s shirts made in India. Free returns within {{returnDays}} days, and delivery is free from {{freeDeliveryFrom}}.' })).toMatchObject({ ok: true })
+    const settings = await getSettings()
+    const home = homeMetadata({ store: settings.store, ...storeWording(settings) })
+    expect(home.title).toEqual({ absolute: 'Stitchford: shirts, returned free within 15 days' })
+    expect(home.description).toBe('Shop men’s shirts made in India. Free returns within 15 days, and delivery is free from ₹999.')
+    expect(home.openGraph).toMatchObject({ title: 'Stitchford: shirts, returned free within 15 days', description: home.description })
+  })
+
+  it('refuses facts in the other store details, one that does not exist, and a description too long with their values', async () => {
+    expect(await save('store', { season: '{{returnDays}}' })).toMatchObject({ ok: false, fieldErrors: { season: expect.stringMatching(/Facts cannot be used/) } })
+    expect(await save('store', { titleLine: 'shirts from {{lowestPrice}}' })).toMatchObject({ ok: false, fieldErrors: { titleLine: expect.stringMatching(/not a fact/) } })
+    const long = await save('store', { description: `${'Shirts for men, made in India. '.repeat(5)}{{registeredOffice}}` })
+    expect(long).toMatchObject({ ok: false, fieldErrors: { description: expect.stringMatching(/160 characters/) } })
+  })
+
+  it('carries the codes for Google and Meta on every page, from the code or the whole tag', async () => {
+    const google = 'abcDEF123456789012345678901234567890-_xyz12'
+    expect(await save('store', { 'verification.google': `<meta name="google-site-verification" content="${google}" />`, 'verification.meta': 'a1b2c3d4e5f6g7h8i9j0a1b2c3d4e5' })).toMatchObject({ ok: true })
+    const { store } = await getSettings()
+    expect(siteMetadata({ store, description: '' }).verification).toEqual({ google, other: { 'facebook-domain-verification': 'a1b2c3d4e5f6g7h8i9j0a1b2c3d4e5' } })
+    expect(await save('store', { 'verification.google': 'https://example.com/<script>' })).toMatchObject({ ok: false, fieldErrors: { 'verification.google': expect.stringMatching(/^Enter the code from Google/) } })
+    expect(await save('store', { 'verification.google': '', 'verification.meta': '' })).toMatchObject({ ok: true })
+    expect(siteMetadata({ store: (await getSettings()).store, description: '' }).verification).toEqual({})
+  })
+
+  it('keeps the home page’s earlier words when the words move to Store details, and never the owner’s own', async () => {
+    const move = () => db.execute(sql.raw(readFileSync('drizzle/content/p2-search-words.sql', 'utf8')))
+    const set = (key: string, values: object) => db.update(siteDocuments).set({ published: sql`${siteDocuments.published} || ${JSON.stringify(values)}::jsonb` }).where(eq(siteDocuments.key, key))
+    const words = async () => {
+      const { titleLine, description } = (await readDocument('settings.store')).value
+      return { titleLine, description }
+    }
+    const earlier = { titleLine: 'men’s clothing', description: 'Shop men’s shirts in Oxford cotton, linen, poplin and denim. Free delivery on orders of ₹999 or more, free returns within 15 days and cash on delivery.' }
+    const home = { title: 'Men’s shirts', description: 'Shirts for men in linen and denim, made in India. Free returns within {{returnDays}} days.' }
+    await set('settings.store', earlier)
+    await set('home.men', home)
+    await move()
+    await move()
+    expect(await words()).toEqual({ titleLine: 'men’s shirts', description: home.description })
+    const own = { titleLine: 'linen shirts', description: 'Linen shirts for men, made in India in sizes S to 3XL, with free returns.' }
+    await set('settings.store', own)
+    await move()
+    expect(await words()).toEqual(own)
   })
 })

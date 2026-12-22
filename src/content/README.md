@@ -7,7 +7,7 @@ All customer-facing copy for the help, legal and house pages and the journal, an
 or failing its checks falls back to it. Edit these files to reskin a store before its first
 deployment; afterwards, use the office. Each file builds its words from a facts object `f`
 (`helpPagesWith(f)`, `legalPagesWith(f)`, `housePagesWith(f)`, `journalIndexWith(f)`,
-`campaignsWith(f)`, `servicesWith(f)`, `collectionWordsWith(f)`; the journal's stories hold no fact
+`servicesWith(f)`, `collectionWordsWith(f)`; the journal's stories hold no fact
 now, so `buildJournalStories()` takes none): with the
 starting facts they are the exports below (`helpPages`, `contentPages`, `campaigns`…, unchanged),
 and with token facts (`{{returnDays}}`) they are what is stored, so a policy changed in the office
@@ -29,7 +29,7 @@ Copy follows `design/brand/voice.md` (the standard, the preferred terms, the len
 | `about.ts` | `housePages` (About, the company page, and Credits), `getHousePage(slug)`, `creditedPhotographs` |
 | `journal.ts` | `journalStories`: three shirt guides, newest first (how a shirt should fit; caring for cotton and linen; Oxford, poplin or linen), `getStory(slug)`, `journalIndex` (title, description and intro for `/journal`) |
 | `facts.ts` | Facts derived from `src/theme/store.ts` (`facts`) and stand-in policies not yet in the store config (`standIn`) |
-| `campaign.ts` | The home page (`@/content/campaign`), in the order of the brand's mocks: the picture beside the headline, the neck label, the headline, paragraph, links and look, the photograph beside Shop by category, the fabric story's fabric and the description for search engines (`campaigns`; the women's is a dormant copy), the making band's three facts (`MAKING_BAND`), Our services (`services`: delivery, returns and help with size) and `photoCredit(src)`. No gifting band, no gifts and no atelier band: Stitchford has none (STITCHFORD.md §8) |
+| `campaign.ts` | The home page (`@/content/campaign`), in the order of the brand's mocks: the picture beside the headline, the neck label, the headline, paragraph, links and look, the photograph beside Shop by category and the fabric story's fabric (`campaigns`; the women's is a dormant copy), the making band's three facts (`MAKING_BAND`), Our services (`services`: delivery, returns and help with size) and `photoCredit(src)`. No gifting band, no gifts and no atelier band: Stitchford has none (STITCHFORD.md §8) |
 | `collections.ts` | The collection pages (`@/content/collections`): the introduction beside each heading (every shirt type, New in and the Sale), the description for search engines, the "shop the look" row and the words of an empty collection (no fittings tile: Stitchford offers no fittings) |
 | `text.ts` | `parseInline`, `plainText`, `linksIn`, `itemText`, `rowCells`, `blockStrings`, `wordCount`, `readingMinutes`, `readTimeLabel`, and the shop's state applied: `blocksFor(blocks, state)`, `pageFor(page, state)`, `storyFor(story, state)` |
 

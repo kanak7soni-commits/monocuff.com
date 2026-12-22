@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import { housePagesWith } from '@/content/about'
-import { campaigns, campaignsWith, services, servicesWith } from '@/content/campaign'
+import { campaigns, services, servicesWith } from '@/content/campaign'
 import { collectionDescription, collectionWordsWith } from '@/content/collections'
 import { buildJournalStories, journalIndexWith } from '@/content/journal'
 import { FIXED_PAGES, JOURNAL_CATEGORIES } from '@/lib/site/content'
@@ -24,7 +24,7 @@ describe('what Stitchford does not offer (STITCHFORD.md §8)', () => {
     legalPagesWith(f),
     buildJournalStories(),
     journalIndexWith(f),
-    campaignsWith(f),
+    campaigns,
     servicesWith(f),
     collectionWordsWith(f),
     startingSettings,

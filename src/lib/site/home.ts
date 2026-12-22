@@ -14,15 +14,6 @@ import { oneSide, sideOfPath, type ShopScope, type Side } from '@/lib/sides'
 import { heightLabel } from '@/lib/sizes'
 import type { StorySide } from './shown'
 
-/**
- * A side's home page title when its stored value has none (one stored before the title was
- * editable). The shop sells men's shirts only (STITCHFORD.md §3): the dormant women's home page
- * carries the same neutral title, never a women's one.
- */
-export function defaultHomeTitle(): string {
-  return 'Men’s shirts'
-}
-
 /** The document key of a side's home page. */
 export function homeKey(side: Side): 'home.women' | 'home.men' {
   return side === 'men' ? 'home.men' : 'home.women'

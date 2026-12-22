@@ -10,7 +10,7 @@
  * in from the starting settings, is exactly today's content.
  */
 
-import { campaignsWith, MAKING_BAND, servicesWith } from '@/content/campaign'
+import { campaigns, MAKING_BAND, servicesWith } from '@/content/campaign'
 import { collectionWordsWith } from '@/content/collections'
 import { contentPagesWith } from '@/content'
 import { buildJournalStories, journalIndexWith } from '@/content/journal'
@@ -63,7 +63,7 @@ export function startingDocument<K extends DocumentKey>(key: K): DocumentValue<K
     switch (key) {
       case 'home.women':
       case 'home.men':
-        return { ...campaignsWith(tokenFacts)[key === 'home.women' ? 'women' : 'men'], journal: [] }
+        return { ...campaigns[key === 'home.women' ? 'women' : 'men'], journal: [] }
       case 'home.bands':
         return { making: MAKING_BAND, services: servicesWith(tokenFacts) }
       case 'collections':
