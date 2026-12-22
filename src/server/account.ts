@@ -103,7 +103,7 @@ export async function updateDetails(raw: unknown, now = new Date()): Promise<Det
   // Withdrawn at any time, but given only while the shop offers WhatsApp (Settings, Contact and legal).
   const settings = await getSettings()
   if (input.whatsappUpdates && !offersWhatsapp(settings)) {
-    return { ok: false, message: 'Order updates on WhatsApp are not available. We will send your updates by SMS and email.' }
+    return { ok: false, message: 'Order updates on WhatsApp are currently unavailable. We will send your updates by SMS and email.' }
   }
 
   const email = input.email === undefined ? user.email : input.email || null

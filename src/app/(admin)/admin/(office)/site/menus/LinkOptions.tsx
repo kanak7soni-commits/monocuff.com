@@ -23,7 +23,7 @@ const SHOWS: { value: LinkShows; label: string }[] = [
 /** Where a link of the menu or the footer shows, or that it is kept hidden. */
 export function ShowsField({ id, value, onChange }: { id: string; value: LinkShows | undefined; onChange: (next: LinkShows) => void }) {
   return (
-    <Field id={id} label="Show on">
+    <Field id={id} label="Visibility">
       {(p) => (
         <Select {...p} value={value ?? 'all'} onChange={(e) => onChange(e.target.value as LinkShows)}>
           {SHOWS.map((option) => (
@@ -39,7 +39,7 @@ export function ShowsField({ id, value, onChange }: { id: string; value: LinkSho
 
 const PANELS: { value: MenuPanel['kind']; label: string }[] = [
   { value: 'none', label: 'No panel' },
-  { value: 'auto', label: 'With the first product of the category' },
+  { value: 'auto', label: 'With a product chosen automatically' },
   { value: 'product', label: 'With a product you choose' },
   { value: 'photo', label: 'With a photograph' },
 ]
@@ -98,7 +98,7 @@ export function PanelFields({ id, item, onChange, isCategory, products, facts, p
         <div className={styles.panel}>
           <ProductPicker
             legend="Product in the panel"
-            hint="While the product is not in the shop, the panel shows the first product of the category."
+            hint="If the product is not in the shop, the panel shows the first product in the category, or the newest product if the link is not to a category."
             value={panel.slug ? [known(panel.slug)] : []}
             onChange={(list) => {
               const product = list[0]

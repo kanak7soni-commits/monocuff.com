@@ -39,11 +39,11 @@ export function StoreEditor({ canUpload, address, ...props }: StoreEditorProps) 
     <SettingsForm group="store" documentKey="settings.store" toForm={storeToForm} {...props}>
       <Section id="store-name" title="Name" description="Shown in the header, browser tab, messages and the office.">
         <SettingField name="name" label="Store name" hint="As it should appear in a sentence. Up to 40 characters." maxLength={40} />
-        <SettingField name="wordmark" label="Wordmark" hint="The name in the header and footer until you upload a logo. The standard wordmark is drawn; any other is shown as text, smaller when it is long. Up to 24 characters." maxLength={24} after={<WordmarkPreview />} />
+        <SettingField name="wordmark" label="Wordmark" hint="The name shown in the header and footer until you upload a logo. The standard wordmark has its own lettering; any other name is shown in the heading font, and a long name in smaller letters. Up to 24 characters." maxLength={24} after={<WordmarkPreview />} />
         <SettingField name="officeName" label="Office name" hint="Shown beside the wordmark on every office page. Up to 40 characters." maxLength={40} />
       </Section>
 
-      <Section id="store-logo" title="Logo" description="Shown in place of the wordmark in the shop, at checkout, on invoices and in the office. PNG or WebP with a clear background, up to 2 MB and at least 300 pixels wide.">
+      <Section id="store-logo" title="Logo" description="Shown in place of the wordmark in the shop, at checkout, on invoices and in the office. PNG or WebP with a transparent background, up to 2 MB and at least 300 pixels wide.">
         <BrandFileField kind="logo" label="Logo" hint="For light backgrounds: the header, checkout and invoices." restore={`Use the ${standard} wordmark`} preview={<LogoPreview ground="light" />} />
         <BrandFileField kind="logoDark" label="Logo for dark backgrounds" hint="For the footer, in a light colour. Without one, the footer shows the wordmark." restore={`Use the ${standard} wordmark`} preview={<LogoPreview ground="dark" />} />
       </Section>

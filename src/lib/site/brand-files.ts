@@ -23,7 +23,7 @@ export const BRAND_UPLOAD_PATH = '/admin/settings/store/upload'
 export const BRAND_FILE_TOO_LARGE = 'The file is larger than 2 MB. Please upload a smaller file.'
 export const BRAND_FILE_WRONG_TYPE = 'Choose a PNG or WebP file.'
 export const BRAND_FILE_SVG = 'SVG files cannot be used. Please save the picture as a PNG, at least 1,000 pixels wide, and upload that.'
-export const BRAND_FILE_JPEG = 'A JPEG has no clear background. Please save the picture as a PNG or WebP and upload that.'
+export const BRAND_FILE_JPEG = 'A JPEG cannot have a transparent background. Please save the picture as a PNG or WebP and upload that.'
 
 /** Why a file will not do, from what the browser says of it, or null; the server looks at the file itself. */
 export function brandFileProblem(file: { type: string; name: string; size: number }): string | null {

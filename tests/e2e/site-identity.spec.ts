@@ -167,7 +167,7 @@ test('WhatsApp switched off, a toll-free telephone number and the CIN: every pag
   await expect(phone).toHaveAttribute('aria-invalid', 'true')
   await phone.fill('1800 200 1234')
   // A toll-free number takes no chats: said as it is typed.
-  await expect(page.getByText('The telephone number is toll-free, so WhatsApp needs a number of its own.')).toBeVisible()
+  await expect(page.getByText('A toll-free number cannot be used for WhatsApp. Please enter a separate WhatsApp number.')).toBeVisible()
   await page.getByRole('combobox', { name: 'WhatsApp', exact: true }).selectOption({ label: 'Not offered' })
   await page.getByLabel('CIN').fill('U17299MH2026PTC123456')
   await save(page, 'Contact and legal details')
@@ -199,9 +199,9 @@ test('Menus and footer: a social page added, a link hidden, a panel on a link, a
 
   const menu = page.getByRole('group', { name: 'Menu', exact: true })
   const options = (link: string) => menu.getByRole('group', { name: `Options for ${link}`, exact: true })
-  await options('Formal shirts').getByLabel('Show on').selectOption({ label: 'Hidden' })
+  await options('Formal shirts').getByLabel('Visibility').selectOption({ label: 'Hidden' })
   await expect(menu.getByRole('group', { name: /^Link \d+ \(hidden\)$/ })).toHaveCount(1)
-  await options('Linen shirts').getByLabel('Panel on computers').selectOption({ label: 'With the first product of the category' })
+  await options('Linen shirts').getByLabel('Panel on computers').selectOption({ label: 'With a product chosen automatically' })
   const newsletter = page.getByRole('switch', { name: 'Offer the newsletter' })
   await expect(newsletter).toHaveAttribute('aria-checked', 'true')
   await newsletter.click()

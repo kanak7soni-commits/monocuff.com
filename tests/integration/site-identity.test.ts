@@ -142,7 +142,7 @@ describe('WhatsApp', () => {
     expect((await db.select().from(orders).where(eq(orders.number, before)))[0]!.whatsappUpdates).toBe(true)
     expect(await setOrderWhatsappUpdates(before, false)).toMatchObject({ ok: true, whatsappUpdates: false })
     await save('contact', { 'whatsapp.on': 'off' })
-    expect(await setOrderWhatsappUpdates(before, true)).toMatchObject({ ok: false, message: 'Order updates on WhatsApp are not available. We will send your updates by SMS and email.' })
+    expect(await setOrderWhatsappUpdates(before, true)).toMatchObject({ ok: false, message: 'Order updates on WhatsApp are currently unavailable. We will send your updates by SMS and email.' })
 
     jar.clear()
     const after = await placeAsking()

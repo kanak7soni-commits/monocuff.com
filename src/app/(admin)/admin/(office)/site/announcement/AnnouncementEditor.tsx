@@ -128,7 +128,7 @@ export function AnnouncementEditor({ value: stored, version, state, facts, paths
               edited()
             }}
             label="Show the announcement bar"
-            description="Appears at the top of every page. The text is kept while the bar is hidden."
+            description="Appears at the top of the shop’s pages. For checkout, use Show at checkout below. The text is kept while the bar is hidden."
             disabled={Boolean(readOnly)}
           />
 

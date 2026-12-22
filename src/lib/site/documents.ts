@@ -142,7 +142,7 @@ export const DOCUMENTS = {
   },
   'home.men': {
     label: 'Home page',
-    changes: 'Everything on the home page: the main photograph, the headline, and its sections and their order.',
+    changes: 'Everything on the home page: the main photograph, the headline, the sections and their order.',
     shopHref: '/',
     drafts: true,
     facts: true,

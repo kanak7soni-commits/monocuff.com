@@ -228,7 +228,7 @@ test('the home page’s sections: hidden, moved, added and removed, and the shop
 
     // A section of the owner's own: picture and words, linked, on dark green.
     await page.getByRole('button', { name: 'Add section' }).click()
-    await page.getByRole('button', { name: /^Picture and words/ }).click()
+    await page.getByRole('button', { name: /^Photograph and text/ }).click()
     const words = sections.locator('> li').last()
     // Not saved without a heading: the section stays open with the problem at the field.
     await page.getByRole('button', { name: 'Publish', exact: true }).click()
@@ -239,16 +239,16 @@ test('the home page’s sections: hidden, moved, added and removed, and the shop
     await link.getByLabel('Link text').fill('Shop linen shirts')
     await link.getByLabel('Link address').fill('/men/linen-shirts')
     await choosePhotograph(page, words, /hangers/i)
-    await words.getByText('Dark green, across the full page').click()
+    await words.getByText('Dark background, across the full page').click()
 
     // A row of the newest items in a category, moved to the top.
     await page.getByRole('button', { name: 'Add section' }).click()
-    await page.getByRole('button', { name: /^Row of items/ }).click()
+    await page.getByRole('button', { name: /^Row of products/ }).click()
     const items = sections.locator('> li').last()
     await items.getByRole('textbox', { name: 'Heading' }).fill('New in linen')
     await items.getByText('Newest products in a category').click()
     await items.getByRole('combobox', { name: 'Category' }).selectOption({ label: 'Linen shirts' })
-    for (let i = 0; i < 6; i++) await sections.getByRole('button', { name: 'Move Row of items, New in linen up' }).click()
+    for (let i = 0; i < 6; i++) await sections.getByRole('button', { name: 'Move Row of products, New in linen up' }).click()
     await expectNoOverflow(page)
     await publishHome(page)
 
@@ -262,13 +262,13 @@ test('the home page’s sections: hidden, moved, added and removed, and the shop
     await expectNoOverflow(shop)
 
     // Removed, brought back with Undo, removed for good.
-    const removeRow = page.getByRole('button', { name: 'Remove Row of items, New in linen' })
-    if (!(await removeRow.count())) await sections.getByRole('button', { name: /^Row of items/ }).click()
+    const removeRow = page.getByRole('button', { name: 'Remove Row of products, New in linen' })
+    if (!(await removeRow.count())) await sections.getByRole('button', { name: /^Row of products/ }).click()
     await removeRow.click()
-    await expect(sections.getByRole('button', { name: /^Row of items/ })).toHaveCount(0)
+    await expect(sections.getByRole('button', { name: /^Row of products/ })).toHaveCount(0)
     await page.getByRole('region', { name: 'Notifications' }).getByRole('button', { name: 'Undo' }).last().click()
-    await expect(sections.locator('> li').first().getByRole('button', { name: /^Row of items/ })).toBeVisible()
-    if (!(await removeRow.count())) await sections.getByRole('button', { name: /^Row of items/ }).click()
+    await expect(sections.locator('> li').first().getByRole('button', { name: /^Row of products/ })).toBeVisible()
+    if (!(await removeRow.count())) await sections.getByRole('button', { name: /^Row of products/ }).click()
     await removeRow.click()
     await publishHome(page)
     await shop.goto('/')

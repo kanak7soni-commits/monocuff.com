@@ -18,7 +18,7 @@ export async function setOrderWhatsappUpdates(
   orderNumber: string,
   enabled: boolean,
 ): Promise<{ ok: true; whatsappUpdates: boolean } | { ok: false; message: string }> {
-  if (enabled && !offersWhatsapp(await getSettings())) return { ok: false, message: 'Order updates on WhatsApp are not available. We will send your updates by SMS and email.' }
+  if (enabled && !offersWhatsapp(await getSettings())) return { ok: false, message: 'Order updates on WhatsApp are currently unavailable. We will send your updates by SMS and email.' }
   const order = await getOrderForViewer(orderNumber)
   if (!order) return { ok: false, message: 'We could not find this order. Please reload the page and try again.' }
   if (order.status === 'cancelled' || order.status === 'delivered') {

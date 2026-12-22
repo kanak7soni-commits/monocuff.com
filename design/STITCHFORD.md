@@ -610,7 +610,7 @@ rules below are the ones a builder must keep; the screens' own words say the res
   item first had a price in the shop, or the day it was entered. Ties keep the catalogue's order.
 - **Sections** follow in the owner's order. The shop's five (Shop by category, Featured fabric, Why
   choose us, Services, From the journal) can be hidden and moved, never removed. Up to eight more can
-  be added, of two kinds: Picture and words, and Row of items (3 to 6 chosen products, or the newest
+  be added, of two kinds: Photograph and text, and Row of products (3 to 6 chosen products, or the newest
   of a category). A link to a page that is not shown is left out, and a row with no items is not drawn.
 - Every heading and link is the owner's; left blank, the standard words are used.
 - Shop by category shows a product's photograph, a library photograph with a caption and link, or

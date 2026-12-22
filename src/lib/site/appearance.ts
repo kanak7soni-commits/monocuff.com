@@ -69,7 +69,7 @@ export const ROLE_WORDS: Record<string, string> = {
   '--surface-sunk': 'Loading photographs and shaded panels',
   '--tag': 'Labels and badges',
   '--ink': 'Text, icons and chosen sizes',
-  '--button': 'Filled buttons, such as Add to bag and Bag',
+  '--button': 'Filled buttons, such as Add to bag, and the Bag button in the header',
   '--ink-muted': 'Secondary text and captions',
   '--line': 'Borders of fields, sizes and swatches',
   '--hairline': 'Divider lines between sections',

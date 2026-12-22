@@ -107,8 +107,8 @@ export const SECTION_NAMES: Record<HomeSection['type'], string> = {
   making: 'Why choose us',
   services: 'Services',
   journal: 'From the journal',
-  words: 'Picture and words',
-  items: 'Row of items',
+  words: 'Photograph and text',
+  items: 'Row of products',
 }
 
 /** A section staff added (it can be removed), not one of the shop's own. */

@@ -529,7 +529,7 @@ export const menusSettingsSchema = z.object({
 export type MenusSettings = z.output<typeof menusSettingsSchema>
 
 /** What a customer reads if a sign-up reaches the shop while the newsletter is turned off. */
-export const NEWSLETTER_OFF = 'Our newsletter is not available at present.'
+export const NEWSLETTER_OFF = 'Our newsletter is currently unavailable.'
 
 /* ───────────────────────── Appearance ───────────────────────── */
 

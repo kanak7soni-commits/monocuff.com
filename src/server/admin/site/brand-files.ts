@@ -78,7 +78,7 @@ async function store(name: string, bytes: Uint8Array, type: Checked['type']): Pr
 
 async function logo({ bytes, type, width, height, hasAlpha }: Checked): Promise<BrandFile> {
   const drawn = await drawnArea(bytes)
-  if (!drawn) return refuse('The picture is empty. Please upload the logo itself.')
+  if (!drawn) return refuse('The picture is blank. Please upload a file that shows the logo.')
   if (drawn.width < LOGO_MIN_WIDTH) {
     return refuse(`The logo is ${drawn.width} pixels wide${drawn.width < width ? ' without its empty margins' : ''}. Please upload one at least ${LOGO_MIN_WIDTH} pixels wide.`)
   }
@@ -90,14 +90,14 @@ async function logo({ bytes, type, width, height, hasAlpha }: Checked): Promise<
   return {
     ok: true,
     value: { src, width: drawn.width, height: drawn.height },
-    note: clear ? null : 'This picture has no clear background, so the background shows as a box around the logo.',
+    note: clear ? null : 'This picture does not have a transparent background, so a box will show around the logo.',
   }
 }
 
 async function icon({ bytes, width, height }: Checked): Promise<BrandFile> {
   if (width !== height) return refuse(`The picture is ${width} by ${height} pixels. Please upload a square one.`)
   if (width < ICON_MIN_SIZE) return refuse(`The picture is ${width} pixels wide. Please upload one at least ${ICON_MIN_SIZE} by ${ICON_MIN_SIZE} pixels.`)
-  if (!(await drawnArea(bytes))) return refuse('The picture is empty. Please upload the icon itself.')
+  if (!(await drawnArea(bytes))) return refuse('The picture is blank. Please upload a file that shows the icon.')
   // Phones put an icon on a ground of their own unless it has one: the picture's, or white where it is clear.
   const [r, g, b, alpha] = await sharp(bytes, LIMITS).ensureAlpha().extract({ left: 0, top: 0, width: 1, height: 1 }).toColourspace('srgb').raw().toBuffer()
   const ground = alpha === 255 ? { r: r!, g: g!, b: b! } : { r: 255, g: 255, b: 255 }

@@ -83,7 +83,7 @@ export function ChalkChoice({ text, value, onChange, error, disabled }: { text: 
     <fieldset className={styles.chalk} aria-describedby={problem ? `${id}-problem` : `${id}-hint`}>
       <legend className={styles.chalkLegend}>Underlined word</legend>
       <p id={`${id}-hint`} className={styles.note}>
-        Choose a word of the headline to underline, or none.
+        Choose a word from the headline to underline, or choose None.
       </p>
       <div className={styles.words}>
         {words.map((word) => (

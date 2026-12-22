@@ -61,7 +61,7 @@ async function SubscribersList({ searchParams }: { searchParams: Promise<SearchP
     <>
       {settings.menus.footer.newsletter.on ? null : (
         <p className={newsletterStyles.off}>
-          The newsletter sign-up is turned off, so the shop does not take new subscribers. Turn it on in <Link href="/admin/site/menus">Menus and footer</Link>.
+          The newsletter is turned off, so customers cannot sign up. Turn it on in <Link href="/admin/site/menus">Menus and footer</Link>.
         </p>
       )}
       <div className={newsletterStyles.summary}>

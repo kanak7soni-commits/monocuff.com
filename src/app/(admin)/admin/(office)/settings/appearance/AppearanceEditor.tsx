@@ -23,7 +23,7 @@ const KEY = 'settings.appearance'
 const GROUPS: { title: string; note: string; colours: NamedColour[] }[] = [
   { title: 'Backgrounds', note: 'The page, panels, labels and drawings.', colours: ['oxford', 'oxford-deep', 'poplin', 'sky', 'marker-paper'] },
   { title: 'Text and borders', note: 'Text, icons, field borders and divider lines.', colours: ['ink', 'graphite', 'pencil', 'rule'] },
-  { title: 'Buttons', note: 'Filled buttons. The words on them are light or dark, whichever reads better on the colour.', colours: ['button'] },
+  { title: 'Buttons', note: 'Filled buttons. The text on them is light or dark, whichever is easier to read.', colours: ['button'] },
   { title: 'Accents', note: 'The stripe at the top of the page, “In stock”, underlined words, sale prices and errors.', colours: ['madras-green', 'bengal-red'] },
   { title: 'Footer and dark sections', note: 'Dark backgrounds, with the text, borders and stripe on them.', colours: ['madras-green-deep', 'inv-text', 'inv-body', 'inv-muted', 'inv-small', 'inv-line', 'sprig', 'inv-hairline'] },
 ]

@@ -405,7 +405,7 @@ const builtInSectionSchema = z.object({
   shown: z.boolean(),
 })
 
-/** Picture and words: a heading, a paragraph and up to two links, with a photograph or without (a notice, a festival). */
+/** Photograph and text: a heading, a paragraph and up to two links, with a photograph or without (a notice, a festival). */
 const wordsSectionSchema = z.object({
   type: z.literal('words'),
   shown: z.boolean(),
@@ -423,7 +423,7 @@ const wordsSectionSchema = z.object({
 })
 export type HomeWordsSection = z.output<typeof wordsSectionSchema>
 
-/** Row of items: a heading, a line and a link, over the items chosen or a category's newest. */
+/** Row of products: a heading, a line and a link, over the items chosen or a category's newest. */
 const itemsSectionSchema = z
   .object({
     type: z.literal('items'),

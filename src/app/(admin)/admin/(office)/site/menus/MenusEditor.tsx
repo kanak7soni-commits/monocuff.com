@@ -458,7 +458,7 @@ export function MenusEditor({ value: stored, version, state, facts, paths, histo
                 id="footer-payments-sentence"
                 label="Payment methods text"
                 optional
-                hint="Shown on phones, and read aloud to customers who cannot see the page. Name every payment method above, or leave blank to show no text. Up to 160 characters."
+                hint="Shown on phones, and read aloud to customers who cannot see the page. Include every payment method listed above, or leave blank to show no text. Up to 160 characters."
                 error={errors['footer.acceptedPaymentsSentence']}
               >
                 {(p) => (

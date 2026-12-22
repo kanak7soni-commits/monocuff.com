@@ -27,7 +27,7 @@ import styles from './home.module.css'
 /*
  * The sections of the home page below its first screen, each drawn by itself so the owner can hide it
  * or move it (Site, Home page): the shop's own (Shop by category, the featured fabric, Why choose us,
- * Services, From the journal) and those staff add (Picture and words, Row of items). HomeView draws
+ * Services, From the journal) and those staff add (Photograph and text, Row of products). HomeView draws
  * them in the stored order. Each brings its own space above it, so any order keeps the page's rhythm.
  * Every catalogue read takes the page's scope: the live one on the shop, the proposed one in the
  * office's preview (spec/SIDES.md §20.8).
@@ -277,7 +277,7 @@ export function JournalSection({ side, journal, words, scope }: { side: Side; jo
 }
 
 /**
- * Picture and words: a heading, a paragraph and up to two links beside or under a photograph; without
+ * Photograph and text: a heading, a paragraph and up to two links beside or under a photograph; without
  * one, the heading beside its words. On the page's ground, or across the page on the dark green.
  */
 export function WordsSection({ band, id }: { band: WordsBand; id: string }) {
@@ -371,7 +371,7 @@ export function WordsSection({ band, id }: { band: WordsBand; id: string }) {
   )
 }
 
-/** Row of items: a heading, a line and a link over the cards, no row ever part empty (itemsRowForm). */
+/** Row of products: a heading, a line and a link over the cards, no row ever part empty (itemsRowForm). */
 export async function ItemsSection({ row, id }: { row: ItemsRow; id: string }) {
   const { heading, text, link, products } = row
   const stock = await getCardStock(products.map((p) => p.id))

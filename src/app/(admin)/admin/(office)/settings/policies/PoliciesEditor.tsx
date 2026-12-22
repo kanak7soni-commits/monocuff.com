@@ -41,7 +41,7 @@ export function PoliciesEditor(props: PoliciesEditorProps) {
         title="Returns and refunds"
         description="Shown on product pages, at checkout, in order confirmations and on the help pages. A new return window applies to orders placed after you save."
       >
-        <SettingField name="returnDays" label="Days to return" kind="number" unit="days" hint="Counted from delivery, 7 to 365." />
+        <SettingField name="returnDays" label="Days to return" kind="number" unit="days" hint="Counted from delivery. Enter 7 to 365 days." />
         <SettingField name="promises.returnCheckDays" label="Days to check a return" kind="number" unit="working days" />
         <SettingField name="promises.refundWindow" label="Refund time to cards and banks" hint="End with working days, for example 5 to 7 working days. Refund dates use the last number." maxLength={40} />
         <SettingField name="promises.fastRefundWindow" label="Refund time to UPI" hint="For example 3 working days." maxLength={40} />

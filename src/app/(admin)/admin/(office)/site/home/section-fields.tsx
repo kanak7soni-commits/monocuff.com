@@ -71,7 +71,7 @@ export function CategoriesFields({ tools, categories }: { tools: SectionTools; c
   return (
     <>
       <p className={styles.partHint}>
-        Lists the categories with published products, in the order of <EditorLink href="/admin/categories">Catalogue, Categories</EditorLink>.
+        Lists the categories with published products, in the order set in <EditorLink href="/admin/categories">Catalogue, Categories</EditorLink>.
       </p>
       <HomeWordField word="categories" label="Heading" tools={tools} />
       <fieldset className={styles.choices} aria-describedby="category-list-hint">
@@ -108,7 +108,7 @@ export function CategoriesFields({ tools, categories }: { tools: SectionTools; c
         <>
           <ProductPicker
             legend="Product"
-            hint="Shows the main photograph of one product, with a link to it. If the product is unpublished, the newest product in the first category is shown. To change it, remove it and add another."
+            hint="Shows the main photograph of one product, with a link to it. If the product is unpublished, the newest product in the first category is shown. To show a different product, remove this one and add another."
             value={product ? [product] : []}
             onChange={(products) => {
               remember(products)
@@ -263,7 +263,7 @@ export function ServicesFields({ services, tools }: { services: HomeServicesBand
               facts={facts}
               errors={{ href: errors[`services.rows.${index}.href`] }}
               addressOnly
-              addressHint="The page the whole row opens, such as /help/returns. Leave blank for no link."
+              addressHint="The page this service opens, such as /help/returns. Leave blank for no link."
             />
           </>
         )}
@@ -290,7 +290,7 @@ export function JournalFields({ side, stories, tools }: { side: Side; stories: r
       <p className={styles.partHint}>One main story, with up to three beside it. The section is hidden while no stories are published.</p>
       <div className={styles.pair}>
         <HomeWordField word="journal" label="Heading" tools={tools} />
-        <HomeWordField word="journalLink" label="Link text" hint="Opens every story." tools={tools} />
+        <HomeWordField word="journalLink" label="Link text" hint="Opens the journal page." tools={tools} />
       </div>
       <CountField name="journalCount" label="Number of stories" value={count} counts={STORY_COUNTS} onChange={(journalCount) => set({ journalCount })} error={errors.journalCount} />
       <JournalPicks
@@ -338,13 +338,13 @@ export function WordsFields({ section, at, update, tools }: { section: HomeWords
         <>
           <Choices
             legend="Photograph position"
-            hint="On phones, the photograph is always above the words."
+            hint="On phones, the photograph is always above the text."
             value={section.place}
             onChange={(place) => set({ place })}
             options={[
-              { value: 'left', label: 'Left of the words' },
-              { value: 'right', label: 'Right of the words' },
-              { value: 'above', label: 'Above the words, full width' },
+              { value: 'left', label: 'Left of the text' },
+              { value: 'right', label: 'Right of the text' },
+              { value: 'above', label: 'Above the text, full width' },
             ]}
           />
           <CropPicker
@@ -373,7 +373,7 @@ export function WordsFields({ section, at, update, tools }: { section: HomeWords
         onChange={(ground) => set({ ground })}
         options={[
           { value: 'page', label: 'Page background' },
-          { value: 'dark', label: 'Dark green, across the full page' },
+          { value: 'dark', label: 'Dark background, across the full page' },
         ]}
       />
     </>
@@ -389,7 +389,7 @@ export function ItemsFields({ section, at, update, tools, categories }: { sectio
   return (
     <>
       <WordsField id={`${id}heading`} name={`${at}.heading`} label="Heading" value={section.heading} onChange={(heading) => set({ heading })} error={errors[`${at}.heading`]} max={60} />
-      <WordsField id={`${id}text`} name={`${at}.text`} label="Text" hint="One line under the heading." value={section.text ?? ''} onChange={(text) => set({ text })} error={errors[`${at}.text`]} max={200} optional />
+      <WordsField id={`${id}text`} name={`${at}.text`} label="Text" hint="Shown under the heading. Up to 200 characters." value={section.text ?? ''} onChange={(text) => set({ text })} error={errors[`${at}.text`]} max={200} optional />
       <LinkField legend="Link (optional)" name={`${at}.link`} value={section.link ?? NO_LINK} onChange={(link) => set({ link })} paths={paths} facts={facts} errors={linkErrors(errors, `${at}.link`)} labelHint="Shown beside the heading, for example Shop all linen shirts. Hidden if the linked page is unpublished." />
       <Choices
         legend="Products to show"
@@ -403,7 +403,7 @@ export function ItemsFields({ section, at, update, tools, categories }: { sectio
       {section.from === 'picked' ? (
         <ProductPicker
           legend="Products"
-          hint="Phones show an even number, so the last of three or five products is left out there."
+          hint="Phones do not show the last of three or five products, and tablets do not show the last of five."
           value={section.products.map(productFor)}
           onChange={(list, order) => {
             reorder(`${at}.products`, order)

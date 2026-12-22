@@ -83,7 +83,7 @@ const SECTION_FIELDS: Record<string, string> = {
   category: 'category',
 }
 
-/** What a field is called, for the notes under the form ("Picture and words, “Diwali”: heading"). */
+/** What a field is called, for the notes under the form ("Photograph and text, “Diwali”: heading"). */
 function labelFor(path: string, sections: readonly HomeSection[]): string {
   if (LABELS[path]) return LABELS[path]
   if (path.startsWith('look')) return 'Shop the look'
@@ -288,7 +288,7 @@ export function HomeEditor(props: HomeEditorProps) {
           <fieldset disabled={Boolean(readOnly)} className={styles.fields}>
             <legend className="visually-hidden">Home page</legend>
 
-            <Part id={`${uid}hero`} title="Main photograph" hint="Shown beside the headline in portrait (4 : 5), and above it, nearly square, on phones. The photographer’s name is always shown under it.">
+            <Part id={`${uid}hero`} title="Main photograph" hint="On tablets and computers, shown beside the headline in portrait (4 : 5). On phones, shown above the headline and nearly square. The photographer’s name always appears below the photograph.">
               <PhotoPicker
                 legend="Photograph on tablets and computers"
                 value={value.hero.src ? value.hero : null}
@@ -314,7 +314,7 @@ export function HomeEditor(props: HomeEditorProps) {
                 described={false}
                 name="phoneHero"
               />
-              <p className={styles.note}>The description of the first photograph serves both, so choose the same photograph or one of the same scene.</p>
+              <p className={styles.note}>The description of the photograph above also applies on phones. Please choose the same photograph, or one of the same scene.</p>
               {value.phoneHero.src !== value.hero.src && value.hero.src && !readOnly ? (
                 <div>
                   <Button type="button" variant="text" onClick={() => set({ phoneHero: { src: value.hero.src, width: value.hero.width, height: value.hero.height, position: undefined } })}>
@@ -354,7 +354,7 @@ export function HomeEditor(props: HomeEditorProps) {
                 error={errors.look}
                 itemErrors={itemErrors(errors, 'look')}
               />
-              {value.look.length > 1 ? <HomeWordField word="look" label="Link text under the photograph" hint="Opens the products of the look. The number of items is added after it." tools={sectionTools} /> : null}
+              {value.look.length > 1 ? <HomeWordField word="look" label="Link text under the photograph" hint="Opens the products in Shop the look. The number of items is added after it." tools={sectionTools} /> : null}
             </Part>
 
             <Part id={`${uid}headline`} title="Headline and paragraph" hint="Shown beside the photograph on tablets and computers, and below it on phones.">
@@ -408,18 +408,18 @@ export function HomeEditor(props: HomeEditorProps) {
                 checked={newIn.shown}
                 onChange={(shown) => set({ newIn: { ...newIn, shown } })}
                 label="Show New in"
-                description="Shown with the headline. Hidden while there are no new products."
+                description="Shown with the headline. Hidden if there are no products to show."
               />
               {newIn.shown ? (
                 <>
                   <div className={styles.pair}>
                     <HomeWordField word="newIn" label="Heading" tools={sectionTools} />
-                    <HomeWordField word="newInLink" label="Link text" hint="Opens every new arrival. Their number is added after it." tools={sectionTools} />
+                    <HomeWordField word="newInLink" label="Link text" hint="Opens all new arrivals. The number of items is added after it." tools={sectionTools} />
                   </div>
                   <CountField
                     name="newIn.count"
                     label="Number of products"
-                    hint="Three are shown beside the photograph, and six in a row below it."
+                    hint="Three products are shown beside the photograph; six are shown in a row below it instead."
                     value={newInCount}
                     counts={NEW_IN_COUNTS}
                     onChange={(count) => set({ newIn: { ...newIn, count } })}
@@ -456,7 +456,7 @@ export function HomeEditor(props: HomeEditorProps) {
               ) : null}
             </Part>
 
-            <Part id={`${uid}sections`} title="Sections" hint="Everything below the first screen, in the order customers see it. Open a section to edit it.">
+            <Part id={`${uid}sections`} title="Sections" hint="Everything below the headline and New in, in the order customers see it. Open a section to edit it.">
               <SectionsList
                 sections={sections}
                 onChange={setSections}

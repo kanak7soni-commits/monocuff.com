@@ -48,7 +48,7 @@ export function BrandFileField({ kind, label, hint, restore, preview }: { kind: 
       const answer = (await response.json()) as UploadAnswer
       if (answer.ok) {
         field.set(fileText(answer.value))
-        setNote(['Uploaded. Save the changes to show it in the shop.', answer.note].filter(Boolean).join(' '))
+        setNote(['Uploaded. Save your changes to show it in the shop.', answer.note].filter(Boolean).join(' '))
       } else setProblem(answer.message)
     } catch {
       setProblem(FAILED)
@@ -75,7 +75,7 @@ export function BrandFileField({ kind, label, hint, restore, preview }: { kind: 
             onClick={() => {
               field.set('')
               setProblem(null)
-              setNote('Save the changes to show it in the shop.')
+              setNote('Save your changes to show it in the shop.')
             }}
           >
             {restore}
