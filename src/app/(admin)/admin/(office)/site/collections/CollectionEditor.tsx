@@ -5,6 +5,7 @@ import { discardDocumentDraftAction, restoreDocumentAction, saveDocumentAction, 
 import { collectionDescription, collectionIntroduction, collectionTitle, emptyCollection, withEmptyWords, type SearchWords } from '@/content/collections'
 import { plainText } from '@/content/text'
 import { openingOrder, OPENING_SORTS, SORT_OPTIONS, type OpeningSort } from '@/lib/listing'
+import { collectionPart } from '@/lib/site/collection-parts'
 import { collectionsDocumentSchema, SEARCH_TITLE_MAX, type CollectionsDocument } from '@/lib/site/content'
 import { checkCopy, META_MAX } from '@/lib/site/copy-checks'
 import { collectionsFields } from '@/lib/site/copy-fields'
@@ -19,7 +20,7 @@ import type { SiteResult } from '@/server/admin/site/engine'
 import { FormAlert, useAdminForm } from '@/ui/admin/AdminForm'
 import { ToolsContext, WordsField } from '@/ui/admin/BlockEditor'
 import { CopyNotes } from '@/ui/admin/CopyNotes'
-import { ConflictNotice, DraftBar, intentOf, KeptWords, markEdited, useDocumentState, type DraftIntent } from '@/ui/admin/DraftBar'
+import { ConflictNotice, DraftBar, intentOf, KeptWords, useDocumentState, type DraftIntent } from '@/ui/admin/DraftBar'
 import { CropPicker } from '@/ui/admin/CropPicker'
 import { PhotoPicker } from '@/ui/admin/PhotoPicker'
 import { ProductPicker } from '@/ui/admin/ProductPicker'
@@ -34,7 +35,7 @@ import { Switch } from '@/ui/Switch'
 import { toast } from '@/ui/Toast'
 import { EditorLink, Part } from '../home/parts'
 import { useShiftingErrors } from '../pages/editor-parts'
-import { collectionFieldLabel, collectionLabel, partAt, problemsElsewhere } from './labels'
+import { collectionFieldLabel, collectionLabel, COLLECTIONS_SAVED_AGAIN, partAt, problemsElsewhere } from './labels'
 import styles from '../home/editor.module.css'
 
 const KEY = 'collections'
@@ -89,15 +90,15 @@ export interface CollectionEditorProps {
  * One collection's words (Site, Collections, a collection): the introduction beside its heading,
  * its Shop the look section (eyebrow, title, caption, pieces, photograph), with what it says when it
  * has nothing in it. The collection words are one document
- * kept as one draft, so the editor holds it whole and shows this collection's part; Preview shows
- * this collection's page with the draft.
+ * kept as one draft, so the editor holds it whole and shows this collection's part (words not saved
+ * are kept in the browser for this part alone); Preview shows this collection's page with the draft.
  */
 export function CollectionEditor(props: CollectionEditorProps) {
   const { collection, collections, facts, linkChoices, readOnly, canUpload } = props
   const uid = useId()
   const FORM = `${uid}form`
   const doc = useDocumentState(props.value, props.version)
-  const { value, setValue } = doc
+  const { value, setValue: edit } = doc
   const [intent, setIntent] = useState<DraftIntent | null>(null)
   // The products chosen on this visit; the others come with the page, and again after a version is restored.
   const [chosen, setChosen] = useState<Record<string, PickedProduct>>({})
@@ -112,6 +113,7 @@ export function CollectionEditor(props: CollectionEditorProps) {
   const failed = form.result && !form.result.ok ? form.result : null
   const values = useMemo(() => Object.fromEntries(facts.map((f) => [f.name, f.value])) as FactValues, [facts])
   const key = collection.key
+  const part = useMemo(() => collectionPart(key), [key])
   const rowIndex = value.lookRows.findIndex((row) => row.side === collection.side && row.slug === collection.slug)
   const row = rowIndex >= 0 ? value.lookRows[rowIndex]! : null
   const at = `lookRows.${rowIndex}`
@@ -132,10 +134,6 @@ export function CollectionEditor(props: CollectionEditorProps) {
     ...Object.fromEntries(other.map((issue) => [issue.path, issue.message])),
   }
 
-  const edit = (next: (current: CollectionsDocument) => CollectionsDocument) => {
-    setValue(next)
-    markEdited(FORM)
-  }
   const setIntro = (text: string) =>
     edit((current) => {
       const introductions = { ...current.introductions }
@@ -189,7 +187,7 @@ export function CollectionEditor(props: CollectionEditorProps) {
 
   return (
     <>
-      {readOnly ? null : <KeptWords id={`collection-${collection.side}-${collection.slug}`} form={FORM} doc={doc} />}
+      {readOnly ? null : <KeptWords id={`collection-${collection.side}-${collection.slug}`} doc={doc} part={part} savedAgain={COLLECTIONS_SAVED_AGAIN} />}
       <form id={FORM} onSubmit={onSubmit} noValidate className={styles.form}>
         <input type="hidden" name="key" value={KEY} />
         <input type="hidden" name="version" value={doc.version} />
@@ -337,6 +335,7 @@ export function CollectionEditor(props: CollectionEditorProps) {
         form={FORM}
         kept
         version={doc.version}
+        edited={doc.edited}
         state={props.state}
         drafts
         hasDraft={props.hasDraft}

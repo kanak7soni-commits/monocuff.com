@@ -101,6 +101,7 @@ export function EditorDemos({ demoAction }: { demoAction: DemoAction }) {
         <DraftBar
           form="demo-draft-form"
           version={4}
+          edited={false}
           state="Draft saved at 3:40 pm by Arjun Shah, not yet published."
           drafts
           hasDraft
@@ -109,7 +110,7 @@ export function EditorDemos({ demoAction }: { demoAction: DemoAction }) {
           schedule={{ at: null }}
           discard={{ action: demoAction, hidden: { key: 'home.women', version: '4' } }}
         />
-        <DraftBar form="demo-draft-form" version={4} state="This is the current announcement." drafts={false} pending={false} readOnly="You can view the announcement. Only managers and owners can edit it." />
+        <DraftBar form="demo-draft-form" version={4} edited={false} state="This is the current announcement." drafts={false} pending={false} readOnly="You can view the announcement. Only managers and owners can edit it." />
       </AdminSection>
     </>
   )

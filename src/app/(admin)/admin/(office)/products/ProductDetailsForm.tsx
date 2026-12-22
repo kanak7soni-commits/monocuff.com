@@ -132,7 +132,8 @@ export function ProductDetailsForm({ initial, options, slug: currentSlug, versio
   /** Keeps what is typed for the preview and opens it. The tab is opened at once, within the click, or the browser would hold it back. */
   async function previewChanges() {
     const element = document.getElementById(formId)
-    if (!(element instanceof HTMLFormElement) || preview.pending) return
+    // While the changes are being saved the fields are held, and would not be sent with it.
+    if (!(element instanceof HTMLFormElement) || preview.pending || form.pending) return
     const tab = window.open('', '_blank')
     setPreview({ pending: true, problem: null })
     const result = await previewDetailsAction(new FormData(element)).catch(() => null)
@@ -158,244 +159,248 @@ export function ProductDetailsForm({ initial, options, slug: currentSlug, versio
         <input type="hidden" name="product" value={currentSlug} />
         <input type="hidden" name="version" value={version} />
 
-        <Section title="Name and category">
-          <div className={styles.grid}>
-            <Field id={`${id}-name`} label="Name" hint="For example The Oxford Shirt." error={e.name}>
-              {(f) => <TextInput {...f} name="name" defaultValue={initial.name} maxLength={80} autoComplete="off" />}
-            </Field>
-            <Field id={`${id}-fabricLine`} label="Fabric line" hint="Shown under the name, for example in Oxford cotton." error={e.fabricLine}>
-              {(f) => <TextInput {...f} name="fabricLine" defaultValue={initial.fabricLine} maxLength={80} autoComplete="off" />}
-            </Field>
-            {slugEditable ? (
-              <Field
-                id={`${id}-slug`}
-                label="Web address"
-                hint={`The product page: /products/${slug || 'the-oxford-shirt'}. Once the product is published, change it on the product’s own page.`}
-                error={e.slug}
-              >
-                {(f) => (
-                  <TextInput
-                    {...f}
-                    name="slug"
-                    value={slug}
-                    onChange={(event) => setSlug(event.currentTarget.value)}
-                    maxLength={80}
-                    autoComplete="off"
-                    autoCapitalize="none"
-                    spellCheck={false}
-                  />
-                )}
+        {/* Held while they are saved: what was typed then would be left behind as the product's page opens. */}
+        <fieldset disabled={form.pending} className={styles.fieldset}>
+          <legend className="visually-hidden">Details</legend>
+          <Section title="Name and category">
+            <div className={styles.grid}>
+              <Field id={`${id}-name`} label="Name" hint="For example The Oxford Shirt." error={e.name}>
+                {(f) => <TextInput {...f} name="name" defaultValue={initial.name} maxLength={80} autoComplete="off" />}
               </Field>
-            ) : (
-              <div className={styles.fixed}>
-                <p className={styles.fixedLabel}>Web address</p>
-                <p>/products/{currentSlug}</p>
-                <p className={styles.hint}>To change the web address, use Change address on the product’s page.</p>
-              </div>
-            )}
-          </div>
-          <div className={styles.grid}>
-            <Field id={`${id}-category`} label="Category" hint="The collection the product is listed in." error={e.categoryId}>
-              {(f) => (
-                <Select {...f} name="categoryId" defaultValue={initial.categoryId}>
-                  <option value="">Choose a category</option>
-                  {options.categories.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.hidden ? `${c.name} (hidden)` : c.name}
-                    </option>
-                  ))}
-                </Select>
+              <Field id={`${id}-fabricLine`} label="Fabric line" hint="Shown under the name, for example in Oxford cotton." error={e.fabricLine}>
+                {(f) => <TextInput {...f} name="fabricLine" defaultValue={initial.fabricLine} maxLength={80} autoComplete="off" />}
+              </Field>
+              {slugEditable ? (
+                <Field
+                  id={`${id}-slug`}
+                  label="Web address"
+                  hint={`The product page: /products/${slug || 'the-oxford-shirt'}. Once the product is published, change it on the product’s own page.`}
+                  error={e.slug}
+                >
+                  {(f) => (
+                    <TextInput
+                      {...f}
+                      name="slug"
+                      value={slug}
+                      onChange={(event) => setSlug(event.currentTarget.value)}
+                      maxLength={80}
+                      autoComplete="off"
+                      autoCapitalize="none"
+                      spellCheck={false}
+                    />
+                  )}
+                </Field>
+              ) : (
+                <div className={styles.fixed}>
+                  <p className={styles.fixedLabel}>Web address</p>
+                  <p>/products/{currentSlug}</p>
+                  <p className={styles.hint}>To change the web address, use Change address on the product’s page.</p>
+                </div>
               )}
-            </Field>
-            <Field id={`${id}-fabric`} label="Fabric" optional hint="Links the product to its fabric page." error={e.fabricId}>
-              {(f) => (
-                <Select {...f} name="fabricId" defaultValue={initial.fabricId}>
-                  <option value="">None</option>
-                  {options.fabrics.map((fabric) => (
-                    <option key={fabric.id} value={fabric.id}>
-                      {fabric.name}
-                    </option>
-                  ))}
-                </Select>
-              )}
-            </Field>
-            <Field
-              id={`${id}-label`}
-              label="Badge"
-              optional
-              hint={`Shown on product cards, in up to ${LABEL_LENGTH} characters, for example New season, Bestseller or Limited edition. Sale and Low stock badges are added automatically.`}
-              error={e.label}
-            >
-              {(f) => <TextInput {...f} name="label" defaultValue={initial.label} maxLength={LABEL_LENGTH} list={`${id}-labels`} autoComplete="off" />}
-            </Field>
-            <datalist id={`${id}-labels`}>
-              {options.labels.map((l) => (
-                <option key={l} value={l} />
-              ))}
-            </datalist>
-          </div>
-          <Checkbox name="isNew" label="Show in New in" hint="Shown in the New in collection, on the home page and in search." defaultChecked={initial.isNew} />
-        </Section>
-
-        <Section title="Description">
-          <Field id={`${id}-summary`} label="Summary" hint="One or two sentences, for search engines and shared links." error={e.summary}>
-            {(f) => <Textarea {...f} name="summary" defaultValue={initial.summary} maxLength={300} rows={3} />}
-          </Field>
-          <Field
-            id={`${id}-searchWords`}
-            label="Search words"
-            optional
-            hint="Other words customers may type for this product, separated by commas, for example kurta, collarless. The name, colours, fabric and category are always searched. Not shown to customers."
-            error={e.searchWords}
-          >
-            {(f) => <TextInput {...f} name="searchWords" defaultValue={initial.searchWords} maxLength={200} autoComplete="off" />}
-          </Field>
-          <Field id={`${id}-description`} label="Description" hint="Separate paragraphs with a blank line." error={e.description}>
-            {(f) => <Textarea {...f} name="description" defaultValue={initial.description} rows={7} />}
-          </Field>
-          <Field id={`${id}-features`} label="Features" optional hint="One per line, listed below the description, for example Button-down collar." error={e.features}>
-            {(f) => <Textarea {...f} name="features" defaultValue={initial.features} rows={4} />}
-          </Field>
-        </Section>
-
-        <Section title="Fabric and care">
-          <div className={styles.grid}>
-            <Field id={`${id}-composition`} label="Composition" hint="For example 100% cotton, 140 g per square metre." error={e.composition}>
-              {(f) => <TextInput {...f} name="composition" defaultValue={initial.composition} maxLength={200} autoComplete="off" />}
-            </Field>
-            <Field id={`${id}-lining`} label="Lining" optional error={e.lining}>
-              {(f) => <TextInput {...f} name="lining" defaultValue={initial.lining} maxLength={120} autoComplete="off" />}
-            </Field>
-          </div>
-          <Field id={`${id}-outer`} label="Fabric details" optional hint="Shown in Fabric & care, with the origin and weight." error={e.outer}>
-            {(f) => <TextInput {...f} name="outer" defaultValue={initial.outer} maxLength={200} autoComplete="off" />}
-          </Field>
-          <CareFields id={id} initial={initial.care} errors={e} />
-          <Field id={`${id}-careNote`} label="Care note" optional hint="Additional care advice, shown in Fabric & care." error={e.careNote}>
-            {(f) => <Textarea {...f} name="careNote" defaultValue={initial.careNote} maxLength={400} rows={2} />}
-          </Field>
-        </Section>
-
-        <Section title="Size and fit">
-          <SizeSystemField id={id} value={sizeSystem} options={options.sizeSystems} error={e.sizeSystem} onChange={setSizeSystem} hint="Sets the size guide customers see. Edit the sizes on the product’s page." />
-          <div className={styles.grid}>
-            <Field id={`${id}-fit`} label="Fit" optional hint="Shown below the sizes, for example Regular fit. We recommend your usual size." error={e.fit}>
-              {(f) => <Textarea {...f} name="fit" defaultValue={initial.fit} maxLength={300} rows={2} />}
-            </Field>
-            <Field id={`${id}-guideNote`} label="Size guide note" optional hint="Shown in the size guide, for example About 10 cm of room at the chest." error={e.guideNote}>
-              {(f) => <Textarea {...f} name="guideNote" defaultValue={initial.guideNote} maxLength={300} rows={2} />}
-            </Field>
-          </div>
-          <div className={styles.grid}>
-            <Field id={`${id}-modelHeight`} label="Model’s height" optional hint="In centimetres, for example 177." error={e.modelHeight}>
-              {(f) => <TextInput {...f} name="modelHeight" defaultValue={initial.modelHeight} inputMode="numeric" maxLength={3} autoComplete="off" className={styles.short} />}
-            </Field>
-            <Field id={`${id}-modelSize`} label="Model’s size" optional error={e.modelSize}>
-              {(f) => (
-                <Select {...f} name="modelSize" defaultValue={initial.modelSize}>
-                  <option value="">None</option>
-                  {sizes.map((s) => (
-                    <option key={s} value={s}>
-                      {s}
-                    </option>
-                  ))}
-                </Select>
-              )}
-            </Field>
-          </div>
-          <Field id={`${id}-modelNote`} label="Fit on the model" optional hint="For example The shirt ends at the hips." error={e.modelNote}>
-            {(f) => <TextInput {...f} name="modelNote" defaultValue={initial.modelNote} maxLength={200} autoComplete="off" />}
-          </Field>
-          {sizes.length ? <Measurements id={id} sizes={sizes} system={sizeSystem} charts={options.charts} products={options.products.filter((p) => p.slug !== currentSlug)} initial={initial.measurements} errors={e} onEdit={edited} /> : <p className={styles.hint}>Garment measurements can be added once the product has sizes.</p>}
-        </Section>
-
-        <Section title="Legal and tax" description="Shown in Product details on the product page and on the GST invoice.">
-          <div className={styles.grid}>
-            <Field id={`${id}-countryOfOrigin`} label="Country of origin" error={e.countryOfOrigin}>
-              {(f) => <TextInput {...f} name="countryOfOrigin" defaultValue={initial.countryOfOrigin} maxLength={60} autoComplete="off" />}
-            </Field>
-            <Field id={`${id}-manufactureMonth`} label="Month of manufacture" optional hint="For goods made in India, for example September 2026." error={e.manufactureMonth}>
-              {(f) => <TextInput {...f} name="manufactureMonth" defaultValue={initial.manufactureMonth} maxLength={20} autoComplete="off" />}
-            </Field>
-            <Field id={`${id}-importMonth`} label="Month of import" optional hint="For imported goods only, for example September 2026." error={e.importMonth}>
-              {(f) => <TextInput {...f} name="importMonth" defaultValue={initial.importMonth} maxLength={20} autoComplete="off" />}
-            </Field>
-            <Field id={`${id}-styleCode`} label="Style code" hint={slugEditable ? 'For example OX-101. Until the product is published, changing it also changes the SKUs created from it.' : 'For example OX-101. Used to create SKUs for new sizes.'} error={e.styleCode}>
-              {(f) => <TextInput {...f} name="styleCode" defaultValue={initial.styleCode} maxLength={20} autoComplete="off" autoCapitalize="characters" spellCheck={false} />}
-            </Field>
-            <Field id={`${id}-hsn`} label="HSN code" hint="4, 6 or 8 digits, for example 62052000 for cotton shirts." error={e.hsn}>
-              {(f) => <TextInput {...f} name="hsn" defaultValue={initial.hsn} inputMode="numeric" maxLength={12} autoComplete="off" className={styles.short} />}
-            </Field>
-            <Field id={`${id}-piecesInPack`} label="Pieces in a pack" optional hint="For a product sold as a pack, for example 3. The product page then shows the price of each piece, and the clothing GST rate is based on that price." error={e.piecesInPack}>
-              {(f) => <TextInput {...f} name="piecesInPack" defaultValue={initial.piecesInPack} inputMode="numeric" maxLength={3} autoComplete="off" className={styles.short} />}
-            </Field>
-          </div>
-          <div className={styles.grid}>
-            <GstFields id={id} kind={initial.gstKind} rate={initial.gstRate} errors={e} />
-            <Field
-              id={`${id}-genericName`}
-              label="Product type"
-              optional
-              hint="Shown as Product in Product details, for example Kurta. Leave blank to use the category’s product type."
-              error={e.genericName}
-            >
-              {(f) => <TextInput {...f} name="genericName" defaultValue={initial.genericName} maxLength={30} autoComplete="off" />}
-            </Field>
-          </div>
-          <div className={styles.grid}>
-            <Field id={`${id}-makerName`} label="Manufacturer or packer" optional hint="Enter only if this product has a different manufacturer. Leave blank to use the details in Settings, Contact and legal." error={e.makerName}>
-              {(f) => <TextInput {...f} name="makerName" defaultValue={initial.makerName} maxLength={120} autoComplete="off" />}
-            </Field>
-            <Field id={`${id}-makerAddress`} label="Manufacturer’s address" optional hint="Include the city, state and PIN code. For imported goods, enter the importer’s name and address in these two fields." error={e.makerAddress}>
-              {(f) => <TextInput {...f} name="makerAddress" defaultValue={initial.makerAddress} maxLength={300} autoComplete="off" />}
-            </Field>
-          </div>
-          <Field
-            id={`${id}-returns`}
-            label="Returns"
-            hint="Customers are told on the product page, in the bag and at checkout. A faulty or incorrect item can always be returned. Applies to orders placed after you save. A rule for all Sale items is in Settings, Policies."
-          >
-            {(f) => (
-              <Select {...f} name="returns" defaultValue={initial.returns}>
-                {PRODUCT_RETURNS.map((r) => (
-                  <option key={r.value} value={r.value}>
-                    {r.label}
-                  </option>
-                ))}
-              </Select>
-            )}
-          </Field>
-          <Facts id={id} initial={initial.facts} errors={e} onEdit={edited} />
-        </Section>
-
-        <Section title="Related products" description="Shown below the details on the product page.">
-          <RelatedProducts look={look} alsoLike={alsoLike} result={form.result} errors={e} onEdit={edited} />
-        </Section>
-
-        <Section title="Search engines and shared links" description="How the product appears in search results and when its link is shared. Leave blank to use its name, summary and main photograph.">
-          <div className={styles.grid}>
-            <Field id={`${id}-shareTitle`} label="Title" optional hint="Up to 70 characters. The store’s name is added after it." error={e.shareTitle}>
-              {(f) => <TextInput {...f} name="shareTitle" defaultValue={initial.shareTitle} maxLength={70} autoComplete="off" />}
-            </Field>
-            {images.length ? (
-              <Field id={`${id}-shareImageId`} label="Picture" optional error={e.shareImageId}>
+            </div>
+            <div className={styles.grid}>
+              <Field id={`${id}-category`} label="Category" hint="The collection the product is listed in." error={e.categoryId}>
                 {(f) => (
-                  <Select {...f} name="shareImageId" defaultValue={initial.shareImageId}>
-                    <option value="">Main photograph</option>
-                    {images.map((image, index) => (
-                      <option key={image.id} value={image.id}>
-                        {index + 1}. {image.alt}
+                  <Select {...f} name="categoryId" defaultValue={initial.categoryId}>
+                    <option value="">Choose a category</option>
+                    {options.categories.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.hidden ? `${c.name} (hidden)` : c.name}
                       </option>
                     ))}
                   </Select>
                 )}
               </Field>
-            ) : null}
-          </div>
-          <Field id={`${id}-shareDescription`} label="Description for search engines" optional hint="Up to 200 characters." error={e.shareDescription}>
-            {(f) => <Textarea {...f} name="shareDescription" defaultValue={initial.shareDescription} maxLength={200} rows={2} />}
-          </Field>
-        </Section>
+              <Field id={`${id}-fabric`} label="Fabric" optional hint="Links the product to its fabric page." error={e.fabricId}>
+                {(f) => (
+                  <Select {...f} name="fabricId" defaultValue={initial.fabricId}>
+                    <option value="">None</option>
+                    {options.fabrics.map((fabric) => (
+                      <option key={fabric.id} value={fabric.id}>
+                        {fabric.name}
+                      </option>
+                    ))}
+                  </Select>
+                )}
+              </Field>
+              <Field
+                id={`${id}-label`}
+                label="Badge"
+                optional
+                hint={`Shown on product cards, in up to ${LABEL_LENGTH} characters, for example New season, Bestseller or Limited edition. Sale and Low stock badges are added automatically.`}
+                error={e.label}
+              >
+                {(f) => <TextInput {...f} name="label" defaultValue={initial.label} maxLength={LABEL_LENGTH} list={`${id}-labels`} autoComplete="off" />}
+              </Field>
+              <datalist id={`${id}-labels`}>
+                {options.labels.map((l) => (
+                  <option key={l} value={l} />
+                ))}
+              </datalist>
+            </div>
+            <Checkbox name="isNew" label="Show in New in" hint="Shown in the New in collection, on the home page and in search." defaultChecked={initial.isNew} />
+          </Section>
+
+          <Section title="Description">
+            <Field id={`${id}-summary`} label="Summary" hint="One or two sentences, for search engines and shared links." error={e.summary}>
+              {(f) => <Textarea {...f} name="summary" defaultValue={initial.summary} maxLength={300} rows={3} />}
+            </Field>
+            <Field
+              id={`${id}-searchWords`}
+              label="Search words"
+              optional
+              hint="Other words customers may type for this product, separated by commas, for example kurta, collarless. The name, colours, fabric and category are always searched. Not shown to customers."
+              error={e.searchWords}
+            >
+              {(f) => <TextInput {...f} name="searchWords" defaultValue={initial.searchWords} maxLength={200} autoComplete="off" />}
+            </Field>
+            <Field id={`${id}-description`} label="Description" hint="Separate paragraphs with a blank line." error={e.description}>
+              {(f) => <Textarea {...f} name="description" defaultValue={initial.description} rows={7} />}
+            </Field>
+            <Field id={`${id}-features`} label="Features" optional hint="One per line, listed below the description, for example Button-down collar." error={e.features}>
+              {(f) => <Textarea {...f} name="features" defaultValue={initial.features} rows={4} />}
+            </Field>
+          </Section>
+
+          <Section title="Fabric and care">
+            <div className={styles.grid}>
+              <Field id={`${id}-composition`} label="Composition" hint="For example 100% cotton, 140 g per square metre." error={e.composition}>
+                {(f) => <TextInput {...f} name="composition" defaultValue={initial.composition} maxLength={200} autoComplete="off" />}
+              </Field>
+              <Field id={`${id}-lining`} label="Lining" optional error={e.lining}>
+                {(f) => <TextInput {...f} name="lining" defaultValue={initial.lining} maxLength={120} autoComplete="off" />}
+              </Field>
+            </div>
+            <Field id={`${id}-outer`} label="Fabric details" optional hint="Shown in Fabric & care, with the origin and weight." error={e.outer}>
+              {(f) => <TextInput {...f} name="outer" defaultValue={initial.outer} maxLength={200} autoComplete="off" />}
+            </Field>
+            <CareFields id={id} initial={initial.care} errors={e} />
+            <Field id={`${id}-careNote`} label="Care note" optional hint="Additional care advice, shown in Fabric & care." error={e.careNote}>
+              {(f) => <Textarea {...f} name="careNote" defaultValue={initial.careNote} maxLength={400} rows={2} />}
+            </Field>
+          </Section>
+
+          <Section title="Size and fit">
+            <SizeSystemField id={id} value={sizeSystem} options={options.sizeSystems} error={e.sizeSystem} onChange={setSizeSystem} hint="Sets the size guide customers see. Edit the sizes on the product’s page." />
+            <div className={styles.grid}>
+              <Field id={`${id}-fit`} label="Fit" optional hint="Shown below the sizes, for example Regular fit. We recommend your usual size." error={e.fit}>
+                {(f) => <Textarea {...f} name="fit" defaultValue={initial.fit} maxLength={300} rows={2} />}
+              </Field>
+              <Field id={`${id}-guideNote`} label="Size guide note" optional hint="Shown in the size guide, for example About 10 cm of room at the chest." error={e.guideNote}>
+                {(f) => <Textarea {...f} name="guideNote" defaultValue={initial.guideNote} maxLength={300} rows={2} />}
+              </Field>
+            </div>
+            <div className={styles.grid}>
+              <Field id={`${id}-modelHeight`} label="Model’s height" optional hint="In centimetres, for example 177." error={e.modelHeight}>
+                {(f) => <TextInput {...f} name="modelHeight" defaultValue={initial.modelHeight} inputMode="numeric" maxLength={3} autoComplete="off" className={styles.short} />}
+              </Field>
+              <Field id={`${id}-modelSize`} label="Model’s size" optional error={e.modelSize}>
+                {(f) => (
+                  <Select {...f} name="modelSize" defaultValue={initial.modelSize}>
+                    <option value="">None</option>
+                    {sizes.map((s) => (
+                      <option key={s} value={s}>
+                        {s}
+                      </option>
+                    ))}
+                  </Select>
+                )}
+              </Field>
+            </div>
+            <Field id={`${id}-modelNote`} label="Fit on the model" optional hint="For example The shirt ends at the hips." error={e.modelNote}>
+              {(f) => <TextInput {...f} name="modelNote" defaultValue={initial.modelNote} maxLength={200} autoComplete="off" />}
+            </Field>
+            {sizes.length ? <Measurements id={id} sizes={sizes} system={sizeSystem} charts={options.charts} products={options.products.filter((p) => p.slug !== currentSlug)} initial={initial.measurements} errors={e} onEdit={edited} /> : <p className={styles.hint}>Garment measurements can be added once the product has sizes.</p>}
+          </Section>
+
+          <Section title="Legal and tax" description="Shown in Product details on the product page and on the GST invoice.">
+            <div className={styles.grid}>
+              <Field id={`${id}-countryOfOrigin`} label="Country of origin" error={e.countryOfOrigin}>
+                {(f) => <TextInput {...f} name="countryOfOrigin" defaultValue={initial.countryOfOrigin} maxLength={60} autoComplete="off" />}
+              </Field>
+              <Field id={`${id}-manufactureMonth`} label="Month of manufacture" optional hint="For goods made in India, for example September 2026." error={e.manufactureMonth}>
+                {(f) => <TextInput {...f} name="manufactureMonth" defaultValue={initial.manufactureMonth} maxLength={20} autoComplete="off" />}
+              </Field>
+              <Field id={`${id}-importMonth`} label="Month of import" optional hint="For imported goods only, for example September 2026." error={e.importMonth}>
+                {(f) => <TextInput {...f} name="importMonth" defaultValue={initial.importMonth} maxLength={20} autoComplete="off" />}
+              </Field>
+              <Field id={`${id}-styleCode`} label="Style code" hint={slugEditable ? 'For example OX-101. Until the product is published, changing it also changes the SKUs created from it.' : 'For example OX-101. Used to create SKUs for new sizes.'} error={e.styleCode}>
+                {(f) => <TextInput {...f} name="styleCode" defaultValue={initial.styleCode} maxLength={20} autoComplete="off" autoCapitalize="characters" spellCheck={false} />}
+              </Field>
+              <Field id={`${id}-hsn`} label="HSN code" hint="4, 6 or 8 digits, for example 62052000 for cotton shirts." error={e.hsn}>
+                {(f) => <TextInput {...f} name="hsn" defaultValue={initial.hsn} inputMode="numeric" maxLength={12} autoComplete="off" className={styles.short} />}
+              </Field>
+              <Field id={`${id}-piecesInPack`} label="Pieces in a pack" optional hint="For a product sold as a pack, for example 3. The product page then shows the price of each piece, and the clothing GST rate is based on that price." error={e.piecesInPack}>
+                {(f) => <TextInput {...f} name="piecesInPack" defaultValue={initial.piecesInPack} inputMode="numeric" maxLength={3} autoComplete="off" className={styles.short} />}
+              </Field>
+            </div>
+            <div className={styles.grid}>
+              <GstFields id={id} kind={initial.gstKind} rate={initial.gstRate} errors={e} />
+              <Field
+                id={`${id}-genericName`}
+                label="Product type"
+                optional
+                hint="Shown as Product in Product details, for example Kurta. Leave blank to use the category’s product type."
+                error={e.genericName}
+              >
+                {(f) => <TextInput {...f} name="genericName" defaultValue={initial.genericName} maxLength={30} autoComplete="off" />}
+              </Field>
+            </div>
+            <div className={styles.grid}>
+              <Field id={`${id}-makerName`} label="Manufacturer or packer" optional hint="Enter only if this product has a different manufacturer. Leave blank to use the details in Settings, Contact and legal." error={e.makerName}>
+                {(f) => <TextInput {...f} name="makerName" defaultValue={initial.makerName} maxLength={120} autoComplete="off" />}
+              </Field>
+              <Field id={`${id}-makerAddress`} label="Manufacturer’s address" optional hint="Include the city, state and PIN code. For imported goods, enter the importer’s name and address in these two fields." error={e.makerAddress}>
+                {(f) => <TextInput {...f} name="makerAddress" defaultValue={initial.makerAddress} maxLength={300} autoComplete="off" />}
+              </Field>
+            </div>
+            <Field
+              id={`${id}-returns`}
+              label="Returns"
+              hint="Customers are told on the product page, in the bag and at checkout. A faulty or incorrect item can always be returned. Applies to orders placed after you save. A rule for all Sale items is in Settings, Policies."
+            >
+              {(f) => (
+                <Select {...f} name="returns" defaultValue={initial.returns}>
+                  {PRODUCT_RETURNS.map((r) => (
+                    <option key={r.value} value={r.value}>
+                      {r.label}
+                    </option>
+                  ))}
+                </Select>
+              )}
+            </Field>
+            <Facts id={id} initial={initial.facts} errors={e} onEdit={edited} />
+          </Section>
+
+          <Section title="Related products" description="Shown below the details on the product page.">
+            <RelatedProducts look={look} alsoLike={alsoLike} result={form.result} errors={e} onEdit={edited} />
+          </Section>
+
+          <Section title="Search engines and shared links" description="How the product appears in search results and when its link is shared. Leave blank to use its name, summary and main photograph.">
+            <div className={styles.grid}>
+              <Field id={`${id}-shareTitle`} label="Title" optional hint="Up to 70 characters. The store’s name is added after it." error={e.shareTitle}>
+                {(f) => <TextInput {...f} name="shareTitle" defaultValue={initial.shareTitle} maxLength={70} autoComplete="off" />}
+              </Field>
+              {images.length ? (
+                <Field id={`${id}-shareImageId`} label="Picture" optional error={e.shareImageId}>
+                  {(f) => (
+                    <Select {...f} name="shareImageId" defaultValue={initial.shareImageId}>
+                      <option value="">Main photograph</option>
+                      {images.map((image, index) => (
+                        <option key={image.id} value={image.id}>
+                          {index + 1}. {image.alt}
+                        </option>
+                      ))}
+                    </Select>
+                  )}
+                </Field>
+              ) : null}
+            </div>
+            <Field id={`${id}-shareDescription`} label="Description for search engines" optional hint="Up to 200 characters." error={e.shareDescription}>
+              {(f) => <Textarea {...f} name="shareDescription" defaultValue={initial.shareDescription} maxLength={200} rows={2} />}
+            </Field>
+          </Section>
+        </fieldset>
 
         <div className={styles.submit}>
           {conflict ? <ConflictNotice message={conflict} /> : <FormAlert form={form} summary />}

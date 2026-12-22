@@ -1,6 +1,5 @@
 'use client'
 
-import { useRouter } from 'next/navigation'
 import { useId, useMemo, useState, type FormEvent } from 'react'
 import { discardPageDraftAction, duplicatePageAction, removePageAction, restorePageAction, savePageAction, unpublishPageAction, unschedulePageAction, type PageActionResult } from '@/app/actions/admin/site/pages'
 import type { Block, ContentSection } from '@/content/types'
@@ -18,7 +17,7 @@ import { FormAlert, useAdminForm } from '@/ui/admin/AdminForm'
 import { BlockEditor, sectionFieldLabel, SideOptions, ToolsContext, WordsField } from '@/ui/admin/BlockEditor'
 import { CopyNotes } from '@/ui/admin/CopyNotes'
 import { CropPicker } from '@/ui/admin/CropPicker'
-import { ConflictNotice, DraftBar, intentOf, KeptWords, showInPreviewTab, useDocumentState, type DraftIntent } from '@/ui/admin/DraftBar'
+import { ConflictNotice, DraftBar, intentOf, KeptWords, showInPreviewTab, useDocumentState, useOpenAdded, type DraftIntent } from '@/ui/admin/DraftBar'
 import { LinkField } from '@/ui/admin/LinkField'
 import { PhotoPicker } from '@/ui/admin/PhotoPicker'
 import { RepeatList } from '@/ui/admin/RepeatList'
@@ -123,7 +122,6 @@ export function PageEditor(props: PageEditorProps) {
   // Ids made for this editor: the office keeps a page it left mounted but hidden (Cache Components), so a fixed id would be on the page twice and the bar's buttons could send the hidden form.
   const uid = useId()
   const FORM = `${uid}form`
-  const router = useRouter()
   const doc = useDocumentState(props.value, props.version)
   const { value, setValue } = doc
   const [section, setSection] = useState<ContentSection>(props.section)
@@ -131,20 +129,23 @@ export function PageEditor(props: PageEditorProps) {
   const [slugTyped, setSlugTyped] = useState(false)
   const [intent, setIntent] = useState<DraftIntent | null>(null)
   const adding = id === null
+  const { opening, open } = useOpenAdded()
   // About and Credits, of the fixed pages, can be unpublished.
   const closable = Boolean(href && mayUnpublish(href))
 
   const form = useAdminForm<PageActionResult>(savePageAction, {
     onSuccess: (result) => {
-      if (result.value) doc.replace(result.value as PageDocument, result.version)
-      else doc.saved(result)
+      // Saved with "Set Last updated to today": the date it was given.
+      const dated = result.value as PageDocument | undefined
+      doc.saved(result, dated && ((current) => ({ ...current, updated: dated.updated })))
       if (result.message) toast({ message: result.message })
       if (adding && result.id) {
         showInPreviewTab(`/admin/preview/pages/${result.id}`)
-        router.replace(`/admin/site/pages/${result.id}`)
+        open(`/admin/site/pages/${result.id}`)
       }
     },
   })
+  const working = form.pending || opening
   const { errors, reorder } = useShiftingErrors(form.errors, form.result)
   const failed = form.result && !form.result.ok ? form.result : null
 
@@ -190,8 +191,8 @@ export function PageEditor(props: PageEditorProps) {
           )}
         </AddressLine>
       ) : null}
-      {readOnly ? null : <KeptWords id={`page-${id ?? 'new'}`} form={FORM} doc={doc} />}
-      <form id={FORM} onSubmit={onSubmit} noValidate className={styles.form}>
+      {readOnly ? null : <KeptWords id={`page-${id ?? 'new'}`} doc={doc} />}
+      <form id={FORM} onSubmit={onSubmit} noValidate inert={adding && working} className={styles.form}>
         <input type="hidden" name="version" value={doc.version} />
         {id ? <input type="hidden" name="id" value={id} /> : null}
         {adding ? <input type="hidden" name="slug" value={shownSlug} /> : null}
@@ -205,7 +206,15 @@ export function PageEditor(props: PageEditorProps) {
               <div className={styles.group}>
                   <Field id={`${uid}section`} label="Page type" hint={campaign ? 'For a festival, a launch or a sale: a photograph across the page, a button and rows of products.' : 'Sets the start of the page’s web address.'} error={errors.section}>
                     {(p) => (
-                      <Select {...p} name="section" value={section} onChange={(e) => setSection(e.target.value as ContentSection)}>
+                      <Select
+                        {...p}
+                        name="section"
+                        value={section}
+                        onChange={(e) => {
+                          setSection(e.target.value as ContentSection)
+                          doc.touch()
+                        }}
+                      >
                         {CONTENT_SECTIONS.map((s) => (
                           <option key={s} value={s}>
                             {SECTION_PATHS[s].label} ({SECTION_PATHS[s].prefix}…)
@@ -230,6 +239,7 @@ export function PageEditor(props: PageEditorProps) {
                           onChange={(e) => {
                             setSlugTyped(true)
                             setSlug(e.target.value.toLowerCase().replace(/\s+/g, '-'))
+                            doc.touch()
                           }}
                         />
                       </span>
@@ -419,12 +429,13 @@ export function PageEditor(props: PageEditorProps) {
         form={FORM}
         kept
         version={doc.version}
+        edited={doc.edited}
         state={adding ? 'New page. Not visible to customers until it is published.' : props.state}
         drafts
         hasDraft={props.hasDraft}
         previewHref={id ? `/admin/preview/pages/${id}` : null}
         toFinish={{ id: `${uid}finish`, count: Object.keys(toFinish).length }}
-        pending={form.pending}
+        pending={working}
         intent={intent}
         discard={id && props.isPublished ? { action: discardPageDraftAction, hidden: { id: String(id), version: String(doc.version) } } : undefined}
         schedule={{ at: props.scheduledAt, error: errors.publishAt, cancel: id ? { action: unschedulePageAction, hidden: { id: String(id), version: String(doc.version) } } : undefined }}

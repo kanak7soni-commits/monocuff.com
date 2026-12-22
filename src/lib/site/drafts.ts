@@ -11,7 +11,7 @@ import { isBuiltInImage } from '@/lib/images'
 import type { z } from 'zod'
 import type { CollectionsDocument, HomeDocument, PageDocument, StoryDocument } from './content'
 import type { MenusSettings } from './settings'
-import { HREF_PROBLEM, hrefShapeAllowed, isPhotoAddress, linkKind } from './fields'
+import { HREF_PROBLEM, hrefShapeAllowed, isPhotoAddress } from './fields'
 
 /** The most a draft holds, as JSON: far over what the longest page allowed takes. */
 export const DRAFT_MAX = 600_000
@@ -98,7 +98,7 @@ export function drawableBlocks(blocks: readonly Block[]): Block[] {
       case 'product':
         return block.slug ? [block] : []
       case 'button':
-        return block.label.trim() && linkKind(block.href) ? [block] : []
+        return block.label.trim() && hrefShapeAllowed(block.href) ? [block] : []
       case 'products':
         return (block.from === 'picked' ? block.slugs.length : block.collection) ? [block] : []
       case 'sizeChart':
@@ -113,7 +113,7 @@ export function drawableBlocks(blocks: readonly Block[]): Block[] {
 export function drawablePage(page: PageDocument): PageDocument {
   return {
     ...page,
-    actions: page.actions?.filter((action) => action.label.trim() && linkKind(action.href)),
+    actions: page.actions?.filter((action) => action.label.trim() && hrefShapeAllowed(action.href)),
     hero: drawable(page.hero) ? page.hero : undefined,
     blocks: drawableBlocks(page.blocks as Block[]) as PageDocument['blocks'],
   }
@@ -153,13 +153,13 @@ export function drawableCollections(words: CollectionsDocument): CollectionsDocu
 
 /** The menus' draft as its preview draws them: a link without its text or address, and a panel without its photograph, are left out. */
 export function drawableMenus(menus: MenusSettings): MenusSettings {
-  const whole = <L extends { label: string; href: string }>(links: readonly L[]) => links.filter((link) => link.label.trim() && linkKind(link.href))
+  const whole = <L extends { label: string; href: string }>(links: readonly L[]) => links.filter((link) => link.label.trim() && hrefShapeAllowed(link.href))
   return {
     ...menus,
     nav: { ...menus.nav, men: whole(menus.nav.men).map((item) => (item.panel?.kind === 'photo' && !drawable(item.panel.photo) ? { ...item, panel: undefined } : item)) },
     menuLinks: whole(menus.menuLinks),
     popularSearches: menus.popularSearches.filter((search) => search.label.trim() && search.query.trim()),
-    social: menus.social.filter((page) => linkKind(page.href)),
+    social: menus.social.filter((page) => hrefShapeAllowed(page.href)),
     footer: { ...menus.footer, columns: menus.footer.columns.map((column) => ({ ...column, links: whole(column.links) })), acceptedPayments: menus.footer.acceptedPayments.filter((mark) => mark.trim()) },
   }
 }

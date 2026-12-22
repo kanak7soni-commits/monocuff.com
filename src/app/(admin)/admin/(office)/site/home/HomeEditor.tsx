@@ -18,7 +18,7 @@ import { FormAlert, useAdminForm } from '@/ui/admin/AdminForm'
 import { ToolsContext, WordsField } from '@/ui/admin/BlockEditor'
 import { CopyNotes } from '@/ui/admin/CopyNotes'
 import { CropPicker } from '@/ui/admin/CropPicker'
-import { ConflictNotice, DraftBar, intentOf, KeptWords, markEdited, useDocumentState, type DraftIntent } from '@/ui/admin/DraftBar'
+import { ConflictNotice, DraftBar, intentOf, KeptWords, useDocumentState, type DraftIntent } from '@/ui/admin/DraftBar'
 import { LinkField } from '@/ui/admin/LinkField'
 import { PhotoPicker } from '@/ui/admin/PhotoPicker'
 import { ProductPicker } from '@/ui/admin/ProductPicker'
@@ -198,10 +198,7 @@ export function HomeEditor(props: HomeEditorProps) {
   const sent = useMemo(() => cleaned(value), [value])
   const notes = useMemo(() => checkCopy(homeFields(sent), { facts: values, sitePaths: siteIndexOf(linkChoices) }).notes, [sent, values, linkChoices])
   const toFinish = useToFinish(homeDocumentSchema, sent, { copy: homeFields, values, linkChoices })
-  const set = (next: Partial<HomeDocument>) => {
-    setValue((current) => ({ ...current, ...next }))
-    markEdited(FORM)
-  }
+  const set = (next: Partial<HomeDocument>) => setValue((current) => ({ ...current, ...next }))
   const remember = (list: readonly PickedProduct[]) => setChosen((current) => ({ ...current, ...Object.fromEntries(list.map((p) => [p.slug, p])) }))
   const sideName = side === 'men' ? 'men’s' : 'women’s'
   // Opened and restored through homeWithDefaults, so every section is in the list.
@@ -288,7 +285,7 @@ export function HomeEditor(props: HomeEditorProps) {
 
   return (
     <>
-      {readOnly ? null : <KeptWords id={`home.${props.side}`} form={FORM} doc={doc} />}
+      {readOnly ? null : <KeptWords id={`home.${props.side}`} doc={doc} />}
       <form id={FORM} onSubmit={onSubmit} noValidate className={styles.form}>
         <input type="hidden" name="key" value={key} />
         <input type="hidden" name="version" value={doc.version} />
@@ -494,6 +491,7 @@ export function HomeEditor(props: HomeEditorProps) {
         form={FORM}
         kept
         version={doc.version}
+        edited={doc.edited}
         state={props.state}
         drafts
         hasDraft={props.hasDraft}

@@ -104,7 +104,8 @@ export function FabricEditor({ id, slug: storedSlug, value: stored, version, tak
         {id ? <input type="hidden" name="id" value={id} /> : null}
         <input type="hidden" name="version" value={doc.version} />
         <input type="hidden" name="value" value={JSON.stringify(sent)} />
-        <fieldset disabled={Boolean(readOnly)} className={styles.fields}>
+        {/* A new fabric's fields are held while it is added: what was typed then would be left behind as its own screen opens. */}
+        <fieldset disabled={Boolean(readOnly) || (adding && form.pending)} className={styles.fields}>
           <legend className="visually-hidden">Fabric</legend>
 
           <div className={styles.pair}>
@@ -196,7 +197,7 @@ export function FabricEditor({ id, slug: storedSlug, value: stored, version, tak
         {failed?.conflict ? <ConflictNotice message={failed.message} /> : <FormAlert form={form} summary />}
         <CopyNotes notes={notes} labelFor={(path) => LABELS[path] ?? path} />
         {adding ? (
-          <Checkbox label="Keep the fabric hidden from the shop for now" hint="Its page and links appear when you show it." checked={hidden} onChange={(e) => setHidden(e.target.checked)} />
+          <Checkbox label="Keep the fabric hidden from the shop for now" hint="Its page and links appear when you show it." checked={hidden} onChange={(e) => setHidden(e.target.checked)} disabled={form.pending} />
         ) : null}
         {adding ? (
           <div className={styles.actions}>
@@ -206,7 +207,7 @@ export function FabricEditor({ id, slug: storedSlug, value: stored, version, tak
           </div>
         ) : null}
       </form>
-      {adding ? null : <DraftBar form={`${formId}-form`} version={doc.version} state="Changes are published when you save." drafts={false} pending={form.pending} readOnly={readOnly} />}
+      {adding ? null : <DraftBar form={`${formId}-form`} version={doc.version} edited={doc.edited} state="Changes are published when you save." drafts={false} pending={form.pending} readOnly={readOnly} />}
     </>
   )
 }

@@ -19,7 +19,7 @@ src/ui/README.md ("Site editors") first.
 | The stored rows as they stand now, a due draft read as published; how long a cached read lasts | `src/server/site/rows.ts` (`contentLife`) |
 | Unfinished drafts, and publishing at a set time (pure, unit tested) | `src/lib/site/drafts.ts`, `src/lib/site/schedule.ts` |
 | Every address the shop answers now, for the links the owner wrote | `src/server/open-addresses.ts` (`openAddresses`), `leadsSomewhere` in `src/lib/site/links.ts` |
-| Old addresses that send visitors on (table `old_addresses`; Site, Old addresses) | `src/server/old-addresses.ts`, `src/lib/site/addresses.ts` (`addressesLeading`, `withAddressesMoved`); src/proxy.ts answers them with a 308 only where it would answer 404 |
+| Old addresses that send visitors on (table `old_addresses`; Site, Old addresses) | `src/server/old-addresses.ts`, `src/lib/site/addresses.ts` (`addressesLeading`, `withAddressesMoved`); src/proxy.ts answers them with a 308 only where it would answer 404, and browsers ask for it again each time (`no-cache`), so an address can be changed back |
 | The starting content, built from src/theme and src/content with token facts | `src/server/site/starting-content.ts` |
 | Loading it (seed, deployments) | `src/server/site/load.ts` (`loadStartingContent`) |
 | The office's engine (drafts, publish, versions, conflicts, restore, audit, invalidation) | `src/server/admin/site/*` |
@@ -211,7 +211,7 @@ the new words, also from the upload route handler; and `notePathsChanged('editor
 | Journal (`stories.ts`) | `listOfficeStories`, `readStory`, `storyHistory`, `createStory`, `saveStory`, `publishStory`, `unscheduleStory`, `discardStoryDraft`, `unpublishStory`, `removeStory` (refused while anything links to it or the home page's journal section offers it), `restoreStory` |
 | Photographs (`media.ts`) | `listLibrary({ q, kind })` (with where each is used; `kind`: `uploaded`, `built-in`, `product`, `undescribed`; the screen shows 48 to a page), `getUploadedPhotograph(id)`, `getBuiltInPhotograph(src)`, `replacePhotograph(actor, from, to)` (another photograph with its description wherever the site uses one, in the shop and in drafts, and in fabric swatches; not a product's own nor the picture for shared links), `uploadPhotograph(actor, bytes, details)` (processPhotograph: 2,000 px JPEG, stored by src/server/storage; the description may follow), `updatePhotograph`, `removePhotograph` (refused while used) |
 | The menus and footer changed from another screen (`menu-links.ts`) | `changeMenus(actor, change)` (through the engine: versioned and audited; the menus on the shop and a draft of them that is waiting, which stays a draft), `addMenuLink(actor, { label, href }, 'menu' \| 'footer')` (the only way a link is added for the owner: in the menu a collection goes after the last of them and any other link before Sale; `footerWithLink` in src/lib/site/menus.ts chooses the footer column), `menuLinksTo(path)` (filtered views and panel photographs count), `menusWithoutPage(path)`, `linkPageInMenus(actor, id, 'menu' \| 'footer')` (a page added from its own screen) |
-| Addresses that change (`addresses.ts`) | `changePageAddress`, `changeStoryAddress`, `changeCategoryAddress`, `changeFabricAddress` (a product's: `changeProductAddress` in `../products.ts`), `listOldAddresses`, `addOldAddress`, `removeOldAddress`. `followAddress(tx, actor, { from, to })` rewrites every link and choice of the address in the documents, pages and stories (published and drafts, each kept as a version), `keepOldAddress` records the old one; both are one call each for anything else that gets an address. `withAddressesNow(snapshot)` before an earlier version is restored |
+| Addresses that change (`addresses.ts`) | `changePageAddress`, `changeStoryAddress`, `changeCategoryAddress`, `changeFabricAddress` (a product's: `changeProductAddress` in `../products.ts`), `listOldAddresses`, `addOldAddress`, `removeOldAddress`. `followAddress(tx, actor, { from, to })` rewrites every link and choice of the address in the documents, pages and stories (published and drafts, each kept as a version) and sends the old addresses that led to it to where it is now, a draft's included; `keepOldAddress`, after it, records the address itself, once customers could have had it. Both are one call each for anything else that gets an address. `withAddressesNow(snapshot)` before an earlier version is restored |
 | One change across the whole site (`rewrite.ts`) | `rewriteContent(tx, actor, change, { action, note, detail })`: every document, page and story, published and draft, each changed one kept as a version and audited (an address followed, a photograph replaced) |
 | What waits and what was done | `draftsWaiting()` (`waiting.ts`: every draft with where to open and preview it; on Overview and Site), `subjectsOf(entries)` (`../admin/audit-subjects.ts`: what an audit entry is about, by name, and where it is in the office) |
 | Where things are used (`usage.ts`) | `whereLinked(href, except?)`, `linkedPlaces()` (every address at once, for lists), `whereProductShown(slug)`, `whereStoryChosen(slug)` (the home page's journal section), `photographUsage()`, `placesSentence(places)` |
@@ -224,8 +224,9 @@ the new words, also from the upload route handler; and `notePathsChanged('editor
 now and the draft waiting by comparing the words, not the numbers. `VersionHistory` takes `of`
 (whose versions; `olderVersionsAction` reads the next 50) and `viewHref` (the preview, which draws a
 kept version with `?version=<id>` through `viewedVersion` in `viewed.ts`). A removed page or story
-keeps its versions; `removedItems(kind)` and `bringBack(actor, kind, id)` (`removed.ts`) are the
-Removed list at the end of Pages and Journal.
+keeps its versions, the newest holding the words it had then (`keepWords`: its draft, else what was
+published); `removedItems(kind)` and `bringBack(actor, kind, id)`, which brings those words back as a
+draft (`removed.ts`), are the Removed list at the end of Pages and Journal.
 
 **Versions and conflicts**: every form carries the version it was opened at. Saving over a newer
 version is refused, with who saved and when: "Priya Nair saved this at 3:40 pm. Open the latest
@@ -296,21 +297,31 @@ name="value" value={JSON.stringify(value)} />`); `getIn`, `setIn`, `moveItem`, `
 `errorsAfterReorder` (src/lib/site/edit.ts) help map the server's paths to fields. Hold the value
 and version with `useDocumentState` (src/ui/admin/DraftBar): when a newer version reaches the page
 while staff have typed, it keeps their words and the version they typed on, so saving is refused as
-a conflict instead of writing over someone else's change.
+a conflict instead of writing over someone else's change. What is typed while a save is on its way
+is not in it: it stays unsaved, on the new version (src/lib/site/editor-state.ts). A form that is
+left, closed or emptied once it is saved holds its fields instead while it is on its way
+(`<fieldset disabled={form.pending}>`), or keeps what was typed since.
 
 **Preview convention**: a staff-only preview is a page under `/admin/preview/<kind>/<id>` in the
 `(preview)` route group: it calls `requireStaff('content.view', path)` inside Suspense, reads the
 draft, fills in facts from `readStoredSettings()` (fresh), and renders the shop's own component inside
 `<PreviewFrame what="the draft of …" backHref shopHref>`, which adds the Preview band and the shop's
-frame (`current` when nothing is waiting to be published, so the band does not call it a draft). Office pages are noindex (layout metadata and the proxy's X-Robots-Tag). Worked example:
+frame (`current` when nothing is waiting to be published, so the band does not call it a draft). What
+the shop leaves out or adds, the preview does too: a page's words go through `pageAsShown`, which the
+shop's own pages are read through, and its side menu and the menus come from `getSettings()` and
+`menusOnShop`. Office pages are noindex (layout metadata and the proxy's X-Robots-Tag). Worked example:
 `/admin/preview/pages/[id]`. The editor's `DraftBar previewHref` links to it (new tab). A product's preview,
 `/admin/preview/products/[slug]`, needs only `products.view`: `getProductPreview` (catalog.ts) reads any
 product, with the details kept by Preview changes when `?changes=1`, into the shop's own `ProductView`.
 
 **Words not saved** (src/lib/site/kept-words.ts, `KeptWords` in src/ui/admin/DraftBar): every editor with
 drafts keeps what is typed in the browser (localStorage, 14 days, one entry for each screen) until it is
-saved, and offers it back the next time the screen is opened there. A preview may be framed by the site
-itself and by nothing else (next.config.ts), for its Phone width.
+saved, and offers it back the next time the screen is opened there. A screen that edits one part of a
+document others edit too (one collection's words, or what every collection shares) keeps that part
+alone (`collectionPart` and `SHARED_PART`, src/lib/site/collection-parts.ts) and puts it back into the
+document as it is by then, so nothing saved for another collection in the meantime is undone; an
+entry kept as a whole document there is dropped. A preview may be framed by the site itself and by
+nothing else (next.config.ts), for its Phone width.
 
 ## Worked example: the announcement, end to end
 
@@ -799,10 +810,11 @@ The editors are fed by src/server/admin/site/home-editors.ts: `loadHomeEditor(si
 `loadCollectionsSharedEditor()`, `officeCollections()`, `journalBandChoices()`; a value stored
 before a field existed is opened with what the shop shows in its place (`homeWithDefaults`
 in src/lib/site/home-defaults.ts, `collectionsWithDefaults`), so saving it changes nothing on the shop.
-`collectionsChanged(a, b)` says which collections a draft changes (compared by value: the database
-keeps an object's keys in its own order, so never compare stored documents as JSON text).
+`collectionsChanged(a, b)` says which collections a draft changes, part by part
+(src/lib/site/collection-parts.ts; compared by value: the database keeps an object's keys in its own
+order, so never compare stored documents as JSON text).
 Shared pieces: `Part`, `OneSideDisclosure`, `ChalkChoice`, `HeadlinePreview`,
-`JournalPicks`, `markEdited` (site/home/parts.tsx); `CropPicker` (src/ui/admin).
+`JournalPicks` (site/home/parts.tsx); `CropPicker` (src/ui/admin).
 
 **Publishing shows at once: the route's shared shell.** A route with `generateStaticParams` has,
 besides each page (/men/oxford-shirts, /men/denim-shirts), one shell Next.js shares between its
@@ -929,7 +941,7 @@ in src/lib/site/links.ts): the menus, footer, announcement, home page, standard 
 introductions, pages and stories all leave out a link to an address the shop does not answer now (a
 hidden product, category or fabric, a page not published); the words stay, and the link comes back
 with the page. **Renaming** a category or a collection renames every link that read the old name, on
-the shop and in waiting drafts (`renameLinks`, src/server/admin/site/renamed-links.ts, through
+the shop and in waiting drafts, and leaves the rest of the text as it was typed (`renameLinks`, src/server/admin/site/renamed-links.ts, through
 `rewriteContent`, so each changed page, story and document keeps the version before), and the message
 names the places. **History** of a category, fabric or collection shows each name and
 text from … to …, with Restore (src/lib/site/word-history.ts, src/server/admin/site/word-history.ts).

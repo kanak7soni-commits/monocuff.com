@@ -1,12 +1,17 @@
 import { execFileSync } from 'node:child_process'
 import { and, eq } from 'drizzle-orm'
+import type { ReactElement } from 'react'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { asBrowser, newBrowser, type Browser } from './setup'
+import PagePreview from '@/app/(admin)/admin/(preview)/preview/pages/[id]/page'
+import StoryPreview from '@/app/(admin)/admin/(preview)/preview/stories/[id]/page'
+import JournalStoryPage from '@/app/(shop)/journal/[slug]/page'
+import { setCollectionHiddenAction } from '@/app/actions/admin/site/collections'
 import { saveDocumentAction } from '@/app/actions/admin/site/documents'
 import { discardPageDraftAction, duplicatePageAction, linkPageAction, removePageAction, restorePageAction, savePageAction, unpublishPageAction } from '@/app/actions/admin/site/pages'
 import { duplicateStoryAction, removeStoryAction, restoreStoryAction, saveStoryAction, unpublishStoryAction } from '@/app/actions/admin/site/stories'
 import { bringBackAction, olderVersionsAction } from '@/app/actions/admin/site/versions'
-import { plainText } from '@/content/text'
+import { plainText, rowCells } from '@/content/text'
 import type { Block, ContentPage } from '@/content/types'
 import { pageDocumentOf } from '@/lib/site/content'
 import { startingFacts } from '@/lib/site/facts'
@@ -18,13 +23,16 @@ import { linkChoices } from '@/server/admin/site/paths'
 import { removedItems } from '@/server/admin/site/removed'
 import { listOfficeStories, storyHistory } from '@/server/admin/site/stories'
 import { editorTitle, loadPageEditor, loadStoryEditor } from '@/server/admin/site/written'
+import { listProducts } from '@/server/catalog'
 import { db } from '@/server/db/client'
-import { contentPages, contentRevisions, journalStories, rateLimitHits, siteDocuments, staffActions } from '@/server/db/schema'
+import { contentPages, contentRevisions, journalStories, products, rateLimitHits, siteDocuments, staff, staffActions } from '@/server/db/schema'
 import { readEditorialPaths, readEditorialPathsWithSides } from '@/server/editorial-paths'
 import { istDay } from '@/lib/dates'
 import { getDocument, getPage, getSettings, getStory, listPages, listStories } from '@/server/site'
 import { loadStartingContent } from '@/server/site/load'
 import { startingPages, startingStories } from '@/server/site/starting-content'
+import { productsFilter } from '@/ui/ContentPage/Blocks'
+import { ShopContentPage } from '@/ui/ContentPage/ShopContentPage'
 
 /*
  * The written pages and the journal from the database (Site, Pages and Site, Journal), against a
@@ -367,6 +375,58 @@ describe('versions and what was removed', () => {
     await as('manager', () => removePageAction(null, form({ id: row.id, version: back.version })))
   })
 
+  it('brings a page back with the words it had when it was removed: its draft, else what was published, never a draft discarded before', async () => {
+    const doc = (title: string) => JSON.stringify({ ...care, title })
+    const add = async (slug: string) => {
+      const added = await as('manager', () => savePageAction(null, form({ section: 'help', slug, version: 0, value: doc('Published words'), intent: 'publish' })))
+      if (!added.ok) throw new Error(added.message)
+      const saved = await as('manager', () => savePageAction(null, form({ id: added.id!, version: added.version, value: doc('Draft words'), intent: 'draft' })))
+      if (!saved.ok) throw new Error(saved.message)
+      return { id: added.id!, version: saved.version }
+    }
+    const restored = async (id: number) => {
+      expect(await as('manager', () => bringBackAction(null, form({ kind: 'page', id })))).toMatchObject({ ok: true })
+      const [row] = await db.select().from(contentPages).where(eq(contentPages.id, id))
+      return row!
+    }
+    const remove = async (id: number, version: number) => expect(await as('manager', () => removePageAction(null, form({ id, version })))).toMatchObject({ ok: true })
+
+    const discarded = await add('words-discarded')
+    expect((await as('manager', () => discardPageDraftAction(null, form(discarded)))).ok).toBe(true)
+    await remove(discarded.id, discarded.version + 1)
+    expect((await removedItems('page'))[0]).toMatchObject({ id: discarded.id, title: 'Published words' })
+    const back = await restored(discarded.id)
+    expect(back).toMatchObject({ version: discarded.version + 3, draft: { title: 'Published words' } })
+    // The discarded draft stays in the history, where it can still be restored.
+    expect((await pageHistory(discarded.id)).slice(0, 3).map((r) => [r.version, r.state, r.note])).toEqual([
+      [discarded.version + 3, 'draft', 'Restored after it was removed'],
+      [discarded.version + 2, 'published', 'Kept when it was removed'],
+      [discarded.version, 'draft', null],
+    ])
+
+    // A draft waiting is what comes back, though the newest version may be one of the published words (a link in them followed a page that moved).
+    const waiting = await add('words-waiting')
+    await db.insert(contentRevisions).values({ kind: 'page', ref: String(waiting.id), version: waiting.version, snapshot: { ...care, title: 'Published words' }, state: 'published', note: 'Links to /a now open /b' })
+    await remove(waiting.id, waiting.version)
+    expect(await restored(waiting.id)).toMatchObject({ draft: { title: 'Draft words' } })
+    // Its newest version holds its words already: removing it again keeps no other.
+    const versions = (await pageHistory(waiting.id)).length
+    await remove(waiting.id, waiting.version + 2)
+    expect(await pageHistory(waiting.id)).toHaveLength(versions)
+
+    // Removed before its words were kept with it: the log says that the newest version was a draft discarded.
+    const earlier = await add('words-removed-earlier')
+    expect((await as('manager', () => discardPageDraftAction(null, form(earlier)))).ok).toBe(true)
+    const [manager] = await db.select({ id: staff.id }).from(staff).where(eq(staff.email, EMAIL.manager))
+    await db.delete(contentPages).where(eq(contentPages.id, earlier.id))
+    await db.insert(staffActions).values({ staffId: manager!.id, action: 'page.removed', entity: 'page', entityId: '/help/words-removed-earlier', detail: { id: earlier.id, version: earlier.version + 1, title: 'Published words' } })
+    expect(await restored(earlier.id)).toMatchObject({ version: earlier.version + 2, draft: { title: 'Published words' } })
+    for (const { id } of [discarded, waiting, earlier]) {
+      const [row] = await db.select().from(contentPages).where(eq(contentPages.id, id))
+      if (row) await remove(id, row.version)
+    }
+  })
+
   it('brings a removed story back the same way', async () => {
     const [row] = await db.select().from(journalStories).where(eq(journalStories.slug, 'oxford-poplin-or-linen'))
     const added = await as('manager', () => saveStoryAction(null, form({ slug: 'a-story-to-remove', version: 0, value: JSON.stringify(row!.published), intent: 'draft' })))
@@ -376,6 +436,17 @@ describe('versions and what was removed', () => {
     expect(await as('manager', () => bringBackAction(null, form({ kind: 'story', id: added.id! })))).toMatchObject({ ok: true })
     const [back] = await db.select().from(journalStories).where(eq(journalStories.id, added.id!))
     expect(back).toMatchObject({ slug: 'a-story-to-remove', status: 'draft', storyDate: row!.storyDate })
+    await as('manager', () => removeStoryAction(null, form({ id: back!.id, version: back!.version })))
+  })
+
+  it('brings back a story whose draft had no date yet, listed by today until it has one', async () => {
+    const [row] = await db.select().from(journalStories).where(eq(journalStories.slug, 'oxford-poplin-or-linen'))
+    const added = await as('manager', () => saveStoryAction(null, form({ slug: 'a-story-without-a-date', version: 0, value: JSON.stringify({ ...(row!.published as object), date: '' }), intent: 'draft' })))
+    if (!added.ok) throw new Error(added.message)
+    expect((await as('manager', () => removeStoryAction(null, form({ id: added.id!, version: added.version })))).ok).toBe(true)
+    expect(await as('manager', () => bringBackAction(null, form({ kind: 'story', id: added.id! })))).toMatchObject({ ok: true })
+    const [back] = await db.select().from(journalStories).where(eq(journalStories.id, added.id!))
+    expect(back).toMatchObject({ status: 'draft', storyDate: istDay(), draft: { date: '' } })
     await as('manager', () => removeStoryAction(null, form({ id: back!.id, version: back!.version })))
   })
 })
@@ -565,6 +636,20 @@ describe('a campaign page', () => {
   })
 })
 
+describe('a row of the newest products', () => {
+  it('shows those of every collection the editor offers: All products, hidden or shown, holds the whole shop', async () => {
+    const row = (collection: string) => listProducts(productsFilter({ type: 'products', from: 'newest', slugs: [], collection, count: 8 }))
+    const newest = (await listProducts({ side: 'men', sort: 'new', limit: 8 })).map((product) => product.slug)
+    expect(newest).toHaveLength(8)
+    expect((await linkChoices()).find((choice) => choice.href === '/men/all')).toMatchObject({ group: 'Collections', off: 'hidden' })
+    expect((await row('all')).map((product) => product.slug)).toEqual(newest)
+    expect((await as('manager', () => setCollectionHiddenAction(null, form({ slug: 'all', hidden: 'false' })))).ok).toBe(true)
+    expect((await row('all')).map((product) => product.slug)).toEqual(newest)
+    for (const choice of (await linkChoices()).filter((one) => one.group === 'Collections' && !one.off)) expect(await row(choice.href.split('/').at(-1)!), choice.name).not.toEqual([])
+    expect((await as('manager', () => setCollectionHiddenAction(null, form({ slug: 'all', hidden: 'true' })))).ok).toBe(true)
+  })
+})
+
 describe('the journal’s own choices', () => {
   const save = async (change: Record<string, unknown>) => {
     const { value, info } = await readDocument('journal.index')
@@ -611,6 +696,62 @@ describe('the journal’s own choices', () => {
     await db.update(siteDocuments).set({ published: { title, description, intro } }).where(eq(siteDocuments.key, 'journal.index'))
     expect(await getDocument('journal.index')).toMatchObject({ shown: true, kinds: ['Fit', 'Fabric', 'Care'] })
     await db.update(siteDocuments).set({ published: row!.published }).where(eq(siteDocuments.key, 'journal.index'))
+  })
+})
+
+describe('a staff preview shows what customers get', () => {
+  /** What a preview gives the shop's own component inside its frame, or the shop's page gives it: read, not drawn. */
+  type Drawn = ReactElement<Record<string, unknown>>
+  const previewed = async (preview: ReactElement) => {
+    const { type, props } = (preview as ReactElement<{ children: Drawn }>).props.children
+    const frame = await as('assistant', () => (type as (given: unknown) => Promise<ReactElement<{ children: Drawn }>>)(props))
+    return frame.props.children.props
+  }
+  /** A table's rows as they are drawn: a row may be stored as its cells alone, or with what it shows with. */
+  const asDrawn = (page: unknown) => ({ ...(page as ContentPage), blocks: (page as ContentPage).blocks.map((block) => (block.type === 'table' ? { ...block, rows: block.rows.map(rowCells) } : block)) })
+  const samePage = async (href: string) => {
+    const { page, section, products: cards } = await previewed(PagePreview({ params: Promise.resolve({ id: String((await pageRow(href)).id) }), searchParams: Promise.resolve({}) }))
+    const shop = (await ShopContentPage({ page: (await getPage(href))! })) as Drawn
+    expect({ page: asDrawn(page), section, cards }, href).toEqual({ page: asDrawn(shop.props.page), section: shop.props.section, cards: shop.props.products })
+    return section as { links: { href: string }[] } | null
+  }
+
+  it('for every page as it is, the side menu without what is off the shop included', async () => {
+    const { value, info } = await readDocument('journal.index')
+    const show = (shown: boolean, version: number) => as('manager', () => saveDocumentAction(null, form({ key: 'journal.index', version, value: JSON.stringify({ ...value, shown }), intent: 'publish' })))
+    expect((await samePage('/about'))?.links.map((link) => link.href)).toContain('/journal')
+    const hidden = await show(false, info.version)
+    expect(hidden.ok).toBe(true)
+    for (const { href } of await listPages()) await samePage(href)
+    expect((await samePage('/about'))?.links.map((link) => link.href)).not.toContain('/journal')
+    expect((await show(true, info.version + 1)).ok).toBe(true)
+  })
+
+  it('for the size guide with a chart the owner added, and the pages dated by a change of what the shop sells', async () => {
+    const chart = { key: 'chart:kurta002' as const, name: 'Kurta sizes', drawing: 'shirt', columns: [{ label: 'Length', unit: 'cm' }], sizes: [{ size: 'S', values: [100] }] }
+    const { value, info } = await readDocument('size-charts')
+    expect(await as('manager', () => saveDocumentAction(null, form({ key: 'size-charts', version: info.version, value: JSON.stringify({ ...value, added: [chart] }) })))).toMatchObject({ ok: true })
+    await db.update(products).set({ sizeSystem: chart.key }).where(eq(products.slug, 'the-linen-shirt'))
+    await db.insert(staffActions).values({ action: 'sides.turned_on', entity: 'site', entityId: 'settings.sides', detail: { side: 'men' } })
+    try {
+      await samePage('/help/size-guide')
+      expect((await getPage('/help/size-guide'))!.blocks).toContainEqual(expect.objectContaining({ type: 'h2', text: 'Kurta sizes' }))
+      await samePage('/legal/privacy')
+      expect((await getPage('/legal/privacy'))!.updated).toBe(istDay())
+    } finally {
+      await db.update(products).set({ sizeSystem: 'shirt' }).where(eq(products.slug, 'the-linen-shirt'))
+      await db.delete(staffActions).where(eq(staffActions.action, 'sides.turned_on'))
+    }
+    expect(await as('manager', () => saveDocumentAction(null, form({ key: 'size-charts', version: info.version + 1, value: JSON.stringify(value) })))).toMatchObject({ ok: true })
+  })
+
+  it('for every story', async () => {
+    for (const { slug } of await listStories()) {
+      const [row] = await db.select().from(journalStories).where(eq(journalStories.slug, slug))
+      const { story, next } = await previewed(StoryPreview({ params: Promise.resolve({ id: String(row!.id) }), searchParams: Promise.resolve({}) }))
+      const shop = (await JournalStoryPage({ params: Promise.resolve({ slug }) })) as Drawn
+      expect({ story, next }, slug).toEqual({ story: shop.props.story, next: shop.props.next })
+    }
   })
 })
 

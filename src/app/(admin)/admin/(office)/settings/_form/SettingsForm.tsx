@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { createContext, useContext, useEffect, useRef, type FormEvent, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, type FormEvent, type ReactNode } from 'react'
 import { restoreDocumentAction } from '@/app/actions/admin/site/documents'
 import { saveSettingsAction } from '@/app/actions/admin/site/settings'
 import { withFacts, type FactOption, type FactValues } from '@/lib/site/facts'
@@ -35,7 +35,6 @@ export interface StatedIn {
 }
 
 interface FormContext {
-  formId: string
   doc: DocumentState<FlatForm>
   errors: Record<string, string>
   readOnly: boolean
@@ -68,14 +67,10 @@ export function useFactReader(): (text: string) => string {
 
 /** One of the form's values, for a field drawn by a screen itself: what it holds, the problems by path, and a way to change it. */
 export function useSetting(name: string): { value: string; set: (value: string) => void; errors: Record<string, string> } {
-  const { formId, doc, errors, set } = useSettingsForm()
+  const { doc, errors, set } = useSettingsForm()
   return {
     value: doc.value[name] ?? '',
-    set: (value) => {
-      set(name, value)
-      // The form hears no event from a value kept in state: this tells it that there are changes to save.
-      document.getElementById(formId)?.dispatchEvent(new Event('site-edit'))
-    },
+    set: (value) => set(name, value),
     errors,
   }
 }
@@ -106,7 +101,6 @@ export interface SettingsFormProps {
 export function SettingsForm({ group, documentKey, fields, version, state, history, readOnly, stated = {}, facts = [], toForm, children }: SettingsFormProps) {
   const formId = `settings-${group}`
   const doc = useDocumentState(fields, version)
-  const formRef = useRef<HTMLFormElement>(null)
   const form = useAdminForm<SiteResult>(saveSettingsAction, {
     onSuccess: (result) => {
       doc.saved(result)
@@ -119,15 +113,11 @@ export function SettingsForm({ group, documentKey, fields, version, state, histo
     if (part) document.getElementById(part)?.scrollIntoView()
   }, [])
   const failed = form.result && !form.result.ok ? form.result : null
-  const set = (name: string, value: string) => {
-    doc.setValue((current) => ({ ...current, [name]: value }))
-    // A switch pressed or a row added, moved or removed is a change too, though no field says so (useUnsavedChanges).
-    formRef.current?.dispatchEvent(new Event('site-edit'))
-  }
+  const set = (name: string, value: string) => doc.setValue((current) => ({ ...current, [name]: value }))
 
   return (
-    <Context.Provider value={{ formId, doc, errors: form.errors, readOnly: Boolean(readOnly), stated, facts, set }}>
-      <form id={formId} ref={formRef} onSubmit={(event: FormEvent<HTMLFormElement>) => form.onSubmit(event)} noValidate className={styles.form}>
+    <Context.Provider value={{ doc, errors: form.errors, readOnly: Boolean(readOnly), stated, facts, set }}>
+      <form id={formId} onSubmit={(event: FormEvent<HTMLFormElement>) => form.onSubmit(event)} noValidate className={styles.form}>
         <input type="hidden" name="group" value={group} />
         <input type="hidden" name="version" value={doc.version} />
         <fieldset disabled={Boolean(readOnly)} className={styles.fieldset}>
@@ -137,7 +127,7 @@ export function SettingsForm({ group, documentKey, fields, version, state, histo
         {failed?.conflict ? <ConflictNotice message={failed.message} /> : <FormAlert form={form} summary />}
       </form>
 
-      <DraftBar form={formId} version={doc.version} state={state} drafts={false} pending={form.pending} readOnly={readOnly} />
+      <DraftBar form={formId} version={doc.version} edited={doc.edited} state={state} drafts={false} pending={form.pending} readOnly={readOnly} />
 
       <div className={styles.history}>
         <VersionHistory

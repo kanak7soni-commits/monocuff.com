@@ -1,6 +1,5 @@
 'use client'
 
-import { useRouter } from 'next/navigation'
 import { useId, useMemo, useState, type FormEvent } from 'react'
 import { discardStoryDraftAction, duplicateStoryAction, removeStoryAction, restoreStoryAction, saveStoryAction, unpublishStoryAction, unscheduleStoryAction, type StoryActionResult } from '@/app/actions/admin/site/stories'
 import { blocksFor, readingMinutes, readTimeLabel } from '@/content/text'
@@ -19,7 +18,7 @@ import type { StoryOption } from '@/server/admin/site/written'
 import { FormAlert, useAdminForm } from '@/ui/admin/AdminForm'
 import { BlockEditor, figureFrom, sectionFieldLabel, SideOptions, ToolsContext, WordsField } from '@/ui/admin/BlockEditor'
 import { CopyNotes } from '@/ui/admin/CopyNotes'
-import { ConflictNotice, DraftBar, intentOf, KeptWords, showInPreviewTab, useDocumentState, type DraftIntent } from '@/ui/admin/DraftBar'
+import { ConflictNotice, DraftBar, intentOf, KeptWords, showInPreviewTab, useDocumentState, useOpenAdded, type DraftIntent } from '@/ui/admin/DraftBar'
 import { CropPicker, type CropFrame } from '@/ui/admin/CropPicker'
 import { PhotoPicker } from '@/ui/admin/PhotoPicker'
 import { ProductPicker } from '@/ui/admin/ProductPicker'
@@ -113,7 +112,6 @@ export function StoryEditor(props: StoryEditorProps) {
   // Ids made for this editor: the office keeps a page it left mounted but hidden (Cache Components), so a fixed id would be on the page twice and the bar's buttons could send the hidden form.
   const uid = useId()
   const FORM = `${uid}form`
-  const router = useRouter()
   const doc = useDocumentState(props.value, props.version)
   const { value, setValue } = doc
   const [slug, setSlug] = useState('')
@@ -123,6 +121,7 @@ export function StoryEditor(props: StoryEditorProps) {
   const [chosen, setChosen] = useState<Record<string, PickedProduct>>({})
   const known = { ...props.products, ...chosen }
   const adding = id === null
+  const { opening, open } = useOpenAdded()
 
   const form = useAdminForm<StoryActionResult>(saveStoryAction, {
     onSuccess: (result) => {
@@ -130,10 +129,11 @@ export function StoryEditor(props: StoryEditorProps) {
       if (result.message) toast({ message: result.message })
       if (adding && result.id) {
         showInPreviewTab(`/admin/preview/stories/${result.id}`)
-        router.replace(`/admin/site/journal/${result.id}`)
+        open(`/admin/site/journal/${result.id}`)
       }
     },
   })
+  const working = form.pending || opening
   const { errors, reorder } = useShiftingErrors(form.errors, form.result)
   const failed = form.result && !form.result.ok ? form.result : null
 
@@ -172,8 +172,8 @@ export function StoryEditor(props: StoryEditorProps) {
           )}
         </AddressLine>
       ) : null}
-      {readOnly ? null : <KeptWords id={`story-${id ?? 'new'}`} form={FORM} doc={doc} />}
-      <form id={FORM} onSubmit={onSubmit} noValidate className={styles.form}>
+      {readOnly ? null : <KeptWords id={`story-${id ?? 'new'}`} doc={doc} />}
+      <form id={FORM} onSubmit={onSubmit} noValidate inert={adding && working} className={styles.form}>
         <input type="hidden" name="version" value={doc.version} />
         {id ? <input type="hidden" name="id" value={id} /> : null}
         {adding ? <input type="hidden" name="slug" value={shownSlug} /> : null}
@@ -201,6 +201,7 @@ export function StoryEditor(props: StoryEditorProps) {
                         onChange={(e) => {
                           setSlugTyped(true)
                           setSlug(e.target.value.toLowerCase().replace(/\s+/g, '-'))
+                          doc.touch()
                         }}
                       />
                     </span>
@@ -375,12 +376,13 @@ export function StoryEditor(props: StoryEditorProps) {
         form={FORM}
         kept
         version={doc.version}
+        edited={doc.edited}
         state={adding ? 'New story. Not visible to customers until it is published.' : props.state}
         drafts
         hasDraft={props.hasDraft}
         previewHref={id ? `/admin/preview/stories/${id}` : null}
         toFinish={{ id: `${uid}finish`, count: Object.keys(toFinish).length }}
-        pending={form.pending}
+        pending={working}
         intent={intent}
         discard={id && props.isPublished ? { action: discardStoryDraftAction, hidden: { id: String(id), version: String(doc.version) } } : undefined}
         schedule={{ at: props.scheduledAt, offered: value.date > istDay() ? `${value.date}T10:00` : undefined, error: errors.publishAt, cancel: id ? { action: unscheduleStoryAction, hidden: { id: String(id), version: String(doc.version) } } : undefined }}

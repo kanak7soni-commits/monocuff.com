@@ -20,8 +20,9 @@ export function AddOldAddress({ from: given, linkChoices }: { from: string; link
   const [to, setTo] = useState('')
   const form = useAdminForm(addOldAddressAction, {
     onSuccess: (result) => {
-      setFrom('')
-      setTo('')
+      // Ready for the next address, unless it has been typed already.
+      setFrom((now) => (now === from ? '' : now))
+      setTo((now) => (now === to ? '' : now))
       if (result.message) toast({ message: result.message })
     },
   })

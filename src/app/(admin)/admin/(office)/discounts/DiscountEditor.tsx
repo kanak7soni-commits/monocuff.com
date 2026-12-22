@@ -95,7 +95,8 @@ export function DiscountEditor({ id, value: stored, version, options, readOnly }
         {id ? <input type="hidden" name="id" value={id} /> : null}
         <input type="hidden" name="version" value={doc.version} />
         <input type="hidden" name="value" value={JSON.stringify(value)} />
-        <fieldset disabled={Boolean(readOnly)} className={styles.fields}>
+        {/* A new discount's fields are held while it is added: what was typed then would be left behind as its own screen opens. */}
+        <fieldset disabled={Boolean(readOnly) || (adding && form.pending)} className={styles.fields}>
           <legend className="visually-hidden">Discount</legend>
 
           {adding ? (
@@ -215,7 +216,7 @@ export function DiscountEditor({ id, value: stored, version, options, readOnly }
           </div>
         ) : null}
       </form>
-      {adding ? null : <DraftBar form={`${formId}-form`} version={doc.version} state="Changes apply as soon as you save. Orders already placed keep their discount." drafts={false} pending={form.pending} readOnly={readOnly} />}
+      {adding ? null : <DraftBar form={`${formId}-form`} version={doc.version} edited={doc.edited} state="Changes apply as soon as you save. Orders already placed keep their discount." drafts={false} pending={form.pending} readOnly={readOnly} />}
     </>
   )
 }

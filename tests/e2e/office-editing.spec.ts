@@ -5,7 +5,8 @@ import { anotherAddress } from './office'
 /*
  * How every office editor treats the person using it, at 1440 px (desktop) and 390 px (phone): a
  * save keeps focus on the button pressed; leaving a screen with changes not saved, by a link in the
- * office, asks first (the announcement, a product's details); each Restore in a history names its
+ * office, asks first (the announcement, a product's details); words typed while a save is on its way
+ * stay unsaved, and a form that is left once saved holds its fields; each Restore in a history names its
  * version, and its question reads as a sentence; a field's problem clears once the field is
  * changed, and a refused fabric moves focus to the faulty field; facts and links read in plain
  * words beside the fields that hold them; a screen an assistant cannot change says so; on a phone
@@ -183,6 +184,109 @@ test('leaving a screen with changes not saved, by a link in the office, asks fir
   await expect(details.getByLabel('Name', { exact: true })).toHaveValue('The Pinstripe Shirt')
   const [product] = await db<{ name: string }[]>`select name from products where slug = 'the-pinstripe-shirt'`
   expect(product!.name).toBe('The Pinstripe Shirt')
+})
+
+/** Holds what the page sends (a save) on its way until `release` is called. */
+async function holdSaves(page: Page) {
+  let release: () => void = () => {}
+  const held = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await page.route('**/admin/**', async (route) => {
+    if (route.request().method() === 'POST') await held
+    await route.continue()
+  })
+  return release
+}
+
+test('words typed while a save is on its way stay unsaved: marked, asked about on leaving, kept in the browser, and in the next save', async ({ page }) => {
+  const [faqs] = await db<{ id: number }[]>`select id from content_pages where href = '/help/faqs'`
+  const drafted = async () => (await db<{ intro: string | null }[]>`select draft->>'intro' as intro from content_pages where id = ${faqs!.id}`)[0]!.intro
+  await signIn(page, 'manager', `/admin/site/pages/${faqs!.id}`)
+  const intro = page.getByRole('textbox', { name: /^Introduction/ })
+  const save = page.getByRole('button', { name: 'Save draft', exact: true })
+  const unsaved = page.getByText(/^Unsaved changes\./)
+  const was = await intro.inputValue()
+  const release = await holdSaves(page)
+  try {
+    await intro.fill('First sentence.')
+    await save.click()
+    await expect(page.getByRole('button', { name: 'Saving draft', exact: true })).toBeVisible()
+    await intro.fill('First sentence. Second sentence.')
+    release()
+    // The save took the first sentence only, and the bar goes on saying that the rest is unsaved.
+    await expect(toast(page, /^Page draft saved\./)).toBeVisible()
+    expect(await drafted()).toBe('First sentence.')
+    await expect(intro).toHaveValue('First sentence. Second sentence.')
+    await expect(unsaved).toBeVisible()
+    const ask = page.getByRole('dialog', { name: 'Leave without saving?' })
+    await office(page).getByRole('link', { name: 'Announcement', exact: true }).click()
+    await expect(ask).toContainText('They are kept in this browser, and offered to you when you open this screen again.')
+    await ask.getByRole('button', { name: 'Stay on this page' }).click()
+    await expect(ask).toBeHidden()
+
+    // The page loaded again by mistake: the words are offered, and the next save takes them.
+    await page.reload()
+    await expect(page.getByText('You have unsaved changes on this screen.')).toBeVisible()
+    await expect(intro).toHaveValue('First sentence.')
+    await page.getByRole('button', { name: 'Restore changes' }).click()
+    await expect(intro).toHaveValue('First sentence. Second sentence.')
+    await save.click()
+    await expect(unsaved).toHaveCount(0)
+    expect(await drafted()).toBe('First sentence. Second sentence.')
+  } finally {
+    release()
+    await page.unrouteAll({ behavior: 'wait' })
+  }
+  // Put back: the draft is discarded, and the shop never changed.
+  await page.getByRole('button', { name: 'Discard changes' }).click()
+  await page.getByRole('dialog', { name: 'Discard changes?' }).getByRole('button', { name: 'Discard changes' }).click()
+  await expect(toast(page, /^Page changes discarded\./)).toBeVisible()
+  await expect(intro).toHaveValue(was)
+})
+
+test('a form that is left once it is saved holds its fields until then, and nothing of a page just added is offered for the next one', async ({ page }) => {
+  // Refused: the fields come back, with the focus in the one to correct.
+  await signIn(page, 'manager', '/admin/products/the-pinstripe-shirt/details')
+  const details = page.getByRole('form', { name: 'Product details' })
+  const name = details.getByLabel('Name', { exact: true })
+  let release = await holdSaves(page)
+  try {
+    await name.fill('')
+    await details.getByRole('button', { name: 'Save changes' }).click()
+    await expect(name).toBeDisabled()
+    release()
+    await expect(name).toBeEnabled()
+    await expect(name).toBeFocused()
+  } finally {
+    release()
+    await page.unrouteAll({ behavior: 'wait' })
+  }
+
+  const slug = `held-${Date.now()}`
+  await page.goto('/admin/site/pages/new')
+  const title = page.getByRole('textbox', { name: 'Title', exact: true })
+  const address = page.getByLabel('Web address, after /help/')
+  release = await holdSaves(page)
+  try {
+    await title.fill('Held while it is added')
+    await address.fill(slug)
+    await page.getByRole('button', { name: 'Save draft', exact: true }).click()
+    await expect(page.locator('form[inert]')).toHaveCount(1)
+    release()
+    await expect(page).toHaveURL(/\/admin\/site\/pages\/\d+$/)
+    await expect(title).toHaveValue('Held while it is added')
+
+    await page.goto('/admin/site/pages/new')
+    // The address follows the title once the screen is ready, and it would have offered them by then.
+    await title.fill('Another page')
+    await expect(address).toHaveValue('another-page')
+    await expect(page.getByText('You have unsaved changes on this screen.')).toHaveCount(0)
+  } finally {
+    release()
+    await page.unrouteAll({ behavior: 'wait' })
+    await db`delete from content_pages where href = ${`/help/${slug}`}`
+  }
 })
 
 test('a field’s problem clears once the field is changed, and a refused fabric moves focus to the faulty field', async ({ page }) => {

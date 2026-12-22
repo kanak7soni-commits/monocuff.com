@@ -79,7 +79,7 @@ export function JournalIndexEditor({ value: stored, version, state, hasDraft, sc
 
   return (
     <>
-      {readOnly ? null : <KeptWords id="journal.index" form={FORM} doc={doc} />}
+      {readOnly ? null : <KeptWords id="journal.index" doc={doc} />}
       <form id={FORM} onSubmit={onSubmit} noValidate className={styles.form}>
         <input type="hidden" name="key" value={KEY} />
         <input type="hidden" name="version" value={doc.version} />
@@ -148,6 +148,7 @@ export function JournalIndexEditor({ value: stored, version, state, hasDraft, sc
         form={FORM}
         kept
         version={doc.version}
+        edited={doc.edited}
         state={state}
         drafts
         hasDraft={hasDraft}

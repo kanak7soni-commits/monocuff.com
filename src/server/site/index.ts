@@ -4,7 +4,7 @@ import { and, desc, eq, inArray, ne, or, sql } from 'drizzle-orm'
 import { cacheLife, cacheTag } from 'next/cache'
 import { pageFor, pageOnShop, storyFor, storyOnShop, type OffShop } from '@/content/text'
 import type { ContentPage, ContentSection, JournalStory, OfferedKey } from '@/content/types'
-import { toContentPage, toJournalStory } from '@/lib/site/content'
+import { toContentPage, toJournalStory, type PageDocument } from '@/lib/site/content'
 import { announcementLeading, menusLeading, wordingLeading } from '@/lib/site/catalogue'
 import { CATEGORIES_TAG, documentDefinition, documentTag, MEDIA_TAG, PAGES_TAG, pageTag, SETTINGS_TAG, SIDES_TAG, STORIES_TAG, storyTag, type DocumentKey, type DocumentValue } from '@/lib/site/documents'
 import { marksOffered, offeredMethods } from '@/lib/pay-methods'
@@ -134,19 +134,30 @@ async function publishedPages(): Promise<ContentPage[]> {
   'use cache'
   await contentLife()
   cacheTag(PAGES_TAG, STORIES_TAG, SETTINGS_TAG, SIDES_TAG, CATEGORIES_TAG, documentTag('size-charts'), 'catalog')
-  const [pages, settings, sides, charts, systems] = await Promise.all([readPublishedPages(), readStoredSettings(), getSidesChanges(), readStoredDocument('size-charts'), systemsOnShop()])
+  const [rows, shown] = await Promise.all([readPublishedPages(), readShownPage()])
+  // A page about WhatsApp has no title while the shop does not offer it: it is off the shop until it does.
+  return rows.map((row) => shown(row, row.document)).filter((page) => page.title)
+}
+
+/** A written page's words that are not on the shop (a draft, an earlier version) as the shop would show them now: for the office's preview. */
+export async function pageAsShown(row: PageAddress, document: PageDocument): Promise<ContentPage> {
+  return (await readShownPage())(row, document)
+}
+
+type PageAddress = Parameters<typeof toContentPage>[0]
+
+/** Reads what the pages follow (the settings, what is off the shop, the size charts), and answers how the shop shows a page's stored words. */
+async function readShownPage(): Promise<(row: PageAddress, document: PageDocument) => ContentPage> {
+  const [settings, sides, charts, systems] = await Promise.all([readStoredSettings(), getSidesChanges(), readStoredDocument('size-charts'), systemsOnShop()])
   const facts = factValues(settings)
   const scope = scopeOf(settings.sides)
   const off = await offShop(scope, settings)
   const sidesChanged = sides.changedAt ? istDay(sides.changedAt) : null
-  return pages.flatMap((row) => {
-    const document = wordsOnShop(row.document, settings, facts)
-    // A page about WhatsApp has no title while the shop does not offer it: it is off the shop until it does.
-    if (!document.title) return []
-    const written = toContentPage(row, document)
+  return (row, document) => {
+    const written = toContentPage(row, wordsOnShop(document, settings, facts))
     const page = withSidesDate(pageOnShop(pageFor(written, scope.state), off), sidesChanged)
-    return [page.href === SIZE_GUIDE_PAGE ? { ...page, blocks: withChartsInUse(page.blocks, written.blocks, charts, systems) } : page]
-  })
+    return page.href === SIZE_GUIDE_PAGE ? { ...page, blocks: withChartsInUse(page.blocks, written.blocks, charts, systems) } : page
+  }
 }
 
 /** The size systems of the products on the shop, whose charts the size guide page shows. */

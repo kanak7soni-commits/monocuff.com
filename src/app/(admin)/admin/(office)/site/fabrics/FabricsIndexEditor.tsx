@@ -1,6 +1,6 @@
 'use client'
 
-import { useId, useMemo, useRef } from 'react'
+import { useId, useMemo } from 'react'
 import { restoreDocumentAction, saveDocumentAction } from '@/app/actions/admin/site/documents'
 import type { FabricsIndexDocument } from '@/lib/site/content'
 import { checkCopy, META_MAX } from '@/lib/site/copy-checks'
@@ -40,7 +40,6 @@ export function FabricsIndexEditor({ value: stored, version, facts, linkChoices,
   // Ids made for this editor, so a copy the office keeps hidden after leaving never shares them.
   const uid = useId()
   const FORM = `${uid}form`
-  const formRef = useRef<HTMLFormElement>(null)
   const doc = useDocumentState(stored, version)
   const { value, setValue } = doc
   const form = useAdminForm<SiteResult>(saveDocumentAction, {
@@ -59,7 +58,7 @@ export function FabricsIndexEditor({ value: stored, version, facts, linkChoices,
 
   return (
     <>
-      <form id={FORM} ref={formRef} onSubmit={form.onSubmit} noValidate className={styles.form}>
+      <form id={FORM} onSubmit={form.onSubmit} noValidate className={styles.form}>
         <input type="hidden" name="key" value={KEY} />
         <input type="hidden" name="version" value={doc.version} />
         <input type="hidden" name="intent" value="publish" />
@@ -70,10 +69,7 @@ export function FabricsIndexEditor({ value: stored, version, facts, linkChoices,
             <div>
               <Switch
                 checked={value.shown}
-                onChange={(shown) => {
-                  set({ shown })
-                  formRef.current?.dispatchEvent(new Event('site-edit', { bubbles: true }))
-                }}
+                onChange={(shown) => set({ shown })}
                 label="Show the Fabrics section"
                 description="The Fabrics page, each fabric’s page, Shop by fabric in the menu, the fabrics in search, their links and the featured fabric on the home page. While hidden, everything is kept."
                 disabled={Boolean(readOnly)}
@@ -123,7 +119,7 @@ export function FabricsIndexEditor({ value: stored, version, facts, linkChoices,
         <CopyNotes notes={notes} labelFor={(path) => LABELS[path] ?? path} />
       </form>
 
-      <DraftBar form={FORM} version={doc.version} state="Changes are published when you save." drafts={false} pending={form.pending} readOnly={readOnly} />
+      <DraftBar form={FORM} version={doc.version} edited={doc.edited} state="Changes are published when you save." drafts={false} pending={form.pending} readOnly={readOnly} />
 
       <div className={styles.history}>
         <VersionHistory

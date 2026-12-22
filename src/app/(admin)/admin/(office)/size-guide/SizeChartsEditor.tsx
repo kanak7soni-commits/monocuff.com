@@ -294,7 +294,7 @@ export function SizeChartsEditor({ value: stored, version, history, uses, readOn
         {failed?.conflict ? <ConflictNotice message={failed.message} /> : <FormAlert form={form} summary />}
       </form>
 
-      <DraftBar form={`${formId}-form`} version={doc.version} state="Changes to the size guide page and product pages are published when you save." drafts={false} pending={form.pending} readOnly={readOnly} />
+      <DraftBar form={`${formId}-form`} version={doc.version} edited={doc.edited} state="Changes to the size guide page and product pages are published when you save." drafts={false} pending={form.pending} readOnly={readOnly} />
 
       <div className={styles.history}>
         <VersionHistory

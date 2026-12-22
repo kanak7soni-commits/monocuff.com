@@ -61,7 +61,8 @@ export function NewCategoryForm({ taken }: NewCategoryFormProps) {
 
   return (
     <form onSubmit={form.onSubmit} noValidate className={styles.form}>
-      <fieldset className={styles.fields}>
+      {/* Held while it is added: what was typed then would be left behind as its own screen opens. */}
+      <fieldset disabled={form.pending} className={styles.fields}>
         <legend className="visually-hidden">New category</legend>
         <div className={styles.group}>
           <Field id={`${id}-name`} label="Name" hint="Shown in the menu, Shop by category and as the collection heading, for example Linen shirts. Up to 32 characters." error={form.errors.name}>
@@ -206,7 +207,7 @@ export function CategoryDetailsForm({ id: categoryId, value: stored, introduced,
         {failed?.conflict ? <ConflictNotice message={failed.message} /> : <FormAlert form={form} summary />}
         <CopyNotes notes={notes} labelFor={(path) => LABELS[path] ?? path} />
       </form>
-      <DraftBar form={`${id}-form`} version={doc.version} state="Changes are published when you save." drafts={false} pending={form.pending} readOnly={readOnly} />
+      <DraftBar form={`${id}-form`} version={doc.version} edited={doc.edited} state="Changes are published when you save." drafts={false} pending={form.pending} readOnly={readOnly} />
     </>
   )
 }
