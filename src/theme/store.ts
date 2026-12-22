@@ -123,7 +123,10 @@ export const store = {
   nav: {
     /** The shop sells men's clothing only (STITCHFORD.md §3): the women's menu is kept, empty, so stored menus still parse. */
     women: [] as NavItem[],
-    /** The shirt types (STITCHFORD.md §4.1) between New in and Sale. */
+    /**
+     * The shirt types and T-shirts (STITCHFORD.md §4.1, §4.6) between New in and Sale. A link to a
+     * category hidden in Catalogue, Categories is left out of every menu, as T-shirts is to start with.
+     */
     men: [
       { label: 'New in', href: '/men/new-in' },
       { label: 'Oxford shirts', href: '/men/oxford-shirts' },
@@ -131,6 +134,7 @@ export const store = {
       { label: 'Cuban collar shirts', href: '/men/cuban-collar-shirts' },
       { label: 'Formal shirts', href: '/men/formal-shirts' },
       { label: 'Denim shirts', href: '/men/denim-shirts' },
+      { label: 'T-shirts', href: '/men/t-shirts' },
       { label: 'Fabrics', href: '/fabrics' },
       { label: 'Journal', href: '/journal' },
       { label: 'Sale', href: '/men/sale', emphasis: 'sale' },

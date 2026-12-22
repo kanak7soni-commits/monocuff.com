@@ -9,11 +9,6 @@
   "height": 440,
   "width": 364
  },
- "/images/drawings/shirt-cuff.svg": {
-  "credit": "Stitchford",
-  "height": 2000,
-  "width": 1600
- },
  "/images/editorial/fastening-a-shirt-cuff.jpg": {
   "alt": "A man in a white shirt fastening a turned-back double cuff, seen from the collar down",
   "credit": "Caleb Oquendo",
@@ -63,6 +58,11 @@
   "width": 2400
  },
  "/images/fabrics/chambray.jpg": {
+  "credit": "Stitchford",
+  "height": 1200,
+  "width": 1200
+ },
+ "/images/fabrics/cotton-jersey.jpg": {
   "credit": "Stitchford",
   "height": 1200,
   "width": 1200
@@ -178,6 +178,91 @@
   "width": 1600
  },
  "/images/products/the-chambray-shirt/light-blue-front.jpg": {
+  "credit": "Stitchford",
+  "height": 2000,
+  "width": 1600
+ },
+ "/images/products/the-crew-neck-t-shirt/black-back.jpg": {
+  "credit": "Stitchford",
+  "height": 2000,
+  "width": 1600
+ },
+ "/images/products/the-crew-neck-t-shirt/black-collar.jpg": {
+  "credit": "Stitchford",
+  "height": 2000,
+  "width": 1600
+ },
+ "/images/products/the-crew-neck-t-shirt/black-cuff.jpg": {
+  "credit": "Stitchford",
+  "height": 2000,
+  "width": 1600
+ },
+ "/images/products/the-crew-neck-t-shirt/black-front.jpg": {
+  "credit": "Stitchford",
+  "height": 2000,
+  "width": 1600
+ },
+ "/images/products/the-crew-neck-t-shirt/flat.svg": {
+  "credit": "Stitchford",
+  "height": 440,
+  "width": 340
+ },
+ "/images/products/the-crew-neck-t-shirt/navy-back.jpg": {
+  "credit": "Stitchford",
+  "height": 2000,
+  "width": 1600
+ },
+ "/images/products/the-crew-neck-t-shirt/navy-collar.jpg": {
+  "credit": "Stitchford",
+  "height": 2000,
+  "width": 1600
+ },
+ "/images/products/the-crew-neck-t-shirt/navy-cuff.jpg": {
+  "credit": "Stitchford",
+  "height": 2000,
+  "width": 1600
+ },
+ "/images/products/the-crew-neck-t-shirt/navy-front.jpg": {
+  "credit": "Stitchford",
+  "height": 2000,
+  "width": 1600
+ },
+ "/images/products/the-crew-neck-t-shirt/sage-back.jpg": {
+  "credit": "Stitchford",
+  "height": 2000,
+  "width": 1600
+ },
+ "/images/products/the-crew-neck-t-shirt/sage-collar.jpg": {
+  "credit": "Stitchford",
+  "height": 2000,
+  "width": 1600
+ },
+ "/images/products/the-crew-neck-t-shirt/sage-cuff.jpg": {
+  "credit": "Stitchford",
+  "height": 2000,
+  "width": 1600
+ },
+ "/images/products/the-crew-neck-t-shirt/sage-front.jpg": {
+  "credit": "Stitchford",
+  "height": 2000,
+  "width": 1600
+ },
+ "/images/products/the-crew-neck-t-shirt/white-back.jpg": {
+  "credit": "Stitchford",
+  "height": 2000,
+  "width": 1600
+ },
+ "/images/products/the-crew-neck-t-shirt/white-collar.jpg": {
+  "credit": "Stitchford",
+  "height": 2000,
+  "width": 1600
+ },
+ "/images/products/the-crew-neck-t-shirt/white-cuff.jpg": {
+  "credit": "Stitchford",
+  "height": 2000,
+  "width": 1600
+ },
+ "/images/products/the-crew-neck-t-shirt/white-front.jpg": {
   "credit": "Stitchford",
   "height": 2000,
   "width": 1600
@@ -311,6 +396,71 @@
   "credit": "Stitchford",
   "height": 2000,
   "width": 1600
+ },
+ "/images/products/the-heavyweight-t-shirt/bottle-green-back.jpg": {
+  "credit": "Stitchford",
+  "height": 2000,
+  "width": 1600
+ },
+ "/images/products/the-heavyweight-t-shirt/bottle-green-collar.jpg": {
+  "credit": "Stitchford",
+  "height": 2000,
+  "width": 1600
+ },
+ "/images/products/the-heavyweight-t-shirt/bottle-green-cuff.jpg": {
+  "credit": "Stitchford",
+  "height": 2000,
+  "width": 1600
+ },
+ "/images/products/the-heavyweight-t-shirt/bottle-green-front.jpg": {
+  "credit": "Stitchford",
+  "height": 2000,
+  "width": 1600
+ },
+ "/images/products/the-heavyweight-t-shirt/charcoal-back.jpg": {
+  "credit": "Stitchford",
+  "height": 2000,
+  "width": 1600
+ },
+ "/images/products/the-heavyweight-t-shirt/charcoal-collar.jpg": {
+  "credit": "Stitchford",
+  "height": 2000,
+  "width": 1600
+ },
+ "/images/products/the-heavyweight-t-shirt/charcoal-cuff.jpg": {
+  "credit": "Stitchford",
+  "height": 2000,
+  "width": 1600
+ },
+ "/images/products/the-heavyweight-t-shirt/charcoal-front.jpg": {
+  "credit": "Stitchford",
+  "height": 2000,
+  "width": 1600
+ },
+ "/images/products/the-heavyweight-t-shirt/ecru-back.jpg": {
+  "credit": "Stitchford",
+  "height": 2000,
+  "width": 1600
+ },
+ "/images/products/the-heavyweight-t-shirt/ecru-collar.jpg": {
+  "credit": "Stitchford",
+  "height": 2000,
+  "width": 1600
+ },
+ "/images/products/the-heavyweight-t-shirt/ecru-cuff.jpg": {
+  "credit": "Stitchford",
+  "height": 2000,
+  "width": 1600
+ },
+ "/images/products/the-heavyweight-t-shirt/ecru-front.jpg": {
+  "credit": "Stitchford",
+  "height": 2000,
+  "width": 1600
+ },
+ "/images/products/the-heavyweight-t-shirt/flat.svg": {
+  "credit": "Stitchford",
+  "height": 440,
+  "width": 340
  },
  "/images/products/the-linen-shirt/flat.svg": {
   "credit": "Stitchford",
@@ -698,6 +848,51 @@
   "width": 1600
  },
  "/images/products/the-striped-oxford/green-stripe-front.jpg": {
+  "credit": "Stitchford",
+  "height": 2000,
+  "width": 1600
+ },
+ "/images/products/the-striped-t-shirt/flat.svg": {
+  "credit": "Stitchford",
+  "height": 440,
+  "width": 340
+ },
+ "/images/products/the-striped-t-shirt/green-stripe-back.jpg": {
+  "credit": "Stitchford",
+  "height": 2000,
+  "width": 1600
+ },
+ "/images/products/the-striped-t-shirt/green-stripe-collar.jpg": {
+  "credit": "Stitchford",
+  "height": 2000,
+  "width": 1600
+ },
+ "/images/products/the-striped-t-shirt/green-stripe-cuff.jpg": {
+  "credit": "Stitchford",
+  "height": 2000,
+  "width": 1600
+ },
+ "/images/products/the-striped-t-shirt/green-stripe-front.jpg": {
+  "credit": "Stitchford",
+  "height": 2000,
+  "width": 1600
+ },
+ "/images/products/the-striped-t-shirt/navy-stripe-back.jpg": {
+  "credit": "Stitchford",
+  "height": 2000,
+  "width": 1600
+ },
+ "/images/products/the-striped-t-shirt/navy-stripe-collar.jpg": {
+  "credit": "Stitchford",
+  "height": 2000,
+  "width": 1600
+ },
+ "/images/products/the-striped-t-shirt/navy-stripe-cuff.jpg": {
+  "credit": "Stitchford",
+  "height": 2000,
+  "width": 1600
+ },
+ "/images/products/the-striped-t-shirt/navy-stripe-front.jpg": {
   "credit": "Stitchford",
   "height": 2000,
   "width": 1600

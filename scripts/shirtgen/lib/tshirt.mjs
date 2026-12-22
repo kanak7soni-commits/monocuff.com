@@ -9,6 +9,7 @@
 import { Scene, sp, cub, quad, join, mir, rev, add2, lerp2, trim, lens, bez } from './scene.mjs';
 import { resample, offsetPoly, polyToD, polyLength, pointAt, bboxOf, inside } from './geom.mjs';
 import { rng, hashStr, smoothstep, fbm, gnoise } from './util.mjs';
+import { NECK_LABEL } from './label.mjs';
 
 // ---------------------------------------------------------------- style
 export const TEE_OPTIONS = {
@@ -375,11 +376,12 @@ function neckFront(sc, m, { h, hb, neck: seamF, both, sides, bodyFrame, L, lay, 
   const tw = 1.05;
   sc.panel('tape', join(below(-0.2), rev(below(tw - 0.2))), { z: 5, frame: { along: seamB }, cloth: 'tape', h: { t: 0.05, soft: 0.05, seen: true } });
   for (const k of [-0.08, tw - 0.32]) sc.stitch(seenIn(below(k)), { len: 0.17, gap: 0.1, w: 0.042, pierce: true });
-  const lw = 3.2, lh = 1.6, ly = m.cbNeck + tw + 0.1;
+  const lw = 4.6, lh = lw / NECK_LABEL.ratio, ly = m.cbNeck + tw + 0.1;
   const drift = lay ? lay(0, ly) : [0, 0], at = (p) => add2(p, drift); // woven, so it keeps its shape
   const box = (x, y0, y1) => [[-x, y0], [x, y0], [x, y1], [-x, y1]].map(at);
   sc.panel('label', box(lw / 2, ly, ly + lh), { z: 6, frame: { ox: 0, oy: ly, ang: 0 }, cloth: 'label', h: { t: 0.09, soft: 0.05, seen: true }, sheen: 5 });
-  for (const s of [1, -1]) sc.stitch([[s * (lw / 2 - 0.2), ly + 0.14], [s * (lw / 2 - 0.2), ly + lh - 0.14]].map(at), { len: 0.13, gap: 0.09, w: 0.036, thread: 'label' });
+  if (!flat) for (const q of NECK_LABEL.shapes(...at([-lw / 2, ly]), lw)) sc.weave(q.body, q.colour);
+  for (const s of [1, -1]) sc.stitch([[s * (lw / 2 - 0.1), ly + 0.12], [s * (lw / 2 - 0.1), ly + lh - 0.12]].map(at), { len: 0.13, gap: 0.09, w: 0.036, thread: 'label' });
 
   // the band itself, in front
   const bandF = bandShape(topF, seamF);

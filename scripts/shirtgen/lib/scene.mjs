@@ -99,6 +99,7 @@ export class Scene {
     this.heights = [];
     this.shades = [];
     this.stitches = [];
+    this.woven = [];
     this.seams = [];
     this.buttons = [];
     this.holes = [];
@@ -140,6 +141,11 @@ export class Scene {
   stitch(pts, o = {}) {
     if (!pts || pts.length < 2 || polyLength(pts) < 0.3) return;
     this.stitches.push({ pts, len: o.len ?? 0.24, gap: o.gap ?? 0.06, w: o.w ?? 0.045, closed: !!o.closed, cuff: !!o.cuff, thread: o.thread || null, pierce: !!o.pierce });
+  }
+  // a shape woven into the cloth under it in a colour of its own (the neck label's name): an svg
+  // body, white on black
+  weave(body, colour) {
+    this.woven.push({ body, colour });
   }
   seam(pts, o = {}) {
     if (!pts || pts.length < 2) return;

@@ -15,15 +15,16 @@ import { cmToHalfInch, conversionLine } from '@/lib/size-chart'
 import { PRODUCTS } from '@/server/data/catalogue'
 
 const rows = sizeCharts.shirts
+const CHARTS = { shirt: sizeCharts.shirts, 't-shirt': sizeCharts.tShirts }
 
 /** "5 to 9 cm bigger" → [5, 9], each span a text states, in order. */
 function spans(text: string): [number, number][] {
   return [...text.matchAll(/(\d+) to (\d+) cm bigger/g)].map((m) => [Number(m[1]), Number(m[2])])
 }
 
-/** The room in each size for a shirt whose chest all round is `chest(size)`. */
-function roomBySize(chest: (size: string) => number): [number, number][] {
-  return rows.map((r) => [chest(r.size) - r.fitsChestCm[1], chest(r.size) - r.fitsChestCm[0]])
+/** The room in each size of a chart for a garment whose chest all round is `chest(size)`. */
+function roomIn(chart: typeof rows, chest: (size: string) => number): [number, number][] {
+  return chart.map((r) => [chest(r.size) - r.fitsChestCm[1], chest(r.size) - r.fitsChestCm[0]])
 }
 
 function blockTexts(blocks: readonly { type: string; text?: string }[]): string {
@@ -31,8 +32,8 @@ function blockTexts(blocks: readonly { type: string; text?: string }[]): string 
 }
 
 describe('the room a shirt gives', () => {
-  it('is the same in every size of the starting chart', () => {
-    const room = roomBySize((size) => rows.find((r) => r.size === size)!.chestCm)
+  it.each(Object.entries(CHARTS))('is the same in every size of the starting %s chart', (_, chart) => {
+    const room = roomIn(chart, (size) => chart.find((r) => r.size === size)!.chestCm)
     expect(new Set(room.map(([a, b]) => `${a}-${b}`)).size).toBe(1)
     expect(room[0]).toEqual([5, 9])
   })
@@ -44,7 +45,8 @@ describe('the room a shirt gives', () => {
       const flat = product.details.measurements?.find((m) => m.point === 'A')
       expect(flat, product.slug).toBeDefined()
       // The chest laid flat is half the chest all round.
-      for (const room of roomBySize((size) => flat!.bySize[size]! * 2)) expect(room, product.slug).toEqual(note[0])
+      const chart = CHARTS[product.sizeSystem as keyof typeof CHARTS]
+      for (const room of roomIn(chart, (size) => flat!.bySize[size]! * 2)) expect(room, product.slug).toEqual(note[0])
     }
   })
 
@@ -57,7 +59,11 @@ describe('the room a shirt gives', () => {
       [9, 13],
     ])
     const sizeGuide = helpPages.find((p) => p.slug === 'size-guide')!
-    expect(spans(blockTexts(sizeGuide.blocks))).toEqual(expected)
+    const parts = (tShirts: boolean) => blockTexts(sizeGuide.blocks.filter((b) => (b.category === 't-shirts') === tShirts))
+    expect(spans(parts(false))).toEqual(expected)
+    // The T-shirts part gives the two T-shirt fits, as the products' notes do.
+    const noteOf = (slug: string) => spans(PRODUCTS.find((p) => p.slug === slug)!.details.guideNote!)
+    expect(spans(parts(true))).toEqual([...noteOf('the-crew-neck-t-shirt'), ...noteOf('the-heavyweight-t-shirt')])
     const fitGuide = journalStories.find((s) => s.slug === 'how-a-shirt-should-fit')!
     expect(spans(blockTexts(fitGuide.blocks))).toEqual(expected)
   })

@@ -20,7 +20,9 @@ export function frameFor(scene, viewName, W, H, o = {}) {
   const k = W / 1600;
   if (viewName === 'front' || viewName === 'back') {
     const s = (o.scale ?? DEFAULT_SCALE) * k;
-    const top = o.collarTop ?? 0.165; // collar top at 16.5% of the frame height
+    // collar top at 16.5% of the frame height; a T-shirt is shorter than a shirt, so it starts a
+    // little lower and lies in the middle of the frame as the shirts do
+    const top = (o.collarTop ?? 0.165) + (scene.style.garment === 't-shirt' ? 0.022 : 0);
     // the shirts' collars reach 2 cm above the shoulder; a T-shirt says where its rib ends
     return { W, H, s, ox: -W / 2 / s, oy: (scene.anchors.top ?? -2.0) - (top * H) / s };
   }

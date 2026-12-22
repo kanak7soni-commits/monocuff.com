@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { readNextFor } from '@/app/(shop)/journal/read-next'
 import { contentPages, journalStories } from '@/content'
-import { blocksFor, pageFor, storyFor } from '@/content/text'
+import { blocksFor, blocksOnShop, pageFor, storyFor, type OffShop } from '@/content/text'
 import type { Block } from '@/content/types'
 import { addColumn, anchorFor, BLOCK_KINDS, blockExcerpt, blockName, moveColumn, newBlock, productSlugsIn, removeColumn, storedListItem, storedTableRow } from '@/lib/site/block-editing'
 import { blockSchema } from '@/lib/site/content'
@@ -62,9 +62,21 @@ describe('the starting content in each state (spec/SIDES.md §12.4)', () => {
   it('shows the size guide’s parts for the side the shop sells', () => {
     const guide = contentPages.find((p) => p.href === '/help/size-guide')!
     const headings = (state: 'women' | 'men') => blocksFor(guide.blocks, state).flatMap((b) => (b.type === 'h2' ? [b.text] : []))
-    expect(headings('men')).toEqual(['Shirt sizes', 'How to measure', 'Size assistance'])
-    // The shirt guide has no part for one side only.
+    expect(headings('men')).toEqual(['Shirt sizes', 'T-shirt sizes', 'How to measure', 'Size assistance'])
+    // The guide has no part for one side only.
     expect(headings('women')).toEqual(headings('men'))
+  })
+
+  it('leaves every T-shirt part out of the size guide while the category is hidden, and the rest reads as it did', () => {
+    const guide = contentPages.find((p) => p.href === '/help/size-guide')!
+    const off = (shown: boolean): OffShop => ({ categoryShown: (slug) => shown || slug !== 't-shirts', products: new Set(), photographs: new Set(), linkIsOpen: () => true })
+    const hidden = blocksOnShop(guide.blocks, off(false))
+    expect(blocksOnShop(guide.blocks, off(true))).toHaveLength(guide.blocks.length)
+    expect(hidden.flatMap((b) => (b.type === 'h2' ? [b.text] : []))).toEqual(['Shirt sizes', 'How to measure', 'Size assistance'])
+    expect(hidden.flatMap((b) => (b.type === 'sizeChart' ? [b.chart] : []))).toEqual(['shirts', 'shirts'])
+    // The one mention left is what to wear while measuring.
+    expect(JSON.stringify(hidden).match(/T-shirt/g)).toHaveLength(1)
+    expect(JSON.stringify(hidden)).toContain('over a vest or a thin T-shirt')
   })
 
   it('turns a gallery left with one photograph into a photograph beside the words', () => {
@@ -85,7 +97,7 @@ describe('the live checks of side conditions', () => {
   it('flags two photographs in a row of which both or neither show in a state', () => {
     const photo = (shownWhen: Block['shownWhen']): Block => ({ type: 'image', src: '/images/fabrics/denim.jpg', alt: 'Denim, folded on a table in soft light', shownWhen })
     expect(sideNotes([photo(['both', 'men']), photo(['women'])])).toEqual([])
-    expect(sideNotes([photo(['both', 'men']), photo(['both', 'women'])])).toEqual([{ path: 'blocks.1', message: 'In one of the three states, both photographs or neither show.' }])
+    expect(sideNotes([photo(['both', 'men']), photo(['both', 'women'])])).toEqual([{ path: 'blocks.1', message: 'With these settings, both photographs or neither will sometimes show.' }])
   })
 
   it('flags a heading with nothing under it in a state it shows in', () => {
@@ -95,7 +107,7 @@ describe('the live checks of side conditions', () => {
       { type: 'h2', text: 'Cuffs', id: 'cuffs' },
       { type: 'p', text: 'Single-button cuffs.' },
     ]
-    expect(sideNotes(blocks)).toEqual([{ path: 'blocks.0', message: 'Nothing under this heading shows while the shop sells women only. Set the heading to show only when its words do.' }])
+    expect(sideNotes(blocks)).toEqual([{ path: 'blocks.0', message: 'Nothing under this heading shows while the shop sells women only. Set the heading to show only when its content does.' }])
   })
 
   it('flags words that pair the sides where they show with one side off, unless one-side words replace them', () => {
@@ -115,7 +127,7 @@ describe('the live checks of side conditions', () => {
 
 describe('the section editor’s helpers', () => {
   it('offers every kind of section in plain words, and each fresh one is the shape the schema expects once filled in', () => {
-    expect(BLOCK_KINDS.map((k) => k.label)).toEqual(['Paragraph', 'Heading', 'Smaller heading', 'List', 'Table', 'Note', 'Terms and descriptions', 'Questions and answers', 'Photograph', 'Photographs side by side', 'Quote', 'Product', 'Size chart'])
+    expect(BLOCK_KINDS.map((k) => k.label)).toEqual(['Paragraph', 'Heading', 'Subheading', 'List', 'Table', 'Note', 'Terms and descriptions', 'Questions and answers', 'Photograph', 'Photographs side by side', 'Quote', 'Product', 'Size chart'])
     for (const kind of BLOCK_KINDS) {
       const block = newBlock(kind.type)
       expect(block.type).toBe(kind.type)

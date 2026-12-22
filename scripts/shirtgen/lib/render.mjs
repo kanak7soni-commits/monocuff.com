@@ -6,6 +6,7 @@ import { rasterMask, regionFor } from './raster.mjs';
 import { createFabric } from './fabric.mjs';
 import { blur, blurFast, clamp, smoothstep, hexToLin, linToHex, encode8, fbm, gnoise, lum, ihash, hashStr } from './util.mjs';
 import { bboxOf, polyToD, polyLength, resample } from './geom.mjs';
+import { NECK_LABEL } from './label.mjs';
 
 // key light: soft daylight from the upper left (10 o'clock, 45 degrees); fill from the right
 const norm3 = (v) => {
@@ -191,8 +192,8 @@ export async function renderView(scene, view, o) {
   const stripe = st.stripe && o.stripeColour ? { colour: o.stripeColour, width: st.stripe.width, spacing: st.stripe.spacing } : null;
   const fab = createFabric({ kind: st.fabric, colour: o.colour, stripe, seed, weight: st.weight });
   // a T-shirt's other cloths: its own jersey from the wrong side, the rib in the ground colour, a
-  // tape a tone away from it, and the one place it wears the brand's green, the woven label
-  const labelHex = o.labelColour || '#1A6047';
+  // tape a tone away from it, and the brand's woven neck label (design/brand/logo-label.svg)
+  const labelHex = o.labelColour || NECK_LABEL.ground;
   const other = new Map();
   const clothOf = (kind) => {
     if (!other.has(kind)) {
@@ -612,6 +613,7 @@ export async function renderView(scene, view, o) {
     }
   };
   if (stitchM) sew(stitchM, threadLin);
+  for (const w of scene.woven) sew((await rasterMask(view, w.body)).data, hexToLin(w.colour));
   if (labelM) sew(labelM, defaultStitch(hexToLin(labelHex), st.fabric));
   lap('shades');
   for (const h of scene.holes) drawHole(img, W, H, view, h, threadLin, mainLin);

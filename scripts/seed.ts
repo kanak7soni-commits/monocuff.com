@@ -92,6 +92,9 @@ async function seedCatalogue() {
 
   const variantIndex = new Map<string, { id: number; productId: number; colourName: string }>()
 
+  // A category hidden from the shop keeps its products off it, so they were never offered at a price.
+  const hidden = new Set(categoryRows.filter((c) => c.hidden).map((c) => c.id))
+
   for (const [i, p] of PRODUCTS.entries()) {
     const catId = categoryId.get(`${p.side}/${p.category}`)
     if (!catId) throw new Error(`Unknown category ${p.side}/${p.category}`)
@@ -121,7 +124,7 @@ async function seedCatalogue() {
       })
       .returning()
     if (!product) throw new Error('insert failed')
-    await db.insert(s.productPrices).values([
+    if (!hidden.has(catId)) await db.insert(s.productPrices).values([
       ...(p.compareAtRupees ? [{ productId: product.id, price: rupees(p.compareAtRupees), startsAt: OFFERED_FROM, endsAt: REDUCED_FROM }] : []),
       { productId: product.id, price: product.price, priorPrice: product.priorPrice, startsAt: product.reducedSince ?? OFFERED_FROM },
     ])

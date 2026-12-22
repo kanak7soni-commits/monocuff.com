@@ -522,9 +522,15 @@ describe('size charts', () => {
   })
 
   it('cover every size the catalogue sells', () => {
-    const sizes = [...new Set(PRODUCTS.filter((p) => p.sizeSystem === 'shirt').flatMap((p) => p.sizes))]
-    expect(sizes.length).toBeGreaterThan(0)
-    expect(sizeCharts.shirts.map((r) => r.size)).toEqual(expect.arrayContaining(sizes))
-    expect(PRODUCTS.every((p) => p.sizeSystem === 'shirt')).toBe(true)
+    // Each product is sized by its own chart: shirts by the shirt chart, T-shirts by theirs (STITCHFORD.md §4.6).
+    for (const [system, chart] of [
+      ['shirt', sizeCharts.shirts],
+      ['t-shirt', sizeCharts.tShirts],
+    ] as const) {
+      const sizes = [...new Set(PRODUCTS.filter((p) => p.sizeSystem === system).flatMap((p) => p.sizes))]
+      expect(sizes.length, system).toBeGreaterThan(0)
+      expect(chart.map((r) => r.size), system).toEqual(expect.arrayContaining(sizes))
+    }
+    for (const p of PRODUCTS) expect(p.sizeSystem, p.slug).toBe(p.category === 't-shirts' ? 't-shirt' : 'shirt')
   })
 })

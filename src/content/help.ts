@@ -43,6 +43,21 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
       text: 'The shirt measurements in the chart are for our regular fit. In your size, the shirt is 5 to 9 cm bigger around the chest than your body measurement. We recommend your usual size. If you are between sizes, choose the larger size. Cuban collar shirts have a relaxed, boxy fit and are 9 to 13 cm bigger around the chest, with half sleeves of about 23 to 25 cm from the shoulder seam. Choose your usual size, or one size down for a closer fit. Every product page gives the fit and the garment measurements for each size.',
     },
 
+    // Shown with the T-shirts section (Catalogue, Categories), hidden with it (STITCHFORD.md §4.6).
+    { type: 'h2', text: 'T-shirt sizes', id: 't-shirts', category: 't-shirts' },
+    {
+      type: 'p',
+      category: 't-shirts',
+      text: 'T-shirts follow the same chest sizes as shirts, so you can choose the size you usually wear. The other columns give the measurements of the T-shirt: the chest all the way round, the length from the shoulder, beside the neckline, to the hem, the shoulder from seam to seam, and the short sleeve from the shoulder seam to its hem.',
+    },
+    { type: 'sizeChart', chart: 'tShirts', unit: 'cm', category: 't-shirts' },
+    { type: 'sizeChart', chart: 'tShirts', unit: 'in', category: 't-shirts' },
+    {
+      type: 'p',
+      category: 't-shirts',
+      text: 'The T-shirt measurements in the chart are for our regular fit. In your size, the T-shirt is 5 to 9 cm bigger around the chest than your body measurement. Relaxed-fit T-shirts are 12 to 16 cm bigger around the chest, with dropped shoulders and longer sleeves. Choose your usual size, or one size down for a closer fit.',
+    },
+
     { type: 'h2', text: 'How to measure', id: 'measure' },
     {
       type: 'p',
@@ -77,13 +92,18 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
     },
     {
       type: 'p',
+      category: 't-shirts',
+      text: 'Measure a T-shirt in the same way, without stretching the fabric. Its length is taken from the shoulder, beside the neckline, to the hem.',
+    },
+    {
+      type: 'p',
       text: 'Compare your measurements with those on the product page. A difference of up to 2 cm is a good match. Our guide, [How a shirt should fit](/journal/how-a-shirt-should-fit), explains what to check when you try a shirt on.',
     },
 
     { type: 'h2', text: 'Size assistance', id: 'advice' },
     {
       type: 'p',
-      text: `Unsure of your size? Our customer care team will help you choose. ${whatsapp('Chat with us on WhatsApp')} or call ${f.phoneLink}, ${f.hours}. If your shirt does not fit, you can exchange it for another size free of charge within ${f.returnDays} days of delivery. See [Returns & exchanges](/help/returns) for details.`,
+      text: `Unsure of your size? Our customer care team will help you choose. ${whatsapp('Chat with us on WhatsApp')} or call ${f.phoneLink}, ${f.hours}. If an item does not fit, you can exchange it for another size free of charge within ${f.returnDays} days of delivery. See [Returns & exchanges](/help/returns) for details.`,
     },
   ]
 
@@ -366,7 +386,7 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
           {
             question: 'How should I care for my clothes?',
             answer:
-              'Machine wash at 30 °C with similar colours, and do not bleach or tumble dry. Line dry in the shade, and iron at medium heat while slightly damp. The care instructions for each item are listed under Fabric & care on its product page, and our guide, [Caring for cotton and linen](/journal/caring-for-cotton-and-linen), explains each step.',
+              'Machine wash at 30\u00a0°C with similar colours, and do not bleach or tumble dry. Line dry in the shade, and iron at medium heat while slightly damp. The care instructions for each item are listed under Fabric & care on its product page, and our guide, [Caring for cotton and linen](/journal/caring-for-cotton-and-linen), explains each step.',
           },
         ],
       },

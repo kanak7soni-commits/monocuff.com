@@ -77,6 +77,8 @@ export function collectionWordsWith(f: FactValues) {
         'Formal shirts in smooth, crisp cotton poplin with a spread collar, for the office and special occasions. Choose solid colours or a fine pinstripe, in a regular fit.',
       'men/denim-shirts':
         'Casual shirts in lightweight cotton denim and soft, breathable chambray. Wear them on their own or over a T-shirt, in a regular fit that is easy to layer.',
+      'men/t-shirts':
+        'Crew-neck T-shirts in soft, breathable cotton jersey, in plain colours and knitted stripes. Choose a regular fit for every day, or a relaxed fit in a heavier fabric.',
       'men/new-in': `Explore our new arrivals for ${f.season}, the latest additions to our menswear range.`,
       'men/sale': `Shop items from this and earlier seasons at sale prices, with free returns within ${f.returnDays} days and doorstep pickup. The “was” price is the item’s lowest price in the 30 days before the reduction.`,
     } as Record<string, string>,

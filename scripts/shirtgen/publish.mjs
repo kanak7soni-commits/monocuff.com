@@ -17,7 +17,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, '..', '..');
 
 /** The generator's cloth names and the shop's fabric addresses (/fabrics/<slug>). */
-const FABRIC_SLUGS = { oxford: 'oxford-cotton', poplin: 'cotton-poplin', 'cotton-linen': 'cotton-linen', denim: 'denim', chambray: 'chambray' };
+const FABRIC_SLUGS = { oxford: 'oxford-cotton', poplin: 'cotton-poplin', 'cotton-linen': 'cotton-linen', denim: 'denim', chambray: 'chambray', jersey: 'cotton-jersey' };
 
 const at = process.argv.indexOf('--root');
 const root = path.resolve(at > 0 ? process.argv[at + 1] : HERE);
