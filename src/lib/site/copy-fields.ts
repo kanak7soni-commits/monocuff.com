@@ -7,7 +7,7 @@
 import type { Block, OneSideWording } from '@/content/types'
 import type { CollectionsDocument, FabricsIndexDocument, HomeDocument, HomeMakingBand, HomeSection, HomeServicesBand, JournalIndexDocument, PageDocument, StoryDocument } from './content'
 import type { CopyField } from './copy-checks'
-import type { AnnouncementSettings, MenusSettings, StoreSettings } from './settings'
+import type { AnnouncementSettings, AnnouncementWords, MenusSettings, StoreSettings } from './settings'
 import type { WordingSettings } from './wording'
 
 type Photo = { src: string; width?: number; height?: number; alt: string }
@@ -293,14 +293,15 @@ export function storeFields(store: StoreSettings): CopyField[] {
   ]
 }
 
-/** The announcement's words; none while it is off, when nothing about them is checked. */
+/** The words of the usual announcement and of the one for certain days; none of one that is off, when nothing about it is checked. */
 export function announcementFields(announcement: AnnouncementSettings): CopyField[] {
-  if (!announcement.on) return []
-  return [
-    { path: 'text', text: announcement.text, kind: 'text' },
-    { path: 'shortText', text: announcement.shortText, kind: 'text' },
-    ...linkFields(announcement.link, 'link'),
+  const words = ({ text, shortText, link }: AnnouncementWords, at: string): CopyField[] => [
+    { path: `${at}text`, text, kind: 'text' },
+    { path: `${at}shortText`, text: shortText, kind: 'text' },
+    ...linkFields(link, `${at}link`),
   ]
+  const { on, days } = announcement
+  return [...(on ? words(announcement, '') : []), ...(days.on ? words(days, 'days.') : [])]
 }
 
 /** The standard wording's words and links. The sentence of the error page may hold a link (customer care's telephone). */

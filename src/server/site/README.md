@@ -31,7 +31,7 @@ src/ui/README.md ("Site editors") first.
 | The settings screens' forms, both ways, and which facts follow a setting | `src/lib/site/settings-forms.ts`, `src/lib/site/setting-facts.ts` |
 | The settings screens' shared form | `src/app/(admin)/admin/(office)/settings/_form/*` (`SettingsForm`, `loadSettingsScreen`) |
 | The logo, the icon and the picture for shared links | `src/server/admin/site/brand-files.ts` checks and stores an uploaded logo (kept a PNG or WebP; only empty margins are cut; refused when it is more than ten times as wide as it is tall; a note when it is hard to see on its background) or icon (five PNG sizes); `share-picture.ts` cuts the chosen photograph to 1200 × 630 as Store details is saved. The shop reads them from `settings.store`: `Wordmark`, `siteIcons` and `webManifest` (src/lib/metadata.ts), /favicon.ico (src/app/favicon.ico, which answers with the store's icon or the drawn one), `storeShareImage`, `organizationNode` |
-| What a menu link does, and where | `src/lib/site/menus.ts`: `linksOn(links, 'computer' \| 'phone')`, `menusOnShop`; `src/lib/site/announcement.ts`: whether the notice is due today; `src/lib/wordmark.ts`: the size a text wordmark fits its header at |
+| What a menu link does, and where | `src/lib/site/menus.ts`: `linksOn(links, 'computer' \| 'phone')`, `menusOnShop`; `src/lib/site/announcement.ts`: which announcement is due today, when that changes, and the sentence of what comes next; `src/lib/wordmark.ts`: the size a text wordmark fits its header at |
 | The store's name, wordmark, logo, customer care's telephone and the standard wording for Client Components | `src/ui/Brand` (`BrandProvider` in the root layout, `useBrand`, `useClientServices`, `useWording`) |
 
 ## Data (src/server/db/schema.ts, migration drizzle/0005_site_content.sql)
@@ -326,19 +326,24 @@ nothing else (next.config.ts), for its Phone width.
 
 ## Worked example: the announcement, end to end
 
-1. **Schema and starting value**: `announcementSettingsSchema` (on, text ≤ 140; optional: shortText ≤ 60, link
-   label ≤ 32 and address, first and last day; whether checkout shows it) in settings.ts; the starting value from `store.announcement` with `on: true`
-   (starting-settings.ts); `DOCUMENTS['settings.announcement']` (content.edit, facts allowed,
-   `announcementFields` for the copy checks).
+1. **Schema and starting value**: `announcementSettingsSchema` in settings.ts: the usual announcement
+   (on, text ≤ 140; optional: shortText ≤ 60, link label ≤ 32 and address), whether checkout shows it,
+   and `days`, the one for certain days: the same words with an optional first day and a last day,
+   which a save needs. A value stored while the announcement had one line with dates reads as the one
+   for certain days, with the usual one hidden (`announcementNow`). The starting value from
+   `store.announcement` with `on: true` (starting-settings.ts); `DOCUMENTS['settings.announcement']`
+   (content.edit, facts allowed, `announcementFields` for the copy checks).
 2. **Shop**: `SiteHeader` and, when chosen, `CheckoutHeader` render `AnnouncementBar` (src/ui/AnnouncementBar)
-   from `getAnnouncement()`, nothing when off or outside its days (India's date). Cached in the static
-   shell for minutes while it has days, since no save marks the day it ends; tagged `site:settings`.
+   from `getAnnouncement()`: the one for certain days on its days (India's date), else the usual one,
+   or nothing. The cached copy lasts no longer than the next of those days (`announcementChangesAt`),
+   since no save marks the day it begins or ends; tagged `site:settings`.
 3. **Screen**: `/admin/site/announcement/page.tsx`: `SiteScreenHeader section="site-announcement"`,
    then in Suspense `requireStaff('content.view')`, `loadDocumentEditor('settings.announcement')`, and
    `AnnouncementEditor` with the value, version, state line, facts, addresses, history and `readOnly`.
-4. **Editor** (`AnnouncementEditor.tsx`): a live preview of both lines with facts filled in; Switch
-   (hidden `on`, and `checkout`), its days, the lines with `FactsMenu`, `LinkField name="link"`, hidden `version`; `useAdminForm
-   (saveAnnouncementAction)`; `ConflictNotice` on `conflict`, else `FormAlert`; `CopyNotes` from
+4. **Editor** (`AnnouncementEditor.tsx`): a live preview of the bar as it is today and, in one line
+   (`announcementPlan`), what comes next, with facts filled in; for each of the two announcements a
+   Switch (hidden `on`, `days.on`), the lines with `FactsMenu` and `LinkField` (`link`, `days.link`);
+   the days; `checkout`; hidden `version`; `useAdminForm(saveAnnouncementAction)`; `ConflictNotice` on `conflict`, else `FormAlert`; `CopyNotes` from
    `checkCopy` as staff type; `DraftBar drafts={false}`; `VersionHistory` with `restoreDocumentAction`.
 5. **Action**: `saveAnnouncementAction` → `authorizeStaff('content.edit')` → `announcementFromForm`
    → `saveDocument(actor, 'settings.announcement', value, version, { publish: true })` → `refresh()`.
@@ -1197,7 +1202,7 @@ is left with an empty column:
 | `tests/integration/site-cfound.test.ts` | The engine per role against a real database: the announcement's action as each role, conflicts (documents and pages), drafts, publish, discard (a story's draft discarded leaves it as published), restore, audit entries, cache tags expired, the proxy's lists (pages and stories opened and closed at once), removal refused while linked or offered, the checks before saving, a stored value that fails falling back, the photographs library (upload, search, name, description and credit changed by a manager and refused to an assistant, "Photograph by" under it on the home pages, in use not removable), `loadStartingContent` (empty tables, only what is missing, never over a change, reset) and `scripts/setup-db.ts` against a database that already has products |
 | `tests/integration/setup-db.test.ts` | Every deployment's `scripts/setup-db.ts`: a shop that started with an empty catalogue (`SEED_SAMPLE_DATA=false`, its first owner from `ADMIN_EMAIL`) keeps its owner, its audit log and the owner's changes on the next deployment, never loaded with sample data; sample data only into a brand-new database, never the sample staff; what nobody has changed taking the words of the version deployed, and nothing staff changed or left as a draft; the starting seller and return window stored with orders that have none, once, and never over an order's own; the seed refusing to run with NODE_ENV=production or VERCEL set |
 | `tests/e2e/site-cfound.spec.ts` | On a production build, at 1440 and 390 px: the announcement changed in the office and seen on the shop at once, turned off and on, restored; two editors and the conflict refusal; two photographs uploaded at once and described, one picked, both removed; the grouped navigation per role (an assistant reads but cannot change; a manager has no settings or staff); a staff-only preview of a draft |
-| `tests/integration/site-identity.test.ts` | The store's identity against a real database: logos, icon and shared picture stored and refused; WhatsApp, telephone numbers and CIN; social pages; the announcement's days and checkout; hidden links, panels and the newsletter switch; the home page's search words with facts, the verification codes, and `drizzle/0019_search_words.sql`, which carries the home page's earlier title and description to Store details (run once at the deployment that brings them) |
+| `tests/integration/site-identity.test.ts` | The store's identity against a real database: logos, icon and shared picture stored and refused; WhatsApp, telephone numbers and CIN; social pages; the announcement for certain days, checkout, and values stored before there were two; hidden links, panels and the newsletter switch; the home page's search words with facts, the verification codes, and `drizzle/0019_search_words.sql`, which carries the home page's earlier title and description to Store details (run once at the deployment that brings them) |
 | `tests/e2e/site-identity.spec.ts` | On a production build, at 1440 and 390 px: each of these changed in the office, seen on the shop, and restored; a long wordmark clear of the header's buttons from 320 px; the buttons' colour typed as its code |
 | `tests/unit/message-wording.test.ts`, `tests/integration/message-wording.test.ts`, `tests/integration/message-words.test.ts` | The kinds and their details, `compose`, what a save refuses, the length of an SMS; the owner's words saved per role, kept as a draft, restored, written and sent, the kinds switched off, the sender and foot line; every starting text in every condition, word for word |
 | `tests/e2e/message-wording.spec.ts` | On a production build, at 1440 and 390 px: Order confirmed reworded with a detail inserted, seen in the preview, published and written to a customer's order, its original words put back; Out for delivery and Order delivered switched off, nothing queued and neither the account nor the office promising them; an unknown detail and a missing order number refused, kept as a draft; the sender and closing words; an assistant reads and cannot change |

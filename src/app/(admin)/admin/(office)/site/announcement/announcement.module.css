@@ -8,10 +8,16 @@
   line-height: 1.2;
 }
 
+/* "Today", and the line that says what comes next. */
+.moment {
+  margin-top: var(--s-4);
+  font-weight: 600;
+}
+
 .previewGrid {
   display: grid;
   gap: var(--s-4);
-  margin-top: var(--s-3);
+  margin-top: var(--s-2);
 }
 
 .previewFigure {
@@ -69,13 +75,21 @@
 }
 
 .fields {
-  display: grid;
-  gap: var(--s-5);
   min-width: 0;
   margin: 0;
-  padding: var(--s-5) 0 0;
+  padding: 0;
   border: 0;
-  border-top: 1px solid var(--hairline);
+}
+
+/* The words of one announcement, under its switch. */
+.part {
+  display: grid;
+  gap: var(--s-5);
+  margin-top: var(--s-5);
+}
+
+.part[hidden] {
+  display: none;
 }
 
 /* Each part of the form apart from the next by a hairline (DESIGN.md §6: group with hairlines, not boxes). */
@@ -98,6 +112,7 @@
 .days {
   display: grid;
   gap: var(--s-4);
+  align-items: start;
 }
 
 @media (min-width: 768px) {

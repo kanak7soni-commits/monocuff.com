@@ -125,9 +125,8 @@ export const startingSettings: SiteSettings = {
     text: store.announcement.text,
     shortText: store.announcement.shortText,
     link: { ...store.announcement.link },
-    from: null,
-    until: null,
     checkout: false,
+    days: { on: false, text: '', shortText: '', link: { label: '', href: '' }, from: null, until: null },
   },
   menus: {
     nav: {

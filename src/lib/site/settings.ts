@@ -670,37 +670,73 @@ export const statusSettingsSchema = z.object({
 
 /* ───────────────────────── Announcement ───────────────────────── */
 
-/** A day that may be left empty ("2026-11-14"). */
-const optionalDay = z
-  .union([z.literal('').transform(() => null), isoDateSchema], { error: 'Enter the date as a day, month and year.' })
-  .nullish()
-  .transform((value) => value ?? null)
+/** The words of an announcement: for computers, for phones, and the link that goes with them. */
+const announcementWords = {
+  /** From 768 px, with the link after it. */
+  text: optionalLine('the full text', 140),
+  /** Phones: one line, which is itself the link. Empty: the full text. */
+  shortText: optionalLine('the short text for phones', 60),
+  /** Both parts, or neither: then the line has no link. */
+  link: z.object({ label: optionalLine('the link text', 32), href: optionalLine('the link address', 300) }).default({ label: '', href: '' }),
+}
+export type AnnouncementWords = z.output<z.ZodObject<typeof announcementWords>>
 
-export const announcementSettingsSchema = z
-  .object({
-    /** Shown above the header on every page; off hides the bar, and its words are not checked. */
-    on: z.boolean({ error: 'Choose whether the announcement is shown.' }),
-    /** From 768 px, with the link after it. */
-    text: optionalLine('the full text', 140),
-    /** Phones: one line, which is itself the link. Empty: the full text. */
-    shortText: optionalLine('the short text for phones', 60),
-    /** Both parts, or neither: then the line has no link. */
-    link: z.object({ label: optionalLine('the link text', 32), href: optionalLine('the link address', 300) }).default({ label: '', href: '' }),
-    /** The first and last day it is shown (Indian time); null: from now, until it is changed. */
-    from: optionalDay,
-    until: optionalDay,
-    /** Shown above the header of checkout too, without its link. */
-    checkout: z.boolean().default(false),
-  })
-  .superRefine((value, ctx) => {
-    if (!value.on) return
-    const problem = (path: string[], message: string) => ctx.addIssue({ code: 'custom', path, message })
-    if (!value.text) problem(['text'], 'Enter the full text.')
-    if (value.link.href && !value.link.label) problem(['link', 'label'], 'Enter the link text, or remove the link address.')
-    if (value.link.label && !value.link.href) problem(['link', 'href'], 'Enter the link address, or remove the link text.')
-    if (value.link.href && !hrefShapeAllowed(value.link.href)) problem(['link', 'href'], HREF_PROBLEM)
-    if (value.from && value.until && value.until < value.from) problem(['until'], 'Choose a last day on or after the first day.')
-  })
+const NO_WORDS = { text: '', shortText: '', link: { label: '', href: '' } }
+const DAY_PROBLEM = { error: 'Enter the date as a day, month and year.' }
+
+/**
+ * A stored announcement as it is now. One stored while the announcement had a single line, with a
+ * first or last day, becomes the announcement for certain days, and the usual one, which it had no
+ * words for, is hidden: the shop shows what it showed.
+ */
+function announcementNow(value: unknown): unknown {
+  if (!value || typeof value !== 'object' || Array.isArray(value) || Object.hasOwn(value, 'days')) return value
+  const { on, text, shortText, link, from, until, ...rest } = value as Record<string, unknown>
+  if (!from && !until) return value
+  return { ...rest, ...NO_WORDS, on: false, days: { on, text, shortText, link, from: from || null, until: until || null } }
+}
+
+export const announcementSettingsSchema = z.preprocess(
+  announcementNow,
+  z
+    .object({
+      /** The usual announcement, shown above the header on every page; off hides it, and its words are not checked. */
+      on: z.boolean({ error: 'Choose whether the announcement is shown.' }),
+      ...announcementWords,
+      /** Shown above the header of checkout too, without its link: whichever of the two is on the shop. */
+      checkout: z.boolean().default(false),
+      /** The announcement for certain days: it takes the place of the usual one from its first day to the end of its last (Indian time). */
+      days: z
+        .object({
+          on: z.boolean({ error: 'Choose whether there is an announcement for certain days.' }),
+          ...announcementWords,
+          /** Null: from now. */
+          from: z.union([z.literal('').transform(() => null), isoDateSchema], DAY_PROBLEM).nullish().transform((value) => value ?? null),
+          /** Needed to save one. One stored before it was has only its first day (null here), and is shown from then on. */
+          until: z.union([z.literal(''), isoDateSchema], DAY_PROBLEM).nullish(),
+        })
+        .default({ on: false, ...NO_WORDS, from: null, until: null }),
+    })
+    .superRefine((value, ctx) => {
+      const problem = (path: string[], message: string) => ctx.addIssue({ code: 'custom', path, message })
+      const { days } = value
+      const parts: [on: boolean, words: AnnouncementWords, at: string[]][] = [
+        [value.on, value, []],
+        [days.on, days, ['days']],
+      ]
+      for (const [on, { text, link }, at] of parts) {
+        if (!on) continue
+        if (!text) problem([...at, 'text'], 'Enter the full text.')
+        if (link.href && !link.label) problem([...at, 'link', 'label'], 'Enter the link text, or remove the link address.')
+        if (link.label && !link.href) problem([...at, 'link', 'href'], 'Enter the link address, or remove the link text.')
+        if (link.href && !hrefShapeAllowed(link.href)) problem([...at, 'link', 'href'], HREF_PROBLEM)
+      }
+      if (!days.on) return
+      if (days.until === '' || (!days.until && !days.from)) problem(['days', 'until'], 'Enter the last day.')
+      if (days.from && days.until && days.until < days.from) problem(['days', 'until'], 'Choose a last day on or after the first day.')
+    })
+    .transform((value) => ({ ...value, days: { ...value.days, until: value.days.until || null } })),
+)
 export type AnnouncementSettings = z.output<typeof announcementSettingsSchema>
 
 /* ───────────────────────── Menus and footer ───────────────────────── */
@@ -959,17 +995,12 @@ export { hexSchema, linkSchema }
 
 /**
  * The announcement from its office form's fields (`on`, `text`, `shortText`, `link.label`,
- * `link` for its address, which is chosen or typed, `from`, `until`, `checkout`), ready for its schema. A switch sends "on" or nothing.
+ * `link` for its address, which is chosen or typed, `checkout`; the same after `days.` for the one
+ * for certain days, with `days.from` and `days.until`), ready for its schema. A switch sends "on" or nothing.
  */
 export function announcementFromForm(form: Record<string, unknown>): unknown {
   const text = (name: string) => (typeof form[name] === 'string' ? (form[name] as string) : undefined)
-  return {
-    on: form.on === 'on' || form.on === 'true',
-    text: text('text'),
-    shortText: text('shortText'),
-    link: { label: text('link.label'), href: text('link') },
-    from: text('from'),
-    until: text('until'),
-    checkout: form.checkout === 'on',
-  }
+  const on = (name: string) => form[name] === 'on' || form[name] === 'true'
+  const part = (at: string) => ({ on: on(`${at}on`), text: text(`${at}text`), shortText: text(`${at}shortText`), link: { label: text(`${at}link.label`), href: text(`${at}link`) } })
+  return { ...part(''), checkout: on('checkout'), days: { ...part('days.'), from: text('days.from'), until: text('days.until') } }
 }

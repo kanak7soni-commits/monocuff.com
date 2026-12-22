@@ -96,7 +96,7 @@ function missedBy(control: Locator, dx: number, dy: number) {
 
 test('a save keeps focus on the button pressed, and each Restore names its version and asks in a sentence', async ({ page }) => {
   await signIn(page, 'manager', '/admin/site/announcement')
-  const longLine = page.getByLabel('Full text')
+  const longLine = page.getByRole('region', { name: 'Usual announcement' }).getByLabel('Full text')
   const save = page.getByRole('button', { name: 'Save changes', exact: true })
   try {
     for (const words of ['Free size exchanges on every shirt this winter.', 'New linen shirts arrive every week this winter.']) {
@@ -134,7 +134,7 @@ test('a save keeps focus on the button pressed, and each Restore names its versi
 
 test('leaving a screen with changes not saved, by a link in the office, asks first; with nothing changed it does not', async ({ page }) => {
   await signIn(page, 'manager', '/admin/site/announcement')
-  const longLine = page.getByLabel('Full text')
+  const longLine = page.getByRole('region', { name: 'Usual announcement' }).getByLabel('Full text')
   const ask = page.getByRole('dialog', { name: 'Leave without saving?' })
 
   // Nothing changed: the link simply goes.

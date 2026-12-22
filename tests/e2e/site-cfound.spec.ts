@@ -87,6 +87,9 @@ async function restoreAnnouncement(browser: Browser) {
   await context.close()
 }
 
+/** The usual announcement's part of its screen; the one for certain days has the same fields. */
+const usual = (page: Page) => page.getByRole('region', { name: 'Usual announcement' })
+
 /** The announcement as a customer sees it: the long line from 768 px, the short one on phones. */
 function shopLine(page: Page, isPhone: boolean, words: { text: string; shortText: string }) {
   return page.locator('header').getByText(isPhone ? words.shortText : words.text, { exact: true })
@@ -98,11 +101,11 @@ test('the announcement: changed in the office, seen on the shop at once, turned 
 
   await signIn(page, 'manager', '/admin/site/announcement')
   await expect(page.getByRole('heading', { level: 1, name: 'Announcement' })).toBeVisible()
-  await expect(page.getByText('The announcement bar at the top of every page.')).toBeVisible()
+  await expect(page.getByText('The announcement bar at the top of every page, every day or for certain days.')).toBeVisible()
   await expect(page.getByRole('link', { name: /View in shop/ })).toHaveAttribute('href', '/')
 
-  await page.getByLabel('Full text').fill(changed.text)
-  await page.getByLabel('Short text for phones').fill(changed.shortText)
+  await usual(page).getByLabel('Full text').fill(changed.text)
+  await usual(page).getByLabel('Short text for phones').fill(changed.shortText)
   await expect(page.getByText('Unsaved changes.', { exact: false })).toBeVisible()
   await page.getByRole('button', { name: 'Save changes', exact: true }).click()
   await expect(toast(page, 'Announcement saved.')).toBeVisible()
@@ -115,7 +118,7 @@ test('the announcement: changed in the office, seen on the shop at once, turned 
   // Off: no line above the header at all.
   const openNow = page.getByRole('listitem').filter({ hasText: 'In the shop' })
   const before = (await openNow.textContent()) ?? ''
-  await page.getByRole('switch', { name: 'Show the announcement' }).click()
+  await page.getByRole('switch', { name: 'Show the usual announcement' }).click()
   await page.getByRole('button', { name: 'Save changes', exact: true }).click()
   await expect(openNow).not.toHaveText(before)
   await expect(page.getByText('Unsaved changes.', { exact: false })).toHaveCount(0)
@@ -125,17 +128,17 @@ test('the announcement: changed in the office, seen on the shop at once, turned 
   await expect(shop.locator('header').getByText(changed.text)).toHaveCount(0)
 
   // A fact that does not exist is refused beside its field, and nothing is saved.
-  await page.getByRole('switch', { name: 'Show the announcement' }).click()
-  await page.getByLabel('Full text').fill('Returns within {{returnDay}} days of delivery.')
+  await page.getByRole('switch', { name: 'Show the usual announcement' }).click()
+  await usual(page).getByLabel('Full text').fill('Returns within {{returnDay}} days of delivery.')
   await page.getByRole('button', { name: 'Save changes', exact: true }).click()
   await expect(page.getByRole('alert').filter({ hasText: '“returnDay” is not recognised' })).toBeVisible()
-  await expect(page.getByLabel('Full text')).toBeFocused()
+  await expect(usual(page).getByLabel('Full text')).toBeFocused()
 
   // Back to the starting words from the history.
   await (await startingVersion(page)).getByRole('button', { name: 'Restore' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Restore version 1' }).click()
   await expect(toast(page, /version 1 restored\./)).toBeVisible()
-  await expect(page.getByLabel('Full text')).toHaveValue(STARTING.text)
+  await expect(usual(page).getByLabel('Full text')).toHaveValue(STARTING.text)
   await shop.goto('/')
   await expect(shopLine(shop, isPhone, STARTING_SHOWN)).toBeVisible()
 
@@ -151,16 +154,16 @@ test('two editors: the second save over a newer version is refused, saying who s
   await signIn(priya, 'owner', '/admin/site/announcement')
   await signIn(arjun, 'manager', '/admin/site/announcement')
 
-  await priya.getByLabel('Short text for phones').fill('Free size exchanges on every order')
+  await usual(priya).getByLabel('Short text for phones').fill('Free size exchanges on every order')
   await priya.getByRole('button', { name: 'Save changes', exact: true }).click()
   await expect(toast(priya, 'Announcement saved.')).toBeVisible()
 
-  await arjun.getByLabel('Short text for phones').fill('Find your size in a minute')
+  await usual(arjun).getByLabel('Short text for phones').fill('Find your size in a minute')
   await arjun.getByRole('button', { name: 'Save changes', exact: true }).click()
   await expect(arjun.getByText(/Priya Nair saved this at .*\. Open the latest version to see their changes\./)).toBeVisible()
-  await expect(arjun.getByLabel('Short text for phones')).toHaveValue('Find your size in a minute')
+  await expect(usual(arjun).getByLabel('Short text for phones')).toHaveValue('Find your size in a minute')
   await arjun.getByRole('button', { name: 'Open latest version' }).click()
-  await expect(arjun.getByLabel('Short text for phones')).toHaveValue('Free size exchanges on every order')
+  await expect(usual(arjun).getByLabel('Short text for phones')).toHaveValue('Free size exchanges on every order')
 
   await (await startingVersion(priya)).getByRole('button', { name: 'Restore' }).click()
   await priya.getByRole('dialog').getByRole('button', { name: 'Restore version 1' }).click()
@@ -247,7 +250,7 @@ test('the navigation is grouped, and each role sees what it may open', async ({ 
   await page.goto('/admin/site/announcement')
   await expect(page.getByText('You can view the announcement. Only managers and owners can edit it.')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Save changes', exact: true })).toHaveCount(0)
-  await expect(page.getByLabel('Full text')).toBeDisabled()
+  await expect(usual(page).getByLabel('Full text')).toBeDisabled()
   await expect(page.getByRole('button', { name: 'Restore' })).toHaveCount(0)
 
   // Settings are open to every role to read; the newsletter is not.

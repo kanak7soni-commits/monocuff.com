@@ -9,9 +9,9 @@ import { announcementLeading, menusLeading, wordingLeading } from '@/lib/site/ca
 import { CATEGORIES_TAG, documentDefinition, documentTag, MEDIA_TAG, PAGES_TAG, pageTag, SETTINGS_TAG, SIDES_TAG, STORIES_TAG, storyTag, type DocumentKey, type DocumentValue } from '@/lib/site/documents'
 import { marksOffered, offeredMethods } from '@/lib/pay-methods'
 import { factValues, settingsWithFacts, wordsOnShop, type FactValues } from '@/lib/site/facts'
-import { announcementChangesAt, announcementStage } from '@/lib/site/announcement'
+import { announcementChangesAt, announcementDue } from '@/lib/site/announcement'
 import { lifeUntil } from '@/lib/site/schedule'
-import type { AnnouncementSettings, MenusSettings, SiteSettings } from '@/lib/site/settings'
+import type { AnnouncementWords, MenusSettings, SiteSettings } from '@/lib/site/settings'
 import { leadsSomewhere } from '@/lib/site/links'
 import { isStorySideOpen, linkIsOpen, scopeOf, type ShopScope } from '@/lib/sides'
 import { istDay } from '@/lib/dates'
@@ -75,22 +75,30 @@ async function settingsOnShop(stored: SiteSettings): Promise<SiteSettings> {
   return { ...resolved, menus: menusLeading(menus, open), announcement: announcementLeading(resolved.announcement, open), words: wordingLeading(resolved.words, open) }
 }
 
+/** The announcement the shop shows now: its words, and whether checkout shows them too. */
+export interface AnnouncementShown extends AnnouncementWords {
+  checkout: boolean
+}
+
 /**
- * The announcement to show now, or null: it is off, today is outside its days, or it was about
- * WhatsApp alone and the shop does not offer it (its words are then left out). Kept no longer
- * than its days allow, so the header of every page changes by itself when its first day begins and
- * its last one ends.
+ * The announcement to show now: the one for certain days on its days, else the usual one, or null
+ * when neither is due (one that is about WhatsApp alone has no words while the shop does not offer
+ * it, and is passed over). Kept no longer than those days allow, so the header of every page changes
+ * by itself when the first day begins and the last one ends.
  */
-export async function getAnnouncement(): Promise<AnnouncementSettings | null> {
+export async function getAnnouncement(): Promise<AnnouncementShown | null> {
   'use cache'
   cacheTag(SETTINGS_TAG, CATEGORIES_TAG, PAGES_TAG, STORIES_TAG, 'catalog')
   await contentLife()
   const { announcement } = await getSettings()
   const now = new Date()
-  const changesAt = announcement.on ? announcementChangesAt(announcement, now) : null
+  const changesAt = announcementChangesAt(announcement, now)
   // The shorter of the two: its own days, or a menu or page waiting for its time.
   if (changesAt) cacheLife(lifeUntil(changesAt, now))
-  return announcement.on && announcement.text && announcementStage(announcement, now) === 'now' ? announcement : null
+  const due = announcementDue(announcement, now)
+  if (!due) return null
+  const { text, shortText, link } = due === 'days' ? announcement.days : announcement
+  return { text, shortText, link, checkout: announcement.checkout }
 }
 
 /**
