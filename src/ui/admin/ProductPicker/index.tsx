@@ -51,7 +51,7 @@ export function ProductPicker({ legend, hint, value, onChange, min = 0, max = 12
   const [several, setSeveral] = useState(false)
   const [ticked, setTicked] = useState<readonly PickedProduct[]>([])
   const [q, setQ] = useState('')
-  const [found, setFound] = useState<{ products: PickedProduct[]; total: number } | null>(null)
+  const [found, setFound] = useState<{ q: string; products: PickedProduct[]; total: number } | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
   const [said, setSaid] = useState('')
   const [searching, startSearch] = useTransition()
@@ -73,7 +73,7 @@ export function ProductPicker({ legend, hint, value, onChange, min = 0, max = 12
         const answer = await readProducts(q, 0)
         if (turn !== asked.current) return
         if (answer.ok) {
-          setFound(answer)
+          setFound({ q, products: answer.products, total: answer.total })
           setProblem(null)
         } else setProblem(answer.message)
       })
@@ -110,7 +110,7 @@ export function ProductPicker({ legend, hint, value, onChange, min = 0, max = 12
       if (turn !== asked.current) return
       if (answer.ok) {
         focusFrom.current = shown.length
-        setFound({ products: [...shown, ...answer.products.filter((product) => !shown.some((other) => other.slug === product.slug))], total: answer.total })
+        setFound({ q, products: [...shown, ...answer.products.filter((product) => !shown.some((other) => other.slug === product.slug))], total: answer.total })
         setProblem(null)
       } else setProblem(answer.message)
     })
@@ -228,7 +228,8 @@ export function ProductPicker({ legend, hint, value, onChange, min = 0, max = 12
             )
           })}
         </ul>
-        {found && found.products.length < found.total ? (
+        {/* Not while another search is on its way: it would add the new search's products to the old one's. */}
+        {found && found.q === q && found.products.length < found.total ? (
           <div className={styles.more}>
             <Button type="button" variant="secondary" onClick={showMore} loading={searching} loadingLabel="Loading products">
               Show more

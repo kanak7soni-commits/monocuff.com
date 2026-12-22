@@ -90,7 +90,7 @@ export function CollectionProducts({ slug, name, order, opensWith, soldOutLast, 
                 {
                   key: 'order',
                   header: 'Position',
-                  width: '34%',
+                  width: removes ? '34%' : '40%',
                   cell: (p: PickedProduct) => {
                     const index = products.indexOf(p)
                     return <MoveButtons name={p.name} first={index === 0} last={index === products.length - 1} place={{ index, count: products.length }} action={moveProductAction} hidden={{ slug, product: p.slug }} />

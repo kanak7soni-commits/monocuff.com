@@ -147,6 +147,7 @@
 /* Up and Down in a list's row: quiet buttons with a 44 px target, their words shown from 768 px. */
 .order {
   display: inline-flex;
+  flex-wrap: wrap;
   gap: var(--s-1);
 }
 
@@ -163,6 +164,7 @@
   color: var(--ink);
   font: inherit;
   font-size: var(--fs-small);
+  white-space: nowrap;
   cursor: pointer;
 }
 
@@ -187,6 +189,11 @@
 
 .up {
   transform: rotate(180deg);
+}
+
+/* The position chosen for a row, under its buttons. */
+.place {
+  margin-top: var(--s-2);
 }
 
 .alert {

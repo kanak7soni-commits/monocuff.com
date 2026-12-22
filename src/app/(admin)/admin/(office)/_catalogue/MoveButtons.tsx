@@ -85,7 +85,11 @@ export function MoveButtons({ name, first, last, place, action, hidden }: MoveBu
           </button>
         ) : null}
       </span>
-      {place && placing ? <MoveTo index={place.index} count={place.count} name={name} pending={pending} focused onMove={(to) => move('to', to + 1)} /> : null}
+      {place && placing ? (
+        <div className={styles.place}>
+          <MoveTo index={place.index} count={place.count} name={name} pending={pending} focused onMove={(to) => move('to', to + 1)} />
+        </div>
+      ) : null}
       {error ? (
         <p role="alert" className={styles.alert}>
           <Icon name="alert" size={16} />
