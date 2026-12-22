@@ -137,23 +137,40 @@ const linkFields = (link: { label: string; href: string }, path: string): CopyFi
   { path: `${path}.href`, text: link.href, kind: 'href' },
 ]
 
+/** A line that may be left empty, checked when it is written. */
+const written = (path: string, text: string | undefined): CopyField[] => (text ? [{ path, text, kind: 'text' }] : [])
+
+/** The picture beside Shop by category: the product, or the photograph with its words and link; only the one in use is checked. */
+function categoryPictureFields(feature: HomeDocument['categoryFeature']): CopyField[] {
+  if (feature.show === 'none') return []
+  if (feature.show !== 'photo') return [{ path: 'categoryFeature.slug', text: feature.slug, kind: 'product' }]
+  return [
+    ...(feature.photo ? photoFields(feature.photo, 'categoryFeature.photo') : []),
+    ...written('categoryFeature.caption', feature.caption),
+    ...(feature.link ? linkFields(feature.link, 'categoryFeature.link') : []),
+  ]
+}
+
 export function homeFields(home: HomeDocument): CopyField[] {
   const oneSideLinks = (['women', 'men'] as const).flatMap((side) => (home.secondaryOneSide?.[side] ? linkFields(home.secondaryOneSide[side]!, `secondaryOneSide.${side}`) : []))
   return [
     ...(home.title ? [{ path: 'title', text: home.title, kind: 'text' as const }] : []),
     { path: 'description', text: home.description, kind: 'meta' },
     ...photoFields(home.hero, 'hero'),
-    ...photoFields(home.phoneHero, 'phoneHero'),
-    { path: 'heroTitle', text: home.heroTitle, kind: 'text' },
-    ...(home.label !== undefined ? [{ path: 'label', text: home.label, kind: 'text' as const }] : []),
+    // One description, the first photograph's, serves both.
+    { path: 'phoneHero.src', text: home.phoneHero.src, kind: 'photo', photo: { width: home.phoneHero.width, height: home.phoneHero.height } },
+    ...written('heroTitle', home.heroTitle),
+    ...written('label', home.label),
     { path: 'headline.text', text: home.headline.text, kind: 'text' },
-    { path: 'intro', text: home.intro, kind: 'text' },
+    ...written('intro', home.intro),
     ...oneSideFields(home.introOneSide, 'introOneSide', { kind: 'text' }),
-    ...linkFields(home.primary, 'primary'),
-    ...linkFields(home.secondary, 'secondary'),
+    ...(home.primary ? linkFields(home.primary, 'primary') : []),
+    ...(home.secondary ? linkFields(home.secondary, 'secondary') : []),
     ...oneSideLinks,
     ...home.look.map((slug, i): CopyField => ({ path: `look.${i}`, text: slug, kind: 'product' })),
-    { path: 'categoryFeature.slug', text: home.categoryFeature.slug, kind: 'product' },
+    ...Object.entries(home.words ?? {}).flatMap(([key, text]) => written(`words.${key}`, text)),
+    ...(home.newIn?.picks ?? []).map((slug, i): CopyField => ({ path: `newIn.picks.${i}`, text: slug, kind: 'product' })),
+    ...categoryPictureFields(home.categoryFeature),
     ...(home.making ? makingFields(home.making) : []),
     ...(home.services ? servicesFields(home.services) : []),
     // The journal section's stories must be on the journal.
@@ -192,20 +209,20 @@ function makingFields(band: HomeMakingBand): CopyField[] {
       { path: `making.facts.${i}.title`, text: fact.title, kind: 'text' },
       { path: `making.facts.${i}.text`, text: fact.text, kind: 'text' },
     ]),
+    ...(band.beside === 'photo' && band.photo ? photoFields(band.photo, 'making.photo') : []),
   ]
 }
 
 function servicesFields(band: HomeServicesBand): CopyField[] {
-  const row = (name: 'delivery' | 'returns', value: { name: string; text: string }): CopyField[] => [
-    { path: `services.${name}.name`, text: value.name, kind: 'text' },
-    { path: `services.${name}.text`, text: value.text, kind: 'text' },
-  ]
   return [
     { path: 'services.title', text: band.title, kind: 'text' },
-    { path: 'services.sentence', text: band.sentence, kind: 'text' },
-    { path: 'services.whatsappLink', text: band.whatsappLink, kind: 'text' },
-    ...row('delivery', band.delivery),
-    ...(band.returns ? row('returns', band.returns) : []),
+    ...band.rows.flatMap((row, i): CopyField[] => [
+      { path: `services.rows.${i}.name`, text: row.name, kind: 'text' },
+      { path: `services.rows.${i}.text`, text: row.text, kind: 'text' },
+      ...(row.href ? [{ path: `services.rows.${i}.href`, text: row.href, kind: 'href' as const }] : []),
+    ]),
+    ...written('services.assistance.text', band.assistance.text),
+    ...written('services.assistance.whatsappLink', band.assistance.whatsappLink),
   ]
 }
 

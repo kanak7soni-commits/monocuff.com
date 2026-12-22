@@ -38,8 +38,17 @@ export const SORT_OPTIONS: readonly { value: ListingSort; label: string }[] = [
   { value: 'price-desc', label: 'Price: high to low' },
 ]
 
-export function sortLabel(sort: ListingSort): string {
-  return SORT_OPTIONS.find((o) => o.value === sort)?.label ?? 'Recommended'
+/** New in opens newest first: that is its own order, so "Recommended" and "New in" are one choice there. */
+const NEW_IN_SORT_OPTIONS = SORT_OPTIONS.filter((o) => o.value !== 'new').map((o) => (o.value === 'recommended' ? { ...o, label: 'Newest first' } : o))
+
+/** The orders a collection offers; the first, `recommended`, is the one it opens in. */
+export function sortOptionsFor(kind: CollectionKind): readonly { value: ListingSort; label: string }[] {
+  return kind === 'new-in' ? NEW_IN_SORT_OPTIONS : SORT_OPTIONS
+}
+
+export function sortLabel(sort: ListingSort, kind: CollectionKind): string {
+  const options = sortOptionsFor(kind)
+  return (options.find((o) => o.value === sort) ?? options[0]!).label
 }
 
 /* ───────────────────────── Price bands ───────────────────────── */
@@ -199,8 +208,8 @@ export interface ListingItem {
   isNew: boolean
   /** The merchandiser's order ("Recommended"). */
   sort: number
-  /** Milliseconds since 1970, for "New in". */
-  createdAt: number
+  /** When it first went on sale, to the minute (`firstOffered` in src/server/catalog.ts), in milliseconds since 1970, for "New in". */
+  firstOffered: number
   sizeSystem: SizeSystem
   fabric: { slug: string; name: string }
   colours: { slug: string; name: string; hex: string }[]
@@ -273,7 +282,7 @@ export function sortItems(items: readonly ListingItem[], sort: ListingSort): Lis
     case 'price-desc':
       return sorted.sort((a, b) => b.price - a.price || byOrder(a, b))
     case 'new':
-      return sorted.sort((a, b) => Number(b.isNew) - Number(a.isNew) || b.createdAt - a.createdAt || byOrder(a, b))
+      return sorted.sort((a, b) => Number(b.isNew) - Number(a.isNew) || b.firstOffered - a.firstOffered || byOrder(a, b))
     default:
       return sorted.sort(byOrder)
   }
@@ -456,12 +465,14 @@ export interface ListingResult {
 
 /** Filters, counts, sorts and pages a collection; `chart` orders and notes the sizes (sizeOrder). */
 export function runListing(items: readonly ListingItem[], rawQuery: ListingQuery, kind: CollectionKind, chart?: ChartSizes): ListingResult {
+  const newIn = kind === 'new-in'
   const firstPass = buildFacets(items, rawQuery, kind, chart)
-  const known = knownValues(rawQuery, firstPass)
-  const facets = known === rawQuery || sameFilters(known, rawQuery) ? firstPass : buildFacets(items, known, kind, chart)
+  const found = knownValues(rawQuery, firstPass)
+  const known: ListingQuery = newIn && found.sort === 'new' ? { ...found, sort: 'recommended' } : found
+  const facets = sameFilters(known, rawQuery) ? firstPass : buildFacets(items, known, kind, chart)
   const matches = sortItems(
     items.filter((item) => matchesQuery(item, known)),
-    known.sort,
+    newIn && known.sort === 'recommended' ? 'new' : known.sort,
   )
   const pageCount = Math.max(1, Math.ceil(matches.length / PAGE_SIZE))
   const page = Math.min(known.page, pageCount)

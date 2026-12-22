@@ -17,7 +17,7 @@ import {
 import { MEN_ONLY, scopeForState, searchTerms, type ShopScope, type ShopState } from '@/lib/sides'
 import { asSizeSystem } from '@/lib/sizes'
 import type { Side } from '@/theme/store'
-import { getCategories, getCategory, listProducts, searchVector, sellableWhere, type ProductCardData } from './catalog'
+import { firstOffered, getCategories, getCategory, listProducts, searchVector, sellableWhere, type ProductCardData } from './catalog'
 import { db } from './db/client'
 import { categories, fabrics, productColours, products, variants } from './db/schema'
 import { getSizeCharts } from './site'
@@ -109,7 +109,7 @@ async function listingItemsIn(side: Side, kind: CollectionKind, slug: string, st
       priorPrice: products.priorPrice,
       isNew: products.isNew,
       sort: products.sort,
-      createdAt: products.createdAt,
+      firstOffered,
       sizeSystem: products.sizeSystem,
       fabricLine: products.fabricLine,
       fabricSlug: fabrics.slug,
@@ -144,7 +144,7 @@ async function listingItemsIn(side: Side, kind: CollectionKind, slug: string, st
     priorPrice: r.priorPrice,
     isNew: r.isNew,
     sort: r.sort,
-    createdAt: r.createdAt.getTime(),
+    firstOffered: r.firstOffered.getTime(),
     sizeSystem: asSizeSystem(r.sizeSystem),
     fabric: fabricOf(r.fabricSlug && r.fabricName ? { slug: r.fabricSlug, name: r.fabricName } : null, r.fabricLine),
     colours: colourRows

@@ -1,8 +1,10 @@
 'use client'
 
 import { useId } from 'react'
-import type { HomeDocument, HomeItemsSection, HomeMakingBand, HomeServicesBand, HomeWordsSection } from '@/lib/site/content'
+import { nameInSentence } from '@/lib/listing'
+import { SERVICE_ROWS_MAX, type HomeDocument, type HomeItemsSection, type HomeMakingBand, type HomeServicesBand, type HomeWordsSection } from '@/lib/site/content'
 import type { FactOption } from '@/lib/site/facts'
+import { HOME_WORDS, JOURNAL_BAND_SIZE, type HomeWord } from '@/lib/site/home'
 import type { Side } from '@/lib/sides'
 import type { CategoryChoice, FabricChoice, StoryChoice } from '@/server/admin/site/home-editors'
 import type { PickedProduct } from '@/server/admin/site/products'
@@ -11,11 +13,11 @@ import { CropPicker } from '@/ui/admin/CropPicker'
 import { LinkField } from '@/ui/admin/LinkField'
 import { PhotoPicker } from '@/ui/admin/PhotoPicker'
 import { ProductPicker } from '@/ui/admin/ProductPicker'
-import { Button } from '@/ui/Button'
+import { RepeatList } from '@/ui/admin/RepeatList'
 import { Checkbox } from '@/ui/Checkbox'
 import { Field } from '@/ui/Field'
-import { Icon } from '@/ui/Icon'
 import { Select } from '@/ui/Select'
+import { Switch } from '@/ui/Switch'
 import { EditorLink, JournalPicks } from './parts'
 import styles from './editor.module.css'
 
@@ -49,39 +51,75 @@ const linkErrors = (errors: Record<string, string>, path: string) => ({ label: e
 
 /* ───────────────────────── The shop's own sections ───────────────────────── */
 
-export function CategoriesFields({ tools }: { tools: SectionTools }) {
-  const { value, set, errors, productFor, remember } = tools
-  const { categoryFeature } = value
-  const feature = categoryFeature.slug ? productFor(categoryFeature.slug) : null
+const BESIDE_CATEGORIES = [
+  { value: 'product', label: 'Product photograph' },
+  { value: 'photo', label: 'Photograph from the library' },
+  { value: 'none', label: 'No photograph', hint: 'The categories take the full width.' },
+] as const
+
+const CATEGORY_FRAMES = [
+  { label: 'Computers', aspect: 0.9 },
+  { label: 'Tablets', aspect: 0.6 },
+]
+
+export function CategoriesFields({ tools, categories }: { tools: SectionTools; categories: readonly CategoryChoice[] }) {
+  const { value, set, errors, productFor, remember, paths, facts, canUpload } = tools
+  const { categoryFeature: feature, categoryList: list = { counts: true, leftOut: [] } } = value
+  const change = (next: Partial<HomeDocument['categoryFeature']>) => set({ categoryFeature: { ...feature, ...next } })
+  const product = feature.slug ? productFor(feature.slug) : null
+  const { photo } = feature
   return (
     <>
       <p className={styles.partHint}>
-        Lists every category with published products, from <EditorLink href="/admin/categories">Catalogue, Categories</EditorLink>. On tablets and computers, a product photograph is shown beside them.
+        Lists the categories with published products, in the order of <EditorLink href="/admin/categories">Catalogue, Categories</EditorLink>.
       </p>
-      <ProductPicker
-        legend="Product photograph"
-        hint="Shows the main photograph of one product. If the product is unpublished, the newest product in the first category is shown. To change it, remove it and add another."
-        value={feature ? [feature] : []}
-        onChange={(list) => {
-          remember(list)
-          set({ categoryFeature: { slug: list[0]?.slug ?? '', position: list[0]?.slug === categoryFeature.slug ? categoryFeature.position : undefined } })
-        }}
-        max={1}
-        error={errors['categoryFeature.slug'] ?? errors.categoryFeature}
-      />
-      {feature?.image ? (
-        <CropPicker
-          legend="Crop position"
-          photo={feature.image}
-          value={categoryFeature.position}
-          onChange={(position) => set({ categoryFeature: { ...categoryFeature, position } })}
-          frames={[
-            { label: 'Computers', aspect: 0.9 },
-            { label: 'Tablets', aspect: 0.6 },
-          ]}
-          error={errors['categoryFeature.position']}
-        />
-      ) : null}
+      <HomeWordField word="categories" label="Heading" tools={tools} />
+      <fieldset className={styles.choices} aria-describedby="category-list-hint">
+        <legend className={styles.chalkLegend}>Categories to list</legend>
+        <p id="category-list-hint" className={styles.note}>
+          A category that is not ticked is left out of this section only, and stays in the shop.
+        </p>
+        {categories.map((category) => (
+          <Checkbox
+            key={category.slug}
+            label={category.hidden ? `${category.name} (hidden in the shop)` : category.name}
+            checked={!list.leftOut.includes(category.slug)}
+            onChange={(e) => set({ categoryList: { ...list, leftOut: e.target.checked ? list.leftOut.filter((slug) => slug !== category.slug) : [...list.leftOut, category.slug] } })}
+          />
+        ))}
+      </fieldset>
+      <Switch checked={list.counts} onChange={(counts) => set({ categoryList: { ...list, counts } })} label="Show the number of items in each category" />
+      <Choices legend="Beside the categories" hint="Shown on tablets and computers. Phones show the categories only." value={feature.show ?? 'product'} onChange={(show) => change({ show })} options={BESIDE_CATEGORIES} />
+      {feature.show === 'photo' ? (
+        <>
+          <PhotoPicker
+            legend="Photograph"
+            value={photo ?? null}
+            onChange={(next) => change({ photo: next ? { ...next, position: next.src === photo?.src ? photo.position : undefined } : undefined })}
+            errors={{ src: errors['categoryFeature.photo.src'], alt: errors['categoryFeature.photo.alt'] }}
+            canUpload={canUpload}
+            name="categoryFeature.photo"
+          />
+          {photo ? <CropPicker legend="Crop position" photo={photo} value={photo.position} onChange={(position) => change({ photo: { ...photo, position } })} frames={CATEGORY_FRAMES} error={errors['categoryFeature.photo.position']} /> : null}
+          <WordsField id="category-caption" name="categoryFeature.caption" label="Caption" hint="The photographer’s name is added after it." value={feature.caption ?? ''} onChange={(caption) => change({ caption })} error={errors['categoryFeature.caption']} max={120} optional />
+          <LinkField legend="Link (optional)" name="categoryFeature.link" value={feature.link ?? NO_LINK} onChange={(link) => change({ link })} paths={paths} facts={facts} errors={linkErrors(errors, 'categoryFeature.link')} labelHint="Shown under the photograph. Hidden if the linked page is unpublished." />
+        </>
+      ) : feature.show === 'none' ? null : (
+        <>
+          <ProductPicker
+            legend="Product"
+            hint="Shows the main photograph of one product, with a link to it. If the product is unpublished, the newest product in the first category is shown. To change it, remove it and add another."
+            value={product ? [product] : []}
+            onChange={(products) => {
+              remember(products)
+              change({ slug: products[0]?.slug ?? '', position: products[0]?.slug === feature.slug ? feature.position : undefined })
+            }}
+            max={1}
+            error={errors['categoryFeature.slug'] ?? errors.categoryFeature}
+          />
+          {product?.image ? <CropPicker legend="Crop position" photo={product.image} value={feature.position} onChange={(position) => change({ position })} frames={CATEGORY_FRAMES} error={errors['categoryFeature.position']} /> : null}
+        </>
+      )}
     </>
   )
 }
@@ -89,11 +127,14 @@ export function CategoriesFields({ tools }: { tools: SectionTools }) {
 export function FabricFields({ tools, fabrics }: { tools: SectionTools; fabrics: readonly FabricChoice[] }) {
   const id = useId()
   const { value, set, errors } = tools
+  const withProducts = fabrics.filter((f) => f.shirts > 0)
+  const fabric = withProducts.find((f) => f.slug === value.fabric) ?? withProducts[0]
   return (
     <>
       <p className={styles.partHint}>
         Shows one fabric’s swatch, origin, weight and products, from <EditorLink href="/admin/fabrics">Catalogue, Fabrics</EditorLink>. If it has no published products, the first fabric that has some is shown.
       </p>
+      <HomeWordField word="fabric" label="Label above the fabric’s name" tools={tools} />
       <Field id={id} label="Fabric" error={errors.fabric}>
         {(p) => (
           <Select {...p} name="fabric" value={value.fabric ?? ''} onChange={(e) => set({ fabric: e.target.value || undefined })}>
@@ -106,94 +147,152 @@ export function FabricFields({ tools, fabrics }: { tools: SectionTools; fabrics:
           </Select>
         )}
       </Field>
+      <HomeWordField word="fabricLink" label="Link to the fabric’s products" hint="The number of products is added after it." standard={fabric ? `Shop ${nameInSentence(fabric.name)}` : undefined} tools={tools} />
+      <HomeWordField word="fabricsLink" label="Link to all fabrics" hint="The number of fabrics is added after it." tools={tools} />
     </>
   )
 }
+
+const BESIDE_POINTS = [
+  { value: 'drawing', label: 'Drawing of a shirt pattern' },
+  { value: 'photo', label: 'Photograph from the library' },
+  { value: 'none', label: 'Nothing', hint: 'The points take the full width.' },
+] as const
+
+type Point = HomeMakingBand['facts'][number]
 
 export function MakingFields({ making, tools }: { making: HomeMakingBand; tools: SectionTools }) {
   const id = useId()
-  const { set, errors, reorder, readOnly } = tools
+  const { set, errors, reorder, readOnly, canUpload } = tools
   const change = (next: Partial<HomeMakingBand>) => set({ making: { ...making, ...next } })
-  const setFact = (index: number, next: Partial<HomeMakingBand['facts'][number]>) => change({ facts: making.facts.map((fact, i) => (i === index ? { ...fact, ...next } : fact)) })
+  const { photo } = making
   return (
     <>
-      <p className={styles.partHint}>A title and up to three points on dark green, shown beside a drawing of a shirt pattern. Each point must be true of every product.</p>
+      <p className={styles.partHint}>A title and up to three points on dark green. Each point must be true of every product.</p>
       <WordsField id={`${id}title`} name="making.title" label="Title" value={making.title} onChange={(title) => change({ title })} error={errors['making.title']} max={60} />
-      {making.facts.map((fact, index) => (
-        <fieldset key={index} className={styles.sentence}>
-          <legend className={styles.chalkLegend}>Point {index + 1}</legend>
+      <RepeatList<Point>
+        legend="Points"
+        items={making.facts}
+        onChange={(facts, order) => {
+          reorder('making.facts', order)
+          change({ facts })
+        }}
+        itemLabel={(point, index) => point.title || `Point ${index + 1}`}
+        newItem={readOnly ? undefined : () => ({ title: '', text: '' })}
+        addLabel="Add point"
+        min={1}
+        max={3}
+        error={errors['making.facts']}
+        render={(point, index, update) => (
           <div className={styles.pair}>
-            <WordsField id={`${id}${index}title`} name={`making.facts.${index}.title`} label="Heading" value={fact.title} onChange={(title) => setFact(index, { title })} error={errors[`making.facts.${index}.title`]} max={40} />
-            <WordsField id={`${id}${index}text`} name={`making.facts.${index}.text`} label="Text" value={fact.text} onChange={(text) => setFact(index, { text })} error={errors[`making.facts.${index}.text`]} multiline rows={2} max={200} />
+            <WordsField id={`${id}${index}title`} name={`making.facts.${index}.title`} label="Heading" value={point.title} onChange={(title) => update({ ...point, title })} error={errors[`making.facts.${index}.title`]} max={40} />
+            <WordsField id={`${id}${index}text`} name={`making.facts.${index}.text`} label="Text" value={point.text} onChange={(text) => update({ ...point, text })} error={errors[`making.facts.${index}.text`]} multiline rows={2} max={200} />
           </div>
-          {making.facts.length > 1 && !readOnly ? (
-            <div>
-              <Button
-                type="button"
-                variant="text"
-                onClick={() => {
-                  reorder(
-                    'making.facts',
-                    making.facts.map((_, i) => i).filter((i) => i !== index),
-                  )
-                  change({ facts: making.facts.filter((_, i) => i !== index) })
-                }}
-              >
-                Remove point {index + 1}
-              </Button>
-            </div>
+        )}
+      />
+      <Choices legend="Beside the points" hint="Shown below the points on phones and tablets." value={making.beside ?? 'drawing'} onChange={(beside) => change({ beside })} options={BESIDE_POINTS} />
+      {making.beside === 'photo' ? (
+        <>
+          <PhotoPicker
+            legend="Photograph"
+            value={photo ?? null}
+            onChange={(next) => change({ photo: next ? { ...next, position: next.src === photo?.src ? photo.position : undefined } : undefined })}
+            errors={{ src: errors['making.photo.src'], alt: errors['making.photo.alt'] }}
+            canUpload={canUpload}
+            name="making.photo"
+          />
+          {photo ? (
+            <CropPicker
+              legend="Crop position"
+              photo={photo}
+              value={photo.position}
+              onChange={(position) => change({ photo: { ...photo, position } })}
+              frames={[
+                { label: 'Computers', aspect: 3 / 4 },
+                { label: 'Tablets and phones', aspect: 3 / 2 },
+              ]}
+              error={errors['making.photo.position']}
+            />
           ) : null}
-        </fieldset>
-      ))}
-      {making.facts.length < 3 && !readOnly ? (
-        <div>
-          <Button type="button" variant="secondary" onClick={() => change({ facts: [...making.facts, { title: '', text: '' }] })}>
-            Add point
-          </Button>
-        </div>
+        </>
       ) : null}
-      <ListProblem message={errors['making.facts']} />
     </>
   )
 }
+
+type ServiceRow = HomeServicesBand['rows'][number]
 
 export function ServicesFields({ services, tools }: { services: HomeServicesBand; tools: SectionTools }) {
   const id = useId()
-  const { set, errors } = tools
+  const { set, errors, reorder, readOnly, paths, facts } = tools
   const change = (next: Partial<HomeServicesBand>) => set({ services: { ...services, ...next } })
-  const rows = [
-    { key: 'delivery', legend: 'Delivery', links: 'Links to /help/delivery.', row: services.delivery },
-    { key: 'returns', legend: 'Returns', links: 'Links to /help/returns.', row: services.returns ?? { name: '', text: '' } },
-  ] as const
+  const { assistance } = services
+  const setAssistance = (next: Partial<HomeServicesBand['assistance']>) => change({ assistance: { ...assistance, ...next } })
   return (
     <>
       <p className={styles.partHint}>
-        Delivery, returns and size assistance. Insert amounts and days as facts so that they follow <EditorLink href="/admin/settings/policies">Settings, Policies</EditorLink>; {'{{deliveryCharges}}'} states the full delivery charge.
+        Up to four services and size assistance. Insert amounts and days as facts so that they follow <EditorLink href="/admin/settings/policies">Settings, Policies</EditorLink>; {'{{deliveryCharges}}'} states the full delivery charge.
       </p>
       <WordsField id={`${id}title`} name="services.title" label="Title" value={services.title} onChange={(title) => change({ title })} error={errors['services.title']} max={40} />
-      {rows.map(({ key, legend, links, row }) => (
-        <fieldset key={key} className={styles.sentence}>
-          <legend className={styles.chalkLegend}>{legend}</legend>
-          <div className={styles.pair}>
-            <WordsField id={`${id}${key}name`} name={`services.${key}.name`} label="Heading" hint={links} value={row.name} onChange={(name) => change({ [key]: { ...row, name } })} error={errors[`services.${key}.name`]} max={40} />
-            <WordsField id={`${id}${key}text`} name={`services.${key}.text`} label="Text" hint="Shown under the heading." value={row.text} onChange={(text) => change({ [key]: { ...row, text } })} error={errors[`services.${key}.text`]} multiline rows={2} max={160} />
-          </div>
-        </fieldset>
-      ))}
-      <WordsField id={`${id}sentence`} name="services.sentence" label="Size assistance" hint="Shown in the third column." value={services.sentence} onChange={(sentence) => change({ sentence })} error={errors['services.sentence']} multiline rows={3} max={240} />
-      <WordsField id={`${id}whatsapp`} name="services.whatsappLink" label="WhatsApp link text" hint="Opens a chat with the number in Settings, Contact and legal." value={services.whatsappLink} onChange={(whatsappLink) => change({ whatsappLink })} error={errors['services.whatsappLink']} max={48} />
+      <RepeatList<ServiceRow>
+        legend="Services"
+        items={services.rows}
+        onChange={(rows, order) => {
+          reorder('services.rows', order)
+          change({ rows })
+        }}
+        itemLabel={(row, index) => row.name || `Service ${index + 1}`}
+        newItem={readOnly ? undefined : () => ({ name: '', text: '' })}
+        addLabel="Add service"
+        max={SERVICE_ROWS_MAX}
+        error={errors['services.rows']}
+        render={(row, index, update) => (
+          <>
+            <div className={styles.pair}>
+              <WordsField id={`${id}${index}name`} name={`services.rows.${index}.name`} label="Heading" value={row.name} onChange={(name) => update({ ...row, name })} error={errors[`services.rows.${index}.name`]} max={40} />
+              <WordsField id={`${id}${index}text`} name={`services.rows.${index}.text`} label="Text" value={row.text} onChange={(text) => update({ ...row, text })} error={errors[`services.rows.${index}.text`]} multiline rows={2} max={160} />
+            </div>
+            <LinkField
+              legend="Link (optional)"
+              name={`services.rows.${index}`}
+              value={{ label: '', href: row.href ?? '' }}
+              onChange={({ href }) => update({ ...row, href })}
+              paths={paths}
+              facts={facts}
+              errors={{ href: errors[`services.rows.${index}.href`] }}
+              addressOnly
+              addressHint="The page the whole row opens, such as /help/returns. Leave empty for no link."
+            />
+          </>
+        )}
+      />
+      <Switch checked={assistance.shown} onChange={(shown) => setAssistance({ shown })} label="Show size assistance" description="Shown last, with a link to a WhatsApp chat." />
+      {assistance.shown ? (
+        <>
+          <HomeWordField word="assistance" label="Size assistance heading" tools={tools} />
+          <WordsField id={`${id}sentence`} name="services.assistance.text" label="Size assistance text" value={assistance.text} onChange={(text) => setAssistance({ text })} error={errors['services.assistance.text']} multiline rows={3} max={240} optional />
+          <WordsField id={`${id}whatsapp`} name="services.assistance.whatsappLink" label="WhatsApp link text" hint="Opens a chat with the number in Settings, Contact and legal. Leave empty for no link." value={assistance.whatsappLink} onChange={(whatsappLink) => setAssistance({ whatsappLink })} error={errors['services.assistance.whatsappLink']} max={48} optional />
+        </>
+      ) : null}
     </>
   )
 }
 
+const STORY_COUNTS = [1, 2, 3, 4] as const
+
 export function JournalFields({ side, stories, tools }: { side: Side; stories: readonly StoryChoice[]; tools: SectionTools }) {
   const { value, set, errors, reorder, readOnly } = tools
+  const count = value.journalCount ?? JOURNAL_BAND_SIZE
   return (
     <>
       <p className={styles.partHint}>One main story, with up to three beside it. The section is hidden while no stories are published.</p>
+      <HomeWordField word="journal" label="Heading" tools={tools} />
+      <HomeWordField word="journalLink" label="Link text" hint="Opens every story." tools={tools} />
+      <CountField name="journalCount" label="Number of stories" value={count} counts={STORY_COUNTS} onChange={(journalCount) => set({ journalCount })} error={errors.journalCount} />
       <JournalPicks
         side={side}
         value={value.journal}
+        count={count}
         onChange={(journal, order) => {
           reorder('journal', order)
           set({ journal })
@@ -326,17 +425,7 @@ export function ItemsFields({ section, at, update, tools, categories }: { sectio
               </Select>
             )}
           </Field>
-          <Field id={`${id}count`} label="Number of products" error={errors[`${at}.count`]}>
-            {(p) => (
-              <Select {...p} name={`${at}.count`} value={String(section.count)} onChange={(e) => set({ count: COUNTS.find((count) => String(count) === e.target.value) ?? 3 })}>
-                {COUNTS.map((count) => (
-                  <option key={count} value={count}>
-                    {count}
-                  </option>
-                ))}
-              </Select>
-            )}
-          </Field>
+          <CountField name={`${at}.count`} label="Number of products" value={section.count} counts={COUNTS} onChange={(count) => set({ count })} error={errors[`${at}.count`]} />
         </div>
       )}
     </>
@@ -346,7 +435,7 @@ export function ItemsFields({ section, at, update, tools, categories }: { sectio
 /* ───────────────────────── Pieces ───────────────────────── */
 
 /** One of a few choices, as radio buttons (arrow keys move between them). */
-function Choices<T extends string>({ legend, hint, value, onChange, options }: { legend: string; hint?: string; value: T; onChange: (next: T) => void; options: readonly { value: T; label: string; hint?: string }[] }) {
+export function Choices<T extends string>({ legend, hint, value, onChange, options }: { legend: string; hint?: string; value: T; onChange: (next: T) => void; options: readonly { value: T; label: string; hint?: string }[] }) {
   const id = useId()
   return (
     <fieldset className={styles.choices} aria-describedby={hint ? `${id}hint` : undefined}>
@@ -369,12 +458,40 @@ function Choices<T extends string>({ legend, hint, value, onChange, options }: {
   )
 }
 
-/** A problem with a list as a whole ("Add at least one point."). */
-function ListProblem({ message }: { message: string | undefined }) {
-  if (!message) return null
+/** How many of something to show, as a list of the numbers that fill the section's rows. */
+export function CountField<N extends number>({ name, label, hint, value, counts, onChange, error }: { name: string; label: string; hint?: string; value: number; counts: readonly [N, ...N[]]; onChange: (next: N) => void; error?: string }) {
+  const id = useId()
   return (
-    <p role="alert" className={styles.problem}>
-      <Icon name="alert" size={16} /> {message}
-    </p>
+    <Field id={id} label={label} hint={hint} error={error}>
+      {(p) => (
+        <Select {...p} name={name} value={String(value)} onChange={(e) => onChange(counts.find((count) => String(count) === e.target.value) ?? counts[0])}>
+          {counts.map((count) => (
+            <option key={count} value={count}>
+              {count}
+            </option>
+          ))}
+        </Select>
+      )}
+    </Field>
+  )
+}
+
+/** One of the page's own headings or links: empty, it shows (as the placeholder) the words the shop uses. */
+export function HomeWordField({ word, label, hint, standard = HOME_WORDS[word], tools }: { word: HomeWord; label: string; hint?: string; standard?: string; tools: SectionTools }) {
+  const id = useId()
+  const { value, set, errors } = tools
+  return (
+    <WordsField
+      id={id}
+      name={`words.${word}`}
+      label={label}
+      hint={hint}
+      placeholder={standard}
+      value={value.words?.[word] ?? ''}
+      onChange={(text) => set({ words: { ...value.words, [word]: text } })}
+      error={errors[`words.${word}`]}
+      max={40}
+      optional
+    />
   )
 }

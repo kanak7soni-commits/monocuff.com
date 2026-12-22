@@ -79,6 +79,7 @@ export async function CollectionResults({ collection, searchParams, renderLook, 
       {isRefinedView(requested) ? <meta name="robots" content="noindex, follow" /> : null}
       <ListingFrame
         path={collection.path}
+        kind={collection.kind}
         query={query}
         announcement={total === 0 ? 'No items match these filters' : showingLabel(shown, total)}
       >

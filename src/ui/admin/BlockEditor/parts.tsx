@@ -64,6 +64,8 @@ export interface WordsFieldProps {
   /** Links can be written in it ([words](address)): Add link is offered. */
   links?: boolean
   optional?: boolean
+  /** What the shop says while the field is empty, shown in it in grey. */
+  placeholder?: string
 }
 
 /**
@@ -71,7 +73,7 @@ export interface WordsFieldProps {
  * text at the cursor the way typing would, so the form's value follows. Words holding a fact or a
  * link say under them how the shop reads them ("On the shop: Free returns within 15 days.").
  */
-export function WordsField({ id, name, label, hint, value, onChange, error, multiline = false, rows = 4, max, links = false, optional = false }: WordsFieldProps) {
+export function WordsField({ id, name, label, hint, value, onChange, error, multiline = false, rows = 4, max, links = false, optional = false, placeholder }: WordsFieldProps) {
   const tools = useTools()
   return (
     <div className={styles.words}>
@@ -80,7 +82,7 @@ export function WordsField({ id, name, label, hint, value, onChange, error, mult
           multiline ? (
             <Textarea {...p} name={name} value={value} rows={rows} maxLength={max} onFocus={(e) => visited.add(e.currentTarget)} onChange={(e) => onChange(e.target.value)} />
           ) : (
-            <TextInput {...p} name={name} value={value} maxLength={max} onFocus={(e) => visited.add(e.currentTarget)} onChange={(e) => onChange(e.target.value)} />
+            <TextInput {...p} name={name} value={value} maxLength={max} placeholder={placeholder} onFocus={(e) => visited.add(e.currentTarget)} onChange={(e) => onChange(e.target.value)} />
           )
         }
       </Field>

@@ -1,11 +1,11 @@
 import 'server-only'
 
 import { asc, desc, eq, inArray, sql } from 'drizzle-orm'
-import { MAKING_BAND, servicesWith } from '@/content/campaign'
 import { collectionKey, withEmptyWords } from '@/content/collections'
 import type { CollectionsDocument, HomeDocument } from '@/lib/site/content'
-import { factValues, tokenFacts, withFacts } from '@/lib/site/facts'
-import { defaultHomeTitle, homeKey, homeSections } from '@/lib/site/home'
+import { factValues, withFacts } from '@/lib/site/facts'
+import { homeKey } from '@/lib/site/home'
+import { homeWithDefaults } from '@/lib/site/home-defaults'
 import { isProductShown, isStoryShown } from '@/lib/site/shown'
 import { SPECIAL_COLLECTIONS, type CollectionKind } from '@/lib/listing'
 import { scopeOf, type ShopState, type Side } from '@/lib/sides'
@@ -32,7 +32,7 @@ export interface FabricChoice {
   shirts: number
 }
 
-/** A category a row of items can take its newest from. */
+/** A category the page can list, and a row of items take its newest from. */
 export interface CategoryChoice {
   slug: string
   name: string
@@ -55,7 +55,7 @@ export interface HomeEditorData {
   document: EditableDocument<'home.women' | 'home.men'>
   history: Revision[]
   context: EditorContext
-  /** The products the look, the category photograph and the rows of items name, by address. */
+  /** The products the look, New in, the category photograph and the rows of items name, by address. */
   products: Record<string, PickedProduct>
   /** The stories on the journal now, newest first. */
   stories: StoryChoice[]
@@ -63,29 +63,11 @@ export interface HomeEditorData {
   state: ShopState
   /** Every fabric, in the catalogue's order, for the featured fabric. */
   fabrics: FabricChoice[]
-  /** Every category, in the shop's order, for a row of its newest items. */
+  /** Every category, in the shop's order, for Shop by category and a row of its newest items. */
   categories: CategoryChoice[]
 }
 
-/*
- * A value stored before a field was editable has none: the editors start from what the shop shows
- * in its place (the page's title, every section shown in the shop's own order, the starting words of
- * Why choose us and Services, the starting empty-collection words), so saving keeps the page as it is.
- */
-
-export function homeWithDefaults(value: HomeDocument): HomeDocument {
-  // The starting words with their facts kept as facts.
-  const starting = servicesWith(tokenFacts)
-  return {
-    ...value,
-    title: value.title ?? defaultHomeTitle(),
-    newIn: value.newIn ?? { shown: true },
-    sections: homeSections(value.sections),
-    making: value.making ?? structuredClone(MAKING_BAND),
-    services: value.services ? { ...value.services, returns: value.services.returns ?? starting.returns } : starting,
-  }
-}
-
+/** The collection words, with the starting empty-collection words where a value stored before they were editable has none. */
 export function collectionsWithDefaults(value: CollectionsDocument): CollectionsDocument {
   return withEmptyWords(value)
 }
@@ -129,7 +111,7 @@ export async function loadHomeEditor(side: Side): Promise<HomeEditorData> {
   const document = await readDocument(key)
   const value = document.value as HomeDocument
   const rows = (value.sections ?? []).flatMap((section) => (section.type === 'items' ? section.products : []))
-  const slugs = [...(value.look ?? []), value.categoryFeature?.slug, ...rows].filter((s): s is string => Boolean(s))
+  const slugs = [...(value.look ?? []), ...(value.newIn?.picks ?? []), value.categoryFeature?.slug, ...rows].filter((s): s is string => Boolean(s))
   const [history, context, picked, stories, settings, fabricChoices, categoryChoices] = await Promise.all([
     documentHistory(key),
     editorContext(),

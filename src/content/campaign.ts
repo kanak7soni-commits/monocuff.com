@@ -42,8 +42,8 @@ export interface Campaign {
   description: string
   /** The photograph beside the headline from 768 px (4 : 5). */
   hero: CampaignImage
-  /** The phone's photograph (about 1 : 1.08), when a different frame suits a narrow screen. */
-  phoneHero: CampaignImage
+  /** The phone's photograph (about 1 : 1.08), when a different frame suits a narrow screen; the first one's description serves both. */
+  phoneHero: Omit<CampaignImage, 'alt'>
   /** The caption under the photograph, what it shows: "A dark green shirt, worn untucked with jeans." The page adds the model's height and size, from the first piece of the look, and the photographer's credit. */
   heroTitle: string
   /** Catalogue slugs of the pieces worn in the photograph, in order; empty when it shows none of ours. */
@@ -86,7 +86,7 @@ export function campaignsWith(f: FactValues): Record<Side, Campaign> {
     title: 'Men’s shirts',
     description: `Shop men’s shirts in Oxford cotton, linen, poplin, denim and chambray, made in India in sizes S to 3XL. Free returns within ${f.returnDays} days, with doorstep pickup.`,
     hero: { ...photograph, position: '50% 50%' },
-    phoneHero: { ...photograph, position: '50% 0%' },
+    phoneHero: { src: photograph.src, position: '50% 0%' },
     heroTitle: 'A dark green shirt, worn untucked with jeans.',
     look: [],
     label: 'Made in India',
@@ -121,7 +121,8 @@ export const MAKING_BAND = {
 
 /**
  * The services band, near the foot of the home page, with each fact's value from `f`: delivery and
- * returns as the settings have them, and size assistance (`sentence`, with the WhatsApp link).
+ * returns as the settings have them, each opening its help page, and size assistance with the
+ * WhatsApp link.
  * {{deliveryCharges}} words the delivery rule itself ("free on every order" once the fee or the
  * threshold is ₹0, STITCHFORD.md §5), so the row never reads "orders of ₹0 or more". The days stay with
  * their number on a no-break space, as the band has always set them.
@@ -129,10 +130,11 @@ export const MAKING_BAND = {
 export function servicesWith(f: FactValues) {
   return {
     title: 'Shop with confidence',
-    sentence: 'Unsure of your size? Our customer care team will help you choose.',
-    whatsappLink: 'Chat with us on WhatsApp',
-    delivery: { name: 'Delivery', text: `Standard delivery is ${f.deliveryCharges}. Orders are dispatched on the next working day.` },
-    returns: { name: 'Returns and exchanges', text: `Free returns and size exchanges within ${f.returnDays}\u00a0days of delivery, with doorstep pickup.` },
+    rows: [
+      { name: 'Delivery', text: `Standard delivery is ${f.deliveryCharges}. Orders are dispatched on the next working day.`, href: '/help/delivery' },
+      { name: 'Returns and exchanges', text: `Free returns and size exchanges within ${f.returnDays}\u00a0days of delivery, with doorstep pickup.`, href: '/help/returns' },
+    ],
+    assistance: { shown: true, text: 'Unsure of your size? Our customer care team will help you choose.', whatsappLink: 'Chat with us on WhatsApp' },
   }
 }
 

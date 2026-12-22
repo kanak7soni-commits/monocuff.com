@@ -6,7 +6,7 @@ import type { HomeDocument, HomeSection } from '@/lib/site/content'
 import { checkCopy, META_MAX } from '@/lib/site/copy-checks'
 import { homeFields } from '@/lib/site/copy-fields'
 import { withFacts, type FactOption, type FactValues } from '@/lib/site/facts'
-import { homeKey, homeSections, journalBand, SECTION_NAMES } from '@/lib/site/home'
+import { homeKey, homeSections, journalBand, NEW_IN_COUNTS, NEW_IN_SHOWN, SECTION_NAMES, type BuiltInSection } from '@/lib/site/home'
 import type { Side } from '@/lib/sides'
 import type { HistoryRow } from '@/lib/site/versions'
 import type { CategoryChoice, FabricChoice, StoryChoice } from '@/server/admin/site/home-editors'
@@ -26,7 +26,7 @@ import { Switch } from '@/ui/Switch'
 import { toast } from '@/ui/Toast'
 import { useShiftingErrors } from '../pages/editor-parts'
 import { ChalkChoice, HeadlinePreview, markEdited, OneSideDisclosure, Part, SearchPreview } from './parts'
-import { CategoriesFields, FabricFields, itemErrors, ItemsFields, JournalFields, MakingFields, ServicesFields, WordsFields, type SectionTools } from './section-fields'
+import { CategoriesFields, Choices, CountField, FabricFields, HomeWordField, itemErrors, ItemsFields, JournalFields, MakingFields, ServicesFields, WordsFields, type SectionTools } from './section-fields'
 import { SectionsList } from './SectionsList'
 import styles from './editor.module.css'
 
@@ -36,7 +36,6 @@ const LABELS: Record<string, string> = {
   'hero.src': 'Photograph on tablets and computers',
   'hero.alt': 'Description of the photograph',
   'phoneHero.src': 'Photograph on phones',
-  'phoneHero.alt': 'Description of the phone photograph',
   heroTitle: 'Photograph caption',
   label: 'Label above the headline',
   'headline.text': 'Headline',
@@ -47,16 +46,29 @@ const LABELS: Record<string, string> = {
   'primary.href': 'Button address',
   'secondary.label': 'Second link text',
   'secondary.href': 'Second link address',
-  'categoryFeature.slug': 'Shop by category: photograph',
+  'words.look': 'Shop the look: link text',
+  'words.newIn': 'New in: heading',
+  'words.newInLink': 'New in: link text',
+  'words.categories': 'Shop by category: heading',
+  'words.fabric': 'Featured fabric: label',
+  'words.fabricLink': 'Featured fabric: link to its products',
+  'words.fabricsLink': 'Featured fabric: link to all fabrics',
+  'words.assistance': 'Services: size assistance heading',
+  'words.journal': 'Journal: heading',
+  'words.journalLink': 'Journal: link text',
+  'categoryFeature.slug': 'Shop by category: product',
+  'categoryFeature.photo.src': 'Shop by category: photograph',
+  'categoryFeature.photo.alt': 'Shop by category: description of the photograph',
+  'categoryFeature.caption': 'Shop by category: caption',
+  'categoryFeature.link.label': 'Shop by category: link text',
+  'categoryFeature.link.href': 'Shop by category: link address',
   fabric: 'Featured fabric',
   'making.title': 'Why choose us: title',
+  'making.photo.src': 'Why choose us: photograph',
+  'making.photo.alt': 'Why choose us: description of the photograph',
   'services.title': 'Services: title',
-  'services.sentence': 'Services: size assistance',
-  'services.whatsappLink': 'Services: WhatsApp link',
-  'services.delivery.name': 'Services: delivery heading',
-  'services.delivery.text': 'Services: delivery text',
-  'services.returns.name': 'Services: returns heading',
-  'services.returns.text': 'Services: returns text',
+  'services.assistance.text': 'Services: size assistance text',
+  'services.assistance.whatsappLink': 'Services: WhatsApp link',
 }
 
 /** What the fields of an added section are called. */
@@ -78,9 +90,12 @@ function labelFor(path: string, sections: readonly HomeSection[]): string {
   if (LABELS[path]) return LABELS[path]
   if (path.startsWith('look')) return 'Shop the look'
   if (path.startsWith('journal')) return 'Journal stories'
+  if (path.startsWith('newIn.picks')) return 'New in: products'
   if (path.startsWith('secondaryOneSide')) return 'Second link for men’s clothing only'
   const fact = /^making\.facts\.(\d)\.(title|text)$/.exec(path)
   if (fact) return `Why choose us: point ${Number(fact[1]) + 1}, ${fact[2] === 'title' ? 'heading' : 'text'}`
+  const service = /^services\.rows\.(\d)\.(name|text|href)$/.exec(path)
+  if (service) return `Services: service ${Number(service[1]) + 1}, ${{ name: 'heading', text: 'text', href: 'link address' }[service[2] as 'name' | 'text' | 'href']}`
   const [, at, field = ''] = /^sections\.(\d+)\.(.+)$/.exec(path) ?? []
   const section = at ? sections[Number(at)] : undefined
   if (section) {
@@ -91,7 +106,13 @@ function labelFor(path: string, sections: readonly HomeSection[]): string {
 }
 
 /** Where the problems of the shop's own sections are, by the document's parts that hold their words and picks. */
-const OWN_PART = { categories: 'categoryFeature', fabric: 'fabric', making: 'making', services: 'services', journal: 'journal' } as const
+const OWN_PARTS: Record<BuiltInSection, readonly string[]> = {
+  categories: ['categoryFeature', 'categoryList', 'words.categories'],
+  fabric: ['fabric', 'words.fabric', 'words.fabricLink', 'words.fabricsLink'],
+  making: ['making'],
+  services: ['services', 'words.assistance'],
+  journal: ['journal', 'journalCount', 'words.journal', 'words.journalLink'],
+}
 
 /** The product a list names, from what the page knows of it (a placeholder until the server sends it). */
 function productFor(known: Record<string, PickedProduct>, slug: string): PickedProduct {
@@ -99,21 +120,28 @@ function productFor(known: Record<string, PickedProduct>, slug: string): PickedP
 }
 
 /**
- * The value as sent: the one-side words, and a label above the headline left empty (it then names the
- * season), left out where nothing is written; and of a row of items, only the choice in use.
+ * The value as sent: links and one-side words left out where nothing is written, and of a choice
+ * (what is beside the categories or the points, a row's items), only the one in use.
  */
 function cleaned(value: HomeDocument): HomeDocument {
   const intro = value.introOneSide
   const link = value.secondaryOneSide
+  const { categoryFeature: feature, making } = value
   const hasLink = (l?: { label: string; href: string }) => Boolean(l && (l.label.trim() || l.href.trim()))
   return {
     ...value,
-    label: value.label?.trim() ? value.label : undefined,
+    primary: hasLink(value.primary) ? value.primary : undefined,
+    secondary: hasLink(value.secondary) ? value.secondary : undefined,
     introOneSide: intro?.women?.trim() || intro?.men?.trim() ? intro : undefined,
     secondaryOneSide: hasLink(link?.women) || hasLink(link?.men) ? link : undefined,
+    newIn: value.newIn && { ...value.newIn, picks: value.newIn.picks?.length ? value.newIn.picks : undefined },
+    categoryFeature: feature.show === 'photo' ? { ...feature, link: hasLink(feature.link) ? feature.link : undefined } : { ...feature, photo: undefined, caption: undefined, link: undefined },
+    making: making && { ...making, photo: making.beside === 'photo' ? making.photo : undefined },
     sections: value.sections?.map((section) => (section.type !== 'items' ? section : section.from === 'picked' ? { ...section, category: undefined } : { ...section, products: [] })),
   }
 }
+
+const NO_LINK = { label: '', href: '' }
 
 export interface HomeEditorProps {
   side: Side
@@ -127,9 +155,9 @@ export interface HomeEditorProps {
   stories: readonly StoryChoice[]
   /** Every fabric, for the featured fabric. */
   fabrics: readonly FabricChoice[]
-  /** Every category, for a row of its newest items. */
+  /** Every category, for Shop by category and a row of its newest items. */
   categories: readonly CategoryChoice[]
-  /** The season, which the label above the headline names while it is left empty. */
+  /** The season, which the label above the headline names to start with. */
   season: string
   storeName: string
   history: readonly HistoryRow[]
@@ -174,6 +202,11 @@ export function HomeEditor(props: HomeEditorProps) {
   const descriptionLength = withFacts(value.description, values).length
   // Opened through homeWithDefaults, so every section is in the list; a version restored may be older.
   const sections = homeSections(value.sections)
+  const newIn = value.newIn ?? { shown: true }
+  const newInPicks = newIn.picks ?? []
+  const newInCount = newIn.count ?? NEW_IN_SHOWN
+  // Choosing with nothing chosen yet still shows the picker.
+  const [choosingNewIn, setChoosingNewIn] = useState(newInPicks.length > 0)
   const linkErrors = (path: string) => ({ label: errors[`${path}.label`], href: errors[`${path}.href`] })
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
@@ -187,15 +220,18 @@ export function HomeEditor(props: HomeEditorProps) {
     set({ sections: next })
   }
   const hasProblem = (section: HomeSection, index: number) => {
-    const part = section.type === 'words' || section.type === 'items' ? `sections.${index}` : OWN_PART[section.type]
-    return Object.keys(errors).some((path) => path === part || path.startsWith(`${part}.`))
+    const parts = section.type === 'words' || section.type === 'items' ? [`sections.${index}`] : OWN_PARTS[section.type]
+    return Object.keys(errors).some((path) => parts.some((part) => path === part || path.startsWith(`${part}.`)))
   }
 
   /** What each section shows now, beside its name in the list. */
   function excerpt(section: HomeSection): string {
     switch (section.type) {
       case 'categories':
-        return 'All categories with published products'
+        return props.categories
+          .filter((c) => !c.hidden && !value.categoryList?.leftOut.includes(c.slug))
+          .map((c) => c.name)
+          .join(', ')
       case 'fabric':
         return props.fabrics.find((f) => f.slug === value.fabric)?.name ?? 'First fabric with published products'
       case 'making':
@@ -203,7 +239,7 @@ export function HomeEditor(props: HomeEditorProps) {
       case 'services':
         return withFacts(value.services?.title ?? '', values)
       case 'journal': {
-        const { lead, rows } = journalBand(value.journal, props.stories, side)
+        const { lead, rows } = journalBand(value.journal, props.stories, side, value.journalCount)
         return lead ? [lead, ...rows].map((story) => story.title).join(', ') : 'No published stories'
       }
       default:
@@ -228,7 +264,7 @@ export function HomeEditor(props: HomeEditorProps) {
     const at = `sections.${index}`
     switch (section.type) {
       case 'categories':
-        return <CategoriesFields tools={sectionTools} />
+        return <CategoriesFields tools={sectionTools} categories={props.categories} />
       case 'fabric':
         return <FabricFields tools={sectionTools} fabrics={props.fabrics} />
       case 'making':
@@ -256,7 +292,7 @@ export function HomeEditor(props: HomeEditorProps) {
           <fieldset disabled={Boolean(readOnly)} className={styles.fields}>
             <legend className="visually-hidden">Home page</legend>
 
-            <Part id={`${uid}hero`} title="Main photograph" hint="Shown beside the headline in portrait (4 : 5), and as a wide photograph on phones. The caption adds the model’s height and size and the photographer’s name.">
+            <Part id={`${uid}hero`} title="Main photograph" hint="Shown beside the headline in portrait (4 : 5), and above it, nearly square, on phones. The photographer’s name is always shown under it.">
               <PhotoPicker
                 legend="Photograph on tablets and computers"
                 value={value.hero.src ? value.hero : null}
@@ -275,15 +311,17 @@ export function HomeEditor(props: HomeEditorProps) {
               />
               <PhotoPicker
                 legend="Photograph on phones"
-                value={value.phoneHero.src ? value.phoneHero : null}
-                onChange={(photo) => set({ phoneHero: { src: photo?.src ?? '', width: photo?.width, height: photo?.height, alt: photo?.alt ?? '', position: photo?.src === value.phoneHero.src ? value.phoneHero.position : undefined } })}
-                errors={{ src: errors['phoneHero.src'], alt: errors['phoneHero.alt'] }}
+                value={value.phoneHero.src ? { ...value.phoneHero, alt: value.hero.alt } : null}
+                onChange={(photo) => set({ phoneHero: { src: photo?.src ?? '', width: photo?.width, height: photo?.height, position: photo?.src === value.phoneHero.src ? value.phoneHero.position : undefined } })}
+                errors={{ src: errors['phoneHero.src'] }}
                 canUpload={canUpload && !readOnly}
+                described={false}
                 name="phoneHero"
               />
+              <p className={styles.note}>The description of the first photograph serves both, so choose the same photograph or one of the same scene.</p>
               {value.phoneHero.src !== value.hero.src && value.hero.src && !readOnly ? (
                 <div>
-                  <Button type="button" variant="text" onClick={() => set({ phoneHero: { ...value.hero, position: value.phoneHero.position } })}>
+                  <Button type="button" variant="text" onClick={() => set({ phoneHero: { src: value.hero.src, width: value.hero.width, height: value.hero.height, position: undefined } })}>
                     Use the same photograph on phones
                   </Button>
                 </div>
@@ -293,18 +331,19 @@ export function HomeEditor(props: HomeEditorProps) {
                 photo={value.phoneHero.src ? value.phoneHero : null}
                 value={value.phoneHero.position}
                 onChange={(position) => set({ phoneHero: { ...value.phoneHero, position } })}
-                frames={[{ label: 'Phones', aspect: 390 / 230 }]}
+                frames={[{ label: 'Phones', aspect: 1 / 1.08 }]}
                 error={errors['phoneHero.position']}
               />
               <WordsField
                 id={`${uid}hero-title`}
                 name="heroTitle"
                 label="Photograph caption"
-                hint="What the photograph shows, for example The Oxford Shirt in sky."
+                hint="What the photograph shows, for example The Oxford Shirt in sky. The model’s height and size are added after it."
                 value={value.heroTitle}
                 onChange={(heroTitle) => set({ heroTitle })}
                 error={errors.heroTitle}
                 max={100}
+                optional
               />
               <ProductPicker
                 legend="Shop the look"
@@ -319,6 +358,7 @@ export function HomeEditor(props: HomeEditorProps) {
                 error={errors.look}
                 itemErrors={itemErrors(errors, 'look')}
               />
+              {value.look.length > 1 ? <HomeWordField word="look" label="Link text under the photograph" hint="Opens the products of the look. The number of items is added after it." tools={sectionTools} /> : null}
             </Part>
 
             <Part id={`${uid}headline`} title="Headline and paragraph" hint="Shown beside the photograph on tablets and computers, and below it on phones.">
@@ -326,7 +366,7 @@ export function HomeEditor(props: HomeEditorProps) {
                 id={`${uid}label`}
                 name="label"
                 label="Label above the headline"
-                hint={`Short text in small capitals, for example Made in India. Leave empty to show the season from Settings, Store details: ${props.season}.`}
+                hint={`Short text in small capitals, for example Made in India. ${'{{season}}'} shows the season from Settings, Store details: ${props.season}.`}
                 value={value.label ?? ''}
                 onChange={(label) => set({ label })}
                 error={errors.label}
@@ -336,7 +376,7 @@ export function HomeEditor(props: HomeEditorProps) {
               <WordsField id={`${uid}headline-text`} name="headline.text" label="Headline" value={value.headline.text} onChange={(text) => set({ headline: { ...value.headline, text } })} error={errors['headline.text']} max={60} />
               <ChalkChoice text={value.headline.text} value={value.headline.chalk} onChange={(chalk) => set({ headline: { ...value.headline, chalk } })} error={errors['headline.chalk']} disabled={Boolean(readOnly)} />
               <HeadlinePreview text={value.headline.text} chalk={value.headline.chalk} />
-              <WordsField id={`${uid}intro`} name="intro" label="Paragraph" value={value.intro} onChange={(intro) => set({ intro })} error={errors.intro} multiline rows={4} max={600} />
+              <WordsField id={`${uid}intro`} name="intro" label="Paragraph" value={value.intro} onChange={(intro) => set({ intro })} error={errors.intro} multiline rows={4} max={600} optional />
               <OneSideDisclosure side={side} what="paragraph" written={Boolean(value.introOneSide?.[side])} problem={Boolean(errors[`introOneSide.${side}`])}>
                 <WordsField
                   id={`${uid}intro-one`}
@@ -352,8 +392,8 @@ export function HomeEditor(props: HomeEditorProps) {
                   optional
                 />
               </OneSideDisclosure>
-              <LinkField legend="Button" value={value.primary} onChange={(primary) => set({ primary })} paths={paths} facts={facts} errors={linkErrors('primary')} labelHint="For example Shop Oxford shirts. If the linked page is unpublished, the button changes to Shop new arrivals." />
-              <LinkField legend="Second link" value={value.secondary} onChange={(secondary) => set({ secondary })} paths={paths} facts={facts} errors={linkErrors('secondary')} labelHint="Shown beside the button, for example Find your size. Hidden if the linked page is unpublished." />
+              <LinkField legend="Button (optional)" value={value.primary ?? NO_LINK} onChange={(primary) => set({ primary })} paths={paths} facts={facts} errors={linkErrors('primary')} labelHint="For example Shop Oxford shirts. If the linked page is unpublished, the button changes to Shop new arrivals." />
+              <LinkField legend="Second link (optional)" value={value.secondary ?? NO_LINK} onChange={(secondary) => set({ secondary })} paths={paths} facts={facts} errors={linkErrors('secondary')} labelHint="Shown beside the button, for example Find your size. Hidden if the linked page is unpublished." />
               <OneSideDisclosure side={side} what="second link" written={Boolean(value.secondaryOneSide?.[side])} problem={Boolean(errors[`secondaryOneSide.${side}.label`] || errors[`secondaryOneSide.${side}.href`])}>
                 <LinkField
                   legend={`Second link while the shop sells ${sideName} clothing only`}
@@ -369,11 +409,53 @@ export function HomeEditor(props: HomeEditorProps) {
 
             <Part id={`${uid}new-in`} title="New in">
               <Switch
-                checked={value.newIn?.shown ?? true}
-                onChange={(shown) => set({ newIn: { ...value.newIn, shown } })}
+                checked={newIn.shown}
+                onChange={(shown) => set({ newIn: { ...newIn, shown } })}
                 label="Show New in"
-                description="The three newest products, below the headline. Hidden while there are no new products."
+                description="Shown with the headline. Hidden while there are no new products."
               />
+              {newIn.shown ? (
+                <>
+                  <HomeWordField word="newIn" label="Heading" tools={sectionTools} />
+                  <HomeWordField word="newInLink" label="Link text" hint="Opens every new arrival. The number of new arrivals is added after it." tools={sectionTools} />
+                  <CountField
+                    name="newIn.count"
+                    label="Number of products"
+                    hint="Three are shown beside the photograph, and six in a row below it."
+                    value={newInCount}
+                    counts={NEW_IN_COUNTS}
+                    onChange={(count) => set({ newIn: { ...newIn, count } })}
+                    error={errors['newIn.count']}
+                  />
+                  <Choices
+                    legend="Products to show"
+                    value={choosingNewIn ? 'picked' : 'newest'}
+                    onChange={(from) => {
+                      setChoosingNewIn(from === 'picked')
+                      if (from === 'newest') set({ newIn: { ...newIn, picks: [] } })
+                    }}
+                    options={[
+                      { value: 'newest', label: 'Newest products', hint: 'Products marked New in, newest first.' },
+                      { value: 'picked', label: 'Choose products', hint: 'Your products first, in order. The newest products fill any places left.' },
+                    ]}
+                  />
+                  {choosingNewIn ? (
+                    <ProductPicker
+                      legend="Products"
+                      hint={newInPicks.length > newInCount ? `Only the first ${newInCount} are shown.` : 'Unpublished products are left out.'}
+                      value={newInPicks.map((slug) => productFor(known, slug))}
+                      onChange={(list, order) => {
+                        reorder('newIn.picks', order)
+                        remember(list)
+                        set({ newIn: { ...newIn, picks: list.map((p) => p.slug) } })
+                      }}
+                      max={6}
+                      error={errors['newIn.picks']}
+                      itemErrors={itemErrors(errors, 'newIn.picks')}
+                    />
+                  ) : null}
+                </>
+              ) : null}
             </Part>
 
             <Part id={`${uid}sections`} title="Sections" hint="Everything below the first screen, in the order customers see it. Open a section to edit it.">
@@ -427,7 +509,10 @@ export function HomeEditor(props: HomeEditorProps) {
                   action: restoreDocumentAction,
                   hidden: { key, version: String(doc.version) },
                   onRestored: (result) => {
-                    if (result.value && result.version) doc.replace(result.value as HomeDocument, result.version)
+                    if (!result.value || !result.version) return
+                    const restored = result.value as HomeDocument
+                    doc.replace(restored, result.version)
+                    setChoosingNewIn(Boolean(restored.newIn?.picks?.length))
                   },
                 }
           }

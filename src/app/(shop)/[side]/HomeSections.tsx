@@ -1,19 +1,17 @@
 import type { CSSProperties } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
-import { MAKING_BAND, servicesWith } from '@/content/campaign'
 import { coverSizes, editorialImage, ILLUSTRATION_NOTE, isIllustration } from '@/lib/images'
 import { nameInSentence } from '@/lib/listing'
 import { cardImageSizes, stockLine } from '@/lib/product-display'
 import { swatchAlt, swatchCaption } from '@/lib/site/catalogue'
 import type { HomeDocument } from '@/lib/site/content'
-import { factValues } from '@/lib/site/facts'
-import { fabricStoryFor, itemsRowForm } from '@/lib/site/home'
+import { fabricStoryFor, itemsRowForm, type HomeWord } from '@/lib/site/home'
 import { derivedSettings, type SiteSettings } from '@/lib/site/settings'
 import type { ShopScope } from '@/lib/sides'
 import { getCategories, getFabrics, getProduct } from '@/server/catalog'
 import { getCardStock } from '@/server/editorial'
-import { photographCredit, type HomePicks, type ItemsRow, type WordsBand } from '@/server/site/home'
+import { photographCredit, type CategoryPicture, type HomePicks, type ItemsRow, type MakingBand, type ServicesBand, type WordsBand } from '@/server/site/home'
 import type { Side } from '@/theme/store'
 import { Button } from '@/ui/Button'
 import { Icon } from '@/ui/Icon'
@@ -37,15 +35,16 @@ import styles from './home.module.css'
 
 const items = (n: number) => (n === 1 ? '1 item' : `${n} items`)
 
-/** Shop by category: every category with products on sale, a product's photograph beside it from 768 px. Left out while no category has any. */
-export async function CategoriesSection({ side, picked, scope }: { side: Side; picked: HomePicks['feature']; scope: ShopScope }) {
-  const [categories, feature] = await Promise.all([getCategories(side, scope), picked ? getProduct(picked.slug, scope) : null])
-  const shownCategories = categories.filter((c) => c.count > 0)
+/** Shop by category: every category with products on sale but those left out of the page, a photograph beside it from 768 px. Left out while none remains. */
+export async function CategoriesSection({ side, picture, list, title, scope }: { side: Side; picture: CategoryPicture | null; list: HomeDocument['categoryList']; title: string; scope: ShopScope }) {
+  const [categories, product] = await Promise.all([getCategories(side, scope), picture && 'slug' in picture ? getProduct(picture.slug, scope) : null])
+  const shownCategories = categories.filter((c) => c.count > 0 && !list?.leftOut.includes(c.slug))
   if (!shownCategories.length) return null
+  const feature = picture && 'photo' in picture ? <PhotoFeature picture={picture} /> : product ? <ProductFeature product={product} position={picture?.position} /> : null
   return (
     <section aria-labelledby="home-categories" className={`page-width ${styles.section}`}>
       <h2 id="home-categories" className={`${styles.h2} ${styles.categoriesTitle}`}>
-        Shop by category
+        <Typeset text={title} />
       </h2>
       <div
         className={feature ? styles.categories : `${styles.categories} ${styles.categoriesAlone}`}
@@ -59,21 +58,21 @@ export async function CategoriesSection({ side, picked, scope }: { side: Side; p
                   <Typeset text={c.name} />
                 </span>
                 <span className={styles.categoryMeta}>
-                  {items(c.count)}
+                  {list?.counts === false ? null : items(c.count)}
                   <Icon name="chevron-right" size={16} className={styles.chevron} />
                 </span>
               </Link>
             </li>
           ))}
         </ul>
-        {feature ? <CategoryFeature product={feature} position={picked?.position} /> : null}
+        {feature}
       </div>
     </section>
   )
 }
 
 /** The featured fabric: its swatch, words and facts from the catalogue. Left out while no fabric has a product on sale. */
-export async function FabricSection({ chosen, storeName, scope }: { chosen: string | undefined; storeName: string; scope: ShopScope }) {
+export async function FabricSection({ chosen, words, storeName, scope }: { chosen: string | undefined; words: Record<HomeWord, string>; storeName: string; scope: ShopScope }) {
   const fabrics = await getFabrics(scope)
   const fabric = fabricStoryFor(chosen, fabrics)
   if (!fabric) return null
@@ -82,7 +81,9 @@ export async function FabricSection({ chosen, storeName, scope }: { chosen: stri
     <section aria-labelledby="home-fabric" className={`page-width ${styles.section} ${styles.fabricStory}`}>
       <FabricSwatch fabric={fabric} caption={caption} />
       <div className={styles.fabricWords}>
-        <p className={styles.eyebrow}>Featured fabric</p>
+        <p className={styles.eyebrow}>
+          <Typeset text={words.fabric} />
+        </p>
         <h2 id="home-fabric" className={styles.h2}>
           <Typeset text={fabric.name} />
         </h2>
@@ -109,10 +110,10 @@ export async function FabricSection({ chosen, storeName, scope }: { chosen: stri
         </dl>
         <p className={styles.fabricLinks}>
           <Link href={`/fabrics/${fabric.slug}`} className={styles.textLink}>
-            Shop {nameInSentence(fabric.name)} ({fabric.count})
+            {words.fabricLink || `Shop ${nameInSentence(fabric.name)}`} ({fabric.count})
           </Link>
           <Link href="/fabrics" className={styles.textLink}>
-            All fabrics ({fabrics.length})
+            {words.fabricsLink} ({fabrics.length})
           </Link>
         </p>
       </div>
@@ -120,13 +121,14 @@ export async function FabricSection({ chosen, storeName, scope }: { chosen: stri
   )
 }
 
-/** Why choose us (DESIGN.md §7's inverse band): the title and its facts, with a shirt's lay plan on marker paper beside them, never text on it. */
-export function MakingSection({ home }: { home: HomeDocument }) {
-  // A value stored before the section was editable reads as the starting words.
-  const making = home.making ?? MAKING_BAND
+/** Why choose us (DESIGN.md §7's inverse band): the title and its facts; beside them a shirt's lay plan on marker paper, never text on it, or a photograph, or nothing. */
+export function MakingSection({ making }: { making: MakingBand }) {
+  const beside = making.beside ?? 'drawing'
+  const photo = beside === 'photo' ? making.photo : undefined
+  const image = photo ? editorialImage(photo) : null
   return (
     <section aria-labelledby="home-making" className={`inverse ${styles.dark}`}>
-      <div className={`page-width ${styles.makingInner}`}>
+      <div className={beside === 'none' ? 'page-width' : `page-width ${styles.makingInner}`}>
         <div className={styles.makingWords}>
           <h2 id="home-making" className={styles.makingTitle}>
             <Typeset text={making.title} />
@@ -144,63 +146,96 @@ export function MakingSection({ home }: { home: HomeDocument }) {
             ))}
           </ul>
         </div>
-        <PatternPaper className={styles.makingPaper}>
-          <LayPlan />
-        </PatternPaper>
+        {photo && image ? (
+          <figure className={styles.makingFigure}>
+            <div className={styles.makingFrame}>
+              <Image
+                src={image.src}
+                width={image.width}
+                height={image.height}
+                alt={photo.alt}
+                // Under the words at 3 : 2, or, from 1080 px, a third of the page beside them, as tall as they are.
+                sizes={coverSizes('(min-width: 1440px) 420px, (min-width: 1080px) 30vw, 92vw', image, [3 / 4, 3 / 4, 3 / 2])}
+                className={styles.makingImage}
+                style={photo.position ? { objectPosition: photo.position } : undefined}
+              />
+            </div>
+            {making.credit ? <figcaption className={styles.wordsCredit}>{making.credit}</figcaption> : null}
+          </figure>
+        ) : null}
+        {beside === 'drawing' ? (
+          <PatternPaper className={styles.makingPaper}>
+            <LayPlan />
+          </PatternPaper>
+        ) : null}
       </div>
     </section>
   )
 }
 
-/** Services: delivery, returns and size assistance. */
-export function ServicesSection({ home, settings }: { home: HomeDocument; settings: SiteSettings }) {
+/** Services: the owner's rows (delivery and returns to start with), each opening its page, and size assistance with the WhatsApp link. */
+export function ServicesSection({ services, assistance: assistanceTitle, settings }: { services: ServicesBand; assistance: string; settings: SiteSettings }) {
   const { whatsappHref } = derivedSettings(settings)
-  // A value stored before the section or its returns row was editable reads as the starting words.
-  const starting = servicesWith(factValues(settings))
-  const services = home.services ?? starting
-  const rows = [
-    { key: 'delivery', href: '/help/delivery', ...services.delivery },
-    { key: 'returns', href: '/help/returns', ...(services.returns ?? starting.returns) },
-  ]
+  const { rows, assistance } = services
+  const count = rows.length + (assistance.shown ? 1 : 0)
+  if (!count) return null
   return (
     <section aria-labelledby="home-services" className={`page-width ${styles.section} ${styles.services}`}>
       <h2 id="home-services" className={styles.h2}>
         <Typeset text={services.title} />
       </h2>
-      <ul className={styles.servicesList}>
-        {rows.map((row) => (
-          <li key={row.key}>
-            <Link href={row.href} className={styles.serviceRow}>
-              <span className={styles.serviceText}>
-                <span className={styles.serviceName}>
-                  <Typeset text={row.name} />
-                </span>
-                <span className={styles.serviceDetail}>
-                  <Typeset text={row.text} />
-                </span>
+      {/* As many columns as rows on computers; four and five go two by two on tablets. */}
+      <ul className={styles.servicesList} style={{ '--services': count, '--services-tablet': count > 3 ? 2 : count } as CSSProperties}>
+        {rows.map((row, index) => {
+          const words = (
+            <span className={styles.serviceText}>
+              <span className={styles.serviceName}>
+                <Typeset text={row.name} />
               </span>
-              <Icon name="chevron-right" size={16} className={styles.serviceChevron} />
-            </Link>
-          </li>
-        ))}
-        <li className={styles.serviceHelp}>
-          <span className={styles.serviceText}>
-            <span className={styles.serviceName}>Size assistance</span>
-            <span className={styles.serviceDetail}>
-              <Typeset text={services.sentence} />
+              <span className={styles.serviceDetail}>
+                <Typeset text={row.text} />
+              </span>
             </span>
-          </span>
-          <a href={whatsappHref} className={styles.textLink}>
-            {services.whatsappLink}
-          </a>
-        </li>
+          )
+          return (
+            <li key={index}>
+              {row.href ? (
+                <Link href={row.href} className={`${styles.serviceRow} ${styles.serviceLink}`}>
+                  {words}
+                  <Icon name="chevron-right" size={16} className={styles.serviceChevron} />
+                </Link>
+              ) : (
+                <div className={styles.serviceRow}>{words}</div>
+              )}
+            </li>
+          )
+        })}
+        {assistance.shown ? (
+          <li className={styles.serviceHelp}>
+            <span className={styles.serviceText}>
+              <span className={styles.serviceName}>
+                <Typeset text={assistanceTitle} />
+              </span>
+              {assistance.text ? (
+                <span className={styles.serviceDetail}>
+                  <Typeset text={assistance.text} />
+                </span>
+              ) : null}
+            </span>
+            {assistance.whatsappLink ? (
+              <a href={whatsappHref} className={styles.textLink}>
+                {assistance.whatsappLink}
+              </a>
+            ) : null}
+          </li>
+        ) : null}
       </ul>
     </section>
   )
 }
 
 /** From the journal: one story leads, up to three beside it. Left out while the journal has none. */
-export function JournalSection({ side, journal, scope }: { side: Side; journal: HomePicks['journal']; scope: ShopScope }) {
+export function JournalSection({ side, journal, words, scope }: { side: Side; journal: HomePicks['journal']; words: Record<HomeWord, string>; scope: ShopScope }) {
   const { lead: leadStory, rows: moreStories } = journal
   if (!leadStory) return null
   // One-side shops name no side above a story: its category, as on the journal (spec/SIDES.md §5).
@@ -209,10 +244,10 @@ export function JournalSection({ side, journal, scope }: { side: Side; journal: 
     <section aria-labelledby="home-journal" className={`page-width ${styles.section}`}>
       <div className={styles.sectionHead}>
         <h2 id="home-journal" className={styles.h2}>
-          From the journal
+          <Typeset text={words.journal} />
         </h2>
         <Link href="/journal" className={styles.textLink}>
-          All stories
+          {words.journalLink}
         </Link>
       </div>
       <div className={styles.journal}>
@@ -394,8 +429,43 @@ function FabricSwatch({ fabric, caption }: { fabric: { name: string; swatchImage
   )
 }
 
-/** The photograph beside "Shop by category", with "Shop the Linen Shirt". */
-function CategoryFeature({ product, position }: { product: NonNullable<Awaited<ReturnType<typeof getProduct>>>; position?: string }) {
+/** From 768 px the photograph sits in a 520 px tall frame beside the index, cropped at the sides. */
+const FEATURE_SIZES = '(min-width: 1440px) 470px, (min-width: 1080px) 33vw, (min-width: 768px) 45vw, 92vw'
+
+/** The owner's photograph beside "Shop by category", with its caption, credit and link. */
+function PhotoFeature({ picture }: { picture: Extract<CategoryPicture, { photo: unknown }> }) {
+  const { photo, caption, link, credit } = picture
+  const image = editorialImage(photo)
+  return (
+    <figure className={styles.feature}>
+      <div className={styles.featureFrame}>
+        <Image src={image.src} width={image.width} height={image.height} alt={photo.alt} sizes={coverSizes(FEATURE_SIZES, image, 0.6)} className={styles.featureImage} style={photo.position ? { objectPosition: photo.position } : undefined} />
+      </div>
+      {caption || credit || link ? (
+        <figcaption className={styles.featureCaption}>
+          {caption || credit ? (
+            <span>
+              {caption ? (
+                <i className={styles.heroTitle}>
+                  <Typeset text={caption} />
+                </i>
+              ) : null}{' '}
+              {credit}
+            </span>
+          ) : null}
+          {link ? (
+            <Link href={link.href} className={styles.captionLink}>
+              <Typeset text={link.label} />
+            </Link>
+          ) : null}
+        </figcaption>
+      ) : null}
+    </figure>
+  )
+}
+
+/** A product's photograph beside "Shop by category", with "Shop the Linen Shirt". */
+function ProductFeature({ product, position }: { product: NonNullable<Awaited<ReturnType<typeof getProduct>>>; position?: string }) {
   const image = product.images.find((i) => i.role === 'main') ?? product.images[0]
   if (!image) return null
   return (
@@ -406,8 +476,7 @@ function CategoryFeature({ product, position }: { product: NonNullable<Awaited<R
           width={image.width}
           height={image.height}
           alt={image.alt}
-          // From 768 px the photograph sits in a 520 px tall frame beside the index, cropped at the sides.
-          sizes="(min-width: 1440px) 470px, (min-width: 1080px) 33vw, (min-width: 768px) 45vw, 92vw"
+          sizes={FEATURE_SIZES}
           className={styles.featureImage}
           style={position ? { objectPosition: position } : undefined}
         />

@@ -129,6 +129,17 @@
   text-underline-offset: 6px;
 }
 
+/* "None" is a choice, not a word of the headline. */
+.noWord {
+  font-family: inherit;
+  font-size: var(--fs-body);
+}
+
+.noWord:has(input:checked) {
+  text-decoration: none;
+  box-shadow: inset 0 0 0 1px var(--ink);
+}
+
 .word:has(input:focus-visible) {
   outline: 2px solid var(--focus);
   outline-offset: 2px;

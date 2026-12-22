@@ -227,7 +227,20 @@
   }
 }
 
-/* Without New in (hidden, or nothing new), the words stand in the middle of the picture's height. */
+/* Two photographs with different credits: each says its own, at its own width. */
+@media (max-width: 767.98px) {
+  .widerOnly {
+    display: none;
+  }
+}
+
+@media (min-width: 768px) {
+  .phoneOnly {
+    display: none;
+  }
+}
+
+/* Without New in beside them (hidden, nothing new, or six across the page below), the words stand in the middle of the picture's height. */
 @media (min-width: 768px) {
   .heroAlone {
     grid-template-rows: auto;
@@ -240,6 +253,13 @@
   .heroAlone .heroText {
     align-self: center;
     padding-top: 0;
+  }
+
+  .heroAlone > .newIn {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    margin-top: 48px;
+    padding-top: 32px;
   }
 }
 
@@ -461,7 +481,6 @@
   }
 
   /* Three would leave the last alone beside an empty column: the rows of two stay full, and "Shop all new arrivals" leads to every one. */
-  .newOdd .newCards > li:last-child,
   .phoneFull > li:last-child {
     display: none;
   }
@@ -691,7 +710,37 @@
   }
 }
 
+/* A photograph beside the facts: 3 : 2 under them, and as tall as they are beside them from 1080 px. */
+.makingFigure {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+.makingFrame {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 3 / 2;
+}
+
+.makingImage {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
 @media (min-width: 1080px) {
+  .makingFigure {
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+
+  .makingFrame {
+    aspect-ratio: auto;
+    min-height: 360px;
+  }
+
   .makingInner {
     grid-template-columns: minmax(0, 8fr) minmax(0, 4fr);
     gap: 64px;
@@ -756,12 +805,12 @@
   border-bottom: 0;
 }
 
-/* ───────── Our services: delivery, returns and help with size ───────── */
+/* ───────── Services: up to four rows and size assistance ───────── */
 
 /*
- * Three plain columns from 768 px, rows on phones: delivery and returns as the settings have them,
- * each opening its help page, and help with size with the WhatsApp link. Their lines are in the shop
- * face, so the amounts the settings decide can be stated.
+ * Plain columns from 768 px (four or five: two by two on tablets), rows on phones: delivery and
+ * returns to start with, as the settings have them, each opening its help page, and help with size
+ * with the WhatsApp link.
  */
 .services .h2 {
   margin-bottom: 20px;
@@ -788,11 +837,11 @@
   text-decoration: none;
 }
 
-.serviceRow:hover {
+.serviceLink:hover {
   color: inherit;
 }
 
-.serviceRow:hover .serviceName {
+.serviceLink:hover .serviceName {
   text-decoration: underline;
   text-decoration-thickness: 1px;
   text-underline-offset: 0.16em;
@@ -837,8 +886,8 @@
 
   .servicesList {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    column-gap: clamp(24px, 3vw, 48px);
+    grid-template-columns: repeat(var(--services-tablet, 3), minmax(0, 1fr));
+    gap: 8px clamp(24px, 3vw, 48px);
   }
 
   .servicesList > li {
@@ -857,6 +906,12 @@
 
   .serviceHelp {
     padding: 24px 0 0;
+  }
+}
+
+@media (min-width: 1080px) {
+  .servicesList {
+    grid-template-columns: repeat(var(--services, 3), minmax(0, 1fr));
   }
 }
 

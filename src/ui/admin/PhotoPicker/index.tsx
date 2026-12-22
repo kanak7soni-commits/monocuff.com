@@ -35,6 +35,8 @@ export interface PhotoPickerProps {
   canUpload: boolean
   /** May be left without a photograph (Remove photograph is offered). */
   optional?: boolean
+  /** Whether to ask for a description (true by default); false where another photograph's description serves this one. */
+  described?: boolean
   /** For a form sent as fields: hidden inputs `${name}.src`, `.width`, `.height`; the description is `${name}.alt`. */
   name?: string
 }
@@ -45,7 +47,7 @@ export interface PhotoPickerProps {
  * offered as a start). The panel searches the library as staff type; choosing moves focus to the
  * description. Fits inside an editor's form: nothing in the panel is sent with it.
  */
-export function PhotoPicker({ legend, value, onChange, errors, canUpload, optional = false, name }: PhotoPickerProps) {
+export function PhotoPicker({ legend, value, onChange, errors, canUpload, optional = false, described = true, name }: PhotoPickerProps) {
   const id = useId()
   const [open, setOpen] = useState(false)
   const [mode, setMode] = useState<'library' | 'upload'>('library')
@@ -74,7 +76,8 @@ export function PhotoPicker({ legend, value, onChange, errors, canUpload, option
     const keepAlt = value && value.src === photo.src ? value.alt : photo.alt
     onChange({ src: photo.src, width: photo.width, height: photo.height, alt: keepAlt })
     setOpen(false)
-    toast({ message: message ?? `${photo.name} added. Check its description below.` })
+    toast({ message: `${message ?? `${photo.name} added.`}${described ? ' Check its description below.' : ''}` })
+    if (!described) return
     // Once the panel has closed and handed focus back to its button, on to the description.
     focusAlt.current = true
     window.setTimeout(toDescription, 700)
@@ -119,7 +122,7 @@ export function PhotoPicker({ legend, value, onChange, errors, canUpload, option
           </div>
         </div>
       </div>
-      {value?.src ? (
+      {described && value?.src ? (
         <Field id={`${id}-alt`} label="Description" hint="Describe the photograph for customers who cannot see it: the subject, the colour and the view." error={errors?.alt}>
           {(p) => <Textarea {...p} ref={altRef} name={name ? `${name}.alt` : undefined} value={value.alt} rows={2} maxLength={300} onChange={(e) => onChange({ ...value, alt: e.target.value })} />}
         </Field>
@@ -144,7 +147,7 @@ export function PhotoPicker({ legend, value, onChange, errors, canUpload, option
           </div>
         ) : null}
         {mode === 'upload' && canUpload ? (
-          <UploadPhoto submitLabel="Upload and use" onUploaded={(photo, message) => choose(photo, `${message} Check its description below.`)} />
+          <UploadPhoto submitLabel="Upload and use" onUploaded={(photo, message) => choose(photo, message)} />
         ) : (
           <>
             <Field id={`${id}-q`} label="Search photographs" hint="By name, description or photographer.">

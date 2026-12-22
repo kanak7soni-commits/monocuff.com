@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { useId, useRef, useState, type ReactNode } from 'react'
-import { headlineWords, JOURNAL_BAND_SIZE, journalBand, splitHeadline } from '@/lib/site/home'
+import { headlineWords, journalBand, splitHeadline } from '@/lib/site/home'
 import type { Side } from '@/lib/sides'
 import type { StoryChoice } from '@/server/admin/site/home-editors'
 import { RepeatList } from '@/ui/admin/RepeatList'
@@ -71,19 +71,19 @@ export function OneSideDisclosure({ side, what, written, problem, children }: { 
 }
 
 /**
- * The underlined word of the headline: one of the headline's words, chosen as a
+ * The underlined word of the headline: one of the headline's words, or none, chosen as a
  * radio button (arrow keys move between them), with the headline drawn as the shop marks it.
  */
 export function ChalkChoice({ text, value, onChange, error, disabled }: { text: string; value: string; onChange: (word: string) => void; error?: string; disabled?: boolean }) {
   const id = useId()
   const words = headlineWords(text)
   const missing = value && !words.includes(value)
-  const problem = error ?? (missing ? `“${value}” is no longer in the headline. Choose another word to underline.` : !value ? 'Choose a word to underline.' : undefined)
+  const problem = error ?? (missing ? `“${value}” is no longer in the headline. Choose another word to underline.` : undefined)
   return (
     <fieldset className={styles.chalk} aria-describedby={problem ? `${id}-problem` : `${id}-hint`}>
       <legend className={styles.chalkLegend}>Underlined word</legend>
       <p id={`${id}-hint`} className={styles.note}>
-        Choose a word of the headline to underline.
+        Choose a word of the headline to underline, or none.
       </p>
       <div className={styles.words}>
         {words.map((word) => (
@@ -92,6 +92,10 @@ export function ChalkChoice({ text, value, onChange, error, disabled }: { text: 
             {word}
           </label>
         ))}
+        <label className={`${styles.word} ${styles.noWord}`}>
+          <input type="radio" name={`${id}-chalk`} value="" checked={!value} disabled={disabled} onChange={() => onChange('')} />
+          None
+        </label>
       </div>
       {problem ? (
         <p id={`${id}-problem`} className={styles.problem} role="alert">
@@ -129,15 +133,15 @@ function bandSentence(lead: StoryChoice | null, rows: readonly StoryChoice[]): s
 }
 
 /**
- * Which stories the journal section shows: "Newest four stories" (the newest story for this side, or for
- * both, leads) or chosen stories, up to four, in order. The stories offered are those on the journal
+ * Which stories the journal section shows: the newest (the newest story for this side, or for both,
+ * leads) or chosen stories, in order, up to the number the section shows. The stories offered are those on the journal
  * now; the line under the choice says what the section will show, worked out as the shop does.
  */
-export function JournalPicks({ side, value, onChange, stories, errors, disabled }: { side: Side; value: readonly string[]; onChange: (slugs: string[], order: number[]) => void; stories: readonly StoryChoice[]; errors: Record<string, string>; disabled?: boolean }) {
+export function JournalPicks({ side, value, count, onChange, stories, errors, disabled }: { side: Side; value: readonly string[]; count: number; onChange: (slugs: string[], order: number[]) => void; stories: readonly StoryChoice[]; errors: Record<string, string>; disabled?: boolean }) {
   const id = useId()
   const remembered = useRef<string[]>([])
   const choosing = value.length > 0
-  const { lead, rows } = journalBand(value, stories, side)
+  const { lead, rows } = journalBand(value, stories, side, count)
   const titleOf = (slug: string) => stories.find((s) => s.slug === slug)?.title ?? slug
   const listError = errors.journal
 
@@ -160,7 +164,7 @@ export function JournalPicks({ side, value, onChange, stories, errors, disabled 
         <label className={styles.choice}>
           <input type="radio" name={`${id}-mode`} checked={!choosing} disabled={disabled} onChange={() => choose(false)} />
           <span className={styles.choiceText}>
-            <span>Newest four stories</span>
+            <span>Newest stories</span>
             <span className={styles.choiceHint}>The newest story is the main one. The section updates as new stories are published.</span>
           </span>
         </label>
@@ -168,7 +172,7 @@ export function JournalPicks({ side, value, onChange, stories, errors, disabled 
           <input type="radio" name={`${id}-mode`} checked={choosing} disabled={disabled || stories.length === 0} onChange={() => choose(true)} />
           <span className={styles.choiceText}>
             <span>Choose stories</span>
-            <span className={styles.choiceHint}>Up to four, in order, with the main story first. Unpublished stories are replaced by the newest ones.</span>
+            <span className={styles.choiceHint}>In order, with the main story first. The newest stories fill any places left, and replace a story that is unpublished.</span>
           </span>
         </label>
       </fieldset>
@@ -180,7 +184,7 @@ export function JournalPicks({ side, value, onChange, stories, errors, disabled 
           itemLabel={(slug, index) => (slug ? titleOf(slug) : `Story ${index + 1}`)}
           newItem={() => stories.find((s) => !value.includes(s.slug))?.slug ?? ''}
           addLabel="Add story"
-          max={Math.min(JOURNAL_BAND_SIZE, stories.length)}
+          max={Math.min(count, stories.length)}
           min={1}
           error={listError}
           render={(slug, index, update) => (
