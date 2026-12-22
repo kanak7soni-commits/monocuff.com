@@ -4,14 +4,16 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { eq } from 'drizzle-orm'
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { asBrowser, jar } from './setup'
-import { actor, deliver, nextAwb, packAndShip, place, variant, type Placed } from './office-orders'
+import { actor, deliver, nextAwb, orderOf, packAndShip, place, sent, variant, type Placed } from './office-orders'
+import { wordsOf } from './page-words'
+import { DeliverySteps, OrderActions } from '@/app/(admin)/admin/(office)/orders/[number]/steps'
 import { PaymentFact } from '@/app/(shop)/account/orders/[number]/PaymentFact'
 import { formatDayMonth } from '@/lib/dates'
 import { formatINR } from '@/lib/money'
 import { cancelledRefund, orderMoney } from '@/lib/order-payment'
 import { cancelItem } from '@/server/admin/order-changes'
-import { cancelOrder } from '@/server/admin/orders'
-import { issueRefund, payRefund } from '@/server/admin/refunds'
+import { cancelOrder, getOrderDetail } from '@/server/admin/orders'
+import { issueRefund, payRefund, recordRefund } from '@/server/admin/refunds'
 import { db } from '@/server/db/client'
 import { orderLines, payments, rateLimitHits, refunds } from '@/server/db/schema'
 import { applyPaymentOutcome, getOrderForViewer } from '@/server/orders'
@@ -99,5 +101,42 @@ describe('the payment on the customer’s order page', () => {
     await packAndShip(order.number, nextAwb())
     await deliver(order.number)
     expect((await payment(order))[0]).toBe(`Paid ${formatINR(order.total)} in cash on delivery`)
+  })
+})
+
+describe('cancelling an order', () => {
+  /** The order's steps as a manager reads them, its closed dialogs too. */
+  const steps = async (order: Placed) => {
+    const detail = (await getOrderDetail(order.number))!
+    const page = { detail, role: 'manager' as const, now: new Date() }
+    return `${wordsOf(await OrderActions(page))}${wordsOf(await DeliverySteps(page))}`
+  }
+  const NOT_TAKEN = 'No payment was taken, so no refund is due.'
+  const PAID_BACK = 'The payment has already been refunded in full, so no further refund is due.'
+
+  it('whose payment has been refunded in full does not say that none was taken', async () => {
+    const unpaid = await place([{ id: await poplin() }], { method: 'cod' })
+    expect(await steps(unpaid)).toContain(NOT_TAKEN)
+    const order = await place([{ id: await poplin() }])
+    expect(await steps(order)).toContain(`A refund of ${formatINR(order.total)}`)
+    expect(await issueRefund(await actor('manager'), { number: order.number, amount: String(order.total / 100), reason: 'other', method: 'original' })).toMatchObject({ ok: true })
+    expect(await steps(order)).toContain(PAID_BACK)
+    expect(await steps(order)).not.toContain('No payment was taken')
+    // Once its parcel is on its way, the same of one that is lost.
+    await packAndShip(order.number, nextAwb())
+    expect(await steps(order)).toContain(`Cancelling closes the order. ${PAID_BACK}`)
+  })
+
+  it('whose refund the payment provider has not confirmed yet tells staff and the customer of that one', async () => {
+    const order = await place([{ id: await poplin() }])
+    const arjun = await actor('manager')
+    const paid = formatINR(order.total)
+    await db.transaction(async (tx) => recordRefund(tx, arjun, await orderOf(order.number), { amount: order.total, reason: 'other', method: 'original', payee: null }))
+    expect(await steps(order)).toContain(`A refund of ${paid} is already due, so no further refund is added.`)
+    expect(await cancelOrder(arjun, { number: order.number, reason: 'customer' })).toMatchObject({ ok: true, refund: order.total, message: expect.stringContaining(`A refund of ${paid} is due. Pay it under Payment and refunds.`) })
+    expect(await db.select().from(refunds).where(eq(refunds.orderId, order.id))).toHaveLength(1)
+    const [email] = await sent(order.email, 'order-cancelled')
+    expect(email!.body).toContain(`We will refund ${paid} to your card ending 1111 within ${window}`)
+    expect(email!.body).not.toContain('You have not been charged')
   })
 })

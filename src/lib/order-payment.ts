@@ -39,6 +39,8 @@ export interface OrderMoney {
   lateOwed: boolean
   /** The sentences that follow what was paid: what was received on top of it, then each refund, the first recorded first. */
   notes: string[]
+  /** What was received and has not been paid back yet. */
+  left: Paise
   /** All that was received has been paid back. */
   refundedInFull: boolean
 }
@@ -64,7 +66,7 @@ export function orderMoney(order: { paymentMethod: PaymentMethod | null; payment
   const late = receivedTooLate(order.payments)
   const lateIds = new Set(order.payments.filter((p) => receivedTooLate([p]) > 0).map((p) => p.id))
   const lateOwed = late > sum(order.refunds.filter((r) => r.paymentId && lateIds.has(r.paymentId)).map((r) => r.amount))
-  const paidBack = sum(order.refunds.filter((r) => r.status === 'processed').map((r) => r.amount))
+  const left = Math.max(0, paid + late - sum(order.refunds.filter((r) => r.status === 'processed').map((r) => r.amount)))
   return {
     paid,
     late,
@@ -73,7 +75,8 @@ export function orderMoney(order: { paymentMethod: PaymentMethod | null; payment
       ...(late && (paid || order.paymentMethod === 'cod') ? [`We also received ${formatINR(late)} for this order${lateOwed ? ', which will be refunded in full' : ''}.`] : []),
       ...order.refunds.map((r) => refundSentence(r, order.payments.find((p) => p.id === r.paymentId), refundWindow)),
     ],
-    refundedInFull: paid + late > 0 && paidBack >= paid + late,
+    left,
+    refundedInFull: paid + late > 0 && !left,
   }
 }
 

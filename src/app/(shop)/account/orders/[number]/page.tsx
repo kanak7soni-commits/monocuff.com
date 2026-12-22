@@ -119,6 +119,7 @@ async function OrderContent({ params }: { params: Params }) {
   const cs = settings.contact.clientServices
   const { phoneHref, whatsappHref } = derivedSettings(settings)
   const { refundWindow } = settings.policies.promises
+  const money = orderMoney(order, refundWindow)
   const mobile = formatMobile(order.mobile)
   const address = order.shippingAddress
   const billing = order.billingAddress
@@ -131,8 +132,8 @@ async function OrderContent({ params }: { params: Params }) {
         view={view}
         mobile={mobile}
         invoice={customerHasInvoice(order)}
-        cancel={onlineCancellation(order, settings.policies)}
-        refund={cancelledRefund(orderMoney(order, refundWindow), refundWindow)}
+        cancel={onlineCancellation(order, settings.policies, money)}
+        refund={cancelledRefund(money, refundWindow)}
       />
 
       {view.status === 'cancelled' && !view.returns.length ? null : (

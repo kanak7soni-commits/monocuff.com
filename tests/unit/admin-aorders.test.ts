@@ -18,6 +18,7 @@ import {
   istDayStart,
   likePattern,
   nextOrderStep,
+  nothingToRefund,
   newSizeGone,
   newSizesToSend,
   nextReturnStep,
@@ -169,6 +170,13 @@ describe('refunds', () => {
     const over = refundSummary([card], [{ paymentId: 'p1', amount: 70_000_00, status: 'processed' }])
     expect(over.refundable).toBe(0)
     expect(over.paymentStatus).toBe('refunded')
+  })
+
+  it('says why cancelling leaves nothing to refund, from what was paid', () => {
+    const full = { paymentId: 'p1', amount: 68_500_00 }
+    expect(nothingToRefund(refundSummary([{ ...card, taken: false }], []))).toBe('No payment was taken, so no refund is due.')
+    expect(nothingToRefund(refundSummary([card], [{ ...full, status: 'processed' }]))).toBe('The payment has already been refunded in full, so no further refund is due.')
+    expect(nothingToRefund(refundSummary([card], [{ ...full, status: 'pending' }]))).toBe('A refund of ₹68,500 is already due, so no further refund is added.')
   })
 
   it('counts a payment taken after the order closed as owed back, apart from the order’s own', () => {

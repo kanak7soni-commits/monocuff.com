@@ -1,7 +1,9 @@
 /** What a customer reads of an order's money (src/lib/order-payment.ts): what was really paid, and each refund. */
 import { describe, expect, it } from 'vitest'
+import { onlineCancellation } from '@/lib/cancel-online'
 import { cancelledRefund, orderMoney } from '@/lib/order-payment'
 import { REFUND_DUE } from '@/lib/refunds'
+import { startingSettings } from '@/lib/site/starting-settings'
 
 const WINDOW = '5 to 7 working days'
 const upi = { id: 'a', amount: 1_925_00, method: 'upi' as const, status: 'captured', cardLast4: null, upiId: 'ananyarao@okicici', events: [{ type: 'created' }, { type: 'captured' }] }
@@ -53,5 +55,18 @@ describe('an order’s money, as its customer reads it', () => {
     expect(cancelledRefund(orderMoney({ paymentMethod: 'upi', payments: [upi], refunds: [first, rest] }, WINDOW), WINDOW)).toBe('Any payment made will be refunded to your original payment method within 5 to 7 working days.')
     expect(cancelledRefund(orderMoney({ paymentMethod: 'upi', payments: [upi], refunds: [first, { ...rest, ...paidOn }] }, WINDOW), WINDOW)).toBe('Your payment has been refunded in full.')
     expect(cancelledRefund(orderMoney({ paymentMethod: 'upi', payments: [], refunds: [] }, WINDOW), WINDOW)).toContain('Any payment made will be refunded')
+  })
+
+  it('before they cancel it themselves, is what is left to refund', () => {
+    const policies = { ...startingSettings.policies, customerCancelOn: true }
+    const says = (paymentMethod: 'upi' | 'cod', payments: Parameters<typeof orderMoney>[0]['payments'], refunds: Parameters<typeof orderMoney>[0]['refunds']) =>
+      onlineCancellation({ status: 'confirmed', source: 'shop', paymentMethod }, policies, orderMoney({ paymentMethod, payments, refunds }, WINDOW))
+    expect(says('upi', [upi], [])).toBe('We will refund the full amount you paid within 5 to 7 working days.')
+    expect(says('upi', [upi], [refund])).toBe('We will refund the full amount you paid within 5 to 7 working days.')
+    expect(says('upi', [upi], [{ ...refund, ...paidOn }])).toBe('We will refund the remaining ₹1,283.33 of your payment within 5 to 7 working days.')
+    expect(says('upi', [upi], [{ ...refund, ...paidOn, amount: upi.amount, reason: 'other' }])).toBe('Your payment has already been refunded in full.')
+    expect(says('cod', [], [])).toBe('You have not been charged.')
+    // Cash on delivery, with a payment begun before that arriving late.
+    expect(says('cod', [card], [])).toBe('We will refund the full amount you paid within 5 to 7 working days.')
   })
 })

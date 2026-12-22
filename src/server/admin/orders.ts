@@ -946,6 +946,13 @@ export async function closeOrder(
     if (!payment.refundDue) refundId ??= recorded.refund.id
     destination ??= refundDestination({ method: 'original', paidBy: row.method, cardLast4: row.cardLast4, upiId: row.upiId })
   }
+  // Nothing more to record, but a refund recorded before it still to be paid: that is the one to tell of.
+  const due = refund || state.summary.pending
+  const earlier = refund ? undefined : state.refunds.find((r) => r.status === 'pending')
+  if (earlier) {
+    const paid = state.payments.find((p) => p.id === earlier.paymentId)
+    destination = refundDestination({ method: earlier.method, payee: earlier.payee, paidBy: paid?.method, cardLast4: paid?.cardLast4, upiId: paid?.upiId })
+  }
 
   // An order already packed has its GST invoice: a credit note takes back all that is left of it.
   const creditNote = await creditCancelled(tx, order.id, refundId)
@@ -959,14 +966,14 @@ export async function closeOrder(
     ...(creditNote ? { creditNote } : {}),
     ...(notified ? { notified } : {}),
   })
-  await sendOrderCancelled({ ...(await recipientOf(order, tx)), reason: input.reason, refund: refund ? { amount: refund, destination: destination! } : null }, tx)
+  await sendOrderCancelled({ ...(await recipientOf(order, tx)), reason: input.reason, refund: due ? { amount: due, destination: destination! } : null }, tx)
   const items = restocked ? ` and ${countLabel(restocked, 'item')} returned to stock` : ', with nothing returned to stock'
   return {
     ok: true,
     restocked,
-    refund,
+    refund: due,
     notified,
-    message: `Order ${order.number} cancelled${items}.${refund ? ` A refund of ${formatINR(refund)} is due. Pay it under Payment and refunds.` : ''} A message to the customer has been queued.`,
+    message: `Order ${order.number} cancelled${items}.${due ? ` A refund of ${formatINR(due)} is due. Pay it under Payment and refunds.` : ''} A message to the customer has been queued.`,
   }
 }
 

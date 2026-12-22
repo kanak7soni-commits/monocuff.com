@@ -49,6 +49,16 @@ export function cancelReasonLabel(reason: string): string {
   return CANCEL_REASONS.find((r) => r.value === reason)?.label ?? 'Other reason'
 }
 
+/**
+ * Why cancelling leaves nothing to refund, for staff about to do it: nothing was paid, the refund of it
+ * is recorded and still to be paid, or it has gone back already (the order's `refundSummary`).
+ */
+export function nothingToRefund({ paid, pending }: { paid: number; pending: number }): string {
+  if (!paid) return 'No payment was taken, so no refund is due.'
+  if (pending) return `A refund of ${formatINR(pending)} is already due, so no further refund is added.`
+  return 'The payment has already been refunded in full, so no further refund is due.'
+}
+
 /** What a tracking update says: the parcel moving between hubs, or with the courier on the last stretch. */
 export const TRACKING_KINDS = [
   { value: 'in_transit', label: 'In transit' },

@@ -26,6 +26,7 @@ import {
   istDateValue,
   lineTitle,
   nextOrderStep,
+  nothingToRefund,
   refundBackTo,
   refundReasonsFor,
   TRACKING_KINDS,
@@ -56,6 +57,7 @@ import { PrintMenu } from '@/ui/admin/PrintMenu'
 import { RefundDialog } from '@/ui/admin/RefundDialog'
 import { ReleaseOrderDialog } from '@/ui/admin/ReleaseOrderDialog'
 import { Button } from '@/ui/Button'
+import { Typeset } from '@/ui/Typeset'
 import styles from './order.module.css'
 
 /*
@@ -263,7 +265,7 @@ export async function OrderActions({ detail, role, now }: { detail: OrderDetail;
                 {order.deliveryFee || order.codFee ? ', including all fees,' : ''} will be due to {refundBackTo(ownPayment(detail))}.
               </>
             ) : (
-              'No payment was taken, so no refund is due.'
+              <Typeset text={nothingToRefund(money)} />
             )}
           </p>
           <p>A message with the reason is queued for the customer. This cannot be undone.</p>
@@ -403,7 +405,9 @@ export async function DeliverySteps({ detail, role, now }: { detail: OrderDetail
               Cancelling makes a refund of <Amount value={money.refundable} /> due.
             </>
           ) : (
-            'Cancelling closes the order; no payment was taken.'
+            <>
+              Cancelling closes the order. <Typeset text={nothingToRefund(money)} />
+            </>
           )}{' '}
           A message is queued for the customer either way.
         </p>
@@ -525,11 +529,13 @@ export function ItemSteps({ detail, line, sizes, role }: { detail: OrderDetail; 
           <p>
             {order.discount ? 'The items that stay keep their share of the discount already given, even if the order no longer meets its conditions. ' : ''}
             {order.deliveryFee || order.codFee ? 'The fees stay as charged. ' : ''}
-            {money.refundable > 0
-              ? `What was paid for the item${order.discount ? ', after its share of the discount,' : ''} becomes a refund to pay.`
-              : order.paymentMethod === 'cod'
-                ? 'The amount to collect on delivery is reduced.'
-                : ''}
+            {money.refundable > 0 ? (
+              `What was paid for the item${order.discount ? ', after its share of the discount,' : ''} becomes a refund to pay.`
+            ) : order.paymentMethod === 'cod' ? (
+              'The amount to collect on delivery is reduced.'
+            ) : (
+              <Typeset text={nothingToRefund(money)} />
+            )}
           </p>
           <p>A message is queued for the customer. This cannot be undone.{order.status === 'packed' ? ' The order goes back to To pack.' : ''}</p>
         </CancelItemDialog>
